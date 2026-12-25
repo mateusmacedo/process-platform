@@ -49,10 +49,10 @@ Cada parte é uma sub-issue da [#151](https://github.com/mateusmacedo/process-pl
 | #   | Parte                                                                                                          | Issue                                                               | Requisitos | A implementar | Pontos a decidir | Estimativa | Depende de | Estado       |
 | --- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------- | ------------- | ---------------- | ---------- | ---------- | ------------ |
 | 1   | [Mensagens, sinais, erros e escalações: definições e correlação](./13-requisitos/mensagens-sinais-erros.md)    | [#156](https://github.com/mateusmacedo/process-platform/issues/156) | 199        | 199           | 6                | 128        | -          | em andamento |
-| 2   | [Eventos de borda de todos os tipos](./13-requisitos/eventos-de-borda.md)                                      | [#157](https://github.com/mateusmacedo/process-platform/issues/157) | 129        | 113           | 9                | 21         | 1          | não iniciada |
-| 3   | [Eventos de início e instanciação do processo](./13-requisitos/inicio-por-evento.md)                           | [#158](https://github.com/mateusmacedo/process-platform/issues/158) | 105        | 90            | 2                | 13         | 1          | não iniciada |
-| 4   | [Eventos intermediários de captura e de lançamento](./13-requisitos/eventos-intermediarios.md)                 | [#159](https://github.com/mateusmacedo/process-platform/issues/159) | 150        | 130           | 7                | 21         | 1          | não iniciada |
-| 5   | [Eventos de fim e término da instância](./13-requisitos/eventos-de-fim.md)                                     | [#160](https://github.com/mateusmacedo/process-platform/issues/160) | 81         | 66            | 2                | 13         | 1, 2       | não iniciada |
+| 2   | [Eventos de borda de todos os tipos](./13-requisitos/eventos-de-borda.md)                                      | [#157](https://github.com/mateusmacedo/process-platform/issues/157) | 129        | 113           | 9                | 84         | 1          | desenhada    |
+| 3   | [Eventos de início e instanciação do processo](./13-requisitos/inicio-por-evento.md)                           | [#158](https://github.com/mateusmacedo/process-platform/issues/158) | 105        | 90            | 2                | 136        | 1          | desenhada    |
+| 4   | [Eventos intermediários de captura e de lançamento](./13-requisitos/eventos-intermediarios.md)                 | [#159](https://github.com/mateusmacedo/process-platform/issues/159) | 150        | 130           | 7                | 50         | 1          | desenhada    |
+| 5   | [Eventos de fim e término da instância](./13-requisitos/eventos-de-fim.md)                                     | [#160](https://github.com/mateusmacedo/process-platform/issues/160) | 81         | 66            | 2                | 43         | 1, 2       | desenhada    |
 | 6   | [Fluxos de sequência: condicional, padrão e regras de conexão](./13-requisitos/fluxos-de-sequencia.md)         | [#161](https://github.com/mateusmacedo/process-platform/issues/161) | 156        | 88            | 7                | 69         | 1          | desenhada    |
 | 7   | [Gateways: exclusivo, inclusivo, paralelo, baseado em eventos e complexo](./13-requisitos/gateways.md)         | [#162](https://github.com/mateusmacedo/process-platform/issues/162) | 188        | 133           | 19               | 21         | 4, 6       | não iniciada |
 | 8   | [Tarefas: serviço, envio, recebimento, usuário, manual, script e regra de negócio](./13-requisitos/tarefas.md) | [#163](https://github.com/mateusmacedo/process-platform/issues/163) | 103        | 77            | 9                | 87         | 1          | desenhada    |
@@ -71,21 +71,21 @@ Cada parte é uma sub-issue da [#151](https://github.com/mateusmacedo/process-pl
 
 Issues de apoio, também sub-issues da entrega:
 
-| Issue                                                               | O quê                                                                            | Estimativa | Estado       |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------- | ------------ |
-| [#152](https://github.com/mateusmacedo/process-platform/issues/152) | Reabrir a entrega: este plano, os requisitos por parte e os registros corrigidos | 3          | concluída    |
-| [#153](https://github.com/mateusmacedo/process-platform/issues/153) | Suíte de conformidade BPMN no interpretador: um caso por requisito de execução   | 8          | em andamento |
-| [#154](https://github.com/mateusmacedo/process-platform/issues/154) | Trava contra escopo não confirmado e milestone duplicada                         | 3          | concluída    |
-| [#155](https://github.com/mateusmacedo/process-platform/issues/155) | Achados do Escoteiro da primeira passagem                                        | 3          | em andamento |
+| Issue                                                               | O quê                                                                            | Estimativa | Estado    |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------- | --------- |
+| [#152](https://github.com/mateusmacedo/process-platform/issues/152) | Reabrir a entrega: este plano, os requisitos por parte e os registros corrigidos | 3          | concluída |
+| [#153](https://github.com/mateusmacedo/process-platform/issues/153) | Suíte de conformidade BPMN no interpretador: um caso por requisito de execução   | 8          | concluída |
+| [#154](https://github.com/mateusmacedo/process-platform/issues/154) | Trava contra escopo não confirmado e milestone duplicada                         | 3          | concluída |
+| [#155](https://github.com/mateusmacedo/process-platform/issues/155) | Achados do Escoteiro da primeira passagem                                        | 3          | concluída |
 
-**Tamanho e prazo.** As 24 sub-issues somavam 446 pontos no registro. O primeiro passo da parte 1 mediu 128 pontos onde a estimativa era 34, e o total passou a 540; as outras partes são medidas no primeiro passo de cada uma. O prazo planejado da milestone é 15/01/2027, pelo ritmo da entrega 12 (cinco partes, 60 pontos, de 22/12 a 23/12), e é revisto a cada parte fechada.
+**Tamanho e prazo.** As 24 sub-issues somavam 446 pontos no registro. O primeiro passo das partes 1 a 5 mediu 441 pontos onde a estimativa era 102 (128, 84, 136, 50 e 43, contra 34, 21, 13, 21 e 13). As partes 6 a 20 são medidas no primeiro passo de cada uma; se a proporção se mantiver, a entrega passa de 2.000 pontos. O prazo planejado da milestone, 15/01/2027, não se sustenta com esse tamanho e é revisto quando o primeiro pacote fechar, com o ritmo medido.
 
 ## Como cada parte é feita
 
-1. **Primeiro passo da parte**: conferir de novo, no código da `main`, os requisitos da lista da parte (o código muda entre uma parte e outra), decidir os pontos que a lista marca como "pede decisão" e as perguntas em aberto da parte, com a recomendação registrada no relatório, e dividir a parte em fatias.
-2. **Fatia**: cabe num PR (até 100 commits) e é uma sub-issue da issue da parte, aberta pelo `issue-create.mjs` antes da branch. Cada fatia entrega os elementos dela de ponta a ponta: catálogo e interpretador (`packages/process-graph`), validação e publicação (`process`), execução (`run` e o worker), serviços que o elemento usa, contratos OpenAPI, painel (biblioteca, canvas, propriedades, simulação e diagrama da execução) e e2e.
+1. **Primeiro passo da parte**: conferir de novo, no código da `main`, os requisitos da lista da parte (o código muda entre uma parte e outra), decidir os pontos que a lista marca como "pede decisão" e as perguntas em aberto da parte, com a recomendação registrada no relatório, e dividir a parte em fatias, cada uma com o critério de aceite de observabilidade.
+2. **Fatia e pacote**: a fatia é uma sub-issue da issue da parte, aberta pelo `issue-create.mjs` antes da branch. As fatias vizinhas saem em pacotes: um PR (até 100 commits) com um `Closes` por issue, enviado quando o pacote está completo, para a esteira rodar menos vezes (definição do mantenedor de 24/12/2026). Cada fatia entrega os elementos dela de ponta a ponta: catálogo e interpretador (`packages/process-graph`), validação e publicação (`process`), execução (`run` e o worker), serviços que o elemento usa, contratos OpenAPI, painel (biblioteca, canvas, propriedades, simulação e diagrama da execução) e e2e. A fatia entrega também a observabilidade do que ela cria (definição do mantenedor de 24/12/2026): o log de cada recusa, descarte e decisão do código novo, as métricas dos fatos e das falhas novas, o rastro nos caminhos novos de mensagem e de workflow e, quando houver o que acompanhar, o painel. O que a base já registra sozinha e o que pede código está no guia `docs/guides/observabilidade-de-recurso-novo.md` (entra na `main` com o pacote das issues #224 e #225), e o desenho de cada parte tem a seção "Observabilidade", com o que cada fatia entrega e o critério de aceite.
 3. **Semântica**: comportamento novo vale para as versões publicadas depois, pelo atributo `semantics` da versão ([ADR 0043](../../docs/adr/0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)); as já publicadas continuam como estão.
-4. **Prova**: cada requisito de execução ganha um caso na suíte de conformidade ([#153](https://github.com/mateusmacedo/process-platform/issues/153)), e a linha dele na lista da parte passa a "atendido", com a citação do código.
+4. **Prova**: cada requisito de execução ganha um caso na suíte de conformidade ([#153](https://github.com/mateusmacedo/process-platform/issues/153)), e a linha dele na lista da parte passa a "atendido", com a citação do código. A observabilidade da fatia é provada por teste do log e da métrica de cada caminho novo e, no fechamento, na pilha local de observabilidade ([guia](../../docs/guides/observabilidade-local.md)), com um processo por elemento.
 5. **Entrada na `main`**: checagens locais da rule `local-ci-first`, PR em rascunho, esteira verde, Sonar em A e merge por rebase. A conferência pela tela no Floci roda no fim da parte, com um processo por elemento.
 
 ## Decisões pendentes do mantenedor
@@ -106,23 +106,58 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 - [x] 13.9 Levantamento: mapa da plataforma, requisitos da especificação e matriz, com as citações conferidas por script (24/12/2026).
 - [x] 13.10 Registro no GitHub: milestone 23 reaberta, issue da entrega #151 e sub-issues #152 a #175, pelo `issue-create.mjs`.
 - [x] 13.11 Registro no repositório (#152): este plano, `13-requisitos/`, relatório de decisões, índice do programa e ADR 0016.
-- [ ] 13.12 Suíte de conformidade (#153): estrutura, relatório de cobertura e os casos do que a plataforma já atende.
+- [x] 13.12 Suíte de conformidade (#153): estrutura, relatório de cobertura e os casos do que a plataforma já atende.
 - [x] 13.13 Trava contra escopo não confirmado e milestone duplicada (#154).
-- [ ] 13.14 Achados do Escoteiro da primeira passagem (#155).
-- [ ] 13.15 Parte 1 (#156): mensagens, sinais, erros e escalações, em nove fatias (128 pontos), uma por vez:
-  - [ ] F1 ([#179](https://github.com/mateusmacedo/process-platform/issues/179), 21 pontos): erros: definição, lançamento, captura e falha de atividade.
-  - [ ] F2 ([#180](https://github.com/mateusmacedo/process-platform/issues/180), 8 pontos): escalações e propagação entre escopos.
-  - [ ] F3 ([#181](https://github.com/mateusmacedo/process-platform/issues/181), 13 pontos): sinais: difusão entre instâncias e entrada externa.
+- [x] 13.14 Achados do Escoteiro da primeira passagem (#155).
+- [ ] 13.15 Parte 1 (#156): mensagens, sinais, erros e escalações, em nove fatias (128 pontos), em três pacotes de PR (F1 a F3, feito em 24/12/2026; F4 a F6; e F7 a F9); o desenho é [13-partes/01-mensagens-sinais-erros.md](./13-partes/01-mensagens-sinais-erros.md):
+  - [x] F1 ([#179](https://github.com/mateusmacedo/process-platform/issues/179), 21 pontos): erros: definição, lançamento, captura e falha de atividade.
+  - [x] F2 ([#180](https://github.com/mateusmacedo/process-platform/issues/180), 8 pontos): escalações e propagação entre escopos.
+  - [x] F3 ([#181](https://github.com/mateusmacedo/process-platform/issues/181), 13 pontos): sinais: difusão entre instâncias e entrada externa.
   - [ ] F4 ([#182](https://github.com/mateusmacedo/process-platform/issues/182), 21 pontos): mensagens: definição, envio, recebimento e dados.
   - [ ] F5 ([#183](https://github.com/mateusmacedo/process-platform/issues/183), 21 pontos): correlação por chave.
   - [ ] F6 ([#184](https://github.com/mateusmacedo/process-platform/issues/184), 13 pontos): correlação por contexto e por predicado.
   - [ ] F7 ([#185](https://github.com/mateusmacedo/process-platform/issues/185), 13 pontos): Interface e Operation.
   - [ ] F8 ([#186](https://github.com/mateusmacedo/process-platform/issues/186), 13 pontos): WSDL e EndPoint.
   - [ ] F9 ([#187](https://github.com/mateusmacedo/process-platform/issues/187), 5 pontos): colaboração definicional: chaves e mensagens nos fluxos de mensagem.
-- [ ] 13.16 Parte 2 (#157): eventos de borda.
-- [ ] 13.17 Parte 3 (#158): eventos de início e instanciação.
-- [ ] 13.18 Parte 4 (#159): eventos intermediários.
-- [ ] 13.19 Parte 5 (#160): eventos de fim.
+- [ ] 13.16 Parte 2 (#157): eventos de borda, em nove fatias (84 pontos); o desenho é [13-partes/02-eventos-de-borda.md](./13-partes/02-eventos-de-borda.md):
+  - [ ] B1 ([#189](https://github.com/mateusmacedo/process-platform/issues/189), 13 pontos): Evento de borda em qualquer atividade, na borda inteira, com as regras de cancelActivity.
+  - [ ] B2 ([#190](https://github.com/mateusmacedo/process-platform/issues/190), 13 pontos): Timer de borda por data e por duração, interrompendo ou não.
+  - [ ] B3 ([#191](https://github.com/mateusmacedo/process-platform/issues/191), 13 pontos): Timer de borda cíclico e histórico longo do workflow.
+  - [ ] B4 ([#192](https://github.com/mateusmacedo/process-platform/issues/192), 8 pontos): Erro e escalação na borda: correspondência por código e dados capturados.
+  - [ ] B5 ([#193](https://github.com/mateusmacedo/process-platform/issues/193), 8 pontos): Mensagem e sinal na borda, interrompendo ou não.
+  - [ ] B6 ([#194](https://github.com/mateusmacedo/process-platform/issues/194), 13 pontos): Evento de borda condicional.
+  - [ ] B7 ([#195](https://github.com/mateusmacedo/process-platform/issues/195), 8 pontos): Multiple e Parallel Multiple na borda.
+  - [ ] B8 ([#196](https://github.com/mateusmacedo/process-platform/issues/196), 5 pontos): Fecho com o subprocesso de evento: Completing, Failing, Terminating e término aninhado.
+  - [ ] B9 ([#197](https://github.com/mateusmacedo/process-platform/issues/197), 3 pontos): Fecho com compensação e cancelamento na borda.
+- [ ] 13.17 Parte 3 (#158): eventos de início e instanciação, em dez fatias (136 pontos); o desenho é [13-partes/03-inicio-por-evento.md](./13-partes/03-inicio-por-evento.md):
+  - [ ] F1 ([#198](https://github.com/mateusmacedo/process-platform/issues/198), 13 pontos): Vários Inícios, Início implícito e escolha do Início.
+  - [ ] F2 ([#199](https://github.com/mateusmacedo/process-platform/issues/199), 21 pontos): Ativação por vínculo de evento e Início por tempo.
+  - [ ] F3 ([#200](https://github.com/mateusmacedo/process-platform/issues/200), 8 pontos): Início por sinal.
+  - [ ] F4 ([#201](https://github.com/mateusmacedo/process-platform/issues/201), 21 pontos): Início por mensagem e Conversation.
+  - [ ] F5 ([#202](https://github.com/mateusmacedo/process-platform/issues/202), 5 pontos): Receive Task instanciadora.
+  - [ ] F6 ([#203](https://github.com/mateusmacedo/process-platform/issues/203), 21 pontos): Início condicional e variáveis de ambiente.
+  - [ ] F7 ([#204](https://github.com/mateusmacedo/process-platform/issues/204), 13 pontos): Multiple e Parallel Multiple Start.
+  - [ ] F8 ([#205](https://github.com/mateusmacedo/process-platform/issues/205), 13 pontos): Event-Based Gateway instanciador exclusivo.
+  - [ ] F9 ([#206](https://github.com/mateusmacedo/process-platform/issues/206), 8 pontos): Event-Based Gateway instanciador paralelo.
+  - [ ] F10 ([#207](https://github.com/mateusmacedo/process-platform/issues/207), 13 pontos): Início do Event Sub-Process.
+- [ ] 13.18 Parte 4 (#159): eventos intermediários, em oito fatias (50 pontos); o desenho é [13-partes/04-eventos-intermediarios.md](./13-partes/04-eventos-intermediarios.md):
+  - [ ] I1 ([#208](https://github.com/mateusmacedo/process-platform/issues/208), 5 pontos): Lançamento intermediário: nenhum (marco) e escalação.
+  - [ ] I2 ([#209](https://github.com/mateusmacedo/process-platform/issues/209), 5 pontos): Mensagens no fluxo normal: captura e lançamento.
+  - [ ] I3 ([#210](https://github.com/mateusmacedo/process-platform/issues/210), 3 pontos): Sinais no fluxo normal: captura e lançamento.
+  - [ ] I4 ([#211](https://github.com/mateusmacedo/process-platform/issues/211), 8 pontos): Timer intermediário com TimerEventDefinition: data, duração e ciclo.
+  - [ ] I5 ([#212](https://github.com/mateusmacedo/process-platform/issues/212), 5 pontos): Captura condicional no fluxo normal.
+  - [ ] I6 ([#213](https://github.com/mateusmacedo/process-platform/issues/213), 13 pontos): Link: lançamento, captura, par pelo nome e salto.
+  - [ ] I7 ([#214](https://github.com/mateusmacedo/process-platform/issues/214), 8 pontos): Multiple e Parallel Multiple no fluxo normal.
+  - [ ] I8 ([#215](https://github.com/mateusmacedo/process-platform/issues/215), 3 pontos): Fechamento do evento intermediário e dos requisitos gerais.
+- [ ] 13.19 Parte 5 (#160): eventos de fim, em oito fatias (43 pontos); o desenho é [13-partes/05-eventos-de-fim.md](./13-partes/05-eventos-de-fim.md):
+  - [ ] T1 ([#216](https://github.com/mateusmacedo/process-platform/issues/216), 13 pontos): Terminate End Event.
+  - [ ] T2 ([#217](https://github.com/mateusmacedo/process-platform/issues/217), 8 pontos): Message End Event, com dados.
+  - [ ] T3 ([#218](https://github.com/mateusmacedo/process-platform/issues/218), 5 pontos): Fim de erro, de escalação e de sinal.
+  - [ ] T4 ([#219](https://github.com/mateusmacedo/process-platform/issues/219), 5 pontos): Multiple End Event e fluxos de mensagem.
+  - [ ] T5 ([#220](https://github.com/mateusmacedo/process-platform/issues/220), 5 pontos): Fim sem resultado e fim implícito.
+  - [ ] T6 ([#221](https://github.com/mateusmacedo/process-platform/issues/221), 3 pontos): Conclusão da instância por nível.
+  - [ ] T7 ([#222](https://github.com/mateusmacedo/process-platform/issues/222), 3 pontos): Os nove tipos: Cancel, compensação e Transaction.
+  - [ ] T8 ([#223](https://github.com/mateusmacedo/process-platform/issues/223), 1 pontos): Fim de Choreography.
 - [ ] 13.20 Parte 6 (#161): fluxos de sequência, em dez fatias (69 pontos). Desenho: [13-partes/06-fluxos-de-sequencia.md](./13-partes/06-fluxos-de-sequencia.md). A dependência medida no desenho: a parte 1, da fatia 6.3 em diante (a 6.1 e a 6.2 começam sem outra parte); o fecho dos 156 requisitos pede também as partes 7, 11, 13, 14, 15, 16, 18, 19 e 20 (fatia 6.10).
   - [x] 6.1 ([#231](https://github.com/mateusmacedo/process-platform/issues/231), 3 pontos): nome da ligação que não se perde e barra do caminho padrão nos desvios.
 - [ ] 13.21 Parte 7 (#162): gateways.
@@ -144,6 +179,7 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
   - [x] 19.2 ([#232](https://github.com/mateusmacedo/process-platform/issues/232), 8 pontos): impressão do diagrama em páginas, com Off-Page Connector.
 - [ ] 13.34 Parte 20 (#175): conformidade e intercâmbio.
 - [ ] 13.35 Fechamento: conferência no Floci com um processo por elemento, status update no Project e milestone fechada.
+- [x] 13.36 Continuidade entre sessões na troca de conta ([#226](https://github.com/mateusmacedo/process-platform/issues/226), trabalho transversal de 24/12/2026): nota comum com um bloco por sessão (`tools/ai/session-note.mjs`) e a rule `session-continuity`; entrou com o primeiro pacote da parte 1.
 
 ## Riscos
 
@@ -151,7 +187,7 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 - **Versões publicadas**: todo comportamento novo entra por número de semântica novo, para as versões já publicadas não mudarem.
 - **Determinismo do workflow**: o interpretador não lê relógio, aleatório nem faz I/O ([ADR 0039](../../docs/adr/0039-modelagem-simulacao-e-publicacao-de-processos.md)); cada mudança no workflow do Temporal precisa de marcador de versão.
 - **Especificação**: a base é a 2.0, e o texto tem contradições (P13-04) e lacunas (P13-05).
-- **Material do levantamento**: os arquivos com todas as citações (mapa, requisitos e matriz em JSON) ficam fora do git, na pasta `tmp/bpmn-13/` do checkout principal. As listas de `13-requisitos/` guardam o requisito, a seção e a linha do texto, o estado e o que falta.
+- **Material do levantamento**: os arquivos com todas as citações (mapa, requisitos e matriz) estão em [13-levantamento/](./13-levantamento/README.md). O texto extraído da especificação não está no repositório, porque a licença de redistribuição não foi conferida; o guia da pasta diz de onde ele veio.
 
 ## Validação
 
@@ -171,6 +207,7 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 - 24/12/2026: a entrega foi reaberta pelo mantenedor: a primeira passagem ficou só na notação visual. Levantamento refeito do zero, com tudo conferido por script: mapa da plataforma (354 combinações), requisitos da especificação BPMN 2.0 (3.055) e matriz (368 atendidos, 778 parciais e 1.909 ausentes). Milestone 23 reaberta, com prazo planejado em 15/01/2027; issue da entrega #151 e sub-issues #152 a #175. Decisões no [relatório](./13-relatorio-de-decisoes.md), seção "Retomada de 24/12/2026".
 - 24/12/2026: 13.11 concluído: PR #176 na `main` (`ffd4cef94`), com 12 checks verdes e o Sonar em A; issue #152 fechada. Abertas três frentes com arquivos exclusivos: a trava (#154, branch `chore/GH-154-scope-and-milestone-guard`), a suíte de conformidade (#153, branch `test/GH-153-bpmn-conformance-suite`) e o primeiro passo da parte 1 (#156).
 - 24/12/2026: 13.13 concluído: PR #177 na `main` (`5ef9ec906`), issue #154 fechada; a rule `scope-confirmation` e as duas recusas do `issue-create.mjs` valem a partir daqui. Suíte de conformidade no PR #178 (64 casos, compilada; os casos rodam na esteira). Primeiro passo da parte 1 feito: 199 requisitos conferidos de novo, nove fatias (#179 a #187) que somam 128 pontos, contra os 34 estimados; a estimativa das outras partes fica a rever no primeiro passo de cada uma. Achados do Escoteiro (#155) prontos para o PR.
+- 24/12/2026: 13.12 e 13.14 concluídos: PR #178 (`8adf06af9`) e PR #188 (`c3a232c41`) na `main`; issues #153 e #155 fechadas. O mantenedor definiu às 13:58 que os PRs saem em pacotes de issues, e não um por issue. Primeiro passo das partes 2 a 5 feito, com as fatias registradas: parte 2 em #189 a #197 (84 pontos), parte 3 em #198 a #207 (136), parte 4 em #208 a #215 (50) e parte 5 em #216 a #223 (43). Núcleo da fatia F1 (#179) escrito e compilando; execução e painel em andamento na branch `feat/GH-179-bpmn-errors`, que recebe também as fatias F2 e F3 antes do PR.
 
 ## Primeira passagem: notação visual (#147 e #149, 24/12/2026)
 

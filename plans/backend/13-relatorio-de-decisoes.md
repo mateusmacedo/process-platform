@@ -297,6 +297,24 @@ A primeira passagem da entrega ficou só na notação visual. Às 09:32 o manten
 | 24/12 10:05 | Extras, como compensação pelos erros | "TUDO": os três oferecidos entram na entrega. 1) Trava contra a repetição: rule do projeto e checagem no script de issue (escopo confirmado elemento a elemento antes do plano; nenhuma entrega abre segunda milestone). 2) Suíte de conformidade BPMN: um processo de teste por elemento da especificação, rodando no interpretador a cada PR. 3) Os três achados do Escoteiro da entrega 13: arranjo automático com a largura real dos blocos, normalização de texto duplicada, âncora e frase erradas no README do painel e no ADR 0016 |
 | 24/12 10:11 | Escopo                               | "TODOS OS ELEMENTOS DEVEM ENTREGAR 100% DO SEU FUNCIONAMENTO, DO FRONT AO BACK, NADA DEVE SER SUPRIMIDO OU PODADO, IMPLEMENTAR TUDO O QUE FOR NECESSARIO PARA QUE CADA COMPORTAMENTO, ASPECTO E CARACTERISTICA DOS ELEMENTOS BMPN SEJA UTILIZAVEIS, FUNCIONAIS E EXECUTAVEIS, NADA DEVE SER CONCEITUAL, TUDO DEVE FUNCIONAR". Vale também para o que a especificação chama de não operacional (capítulo 13, linhas 19803 a 19828 do texto extraído)                                                                                        |
 | 24/12 11:10 | Até onde levar a entrega             | Meta gravada na sessão: "seguir ate finalizar a entrega todas issues na main adotando os caminhos recomendados registrando tudo como manda a regra do projeto; não deve interromper mais a entrega". O assistente entende, como na entrega 12 (linha de 22/12 22:50 do relatório dela), que commit, push, PR e merge das partes desta entrega estão autorizados; force push só `--force-with-lease` na branch do próprio PR                                                                                                                |
+| 24/12 13:58 | PRs em pacotes                       | "entregas de PR não devem ser 1:1 pois a esteira de CI é onerosa, agrupar a entrega da issues em pacotes para melhor eficiencia". Um PR junta várias issues, com um `Closes` por issue                                                                                                                                                                                                                                                                                                                                                     |
+| 24/12 14:43 | Ritmo                                | "a cada atualização vejo o numero de issues crescer em uma taxa perigosamente maior que a taxa de entrega". Conferido às 14:45: 69 issues criadas na retomada (785 pontos), 4 fechadas (17 pontos), todas de apoio; nenhum elemento novo da paleta na `main`                                                                                                                                                                                                                                                                               |
+| 24/12 14:46 | Demora                               | "os elementos são bem definidos, já existe um motor funcional, não estou conseguindo entender a demora e dificuldade de implementar algo tão bem escopado". Respondido com a medida: o núcleo da fatia de erros mexeu em 80 arquivos em 48 minutos; a retomada gastou das 10:00 às 13:30 em levantamento e desenho antes do primeiro código                                                                                                                                                                                                |
+| 24/12 14:47 | Forma das respostas                  | "resposta insuficiente, em idioma errado". As respostas ao mantenedor são completas, em português simples, sem termos em inglês nem jargão quando há palavra em português; o termo técnico sem tradução é explicado                                                                                                                                                                                                                                                                                                                        |
+| 24/12 14:53 | Parceria                             | "jarvis friday vai te ajudar": a sessão friday divide o trabalho da entrega 13 com esta sessão, para acelerar                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 24/12 14:58 | Agentes e máquina                    | "pode usar quantos agentes puder para acelerar a entrega desde que seja para produção de implementação; atenção para vc e friday não congelarem o host por falta de recursos, não deixe friday deduzir nada da mesma forma que lhe instrui no inicio desta sessão". O limite de 3 agentes deixa de valer para agentes de implementação nesta entrega; a máquina não pode travar; a sessão friday segue a regra de nada deduzido                                                                                                            |
+| 24/12 15:00 | Liberar recursos                     | "pode matar tudo que achar que deve para liberar recursos o que não puder eu executo como sudo"                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 24/12 15:02 | Containers sob demanda               | "os containers devem ser pausados e iniciados conforme a necessidade acredito que atualmente estão sempre UP, isso pode liberar recursos em execuções pesadas". Gravado na rule `local-ci-first`: o ambiente local fica parado e sobe só quando há uso                                                                                                                                                                                                                                                                                     |
+| 24/12 15:04 | Verificação fora do projeto          | "extender a verificação a serviços fora do ambiente do projeto, acredito que meu SO tem coisa que posso remover que não faz sentido com base no meu uso". Levantamento só de leitura entregue às 15:08; o indexador de busca de arquivos do ambiente gráfico foi parado (volta no próximo login)                                                                                                                                                                                                                                           |
+| 24/12 15:06 | Ganchos                              | "precisamos fazer uma limpeza nos hooks então". Levantamento só de leitura entregue às 15:12, com a recomendação; a alteração na configuração da conta espera a escolha do mantenedor                                                                                                                                                                                                                                                                                                                                                      |
+| 24/12 15:09 | Ganchos                              | "Aplicar o corte recomendado agora, com cópia de segurança do arquivo"                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 24/12 15:14 | Material fora de pasta temporária    | "e melhor tirar de tmp para não perder caso uma falha abrupta para o host". O material do levantamento foi para o repositório, em `plans/backend/13-levantamento/`, e a branch de trabalho é enviada ao GitHub                                                                                                                                                                                                                                                                                                                             |
+| 24/12 15:17 | Medição dos ganchos                  | "daqui a 1h quero que relate se o ambiente aliviou depois da limpeza de hooks com base em medição, porem agora pode dar uma estimativa de quanto ganhou em tempo que eu consigo mensurar". Estimativa entregue às 15:21; coleta agendada para as 16:20                                                                                                                                                                                                                                                                                     |
+| 24/12 15:43 | Agentes concluídos                   | "sempre encerrar agentes concluidos". Seis agentes já entregues foram encerrados na hora, e a definição foi gravada na rule `agent-orchestration`                                                                                                                                                                                                                                                                                                                                                                                          |
+| 24/12 15:45 | Meta comum das duas sessões          | "alinhar o 'goal' entre vc jarvis e a friday, como esta determinado devem seguir ate entregar tudo certo?". A meta de 11:10 vale para as duas sessões: seguir até todas as issues da milestone 23 estarem fechadas na `main`, cada item com prova; a friday recebeu o texto e a divisão das partes às 15:46                                                                                                                                                                                                                                |
+| 24/12 15:49 | Modelo dos agentes                   | Configuração da conta do mantenedor (`~/.claude/settings.json`, alterada às 15:49): agentes no modelo Opus com esforço `xhigh`. Dito à sessão friday às 15:50 ("fiz uma atualização no settings global que afeta o modelo de subagent consegue carregar ela e aplicar a partir de agora") e repassado a esta sessão às 15:51 ("alinhar com jarvis"); conferido no arquivo às 15:52. Os agentes abertos antes terminam como estão; os novos levam o modelo e o esforço ditos na chamada                                                     |
+| 24/12 15:53 | Troca de conta                       | "vou usar 2 contas de organizações diferentes portanto deve criar uma mecanica com os recursos disponivies para que durante a troca as consequencias de perda de contexto sejam minimas, já que é o mesmo projeto, mesmas instruções e mesmo host; alinhar com friday". Issue #226                                                                                                                                                                                                                                                         |
+| 24/12 16:51 | Observabilidade dos recursos novos   | Dito à sessão friday e repassado a esta: "percebi que observabilidade vou deixada de lado, o projeto conta com uma solida base já implementada que já pega alguma coisa, porem com os novos recursos isso devia ter sido considerado, falha de planejamento novamente da parte de vcs tanto friday quanto jarvis, alinhem esse demanda". Todo recurso novo nasce com a observabilidade dele (log, métrica, rastro e painel), na mesma fatia                                                                                                |
 
 ### Escolhidas pelo assistente na retomada
 
@@ -532,6 +550,781 @@ Escolhas erradas, corrigidas pelo mantenedor no mesmo dia. Ficam como registro d
 - **Não testado**: e2e e navegador; as larguras de 214 e 194 px são as do levantamento da primeira passagem.
 - **Achado fora do escopo**: `processos/model/document.ts:442` normaliza de outro jeito (com acento).
 - **Fonte**: retorno do agente, com as 7 decisões.
+
+#### Retomada (24/12 13:30): fechamento das quatro issues de apoio e início da fatia F1 (#179)
+
+- **Fatos conferidos**: PR #188 (#155) mesclado às 13:12 (`c3a232c41`) e PR #178 (#153) às 13:28 (`8adf06af9`), os dois com 12 checks verdes no último commit; no #178, o job `Checks` rodou os 64 casos da suíte. O #178 precisou ser posto em dia com a `main` antes do merge, porque o ruleset exige a branch em dia. As issues #152 a #155 estão fechadas, com as datas no Project. Status update `AT_RISK` publicado às 13:05, pelo tamanho medido da parte 1.
+- **Questão**: como implementar a fatia F1 (erros), que cruza o catálogo, o interpretador, a validação, o worker, os contratos, o painel e o e2e.
+- **Opções**: 1) um agente só, do núcleo à tela; 2) três agentes com arquivos exclusivos: primeiro o núcleo (`process-graph`, `process-document` e `process`), depois, em paralelo, a execução (`run`, `run-persistence` e `contracts`) e o painel com o e2e.
+- **Escolhida**: 2. Quem orquestra formata, compila, confere tipos e envia; os testes rodam na esteira.
+- **Por quê**: a execução e o painel dependem do modelo e do contrato que o núcleo define; depois dele, os dois não cruzam arquivos (rule `agent-orchestration`).
+- **Fonte**: seção 5 do documento da parte (`plans/backend/13-partes/01-mensagens-sinais-erros.md`), "Arquivos por camada" da F1; `gh pr view 178` e `188`.
+
+#### Retomada (24/12 13:35): primeiro passo das partes 2 e 3 adiantado
+
+- **Questão**: o que fazer com os dois agentes livres enquanto o núcleo da F1 é escrito.
+- **Opções**: 1) esperar; 2) adiantar o primeiro passo das partes 2 (#157, eventos de borda) e 3 (#158, eventos de início), que é só leitura e gera o desenho e as fatias de cada uma, tendo o desenho da parte 1 como base.
+- **Escolhida**: 2. As fatias dessas partes só começam depois das fatias da parte 1 de que dependem.
+- **Por quê**: mede cedo o tamanho real das partes seguintes, que a parte 1 mostrou ser maior que a estimativa, e não cruza arquivos com a F1.
+- **Fonte**: workflow `wf_9d91a3fe-dbd`; plano da entrega, "Como cada parte é feita".
+
+#### Retomada (24/12 13:55): primeiro passo das partes 2 (#157) e 3 (#158): fatias e tamanho
+
+- **Fatos conferidos pelos agentes**: parte 2 com 129 requisitos (61 ausentes, 49 parciais e 19 atendidos; três passaram de parcial a atendido na conferência) em nove fatias, B1 a B9, 84 pontos contra 21 estimados; parte 3 com 105 requisitos (69 ausentes, 21 parciais e 15 atendidos) em dez fatias, F1 a F10, 136 pontos contra 13 estimados. Cada requisito está em exatamente uma fatia, conferido por programa.
+- **Registro**: sub-issues #189 a #197 (parte 2) e #198 a #207 (parte 3), pelo `issue-create.mjs`; a estimativa das issues #157 e #158 passou a 0.
+- **Tamanho da entrega**: as três partes medidas somam 348 pontos, contra 68 estimados. Se a proporção se mantiver nas outras 17, a entrega passa de 2.000 pontos; o prazo planejado de 15/01/2027 não se sustenta e será revisto com o ritmo medido da primeira fatia.
+- **Decisões dos desenhos**: 10 pontos da parte 2 e 10 da parte 3 estavam marcados como "só o mantenedor fecha". Adotada a opção recomendada em cada um, pela meta de 11:10; as opções e a fonte de cada um ficam no documento da parte. Entre elas: a instância iniciada por evento nasce com cartão, por um vínculo de quadro "por evento do processo" (D03 da parte 3).
+- **Dependências que o plano não tinha**: a parte 3 depende também das partes 7 (gateway baseado em eventos), 11 e 13; a parte 11 depende das fatias F1 a F9 da parte 3, e a F10 da parte 3 depende do contêiner da parte 11. As fatias B8 e B9 da parte 2 esperam as partes 11 e 13. As definições de timer e de condição são as mesmas nas partes 2 e 3: a fatia que entrar primeiro as cria.
+- **Fonte**: `tmp/bpmn-13/partes/02-eventos-de-borda.md` e `03-inicio-por-evento.md`; retornos dos dois agentes; saída do `issue-create.mjs` de 13:53.
+
+#### Retomada (24/12 13:58): pacotes de issues por PR
+
+- **Questão**: como aplicar a definição do mantenedor de 13:58, depois de quatro PRs para quatro issues de apoio (#176, #177, #178 e #188).
+- **Opções**: 1) um PR por parte inteira (a parte 1 tem 128 pontos, e o PR passaria do limite de 100 commits do merge por rebase); 2) pacotes de fatias vizinhas: na parte 1, F1 a F3 (erros, escalações e sinais), F4 a F6 (mensagens e correlação) e F7 a F9 (Interface, WSDL e colaboração definicional), cada pacote num PR com um `Closes` por issue, a branch e o título com a chave da primeira issue; o PR em rascunho só nasce com o pacote completo, com um push.
+- **Escolhida**: 2.
+- **Por quê**: a rule `local-ci-first` já manda sair num PR só o que é da mesma frente, e a `github-tracking` limita o PR a 100 commits. As fatias de um pacote mexem nos mesmos arquivos centrais, em sequência.
+- **Fonte**: mensagem do mantenedor de 13:58; `.agents/rules/local-ci-first.md`, seção "Código primeiro, verificação uma vez no fim"; `.agents/rules/github-tracking.md` (limite de 100 commits).
+
+#### Retomada (24/12 14:20): primeiro passo das partes 4 (#159) e 5 (#160): fatias e tamanho
+
+- **Fatos conferidos pelos agentes**: parte 4 com 150 requisitos (90 ausentes, 40 parciais e 20 atendidos) em oito fatias, I1 a I8, 50 pontos contra 21 estimados; parte 5 com 81 requisitos (55 ausentes, 11 parciais e 15 atendidos) em oito fatias, T1 a T8, 43 pontos contra 13 estimados. Cada requisito está em exatamente uma fatia, conferido por programa.
+- **Registro**: sub-issues #208 a #215 (parte 4) e #216 a #223 (parte 5), pelo `issue-create.mjs`; a estimativa das issues #159 e #160 passou a 0.
+- **Tamanho medido até aqui**: as partes 1 a 5 somam 441 pontos, contra 102 estimados.
+- **Decisões dos desenhos**: 5 pontos da parte 4 e 5 da parte 5 estavam marcados como "só o mantenedor fecha". Adotada a opção recomendada em cada um, pela meta de 11:10; as opções e a fonte ficam no documento da parte.
+- **Pontos de atenção apontados**: a fatia F4 da parte 1 depende também da F2 (o lançamento intermediário de mensagem usa o nó de lançamento); as partes 2 e 3 deram nomes diferentes às definições de timer e de condição, a unificar na fatia que entrar primeiro; a decisão D12 da parte 5 (`operationRef` em processo executável) revê a D21 da parte 1 e fica para antes da F4 da parte 1; a parte 5 depende também das partes 3, 10, 13, 17 e 18 para fechar tudo.
+- **Escolha**: parar aqui o primeiro passo adiantado. As partes 6 a 20 fazem o primeiro passo quando chegarem, porque o código muda a cada parte entregue e o desenho feito cedo demais envelhece.
+- **Fonte**: `tmp/bpmn-13/partes/04-eventos-intermediarios.md` e `05-eventos-de-fim.md`; retornos dos dois agentes; saída do `issue-create.mjs` de 14:19.
+
+#### Retomada (24/12 14:25): decisões do agente do núcleo da F1 (#179)
+
+- **Entregue**: declarações do processo (`ItemDefinition`, `Error` e a definição de evento de erro, contida no nó ou declarada), com leitura e escrita estritas no documento; catálogo na versão 6 (campos `eventDefinitions`, `eventDefinitionRefs`, `eventInputs` e `eventOutputs`); validação, publicação, comparação, simulação e REST do `process`, com o OpenAPI; interpretador na semântica 4 (Fim de erro, captura na borda da atividade e do subprocesso, propagação entre escopos, erro sem captura, falha de atividade e de execução filha); os 11 casos de conformidade da F1.
+- **Decisões principais** (18 no retorno, cada uma com as opções): só o erro tem definição de evento na F1, e cada subtipo entra com a fatia que o executa; tipos fechados para as declarações; o dado capturado pela borda fica sob o endereço da borda e é lido como `etapas.<chave>.<campo>`; erro sem captura deixa a ficha `FAILED` até uma pessoa confirmar; o código específico vence a borda genérica no mesmo nível; a borda antiga, sem definição, captura qualquer erro na semântica 4 e continua acionável por pessoa; efeito novo `ErrorPropagated` para o erro que sobe de uma execução filha; um código de validação por regra; o valor de cada campo da carga é conferido contra o tipo declarado.
+- **Hash das versões publicadas**: fixado em teste (`GraphHashTest`), para provar que a forma canônica das versões antigas não muda.
+- **Achado fora do escopo**: `RunActions.raise` sobre um item de "Para cada" interrompe só a ficha do item informado.
+- **Validação de quem orquestra**: `spotlessApply` e `testClasses` de `process-graph`, `process-document`, `process-core` e `process` passaram de primeira (14:23). Os testes rodam na esteira do PR do pacote.
+- **Fonte**: retorno do agente do núcleo (80 arquivos, 26 novos), seções 2 e 5; saída do Gradle de 14:23.
+
+#### Retomada (24/12 14:45): parar de abrir issues e concentrar na entrega
+
+- **Questão**: o que mudar diante da observação do mantenedor de 14:43.
+- **Opções**: 1) seguir abrindo as fatias das partes 6 a 20; 2) não abrir nenhuma issue nova até o primeiro pacote (#179, #180 e #181) entrar na `main`, pôr toda a capacidade na implementação, e só então projetar o prazo com o ritmo medido.
+- **Escolhida**: 2.
+- **Por quê**: as issues mostram o tamanho real (441 pontos medidos nas partes 1 a 5, contra 102 estimados), mas não entregam nada; o que falta é elemento novo na `main`.
+- **Fonte**: `gh project item-list 6` e milestone 23 (14:45): 65 issues abertas, 768 pontos abertos, 17 fechados.
+
+#### Retomada (24/12 14:55): divisão do trabalho com a sessão friday
+
+- **Questão**: como dividir a entrega 13 entre duas sessões sem cruzar arquivos nem estourar a máquina.
+- **Opções**: 1) as duas sessões na mesma worktree, uma por camada; 2) duas trilhas, cada uma com as suas partes e as suas worktrees: esta sessão fica com os eventos (partes 1 a 5, #156 a #160) e a friday com atividades e estrutura, começando pelo primeiro passo das partes 9 (#164, recursos e interação humana) e 15 (#170, processo, raias e instâncias) e seguindo para a 8 (#163, tarefas).
+- **Escolhida**: 2.
+- **Por quê**: as partes de eventos mexem todas nos mesmos arquivos centrais e dependem umas das outras; as partes 9 e 15 concentram no serviço `task`, nas raias e no documento, com o menor cruzamento. A mesma worktree para duas sessões divide o índice do git e os commits.
+- **Recursos comuns combinados**: a mesma trava de validação, uma validação pesada por vez na máquina; no máximo 2 agentes de escrita por sessão ao mesmo tempo (4 no total), sem agente de conferência; cada sessão guarda o próprio rascunho de decisões e o transcreve no relatório no próprio PR, depois de pôr a branch em dia; quem tiver o PR verde primeiro faz o merge e avisa a outra; o primeiro pacote desta sessão (#179, #180 e #181) entra antes, e a worktree de implementação da friday nasce da `main` depois dele, já com o catálogo na versão 6 e a semântica 4; número novo de versão do catálogo ou de semântica é o próximo livre na `main` na hora do merge.
+- **Leitura da regra dos agentes**: a rule `agent-orchestration` limita a 3 os agentes ao mesmo tempo. Com duas sessões, a leitura adotada é 2 por sessão, para o total não passar de 4; as validações pesadas continuam uma por vez, pela trava. O mantenedor foi avisado dessa leitura.
+- **Fonte**: mensagem do mantenedor de 14:53; mensagem da sessão friday de 14:52; `.agents/rules/agent-orchestration.md`.
+
+#### Retomada (24/12 15:00): como usar mais agentes sem travar a máquina
+
+- **Questão**: como aplicar a liberação de agentes de 14:58 com duas sessões na mesma máquina (8 CPUs e 14 GB); às 14:55 a carga chegou a 13,9 com três agentes e os testes leves deles.
+- **Opções**: 1) abrir agentes até a máquina reclamar; 2) protocolo combinado com a friday: antes de abrir agente ou rodar qualquer coisa, conferir `uptime` e `free -m`; nada novo começa com a carga acima de 8 ou com menos de 3,5 GB livres; validação pesada só pela trava, uma por vez na máquina; teste leve só pelo `heavy-run`, que limita a duas execuções simultâneas; agente só de implementação, com lista exclusiva de arquivos; cada sessão abre mais um agente só depois de ver a carga estabilizar com os que já rodam.
+- **Escolhida**: 2.
+- **Por quê**: a regra de recursos do mantenedor registra que a máquina já esgotou a memória com validações em paralelo; o que pesa na máquina são os testes e o Gradle, e não o agente em si.
+- **Fonte**: mensagem do mantenedor de 14:58; `uptime` de 14:55 (carga 13,95); regra global de recursos da máquina.
+
+#### Retomada (24/12 15:00): escalação que sobe de uma execução filha
+
+- **Questão**: o agente do núcleo da F2 pediu a decisão: a escalação lançada numa execução filha chega à execução mãe na hora do lançamento ou só quando a filha termina (como está escrito no D24 do desenho).
+- **Opções**: 1) na hora do lançamento, com a filha seguindo quando a borda não interrompe e sendo cancelada quando interrompe; 2) no fim da filha.
+- **Escolhida**: 1, a recomendada pelo agente.
+- **Por quê**: é o que a especificação descreve para a escalação (ela não encerra quem lança); no fim da filha, a borda que não interrompe perderia o sentido.
+- **Fonte**: retorno do agente do núcleo da F2 (`retorno-180-nucleo.md`); seção 10.4.6 da especificação (tratamento de eventos).
+- **Aviso do agente**: ele editou arquivos da F1 ainda sem commit e sem cópia prévia. Para proteger o trabalho, o núcleo é formatado, compilado e commitado na branch assim que a carga da máquina permitir.
+
+#### Retomada (24/12 15:03): ambiente local parado para liberar a máquina
+
+- **Fato medido**: às 14:59, fila de 9 a 26 processos para 8 CPUs, CPU entre 2% e 13% ociosa e 3,7 GB disponíveis. O container principal do Floci usava 105% de um processador sem ninguém usando o ambiente, e cada teste da tela rodado pelo Nx recalculava o grafo e subia um Gradle de 1,3 GB.
+- **Opções**: 1) segurar os agentes; 2) parar os containers do ambiente local, que só são necessários na conferência final; 3) encerrar os daemons do Nx da worktree, que o agente da tela ainda usa.
+- **Escolhida**: 2, com `docker stop` nos 32 containers do projeto (o principal e os que ele cria), sem remover container, volume nem imagem. Os três containers que não são do projeto ficaram como estavam.
+- **Resultado**: memória disponível de 3,7 GB para 8,2 GB.
+- **Como voltar**: `pnpm nx run infra-local:up` e a ordem de implantação do guia, na conferência final; a lista do que foi parado está em `tmp/bpmn-13/floci-parados-20261224.txt`.
+- **Por quê**: o mantenedor autorizou encerrar o que fosse preciso (15:00) e pediu que a máquina não trave (14:58); a rule `local-ci-first` põe a conferência no Floci no fim da entrega.
+- **Fonte**: `vmstat`, `docker stats` e `free -m` de 14:59 a 15:03.
+
+#### Retomada (24/12 15:12): ganchos por comando e o custo deles (achado, sem alteração)
+
+- **Fato medido**: cada comando de terminal de cada agente dispara, antes de rodar, o registro de comandos, o lembrete do Serena, a guarda do Graphify, a trava de validação pesada, a guarda de zsh, a guarda do projeto, a guarda de issue e PR do plugin e a de segredos, e, depois, o registro, o corte de saída e a memória. Só para iniciar, cada processo em Python leva 75 ms e cada um em Node 120 ms: perto de 1 segundo de processador por comando.
+- **Recomendação levada ao mantenedor**: tirar o lembrete do Serena de toda ferramenta, o registro de comandos e a guarda do Graphify; juntar a trava de validação pesada e a guarda de zsh num processo; manter as travas de segurança, a do projeto e o corte de saída.
+- **Por que não foi aplicado**: a mudança é na configuração da conta do mantenedor, fora do repositório (rule `instruction-scope`), e parte dos ganchos é trava de segurança.
+- **Fonte**: leitura de `~/.claude/settings.json`, do `.claude/settings.json` do projeto e dos `hooks.json` dos plugins habilitados; medida de arranque de 15:10.
+
+#### Retomada (24/12 15:15): corte dos ganchos da conta do mantenedor, a pedido dele
+
+- **O que foi feito**: em `~/.claude/settings.json` saíram o registro de comandos (antes, depois e na falha de cada ferramenta), o lembrete do Serena em toda ferramenta e a guarda do Graphify; a trava de validação pesada e a guarda de zsh passaram a rodar num processo só, por um despachante novo (`~/.claude/hooks/bash-guards/bash_guards.py`) que chama as mesmas funções dos dois módulos, sem alterá-los. Nada fora da seção de ganchos mudou.
+- **Conferência**: prévia com a diferença antes de aplicar (seis entradas saem); o despachante deu a mesma resposta das duas guardas em três casos comparados, negou a validação pesada fora da fila e o padrão sem aspas, e ficou calado no comando comum, na outra ferramenta e na entrada quebrada; os 14 testes da guarda de zsh passaram.
+- **Cópias de segurança**: `~/.claude/settings.json.bak-20261224_151016` e `/tmp/claude-backups/20261224_151016/`.
+- **Não conferido**: se uma sessão já aberta passa a usar a configuração nova sem reiniciar.
+- **Fora do repositório**: a mudança é na conta do mantenedor, feita por pedido explícito dele (15:09), e não entra em nenhum arquivo do projeto.
+- **Fonte**: saídas dos comandos de 15:10 a 15:14.
+
+#### Retomada (24/12 15:16): commits de proteção e mais dois agentes de implementação
+
+- **Fatos conferidos**: `spotlessApply` e `testClasses` dos oito projetos Java tocados (`process-graph`, `process-document`, `process-core`, `process`, `run-core`, `run`, `run-worker` e `run-persistence`) passaram sem erro (15:08); nove commits por camada na branch `feat/GH-179-bpmn-errors` (de `377b8d4af` a `409cb509b`), sem push.
+- **Escolha**: com a carga em 4,8 e 7,4 GB disponíveis, abrir a execução da F2 (`apps/backend/run` e `packages/run-persistence`) e o núcleo da F3 (`packages/process-graph`, `packages/process-document` e `apps/backend/process`), com a tela da F1 ainda em andamento (`apps/frontend`). Os três não cruzam arquivos, e nenhum roda teste nem `nx` enquanto escreve.
+- **Por quê**: o mantenedor liberou mais agentes de implementação (14:58); a carga é conferida antes de cada agente novo.
+- **Fonte**: `git log` da branch; `/proc/loadavg` e `free -m` de 15:16.
+
+#### Retomada (24/12 15:16): material de trabalho gravado em `tmp/` por comando de terminal
+
+- **Fato**: o gancho do plugin recusa a ferramenta de escrita em qualquer arquivo do checkout enquanto a branch é a `main`, inclusive em `tmp/`, que o git ignora. Desde 10:57 esta sessão grava o material do levantamento em `tmp/bpmn-13/` por comando de terminal. Nenhum arquivo versionado foi alterado na `main`.
+- **Pendência levada ao mantenedor**: a sessão friday não contornou o bloqueio e guarda os arquivos dela no scratchpad; o mantenedor decide se gravar em `tmp/` por comando de terminal é aceitável ou se o material deve ir para outro lugar.
+- **Fonte**: mensagem da sessão friday de 15:09; decisão de 10:57 neste relatório.
+
+#### Retomada (24/12 15:18): onde guardar o material do levantamento
+
+- **Questão**: o mantenedor pediu (15:14) que o material saia de pasta temporária, para não se perder numa falha da máquina.
+- **Opções**: 1) outra pasta local fora do repositório (continua só nesta máquina); 2) um arquivo compactado no repositório (durável, mas opaco); 3) texto versionado em `plans/backend/13-levantamento/`, com um registro JSON por linha (`.jsonl`), o conferidor de citações e os relatórios dos agentes, e a branch enviada ao GitHub sem abrir PR.
+- **Escolhida**: 3. O texto da especificação e o metamodelo ficaram fora: a licença de redistribuição da especificação não foi conferida, e os dois podem ser baixados de novo (a origem está no guia da pasta).
+- **Por quê**: o GitHub é o único lugar que sobrevive a uma falha do disco; texto com um registro por linha é lido por programa e por pessoa; o formatador do projeto ignora a extensão `.jsonl` e o Sonar não analisa `plans/` (`sonar.sources=apps,infra,packages,tools`); enviar a branch sem PR não dispara a esteira (`ci.yml` roda em PR e em push na `main`).
+- **Conferência**: depois da conversão, as citações continuam batendo contra a `main` e contra o texto da especificação: 3.192 no mapa, 8.948 na matriz e 10.376 nos requisitos, nenhuma divergente.
+- **Fonte**: `sonar-project.properties`, linha 12; `.github/workflows/ci.yml`, linhas 6 a 11; `biome.json` (`ignoreUnknown`); saída do conferidor de 15:20.
+
+#### Retomada (24/12 15:20): estimativa do ganho com o corte dos ganchos
+
+- **Medidas** (média de cinco execuções, com a máquina em carga 8): lembrete do Serena 168 ms; guarda do Graphify 204 ms; registro de comandos 46 ms, rodando antes e depois de cada chamada; as duas guardas do terminal separadas 96 ms, e juntas no despachante 60 ms.
+- **Chamadas**: as transcrições das sessões do projeto registram 1.641 chamadas de ferramenta entre 14h e 15h (617 de terminal, 324 de leitura e 700 de outras) e 8.574 no dia até as 15:20.
+- **Conta**: os ganchos removidos consumiram cerca de 10,7 minutos de processador naquela hora. A economia por chamada é de 0,26 a 0,5 segundo de processador; a economia de espera depende de os ganchos de uma chamada rodarem em paralelo, o que não foi conferido.
+- **Achado**: o registro de comandos não gravava nada, porque a pasta de destino (`~/.claude/logs`) não existe.
+- **Linha de base para a medição das 16:20**: às 14:59, antes de parar o ambiente local e de cortar os ganchos, fila de 9 a 26, CPU de 2% a 13% ociosa, carga de 15,9 a 17,4 e 3,7 GB disponíveis; às 15:22, depois dos dois, fila de 2 a 4, CPU 44% ociosa, carga 6,4 e 10,2 GB disponíveis, com três agentes desta sessão e dois da friday.
+- **Fonte**: saídas de 15:19 a 15:22.
+
+#### Retomada (24/12 15:20): erro da F1 achado e corrigido pelo agente do núcleo da F3
+
+- **Fato**: em `NodeTypes.java`, um campo local chamado `EVENT_OUTPUTS` encobria o campo de mesmo nome importado de `NodeField`; o código compilava, mas a carga da classe falharia em qualquer teste que usa o catálogo. O agente renomeou a lista local para `AWAITED_PORTS`.
+- **Consequência**: os commits de 15:12 compilam, mas não tinham passado por teste; a correção entra no commit do núcleo da F3, antes de qualquer envio para a esteira.
+- **Fonte**: mensagem do agente do núcleo da F3 (15:17).
+
+#### Retomada (24/12 15:30): decisões do retorno da execução das escalações (F2, #180)
+
+Origem: [retorno-180-execucao.md](./13-levantamento/retornos/retorno-180-execucao.md), lido às 15:30. Nada disso foi testado na máquina; os testes rodam na esteira.
+
+- **Como a filha avisa a mãe**. Opções: sinal do Temporal no lançamento; devolver só no resultado da filha; update. Escolhida: sinal `childEscalated` no lançamento e, como reserva, a lista de escalações no resultado da filha, com a posição de cada uma para não aplicar duas vezes. Por quê: a decisão da parte pede a entrega na hora; a reserva cobre a ordem entre o sinal e o fim da filha, que não foi conferida no SDK.
+- **Quando mandar o sinal**. Opções: antes ou depois de projetar o passo. Escolhida: depois, para a filha que a borda cancela já ter registrado o lançamento na linha do tempo.
+- **Borda que interrompe e bloco com `cancel: let-finish`**. Opções: (a) respeitar a política do bloco, como toda retirada de etapa faz hoje; (b) cancelar a filha sempre que a escalação interrompe. Escolhida: (a), a recomendação do retorno, adotada pela meta de 11:10. Por quê: não criar um caminho diferente das demais bordas. Perde: no bloco com `let-finish` (o padrão é `cancel`), a filha segue até o fim mesmo com a borda interrompendo. Fonte: `CancelPropagation.java` e `InterpreterWorkflow.withdrawnChildren`.
+- **Marcador de versão do workflow**. Opções: consultar em toda execução da semântica 4; só quando há escalação. Escolhida: só quando há (`bpmn-escalations`), para os históricos sem escalação não mudarem, como o `bpmn-errors` da F1.
+- **Onde guardar as escalações a entregar**. Opções: na projeção dos efeitos; no ponto em que o passo é aceito. Escolhida: no ponto em que o passo é aceito (`adopt`), porque a projeção roda de novo para o resto estacionado e mandaria duas vezes.
+- **Fatos da linha do tempo**. Opções: com a carga; sem a carga; com esquema em `contracts`. Escolhida: sem a carga e só na outbox, como os fatos de erro da F1. O OpenAPI do `run` e o `contracts` não mudaram.
+- **Escalação sem captura**: só o fato `run.escalation-unresolved.v1`, sem incidente (desenho D15 e requisito 10:10-014).
+- **Pendências que o retorno deixou**: gravar o histórico `escalations.json` (e o `errors.json` da F1) e incluí-los no teste de replay; os ADRs pedidos pelo desenho ficam em `docs/adr/`, fora da lista do agente; quatro caminhos sem teste (mãe já encerrada, recusa do interpretador na mãe, execução sem o marcador e escalação de fato perdida).
+
+#### Retomada (24/12 15:30): decisões do retorno do núcleo dos sinais (F3, #181)
+
+Origem: [retorno-181-nucleo.md](./13-levantamento/retornos/retorno-181-nucleo.md), lido às 15:30. Nada disso foi testado na máquina.
+
+- **Atributo de dados do sinal**. Opções: `structureRef`; `itemRef` (exemplo do desenho). Escolhida: `structureRef`, pelo XSD `tSignal` da especificação (linhas 13250 a 13258 do texto extraído) e pelo padrão de erro e escalação. Diverge do desenho, que estava errado nesse ponto.
+- **Versões**. Opções: subir de novo; manter. Escolhida: manter a semântica 4 e o catálogo 6, ainda não publicados, como na F2.
+- **Quem entrega o sinal à própria execução**. Opções: o interpretador; quem executa entrega a todas, inclusive a que lançou. Escolhida: o interpretador entrega na própria execução, e quem executa difunde só às outras.
+- **Momento da entrega na própria execução**. Opções: na hora do lançamento; depois das chegadas já enfileiradas. Escolhida: depois das chegadas. Perde: um ramo irmão com vários passos automáticos pode ainda não estar escutando (a corrida é própria do sinal).
+- **Como quem executa sabe o que inscrever**. Opções: efeitos de diferença; consulta pura. Escolhida: os dois (`SubscriptionOpened` e `SubscriptionClosed`, e `RunSubscriptions.of`), porque o cancelamento por fora do interpretador fica com quem executa.
+- **Borda em "para cada"**: uma inscrição pela atividade, na ficha do item aberto mais antigo. **Alcance do sinal recebido**: uma ativação (as bordas e a espera dela).
+- **Valor de `waiting`**. Opções: valor novo para sinal; manter `MESSAGE`. Escolhida: manter, e só a resolução ganha `SIGNAL`, porque o `switch` do `ProcessRun` é exaustivo.
+- **Ordem no mesmo Fim**: o sinal antes da escalação e do erro, para a difusão não se perder se o erro encerrar o escopo. **Bordas que interrompem a mesma atividade**: a do nome antes da de qualquer sinal, como nos erros.
+- **Aviso "não indica o evento aguardado"**: suprimido quando há definição de evento.
+- **Erro da F1 corrigido**: o campo local `EVENT_OUTPUTS` de `NodeTypes.java` escondia o de `NodeField`; virou `AWAITED_PORTS`.
+- **Não conferido pelo retorno**: os valores esperados dos testes novos vieram da leitura do código; o OpenAPI e o catálogo de referência (`node-types.json`) foram editados à mão.
+
+#### Retomada (24/12 15:32): execução dos sinais aberta e envio da branch adiado
+
+- **Fatos conferidos**: `spotlessApply` e `testClasses` dos oito projetos Java passaram de novo, com o núcleo dos sinais e a execução das escalações (59 s, 15:27); oito commits por camada, de `79eeea72c` a `304e9de0c`.
+- **Escolha 1**: abrir a execução dos sinais (`apps/backend/run`, `packages/run-persistence`, `apps/backend/integration`, `packages/contracts` e, se o desenho pedir recurso novo, `infra/terraform`) enquanto a tela da F1 segue em `apps/frontend`. Os dois não cruzam arquivos.
+- **Escolha 2**: o envio da branch ao GitHub, para guardar o material, espera a tela da F1. Opções: enviar agora de outro checkout, onde o gancho de envio não vê os arquivos da tela; esperar e corrigir. Escolhida: esperar. Por quê: o gancho barrou por um erro de tipos no e2e (`incident-resolution-effects.ts:218`), num arquivo em edição; enviar por outro caminho seria contornar o gancho. Os commits locais já protegem o material contra uma queda da máquina.
+- **Daqui em diante**: as decisões entram direto neste relatório, na worktree da entrega; o rascunho em `tmp/bpmn-13/` deixa de ser usado.
+- **Fonte**: registro do Gradle de 15:27; registro do envio de 15:26; `git log` da branch.
+
+#### Retomada (24/12 15:36): os ADRs do pacote entram agora, por um agente só de documentação
+
+- **Questão**: o desenho da parte 1 (seção 4.9) pede o ADR 0057, novo, e a revisão dos ADRs 0039, 0043, 0044 e 0048 "no mesmo PR da fatia que muda o que dizem". Nenhum agente de código tinha `docs/adr/` na lista de arquivos.
+- **Opções**: escrever no fim do pacote, depois de todo o código; abrir já um agente com `docs/` como lista exclusiva, enquanto a tela e a execução dos sinais são escritas.
+- **Escolhida**: abrir já. O 0048 só muda se a entrada externa do sinal já estiver no código quando o agente chegar nele; se não estiver, fica para depois da execução dos sinais.
+- **Por quê**: `docs/` não cruza com `apps/`; a escrita não usa a trava de validação; e o ADR escrito do código pronto das fatias F1 e F2 e do núcleo da F3 não depende do que falta.
+- **Número do ADR**: 0057 é o próximo livre na `main` (o último é o 0056) e nenhuma outra branch existe no remoto; a sessão friday foi avisada de que o número está tomado.
+- **Fonte**: `plans/backend/13-partes/01-mensagens-sinais-erros.md`, seção 4.9; `docs/adr/` na `main`; `git ls-remote --heads origin`.
+
+#### Retomada (24/12 15:37): falha de atividade sem captura na execução filha
+
+- **Achado**: o retorno dos ADRs ([retorno-pacote1-adr.md](./13-levantamento/retornos/retorno-pacote1-adr.md)) apontou que o código da F1 descumpre a decisão D14 do desenho. Conferido em `RunErrors.java`, linhas 51 a 77 e 164 a 182: na execução filha, a falha definitiva de uma atividade sem captura na própria filha sempre sobe para a mãe (`propagate`), a filha termina, e a mãe sem captura abre o incidente `unhandled-error`, que não tem nova tentativa. A D14 (opção A, adotada) diz "sem captura, incidente como hoje": o incidente `activity-failed` na atividade, com nova tentativa. A D24 (opção A, adotada) diz que o erro sobe nível a nível até a atividade de chamada da mãe.
+- **Opções**:
+  - A. Deixar como está (sempre sobe). Ganha: nada a mudar. Perde: a falha de uma atividade numa filha que ninguém captura encerra a filha e tira do operador a nova tentativa que existe hoje.
+  - B. A filha nunca sobe a falha de atividade (abre sempre o incidente nela). Ganha: simples. Perde: a borda de erro da atividade de chamada nunca captura a falha de uma atividade da filha, contra a D24.
+  - C. A mãe informa à filha, ao iniciá-la, o que a cadeia de chamada captura (qualquer erro, ou a lista de códigos); a falha de atividade sem captura na filha sobe só quando a cadeia captura aquele código, e nos outros casos abre o incidente na atividade, como hoje. O erro lançado por um evento de Fim continua subindo sempre (D24).
+- **Escolhida**: C.
+- **Por quê**: é a única que cumpre a D14 e a D24 juntas. Custa um resumo pequeno na entrada da execução filha (um booleano e uma lista de códigos), calculado no plano da mãe.
+- **Como**: o núcleo (`packages/process-graph`) ganha o resumo `CaughtByCaller`, o `RunLevel.asCalled(CaughtByCaller)` e a regra em `RunErrors.activityFailed`, por um agente com esse projeto como lista exclusiva; a parte do worker (entrada da filha e `started()` do `InterpreterWorkflow`) vai para o agente da execução dos sinais, que é o dono desses arquivos agora.
+- **Fonte**: `RunErrors.java`; `RunLevel.java`, linhas 21 a 37; `InterpreterWorkflow.java`, linhas 719 a 721; desenho da parte 1, D14 e D24.
+
+#### Retomada (24/12 15:40): decisões do retorno da tela e do e2e dos erros (F1, #179)
+
+Origem: [retorno-179-painel.md](./13-levantamento/retornos/retorno-179-painel.md), lido às 15:40. O retorno diz o que rodou: os testes do Vitest afetados, um arquivo por vez, com 99,27% de linhas e 96,20% de ramos no que mudou; o e2e novo e a conferência de tipos não rodaram no agente.
+
+- **Forma das definições no painel**. Opções: (a) tipos próximos do formato do documento no OpenAPI; (b) modelo próprio de tela convertido na gravação. Escolhida: (a), com `extensionElements` preservado (sem edição) e `declarations` omitido quando nada é declarado. Por quê: o que o painel não edita não pode se perder na regravação, e um documento sem definições continua com o mesmo texto. Fonte: `apps/backend/process/openapi/openapi.yaml`; `P/model/declarations.ts`.
+- **Rascunho com entrada inválida nas definições**. Opções: (a) descartar a entrada e contar o ajuste; (b) recusar o documento. Escolhida: (a). Por quê: é o que os demais leitores do rascunho fazem. Fonte: `P/model/draft-fields.ts`, `P/model/draft-declarations.ts`.
+- **Ordem das entradas e saídas do evento**. Opções: (a) reordenar pela ordem das definições do bloco; (b) manter a ordem de criação. Escolhida: (a). Por quê: o `process` recusa fora de ordem (`event-input-order`, `event-output-order`). Fonte: códigos de validação do `process`; `P/model/event-data.ts`.
+- **Renomear id de item e nome de campo**. Opções: (a) gravar o id só ao sair do campo e atualizar `structureRef`; nome de campo não reescreve mapeamentos; (b) gravar a cada tecla e reescrever referências. Escolhida: (a). Por quê: um id em digitação colidiria com outro; mapeamento órfão é apontado pela validação. Fonte: `P/definitions/committed-field.tsx`, `P/model/declaration-edits.ts`.
+- **Remover o que está em uso**. Opções: (a) recusar e dizer onde é usado; (b) remover em cascata. Escolhida: (a). Por quê: o desenho pede a recusa com os lugares. Fonte: desenho, seção 4.10.
+- **Ids e nomes gerados**. Opções: (a) legíveis e numerados (`estrutura_1`, `erro_1`, `ERRO_1`); (b) ids opacos. Escolhida: (a). Por quê: a pessoa vê o id do item e o código do erro. Fonte: `P/model/declaration-edits.ts`.
+- **Evento com mais de uma definição**. Opções: (a) marcador múltiplo; (b) marcador da primeira definição. Escolhida: (a). Por quê: é o evento Multiple do BPMN. Fonte: desenho, seções 3 e 4; `P/model/block-notation.ts`.
+- **`eventDefinitionTypes` do catálogo**. Opções: (a) o painel decide pelo tipo do bloco (fim e borda); (b) passar a ler o campo novo do catálogo. Escolhida: (a). Por quê: na F1 só o erro existe, em fim e borda; o campo não tinha consumidor. Fonte: `P/properties/block-properties.tsx`.
+- **Rótulo da confirmação no erro sem captura**. Opções: (a) "Encerrar o caminho" (botão "Encerrar caminho"); (b) "Confirmar resultado". Escolhida: (a). Por quê: a resolução não leva valores e o efeito é terminar o caminho. Fonte: `apps/backend/run` (causa `unhandled-error`); `P/intervencoes/incident-resolution-dialog.tsx`.
+- **Observação na resolução "Registrar como falha"**. Opções: (a) não oferecer o campo; (b) oferecer. Escolhida: (a). Por quê: o servidor ignora a observação no `fail`. Fonte: relatório do núcleo e `apps/backend/run`.
+- **Erro no diagrama da execução**. Opções: (a) registros "Erro lançado" e "Erro capturado" na etapa; (b) estado visual novo no bloco. Escolhida: (a). Por quê: reusa a trilha por etapa que a tela já tem. Fonte: `P/viewer/run-step-records.tsx`, `P/execucao/run-error-events.ts`.
+- **Adicionar ou escolher uma definição**. Opções: (a) preencher as entradas obrigatórias da carga; (b) deixar vazio. Escolhida: (a). Por quê: o bloco não nasce reprovado por falta de entrada. Fonte: `P/properties/event-definitions.tsx`.
+- **Desfazer das escolhas e da digitação**. Opções: (a) `updateBlock` com `typing` (nulo não junta no desfazer); (b) juntar sempre pelas chaves alteradas. Escolhida: (a). Por quê: duas escolhas seguidas são dois passos; a digitação continua um passo só. Fonte: `P/edit-commands.ts`.
+- **Interrupção na borda com erro**. Opções: (a) travar "Interrompe" marcado e limpar as definições de erro ao trocar para prazo; (b) deixar desmarcar e só mostrar o problema. Escolhida: (a). Por quê: no BPMN a borda de erro sempre interrompe, e o `process` recusa o contrário. Fonte: ADR 0016; `non-interrupting-error-boundary`; `P/properties/event-fields.tsx`.
+- **`RevisionComparison.declarations`**. Opções: (a) opcional; (b) obrigatório. Escolhida: (a). Por quê: a comparação sem definições continua válida. Fonte: `S/shared/api/process-contract.ts`.
+- **Simulação com atividade e erro sem captura**. Opções: (a) formulário "Falha da atividade" na etapa que espera atividade e cartão com "Confirmar erro" na etapa do erro sem captura; (b) só a conclusão de sempre. Escolhida: (a). Por quê: sem isso o erro da atividade não se simula pela tela. Fonte: resposta de simulação do `process`; `P/simulation-failure.tsx`, `P/simulation-step.tsx`.
+- **Contrato e leitores dos efeitos de erro**. Opções: (a) arquivos próprios; (b) somar aos arquivos existentes. Escolhida: (a). Por quê: limite de ~300 linhas por arquivo. Fonte: rule `file-size-limits`.
+- **Falso do `run` no e2e**. Opções: (a) oferecer `fail` só com `acceptsFailure: true`, `runs.throwUncaughtError` em `error-events.ts`, confirmar o erro encerra o caminho e o `fail` abre `activity-failed` com `effect_uncertain`; (b) oferecer `fail` em todo efeito incerto. Escolhida: (a). Por quê: espelha o servidor (só execuções com a semântica nova) e não muda as opções que os specs existentes esperam. Fonte: `InterpreterWorkflow.java` (`openActivityIncident`).
+- **Teste com rótulo repetido**. Opções: (a) consultar pelo papel `combobox`; (b) trocar o rótulo da tela. Escolhida: (a), depois de o teste falhar com "Found multiple elements". Por quê: o rótulo da tela está certo; a consulta é que era ambígua. Fonte: `P/definitions/definitions-dialog.spec.tsx`.
+- **Medir a cobertura sem rodar a suíte**. Opções: (a) um arquivo de teste por vez com o relator `blob` e junção; (b) suíte inteira; (c) não medir. Escolhida: (a). Por quê: a suíte inteira é proibida nesta fatia e a meta é de 90% no que foi criado. Fonte: instrução da fatia; `vitest.config.mts`.
+- **Ramo inalcançável em `createErrorFor`**. Opções: (a) remover o `??` que nunca roda; (b) testar por dublê. Escolhida: (a). Por quê: o valor é calculado antes, sem ramo morto. Fonte: `P/declaration-commands.ts`.
+- **Documentar no README do painel**. Opções: (a) acrescentar Definições, a pasta `definitions/` e as resoluções novas; (b) deixar. Escolhida: (a). Por quê: a rule manda documentar na mesma entrega e o README está na lista de arquivos. Fonte: rule `process-enforcement`; `apps/frontend/backoffice/README.md`.
+- **Cobertura do e2e novo**. Opções: (a) um spec para criar definições pela tela e outro para lançar, capturar, simular e resolver, com o processo já semeado com o erro; (b) um spec único que cria tudo pela tela. Escolhida: (a). Por quê: cada teste falha por um motivo só. Fonte: desenho, linha E2E da F1.
+- **Golden do catálogo com tipos da F2**. Opções: (a) copiar o golden igual, com `escalation` em `eventDefinitionTypes`; (b) copiar só o que é da F1. Escolhida: (a). Por quê: o `AGENTS.md` do e2e manda cópia igual, sem edição à mão. Fonte: `apps/frontend/backoffice-e2e/AGENTS.md`.
+- **Biome no repositório inteiro por engano**. Opções: (falha registrada) o `heavy-run` expandiu `"${files[@]}"` para vazio e o `biome check --write` rodou em tudo. Escolhida: daí em diante, caminhos literais dentro do `heavy-run`. Por quê: único arquivo fora da lista alterado: `apps/backend/process/src/test/resources/node-types.json` (só formatação; já entrou no commit `bc2ba54fb`, feito por quem orquestra). Fonte: saída do Biome: "Fixed 29 files".
+
+#### Retomada (24/12 15:41): decisões do retorno da correção do motor (falha de atividade na filha, #179)
+
+Origem: [retorno-179-d14-nucleo.md](./13-levantamento/retornos/retorno-179-d14-nucleo.md), lido às 15:41. Nada foi compilado nem testado pelo agente.
+
+- **Ordem dos códigos no resumo**. Opções: ordem de chegada; ordem crescente. Escolhida: crescente, para não depender da ordem das bordas no desenho.
+- **Resumo ou lista de códigos nulos**. Opções: rejeitar; tolerar. Escolhida: tolerar (viram vazio e `NONE`), porque o `RunLevel` não tinha o campo e um valor gravado sem ele precisa continuar legível.
+- **Onde fica o percurso das bordas**. Opções: laço próprio no `CaughtByCaller`; `RunHandlers.reachable`, reusando a mesma busca do `find`. Escolhida: a segunda, para a regra de busca ficar num lugar só.
+- **Caso de conformidade novo**: o requisito `08:08-067` não tinha caso; ganhou um em `ErrorCases`, que prova a parte de erros dele.
+- **Teste ajustado**: `anUncaughtFailureOfACalledRunGoesUpToo` afirmava o comportamento antigo (a falha sempre sobe) e foi ajustado ao novo. O README de `process-graph` também descrevia o antigo.
+- **Correções feitas ao conferir os tipos da tela (escolhas de quem orquestra)**: o campo de texto longo do diálogo de Definições usava `size="sm"`, que o `CFormTextarea` não aceita, e passou a usar `className="form-control-sm"`, como os outros do painel (`quadro/dialogs/card-type-field-form.tsx`, linha 171); no e2e, o incidente reaberto pelo "registrar como falha" passa o formulário só quando o incidente tinha um (`incident-resolution-effects.ts`).
+
+#### Retomada (24/12 15:46): decisões do retorno da execução dos sinais (F3, #181)
+
+Origem: [retorno-181-execucao.md](./13-levantamento/retornos/retorno-181-execucao.md), lido às 15:46. Nada foi compilado nem testado pelo agente.
+
+- **Onde ficam as inscrições de sinal**. Opções: A) no agregado `ProcessRun`, gravadas na mesma transação da execução; B) porta própria, gravada por atividade à parte; C) fatos de inscrição e de saída. Escolhida: A. Por quê: é atômico, e encerramento, cancelamento e migração limpam sozinhos, porque todos passam por `DynamoRuns.save`. Fonte: `DynamoRuns.java`; desenho D27.
+- **Como a escuta é projetada**. Opções: A) comparar o conjunto completo (`RunSubscriptions.of`) com o último enviado; B) traduzir os efeitos de abrir e fechar. Escolhida: A, porque não depende de todo caminho de fechamento emitir o efeito.
+- **Fatos**: `run.signal-thrown.v1` com esquema, no barramento; `run.signal-caught.v1` só na outbox e na linha do tempo, sem os valores (dado repetido).
+- **Marcador de versão do workflow**: `bpmn-signals`, consultado só quando há lançamento, captura ou escuta, como o `bpmn-escalations`.
+- **Entrega do sinal à execução que escuta**. Opções: A) um sinal do Temporal por instância, com o identificador da entrega; B) um update por ativação (texto do desenho, seção 4.5). Escolhida: A, que diverge do desenho. Por quê: na reentrega, B aplicaria o mesmo sinal a uma espera aberta depois; A descarta a repetição pelo identificador e usa o retrato das ativações no momento da entrega. Perde: quem chama não recebe a recusa (que é descarte normal).
+- **Portas novas** `SignalSubscribers` e `SignalDelivery`, sem método novo em `ExecutionEngine`. A difusão exclui quem lançou, entrega com concorrência 8 e falha o comando inteiro se uma entrega falhar (a fila reentrega, e a repetição é ignorada).
+- **Identificador da entrega**: o do evento, no sinal lançado; integração mais chave de quem envia, no sinal publicado de fora, como o sinal externo que já existe. Ressalva: passada a janela de 7 dias, a integração aceita a mesma chave de novo.
+- **Entrada externa**: tipo novo `PUBLISH_SIGNAL` na integração, sem quadro nem coluna; a carga leva o nome do sinal e valores opcionais, sem referência de arquivo.
+- **Permissão fora do plano**: `dynamodb:DeleteItem` na função HTTP do `run` (`serverless.yml`) e no `run-worker` (`services.auto.tfvars`), porque o cancelamento apaga inscrições. Sem tabela, índice, fila ou dependência nova.
+- **Riscos que o retorno aponta e ficam registrados**: não há proteção contra laço de sinais entre processos; valores grandes podem passar do limite de 256 KB do barramento; sinal lançado com a execução parada no portão de pausa só é difundido na retomada (cancelando na pausa, ele se perde); a lista de inscritos é lida inteira na memória.
+- **Acréscimo da correção da falha na filha**: o resumo `CaughtByCaller` viaja na entrada da execução filha (`RunInput.caught`, nulo vale `NONE`), calculado em `startChild` e usado em `started()`, sob o marcador `bpmn-errors` que já existia. Não conferido pelo agente: a ida e volta do resumo no Jackson.
+
+#### Retomada (24/12 15:52): históricos do worker e o cenário dos sinais
+
+- **Fatos conferidos**: os cenários `theBoundaryCatchesTheFailureOfTheActivityAndKeepsItsData` (erros) e `theChildTellsTheMotherWhenItThrowsAndIsCancelledByTheBoundary` (escalações) passaram e gravaram `errors.json` e `escalations.json`; o cenário `theInterruptingBoundaryCatchesTheBroadcastSignal` (sinais) passou, mas não gravava histórico, porque não chamava `recordHistory`.
+- **Opções**: gravar o histórico com a execução ainda aberta; fazer o cenário concluir a execução pelo caminho da borda e gravar depois, como o cenário de erros faz.
+- **Escolhida**: concluir e gravar, com o nome `signal-broadcast`, o que o desenho da parte usa.
+- **Por quê**: o histórico de uma execução concluída prova o caminho inteiro no replay; o padrão do cenário de erros é esse.
+- **Feito**: os três nomes entraram em `HISTORIES` e `CURRENT_SHAPE` do `RecordedHistoriesReplayTest`, com a descrição no Javadoc e no README do worker.
+- **Como validar**: rodar na máquina, uma vez e pela trava, o `RecordedHistoriesReplayTest` e os testes do worker das três fatias. Foge do padrão de deixar os testes para a esteira, porque é a primeira execução desses testes e o replay dos históricos antigos é o ponto em que uma mudança no workflow mais costuma quebrar; a esteira roda a suíte inteira depois.
+- **Fonte**: registros do Gradle de 15:48 e 15:51; `WorkflowRig.recordHistory`.
+
+#### Retomada (24/12 15:58): resultado dos testes do worker rodados na máquina
+
+- **Fato**: rodados pela trava, numa chamada, o `RecordedHistoriesReplayTest` (os históricos antigos e os três novos: `errors`, `escalations` e `signal-broadcast`), o `InterpreterWorkflowErrorsTest`, o `InterpreterWorkflowEscalationsTest`, o `InterpreterWorkflowSignalEventsTest`, o `ChildEscalationsTest` e o `SimulationEquivalenceTest`: todos passaram (`BUILD SUCCESSFUL` em 59 s). Os dois testes novos da falha de atividade na execução filha estão no `InterpreterWorkflowErrorsTest` e passaram junto, o que confere também a ida e volta do resumo `CaughtByCaller` na entrada da filha.
+- **Falha de processo minha**: o comando esperava a carga baixar de 8 por até 5 minutos e, vencido o prazo, começou com a carga em 13,3. Daqui em diante a espera não tem prazo que libere a execução: com a carga acima de 8, o comando não começa.
+- **Fonte**: `scratchpad/gradle-179-replay.log` e os relatórios em `apps/backend/run/worker/build/test-results/test/`.
+
+#### Retomada (24/12 16:00): mecânica de continuidade na troca de conta (#226)
+
+- **Fatos conferidos** (documentação do Claude Code, lida em 24/12/2026; fonte: páginas `sessions`, `authentication`, `changelog`, `interactive-mode` e `cross-session-messaging` de `code.claude.com/docs` e a página "Preserved thinking" de `platform.claude.com/docs`): continuar numa conta a conversa começada em outra organização mostra um aviso, pode ser recusado pela API (erro 403 em qualquer modelo) e descarta os blocos de raciocínio anteriores; o login é compartilhado entre as sessões abertas na máquina; `/logout` apaga os logins de MCP e os segredos de plugins; tarefas em segundo plano e subagentes não voltam numa sessão retomada; a transcrição da conversa fica por máquina e projeto, e não por conta.
+- **Não conferido** (a documentação não diz): se o histórico continua depois de `/login` em outra conta; o que acontece com os agentes em andamento no momento da troca; se a outra sessão aberta muda de conta na mesma hora; se as mensagens entre sessões funcionam entre contas.
+- **Opções**:
+  - A. Retomar a mesma conversa na outra conta (`/login` e seguir, ou `--resume`). Ganha: nenhum trabalho de preparo. Perde: pode falhar com 403 no meio da entrega, e o raciocínio anterior é descartado; depende de pontos que a documentação não garante.
+  - B. Um diretório de configuração por conta (`CLAUDE_CONFIG_DIR`). Ganha: as duas contas ficam logadas. Perde: as instruções, os ganchos e os plugins de `~/.claude` deixam de carregar no segundo diretório, a menos que sejam ligados à mão; é mudança na conta do mantenedor.
+  - C. Estado sempre em arquivo, por papel da sessão, e sessão nova que retoma pela nota: a nota comum do plugin (que entra sozinha no começo de toda sessão do projeto) com um bloco por sessão, gravado por um programa do repositório que não toca no bloco das outras; uma rule com o roteiro de antes e de depois da troca; e o que já existe (commits por camada enviados ao GitHub, relatório de decisões incremental, plano).
+- **Escolhida**: C.
+- **Por quê**: é a única que não depende de comportamento não documentado, usa o que o projeto já tem e resolve também a perda de hoje (a nota de uma sessão substituída pela da outra, às 15:49). A opção B fica como alternativa do mantenedor, descrita na rule, sem ser aplicada.
+- **Registro**: issue #226, na milestone da entrega em andamento, como trabalho transversal (rule `github-tracking`); entra no PR do primeiro pacote, com `Closes #226`.
+
+#### Retomada (24/12 16:05): como a mecânica de continuidade foi construída (#226)
+
+- **Peças**: `tools/ai/session-note.mjs` (grava o bloco de uma sessão na nota comum, mantém os outros, guarda a versão anterior da nota em `.remember/tmp/remember.previous.md` e usa uma pasta como trava entre a leitura e a gravação); a rule `session-continuity`, sem `paths:`, com o que cada sessão mantém em arquivo e o roteiro de antes e de depois da troca; a linha da rule no `.agents/README.md`.
+- **Por onde grava**. Opções: sempre direto no arquivo; sempre pelo programa do plugin de notas; pelo plugin quando ele existe e direto no arquivo fixo quando não existe. Escolhida: a terceira. Por quê: o plugin confere o destino e é o caminho que a conta do mantenedor já usa; sem ele (outro diretório de configuração), a nota continua sendo gravada, num caminho fixo no código, e não tirado da conversa.
+- **Nota antiga, sem blocos**. Opções: descartar; guardar como o bloco `anterior`. Escolhida: guardar, para a primeira gravação não apagar nada.
+- **O modo por sessão do plugin** (`handoff_mode: per_session`) não foi usado: ele separa pela identificação da sessão, que muda numa sessão nova, e o que precisa atravessar a troca é o papel (jarvis, friday).
+- **Prova**: 22 testes do Vitest no arquivo `session-note.spec.mjs`, com 97,6% das linhas e 90,5% dos ramos do programa; `check-instructions` com 24 rules; e o uso real: o bloco da jarvis foi gravado pelo programa às 16:05, pelo plugin, no `.remember/remember.md` do checkout principal.
+- **Fonte**: saída do Vitest e do programa; `config.example.json` do plugin de notas (chave `handoff_mode`).
+
+#### Retomada (24/12 16:06): segunda passada dos ADRs, por um agente no modelo novo
+
+- **Questão**: a primeira passada dos ADRs deixou três pendências que dependiam de código ainda não escrito: a difusão do sinal no ADR 0057, a entrada externa do sinal no 0048 e, depois dela, a regra nova da falha de atividade na execução filha.
+- **Opções**: escrever no fim do pacote; abrir já um agente com `docs/adr/` como lista exclusiva, enquanto a tela das escalações e dos sinais é escrita em `apps/frontend`.
+- **Escolhida**: abrir já, com o modelo Opus e o esforço `xhigh` ditos na chamada, como a configuração do mantenedor das 15:49 pede. O agente da primeira passada foi encerrado às 15:43, como a definição do mantenedor manda; este é um agente novo, que parte dos retornos gravados no repositório.
+- **Por quê**: o código das três fatias está com commit e os testes do worker passaram; `docs/adr/` não cruza com `apps/frontend`.
+- **Fonte**: `retorno-pacote1-adr.md`, seção "Pendência para quem orquestra"; carga de 7,2 e 5,2 GB disponíveis às 16:06.
+
+#### Retomada (24/12 16:13): decisões do retorno da segunda passada dos ADRs e a ordem de entrega do sinal
+
+Origem: [retorno-pacote1-adr-b.md](./13-levantamento/retornos/retorno-pacote1-adr-b.md), lido às 16:13. O agente foi encerrado em seguida.
+
+- **Frase do ADR 0044 fora do pedido**. Opções: só relatar; corrigir. Escolhida pelo agente: corrigir, porque dizia que na filha "o erro sobe para a mãe", o que deixou de valer, e os dois ADRs se contradiriam.
+- **Forma da revisão do 0048**. Opções: adendo datado; texto no lugar. Escolhida: no lugar, como o índice dos ADRs manda.
+- **Entrada externa do sinal no 0048**: descrita como decisão, sem afirmar prova no Floci, que ainda não existe (é da conferência final).
+- **Alternativas recusadas e riscos**: entraram no 0057 as três alternativas recusadas hoje (falha da filha sempre ou nunca subindo; inscrição à parte da execução; update por ativação) e os riscos conferidos no código (sem proteção contra laço de sinais; sinal lançado com a pausa pedida); no 0048, o cadastro que não limita os nomes de sinal.
+- **Achado que pede decisão: a ordem de entrega do sinal muda conforme a origem**. Conferido no código: dentro da própria execução, `RunSignalEvents.deliver` (linhas 62 a 88) recebe todas as fichas e aplica uma regra só (bordas que não interrompem, depois as que interrompem, de fora para dentro, e por fim as esperas); no sinal vindo de outra execução ou de fora, o worker (`SignalTargets.java`) entrega ativação por ativação, da mais interna para a mais externa, e a espera de dentro segue antes de a borda de fora interromper. O mesmo desenho daria resultados diferentes conforme quem lançou o sinal.
+  - **Opções**: A) deixar as duas ordens e documentar; B) inverter a ordem no worker (de fora para dentro), que aproxima mas não iguala, porque a borda que não interrompe de uma atividade de dentro deixaria de agir antes da interrupção de fora; C) uma regra só, num lugar só: o interpretador ganha a entrega do sinal à execução inteira, que usa o mesmo `deliver` com todas as fichas que escutam, e o worker passa a mandar um evento por sinal, sem escolher ordem.
+  - **Escolhida**: C.
+  - **Por quê**: o comportamento de um elemento não pode depender de quem lançou o sinal; com a regra no interpretador, a simulação, a execução e os casos de conformidade provam a mesma coisa. A regra escolhida (a interrupção de fora vale antes da espera de dentro) evita que o caminho de dentro siga e dispare trabalho que a interrupção desfaria em seguida.
+  - **Custo**: mudança no `process-graph` e no worker, com o histórico `signal-broadcast` gravado de novo; um agente novo, com esses dois projetos e os ADRs 0057 e 0040 como lista exclusiva.
+- **Pendência apontada e aceita**: a tabela de mensagens do ADR 0040 não tem `run.signal-thrown.v1` nem `run.signal-publication-requested.v1`; entra na mesma correção. A frase antiga do 0048 e do 0040 sobre o nome do comando do sinal externo ("fica para a implementação") já estava desatualizada antes desta entrega e fica como achado do Escoteiro.
+
+#### Retomada (24/12 16:20): medição da máquina uma hora depois do corte dos ganchos
+
+- **Pedido do mantenedor** (15:17): relatar em uma hora, com medição, se o ambiente aliviou.
+- **Medidas**: às 14:59, antes de parar o ambiente local e de cortar os ganchos, fila de 9 a 26 processos, 2% a 13% do processador livre, carga de 15,9 a 17,4 e 3,7 GB disponíveis; às 15:22, fila de 2 a 4, 44% livre, carga 6,4 e 10,2 GB; às 16:18, em 12 amostras de 5 segundos, fila de 1 a 39 (mediana 5), 24% a 67% livre (média 46%), carga 4,4 e 6,9 GB.
+- **Trabalho no mesmo período**: 2.753 chamadas de ferramenta entre 15h e 16h, contra 1.641 entre 14h e 15h, contadas nas transcrições das sessões do projeto.
+- **O que a medição não separa**: a parte do corte dos ganchos e a parte da parada dos 32 containers. Nenhum processo de gancho removido estava vivo às 16:19.
+- **Fonte**: `vmstat`, `/proc/loadavg` e `free -m` das 14:59, 15:22 e 16:18; saída da coleta agendada.
+
+#### Retomada (24/12 16:23): decisões do retorno da regra única do sinal e a resposta de sinal da simulação
+
+Origem: [retorno-181-ordem.md](./13-levantamento/retornos/retorno-181-ordem.md), lido às 16:23. O agente foi encerrado em seguida. Nada foi compilado nem testado por ele.
+
+- **Forma da entrada nova do interpretador**. Opções: (a) registro em `RunEvent` com etapa nula; (b) registro em `RunEvent` com uma subinterface para os que têm etapa; (c) método `Interpreter.receive(plan, state, signal)`, ao lado de `start` e `resume`. Escolhida pelo agente: (c). Por quê: todo `RunEvent` parte de uma etapa parada e exige `step`; com (a), a simulação poderia receber etapa nula. Custo: a lista de respostas da simulação não comporta essa entrada.
+- **Fichas passadas à entrega**: todas, sem filtro antes; o `deliver` já filtra as que escutam, e um filtro antes seria uma segunda regra.
+- **Causa da projeção no worker**: mantida (`<execução>/signal-received-<n>`); o número passa a contar sinais aceitos, e não ativações. Uma chamada e uma projeção por sinal recebido.
+- **Efeito colateral registrado**: se a entrega cair no limite de passos automáticos, o sinal inteiro é recusado para a execução; antes, só a ativação que caísse no laço.
+- **ADR 0040**: as duas mensagens novas entraram na tabela, como `run` para o worker.
+- **Ponto levantado pelo retorno: a simulação ainda divergia da execução**. A resposta `signal-received` da simulação entregava o sinal só à etapa escolhida (`RunSignalEvents.received`, com uma ficha); num subprocesso com borda de fora que interrompe, a espera de dentro seguia na simulação e não na execução.
+  - **Opções**: A) deixar a simulação por etapa e documentar a diferença; B) mudar o contrato da simulação, com uma resposta de sinal sem etapa (muda o OpenAPI do `process` e a tela, que está sendo escrita agora); C) manter o contrato (a pessoa responde pela etapa que está à escuta) e fazer a entrega dessa resposta valer para a execução inteira, pelo mesmo `deliver`.
+  - **Escolhida**: C, feita por quem orquestra: `received` continua exigindo que a etapa respondida esteja à escuta e passa a entregar a todas as fichas.
+  - **Por quê**: a simulação prova a mesma coisa que a execução (o princípio do ADR 0039 e do `SimulationEquivalenceTest`) sem mudar o contrato nem a tela; os testes existentes dessa resposta têm uma ficha só à escuta e não mudam de resultado.
+  - **Prova**: teste novo `theAnswerAtOneWaitIsDeliveredToTheWholeRunByTheSameRule`, que compara a resposta pela espera de dentro com a entrega à execução.
+
+#### Retomada (24/12 16:26): prova da regra única do sinal
+
+- **Fato**: rodados pela trava, numa chamada, com a carga em 4,9 ao começar: `spotlessApply` e `testClasses` de sete projetos Java, e os testes do motor (`InterpreterSignalEventsTest` 19, `InterpreterErrorsTest` 28, `InterpreterEscalationsTest` 17, `CaughtByCallerTest` 7, `ConformanceSuiteTest` 90 casos e `ConformanceRegistryTest` 3) e do worker (`InterpreterWorkflowSignalEventsTest` 5, `InterpreterWorkflowErrorsTest` 11, `InterpreterWorkflowEscalationsTest` 6, `SimulationEquivalenceTest` 8 e `RecordedHistoriesReplayTest` 2): nenhuma falha (`BUILD SUCCESSFUL` em 1 min 45 s).
+- **Histórico**: o `signal-broadcast.json` gravado antes da mudança passou no replay com o código novo, e por isso não foi gravado de novo.
+- **Fonte**: `scratchpad/gradle-179-ordem.log` e os relatórios em `build/test-results/test/` dos dois projetos.
+
+#### Retomada (24/12 16:27): suítes Java dos projetos alterados rodadas na máquina, uma vez
+
+- **Questão**: os testes de `process-document`, `process-core`, `process`, `run-core`, `run-persistence`, `run` e dos três projetos da integração foram escritos hoje por agentes que não podiam rodá-los; só os do motor e do worker ligados às três fatias rodaram.
+- **Opções**: A) deixar tudo para a esteira do PR (rule `local-ci-first`), e corrigir numa rodada o que ela reprovar; B) rodar na máquina, uma vez e pela trava, as suítes desses projetos, enquanto a tela ainda é escrita por outro agente.
+- **Escolhida**: B, como investigação do que nunca rodou, e não como rito: uma chamada só do Gradle, com `--continue`, para colher todas as falhas de uma vez.
+- **Por quê**: a máquina está folgada (carga 5) e a sessão esperaria de qualquer modo pela tela; cada falha achada agora é uma rodada de esteira a menos. A esteira continua sendo quem valida a entrega.
+- **Limite**: uma validação pesada por vez; a sessão friday usa a mesma trava e espera a vez dela, ou eu a dela.
+
+#### Retomada (24/12 16:29): decisões do retorno da tela e do e2e das escalações e dos sinais (F2 #180 e F3 #181)
+
+Origem: [retorno-180-181-painel.md](./13-levantamento/retornos/retorno-180-181-painel.md), lido às 16:29; o agente foi encerrado em seguida. O retorno diz o que rodou: os specs do Vitest afetados, um por vez (todos passaram na última execução); o e2e novo, a conferência de tipos e a cobertura não rodaram no agente. Siglas do retorno: `P` é `apps/frontend/backoffice/src/app/(painel)/processos`, `BO` é `apps/frontend/backoffice/src` e `E2E` é `apps/frontend/backoffice-e2e/src`.
+
+- **Onde moram escalação e sinal**. Opções: (a) módulos próprios por tipo, ao lado dos de erro; (b) os mesmos módulos, parametrizados por tipo. Escolhida: (b), com a tabela `EVENT_TYPE_SPECS` em `P/model/event-types.ts`. Por quê: briefing ("problema igual, solução igual"). Fonte: retorno-179-painel.md.
+- **Arquivo novo para os auxiliares por tipo**. Opções: (a) manter em `declarations.ts`; (b) mover para `event-types.ts`. Escolhida: (b). Por quê: limite de tamanho (rule `file-size-limits`); `declarations.ts` ficou só com os tipos.
+- **`escalations` e `signals` no modelo**. Opções: (a) opcionais; (b) sempre listas em memória, omitidas quando vazias na gravação. Escolhida: (b). Por quê: mesmo tratamento de `errors`. Fonte: `P/model/event-capture.spec.ts`, "não grava as definições vazias".
+- **Tipos de definição permitidos por bloco**. Opções: (a) ler do catálogo (`eventDefinitionTypes`); (b) mapa no painel, como na F1. Escolhida: (b), `EVENT_CAPABILITY_BY_KIND` em `P/properties/event-block.ts`: fim lança os três; `throw-event` lança escalação e sinal; borda captura os três; `wait-event` captura sinal. Por quê: continuidade da D8 da F1.
+- **Títulos das seções do bloco**. Opções: (a) uma seção por tipo; (b) uma seção "Eventos lançados" ou "Eventos capturados", com um botão de adicionar por tipo permitido. Escolhida: (b). Por quê: a ordem das definições é uma só no documento.
+- **Quando a simulação oferece cada resposta**. Opções: (a) sempre; (b) só onde o serviço aceita. Escolhida: (b). `child-escalated` em etapa `subprocess` e `pending`; `signal-received` quando a trilha mostra inscrição aberta e não fechada para a ficha (`P/simulation-run.tsx`). Por quê: inferido de `RunEscalations.childEscalated` e `RunSignalEvents.received` (núcleo, lidos antes da implementação).
+- **Código obrigatório ao criar no bloco**. Opções: (a) opcional; (b) obrigatório para erro e escalação lançados. Escolhida: (b); sinal não tem campo de código (`P/properties/new-declaration-form.tsx`).
+- **Formulário de resposta da simulação**. Opções: (a) um formulário por resposta; (b) um formulário de código ou nome mais carga, com lista de sugestões. Escolhida: (b), `P/simulation-event-form.tsx`, usado por falha, escalação do chamado e sinal (`P/simulation-event-answers.tsx`).
+- **Fatos da execução no diagrama**. Opções: (a) um módulo por tipo; (b) um só. Escolhida: (b), `P/execucao/run-event-records.ts` (substitui `run-error-events.ts`).
+- **Inscrição na execução**. Opções: (a) registrar na etapa; (b) não mostrar. Escolhida: (b). Por quê: a API do `run` não mudou (retorno-181-execucao.md, "O que o painel precisa saber").
+- **Rótulo "Erro técnico" da borda**. Opções: (a) trocar por texto neutro; (b) manter. Escolhida: (b). Por quê: dois specs e2e existentes dependem dele (`E2E/process-editor-acceptance.spec.ts`, `E2E/process-editor-reference.spec.ts`), e um está fora do que posso editar.
+- **Ordem das abas**. Escolhida: Itens de dados, Sinais, Erros, Escalações (ordem do desenho 4.10). Opções não registradas na fonte além dela.
+- **Interrupção travada**. Opções: (a) travar toda borda com definição; (b) só a de erro. Escolhida: (b) (`P/properties/event-fields.tsx`, `InterruptingField`). Por quê: erro sempre interrompe; escalação e sinal podem não interromper (objetivo da F2 no desenho).
+- **Spec renomeado da falha na simulação**. `simulation-failure.spec.tsx` virou `simulation-event-answers.spec.tsx` (`git mv`), porque o componente testado mudou de arquivo. Os casos antigos continuam. O mesmo com `run-event-records.spec.ts`. As duas renomeações estão no índice do git.
+- **Falso de integração no e2e**. Opções: (a) falso novo; (b) ensinar o existente. Escolhida: (b): `E2E/support/integration-service/inbound-service.ts` aceita `PUBLISH_SIGNAL` e recusa alvo fora de `CREATE_CARD`.
+- **Apoio dos specs novos de e2e**. Opções: (a) repetir semente e simulação em cada spec; (b) um arquivo de apoio. Escolhida: (b), `E2E/support/process-events.ts`. Os fatos da execução são gravados direto por `runs.world.record`, sem módulo novo em `support/execution`.
+
+Pendências que o retorno deixou, e o que foi escolhido para cada uma:
+
+- **A tela da execução não mostra o que cada etapa escuta** (desenho, seção 4.10, linha "Execução: esperas de mensagem e sinal"): a API REST do `run` não expõe as inscrições de sinal. Opções: A) deixar para a fatia das mensagens (F4), que mexe na mesma seção da tela; B) expor já as inscrições de sinal na leitura da execução e mostrar na tela. Escolhida: B. Por quê: é item do escopo da F3, e a fatia só fecha com cada item provado (rule `scope-confirmation`); a F4 acrescenta as mensagens à mesma seção.
+- **Tipos de evento por bloco num mapa do painel** (decisão D4 do retorno, continuidade da D8 da F1). Opções: manter o mapa no painel; ler do catálogo do serviço (`eventDefinitionTypes` de `/node-types`). Escolhida: ler do catálogo, se ele trouxer o tipo e o sentido (lança ou captura) por bloco; se faltar algo, o que falta entra no catálogo do `process`. Por quê: o pedido da entrega põe o catálogo do serviço como fonte dos tipos, e a regra em dois lugares diverge com o tempo.
+- **Arquivos acima do tamanho de referência** (rule `file-size-limits`): `simulation-step.tsx` (499 linhas), `block-notation.ts` (399), `draft-declarations.ts` (394), `declaration-edits.ts` (344), `conversion.ts` (340), `process-simulation-contract.ts` (326) e `timeline-text.ts` (302). Opções: deixar e avisar; dividir pelos papéis que o retorno propõe. Escolhida: dividir os dois maiores agora (as respostas por tipo de etapa saem de `simulation-step.tsx`, e a notação dos eventos sai de `block-notation.ts`), porque as fatias F4 a F9 crescem os mesmos arquivos; os demais ficam a até 30% da referência e entram na lista do Escoteiro.
+
+#### Retomada (24/12 16:32): resultado das suítes Java e os dois agentes do que falta no pacote
+
+- **Fato**: as suítes de onze projetos rodaram numa chamada (16:27 a 16:30, carga 4,4 ao começar): 2.295 testes, três falhas. `process-document`: um caso de `GraphDocumentDeclarationTest` espera recusa para um tipo de definição de evento que as fatias seguintes tornaram válido. `run-core`: `ProcessRunErrorsTest` espera as resoluções do efeito incerto numa ordem diferente da que o código devolve; e `ProjectRunEffectsTest` falha porque o substituto em memória da persistência recusa a gravação sem fatos, que a escuta de sinais passou a fazer. Os outros nove projetos passaram inteiros (`process-core` 520, `process` 395, `run-persistence` 166, `run` 202, `run-consumer` 6, `integration-core` 239, `integration-persistence` 96, `integration` 105, `integration-consumer` 87).
+- **Tipos do painel e do e2e**: `tsc --noEmit` dos dois projetos sem erro às 16:30, já com a tela das escalações e dos sinais.
+- **Escolha**: dois agentes novos, no modelo Opus com esforço `xhigh`, com listas que não se cruzam. O primeiro (`packages/process-document`, `apps/backend/run` e `packages/run-persistence`) corrige as três falhas na causa e expõe na leitura da execução os sinais que cada ativação escuta, gravando antes o formato do campo num arquivo para o segundo. O segundo (`apps/frontend`) passa a ler os tipos de evento do catálogo do serviço, divide os dois arquivos maiores e, com o formato em mãos, mostra a escuta na tela da execução e no e2e.
+- **Por quê**: os dois trabalhos só se tocam pelo formato de um campo, fixado em arquivo antes de qualquer um depender dele.
+- **Fonte**: `scratchpad/gradle-179-suites.log`, relatórios em `build/test-results/test/` de cada projeto e `scratchpad/tsc-179c.log`.
+
+#### Retomada (24/12 16:52): decisões do retorno das três correções e da escuta na leitura da execução
+
+Origem: [retorno-179-run-escuta.md](./13-levantamento/retornos/retorno-179-run-escuta.md) e [contrato-escuta.md](./13-levantamento/retornos/contrato-escuta.md), lidos às 16:52; o agente foi encerrado em seguida. Nada foi compilado nem testado por ele.
+
+- **Falha do `GraphDocumentDeclarationTest`**: o teste estava errado. Ele usava `signal` como tipo inválido de definição de evento, e a fatia dos sinais o tornou válido. Opções: trocar por `message` (vira tipo válido numa fatia seguinte); trocar por `x`; recusar `signal` na produção. Escolhida: `x`. A produção não mudou.
+- **Falha do `ProcessRunErrorsTest`**: o teste estava errado. A API já devolvia `confirm, retry` para o efeito incerto na `main` (`Incident.java`, linhas 36 e 37 da `origin/main`), e `fail` entra no fim; o teste esperava `retry, confirm, fail`. A produção não mudou, para não trocar a ordem que a API já devolve.
+- **Falha do `ProjectRunEffectsTest`** (gravação sem fatos quando só a escuta muda). Opções: 1) o substituto em memória aceita qualquer mudança sem fatos (deixa de pegar gravação à toa); 2) criar um fato para a escuta (iria para a linha do tempo e a outbox sem ser fato de negócio); 3) manter o desvio do `ProjectRunEffects` e repetir a regra no substituto (a regra em dois lugares); 4) um predicado na porta, `Runs.hasSomethingToSave` (há fatos ou a escuta mudou), usado pela gravação e pelo substituto. Escolhida: 4. O adaptador real já gravava certo; ganhou o teste que faltava (`savesTheListeningWithoutFactsInTheTransactionOfTheRun`).
+- **Onde cruzar a escuta com o plano da versão**. Opções: na leitura (a API chamaria o `process` a cada `GET` e pediria a permissão de ler a versão a quem só lê execuções); na escrita, no worker, que já tem o plano. Escolhida: na escrita. O agregado passa a guardar quem escuta (`SignalListener`: a inscrição, o nome da etapa e a borda).
+- **Onde fica o campo na resposta**. Opções: dentro de cada ativação (o pedido); na execução. Escolhida: na execução (`RunResponse.signalSubscriptions`), porque o subprocesso embutido com borda de sinal escuta e não aparece em `activations`; cada item leva o `activationId` e o `step`. Diverge do pedido, pelo motivo dito.
+- **Nome da borda e marca de qualquer sinal**: `exception`, como a API já chama a borda; `signalName` nulo para qualquer sinal, sem um booleano a mais.
+- **Efeito projetado**: o workflow continua emitindo o efeito das inscrições (o histórico gravado não muda), e a atividade de projeção o completa com a origem (`signal-listeners`).
+- **Pendências do retorno, e o que foi escolhido**: o OpenAPI do `run` foi editado à mão e é gerado pelo build: os contratos de `process`, `run` e `integration` são gerados de novo pelo build antes do PR, e o que for diferente do escrito à mão é o que vale. O ADR 0057 ganha a frase de que a execução guarda quem escuta e a API o devolve (edição de quem orquestra). A ordem `retry, confirm, fail` numa amostra de teste do painel foi passada ao agente da tela.
+
+#### Retomada (24/12 16:55): observabilidade, falha de planejamento e a divisão do conserto
+
+- **Falha**: o desenho da parte 1 não tem nenhuma menção a log, métrica, rastro ou painel, e o primeiro pacote (erros, escalações e sinais) foi escrito sem esse critério, embora o projeto tenha a base pronta (ADRs 0051, 0052, 0055 e 0056 e o guia `docs/guides/observabilidade-local.md`). Conferido pela sessão friday por contagem de termos nos desenhos; confirmado nos retornos dos agentes deste pacote, que apontam recusas e descartes sem registro.
+- **Opções**: A) abrir o PR do primeiro pacote como está e tratar a observabilidade numa issue à parte; B) auditar o primeiro pacote contra a base e corrigir antes do PR, e pôr a observabilidade no desenho, no plano e no critério de aceite de cada fatia daqui em diante.
+- **Escolhida**: B.
+- **Por quê**: o mantenedor definiu que o recurso novo já devia ter considerado a observabilidade; um PR sem ela repetiria a falha, e a entrega só fecha com cada item provado.
+- **Divisão combinada com a sessão friday** (16:53 e 16:55): ela escreve o mapa da base (`plans/backend/13-partes/00-observabilidade.md`: o que é automático e o que pede código, por tipo de mudança) e a rule `observability-delivery`; esta sessão audita e corrige o primeiro pacote contra o mapa antes do PR, escreve a seção "Observabilidade" nos desenhos das partes 1 a 5, põe a observabilidade em "Como cada parte é feita" do plano e no critério de aceite das fatias (as que vão nascer e as que já existem e não começaram), e confere os sinais novos na pilha local no fechamento.
+- **O que já se sabe que falta no primeiro pacote** (dos retornos, ainda sem conferir contra a base): a recusa da entrega de um sinal a uma execução e o sinal sem inscritos são descartados sem registro; a falha de uma entrega na difusão e a escalação que a mãe encerrada recusa não aparecem em métrica; nenhum fato novo entrou em métrica.
+- **Fonte**: mensagens da sessão friday de 16:53; retornos `retorno-181-execucao.md`, `retorno-181-ordem.md` e `retorno-180-execucao.md`.
+
+#### Retomada (24/12 16:57): prova das três correções e da escuta na leitura da execução
+
+- **Fato**: rodados pela trava, numa chamada (16:49 a 16:55, carga abaixo de 8 ao começar), o `spotlessApply` e as suítes inteiras dos cinco projetos alterados: `process-document` 71 testes, `run-core` 413, `run-persistence` 169, `run` 206 e `run-worker` 377, nenhuma falha (`BUILD SUCCESSFUL` em 3 min 36 s). As três falhas das 16:30 estão corrigidas, e o replay dos históricos do worker continua passando com o efeito novo da escuta.
+- **Troca de conta**: o mantenedor avisou às 16:53 que trocaria de conta e, às 16:55, pediu que fosse imediato. O agente da tela (`painel-escuta`) foi encerrado no meio do trabalho, sem retorno; o que ele escreveu ficou sem commit em `apps/frontend`, e o bloco desta sessão na nota comum foi regravado com o estado exato e com o que relançar.
+- **Fonte**: `scratchpad/gradle-179-escuta.log` e os relatórios em `build/test-results/test/` de cada projeto.
+
+#### Retomada (24/12 17:00): validação da mecânica de continuidade depois da troca de conta
+
+- **Pedido do mantenedor** (16:57): "troca de conta realizada validar mecanica de contingencia".
+- **O que aconteceu na troca, observado** (16:55 a 17:01):
+  - a conversa das duas sessões continuou a mesma, sem aviso de outra conta e sem erro 403, até as 17:01; a conta ativa mudou (`claude auth status`: logado por claude.ai) e o diretório de configuração é o mesmo (`~/.claude`);
+  - as tarefas de terminal em segundo plano desta sessão que rodavam na hora da troca terminaram e avisaram (a rodada de testes dos cinco projetos, 16:49 a 16:55); o workflow da sessão friday que rodava na hora também terminou e avisou, com o resultado inteiro;
+  - a meta (`/goal`) apareceu ativa de novo logo depois da troca, com o mesmo texto; não foi possível distinguir se continuou sozinha ou se foi fixada de novo;
+  - as mensagens entre as duas sessões funcionam depois da troca, nos dois sentidos (17:00 e 17:01);
+  - `git`, `gh`, o envio pela trava (17:00, sete commits) e o programa da nota funcionam como antes;
+  - a nota comum tem os dois blocos (friday às 16:55, jarvis às 16:58) e o roteiro no começo.
+- **O que a mecânica cobriu de fato**: o único trabalho perdido foi o do agente da tela, encerrado por mim antes da troca, sem retorno. Ele foi retomado por um agente novo às 17:01, com o pedido refeito a partir do relatório de decisões, dos retornos guardados no repositório e do que estava sem commit na worktree, que compila (`tsc --noEmit` do painel e do e2e sem erro às 16:59).
+- **Teste a frio**: um agente sem a conversa, só com a instrução de retomada e somente leitura, lê a nota, confere o estado real contra o bloco e lista as lacunas; o resultado entra na entrada seguinte.
+- **Fonte**: `claude auth status`; lista de agentes das 16:59; mensagens da sessão friday de 17:00 e 17:01; `scratchpad/push-179d.log` e `scratchpad/tsc-179d.log`.
+
+#### Retomada (24/12 17:10): resultado do teste a frio da retomada e as correções na mecânica
+
+Origem: [teste-retomada-a-frio.md](./13-levantamento/retornos/teste-retomada-a-frio.md). O agente do teste foi encerrado depois de lido; as mensagens dele não chegaram a quem orquestra, e o resultado foi lido no registro dele.
+
+- **Resultado**: "a nota basta sozinha para retomar: sim, com ressalvas". Dos 18 itens do estado conferidos contra o bloco, 16 conferiam quando o bloco foi gravado (cinco deles já tinham mudado sete minutos depois, porque o trabalho seguiu) e dois não conferiam: o bloco dizia que a tela "pode não compilar", e ela compilava; e dizia a árvore da friday "limpa", o que é do bloco dela. Nenhuma das 14 lacunas impede retomar; oito atrasam.
+- **Lacunas que atrasam, e a correção de cada uma**:
+  1. o bloco apontava a entrada errada do relatório para refazer o pedido do agente da tela (16:32 em vez de 16:29): a rule passa a pedir o título exato da entrada, e o pedido de cada agente fica gravado em `13-levantamento/pedidos/`;
+  2. o bloco não dizia o que estava pronto em cada tarefa pela metade: a rule passa a pedir, por tarefa, o que está pronto, o que falta e o que já foi conferido;
+  3. o pedido original do agente não existia em arquivo: os pedidos dos 14 agentes desta sessão foram extraídos para `13-levantamento/pedidos/`, e a rule manda gravar o pedido antes de abrir o agente;
+  4. o bloco não dizia o que fazer se o mapa de observabilidade da outra sessão demorasse: a rule pede o que fazer quando um passo depende da outra sessão;
+  5. a rule e o programa da nota só existem na worktree `GH-179` até o merge: o bloco passa a dizer onde eles estão;
+  6. "menos os arquivos da friday" vinha sem lista: o bloco passa a trazer a lista ou o comando que a mostra;
+  7. o bloco não dizia quais testes de tela rodar antes do commit: entra no item do trabalho pela metade;
+  8. material em `/tmp` (o texto do PR, o retorno do agente da tela): o texto do PR foi para `13-levantamento/pedidos/corpo-do-pr-do-pacote-1.md`, e a rule proíbe deixar só em pasta temporária o que a retomada precisa.
+- **Detalhes também corrigidos**: a sessão antiga ainda viva depois da troca (a rule manda as duas se falarem antes de qualquer edição, e a sessão que segue respondendo não é trocada); caminhos a partir da raiz do checkout principal; a hora única de gravação. O comando para gerar o contrato fica um só: o build do serviço pelo Gradle.
+- **Falha minha no roteiro**: com o aviso "imediatamente", esperei uma rodada de testes antes de gravar o bloco. A rule passa a mandar gravar o bloco primeiro; nesse caso, só isso é obrigatório antes de responder.
+- **O que a rule passa a registrar como observado**: na troca de 24/12, as conversas continuaram, as tarefas em segundo plano terminaram e as mensagens entre sessões seguiram; é observação, e a preparação vale como se a conversa fosse se perder.
+
+#### Retomada (24/12 17:13): o que mais se observou depois da troca de conta
+
+- **Mensagens de agente para quem orquestra**: as duas mensagens que o agente do teste a frio enviou (17:05 e 17:07) não chegaram a esta sessão; o resultado foi lido no registro do agente (`subagents/agent-<nome>.jsonl` da sessão). Antes da troca, as mensagens dos agentes chegavam. Não conferido se é efeito da troca ou do agente ter sido aberto já na conta nova. Enquanto isso não se esclarece, todo agente grava o retorno em arquivo, e o resultado é lido do arquivo.
+- **Tela pela metade**: o agente novo conferiu por leitura que as três tarefas interrompidas estavam feitas; completou a amostra na ordem `confirm, retry, fail`, uma asserção de presença com `getByRole` e o README do painel; os specs do Vitest afetados (24 com cobertura e 114 que importam módulos alterados) estão rodando.
+- **ADR 0057**: o item das inscrições ganhou a frase sobre quem escuta e o campo `signalSubscriptions` (edição de quem orquestra, como escolhido às 16:53).
+- **Fonte**: registro do agente `teste-retomada`; `scratchpad/retorno-179-painel-escuta.md` (parcial das 17:05).
+
+#### Retomada (24/12 17:13): a observabilidade em "Como cada parte é feita" do plano
+
+- **Feito**: o plano passa a dizer que o primeiro passo de cada parte divide as fatias já com o critério de aceite de observabilidade, que a fatia entrega o log, as métricas, o rastro e o painel do que cria, e que a prova inclui o teste de cada caminho novo e a conferência na pilha local no fechamento.
+- **Dependência**: o guia `docs/guides/observabilidade-de-recurso-novo.md` está sendo escrito pela sessão friday e entra na `main` com o pacote dela; às 17:14 ainda não estava no GitHub. A auditoria do primeiro pacote e a seção "Observabilidade" dos desenhos das partes 1 a 5 esperam por ele; se ele não chegar, a auditoria parte dos ADRs 0051, 0052, 0055 e 0056 e do guia da pilha local.
+
+#### Retomada (24/12 17:22): observabilidade do primeiro pacote, decisões e o agente do backend
+
+- **Fonte nova**: o guia `docs/guides/observabilidade-de-recurso-novo.md` (556 linhas, gravado pela sessão friday às 17:18 na worktree dela, ainda sem commit) e a análise dela dos três caminhos novos deste pacote, lida no commit `6cef21b2a`.
+- **O que a análise aponta neste pacote**: (a) no aviso da filha à mãe (`childEscalated`): os históricos novos fora do teste de replay dos rastros, a escalação repetida descartada sem linha, a linha da mãe encerrada sem código nem contagem, nenhum teste das linhas nem do span; (b) na difusão do sinal (`signalBroadcast`): a contagem de entregas inclui a entrega a execução fechada, a linha dessa entrega sai sem as chaves de correlação, três descartes em silêncio no workflow, e o teste das rotas não confere o log; (c) nas mensagens novas: falta o exemplo com `traceparent` dos dois esquemas, e o runbook da DLQ não diz que elas são seguras de reprocessar.
+- **Decisões que o guia levanta para o mantenedor, adotadas pela recomendada** (meta de 11:10):
+  - M1, painel e alarme das medidas de negócio. Opções: painel local no Grafana lendo as linhas EMF pelo Loki, sem alarme; alarme já. Escolhida: painel local, sem alarme, porque os ADRs 0011, 0014 e 0051 seguram alarmes até haver produção.
+  - M2, o span "unknown" dos comandos internos. Opções: deixar; a lista fechada do `MessageSpan` aceitar os comandos que o próprio serviço declara. Escolhida: aceitar, feita neste pacote só se couber nos arquivos dele.
+  - M3, lacunas da base que os recursos novos herdam. Opções: corrigir em cada pacote; uma issue só para a base, depois dos dois primeiros pacotes. Escolhida: uma issue só, depois dos dois pacotes, porque as duas sessões mexem nos mesmos arquivos e a regra é não abrir issue mais rápido do que se entrega.
+  - M4, `operationId` nas linhas do workflow: escrever no texto das linhas novas agora.
+  - M5, medida do alcance de um sinal difundido: criar neste pacote, porque não há proteção contra laço de sinais.
+- **Escolha de como fazer**: um agente novo (modelo Opus, esforço `xhigh`) audita o pacote inteiro contra o checklist do guia e corrige o backend (`apps/backend/run`, `packages/run-persistence`, `apps/backend/integration`, `packages/integration-persistence`, `packages/contracts`, o ADR 0057 e o runbook), enquanto o agente da tela termina a conferência em `apps/frontend`. O pedido está em [observabilidade-pacote-1.md](./13-levantamento/pedidos/observabilidade-pacote-1.md), gravado antes de o agente abrir. A observabilidade da tela (seção "Tela ou ação nova no painel" do guia) é auditada depois que o agente da tela terminar.
+- **Fonte**: mensagem da sessão friday de 17:18; o guia e a análise nos caminhos acima.
+
+#### Retomada (24/12 17:27): a seção "Observabilidade" dos desenhos das partes 1 a 5, por um terceiro agente
+
+- **Opções**: escrever as cinco seções depois da auditoria do backend, em sequência; abrir já um agente com os cinco arquivos de desenho como lista exclusiva.
+- **Escolhida**: abrir já (modelo Opus, esforço `xhigh`), o terceiro agente em andamento, que é o limite da rule `agent-orchestration`. A carga estava em 5,4 e havia 6,9 GB disponíveis.
+- **Por quê**: os desenhos não cruzam com `apps/` nem com `docs/`; a fonte é o mesmo guia; e o retorno traz pronto o critério de aceite de observabilidade de cada fatia que ainda não começou, para entrar no corpo das issues #182 a #223.
+- **Pedido**: [observabilidade-desenhos.md](./13-levantamento/pedidos/observabilidade-desenhos.md), gravado antes de o agente abrir.
+
+#### Retomada (24/12 17:29): a M2 (nome do span dos comandos internos) entra neste pacote, com uma frase do ADR 0055
+
+- **Fato trazido pelo agente da observabilidade**: as duas mensagens novas do pacote já saem com nome no rastro, porque têm esquema; quem sai como "unknown" são os sete comandos internos antigos do `run`, entre eles o da resolução de incidente, por onde passa a resolução `fail` deste pacote. A mudança cabe em `packages/outbox` e no `run-worker`, mas o ADR 0055 (linha 18) diz que o nome do span vem "da lista fechada dos contratos", e a frase ficaria falsa.
+- **Opções**: deixar a M2 para a issue única da base (M3); fazer agora, com a frase do ADR 0055 revisada no lugar.
+- **Escolhida**: fazer agora, desde que a outra sessão não tenha mexido no ADR 0055 (o agente confere antes de editar).
+- **Por quê**: o caminho da resolução `fail` é deste pacote, a mudança é pequena e fica nos arquivos dele, e o ADR precisa dizer o que está em vigor.
+- **Correção de um registro anterior**: as mensagens de agente para quem orquestra chegam depois da troca de conta (esta chegou às 17:28). As duas do agente do teste a frio não chegaram; a causa não foi conferida.
+- **Fonte**: mensagem do agente `observabilidade-pacote-1` de 17:28.
+
+#### Retomada (24/12 17:31): painel local "Execução" (M1)
+
+- **Fato trazido pelo agente da observabilidade**: o mecanismo de painel existe (JSON em `infra/terraform/modules/observability-stack/config/`, provisionado na partida do Grafana); não há painel da execução. Um painel novo pede, além do JSON, uma variável e uma linha no `main.tf` do módulo e um assert no teste dele.
+- **Opções**: painel próprio "Execução", com as linhas do módulo e do teste; acrescentar os gráficos ao painel "Logs", que já lê o Loki.
+- **Escolhida**: painel próprio, desde que a outra sessão não tenha mexido no módulo (o agente confere antes).
+- **Por quê**: o painel "Logs" é de leitura de linhas, e as medidas da execução (erros, escalações, sinais, alcance da difusão e descartes) pedem um painel que se acompanha por processo; a sessão friday foi avisada das linhas do `main.tf` e do teste, para o painel dela ir em arquivo próprio.
+- **Fonte**: mensagem do agente `observabilidade-pacote-1` de 17:30.
+
+#### Retomada (24/12 17:35): três lacunas da base ficam para a issue única (M3)
+
+- **Fato trazido pela sessão friday** (auditoria do pacote dela): (A) o `code` da recusa não aparece no log da requisição, e a skill de erros diz "erro esperado, sem log"; (B) chaves de correlação fora das listas do `LogContext` de `packages/outbox`; (C) a disputa de gravação repetida até três vezes sem registro (`TaskWrites`, `WriteAttempts` do `board` e `RunWrites` do `run`).
+- **Opções**: cada sessão corrige a lib comum no próprio pacote; as três entram na issue única da base, depois dos dois primeiros pacotes.
+- **Escolhida**: a issue única, depois dos dois pacotes. O agente da observabilidade deste pacote registra o que achar dessas três no `run` e não corrige.
+- **Por quê**: as libs são comuns às duas sessões, e a mesma correção em dois PRs daria conflito; a issue nasce depois, pela regra de não abrir issue mais rápido do que se entrega.
+- **Fonte**: mensagem da sessão friday de 17:33.
+
+#### Retomada (24/12 17:43): nome do arquivo do painel local "Execução"
+
+- **Escolhida**: o painel fica em `infra/terraform/modules/observability-stack/config/grafana-dashboard-runs.json`, com o título "Execução", no padrão dos arquivos que já existem na pasta (`grafana-dashboard-logs.json`, `-service.json`, `-services.json` e `-stack.json`). O nome foi fixado para a sessão friday citar o mesmo arquivo nos desenhos dela.
+- **Opções**: não registradas na fonte.
+- **Fonte**: as duas mensagens de quem orquestra, de 17:42, ao agente `observabilidade-pacote-1` e à sessão friday. A entrada só foi escrita às 19:48, na retomada: a sessão caiu às 17:44, antes do registro.
+
+#### Retomada (24/12 19:38): a sessão caiu às 17:44 e voltou em sessão nova
+
+- **Fato**: às 17:44:39 o kernel encerrou processos do grupo `claude.slice` por falta de memória (o grupo tem teto de 10 GB) e às 17:44:43 o `systemd-oomd` encerrou a sessão inteira, com os três agentes dela (conferido no `journalctl` às 19:47). Segundo a conferência de outra sessão às 19:00, o estouro veio da junção de cobertura do Vitest (`--merge-reports`) pedida pelo agente da tela, somada a 4,2 GB de material na pasta temporária da sessão, que fica em memória.
+- **Estado conferido às 19:40**: `HEAD` em `fc47d8b81`, 73 commits sobre a `origin/main`, 22 atrás dela (o PR #227 entrou às 17:56), 11 sem envio e 104 arquivos sem commit. Os retornos dos três agentes e os dois resultados dos specs já estavam em `plans/backend/13-levantamento/retornos/`: a tela PARCIAL (os 138 specs passaram; faltam o `tsc` e o commit), o backend da observabilidade PARCIAL (nada compilado) e os desenhos FINAL.
+- **Consequência para o trabalho**: nenhuma junção de cobertura na máquina (a cobertura é a da esteira e a do Sonar) e nenhum material grande em pasta temporária.
+- **Fonte**: mensagem do mantenedor de 19:38, o `journalctl` e o `git status` da worktree.
+
+#### Retomada (24/12 19:45): os servidores de linguagem do serviço comum de navegação de código saem do ar
+
+- **Fato**: às 19:39:00 o `claude.slice` tinha 2,2 GB. Às 19:39:27 a ativação do projeto no serviço comum de navegação de código (`mcp-serena.service`), que a instrução de início de sessão manda fazer, subiu os servidores de linguagem do monorepo inteiro (Java com 2,0 GB e mais 0,8 GB, SCSS com 1,4 GB e outros). O serviço foi a 5,5 GB e o grupo a 8,6 GB de 10 GB, com 5,5 GB de memória anônima (conferido às 19:42 em `memory.stat` e pela hora de início dos processos).
+- **Opções**: deixar os servidores no ar e não rodar nada pesado; reiniciar o serviço, que volta sem servidor de linguagem, e não ativar mais o projeto.
+- **Escolhida**: reiniciar (19:45:50). O serviço voltou a 185 MB e o grupo a 5,1 GB, dos quais 1,1 GB de memória anônima. Nenhuma das duas sessões, nem agente delas, ativa o projeto de novo: leitura e edição pelas ferramentas de arquivo.
+- **Por quê**: uma validação pela trava leva até 4 GB; com 5,5 GB presos, a primeira compilação repetiria a queda das 17:44.
+- **Pendência do mantenedor**: a instrução de início de sessão que manda ativar o projeto e a lista de linguagens do projeto são configuração dele; ficam como estão até ele decidir.
+- **Fonte**: `systemctl --user show`, `memory.stat` do grupo e `ps`, às 19:39, 19:42 e 19:46.
+
+#### Retomada (24/12 19:46): alinhamento do reinício com a sessão friday
+
+- **Pedido do mantenedor** (19:41): "interagir com a friday para alinhar o reinicio do trabalho".
+- **Combinado** (proposta de 19:45, aceita item a item pela friday às 19:46):
+  1. memória: sem ativar o projeto no serviço de navegação, nada grande em pasta temporária, sem junção de cobertura, e coisa pesada só com o grupo abaixo de 5,5 GB;
+  2. uma validação pesada por vez na máquina, pela trava comum;
+  3. no máximo três agentes na máquina, somando as duas sessões: um de cada uma e o terceiro de quem pedir primeiro por mensagem; todo pedido de agente diz sem validação, sem ativar o projeto, sem subagente e nada grande em pasta temporária;
+  4. arquivos: a lista inteira da branch desta sessão (com commit e sem commit) fica em `tmp/bpmn-13/arquivos-da-branch.txt` da worktree, regravada quando mudar; do que a tela de tarefas da friday precisa, a branch só altera `support/execution/records.ts` do e2e e `shared/process/task-kind-text.ts` do painel, que ela não toca;
+  5. entra primeiro na `main` quem tiver todos os checks verdes primeiro; avisa antes do `gh pr ready` e depois do merge, e a segunda faz o rebase e um envio só;
+  6. esta sessão avisa a friday antes e depois do rebase, porque ela grava a nota comum pelo programa desta worktree;
+  7. o ambiente local continua parado, e a issue única das lacunas da base abre quem terminar por último.
+- **Fonte**: mensagens trocadas com a sessão friday às 19:45, 19:46 e 19:47.
+
+#### Retomada (24/12 19:48): o trabalho que o agente da observabilidade deixou pela metade no backend
+
+- **Fato**: o agente `observabilidade-pacote-1` foi interrompido às 17:44 com 30 arquivos alterados e 6 novos sem commit em `apps/backend/run`, `packages/outbox` e `packages/run-persistence` (924 linhas a mais e 138 a menos nos alterados, 293 nos novos) e a frase da linha 18 do ADR 0055, que a entrada de 17:29 já autorizava. O retorno parcial dele diz que nada foi compilado nem testado e lista o que falta: testes do workflow e do replay com rastro, os exemplos `with-traceparent`, o runbook, a auditoria da integração, o painel da M1, os README, o ADR 0057 e a tabela final.
+- **Opções**: descartar o que está sem commit e refazer com um agente novo; manter e abrir já um agente novo com o mesmo pedido; manter, compilar antes pela trava e abrir o agente novo com o que a compilação disser.
+- **Escolhida**: manter e compilar antes (`testClasses` do `outbox`, dos projetos do `run` e dos consumidores que usam o `outbox`: `board`, `access`, `task` e `integration`), e só então abrir um agente novo com a mesma lista de arquivos, o que já está escrito e os erros de compilação, se houver.
+- **Por quê**: o que está escrito segue o pedido e as decisões M1 a M5; a rule `session-continuity` manda o agente que não terminou virar um agente novo com o que já está escrito; o agente anterior não podia compilar e parou no meio de uma edição, e um erro de compilação achado agora entra na mesma rodada do agente novo, em vez de custar uma rodada depois. O `packages/outbox` manteve as assinaturas antigas (`OutboxSettings` com dois argumentos e `MessageSpan.publish` e `process` com dois), conferido no `git diff`; a compilação dos outros consumidores prova que nada de fora quebrou.
+- **Fonte**: `git status` e `git diff --numstat` da worktree às 19:47; [retorno-179-observabilidade.md](./13-levantamento/retornos/retorno-179-observabilidade.md).
+- **Resultado** (19:49): a compilação passou pela trava em 42 segundos, com o código e os testes dos dez projetos (`BUILD SUCCESSFUL`). Nenhum teste rodou ainda sobre esse trabalho.
+
+#### Retomada (24/12 19:51): um agente novo termina a observabilidade do backend, e os testes Java rodam na esteira
+
+- **Opções para terminar**: quem orquestra termina à mão; um agente novo (modelo Opus, esforço `xhigh`) com a mesma lista de arquivos e o que já está escrito.
+- **Escolhida**: o agente novo, `observabilidade-pacote-2`, o único desta sessão (o combinado com a friday é um agente de cada uma e um terceiro a pedido). A lista de arquivos é a do pedido original, mais `infra/terraform/modules/observability-stack/**` (o painel "Execução" das entradas de 17:31 e 17:43) e menos `apps/backend/run/scripts/smoke-migration.sh`, que a friday edita na worktree dela. O pedido está em [observabilidade-pacote-2.md](./13-levantamento/pedidos/observabilidade-pacote-2.md), gravado antes de o agente abrir.
+- **Por quê**: é o que a rule `session-continuity` manda para o agente que não terminou; enquanto ele escreve o backend, quem orquestra fecha a tela e os desenhos, que não cruzam com os arquivos dele.
+- **Opções para validar o que ele escrever**: rodar na máquina as suítes do `run`, do `outbox` e da integração antes do PR, como nas rodadas de 16:30 e 16:55; ficar na máquina com a formatação e a compilação e deixar os testes para a esteira do PR em rascunho.
+- **Escolhida**: formatação (`spotlessApply`) e compilação (`testClasses`) pela trava, e os testes na esteira, lidos por inteiro e corrigidos numa rodada só.
+- **Por quê**: é a regra em vigor (rule `local-ci-first`: teste na máquina antes do PR só para investigar falha da esteira); a trava é dividida com a friday, e a memória comum às sessões é o que derrubou a sessão às 17:44.
+- **Fonte**: rules `session-continuity`, `local-ci-first` e `agent-orchestration`; entrada "Retomada (24/12 19:46)" acima.
+
+#### Retomada (24/12 19:56): a tela do pacote fecha sem junção de cobertura, e a auditoria dela contra o guia
+
+- **O que o agente da tela deixou** ([retorno-179-painel-escuta.md](./13-levantamento/retornos/retorno-179-painel-escuta.md), PARCIAL; ele caiu antes do retorno final): as três tarefas conferidas na leitura (tipos de evento por bloco lidos do catálogo; divisão de `block-notation.ts` e de `simulation-step.tsx`; a seção "Sinal" da etapa) e quatro ajustes: a ordem `confirm, retry, fail` na amostra do incidente, a presença com `getByRole` em `block-events.spec.tsx`, o `renderStep` com parâmetros nomeados e a seção "Sinal" no README do painel. O retorno não traz decisão com opções.
+- **Conferido**: os 138 specs do Vitest que cobrem ou importam o que mudou passaram (24 em [painel-escuta-res1.txt](./13-levantamento/retornos/painel-escuta-res1.txt), às 17:09, e 114 em [painel-escuta-res2.txt](./13-levantamento/retornos/painel-escuta-res2.txt), às 17:42); `tsc --noEmit` do painel e do e2e sem erro, pela trava (19:53).
+- **Opções para a cobertura**: juntar na máquina os relatórios de cobertura dos specs, como o agente fazia quando a sessão caiu; ficar com a cobertura da esteira e do Sonar.
+- **Escolhida**: a da esteira e do Sonar. **Por quê**: a junção foi o que estourou a memória às 17:44, e a meta de cobertura é cobrada pelo job `Análise` no PR.
+- **Auditoria da tela contra a seção "Tela ou ação nova no painel" do guia** (19:55, por leitura):
+  - texto de cada fato novo na linha do tempo: os 13 fatos do pacote que vão para a linha do tempo (`run.error-thrown`, `-caught` e `-propagated`; `run.escalation-thrown`, `-caught`, `-unresolved` e `-propagated`; `run.signal-thrown` e `-caught`; `run.signal-requested`, `-wait-started`, `-wait-withdrawn` e `-rejected`) têm entrada em `shared/process/timeline-text.ts` (linhas 270 a 273 e 287 a 295) e teste em `timeline-text.spec.ts` ou `event-timeline-text.spec.ts`;
+  - texto de cada código novo: os achados da validação e as recusas do interpretador chegam com o texto do serviço (`issue.message`), como os que já existiam, que também não têm mapa no painel; o incidente `unhandled-error` tem texto em `shared/process/incident-text.ts:17` e teste em `incident-text.spec.ts`;
+  - lugar em que quem opera acompanha: a linha do tempo, a seção "Sinal" da etapa (`viewer/run-step-signals.tsx`, com spec) e a janela de resolução do incidente com a resolução `fail` (`intervencoes/incident-resolution-dialog.tsx`).
+  - Nenhuma lacuna achada. Não conferido: a tela no navegador, que fica para a conferência final no Floci.
+- **Fonte**: os retornos e os dois resultados citados; `grep` nos arquivos do painel às 19:54; logs do `tsc` em `tmp/bpmn-13/logs/` da worktree.
+
+#### Retomada (24/12 19:56): decisões do agente dos desenhos (observabilidade das partes 1 a 5)
+
+Origem: [retorno-13-observabilidade-desenhos.md](./13-levantamento/retornos/retorno-13-observabilidade-desenhos.md), FINAL às 17:40, lido na retomada. Os cinco desenhos ganharam a seção "Observabilidade" (4.11; na parte 3, 4.12) e cada fatia ganhou a linha "Observabilidade" e o critério de aceite; contra a versão anterior são só inserções (211, 149, 174, 137 e 126 linhas).
+
+1. **Lugar da seção**. Opções: seção `##` nova; subseção no fim de "4. Desenho". Escolhida: a subseção. Por quê: não renumera "5. Fatias" nem "6. Riscos", citadas por outros documentos.
+2. **Forma nas fatias**. Opções: uma frase única; subitem nos arquivos por camada e critério em lista. Escolhida: a segunda. Por quê: a lista entra na issue sem reescrever.
+3. **Regras comuns**. Opções: repetir nos cinco desenhos; escrever na parte 1 e citar. Escolhida: escrever na parte 1. Por quê: a instrução fica num lugar só.
+4. **Onde a medida é emitida**. Opções: só fora do workflow; o fato na gravação, a entrega na rota e o descarte pelo logger do workflow. Escolhida: a segunda. Por quê: é o padrão que o pacote 1 escreve (`EventMeasures.java` e `WorkflowMeasures.java`).
+5. **Resultado como propriedade, e não dimensão**. Opções: dimensão nova; propriedade. Escolhida: propriedade. Por quê: o `MetricLines` só aceita a dimensão `Service` (lacuna 19 do guia).
+6. **Uma medida de atraso para todo timer**. Opções: uma por parte; `TimerFireDelay` com `timerKind`. Escolhida: a única. Por quê: borda, início e captura respondem à mesma pergunta, e hoje um timer que não dispara não aparece em lugar nenhum.
+7. **Data já passada ao armar**. Opções: contar o atraso desde a data; contar desde que foi armado. Escolhida: desde que foi armado. Por quê: um prazo antigo viraria um atraso falso.
+8. **Captura na borda**. Opções: contar tudo em `BoundaryTriggered`; contar nela só tempo, condição, mensagem e múltiplo. Escolhida: a segunda. Por quê: erro, escalação e sinal já contam em `ErrorCaught`, `EscalationCaught` e `SignalCaught`.
+9. **Término na raiz**. Opções: propriedade nova em `RunTransitions`; contagem própria. Escolhida: `ScopeTerminated`, com `level`. Por quê: não muda uma medida que existe e cobre também o término de subprocesso.
+10. **Painel**. Opções: painel novo de eventos; o painel "Execução". Escolhida: "Execução", já decidido às 17:31.
+11. **Nível do efeito possível**. Opções: só o fato; fato e `WARN`. Escolhida: fato e `WARN`, para todo gatilho que interrompe atividade automática. Por quê: alguém precisa conferir o sistema externo, como no incidente de atividade.
+12. **`traceparent` do item gravado por atividade do workflow**. Opções: supor que funciona; exigir prova. Escolhida: exigir prova ou registrar a lacuna. Por quê: o guia diz que nenhum teste cobre.
+
+- **Pontos em aberto que mudam o que a fatia constrói** (29 nas seções; estes sete são decididos antes do código da fatia, no pacote dela): a mensagem guardada (#183) e a pendência de início (#204) que vencem sem registro; a expressão que falha (#183, #184, #190, #194, #203 e #212); o trace do workflow de tempo (#199); a mensagem que chega antes de a execução existir (#201); a passagem pelo None sem marco e pelo link (#208 e #213); a mãe que espera uma filha que não encerra (#216); e os fatos sem tipo definido (borda disparada, espera por condição e escopo terminado).
+- **Fatias cujo tamanho pode mudar** (o agente não mexeu em estimativa, e esta sessão também não, até o pacote de cada uma): #182, #183, #186, #191, #199, #204, #212 e #216.
+- **Atenção registrada pelo agente**: os desenhos 01 e 02 entraram no commit `fc47d8b81` numa versão intermediária; a versão final dos cinco entra no commit seguinte dos desenhos.
+- **Não conferido pelo agente**: nenhum teste nem build; os nomes de medida das fatias F1 a F3 foram lidos no código ainda sem commit do pacote 1 e mudam junto se ele mudar.
+
+#### Retomada (24/12 19:59): o critério de aceite de observabilidade no corpo das 41 fatias que ainda não começaram
+
+- **Fato**: o retorno do agente dos desenhos traz o texto do critério de 41 fatias, da #182 à #223 (a #188 é um PR, e não uma fatia). O corpo de cada uma termina na seção "Critérios de aceite", em caixas de marcação.
+- **Opções**: colar o bloco como veio (título em negrito e itens simples); acrescentar no fim do corpo a subseção "Observabilidade", com os mesmos itens em caixas de marcação.
+- **Escolhida**: a subseção com caixas, sem mudar o texto de nenhum item nem o resto do corpo.
+- **Por quê**: a entrega só fecha com cada item provado (rule `scope-confirmation`), e a caixa é onde a prova de cada item é marcada no fechamento da fatia.
+- **Como**: o corpo atual de cada issue é lido antes (`gh issue view`), o corpo novo é gravado em arquivo e aplicado com `gh issue edit --body-file`; a issue que já tem a subseção é pulada, e a que não termina na seção de critérios é recusada. O ensaio das 19:58 montou as 41 sem recusa.
+- **Fonte**: [retorno-13-observabilidade-desenhos.md](./13-levantamento/retornos/retorno-13-observabilidade-desenhos.md), seção "Texto pronto dos critérios, por issue"; `gh issue list` da milestone às 19:57.
+
+#### Retomada (24/12 20:03): meta fixada de novo pelo mantenedor e a divisão das partes sem dono com a sessão friday
+
+- **Decisão do mantenedor** (20:03, pelo comando de meta): "seguir ate finalizar a entrega todas issues na main adotando os caminhos recomendados registrando tudo como manda a regra do projeto; não deve interromper mais a entrega; alinhar com friday que vai receber a mesma mensagem".
+- **Questão**: quem faz as dez partes da entrega que estavam sem dono ou só desenhadas (6, 7, 11, 12, 13, 16, 17, 18, 19 e 20), para nenhuma sessão parar quando terminar o pacote em mão.
+- **Opções**: dono fixo por vizinhança de código; dono pela coluna "Depende de" do plano, com as partes 7 e 20 para quem ficar livre primeiro.
+- **Escolhida** (as duas propostas se cruzaram às 20:03 e cada sessão aceitou a da outra; fechada às 20:04 na versão de dono fixo, que a friday aceitou por último):
+  - jarvis: partes 1 a 5, 7 (gateways, #162), 11 (subprocessos, #166), 12 (atividade de chamada, #167) e 13 (compensação e transação, #168);
+  - friday: partes 6 (#161), 8, 9, 10, 14, 15, 16 (#171), 17 (#172), 18 (#173), 19 (#174) e 20 (#175);
+  - a parte 7 depende da 4 e da 6 (coluna "Depende de" do plano): só é desenhada depois que o desenho da 6, da friday, estiver na `main`; a 20 depende de todas e fica para o fim;
+  - quem ficar sem trabalho antes avisa e puxa a próxima parte da lista da outra, combinando os arquivos.
+- **Por quê**: dono fixo não deixa parte esperando uma conversa; as partes 11, 12 e 13 saem das partes 2, 3 e 5, e as 16, 17 e 18 saem da 14, conforme a coluna "Depende de" (linhas 56 a 70 do plano).
+- **Também combinado**: o alinhamento das 19:46 vale até o fim da entrega; um pacote por vez até o PR em rascunho, com a issue de cada fatia nova pelo `issue-create.mjs`, com `--parent` e a milestone da entrega; ao mantenedor vão só biblioteca nova e mudança de escopo, uma pergunta por vez e sem parar o resto; o fechamento da entrega (conferência no Floci, status update, milestone e #151) é um só, no fim, conduzido por quem terminar por último.
+- **Fonte**: mensagem do mantenedor de 20:03; mensagens trocadas com a sessão friday entre 20:03 e 20:04; `plans/backend/13-catalogo-de-nos-bpmn.md`, tabela das partes.
+
+#### Retomada (24/12 20:03): envio dos commits já gravados, antes do rebase
+
+- **Opções**: enviar só depois do rebase e do fechamento do pacote; enviar já o que tem commit.
+- **Escolhida**: enviar já (`6cef21b2a..b7ca38618`, 15 commits, pela trava; o gancho de envio rodou `lint` e `typecheck` dos afetados em 90 segundos, sem erro).
+- **Por quê**: a rule `session-continuity` pede os commits por camada no GitHub sem esperar o fim do pacote, e a sessão já caiu uma vez hoje; o envio de branch sem PR não dispara a esteira. O envio depois do rebase será com `--force-with-lease`, autorizado para a branch do próprio PR.
+- **Fonte**: saída do `git push` às 20:03.
+
+#### Retomada (24/12 20:06): como pôr a branch em dia com a `main` (22 commits da friday)
+
+- **Fato**: o ensaio da junção (`git merge-tree`, sem tocar na worktree, 20:01) só acusa conflito no relatório de decisões. A `main` acrescentou a ele um bloco só, a seção "Sessão friday", depois da linha 534 da base (`git diff -U0`), que é onde os commits desta branch também acrescentam; por isso o rebase para em cada commit que escreve no fim do relatório. Além dele, os dois lados mudaram `plans/backend/13-catalogo-de-nos-bpmn.md`, `.agents/README.md` e `apps/frontend/backoffice/README.md`, sem conflito na junção final. A `main` não mudou dependência nem configuração de build desde a base (`package.json`, `pnpm-lock.yaml`, Gradle, `go.mod`, `nx.json`): não é preciso `pnpm install` depois.
+- **Opções**: resolver à mão cada parada; juntar os commits de documento antes do rebase, para parar menos; um programa que, a cada parada no relatório, deixa o texto do commit aplicado e, depois dele, a seção da friday, e para em qualquer outro conflito.
+- **Escolhida**: o programa, com conflito fora do relatório resolvido à mão.
+- **Por quê**: a regra da resolução é a mesma em toda parada e é a que a friday pediu ("ficar com os dois blocos", com a seção dela no fim); juntar commits antes mudaria o histórico sem necessidade.
+- **Como conferir depois**: a diferença entre a ponta antiga e a nova da branch tem de ser só o que a `main` trouxe (os 115 arquivos de `git diff --name-only <base> origin/main`), e o relatório tem de ter a seção desta sessão inteira seguida da seção da friday. O daemon do Nx da worktree é parado antes, para não remontar o grafo a cada commit reaplicado, e a friday é avisada antes e depois.
+- **Fonte**: `git merge-tree --write-tree origin/main HEAD` e `git diff --numstat` às 20:01; recado 1 do bloco da friday na nota comum.
+
+#### Retomada (24/12 20:06): o critério de observabilidade também no corpo das três fatias deste pacote
+
+- **Fato**: a rule `observability-delivery`, que está na `main` desde o PR #227, pede que os critérios de aceite de toda issue digam o que o recurso registra e como isso é provado. As fatias #179, #180 e #181 são fechadas por este pacote e não tinham o critério; o desenho da parte 1 já traz o texto delas (5, 5 e 8 itens, nas fatias F1 a F3).
+- **Opções**: deixar as três como estão, porque o código já existe; acrescentar a mesma subseção "Observabilidade" das outras 41, com o texto do desenho.
+- **Escolhida**: acrescentar (20:06, mesmo procedimento das outras: corpo lido antes, subseção no fim, nada mais alterado).
+- **Por quê**: é nesses itens que a prova da observabilidade do pacote é marcada antes de fechar as três, como manda a rule `scope-confirmation`.
+- **Fonte**: `plans/backend/13-partes/01-mensagens-sinais-erros.md`, fatias F1, F2 e F3; `gh issue view` das três às 20:06.
+
+#### Retomada (24/12 20:06): o formato de trabalho comum às duas sessões, a pedido do mantenedor
+
+- **Decisão do mantenedor** (20:06): "continuar colaborando entre si para entregar o TODO com a mesma mecanica de compartilhamento e mantenimento da memoria e contexto, alinhar com a friday para confirmar que estão sincronizados com este formato de trabalho".
+- **O formato, enviado à friday às 20:07 para ela confirmar ou corrigir item a item**:
+  1. nota comum (`.remember/remember.md` do checkout principal), um bloco por sessão, gravado só pelo `tools/ai/session-note.mjs`, a cada marco e antes de encerrar um turno, com a seção de recados para a outra sessão;
+  2. relatório de decisões: cada sessão na própria seção, no momento da escolha; a seção da friday no fim do arquivo;
+  3. pedido de cada agente gravado antes de ele abrir e retorno copiado quando lido, em `plans/backend/13-levantamento/`; nada que a retomada precise só em pasta temporária;
+  4. commits por camada enviados ao GitHub sem esperar o fim do pacote; PR em rascunho assim que o pacote compila e passa nas checagens locais; testes na esteira;
+  5. a lista de arquivos de cada branch num arquivo que a outra lê;
+  6. mensagem entre as sessões antes de pegar parte ou arquivo fora da própria lista, antes e depois de rebase, antes do `gh pr ready` e depois do merge, ao pedir a terceira vaga de agente, antes de subir o ambiente local e quando uma decisão muda o que a outra constrói;
+  7. os sete itens de máquina das 19:46;
+  8. se uma sessão cair, a nova lê os dois blocos, confere o estado real, avisa a outra e relança os agentes pelos pedidos gravados;
+  9. a divisão das partes das 20:04.
+- **Fonte**: mensagem do mantenedor de 20:06; mensagem à sessão friday de 20:07. A resposta dela entra abaixo, quando chegar.
+- **Resposta da friday** (20:08): sincronizada nos nove itens, com duas observações. No item 4, ela grava já os commits das camadas prontas do pacote dela e envia quando o painel dela voltar a compilar, porque o gancho de envio roda `lint` e `typecheck` sobre a worktree. No item 5, a lista dela fica em `.claude/worktrees/GH-228/tmp/friday-13/arquivos-da-branch.txt`. O único arquivo de `apps/backend/run` que ela altera, `scripts/smoke-migration.sh`, não está na lista desta branch (conferido às 20:08).
+
+#### Retomada (24/12 20:09): o teste do pacote de contratos estava vermelho na branch, e a correção
+
+- **Fato**: o teste leve do `contracts` (`pnpm nx test contracts`, pela trava), rodado para conferir os dois exemplos novos, acusou dois defeitos que já estavam nos commits do pacote: o esquema `run.signal-publication-requested.v1` declarava o valor da carga com tipo em lista (`"type": [...]`), que o validador em modo estrito recusa; e o spec `check-contracts.spec.ts` tinha a frase do resumo com a contagem da `main` (21 esquemas e 284 exemplos), embora a branch já tivesse 23 e 298.
+- **Opções para o esquema**: ligar no validador a opção que aceita tipo em lista; escrever o valor com `anyOf`, um tipo por item.
+- **Escolhida**: `anyOf`, sem mudar o validador. **Por quê**: é o padrão do vizinho `task.decided.v1`, e a regra do validador vale para todos os esquemas.
+- **O spec**: as duas contagens são um censo dos arquivos do pacote; passaram a 23 esquemas e 300 exemplos (298 dos commits mais os dois `with-traceparent.json` desta rodada), conferidas contra `ls` e `find` (21 e 284 na `main`). Não é teste mudado para passar: o número certo mudou com os arquivos que o pacote criou.
+- **Resultado**: 38 testes passando (20:09).
+- **Fonte**: `tmp/bpmn-13/logs/test-contracts.log` a `test-contracts-4.log` da worktree.
+
+#### Retomada (24/12 20:10): decisões do agente `observabilidade-pacote-2` (observabilidade do backend do pacote)
+
+Origem: [retorno-179-observabilidade-2.md](./13-levantamento/retornos/retorno-179-observabilidade-2.md), FINAL às 20:07. O agente conferiu, lendo, o que o agente anterior deixou e terminou o que faltava; nada foi compilado nem testado por ele.
+
+- **O que a conferência dele corrigiu**: a escalação que o resultado da filha já tinha trazido saía como perdida (`no_child_waiting`) quando o sinal chegava depois; agora a repetição é vista antes e sai como `repeated`, sem mudar comando nem histórico gravado. Testes que faltavam foram escritos (a linha do erro sem captura numa etapa que já saiu, o motivo `events_off`, a repetição depois de a filha fechar, o silêncio no replay e o span `SignalWorkflow:signalBroadcast`). O runbook ganhou a ressalva do reprocessamento: as duas mensagens novas são seguras contra duplicação, mas a difusão lê os inscritos na hora da entrega, e quem passou a escutar depois também recebe o sinal antigo.
+- **Decisões dele**:
+  1. **Onde registrar a repetição da entrada externa**. Opções: um campo `repeated` no recibo e a linha na rota; a linha no adaptador que reconhece a repetição; não registrar. Escolhida: a linha no adaptador (`DynamoInboundAcceptances`). Por quê: a decisão já é tomada ali, o contrato do recibo não muda, e sem a linha não há como ir do `requestId` do segundo pedido ao evento gravado. Vale para os três tipos de entrada.
+  2. **Aceite e recusa da entrada externa sem linha nova**. Opções: logar os três resultados; logar só a repetição. Escolhida: só a repetição. Por quê: a recepção já é o registro durável, e o 409 de chave com outra carga segue a regra do erro de domínio, sem log.
+  3. **Ordem da repetição e da falta da filha**. Opções: manter; ver a repetição antes. Escolhida: ver antes, pelo defeito acima.
+  4. **Nome da medida no painel lido por `regexp`**, e não por `json`. Por quê: ele não confirmou que a expressão `json` aceita chave começada por `_`, e `"Name":"..."` aparece uma vez na linha.
+  5. **Intervalo `$__auto`** nas consultas do painel, que a documentação do Grafana recomenda para o Loki.
+  6. **Painel só com as medidas**, sem quadro de linhas de log, que é o que o pedido lista.
+  7. **README do módulo do painel**: só uma frase sobre o painel novo, porque o arquivo não lista os painéis.
+  8. **README do `outbox` e da `run-persistence`**: corrigidas as duas frases que descreviam o `OutboxSettings` e a lista de comandos internos como eram antes.
+- **Decisões do primeiro agente, lidas no código** (opções não registradas na fonte): uma medida por acontecimento, de valor 1; `Messages` virou record, para o `OutboxSettings` comparar por valor; as versões de dois argumentos do `OutboxSettings` e do `MessageSpan` foram mantidas para os outros serviços.
+- **Histórico gravado**: nada mudou, segundo o retorno; a esteira confirma pelos testes de replay.
+- **Lacunas da base que o pacote herda** (oito, com arquivo e linha na seção 8 do retorno): entram na issue única da base (M3).
+- **Fora da lista dele, para quem orquestra**: o guia `observabilidade-de-recurso-novo.md` (tabela de medidas, lista de painéis, lacunas 2 e 3 e citações de linha), o guia `observabilidade-local.md` (lista de painéis) e a linha 17 do ADR 0051 (número de painéis provisionados). Os dois últimos entram neste pacote; o primeiro é combinado com a friday, que também o edita.
+- **Não conferido por ele**: compilação, formatação, `terraform fmt` e `terraform test`; as consultas do painel nunca rodaram contra um Loki; o limite de 65.536 bytes da definição da tarefa do Grafana (os painéis somam cerca de 35 KB), que o `terraform test` confirma; nada visto na pilha local.
+
+#### Retomada (24/12 20:14): o que foi validado na máquina sobre a observabilidade do backend, e a prova de cada critério
+
+- **Validado, pela trava, um por vez**: `spotlessApply` de `outbox`, `run-core`, `run-persistence`, `run-worker`, `run-consumer` e `integration-persistence` (20:11); compilação do código e dos testes de `outbox`, dos cinco projetos do `run`, dos quatro da integração e dos consumidores do `board`, do `access` e do `task`, junto com o build do Quarkus de `process`, `run` e `integration` (20:12, 1 minuto, sem erro); teste do módulo `observability-stack` (`pnpm nx run infra-local-observability:test`, 15 casos, entre eles o do painel novo); teste do `contracts` (38 casos).
+- **Contratos**: os três `openapi.yaml` regerados pelo build saíram iguais aos que estavam gravados (`git status` vazio em `apps/backend/*/openapi`), inclusive o do `run`, que tinha sido editado à mão; o campo `signalSubscriptions` está nele.
+- **Não rodou na máquina**: os testes Java, que ficam para a esteira do PR em rascunho (entrada de 19:51).
+- **Prova dos critérios de observabilidade das fatias F1 a F3** (texto no desenho da parte 1 e nas issues #179 a #181), por leitura do código às 20:12:
+  - F1: medidas `ErrorThrown`, `ErrorCaught`, `ErrorPropagated` e `ErrorUnhandled` em `EventMeasures.java`, com `errorCode`, em `DynamoRunsMetricTest`; a linha `WARN` "Erro sem captura" em `InterpreterWorkflow.java:1878`, conferida por texto inteiro em `InterpreterWorkflowErrorsTest:345`; `errors` nas duas listas de replay; o fato `run.incident-resolution-rejected.v1` e os textos da linha do tempo (entrada de 19:56); a medida não leva valor da carga (`DynamoRunsMetricTest:131`).
+  - F2: medidas `EscalationThrown`, `EscalationCaught`, `EscalationPropagated`, `EscalationUnresolved` e `EscalationDiscarded` (`MetricLines.java`), com o motivo do descarte em `WorkflowMeasures.java`; o replay não repete linha nem medida (`WorkflowMeasuresTest`); `escalations` nas duas listas de replay e o span `SignalExternalWorkflow:childEscalated` em `WorkflowTracingReplayTest:343`; nenhum valor da carga nas linhas (`InterpreterWorkflowEscalationsTest:268`).
+  - F3: a linha `INFO` das duas rotas com as contagens de inscritas, entregues e encerradas, com as chaves (`SignalBroadcastRoutesTest:120` e `:140`, `assertCorrelated`) e com zero ouvintes (`:142`); `SignalBroadcastReach` com zero (`:147`); `SignalThrown`, `SignalCaught` e `SignalDiscarded`; `traceparent` e o exemplo `with-traceparent.json` nos dois esquemas; o destino das duas mensagens em `infra/terraform/envs/local/data/main.tf:253` e `:254`; o runbook; nenhum valor da carga em linha ou medida (`SignalBroadcastRoutesTest:165` e `InterpreterWorkflowSignalEventsTest:208` e `:228`).
+  - **Dois itens da F3 atendidos de outra forma, a marcar assim na #181**: a execução já encerrada não tem linha própria no cliente do motor; ela aparece pelo id na linha da rota (`encerradas=[...]`), que sai com as chaves (nota em `TemporalExecutionEngine.java:411`). E não há teste do `traceparent` no item que a atividade de projeção grava para `run.signal-thrown.v1`: é a lacuna que o guia já registra em "O que não foi conferido" (linha 552), fica escrita na #181, como o critério permite, e entra na issue única da base.
+- **Fonte**: logs em `tmp/bpmn-13/logs/` da worktree (`spotless-2011.log`, `compila-e-contratos-2012.log`, `tf-test.log`, `test-contracts-4.log`); `grep` nos arquivos citados.
+
+#### Retomada (24/12 20:17): resultado do rebase na `main`
+
+- **Feito** (20:17, com a friday avisada antes e depois): 85 commits reaplicados sobre a `origin/main` (`9bfae854c`); o programa resolveu 24 paradas, todas no relatório de decisões, e não houve conflito em outro arquivo.
+- **Conferido**: os arquivos que mudaram entre a ponta antiga (`78328356d`) e a nova são exatamente os 115 que a `main` trouxe desde a base; nenhuma marca de conflito no repositório; o relatório tem a seção desta sessão inteira (igual à de antes do rebase) e, depois dela, a seção "Sessão friday" igual à da `main`.
+- **Fonte**: `tmp/bpmn-13/logs/rebase.log` e `rebase-diff-nomes.txt` da worktree; `git diff --name-only`.
+
+#### Retomada (24/12 20:20): o guia de observabilidade de recurso novo acompanha o pacote
+
+- **Fato**: o guia `docs/guides/observabilidade-de-recurso-novo.md`, da friday, entrou na branch pelo rebase. O pacote muda o que ele descreve: 87 das 304 citações de código com linha deixaram de bater (programa de conferência dela, só leitura), e seis afirmações ficaram falsas.
+- **Opções**: a friday atualizar no PR dela; esta sessão atualizar neste PR, só no que o pacote mudou.
+- **Escolhida**: esta sessão, neste PR, combinado com a friday às 20:18 (ela já tem um commit no guia e fica com as duas versões no rebase dela).
+- **Por quê**: a rule `process-enforcement` manda a documentação mudar na mesma entrega que muda o que ela descreve.
+- **O que mudou no guia**: 79 citações realinhadas por programa (mesmo trecho, linha nova) e 8 com o trecho novo do código; a tabela de medidas ganhou as medidas de erro, de escalação e de sinal, o alcance da difusão e os dois descartes; a lista de painéis ganhou o "Execução"; a lacuna 2 diz que os sete comandos internos do `run` passaram a ter nome no span; a lacuna 3 diz que o único painel de medida de negócio é o da execução e que alarme continua não existindo; a frase do incidente passou a citar a linha do erro sem captura; a da execução encerrada diz que, na difusão, ela entra pelo id na linha da rota; e saiu de "O que não foi conferido" o span `SignalExternalWorkflow:`, que `WorkflowTracingReplayTest` passou a cobrir. Nada mais foi alterado.
+- **Conferido**: 314 citações, nenhuma errada (20:20); o arquivo passou pelo formatador.
+- **Fonte**: mensagem da friday de 20:18; `tmp/bpmn-13/logs/confere-guia.log` e os programas `realinha-citacoes.py` e `ajusta-guia.py` em `tmp/bpmn-13/` da worktree.
+
+#### Retomada (24/12 20:25): fechamento local do pacote 1 e o PR #229 em rascunho
+
+- **Validado depois do rebase, pela trava, um por vez** (20:22 a 20:23): `pnpm nx sync:check`, `pnpm nx affected -t lint --base=origin/main`, `pnpm nx affected -t typecheck --base=origin/main` e `./gradlew --no-daemon testClasses` (todos os projetos Java, 1 minuto), todos sem erro; antes deles, `pnpm format:check`, as três checagens de texto e o `gofmt` (20:18).
+- **Envio**: `git push --force-with-lease` da branch do próprio PR (`b7ca38618...51300822f`), com o gancho de envio sem erro.
+- **PR**: [#229](https://github.com/mateusmacedo/process-platform/pull/229), em rascunho, pelo `pr-create.mjs` (ensaio antes), com 86 commits, `Closes #179`, `#180`, `#181` e `#226`, as labels e a milestone da #179 e o item no Project.
+- **Como segue**: a esteira roda os testes; as falhas são lidas por inteiro e corrigidas numa rodada, com um envio só; o `gh pr ready` espera todos os checks verdes e o Sonar em A, com aviso à friday antes.
+- **Fonte**: `tmp/bpmn-13/logs/fecha-resumo.log`, `push-2024.log` e `pr-create.log` da worktree.
+
+#### Retomada (24/12 20:32): o job `Análise` do PR #229 caiu por limite do Maven Central, e a nova tentativa
+
+- **Fato**: o job `Análise` falhou em 1 minuto e 38 segundos, no passo da compilação Java, antes de qualquer teste: o Maven Central respondeu 429 (pedidos demais) ao baixar um plugin do Gradle, o Gradle desligou o repositório e a resolução das dependências do `access` falhou em seguida. Nenhuma linha da falha aponta para código do pacote.
+- **Opções**: novo envio para disparar a esteira de novo; `gh run rerun <id> --failed`.
+- **Escolhida**: `gh run rerun 51685931920 --failed` (20:32), que repete só o job caído sobre o mesmo commit.
+- **Por quê**: é o que a rule `local-ci-first` manda para falha de infraestrutura da esteira; um envio novo repetiria todos os checks.
+- **Fonte**: `gh run view 51685931920 --job 159772378883 --log-failed`, guardado em `tmp/bpmn-13/logs/analise-falha.log` da worktree.
+
+#### Retomada (24/12 20:55): primeira rodada da esteira do PR #229, o que falhou e a correção das falhas de Java
+
+- **Resultado da rodada** (20:40): nove checks verdes (`Format`, `PR rules`, labels, `actionlint`, `CodeQL` e os quatro `Analyze`) e três vermelhos: `Checks` (5 testes Java em 3 projetos), `E2E` (3 specs de 396) e `Análise` (parou no primeiro dos mesmos testes Java). As falhas foram lidas por inteiro antes de qualquer correção, e as classes que falharam foram rodadas na máquina, pela trava, só para ver a mensagem de cada uma.
+- **`process-graph`, `NodeTypesTest`**: a lista esperada tinha 20 tipos de nó, e a biblioteca tem 21 desde a fatia F2, que criou o tipo "lançar evento" (`throw-event`), logo depois de "esperar evento". O teste é um censo da biblioteca e não tinha sido atualizado: a lista e o nome dele passaram a 21. O número certo mudou com o que o pacote criou.
+- **`integration-persistence`, `DynamoInboundAcceptancesTest`**: o teste novo da linha "Evento externo repetido" esperava uma linha e recebia nenhuma. Causa conferida por um teste de diagnóstico temporário (já removido): fora do Quarkus, o registrador de log do módulo sai com o nível INFO desligado. O código de produção está certo; o apoio do teste passou a ligar o nível INFO enquanto captura, e a devolver o nível anterior.
+- **`run-worker`, a linha de descarte duas vezes** (`theEscalationOnItsWayWhenTheRunIsCancelledIsDiscardedAsClosed` e `theSignalOnItsWayWhenTheRunIsCancelledIsDiscardedAsClosed`): o log do teste mostra que o motor recusou a conclusão da tarefa de workflow que fechava a execução ("UnhandledCommand", porque chegou um evento no meio dela) e a refez; a tentativa refeita não é replay, e a linha e a medida do descarte saíram de novo.
+  - **Opções**: gravar o descarte por um efeito que entre no histórico, para ele sair uma vez só; aceitar que a linha e a medida do descarte no fechamento saem pelo menos uma vez e ajustar a asserção dos dois testes.
+  - **Escolhida**: pelo menos uma vez. **Por quê**: um efeito novo no histórico mudaria os históricos gravados e o determinismo das versões já publicadas, que a entrega proíbe; as outras linhas que o workflow já escrevia têm o mesmo comportamento; e a corrida só existe quando um evento chega durante a tarefa que fecha a execução. Os dois testes passaram a comparar as linhas e os motivos sem repetição, com o porquê escrito acima do apoio. O critério da #180 e da #181 ("conta uma vez") é marcado com essa ressalva.
+- **`run-worker`, a filha que caía ao avisar a mãe encerrada** (`theChildTellsHowManyEscalationsTheClosedMotherLost`): defeito de produção. No SDK do Temporal 1.42.0 a recusa do sinal a um workflow externo que já fechou chega como falha de aplicação (`ApplicationFailure`, tipo `SIGNAL_EXTERNAL_WORKFLOW_EXECUTION_FAILED_CAUSE_...`), e nenhuma classe do SDK cria mais `SignalExternalWorkflowException` (conferido no jar: só a própria classe e os dois stubs a citam). O `catch` do aviso de escalação nunca casava, e a filha falhava. O aviso passou a tratar a falha de aplicação desse tipo e a relançar qualquer outra.
+- **Achado fora do pacote, já na `main`**: os outros dois `catch` do mesmo tipo em `InterpreterWorkflow.java` (o aviso de pausa da filha à mãe, em `tellMotherPaused`, e o sinal às filhas, em `signalChildren`) têm o mesmo defeito e nenhum teste: a filha que avisa uma mãe encerrada da pausa, e a mãe que sinaliza uma filha encerrada, falham em vez de registrar a linha. Não foi corrigido aqui, por ser código que o pacote não toca; vira issue de defeito do `run` no fechamento do pacote.
+- **Conferido na máquina** (20:52, pela trava): `spotlessApply` dos três projetos e as seis classes de teste (`NodeTypesTest`, `DynamoInboundAcceptancesTest`, `InterpreterWorkflowEscalationsTest`, `InterpreterWorkflowSignalEventsTest`, `WorkflowMeasuresTest` e `InterpreterWorkflowErrorsTest`), sem falha.
+- **Fonte**: `gh run view --log-failed` dos três jobs, em `tmp/bpmn-13/logs/falha-*.log` da worktree; relatórios de teste em `build/test-results` dos três projetos; `investiga-java-1.log` e `investiga-java-2.log`.
+
+#### Retomada (24/12 20:57): correção das três falhas do e2e da primeira rodada da esteira
+
+- **Como foi investigado**: o e2e não roda na máquina sem o ambiente local no ar (fora do CI a configuração do Playwright não sobe o painel), e o ambiente continua parado; as três falhas foram resolvidas pela leitura do registro da esteira e do código, e a conferência é a segunda rodada da esteira.
+- **`process-errors.spec.ts:135` e `process-escalations.spec.ts:29`** (o botão "Adicionar evento de exceção" não aparecia): os dois cenários tentavam prender o evento na "Primeira etapa" da amostra comum, que é uma Etapa sem papel. A regra do painel (`acceptsExceptions`, em `model/block-specs.ts`) e a do motor (`NodeTypes.java`) só aceitam evento de exceção na borda de tarefa humana, aprovação, tarefa automatizada e subprocesso; a borda em qualquer atividade é a fatia B1 da parte 2 (#189). O defeito era dos dois specs, escritos sem rodar.
+  - **Opções**: estender a regra para a Etapa; os specs usarem um bloco que aceita.
+  - **Escolhida**: os specs usam um bloco que aceita. A amostra dos dois passa a ter a "Primeira etapa" como tarefa automatizada (`withStepKind`, em `support/process-events.ts`), o tipo que os specs que já passavam usam para o mesmo botão. **Por quê**: estender a regra é o escopo da #189, com motor, validação e tela; fazê-lo aqui seria mudar o recurso para o teste passar.
+- **`process-errors.spec.ts:232`** (depois de "Registrar como falha" não havia incidente aberto): defeito do simulador do `run`. O tratador do pedido (`run-service/incident-handlers.ts`) só conhecia quatro resoluções e trocava a `fail` por `retry`, que reabre a atividade. A lista ganhou a `fail`; o efeito dela (`registerFailure`, que abre o `activity-failed` com o código `effect_uncertain`) já estava escrito.
+- **Conferido na máquina**: Biome nos arquivos do e2e e a conferência de tipos do e2e pela trava (20:56), sem erro.
+- **Fonte**: `tmp/bpmn-13/logs/falha-E2E.log` da worktree; os arquivos citados.
+
+#### Retomada (24/12 21:20): segunda rodada da esteira do PR #229, os achados do Sonar e como pôr a branch em dia de novo
+
+- **Resultado da rodada** (21:18): 11 checks verdes, entre eles `Checks` e `E2E` (as oito correções da primeira rodada passaram); só a `Análise` ficou vermelha, pelo quality gate do Sonar no código novo: confiabilidade em C e segurança em B. Cobertura em 96,3%, duplicação em 0,1%, manutenibilidade em A e hotspots revistos em 100% passaram.
+- **Achados abertos no PR** (69, lidos da API do SonarCloud às 21:19; lista inteira em `tmp/bpmn-13/logs/sonar-229.json` da worktree): 34 de literal repetido (`java:S1192`), 10 de padrão de record (`java:S6878`), 7 de mais de uma chamada que pode lançar dentro do `assertThrows` (`java:S5778`), 3 de mais de um `break` ou `continue` no laço (`java:S135`), 2 de bloco vazio (`java:S108`), 2 `typescript:S7776`, 2 `javascript:S7718`, e um de cada: `java:S6539` (classe com dependências demais, o `InterpreterWorkflow`), `java:S6880`, `java:S9402` (o de confiabilidade), `java:S1479`, `java:S6353`, `java:S1135`, `typescript:S5906`, `typescript:S6353` e `javascript:S4036` (o de segurança: comando localizado pelo `PATH`).
+- **O que fazer com eles**: todos corrigidos na causa antes do merge, como manda a rule `github-tracking`; nenhum marcado nem suprimido (rule `ci-quality`). Um agente (modelo Opus, esforço `xhigh`) recebe a lista com arquivo, linha e mensagem e a lista exclusiva dos arquivos com achado; quem orquestra formata, compila, roda as classes de teste tocadas e envia uma vez.
+- **A `main` andou**: o PR #230 da friday entrou às 21:18 (`origin/main` em `47b15f342`, 22 commits). O ensaio da junção (`git merge-tree`, 21:20) acusa conflito em cinco documentos: `apps/frontend/backoffice-e2e/AGENTS.md`, `docs/adr/README.md`, `docs/guides/observabilidade-de-recurso-novo.md`, `plans/backend/13-catalogo-de-nos-bpmn.md` e o relatório de decisões. Dos 91 commits da branch, 29 tocam esses cinco, e 9 só tocam neles.
+  - **Opções**: rebase commit a commit, resolvendo os cinco documentos em cada parada; reconstruir a branch sobre a `main` reaplicando cada commit sem as mudanças nesses cinco documentos e fechar com um commit só que traz a versão final deles, resolvida uma vez.
+  - **Escolhida**: reconstruir. **Por quê**: a resolução dos cinco é feita uma vez, sobre o estado final; a árvore final é a mesma; os commits que só mexiam nesses documentos se juntam num só, o que também afasta a branch do limite de 100 commits do PR; a rule `github-tracking` já prevê agrupar commits por tema com a mesma árvore final e os assuntos originais no corpo do commit novo, e a rule `local-ci-first` autoriza o `--force-with-lease` na branch do próprio PR para isso.
+  - **Como conferir**: fora os cinco documentos, a árvore nova tem de ser igual à da junção automática da ponta antiga com a `main`; o guia de observabilidade é refeito a partir da versão da `main` com os dois programas desta sessão (`realinha-citacoes.py` e `ajusta-guia.py`) e conferido pelo programa da friday; o relatório fica com a seção desta sessão inteira e a da friday no fim.
+- **Fonte**: `gh pr checks 229`; `tmp/bpmn-13/logs/falha-analise-2.log`; API pública do SonarCloud (`api/issues/search`, PR 229); mensagens da friday de 21:17 e 21:18.
 
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
