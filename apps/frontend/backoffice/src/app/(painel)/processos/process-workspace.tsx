@@ -120,6 +120,7 @@ function ReadyEditor({
       simulator={simulator}
       canSave={permissions.update}
       catalog={blocks}
+      processName={active.name}
     />
   );
 }

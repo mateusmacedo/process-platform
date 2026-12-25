@@ -4,29 +4,31 @@ import {
   isPositiveInteger,
   isRecord,
   isTimestamp,
+  knownOption,
 } from '@/shared/process/stored-values';
 
 import { listOf } from './access-contract';
 import type { Page } from './board-contract';
-import type {
-  ChangedDeclaration,
-  ChangedItem,
-  DeclarationChanges,
-  DraftRevision,
-  ItemChanges,
-  LevelIssues,
-  NodeField,
-  NodePort,
-  NodeType,
-  ProcessDraft,
-  ProcessSummary,
-  ProcessVersionRead,
-  RevisionComparison,
-  RevisionRef,
-  RevisionSummary,
-  ValidationIssue,
-  ValidationResult,
-  VersionSummary,
+import {
+  type ChangedDeclaration,
+  type ChangedItem,
+  type DeclarationChanges,
+  type DraftRevision,
+  type ItemChanges,
+  type LevelIssues,
+  MESSAGE_FLOW_SIDES,
+  type NodeField,
+  type NodePort,
+  type NodeType,
+  type ProcessDraft,
+  type ProcessSummary,
+  type ProcessVersionRead,
+  type RevisionComparison,
+  type RevisionRef,
+  type RevisionSummary,
+  type ValidationIssue,
+  type ValidationResult,
+  type VersionSummary,
 } from './process-contract';
 
 function text(value: unknown): string | null {
@@ -168,7 +170,18 @@ function toNodeType(value: unknown): NodeType | null {
   ) {
     return null;
   }
-  return { kind, inputLimit, outputMode, ports, fields, eventDefinitionTypes };
+  return {
+    kind,
+    inputLimit,
+    outputMode,
+    ports,
+    fields,
+    eventDefinitionTypes,
+    messageFlowSide: knownOption({
+      value: value.messageFlowSide,
+      options: MESSAGE_FLOW_SIDES,
+    }),
+  };
 }
 
 export function toNodeTypes(value: unknown): readonly NodeType[] | null {

@@ -22,3 +22,20 @@ export interface PartnerData {
   /** A revisão que a alteração e a remoção mandam no `If-Match`. */
   readonly revision: number;
 }
+
+/** Um processo cujas versões publicadas citam o parceiro em algum participante. */
+export interface UsingProcess {
+  readonly processId: string;
+  readonly name: string;
+  /** Os números das versões, em ordem crescente. */
+  readonly versions: readonly number[];
+}
+
+/**
+ * Um parceiro lido pelo id, com os processos que o usam.
+ *
+ * NOTE: a lista, a criação e a alteração não dizem o uso: a falta de `usedBy` nelas não quer dizer que ninguém o usa.
+ */
+export interface PartnerDetails extends PartnerData {
+  readonly usedBy: readonly UsingProcess[];
+}

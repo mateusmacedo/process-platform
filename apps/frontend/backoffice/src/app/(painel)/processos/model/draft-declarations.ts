@@ -58,7 +58,7 @@ interface OptionalParams<T> {
 }
 
 /** O membro opcional, quando tem o tipo esperado; com outro tipo, sai e conta como ajuste. */
-function optional<T>(params: OptionalParams<T>): T | undefined {
+export function optional<T>(params: OptionalParams<T>): T | undefined {
   const { record, member, isValid, tally } = params;
   const value = record[member];
   if (value === undefined || value === null) {
@@ -71,11 +71,11 @@ function optional<T>(params: OptionalParams<T>): T | undefined {
   return undefined;
 }
 
-function isText(value: unknown): value is string {
+export function isText(value: unknown): value is string {
   return typeof value === 'string';
 }
 
-function isFlag(value: unknown): value is boolean {
+export function isFlag(value: unknown): value is boolean {
   return typeof value === 'boolean';
 }
 
@@ -96,7 +96,10 @@ function readDocumentation(item: unknown): DocumentationEntry | null {
   });
 }
 
-function readBase(value: UnknownRecord, tally: Tally): BaseElement | null {
+export function readBase(
+  value: UnknownRecord,
+  tally: Tally,
+): BaseElement | null {
   if (!isText(value.id) || value.id === '') {
     return null;
   }

@@ -6,6 +6,9 @@ import type {
 } from '@/shared/api/process-contract';
 import { blockName, kindOf, specOf } from './model/block-specs';
 import type { Graph, GraphEdge, GraphNode } from './model/blocks';
+import type { Collaboration } from './model/collaboration';
+import { elementDescription } from './model/collaboration-description';
+import type { ProcessDocument } from './model/document';
 import { parseDocument } from './model/draft';
 import type { LabeledEdge } from './model/editing';
 
@@ -49,23 +52,53 @@ export function isUnchanged(view: ComparisonView): boolean {
 
 const CHANGES: readonly ComparisonChange[] = ['added', 'removed', 'changed'];
 
+/**
+ * WHY: o serviço dá o id no lugar do nome que falta, e o de um participante ou de um fluxo sem nome não diz nada a quem
+ * compara; o do fluxo ganha também os participantes que ele liga.
+ */
+function declarationName(
+  { declarationId, name }: ChangedDeclaration,
+  collaborations: readonly Collaboration[],
+): string {
+  for (const collaboration of collaborations) {
+    const description = elementDescription(collaboration, declarationId);
+    if (description !== undefined) {
+      return description;
+    }
+  }
+  return name;
+}
+
 function declarationViews(
   changes: DeclarationChanges | undefined,
+  collaborations: readonly Collaboration[],
 ): DeclarationChangeView[] {
   const views: DeclarationChangeView[] = [];
   for (const change of CHANGES) {
     for (const declaration of changes?.[change] ?? []) {
-      views.push({ ...declaration, change });
+      const name = declarationName(declaration, collaborations);
+      views.push({ ...declaration, name, change });
     }
   }
   return views;
 }
 
-function graphOf(document: ProcessDocumentPayload | null): Graph | null {
-  if (document === null) {
+function documentOf(
+  payload: ProcessDocumentPayload | null,
+): ProcessDocument | null {
+  if (payload === null) {
     return null;
   }
-  return parseDocument(JSON.stringify(document))?.document.graph ?? null;
+  return parseDocument(JSON.stringify(payload))?.document ?? null;
+}
+
+/** As colaborações dos dois lados, a de `to` antes: o que foi removido só existe no lado de `from`. */
+function collaborationsOf(
+  documents: readonly (ProcessDocument | null)[],
+): readonly Collaboration[] {
+  return documents
+    .map((document) => document?.declarations?.collaboration)
+    .filter((collaboration) => collaboration !== undefined);
 }
 
 function findNode(graph: Graph, nodeId: string): GraphNode | undefined {
@@ -168,7 +201,9 @@ export interface ComparisonViewParams {
 /** Monta o que a tela mostra: os blocos, as conexões e as definições da comparação, com o nome de cada um. */
 export function comparisonView(params: ComparisonViewParams): ComparisonView {
   const { comparison } = params;
-  const sides: Sides = { from: graphOf(params.from), to: graphOf(params.to) };
+  const from = documentOf(params.from);
+  const to = documentOf(params.to);
+  const sides: Sides = { from: from?.graph ?? null, to: to?.graph ?? null };
   const { nodes, edges } = comparison;
   const blocks = [
     ...nodes.added.map((id) => blockView(sides, id, 'added', [])),
@@ -182,6 +217,9 @@ export function comparisonView(params: ComparisonViewParams): ComparisonView {
     ...edges.removed.map((id) => connectionView(sides, id, 'removed')),
     ...edges.changed.map((item) => connectionView(sides, item.id, 'changed')),
   ];
-  const declarations = declarationViews(comparison.declarations);
+  const declarations = declarationViews(
+    comparison.declarations,
+    collaborationsOf([to, from]),
+  );
   return { blocks, connections, declarations };
 }

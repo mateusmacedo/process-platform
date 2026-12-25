@@ -5,6 +5,7 @@ import { useId, useState } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
 import type { PartnerApi } from '@/shared/api/partner-api';
+import { defaultPartnerApi } from '@/shared/api/partner-api-default';
 import {
   PARTNER_TYPES,
   type PartnerData,
@@ -14,16 +15,17 @@ import type { PagedList } from '@/shared/hooks/use-paged-list';
 import { knownOption } from '@/shared/process/stored-values';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
-import { defaultPartnerApi } from './partner-api-default';
 import { PartnerFormDialog } from './partner-form-dialog';
 import { PartnerRemoveDialog } from './partner-remove-dialog';
 import { PartnerTable } from './partner-table';
 import { PARTNER_TYPE_LABELS } from './partner-type-labels';
+import { PartnerUsageDialog } from './partner-usage-dialog';
 import { usePartnerList } from './use-partner-list';
 
-/** A janela aberta sobre a lista: o formulário (`partner` nulo cria) ou a confirmação de remover. */
+/** A janela aberta sobre a lista: o formulário (`partner` nulo cria), onde ele é usado ou a confirmação de remover. */
 type PartnerDialog =
   | { readonly kind: 'form'; readonly partner: PartnerData | null }
+  | { readonly kind: 'usage'; readonly partner: PartnerData }
   | { readonly kind: 'remove'; readonly partner: PartnerData };
 
 const EVERY_TYPE = '';
@@ -74,6 +76,7 @@ interface PartnersBodyProps {
   readonly list: PagedList<PartnerData>;
   readonly filtered: boolean;
   readonly onCreate: () => void;
+  readonly onShowUsage: (partner: PartnerData) => void;
   readonly onEdit: (partner: PartnerData) => void;
   readonly onRemove: (partner: PartnerData) => void;
 }
@@ -82,6 +85,7 @@ function PartnersBody({
   list,
   filtered,
   onCreate,
+  onShowUsage,
   onEdit,
   onRemove,
 }: Readonly<PartnersBodyProps>) {
@@ -102,7 +106,14 @@ function PartnersBody({
       </EmptyState>
     );
   }
-  return <PartnerTable onEdit={onEdit} onRemove={onRemove} partners={items} />;
+  return (
+    <PartnerTable
+      onEdit={onEdit}
+      onRemove={onRemove}
+      onShowUsage={onShowUsage}
+      partners={items}
+    />
+  );
 }
 
 interface PartnerDialogsProps {
@@ -127,6 +138,16 @@ function PartnerDialogs({
         key={dialog.partner.partnerId}
         onClose={onClose}
         onRemoved={onChanged}
+        partner={dialog.partner}
+      />
+    );
+  }
+  if (dialog?.kind === 'usage') {
+    return (
+      <PartnerUsageDialog
+        api={api}
+        key={dialog.partner.partnerId}
+        onClose={onClose}
         partner={dialog.partner}
       />
     );
@@ -168,6 +189,7 @@ function PartnersContent({ api, workspaceId }: Readonly<PartnersContentProps>) {
         onCreate={openCreation}
         onEdit={(partner) => setDialog({ kind: 'form', partner })}
         onRemove={(partner) => setDialog({ kind: 'remove', partner })}
+        onShowUsage={(partner) => setDialog({ kind: 'usage', partner })}
       />
       <PartnerDialogs
         api={api}

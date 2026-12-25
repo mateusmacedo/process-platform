@@ -300,6 +300,7 @@ describe('createProcessApi: catálogo de nós, validação e comparação', () =
       ports: [{ id: 'out', direction: 'out' }],
       fields: [{ name: 'label', type: 'text', required: true }],
       eventDefinitionTypes: ['signal'],
+      messageFlowSide: 'both',
     };
     const { api, lastSent } = apiAnswering(() =>
       apiResponse({ body: { items: [type] } }),
@@ -309,6 +310,22 @@ describe('createProcessApi: catálogo de nós, validação e comparação', () =
 
     expect(lastSent().url).toBe(`${BASE}/node-types`);
     expect(types).toEqual({ ok: true, value: [type] });
+  });
+
+  it('deixa sem lado de fluxo de mensagem o nó cujo lado falta ou não é conhecido', async () => {
+    const type = { kind: 'task', inputLimit: 1, outputMode: 'single' };
+    const { api } = apiAnswering(() =>
+      apiResponse({
+        body: { items: [type, { ...type, messageFlowSide: 'left' }] },
+      }),
+    );
+
+    const types = await api.listNodeTypes({ workspaceId: WORKSPACE });
+
+    expect(types).toMatchObject({
+      ok: true,
+      value: [{ messageFlowSide: undefined }, { messageFlowSide: undefined }],
+    });
   });
 
   it('valida o grafo em edição e devolve as issues e as de cada subprocesso', async () => {

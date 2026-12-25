@@ -15,12 +15,17 @@ import { useId, useState } from 'react';
 
 import { HistoryActions } from '../editor-toolbar';
 import type { EventDefinitionType } from '../model/declarations';
+import type { ProcessIssue } from '../model/issues';
+import { CollaborationTab } from './collaboration-tab';
 import { DECLARATION_TEXTS } from './declaration-texts';
 import { DeclarationsTab } from './declarations-tab';
+import {
+  COLLABORATION_TAB,
+  ITEMS_TAB,
+  openingTab,
+} from './definitions-opening';
 import type { DefinitionsTabProps } from './definitions-types';
 import { ItemsTab } from './items-tab';
-
-const ITEMS_TAB = 'items';
 
 /** A ordem das abas é a do desenho: sinais, erros e escalações. */
 const DECLARATION_TABS: readonly EventDefinitionType[] = [
@@ -31,6 +36,10 @@ const DECLARATION_TABS: readonly EventDefinitionType[] = [
 
 export interface DefinitionsDialogProps extends DefinitionsTabProps {
   readonly onClose: () => void;
+  /** O problema que a pessoa escolheu ver: a janela abre na aba dele. */
+  readonly issue?: ProcessIssue;
+  /** O nome do processo aberto, para o participante que é ele mesmo. */
+  readonly processName?: string;
 }
 
 /**
@@ -42,7 +51,7 @@ export function DefinitionsDialog({
   ...props
 }: Readonly<DefinitionsDialogProps>) {
   const titleId = useId();
-  const [tab, setTab] = useState(ITEMS_TAB);
+  const [tab, setTab] = useState(() => openingTab(props));
   const { editor, readOnly } = props;
   return (
     <CModal
@@ -78,6 +87,7 @@ export function DefinitionsDialog({
                 {DECLARATION_TEXTS[type].tabLabel}
               </CTab>
             ))}
+            <CTab itemKey={COLLABORATION_TAB}>Colaboração</CTab>
           </CTabList>
           <CTabContent>
             <CTabPanel className="pt-3" itemKey={ITEMS_TAB}>
@@ -90,6 +100,11 @@ export function DefinitionsDialog({
                 ) : null}
               </CTabPanel>
             ))}
+            <CTabPanel className="pt-3" itemKey={COLLABORATION_TAB}>
+              {tab === COLLABORATION_TAB ? (
+                <CollaborationTab {...props} />
+              ) : null}
+            </CTabPanel>
           </CTabContent>
         </CTabs>
       </CModalBody>

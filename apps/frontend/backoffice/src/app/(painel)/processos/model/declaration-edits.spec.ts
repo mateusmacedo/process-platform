@@ -1,4 +1,5 @@
 import type { Graph } from './blocks';
+import { SHOP_COLLABORATION } from './collaboration-test-kit';
 import {
   addDeclaration,
   addItem,
@@ -81,6 +82,20 @@ describe('usos das definições', () => {
       'pedido_invalido',
       'r-1',
     ]);
+  });
+
+  it('junta os ids da colaboração, dos participantes e dos fluxos de mensagem', () => {
+    const ids = declarationIds({
+      graph: { nodes: [], edges: [] },
+      declarations: {
+        ...EMPTY_DECLARATIONS,
+        collaboration: SHOP_COLLABORATION,
+      },
+    });
+
+    expect(ids).toEqual(
+      new Set(['col-compra', 'p-loja', 'p-fornecedor', 'mf-pedido']),
+    );
   });
 
   it('diz onde o item, o erro e a definição são usados', () => {

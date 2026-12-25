@@ -56,6 +56,16 @@ export interface NodeField {
   readonly required: boolean;
 }
 
+/** De que lado de um fluxo de mensagem o tipo de nó pode ficar (BPMN, Table 7.4). */
+export type MessageFlowSide = 'none' | 'source' | 'target' | 'both';
+
+export const MESSAGE_FLOW_SIDES: readonly MessageFlowSide[] = [
+  'none',
+  'source',
+  'target',
+  'both',
+];
+
 /** Um tipo de nó do catálogo do serviço, com as portas e os campos de configuração. */
 export interface NodeType {
   readonly kind: string;
@@ -66,6 +76,8 @@ export interface NodeType {
   readonly fields: readonly NodeField[];
   /** Os tipos de definição de evento que o nó aceita; vazio no que não lança nem captura definição. */
   readonly eventDefinitionTypes: readonly string[];
+  /** Sem ele, o nó não se liga a fluxo de mensagem. */
+  readonly messageFlowSide?: MessageFlowSide;
 }
 
 export type IssueSeverity = 'error' | 'warning';

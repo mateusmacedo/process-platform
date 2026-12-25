@@ -6,12 +6,15 @@ import type {
   LinkData,
 } from './blocks';
 import {
+  readDeclarationsAndCollaboration,
+  savedCollaboration,
+} from './collaboration-reading';
+import {
   type Declarations,
   isEmptyDeclarations,
   TYPE_LANGUAGE,
 } from './declarations';
 import { DOCUMENT_VERSION, type Lane, type ProcessDocument } from './document';
-import { readDeclarations } from './draft-declarations';
 import { sanitizeBlockData } from './draft-fields';
 import { readAnchors } from './edge-anchors';
 
@@ -99,6 +102,7 @@ function savedDeclarations(declarations: Declarations | undefined) {
       ...(escalations.length === 0 ? {} : { escalations }),
       ...(signals.length === 0 ? {} : { signals }),
       eventDefinitions,
+      ...savedCollaboration(declarations.collaboration),
     },
   };
 }
@@ -272,7 +276,10 @@ export function parseDocument(text: string): DraftReading | null {
   if (graph === null) {
     return null;
   }
-  const declarations = readDeclarations(value.declarations, adjustments);
+  const declarations = readDeclarationsAndCollaboration(
+    value.declarations,
+    adjustments,
+  );
   const document: ProcessDocument = {
     version: DOCUMENT_VERSION,
     lanes,
