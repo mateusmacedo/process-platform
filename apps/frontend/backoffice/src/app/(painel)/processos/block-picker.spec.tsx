@@ -200,6 +200,21 @@ describe('BlockPicker', () => {
     expect(legend.querySelector('.process-flow-mark--default')).toBeTruthy();
   });
 
+  it('explica a etiqueta da conexão com problema na legenda das conexões', async () => {
+    render(picker({ request: EDGE_REQUEST }));
+    const dialog = await findPicker();
+
+    const legend = within(dialog).getByRole('list', {
+      name: 'Legenda das conexões',
+    });
+    const item = within(legend).getByText('Problema').closest('li');
+
+    expect(item?.textContent).toContain('conexão que quebra uma regra');
+    expect(
+      item?.querySelector('.process-flow-symbol__line--problem'),
+    ).toBeTruthy();
+  });
+
   it('soma a busca ao que cabe no pedido', async () => {
     render(picker({ request: EDGE_REQUEST }));
     const dialog = await findPicker();

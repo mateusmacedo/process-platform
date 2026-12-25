@@ -179,6 +179,26 @@ describe('displayEdges', () => {
     });
     expect(plainEdge?.className).toBe('process-edge--invalid');
   });
+
+  it('põe na etiqueta da conexão os problemas dela, com o mesmo texto do nome', () => {
+    const [branchEdge, plainEdge] = displayEdges({
+      graph,
+      issuesById: issuesByElement([
+        {
+          key: 'x',
+          severity: 'error',
+          message: 'A saída de task já tem uma conexão.',
+          edgeId: 'task-out-end',
+        },
+      ]),
+    });
+
+    expect(plainEdge?.label).toBe(
+      'Problema: A saída de task já tem uma conexão.',
+    );
+    expect(plainEdge?.ariaLabel).toContain(plainEdge?.label);
+    expect(branchEdge?.label).toBeUndefined();
+  });
 });
 
 describe('Laço: ligações e o ciclo sem Laço', () => {

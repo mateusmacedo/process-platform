@@ -11,7 +11,10 @@ import { blockClassName, IssueMarker } from './issue-marker';
 
 const JOINS = new Set<BlockKind>(['merge', 'inclusive-join', 'parallel-join']);
 
-/** Decisões, aberturas, Laço e as reuniões delas: losango com o marcador do tipo; as reuniões têm desenho próprio. */
+/**
+ * Decisões, aberturas, Laço e as reuniões delas: losango com o marcador do tipo e a mesma linha simples em todos; nas
+ * reuniões, só o fundo do losango muda.
+ */
 export function GatewayNode({ id, type, data }: NodeProps<ProcessNode>) {
   const kind = kindOf({ type });
   const issues = useElementIssues(id);

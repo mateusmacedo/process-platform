@@ -49,14 +49,23 @@ export interface RunEdgesParams {
   readonly focusId?: string | null;
 }
 
-/** Como a conexão aparece em relação ao bloco selecionado. */
-type EdgeFocus = 'out' | 'in' | 'dim';
+/** O sentido da conexão que toca o bloco selecionado. */
+export type FocusSide = 'out' | 'in';
 
-/** O que o nome da conexão ganha para o leitor de tela quando ela toca o bloco selecionado. */
-const FOCUS_TEXT: Readonly<Record<EdgeFocus, string>> = {
-  out: 'sai do bloco selecionado',
-  in: 'chega ao bloco selecionado',
-  dim: '',
+/** Como a conexão aparece em relação ao bloco selecionado. */
+type EdgeFocus = FocusSide | 'dim';
+
+export interface FocusWords {
+  /** A etiqueta sobre a linha. */
+  readonly tag: string;
+  /** O que o nome da conexão ganha para o leitor de tela. */
+  readonly spoken: string;
+}
+
+/** O que diz o sentido da conexão que toca o bloco selecionado, no diagrama e na legenda dele. */
+export const FOCUS_WORDS: Readonly<Record<FocusSide, FocusWords>> = {
+  out: { tag: 'Sai', spoken: 'sai do bloco selecionado' },
+  in: { tag: 'Chega', spoken: 'chega ao bloco selecionado' },
 };
 
 interface EdgeFocusParams {
@@ -77,7 +86,8 @@ function focusOf({ edge, focusId }: EdgeFocusParams): EdgeFocus | undefined {
 /**
  * Conexões como aparecem no diagrama da execução: as do editor, sem o botão de inserir, com o traço reforçado e o
  * nome dizendo quando a execução já passou por elas. Com um bloco selecionado, as que saem dele e as que chegam nele
- * se destacam, cada uma com o traço dela, e as demais recuam: é o que mostra de onde se vem e para onde se vai.
+ * se destacam, cada uma com a etiqueta dela (`label`), e as demais recuam: é o que mostra de onde se vem e para onde se
+ * vai.
  *
  * NOTE: só os blocos se selecionam; a conexão segue alcançável pelo teclado, para o nome dela ser lido.
  */
@@ -86,6 +96,7 @@ export function runEdges(params: RunEdgesParams): ProcessEdge[] {
   return displayEdges({ graph, issuesById: NO_ISSUES }).map((edge) => {
     const taken = takenEdges.has(edge.id);
     const focus = focusOf({ edge, focusId });
+    const words = focus && focus !== 'dim' ? FOCUS_WORDS[focus] : undefined;
     const classes: string[] = [];
     const spoken = [edge.ariaLabel];
     if (taken) {
@@ -95,16 +106,17 @@ export function runEdges(params: RunEdgesParams): ProcessEdge[] {
     if (focus) {
       classes.push(`process-run-edge--${focus}`);
     }
-    if (focus === 'out' || focus === 'in') {
-      spoken.push(FOCUS_TEXT[focus]);
+    if (words) {
+      spoken.push(words.spoken);
     }
     return {
       ...edge,
       type: RUN_EDGE_TYPE,
       selectable: false,
       className: classes.length > 0 ? classes.join(' ') : undefined,
+      label: words?.tag,
       ariaLabel: spoken.join(', '),
-      zIndex: focus === 'out' || focus === 'in' ? 1 : undefined,
+      zIndex: words ? 1 : undefined,
     };
   });
 }

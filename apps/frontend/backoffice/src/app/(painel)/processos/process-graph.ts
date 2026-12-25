@@ -129,14 +129,14 @@ export interface DisplayEdgesParams {
   readonly issuesById: ReadonlyMap<string, readonly ProcessIssue[]>;
 }
 
-/** Os problemas da conexão em texto, para quem não vê o traço vermelho; vazio quando ela não tem nenhum. */
-function problemsText(issues: readonly ProcessIssue[]): string {
+/** Os problemas da conexão em texto, para a etiqueta e para o nome dela; `undefined` quando ela não tem nenhum. */
+function problemsText(issues: readonly ProcessIssue[]): string | undefined {
   if (issues.length === 0) {
-    return '';
+    return undefined;
   }
   const noun = issues.length === 1 ? 'Problema' : 'Problemas';
   const messages = issues.map((issue) => issue.message).join(' ');
-  return `. ${noun}: ${messages}`;
+  return `${noun}: ${messages}`;
 }
 
 /** A origem, o destino, o rótulo e, na conexão que leva a barra, "caminho padrão": o que o sinal diz a quem não o vê. */
@@ -153,21 +153,23 @@ function spokenName(display: EdgeDisplay | undefined): string {
 }
 
 /**
- * Conexões como aparecem no canvas: em degraus, com seta e o traço vermelho das que quebram as regras. O nome em
- * PT-BR diz a origem, o destino, o rótulo, o caminho padrão e, na conexão com problema, qual é o problema.
+ * Conexões como aparecem no canvas: em degraus, com seta e, nas que quebram as regras, a etiqueta (`label`) com o
+ * problema. O nome em PT-BR diz a origem, o destino, o rótulo, o caminho padrão e, na conexão com problema, o mesmo
+ * texto da etiqueta.
  */
 export function displayEdges(params: DisplayEdgesParams): ProcessEdge[] {
   const { graph, issuesById } = params;
   const displays = edgeDisplays(graph);
   return graph.edges.map((edge) => {
     const name = spokenName(displays.get(edge.id));
-    const issues = issuesById.get(edge.id) ?? [];
+    const problems = problemsText(issuesById.get(edge.id) ?? []);
     return {
       ...edge,
       type: 'process',
       markerEnd: { type: MarkerType.ArrowClosed },
-      className: issues.length > 0 ? 'process-edge--invalid' : undefined,
-      ariaLabel: `${name}${problemsText(issues)}`,
+      className: problems ? 'process-edge--invalid' : undefined,
+      label: problems,
+      ariaLabel: problems ? `${name}. ${problems}` : name,
       domAttributes: { 'aria-roledescription': 'conexão' },
     };
   });

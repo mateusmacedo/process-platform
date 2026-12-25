@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { exitKey } from '@/shared/process/step-marks';
 
@@ -144,5 +144,49 @@ describe('RunEdgeView: sinal no começo da linha', () => {
     );
 
     expect(taken.querySelectorAll(DEFAULT_MARK)).toHaveLength(1);
+  });
+});
+
+describe('RunEdgeView: conexões do bloco selecionado', () => {
+  async function selectSplit() {
+    render(viewer({ documentText: versionText() }));
+    fireEvent.click(
+      await screen.findByRole('group', {
+        name: 'Decisão exclusiva: Valor alto?',
+      }),
+    );
+    await findEdge(`${ENTRY_EDGE}, chega ao bloco selecionado`);
+  }
+
+  it('etiqueta com "Chega" a que entra e com "Sai" as que saem, sem repetir ao leitor de tela', async () => {
+    await selectSplit();
+
+    const reaching = within(diagram()).getAllByText('Chega');
+    const leaving = within(diagram()).getAllByText('Sai');
+
+    expect(reaching).toHaveLength(1);
+    expect(leaving).toHaveLength(2);
+    for (const tag of [...reaching, ...leaving]) {
+      expect(tag.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
+  it('mantém contínua, com a seta cheia, a linha que chega', async () => {
+    await selectSplit();
+
+    const edge = await findEdge(`${ENTRY_EDGE}, chega ao bloco selecionado`);
+    const line = edge.querySelector<SVGPathElement>('.react-flow__edge-path');
+
+    expect(line?.getAttribute('marker-end')).toContain('arrowclosed');
+    expect(line?.getAttribute('stroke-dasharray')).toBeNull();
+    expect(line?.style.strokeDasharray).toBeFalsy();
+  });
+
+  it('não mostra etiqueta sem bloco selecionado', async () => {
+    render(viewer({ documentText: versionText() }));
+    await findEdge(ENTRY_EDGE);
+
+    expect(within(diagram()).queryByText('Chega')).toBeNull();
+    expect(within(diagram()).queryByText('Sai')).toBeNull();
   });
 });

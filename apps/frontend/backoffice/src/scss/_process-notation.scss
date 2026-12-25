@@ -125,6 +125,63 @@
   stroke: currentcolor;
 }
 
+.process-flow-symbol__line--problem {
+  stroke: var(--cui-danger);
+  stroke-width: 3;
+}
+
+// Ponta cheia da linha que a pessoa está arrastando, na cor da linha.
+.process-connection-arrow {
+  fill: var(--cui-secondary-color);
+}
+
+.process-connection-arrow--valid {
+  fill: var(--cui-success);
+}
+
+.process-connection-arrow--invalid {
+  fill: var(--cui-danger);
+}
+
+// Etiqueta do problema de uma conexão, no canvas e na legenda. WHY: o par de texto e fundo do CoreUI contrasta nos dois
+// temas; a cor de texto sozinha some no fundo do tema escuro.
+.process-edge-problem {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  padding: 0.125rem 0.375rem;
+  border: 1px solid var(--cui-danger);
+  border-radius: var(--cui-border-radius-sm);
+  background: var(--cui-danger-bg-subtle);
+  color: var(--cui-danger-text-emphasis);
+  font-size: 0.7rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.process-edge-problem__icon {
+  flex: 0 0 auto;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+// No canvas a etiqueta fica à direita do rótulo. WHY: fora do fluxo do rótulo, o botão de inserir continua no meio da linha
+// por mais longo que seja o texto; e sem os eventos de ponteiro, ela não tira o clique do bloco vizinho.
+.process-edge-label__problem {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 0.25rem);
+  width: max-content;
+  max-width: 12rem;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+// WHY: os blocos são desenhados depois dos rótulos e cobririam o texto do problema na linha que passa atrás de um deles.
+.process-edge-label--problem {
+  z-index: 1;
+}
+
 // Dica e legenda de um tipo de bloco, na biblioteca e no seletor.
 .process-catalog-entry__note {
   color: var(--cui-secondary-color);

@@ -9,7 +9,7 @@ export interface BlockClassNameParams {
   readonly issues: readonly ProcessIssue[];
 }
 
-/** Classes do bloco no canvas: o tipo define a cor; erro e aviso, o contorno tracejado. */
+/** Classes do bloco no canvas: o tipo define a cor; erro e aviso, o contorno. */
 export function blockClassName(params: BlockClassNameParams): string {
   const { kind, issues } = params;
   const base = `process-block process-block--${kind}`;

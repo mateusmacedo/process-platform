@@ -14,17 +14,21 @@ import { TAKEN_TEXT } from './run-marks';
 import { useEdgeTaken } from './run-marks-context';
 
 /**
- * Conexão do diagrama da execução: em degraus, com seta e com a barra do caminho padrão, como no editor, mas sem o
- * botão de inserir bloco. O rótulo mostra o significado da transição, o nome e, quando a execução já passou por ela, a
- * marca de caminho percorrido.
+ * Conexão do diagrama da execução: em degraus, sempre em linha contínua, com seta e com a barra do caminho padrão, como
+ * no editor, mas sem o botão de inserir bloco. O rótulo mostra o significado da transição, o nome, a marca de caminho
+ * percorrido, quando a execução já passou por ela, e a etiqueta "Sai" ou "Chega" (`label`), quando ela toca o bloco
+ * selecionado.
+ *
+ * WHY: a etiqueta não vai ao leitor de tela porque o nome da conexão já diz o sentido por extenso.
  */
 export function RunEdgeView(props: EdgeProps<ProcessEdge>) {
-  const { id, markerEnd, style } = props;
+  const { id, label: focusTag, markerEnd, style } = props;
   const display = useEdgeDisplay(id);
   const taken = useEdgeTaken(id);
   const [path, labelX, labelY] = getSmoothStepPath(props);
   const showMeaning = display.meaning !== 'next';
-  const hasLabel = showMeaning || display.text !== '' || taken;
+  const hasLabel =
+    showMeaning || display.text !== '' || taken || Boolean(focusTag);
 
   return (
     <>
@@ -49,6 +53,7 @@ export function RunEdgeView(props: EdgeProps<ProcessEdge>) {
                 <span className="visually-hidden">{TAKEN_TEXT}</span>
               </span>
             ) : null}
+            {focusTag ? <strong aria-hidden="true">{focusTag}</strong> : null}
             {showMeaning ? (
               <span className="process-edge-label__meaning">
                 {display.meaningText}

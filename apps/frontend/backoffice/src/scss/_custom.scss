@@ -274,7 +274,7 @@
   --xy-handle-background-color: var(--cui-secondary-color);
   --xy-handle-border-color: var(--cui-body-bg);
   --xy-selection-background-color: rgba(var(--cui-primary-rgb), 0.08);
-  --xy-selection-border: 1px dotted var(--cui-primary);
+  --xy-selection-border: 1px solid var(--cui-primary);
   --xy-minimap-background-color: var(--cui-body-bg);
   --xy-minimap-mask-background-color: rgba(var(--cui-body-color-rgb), 0.08);
   --xy-minimap-mask-stroke-color: var(--cui-border-color);
@@ -348,10 +348,11 @@
   }
 }
 
+// WHY: o BPMN desenha a atividade e o desvio com uma linha fina só, igual nos quatro lados, e reserva a grossa para a
+// atividade de chamada. A faixa larga à esquerda é só do item da biblioteca, que não é elemento do diagrama.
 .process-palette-item,
 .process-block {
   border: 1px solid var(--cui-border-color);
-  border-left-width: 4px;
   border-radius: var(--cui-border-radius);
   background: var(--cui-body-bg);
   color: var(--cui-body-color);
@@ -362,6 +363,7 @@
   gap: 0.5rem;
   align-items: center;
   padding: 0.5rem;
+  border-left-width: 4px;
   cursor: grab;
 }
 
@@ -389,10 +391,19 @@ $process-kind-colors: (
 );
 
 @each $kind, $color in $process-kind-colors {
-  .process-block--#{$kind},
+  .process-block--#{$kind} {
+    border-color: var(--cui-#{$color});
+  }
+
   .process-palette-item--#{$kind} {
     border-left-color: var(--cui-#{$color});
   }
+}
+
+// WHY: no tema escuro o `--cui-dark` é a própria cor do fundo do bloco, e a linha dos desvios paralelos sumiria.
+.process-block--parallel-split,
+.process-block--parallel-join {
+  border-color: var(--cui-body-color);
 }
 
 .process-block {
@@ -403,18 +414,16 @@ $process-kind-colors: (
   font-size: 0.875rem;
 }
 
+// Problema e aviso: contorno contínuo, fora da borda do bloco. WHY: o tracejado e o pontilhado têm outro sentido no BPMN;
+// o segundo sinal, além da cor, é o ícone com o texto do problema.
 .process-block--invalid {
-  outline: 2px dashed var(--cui-danger);
+  outline: 2px solid var(--cui-danger);
   outline-offset: 2px;
 }
 
 .process-block--warning {
-  outline: 2px dashed var(--cui-warning);
+  outline: 2px solid var(--cui-warning);
   outline-offset: 2px;
-}
-
-.process-block__issue--warning {
-  color: var(--cui-warning-text-emphasis);
 }
 
 .process-block__io {
@@ -464,12 +473,8 @@ $process-kind-colors: (
   overflow-wrap: anywhere;
 }
 
-// Desvios: as reuniões (convergência, junção, sincronização) têm traço duplo.
-.process-gateway--join {
-  border-style: double;
-  border-width: 3px 3px 3px 4px;
-}
-
+// Desvios: as reuniões (convergência, junção, sincronização) têm a mesma linha simples das decisões, porque a dupla é da
+// transação e do evento intermediário; o que muda é o fundo do losango.
 .process-gateway--join .process-symbol {
   background: var(--cui-tertiary-bg);
 }
@@ -480,7 +485,7 @@ $process-kind-colors: (
 }
 
 .process-block--end {
-  border-width: 3px 3px 3px 4px;
+  border-width: 3px;
 }
 
 // Exceção: círculo pequeno preso à borda da tarefa; tracejado quando não interrompe a atividade.
@@ -692,6 +697,14 @@ $process-kind-colors: (
   color: var(--cui-danger);
 }
 
+// WHY: o amarelo do aviso não contrasta com o fundo do bloco nos dois temas; o par de texto e fundo do CoreUI contrasta.
+.process-block__issue--warning {
+  padding: 0 0.125rem;
+  border-radius: var(--cui-border-radius-sm);
+  background: var(--cui-warning-bg-subtle);
+  color: var(--cui-warning-text-emphasis);
+}
+
 .process-exception .process-block__issue {
   top: -0.75rem;
   right: -0.75rem;
@@ -708,15 +721,14 @@ $process-kind-colors: (
   text-align: center;
 }
 
+// Anotação: o retângulo aberto do BPMN, em linha simples contínua, com o texto dentro. WHY: o fundo é o do canvas, porque
+// um fundo de outra cor desenharia o lado que fica aberto.
 .process-annotation {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
   max-width: 15rem;
   padding: 0.5rem 0.75rem;
-  border: 1px dashed var(--cui-warning-border-subtle);
-  border-radius: var(--cui-border-radius);
-  background: var(--cui-warning-bg-subtle);
+  border: 1px solid var(--cui-body-color);
+  border-right: 0;
+  background: var(--cui-body-bg);
   color: var(--cui-body-color);
   font-size: 0.8rem;
   white-space: pre-wrap;
@@ -739,11 +751,13 @@ $process-kind-colors: (
   stroke-width: 2;
 }
 
+// WHY: o contorno do texto usa o fundo que o CoreUI casa com essa cor de texto; com o fundo do canvas, o motivo da recusa
+// não se lê no tema escuro.
 .process-connection-reason {
   fill: var(--cui-danger-text-emphasis);
   font-size: 0.75rem;
   paint-order: stroke;
-  stroke: var(--cui-body-bg);
+  stroke: var(--cui-danger-bg-subtle);
   stroke-width: 4px;
 }
 
@@ -751,10 +765,12 @@ $process-kind-colors: (
   stroke: var(--cui-success);
 }
 
+// WHY: o fluxo de sequência do BPMN é sempre uma linha contínua; quem quebra uma regra se distingue pela espessura e pelo
+// texto ao lado da linha.
 .react-flow__edge.process-edge--invalid .react-flow__edge-path,
 .process-connection-line--invalid {
   stroke: var(--cui-danger);
-  stroke-dasharray: 6 4;
+  stroke-width: 3;
 }
 
 .process-issue-list {
