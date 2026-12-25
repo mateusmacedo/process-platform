@@ -465,9 +465,9 @@ class InterpreterWorkflowErrorsTest {
           .decide(complete(CHILD, pay));
       Projection propagated = rig.activities().nextProjectionOf(CHILD);
       Projection caught = rig.activities().nextProjectionOf(RUN);
-      RunView child = rig.stub(CHILD).getResult(RunView.class);
       mother.decide(complete(RUN, effectOf(StepOpened.class, caught)));
       RunView done = rig.stub(RUN).getResult(RunView.class);
+      RunView child = rig.stub(CHILD).getResult(RunView.class);
 
       assertEquals(new ErrorPropagated(ErrorGraphs.STOCK_CODE, "SemEstoque"),
           effectOf(ErrorPropagated.class, propagated));
@@ -527,9 +527,9 @@ class InterpreterWorkflowErrorsTest {
       rig.activities().nextProjectionOf(CHILD);
       Projection propagated = rig.activities().nextProjectionOf(CHILD);
       Projection caught = rig.activities().nextProjectionOf(RUN);
-      RunView child = rig.stub(CHILD).getResult(RunView.class);
       workflow.decide(complete(RUN, effectOf(StepOpened.class, caught)));
       RunView done = rig.stub(RUN).getResult(RunView.class);
+      RunView child = rig.stub(CHILD).getResult(RunView.class);
 
       assertEquals("http_client_error",
           effectOf(ErrorPropagated.class, propagated).errorCode());
