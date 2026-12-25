@@ -119,9 +119,11 @@ public sealed interface EventDefinition extends BaseElement {
 
   /**
    * O {@code MessageEventDefinition}: sem {@code messageRef}, só o rascunho o
-   * aceita, porque o processo executável precisa dizer qual é a mensagem.
+   * aceita, porque o processo executável precisa dizer qual é a mensagem. Sem
+   * {@code operationRef}, vale a operação que a própria plataforma tem para a
+   * mensagem ({@link OperationRefs}).
    */
-  record MessageDefinition(String id, String messageRef,
+  record MessageDefinition(String id, String messageRef, String operationRef,
       List<Documentation> documentation,
       Map<String, Object> extensionElements) implements EventDefinition {
 
@@ -129,6 +131,13 @@ public sealed interface EventDefinition extends BaseElement {
       Objects.requireNonNull(id, "id");
       documentation = List.copyOf(documentation);
       extensionElements = Extensions.copy(extensionElements);
+    }
+
+    /** A mensagem trocada pela operação da plataforma. */
+    public MessageDefinition(String id, String messageRef,
+        List<Documentation> documentation,
+        Map<String, Object> extensionElements) {
+      this(id, messageRef, null, documentation, extensionElements);
     }
 
     public static MessageDefinition of(String id, String messageRef) {

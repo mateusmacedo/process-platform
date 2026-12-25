@@ -142,11 +142,12 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
 
   /**
    * A ação que resolve a etapa; {@code null} na etapa que o interpretador
-   * atravessa sozinho, como a tarefa de envio de uma mensagem declarada, ou em
-   * que a ficha só espera.
+   * atravessa sozinho, como a tarefa de envio de uma mensagem que a plataforma
+   * publica, ou em que a ficha só espera.
    */
   public Resolution resolution() {
-    if (kind() == NodeKind.SEND_MESSAGE && !messages.isEmpty()) {
+    if (kind() == NodeKind.SEND_MESSAGE
+        && messages.stream().anyMatch(SentMessage::published)) {
       return null;
     }
     if (COMPLETE_KINDS.contains(kind())) {
@@ -666,14 +667,24 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
   /**
    * Uma mensagem que o fim, o evento intermediário ou a tarefa de envio envia:
    * o nome da Message, os campos da estrutura dela e a expressão de cada um.
+   *
+   * <p>
+   * NOTE: {@code published} diz que a plataforma a publica; a que não é
+   * publicada vai ao serviço pela atividade da tarefa de envio.
    */
   public record SentMessage(String name, List<ActivityField> payload,
-      List<Mapping> mappings) {
+      List<Mapping> mappings, boolean published) {
 
     public SentMessage {
       Objects.requireNonNull(name, "name");
       payload = List.copyOf(payload);
       mappings = List.copyOf(mappings);
+    }
+
+    /** A mensagem que a plataforma publica. */
+    public SentMessage(String name, List<ActivityField> payload,
+        List<Mapping> mappings) {
+      this(name, payload, mappings, true);
     }
   }
 

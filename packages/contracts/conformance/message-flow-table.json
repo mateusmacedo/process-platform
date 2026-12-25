@@ -49,6 +49,7 @@
     { "kind": "approval", "source": true, "target": true },
     { "kind": "automated-task", "source": true, "target": true },
     { "kind": "send-message", "source": true, "target": true },
+    { "kind": "receive-task", "source": true, "target": true },
     { "kind": "subprocess", "source": true, "target": true },
     { "kind": "decision", "source": false, "target": false },
     { "kind": "merge", "source": false, "target": false },

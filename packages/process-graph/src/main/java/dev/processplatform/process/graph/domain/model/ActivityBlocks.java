@@ -31,8 +31,8 @@ public final class ActivityBlocks {
 
   /**
    * O bloco executa a atividade do catálogo na semântica dada: a mesma regra
-   * do desvio do workflow para o worker de atividades. O envio que refere uma
-   * mensagem declarada fica de fora, porque a plataforma a publica.
+   * do desvio do workflow para o worker de atividades. O envio cuja mensagem a
+   * plataforma publica fica de fora.
    */
   public static boolean runsActivity(Node node, Semantics semantics) {
     return semantics.runsCatalogActivities() && isActivityBlock(node)

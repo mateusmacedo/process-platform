@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class NodeTypesTest {
 
   @Test
-  void listsTheTwentyOneKindsInTheOrderOfTheEditorLibrary() {
+  void listsTheTwentyTwoKindsInTheOrderOfTheEditorLibrary() {
     List<String> order = new ArrayList<>();
     for (NodeType type : NodeTypes.all()) {
       order.add(type.kind().value());
@@ -25,9 +25,9 @@ class NodeTypesTest {
 
     assertEquals(List.of("start", "wait-event", "throw-event", "timer",
         "exception", "end", "task", "human-task", "approval",
-        "automated-task", "send-message", "subprocess", "decision", "merge",
-        "inclusive-split", "inclusive-join", "parallel-split",
-        "parallel-join", "loop", "for-each", "annotation"),
+        "automated-task", "send-message", "receive-task", "subprocess",
+        "decision", "merge", "inclusive-split", "inclusive-join",
+        "parallel-split", "parallel-join", "loop", "for-each", "annotation"),
         order);
   }
 
@@ -68,28 +68,73 @@ class NodeTypesTest {
   @Test
   void activityBlocksKeepTheActivityTheConnectionAndTheInput() {
     assertEquals(List.of(NodeField.DESCRIPTION, NodeField.KEY,
-        NodeField.ACTIVITY_TYPE, NodeField.CONNECTION_ID,
-        NodeField.INPUT_MAPPINGS, NodeField.SYSTEM, NodeField.OPERATION,
-        NodeField.INPUTS, NodeField.OUTPUTS, NodeField.MILESTONE,
-        NodeField.FIELDS, NodeField.COMPENSATION,
+        NodeField.OPERATION_REF, NodeField.ACTIVITY_TYPE,
+        NodeField.CONNECTION_ID, NodeField.INPUT_MAPPINGS, NodeField.SYSTEM,
+        NodeField.OPERATION, NodeField.INPUTS, NodeField.OUTPUTS,
+        NodeField.MILESTONE, NodeField.FIELDS, NodeField.COMPENSATION,
         NodeField.COMPENSATION_ASSIGNEE),
         fieldsOf(NodeTypes.of(NodeKind.AUTOMATED_TASK)));
     assertEquals(List.of(NodeField.DESCRIPTION, NodeField.KEY,
+        NodeField.MESSAGE_REF, NodeField.OPERATION_REF,
         NodeField.ACTIVITY_TYPE, NodeField.CONNECTION_ID,
         NodeField.INPUT_MAPPINGS, NodeField.RECIPIENT, NodeField.CHANNEL,
         NodeField.CONTENT, NodeField.MILESTONE, NodeField.FIELDS,
         NodeField.COMPENSATION, NodeField.COMPENSATION_ASSIGNEE),
         fieldsOf(NodeTypes.of(NodeKind.SEND_MESSAGE)));
+    for (NodeField field : List.of(NodeField.ACTIVITY_TYPE,
+        NodeField.CONNECTION_ID)) {
+      assertEquals(Requirement.REQUIRED,
+          requirementOf(NodeKind.AUTOMATED_TASK, field));
+      assertEquals(Requirement.CONDITIONAL,
+          requirementOf(NodeKind.SEND_MESSAGE, field));
+    }
     for (NodeKind kind : List.of(NodeKind.AUTOMATED_TASK,
         NodeKind.SEND_MESSAGE)) {
-      assertEquals(Requirement.REQUIRED,
-          requirementOf(kind, NodeField.ACTIVITY_TYPE));
-      assertEquals(Requirement.REQUIRED,
-          requirementOf(kind, NodeField.CONNECTION_ID));
       assertEquals(Requirement.CONDITIONAL,
           requirementOf(kind, NodeField.INPUT_MAPPINGS));
     }
     assertFalse(NodeTypes.of(NodeKind.TASK).uses(NodeField.ACTIVITY_TYPE));
+  }
+
+  @Test
+  void theMessageTasksReferTheMessageAndTheReceivedDataMayStayOut() {
+    NodeType receive = NodeTypes.of(NodeKind.RECEIVE_TASK);
+
+    assertEquals(List.of(NodeField.DESCRIPTION, NodeField.MESSAGE_REF,
+        NodeField.OPERATION_REF, NodeField.OUTPUT_KEY, NodeField.MILESTONE),
+        fieldsOf(receive));
+    assertType(NodeKind.RECEIVE_TASK, InputLimit.ONE, OutputMode.SINGLE);
+    assertEquals(Requirement.REQUIRED,
+        requirementOf(NodeKind.RECEIVE_TASK, NodeField.MESSAGE_REF));
+    assertEquals(Requirement.OPTIONAL,
+        requirementOf(NodeKind.RECEIVE_TASK, NodeField.OUTPUT_KEY));
+    assertEquals(Requirement.CONDITIONAL,
+        requirementOf(NodeKind.SEND_MESSAGE, NodeField.MESSAGE_REF));
+    assertFalse(receive.hasDataKey());
+    assertFalse(receive.acceptsExceptions());
+  }
+
+  @Test
+  void theOperationIsOptionalWhereverItMayBeChosen() {
+    for (NodeKind kind : List.of(NodeKind.AUTOMATED_TASK,
+        NodeKind.SEND_MESSAGE, NodeKind.RECEIVE_TASK)) {
+      assertEquals(Requirement.OPTIONAL,
+          requirementOf(kind, NodeField.OPERATION_REF), kind.value());
+    }
+    assertEquals(FieldType.OPERATION_REFERENCE,
+        NodeField.OPERATION_REF.type());
+    assertFalse(NodeTypes.of(NodeKind.TASK).uses(NodeField.OPERATION_REF));
+  }
+
+  @Test
+  void theEventsAcceptMessageDefinitionsInEachPosition() {
+    for (NodeKind kind : List.of(NodeKind.END, NodeKind.THROW_EVENT,
+        NodeKind.WAIT_EVENT, NodeKind.EXCEPTION)) {
+      assertTrue(NodeTypes.of(kind).eventDefinitionTypes()
+          .contains(EventDefinition.Type.MESSAGE), kind.value());
+    }
+    assertEquals(List.of(),
+        NodeTypes.of(NodeKind.RECEIVE_TASK).eventDefinitionTypes());
   }
 
   @Test
@@ -163,13 +208,13 @@ class NodeTypesTest {
     assertEquals(3, NodeTypes.of(NodeKind.APPROVAL).outputPorts().size());
     assertEquals(List.of(Ports.NEXT, Ports.EXHAUSTED), NodeTypes
         .of(NodeKind.LOOP).outputPorts().stream().map(PortSpec::id).toList());
-    assertEquals(7, NodeTypes.VERSION);
+    assertEquals(8, NodeTypes.VERSION);
   }
 
   @Test
   void catalogsTheSideOfAMessageFlowOfEachKind() {
     assertEquals(List.of("task", "human-task", "approval", "automated-task",
-        "send-message", "subprocess", "for-each"),
+        "send-message", "receive-task", "subprocess", "for-each"),
         kindsOn(MessageFlowSide.BOTH));
     assertEquals(List.of("start", "wait-event", "exception"),
         kindsOn(MessageFlowSide.TARGET));

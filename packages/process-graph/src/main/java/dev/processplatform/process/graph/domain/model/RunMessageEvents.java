@@ -23,14 +23,24 @@ final class RunMessageEvents {
   private RunMessageEvents() {
   }
 
-  /** As mensagens que o fim, o evento intermediário ou a tarefa envia. */
+  /**
+   * As mensagens que o fim, o evento intermediário ou a tarefa envia.
+   *
+   * <p>
+   * NOTE: a que a atividade da tarefa leva a um serviço não vira envio da
+   * plataforma, mas também preenche as chaves: a correlação da tarefa de envio
+   * é a mesma pelos dois caminhos, e a resposta do serviço pode chegar antes de
+   * a atividade terminar.
+   */
   static void sendAt(RunFlow flow, RunPlace place) {
     for (RunStep.SentMessage sent : place.step().messages()) {
       Map<String, Object> values = RunPayloads.thrown(flow, place,
           sent.payload(), sent.mappings(), NOT_EVALUATED);
-      flow.addEffect(new RunEffect.MessageSent(place.ref(),
-          place.step().name(), sent.name(), values, RunCorrelations
-              .retentionOf(flow.plan(), place.scope(), sent.name())));
+      if (sent.published()) {
+        flow.addEffect(new RunEffect.MessageSent(place.ref(),
+            place.step().name(), sent.name(), values, RunCorrelations
+                .retentionOf(flow.plan(), place.scope(), sent.name())));
+      }
       RunCorrelations.learn(flow, place, sent.name(), values,
           RunEffect.KeyOrigin.SENT);
     }

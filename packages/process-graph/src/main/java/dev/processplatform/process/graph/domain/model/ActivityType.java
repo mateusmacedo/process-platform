@@ -10,8 +10,9 @@ import java.util.Set;
 /**
  * Uma versão de atividade do catálogo, como a modelagem e a execução a leem
  * (ADR 0044): o nome e a versão, o título, a categoria, o tipo de conexão que
- * ela usa e os campos da entrada e da saída. Prazo, tentativas e perfil de
- * carga ficam com quem agenda a atividade.
+ * ela usa, os campos da entrada e da saída e os códigos de falha que ela pode
+ * devolver. Prazo, tentativas e perfil de carga ficam com quem agenda a
+ * atividade.
  *
  * <p>
  * NOTE: {@code connectionType} é o tipo das conexões do {@code process}
@@ -19,7 +20,8 @@ import java.util.Set;
  */
 public record ActivityType(ActivityRef ref, String title,
     ActivityCategory category, String connectionType,
-    List<ActivityField> input, List<ActivityField> output) {
+    List<ActivityField> input, List<ActivityField> output,
+    List<String> failureCodes) {
 
   public ActivityType {
     Objects.requireNonNull(ref, "ref");
@@ -28,8 +30,16 @@ public record ActivityType(ActivityRef ref, String title,
     Objects.requireNonNull(connectionType, "connectionType");
     input = List.copyOf(input);
     output = List.copyOf(output);
+    failureCodes = List.copyOf(failureCodes);
     requireDistinctNames(ref, input);
     requireDistinctNames(ref, output);
+  }
+
+  /** A atividade lida sem os códigos de falha dela. */
+  public ActivityType(ActivityRef ref, String title, ActivityCategory category,
+      String connectionType, List<ActivityField> input,
+      List<ActivityField> output) {
+    this(ref, title, category, connectionType, input, output, List.of());
   }
 
   public boolean isMessage() {

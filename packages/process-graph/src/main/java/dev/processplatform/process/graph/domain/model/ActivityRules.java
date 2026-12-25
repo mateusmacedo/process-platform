@@ -24,14 +24,14 @@ public final class ActivityRules {
 
   /**
    * Os problemas dos blocos de atividade do nível, na ordem do desenho. O envio
-   * que refere uma mensagem declarada não executa atividade e fica de fora.
+   * cuja mensagem a plataforma publica não executa atividade e fica de fora.
    */
   public static List<ActivityProblem> of(Graph level,
       ActivityTypes activities) {
     List<ActivityProblem> problems = new ArrayList<>();
     for (Node node : level.nodes()) {
       if (ActivityBlocks.isActivityBlock(node)
-          && !MessageTasks.sendsMessage(node)) {
+          && !MessageTasks.sentByPlatform(node)) {
         problems.addAll(blockProblems(node, activities));
       }
     }
@@ -90,10 +90,7 @@ public final class ActivityRules {
     if (written == null) {
       problems.add(ActivityProblem.ofNode(
           ActivityProblem.Code.ACTIVITY_MISSING, node,
-          node.kind() == NodeKind.SEND_MESSAGE
-              ? "escolha a mensagem que o bloco envia ou a atividade que ele "
-                  + "executa"
-              : "escolha a atividade que o bloco executa"));
+          missingActivityText(node)));
       return Optional.empty();
     }
     Optional<ActivityType> activity = ActivityRef.parse(written)
@@ -104,13 +101,30 @@ public final class ActivityRules {
           "a atividade \"" + written + "\" não está no catálogo"));
       return Optional.empty();
     }
-    boolean sendsMessage = node.kind() == NodeKind.SEND_MESSAGE;
-    if (sendsMessage && !activity.get().isMessage()) {
+    if (needsMessageActivity(node) && !activity.get().isMessage()) {
       problems.add(ActivityProblem.ofNode(
           ActivityProblem.Code.ACTIVITY_NOT_MESSAGE, node,
           "o envio de mensagem só aceita uma atividade de mensagem"));
     }
     return activity;
+  }
+
+  /**
+   * WHY: com a operação de uma interface do processo, é ela que diz a mensagem
+   * enviada, e qualquer atividade que chame o serviço serve ao envio.
+   */
+  private static boolean needsMessageActivity(Node node) {
+    return node.kind() == NodeKind.SEND_MESSAGE
+        && OperationRefs.declaredBy(node).isEmpty();
+  }
+
+  private static String missingActivityText(Node node) {
+    if (OperationRefs.declaredBy(node).isPresent()) {
+      return "escolha a atividade que chama a operação do serviço";
+    }
+    return node.kind() == NodeKind.SEND_MESSAGE
+        ? "escolha a mensagem que o bloco envia ou a atividade que ele executa"
+        : "escolha a atividade que o bloco executa";
   }
 
   private static List<ActivityProblem> inputProblems(Node node,

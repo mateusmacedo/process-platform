@@ -21,6 +21,7 @@ public enum FieldType {
   ACTIVITY_REFERENCE("activity-reference", String.class, null),
   CONNECTION_REFERENCE("connection-reference", String.class, null),
   MESSAGE_REFERENCE("message-reference", String.class, null),
+  OPERATION_REFERENCE("operation-reference", String.class, null),
   BOOLEAN("boolean", Boolean.class, null),
   NUMBER("number", Double.class, null),
   DURATION("duration", Duration.class, null),

@@ -74,6 +74,8 @@ public enum NodeField {
       "mensagem"),
   OUTPUT_KEY("outputKey", FieldType.DATA_KEY, "Chave dos dados recebidos",
       "chave dos dados recebidos"),
+  OPERATION_REF("operationRef", FieldType.OPERATION_REFERENCE,
+      "Operação do serviço", "operação do serviço"),
   GOAL("goal", FieldType.TEXT, "Objetivo", "objetivo"),
   PROCESS("process", FieldType.GRAPH, "Canvas interno",
       "desenho do subprocesso"),

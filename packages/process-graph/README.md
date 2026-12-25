@@ -1,6 +1,6 @@
 # process-graph
 
-Lib Java compartilhada com o grafo do processo e o interpretador, no pacote `dev.processplatform.process.graph`. Ela tem o grafo (`Graph`, `Node`, `Edge`, `Lane`, `Branch`), os 20 tipos de nó e o catálogo deles (`NodeKind`, `NodeTypes`, `NodeField`, `Ports`), o plano da execução (`RunLevel`, montado pelo compilador `RunCompiler` a partir do grafo e das versões publicadas que os subprocessos chamam), o interpretador puro (`Interpreter`, com o estado `RunState`, que conta as passagens de cada Laço e guarda os itens de cada "para cada" em curso (`RunCollection`), os acontecimentos `RunEvent`, os efeitos `RunEffect` e as recusas `RunRefusal`), a projeção do estado para a tela (`RunOpenSteps` e `RunOpenStep`, as etapas abertas com o formulário de cada uma, `RunStepStates`, o estado de cada etapa no diagrama, e `RunProgress`, o andamento de cada Laço e de cada "para cada" em curso), os campos de um formulário que aparecem com as respostas dadas (`FormVisibility`, pela regra de cada campo, [ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md)), a porta `ExpressionEngine`, a linguagem das expressões que o domínio declara e um adaptador implementa (hoje, o [`process-cel`](../process-cel/README.md)), e o que a tarefa automatizada e o envio de mensagem executam a partir da semântica 3 ([ADR 0044](../../docs/adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)): a versão de atividade do catálogo (`ActivityType`, `ActivityRef`, `ActivityField`, `ActivityCategory`), a porta `ActivityTypes`, que o `process` e o `run-worker` implementam a partir de `packages/contracts`, os campos do resultado que vêm da saída da atividade (`ActivityBlocks`) e as regras que a publicação confere no bloco (`ActivityRules`, que devolve `ActivityProblem` e as conexões usadas, `ConnectionUse`, para quem tem as conexões conferir cada uma).
+Lib Java compartilhada com o grafo do processo e o interpretador, no pacote `dev.processplatform.process.graph`. Ela tem o grafo (`Graph`, `Node`, `Edge`, `Lane`, `Branch`), os 22 tipos de nó e o catálogo deles (`NodeKind`, `NodeTypes`, `NodeField`, `Ports`), o plano da execução (`RunLevel`, montado pelo compilador `RunCompiler` a partir do grafo e das versões publicadas que os subprocessos chamam), o interpretador puro (`Interpreter`, com o estado `RunState`, que conta as passagens de cada Laço e guarda os itens de cada "para cada" em curso (`RunCollection`), os acontecimentos `RunEvent`, os efeitos `RunEffect` e as recusas `RunRefusal`), a projeção do estado para a tela (`RunOpenSteps` e `RunOpenStep`, as etapas abertas com o formulário de cada uma, `RunStepStates`, o estado de cada etapa no diagrama, e `RunProgress`, o andamento de cada Laço e de cada "para cada" em curso), os campos de um formulário que aparecem com as respostas dadas (`FormVisibility`, pela regra de cada campo, [ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md)), a porta `ExpressionEngine`, a linguagem das expressões que o domínio declara e um adaptador implementa (hoje, o [`process-cel`](../process-cel/README.md)), e o que a tarefa automatizada e o envio de mensagem executam a partir da semântica 3 ([ADR 0044](../../docs/adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)): a versão de atividade do catálogo (`ActivityType`, `ActivityRef`, `ActivityField`, `ActivityCategory`), a porta `ActivityTypes`, que o `process` e o `run-worker` implementam a partir de `packages/contracts`, os campos do resultado que vêm da saída da atividade (`ActivityBlocks`) e as regras que a publicação confere no bloco (`ActivityRules`, que devolve `ActivityProblem` e as conexões usadas, `ConnectionUse`, para quem tem as conexões conferir cada uma).
 
 A lib existe para dois serviços usarem o mesmo interpretador: o `process` o usa na simulação, e o `run` no workflow, com atividades e sinais reais (o teste de equivalência entre os dois fica no `run-worker`) ([ADR 0039](../../docs/adr/0039-modelagem-simulacao-e-publicacao-de-processos.md)). O que é só da modelagem fica no `process-core` (rascunho, revisões, publicação, simulação, validação do desenho e o erro `ProcessError`).
 
@@ -56,11 +56,53 @@ O Signal do BPMN 2.0 é difundido pelo nome, sem alvo: recebe quem estiver escut
 - **Inscrições**: `RunSubscriptions.of` diz o que a execução escuta num estado, e `SubscriptionOpened` e `SubscriptionClosed` dizem o que mudou em cada passo. No "para cada", as bordas escutam uma vez, pela ficha do item aberto mais antigo.
 - **Ordem**: uma regra só, qualquer que seja a origem do sinal: primeiro as bordas que não interrompem, depois as que interrompem, da atividade de fora para a de dentro e, na mesma, a do nome antes da de qualquer sinal, e por fim as esperas que sobraram. O que a entrega abre não recebe o mesmo sinal.
 
+## Mensagens (semântica 4)
+
+A Message do BPMN 2.0 é uma comunicação entre participantes, com um destinatário: ao contrário do sinal, uma mensagem é entregue a uma ativação e consumida uma vez.
+
+- **Declarações**: `MessageDeclaration` (nome e `itemRef`, a estrutura da carga) e `EventDefinition.MessageDefinition`. A definição sem `messageRef` só vale no rascunho: não envia nem espera.
+- **Envio**: o Fim e o "Lançar evento", pelas definições deles, e a tarefa de envio (`send-message`) que refere a mensagem em `messageRef`, com uma expressão por campo em `inputMappings`. O caminho segue sem esperar resposta. `MessageSent` leva o nome e a carga, e quem executa a versão a publica; o interpretador não a entrega às esperas da própria execução. A tarefa de envio sem `messageRef` continua executando a atividade do catálogo (`MessageTasks.publishes` diz qual dos dois vale).
+- **Recebimento**: a espera por evento e a borda com gatilho `error`, pelas definições delas, e a tarefa "Receber mensagem" (`receive-task`), por `messageRef`. A carga capturada fica na chave de `eventOutputs` ou, na tarefa, na de `outputKey`, lida em `etapas.<chave>.<campo>`; sem a chave, ela não entra na execução.
+- **Esperas**: `RunMessageWaits.of` diz o que cada ativação espera num estado, e `MessageWaitOpened` e `MessageWaitClosed` dizem o que mudou em cada passo. A espera da própria etapa vem sem `exception`; a de uma borda traz o id dela.
+- **Entrega**: `RunEvent.MessageReceived` com o nome e os valores, na ficha que espera. A ativação que não espera aquela mensagem a recusa com `message-not-awaited`. Com mais de uma borda à espera da mesma mensagem na atividade, recebe a primeira do desenho. Sem nome, o acontecimento é a resolução direta da espera por evento que não refere mensagem ([ADR 0043](../../docs/adr/0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)).
+- **Borda que interrompe**: `MessageCaught` traz em `cancelledActivities` as fichas das atividades do catálogo em curso que ela tirou, porque o efeito delas fora da plataforma pode já ter ocorrido.
+- **Carga fora da estrutura**: o valor que não é do tipo do campo fica de fora, a etapa segue e `MessageMismatched` diz quais campos foram, sem o valor.
+- **Retenção**: `MessageDeclaration.retention` é o prazo, em ISO 8601 (`PT24H`, `P2D`), em que a mensagem que chega antes da espera fica guardada. `MessageSent` o leva, `RunLevel.retentionOf` o dá pelo nome da mensagem, e `MessageRetention.expiresAt` diz o instante em que ela vence, a partir do instante da chegada, que vem de quem chama.
+
+## Correlação por chave (semântica 4)
+
+A CorrelationKey do BPMN 2.0 diz a que execução uma mensagem pertence, por dados de negócio que ela já leva, como o número do pedido. O processo que não declara chave casa só pelo nome.
+
+- **Declarações**: `CorrelationProperty` (tipo e uma `RetrievalExpression` por mensagem, em CEL sobre `mensagem.<campo>`) e `CorrelationKey` (as propriedades que a compõem). A mensagem leva a chave quando todas as propriedades dela têm expressão para essa mensagem.
+- **Valor da chave**: a primeira mensagem enviada ou recebida que leva a chave a preenche (`CorrelationUpdated`), e o valor fica em `RunState.keys`, com o dono (`RunKeyOwner`, por ora a execução). O subprocesso desenhado no processo divide as chaves com ele; a versão chamada, que a simulação percorre por dentro, tem as próprias.
+- **Casamento**: `RunMessageWait.keys` traz o que cada espera exige, e basta sozinho para quem entrega. `MessageCorrelation.match` casa a carga com uma espera, e `MessageCorrelation.choose` escolhe entre todas as do nome: a chave preenchida que casa vence a livre, e mais de uma candidata é ambígua. `CorrelationResult` tem o nome estável de cada resultado.
+- **Entrega endereçada**: a mensagem com outro valor numa chave preenchida é recusada com `correlation-mismatch`, e a que não traz uma chave que deveria levar, com `correlation-not-extracted`.
+- **Envio**: a chave que a mensagem enviada não trouxe fica sem valor e não vale como livre, e a que diverge guarda o que tinha. A mensagem sai nos dois casos, com um `NodeProblem` (`correlation-not-evaluated` ou `correlation-mismatch`) e o efeito com os nomes. A espera que abre com uma chave sem valor só recebe a mensagem endereçada a ela.
+- O valor de uma chave não aparece em efeito, problema nem recusa: só os nomes da chave e da propriedade.
+
+## Correlação por contexto e por predicado (semântica 4)
+
+A CorrelationSubscription do BPMN 2.0 liga uma chave aos dados do processo: em vez de aprender o valor com a primeira mensagem, a execução o calcula, e ele muda com os dados. O processo sem assinatura correlaciona só por chave.
+
+- **Declarações**: `CorrelationSubscription` (a chave) e, em cada `CorrelationPropertyBinding`, a propriedade e o `dataPath`, em CEL sobre `etapas.<bloco>.<dado>` do processo principal. A assinatura precisa de um vínculo para cada propriedade da chave.
+- **Valor da chave**: calculado quando a execução começa e recalculado no fim de cada passo e antes de conferir uma mensagem enviada (`RunContextKeys`). Fica em `RunState.keys`, como os demais, e só a mudança sai em `CorrelationUpdated`, com a origem `CONTEXT`, sem mensagem nem etapa. A mensagem enviada ou recebida não preenche essa chave.
+- **Sem valor**: o dado que ainda não existe, a expressão que falha e o valor de outro tipo deixam a chave sem valor, e não livre. A espera que abre assim, ou que perde o valor depois de aberta, só recebe a mensagem endereçada a ela, com o problema `correlation-not-evaluated` e o nome da propriedade.
+- **Critério da espera**: a chave calculada vai em `RunMessageWait.keys` com `Binding.CONTEXT`. Basta sozinho para quem entrega, e muda sem fechar nem reabrir a espera.
+- **Quem recebe**: `MessageCorrelation.recipients` devolve todas as esperas em que uma chave calculada casa (`byPredicate`) e, entre as demais, a única que tem o mesmo valor (`byKey`). A espera com a chave livre só entra quando ninguém tem o mesmo valor.
+
+## Interfaces e operações (semântica 4)
+
+A Interface do BPMN 2.0 é um conjunto de operações de um serviço, e a Operation diz a mensagem que o serviço recebe, a que ele devolve e os erros que ele pode responder. O processo sem Interface declarada continua como antes, com o mesmo documento e o mesmo hash.
+
+- **Declarações**: `InterfaceDeclaration` (nome e operações) e `OperationDeclaration` (nome, `inMessageRef`, `outMessageRef` opcional e `errorRefs`), que referem as mensagens e os erros do processo, e `Declarations.supportedInterfaceRefs`, as Interfaces que o próprio processo diz oferecer. Esta última não muda a execução.
+- **Interfaces embutidas** (`OperationRefs`): `catalog.activities.v1`, em que cada atividade do catálogo é uma operação com o id dela (`http.request.v1`), e `platform.messages.v1`, com uma operação por mensagem declarada (`platform.message.<id da mensagem>.v1`). A forma `<nome>.v<versão>` é reservada a elas (`OperationRefs.isReserved`).
+- **Quem escolhe**: `operationRef`, na tarefa automatizada, na de envio, na "Receber mensagem" e na definição de evento de mensagem. `OperationRefs.inForce` diz a que vale, com ou sem escolha: a da atividade, a da mensagem na plataforma ou a escolhida.
+- **O que ela muda**: a operação declarada é o contrato, e a atividade com a conexão é quem a chama. A tarefa de envio com `messageRef` e sem operação declarada é publicada pela plataforma (`MessageTasks.sentByPlatform`); com a operação declarada, ela executa a atividade e não emite `MessageSent`, mas a mensagem continua valendo para a correlação (`MessageTasks.sentBy`). O evento que envia e o que espera usam sempre a plataforma.
+
 ## Colaboração
 
 - **Catálogo de nós, versão 7**: cada tipo diz de que lado de um fluxo de mensagem pode ficar (`messageFlowSide`), pela Table 7.4 do BPMN ([ADR 0059](../../docs/adr/0059-colaboracao-participantes-fluxos-de-mensagem-e-parceiros.md)).
 - **`Collaboration`**, o último componente das declarações: os participantes (`Participant`) e os fluxos de mensagem (`MessageFlow`) do processo, que ficam fora das conexões do grafo.
-
 ## Uso
 
 No `build.gradle` do projeto que usa a lib:
@@ -72,7 +114,7 @@ dependencies {
 }
 ```
 
-Os test fixtures têm os montadores de grafo (`TestGraphs`, `RunGraphs`), o condutor de execução (`RunDriver`), o falso da linguagem de expressão (`ScriptedExpressions`), os erros declarados com o Fim que os lança e a borda que os captura (`ErrorGraphs`) e as duas atividades iniciais do catálogo com os blocos que as executam (`TestActivities`), que os testes do `process-core` e do `run` reaproveitam.
+Os test fixtures têm os montadores de grafo (`TestGraphs`, `RunGraphs`), o condutor de execução (`RunDriver`), o falso da linguagem de expressão (`ScriptedExpressions`), os erros declarados com o Fim que os lança e a borda que os captura (`ErrorGraphs`), as mensagens declaradas com quem as envia e recebe (`MessageGraphs`), as chaves de correlação e as assinaturas delas (`CorrelationGraphs` e `SubscriptionGraphs`), as interfaces com os blocos que chamam as operações delas (`OperationGraphs`) e as duas atividades iniciais do catálogo com os blocos que as executam (`TestActivities`), que os testes do `process-core` e do `run` reaproveitam.
 
 ## Conformidade BPMN 2.0
 
