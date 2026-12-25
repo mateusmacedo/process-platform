@@ -10,6 +10,7 @@ import static dev.processplatform.run.core.RunSamples.occurrence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -143,14 +144,18 @@ class ProcessRunErrorsTest {
 
   @Test
   void onlyTheUncertainEffectOffersTheFailureAndOnlySomeCausesHaveDetail() {
+    Instant openedAt = bySystem("evt-1").at();
+    Optional<String> noMilestone = Optional.empty();
+    Optional<TaskForm> noForm = Optional.empty();
+    Optional<Incident.Detail> noDetail = Optional.empty();
+    Incident failed = Incident.opened(INCIDENT, TOKEN_1, "reg", "Registrar",
+        Incident.Cause.ACTIVITY_FAILED, noMilestone, noForm,
+        Optional.of(UNKNOWN_EFFECT), openedAt);
+
+    assertThrows(IllegalArgumentException.class, failed::acceptingFailure);
     assertThrows(IllegalArgumentException.class,
         () -> Incident.opened(INCIDENT, TOKEN_1, "reg", "Registrar",
-            Incident.Cause.ACTIVITY_FAILED, Optional.empty(),
-            Optional.empty(), Optional.of(UNKNOWN_EFFECT),
-            bySystem("evt-1").at()).acceptingFailure());
-    assertThrows(IllegalArgumentException.class,
-        () -> Incident.opened(INCIDENT, TOKEN_1, "reg", "Registrar",
-            Incident.Cause.UNHANDLED_ERROR, Optional.empty(),
-            Optional.empty(), Optional.empty(), bySystem("evt-1").at()));
+            Incident.Cause.UNHANDLED_ERROR, noMilestone, noForm, noDetail,
+            openedAt));
   }
 }
