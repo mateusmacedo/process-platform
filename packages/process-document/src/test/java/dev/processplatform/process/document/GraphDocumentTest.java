@@ -83,6 +83,31 @@ class GraphDocumentTest {
          "targetHandle":"in","data":{"label":"alto"}}]}}
       """;
 
+  private static final String NAMED_FLOWS = """
+      {"version":2,"lanes":[],
+       "graph":{"nodes":[
+        {"id":"s","type":"start","position":{"x":0,"y":0},
+         "data":{"label":"Início"}},
+        {"id":"d","type":"decision","position":{"x":0,"y":120},
+         "data":{"label":"Valor alto?","automatic":true,
+          "defaultBranchId":"no",
+          "branches":[{"id":"yes","label":"Sim","condition":"true"},
+           {"id":"no","label":"Não"}]}},
+        {"id":"q","type":"task","position":{"x":0,"y":280},
+         "data":{"label":"Cotar"}},
+        {"id":"p","type":"task","position":{"x":400,"y":280},
+         "data":{"label":"Pagar"}}],
+       "edges":[{"id":"simple","source":"s","target":"d",
+         "sourceHandle":"out","targetHandle":"in",
+         "data":{"label":"Pedido recebido"}},
+        {"id":"conditional","source":"d","target":"q",
+         "sourceHandle":"yes","targetHandle":"in",
+         "data":{"label":"Acima do limite"}},
+        {"id":"default","source":"d","target":"p",
+         "sourceHandle":"no","targetHandle":"in",
+         "data":{"label":"Dentro do limite"}}]}}
+      """;
+
   @Test
   void readsTheModelFromThePanelDocument() throws Exception {
     Graph graph = GraphDocument.read(JSON.readTree(DOCUMENT)).graph();
@@ -127,6 +152,22 @@ class GraphDocumentTest {
     assertEquals(new Edge("e1", "s", null, "h", null, null),
         graph.edges().get(0));
     assertEquals("alto", graph.edges().get(1).label());
+  }
+
+  @Test
+  void keepsTheNameAndTheEndsOfEachFlowInTheRoundTrip() throws Exception {
+    List<Edge> flows = List.of(
+        new Edge("simple", "s", "out", "d", "in", "Pedido recebido"),
+        new Edge("conditional", "d", "yes", "q", "in", "Acima do limite"),
+        new Edge("default", "d", "no", "p", "in", "Dentro do limite"));
+    JsonNode original = JSON.readTree(NAMED_FLOWS);
+    GraphDocument document = GraphDocument.read(original);
+
+    ObjectNode written = document.toJson(document.graph());
+
+    assertEquals(flows, document.graph().edges());
+    assertEquals(original, written);
+    assertEquals(flows, GraphDocument.read(written).graph().edges());
   }
 
   @Test
@@ -288,7 +329,19 @@ class GraphDocumentTest {
         Arguments.of("""
             {"version":2,"lanes":[],"graph":{"nodes":[{"id":"l",
              "type":"loop","data":{"label":"R","maxPasses":"três"}}],
-             "edges":[]}}""", "graph.nodes[0].data.maxPasses"));
+             "edges":[]}}""", "graph.nodes[0].data.maxPasses"),
+        Arguments.of("""
+            {"version":2,"lanes":[],"graph":{"nodes":[],
+             "edges":[{"id":"e","target":"h"}]}}""",
+            "graph.edges[0].source"),
+        Arguments.of("""
+            {"version":2,"lanes":[],"graph":{"nodes":[],
+             "edges":[{"id":"e","source":"s"}]}}""",
+            "graph.edges[0].target"),
+        Arguments.of("""
+            {"version":2,"lanes":[],"graph":{"nodes":[],
+             "edges":[{"id":"e","source":"s","target":["h","p"]}]}}""",
+            "graph.edges[0].target"));
   }
 
   @ParameterizedTest(name = "{1}")
