@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { EditorDialogsState } from './editor-dialogs';
 import { EditorToolbar } from './editor-toolbar';
 import { countIssues } from './model/issues';
+import { PrintDialog } from './print/print-dialog';
 import type { ProcessGraph } from './process-graph';
 import { SimulationDialog } from './simulation-dialog';
 import type { ProcessEditorState } from './use-process-editor';
@@ -23,7 +24,7 @@ export interface EditorTopProps {
   readonly simulator?: ProcessSimulator;
 }
 
-/** Barra de ações e o resumo da validação, acima do editor, e a simulação que ela abre. */
+/** Barra de ações e o resumo da validação, acima do editor, e a simulação e a impressão que ela abre. */
 export function EditorTop({
   editor,
   dialogs,
@@ -32,6 +33,7 @@ export function EditorTop({
 }: Readonly<EditorTopProps>) {
   const { graph } = editor;
   const [simulating, setSimulating] = useState(false);
+  const [printing, setPrinting] = useState(false);
   return (
     <>
       <EditorToolbar
@@ -51,6 +53,7 @@ export function EditorTop({
         onFitView={onFitView}
         onClear={dialogs.askClear}
         onSimulate={simulator ? () => setSimulating(true) : undefined}
+        onPrint={() => setPrinting(true)}
       />
       <ValidationNotice validation={editor.validation} />
       {simulating && simulator ? (
@@ -58,6 +61,13 @@ export function EditorTop({
           document={editor.document}
           simulator={simulator}
           onClose={() => setSimulating(false)}
+        />
+      ) : null}
+      {printing ? (
+        <PrintDialog
+          document={editor.document}
+          openPath={editor.path}
+          onClose={() => setPrinting(false)}
         />
       ) : null}
     </>

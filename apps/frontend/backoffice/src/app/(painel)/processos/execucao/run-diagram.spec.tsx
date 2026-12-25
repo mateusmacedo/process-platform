@@ -193,6 +193,20 @@ describe('RunDiagram', () => {
     ).toBeTruthy();
   });
 
+  it('oferece a impressão do diagrama da execução', async () => {
+    renderRunScreen({
+      runs: runsWithTimeline(),
+      processes: processes(),
+      children: <RunDiagram runId="run-1" />,
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Imprimir' }));
+
+    expect(
+      screen.getByRole('dialog', { name: 'Imprimir o diagrama' }),
+    ).toBeTruthy();
+  });
+
   it('pausa pelo run para quem tem executions:manage e lê de novo', async () => {
     const runs = runsWithTimeline();
     renderRunScreen({

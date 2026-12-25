@@ -115,6 +115,7 @@ export function RunSituation({
           takenExits={marks.takenExits}
           progress={marks.progress}
           details={marks.details}
+          printable
         />
       </SignalRegistration>
       <div className="mt-3">
