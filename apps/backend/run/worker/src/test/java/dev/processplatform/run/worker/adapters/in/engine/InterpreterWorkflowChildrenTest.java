@@ -5,6 +5,7 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.end;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,6 +24,7 @@ import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.RunGraphs;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.process.graph.domain.model.StepField;
+import dev.processplatform.run.worker.CapturedLog;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ChildClosed;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ChildStarted;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.IncidentOpened;
@@ -31,6 +33,8 @@ import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepOpened;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepWithdrawn;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowOptions;
+import io.temporal.common.WorkflowExecutionHistory;
+import io.temporal.testing.WorkflowReplayer;
 
 /**
  * A execução filha (ADR 0043): o subprocesso que chama uma versão publicada
@@ -58,7 +62,11 @@ class InterpreterWorkflowChildrenTest {
 
   /** O subprocesso "sp" chama a versão e lê o valor pago como "total". */
   private static Node called(String policy) {
-    Node subprocess = RunGraphs.subprocess("sp", payment())
+    return called("sp", policy);
+  }
+
+  private static Node called(String id, String policy) {
+    Node subprocess = RunGraphs.subprocess(id, payment())
         .with(NodeField.CALLED, CALLED).with(NodeField.DATA_OUTPUTS,
             List.of(new DataMapping("o1", "total", "etapas.pagar.valor")));
     return policy == null
@@ -75,8 +83,22 @@ class InterpreterWorkflowChildrenTest {
             link("after", "e")));
   }
 
+  /** Dois ramos, cada um com um subprocesso que chama a versão. */
+  private static Graph motherOfTwo() {
+    return graph(
+        List.of(node("s", NodeKind.START), RunGraphs.split("p", "a", "b"),
+            called("sp1", null), called("sp2", null),
+            node("j", NodeKind.PARALLEL_JOIN), end("e")),
+        List.of(link("s", "p"), link("p", "a", "sp1"), link("p", "b", "sp2"),
+            link("sp1", "j"), link("sp2", "j"), link("j", "e")));
+  }
+
   private static WorkflowRig rigOf(Node subprocess) {
-    WorkflowRig rig = WorkflowRig.of(mother(subprocess), Semantics.CURRENT);
+    return rigOf(mother(subprocess));
+  }
+
+  private static WorkflowRig rigOf(Graph mother) {
+    WorkflowRig rig = WorkflowRig.of(mother, Semantics.CURRENT);
     rig.activities().version(CALLED.definitionId(), CALLED.version(),
         new VersionDocuments(WorkflowRig.document(payment()), List.of(),
             Semantics.CURRENT.number()));
@@ -132,6 +154,13 @@ class InterpreterWorkflowChildrenTest {
     rig.start(MOTHER, List.of());
     rig.activities().nextProjectionOf(MOTHER);
     return effectOf(StepOpened.class, rig.activities().nextProjectionOf(CHILD));
+  }
+
+  /** Refaz o histórico da execução, como o worker que a retoma. */
+  private static void replay(WorkflowRig rig, String runId) {
+    WorkflowExecutionHistory history = rig.client().fetchHistory(runId);
+    assertDoesNotThrow(() -> WorkflowReplayer.replayWorkflowExecution(history,
+        InterpreterWorkflow.class));
   }
 
   /** A filha falha porque a versão chamada não existe mais. */
@@ -336,6 +365,77 @@ class InterpreterWorkflowChildrenTest {
           resultsOf(rig).subList(0, 2));
       assertEquals(Map.of("total", 5.0),
           closed.steps().data().get("sp").values());
+    }
+  }
+
+  @Test
+  void theChildPausesAndGoesOnWhenTheMotherHasAlreadyClosed() {
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        WorkflowRig rig = rigOf(called("let-finish"))) {
+      StepOpened pagar = childWaiting(rig);
+      RunWorkflow alone = child(rig, CHILD);
+      rig.stub(MOTHER).terminate("teste");
+
+      alone.pause();
+      EngineResult paused = rig.activities().nextResultOf(CHILD);
+      alone.resume();
+      EngineResult running = rig.activities().nextResultOf(CHILD);
+      alone.decide(pay(CHILD, pagar.activation(), 5.0));
+      RunView done = rig.stub(CHILD).getResult(RunView.class);
+      replay(rig, CHILD);
+
+      assertEquals(EngineResult.PAUSED, paused.state());
+      assertEquals(EngineResult.RUNNING, running.state());
+      assertEquals(RunView.COMPLETED, done.status());
+      assertEquals(
+          List.of("Mãe já encerrada; o aviso da pausa da filha fica sem destino"
+              + " run=" + CHILD + " mãe=" + MOTHER),
+          log.messagesStartingWith("Mãe já encerrada"));
+    }
+  }
+
+  /**
+   * NOTE: o estado da retomada fica retido para a primeira filha encerrar
+   * depois de a mãe receber o pedido e antes de ela mandar o sinal.
+   */
+  @Test
+  void theMotherResumesTheOtherChildWhenTheFirstHasAlreadyClosed() {
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        WorkflowRig rig = rigOf(motherOfTwo())) {
+      RunWorkflow mother = rig.start(MOTHER, List.of());
+      rig.activities().nextProjectionOf(MOTHER);
+      ChildRecord first = rig.activities().children().get(0);
+      ChildRecord second = rig.activities().children().get(1);
+      rig.activities().nextProjectionOf(first.childRunId());
+      StepOpened pagar = effectOf(StepOpened.class,
+          rig.activities().nextProjectionOf(second.childRunId()));
+      mother.pause();
+      EngineResult secondPaused = rig.activities()
+          .nextResultOf(second.childRunId());
+      rig.activities().nextResultOf(MOTHER);
+
+      rig.activities().holdResults();
+      mother.resume();
+      rig.stub(first.childRunId()).terminate("teste");
+      rig.activities().releaseResults();
+      EngineResult motherRunning = rig.activities().nextResultOf(MOTHER);
+      EngineResult secondRunning = rig.activities()
+          .nextResultOf(second.childRunId());
+      child(rig, second.childRunId())
+          .decide(pay(second.childRunId(), pagar.activation(), 5.0));
+      Projection closed = rig.activities().nextProjectionOf(MOTHER);
+      replay(rig, MOTHER);
+
+      assertEquals(EngineResult.PAUSED, secondPaused.state());
+      assertEquals(EngineResult.RUNNING, motherRunning.state());
+      assertEquals(EngineResult.RUNNING, secondRunning.state());
+      assertEquals(new ChildClosed(second.parentActivationId(),
+          second.childRunId(), "completed"),
+          effectOf(ChildClosed.class, closed));
+      assertEquals(
+          List.of("Filha já encerrada; o sinal fica sem destino run=" + MOTHER
+              + " filha=" + first.childRunId()),
+          log.messagesStartingWith("Filha já encerrada"));
     }
   }
 

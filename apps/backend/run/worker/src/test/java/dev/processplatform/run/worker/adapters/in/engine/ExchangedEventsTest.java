@@ -1,6 +1,10 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
@@ -8,11 +12,15 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import dev.processplatform.run.worker.CapturedLog;
+import io.temporal.api.enums.v1.SignalExternalWorkflowExecutionFailedCause;
 import io.temporal.client.WorkflowOptions;
+import io.temporal.failure.ApplicationFailure;
 import io.temporal.testing.TestWorkflowEnvironment;
 import io.temporal.workflow.Workflow;
 import io.temporal.workflow.WorkflowInterface;
@@ -29,6 +37,7 @@ class ExchangedEventsTest {
   private static final String CHILD = "r-1.token-1";
   private static final RunView.EscalationView LATE = new RunView.EscalationView(
       "LATE", "Atraso", Map.of());
+  private static final String NOT_FOUND = "SIGNAL_EXTERNAL_WORKFLOW_EXECUTION_FAILED_CAUSE_EXTERNAL_WORKFLOW_EXECUTION_NOT_FOUND";
 
   @WorkflowInterface
   public interface Exchange {
@@ -60,6 +69,47 @@ class ExchangedEventsTest {
               .build())
           .run();
     }
+  }
+
+  /** O envio do sinal que falha como o SDK entrega a falha. */
+  private static Runnable failingWith(ApplicationFailure failure) {
+    return () -> {
+      throw failure;
+    };
+  }
+
+  private static void assertThrownAgain(ApplicationFailure failure) {
+    Runnable signal = failingWith(failure);
+
+    assertSame(failure, assertThrows(ApplicationFailure.class,
+        () -> ExchangedEvents.delivered(signal)));
+  }
+
+  @Test
+  void theSignalIsSentOnceAndIsDelivered() {
+    List<String> sent = new CopyOnWriteArrayList<>();
+
+    assertTrue(ExchangedEvents.delivered(() -> sent.add(RUN)));
+    assertEquals(List.of(RUN), sent);
+  }
+
+  @Test
+  void theRunThatHasClosedDoesNotReceiveTheSignal() {
+    assertFalse(ExchangedEvents.delivered(
+        failingWith(ApplicationFailure.newFailure("recusado", NOT_FOUND))));
+  }
+
+  @ParameterizedTest
+  @EnumSource(mode = EnumSource.Mode.EXCLUDE, names = NOT_FOUND)
+  void anotherCauseOfTheRefusedSignalIsThrownAgain(
+      SignalExternalWorkflowExecutionFailedCause cause) {
+    assertThrownAgain(
+        ApplicationFailure.newFailure("recusado", cause.name()));
+  }
+
+  @Test
+  void anotherApplicationFailureIsThrownAgain() {
+    assertThrownAgain(ApplicationFailure.newFailure("falhou", "outra-falha"));
   }
 
   @Test
