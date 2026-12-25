@@ -1564,6 +1564,16 @@ A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões:
 - **Definição** (15:27): a (a), a recomendada.
 - **Fato que pesou**: a checagem `PR rules` exige um `Closes` da mesma issue do título (`closesProblems`, em `tools/ai/github/tracking.mjs`); sem as seis, o PR só poderia apontar para uma issue de parte (#161, #171 ou #174), que fecharia sem estar pronta.
 
+#### Friday (25/12 15:29): a regra das issues vale só nesta entrega
+
+- **Definição** (15:28): "regra das issues não é eterna".
+- **O erro**: esta sessão gravou como regra permanente do projeto o que ele definiu para a entrega 13 (09:14, 09:17 e 15:26).
+- **Desfeito**: a seção "Nenhuma issue nova durante a entrega" da rule `scope-confirmation`, com a exceção de 15:26, e o item das cinco issues por PR da rule `local-ci-first`. As duas rules voltaram ao texto da `main`. As linhas "Gravado em" das entradas de 09:15, 09:22 e 15:26 deixam de valer.
+- **Para onde foi**: `13-catalogo-de-nos-bpmn.md`, seção "Só nesta entrega (25/12/2026)", que termina com a entrega. O desenho da parte 18 passou a citar essa seção, e o texto do PR #243 deixou de anunciar regra nova.
+- **O que fica**: as duas definições continuam valendo até a entrega 13 terminar, e a decisão sobre as seis issues (15:27) não muda.
+- **Leitura desta sessão**: "regra das issues" cobre as duas, a de não criar e a das cinco por PR, porque ele chamou de "regra de issues" também a dos `Closes` (entrada de 15:20).
+- **Reenvio**: a branch tinha sido enviada às 15:29 com a rule errada. **Opções**: (a) reenviar já, o que cancela a rodada que mal começou; (b) esperar a rodada e corrigir junto com o que ela reprovar, com o risco de gastar uma rodada só para isso. **Escolhida**: (a).
+
 ### Escolhidas pela sessão friday
 
 #### Friday (24/12 14:57): divisão do trabalho entre as duas sessões
