@@ -1,4 +1,5 @@
 import type { Problem } from './problem';
+import { withSupportCode } from './support-code';
 
 /** Por que a chamada falhou, para quem chama decidir o que fazer; a mensagem é o texto para a pessoa. */
 export type ApiErrorKind =
@@ -18,6 +19,8 @@ export interface ApiError {
   readonly status?: number;
   /** O problema que o servidor descreveu, para diagnóstico; o texto de tela é `message`. */
   readonly problem?: Problem;
+  /** O id do pedido no BFF, que acha no log tudo o que ele fez. */
+  readonly requestId?: string;
 }
 
 export interface ApiSuccess<T> {
@@ -77,12 +80,36 @@ export interface FailureParams {
   readonly kind: ApiErrorKind;
   readonly status?: number;
   readonly problem?: Problem;
+  readonly requestId?: string;
+}
+
+const FIRST_REFUSAL_STATUS = 400;
+
+/**
+ * WHY: a recusa (`4xx`) já diz à pessoa o que fazer; o código do atendimento serve à falha que só quem opera resolve: o
+ * `5xx` e a resposta que não deu para ler.
+ */
+function needsSupport(status: number | undefined): boolean {
+  return (
+    status !== undefined &&
+    (status < FIRST_REFUSAL_STATUS || status >= FIRST_SERVER_STATUS)
+  );
 }
 
 export function failed(params: FailureParams): ApiFailure {
-  const { kind, status, problem } = params;
+  const { kind, status, problem, requestId } = params;
+  const text = API_ERROR_MESSAGES[kind];
+  const message = needsSupport(status)
+    ? withSupportCode(text, requestId)
+    : text;
   return {
     ok: false,
-    error: { kind, message: API_ERROR_MESSAGES[kind], status, problem },
+    error: {
+      kind,
+      message,
+      status,
+      problem,
+      ...(requestId === undefined ? {} : { requestId }),
+    },
   };
 }

@@ -1,0 +1,235 @@
+import { apiRouteOf } from './client-event-routes';
+
+/** A rota do BFF que recebe o relato; o contrato é o OpenAPI dele. */
+export const CLIENT_EVENTS_ROUTE = '/panel-api/v1/client-events';
+
+export const MAX_EVENTS_PER_REPORT = 10;
+export const MAX_EVENTS_PER_TAB = 20;
+export const REPEAT_INTERVAL_MS = 60_000;
+export const SEND_DELAY_MS = 1_000;
+export const RETRY_DELAY_MS = 30_000;
+const MAX_SEND_ATTEMPTS = 5;
+/** O maior valor que o contrato aceita: um computador suspenso soma horas à espera. */
+const MAX_DURATION_MS = 600_000;
+
+const ERROR_NAME = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
+const DIGEST = /^[A-Za-z0-9@_-]{1,64}$/;
+const UNNAMED_ERROR = 'UnknownError';
+
+interface ErrorEventFields {
+  readonly errorName: string;
+  readonly digest?: string;
+}
+
+interface ClientErrorEvent extends ErrorEventFields {
+  readonly kind: 'screen_error' | 'script_error';
+  readonly route: string;
+}
+
+interface ClientRequestFailedEvent {
+  readonly kind: 'request_failed';
+  readonly route: string;
+  readonly method: string;
+  readonly apiRoute: string;
+  readonly reason: 'network' | 'timeout';
+  readonly durationMs: number;
+}
+
+export type ClientEvent = ClientErrorEvent | ClientRequestFailedEvent;
+
+/** O pedido que não chegou ao BFF ou não teve resposta a tempo. */
+export interface RequestFailure {
+  readonly method: string;
+  /** O endereço chamado; só o modelo da rota dele sai do navegador. */
+  readonly url: string;
+  readonly reason: 'network' | 'timeout';
+  readonly durationMs: number;
+}
+
+export interface ClientEventSource {
+  readonly appVersion: string;
+  /** O modelo da rota da tela aberta agora. */
+  readonly screenRoute: () => string;
+  /** O workspace em uso, se a sessão já o tem. */
+  readonly workspaceId: () => string | undefined;
+}
+
+/** O relato de uma aba: junta os eventos, respeita os limites e envia ao BFF. */
+export interface ClientEventReporter {
+  readonly report: (event: ClientEvent) => void;
+  readonly screenRoute: () => string;
+  /** Envia já os erros que esperam a vez, porque a página está fechando. */
+  readonly leave: () => void;
+  readonly stop: () => void;
+}
+
+function signatureOf(event: ClientEvent): string {
+  const { kind, route } = event;
+  return event.kind === 'request_failed'
+    ? [kind, route, event.method, event.apiRoute, event.reason].join(' ')
+    : [kind, route, event.errorName, event.digest].join(' ');
+}
+
+/**
+ * WHY: `keepalive` deixa o envio terminar depois que a página fecha. O `fetch` é chamado direto, e não pelo cliente
+ * HTTP do painel, para a falha do relato não gerar outro relato.
+ */
+async function postReport(body: string): Promise<void> {
+  await globalThis.fetch(CLIENT_EVENTS_ROUTE, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    keepalive: true,
+    cache: 'no-store',
+  });
+}
+
+/**
+ * O relato de uma aba: o mesmo erro uma vez por minuto, até 20 por aba e até 10 por envio.
+ *
+ * WHY: o pedido falha justamente quando a rede ou o BFF caiu, e o relato dele falha junto; o que não saiu volta para a
+ * fila e tenta de novo mais tarde, um número limitado de vezes. Qualquer resposta do BFF, mesmo a recusa, encerra o
+ * assunto.
+ */
+export function createClientEventReporter(
+  source: ClientEventSource,
+): ClientEventReporter {
+  const lastReportedAt = new Map<string, number>();
+  let pending: readonly ClientEvent[] = [];
+  let accepted = 0;
+  let failedAttempts = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+
+  function schedule(delayMs: number): void {
+    if (timer === undefined && !stopped) {
+      timer = setTimeout(flush, delayMs);
+    }
+  }
+
+  function giveBack(events: readonly ClientEvent[]): void {
+    failedAttempts += 1;
+    if (failedAttempts < MAX_SEND_ATTEMPTS) {
+      pending = [...events, ...pending];
+      schedule(RETRY_DELAY_MS);
+    }
+  }
+
+  async function send(events: readonly ClientEvent[]): Promise<void> {
+    const { appVersion } = source;
+    const workspaceId = source.workspaceId();
+    try {
+      await postReport(JSON.stringify({ appVersion, workspaceId, events }));
+      failedAttempts = 0;
+    } catch {
+      giveBack(events);
+    }
+  }
+
+  function flush(): void {
+    clearTimeout(timer);
+    timer = undefined;
+    const events = pending.slice(0, MAX_EVENTS_PER_REPORT);
+    pending = pending.slice(MAX_EVENTS_PER_REPORT);
+    if (events.length > 0) {
+      void send(events);
+    }
+    if (pending.length > 0) {
+      schedule(SEND_DELAY_MS);
+    }
+  }
+
+  function repeats(event: ClientEvent): boolean {
+    const signature = signatureOf(event);
+    const now = Date.now();
+    const last = lastReportedAt.get(signature);
+    if (last !== undefined && now - last < REPEAT_INTERVAL_MS) {
+      return true;
+    }
+    lastReportedAt.set(signature, now);
+    return false;
+  }
+
+  /**
+   * WHY: ao sair da página, o navegador interrompe os pedidos em andamento, e o `fetch` rejeita como se a rede tivesse
+   * caído; o pedido que falhou no último instante é a saída, e não uma falha.
+   */
+  function leave(): void {
+    pending = pending.filter((event) => event.kind !== 'request_failed');
+    flush();
+  }
+
+  return {
+    report: (event) => {
+      if (stopped || accepted >= MAX_EVENTS_PER_TAB || repeats(event)) {
+        return;
+      }
+      accepted += 1;
+      pending = [...pending, event];
+      schedule(SEND_DELAY_MS);
+    },
+    screenRoute: source.screenRoute,
+    leave,
+    stop: () => {
+      flush();
+      stopped = true;
+      clearTimeout(timer);
+    },
+  };
+}
+
+let active: ClientEventReporter | null = null;
+
+/** Liga o relato da aba; a função devolvida o desliga. Sem ele ligado, nada é relatado. */
+export function activateReporter(reporter: ClientEventReporter): () => void {
+  active = reporter;
+  return () => {
+    reporter.stop();
+    if (active === reporter) {
+      active = null;
+    }
+  };
+}
+
+function errorFields(error: unknown): ErrorEventFields {
+  if (typeof error !== 'object' || error === null) {
+    return { errorName: UNNAMED_ERROR };
+  }
+  const { name, digest } = error as { name?: unknown; digest?: unknown };
+  const errorName =
+    typeof name === 'string' && ERROR_NAME.test(name) ? name : UNNAMED_ERROR;
+  return typeof digest === 'string' && DIGEST.test(digest)
+    ? { errorName, digest }
+    : { errorName };
+}
+
+function reportError(kind: ClientErrorEvent['kind'], error: unknown): void {
+  active?.report({
+    kind,
+    route: active.screenRoute(),
+    ...errorFields(error),
+  });
+}
+
+/** Relata a tela que quebrou. A mensagem e a pilha do erro ficam no navegador. */
+export function reportScreenError(error: unknown): void {
+  reportError('screen_error', error);
+}
+
+/** Relata o erro que aconteceu fora do desenho da tela. */
+export function reportScriptError(error: unknown): void {
+  reportError('script_error', error);
+}
+
+/** Relata o pedido que nem teve resposta: o BFF não o viu, e só o navegador pode contar. */
+export function reportRequestFailure(failure: RequestFailure): void {
+  const { method, url, reason, durationMs } = failure;
+  active?.report({
+    kind: 'request_failed',
+    route: active.screenRoute(),
+    method,
+    apiRoute: apiRouteOf(url),
+    reason,
+    durationMs: Math.min(durationMs, MAX_DURATION_MS),
+  });
+}

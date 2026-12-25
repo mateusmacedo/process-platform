@@ -1,3 +1,6 @@
+import { useEffect } from 'react';
+
+import { reportScreenError } from '@/shared/api/client-events';
 import { ErrorState } from '@/shared/ui/states';
 
 /**
@@ -23,12 +26,14 @@ export interface ErrorScreenProps {
 }
 
 /**
- * Tela de erro inesperado, usada pelo `error.tsx` e pelo `global-error.tsx`.
+ * Tela de erro inesperado, usada pelo `error.tsx` e pelo `global-error.tsx`. O erro é relatado ao BFF, sem a mensagem.
  *
  * WHY: o botão entrega o evento de clique ao handler; o `retry` do Next não recebe argumento.
  */
 export function ErrorScreen({ error, retry }: Readonly<ErrorScreenProps>) {
   const digest = getErrorDigest(error);
+
+  useEffect(() => reportScreenError(error), [error]);
 
   return (
     <main className="container">

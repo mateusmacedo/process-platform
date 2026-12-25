@@ -3,6 +3,10 @@
 import { CButton, CPlaceholder, CSpinner } from '@coreui/react';
 import type { ReactNode } from 'react';
 
+import { splitSupportCode } from '@/shared/api/support-code';
+
+import { SupportCode } from './support-code';
+
 export interface EmptyStateProps {
   readonly message: string;
   readonly children?: ReactNode;
@@ -28,19 +32,24 @@ export interface ErrorStateProps {
 
 /**
  * Falha ao carregar, com o motivo e o botão da saída ("Tentar de novo", por padrão). Com `busy`, a nova tentativa está
- * em andamento: o botão fica travado e mostra o spinner.
+ * em andamento: o botão fica travado e mostra o spinner. O código do atendimento que vier no fim do motivo ganha uma
+ * linha própria, com o botão de copiar.
  */
 export function ErrorState({
   message = 'Não foi possível carregar os dados.',
-  detail,
+  detail = '',
   actionLabel = 'Tentar de novo',
   busy = false,
   onRetry,
 }: Readonly<ErrorStateProps>) {
+  const reason = splitSupportCode(detail);
   return (
     <div className="text-center py-5" role="alert">
       <p className="mb-1">{message}</p>
-      {detail && <p className="small text-body-secondary mb-1">{detail}</p>}
+      {reason.text && (
+        <p className="small text-body-secondary mb-1">{reason.text}</p>
+      )}
+      {reason.code && <SupportCode code={reason.code} key={reason.code} />}
       <CButton
         className="mt-2"
         color="primary"

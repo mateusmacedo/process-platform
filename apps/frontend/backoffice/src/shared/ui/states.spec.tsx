@@ -46,6 +46,27 @@ describe('ErrorState', () => {
   });
 });
 
+describe('ErrorState, código do atendimento', () => {
+  it('separa do motivo o código que veio no fim dele', () => {
+    render(
+      <ErrorState
+        detail="O servidor encontrou um problema. Código do atendimento: req-1"
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('O servidor encontrou um problema.')).toBeDefined();
+    expect(screen.getByText('req-1')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Copiar código' })).toBeDefined();
+  });
+
+  it('não mostra o botão de copiar sem código', () => {
+    render(<ErrorState detail="Sem código." onRetry={vi.fn()} />);
+
+    expect(screen.queryByRole('button', { name: 'Copiar código' })).toBeNull();
+  });
+});
+
 describe('EmptyState', () => {
   it('mostra a mensagem', () => {
     render(<EmptyState message="Nenhuma cotação ainda." />);

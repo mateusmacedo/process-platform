@@ -49,6 +49,7 @@ Copie `.env.example` para `.env.local` e ajuste. O arquivo `.env` é ignorado pe
 | --------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_APP_NAME`                  | `Backoffice` | Nome do painel: título da aba, marca do menu e rodapé.                                                                                                              |
 | `NEXT_PUBLIC_STAGE`                     | `local`      | Ambiente exibido no rodapé: `local`, `dev`, `homolog` ou `prod`. Outro valor falha o build.                                                                         |
+| `NEXT_PUBLIC_APP_VERSION`               | `local`      | Versão do painel que vai no relato de erro do navegador; sem valor, `local`, porque nenhum workflow a define ainda.                                                 |
 | `NEXT_PUBLIC_INTEGRATION_EVENTS_ORIGIN` | (vazio)      | Origem pública do serviço `integration` (sem o caminho), para a aba Entradas mostrar o endereço completo de envio; no Floci, vem do SSM `integration/api/base-url`. |
 
 Variáveis `NEXT_PUBLIC_*` **entram no bundle do navegador** no build. Nunca coloque segredo nelas. A leitura é feita em um único lugar, `src/core/config/app-config.ts`, que expõe `appConfig` (nome, ambiente e crédito do rodapé) e o enum `AppStage`.
