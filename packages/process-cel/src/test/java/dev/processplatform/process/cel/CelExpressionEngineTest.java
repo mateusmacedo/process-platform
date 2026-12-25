@@ -219,4 +219,46 @@ class CelExpressionEngineTest {
     assertEquals(200, evaluations.stream()
         .filter(new Evaluated(3000.0)::equals).count());
   }
+
+  @Test
+  void theMessagePathReadsThePayloadAndNothingElse() {
+    Scope message = Scope.ofMessage(Map.of("numero", 7.0, "cliente", "Ana"));
+
+    assertEquals(new Evaluated(7.0),
+        engine.evaluate("mensagem.numero", message));
+    assertEquals(new Evaluated("Ana-7"), engine.evaluate(
+        "mensagem.cliente + \"-\" + string(int(mensagem.numero))", message));
+    assertEquals(new Evaluated(Map.of("numero", 7.0, "cliente", "Ana")),
+        engine.evaluate("mensagem", message));
+    assertInstanceOf(NotEvaluated.class,
+        engine.evaluate("has(etapas.pedido)", message));
+    assertInstanceOf(NotEvaluated.class,
+        engine.evaluate("mensagem.numero", SCOPE));
+  }
+
+  @Test
+  void aFieldTheMessageDoesNotBringIsNotEvaluated() {
+    assertEquals(
+        new NotEvaluated(
+            "O dado \"loja\" não existe ou ainda não foi preenchido."),
+        engine.evaluate("mensagem.loja", Scope.ofMessage(Map.of())));
+  }
+
+  @Test
+  void checksTheWritingAndTheReferencesOfAMessagePath() {
+    assertEquals(new Checked(List.of(List.of("mensagem", "numero"))),
+        engine.checkMessagePath("mensagem.numero"));
+    assertInstanceOf(Broken.class, engine.checkMessagePath("mensagem."));
+  }
+
+  @Test
+  void theLimitedEngineAlsoLimitsTheMessagePath() {
+    ExpressionEngine limited = new CelExpressionEngine(5);
+    Scope message = Scope.ofMessage(Map.of("numero", 7.0));
+
+    assertEquals(new Evaluated(7.0),
+        limited.evaluate("mensagem.numero", message));
+    assertInstanceOf(NotEvaluated.class, limited
+        .evaluate("[1, 2, 3, 4, 5, 6, 7].all(x, x > 0)", message));
+  }
 }
