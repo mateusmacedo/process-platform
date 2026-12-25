@@ -1,5 +1,7 @@
 import { type ApiResult, failed, kindOfStatus, succeeded } from './api-result';
+import { reportRequestFailure } from './client-events';
 import { parseProblem } from './problem';
+import { requestIdOf } from './support-code';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -47,6 +49,8 @@ export interface HttpClientConfig {
 }
 
 export const DEFAULT_TIMEOUT_MS = 10_000;
+
+const REQUEST_ID_HEADER = 'X-Request-Id';
 
 const ETAG_REVISION = /^(?:W\/)?"(\d+)"$/;
 
@@ -170,6 +174,7 @@ function failedResponse(params: ResultParams): ApiResult<never> {
     kind: kindOfStatus(status),
     status,
     problem: problem ?? undefined,
+    requestId: requestIdOf(response.headers.get(REQUEST_ID_HEADER)),
   });
 }
 
@@ -180,7 +185,11 @@ function toResult(params: ResultParams): ApiResult<HttpResponse> {
     return failedResponse(params);
   }
   if (!body.readable) {
-    return failed({ kind: 'unexpected', status });
+    return failed({
+      kind: 'unexpected',
+      status,
+      requestId: requestIdOf(response.headers.get(REQUEST_ID_HEADER)),
+    });
   }
   return succeeded({
     status,
@@ -190,6 +199,7 @@ function toResult(params: ResultParams): ApiResult<HttpResponse> {
 }
 
 interface ExchangeParams<T> {
+  readonly method: HttpMethod;
   readonly path: string;
   readonly init: (signal: AbortSignal) => RequestInit;
   readonly read: (response: Response) => Promise<ApiResult<T>>;
@@ -209,14 +219,14 @@ async function toDownload(
 
 // WHY: o `fetch` rejeita sem dizer o motivo (rede, DNS, CORS) e também quando é abortado; o que separa os
 // dois casos é o tempo limite deste cliente ter disparado. O erro em si não tem o que dizer ao usuário.
-function failureOfRejectedFetch(signal: AbortSignal): ApiResult<never> {
-  return failed({ kind: signal.aborted ? 'timeout' : 'network' });
+function rejectionReason(signal: AbortSignal): 'timeout' | 'network' {
+  return signal.aborted ? 'timeout' : 'network';
 }
 
 /**
  * Cliente HTTP da API do painel sobre o `fetch`: JSON na ida e na volta, tempo limite por chamada, a revisão do
  * documento lida do `ETag` e enviada em `If-Match`, o arquivo baixado com o nome dele, e toda falha devolvida como erro
- * tipado.
+ * tipado. A que nem teve resposta entra também no relato ao BFF (`client-events`), que é quem a veria.
  *
  * NOTE: o `fetch` global é lido a cada chamada, e não aqui, para valer o que estiver no lugar dele na hora.
  */
@@ -226,14 +236,19 @@ export function createHttpClient(config: HttpClientConfig): HttpClient {
     config.fetch ?? ((input, init) => globalThis.fetch(input, init));
 
   async function exchange<T>(params: ExchangeParams<T>): Promise<ApiResult<T>> {
-    const { path, init, read } = params;
+    const { method, path, init, read } = params;
+    const url = `${baseUrl}${path}`;
+    const startedAt = performance.now();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await send(`${baseUrl}${path}`, init(controller.signal));
+      const response = await send(url, init(controller.signal));
       return await read(response);
     } catch {
-      return failureOfRejectedFetch(controller.signal);
+      const reason = rejectionReason(controller.signal);
+      const durationMs = Math.round(performance.now() - startedAt);
+      reportRequestFailure({ method, url, reason, durationMs });
+      return failed({ kind: reason });
     } finally {
       clearTimeout(timer);
     }
@@ -242,6 +257,7 @@ export function createHttpClient(config: HttpClientConfig): HttpClient {
   return {
     request: (request) =>
       exchange({
+        method: request.method,
         path: request.path,
         init: (signal) => toInit({ request, signal }),
         read: async (response) => {
@@ -251,6 +267,7 @@ export function createHttpClient(config: HttpClientConfig): HttpClient {
       }),
     download: (path) =>
       exchange({
+        method: 'GET',
         path,
         init: (signal) => ({
           method: 'GET',
