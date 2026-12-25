@@ -393,10 +393,10 @@ class MigrationConductorTest {
   }
 
   private MigrationConductor conductorOn(MigrationRecords store) {
-    MigrationTargets targets = (ws, plan) -> Uni.createFrom().item(
+    MigrationTargets targets = (ws, plan, correlation) -> Uni.createFrom().item(
         new MigrationTarget(TO, targetVersion, List.of("ativo")));
-    MigrationReanalysis reanalysis = (ws, plan, run, phase) -> Uni.createFrom()
-        .item(verdict);
+    MigrationReanalysis reanalysis = (ws, plan, run, phase,
+        correlation) -> Uni.createFrom().item(verdict);
     return new MigrationConductor(runs, store,
         new MigrationConductor.PlanLookups(plans, targets, reanalysis), engine,
         advancerOn(store), clock,

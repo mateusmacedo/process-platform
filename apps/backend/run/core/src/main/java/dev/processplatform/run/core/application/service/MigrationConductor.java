@@ -274,7 +274,7 @@ public final class MigrationConductor {
     return withPlan(step, migrationRecord, plan -> reanalysis
         .reanalyze(step.workspace(), plan,
             run.withoutMigrationOf(ownerOf(step)),
-            RunMigrationAnalyzer.Phase.AFTER_PAUSE)
+            RunMigrationAnalyzer.Phase.AFTER_PAUSE, step.correlationId())
         .flatMap(verdict -> switch (verdict) {
           case RunMigrationVerdict.Migratable migratable ->
             requestMigration(step, migrationRecord, migratable);
@@ -308,7 +308,7 @@ public final class MigrationConductor {
         return abort(step, migrationRecord, RUN_CHANGED);
       }
       return withPlan(step, migrationRecord, plan -> targets
-          .resolve(step.workspace(), plan)
+          .resolve(step.workspace(), plan, step.correlationId())
           .flatMap(target -> target.version().filter(PublishedVersion::active)
               .isPresent()
                   ? sendSwap(step, migrationRecord, plan, target)
@@ -374,7 +374,8 @@ public final class MigrationConductor {
         return Uni.createFrom().failure(MigrationError.planInvalid(
             "O plano da migração não foi encontrado para reenviar a troca."));
       }
-      return targets.resolve(step.workspace(), found.get())
+      return targets
+          .resolve(step.workspace(), found.get(), step.correlationId())
           .flatMap(
               target -> resend(step, migrationRecord, found.get(), target));
     });
@@ -430,9 +431,10 @@ public final class MigrationConductor {
   private Uni<MigrationRecord> openNew(Step step,
       MigrationRecord migrationRecord) {
     return withPlan(step, migrationRecord, plan -> targets
-        .resolve(step.workspace(), plan)
+        .resolve(step.workspace(), plan, step.correlationId())
         .flatMap(target -> loadRun(step)
-            .flatMap(old -> engine.terminate(old, MIGRATED)
+            .flatMap(old -> engine
+                .terminate(old, MIGRATED, context(step, "TERMINATE"))
                 .flatMap(
                     ignored -> createNew(step, migrationRecord, old, target)))
             .flatMap(ignored -> save(step,

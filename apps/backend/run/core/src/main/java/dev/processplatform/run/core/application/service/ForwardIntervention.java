@@ -63,8 +63,8 @@ public final class ForwardIntervention {
     return switch (command.kind()) {
       case CANCEL -> Cancellations.forward(runs, engine, clock, run,
           command.context());
-      case PAUSE -> engine.pause(run);
-      case RESUME -> engine.resume(run);
+      case PAUSE -> engine.pause(run, command.context());
+      case RESUME -> engine.resume(run, command.context());
       case MIGRATE -> Uni.createFrom().failure(new IllegalStateException(
           "o pedido de migração não é encaminhado por esta rota"));
     };

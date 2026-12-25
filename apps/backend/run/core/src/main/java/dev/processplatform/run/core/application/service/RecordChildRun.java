@@ -60,7 +60,8 @@ public final class RecordChildRun {
     Authorship by = new Authorship(start.workspace(), context.actor(),
         context.key(), clock.instant());
     return RunLookup.require(runs, start.workspace(), start.parent().run())
-        .flatMap(mother -> versions.find(start.workspace(), start.process())
+        .flatMap(mother -> versions
+            .find(start.workspace(), start.process(), context.correlationId())
             .map(version -> ProcessRun.startChild(start, mother,
                 Optional.ofNullable(version)
                     .map(PublishedVersion::processName),

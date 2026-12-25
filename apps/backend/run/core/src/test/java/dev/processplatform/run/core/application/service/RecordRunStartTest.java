@@ -46,6 +46,8 @@ class RecordRunStartTest {
     assertEquals(List.of("run.started.v1"),
         runs.facts().stream().map(RunFact::type).toList());
     assertEquals(List.of("start r-1 " + START_EVENT), engine.calls());
+    assertEquals(List.of(start.context().correlationId()),
+        versions.operations());
   }
 
   @Test
