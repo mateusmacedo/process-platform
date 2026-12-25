@@ -29,7 +29,7 @@ export const SIMPLE_KEY_TYPES = Object.keys(
 ) as readonly SimpleKeyType[];
 
 export function isSimpleKeyType(type: string): type is SimpleKeyType {
-  return SIMPLE_KEY_TYPES.some((known) => known === type);
+  return (SIMPLE_KEY_TYPES as readonly string[]).includes(type);
 }
 
 /** O id da estrutura que dá o tipo da propriedade; `undefined` com um tipo simples ou sem tipo. */
@@ -91,15 +91,15 @@ export function subscriptionName({
   return key === undefined ? correlationKeyRef : correlationName(key);
 }
 
-const CEL_LANGUAGES: readonly (string | undefined)[] = [
+const CEL_LANGUAGES: ReadonlySet<string | undefined> = new Set([
   undefined,
   'cel',
   'urn:process-platform:expression:cel',
-];
+]);
 
 /** A linguagem que a plataforma calcula; a expressão que não diz a dela está em CEL. */
 export function isCelLanguage(language: string | undefined): boolean {
-  return CEL_LANGUAGES.includes(language);
+  return CEL_LANGUAGES.has(language);
 }
 
 /** O campo que a expressão lê, quando ela é só a leitura de um campo. */

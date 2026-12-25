@@ -283,8 +283,10 @@ export function offeredSteps(
         data: offeredData({ node, activityResult }),
       });
     }
-    steps.push(...capturedSteps({ node, declarations }));
-    steps.push(...receivedSteps({ node, declarations }));
+    steps.push(
+      ...capturedSteps({ node, declarations }),
+      ...receivedSteps({ node, declarations }),
+    );
   }
   return steps;
 }

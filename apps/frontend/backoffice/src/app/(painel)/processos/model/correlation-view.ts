@@ -68,7 +68,7 @@ function simpleText({ value, date }: SimpleTextParams): string {
   if (value === null || value === undefined) {
     return NO_VALUE_TEXT;
   }
-  const text = String(value);
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
   return date ? (calendarDate(text) ?? text) : text;
 }
 
