@@ -30,6 +30,20 @@ Segurança, com teste: nenhuma busca na rede a partir do arquivo (referência ex
 
 Observabilidade, com teste: a linha `INFO` da leitura aceita, com o workspace, o processo, o `requestId`, o formato e as contagens; cada recusa com `code`; o corpo do arquivo ausente do log.
 
+## O que mudou depois que este pedido foi escrito (26/12/2026, 07:02)
+
+O núcleo entrou, e a junção decidiu mais do que o desenho (relatório, entrada "Importação de contratos (#186): junção do núcleo"). O leitor precisa entregar uma proposta que a validação e a leitura do documento aceitem:
+
+- só GET, HEAD, POST, PUT, PATCH e DELETE; operação OPTIONS ou TRACE fica de fora, com aviso;
+- falha declarada só entre 400 e 499, sem 408 nem 429; as outras ficam de fora, com aviso;
+- membro desconhecido no contrato recusa o documento inteiro: a proposta usa exatamente os nomes que `packages/process-document` lê;
+- um campo tem um lugar só, e dois campos não dividem o mesmo lugar (`binding-repeated-place`); o cabeçalho compara sem maiúsculas, e o campo que é o corpo inteiro (nome vazio) não convive com outro campo do corpo. Parâmetros de mesmo nome em lugares diferentes viram campos com ids diferentes;
+- cabeçalho reservado (`HttpBinding.isReservedHeader`) fica de fora, com aviso.
+
+A proposta de cada formato é conferida, em teste, contra as regras do núcleo: sem problema de severidade erro quando o arquivo é executável.
+
+Outra sessão trabalha ao mesmo tempo em `packages/process-graph`, em `ServiceBindingRules.java` e no teste `ServiceContractRulesTest.java` do `process`, e no `activity-worker`: não altere nenhum deles.
+
 ## Regras
 
 Valem as regras do pedido `plans/backend/13-levantamento/pedidos/importacao-nucleo.md`, seção "Regras", com estas diferenças:
