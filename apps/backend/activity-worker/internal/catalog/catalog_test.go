@@ -164,18 +164,18 @@ func TestInputSchemaValidate(t *testing.T) {
 		want  []core.FieldViolation
 	}{
 		{name: "aceita a entrada válida", input: map[string]any{"method": "GET", "count": float64(2), "when": "2026-12-13"}},
-		{name: "aponta o campo obrigatório", input: map[string]any{}, want: []core.FieldViolation{{Name: "method", Message: messageRequired}}},
-		{name: "aponta a entrada ausente", input: nil, want: []core.FieldViolation{{Name: "method", Message: messageRequired}}},
-		{name: "aponta o valor fora da lista", input: map[string]any{"method": "TRACE"}, want: []core.FieldViolation{{Name: "method", Message: messageEnum}}},
-		{name: "aponta o tipo errado", input: map[string]any{"method": "GET", "count": "dois"}, want: []core.FieldViolation{{Name: "count", Message: messageType}}},
-		{name: "aponta a data inválida", input: map[string]any{"method": "GET", "when": "13/12/2026"}, want: []core.FieldViolation{{Name: "when", Message: messageFormat}}},
+		{name: "aponta o campo obrigatório", input: map[string]any{}, want: []core.FieldViolation{{Name: "method", Message: core.FieldRequired}}},
+		{name: "aponta a entrada ausente", input: nil, want: []core.FieldViolation{{Name: "method", Message: core.FieldRequired}}},
+		{name: "aponta o valor fora da lista", input: map[string]any{"method": "TRACE"}, want: []core.FieldViolation{{Name: "method", Message: core.FieldNotOption}}},
+		{name: "aponta o tipo errado", input: map[string]any{"method": "GET", "count": "dois"}, want: []core.FieldViolation{{Name: "count", Message: core.FieldWrongType}}},
+		{name: "aponta a data inválida", input: map[string]any{"method": "GET", "when": "13/12/2026"}, want: []core.FieldViolation{{Name: "when", Message: core.FieldBadFormat}}},
 		{
 			name:  "aponta o campo não previsto e junta os problemas em ordem",
 			input: map[string]any{"extra": true, "count": "x"},
 			want: []core.FieldViolation{
-				{Name: "count", Message: messageType},
-				{Name: "extra", Message: messageUnexpected},
-				{Name: "method", Message: messageRequired},
+				{Name: "count", Message: core.FieldWrongType},
+				{Name: "extra", Message: core.FieldUnexpected},
+				{Name: "method", Message: core.FieldRequired},
 			},
 		},
 	}
@@ -199,5 +199,29 @@ func TestFieldNameNomeiaARaizEOsCamposAninhados(t *testing.T) {
 		if got := fieldName(tc.location, tc.name); got != tc.want {
 			t.Errorf("fieldName(%q, %q) = %q, esperava %q", tc.location, tc.name, got, tc.want)
 		}
+	}
+}
+
+func TestParseDizQuandoOContratoVemDaOperacao(t *testing.T) {
+	fromOperation := withField(`"safeToRepeat": true,`, `"safeToRepeat": false, "contract": "operation",`)
+	for content, want := range map[string]bool{testEntry: false, fromOperation: true} {
+		catalog, err := Parse(entries(map[string]string{"test.call.v1.json": content}))
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		activity, _ := catalog.Find(testCallV1)
+		if activity.ByOperation != want {
+			t.Fatalf("ByOperation %v, esperava %v", activity.ByOperation, want)
+		}
+	}
+}
+
+func TestParseRecusaContratoDesconhecido(t *testing.T) {
+	content := withField(`"safeToRepeat": true,`, `"safeToRepeat": true, "contract": "outro",`)
+
+	_, err := Parse(entries(map[string]string{"test.call.v1.json": content}))
+
+	if err == nil || !strings.Contains(err.Error(), `contract "outro" desconhecido`) {
+		t.Fatalf("erro %v", err)
 	}
 }
