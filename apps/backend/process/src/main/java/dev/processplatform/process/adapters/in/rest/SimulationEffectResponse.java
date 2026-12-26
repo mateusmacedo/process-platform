@@ -62,6 +62,7 @@ import dev.processplatform.process.graph.domain.model.RunTimer;
     SimulationEffectResponse.SignalCaught.class,
     SimulationEffectResponse.SubscriptionOpened.class,
     SimulationEffectResponse.SubscriptionClosed.class,
+    SimulationEffectResponse.CycleStopped.class,
     SimulationEffectResponse.MessageSent.class,
     SimulationEffectResponse.MessageCaught.class,
     SimulationEffectResponse.MessageMismatched.class,
@@ -70,6 +71,10 @@ import dev.processplatform.process.graph.domain.model.RunTimer;
     SimulationEffectResponse.CorrelationUpdated.class,
     SimulationEffectResponse.CorrelationMismatched.class,
     SimulationEffectResponse.CorrelationNotEvaluated.class,
+    SimulationEffectResponse.RepetitionStarted.class,
+    SimulationEffectResponse.RepetitionEnded.class,
+    SimulationEffectResponse.RepetitionProblem.class,
+    SimulationEffectResponse.RepetitionStopped.class,
     SimulationEffectResponse.BoundaryTimerArmed.class,
     SimulationEffectResponse.BoundaryTimerCarried.class,
     SimulationEffectResponse.BoundaryTriggered.class})
@@ -131,6 +136,8 @@ import dev.processplatform.process.graph.domain.model.RunTimer;
     @JsonSubTypes.Type(
         value = SimulationEffectResponse.SubscriptionClosed.class,
         name = SimulationEffectTypes.SUBSCRIPTION_CLOSED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.CycleStopped.class,
+        name = SimulationEffectTypes.CYCLE_STOPPED),
     @JsonSubTypes.Type(value = SimulationEffectResponse.MessageSent.class,
         name = SimulationEffectTypes.MESSAGE_SENT),
     @JsonSubTypes.Type(value = SimulationEffectResponse.MessageCaught.class,
@@ -150,6 +157,14 @@ import dev.processplatform.process.graph.domain.model.RunTimer;
     @JsonSubTypes.Type(
         value = SimulationEffectResponse.CorrelationNotEvaluated.class,
         name = SimulationEffectTypes.CORRELATION_NOT_EVALUATED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.RepetitionStarted.class,
+        name = SimulationEffectTypes.REPETITION_STARTED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.RepetitionEnded.class,
+        name = SimulationEffectTypes.REPETITION_ENDED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.RepetitionProblem.class,
+        name = SimulationEffectTypes.REPETITION_PROBLEM),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.RepetitionStopped.class,
+        name = SimulationEffectTypes.REPETITION_STOPPED),
     @JsonSubTypes.Type(
         value = SimulationEffectResponse.BoundaryTimerArmed.class,
         name = SimulationEffectTypes.BOUNDARY_TIMER_ARMED),
@@ -264,6 +279,18 @@ public sealed interface SimulationEffectResponse {
           constValue = SimulationEffectTypes.LOOP_PASSED))
   record LoopPassed(String step, String name, int pass, int maxPasses,
       boolean exhausted) implements SimulationEffectResponse {
+  }
+
+  /**
+   * O ciclo sem Laço que passou do máximo de voltas e parou na Convergência em
+   * que a volta entra.
+   */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.CYCLE_STOPPED))
+  record CycleStopped(String step, String name, String token, int maxPasses)
+      implements
+        SimulationEffectResponse {
   }
 
   @Schema(requiredProperties = "type",
@@ -451,6 +478,48 @@ public sealed interface SimulationEffectResponse {
   }
 
   /**
+   * A tarefa humana ou a aprovação que se repete começou: como ({@code
+   * parallel} ou {@code sequential}) e com quantas instâncias.
+   */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.REPETITION_STARTED))
+  record RepetitionStarted(String step, String name, String mode,
+      int instances) implements SimulationEffectResponse {
+  }
+
+  /**
+   * A repetição terminou: quantas instâncias abriram, quantas responderam e
+   * quantas saíram sem resposta. {@code ending} diz por quê:
+   * {@code all_instances}, {@code completion_condition}, {@code interrupted} ou
+   * {@code path_ended}.
+   */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.REPETITION_ENDED))
+  record RepetitionEnded(String step, String name, String mode, int created,
+      int completed, int terminated, String ending)
+      implements
+        SimulationEffectResponse {
+  }
+
+  /** A condição de conclusão não se calculou, e a repetição segue. */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.REPETITION_PROBLEM))
+  record RepetitionProblem(String step, String name, String expression,
+      String message) implements SimulationEffectResponse {
+  }
+
+  /** A origem não deu as instâncias, e a etapa parou na ficha. */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.REPETITION_STOPPED))
+  record RepetitionStopped(String step, String name, String token,
+      String message) implements SimulationEffectResponse {
+  }
+
+  /**
    * O relógio de uma borda armou, com a data, a duração ou a repetição já
    * calculada e, na repetição, o número da ocorrência que ele espera.
    */
@@ -542,6 +611,11 @@ public sealed interface SimulationEffectResponse {
         new NodeProblem(step, name, code, message);
       case RunEffect.LoopPassed(String step, String name, int pass, int maxPasses, boolean exhausted) ->
         new LoopPassed(step, name, pass, maxPasses, exhausted);
+      case RunEffect.CycleStopped(String step, String name, String token, int maxPasses) ->
+        new CycleStopped(step, name, token, maxPasses);
+      case RunEffect.ScriptStopped(String step, String name, String token, String errorCode, String reason) ->
+        new ErrorUnresolved(step, name, token, errorCode, errorCode,
+            SimulationValues.name(RunEffect.ErrorOrigin.ACTIVITY));
       case RunEffect.ErrorThrown(String step, String name, String errorCode, String errorName, RunEffect.ErrorOrigin origin) ->
         new ErrorThrown(step, name, errorCode, errorName,
             SimulationValues.name(origin));
@@ -578,7 +652,25 @@ public sealed interface SimulationEffectResponse {
       case RunEffect.MessageEffect message -> ofMessage(message);
       case RunEffect.CorrelationEffect correlation ->
         ofCorrelation(correlation);
+      case RunEffect.RepetitionEffect repetition -> ofRepetition(repetition);
       case RunEffect.BoundaryEffect boundary -> ofBoundary(boundary);
+    };
+  }
+
+  private static SimulationEffectResponse ofRepetition(
+      RunEffect.RepetitionEffect effect) {
+    return switch (effect) {
+      case RunEffect.RepetitionStarted started -> new RepetitionStarted(
+          started.step(), started.name(), started.mode().value(),
+          started.instances());
+      case RunEffect.RepetitionEnded ended -> new RepetitionEnded(ended.step(),
+          ended.name(), ended.mode().value(), ended.created(),
+          ended.completed(), ended.terminated(), ended.ending().value());
+      case RunEffect.RepetitionProblem problem -> new RepetitionProblem(
+          problem.step(), problem.name(), problem.expression(),
+          problem.message());
+      case RunEffect.RepetitionStopped stopped -> new RepetitionStopped(
+          stopped.step(), stopped.name(), stopped.token(), stopped.message());
     };
   }
 

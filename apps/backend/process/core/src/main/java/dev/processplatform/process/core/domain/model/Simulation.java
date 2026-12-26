@@ -1,11 +1,15 @@
 package dev.processplatform.process.core.domain.model;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
+import dev.processplatform.process.graph.domain.model.CandidateLookup;
+import dev.processplatform.process.graph.domain.model.CandidateLookups;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Interpreter;
 import dev.processplatform.process.graph.domain.model.InterpreterResult;
@@ -13,6 +17,7 @@ import dev.processplatform.process.graph.domain.model.PublishedGraphs;
 import dev.processplatform.process.graph.domain.model.RunEffect;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 import dev.processplatform.process.graph.domain.model.RunLevel;
+import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunOpenSteps;
 import dev.processplatform.process.graph.domain.model.RunProgress;
 import dev.processplatform.process.graph.domain.model.RunRefs;
@@ -36,8 +41,11 @@ public final class Simulation {
 
   /** O código do problema do erro que nenhuma borda captura. */
   private static final String UNHANDLED_ERROR = "error-unresolved";
+  private static final String CYCLE_LIMIT = "cycle-limit";
   private static final String UNHANDLED_ESCALATION = "escalation-unresolved";
   private static final String PAYLOAD_NOT_CAPTURED = "payload-not-captured";
+  private static final String REPETITION_INPUT = "repetition-input";
+  private static final String REPETITION_CONDITION = "repetition-condition";
 
   private final Interpreter interpreter;
   private final ExpressionEngine expressions;
@@ -72,6 +80,16 @@ public final class Simulation {
   public SimulationResult run(Graph graph,
       Map<String, Map<String, Object>> input, List<RunEvent> answers,
       PublishedGraphs published, Semantics semantics) {
+    return run(graph, input, answers, published, semantics, null);
+  }
+
+  /**
+   * Simula o desenho como se a pessoa {@code startedBy} o tivesse iniciado,
+   * para a expressão de um candidato que lê quem iniciou a execução.
+   */
+  public SimulationResult run(Graph graph,
+      Map<String, Map<String, Object>> input, List<RunEvent> answers,
+      PublishedGraphs published, Semantics semantics, String startedBy) {
     RunLevel plan = RunLevel.of(graph, published, semantics, activities);
     InterpreterResult started = interpreter.start(plan);
     if (started instanceof InterpreterResult.Refused(RunRefusal refusal)) {
@@ -85,10 +103,24 @@ public final class Simulation {
     if (replay.refusal() != null) {
       issues.add(replay.refusal());
     }
+    List<RunOpenStep> open = RunOpenSteps.of(plan, state, expressions);
     return new SimulationResult(statusOf(state), state.outcome(),
-        replay.trail(), RunOpenSteps.of(plan, state, expressions),
-        RunStepStates.of(plan, state), state.takenExits(), state.data(),
-        RunProgress.of(plan, state), replay.applied(), issues, state.keys());
+        replay.trail(), open, RunStepStates.of(plan, state),
+        state.takenExits(), state.data(), RunProgress.of(plan, state),
+        replay.applied(), issues, state.keys(),
+        candidatesOf(plan, state, open, startedBy));
+  }
+
+  private Map<String, List<CandidateLookup>> candidatesOf(RunLevel plan,
+      RunState state, List<RunOpenStep> open, String startedBy) {
+    Map<String, List<CandidateLookup>> candidates = new HashMap<>();
+    for (RunOpenStep step : open) {
+      if (step.candidates() != null) {
+        candidates.put(step.token(), CandidateLookups.of(plan, state, step,
+            startedBy, expressions));
+      }
+    }
+    return candidates;
   }
 
   private Replay replay(RunLevel plan, InterpreterResult.Accepted started,
@@ -160,6 +192,9 @@ public final class Simulation {
         issues.add(nodeIssue(UNHANDLED_ERROR, unresolved.step(),
             unresolved.name(), "nenhuma borda captura o erro "
                 + unresolved.errorName() + "."));
+      } else if (effect instanceof RunEffect.CycleStopped(String step, String name, String token, int maxPasses)) {
+        issues.add(nodeIssue(CYCLE_LIMIT, step, name, "o ciclo passou de "
+            + maxPasses + " voltas e parou aqui."));
       } else if (effect instanceof RunEffect.EscalationUnresolved unresolved) {
         issues.add(nodeIssue(UNHANDLED_ESCALATION, unresolved.step(),
             unresolved.name(), "nenhuma borda captura a escalação "
@@ -169,9 +204,26 @@ public final class Simulation {
             mismatched.name(), "a mensagem " + mismatched.messageName()
                 + " chegou com valores que não são do tipo dos campos: "
                 + String.join(", ", mismatched.fields()) + "."));
+      } else if (effect instanceof RunEffect.RepetitionEffect repetition) {
+        repetitionIssue(repetition).ifPresent(issues::add);
       }
     }
     return issues;
+  }
+
+  /** A origem que parou a etapa e a condição que não se calculou. */
+  private static Optional<SimulationResult.Issue> repetitionIssue(
+      RunEffect.RepetitionEffect effect) {
+    return switch (effect) {
+      case RunEffect.RepetitionStopped stopped ->
+        Optional.of(nodeIssue(REPETITION_INPUT, stopped.step(),
+            stopped.name(), stopped.message()));
+      case RunEffect.RepetitionProblem problem ->
+        Optional.of(nodeIssue(REPETITION_CONDITION, problem.step(),
+            problem.name(), "a condição de conclusão não se calculou e valeu "
+                + "como falsa: " + problem.message()));
+      default -> Optional.empty();
+    };
   }
 
   private static SimulationResult.Issue nodeIssue(String code, String step,

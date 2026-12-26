@@ -345,8 +345,8 @@ class FieldRulesTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"0", "11", "1.5"})
-  void asksAForEachForAWholeLimitFromOneToTen(double maxConcurrency) {
+  @CsvSource({"0", "101", "1.5"})
+  void asksAForEachForAWholeLimitFromOneToAHundred(double maxConcurrency) {
     Node each = node("fe", NodeKind.FOR_EACH)
         .with(NodeField.MAX_CONCURRENCY, maxConcurrency);
 
@@ -354,10 +354,10 @@ class FieldRulesTest {
 
     assertEquals(List.of("invalid-max-concurrency:fe"), keys(issues));
     assertEquals("fe: o número de itens ao mesmo tempo precisa ser um número"
-        + " inteiro de 1 a 10.", issues.get(0).message());
+        + " inteiro de 1 a 100.", issues.get(0).message());
     assertEquals("maxConcurrency", issues.get(0).field());
     assertEquals(List.of(), FieldRules.formatIssues(
-        each.with(NodeField.MAX_CONCURRENCY, 10.0)));
+        each.with(NodeField.MAX_CONCURRENCY, 100.0)));
   }
 
   @Test

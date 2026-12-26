@@ -24,7 +24,10 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.BoundaryGraphs;
+import dev.processplatform.process.graph.domain.model.Candidate;
+import dev.processplatform.process.graph.domain.model.CandidateLookup;
 import dev.processplatform.process.graph.domain.model.ErrorGraphs;
 import dev.processplatform.process.graph.domain.model.EscalationGraphs;
 import dev.processplatform.process.graph.domain.model.DataMapping;
@@ -48,8 +51,11 @@ import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.RunStepStates;
 import dev.processplatform.process.graph.domain.model.RunToken;
+import dev.processplatform.process.graph.domain.model.ScriptGraphs;
 import dev.processplatform.process.graph.domain.model.ScriptedExpressions;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.process.graph.domain.model.StepCandidate;
+import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.process.graph.domain.model.SubscriptionGraphs;
 import dev.processplatform.process.graph.domain.model.TestActivities;
 
@@ -73,6 +79,38 @@ class SimulationTest {
     assertEquals("Diretoria", open.role());
     assertEquals(RunGraphs.hours(8), open.times().dueIn());
     assertEquals(0, result.applied());
+  }
+
+  @Test
+  void showsTheCandidatesWhoWouldReceiveTheTask() {
+    Node shared = node("h", NodeKind.HUMAN_TASK).with(NodeField.CANDIDATES,
+        List.of(new Candidate("group", "g-1"),
+            new Candidate("card-assignee", null)));
+
+    RunOpenStep open = run(around(shared), Map.of(), List.of()).open().get(0);
+
+    assertEquals(
+        List.of(new StepCandidate(StepCandidate.Kind.GROUP, "g-1"),
+            StepCandidate.CARD_ASSIGNEE),
+        open.candidates().all());
+  }
+
+  @Test
+  void showsWhatTheRunWouldAskAboutTheCandidatesAsStartedByWhoSimulates() {
+    Node shared = node("h", NodeKind.HUMAN_TASK).with(NodeField.CANDIDATES,
+        List.of(new Candidate("position", "Gestor", null,
+            "execucao.iniciadaPor")));
+
+    CandidateLookup manager = SIMULATION
+        .run(around(shared), Map.of(), List.of(), PublishedGraphs.none(),
+            Semantics.CURRENT, "p-1")
+        .candidates().get("token-1").get(0);
+
+    assertEquals(List.of("Gestor"), manager.values());
+    assertEquals("p-1", manager.sameUnitAs());
+    assertEquals(Map.of(),
+        run(around(node("h", NodeKind.HUMAN_TASK)), Map.of(), List.of())
+            .candidates());
   }
 
   @Test
@@ -436,6 +474,27 @@ class SimulationTest {
   }
 
   @Test
+  void runsTheScriptAndReportsTheOneThatFails() {
+    ScriptedExpressions expressions = new ScriptedExpressions()
+        .returning("{\"total\": 1}", Map.of("total", 90.0))
+        .failing("{\"total\": 1/0}", "A expressão divide por zero.");
+    StepField total = ScriptGraphs.result("total", ActivityField.Type.NUMBER);
+    Graph graph = graph(
+        List.of(node("s", NodeKind.START), ScriptGraphs.script("c", total),
+            ScriptGraphs.script("d", "{\"total\": 1/0}", total), end("e")),
+        List.of(link("s", "c"), link("c", "d"), link("d", "e")));
+
+    SimulationResult result = new Simulation(expressions).run(graph, Map.of(),
+        List.of(), PublishedGraphs.none(), Semantics.CURRENT);
+
+    assertEquals(SimulationResult.Status.RUNNING, result.status());
+    assertEquals(List.of("d: A expressão divide por zero."), result.issues()
+        .stream().map(SimulationResult.Issue::message).toList());
+    assertEquals(List.of("script-failed"), result.issues().stream()
+        .map(SimulationResult.Issue::code).toList());
+  }
+
+  @Test
   void reportsTheEscalationThatNothingCatches() {
     Graph drawing = graph(
         List.of(node("s", NodeKind.START),
@@ -450,6 +509,22 @@ class SimulationTest {
     assertEquals(List.of("escalation-unresolved"),
         result.issues().stream().map(SimulationResult.Issue::code).toList());
     assertEquals("x: nenhuma borda captura a escalação Atraso.",
+        result.issues().get(0).message());
+  }
+
+  @Test
+  void reportsTheCycleThatPassesTheLimit() {
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), node("m1", NodeKind.MERGE),
+            node("m2", NodeKind.MERGE)),
+        List.of(link("s", "m1"), link("m1", "m2"), link("m2", "m1")));
+
+    SimulationResult result = run(drawing, Map.of(), List.of());
+
+    assertEquals(SimulationResult.Status.RUNNING, result.status());
+    assertEquals(List.of("cycle-limit"),
+        result.issues().stream().map(SimulationResult.Issue::code).toList());
+    assertEquals("m1: o ciclo passou de 100 voltas e parou aqui.",
         result.issues().get(0).message());
   }
 

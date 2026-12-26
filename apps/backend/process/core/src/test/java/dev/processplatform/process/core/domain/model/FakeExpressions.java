@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -21,6 +22,8 @@ final class FakeExpressions implements ExpressionEngine {
   private static final Pattern PATH = Pattern
       .compile("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*");
   private static final String REFUSED_IN_A_FORM_RULE = "string(";
+  private static final Pattern MAP_KEY = Pattern
+      .compile("\"([^\"]*)\"\\s*:");
   private static final Set<String> LITERALS = Set.of("true", "false", "null");
 
   @Override
@@ -33,6 +36,14 @@ final class FakeExpressions implements ExpressionEngine {
     return rule.contains(REFUSED_IN_A_FORM_RULE)
         ? new Broken("A regra não aceita a conversão.", 0)
         : check(rule);
+  }
+
+  @Override
+  public Optional<List<String>> scriptKeysOf(String script) {
+    return script.startsWith("{")
+        ? Optional.of(MAP_KEY.matcher(script).results()
+            .map(key -> key.group(1)).toList())
+        : Optional.empty();
   }
 
   @Override

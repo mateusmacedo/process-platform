@@ -28,6 +28,7 @@ import dev.processplatform.process.graph.domain.model.CorrelationProperty;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
+import dev.processplatform.process.graph.domain.model.MessageGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.RetrievalExpression;
 
@@ -115,6 +116,29 @@ class CorrelationRulesTest {
     assertEquals("A propriedade de correlação \"A\" precisa ser texto, "
         + "número, data, verdadeiro/falso ou uma estrutura de dados do "
         + "processo.", issues.getFirst().message());
+  }
+
+  @Test
+  void refusesATypeWithAGroupOrAListBecauseTheKeyWouldLoseThem() {
+    Declarations known = CorrelationGraphs.declarations();
+    ItemDeclaration nested = TestStructures.item("pedido-inteiro",
+        TestStructures.text("numero"),
+        TestStructures.object("cliente", TestStructures.text("nome")),
+        TestStructures.texts("etiquetas"));
+    Declarations declarations = new Declarations(
+        List.of(known.itemDefinitions().getFirst(), nested), List.of(),
+        List.of(), List.of(), List.of(), known.messages(),
+        List.of(property("a", "A", "pedido-inteiro",
+            RetrievalExpression.of("pedido", "mensagem"))),
+        List.of());
+
+    List<ValidationIssue> issues = rules
+        .of(graph(List.of(), List.of()).withDeclarations(declarations));
+
+    assertEquals(List.of("nested-correlation-type:a"), keys(issues));
+    assertEquals("A propriedade de correlação \"A\" precisa de uma estrutura "
+        + "só com campos simples; não cabem na chave: \"cliente\", "
+        + "\"etiquetas\".", issues.getFirst().message());
   }
 
   @Test
@@ -210,6 +234,50 @@ class CorrelationRulesTest {
         keys(issues));
     assertTrue(issues.getFirst().message()
         .endsWith(", que não é do tipo da propriedade."));
+  }
+
+  /** A propriedade que lê a mensagem do pedido com cliente e itens. */
+  private List<ValidationIssue> ofStructuredMessage(String type,
+      String path) {
+    ItemDeclaration customer = TestStructures.item("cliente-item",
+        TestStructures.text("nome"));
+    ItemDeclaration order = TestStructures.item("item-inteiro",
+        TestStructures.object("cliente", TestStructures.text("nome")),
+        TestStructures.texts("etiquetas"));
+    Declarations declarations = new Declarations(List.of(order, customer),
+        List.of(), List.of(), List.of(), List.of(),
+        List.of(MessageGraphs.message("pedido", MessageGraphs.ORDER,
+            "item-inteiro")),
+        List.of(property("p", "Número", type,
+            RetrievalExpression.of("pedido", path))),
+        List.of());
+    return rules
+        .of(graph(List.of(), List.of()).withDeclarations(declarations));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"text,mensagem.cliente.nome", "cliente-item,mensagem.cliente"})
+  void readsInsideTheStructureOfTheMessage(String type, String path) {
+    assertEquals(List.of(), keys(ofStructuredMessage(type, path)));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"number,mensagem.cliente.nome", "text,mensagem.cliente",
+      "text,mensagem.etiquetas", "cliente-item,mensagem.etiquetas",
+      "cliente-item,mensagem.cliente.nome"})
+  void refusesTheInnerFieldOfAnotherType(String type, String path) {
+    assertEquals(List.of("correlation-type-mismatch:p.pedido"),
+        keys(ofStructuredMessage(type, path)));
+  }
+
+  @Test
+  void tellsThePathThatTheMessageDoesNotHave() {
+    List<ValidationIssue> issues = ofStructuredMessage("text",
+        "mensagem.cliente.telefone");
+
+    assertEquals("A expressão que tira \"Número\" da mensagem "
+        + "\"pedido.recebido\": a mensagem não tem o campo "
+        + "\"cliente.telefone\".", issues.getFirst().message());
   }
 
   @Test

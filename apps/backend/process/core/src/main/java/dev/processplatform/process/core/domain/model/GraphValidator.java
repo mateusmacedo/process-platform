@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import dev.processplatform.process.graph.domain.model.DataObjects;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -95,10 +96,12 @@ public final class GraphValidator {
   /**
    * Um nível do desenho: o principal ({@code owner} {@code null}) ou o canvas
    * interno de um subprocesso, que lê as entradas declaradas pelo dono e vem
-   * com as definições do processo.
+   * com as definições do processo. As regras do fluxo recebem o nível sem os
+   * objetos de dados; as ligações e os itens deles são conferidos à parte.
    */
-  public List<ValidationIssue> validateLevel(Graph level, Node owner,
+  public List<ValidationIssue> validateLevel(Graph drawn, Node owner,
       PublishedGraphs published, WorkspaceConnections connections) {
+    Graph level = DataObjects.flowOf(drawn);
     List<Node> flowNodes = flowNodesOf(level);
     List<Node> starts = startsOf(flowNodes);
     List<ValidationIssue> issues = new ArrayList<>(startIssues(starts));
@@ -115,7 +118,8 @@ public final class GraphValidator {
     issues.addAll(PairRules.of(level));
     issues.addAll(ParallelJumpRule.of(level));
     issues.addAll(UndeclaredLoopRule.of(level));
-    issues.addAll(edgeIssues(level));
+    issues.addAll(edgeIssues(drawn));
+    issues.addAll(DataObjectRules.of(drawn));
     issues.addAll(dataRules.of(level, owner));
     issues.addAll(CallRules.of(level, published));
     return issues;

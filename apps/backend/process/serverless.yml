@@ -180,6 +180,9 @@ functions:
           path: /v1/workspaces/{workspaceId}/activity-types
           method: get
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/schema-conversions
+          method: post
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/connections
           method: get
       - httpApi:

@@ -31,6 +31,7 @@ final class SimulationEffectTypes {
   static final String SIGNAL_CAUGHT = "signal-caught";
   static final String SUBSCRIPTION_OPENED = "subscription-opened";
   static final String SUBSCRIPTION_CLOSED = "subscription-closed";
+  static final String CYCLE_STOPPED = "cycle-stopped";
   static final String MESSAGE_SENT = "message-sent";
   static final String MESSAGE_CAUGHT = "message-caught";
   static final String MESSAGE_MISMATCHED = "message-mismatched";
@@ -39,6 +40,10 @@ final class SimulationEffectTypes {
   static final String CORRELATION_UPDATED = "correlation-updated";
   static final String CORRELATION_MISMATCHED = "correlation-mismatched";
   static final String CORRELATION_NOT_EVALUATED = "correlation-not-evaluated";
+  static final String REPETITION_STARTED = "repetition-started";
+  static final String REPETITION_ENDED = "repetition-ended";
+  static final String REPETITION_PROBLEM = "repetition-problem";
+  static final String REPETITION_STOPPED = "repetition-stopped";
   static final String BOUNDARY_TIMER_ARMED = "boundary-timer-armed";
   static final String BOUNDARY_TIMER_CARRIED = "boundary-timer-carried";
   static final String BOUNDARY_TRIGGERED = "boundary-triggered";

@@ -104,7 +104,10 @@ class PermissionMatrixTest {
       Route.get(PROCESS + "/versions").allOf(READ),
       Route.post(PROCESS + "/versions").allOf(PUBLISH),
       Route.get(PROCESS + "/versions/{number}").allOf(READ),
-      Route.post(PROCESS + "/versions/{number}/deactivation").allOf(PUBLISH));
+      Route.post(PROCESS + "/versions/{number}/deactivation").allOf(PUBLISH),
+      Route.post(W + "/schema-conversions")
+          .body("{\"schema\":\"{\\\"type\\\":\\\"object\\\"}\"}")
+          .allOf(READ));
 
   @InjectMock
   @RestClient

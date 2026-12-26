@@ -36,10 +36,6 @@ final class NodeRules {
           NodeKind.AUTOMATED_TASK,
           List.of(new OperationalField(NodeField.SYSTEM,
               "não indica o sistema que executa a operação")),
-          NodeKind.SEND_MESSAGE,
-          List.of(
-              new OperationalField(NodeField.RECIPIENT, "não tem destinatário"),
-              new OperationalField(NodeField.CHANNEL, "não indica o canal")),
           NodeKind.WAIT_EVENT,
           List.of(new OperationalField(NodeField.EVENT_NAME,
               "não indica o evento aguardado")),
@@ -64,6 +60,7 @@ final class NodeRules {
     issues.addAll(FieldRules.formatIssues(node));
     issues.addAll(StepFieldRules.of(node));
     issues.addAll(operationalIssues(node));
+    RepetitionRules.exitIssue(node, outgoing).ifPresent(issues::add);
     return issues;
   }
 

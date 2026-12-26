@@ -9,6 +9,7 @@ import dev.processplatform.process.graph.domain.model.ActivityType;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
+import dev.processplatform.process.graph.domain.model.ItemField;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.OperationDeclaration;
@@ -55,22 +56,28 @@ final class OperationContractRules {
     return issues;
   }
 
-  private static List<ActivityField> fieldsOf(String messageRef,
+  private static List<ItemField> fieldsOf(String messageRef,
       Declarations declarations) {
     return declarations.message(messageRef).flatMap(declarations::structureOf)
-        .map(ItemDeclaration::properties).orElse(List.of());
+        .map(ItemDeclaration::fields).orElse(List.of());
+  }
+
+  /** O objeto e a lista não casam com nenhum campo da atividade. */
+  private static boolean sameKind(ItemField contract, ActivityField activity) {
+    return contract instanceof ActivityField simple
+        && valueKindOf(simple).equals(valueKindOf(activity));
   }
 
   private static List<ValidationIssue> dataIssues(Node node, Side side,
-      List<ActivityField> contract, List<ActivityField> activity) {
+      List<ItemField> contract, List<ActivityField> activity) {
     List<ValidationIssue> issues = new ArrayList<>();
     List<String> uncovered = new ArrayList<>();
-    for (ActivityField field : contract) {
+    for (ItemField field : contract) {
       Optional<ActivityField> match = activity.stream()
           .filter(found -> found.name().equals(field.name())).findFirst();
       if (match.isEmpty()) {
         uncovered.add(field.name());
-      } else if (!valueKindOf(match.get()).equals(valueKindOf(field))) {
+      } else if (!sameKind(field, match.get())) {
         issues.add(EventRules.issue(side.typeCode, node, field.name(),
             "o campo \"" + field.name() + "\" da mensagem de " + side.noun
                 + " da operação tem outro tipo na atividade",

@@ -79,12 +79,12 @@ final class SimulationReader {
           text(answer, "code", path), optionalValues(answer, path));
       case "child-escalated" -> childEscalated(answer, step, token, path);
       case "signal-received" -> new RunEvent.SignalReceived(step, token,
-          text(answer, "signal", path), optionalValues(answer, path));
+          text(answer, "signal", path), payload(answer, path));
       case "deadline" -> new RunEvent.DeadlineReached(step, token,
           optionalText(answer, "exception", path));
       case "message" -> new RunEvent.MessageReceived(step, token);
       case "message-received" -> new RunEvent.MessageReceived(step, token,
-          text(answer, "message", path), optionalValues(answer, path));
+          text(answer, "message", path), payload(answer, path));
       default -> throw refusal(path + ".type");
     };
   }
@@ -97,7 +97,40 @@ final class SimulationReader {
       String token, String path) {
     String code = text(answer, "code", path);
     return new RunEvent.ChildEscalated(step, token,
-        new RunEscalation(code, code, optionalValues(answer, path)));
+        new RunEscalation(code, code, payload(answer, path)));
+  }
+
+  /**
+   * A carga de um evento, com objeto e lista em qualquer nível; a estrutura
+   * declarada é do interpretador, que confere cada campo.
+   */
+  private static Map<String, Object> payload(JsonNode answer, String path) {
+    JsonNode values = answer.get("values");
+    return isAbsent(values) ? Map.of() : members(values, path + ".values");
+  }
+
+  private static Map<String, Object> members(JsonNode node, String path) {
+    Map<String, Object> members = new LinkedHashMap<>();
+    for (Map.Entry<String, JsonNode> member : object(node, path)
+        .properties()) {
+      members.put(member.getKey(),
+          structured(member.getValue(), path + "." + member.getKey()));
+    }
+    return members;
+  }
+
+  private static Object structured(JsonNode node, String path) {
+    if (node.isObject()) {
+      return members(node, path);
+    }
+    if (!node.isArray()) {
+      return value(node, path);
+    }
+    List<Object> items = new ArrayList<>();
+    for (int index = 0; index < node.size(); index++) {
+      items.add(structured(node.get(index), path + "[" + index + "]"));
+    }
+    return items;
   }
 
   private static Map<String, Object> optionalValues(JsonNode answer,

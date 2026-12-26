@@ -1,6 +1,7 @@
 package dev.processplatform.process;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.time.Instant;
 import java.util.List;
@@ -59,7 +60,7 @@ class RunStateJsonTest {
         null, new RunState.Milestone("Recebido", 1), Map.of("fe", 1),
         Map.of("fe",
             new RunCollection(List.of("x", "y"), 2, Map.of("token-4", 1),
-                List.of(Map.of("aprovado", true)), 1)),
+                List.of(Map.of("aprovado", true)), 1, null)),
         List.of(),
         List.of(new RunBoundaryTimer("fe", "token-4", "aviso", SECOND),
             new RunBoundaryTimer("fe", "token-4", "prazo",
@@ -70,6 +71,17 @@ class RunStateJsonTest {
     assertEquals(state, read);
     assertEquals(Instant.parse("2026-01-31T14:00:00.123456789Z"),
         read.boundaryTimers().get(0).timer().dueAt(Instant.EPOCH));
+  }
+
+  /** NOTE: a coleção gravada antes da repetição das tarefas não a traz. */
+  @Test
+  void readsTheItemsWrittenBeforeTheRepetitionOfTasks() throws Exception {
+    RunCollection read = JSON.readValue("""
+        {"items":["x","y"],"nextIndex":1,"openItems":{"token-4":0},
+         "results":[null,null],"done":0}
+        """, RunCollection.class);
+
+    assertNull(read.repetition());
   }
 
   @Test

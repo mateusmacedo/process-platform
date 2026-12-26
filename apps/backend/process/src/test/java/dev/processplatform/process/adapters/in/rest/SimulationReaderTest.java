@@ -151,6 +151,36 @@ class SimulationReaderTest {
   }
 
   @Test
+  void readsAnObjectAndAListInTheLoadOfAnEvent() {
+    List<RunEvent> answers = SimulationReader.answers(json("""
+        [{"type":"message-received","step":"r","message":"pedido",
+          "values":{"cliente":{"nome":"Ana","endereco":{"cidade":"Recife"}},
+            "itens":[{"sku":"a","tags":["x"]}],"nada":null}},
+         {"type":"signal-received","step":"w","signal":"parada",
+          "values":{"cliente":{"nome":"Ana"}}},
+         {"type":"child-escalated","step":"sp","code":"LATE",
+          "values":{"cliente":{"nome":"Ana"}}}]
+        """));
+
+    Map<String, Object> loaded = ((RunEvent.MessageReceived) answers.get(0))
+        .values();
+    assertEquals(
+        Map.of("nome", "Ana", "endereco", Map.of("cidade", "Recife")),
+        loaded.get("cliente"));
+    assertEquals(List.of(Map.of("sku", "a", "tags", List.of("x"))),
+        loaded.get("itens"));
+    assertTrue(loaded.containsKey("nada"));
+    Map<String, Object> customer = Map.of("cliente", Map.of("nome", "Ana"));
+    assertEquals(
+        new RunEvent.SignalReceived("w", null, "parada", customer),
+        answers.get(1));
+    assertEquals(
+        new RunEvent.ChildEscalated("sp", null,
+            new RunEscalation("LATE", "LATE", customer)),
+        answers.get(2));
+  }
+
+  @Test
   void treatsAMissingOrNullPartAsEmpty() {
     assertTrue(SimulationReader.input(null).isEmpty());
     assertTrue(SimulationReader.input(json("null")).isEmpty());

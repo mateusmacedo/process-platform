@@ -31,7 +31,7 @@ import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
 
 /**
- * Cada resposta de sucesso (26 com corpo, 3 de 204) e uma amostra por status
+ * Cada resposta de sucesso (27 com corpo, 3 de 204) e uma amostra por status
  * de erro, conferidas contra o contrato versionado fechado em memória
  * ({@link OpenApiContract}). O {@link Covers} diz a operação de cada teste de
  * sucesso, e o {@code OpenApiContractTest} confere que nenhuma ficou de fora.
@@ -137,6 +137,13 @@ class OpenApiResponsesTest extends ResourceTestBase {
   @Covers("GET /v1/workspaces/{workspaceId}/node-types")
   void answersTheNodeTypesAsTheContractDeclares() throws IOException {
     succeeds(given().get(WS + "/node-types"));
+  }
+
+  @Test
+  @Covers("POST /v1/workspaces/{workspaceId}/schema-conversions")
+  void answersTheConvertedSchemaAsTheContractDeclares() throws IOException {
+    succeeds(SchemaConversionsResourceTest
+        .convert(SchemaConversionsResourceTest.ORDER));
   }
 
   @Test

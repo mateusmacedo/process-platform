@@ -60,6 +60,10 @@ final class DataRules {
   private final ExpressionEngine expressions;
   private final ActivityTypes activities;
   private final FieldVisibilityRules visibility;
+  private final PresentationRules presentation;
+  private final CandidateExpressionRules candidates;
+  private final ScriptRules scripts;
+  private final RepetitionDataRules repetition;
   private final BoundaryTimeRules boundaryTimes;
 
   /** Sem catálogo de atividades. */
@@ -71,6 +75,10 @@ final class DataRules {
     this.expressions = Objects.requireNonNull(expressions, "expressions");
     this.activities = Objects.requireNonNull(activities, "activities");
     this.visibility = new FieldVisibilityRules(expressions);
+    this.presentation = new PresentationRules(expressions);
+    this.candidates = new CandidateExpressionRules(expressions);
+    this.scripts = new ScriptRules(expressions);
+    this.repetition = new RepetitionDataRules(expressions);
     this.boundaryTimes = new BoundaryTimeRules(expressions);
   }
 
@@ -97,6 +105,10 @@ final class DataRules {
       issues.addAll(ruleIssues(node, context));
       issues.addAll(subprocessIssues(graph, node, context));
       issues.addAll(sourceIssues(graph, node, context));
+      issues.addAll(presentation.of(node, context.forFieldsOf(node)));
+      issues.addAll(candidates.of(node, context));
+      issues.addAll(scripts.of(node, context));
+      issues.addAll(repetition.of(node, context));
     }
     return issues;
   }
@@ -314,7 +326,7 @@ final class DataRules {
       return List.of();
     }
     List<ValidationIssue> issues = new ArrayList<>(fieldKeyIssues(node));
-    issues.addAll(initialIssues(node, context));
+    issues.addAll(initialIssues(node, context.forFieldsOf(node)));
     issues.addAll(visibility.of(node));
     return issues;
   }

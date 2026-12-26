@@ -43,6 +43,8 @@ final class FieldRules {
     issues.addAll(expiryIssues(node));
     issues.addAll(cancelPropagationIssues(node));
     issues.addAll(compensationIssues(node));
+    issues.addAll(CandidateRules.issues(node));
+    issues.addAll(RepetitionRules.issues(node));
     return issues;
   }
 
@@ -218,7 +220,7 @@ final class FieldRules {
         .about(NodeField.MAX_PASSES));
   }
 
-  /** O teto de itens abertos do "para cada" é um inteiro de 1 a 10. */
+  /** O teto de itens abertos do "para cada" é um inteiro de 1 a 100. */
   private static List<ValidationIssue> forEachIssues(Node node) {
     Double written = node.data().number(NodeField.MAX_CONCURRENCY);
     if (ConcurrentItems.isValid(written)) {

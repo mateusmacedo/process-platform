@@ -5,9 +5,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
+import dev.processplatform.process.graph.domain.model.ItemField;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 
@@ -28,7 +28,7 @@ final class PayloadRules {
       ItemDeclaration item, List<DataMapping> mappings, String owner,
       String ofNoun) {
     Set<String> names = new HashSet<>();
-    for (ActivityField property : item.properties()) {
+    for (ItemField property : item.fields()) {
       names.add(property.name());
     }
     List<ValidationIssue> issues = new ArrayList<>();
@@ -46,7 +46,7 @@ final class PayloadRules {
             field));
       }
     }
-    for (ActivityField property : item.properties()) {
+    for (ItemField property : item.fields()) {
       if (property.required() && !mapped.contains(property.name())) {
         issues.add(EventRules.issue("missing-payload-property", node,
             owner + property.name(), "falta preencher o campo obrigatório \""

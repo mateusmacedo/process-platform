@@ -7,11 +7,14 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import dev.processplatform.process.graph.domain.model.CandidateLookup;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunStep;
+import dev.processplatform.process.graph.domain.model.StepCandidate;
 import dev.processplatform.process.graph.domain.model.StepField;
+import dev.processplatform.process.graph.domain.model.StepInstance;
 
 /**
  * Uma ficha da execução em andamento, com a etapa em que ela está e o que dá
@@ -23,9 +26,13 @@ import dev.processplatform.process.graph.domain.model.StepField;
  * {@code waiting}) não tem ação, e a de escopo ({@code scope}) só aceita
  * exceção; nelas {@code waiting} e {@code resolution} ficam {@code null}.
  * Os prazos são relativos à chegada da ficha. {@code item} só existe na
- * ficha de item de um "para cada". {@code boundaryTimers} são os relógios das
- * bordas que estão correndo: a pessoa não os aciona, e a simulação os vence com
- * o acontecimento de prazo da borda.
+ * ficha de item de um "para cada". {@code candidates} diz quem receberia a
+ * tarefa e fica {@code null} na etapa que não os usa; o responsável do cartão
+ * ({@code card-assignee}) vem sem id, porque a simulação não tem cartão.
+ * {@code repetition}, qual instância é e de quantas, só existe na etapa que se
+ * repete. {@code boundaryTimers} são os relógios das bordas que estão
+ * correndo: a pessoa não os aciona, e a simulação os vence com o acontecimento
+ * de prazo da borda.
  */
 public record SimulationOpenStepResponse(String token, String step,
     String kind, String name, List<String> within, String state,
@@ -34,7 +41,42 @@ public record SimulationOpenStepResponse(String token, String step,
     boolean multiple, List<Boundary> exceptions, List<Field> fields,
     Map<String, Object> initialValues, @Schema(nullable = true) String role,
     Times times, @Schema(nullable = true) Item item,
+    @Schema(nullable = true) List<Candidate> candidates,
+    @Schema(nullable = true) Instance repetition,
     List<BoundaryTimer> boundaryTimers) {
+
+  /**
+   * Quem pode assumir a tarefa: o tipo e o id. {@code lookup} só existe no
+   * candidato que a execução acha no diretório; a simulação não o consulta.
+   */
+  public record Candidate(String kind, @Schema(nullable = true) String id,
+      @JsonInclude(JsonInclude.Include.NON_NULL) DirectoryLookup lookup) {
+
+    static Candidate of(CandidateLookup found) {
+      StepCandidate drawn = found.candidate();
+      return new Candidate(drawn.kind().value(), drawn.id(),
+          drawn.hasFixedId() ? null : DirectoryLookup.of(found));
+    }
+  }
+
+  /**
+   * O que a execução perguntaria ao diretório: a expressão que diz quem é, com
+   * os valores que ela deu ({@code values}), a pessoa cuja unidade recorta o
+   * candidato ({@code sameUnitAs}) e, quando uma expressão não serviu, o
+   * motivo ({@code problem}): {@code expression_failed},
+   * {@code invalid_result} ou {@code over_limit}.
+   */
+  public record DirectoryLookup(
+      @Schema(nullable = true) String expression, List<String> values,
+      @Schema(nullable = true) String sameUnitAs,
+      @Schema(nullable = true) String problem) {
+
+    static DirectoryLookup of(CandidateLookup found) {
+      return new DirectoryLookup(found.candidate().expression(),
+          found.values(), found.sameUnitAs(),
+          found.problem() == null ? null : found.problem().value());
+    }
+  }
 
   /**
    * O item do "para cada" que a ficha conclui: a posição na lista da fonte,
@@ -46,6 +88,22 @@ public record SimulationOpenStepResponse(String token, String step,
       return item == null
           ? null
           : new Item(item.index(), SimulationValues.value(item.value()));
+    }
+  }
+
+  /**
+   * A instância da etapa que se repete, contada a partir de um; {@code item} é
+   * o valor ou a linha dela, só na origem por lista.
+   */
+  public record Instance(String mode, int loopCounter, int instancesToGenerate,
+      @Schema(nullable = true) Object item) {
+
+    static Instance of(StepInstance instance) {
+      return instance == null
+          ? null
+          : new Instance(instance.mode().value(), instance.loopCounter(),
+              instance.instancesToGenerate(),
+              SimulationValues.value(instance.item()));
     }
   }
 
@@ -127,7 +185,9 @@ public record SimulationOpenStepResponse(String token, String step,
     }
   }
 
-  static SimulationOpenStepResponse of(RunOpenStep step) {
+  /** {@code candidates} falta na etapa que não os usa. */
+  static SimulationOpenStepResponse of(RunOpenStep step,
+      List<CandidateLookup> candidates) {
     return new SimulationOpenStepResponse(step.token(), step.step(),
         step.kind().value(), step.name(), step.within(),
         SimulationValues.name(step.state()),
@@ -142,6 +202,10 @@ public record SimulationOpenStepResponse(String token, String step,
             .toList(),
         SimulationValues.values(step.initialValues()), step.role(),
         Times.of(step.times()), Item.of(step.item()),
+        candidates == null
+            ? null
+            : candidates.stream().map(Candidate::of).toList(),
+        Instance.of(step.repetition()),
         step.boundaryTimers().stream().map(BoundaryTimer::of).toList());
   }
 
