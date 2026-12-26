@@ -182,6 +182,17 @@ class HumanTaskEndingsTest {
   }
 
   @Test
+  void theTerminationOfTheLevelSupersedesTheOpenTask() {
+    Change<HumanTask> withdrawn = openTask(approvalForm()).withdraw(RUN,
+        TOKEN_1, WithdrawalReason.TERMINATED, bySystem("evt-withdrawn"));
+
+    assertEquals(TaskState.SUPERSEDED, withdrawn.state().state());
+    assertEquals(List.of(new TaskSuperseded(
+        occurrence("system", "evt-withdrawn"), "terminated")),
+        withdrawn.facts());
+  }
+
+  @Test
   void theWithdrawalOfAnotherActivationOrOfAFinalTaskChangesNothing() {
     HumanTask open = openTask(approvalForm());
     HumanTask closed = open.close(bySystem("evt-closed")).state();

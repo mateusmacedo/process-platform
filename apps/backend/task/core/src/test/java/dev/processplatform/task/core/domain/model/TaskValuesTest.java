@@ -205,6 +205,7 @@ class TaskValuesTest {
     assertEquals("cancelled", WithdrawalReason.CANCELLED.value());
     assertEquals("completion_condition",
         WithdrawalReason.COMPLETION_CONDITION.value());
+    assertEquals("terminated", WithdrawalReason.TERMINATED.value());
     assertEquals("step_already_resolved",
         RejectionReason.STEP_ALREADY_RESOLVED.value());
     assertEquals("raise", Action.RAISE.value());
