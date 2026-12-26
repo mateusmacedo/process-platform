@@ -584,8 +584,8 @@ class InterpreterWorkflowRenewalTest {
       StepOpened a = openedAt("a", rig.activities().nextProjection());
       rig.renew(RUN);
       rig.renew(RUN);
+      RunView view = rig.loadedView(RUN);
       List<Object> before = new ArrayList<>(rig.activities().calls());
-      RunView view = rig.current(RUN).view();
       rig.current(RUN).decide(complete(a));
       Projection next = rig.activities().nextProjection();
 

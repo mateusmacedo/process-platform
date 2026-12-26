@@ -215,6 +215,23 @@ public final class WorkflowRig implements AutoCloseable {
     awaitHistories(runId, histories + 1);
   }
 
+  /**
+   * A visão da execução depois de o histórico em curso carregar o estado. WHY:
+   * a consulta também é atendida enquanto as versões carregam, e aí a visão
+   * ainda não tem as etapas.
+   */
+  RunView loadedView(String runId) {
+    Instant deadline = Instant.now().plus(RENEWED_WITHIN);
+    RunView view = current(runId).view();
+    while (RunView.STARTING.equals(view.status())) {
+      if (Instant.now().isAfter(deadline)) {
+        throw new AssertionError("o estado não carregou: " + runId);
+      }
+      view = current(runId).view();
+    }
+    return view;
+  }
+
   /** Difunde o sinal que ninguém escuta, com um id novo a cada vez. */
   void tell(String runId, String signal) {
     current(runId).signalBroadcast(new SignalBroadcast(
