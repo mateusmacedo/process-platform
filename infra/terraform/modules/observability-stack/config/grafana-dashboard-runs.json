@@ -641,7 +641,7 @@
       "id": 17,
       "type": "timeseries",
       "title": "Atraso do disparo por tempo",
-      "description": "Do instante previsto até a borda disparar, o maior do intervalo. A data que já tinha passado quando a atividade começou não conta como atraso.",
+      "description": "Do instante previsto até a borda ou a etapa de tempo disparar, o maior do intervalo. A data que já tinha passado ao armar não conta como atraso.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -905,6 +905,45 @@
           },
           "queryType": "range",
           "legendFormat": "Condições sem cálculo"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Términos por nível",
+      "description": "Cada Fim de término alcançado: o processo inteiro ou só um subprocesso.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 87,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (nivel) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`ScopeTerminated` | json nivel=\"level\" [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "legendFormat": "{{nivel}}"
         }
       ],
       "fieldConfig": {

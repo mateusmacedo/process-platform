@@ -291,6 +291,14 @@ run "grafana_provisions_the_run_dashboard" {
   assert {
     condition = anytrue([
       for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      strcontains(panel.targets[0].expr, "ScopeTerminated") && strcontains(panel.targets[0].expr, "sum by (nivel)") && strcontains(panel.targets[0].expr, "nivel=\"level\"")
+    ])
+    error_message = "O painel da execução precisa mostrar os términos por nível."
+  }
+
+  assert {
+    condition = anytrue([
+      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
       strcontains(panel.targets[0].expr, "MessageExpired")
     ])
     error_message = "O painel da execução precisa mostrar as mensagens guardadas que venceram."
