@@ -15,8 +15,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * do fato.
  */
 // WHY: profundidade e automação são opcionais para cortar o laço entre
-// automações (ADR 0047). Sem automação, uma pessoa causou o fato e a
-// profundidade é 0.
+// automações (ADR 0047) e entre processos que se iniciam por evento. Toda
+// automação tem profundidade; a cadeia que só passou por eventos de outra
+// execução tem profundidade e nenhuma automação.
 public record OutboxEvent(String eventId, String type, String workspaceId,
     String aggregateId, long aggregateVersion, String actor,
     String correlationId, String causationId, String origin,
@@ -50,9 +51,9 @@ public record OutboxEvent(String eventId, String type, String workspaceId,
     if (automationId != null && automationId.isBlank()) {
       throw new IllegalArgumentException("automationId não pode ser vazio");
     }
-    if ((automationId == null) != (chainDepth == 0)) {
+    if (automationId != null && chainDepth == 0) {
       throw new IllegalArgumentException(
-          "profundidade 0 só sem automationId, e o contrário também");
+          "automationId pede profundidade maior que 0");
     }
   }
 

@@ -68,8 +68,11 @@ class OutboxChainTest {
   }
 
   @Test
-  void refusesADepthWithoutAutomation() {
-    assertThrows(IllegalArgumentException.class, () -> chained(1, null));
+  void acceptsTheDepthOfAChainWithoutAutomation() {
+    OutboxEvent event = chained(1, null);
+
+    assertEquals(1, event.message().orElseThrow().path("chainDepth").asInt());
+    assertFalse(event.message().orElseThrow().has("automationId"));
   }
 
   @Test
@@ -109,10 +112,18 @@ class OutboxChainTest {
   }
 
   @Test
+  void readsTheDepthOfAChainWithoutAutomation() {
+    OutboxEvent event = chained(3, null);
+
+    assertEquals(event,
+        OutboxItem.eventOf(Samples.pending(event)).orElseThrow());
+  }
+
+  @Test
   void refusesAnItemWhoseChainIsInconsistent() {
     Map<String, AttributeValue> item = new HashMap<>(
         Samples.pending(chained(3, AUTOMATION)));
-    item.remove("automationId");
+    item.put("chainDepth", AttributeValue.builder().n("0").build());
 
     assertTrue(OutboxItem.eventOf(item).isEmpty());
   }

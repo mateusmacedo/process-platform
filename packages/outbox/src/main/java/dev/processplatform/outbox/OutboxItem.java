@@ -188,9 +188,12 @@ public final class OutboxItem {
     }
   }
 
+  /**
+   * WHY: o texto em branco segue como está, para o {@link OutboxEvent} recusar
+   * o item. Lido como ausente, a cadeia de uma automação viraria outra.
+   */
   private static String automationOf(Map<String, AttributeValue> item) {
-    return textOf(item, AUTOMATION_ID).filter(text -> !text.isBlank())
-        .orElse(null);
+    return textOf(item, AUTOMATION_ID).orElse(null);
   }
 
   private static Optional<Long> versionOf(Map<String, AttributeValue> item) {
