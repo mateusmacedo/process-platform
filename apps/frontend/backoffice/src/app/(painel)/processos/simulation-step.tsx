@@ -4,10 +4,12 @@ import type { SimulationAnswer } from '@/shared/api/process-simulation-contract'
 import { collectionItemText } from '@/shared/process/collection-item';
 import type { FieldValues, StepField } from '@/shared/process/fields';
 import { FormRuleStatus } from '@/shared/process/form-rule-status';
+import { StepInstanceLine } from '@/shared/process/step-instance-line';
 import { type FormRules, useFormRules } from '@/shared/process/use-form-rules';
 import type { FieldChange } from '@/shared/process/use-task-decision';
 import { EMPTY_DECLARATIONS } from './model/declarations';
 import { groupsProblem, noteOf, withoutHidden } from './simulation-answers';
+import { SimulationCandidates } from './simulation-candidates';
 import type { AwaitedMessage } from './simulation-delivery';
 import { FieldInput } from './simulation-field-input';
 import { StepAnswers, type StepAnswersProps } from './simulation-step-answers';
@@ -137,7 +139,8 @@ export function SimulationStep({
   const problem = groupsProblem({ fields, values });
   const titleId = `${id}-title`;
   const itemId = `${id}-item`;
-  const labelledBy = open.item === undefined ? titleId : `${titleId} ${itemId}`;
+  const oneOfMany = open.item ?? open.repetition;
+  const labelledBy = oneOfMany === undefined ? titleId : `${titleId} ${itemId}`;
 
   if (open.state === 'waiting') {
     return (
@@ -179,12 +182,16 @@ export function SimulationStep({
             {collectionItemText(open.item)}
           </p>
         )}
+        <StepInstanceLine id={itemId} instance={open.repetition} />
         {open.state === 'scope' ? (
           <p className="small text-body-secondary mb-0">
             As etapas de dentro seguem na lista. Aqui você dispara os eventos de
             borda do subprocesso.
           </p>
         ) : null}
+        {open.candidates === undefined ? null : (
+          <SimulationCandidates candidates={open.candidates} />
+        )}
         <StepFields
           fields={open.fields}
           visible={fields}

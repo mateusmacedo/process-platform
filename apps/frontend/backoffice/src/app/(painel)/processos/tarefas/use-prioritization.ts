@@ -47,12 +47,12 @@ export function usePrioritization(
     });
     setBusy(false);
     if (!result.ok) {
-      setProblem(`${task.stepName}: ${taskErrorMessage(result.error)}`);
+      setProblem(`${task.subject}: ${taskErrorMessage(result.error)}`);
       return;
     }
     const changed = priorityText(result.value.priority);
     setTask(null);
-    onDone(`${task.stepName}: prioridade alterada para ${changed}.`);
+    onDone(`${task.subject}: prioridade alterada para ${changed}.`);
   }
 
   return {

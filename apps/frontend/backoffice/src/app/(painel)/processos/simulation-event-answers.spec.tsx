@@ -1,20 +1,33 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
+import type { Declarations } from './model/declarations';
 import {
   EVENT_DECLARATIONS,
   SAMPLE_DECLARATIONS,
 } from './model/declarations-test-kit';
+import { STRUCTURED_DECLARATIONS } from './model/structured-payload-test-kit';
 import type { AwaitedMessage, MessageDelivery } from './simulation-delivery';
 import { SimulationStep } from './simulation-step';
 import { openStep } from './simulation-test-kit';
 
-function renderActivity(onAct = vi.fn(), busy = false) {
+interface RenderActivityParams {
+  readonly busy?: boolean;
+  readonly declarations?: Declarations;
+}
+
+function renderActivity(
+  onAct = vi.fn(),
+  {
+    busy = false,
+    declarations = SAMPLE_DECLARATIONS,
+  }: RenderActivityParams = {},
+) {
   render(
     <SimulationStep
       open={openStep({ waiting: 'activity', resolution: null })}
       busy={busy}
       onAct={onAct}
-      declarations={SAMPLE_DECLARATIONS}
+      declarations={declarations}
     />,
   );
   return onAct;
@@ -63,6 +76,34 @@ describe('SimulationStep: falha da atividade', () => {
       token: 't1',
       code: 'SEM_ESTOQUE',
     });
+  });
+
+  it('leva na carga o objeto e a lista de objetos que a pessoa montou', () => {
+    const onAct = renderActivity(vi.fn(), {
+      declarations: STRUCTURED_DECLARATIONS,
+    });
+
+    type('Código da falha', 'PED_INVALIDO');
+    type('Motivo (obrigatório)', 'sem saldo');
+    type('Nome (obrigatório)', 'Ana');
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Itens' })).getByRole('button', {
+        name: 'Acrescentar item',
+      }),
+    );
+    type('Produto (obrigatório)', 'Caixa');
+    fail();
+
+    expect(onAct).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: 'PED_INVALIDO',
+        values: {
+          motivo: 'sem saldo',
+          cliente: { nome: 'Ana', vip: false },
+          itens: [{ produto: 'Caixa' }],
+        },
+      }),
+    );
   });
 
   it('oferece os códigos declarados e espera um código', () => {

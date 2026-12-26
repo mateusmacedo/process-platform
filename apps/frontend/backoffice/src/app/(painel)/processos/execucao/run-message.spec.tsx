@@ -16,6 +16,7 @@ import { type Declarations, EMPTY_DECLARATIONS } from '../model/declarations';
 import { ORDER_ITEM } from '../model/declarations-test-kit';
 import { DOCUMENT_VERSION } from '../model/document';
 import { serializeDocument } from '../model/draft';
+import { STRUCTURED_ITEM } from '../model/structured-payload-test-kit';
 import { block, link } from '../model/test-graph';
 import { mockReactFlow } from '../react-flow-test-setup';
 import { RunDiagram } from './run-diagram';
@@ -54,8 +55,17 @@ const DECLARATIONS: Declarations = {
   ],
 };
 
-const DRAWING = payloadOfText(
-  serializeDocument({
+/** As definições do exemplo com um objeto e uma lista de objetos na carga do pedido. */
+const STRUCTURED: Declarations = {
+  ...DECLARATIONS,
+  itemDefinitions: [STRUCTURED_ITEM],
+  messages: [
+    { id: 'm-pedido', name: FAKE_MESSAGE, itemRef: STRUCTURED_ITEM.id },
+  ],
+};
+
+function drawingWith(declarations: Declarations) {
+  const text = serializeDocument({
     version: DOCUMENT_VERSION,
     lanes: [],
     graph: {
@@ -73,9 +83,11 @@ const DRAWING = payloadOfText(
         link({ source: 'receive', target: 'end' }),
       ],
     },
-    declarations: DECLARATIONS,
-  }),
-);
+    declarations,
+  });
+  return payloadOfText(text) ?? {};
+}
+
 const STEP = { step: 'receive' };
 const OWN = fakeMessageSubscription(STEP);
 const ON_BOUNDARY = fakeMessageSubscription({
@@ -95,13 +107,22 @@ function waitingRun(overrides: Partial<RunData> = {}): RunData {
   });
 }
 
-async function openStep(run: RunData, permissions?: readonly string[]) {
+interface OpenStepOptions {
+  readonly permissions?: readonly string[];
+  readonly declarations?: Declarations;
+}
+
+async function openStep(
+  run: RunData,
+  { permissions, declarations = DECLARATIONS }: OpenStepOptions = {},
+) {
+  const document = drawingWith(declarations);
   const runs = fakeRunApi([run]);
   renderRunScreen({
     runs,
     permissions,
     processes: fakeProcessApi([
-      { id: 'p-1', name: 'Compras', versions: [{ document: DRAWING ?? {} }] },
+      { id: 'p-1', name: 'Compras', versions: [{ document }] },
     ]),
     children: <RunDiagram runId="run-1" />,
   });
@@ -151,6 +172,32 @@ describe('RunDiagram: etapa que espera uma mensagem', () => {
         values: { motivo: 'novo', valor: 7.5, urgente: false },
       },
     ]);
+  });
+
+  it('monta o objeto e a lista de objetos e cobra o obrigatório de dentro do que foi preenchido', async () => {
+    const { runs, section } = await openStep(waitingRun(), {
+      declarations: STRUCTURED,
+    });
+
+    const dialog = await openDialog(section, REGISTER_ORDER);
+    fill(dialog, 'Motivo (obrigatório)', 'novo');
+    fill(dialog, 'Cidade', 'Recife');
+    expect(confirmIn(dialog).hasAttribute('disabled')).toBe(true);
+    fill(dialog, 'Nome (obrigatório)', 'Ana');
+    const items = within(dialog).getByRole('group', { name: 'Itens' });
+    fireEvent.click(
+      within(items).getByRole('button', { name: 'Acrescentar item' }),
+    );
+    fill(items, 'Produto (obrigatório)', 'Caixa');
+    fill(items, 'Quantidade', '2');
+    fireEvent.click(confirmIn(dialog));
+
+    expect(await screen.findByText(DONE)).toBeTruthy();
+    expect(runs.messages[0].values).toEqual({
+      motivo: 'novo',
+      cliente: { nome: 'Ana', vip: false, endereco: { cidade: 'Recife' } },
+      itens: [{ produto: 'Caixa', quantidade: 2 }],
+    });
   });
 
   it('mostra a mensagem da borda e a registra sem dados quando ela não tem estrutura', async () => {
@@ -237,7 +284,9 @@ describe('RunDiagram: etapa que espera uma mensagem', () => {
   });
 
   it('sem executions:manage, mostra a espera e não oferece o registro', async () => {
-    const { section } = await openStep(waitingRun(), ['executions:read']);
+    const { section } = await openStep(waitingRun(), {
+      permissions: ['executions:read'],
+    });
 
     expect(within(section).getByText(/Aguarda a mensagem/)).toBeTruthy();
     expect(within(section).queryByRole('button')).toBeNull();

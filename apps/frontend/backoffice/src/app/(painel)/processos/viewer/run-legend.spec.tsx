@@ -15,6 +15,18 @@ describe('RunLegend', () => {
     expect(item?.querySelector('.process-flow-mark--default')).toBeTruthy();
   });
 
+  it('explica a linha pontilhada dos dados', () => {
+    render(<RunLegend />);
+
+    const legend = screen.getByRole('list', { name: 'Legenda do diagrama' });
+    const item = within(legend).getByText('Dados').closest('li');
+
+    expect(item?.textContent).toContain('a execução não passa por ela');
+    expect(
+      item?.querySelector('.process-flow-symbol__line--data'),
+    ).toBeTruthy();
+  });
+
   it.each([
     ['Sai', 'conexão que sai do bloco selecionado', 'process-run-legend__out'],
     [

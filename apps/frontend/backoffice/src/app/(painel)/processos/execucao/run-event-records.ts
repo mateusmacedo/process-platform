@@ -15,6 +15,7 @@ import {
   stepRefOf,
 } from '@/shared/process/step-marks';
 import { isFilledText } from '@/shared/process/stored-values';
+import { repetitionRecords } from './repetition-records';
 
 interface FactSpec {
   readonly kind: RunEventKind;
@@ -140,12 +141,12 @@ export function recordOnBoundary(params: OnBoundaryParams): EventRecord {
   return { stepRef, name: name || stepRef, event: { ...event, stepRef } };
 }
 
-/** Os registros de um fato de erro, escalação, sinal, mensagem ou borda; outro fato, e o fato sem etapa, não dão nenhum. */
+/** Os registros de um fato de erro, escalação, sinal, mensagem, borda ou repetição; outro fato, e o fato sem etapa, não dão nenhum. */
 export function eventRecords(entry: TimelineEntry): readonly EventRecord[] {
   const stepRef = textOf(entry.body.step);
   const spec = FACTS[entry.type];
   if (stepRef === '' || spec === undefined) {
-    return [];
+    return repetitionRecords(entry);
   }
   const stepName = textOf(entry.body.stepName) || stepRef;
   const event: RunEvent = {

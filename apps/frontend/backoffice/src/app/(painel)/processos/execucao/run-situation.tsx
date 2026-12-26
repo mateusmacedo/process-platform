@@ -18,6 +18,7 @@ import { documentBoundaries } from '../viewer/document-boundaries';
 import { documentSteps } from '../viewer/document-steps';
 import { MessageRegistration } from '../viewer/message-registration';
 import { ProcessRunViewer } from '../viewer/process-run-viewer';
+import { AdHocActivities } from './ad-hoc-activities';
 import { runTimelineText } from './run-decisions';
 import { runMarks } from './run-step-states';
 import { runStatusText } from './run-texts';
@@ -45,10 +46,10 @@ export interface RunSituationProps {
 
 /**
  * A situação de uma execução sobre o desenho da versão dela: o processo, a situação, a última mudança, os pedidos de
- * pausar, retomar e cancelar (para quem tem `executions:manage`) e o diagrama, com o registro de cada etapa tocada no
- * painel do bloco selecionado, onde a etapa que espera um sinal ou uma mensagem oferece o registro dele (também com
- * `executions:manage`) e a que parou num incidente diz a causa e leva à tela das intervenções; a que espera uma execução
- * filha diz o estado dela e leva ao diagrama dela.
+ * pausar, retomar e cancelar (para quem tem `executions:manage`), as atividades avulsas e o diagrama, com o registro de
+ * cada etapa tocada no painel do bloco selecionado, onde a etapa que espera um sinal ou uma mensagem oferece o registro
+ * dele (também com `executions:manage`) e a que parou num incidente diz a causa e leva à tela das intervenções; a que
+ * espera uma execução filha diz o estado dela e leva ao diagrama dela.
  */
 export function RunSituation({
   view,
@@ -126,6 +127,12 @@ export function RunSituation({
           />
         </div>
       ) : null}
+      <AdHocActivities
+        run={run}
+        workspaceId={workspaceId}
+        canManage={canManage}
+        onChanged={onChanged}
+      />
       <SignalRegistration
         workspaceId={workspaceId}
         runId={run.runId}

@@ -61,16 +61,22 @@ const twoSteps: Graph<GraphNode, LabeledEdge> = {
 const createId = sequentialIds('new');
 const onRequestPick = vi.fn();
 
-function Canvas() {
-  const editor = useProcessEditor({ initial: twoSteps, createId });
+type DrawnGraph = Graph<GraphNode, LabeledEdge>;
+
+interface CanvasParams {
+  readonly initial: DrawnGraph;
+}
+
+function Canvas({ initial }: CanvasParams) {
+  const editor = useProcessEditor({ initial, createId });
   drawn.editor = editor;
   return <ProcessCanvas editor={editor} onRequestPick={onRequestPick} />;
 }
 
-function renderCanvas() {
+function renderCanvas(initial: DrawnGraph = twoSteps) {
   render(
     <ReactFlowProvider>
-      <Canvas />
+      <Canvas initial={initial} />
     </ReactFlowProvider>,
   );
 }
@@ -101,6 +107,41 @@ function firstEdge(): ProcessEdge {
   }
   return edge;
 }
+
+/** Solta numa área vazia a ligação puxada da saída do bloco `id`. */
+function dropOnPane(id: string) {
+  const end = drawn.props.onConnectEnd as unknown as (
+    event: MouseEvent,
+    state: unknown,
+  ) => void;
+  const fromNode = drawn.props.nodes?.find((node) => node.id === id);
+  act(() =>
+    end(new MouseEvent('mouseup', { clientX: 10, clientY: 10 }), {
+      isValid: null,
+      toNode: null,
+      fromNode,
+      fromHandle: { id: 'out', type: 'source' },
+    }),
+  );
+}
+
+describe('ProcessCanvas: ligação solta numa área vazia', () => {
+  it('oferece o bloco seguinte da etapa, e nada para o objeto de dados', () => {
+    onRequestPick.mockClear();
+    renderCanvas({
+      nodes: [...twoSteps.nodes, block({ id: 'd', type: 'data-object' })],
+      edges: [],
+    });
+
+    dropOnPane('d');
+    expect(onRequestPick).not.toHaveBeenCalled();
+
+    dropOnPane('a');
+    expect(onRequestPick).toHaveBeenCalledWith(
+      expect.objectContaining({ purpose: 'output', source: 'a' }),
+    );
+  });
+});
 
 describe('ProcessCanvas: pontas presas na borda', () => {
   it('grava onde a ponta da conexão nova foi solta e a entrega ao canvas', () => {

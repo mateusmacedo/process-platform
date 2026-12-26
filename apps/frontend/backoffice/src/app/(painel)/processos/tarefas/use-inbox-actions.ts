@@ -73,7 +73,7 @@ export function useInboxActions(params: UseInboxActionsParams): InboxActions {
 
   function finishDecision(receipt: DecisionReceipt) {
     if (deciding !== null) {
-      const notice = `${deciding.stepName}: ${decidedText(receipt)}`;
+      const notice = `${deciding.subject}: ${decidedText(receipt)}`;
       setFeedback({ notice, problem: '' });
     }
     setDeciding(null);

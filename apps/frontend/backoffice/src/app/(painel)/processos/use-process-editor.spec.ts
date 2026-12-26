@@ -478,6 +478,70 @@ describe('useProcessEditor nas operações compostas', () => {
     expect(result.current.graph.nodes).toHaveLength(3);
   });
 
+  it('liga e desliga uma etapa do objeto de dados, um passo cada', () => {
+    const { result } = setup({
+      nodes: [
+        ...sampleProcess.nodes,
+        {
+          id: 'order',
+          type: 'data-object',
+          position: { x: 400, y: 0 },
+          data: { label: 'Pedido' },
+        },
+      ],
+      edges: sampleProcess.edges,
+    });
+    const total = sampleProcess.edges.length;
+
+    act(() =>
+      result.current.linkData({
+        objectId: 'order',
+        stepId: 'task-1',
+        use: 'read',
+      }),
+    );
+    const link = result.current.graph.edges.at(-1);
+    expect(link).toMatchObject({ source: 'order', target: 'task-1' });
+
+    act(() => result.current.unlinkData(link?.id ?? ''));
+    expect(result.current.graph.edges).toHaveLength(total);
+    undoOnce(result);
+    expect(result.current.graph.edges).toHaveLength(total + 1);
+    undoOnce(result);
+    expect(result.current.graph.edges).toHaveLength(total);
+  });
+
+  it('grava pela primeira saída a ligação de dados arrastada de outra', () => {
+    const { result } = setup({
+      nodes: [
+        {
+          id: 'approve',
+          type: 'approval',
+          position: { x: 0, y: 0 },
+          data: { label: 'Aprovar' },
+        },
+        {
+          id: 'order',
+          type: 'data-object',
+          position: { x: 400, y: 0 },
+          data: { label: 'Pedido' },
+        },
+      ],
+      edges: [],
+    });
+
+    act(() =>
+      result.current.onConnect({
+        source: 'approve',
+        sourceHandle: 'rejected',
+        target: 'order',
+        targetHandle: 'in',
+      }),
+    );
+
+    expect(result.current.graph.edges[0]?.sourceHandle).toBe('approved');
+  });
+
   it('converte a Etapa e desfaz em um passo', () => {
     const { result } = setup();
 

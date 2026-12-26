@@ -2,7 +2,7 @@ import { CButton } from '@coreui/react';
 import Link from 'next/link';
 
 import type { TaskData } from '@/shared/api/task-contract';
-import { collectionItemText } from '@/shared/process/collection-item';
+import { NoCandidateBadge } from '@/shared/process/no-candidate-badge';
 import {
   activityStateText,
   priorityText,
@@ -21,6 +21,7 @@ import { taskKindText } from '@/shared/process/task-kind-text';
 import type { WorkspaceDirectory } from '@/shared/process/workspace-directory';
 
 import type { CardSubjects } from '../use-card-subjects';
+import { TaskSubject } from './task-subject';
 
 interface MomentProps {
   /** Data e hora, ISO 8601. */
@@ -117,7 +118,7 @@ interface TaskButtonsProps extends TaskRowHandlers {
 
 interface TaskButtonProps {
   readonly label: string;
-  readonly step: string;
+  readonly subject: string;
   readonly busy: boolean;
   readonly primary?: boolean;
   readonly onClick: () => void;
@@ -125,7 +126,7 @@ interface TaskButtonProps {
 
 function TaskButton({
   label,
-  step,
+  subject,
   busy,
   primary = false,
   onClick,
@@ -137,7 +138,7 @@ function TaskButton({
       variant="outline"
       size="sm"
       disabled={busy}
-      aria-label={`${label}: ${step}`}
+      aria-label={`${label}: ${subject}`}
       onClick={onClick}
     >
       {label}
@@ -149,7 +150,7 @@ function TaskButton({
 function TaskButtons(props: Readonly<TaskButtonsProps>) {
   const { task, viewer, now, busy } = props;
   const actions = taskActionsOf({ task, viewer, now });
-  const step = task.stepName;
+  const { subject } = task;
   const any =
     actions.claim ||
     actions.release ||
@@ -164,7 +165,7 @@ function TaskButtons(props: Readonly<TaskButtonsProps>) {
       {actions.claim ? (
         <TaskButton
           label="Assumir"
-          step={step}
+          subject={subject}
           busy={busy}
           onClick={() => props.onClaim(task)}
         />
@@ -172,7 +173,7 @@ function TaskButtons(props: Readonly<TaskButtonsProps>) {
       {actions.decide ? (
         <TaskButton
           label="Decidir"
-          step={step}
+          subject={subject}
           busy={busy}
           primary
           onClick={() => props.onDecide(task)}
@@ -181,7 +182,7 @@ function TaskButtons(props: Readonly<TaskButtonsProps>) {
       {actions.release ? (
         <TaskButton
           label="Devolver"
-          step={step}
+          subject={subject}
           busy={busy}
           onClick={() => props.onRelease(task)}
         />
@@ -189,7 +190,7 @@ function TaskButtons(props: Readonly<TaskButtonsProps>) {
       {actions.reassign ? (
         <TaskButton
           label="Reatribuir"
-          step={step}
+          subject={subject}
           busy={busy}
           onClick={() => props.onReassign(task)}
         />
@@ -197,7 +198,7 @@ function TaskButtons(props: Readonly<TaskButtonsProps>) {
       {actions.prioritize ? (
         <TaskButton
           label="Alterar prioridade"
-          step={step}
+          subject={subject}
           busy={busy}
           onClick={() => props.onPrioritize(task)}
         />
@@ -207,8 +208,8 @@ function TaskButtons(props: Readonly<TaskButtonsProps>) {
 }
 
 /**
- * Tabela das tarefas da caixa, uma por linha: a etapa, o processo, o cartão e o quadro, a prioridade, o estado, os
- * candidatos, o dono efetivo, o prazo e as ações que o `task` aceita para quem olha.
+ * Tabela das tarefas da caixa, uma por linha: o assunto com a etapa, o processo, o cartão e o quadro, a prioridade, o
+ * estado, os candidatos, o dono efetivo, o prazo e as ações que o `task` aceita para quem olha.
  */
 export function TaskTable(props: Readonly<TaskTableProps>) {
   const { tasks, subjects, viewer, directory, now, busyTaskId } = props;
@@ -238,12 +239,7 @@ export function TaskTable(props: Readonly<TaskTableProps>) {
           {tasks.map((task) => (
             <tr key={task.taskId}>
               <th className="fw-normal" scope="row">
-                {task.stepName}
-                {task.item === undefined ? null : (
-                  <span className="d-block small text-body-secondary">
-                    {collectionItemText(task.item)}
-                  </span>
-                )}
+                <TaskSubject task={task} />
               </th>
               <td>{taskKindText(task.nodeKind)}</td>
               <td>
@@ -263,6 +259,7 @@ export function TaskTable(props: Readonly<TaskTableProps>) {
                   directory,
                   viewer,
                 })}
+                <NoCandidateBadge candidates={task.candidates} />
               </td>
               <td>
                 {ownerText({ owner: task.actualOwner, directory, viewer })}

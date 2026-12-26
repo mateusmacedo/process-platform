@@ -10,6 +10,7 @@ import { RunStepBoundaries } from './run-step-boundaries';
 import { RunStepChildren } from './run-step-children';
 import { RunStepCompensations } from './run-step-compensations';
 import { RunStepIncidents } from './run-step-incidents';
+import { RunStepInstances } from './run-step-instances';
 import { RunStepItems } from './run-step-items';
 import {
   RunStepConnections,
@@ -132,13 +133,22 @@ export function RunStepPanel({
           <RunMarkBadge mark={block.mark} />
         ) : (
           <span className="small text-body-secondary">
-            A execução ainda não chegou a este bloco.
+            {block.outOfFlow
+              ? 'A execução não passa por este bloco: ele só documenta o processo.'
+              : 'A execução ainda não chegou a este bloco.'}
           </span>
         )}
       </p>
       <RunStepOwner owner={block.owner} onSelectBlock={onSelectBlock} />
       <RunStepOperations operations={operations} />
-      <RunStepItems items={details?.openItems ?? []} />
+      <RunStepItems
+        items={details?.openItems ?? []}
+        progress={details?.progress}
+      />
+      <RunStepInstances
+        instances={details?.instances ?? []}
+        progress={details?.progress}
+      />
       <RunStepTimers dueAts={details?.timerDueAts ?? []} />
       <RunStepBoundaries boundaries={details?.boundaries ?? []} />
       <RunStepSignals
@@ -167,6 +177,16 @@ export function RunStepPanel({
       <RunStepConnections
         title="Segue para"
         connections={block.outgoing}
+        onSelectBlock={onSelectBlock}
+      />
+      <RunStepConnections
+        title={block.outOfFlow ? 'Lido por' : 'Lê'}
+        connections={block.reads}
+        onSelectBlock={onSelectBlock}
+      />
+      <RunStepConnections
+        title={block.outOfFlow ? 'Gravado por' : 'Grava'}
+        connections={block.writes}
         onSelectBlock={onSelectBlock}
       />
     </aside>

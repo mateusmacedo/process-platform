@@ -7,6 +7,7 @@ import {
   draggedRequest,
   refusalText,
 } from './model/connections';
+import { settledLink } from './model/data-links';
 import { reconnectEdge } from './model/editing';
 import type { ProcessEdge, ProcessGraph } from './process-graph';
 import type { GraphChange } from './use-document-history';
@@ -83,7 +84,8 @@ export function useConnectionCommands({
         if (problem !== null) {
           return current;
         }
-        const edge: ProcessEdge = { id: createId(), ...connection };
+        const settled = settledLink({ graph: current, link: connection });
+        const edge: ProcessEdge = { id: createId(), ...settled };
         return { nodes: current.nodes, edges: [...current.edges, edge] };
       },
     });

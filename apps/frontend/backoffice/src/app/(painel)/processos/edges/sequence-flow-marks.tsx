@@ -92,3 +92,23 @@ export function DefaultFlowLegend() {
     </>
   );
 }
+
+/** A ligação de dados numa legenda: a linha pontilhada, o nome e o que ela quer dizer. */
+export function DataLinkLegend() {
+  return (
+    <>
+      <svg
+        className="process-flow-symbol"
+        viewBox="0 0 32 16"
+        aria-hidden="true"
+      >
+        <path
+          className="process-flow-symbol__line process-flow-symbol__line--data"
+          d="M 2 8 H 32"
+        />
+      </svg>
+      <strong>Dados</strong>
+      <span>quem lê ou grava o objeto; a execução não passa por ela</span>
+    </>
+  );
+}

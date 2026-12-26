@@ -1,4 +1,5 @@
 import type { TaskData } from '@/shared/api/task-contract';
+import { NoCandidateBadge } from '@/shared/process/no-candidate-badge';
 import { candidatesText } from '@/shared/process/task-candidates-text';
 import {
   claimText,
@@ -30,6 +31,7 @@ export function TaskFacts({
   return (
     <span className="d-block small text-body-secondary">
       {`Responde: ${responds} · Com: ${holder} · Prazo: ${dueText({ task, now })}`}
+      <NoCandidateBadge candidates={candidates} />
       {isOverdue({ task, now }) ? (
         <span className="badge text-bg-danger ms-2">Vencida</span>
       ) : null}

@@ -113,7 +113,11 @@ function exitProblem(params: DraftParams): string | null {
   return incident.choices.length > 0 && exit === '' ? EXIT_PROBLEM : null;
 }
 
+/** A instância pulada da etapa que se repete termina sem resposta, e por isso não leva saída. */
 function skipDraft(params: DraftParams): Drafted {
+  if (params.incident.repetition !== undefined) {
+    return { ok: true, body: { kind: 'skip', note: noteOf(params.note) } };
+  }
   const problem = exitProblem(params);
   if (problem !== null) {
     return { ok: false, problem };

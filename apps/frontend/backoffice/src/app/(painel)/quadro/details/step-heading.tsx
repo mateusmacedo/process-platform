@@ -4,14 +4,15 @@ import {
   compensationName,
   isCompensation,
 } from '@/shared/process/compensation';
+import { stepInstanceText } from '@/shared/process/step-instance-text';
 
 export interface StepHeadingProps {
   readonly activation: RunActivation;
 }
 
 /**
- * O nome da etapa em curso e, embaixo, o que a distingue: o item do "para cada" ou, na tarefa de compensação, que ela
- * desfaz uma etapa já concluída do processo cancelado.
+ * O nome da etapa em curso e, embaixo, o que a distingue: o item do "para cada", a instância da etapa que se repete ou,
+ * na tarefa de compensação, que ela desfaz uma etapa já concluída do processo cancelado.
  */
 export function StepHeading({ activation }: Readonly<StepHeadingProps>) {
   return (
@@ -30,6 +31,11 @@ export function StepHeading({ activation }: Readonly<StepHeadingProps>) {
       {activation.item === undefined ? null : (
         <p className="text-body-secondary mb-1">
           {collectionItemText(activation.item)}
+        </p>
+      )}
+      {activation.repetition === undefined ? null : (
+        <p className="text-body-secondary mb-1">
+          {stepInstanceText(activation.repetition)}
         </p>
       )}
     </>

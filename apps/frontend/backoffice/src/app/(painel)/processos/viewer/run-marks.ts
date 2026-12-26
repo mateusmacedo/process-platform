@@ -4,9 +4,10 @@ import {
   type StepState,
   stepRefOf,
 } from '@/shared/process/step-marks';
-import { kindOf } from '../model/block-specs';
+import { isOutOfFlow, kindOf } from '../model/block-specs';
 import type { Graph, GraphEdge, GraphNode } from '../model/blocks';
 import { sourceHandleOf } from '../model/connections';
+import { flowEdges } from '../model/data-links';
 import type { ProcessPath } from '../model/subprocess';
 
 /** Marca de um bloco no diagrama da execução: o estado da etapa ou, no Evento de borda, que ele foi acionado. */
@@ -67,7 +68,7 @@ interface NodeMarkParams extends Omit<LevelRun, 'graph'> {
 function nodeMark(params: NodeMarkParams): RunMark | undefined {
   const { node, scope, states, takenExits } = params;
   const kind = kindOf(node);
-  if (kind === 'annotation') {
+  if (isOutOfFlow(kind)) {
     return undefined;
   }
   if (kind === 'exception') {
@@ -112,8 +113,8 @@ export function levelProgress(
   return byNode;
 }
 
-/** O que o andamento conta: as passagens de um Laço ou os itens de um "para cada". */
-export type ProgressUnit = 'passes' | 'items';
+/** O que o andamento conta: as passagens de um Laço, os itens de um "para cada" ou as instâncias da etapa que se repete. */
+export type ProgressUnit = 'passes' | 'items' | 'instances';
 
 interface UnitWords {
   readonly one: string;
@@ -123,6 +124,7 @@ interface UnitWords {
 const UNIT_WORDS: Readonly<Record<ProgressUnit, UnitWords>> = {
   passes: { one: 'passagem', many: 'passagens' },
   items: { one: 'item', many: 'itens' },
+  instances: { one: 'instância', many: 'instâncias' },
 };
 
 export interface ProgressTextParams {
@@ -130,7 +132,7 @@ export interface ProgressTextParams {
   readonly unit: ProgressUnit;
 }
 
-/** O andamento em palavras: "2 de 3 passagens" no Laço, "2 de 5 itens" no "para cada". */
+/** O andamento em palavras: "2 de 3 passagens" no Laço, "2 de 5 itens" no "para cada" e "2 de 3 instâncias" na repetição. */
 export function progressText({ progress, unit }: ProgressTextParams): string {
   const { done, total } = progress;
   const words = UNIT_WORDS[unit];
@@ -161,11 +163,11 @@ function edgeKey(params: EdgeKeyParams): string | undefined {
   return exitKey({ stepRef, exitId: sourceHandleOf(edge) });
 }
 
-/** Ids das conexões do nível por onde a execução já passou. */
+/** Ids das conexões do nível por onde a execução já passou; a de dados nunca entra, porque o fluxo não passa por ela. */
 export function takenEdgeIds(params: LevelRun): ReadonlySet<string> {
   const { graph, scope, takenExits } = params;
   const taken = new Set<string>();
-  for (const edge of graph.edges) {
+  for (const edge of flowEdges(graph)) {
     const key = edgeKey({ graph, edge, scope });
     if (key !== undefined && takenExits.has(key)) {
       taken.add(edge.id);

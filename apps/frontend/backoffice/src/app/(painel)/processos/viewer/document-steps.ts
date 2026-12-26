@@ -1,5 +1,5 @@
 import { stepRefOf } from '@/shared/process/step-marks';
-import { kindOf } from '../model/block-specs';
+import { isOutOfFlow, kindOf } from '../model/block-specs';
 import type { BlockKind, ExpiryPolicy, InnerProcess } from '../model/blocks';
 import { parseDocument } from '../model/draft';
 
@@ -12,8 +12,10 @@ export interface DocumentStep {
   readonly onExpiry?: ExpiryPolicy;
 }
 
-/** WHY: anotação não é etapa, e a exceção é presa a uma etapa; nenhuma das duas tem estado no diagrama. */
-const NOT_STEPS: ReadonlySet<BlockKind> = new Set(['annotation', 'exception']);
+/** WHY: a anotação e o objeto de dados não são etapas, e a exceção é presa a uma; nenhum deles tem estado no diagrama. */
+function isStep(kind: BlockKind): boolean {
+  return kind !== 'exception' && !isOutOfFlow(kind);
+}
 
 interface CollectParams {
   readonly graph: InnerProcess;
@@ -24,7 +26,7 @@ interface CollectParams {
 function collect({ graph, scope, steps }: CollectParams) {
   for (const node of graph.nodes) {
     const kind = kindOf(node);
-    if (NOT_STEPS.has(kind)) {
+    if (!isStep(kind)) {
       continue;
     }
     const stepRef = stepRefOf({ scope, id: node.id });

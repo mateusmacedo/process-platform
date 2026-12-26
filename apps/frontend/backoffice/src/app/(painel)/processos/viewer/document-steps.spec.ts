@@ -4,7 +4,7 @@ import { block, link } from '../model/test-graph';
 import { documentSteps } from './document-steps';
 
 describe('documentSteps', () => {
-  it('lista as etapas do desenho e as de dentro do subprocesso, sem anotação nem exceção', () => {
+  it('lista as etapas do desenho e as de dentro do subprocesso, sem anotação, objeto de dados nem exceção', () => {
     const text = serializeDocument({
       version: DOCUMENT_VERSION,
       lanes: [],
@@ -29,6 +29,7 @@ describe('documentSteps', () => {
             },
           }),
           block({ id: 'note', type: 'annotation', data: { label: 'Nota' } }),
+          block({ id: 'data', type: 'data-object', data: { label: 'Dado' } }),
           block({ id: 'late', type: 'exception', data: { label: 'Atrasou' } }),
           block({ id: 'end', type: 'end', data: { label: 'Fim' } }),
         ],

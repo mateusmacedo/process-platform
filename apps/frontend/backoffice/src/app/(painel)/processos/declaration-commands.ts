@@ -1,4 +1,5 @@
 import { type EditorDocument, updateLevel } from './editor-document';
+import { type ItemRenaming, renameItemRefs } from './model/declaration-edits';
 import {
   type Declarations,
   EMPTY_DECLARATIONS,
@@ -18,6 +19,8 @@ export interface DeclarationChange {
   readonly update: DeclarationsUpdate;
   /** Junta a digitação seguida no mesmo campo num passo só do desfazer. */
   readonly key?: string;
+  /** O item de dados que mudou de id: os objetos de dados do desenho passam a apontar para o novo, no mesmo passo. */
+  readonly renamedItem?: ItemRenaming;
 }
 
 export interface NewDeclarationChange {
@@ -55,10 +58,21 @@ export function createDeclarationCommands({
   createId,
   path,
 }: Readonly<DeclarationCommandsParams>) {
-  function changeDeclarations({ update, key }: DeclarationChange) {
+  function changeDeclarations(change: DeclarationChange) {
+    const { update, key, renamedItem } = change;
     changeDocument({
       key,
-      update: (document) => withDeclarations(document, update),
+      update: (document) => {
+        const declared = withDeclarations(document, update);
+        if (renamedItem === undefined) {
+          return declared;
+        }
+        const { graph } = declared;
+        return {
+          ...declared,
+          graph: renameItemRefs({ graph, ...renamedItem }),
+        };
+      },
     });
   }
 

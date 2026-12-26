@@ -1,3 +1,4 @@
+import { fakeAdHocActivation } from '@/shared/api/run-ad-hoc-fake';
 import {
   fakeIncidentActivation,
   fakeMessageActivation,
@@ -68,9 +69,10 @@ describe('runMarks', () => {
       },
     });
 
-    expect(runMarks({ run, timeline: [], steps: STEPS }).progress).toEqual(
-      progress,
-    );
+    const marks = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(marks.progress).toEqual(progress);
+    expect(marks.details.get('route')?.progress).toEqual({ done: 1, total: 2 });
   });
 
   it('marca em curso a etapa que espera o quadro, além do estado do run', () => {
@@ -429,6 +431,19 @@ describe('runMarks', () => {
     expect(marks.states.has('start')).toBe(false);
     expect([...marks.takenExits]).toEqual(['review:out']);
     expect(marks.details.get('step-1')?.name).toBe('Revisar contrato');
+  });
+});
+
+describe('runMarks: atividade avulsa', () => {
+  it('não marca no desenho a atividade que não está nele', () => {
+    const marks = runMarks({
+      run: fakeRun({ activations: [fakeAdHocActivation()] }),
+      timeline: [],
+      steps: STEPS,
+    });
+
+    expect(marks.states.has('ad-hoc-1')).toBe(false);
+    expect(marks.details.has('ad-hoc-1')).toBe(false);
   });
 });
 

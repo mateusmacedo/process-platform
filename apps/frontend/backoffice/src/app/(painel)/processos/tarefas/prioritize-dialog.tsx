@@ -34,7 +34,7 @@ function PrioritizeForm({
   return (
     <ConfirmModal
       visible
-      title={`Alterar prioridade: ${task.stepName}`}
+      title={`Alterar prioridade: ${task.subject}`}
       confirmLabel="Alterar prioridade"
       busy={busy}
       confirmDisabled={priority === task.priority}

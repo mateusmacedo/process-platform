@@ -81,6 +81,8 @@ function eventText(event: RunEvent): string {
         text: 'Atividade cancelada, e o efeito dela pode ter ocorrido',
         detail,
       });
+    case 'repetition':
+      return withDetail({ text: 'Repetição', detail });
   }
 }
 

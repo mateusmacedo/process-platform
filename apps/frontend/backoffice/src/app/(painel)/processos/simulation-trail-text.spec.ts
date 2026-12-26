@@ -41,6 +41,19 @@ describe('trailLines', () => {
     expect(line.text).toBe(`Pedido: etapa aberta, ${text}.`);
   });
 
+  it('diz que o ciclo parou e o que acontece na execução', () => {
+    const stopped = {
+      type: 'cycle-stopped',
+      step: 'back',
+      name: 'Voltar',
+      maxPasses: 100,
+    } as const;
+
+    expect(lineOf(stopped).text).toBe(
+      'Voltar: ciclo parado depois de 100 passagens; na execução, abre uma intervenção.',
+    );
+  });
+
   it('diz a passagem pelo Laço, a saída seguida e o limite atingido', () => {
     const passed = {
       type: 'loop-passed',
@@ -83,6 +96,7 @@ describe('trailLines', () => {
     ['activity', 'pelo resultado da atividade'],
     ['deadline', 'pelo prazo vencido'],
     ['message', 'pela mensagem recebida'],
+    ['engine', 'pelo próprio processo'],
   ] as const)('diz que a etapa foi concluída %s', (by, text) => {
     const line = lineOf({
       type: 'step-resolved',
@@ -199,7 +213,9 @@ describe('trailLines', () => {
         aprovado: true,
         nota: null,
         texto: 'a',
-        lista: [1],
+        lista: [1, 2],
+        cliente: { nome: 'Ana', cidade: 'Recife' },
+        itens: [{ produto: 'Caixa', quantidade: 2 }, { produto: 'Fita' }],
       },
     });
     const finished = lineOf({
@@ -212,10 +228,12 @@ describe('trailLines', () => {
     expect(entered.text).toBe('Pagamento: entrou no subprocesso.');
     expect(entered.details).toEqual([
       'valor: 1500',
-      'aprovado: true',
+      'aprovado: Sim',
       'nota: vazio',
       'texto: a',
-      'lista: [1]',
+      'lista: 1, 2',
+      'cliente: nome: Ana; cidade: Recife',
+      'itens: Linha 1: produto: Caixa, quantidade: 2\nLinha 2: produto: Fita',
     ]);
     expect(finished.text).toBe('Pagamento: subprocesso concluído.');
     expect(finished.details).toEqual(['situacao: Aprovado']);

@@ -8,6 +8,7 @@ import { blockName, kindOf, specOf } from './model/block-specs';
 import type { Graph, GraphEdge, GraphNode } from './model/blocks';
 import { elementDescription } from './model/collaboration-description';
 import { subscriptionName } from './model/correlation';
+import { dataUseOf } from './model/data-links';
 import type { Declarations } from './model/declarations';
 import type { ProcessDocument } from './model/document';
 import { parseDocument } from './model/draft';
@@ -192,6 +193,17 @@ function connectionView(
   }
   const source = nodeName(sides, edge.source);
   const target = nodeName(sides, edge.target);
+  const use = dataUseOf({
+    source: lookup(sides, (graph) => findNode(graph, edge.source)),
+    target: lookup(sides, (graph) => findNode(graph, edge.target)),
+  });
+  if (use !== undefined) {
+    const description =
+      use === 'read'
+        ? `Dado ${source}, lido por ${target}`
+        : `Dado ${target}, gravado por ${source}`;
+    return { edgeId, description, change };
+  }
   const base = `Conexão de ${source} para ${target}`;
   const label = (edge as LabeledEdge).data?.label?.trim();
   return {

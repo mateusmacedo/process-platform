@@ -338,6 +338,60 @@ describe('ProcessSection: a tarefa da etapa', () => {
     ).toHaveLength(2);
   });
 
+  it('mostra cada instância da etapa que se repete, com o item e a decisão dela', async () => {
+    const step = {
+      step: 'quote',
+      stepName: 'Cotar',
+      waiting: 'person' as const,
+      milestone: null,
+    };
+    const first = {
+      mode: 'parallel',
+      number: 1,
+      total: 2,
+      item: 'Gráfica Sul',
+    } as const;
+    const second = { ...first, number: 2, item: 'Papelaria' } as const;
+    const run = fakeRun({
+      activations: [
+        {
+          ...step,
+          activationId: 'a-1',
+          taskId: 'run-1.a-1',
+          repetition: first,
+        },
+        {
+          ...step,
+          activationId: 'a-2',
+          taskId: 'run-1.a-2',
+          repetition: second,
+        },
+      ],
+    });
+    const task = { step: 'quote', stepName: 'Cotar' };
+    renderProcessScreen({
+      runs: fakeRunApi([run]),
+      tasks: fakeTaskApi([
+        fakeTask({ ...task, taskId: 'run-1.a-1', repetition: first }),
+        fakeTask({ ...task, taskId: 'run-1.a-2', repetition: second }),
+      ]),
+      children: section(),
+    });
+
+    const own = (
+      await screen.findByText('Instância 2 de 2: Papelaria')
+    ).closest('li') as HTMLElement;
+    fireEvent.click(
+      await within(own).findByRole('button', { name: 'Decidir a etapa' }),
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText('Instância 2 de 2: Papelaria'),
+    ).toBeTruthy();
+    expect(screen.getByText('Instância 1 de 2: Gráfica Sul')).toBeTruthy();
+  });
+
   it('com tasks:assign, oferece delegar a etapa de outra pessoa, sem dizer que a decisão é sua', async () => {
     renderProcessScreen({
       runs: fakeRunApi([fakeRun()]),

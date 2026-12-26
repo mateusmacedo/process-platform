@@ -290,4 +290,13 @@ describe('progressText', () => {
       progressText({ progress: { done: 0, total: 1 }, unit: 'items' }),
     ).toBe('0 de 1 item');
   });
+
+  it('diz as instâncias que já terminaram e o total da etapa que se repete', () => {
+    expect(
+      progressText({ progress: { done: 2, total: 3 }, unit: 'instances' }),
+    ).toBe('2 de 3 instâncias');
+    expect(
+      progressText({ progress: { done: 0, total: 1 }, unit: 'instances' }),
+    ).toBe('0 de 1 instância');
+  });
 });

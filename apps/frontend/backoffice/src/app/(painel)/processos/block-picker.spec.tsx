@@ -65,6 +65,7 @@ describe('compatibleSpecs', () => {
 
     expect(kinds).toContain('end');
     expect(kinds).not.toContain('annotation');
+    expect(kinds).not.toContain('data-object');
   });
 });
 

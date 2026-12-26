@@ -36,7 +36,7 @@ export const SIDE_POSITION: Readonly<Record<AnchorSide, Position>> = {
 };
 
 /** A borda da forma do bloco no canvas; `null` antes de o React Flow medir o bloco. */
-function borderOf(block: DrawnBlock): BlockBorder | null {
+export function borderOf(block: DrawnBlock): BlockBorder | null {
   const { width, height } = block.measured;
   if (width === undefined || height === undefined) {
     return null;

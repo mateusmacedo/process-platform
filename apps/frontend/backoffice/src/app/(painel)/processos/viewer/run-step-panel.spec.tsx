@@ -10,6 +10,9 @@ const block: BlockInfo = {
   name: 'Analisar',
   kindLabel: 'Tarefa humana',
   mark: 'done',
+  outOfFlow: false,
+  reads: [],
+  writes: [],
   incoming: [
     {
       edgeId: 'e1',
@@ -57,6 +60,55 @@ function recordedText(text: string) {
   const records = screen.getByRole('region', { name: 'Registros' });
   return within(records).getByText(text);
 }
+
+describe('RunStepPanel: dados', () => {
+  const dataLink = (name: string) => ({
+    edgeId: `e-${name}`,
+    nodeId: `n-${name}`,
+    name,
+    label: '',
+    taken: false,
+  });
+
+  it('mostra o que a etapa lê e grava, com o atalho para o objeto', () => {
+    const { onSelectBlock } = renderPanel({
+      block: {
+        ...block,
+        reads: [dataLink('Pedido')],
+        writes: [dataLink('Recibos')],
+      },
+    });
+    const reads = screen.getByRole('region', { name: 'Lê' });
+    const writes = screen.getByRole('region', { name: 'Grava' });
+
+    fireEvent.click(within(reads).getByRole('button', { name: 'Pedido' }));
+
+    expect(within(writes).getByText('Recibos')).toBeTruthy();
+    expect(onSelectBlock).toHaveBeenCalledWith('n-Pedido');
+  });
+
+  it('diz do objeto quem o lê e quem o grava, e que a execução não passa por ele', () => {
+    renderPanel({
+      block: {
+        ...block,
+        mark: undefined,
+        outOfFlow: true,
+        incoming: [],
+        outgoing: [],
+        reads: [dataLink('Pagar')],
+        writes: [dataLink('Conferir')],
+      },
+    });
+
+    expect(screen.getByRole('region', { name: 'Lido por' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Gravado por' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        'A execução não passa por este bloco: ele só documenta o processo.',
+      ),
+    ).toBeTruthy();
+  });
+});
 
 describe('RunStepPanel', () => {
   it('mostra os dados que a etapa deixou e quem agiu, quando e com que observação', () => {
@@ -132,6 +184,7 @@ describe('RunStepPanel', () => {
           { index: 2, value: 'C' },
           { index: 0, value: 'A' },
         ],
+        progress: { done: 1, total: 12 },
       }),
     });
 
@@ -140,7 +193,7 @@ describe('RunStepPanel', () => {
       within(items)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['Item 1: A', 'Item 3: C']);
+    ).toEqual(['Item 1 de 12: A', 'Item 3 de 12: C']);
   });
 
   it('não mostra a seção dos itens na etapa sem item em curso', () => {
@@ -229,8 +282,11 @@ describe('RunStepPanel', () => {
         name: 'Sem resposta',
         kindLabel: 'Evento de borda',
         mark: 'raised',
+        outOfFlow: false,
         incoming: [],
         outgoing: [],
+        reads: [],
+        writes: [],
         owner: { nodeId: 'review', name: 'Analisar' },
         exceptions: [],
       },

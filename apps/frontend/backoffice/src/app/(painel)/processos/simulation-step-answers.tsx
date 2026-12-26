@@ -1,5 +1,7 @@
 import { CButton } from '@coreui/react';
 
+import { InstancesLeaveNote } from '@/shared/process/instances-leave-note';
+
 import type { Declarations } from './model/declarations';
 import { filledValues, noteOf } from './simulation-answers';
 import { BoundaryTimers } from './simulation-boundary-timers';
@@ -169,6 +171,10 @@ export function StepAnswers(props: Readonly<StepAnswersProps>) {
   return (
     <>
       <StepActions {...props} />
+      <InstancesLeaveNote
+        instance={open.repetition}
+        exceptions={open.exceptions}
+      />
       <BoundaryTimers open={open} busy={busy} onAct={onAct} />
       {open.waiting === 'activity' ? (
         <ActivityFailure

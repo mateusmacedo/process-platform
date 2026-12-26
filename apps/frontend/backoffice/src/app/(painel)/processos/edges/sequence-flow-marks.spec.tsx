@@ -8,9 +8,29 @@ import {
   type SequenceFlowMark,
   toProcessGraph,
 } from '../process-graph';
-import { DefaultFlowLegend, SequenceFlowLine } from './sequence-flow-marks';
+import {
+  DataLinkLegend,
+  DefaultFlowLegend,
+  SequenceFlowLine,
+} from './sequence-flow-marks';
 
 const PATH = 'M 0 0 L 0 80';
+
+describe('DataLinkLegend', () => {
+  it('mostra a linha pontilhada e diz o que ela quer dizer', () => {
+    const { container } = render(<DataLinkLegend />);
+
+    expect(
+      container.querySelector('.process-flow-symbol__line--data'),
+    ).toBeTruthy();
+    expect(screen.getByText('Dados')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'quem lê ou grava o objeto; a execução não passa por ela',
+      ),
+    ).toBeTruthy();
+  });
+});
 
 interface LineParams {
   readonly mark?: SequenceFlowMark;

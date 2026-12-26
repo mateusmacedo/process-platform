@@ -90,9 +90,9 @@ const MESSAGE_LINES: readonly (readonly [EventTrailEffect, string])[] = [
       ...ON_STEP,
       ...MESSAGE,
       type: 'message-mismatched',
-      fields: ['valor', 'em'],
+      fields: ['cliente.idade', 'itens[2]'],
     },
-    'Cobrar: a mensagem pedido trouxe campos que não servem à estrutura dela: valor, em. Eles ficam de fora.',
+    'Cobrar: a mensagem pedido trouxe campos que não servem à estrutura dela: cliente.idade, itens[2]. Eles ficam de fora.',
   ],
   [
     {

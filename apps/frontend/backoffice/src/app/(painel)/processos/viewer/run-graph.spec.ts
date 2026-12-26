@@ -1,5 +1,7 @@
+import { DOCUMENTED_PURCHASE } from '../model/data-object-test-kit';
 import { block, decisionBranches, link } from '../model/test-graph';
 import {
+  DATA_EDGE_CLASS,
   LINKED_CLASS,
   type ProcessGraph,
   toProcessGraph,
@@ -161,6 +163,25 @@ describe('runEdges', () => {
       undefined,
       undefined,
     ]);
+  });
+
+  it('mantém a ligação de dados pontilhada, sem a etiqueta de quem sai ou chega', () => {
+    const documented = toProcessGraph(DOCUMENTED_PURCHASE);
+    const edges = runEdges({
+      graph: documented,
+      takenEdges: new Set(),
+      focusId: 'pay',
+    });
+    const classOf = (id: string) =>
+      edges.find((edge) => edge.id === id)?.className;
+
+    expect(classOf('order-out-pay')).toBe(DATA_EDGE_CLASS);
+    expect(classOf('order-out-check')).toBe(
+      `${DATA_EDGE_CLASS} process-run-edge--dim`,
+    );
+    expect(
+      edges.find((edge) => edge.id === 'order-out-pay')?.label,
+    ).toBeUndefined();
   });
 
   it('só os blocos se selecionam: nenhuma conexão aceita seleção', () => {

@@ -2,13 +2,13 @@ import { useState } from 'react';
 
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
+import type { StructureField } from '../model/structure-fields';
 import {
   isPayloadComplete,
-  PayloadInputs,
   payloadValues,
   type TypedPayload,
-} from '../event-payload';
-import type { ItemProperty } from '../model/declarations';
+} from '../model/typed-payload';
+import { PayloadInputs } from '../payload-inputs';
 import type { MessageRequest, MessageValues } from './use-message';
 
 export interface MessageDialogProps {
@@ -33,12 +33,10 @@ interface MessageFormProps extends Omit<MessageDialogProps, 'request'> {
 
 /** WHY: sem estrutura, a mensagem vai sem `values`, e não com um objeto vazio, que diria que ela leva dados. */
 function valuesOf(
-  properties: readonly ItemProperty[],
+  fields: readonly StructureField[],
   typed: TypedPayload,
 ): MessageValues {
-  return properties.length === 0
-    ? undefined
-    : payloadValues({ properties, typed });
+  return fields.length === 0 ? undefined : payloadValues({ fields, typed });
 }
 
 /**
@@ -53,15 +51,15 @@ function MessageForm({
   onCancel,
 }: Readonly<MessageFormProps>) {
   const [typed, setTyped] = useState<TypedPayload>({});
-  const { wait, properties } = request;
+  const { wait, fields } = request;
   return (
     <ConfirmModal
       visible
       title="Registrar mensagem"
       confirmLabel="Registrar mensagem"
       busy={busy}
-      confirmDisabled={!isPayloadComplete({ properties, typed })}
-      onConfirm={() => onConfirm(valuesOf(properties, typed))}
+      confirmDisabled={!isPayloadComplete({ fields, typed })}
+      onConfirm={() => onConfirm(valuesOf(fields, typed))}
       onCancel={onCancel}
     >
       <div className="d-grid gap-2">
@@ -77,16 +75,12 @@ function MessageForm({
           <span className="fw-semibold">Quem recebe: </span>
           {receiverText(request)}
         </p>
-        {properties.length === 0 ? (
+        {fields.length === 0 ? (
           <p className="small text-body-secondary mb-0">
             Esta mensagem não leva dados.
           </p>
         ) : null}
-        <PayloadInputs
-          properties={properties}
-          typed={typed}
-          onType={setTyped}
-        />
+        <PayloadInputs fields={fields} typed={typed} onType={setTyped} />
         {problem ? (
           <p role="alert" className="small text-danger mb-0">
             {problem}

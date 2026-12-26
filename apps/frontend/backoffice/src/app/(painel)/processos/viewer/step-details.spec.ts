@@ -1,9 +1,11 @@
+import { DOCUMENTED_PURCHASE } from '../model/data-object-test-kit';
 import { block, decisionBranches, link } from '../model/test-graph';
 import { edgeDisplays, toProcessGraph } from '../process-graph';
 import type { RunMark } from './run-marks';
 import {
   blockInfoOf,
   locateStep,
+  type StepConnection,
   type StepDetails,
   touchedSteps,
 } from './step-details';
@@ -111,6 +113,37 @@ describe('blockInfoOf', () => {
 
     expect(info?.owner).toBeUndefined();
     expect(info?.exceptions).toEqual([]);
+  });
+});
+
+describe('blockInfoOf com objetos de dados', () => {
+  const level = toProcessGraph(DOCUMENTED_PURCHASE);
+  const common = {
+    level,
+    marks: { nodes: new Map<string, RunMark>(), takenEdges: new Set<string>() },
+    displays: edgeDisplays(level),
+  };
+  const namesOf = (list: readonly StepConnection[] | undefined) =>
+    list?.map((connection) => connection.name);
+
+  it('separa o que a etapa lê e grava dos caminhos que chegam e saem', () => {
+    const info = blockInfoOf({ ...common, nodeId: 'pay' });
+
+    expect(info?.outOfFlow).toBe(false);
+    expect(namesOf(info?.incoming)).toEqual(['Aprovar']);
+    expect(namesOf(info?.outgoing)).toEqual(['Fim']);
+    expect(namesOf(info?.reads)).toEqual(['Pedido']);
+    expect(namesOf(info?.writes)).toEqual(['Recibos']);
+  });
+
+  it('diz do objeto quem o lê e quem o grava, fora do fluxo', () => {
+    const info = blockInfoOf({ ...common, nodeId: 'order' });
+
+    expect(info?.outOfFlow).toBe(true);
+    expect(info?.incoming).toEqual([]);
+    expect(info?.outgoing).toEqual([]);
+    expect(namesOf(info?.reads)).toEqual(['Conferir', 'Pagar']);
+    expect(namesOf(info?.writes)).toEqual(['Início', 'Aprovar']);
   });
 });
 
