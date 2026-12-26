@@ -64,7 +64,7 @@ function simpleText({ value, shape }: ShapedValue): string {
   if (isFileReference(value)) {
     return value.name;
   }
-  const text = String(value);
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
   return shape.date ? (calendarDate(text) ?? text) : text;
 }
 

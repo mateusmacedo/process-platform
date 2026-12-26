@@ -6,10 +6,10 @@ import { TASK_PRIORITIES } from '@/shared/api/task-attributes-contract';
  * WHY: a barra e a aspa mudam onde o texto termina, e o CEL não aceita a quebra de linha crua entre aspas simples.
  */
 const ESCAPES: ReadonlyMap<string, string> = new Map([
-  ['\\', '\\\\'],
-  ["'", "\\'"],
-  ['\n', '\\n'],
-  ['\r', '\\r'],
+  ['\\', String.raw`\\`],
+  ["'", String.raw`\'`],
+  ['\n', String.raw`\n`],
+  ['\r', String.raw`\r`],
 ]);
 
 /** O caractere de cada escape que a tela escreve, pela letra depois da barra. */

@@ -64,7 +64,7 @@ describe('dataUseOf', () => {
 
   it('não vê dado na ligação do fluxo nem na de um bloco que sumiu', () => {
     expect(dataUseOf({ source: task, target: task })).toBeUndefined();
-    expect(dataUseOf({ source: undefined, target: undefined })).toBe(undefined);
+    expect(dataUseOf({ source: undefined, target: undefined })).toBeUndefined();
     expect(dataUseOf({ source: task, target: undefined })).toBeUndefined();
   });
 });
