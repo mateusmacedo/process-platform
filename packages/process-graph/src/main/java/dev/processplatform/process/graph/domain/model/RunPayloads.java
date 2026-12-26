@@ -19,7 +19,6 @@ final class RunPayloads {
   static final String PAYLOAD_NOT_CAPTURED = "payload-not-captured";
 
   private static final String PATH_SEPARATOR = ".";
-  private static final String WRONG_TYPE = ": o valor não é do tipo do campo.";
 
   private RunPayloads() {
   }
@@ -37,8 +36,8 @@ final class RunPayloads {
     List<String> problems = new ArrayList<>();
     for (RunStep.Mapping mapping : mappings) {
       ItemField field = named(payload, mapping.key());
-      RunExpressions.Computed result = computed(flow, field,
-          mapping.expression(), scope);
+      RunExpressions.Computed result = RunExpressions
+          .ofField(flow.expressions(), field, mapping.expression(), scope);
       if (!result.ok()) {
         problems.add(mapping.key() + ": " + result.problem());
         continue;
@@ -47,7 +46,7 @@ final class RunPayloads {
       if (fitted.value() != null) {
         values.put(mapping.key(), fitted.value());
       }
-      fitted.misfits().forEach(path -> problems.add(path + WRONG_TYPE));
+      problems.addAll(PayloadValues.problemsOf(fitted.misfits()));
     }
     RunRules.notice(flow, place, PAYLOAD_NOT_EVALUATED, problemTitle,
         problems);
@@ -67,11 +66,8 @@ final class RunPayloads {
   /** O problema da etapa com os campos que {@link #store} deixou de fora. */
   static void report(RunFlow flow, RunPlace at, List<String> mismatched,
       String problemTitle) {
-    List<String> problems = new ArrayList<>();
-    for (String field : mismatched) {
-      problems.add(field + WRONG_TYPE);
-    }
-    RunRules.notice(flow, at, PAYLOAD_NOT_CAPTURED, problemTitle, problems);
+    RunRules.notice(flow, at, PAYLOAD_NOT_CAPTURED, problemTitle,
+        PayloadValues.problemsOf(mismatched));
   }
 
   /**
@@ -106,13 +102,6 @@ final class RunPayloads {
     }
     flow.keep(ref, new RunStepData(values, exit, null, Map.of()));
     return mismatched;
-  }
-
-  private static RunExpressions.Computed computed(RunFlow flow,
-      ItemField field, String expression, Scope scope) {
-    return field instanceof ActivityField
-        ? RunExpressions.value(flow.expressions(), expression, scope)
-        : RunExpressions.structured(flow.expressions(), expression, scope);
   }
 
   /**

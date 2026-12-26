@@ -18,7 +18,8 @@ import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
  *
  * <p>
  * NOTE: {@code structure} são os campos do dado que tem uma estrutura
- * declarada, a carga de um evento, e é vazia nos demais.
+ * declarada, a carga de um evento e a resposta de uma operação importada, e é
+ * vazia nos demais.
  */
 public record OfferedStep(String nodeId, String key, String name,
     List<String> data, List<ItemField> structure) {
@@ -69,13 +70,30 @@ public record OfferedStep(String nodeId, String key, String name,
         List<String> results = resultData(node, semantics,
             graph.declarations(), activities);
         steps.add(new OfferedStep(node.id(), key, node.name(),
-            offeredData(node, results)));
+            offeredData(node, results), answeredStructure(node, semantics,
+                graph.declarations(), activities)));
       }
       if (semantics.runsErrorEvents()) {
         steps.addAll(capturedData(node, graph.declarations()));
       }
     }
     return steps;
+  }
+
+  /**
+   * Os campos da resposta da operação que o bloco chama. Na atividade comum, a
+   * saída é do catálogo, só com campos simples, e não há o que descer.
+   */
+  private static List<ItemField> answeredStructure(Node node,
+      Semantics semantics, Declarations declarations,
+      ActivityTypes activities) {
+    boolean guided = ActivityBlocks.activityOf(node).flatMap(activities::find)
+        .filter(ActivityType::guidedByOperation).isPresent();
+    return guided
+        ? ActivityBlocks
+            .activityOutput(node, semantics, declarations, activities)
+            .orElse(List.of())
+        : List.of();
   }
 
   /**
@@ -180,18 +198,29 @@ public record OfferedStep(String nodeId, String key, String name,
   }
 
   /**
-   * As chaves dos campos de lista do resultado do nó na semântica dada; a
-   * saída de uma atividade não tem lista (ADR 0035), e na etapa que se repete
-   * cada dado é uma lista.
+   * As chaves dos campos de lista do resultado do nó na semântica dada. Na
+   * atividade, só a resposta de uma operação importada tem lista, e serve a de
+   * textos, números ou datas, os itens que o "para cada" lê (ADR 0041). Na
+   * etapa que se repete, cada dado é uma lista.
    */
-  public static List<String> listKeys(Node node, Semantics semantics) {
-    if (ActivityBlocks.runsActivity(node, semantics)) {
-      return List.of();
+  public static List<String> listKeys(Node node, Semantics semantics,
+      Declarations declarations, ActivityTypes activities) {
+    Optional<List<ItemField>> output = ActivityBlocks.activityOutput(node,
+        semantics, declarations, activities);
+    if (output.isPresent()) {
+      return output.get().stream().filter(OfferedStep::isItemSource)
+          .map(ItemField::name).toList();
     }
     if (RepeatedSteps.isRepeated(node)) {
       return offeredData(node, fieldData(node.data().fields()));
     }
     return listKeys(node);
+  }
+
+  private static boolean isItemSource(ItemField field) {
+    return field instanceof ListField list
+        && list.item() instanceof ListField.SimpleItem item
+        && item.type() != ActivityField.Type.BOOLEAN;
   }
 
   /** A chave de cada campo, pelo id do campo, com as do motor reservadas. */
@@ -233,24 +262,16 @@ public record OfferedStep(String nodeId, String key, String name,
    */
   private static List<String> resultData(Node node, Semantics semantics,
       Declarations declarations, ActivityTypes activities) {
-    Optional<List<StepField>> activity = ActivityBlocks.activityResult(node,
+    Optional<List<ItemField>> output = ActivityBlocks.activityOutput(node,
         semantics, declarations, activities);
-    if (activity.isPresent()) {
-      return keysOf(activity.get());
+    if (output.isPresent()) {
+      return output.get().stream().map(ItemField::name).toList();
     }
     if (!node.type().hasStepFields()
         || MessageTasks.publishes(node, semantics)) {
       return List.of();
     }
     return fieldData(node.data().fields());
-  }
-
-  private static List<String> keysOf(List<StepField> fields) {
-    List<String> keys = new ArrayList<>();
-    for (StepField field : fields) {
-      keys.add(field.key());
-    }
-    return keys;
   }
 
   private static List<String> offeredData(Node node, List<String> results) {

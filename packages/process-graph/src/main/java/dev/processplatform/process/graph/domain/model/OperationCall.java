@@ -10,12 +10,11 @@ import java.util.Objects;
  * a leva pronta a quem chama o serviço, que não lê o desenho.
  *
  * <p>
- * NOTE: {@code ref} é o id da operação no desenho. Só os campos simples entram,
- * porque a chamada ainda não leva objeto nem lista. O destino e o segredo são
- * da conexão do bloco, e não estão aqui.
+ * NOTE: {@code ref} é o id da operação no desenho. O destino e o segredo são da
+ * conexão do bloco, e não estão aqui.
  */
-public record OperationCall(String ref, List<ActivityField> input,
-    List<ActivityField> output, Transport transport) {
+public record OperationCall(String ref, List<ItemField> input,
+    List<ItemField> output, Transport transport) {
 
   /** O que muda de um transporte para o outro. */
   public sealed interface Transport permits Http, Soap {

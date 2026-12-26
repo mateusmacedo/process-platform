@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -100,5 +101,79 @@ class InterpreterOperationsTest {
     assertEquals(List.of(), step.messages());
     assertEquals(plan(plain).step("a").orElseThrow().resolution(),
         step.resolution());
+  }
+
+  /** A reserva que devolve o número, obrigatório, e os itens, também. */
+  private static RunDriver reserving() {
+    ListField items = StructureGraphs.items();
+    Declarations declared = ContractGraphs.withReserveOutput(
+        ContractGraphs.declarations(), ContractGraphs.text("reserva", true),
+        new ListField(items.name(), items.title(), true, items.item()),
+        StructureGraphs.customer());
+    return RunDriver.started(RunLevel.of(
+        TestGraphs.around(ContractGraphs.reserving("r"))
+            .withDeclarations(declared),
+        PublishedGraphs.none(), Semantics.CURRENT, ContractGraphs.catalog()));
+  }
+
+  private static RunEvent answered(Map<String, Object> values) {
+    return new RunEvent.ActivityResult("r", null, values);
+  }
+
+  @Test
+  void theAnswerOfTheOperationKeepsItsObjectsAndLists() {
+    RunDriver run = reserving();
+
+    run.apply(answered(Map.of("reserva", "R-1", "itens",
+        List.of(StructureGraphs.itemOf("caixa-c", 3)), "cliente",
+        StructureGraphs.customerOf("Ana", "Recife"), "outro", "x")));
+
+    assertEquals(
+        Map.of("reserva", "R-1", "itens",
+            List.of(StructureGraphs.itemOf("caixa-c", 3.0)), "cliente",
+            StructureGraphs.customerOf("Ana", "Recife")),
+        run.values("r"));
+    assertEquals(
+        List.of("reserva=R-1", "Itens=Código: caixa-c, Quantidade: 3",
+            "Cliente: Nome=Ana", "Cliente: Endereço: Cidade=Recife"),
+        run.effect(RunEffect.StepResolved.class).entries().stream()
+            .map(entry -> entry.label() + "=" + entry.text()).toList());
+    run.assertFinishedWith("Concluído");
+  }
+
+  @Test
+  void aLongListIsShortenedOnlyInTheTrail() {
+    RunDriver run = reserving();
+    List<Object> many = Collections.nCopies(100,
+        StructureGraphs.itemOf("caixa-c", 3.0));
+
+    run.apply(answered(Map.of("reserva", "R-1", "itens", many)));
+
+    String shown = run.effect(RunEffect.StepResolved.class).entries()
+        .getLast().text();
+    assertEquals(501, shown.length());
+    assertTrue(shown.endsWith("…"));
+    assertEquals(many, run.values("r").get("itens"));
+  }
+
+  @Test
+  void theAnswerThatDoesNotFitIsRefusedByThePathOfTheValue() {
+    RunRefusal refusal = reserving().refuse(answered(Map.of("reserva", "R-1",
+        "itens", List.of(StructureGraphs.itemOf("caixa-c", "três")))));
+
+    assertEquals("invalid-fields", refusal.code());
+    assertEquals("Corrija o valor dos campos: itens[0].quantidade.",
+        refusal.message());
+  }
+
+  @Test
+  void onlyTheActivityOwesTheObjectsAndListsOfTheAnswer() {
+    RunDriver run = reserving();
+
+    assertEquals("Preencha os campos obrigatórios: Itens.",
+        run.refuse(answered(Map.of("reserva", "R-1"))).message());
+    run.apply(RunDriver.complete("r", Map.of("reserva", "R-1")));
+
+    assertEquals(Map.of("reserva", "R-1"), run.values("r"));
   }
 }

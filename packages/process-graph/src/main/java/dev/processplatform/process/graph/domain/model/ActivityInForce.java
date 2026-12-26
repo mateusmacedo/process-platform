@@ -1,6 +1,5 @@
 package dev.processplatform.process.graph.domain.model;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -53,18 +52,6 @@ public final class ActivityInForce {
         .transport().activityName().equals(activity.ref().name()));
   }
 
-  /** Os campos que a chamada leva: os simples, sem objeto nem lista. */
-  static List<ActivityField> carriedFields(Declarations declarations,
-      String messageRef) {
-    List<ActivityField> carried = new ArrayList<>();
-    for (ItemField field : declarations.messageFields(messageRef)) {
-      if (field instanceof ActivityField simple) {
-        carried.add(simple);
-      }
-    }
-    return carried;
-  }
-
   /** O código do erro do processo, vazio sem ele declarado ou sem código. */
   static Optional<String> errorCodeOf(Declarations declarations,
       String errorRef) {
@@ -76,8 +63,8 @@ public final class ActivityInForce {
       Declarations declarations, ActivityType activity) {
     return new ActivityType(activity.ref(), activity.title(),
         activity.category(), activity.connectionType(),
-        carriedFields(declarations, operation.inMessageRef()),
-        carriedFields(declarations, operation.outMessageRef()),
+        declarations.messageFields(operation.inMessageRef()),
+        declarations.messageFields(operation.outMessageRef()),
         failuresOf(operation, declarations, activity), true);
   }
 

@@ -19,12 +19,12 @@ import java.util.Set;
  * ({@code http}, {@code email}), aberto a tipos novos.
  * {@code guidedByOperation} marca a atividade cuja entrada, saída e falhas vêm
  * da operação que o bloco escolheu, e não do catálogo
- * ({@link ActivityInForce}).
+ * ({@link ActivityInForce}); só nela há objeto ou lista entre os campos.
  */
 public record ActivityType(ActivityRef ref, String title,
     ActivityCategory category, String connectionType,
-    List<ActivityField> input, List<ActivityField> output,
-    List<String> failureCodes, boolean guidedByOperation) {
+    List<ItemField> input, List<ItemField> output, List<String> failureCodes,
+    boolean guidedByOperation) {
 
   /** O valor de {@code contract} no catálogo da atividade guiada. */
   public static final String OPERATION_CONTRACT = "operation";
@@ -43,16 +43,16 @@ public record ActivityType(ActivityRef ref, String title,
 
   /** A atividade com a entrada, a saída e as falhas do catálogo. */
   public ActivityType(ActivityRef ref, String title, ActivityCategory category,
-      String connectionType, List<ActivityField> input,
-      List<ActivityField> output, List<String> failureCodes) {
-    this(ref, title, category, connectionType, input, output, failureCodes,
-        false);
+      String connectionType, List<? extends ItemField> input,
+      List<? extends ItemField> output, List<String> failureCodes) {
+    this(ref, title, category, connectionType, List.copyOf(input),
+        List.copyOf(output), failureCodes, false);
   }
 
   /** A atividade lida sem os códigos de falha dela. */
   public ActivityType(ActivityRef ref, String title, ActivityCategory category,
-      String connectionType, List<ActivityField> input,
-      List<ActivityField> output) {
+      String connectionType, List<? extends ItemField> input,
+      List<? extends ItemField> output) {
     this(ref, title, category, connectionType, input, output, List.of());
   }
 
@@ -61,8 +61,8 @@ public record ActivityType(ActivityRef ref, String title,
   }
 
   /** O campo da entrada com o nome, ou vazio quando a entrada não o tem. */
-  public Optional<ActivityField> inputField(String name) {
-    for (ActivityField field : input) {
+  public Optional<ItemField> inputField(String name) {
+    for (ItemField field : input) {
       if (field.name().equals(name)) {
         return Optional.of(field);
       }
@@ -70,19 +70,25 @@ public record ActivityType(ActivityRef ref, String title,
     return Optional.empty();
   }
 
-  /** Os campos do resultado da etapa: as propriedades da saída, em ordem. */
+  /**
+   * Os campos simples do resultado da etapa, na ordem da saída. O objeto e a
+   * lista não cabem num campo a preencher e ficam com a chamada da operação
+   * ({@link RunStep#structuredResults()}).
+   */
   public List<StepField> resultFields() {
     List<StepField> fields = new ArrayList<>();
-    for (ActivityField field : output) {
-      fields.add(field.asResultField());
+    for (ItemField field : output) {
+      if (field instanceof ActivityField simple) {
+        fields.add(simple.asResultField());
+      }
     }
     return fields;
   }
 
   private static void requireDistinctNames(ActivityRef ref,
-      List<ActivityField> fields) {
+      List<ItemField> fields) {
     Set<String> names = new HashSet<>();
-    for (ActivityField field : fields) {
+    for (ItemField field : fields) {
       if (!names.add(field.name())) {
         throw new IllegalArgumentException("a atividade " + ref.text()
             + " repete o campo " + field.name());

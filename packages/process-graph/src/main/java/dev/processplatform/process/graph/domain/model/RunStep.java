@@ -262,6 +262,17 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     return outputs;
   }
 
+  /**
+   * Os objetos e as listas que a operação da etapa devolve; vazio nas que não
+   * chamam uma. Os campos simples da resposta estão em {@link #fields()}.
+   */
+  public List<ItemField> structuredResults() {
+    return call == null
+        ? List.of()
+        : call.output().stream()
+            .filter(field -> !(field instanceof ActivityField)).toList();
+  }
+
   public boolean isActivity() {
     return ACTIVITY_KINDS.contains(kind());
   }

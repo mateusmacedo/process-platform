@@ -99,9 +99,46 @@ class ActivityBlocksTest {
   void theOutputOfAnActivityHasNoListForTheForEach() {
     Node stale = withFields(request("r"), list("itens", "text"));
 
-    assertEquals(List.of(), OfferedStep.listKeys(stale, Semantics.CURRENT));
-    assertEquals(List.of("campo_itens"),
-        OfferedStep.listKeys(stale, SECOND));
+    assertEquals(List.of(),
+        OfferedStep.listKeys(stale, Semantics.CURRENT, Declarations.empty(),
+            TestActivities.catalog()));
+    assertEquals(List.of("campo_itens"), OfferedStep.listKeys(stale, SECOND,
+        Declarations.empty(), TestActivities.catalog()));
+  }
+
+  @Test
+  void theFollowingStepsReadInsideTheAnswerOfTheOperation() {
+    ListField flags = new ListField("avisos", "Avisos", false,
+        new ListField.SimpleItem(ActivityField.Type.BOOLEAN, List.of()));
+    Declarations declared = ContractGraphs.withReserveOutput(
+        ContractGraphs.declarations(), ContractGraphs.text("reserva", true),
+        StructureGraphs.customer(), StructureGraphs.items(),
+        StructureGraphs.texts("etiquetas", "Etiquetas"), flags);
+    Node guided = ContractGraphs.reserving("r");
+
+    OfferedStep offered = OfferedStep
+        .of(graph(List.of(guided), List.of()).withDeclarations(declared),
+            Semantics.CURRENT, ContractGraphs.catalog())
+        .getFirst();
+
+    assertEquals(
+        List.of("reserva", "cliente", "itens", "etiquetas", "avisos"),
+        offered.data());
+    assertEquals(List.of("reserva", "cliente", "itens", "etiquetas",
+        "avisos"),
+        offered.structure().stream().map(ItemField::name).toList());
+    assertEquals(List.of("etiquetas"), OfferedStep.listKeys(guided,
+        Semantics.CURRENT, declared, ContractGraphs.catalog()));
+  }
+
+  @Test
+  void theCommonActivityOffersItsOutputWithoutAStructure() {
+    OfferedStep offered = OfferedStep
+        .of(graph(List.of(request("r")), List.of()), Semantics.CURRENT,
+            TestActivities.catalog())
+        .getFirst();
+
+    assertEquals(List.of(), offered.structure());
   }
 
   @Test

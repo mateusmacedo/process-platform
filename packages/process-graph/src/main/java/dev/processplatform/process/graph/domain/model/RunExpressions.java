@@ -142,8 +142,8 @@ final class RunExpressions {
    * WHY: separado do dado simples, porque a condição de aceitar ali um objeto
    * mudaria o resultado de expressões que já rodam.
    */
-  static Computed structured(ExpressionEngine engine, String expression,
-      Scope scope) {
+  private static Computed structured(ExpressionEngine engine,
+      String expression, Scope scope) {
     return switch (engine.evaluate(expression, scope)) {
       case Evaluated(Object value) ->
         value instanceof Map<?, ?> || value instanceof List<?>
@@ -151,6 +151,14 @@ final class RunExpressions {
             : Computed.failed(NOT_STRUCTURED);
       case NotEvaluated(String problem) -> Computed.failed(problem);
     };
+  }
+
+  /** O valor que o campo pede: o dado simples ou o objeto ou a lista. */
+  static Computed ofField(ExpressionEngine engine, ItemField field,
+      String expression, Scope scope) {
+    return field instanceof ActivityField
+        ? value(engine, expression, scope)
+        : structured(engine, expression, scope);
   }
 
   private static Computed asItems(Object value) {
