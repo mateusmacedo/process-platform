@@ -17,7 +17,8 @@ public record TerminatedScope(Optional<Subprocess> subprocess,
   public static final String SUBPROCESS_LEVEL = "subprocess";
 
   public TerminatedScope {
-    Objects.requireNonNull(subprocess, "subprocess");
+    Objects.requireNonNull(subprocess,
+        "sem subprocesso, o nível é um Optional vazio");
     requireCount(cancelledSteps);
     requireCount(cancelledItems);
     requireCount(cancelledActivities);
