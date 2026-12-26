@@ -151,15 +151,15 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
   - [x] F4 ([#182](https://github.com/mateusmacedo/process-platform/issues/182), 21 pontos): mensagens: definição, envio, recebimento e dados. Na `main` pelo PR #247.
   - [x] F5 ([#183](https://github.com/mateusmacedo/process-platform/issues/183), 21 pontos): correlação por chave. Na `main` pelo PR #247.
   - [x] F6 ([#184](https://github.com/mateusmacedo/process-platform/issues/184), 13 pontos): correlação por contexto e por predicado. Na `main` pelo PR #247.
-  - [ ] F7 ([#185](https://github.com/mateusmacedo/process-platform/issues/185), 13 pontos): Interface e Operation. Código, testes e tela prontos na branch do pacote B; falta entrar na `main`.
+  - [x] F7 ([#185](https://github.com/mateusmacedo/process-platform/issues/185), 13 pontos): Interface e Operation. Na `main` pelo PR #248; o que depende do ambiente local fica para a conferência final.
   - [ ] F8 ([#186](https://github.com/mateusmacedo/process-platform/issues/186), 13 pontos): WSDL e EndPoint.
   - [ ] F9 ([#187](https://github.com/mateusmacedo/process-platform/issues/187), 5 pontos): colaboração definicional: chaves e mensagens nos fluxos de mensagem.
 - [ ] 13.16 Parte 2 (#157): eventos de borda, em nove fatias (84 pontos); o desenho é [13-partes/02-eventos-de-borda.md](./13-partes/02-eventos-de-borda.md):
-  - [ ] B1 ([#189](https://github.com/mateusmacedo/process-platform/issues/189), 13 pontos): Evento de borda em qualquer atividade, na borda inteira, com as regras de cancelActivity. Código, testes e tela prontos na branch do pacote B; falta entrar na `main`.
-  - [ ] B2 ([#190](https://github.com/mateusmacedo/process-platform/issues/190), 13 pontos): Timer de borda por data e por duração, interrompendo ou não. Código, testes e tela prontos na branch do pacote B; falta entrar na `main`.
-  - [ ] B3 ([#191](https://github.com/mateusmacedo/process-platform/issues/191), 13 pontos): Timer de borda cíclico e histórico longo do workflow. Código, testes e tela prontos na branch do pacote B; falta entrar na `main`.
-  - [ ] B4 ([#192](https://github.com/mateusmacedo/process-platform/issues/192), 8 pontos): Erro e escalação na borda: correspondência por código e dados capturados. Código, testes e tela prontos na branch do pacote B; falta entrar na `main`.
-  - [ ] B5 ([#193](https://github.com/mateusmacedo/process-platform/issues/193), 8 pontos): Mensagem e sinal na borda, interrompendo ou não. Código, testes e tela prontos na branch do pacote B; falta entrar na `main`.
+  - [x] B1 ([#189](https://github.com/mateusmacedo/process-platform/issues/189), 13 pontos): Evento de borda em qualquer atividade, na borda inteira, com as regras de cancelActivity. Na `main` pelo PR #248; o que depende do ambiente local fica para a conferência final.
+  - [x] B2 ([#190](https://github.com/mateusmacedo/process-platform/issues/190), 13 pontos): Timer de borda por data e por duração, interrompendo ou não. Na `main` pelo PR #248; o que depende do ambiente local fica para a conferência final.
+  - [x] B3 ([#191](https://github.com/mateusmacedo/process-platform/issues/191), 13 pontos): Timer de borda cíclico e histórico longo do workflow. Na `main` pelo PR #248; o que depende do ambiente local fica para a conferência final.
+  - [x] B4 ([#192](https://github.com/mateusmacedo/process-platform/issues/192), 8 pontos): Erro e escalação na borda: correspondência por código e dados capturados. Na `main` pelo PR #248; o que depende do ambiente local fica para a conferência final.
+  - [x] B5 ([#193](https://github.com/mateusmacedo/process-platform/issues/193), 8 pontos): Mensagem e sinal na borda, interrompendo ou não. Na `main` pelo PR #248; o que depende do ambiente local fica para a conferência final.
   - [ ] B6 ([#194](https://github.com/mateusmacedo/process-platform/issues/194), 13 pontos): Evento de borda condicional.
   - [ ] B7 ([#195](https://github.com/mateusmacedo/process-platform/issues/195), 8 pontos): Multiple e Parallel Multiple na borda.
   - [ ] B8 ([#196](https://github.com/mateusmacedo/process-platform/issues/196), 5 pontos): Fecho com o subprocesso de evento: Completing, Failing, Terminating e término aninhado.
