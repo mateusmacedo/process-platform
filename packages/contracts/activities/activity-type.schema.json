@@ -50,6 +50,11 @@
       "description": "Tipo da conexão do espaço que a atividade usa.",
       "enum": ["http", "email"]
     },
+    "contract": {
+      "description": "De onde vêm a entrada, a saída e os erros. Ausente: do próprio catálogo. operation: da operação de serviço que o bloco escolheu, com os campos das mensagens dela e os códigos dos erros do vínculo, e então input e output ficam sem campos.",
+      "enum": ["operation"],
+      "examples": ["operation"]
+    },
     "profile": {
       "description": "Perfil de carga; cada perfil é uma fila de tarefas do Temporal.",
       "enum": ["standard"]
