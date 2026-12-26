@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.run.core.domain.model.RunFact.AboutMessage;
-import dev.processplatform.run.core.domain.model.RunFact.ActivityCancelled;
 import dev.processplatform.run.core.domain.model.RunFact.MessageCaught;
 import dev.processplatform.run.core.domain.model.RunFact.MessageRejected;
 import dev.processplatform.run.core.domain.model.RunFact.MessageRequested;
@@ -54,11 +53,6 @@ final class MessageBodies {
           .put(MESSAGE_NAME, rejected.messageName())
           .put(MESSAGE_ID, rejected.messageId())
           .put(REASON, rejected.reason());
-      case ActivityCancelled cancelled -> body
-          .put(ACTIVATION, cancelled.activationId())
-          .put(STEP, cancelled.step()).put(STEP_NAME, cancelled.stepName())
-          .put("activityTitle", cancelled.activityTitle())
-          .put(MESSAGE_NAME, cancelled.messageName());
     };
   }
 

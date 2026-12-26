@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.run.core.domain.model.Outcome;
 import dev.processplatform.run.core.domain.model.RunFact;
+import dev.processplatform.run.core.domain.model.RunFact.AboutBoundary;
 import dev.processplatform.run.core.domain.model.RunFact.AboutIncident;
 import dev.processplatform.run.core.domain.model.RunFact.AboutMessage;
 import dev.processplatform.run.core.domain.model.RunFact.AboutMigration;
@@ -99,6 +100,7 @@ final class EventBodies {
   private static final String EXCEPTION = "exception";
   private static final String EXCEPTION_NAME = "exceptionName";
   private static final String INTERRUPTING = "interrupting";
+  private static final String ANY_CODE = "anyCode";
 
   private EventBodies() {
   }
@@ -202,6 +204,7 @@ final class EventBodies {
       case SignalThrown thrown -> thrownSignal(thrown);
       case SignalCaught caught -> caughtSignal(caught);
       case AboutMessage about -> MessageBodies.fill(run(about), about);
+      case AboutBoundary about -> BoundaryBodies.fill(run(about), about);
       case EscalationPropagated propagated -> escalationIdentity(
           run(propagated), propagated.escalationCode())
           .put(ESCALATION_NAME, propagated.escalationName());
@@ -218,7 +221,8 @@ final class EventBodies {
   private static ObjectNode caughtError(ErrorCaught caught) {
     ObjectNode body = run(caught).put(STEP, caught.step())
         .put(STEP_NAME, caught.stepName()).put(EXCEPTION, caught.exception())
-        .put(EXCEPTION_NAME, caught.exceptionName());
+        .put(EXCEPTION_NAME, caught.exceptionName())
+        .put(ANY_CODE, caught.anyCode());
     return errorIdentity(body, caught.errorCode());
   }
 
@@ -256,7 +260,8 @@ final class EventBodies {
     ObjectNode body = run(caught).put(STEP, caught.step())
         .put(STEP_NAME, caught.stepName()).put(EXCEPTION, caught.exception())
         .put(EXCEPTION_NAME, caught.exceptionName())
-        .put(INTERRUPTING, caught.interrupting());
+        .put(INTERRUPTING, caught.interrupting())
+        .put(ANY_CODE, caught.anyCode());
     return escalationIdentity(body, caught.escalationCode());
   }
 

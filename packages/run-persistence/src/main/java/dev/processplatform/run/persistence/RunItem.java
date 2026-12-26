@@ -35,7 +35,8 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  * últimos fora do item quando ausentes (os incidentes, quando não há
  * nenhum), como o responsável do cartão e a mãe da execução filha
  * ({@code parentRunId} e {@code parentActivationId}). Os valores das chaves de
- * correlação ({@link CorrelationEntries}) faltam na execução sem nenhuma.
+ * correlação ({@link CorrelationEntries}) faltam na execução sem nenhuma, como
+ * os eventos de borda armados ({@link BoundaryEntries}).
  */
 final class RunItem {
 
@@ -69,6 +70,7 @@ final class RunItem {
   private static final String SIGNALS = "signals";
   private static final String MESSAGES = "messages";
   private static final String CORRELATION_KEYS = "correlationKeys";
+  private static final String BOUNDARIES = "boundaries";
 
   private RunItem() {
   }
@@ -135,6 +137,10 @@ final class RunItem {
       item.put(CORRELATION_KEYS,
           text(CorrelationEntries.keyValues(run.correlationKeys())));
     }
+    if (!run.boundaries().isEmpty()) {
+      item.put(BOUNDARIES,
+          text(BoundaryEntries.boundaries(run.boundaries())));
+    }
     return item;
   }
 
@@ -170,7 +176,9 @@ final class RunItem {
         MessageListening.of(optionalText(item, MESSAGES)
             .map(RunParts::messages).orElse(List.of())),
         optionalText(item, CORRELATION_KEYS)
-            .map(CorrelationEntries::keyValues).orElse(List.of()));
+            .map(CorrelationEntries::keyValues).orElse(List.of()),
+        optionalText(item, BOUNDARIES).map(BoundaryEntries::boundaries)
+            .orElse(List.of()));
   }
 
   /** Execuções gravadas antes da cadeia de automações valem a da pessoa. */

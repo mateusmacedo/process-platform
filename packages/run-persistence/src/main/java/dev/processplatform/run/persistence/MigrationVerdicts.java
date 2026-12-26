@@ -32,7 +32,13 @@ final class MigrationVerdicts {
       List<String> takenExits, Map<String, RunParts.StepDataEntry> data,
       Map<String, Integer> passes, String assigneeKind, String assigneeId,
       String dueAt, String eventName,
-      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<CorrelationEntries.KeyValueEntry> keys) {
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<CorrelationEntries.KeyValueEntry> keys,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<BoundaryDueEntry> boundaryDues) {
+  }
+
+  /** NOTE: sem {@code dueAt}, a borda já disparou e não arma de novo. */
+  record BoundaryDueEntry(String boundary,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String dueAt) {
   }
 
   record VerdictEntry(String kind, ResumeEntryEntry resume,
@@ -88,7 +94,8 @@ final class MigrationVerdicts {
         assignee == null ? null : assignee.kind().name(),
         assignee == null ? null : assignee.id(),
         entry.dueAt() == null ? null : entry.dueAt().toString(),
-        entry.eventName(), CorrelationEntries.entriesOf(entry.keys()));
+        entry.eventName(), CorrelationEntries.entriesOf(entry.keys()),
+        boundaryDues(entry.boundaryDues()));
   }
 
   private static ResumeEntry resumeOf(ResumeEntryEntry entry) {
@@ -111,6 +118,26 @@ final class MigrationVerdicts {
         assignee.orElse(null),
         entry.dueAt() == null ? null : Instant.parse(entry.dueAt()),
         entry.eventName(), uncheckedFields,
-        CorrelationEntries.keyValuesOf(entry.keys()));
+        CorrelationEntries.keyValuesOf(entry.keys()),
+        boundaryDuesOf(entry.boundaryDues()));
+  }
+
+  private static List<BoundaryDueEntry> boundaryDues(
+      List<ResumeEntry.BoundaryDue> dues) {
+    return dues.stream()
+        .map(due -> new BoundaryDueEntry(due.exception(),
+            due.dueAt() == null ? null : due.dueAt().toString()))
+        .toList();
+  }
+
+  /** NOTE: sem {@code entries}, o item é anterior aos relógios das bordas. */
+  private static List<ResumeEntry.BoundaryDue> boundaryDuesOf(
+      List<BoundaryDueEntry> entries) {
+    return entries == null
+        ? List.of()
+        : entries.stream()
+            .map(entry -> new ResumeEntry.BoundaryDue(entry.boundary(),
+                entry.dueAt() == null ? null : Instant.parse(entry.dueAt())))
+            .toList();
   }
 }
