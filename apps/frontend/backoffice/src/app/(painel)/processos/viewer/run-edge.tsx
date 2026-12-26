@@ -6,7 +6,7 @@ import { useEdgeDisplay } from '../edges/edge-display-context';
 import { SequenceFlowLine } from '../edges/sequence-flow-marks';
 import { useEdgeLine } from '../edges/use-edge-line';
 import type { ProcessEdge } from '../process-graph';
-import { RUN_EDGE_TYPE } from './run-graph';
+import { FOCUSED_EDGE_LAYER, RUN_EDGE_TYPE } from './run-graph';
 import { TAKEN_TEXT } from './run-marks';
 import { useEdgeTaken } from './run-marks-context';
 
@@ -42,6 +42,7 @@ export function RunEdgeView(props: EdgeProps<ProcessEdge>) {
             className="process-edge-label process-run-edge-label"
             style={{
               transform: `translate(-50%, -50%) translate(${line.label.x}px, ${line.label.y}px)`,
+              zIndex: focusTag ? line.layer + FOCUSED_EDGE_LAYER : line.layer,
             }}
           >
             {taken ? (

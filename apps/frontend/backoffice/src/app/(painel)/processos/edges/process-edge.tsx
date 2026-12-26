@@ -61,6 +61,7 @@ export function ProcessEdgeView(props: EdgeProps<ProcessEdge>) {
           })}
           style={{
             transform: `translate(-50%, -50%) translate(${line.label.x}px, ${line.label.y}px)`,
+            zIndex: line.layer,
           }}
         >
           {showMeaning ? (
