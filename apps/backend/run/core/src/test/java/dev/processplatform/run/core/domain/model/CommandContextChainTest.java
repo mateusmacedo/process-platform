@@ -1,6 +1,7 @@
 package dev.processplatform.run.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
@@ -45,7 +46,10 @@ class CommandContextChainTest {
   }
 
   @Test
-  void refusesADepthWithoutAutomation() {
-    assertThrows(RunError.class, () -> CausalChain.of(2, null));
+  void acceptsTheDepthOfAChainWithoutAutomation() {
+    CausalChain chain = CausalChain.of(2, null);
+
+    assertEquals(2, chain.depth());
+    assertNull(chain.automationId());
   }
 }
