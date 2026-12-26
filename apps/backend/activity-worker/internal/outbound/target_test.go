@@ -19,6 +19,19 @@ func TestTargetJuntaOCaminhoAoDestino(t *testing.T) {
 	}
 }
 
+func TestEndpointDevolveODestinoComoEsta(t *testing.T) {
+	for _, destination := range []string{"https://api.exemplo.com", "https://api.exemplo.com/Estoque.asmx", "https://api.exemplo.com/soap/?wsdl=1&a=%2F"} {
+		if got, err := Endpoint(destination); err != nil || got != destination {
+			t.Errorf("Endpoint(%q) = %q, %v", destination, got, err)
+		}
+	}
+	for _, destination := range []string{"ftp://api.exemplo.com", "https://", "https://u:p@api.exemplo.com", "https://a b"} {
+		_, err := Endpoint(destination)
+
+		requireCallError(t, err, core.CallRefused, CodeInvalidDestination)
+	}
+}
+
 func TestTargetRecusaOCaminhoQueSaiDoDestino(t *testing.T) {
 	cases := []struct{ name, destination, path, code string }{
 		{"outro host", "https://api.exemplo.com", "https://interno/x", CodeInvalidInput},

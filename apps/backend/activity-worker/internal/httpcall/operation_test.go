@@ -267,6 +267,7 @@ func TestOperacaoRecusaContratoQueNaoPodeSerChamado(t *testing.T) {
 	cases := map[string]func(*core.Request){
 		"sem operação":                         func(r *core.Request) { r.Operation = nil },
 		"sem vínculo HTTP":                     func(r *core.Request) { r.Operation.HTTP = nil },
+		"com os dois transportes":              func(r *core.Request) { r.Operation.SOAP = &core.SOAPBinding{} },
 		"método desconhecido":                  func(r *core.Request) { r.Operation.HTTP.Method = "TRACE" },
 		"caminho com outro host":               func(r *core.Request) { r.Operation.HTTP.Path = "//interno/{codigo}" },
 		"caminho sem barra":                    func(r *core.Request) { r.Operation.HTTP.Path = "produtos/{codigo}" },

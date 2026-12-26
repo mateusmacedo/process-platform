@@ -74,6 +74,8 @@ internal/outbound/     saída HTTP dos conectores: cliente com o destino interno
                        fora de 80 e 443 recusados no Dial, segredo, idempotência,
                        classificação da falha e leitura da resposta da operação
 internal/httpcall/     conectores http.request e http.operation, sobre o outbound
+internal/soapcall/     conector soap.call, sobre o outbound: envelope SOAP 1.1 e 1.2,
+                       leitura da resposta e Fault
 internal/email/        conector email.send (SES v2, remetente da plataforma, sem
                        retentativa do SDK)
 ```
