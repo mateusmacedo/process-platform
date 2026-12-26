@@ -125,6 +125,23 @@
           "description": "Motivo, quando há: o texto da falha ou o que a pessoa disse ao cancelar.",
           "type": "string",
           "minLength": 1
+        },
+        "termination": {
+          "description": "O Fim de término que encerrou a execução inteira, com as etapas que ainda estavam em curso. Ausente quando cada caminho chegou ao próprio Fim.",
+          "type": "object",
+          "required": ["step", "name"],
+          "properties": {
+            "step": {
+              "description": "Etapa do Fim de término, pelo id no desenho.",
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "description": "Nome do Fim de término no desenho.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
         }
       },
       "allOf": [
