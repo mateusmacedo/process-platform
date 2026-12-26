@@ -149,7 +149,10 @@ export function RunStepPanel({
         instances={details?.instances ?? []}
         progress={details?.progress}
       />
-      <RunStepTimers dueAts={details?.timerDueAts ?? []} />
+      <RunStepTimers
+        dueAts={details?.timerDueAts ?? []}
+        withPerson={block.timed === true && details?.waitsPerson === true}
+      />
       <RunStepBoundaries boundaries={details?.boundaries ?? []} />
       <RunStepSignals
         waits={details?.signalWaits ?? []}

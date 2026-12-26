@@ -15,7 +15,13 @@ import { ProblemFlowLegend } from './edges/edge-problem';
 import { DataLinkLegend, DefaultFlowLegend } from './edges/sequence-flow-marks';
 import { searchBlockSpecs } from './model/block-search';
 import { BLOCK_CATEGORIES, BLOCK_SPECS } from './model/block-specs';
-import type { BlockKind, BlockSpec } from './model/blocks';
+import type { BlockSpec } from './model/blocks';
+import {
+  choiceOf,
+  type LibraryChoice,
+  type LibraryEntry,
+  libraryEntries,
+} from './model/library-blocks';
 
 /** De onde veio o pedido: o + de uma conexão ou uma ligação solta numa área vazia. */
 export type PickerRequest =
@@ -42,8 +48,8 @@ export function compatibleSpecs(
 }
 
 interface PickerOptionProps {
-  readonly spec: BlockSpec;
-  readonly onPick: (kind: BlockKind) => void;
+  readonly spec: LibraryEntry;
+  readonly onPick: (choice: LibraryChoice) => void;
 }
 
 /** A legenda em BPMN fica na descrição, para o nome do botão seguir sendo o nome e a dica do bloco. */
@@ -61,7 +67,7 @@ function PickerOption({ spec, onPick }: Readonly<PickerOptionProps>) {
       className={`d-flex align-items-center gap-2 text-start process-palette-item--${spec.kind} process-picker-item`}
       aria-labelledby={`${ids.label} ${ids.hint}`}
       aria-describedby={ids.caption}
-      onClick={() => onPick(spec.kind)}
+      onClick={() => onPick(choiceOf(spec))}
     >
       <BlockCatalogEntry spec={spec} ids={ids} />
     </CButton>
@@ -69,8 +75,8 @@ function PickerOption({ spec, onPick }: Readonly<PickerOptionProps>) {
 }
 
 interface PickerGroupsProps {
-  readonly specs: readonly BlockSpec[];
-  readonly onPick: (kind: BlockKind) => void;
+  readonly specs: readonly LibraryEntry[];
+  readonly onPick: (choice: LibraryChoice) => void;
 }
 
 function PickerGroups({ specs, onPick }: Readonly<PickerGroupsProps>) {
@@ -84,7 +90,7 @@ function PickerGroups({ specs, onPick }: Readonly<PickerGroupsProps>) {
         <h3 className="h6">{label}</h3>
         <div className="d-grid gap-2">
           {inCategory.map((spec) => (
-            <PickerOption key={spec.kind} spec={spec} onPick={onPick} />
+            <PickerOption key={choiceOf(spec)} spec={spec} onPick={onPick} />
           ))}
         </div>
       </section>
@@ -120,7 +126,7 @@ interface PickerSearch {
 interface PickerCatalogProps {
   readonly request: PickerRequest | null;
   readonly specs: readonly BlockSpec[];
-  readonly onPick: (kind: BlockKind) => void;
+  readonly onPick: (choice: LibraryChoice) => void;
 }
 
 /**
@@ -139,7 +145,10 @@ function PickerCatalog({
   });
   const query = search.request === request ? search.query : '';
   const compatible = request === null ? [] : compatibleSpecs(request, specs);
-  const matches = searchBlockSpecs({ specs: compatible, query });
+  const matches = searchBlockSpecs({
+    specs: libraryEntries(compatible),
+    query,
+  });
   return (
     <>
       <BlockCatalogSearch
@@ -155,7 +164,7 @@ function PickerCatalog({
 
 export interface BlockPickerProps {
   readonly request: PickerRequest | null;
-  readonly onPick: (kind: BlockKind) => void;
+  readonly onPick: (choice: LibraryChoice) => void;
   readonly onCancel: () => void;
 }
 

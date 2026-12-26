@@ -1,10 +1,11 @@
 /**
- * Os quatro tipos de definição de evento com declaração, erro, escalação, sinal e mensagem, e o tempo, escrito no
- * próprio evento: onde cada um guarda a declaração que refere, como a tela o chama e como as definições de um evento
- * são lidas.
+ * Os quatro tipos de definição de evento com declaração, erro, escalação, sinal e mensagem, e os dois escritos no
+ * próprio evento, o tempo e o término: onde cada um guarda a declaração que refere, como a tela o chama e como as
+ * definições de um evento são lidas.
  */
 import type {
   Declarations,
+  DeclaredEventDefinition,
   EventCarrier,
   EventDeclaration,
   EventDefinition,
@@ -28,6 +29,7 @@ export const EVENT_DEFINITION_TYPES: readonly EventDefinitionType[] = [
 export const EVENT_TRIGGER_TYPES: readonly EventTriggerType[] = [
   ...EVENT_DEFINITION_TYPES,
   'timer',
+  'terminate',
 ];
 
 export type DeclarationListKey =
@@ -173,14 +175,36 @@ const TIMER_WORDS: EventTriggerWords = {
   article: 'o',
 };
 
+const TERMINATE_WORDS: EventTriggerWords = {
+  baseName: 'termino',
+  noun: 'término',
+  title: 'Término',
+  addButton: 'Encerrar tudo',
+  article: 'o',
+};
+
+const TRIGGER_WORDS: Readonly<Record<EventTriggerType, EventTriggerWords>> = {
+  ...EVENT_TYPE_SPECS,
+  timer: TIMER_WORDS,
+  terminate: TERMINATE_WORDS,
+};
+
 export function triggerWords(type: EventTriggerType): EventTriggerWords {
-  return type === 'timer' ? TIMER_WORDS : EVENT_TYPE_SPECS[type];
+  return TRIGGER_WORDS[type];
+}
+
+/** A definição refere algo que o processo declara; o tempo e o término são escritos no próprio evento. */
+export function isDeclared(
+  definition: EventDefinition,
+): definition is DeclaredEventDefinition {
+  return definition.type !== 'timer' && definition.type !== 'terminate';
 }
 
 /** O id da declaração que a definição refere; sem ele, a definição vale para qualquer uma do tipo ou falta escolher. */
 export function definitionRef(definition: EventDefinition): string | undefined {
   switch (definition.type) {
     case 'timer':
+    case 'terminate':
       return undefined;
     case 'error':
       return definition.errorRef;
@@ -198,7 +222,7 @@ export function withDefinitionRef(
   definition: EventDefinition,
   ref: string | undefined,
 ): EventDefinition {
-  if (definition.type === 'timer') {
+  if (!isDeclared(definition)) {
     return definition;
   }
   const member = `${definition.type}Ref`;
@@ -239,7 +263,7 @@ export function declarationOf(
   definition: EventDefinition,
   declarations: Declarations,
 ): EventDeclaration | undefined {
-  if (definition.type === 'timer') {
+  if (!isDeclared(definition)) {
     return undefined;
   }
   const ref = definitionRef(definition);
@@ -296,7 +320,7 @@ export function structureOf(
   definition: EventDefinition,
   declarations: Declarations,
 ): ItemDefinition | undefined {
-  if (definition.type === 'timer') {
+  if (!isDeclared(definition)) {
     return undefined;
   }
   return declaredStructure({
@@ -329,13 +353,19 @@ export function declaredName(params: DeclaredNameParams): string {
   return declaration.name.trim() === '' ? spec.unnamedName : declaration.name;
 }
 
-/** O nome do que a definição refere, ou o tempo dela, como a tela o mostra. */
+/** O que o Fim de término faz, em poucas palavras. */
+const TERMINATE_TEXT = 'encerra tudo';
+
+/** O nome do que a definição refere, o tempo dela ou o que o término faz, como a tela o mostra. */
 export function definitionName(
   definition: EventDefinition,
   declarations: Declarations,
 ): string {
   if (definition.type === 'timer') {
     return timerText(definition);
+  }
+  if (definition.type === 'terminate') {
+    return TERMINATE_TEXT;
   }
   const ref = definitionRef(definition);
   return declaredName({ type: definition.type, ref, declarations });
@@ -359,7 +389,14 @@ export function definitionsSummary(
   carrier: EventCarrier,
   declarations: Declarations,
 ): string {
-  const definitions = definitionsOf(carrier, declarations);
+  return summaryOf(definitionsOf(carrier, declarations), declarations);
+}
+
+/** O resumo das definições dadas, um trecho por tipo. */
+export function summaryOf(
+  definitions: readonly EventDefinition[],
+  declarations: Declarations,
+): string {
   return EVENT_TRIGGER_TYPES.flatMap((type) => {
     const names = definitions
       .filter((definition) => definition.type === type)

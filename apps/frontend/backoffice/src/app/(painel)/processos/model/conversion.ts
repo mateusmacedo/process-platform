@@ -118,7 +118,15 @@ export const FIELDS_BY_KIND: Readonly<
     'eventInputs',
     'milestone',
   ],
-  timer: ['description', 'timerMode', 'duration', 'until', 'milestone'],
+  timer: [
+    'description',
+    'timerMode',
+    'duration',
+    'until',
+    'eventDefinitions',
+    'eventDefinitionRefs',
+    'milestone',
+  ],
   decision: ['description', 'key', 'automatic', 'branches', 'defaultBranchId'],
   merge: ['description'],
   'inclusive-split': [
@@ -237,10 +245,11 @@ const KIND_FIELD_LABEL: Readonly<
   Partial<Record<BlockKind, Partial<Record<BlockField, string>>>>
 > = {
   approval: { role: 'Papel aprovador' },
-  end: { eventDefinitions: 'Eventos lançados' },
+  end: { eventDefinitions: 'Resultados do fim' },
   'throw-event': { eventDefinitions: 'Eventos lançados' },
   exception: { eventDefinitions: 'Eventos capturados' },
   'wait-event': { eventDefinitions: 'Eventos recebidos' },
+  timer: { eventDefinitions: 'Tempo da espera' },
   'for-each': { fields: 'Campos do resultado de cada item' },
   'script-task': { fields: 'Resultados do script' },
 };

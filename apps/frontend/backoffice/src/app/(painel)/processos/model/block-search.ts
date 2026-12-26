@@ -1,9 +1,8 @@
 import { normalizedText } from '@/shared/process/text-match';
-import { notationOf } from './block-notation';
-import type { BlockSpec } from './blocks';
+import { entryNotation, type LibraryEntry } from './library-blocks';
 
 export interface BlockSearchParams {
-  readonly specs: readonly BlockSpec[];
+  readonly specs: readonly LibraryEntry[];
   readonly query: string;
 }
 
@@ -41,8 +40,8 @@ function wordsOf(query: string): string[] {
   return text.split(/\s+/);
 }
 
-function searchableText(spec: BlockSpec): string {
-  const { bpmnName, keywords } = notationOf(spec.kind);
+function searchableText(spec: LibraryEntry): string {
+  const { bpmnName, keywords } = entryNotation(spec);
   const terms = [spec.label, spec.hint, bpmnName, ...keywords];
   return normalizedText(terms.join(' '));
 }
@@ -51,7 +50,7 @@ function searchableText(spec: BlockSpec): string {
  * Tipos de bloco em que cada palavra da consulta é o começo de uma palavra do nome, da dica, do nome em BPMN ou dos
  * termos, na ordem recebida; a consulta vazia devolve todos.
  */
-export function searchBlockSpecs(params: BlockSearchParams): BlockSpec[] {
+export function searchBlockSpecs(params: BlockSearchParams): LibraryEntry[] {
   const { specs, query } = params;
   const words = wordsOf(query);
   return specs.filter((spec) => {

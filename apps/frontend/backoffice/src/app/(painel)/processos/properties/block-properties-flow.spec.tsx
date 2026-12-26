@@ -65,11 +65,23 @@ describe('BlockProperties: caminhos, eventos e subprocesso', () => {
     expect(screen.getByText('Sim')).toBeTruthy();
   });
 
-  it('mostra só o campo do modo escolhido no temporizador', () => {
+  it('mostra só o campo do tempo escolhido no temporizador', () => {
     renderBlock({
       graph: {
         nodes: [
-          block({ id: 't', type: 'timer', data: { timerMode: 'until' } }),
+          block({
+            id: 't',
+            type: 'timer',
+            data: {
+              eventDefinitions: [
+                {
+                  id: 'd',
+                  type: 'timer',
+                  timeDate: '2027-01-31T18:00-03:00',
+                },
+              ],
+            },
+          }),
         ],
         edges: [],
       },
@@ -110,8 +122,9 @@ describe('BlockProperties nos campos de relógio e de lista', () => {
             id: 't',
             type: 'timer',
             data: {
-              timerMode: 'duration',
-              duration: { amount: 2, unit: 'days' },
+              eventDefinitions: [
+                { id: 'd', type: 'timer', timeDuration: 'P2D' },
+              ],
             },
           }),
         ],
@@ -120,16 +133,18 @@ describe('BlockProperties nos campos de relógio e de lista', () => {
       nodeId: 't',
     });
 
-    fireEvent.change(screen.getByLabelText('Tipo de espera'), {
-      target: { value: 'until' },
+    fireEvent.change(screen.getByLabelText('Até quando esperar'), {
+      target: { value: 'date' },
     });
 
     expect(commands.updateBlock).toHaveBeenCalledWith({
       nodeId: 't',
-      patch: expect.objectContaining({
-        timerMode: 'until',
-        duration: undefined,
-      }),
+      patch: {
+        eventDefinitions: [
+          { id: 'd', type: 'timer', timeDate: expect.any(String) },
+        ],
+      },
+      typing: null,
     });
   });
 

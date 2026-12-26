@@ -183,12 +183,20 @@ export type DeclaredEventDefinition =
   | SignalEventDefinition
   | MessageEventDefinition;
 
-export type EventDefinition = DeclaredEventDefinition | TimerEventDefinition;
+/** Encerra o nível em que o Fim está; não refere declaração nem leva dado. */
+export interface TerminateEventDefinition extends BaseElement {
+  readonly type: 'terminate';
+}
+
+export type EventDefinition =
+  | DeclaredEventDefinition
+  | TimerEventDefinition
+  | TerminateEventDefinition;
 
 /** Os tipos com declaração no processo. */
 export type EventDefinitionType = DeclaredEventDefinition['type'];
 
-/** Tudo o que dispara um evento: os tipos com declaração e o tempo. */
+/** Tudo o que um evento captura ou lança: os tipos com declaração, o tempo e o término. */
 export type EventTriggerType = EventDefinition['type'];
 
 /** O Fim e o Lançar evento lançam; a borda de uma atividade e a espera capturam. */

@@ -8,13 +8,11 @@ import {
   OUTPUT_HANDLE,
   type Point,
 } from './blocks';
-import {
-  DEFAULT_CONCURRENCY,
-  DEFAULT_DURATION,
-  DEFAULT_MAX_PASSES,
-} from './fields';
+import { DEFAULT_CONCURRENCY, DEFAULT_MAX_PASSES } from './fields';
+import { kindOfChoice, type LibraryChoice, readyData } from './library-blocks';
 import { suggestedName } from './names';
 import { CEL_SCRIPT_FORMAT } from './script-blocks';
+import { newTimerDefinition } from './timer-definition';
 
 /** Distância vertical entre o Início e o Fim do canvas interno de um subprocesso novo. */
 const INNER_GAP = 160;
@@ -99,7 +97,7 @@ function defaultData(params: DefaultDataParams): BlockData {
     case 'end':
       return { label, outcome: 'completed' };
     case 'timer':
-      return { label, timerMode: 'duration', duration: DEFAULT_DURATION };
+      return { label, eventDefinitions: [newTimerDefinition(createId())] };
     case 'exception':
       return { label, exceptionTrigger: 'error', interrupting: true };
     case 'subprocess':
@@ -116,17 +114,23 @@ function defaultData(params: DefaultDataParams): BlockData {
 }
 
 export interface CreateBlockParams {
-  readonly kind: BlockKind;
+  /** O tipo do bloco ou o bloco pronto que a biblioteca oferece. */
+  readonly kind: LibraryChoice;
   readonly position: Point;
   readonly createId: () => string;
 }
 
 /**
- * Bloco novo com os dados padrão do tipo; a Decisão exclusiva já nasce com os ramos "Sim" e "Não", o Laço, com 3
- * passagens, o "para cada", com um item por vez, e o Script, com o formato que a plataforma executa.
+ * Bloco novo com os dados padrão do tipo; a Decisão exclusiva já nasce com os ramos "Sim" e "Não", o Esperar, com uma
+ * hora de duração, o Laço, com 3 passagens, o "para cada", com um item por vez, e o Script, com o formato que a
+ * plataforma executa.
  */
 export function createBlock(params: CreateBlockParams) {
   const { kind, position, createId } = params;
-  const data = defaultData({ kind, createId });
-  return { id: createId(), type: kind, position, data };
+  const type = kindOfChoice(kind);
+  const data = {
+    ...defaultData({ kind: type, createId }),
+    ...readyData(kind, createId),
+  };
+  return { id: createId(), type, position, data };
 }

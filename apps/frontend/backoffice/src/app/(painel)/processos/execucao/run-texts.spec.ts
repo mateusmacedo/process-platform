@@ -7,6 +7,10 @@ import { runProcessText, runStatusText } from './run-texts';
 
 const CLOSED_AT = '2026-12-10T10:00:00.000Z';
 
+function closedRun(closing: RunClosing) {
+  return fakeRun({ lifecycle: 'closed', activations: [], closing });
+}
+
 describe('runStatusText', () => {
   it('diz o ciclo de vida da execução sem pedido pendente', () => {
     expect(runStatusText(fakeRun())).toBe('Em andamento');
@@ -89,12 +93,9 @@ describe('runStatusText', () => {
   });
 
   it('encerrada, diz como acabou', () => {
-    const closed = (closing: RunClosing) =>
-      fakeRun({ lifecycle: 'closed', activations: [], closing });
-
     expect(
       runStatusText(
-        closed({
+        closedRun({
           cause: 'failed',
           outcome: null,
           reason: null,
@@ -104,7 +105,7 @@ describe('runStatusText', () => {
     ).toBe('Falhou');
     expect(
       runStatusText(
-        closed({
+        closedRun({
           cause: 'cancelled',
           outcome: null,
           reason: null,
@@ -114,7 +115,7 @@ describe('runStatusText', () => {
     ).toBe('Cancelada');
     expect(
       runStatusText(
-        closed({
+        closedRun({
           cause: 'completed',
           outcome: { kind: 'completed', label: 'Aprovado' },
           reason: null,
@@ -124,7 +125,7 @@ describe('runStatusText', () => {
     ).toBe('Concluída: Aprovado');
     expect(
       runStatusText(
-        closed({
+        closedRun({
           cause: 'completed',
           outcome: null,
           reason: null,
@@ -133,6 +134,39 @@ describe('runStatusText', () => {
       ),
     ).toBe('Concluída');
   });
+
+  it('encerrada por um Fim com término, diz isso e o desfecho dele', () => {
+    const terminated: RunClosing = {
+      cause: 'completed',
+      outcome: { kind: 'other', label: 'Recusado' },
+      reason: null,
+      closedAt: CLOSED_AT,
+      termination: { step: 'fim', name: 'Pedido recusado' },
+    };
+
+    expect(runStatusText(closedRun(terminated))).toBe(
+      'Encerrada por término: Recusado',
+    );
+    expect(runStatusText(closedRun({ ...terminated, outcome: null }))).toBe(
+      'Encerrada por término',
+    );
+  });
+
+  it.each(['Concluído', 'Caminho sem continuação'])(
+    'sem um Fim, mostra o desfecho que o serviço deu: %s',
+    (label) => {
+      expect(
+        runStatusText(
+          closedRun({
+            cause: 'completed',
+            outcome: { kind: 'completed', label },
+            reason: null,
+            closedAt: CLOSED_AT,
+          }),
+        ),
+      ).toBe(`Concluída: ${label}`);
+    },
+  );
 
   it('encerrada, o pedido que sobrou não muda o desfecho', () => {
     const run = fakeRun({

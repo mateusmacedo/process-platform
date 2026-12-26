@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { BlockCatalog } from './block-catalog';
 import { BlockCatalogProvider } from './block-catalog-context';
+import { SERVICE_BLOCK_CATALOG } from './block-catalog-test-kit';
 import { BLOCK_DRAG_TYPE, BlockPalette } from './block-palette';
 import { notationCaption, notationOf } from './model/block-notation';
 import { BLOCK_SPECS, specOf } from './model/block-specs';
@@ -55,6 +56,22 @@ describe('BlockPalette', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Inserir Aprovação' }));
 
     expect(onAdd).toHaveBeenCalledWith('approval');
+  });
+
+  it('insere e arrasta o Fim com término que o serviço aceita', () => {
+    const onAdd = renderWith(SERVICE_BLOCK_CATALOG);
+    const dataTransfer = { setData: vi.fn(), effectAllowed: 'none' };
+
+    fireEvent.dragStart(itemOf('Fim com término'), { dataTransfer });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Inserir Fim com término' }),
+    );
+
+    expect(dataTransfer.setData).toHaveBeenCalledWith(
+      BLOCK_DRAG_TYPE,
+      'terminate-end',
+    );
+    expect(onAdd).toHaveBeenCalledWith('terminate-end');
   });
 
   it('leva o tipo do bloco no arraste', () => {

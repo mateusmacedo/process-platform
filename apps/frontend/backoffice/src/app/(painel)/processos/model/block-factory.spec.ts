@@ -61,7 +61,7 @@ describe('createBlock', () => {
     });
   });
 
-  it('dá os padrões de início, fim, temporizador e exceção', () => {
+  it('dá os padrões de início, fim, temporizador, com uma hora, e exceção', () => {
     const createId = sequentialIds('id');
     const at = { x: 0, y: 0 };
 
@@ -75,8 +75,7 @@ describe('createBlock', () => {
     expect(createBlock({ kind: 'timer', position: at, createId }).data).toEqual(
       {
         label: 'Temporizador',
-        timerMode: 'duration',
-        duration: { amount: 1, unit: 'hours' },
+        eventDefinitions: [{ id: 'id-3', type: 'timer', timeDuration: 'PT1H' }],
       },
     );
     expect(

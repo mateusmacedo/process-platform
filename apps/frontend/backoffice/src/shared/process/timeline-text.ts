@@ -35,6 +35,10 @@ import { formatMoment } from './process-moment';
 import { COMPLETION_CONDITION, DISMISSED_TASK_TEXT } from './repetition-text';
 import { REPETITION_TEXTS } from './repetition-timeline-text';
 import { isFilledText, isRecord } from './stored-values';
+import {
+  scopeTerminatedText,
+  terminationCause,
+} from './termination-timeline-text';
 import { withdrawalText } from './wait-withdrawals';
 
 function textOf(value: unknown): string {
@@ -92,7 +96,12 @@ function closedText(entry: TimelineEntry): string {
     return 'Processo migrado para outra execução';
   }
   const label = isRecord(outcome) ? textOf(outcome.label) : '';
-  return label === '' ? 'Processo concluído' : `Processo concluído: ${label}`;
+  const terminated = terminationCause(entry);
+  const text =
+    terminated === null
+      ? 'Processo concluído'
+      : `Processo encerrado ${terminated}`;
+  return withReason(text, label);
 }
 
 function migrationRequestedText(entry: TimelineEntry): string {
@@ -111,17 +120,26 @@ function migratedText(entry: TimelineEntry): string {
     : `Migrada para a versão${versionShown}, execução ${target}`;
 }
 
-const WITHDRAWN_TASK: Readonly<Record<string, string>> = {
+const TASK_WITHDRAWALS: Readonly<Record<string, string>> = {
   interrupted: 'Etapa interrompida por um evento de borda ou pelo prazo',
+  terminated:
+    'Etapa encerrada: um Fim com término encerrou o que ainda estava aberto',
   cancelled: 'Atividade avulsa cancelada',
   [COMPLETION_CONDITION]: DISMISSED_TASK_TEXT,
 };
 
 function withdrawnText(entry: TimelineEntry): string {
-  const { reason } = entry.body;
   return (
-    WITHDRAWN_TASK[textOf(reason)] ?? 'Etapa fechada: o caminho dela terminou'
+    TASK_WITHDRAWALS[textOf(entry.body.reason)] ??
+    'Etapa fechada: o caminho dela terminou'
   );
+}
+
+/** NOTE: só o término é dito no temporizador; nos outros motivos, o fato da borda ou da etapa já diz o que houve. */
+function timerWithdrawnText(entry: TimelineEntry): string {
+  const { reason } = entry.body;
+  const text = 'Temporizador retirado';
+  return reason === 'terminated' ? withdrawalText(text, reason) : text;
 }
 
 function rejectedText(entry: TimelineEntry): string {
@@ -269,7 +287,7 @@ const TEXTS: Readonly<Record<string, EntryText>> = {
   'run.decision-rejected.v1': rejectedText,
   'task.withdrawn.v1': withdrawnText,
   'run.timer-started.v1': timerStartedText,
-  'run.timer-withdrawn.v1': () => 'Temporizador retirado',
+  'run.timer-withdrawn.v1': timerWithdrawnText,
   'run.signal-requested.v1': signalRequestedText,
   'run.signal-wait-started.v1': signalWaitStartedText,
   'run.signal-wait-withdrawn.v1': (entry) =>
@@ -301,6 +319,7 @@ const TEXTS: Readonly<Record<string, EntryText>> = {
   'run.signal-caught.v1': signalCaughtText,
   'run.boundary-triggered.v1': boundaryTriggeredText,
   'run.activity-cancelled.v1': activityCancelledText,
+  'run.scope-terminated.v1': scopeTerminatedText,
   ...MESSAGE_TEXTS,
   ...AD_HOC_TEXTS,
   ...CANDIDATE_GAP_TEXTS,

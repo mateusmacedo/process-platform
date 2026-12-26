@@ -145,6 +145,26 @@ export function timerText(times: TimerTimes): string {
   );
 }
 
+/**
+ * O que a espera do fluxo aguarda, no cartão do bloco; vazio enquanto ninguém escolheu o tempo. No meio do fluxo, a
+ * repetição vence uma vez só, na próxima ocorrência dela.
+ */
+export function flowTimerText(times: TimerTimes): string {
+  const time = timerTime(times);
+  const text = time?.text.trim() ?? '';
+  if (time === undefined || text === '') {
+    return '';
+  }
+  switch (time.kind) {
+    case 'date':
+      return `Até ${momentText(text) ?? text}`;
+    case 'duration':
+      return `Espera ${durationText(text) ?? text}`;
+    case 'cycle':
+      return `Espera a próxima vez: ${timerText(times)}`;
+  }
+}
+
 /** Os campos de data, de quantidade e de repetição dizem o tempo inteiro, sem perda. */
 export function fitsFields({ kind, text }: TimerTime): boolean {
   switch (kind) {

@@ -6,22 +6,24 @@ import {
   type Declarations,
   definitionsOf,
   EMPTY_DECLARATIONS,
+  type EventDefinition,
   hasEventDefinitions,
 } from '../model/declarations';
 import {
   declaredName,
   definitionName,
   definitionsSummary,
+  summaryOf,
   uniformType,
 } from '../model/event-types';
 import { exceptionTriggerText } from '../model/exceptions';
 import {
   channelLabel,
-  formatDateTime,
   formatDuration,
   formatSchedule,
   outcomeText,
 } from '../model/fields';
+import { flowTimerText } from '../model/timer-definition';
 
 function filled(value: string | undefined): value is string {
   return value !== undefined && value.trim() !== '';
@@ -56,7 +58,7 @@ export function nodeDetail(node: NodeDetailParams): string {
     case 'throw-event':
       return throwDetail(data, declarations) || (data.description ?? '');
     case 'timer':
-      return timerDetail(data);
+      return timerDetail(data, declarations);
     case 'exception':
       return exceptionTriggerText({ data, declarations });
     case 'subprocess':
@@ -101,45 +103,65 @@ function startDetail(data: BlockData): string {
   return '';
 }
 
+function joined(parts: readonly string[]): string {
+  return parts.filter((part) => part !== '').join(' · ');
+}
+
+/** O desfecho, o que o Fim lança e o término, que não é lançado para ninguém. */
 function endDetail(data: BlockData, declarations: Declarations): string {
-  const outcome = outcomeText(data);
-  if (!hasEventDefinitions(data)) {
-    return outcome;
-  }
-  const thrown = `Lança: ${thrownText(data, declarations)}`;
-  return outcome === '' ? thrown : `${outcome} · ${thrown}`;
+  const definitions = definitionsOf(data, declarations);
+  const thrown = definitions.filter(
+    (definition) => definition.type !== 'terminate',
+  );
+  return joined([
+    outcomeText(data),
+    thrownDetail(thrown, declarations),
+    thrown.length === definitions.length ? '' : 'Encerra tudo',
+  ]);
+}
+
+function thrownDetail(
+  definitions: readonly EventDefinition[],
+  declarations: Declarations,
+): string {
+  return definitions.length === 0
+    ? ''
+    : `Lança: ${thrownText(definitions, declarations)}`;
 }
 
 /** Só com erros, os nomes bastam; com escalação, sinal ou mensagem, cada trecho diz o tipo. */
-function thrownText(data: BlockData, declarations: Declarations): string {
-  const definitions = definitionsOf(data, declarations);
+function thrownText(
+  definitions: readonly EventDefinition[],
+  declarations: Declarations,
+): string {
   if (uniformType(definitions) !== 'error') {
-    return definitionsSummary(data, declarations);
+    return summaryOf(definitions, declarations);
   }
   return definitions
     .map((definition) => definitionName(definition, declarations))
     .join(', ');
 }
 
+/** O que o bloco lança; o que não lança nada só registra o marco. */
 function throwDetail(data: BlockData, declarations: Declarations): string {
-  return hasEventDefinitions(data)
-    ? `Lança: ${thrownText(data, declarations)}`
-    : '';
+  if (hasEventDefinitions(data)) {
+    return thrownDetail(definitionsOf(data, declarations), declarations);
+  }
+  return filled(data.milestone) ? `Marco: ${data.milestone}` : '';
 }
 
 function waitDetail(data: BlockData, declarations: Declarations): string {
-  const parts = [
+  return joined([
     hasEventDefinitions(data)
       ? `Recebe: ${definitionsSummary(data, declarations)}`
       : '',
     data.deadline ? `Prazo: ${formatDuration(data.deadline)}` : '',
-  ];
-  return parts.filter((part) => part !== '').join(' · ');
+  ]);
 }
 
-function timerDetail(data: BlockData): string {
-  if (data.timerMode === 'until') {
-    return data.until ? `Até ${formatDateTime(data.until)}` : '';
-  }
-  return data.duration ? `Espera ${formatDuration(data.duration)}` : '';
+function timerDetail(data: BlockData, declarations: Declarations): string {
+  const definition = definitionsOf(data, declarations).find(
+    (candidate) => candidate.type === 'timer',
+  );
+  return definition === undefined ? '' : flowTimerText(definition);
 }

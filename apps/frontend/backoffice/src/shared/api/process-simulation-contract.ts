@@ -10,6 +10,10 @@ import type {
 } from './process-simulation-boundary-contract';
 import type { ErrorEffect } from './process-simulation-error-contract';
 import type { EventTrailEffect } from './process-simulation-event-contract';
+import type {
+  FlowTimer,
+  ScopeTerminatedEffect,
+} from './process-simulation-flow-contract';
 import type { RepetitionTrailEffect } from './process-simulation-repetition-contract';
 import type {
   TaskCandidate,
@@ -267,6 +271,7 @@ export type SimulationEffect =
   | BoundaryTrailEffect
   | ErrorEffect
   | EventTrailEffect
+  | ScopeTerminatedEffect
   | RepetitionTrailEffect;
 
 /**
@@ -302,6 +307,8 @@ export interface OpenTimes {
   readonly deadline: SimulationDuration | null;
   readonly duration: SimulationDuration | null;
   readonly until: string | null;
+  /** O tempo da definição de evento; quando ele vem, a duração e a data do formato antigo ficam `null`. */
+  readonly timer?: FlowTimer;
 }
 
 /**

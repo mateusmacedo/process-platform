@@ -7,8 +7,14 @@ import type {
   TakenExit,
 } from '@/shared/api/process-simulation-contract';
 import type { ErrorOrigin } from '@/shared/api/process-simulation-error-contract';
+import type { ScopeTerminatedEffect } from '@/shared/api/process-simulation-flow-contract';
 import { reachText } from '@/shared/process/boundary-text';
 import type { UnknownRecord } from '@/shared/process/stored-values';
+import {
+  type TerminationCounts,
+  terminationDetails,
+  terminationText,
+} from '@/shared/process/termination-text';
 import { storedText } from '@/shared/process/value-text';
 
 import type { Declarations } from './model/declarations';
@@ -127,6 +133,34 @@ interface LineParams {
   readonly names: TrailNames;
 }
 
+/** Os números do término na trilha, na forma que o texto comum lê. */
+export function terminationCounts(
+  effect: ScopeTerminatedEffect,
+): TerminationCounts {
+  return {
+    steps: effect.cancelledSteps,
+    items: effect.cancelledItems,
+    activities: effect.cancelledActivities.length,
+    arrivals: effect.droppedArrivals,
+  };
+}
+
+interface TerminationLineParams {
+  readonly effect: ScopeTerminatedEffect;
+  readonly names: TrailNames;
+}
+
+function terminationLine({ effect, names }: TerminationLineParams): Line {
+  const { scope } = effect;
+  return {
+    text: terminationText({
+      end: effect.name,
+      scope: scope === null ? undefined : (names.steps.get(scope) ?? scope),
+    }),
+    details: terminationDetails(terminationCounts(effect)),
+  };
+}
+
 function lineOf({ effect, declarations, names }: LineParams): Line {
   switch (effect.type) {
     case 'process-started':
@@ -189,6 +223,8 @@ function lineOf({ effect, declarations, names }: LineParams): Line {
       return {
         text: `${effect.name}: caminho encerrado, ${effect.outcome.label}.`,
       };
+    case 'scope-terminated':
+      return terminationLine({ effect, names });
     case 'process-finished':
       return { text: `Fim do processo: ${effect.outcome.label}.` };
     case 'node-problem':

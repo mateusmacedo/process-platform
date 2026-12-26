@@ -19,6 +19,7 @@ import {
 import type { DocumentStep } from '../viewer/document-steps';
 import { type StepDetails, UNNAMED_STEP } from '../viewer/step-details';
 import { messageWaitsWithReach } from './message-reach';
+import { terminatedSteps, timedActivations } from './run-closing-records';
 import {
   type DecisionParams,
   decisionRecords,
@@ -75,7 +76,7 @@ interface AddDecidedParams extends DecisionParams {
   readonly draft: MarksDraft;
 }
 
-function addDecided({ draft, entry, boundaries }: AddDecidedParams) {
+function addDecided({ draft, entry, boundaries, timers }: AddDecidedParams) {
   const stepRef = textOf(entry.body.step);
   if (stepRef === '') {
     return;
@@ -85,7 +86,7 @@ function addDecided({ draft, entry, boundaries }: AddDecidedParams) {
   for (const exitId of exitsOf(entry)) {
     draft.takenExits.add(exitKey({ stepRef, exitId }));
   }
-  addRecords(draft, decisionRecords({ entry, boundaries }));
+  addRecords(draft, decisionRecords({ entry, boundaries, timers }));
 }
 
 /** Leva os registros à etapa e à borda deles, sem mudar o estado delas. */
@@ -183,6 +184,7 @@ function detailsOf(draft: MarksDraft): ReadonlyMap<string, StepDetails> {
       events: draft.events.get(stepRef) ?? [],
       openItems: draft.items.get(stepRef),
       progress: draft.progress?.get(stepRef),
+      waitsPerson: draft.personWaits.has(stepRef) ? true : undefined,
       timerDueAts: nearestFirst(draft.timerDueAts.get(stepRef)),
       boundaries: draft.boundaries.get(stepRef),
       signalWaits: draft.signalWaits.get(stepRef),
@@ -224,11 +226,17 @@ export function runMarks({
   };
   const incidentsOfRun = incidents.filter((item) => item.runId === run.runId);
   const oldestFirst = [...timeline].reverse();
+  const timers = timedActivations(oldestFirst);
+  const terminations = terminatedSteps(oldestFirst);
   for (const entry of oldestFirst) {
     if (isDecision(entry)) {
-      addDecided({ draft, entry, boundaries });
+      addDecided({ draft, entry, boundaries, timers });
     }
     addRecords(draft, eventRecords(entry));
+    const terminated = terminations.get(entry);
+    if (terminated !== undefined) {
+      addRecords(draft, [terminated]);
+    }
   }
   if (run.stepStates !== null) {
     applyStepStates(draft, run.stepStates);

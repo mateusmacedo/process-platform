@@ -22,8 +22,9 @@ import { EditorDraftBar } from './editor-draft-bar';
 import { type EditorOpening, openEditor } from './editor-opening';
 import { EditorTop } from './editor-top';
 import { cascadeOffset } from './insert-cascade';
-import type { BlockKind, Graph, Point } from './model/blocks';
+import type { Graph, Point } from './model/blocks';
 import { isDeclarationIssue, type ProcessIssue } from './model/issues';
+import type { LibraryChoice } from './model/library-blocks';
 import { ProcessCanvas } from './process-canvas';
 import { blockOrigin } from './process-graph';
 import { ProcessSearch } from './process-search';
@@ -90,7 +91,7 @@ function canvasCenter({ canvas, toFlow }: Readonly<CanvasCenterParams>) {
 interface EditorSidebarProps {
   readonly editor: ProcessEditorState;
   readonly onFocusNode: (nodeId: string) => void;
-  readonly onInsert: (kind: BlockKind) => void;
+  readonly onInsert: (kind: LibraryChoice) => void;
   readonly onOpenDefinitions: () => void;
 }
 
@@ -182,7 +183,7 @@ function EditorLayout({
         : 'history',
   });
 
-  function insertAtCenter(kind: BlockKind) {
+  function insertAtCenter(kind: LibraryChoice) {
     const canvas = canvasRef.current;
     if (!canvas) {
       return;

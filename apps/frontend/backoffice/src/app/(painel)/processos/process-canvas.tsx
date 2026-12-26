@@ -18,11 +18,11 @@ import { edgeTypes } from './edges/process-edge';
 import { ReconnectingEdgeProvider } from './edges/reconnecting-edge-context';
 import { IssuesProvider } from './issues-context';
 import { LanesLayer } from './lanes-layer';
-import { isBlockKind } from './model/block-specs';
 import type { Point } from './model/blocks';
 import { isDataObject } from './model/data-links';
 import { exceptionLinks } from './model/exceptions';
 import { GRID_STEP } from './model/geometry';
+import { isLibraryChoice } from './model/library-blocks';
 import { ExceptionLinksProvider } from './nodes/exception-links-context';
 import { nodeTypes } from './nodes/node-types';
 import {
@@ -105,7 +105,7 @@ export function ProcessCanvas({
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     const kind = event.dataTransfer.getData(BLOCK_DRAG_TYPE);
-    if (!isBlockKind(kind)) {
+    if (!isLibraryChoice(kind)) {
       return;
     }
     event.preventDefault();

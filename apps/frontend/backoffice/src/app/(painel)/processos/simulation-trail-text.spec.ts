@@ -366,3 +366,49 @@ describe('trailLines: erros', () => {
     expect(propagated.details).toEqual(['motivo: x']);
   });
 });
+
+describe('trailLines: término', () => {
+  const termination = {
+    type: 'scope-terminated',
+    scope: null,
+    step: 'fim',
+    name: 'Pedido recusado',
+    cancelledActivities: ['cobrar'],
+    cancelledSteps: 2,
+    cancelledItems: 0,
+    droppedArrivals: 0,
+  } as const;
+
+  it('diz que o Fim encerrou o processo, o que saiu e o efeito possível', () => {
+    expect(lineOf(termination)).toEqual({
+      key: '0:scope-terminated',
+      text: 'Pedido recusado: término, encerrou tudo no processo.',
+      details: [
+        '2 etapas abertas foram encerradas.',
+        '1 atividade automática em curso foi cancelada, e o efeito dela pode ter ocorrido.',
+      ],
+    });
+  });
+
+  it('num subprocesso, diz qual pelo nome que a trilha já deu', () => {
+    const lines = linesOf([
+      {
+        type: 'subprocess-entered',
+        step: 'conferencia',
+        name: 'Conferência',
+        inputs: {},
+      },
+      { ...termination, scope: 'conferencia', step: 'conferencia/fim' },
+    ]);
+
+    expect(lines[1].text).toBe(
+      'Pedido recusado: término, encerrou tudo no subprocesso Conferência.',
+    );
+  });
+
+  it('sem o nome na trilha, usa o endereço do subprocesso', () => {
+    expect(lineOf({ ...termination, scope: 'conferencia' }).text).toContain(
+      'no subprocesso conferencia',
+    );
+  });
+});

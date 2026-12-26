@@ -29,6 +29,7 @@ import type {
 } from './process-simulation-contract';
 import { ERROR_EFFECT_READERS } from './process-simulation-error-readers';
 import { EVENT_EFFECT_READERS } from './process-simulation-event-readers';
+import { FLOW_EFFECT_READERS } from './process-simulation-flow-readers';
 import { REPETITION_EFFECT_READERS } from './process-simulation-repetition-readers';
 import {
   nameOf,
@@ -281,6 +282,7 @@ const EFFECT_READERS: Readonly<Record<string, EffectReader>> = {
   ...BOUNDARY_EFFECT_READERS,
   ...ERROR_EFFECT_READERS,
   ...EVENT_EFFECT_READERS,
+  ...FLOW_EFFECT_READERS,
   ...REPETITION_EFFECT_READERS,
 };
 

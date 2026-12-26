@@ -4,6 +4,7 @@ import { isFilledText } from './stored-values';
 const WITHDRAWALS: Readonly<Record<string, string>> = {
   interrupted: 'a etapa foi interrompida por um evento de borda ou pelo prazo',
   path_ended: 'o caminho da etapa terminou',
+  terminated: 'um Fim com término encerrou o que ainda estava aberto',
   [COMPLETION_CONDITION]: 'a condição de conclusão encerrou a etapa',
 };
 

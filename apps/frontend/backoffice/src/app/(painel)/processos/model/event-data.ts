@@ -28,6 +28,7 @@ export type EventPatch = Partial<
     | 'eventInputs'
     | 'eventOutputs'
     | 'interrupting'
+    | 'deadline'
   >
 >;
 

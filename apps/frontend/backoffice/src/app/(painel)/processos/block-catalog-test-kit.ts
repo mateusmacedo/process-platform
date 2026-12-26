@@ -19,7 +19,13 @@ const NO_EVENTS: EventMembers = { fields: [], eventDefinitionTypes: [] };
 const EVENTS_BY_KIND: Readonly<Partial<Record<BlockKind, EventMembers>>> = {
   end: {
     fields: [{ name: 'eventInputs', type: 'event-inputs', required: false }],
-    eventDefinitionTypes: ['error', 'escalation', 'signal', 'message'],
+    eventDefinitionTypes: [
+      'error',
+      'escalation',
+      'signal',
+      'message',
+      'terminate',
+    ],
   },
   'throw-event': {
     fields: [{ name: 'eventInputs', type: 'event-inputs', required: false }],
@@ -31,8 +37,9 @@ const EVENTS_BY_KIND: Readonly<Partial<Record<BlockKind, EventMembers>>> = {
   },
   'wait-event': {
     fields: [{ name: 'eventOutputs', type: 'event-outputs', required: false }],
-    eventDefinitionTypes: ['signal', 'message'],
+    eventDefinitionTypes: ['signal', 'message', 'timer'],
   },
+  timer: { fields: [], eventDefinitionTypes: ['timer'] },
 };
 
 /** O catálogo de nós que o serviço devolve, com os mesmos tipos e limites que o painel conhece e os eventos de cada um. */

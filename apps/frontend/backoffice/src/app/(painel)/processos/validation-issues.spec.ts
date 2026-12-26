@@ -10,6 +10,7 @@ import {
 import { SHOP_COLLABORATION } from './model/collaboration-test-kit';
 import { EMPTY_DECLARATIONS } from './model/declarations';
 import { isDeclarationIssue } from './model/issues';
+import { blockIssue, itemIssue } from './properties/expression-input';
 import { issuesAt, processErrorCount } from './validation-issues';
 
 function issue(overrides: Partial<ValidationIssue>): ValidationIssue {
@@ -175,5 +176,76 @@ describe('problemas da colaboração', () => {
 
     expect(issues).toMatchObject([{ message, severity: 'error' }]);
     expect(issues.filter(isDeclarationIssue)).toEqual([]);
+  });
+});
+
+describe('problemas dos eventos do fluxo', () => {
+  function shown(overrides: Partial<ValidationIssue>) {
+    const result = { issues: [issue(overrides)], levels: [] };
+    return issuesAt({ result, path: [] });
+  }
+
+  it('missing-end: mostra o texto do serviço como problema do processo inteiro', () => {
+    const message = 'O processo não tem um bloco Fim.';
+
+    const issues = shown({ key: 'missing-end', code: 'missing-end', message });
+
+    expect(issues).toMatchObject([
+      { message, severity: 'error', nodeId: undefined },
+    ]);
+    expect(issues.filter(isDeclarationIssue)).toEqual([]);
+  });
+
+  it.each([
+    [
+      'missing-event-definition',
+      'eventDefinitions',
+      'Aguardar o pagamento: escolha o evento que o bloco espera.',
+    ],
+    [
+      'conflicting-deadline',
+      'deadline',
+      'Aguardar o pagamento: a espera por um tempo não aceita prazo; apague o prazo da espera.',
+    ],
+  ])('%s: o editor acha o problema pelo bloco', (code, field, message) => {
+    const issues = shown({
+      key: `${code}:espera`,
+      code,
+      nodeId: 'espera',
+      field,
+      message,
+    });
+
+    expect(
+      blockIssue({ issues, codes: [code], nodeId: 'espera' }),
+    ).toMatchObject({ message, severity: 'error' });
+  });
+
+  it.each([
+    [
+      'conflicting-timer-field',
+      'Esperar: o tempo já está no evento; apague a duração e a data do bloco.',
+    ],
+    [
+      'timer-with-other-events',
+      'Esperar: a espera por um tempo não aceita outro evento no mesmo bloco.',
+    ],
+    [
+      'repeated-timer-definition',
+      'Esperar: o bloco espera um só tempo; use outro bloco para o segundo.',
+    ],
+  ])('%s: o editor acha o problema pela definição', (code, message) => {
+    const issues = shown({
+      key: `${code}:espera:ed-1`,
+      code,
+      nodeId: 'espera',
+      itemId: 'ed-1',
+      field: 'eventDefinitions',
+      message,
+    });
+
+    expect(
+      itemIssue({ issues, codes: [code], nodeId: 'espera', itemId: 'ed-1' }),
+    ).toMatchObject({ message, severity: 'error' });
   });
 });

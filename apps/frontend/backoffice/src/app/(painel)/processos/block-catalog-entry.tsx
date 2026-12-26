@@ -1,6 +1,6 @@
 import { BlockSymbol } from './block-symbol';
-import { notationCaption, notationOf } from './model/block-notation';
-import type { BlockSpec } from './model/blocks';
+import { notationCaption } from './model/block-notation';
+import { entryNotation, type LibraryEntry } from './model/library-blocks';
 
 /** Identificadores dos textos, para um controle se nomear pelo nome e pela dica e se descrever pela legenda. */
 export interface BlockCatalogEntryIds {
@@ -10,16 +10,16 @@ export interface BlockCatalogEntryIds {
 }
 
 export interface BlockCatalogEntryProps {
-  readonly spec: BlockSpec;
+  readonly spec: LibraryEntry;
   readonly ids?: BlockCatalogEntryIds;
 }
 
-/** Um tipo de bloco na biblioteca e no seletor: o símbolo, o nome, a dica e o nome do elemento em BPMN. */
+/** Um tipo de bloco, ou um bloco pronto, na biblioteca e no seletor: o símbolo, o nome, a dica e o nome em BPMN. */
 export function BlockCatalogEntry({
   spec,
   ids,
 }: Readonly<BlockCatalogEntryProps>) {
-  const notation = notationOf(spec.kind);
+  const notation = entryNotation(spec);
   return (
     <>
       <BlockSymbol notation={notation} />

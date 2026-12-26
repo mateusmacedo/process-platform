@@ -594,8 +594,8 @@ describe('EventDefinitions: escalação e sinal', () => {
   });
 
   it.each([
-    ['Lançar evento', 'throw', 'throw-event', /apenas segue o fluxo/],
-    ['espera', 'catch', 'wait-event', /vale o evento aguardado/],
+    ['Lançar evento', 'throw', 'throw-event', /o bloco é um marco/],
+    ['espera', 'catch', 'wait-event', /escolha o evento que o bloco espera/],
   ] as const)('oferece em %s só os tipos do bloco', (_, role, kind, empty) => {
     open({ role, kind, declarations: EVENT_DECLARATIONS });
 

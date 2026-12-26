@@ -1,15 +1,13 @@
-import { CButton, CFormInput, CFormSelect, CFormTextarea } from '@coreui/react';
+import { CFormInput, CFormSelect, CFormTextarea } from '@coreui/react';
 import { useId } from 'react';
 
-import type { BlockData, Duration } from '../model/blocks';
+import type { BlockData } from '../model/blocks';
 import { type BlockField, FIELD_LABEL } from '../model/conversion';
 import type { Lane } from '../model/document';
-import { DEFAULT_DURATION } from '../model/fields';
 import type { ProcessIssue } from '../model/issues';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
 import { blockIssue } from './block-issue';
 import { FieldNote } from './field-note';
-import { DurationInput } from './time-inputs';
 
 export type Update = (patch: Partial<BlockData>) => void;
 
@@ -113,34 +111,6 @@ export function Choice<T extends string>({
       ))}
     </CFormSelect>
   );
-}
-
-export interface RequiredDurationProps {
-  readonly label: string;
-  readonly value: Duration | undefined;
-  readonly onChange: (value: Duration) => void;
-}
-
-/** Duração obrigatória do modo escolhido; sem valor (rascunho antigo), um botão a define. */
-export function RequiredDuration({
-  label,
-  value,
-  onChange,
-}: Readonly<RequiredDurationProps>) {
-  if (value === undefined) {
-    return (
-      <CButton
-        color="warning"
-        variant="outline"
-        size="sm"
-        className="mb-3"
-        onClick={() => onChange(DEFAULT_DURATION)}
-      >
-        Definir {label.toLowerCase()}
-      </CButton>
-    );
-  }
-  return <DurationInput label={label} value={value} onChange={onChange} />;
 }
 
 /** Campo de texto livre, para o que é de fato texto: nomes, descrições e instruções. */

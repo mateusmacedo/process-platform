@@ -150,3 +150,44 @@ describe('eventRecords: disparo do evento de borda', () => {
     expect(onStep.event.note).toBeUndefined();
   });
 });
+
+describe('eventRecords: término', () => {
+  it('põe no Fim o que o término encerrou', () => {
+    const [record] = records('run.scope-terminated.v1', {
+      step: 'sub/fim',
+      stepName: 'Encerrar',
+      scope: 'sub',
+      scopeName: 'Conferência',
+      cancelledSteps: 2,
+    });
+
+    expect(record).toMatchObject({
+      stepRef: 'sub/fim',
+      name: 'Encerrar',
+      event: {
+        kind: 'terminated',
+        detail: '2 etapas abertas foram encerradas.',
+      },
+    });
+  });
+
+  it('diz na atividade cancelada qual Fim a cancelou', () => {
+    const cancelled = {
+      step: 'cobrar',
+      stepName: 'Cobrar',
+      activityTitle: 'Requisição HTTP',
+    };
+    const [byEnd] = records('run.activity-cancelled.v1', {
+      ...cancelled,
+      termination: { step: 'fim', name: 'Recusado' },
+    });
+    const [byBoundary] = records('run.activity-cancelled.v1', cancelled);
+
+    expect(byEnd.event).toMatchObject({
+      kind: 'activity-cancelled',
+      detail: 'Requisição HTTP',
+      note: 'Cancelada pelo Fim com término "Recusado".',
+    });
+    expect(byBoundary.event.note).toBeUndefined();
+  });
+});

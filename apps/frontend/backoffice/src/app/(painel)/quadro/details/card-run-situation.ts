@@ -97,7 +97,11 @@ function timelineTextOfClosing(
     return migratedToText(versions);
   }
   const label = closing.outcome?.label;
-  return label ? `O processo terminou: ${label}.` : 'O processo terminou.';
+  const text =
+    closing.termination === undefined
+      ? 'O processo terminou'
+      : 'Um Fim com término encerrou o processo';
+  return label ? `${text}: ${label}.` : `${text}.`;
 }
 
 /** O marco pedido ao quadro que ainda espera a resposta dele: o da espera por vaga ou o da etapa que espera o quadro. */

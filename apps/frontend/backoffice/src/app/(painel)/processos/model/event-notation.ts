@@ -7,7 +7,6 @@ import type { BlockData, BlockKind } from './blocks';
 import {
   type Declarations,
   definitionsOf,
-  type EventDefinitionType,
   type EventTriggerType,
 } from './declarations';
 import { uniformType } from './event-types';
@@ -36,7 +35,12 @@ interface TypedNotation {
   readonly bpmnName: string;
 }
 
-const BOUNDARY_BY_TYPE: Readonly<Record<EventTriggerType, TypedNotation>> = {
+/** A notação de cada tipo que o bloco aceita; no que ele não aceita, vale a do bloco. */
+type NotationByType = Readonly<
+  Partial<Record<EventTriggerType, TypedNotation>>
+>;
+
+const BOUNDARY_BY_TYPE: NotationByType = {
   error: { marker: 'error', bpmnName: 'Evento de borda de erro' },
   escalation: {
     marker: 'escalation',
@@ -47,21 +51,18 @@ const BOUNDARY_BY_TYPE: Readonly<Record<EventTriggerType, TypedNotation>> = {
   timer: { marker: 'timer', bpmnName: 'Evento de borda de timer' },
 };
 
-const END_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
-  error: { marker: 'error', bpmnName: 'Evento de fim de erro' },
+const END_BY_TYPE: NotationByType = {
+  error: { marker: 'error-throw', bpmnName: 'Evento de fim de erro' },
   escalation: {
     marker: 'escalation-throw',
     bpmnName: 'Evento de fim de escalação',
   },
   signal: { marker: 'signal-throw', bpmnName: 'Evento de fim de sinal' },
   message: { marker: 'message-throw', bpmnName: 'Evento de fim de mensagem' },
+  terminate: { marker: 'terminate', bpmnName: 'Evento de fim de término' },
 };
 
-const THROW_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
-  error: {
-    marker: 'none',
-    bpmnName: 'Evento intermediário de lançamento',
-  },
+const THROW_BY_TYPE: NotationByType = {
   escalation: {
     marker: 'escalation-throw',
     bpmnName: 'Evento intermediário de lançamento de escalação',
@@ -76,14 +77,19 @@ const THROW_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
   },
 };
 
-const CAUGHT_MESSAGE: TypedNotation = {
-  marker: 'message',
-  bpmnName: 'Evento intermediário de captura de mensagem',
-};
-
-const CAUGHT_SIGNAL: TypedNotation = {
-  marker: 'signal',
-  bpmnName: 'Evento intermediário de captura de sinal',
+const CATCH_BY_TYPE: NotationByType = {
+  message: {
+    marker: 'message',
+    bpmnName: 'Evento intermediário de captura de mensagem',
+  },
+  signal: {
+    marker: 'signal',
+    bpmnName: 'Evento intermediário de captura de sinal',
+  },
+  timer: {
+    marker: 'timer',
+    bpmnName: 'Evento intermediário de captura de timer',
+  },
 };
 
 interface DefinedEvent {
@@ -129,7 +135,7 @@ function exceptionNotation(
 }
 
 // NOTE: no BPMN, o evento com mais de uma definição lança todas e leva o pentágono cheio no lugar do marcador; o tempo só
-// se captura.
+// se captura, e o término só existe no fim.
 function throwingNotation(
   data: BlockData,
   declarations: Declarations,
@@ -137,7 +143,7 @@ function throwingNotation(
 ): BlockNotation {
   const base = notationOf(kind);
   const { count, type = 'error' } = definedEvent(data, declarations);
-  if (count === 0 || type === 'timer') {
+  if (count === 0) {
     return base;
   }
   if (count === 1) {
@@ -154,13 +160,17 @@ function throwingNotation(
   };
 }
 
-// NOTE: a espera sem definição é o evento de captura, com o envelope; com uma definição, vale o tipo dela.
+// NOTE: a espera sem definição é o evento de captura, com o envelope; com uma definição, vale o tipo dela. O prazo da
+// espera não existe no evento do BPMN, e a notação marca a espera que o tem como adaptação.
 function waitNotation(
   data: BlockData,
   declarations: Declarations,
 ): BlockNotation {
-  const wait = notationOf('wait-event');
-  const { count, type } = definedEvent(data, declarations);
+  const wait = {
+    ...notationOf('wait-event'),
+    adapted: data.deadline !== undefined,
+  };
+  const { count, type = 'signal' } = definedEvent(data, declarations);
   if (count === 0) {
     return wait;
   }
@@ -171,7 +181,7 @@ function waitNotation(
       bpmnName: 'Evento intermediário de captura múltiplo',
     };
   }
-  return { ...wait, ...(type === 'message' ? CAUGHT_MESSAGE : CAUGHT_SIGNAL) };
+  return { ...wait, ...CATCH_BY_TYPE[type] };
 }
 
 export interface EventNotationParams {
