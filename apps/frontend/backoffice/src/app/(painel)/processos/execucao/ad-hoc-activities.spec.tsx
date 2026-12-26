@@ -178,6 +178,14 @@ describe('AdHocActivities: as abertas', () => {
     expect(screen.queryAllByRole('button')).toEqual([]);
   });
 
+  it('sem nenhuma aberta, é só o botão, com o título para o leitor de tela', () => {
+    renderActivities(fakeRun());
+
+    const title = screen.getByRole('heading', { name: 'Atividades avulsas' });
+    expect(title.className).toBe('visually-hidden');
+    expect(screen.getByRole('button', ADD)).toBeTruthy();
+  });
+
   it('não aparece sem nenhuma aberta para quem não pode adicionar', () => {
     renderActivities(fakeRun(), false);
 
