@@ -47,7 +47,7 @@ public class MessageSentRoute implements InboxRoute {
         .execute(new PublishMessage.Command(
             new WorkspaceId(message.workspaceId()),
             Optional.of(new RunId(sender)), messageName,
-            body.values("values"), message.eventId(), message.eventId(),
+            body.payload("values"), message.eventId(), message.eventId(),
             body.optionalText("retention")))
         .invoke(outcome -> report.register(message,
             new MessageReport.Entry(MessageReport.Origin.RUN, sender,

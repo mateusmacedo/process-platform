@@ -6,17 +6,22 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 
 import dev.processplatform.outbox.LogContext;
+import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.RunEffect;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunState;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.RunToken;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
+import dev.processplatform.process.graph.domain.model.StepRepetition;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.ResolutionKind;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.AssigneeView;
@@ -26,9 +31,9 @@ import dev.processplatform.run.worker.adapters.in.engine.EffectView.AssigneeView
  * resoluções a caminho, o responsável escolhido para a etapa que o
  * vencimento ou a resolução {@code reassign} reabre como ativação nova e a
  * tentativa da atividade que a resolução {@code retry} reabre (ADR 0044).
- * Registra o que abre pelo vencimento da tarefa, pelo da vaga e pela filha; o
- * da atividade, o do erro sem captura e o do relógio da borda têm a linha onde
- * a causa é conhecida.
+ * Registra o que abre pelo vencimento da tarefa, pelo da vaga, pela filha, pelo
+ * script e pela repetição; o da atividade, o do erro sem captura e o do relógio
+ * da borda têm a linha onde a causa é conhecida.
  *
  * <p>
  * WHY: as linhas saem pelo logger do workflow, que cala no replay.
@@ -149,6 +154,42 @@ final class Incidents {
             + " ativação={} origem={} marco={} operação={}", runId,
             stopped.activation(), origin, stopped.milestone(),
             operation));
+    return id;
+  }
+
+  /**
+   * Abre e registra o incidente do script que falhou sem borda que capture. O
+   * motivo não leva valor de dado nenhum, e por isso vai na linha.
+   */
+  EffectView openOnStoppedScript(RunOpenStep step,
+      RunEffect.ScriptStopped script) {
+    Incident.Cause cause = Incident.Cause.ACTIVITY_FAILED;
+    String id = openOnStep(cause, step);
+    about(id, step.token(),
+        () -> log.warn("Script parou num incidente run={} ativação={}"
+            + " origem={} código={} motivo={} operação={}", runId,
+            step.token(), cause.value(), script.errorCode(),
+            script.reason(), operation));
+    return EffectViews.activityIncident(step, id, cause,
+        new Incident.Detail(Optional.of(script.errorCode()),
+            script.reason()),
+        false);
+  }
+
+  /**
+   * Abre e registra o incidente da repetição que não começou; a origem falta
+   * ({@code null}) na que está incompleta no desenho. Devolve o id dele.
+   */
+  String openOnStoppedRepetition(RunOpenStep step,
+      StepRepetition.Origin source) {
+    String id = openOnStep(Incident.Cause.REPETITION_INPUT, step);
+    String origin = Incident.Cause.REPETITION_INPUT.value();
+    String sourceKind = source == null ? null : source.value();
+    about(id, step.token(),
+        () -> log.warn("Repetição parou num incidente run={} ativação={}"
+            + " etapa={} origem={} fonte={} código={} operação={}", runId,
+            step.token(), step.step(), origin, sourceKind,
+            RepetitionViews.INPUT_ERROR, operation));
     return id;
   }
 
@@ -282,10 +323,11 @@ final class Incidents {
   /**
    * Os incidentes de etapa cuja ficha o passo tirou, sem resolução: saem e,
    * a não ser no passo que encerra a execução (em que o
-   * {@code run.closed.v1} já os fecha), viram retirados com o motivo.
+   * {@code run.closed.v1} já os fecha), viram retirados com o motivo que
+   * {@code withdrawal} dá para a etapa.
    */
   List<EffectView> withdrawn(RunState state, boolean ending,
-      String withdrawal) {
+      Function<RunOpenStep, String> withdrawal) {
     List<EffectView> withdrawn = new ArrayList<>();
     for (OpenIncident incident : List.copyOf(open.values())) {
       if (incident.step() == null || incident.isAlive(state)) {
@@ -294,7 +336,7 @@ final class Incidents {
       open.remove(incident.id());
       if (!ending) {
         withdrawn.add(new EffectView.IncidentWithdrawn(incident.activation(),
-            incident.id(), withdrawal));
+            incident.id(), withdrawal.apply(incident.step())));
       }
     }
     return withdrawn;
@@ -302,10 +344,16 @@ final class Incidents {
 
   /**
    * A etapa reaberta pela política de vencimento fica com o responsável da
-   * política ou, sem um válido, com o da etapa.
+   * política ou, sem um válido, com o da etapa. A que usa candidatos reabre
+   * para eles quando a política não dá em ninguém, como no responsável do
+   * cartão que não tem um.
    */
   void reassignByPolicy(String token, RunOpenStep step, StepAssignee policy,
       String cardAssignee) {
+    if (step.candidates() != null
+        && EffectViews.assigneeOf(policy, cardAssignee) == null) {
+      return;
+    }
     reassigned.put(token, EffectViews
         .assigneeOf(policy == null ? step.assignee() : policy, cardAssignee));
   }
@@ -332,6 +380,16 @@ final class Incidents {
     }
     return new AssigneeView(resolution.assigneeKind(),
         resolution.assigneeId());
+  }
+
+  /**
+   * Repetir a etapa conta uma tentativa nova, que vai na chave do efeito. O
+   * script não tem efeito fora da execução e roda no passo que o repete.
+   */
+  boolean countsAttempts(String id) {
+    OpenIncident incident = open.get(id);
+    return incident.cause().comesFromActivity()
+        && incident.step().kind() != NodeKind.SCRIPT_TASK;
   }
 
   /**

@@ -21,7 +21,10 @@ import dev.processplatform.run.core.domain.model.ProcessRef;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
+import dev.processplatform.run.worker.adapters.out.rest.AccessApi;
 import dev.processplatform.run.worker.adapters.out.rest.ConnectionDocument;
+import dev.processplatform.run.worker.adapters.out.rest.DirectoryReferences;
+import dev.processplatform.run.worker.adapters.out.rest.DirectoryResolutions;
 import dev.processplatform.run.worker.adapters.out.rest.ProcessApi;
 import dev.processplatform.run.worker.adapters.out.rest.VersionDocument;
 import jakarta.inject.Singleton;
@@ -31,8 +34,9 @@ import jakarta.inject.Singleton;
  * {@code process} e gravam a projeção pelos casos de uso do
  * {@code run-core}, com as mensagens na mesma transação (ADR 0040), a
  * execução filha antes de o workflow filho começar (ADR 0043), leem no
- * {@code process} a conexão da atividade do worker Go (ADR 0044) e entregam a
- * mensagem guardada antes de a espera abrir ({@link RetainedDeliveries}).
+ * {@code process} a conexão da atividade do worker Go (ADR 0044), entregam a
+ * mensagem guardada antes de a espera abrir ({@link RetainedDeliveries}) e
+ * acham no {@code access} quem recebe a tarefa (ADR 0033).
  *
  * <p>
  * NOTE: a atividade que roda de novo depois de gravar encontra o recibo e não
@@ -57,17 +61,20 @@ public class EngineActivities implements RunActivities {
   private final EngineRejections rejections;
   private final RecordChildRun recordChildRun;
   private final RetainedDeliveries retainedDeliveries;
+  private final AccessApi access;
 
   public EngineActivities(ProcessApi process,
       ProjectRunEffects projectRunEffects,
       ApplyEngineResult applyEngineResult, EngineRejections rejections,
-      RecordChildRun recordChildRun, RetainedDeliveries retainedDeliveries) {
+      RecordChildRun recordChildRun, RetainedDeliveries retainedDeliveries,
+      AccessApi access) {
     this.process = process;
     this.projectRunEffects = projectRunEffects;
     this.applyEngineResult = applyEngineResult;
     this.rejections = rejections;
     this.recordChildRun = recordChildRun;
     this.retainedDeliveries = retainedDeliveries;
+    this.access = access;
   }
 
   /**
@@ -154,6 +161,11 @@ public class EngineActivities implements RunActivities {
   }
 
   @Override
+  public void rejectAdHoc(AdHocRejection rejection) {
+    rejections.save(rejection).await().atMost(CALL_TIMEOUT);
+  }
+
+  @Override
   public void recordChild(ChildRecord child) {
     WorkspaceId workspace = new WorkspaceId(child.workspaceId());
     ChildStart start = new ChildStart(workspace,
@@ -177,6 +189,15 @@ public class EngineActivities implements RunActivities {
     return process
         .connection(request.workspaceId(), request.connectionId(),
             request.correlationId())
+        .await().atMost(CALL_TIMEOUT);
+  }
+
+  @Override
+  public DirectoryResolutions resolveCandidates(DirectoryLookup lookup) {
+    return access
+        .resolve(lookup.workspaceId(),
+            new DirectoryReferences(lookup.references()),
+            lookup.correlationId())
         .await().atMost(CALL_TIMEOUT);
   }
 

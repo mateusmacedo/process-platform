@@ -59,7 +59,7 @@ public class SignalPublicationRequestedRoute implements InboxRoute {
     return broadcastSignal
         .execute(new BroadcastSignal.Command(
             new WorkspaceId(message.workspaceId()), Optional.empty(),
-            signalName, body.values("values"),
+            signalName, body.payload("values"),
             integrationId + ":" + body.text("senderKey")))
         .invoke(reach -> register(message, integrationId, signalName, reach))
         .replaceWith(OWN_LINE);

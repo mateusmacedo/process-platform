@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
@@ -105,6 +106,28 @@ class SignalBroadcastRoutesTest {
     assertEquals(List.of(new RunId("r-1"), new RunId("r-2")), delivered);
     assertEquals(new SignalBroadcast("int-01:conta-7731", "parada",
         Map.of("motivo", "chuva")), broadcasts.get(0));
+  }
+
+  @Test
+  void bothRoutesCarryTheObjectAndTheListOfTheLoad() {
+    ObjectNode thrown = thrown();
+    ObjectNode published = published("ws-1");
+    for (ObjectNode body : List.of(thrown, published)) {
+      ObjectNode values = body.putObject("values");
+      values.putObject("cliente").put("nome", "Ana");
+      values.putArray("itens").addObject().put("quantidade", 3);
+    }
+
+    new SignalThrownRoute(useCase, metrics)
+        .deliver(message(THROWN, "run", thrown)).await().atMost(WAIT);
+    new SignalPublicationRequestedRoute(useCase, metrics)
+        .deliver(message(PUBLISHED, "integration", published)).await()
+        .atMost(WAIT);
+
+    Map<String, Object> loaded = Map.of("cliente", Map.of("nome", "Ana"),
+        "itens", List.of(Map.of("quantidade", 3.0)));
+    assertEquals(Set.of(loaded), broadcasts.stream()
+        .map(SignalBroadcast::values).collect(Collectors.toSet()));
   }
 
   @Test

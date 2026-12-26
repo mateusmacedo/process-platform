@@ -1,6 +1,8 @@
 package dev.processplatform.run.worker.adapters.out.engine;
 
+import java.time.Instant;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -11,6 +13,9 @@ import org.jboss.logging.Logger;
 
 import dev.processplatform.outbox.LogContext;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
+import dev.processplatform.run.core.domain.model.ActivationId;
+import dev.processplatform.run.core.domain.model.AdHocCommand;
+import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
 import dev.processplatform.run.core.domain.model.CapacityExpiry;
 import dev.processplatform.run.core.domain.model.Closing;
@@ -30,13 +35,17 @@ import dev.processplatform.run.core.domain.model.ResolutionVerdict;
 import dev.processplatform.run.core.domain.model.Signal;
 import dev.processplatform.run.core.domain.model.SignalVerdict;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
+import dev.processplatform.run.core.domain.model.TaskCandidates;
 import dev.processplatform.run.core.domain.port.out.ExecutionEngine;
 import dev.processplatform.run.core.domain.port.out.MessageDelivery;
 import dev.processplatform.run.core.domain.port.out.SignalDelivery;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import dev.processplatform.run.core.domain.model.RunId;
+import dev.processplatform.run.worker.adapters.in.engine.AdHocCancellation;
+import dev.processplatform.run.worker.adapters.in.engine.AdHocOpening;
 import dev.processplatform.run.worker.adapters.in.engine.CapacityExpiryInput;
 import dev.processplatform.run.worker.adapters.in.engine.DecisionInput;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.AssigneeView;
 import dev.processplatform.run.worker.adapters.in.engine.MilestoneAnswer;
 import dev.processplatform.run.worker.adapters.in.engine.ResolutionInput;
 import dev.processplatform.run.worker.adapters.in.engine.RunInput;
@@ -173,6 +182,19 @@ public class TemporalExecutionEngine
   }
 
   @Override
+  public Uni<AdHocVerdict> adHoc(ProcessRun run, AdHocCommand command,
+      IdempotencyKey delivery) {
+    return blocking(() -> switch (command) {
+      case AdHocCommand.Open open -> askedAdHoc(run, open.requestId(),
+          RunWorkflow.OPEN_AD_HOC_UPDATE, openingOf(open, delivery));
+      case AdHocCommand.Cancel(IdempotencyKey request, ActivationId activation) ->
+        askedAdHoc(run, request, RunWorkflow.CANCEL_AD_HOC_UPDATE,
+            new AdHocCancellation(request.value(), delivery.value(),
+                activation.value()));
+    });
+  }
+
+  @Override
   public Uni<ResolutionVerdict> resolve(ProcessRun run, Resolution resolution,
       IdempotencyKey delivery) {
     return blocking(() -> resolved(run, resolution, delivery));
@@ -306,6 +328,54 @@ public class TemporalExecutionEngine
    * A recusa do validador do update do sinal como veredito; recusa de outro
    * tipo é falha, e a mensagem fica na fila.
    */
+  /**
+   * NOTE: o motivo que não é do {@link AdHocVerdict} segue como falha: é o da
+   * execução que ainda não começou, e a mensagem chega de novo.
+   */
+  private AdHocVerdict askedAdHoc(ProcessRun run, IdempotencyKey request,
+      String update, Object asked) {
+    UpdateOptions<Void> options = UpdateOptions.newBuilder(Void.class)
+        .setUpdateName(update).setUpdateId(request.value())
+        .setWaitForStage(WorkflowUpdateStage.COMPLETED).build();
+    try {
+      stubOf(run).startUpdate(options, asked).getResult();
+      return new AdHocVerdict.Accepted();
+    } catch (WorkflowNotFoundException closed) {
+      return new AdHocVerdict.Rejected(
+          AdHocVerdict.Rejected.Reason.RUN_CLOSED);
+    } catch (WorkflowUpdateException refused) {
+      return adHocVerdictOf(refused);
+    }
+  }
+
+  private static AdHocVerdict adHocVerdictOf(
+      WorkflowUpdateException refused) {
+    if (refused.getCause() instanceof ApplicationFailure failure) {
+      for (AdHocVerdict.Rejected.Reason reason : AdHocVerdict.Rejected.Reason
+          .values()) {
+        if (reason.value().equals(failure.getType())) {
+          return new AdHocVerdict.Rejected(reason);
+        }
+      }
+    }
+    throw refused;
+  }
+
+  private static AdHocOpening openingOf(AdHocCommand.Open open,
+      IdempotencyKey delivery) {
+    return new AdHocOpening(open.requestId().value(), delivery.value(),
+        open.name(), open.instructions().orElse(null),
+        open.dueAt().map(Instant::toString).orElse(null),
+        candidatesOf(open.candidates()));
+  }
+
+  private static List<AssigneeView> candidatesOf(TaskCandidates candidates) {
+    return candidates.all().stream()
+        .map(candidate -> new AssigneeView(candidate.kind().value(),
+            candidate.id()))
+        .toList();
+  }
+
   private static SignalVerdict signalVerdictOf(
       WorkflowUpdateException refused) {
     if (!(refused.getCause() instanceof ApplicationFailure failure)) {

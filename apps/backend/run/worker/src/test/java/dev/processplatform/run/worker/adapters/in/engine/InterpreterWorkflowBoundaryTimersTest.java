@@ -471,7 +471,7 @@ class InterpreterWorkflowBoundaryTimersTest {
           .ofEpochMilli(rig.environment().currentTimeMillis())
           .plus(Duration.ofHours(2));
       startResumed(rig, new ResumeEntry("a", "token-7", 8, List.of(),
-          Map.of(), Map.of(), null, null, null, Map.of(), List.of(),
+          Map.of(), Map.of(), null, null, null, Map.of(), List.of(), null,
           List.of(new BoundaryDue("aviso", null),
               new BoundaryDue("prazo", due))));
       Projection opened = rig.activities().nextProjection();

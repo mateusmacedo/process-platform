@@ -44,6 +44,14 @@ import io.temporal.workflow.WorkflowMethod;
  * não a espera ({@code activation_not_waiting}).
  *
  * <p>
+ * NOTE: a tarefa avulsa (ADR 0043) abre pelo update {@code openAdHocActivity}
+ * e sai, sem resposta, pelo {@code cancelAdHocActivity}, com a
+ * {@code Idempotency-Key} do pedido como id; os validadores recusam a execução
+ * encerrada ({@code run_closed}) ou pausada ({@code run_paused}) e o
+ * cancelamento da que já saiu ({@code activation_not_waiting}). A resposta
+ * dela é o update {@code decide}, como a das etapas.
+ *
+ * <p>
  * WHY: quem reconhece a mensagem repetida é o próprio workflow, pelo
  * {@code messageId} e pela ativação (ADR 0032), e não o id do update: com o
  * mesmo id, o Temporal responderia sem o workflow ver a repetição, e ela não
@@ -59,6 +67,10 @@ public interface RunWorkflow {
   String RESOLVE_UPDATE = "resolveIncident";
 
   String MESSAGE_UPDATE = "message";
+
+  String OPEN_AD_HOC_UPDATE = "openAdHocActivity";
+
+  String CANCEL_AD_HOC_UPDATE = "cancelAdHocActivity";
 
   @WorkflowMethod
   RunView run(RunInput input);
@@ -87,6 +99,18 @@ public interface RunWorkflow {
 
   @UpdateValidatorMethod(updateName = MESSAGE_UPDATE)
   void validateMessage(AddressedMessage message);
+
+  @UpdateMethod(name = OPEN_AD_HOC_UPDATE)
+  void openAdHocActivity(AdHocOpening asked);
+
+  @UpdateValidatorMethod(updateName = OPEN_AD_HOC_UPDATE)
+  void validateOpenAdHocActivity(AdHocOpening asked);
+
+  @UpdateMethod(name = CANCEL_AD_HOC_UPDATE)
+  void cancelAdHocActivity(AdHocCancellation asked);
+
+  @UpdateValidatorMethod(updateName = CANCEL_AD_HOC_UPDATE)
+  void validateCancelAdHocActivity(AdHocCancellation asked);
 
   /** Um sinal do processo difundido por outra execução ou de fora. */
   @SignalMethod

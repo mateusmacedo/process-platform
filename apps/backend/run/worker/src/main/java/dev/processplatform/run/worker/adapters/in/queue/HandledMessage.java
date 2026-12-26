@@ -1,5 +1,6 @@
 package dev.processplatform.run.worker.adapters.in.queue;
 
+import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.MigrationRecord;
 import dev.processplatform.run.core.domain.model.SignalVerdict;
 
@@ -31,6 +32,15 @@ final class HandledMessage {
     return switch (verdict) {
       case SignalVerdict.Accepted accepted -> delivered(true);
       case SignalVerdict.Rejected(SignalVerdict.Rejected.Reason reason) ->
+        refused(reason.value());
+    };
+  }
+
+  /** Se a execução aceitou o pedido sobre a tarefa avulsa. */
+  static String ofAdHoc(AdHocVerdict verdict) {
+    return switch (verdict) {
+      case AdHocVerdict.Accepted accepted -> delivered(true);
+      case AdHocVerdict.Rejected(AdHocVerdict.Rejected.Reason reason) ->
         refused(reason.value());
     };
   }

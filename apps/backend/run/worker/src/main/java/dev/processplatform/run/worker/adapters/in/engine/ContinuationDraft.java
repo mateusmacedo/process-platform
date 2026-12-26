@@ -31,6 +31,7 @@ final class ContinuationDraft {
   private RunContinuation.Counters counters;
   private RunContinuation.Unchecked unchecked;
   private RunContinuation.Incidents incidents;
+  private RunContinuation.AdHoc adHoc;
   private List<String> answers = List.of();
   private List<String> expiries = List.of();
   private List<String> broadcasts = List.of();
@@ -74,6 +75,12 @@ final class ContinuationDraft {
     return this;
   }
 
+  /** As tarefas avulsas abertas. */
+  ContinuationDraft asked(AdHocTasks tasks) {
+    adHoc = tasks.carried();
+    return this;
+  }
+
   void waits(String token, String kind, Instant dueAt) {
     waiting.add(new RunContinuation.Waiting(token, kind, dueAt));
   }
@@ -89,7 +96,7 @@ final class ContinuationDraft {
         new RunContinuation.Applied(answers, expiries, broadcasts, requests,
             latest(messages.answered())),
         waiting, compensable, clocks.carried(), incidents, unchecked,
-        escalations.thrown());
+        escalations.thrown(), adHoc);
   }
 
   private static List<String> latest(Collection<String> ids) {

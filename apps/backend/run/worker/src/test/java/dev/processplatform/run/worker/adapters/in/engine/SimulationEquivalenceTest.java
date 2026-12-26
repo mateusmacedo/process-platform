@@ -3,6 +3,10 @@ package dev.processplatform.run.worker.adapters.in.engine;
 import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.after;
 import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.at;
 import static dev.processplatform.process.graph.domain.model.EscalationGraphs.nonInterrupting;
+import static dev.processplatform.process.graph.domain.model.RepetitionGraphs.PARALLEL;
+import static dev.processplatform.process.graph.domain.model.RepetitionGraphs.repeated;
+import static dev.processplatform.process.graph.domain.model.RepetitionGraphs.times;
+import static dev.processplatform.process.graph.domain.model.RepetitionGraphs.until;
 import static dev.processplatform.process.graph.domain.model.RunGraphs.automatic;
 import static dev.processplatform.process.graph.domain.model.RunGraphs.branch;
 import static dev.processplatform.process.graph.domain.model.RunGraphs.gateway;
@@ -29,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.core.domain.model.Simulation;
 import dev.processplatform.process.core.domain.model.SimulationResult;
+import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.ErrorGraphs;
@@ -43,6 +48,7 @@ import dev.processplatform.process.graph.domain.model.PublishedGraphs;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 import dev.processplatform.process.graph.domain.model.RunGraphs;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
+import dev.processplatform.process.graph.domain.model.ScriptGraphs;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.process.graph.domain.model.SignalGraphs;
 import dev.processplatform.process.graph.domain.model.StepField;
@@ -148,7 +154,7 @@ class SimulationEquivalenceTest {
     Set<NodeKind> covered = EnumSet.noneOf(NodeKind.class);
     for (Graph drawing : List.of(personSteps(), gateways(),
         exceptionAndSubprocesses(), loops(), forEach(), passingThrow(),
-        receivingOrder())) {
+        receivingOrder(), calculating())) {
       covered.addAll(kindsIn(drawing));
     }
 
@@ -219,6 +225,12 @@ class SimulationEquivalenceTest {
         List.of(Answer.complete("a"), Answer.complete("b")));
   }
 
+  @Test
+  void theScriptThatConcludesByItself() {
+    assertEquivalent("script-step", calculating(), PublishedGraphs.none(),
+        List.of(Answer.complete("a"), Answer.complete("b")));
+  }
+
   /** NOTE: a mensagem declarada só existe a partir da quarta semântica. */
   @Test
   void theReceiveTaskThatTheMessageResolves() {
@@ -259,6 +271,44 @@ class SimulationEquivalenceTest {
     return graph(
         List.of(node("s", NodeKind.START), task("a"),
             node("x", NodeKind.THROW_EVENT), task("b"), end("e")),
+        List.of(link("s", "a"), link("a", "x"), link("x", "b"),
+            link("b", "e")));
+  }
+
+  @Test
+  void theApprovalThatRepeatsUntilTwoOfThreeApprove() {
+    assertEquivalent("approval-repetition", twoOfThree(),
+        PublishedGraphs.none(), Semantics.CURRENT,
+        List.of(Answer.choose("dir", Ports.APPROVED),
+            Answer.choose("dir", Ports.APPROVED), Answer.complete("comprar")));
+  }
+
+  /**
+   * Três diretores, dos quais dois bastam, e a decisão que lê a lista das
+   * respostas, com a posição vazia de quem foi dispensado.
+   */
+  private static Graph twoOfThree() {
+    String approvals = "size(etapas.dir.saida.filter(s, s == 'Aprovado'))";
+    Node directors = repeated(node("dir", NodeKind.APPROVAL),
+        until(times(PARALLEL, "3"), approvals + " >= 2"));
+    Node outcome = automatic(gateway("d", NodeKind.DECISION,
+        branch("sim", approvals + " >= 2"),
+        branch("nao", approvals + " < 2")));
+    return graph(
+        List.of(node("s", NodeKind.START), directors, outcome,
+            task("comprar"), end("e"), end("recusado")),
+        List.of(link("s", "dir"), link("dir", "d"),
+            link("d", "sim", "comprar"), link("d", "nao", "recusado"),
+            link("comprar", "e")));
+  }
+
+  /** O script entre duas tarefas. */
+  private static Graph calculating() {
+    return graph(
+        List.of(node("s", NodeKind.START), task("a"),
+            ScriptGraphs.script("x", ScriptGraphs.result("total",
+                ActivityField.Type.NUMBER)),
+            task("b"), end("e")),
         List.of(link("s", "a"), link("a", "x"), link("x", "b"),
             link("b", "e")));
   }
@@ -438,8 +488,10 @@ class SimulationEquivalenceTest {
             end("e"),
             node("fim-recusa", NodeKind.END).with(NodeField.OUTCOME,
                 "rejected"),
-            node("nota", NodeKind.ANNOTATION)),
-        List.of(link("s", "pedido"), link("pedido", "h"), link("h", "auto"),
+            node("nota", NodeKind.ANNOTATION),
+            node("dado", NodeKind.DATA_OBJECT)),
+        List.of(link("pedido", "dado"), link("dado", "h"),
+            link("s", "pedido"), link("pedido", "h"), link("h", "auto"),
             link("auto", "msg"), link("msg", "tm"), link("tm", "we"),
             link("we", Ports.RECEIVED, "ok"),
             link("ok", Ports.APPROVED, "e"),
@@ -532,9 +584,15 @@ class SimulationEquivalenceTest {
 
   private static void assertEquivalent(String scenario, Graph drawing,
       PublishedGraphs published, List<Answer> answers) {
+    assertEquivalent(scenario, drawing, published, Semantics.FIRST, answers);
+  }
+
+  private static void assertEquivalent(String scenario, Graph drawing,
+      PublishedGraphs published, Semantics semantics, List<Answer> answers) {
     SimulationResult simulated = simulated(drawing, published, answers,
-        Semantics.FIRST);
-    try (WorkflowRig rig = new WorkflowRig(documentsOf(drawing, published))) {
+        semantics);
+    try (WorkflowRig rig = new WorkflowRig(
+        documentsOf(drawing, published, semantics))) {
       assertEquivalent(rig, simulated, answers);
       rig.recordHistory(RUN, scenario);
     }
@@ -679,14 +737,15 @@ class SimulationEquivalenceTest {
   }
 
   private static VersionDocuments documentsOf(Graph drawing,
-      PublishedGraphs published) {
+      PublishedGraphs published, Semantics semantics) {
     List<VersionDocuments.CalledVersion> called = new ArrayList<>();
     for (String process : List.of(CALLED, INNER)) {
       published.find(new VersionRef(process, 1))
           .ifPresent(graph -> called.add(new VersionDocuments.CalledVersion(
               process, 1, WorkflowRig.document(graph))));
     }
-    return new VersionDocuments(WorkflowRig.document(drawing), called, null);
+    return new VersionDocuments(WorkflowRig.document(drawing), called,
+        semantics.number());
   }
 
   private static String statusOf(SimulationResult simulated) {

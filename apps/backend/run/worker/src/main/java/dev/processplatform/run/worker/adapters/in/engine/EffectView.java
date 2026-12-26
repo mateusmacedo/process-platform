@@ -27,6 +27,8 @@ import dev.processplatform.run.core.domain.model.SignalSubscription;
 @JsonSubTypes({
     @JsonSubTypes.Type(value = EffectView.StepOpened.class,
         name = "step-opened"),
+    @JsonSubTypes.Type(value = EffectView.CandidatesUnresolved.class,
+        name = "candidates-unresolved"),
     @JsonSubTypes.Type(value = EffectView.TimerStarted.class,
         name = "timer-started"),
     @JsonSubTypes.Type(value = EffectView.SignalWaitStarted.class,
@@ -91,6 +93,12 @@ import dev.processplatform.run.core.domain.model.SignalSubscription;
         name = "message-caught"),
     @JsonSubTypes.Type(value = EffectView.ActivityCancelled.class,
         name = "activity-cancelled"),
+    @JsonSubTypes.Type(value = EffectView.RepetitionStarted.class,
+        name = "repetition-started"),
+    @JsonSubTypes.Type(value = EffectView.RepetitionEnded.class,
+        name = "repetition-ended"),
+    @JsonSubTypes.Type(value = EffectView.RepetitionProblem.class,
+        name = "repetition-problem"),
     @JsonSubTypes.Type(value = EffectView.BoundariesArmed.class,
         name = "boundaries-armed"),
     @JsonSubTypes.Type(value = EffectView.BoundaryTriggered.class,
@@ -105,12 +113,44 @@ public sealed interface EffectView {
    * <p>
    * NOTE: {@code assignee} e {@code dueAt} faltam ({@code null}) na tarefa de
    * qualquer membro, na que não vence e na projeção pedida por um workflow
-   * anterior a eles.
+   * anterior a eles. {@code candidates} valem no lugar do responsável e
+   * faltam na etapa que não os usa; a lista vazia é de ninguém, e por isso
+   * vai no histórico assim mesmo.
    */
   record StepOpened(String activation, String step, String stepName,
-      FormView form, AssigneeView assignee, String dueAt)
+      FormView form, AssigneeView assignee, String dueAt,
+      @JsonInclude(JsonInclude.Include.NON_NULL) List<AssigneeView> candidates)
       implements
         EffectView {
+
+    /** A etapa que não usa candidatos. */
+    StepOpened(String activation, String step, String stepName, FormView form,
+        AssigneeView assignee, String dueAt) {
+      this(activation, step, stepName, form, assignee, dueAt, null);
+    }
+
+    public StepOpened {
+      candidates = candidates == null ? null : List.copyOf(candidates);
+    }
+  }
+
+  /**
+   * O que faltou aos candidatos da tarefa que acabou de abrir, calculados ou
+   * recortados pela unidade de uma pessoa.
+   */
+  record CandidatesUnresolved(String activation, String step,
+      String stepName, List<CandidateGapView> gaps) implements EffectView {
+
+    public CandidatesUnresolved {
+      gaps = List.copyOf(gaps);
+    }
+  }
+
+  /**
+   * O que faltou a um candidato: a posição no desenho, a partir de um, o tipo
+   * e o motivo.
+   */
+  record CandidateGapView(int position, String kind, String reason) {
   }
 
   /**
@@ -160,7 +200,9 @@ public sealed interface EffectView {
    * A etapa de uma pessoa, o temporizador, a espera por sinal ou a espera da
    * execução filha saiu sem a decisão dela:
    * interrompida ({@code interrupted}), com o caminho terminado
-   * ({@code path_ended}) ou vencida pelo prazo da tarefa ({@code expired}).
+   * ({@code path_ended}), vencida pelo prazo da tarefa ({@code expired}) ou
+   * dispensada pela condição de conclusão da etapa que se repete
+   * ({@code completion_condition}).
    */
   record StepWithdrawn(String activation, String step, String stepName,
       String reason) implements EffectView {
@@ -174,12 +216,14 @@ public sealed interface EffectView {
    * saída do subprocesso, a atividade do worker que falhou
    * ({@code activity-failed}) ou ficou com o efeito incerto
    * ({@code uncertain-effect}, ADR 0044), com um campo por propriedade da
-   * saída e o motivo do worker, ou o erro sem captura
-   * ({@code unhandled-error}), sem formulário, ou a repetição de uma borda
-   * que não se calcula ({@code timer-not-evaluated}) ou parou no limite do
-   * histórico ({@code history-limit}), numa ativação própria e com o motivo;
-   * o que não se aplica falta ({@code null}). {@code acceptsFailure} diz que o
-   * efeito incerto pode ser registrado como falha.
+   * saída e o motivo do worker, o erro sem captura ({@code unhandled-error}),
+   * o ciclo que passou do máximo de voltas ({@code cycle-limit}, ADR 0041) ou
+   * a repetição que não começou ({@code repetition-input}, ADR 0041), os três
+   * sem formulário, ou a repetição de uma borda que não se calcula
+   * ({@code timer-not-evaluated}) ou parou no limite do histórico
+   * ({@code history-limit}), numa ativação própria e com o motivo; o que não se
+   * aplica falta ({@code null}). {@code acceptsFailure} diz que o efeito
+   * incerto pode ser registrado como falha.
    *
    * <p>
    * WHY: sem o motivo e sem a falha aceita, os campos saem do JSON, e a
@@ -450,6 +494,35 @@ public sealed interface EffectView {
         BoundaryView {
   }
 
+  /** O que o passo fez com a repetição de uma etapa. */
+  sealed interface RepetitionView extends EffectView {
+  }
+
+  /**
+   * A etapa começou a se repetir, no modo ({@code sequential} ou
+   * {@code parallel}), com quantas instâncias a origem deu.
+   */
+  record RepetitionStarted(String step, String stepName, String mode,
+      int instancesToGenerate) implements RepetitionView {
+  }
+
+  /**
+   * A repetição acabou: quantas instâncias abriram, concluíram e terminaram
+   * sem concluir, e por quê ({@code all_instances},
+   * {@code completion_condition}, {@code interrupted} ou
+   * {@code path_ended}).
+   */
+  record RepetitionEnded(String step, String stepName, String mode,
+      int created, int completed, int terminated, String ending)
+      implements
+        RepetitionView {
+  }
+
+  /** A condição de conclusão não se calculou, e a repetição seguiu. */
+  record RepetitionProblem(String step, String stepName, String expression,
+      String message) implements RepetitionView {
+  }
+
   /**
    * O motivo da falha da atividade, como o worker o deu; {@code code} falta
    * no efeito incerto informado sem código.
@@ -545,13 +618,17 @@ public sealed interface EffectView {
    * workflow anterior a eles, e vira vazio. {@code item} só existe na tarefa
    * de um item de um "para cada", e {@code description}, na tarefa de
    * compensação; os dois saem do JSON nas demais, para a projeção delas ficar
-   * igual à dos históricos gravados.
+   * igual à dos históricos gravados. {@code brief}, o que a pessoa lê para
+   * fazer a tarefa, também só existe na tarefa humana e na aprovação das
+   * versões da semântica 4 em diante, e {@code repetition}, na que se repete.
    */
   record FormView(String kind, String resolution, List<OptionView> choices,
       List<ExceptionView> exceptions, List<FieldView> fields,
       Map<String, Object> initialValues,
       @JsonInclude(JsonInclude.Include.NON_NULL) ItemView item,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String description) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String description,
+      @JsonInclude(JsonInclude.Include.NON_NULL) TaskBriefView brief,
+      @JsonInclude(JsonInclude.Include.NON_NULL) InstanceView repetition) {
 
     public FormView {
       choices = List.copyOf(choices);
@@ -560,6 +637,29 @@ public sealed interface EffectView {
       initialValues = initialValues == null
           ? Map.of()
           : Collections.unmodifiableMap(new LinkedHashMap<>(initialValues));
+    }
+
+    /** O formulário da etapa que acontece uma vez. */
+    FormView(String kind, String resolution, List<OptionView> choices,
+        List<ExceptionView> exceptions, List<FieldView> fields,
+        Map<String, Object> initialValues, ItemView item, String description,
+        TaskBriefView brief) {
+      this(kind, resolution, choices, exceptions, fields, initialValues, item,
+          description, brief, null);
+    }
+
+    /** O formulário sem nada a ler além dele. */
+    FormView(String kind, String resolution, List<OptionView> choices,
+        List<ExceptionView> exceptions, List<FieldView> fields,
+        Map<String, Object> initialValues, ItemView item,
+        String description) {
+      this(kind, resolution, choices, exceptions, fields, initialValues, item,
+          description, null);
+    }
+
+    FormView withBrief(TaskBriefView read) {
+      return new FormView(kind, resolution, choices, exceptions, fields,
+          initialValues, item, description, read, repetition);
     }
   }
 
@@ -570,7 +670,19 @@ public sealed interface EffectView {
   record ItemView(int index, Object value) {
   }
 
-  /** Uma pessoa ({@code person}) ou um papel ({@code role}), pelo id. */
+  /**
+   * A instância da etapa que se repete: a posição, a partir de 1, entre as que
+   * a origem deu e o item da lista, que falta nas outras origens.
+   */
+  record InstanceView(String mode, int loopCounter, int instancesToGenerate,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Object item) {
+  }
+
+  /**
+   * Uma pessoa ({@code person}) ou um papel ({@code role}), pelo id; entre os
+   * candidatos, também um grupo ({@code group}), um cargo ({@code position})
+   * ou uma unidade ({@code unit}).
+   */
   record AssigneeView(String kind, String id) {
   }
 

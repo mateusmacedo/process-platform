@@ -9,6 +9,7 @@ import java.util.logging.Logger;
 
 import org.jboss.logmanager.ExtHandler;
 import org.jboss.logmanager.ExtLogRecord;
+import org.jboss.logmanager.Level;
 
 import dev.processplatform.outbox.LogContext;
 
@@ -48,6 +49,11 @@ public final class CapturedLog implements AutoCloseable {
 
   public List<String> messagesStartingWith(String start) {
     return messages().stream().filter(line -> line.startsWith(start))
+        .toList();
+  }
+
+  public List<ExtLogRecord> warnings() {
+    return lines.stream().filter(line -> line.getLevel() == Level.WARN)
         .toList();
   }
 

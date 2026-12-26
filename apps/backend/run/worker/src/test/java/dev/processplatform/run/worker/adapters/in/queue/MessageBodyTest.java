@@ -3,6 +3,8 @@ package dev.processplatform.run.worker.adapters.in.queue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -28,6 +30,30 @@ class MessageBodyTest {
     assertEquals(Optional.empty(), body.optionalText("missing"));
     assertEquals(List.of(), body.texts("missing"));
     assertEquals(Map.of(), body.values("missing"));
+  }
+
+  @Test
+  void readsTheListOfObjectsAndTheInstant() throws JsonProcessingException {
+    MessageBody body = new MessageBody(JSON.readTree("{\"candidates\":["
+        + "{\"id\":\"p-ana\"},{\"id\":\"p-bia\"}],"
+        + "\"dueAt\":\"2026-12-28T12:00:00Z\"}"));
+
+    assertEquals(List.of("p-ana", "p-bia"), body.objects("candidates")
+        .stream().map(item -> item.text("id")).toList());
+    assertEquals(Optional.of(Instant.parse("2026-12-28T12:00:00Z")),
+        body.optionalInstant("dueAt"));
+    assertEquals(Optional.empty(), body.optionalInstant("missing"));
+  }
+
+  @Test
+  void refusesAListWithoutObjectsAndATextThatIsNotAnInstant()
+      throws JsonProcessingException {
+    MessageBody body = new MessageBody(JSON.readTree(
+        "{\"candidates\":[\"p-ana\"],\"dueAt\":\"amanhã\"}"));
+
+    assertThrows(MalformedMessage.class, () -> body.objects("candidates"));
+    assertThrows(MalformedMessage.class, () -> body.objects("missing"));
+    assertThrows(MalformedMessage.class, () -> body.optionalInstant("dueAt"));
   }
 
   @Test
@@ -75,6 +101,33 @@ class MessageBodyTest {
         () -> new MessageBody(marks).values("values"));
     assertThrows(MalformedMessage.class,
         () -> new MessageBody(nested).values("values"));
+  }
+
+  @Test
+  void readsTheLoadOfAnEventWithObjectsAndListsAtAnyLevel()
+      throws JsonProcessingException {
+    MessageBody body = new MessageBody(JSON.readTree("{\"values\":{"
+        + "\"cliente\":{\"nome\":\"Ana\",\"endereco\":{\"numero\":7}},"
+        + "\"itens\":[{\"sku\":\"a\",\"tags\":[\"x\",true]}],"
+        + "\"ok\":false}}"));
+
+    assertEquals(Map.of("cliente",
+        Map.of("nome", "Ana", "endereco", Map.of("numero", 7.0)), "itens",
+        List.of(Map.of("sku", "a", "tags", List.of("x", true))), "ok",
+        false), body.payload("values"));
+  }
+
+  @Test
+  void keepsTheEmptyFieldOfTheLoadAndAcceptsTheMissingLoad()
+      throws JsonProcessingException {
+    MessageBody body = new MessageBody(
+        JSON.readTree("{\"values\":{\"nota\":null},\"text\":\"x\"}"));
+
+    Map<String, Object> empty = new HashMap<>();
+    empty.put("nota", null);
+    assertEquals(empty, body.payload("values"));
+    assertEquals(Map.of(), body.payload("missing"));
+    assertThrows(MalformedMessage.class, () -> body.payload("text"));
   }
 
   @Test

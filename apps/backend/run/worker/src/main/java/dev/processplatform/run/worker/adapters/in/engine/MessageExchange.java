@@ -10,8 +10,10 @@ import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 
 import dev.processplatform.process.graph.domain.model.InterpreterResult;
+import dev.processplatform.process.graph.domain.model.MessageTasks;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
+import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.RunEffect;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 import dev.processplatform.process.graph.domain.model.RunKeyValue;
@@ -21,6 +23,7 @@ import dev.processplatform.process.graph.domain.model.RunMessageWaits;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunRefusal;
 import dev.processplatform.process.graph.domain.model.RunState;
+import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
 import dev.processplatform.run.core.domain.model.MessageVerdict;
 import io.temporal.workflow.Workflow;
@@ -176,6 +179,33 @@ final class MessageExchange {
         + " de fora run={} ativação={} mensagem={} messageId={} campos={}"
         + " operação={}", run, message.activationId(),
         message.messageName(), message.messageId(), fields, operation);
+  }
+
+  /**
+   * Registra que a carga recebida não entrou no processo, porque a tarefa não
+   * diz onde guardá-la: sem a linha, quem procura o dado não acha o motivo.
+   */
+  void tellPayloadLeftOut(AddressedMessage message,
+      InterpreterResult.Accepted step, RunLevel plan) {
+    boolean leftOut = !message.values().isEmpty()
+        && step.effects().stream().anyMatch(
+            effect -> effect instanceof RunEffect.StepResolved resolved
+                && resolved.by() == RunEffect.ResolvedBy.MESSAGE
+                && keepsNoPayload(plan, resolved.step()));
+    if (leftOut) {
+      String run = run();
+      log.info("Carga da mensagem fora do processo: a tarefa não tem Data"
+          + " Output run={} ativação={} mensagem={} messageId={} operação={}",
+          run, message.activationId(), message.messageName(),
+          message.messageId(), operation);
+    }
+  }
+
+  private static boolean keepsNoPayload(RunLevel plan, String step) {
+    return plan.stepAt(step).map(RunStep::node)
+        .filter(node -> node.kind() == NodeKind.RECEIVE_TASK)
+        .filter(node -> MessageTasks.outputKeyOf(node).isEmpty())
+        .isPresent();
   }
 
   /**

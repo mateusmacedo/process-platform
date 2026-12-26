@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.run.core.application.service.ConfirmMilestone;
+import dev.processplatform.run.core.application.service.DeliverAdHocActivity;
 import dev.processplatform.run.core.application.service.DeliverDecision;
 import dev.processplatform.run.core.application.service.DeliverResolution;
 import dev.processplatform.run.core.application.service.DeliverSignal;
@@ -30,6 +31,7 @@ import dev.processplatform.run.core.application.service.RecordRunStart;
 import dev.processplatform.run.core.application.service.ReportCapacityExpiry;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;
+import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.Authorship;
 import dev.processplatform.run.core.domain.model.BindingRef;
 import dev.processplatform.run.core.domain.model.BoardId;
@@ -264,6 +266,66 @@ class InboxRoutesForRunTest {
     assertEquals("run.signal-requested.v1", route.type());
     assertEquals(List.of("signal r-1 token-3 pago k-signal evt-s"),
         engine.calls());
+  }
+
+  private DeliverAdHocActivity deliverAdHoc() {
+    return new DeliverAdHocActivity(runs, new InMemoryRunTimeline(), engine,
+        CLOCK);
+  }
+
+  private static ObjectNode adHocBody() {
+    ObjectNode body = JSON.createObjectNode().put("runId", "r-1")
+        .put("requestId", "k-open").put("name", "Ligar para o cliente")
+        .put("instructions", "Confirme o endereço.")
+        .put("dueAt", "2026-12-28T12:00:00Z");
+    body.putArray("candidates").addObject().put("kind", "group")
+        .put("id", "g-vendas");
+    return body;
+  }
+
+  @Test
+  void deliversTheAdHocActivityAndItsCancellationToTheEngine() {
+    runs.put(WORKSPACE, waitingRun());
+    InboxRoute opening = new AdHocActivityRequestedRoute(deliverAdHoc());
+    InboxRoute cancellation = new AdHocActivityCancelRequestedRoute(
+        deliverAdHoc());
+    ObjectNode cancelled = JSON.createObjectNode().put("runId", "r-1")
+        .put("requestId", "k-cancel").put("activationId", "ad-hoc-1");
+
+    String opened = left(opening, adHocBody());
+    String gone = left(cancellation, cancelled);
+
+    assertEquals("run.ad-hoc-activity-requested.v1", opening.type());
+    assertEquals("run.ad-hoc-activity-cancel-requested.v1",
+        cancellation.type());
+    assertEquals("delivered=true", opened);
+    assertEquals("delivered=true", gone);
+    assertEquals(List.of(
+        "ad-hoc r-1 open Ligar para o cliente k-open evt-" + opening.type(),
+        "ad-hoc r-1 cancel ad-hoc-1 k-cancel evt-" + cancellation.type()),
+        engine.calls());
+  }
+
+  @Test
+  void saysWhyTheEngineRefusedTheAdHocActivity() {
+    runs.put(WORKSPACE, waitingRun());
+    engine.answerAdHoc(new AdHocVerdict.Rejected(
+        AdHocVerdict.Rejected.Reason.RUN_PAUSED));
+
+    assertEquals("delivered=false reason=run_paused",
+        left(new AdHocActivityRequestedRoute(deliverAdHoc()), adHocBody()));
+  }
+
+  @Test
+  void refusesAnAdHocActivityWithACandidateOfAnotherKind() {
+    AdHocActivityRequestedRoute route = new AdHocActivityRequestedRoute(
+        deliverAdHoc());
+    ObjectNode body = adHocBody();
+    body.putArray("candidates").addObject().put("kind", "card-assignee")
+        .put("id", "p-ana");
+
+    assertThrows(MalformedMessage.class, () -> route
+        .deliver(message(route.type(), "evt-1", "p-ana", body)));
   }
 
   @Test

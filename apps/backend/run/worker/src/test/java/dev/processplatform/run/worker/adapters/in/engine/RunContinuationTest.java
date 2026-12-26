@@ -23,11 +23,13 @@ import dev.processplatform.process.graph.domain.model.CaughtByCaller;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
 import dev.processplatform.process.graph.domain.model.RunBoundaryTimer;
 import dev.processplatform.process.graph.domain.model.RunCollection;
+import dev.processplatform.process.graph.domain.model.RunRepetition;
 import dev.processplatform.process.graph.domain.model.RunState;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.RunStepData;
 import dev.processplatform.process.graph.domain.model.RunTimer;
 import dev.processplatform.process.graph.domain.model.RunToken;
+import dev.processplatform.process.graph.domain.model.StepRepetition;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.MessageVerdict;
 import dev.processplatform.run.worker.adapters.in.engine.RunContinuation.ArmedClock;
@@ -66,7 +68,11 @@ class RunContinuationTest {
         new RunState.Milestone("aprovado", 2), Map.of("laço", 3),
         Map.of("fe",
             new RunCollection(List.of("a", "b"), 1, Map.of("token-3", 0),
-                Arrays.asList(Map.of("valor", 1.5), null), 1)),
+                Arrays.asList(Map.of("valor", 1.5), null), 1,
+                new RunRepetition(new StepRepetition(
+                    StepRepetition.Mode.PARALLEL, 5,
+                    StepRepetition.Origin.LIST, "etapas.a.valor",
+                    "repeticao.concluidas >= 1"), 1, true))),
         List.of(value(ORDER, 7.0)),
         List.of(new RunBoundaryTimer("a", "token-3", "aviso",
             new RunTimer(null, null, "R5/PT1H", 2, START))));
@@ -98,7 +104,9 @@ class RunContinuationTest {
         new RunContinuation.Unchecked(Map.of("pedido", List.of("cnpj")),
             Map.of("fe", List.of("cep"))),
         List.of(new RunView.EscalationView("ATRASO", "Atraso",
-            Map.of("dias", 3.0))));
+            Map.of("dias", 3.0))),
+        new RunContinuation.AdHoc(2,
+            List.of(new RunContinuation.OpenAdHoc("ad-hoc-2", "Ligar"))));
   }
 
   private static RunContinuation sample() {
@@ -131,6 +139,20 @@ class RunContinuationTest {
     assertFilled(sample().applied());
     assertFilled(sample().incidents());
     assertFilled(sample().unchecked());
+    assertFilled(sample().adHoc());
+  }
+
+  /** NOTE: o histórico que recomeçou antes das avulsas não as traz. */
+  @Test
+  void theContinuationWithoutAdHocActivitiesStartsWithNone() {
+    RunContinuation written = sample();
+    RunContinuation before = new RunContinuation(written.number(),
+        written.state(), written.pause(), written.parking(),
+        written.counters(), written.applied(), written.waiting(),
+        written.compensable(), written.clocks(), written.incidents(),
+        written.unchecked(), written.thrown(), null);
+
+    assertEquals(new RunContinuation.AdHoc(0, List.of()), before.adHoc());
   }
 
   private static void assertFilled(Record sample)
@@ -164,7 +186,7 @@ class RunContinuationTest {
     RunInput migrated = new RunInput("w-1", "r-1", "p-buy", 2,
         List.of("aprovado"), "evt-1", "corr-1", "p-ana", 1, "p-bia",
         new ResumeEntry("a", "token-7", 8, List.of(), Map.of(), Map.of(), null,
-            null, null, Map.of(), List.of(), List.of()),
+            null, null, Map.of(), List.of(), null, List.of()),
         CaughtByCaller.NONE);
 
     RunInput next = migrated.continuedWith(sample());

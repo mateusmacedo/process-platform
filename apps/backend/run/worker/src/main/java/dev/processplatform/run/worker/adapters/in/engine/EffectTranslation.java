@@ -10,6 +10,7 @@ import java.util.function.Function;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.run.core.domain.model.ActivationId;
+import dev.processplatform.run.core.domain.model.CandidateGap;
 import dev.processplatform.run.core.domain.model.Closing;
 import dev.processplatform.run.core.domain.model.EngineState;
 import dev.processplatform.run.core.domain.model.Incident;
@@ -24,6 +25,8 @@ import dev.processplatform.run.core.domain.model.SignalListener;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
+import dev.processplatform.run.core.domain.model.TaskCandidate;
+import dev.processplatform.run.core.domain.model.TaskCandidates;
 import dev.processplatform.run.core.domain.model.TaskForm;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.AssigneeView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ExceptionView;
@@ -89,10 +92,16 @@ final class EffectTranslation {
 
   private static InterpreterEffect effectOf(EffectView view) {
     return switch (view) {
-      case EffectView.StepOpened(var activation, var step, var stepName, var form, var assignee, var dueAt) ->
+      case EffectView.StepOpened(var activation, var step, var stepName, var form, var assignee, var dueAt, var candidates) ->
         new InterpreterEffect.StepOpened(new ActivationId(activation), step,
             stepName, formOf(form), assigneeOf(assignee),
-            Optional.ofNullable(dueAt).map(Instant::parse));
+            Optional.ofNullable(dueAt).map(Instant::parse),
+            Optional.ofNullable(candidates)
+                .map(EffectTranslation::candidatesOf));
+      case EffectView.CandidatesUnresolved(var activation, var step, var stepName, var gaps) ->
+        new InterpreterEffect.CandidatesUnresolved(
+            new ActivationId(activation), step, stepName,
+            gaps.stream().map(EffectTranslation::gapOf).toList());
       case EffectView.TimerStarted(var activation, var step, var stepName, var dueAt) ->
         new InterpreterEffect.TimerStarted(new ActivationId(activation), step,
             stepName, Instant.parse(dueAt));
@@ -195,6 +204,8 @@ final class EffectTranslation {
         new InterpreterEffect.SignalCaught(step, stepName, exception,
             exceptionName, signalName, interrupting);
       case EffectView.MessageView about -> MessageTranslation.effectOf(about);
+      case EffectView.RepetitionView about ->
+        RepetitionTranslation.effectOf(about);
       case EffectView.BoundaryView about -> BoundaryTranslation.effectOf(about);
       case EffectView.Finished(var outcomeKind, var outcomeLabel) ->
         new InterpreterEffect.Finished(new Outcome(byValue(
@@ -216,6 +227,20 @@ final class EffectTranslation {
         TaskAssignee.Kind::value, view.kind()), view.id()));
   }
 
+  private static CandidateGap gapOf(EffectView.CandidateGapView view) {
+    return new CandidateGap(view.position(),
+        TaskCandidate.Kind.of(view.kind()), byValue(
+            CandidateGap.Reason.values(), CandidateGap.Reason::value,
+            view.reason()));
+  }
+
+  private static TaskCandidates candidatesOf(List<AssigneeView> views) {
+    return new TaskCandidates(views.stream()
+        .map(view -> new TaskCandidate(byValue(TaskCandidate.Kind.values(),
+            TaskCandidate.Kind::value, view.kind()), view.id()))
+        .toList());
+  }
+
   private static TaskForm formOf(FormView form) {
     List<TaskForm.Option> choices = optionsOf(form.choices());
     List<TaskForm.ExceptionOption> exceptions = exceptionsOf(
@@ -228,7 +253,9 @@ final class EffectTranslation {
         choices, exceptions, fieldsOf(form.fields()), form.initialValues(),
         Optional.ofNullable(form.item())
             .map(item -> new TaskForm.Item(item.index(), item.value())),
-        Optional.ofNullable(form.description()));
+        Optional.ofNullable(form.description()),
+        TaskBriefingTranslation.briefingOf(form.brief()),
+        RepetitionTranslation.instanceOf(form.repetition()));
   }
 
   private static List<TaskForm.FormField> fieldsOf(List<FieldView> views) {
@@ -292,7 +319,7 @@ final class EffectTranslation {
     return listeners;
   }
 
-  private static <E> E byValue(E[] values, Function<E, String> valueOf,
+  static <E> E byValue(E[] values, Function<E, String> valueOf,
       String value) {
     for (E candidate : values) {
       if (valueOf.apply(candidate).equals(value)) {
