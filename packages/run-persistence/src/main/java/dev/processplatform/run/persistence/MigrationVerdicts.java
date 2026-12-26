@@ -10,6 +10,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
 import dev.processplatform.process.graph.domain.model.RunStepData;
+import dev.processplatform.process.graph.domain.model.RunTimer;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
 import dev.processplatform.run.core.domain.model.BoundaryCycle;
 import dev.processplatform.run.core.domain.model.MigrationBlock;
@@ -148,10 +149,14 @@ final class MigrationVerdicts {
       List<BoundaryDueEntry> entries) {
     return entries == null
         ? List.of()
-        : entries.stream()
-            .map(entry -> new ResumeEntry.BoundaryDue(entry.boundary(),
-                entry.dueAt() == null ? null : Instant.parse(entry.dueAt()),
-                entry.cycle() == null ? null : entry.cycle().cycle().timer()))
-            .toList();
+        : entries.stream().map(MigrationVerdicts::boundaryDueOf).toList();
+  }
+
+  private static ResumeEntry.BoundaryDue boundaryDueOf(BoundaryDueEntry entry) {
+    Instant dueAt = entry.dueAt() == null ? null : Instant.parse(entry.dueAt());
+    RunTimer cycle = entry.cycle() == null
+        ? null
+        : entry.cycle().cycle().timer();
+    return new ResumeEntry.BoundaryDue(entry.boundary(), dueAt, cycle);
   }
 }

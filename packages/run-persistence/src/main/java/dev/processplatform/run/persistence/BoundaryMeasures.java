@@ -1,6 +1,7 @@
 package dev.processplatform.run.persistence;
 
 import java.util.Map;
+import java.util.Optional;
 
 import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.run.core.domain.model.RunFact;
@@ -29,29 +30,43 @@ final class BoundaryMeasures {
   }
 
   /** NOTE: a borda de erro sempre interrompe, pela especificação BPMN. */
+  /**
+   * O gatilho do fato de borda; vazio nos demais, que não entram na medida.
+   *
+   * <p>
+   * NOTE: a borda de erro sempre interrompe, pela especificação BPMN.
+   */
+  private static Optional<Trigger> triggerOf(RunFact fact) {
+    return switch (fact) {
+      case RunFact.BoundaryTriggered triggered ->
+        Optional.of(new Trigger(triggered.boundary().trigger(),
+            triggered.interrupting()));
+      case RunFact.ErrorCaught ignored ->
+        Optional.of(new Trigger("error", true));
+      case RunFact.EscalationCaught caught ->
+        Optional.of(new Trigger("escalation", caught.interrupting()));
+      case RunFact.SignalCaught caught ->
+        Optional.of(new Trigger("signal", caught.interrupting()));
+      case RunFact.MessageCaught caught ->
+        Optional.of(new Trigger("message", caught.interrupting()));
+      default -> Optional.empty();
+    };
+  }
+
   void count(RunFact fact) {
-    switch (fact) {
-      case RunFact.BoundaryTriggered triggered -> fired(triggered);
-      case RunFact.ErrorCaught ignored -> triggered("error", true);
-      case RunFact.EscalationCaught caught -> triggered("escalation",
-          caught.interrupting());
-      case RunFact.SignalCaught caught -> triggered("signal",
-          caught.interrupting());
-      case RunFact.MessageCaught caught -> triggered("message",
-          caught.interrupting());
-      default -> {
-      }
+    triggerOf(fact).ifPresent(this::triggered);
+    if (fact instanceof RunFact.BoundaryTriggered triggered) {
+      metrics.milliseconds(MetricLines.TIMER_FIRE_DELAY,
+          triggered.firing().delay(), Map.of(TIMER_KIND, BOUNDARY));
     }
   }
 
-  private void fired(RunFact.BoundaryTriggered fact) {
-    triggered(fact.boundary().trigger(), fact.interrupting());
-    metrics.milliseconds(MetricLines.TIMER_FIRE_DELAY, fact.firing().delay(),
-        Map.of(TIMER_KIND, BOUNDARY));
+  private void triggered(Trigger trigger) {
+    metrics.count(MetricLines.BOUNDARY_TRIGGERED, ONE, Map.of(TRIGGER,
+        trigger.kind(), INTERRUPTING, String.valueOf(trigger.interrupting())));
   }
 
-  private void triggered(String trigger, boolean interrupting) {
-    metrics.count(MetricLines.BOUNDARY_TRIGGERED, ONE, Map.of(TRIGGER, trigger,
-        INTERRUPTING, String.valueOf(interrupting)));
+  /** O gatilho que disparou e se ele interrompeu a atividade. */
+  private record Trigger(String kind, boolean interrupting) {
   }
 }
