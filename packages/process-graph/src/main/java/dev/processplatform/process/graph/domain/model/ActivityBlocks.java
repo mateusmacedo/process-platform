@@ -48,14 +48,16 @@ public final class ActivityBlocks {
    * Os campos do resultado do bloco que executa a atividade: as propriedades
    * da saída dela, com o nome como chave (nenhuma, quando o catálogo não a
    * tem); vazio quando o bloco não executa atividade nessa semântica, e o
-   * resultado é o dos campos a preencher desenhados.
+   * resultado é o dos campos a preencher desenhados. Na atividade guiada, são
+   * os da mensagem de saída da operação ({@link ActivityInForce}).
    */
   public static Optional<List<StepField>> activityResult(Node node,
-      Semantics semantics, ActivityTypes activities) {
+      Semantics semantics, Declarations declarations,
+      ActivityTypes activities) {
     if (!runsActivity(node, semantics)) {
       return Optional.empty();
     }
-    List<StepField> fields = activityOf(node).flatMap(activities::find)
+    List<StepField> fields = ActivityInForce.of(node, declarations, activities)
         .map(ActivityType::resultFields).orElse(List.of());
     return Optional.of(fields);
   }

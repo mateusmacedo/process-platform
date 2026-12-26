@@ -171,6 +171,44 @@ class ActivityRulesTest {
   }
 
   @Test
+  void theInputOfTheGuidedActivityIsTheOneOfItsOperation() {
+    Node wrong = ContractGraphs.reserving("r", "codigo", "\"P-1\"", "codigo",
+        "\"P-2\"", "path", "\"/x\"");
+
+    assertEquals(List.of(), guidedProblemsOf(ContractGraphs.reserving("r",
+        "codigo", "\"P-1\"", "quantidade", "2")));
+    assertEquals(
+        List.of(
+            new ActivityProblem(Code.ACTIVITY_INPUT_REPEATED, "r", "codigo",
+                "r: o campo \"codigo\" da entrada da atividade tem mais de "
+                    + "uma expressão."),
+            new ActivityProblem(Code.ACTIVITY_INPUT_UNKNOWN, "r", "path",
+                "r: a atividade não tem o campo \"path\" na entrada."),
+            new ActivityProblem(Code.ACTIVITY_INPUT_MISSING, "r",
+                "quantidade", "r: o campo \"quantidade\" da entrada da "
+                    + "atividade é obrigatório e precisa de uma expressão.")),
+        guidedProblemsOf(wrong));
+  }
+
+  @Test
+  void theGuidedActivityWithoutAnOperationHasNoInputToCheck() {
+    Node unchosen = block("r", NodeKind.AUTOMATED_TASK,
+        ContractGraphs.HTTP_OPERATION, "", "path", "\"/x\"");
+
+    assertEquals(List.of(Code.CONNECTION_MISSING),
+        codesOf(guidedProblemsOf(unchosen)));
+  }
+
+  @Test
+  void theGuidedActivityUsesTheConnectionOfTheBlock() {
+    List<ConnectionUse> uses = ActivityRules.connectionUses(
+        around(ContractGraphs.reserving("r")), ContractGraphs.catalog());
+
+    assertEquals(List.of(new ConnectionUse(ContractGraphs.reserving("r"),
+        ContractGraphs.CONNECTION, "http")), uses);
+  }
+
+  @Test
   void otherKindsAreNotActivityBlocks() {
     Node task = node("t", NodeKind.TASK).with(NodeField.ACTIVITY_TYPE, "x");
 
@@ -216,6 +254,12 @@ class ActivityRulesTest {
 
   private static List<ActivityProblem> problemsOf(Node node) {
     return ActivityRules.of(around(node), TestActivities.catalog());
+  }
+
+  private static List<ActivityProblem> guidedProblemsOf(Node node) {
+    return ActivityRules.of(
+        around(node).withDeclarations(ContractGraphs.declarations()),
+        ContractGraphs.catalog());
   }
 
   private static List<Code> codesOf(List<ActivityProblem> problems) {

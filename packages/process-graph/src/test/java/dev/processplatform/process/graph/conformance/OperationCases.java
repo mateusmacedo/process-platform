@@ -11,6 +11,7 @@ import java.util.Map;
 
 import dev.processplatform.process.graph.domain.model.ActivityBlocks;
 import dev.processplatform.process.graph.domain.model.ActivityInput;
+import dev.processplatform.process.graph.domain.model.ContractGraphs;
 import dev.processplatform.process.graph.domain.model.ErrorGraphs;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -55,7 +56,19 @@ final class OperationCases {
         new ConformanceCase("08:08-193",
             "O fault declarado na operação interrompe a tarefa e segue pela "
                 + "borda",
-            OperationCases::interruptsWithTheFaultOfTheOperation));
+            OperationCases::interruptsWithTheFaultOfTheOperation),
+        new ConformanceCase("07:07-231",
+            "Ao ativar, a operação importada é chamada pelo vínculo do "
+                + "contrato, com os dados da mensagem de entrada",
+            OperationCases::invokesTheImportedOperationThroughItsBinding),
+        new ConformanceCase("07:07-232",
+            "Os dados da mensagem de saída da operação importada viram o dado "
+                + "da tarefa",
+            OperationCases::keepsTheOutputMessageOfTheImportedOperation),
+        new ConformanceCase("08:08-193",
+            "O fault da operação importada interrompe a tarefa e segue pela "
+                + "borda",
+            OperationCases::interruptsWithTheFaultOfTheImportedOperation));
   }
 
   private static RunLevel plan(Node... middle) {
@@ -121,5 +134,60 @@ final class OperationCases {
 
     assertEquals(PAID, run.values("a"));
     run.assertFinishedWith("Concluído");
+  }
+
+  private static RunLevel importedPlan(Graph drawn) {
+    return RunLevel.of(
+        drawn.withDeclarations(ContractGraphs.declarations()),
+        PublishedGraphs.none(), Semantics.CURRENT, ContractGraphs.catalog());
+  }
+
+  private static Node reserving() {
+    return ContractGraphs.reserving("a", "codigo", "produto", "quantidade",
+        "n");
+  }
+
+  private static ScriptedExpressions ordered() {
+    return numbered().returning("produto", "P-1");
+  }
+
+  private static void invokesTheImportedOperationThroughItsBinding() {
+    RunLevel plan = importedPlan(sequence(reserving()));
+
+    RunDriver run = RunDriver.started(plan, ordered());
+
+    assertEquals(RunStep.Waiting.ACTIVITY,
+        run.effect(RunEffect.StepOpened.class).waiting());
+    assertEquals(ContractGraphs.RESERVE,
+        plan.step("a").orElseThrow().call().ref());
+    assertEquals(
+        new ActivityInput(Map.of("codigo", "P-1", "quantidade", 7.0),
+            List.of()),
+        ActivityBlocks.inputOf(plan, run.state(), "a", ordered()));
+  }
+
+  private static void keepsTheOutputMessageOfTheImportedOperation() {
+    Map<String, Object> reserved = Map.of("reserva", "R-1", "validade",
+        "2026-12-31");
+    RunDriver run = RunDriver.started(importedPlan(sequence(reserving())),
+        ordered());
+
+    run.apply(new RunEvent.ActivityResult("a", null, reserved));
+
+    assertEquals(reserved, run.values("a"));
+    run.assertFinishedWith("Concluído");
+  }
+
+  private static void interruptsWithTheFaultOfTheImportedOperation() {
+    Graph drawn = ErrorGraphs.guarded(reserving(),
+        ErrorGraphs.catching("b", "a", ContractGraphs.OUT_OF_STOCK));
+    RunDriver run = RunDriver.started(importedPlan(drawn), ordered());
+
+    run.apply(new RunEvent.ActivityFailed("a", null,
+        ContractGraphs.OUT_OF_STOCK_CODE, Map.of()));
+
+    assertEquals(ContractGraphs.OUT_OF_STOCK_CODE,
+        run.effect(RunEffect.ErrorCaught.class).errorCode());
+    assertEquals(List.of("r-b"), run.refs());
   }
 }

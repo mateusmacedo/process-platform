@@ -14,7 +14,8 @@ import java.util.Optional;
  * NOTE: {@code supportedInterfaceRefs} diz que interfaces o próprio processo
  * oferece a quem o chama; é só declaração, e não muda a execução. A
  * colaboração sem conteúdo conta como nenhuma: o processo que não diz com quem
- * conversa continua sem o membro.
+ * conversa continua sem o membro. {@code endPoints} e {@code serviceContracts}
+ * são o ponto de acesso e o contrato de cada serviço importado de um arquivo.
  */
 public record Declarations(List<ItemDeclaration> itemDefinitions,
     List<ErrorDeclaration> errors, List<EventDefinition> eventDefinitions,
@@ -25,7 +26,9 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
     List<CorrelationSubscription> correlationSubscriptions,
     List<InterfaceDeclaration> interfaces,
     List<String> supportedInterfaceRefs,
-    Optional<Collaboration> collaboration) {
+    Optional<Collaboration> collaboration,
+    List<EndPointDeclaration> endPoints,
+    List<ServiceContract> serviceContracts) {
 
   /**
    * A linguagem das estruturas ({@code typeLanguage} do BPMN) que o documento
@@ -49,6 +52,25 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
     interfaces = List.copyOf(interfaces);
     supportedInterfaceRefs = List.copyOf(supportedInterfaceRefs);
     collaboration = collaboration.filter(Collaboration::hasContent);
+    endPoints = List.copyOf(endPoints);
+    serviceContracts = List.copyOf(serviceContracts);
+  }
+
+  /** As definições de um processo sem contrato importado. */
+  public Declarations(List<ItemDeclaration> itemDefinitions,
+      List<ErrorDeclaration> errors, List<EventDefinition> eventDefinitions,
+      List<EscalationDeclaration> escalations, List<SignalDeclaration> signals,
+      List<MessageDeclaration> messages,
+      List<CorrelationProperty> correlationProperties,
+      List<CorrelationKey> correlationKeys,
+      List<CorrelationSubscription> correlationSubscriptions,
+      List<InterfaceDeclaration> interfaces,
+      List<String> supportedInterfaceRefs,
+      Optional<Collaboration> collaboration) {
+    this(itemDefinitions, errors, eventDefinitions, escalations, signals,
+        messages, correlationProperties, correlationKeys,
+        correlationSubscriptions, interfaces, supportedInterfaceRefs,
+        collaboration, List.of(), List.of());
   }
 
   /** As definições de um processo sem colaboração. */
@@ -132,7 +154,8 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
         && signals.isEmpty() && messages.isEmpty()
         && correlationProperties.isEmpty() && correlationKeys.isEmpty()
         && correlationSubscriptions.isEmpty() && interfaces.isEmpty()
-        && supportedInterfaceRefs.isEmpty() && collaboration.isEmpty();
+        && supportedInterfaceRefs.isEmpty() && collaboration.isEmpty()
+        && endPoints.isEmpty() && serviceContracts.isEmpty();
   }
 
   public Optional<ItemDeclaration> item(String id) {
@@ -172,6 +195,27 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
     return interfaces.stream()
         .flatMap(declared -> declared.operations().stream())
         .filter(operation -> operation.id().equals(id)).findFirst();
+  }
+
+  public Optional<EndPointDeclaration> endPoint(String id) {
+    return find(endPoints, id);
+  }
+
+  public Optional<ServiceContract> serviceContract(String id) {
+    return find(serviceContracts, id);
+  }
+
+  /** O contrato que tem o vínculo da operação, vazio sem um declarado. */
+  public Optional<ServiceContract> contractOf(OperationDeclaration operation) {
+    return serviceContracts.stream()
+        .filter(contract -> contract.bindingOf(operation).isPresent())
+        .findFirst();
+  }
+
+  /** Como a operação chama o serviço, vazio sem um vínculo declarado. */
+  public Optional<ServiceBinding> bindingOf(OperationDeclaration operation) {
+    return contractOf(operation)
+        .flatMap(contract -> contract.bindingOf(operation));
   }
 
   public Optional<EventDefinition> eventDefinition(String id) {
@@ -230,6 +274,12 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
     return Optional.ofNullable(message.itemRef()).flatMap(this::item);
   }
 
+  /** Os campos da carga da mensagem com o id, nenhum sem ela declarada. */
+  public List<ItemField> messageFields(String messageRef) {
+    return message(messageRef).flatMap(this::structureOf)
+        .map(ItemDeclaration::fields).orElse(List.of());
+  }
+
   /**
    * A estrutura da carga que a definição leva, vazia sem erro, escalação, sinal
    * ou mensagem declarados ou sem a referência deles à estrutura.
@@ -255,7 +305,7 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
     return new Declarations(itemDefinitions, errors, eventDefinitions,
         escalations, signals, messages, correlationProperties, correlationKeys,
         correlationSubscriptions, interfaces, supportedInterfaceRefs,
-        Optional.of(newCollaboration));
+        Optional.of(newCollaboration), endPoints, serviceContracts);
   }
 
   private static <T extends BaseElement> Optional<T> find(List<T> elements,
