@@ -115,7 +115,9 @@ test.describe('editor de processos: reconexão, barra e foco', () => {
     page,
   }) => {
     await openEditor(page);
-    await page.getByRole('button', { name: 'Inserir Fim' }).click();
+    await page
+      .getByRole('button', { name: 'Inserir Fim', exact: true })
+      .click();
     await properties(page)
       .getByLabel('Título', { exact: true })
       .fill('Encerrar');
