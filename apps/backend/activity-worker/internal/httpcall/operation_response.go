@@ -37,6 +37,7 @@ func readOutput(operation *core.Operation, body io.Reader) (map[string]any, erro
 	if err := fillOutput(output, operation.HTTP.Output, content); err != nil {
 		return nil, err
 	}
+	output = core.DeclaredOnly(operation.Output, output)
 	if violations := core.CheckFields(operation.Output, output); len(violations) > 0 {
 		return nil, outOfContract(violations)
 	}

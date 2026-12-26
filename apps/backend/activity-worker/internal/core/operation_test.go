@@ -45,6 +45,15 @@ func reservation(method string) *Operation {
 	}
 }
 
+// nested devolve um campo com tantos níveis quantos os pedidos.
+func nested(levels int) OperationField {
+	field := OperationField{Name: "fundo", Type: FieldText}
+	for range levels - 1 {
+		field = OperationField{Name: "nivel", Type: FieldObject, Fields: []OperationField{field}}
+	}
+	return field
+}
+
 func operationFixture() *fixture {
 	f := newFixture()
 	f.activity.Ref = httpOperationV1
@@ -147,6 +156,107 @@ func TestCheckFieldsConfereObrigatorioTipoEOpcoes(t *testing.T) {
 	}
 }
 
+func orderFields() []OperationField {
+	return []OperationField{
+		{Name: "cliente", Type: FieldObject, Required: true, Fields: []OperationField{
+			{Name: "nome", Type: FieldText, Required: true},
+			{Name: "documento", Type: FieldText},
+		}},
+		{Name: "itens", Type: FieldList, Item: &OperationField{Type: FieldObject, Fields: []OperationField{
+			{Name: "codigo", Type: FieldText, Required: true},
+			{Name: "quantidade", Type: FieldNumber},
+		}}},
+		{Name: "etiquetas", Type: FieldList, Item: &OperationField{Type: FieldChoice, Options: []string{"nova", "usada"}}},
+	}
+}
+
+func TestCheckFieldsDesceNosObjetosENasListas(t *testing.T) {
+	customer := map[string]any{"nome": "Oficina Sul"}
+	cases := []struct {
+		name   string
+		values map[string]any
+		want   []FieldViolation
+	}{
+		{name: "aceita o pedido inteiro", values: map[string]any{
+			"cliente":   customer,
+			"itens":     []any{map[string]any{"codigo": "A-10", "quantidade": float64(2)}, map[string]any{"codigo": "B-20"}},
+			"etiquetas": []any{"nova"},
+		}},
+		{name: "aceita a lista vazia", values: map[string]any{"cliente": customer, "itens": []any{}}},
+		{name: "aponta o objeto ausente", values: map[string]any{}, want: []FieldViolation{{Name: "cliente", Message: FieldRequired}}},
+		{
+			name:   "aponta o que há dentro do objeto",
+			values: map[string]any{"cliente": map[string]any{"documento": float64(1), "extra": "x"}},
+			want: []FieldViolation{
+				{Name: "cliente.documento", Message: FieldWrongType},
+				{Name: "cliente.extra", Message: FieldUnexpected},
+				{Name: "cliente.nome", Message: FieldRequired},
+			},
+		},
+		{
+			name:   "aponta só o primeiro item recusado de cada lista",
+			values: map[string]any{"cliente": customer, "itens": []any{map[string]any{"codigo": "A-10"}, map[string]any{}, map[string]any{}}, "etiquetas": []any{"velha", "velha"}},
+			want: []FieldViolation{
+				{Name: "etiquetas[0]", Message: FieldNotOption},
+				{Name: "itens[1].codigo", Message: FieldRequired},
+			},
+		},
+		{
+			name:   "aponta o valor que não é objeto nem lista",
+			values: map[string]any{"cliente": "Oficina Sul", "itens": map[string]any{}, "etiquetas": []any{nil}},
+			want: []FieldViolation{
+				{Name: "cliente", Message: FieldWrongType},
+				{Name: "etiquetas[0]", Message: FieldWrongType},
+				{Name: "itens", Message: FieldWrongType},
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := CheckFields(orderFields(), tc.values); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("violações %+v, esperava %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestDeclaredOnlyTiraOQueOContratoNaoTemEmQualquerNivel(t *testing.T) {
+	answered := map[string]any{
+		"interno":   true,
+		"cliente":   map[string]any{"nome": "Oficina Sul", "documento": nil, "id": float64(7)},
+		"itens":     []any{map[string]any{"codigo": "A-10", "deposito": "central"}},
+		"etiquetas": "nova",
+	}
+
+	want := map[string]any{
+		"cliente":   map[string]any{"nome": "Oficina Sul"},
+		"itens":     []any{map[string]any{"codigo": "A-10"}},
+		"etiquetas": "nova",
+	}
+	if got := DeclaredOnly(orderFields(), answered); !reflect.DeepEqual(got, want) {
+		t.Fatalf("valores %+v, esperava %+v", got, want)
+	}
+}
+
+func TestRequestLeOObjetoEALista(t *testing.T) {
+	const written = `[
+	  {"name":"cliente","type":"object","required":true,"fields":[{"name":"nome","type":"text","required":true},{"name":"documento","type":"text","required":false}]},
+	  {"name":"itens","type":"list","required":false,"item":{"type":"object","fields":[{"name":"codigo","type":"text","required":true},{"name":"quantidade","type":"number","required":false}]}},
+	  {"name":"etiquetas","type":"list","required":false,"item":{"type":"choice","options":["nova","usada"]}}
+	]`
+
+	var read []OperationField
+	if err := json.Unmarshal([]byte(written), &read); err != nil {
+		t.Fatalf("ler os campos: %v", err)
+	}
+	if want := orderFields(); !reflect.DeepEqual(read, want) {
+		t.Fatalf("campos %+v, esperava %+v", read, want)
+	}
+	if err := (&Operation{Input: read, Output: []OperationField{nested(maxFieldDepth)}}).check(); err != nil {
+		t.Fatalf("a operação com objeto e lista foi recusada: %v", err)
+	}
+}
+
 func TestRunnerConfereAEntradaPelaOperacaoENaoPeloCatalogo(t *testing.T) {
 	f := operationFixture()
 
@@ -170,7 +280,18 @@ func TestRunnerConfereAEntradaPelaOperacaoENaoPeloCatalogo(t *testing.T) {
 func TestRunnerRecusaAtividadeDeOperacaoSemOperacaoValida(t *testing.T) {
 	unknownType := reservation("POST")
 	unknownType.Input[0].Type = "lista"
-	for name, operation := range map[string]*Operation{"ausente": nil, "campo de tipo desconhecido": unknownType} {
+	unknownItem := reservation("POST")
+	unknownItem.Input = append(unknownItem.Input, OperationField{Name: "itens", Type: FieldList, Item: &OperationField{Type: FieldObject, Fields: []OperationField{{Name: "codigo", Type: "sku"}}}})
+	listOfLists := reservation("POST")
+	listOfLists.Input = append(listOfLists.Input, OperationField{Name: "itens", Type: FieldList, Item: &OperationField{Type: FieldList, Item: &OperationField{Type: FieldText}}})
+	noItem := reservation("POST")
+	noItem.Output = []OperationField{{Name: "itens", Type: FieldList}}
+	tooDeep := reservation("POST")
+	tooDeep.Output = []OperationField{nested(maxFieldDepth + 1)}
+	for name, operation := range map[string]*Operation{
+		"ausente": nil, "campo de tipo desconhecido": unknownType, "item com campo de tipo desconhecido": unknownItem,
+		"lista de listas": listOfLists, "lista sem o item": noItem, "campos fundos demais": tooDeep,
+	} {
 		t.Run(name, func(t *testing.T) {
 			f := operationFixture()
 			request := operationRequest("POST")
