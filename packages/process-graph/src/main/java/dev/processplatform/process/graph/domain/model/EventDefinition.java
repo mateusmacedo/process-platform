@@ -156,15 +156,35 @@ public sealed interface EventDefinition extends BaseElement {
    * O {@code TimerEventDefinition}: a data, a duração ou o ciclo, em ISO 8601
    * ({@link IsoTime}) ou na expressão que o calcula. O processo executável leva
    * exatamente um dos três; o rascunho pode não ter nenhum.
+   *
+   * <p>
+   * NOTE: {@code timeZone} é o fuso em que o tempo do Início é lido, com o nome
+   * da base IANA. Ele não existe no BPMN, e falta ({@code null}) em UTC.
    */
   record TimerDefinition(String id, String timeDate, String timeDuration,
       String timeCycle, List<Documentation> documentation,
-      Map<String, Object> extensionElements) implements EventDefinition {
+      Map<String, Object> extensionElements, String timeZone)
+      implements
+        EventDefinition {
 
     public TimerDefinition {
       Objects.requireNonNull(id, "id");
       documentation = List.copyOf(documentation);
       extensionElements = Extensions.copy(extensionElements);
+    }
+
+    /** A definição com o tempo lido em UTC. */
+    public TimerDefinition(String id, String timeDate, String timeDuration,
+        String timeCycle, List<Documentation> documentation,
+        Map<String, Object> extensionElements) {
+      this(id, timeDate, timeDuration, timeCycle, documentation,
+          extensionElements, null);
+    }
+
+    /** A mesma definição com o tempo lido no fuso dado. */
+    public TimerDefinition in(String zone) {
+      return new TimerDefinition(id, timeDate, timeDuration, timeCycle,
+          documentation, extensionElements, zone);
     }
 
     /** O relógio que vence na data. */

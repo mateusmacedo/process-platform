@@ -29,8 +29,19 @@ public sealed interface RunEffect {
     ENGINE
   }
 
-  /** A execução começou no Início do processo principal. */
-  record ProcessStarted() implements RunEffect {
+  /**
+   * A execução começou num Início do processo principal: {@code step} e
+   * {@code name}, o que quem a iniciou escolheu ou cujo evento ocorreu.
+   * {@code trigger} falta no Início sem gatilho, e {@code eventName}, o nome da
+   * mensagem ou do sinal, também no tempo.
+   */
+  record ProcessStarted(String step, String name, EventDefinition.Type trigger,
+      String eventName) implements RunEffect {
+
+    /** Ninguém escolheu o Início: valeu o único sem gatilho. */
+    public ProcessStarted() {
+      this(null, null, null, null);
+    }
   }
 
   /**
@@ -439,6 +450,36 @@ public sealed interface RunEffect {
       Objects.requireNonNull(step, "step");
       Objects.requireNonNull(name, "name");
       cancelledActivities = List.copyOf(cancelledActivities);
+    }
+  }
+
+  /**
+   * A decisão por evento {@code step} seguiu por {@code winner}, o destino cuja
+   * espera terminou primeiro, na ficha {@code token}. As esperas {@code lost}
+   * fecharam sem acontecer (BPMN 13.3.4).
+   */
+  record EventRaceDecided(String step, String name, String winner,
+      String winnerName, String token, List<LostWait> lost)
+      implements
+        RunEffect {
+
+    public EventRaceDecided {
+      Objects.requireNonNull(step, "step");
+      Objects.requireNonNull(name, "name");
+      Objects.requireNonNull(winner, "winner");
+      Objects.requireNonNull(winnerName, "winnerName");
+      Objects.requireNonNull(token, "token");
+      lost = List.copyOf(lost);
+    }
+  }
+
+  /** Uma espera que perdeu a corrida: a etapa, a ficha dela e o nome. */
+  record LostWait(String step, String token, String name) {
+
+    public LostWait {
+      Objects.requireNonNull(step, "step");
+      Objects.requireNonNull(token, "token");
+      Objects.requireNonNull(name, "name");
     }
   }
 

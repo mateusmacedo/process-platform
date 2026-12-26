@@ -1,10 +1,10 @@
 package dev.processplatform.process.graph.domain.model;
 
 /**
- * O que a definição de evento de um nó do próprio fluxo faz com a ficha que
- * chega a ele, além de lançar e de capturar: {@code clock} é o tempo que ela
- * espera, no temporizador e na espera por evento, e falta ({@code null}) no nó
- * sem um; {@code terminates} diz que o fim é de término.
+ * O que a definição de evento de um nó do próprio fluxo faz, além de lançar e
+ * de capturar: {@code clock} é o tempo que o temporizador e a espera por evento
+ * aguardam ou que dispara o Início, e falta ({@code null}) no nó sem um;
+ * {@code terminates} diz que o fim é de término.
  */
 public record FlowEvent(BoundaryClock clock, boolean terminates) {
 
@@ -14,7 +14,7 @@ public record FlowEvent(BoundaryClock clock, boolean terminates) {
   static FlowEvent of(Node node, Declarations declarations,
       Semantics semantics) {
     return switch (node.kind()) {
-      case TIMER, WAIT_EVENT -> semantics.runsTimerEvents()
+      case START, TIMER, WAIT_EVENT -> semantics.runsTimerEvents()
           ? new FlowEvent(BoundaryClock.written(node, declarations), false)
           : NONE;
       case END -> semantics.runsTerminateEvents()

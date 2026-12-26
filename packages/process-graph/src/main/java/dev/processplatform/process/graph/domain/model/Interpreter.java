@@ -20,19 +20,19 @@ public final class Interpreter {
     this.expressions = Objects.requireNonNull(expressions, "expressions");
   }
 
-  /**
-   * Inicia a execução: põe uma ficha no Início e atravessa os passos
-   * automáticos até as etapas que pedem ação.
-   */
+  /** Inicia a execução no único Início sem gatilho do processo. */
   public InterpreterResult start(RunLevel plan) {
-    RunPlace start = RunPlace.in(plan, null, plan.startId());
-    if (start == null) {
-      return new InterpreterResult.Refused(RunRefusal.MISSING_START);
-    }
-    RunFlow flow = RunFlow.open(plan, RunState.initial(), expressions);
-    flow.addEffect(new RunEffect.ProcessStarted());
-    flow.arrive(start);
-    return RunSettle.conclude(flow);
+    return start(plan, StartPoint.unchosen());
+  }
+
+  /**
+   * Inicia a execução no ponto dado: a ficha sai do Início escolhido, uma por
+   * saída, e atravessa os passos automáticos até as etapas que pedem ação.
+   * Recusa o Início que não existe, o que não espera aquele evento e a falta de
+   * escolha quando há mais de um sem gatilho.
+   */
+  public InterpreterResult start(RunLevel plan, StartPoint point) {
+    return RunStarts.begin(plan, point, expressions);
   }
 
   /**
