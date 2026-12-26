@@ -147,6 +147,11 @@
           "type": "integer",
           "minimum": 0,
           "description": "Quantos itens do \"para cada\" a interrupção deixou sem terminar; 0 nos outros casos."
+        },
+        "occurrence": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Na borda que se repete, o número da ocorrência que disparou, a partir de 1. Ausente na borda que dispara uma vez só."
         }
       }
     }
