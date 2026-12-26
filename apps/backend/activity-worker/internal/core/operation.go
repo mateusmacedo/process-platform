@@ -43,12 +43,14 @@ const (
 
 // Operation é a operação do contrato de serviço que a etapa chama, já
 // resolvida pelo interpretador: os campos que ela recebe e devolve e onde cada
-// um fica no transporte. Ref é o id dela no documento do processo.
+// um fica no transporte, que é um dos dois. Ref é o id dela no documento do
+// processo.
 type Operation struct {
 	Ref    string           `json:"ref"`
 	Input  []OperationField `json:"input"`
 	Output []OperationField `json:"output"`
 	HTTP   *HTTPBinding     `json:"http,omitempty"`
+	SOAP   *SOAPBinding     `json:"soap,omitempty"`
 }
 
 // OperationField é um campo da entrada ou da saída. Options só tem valores no

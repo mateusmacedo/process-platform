@@ -50,7 +50,7 @@ type placedValue struct {
 // operationCall monta a chamada pelo vínculo do contrato. O que a pessoa
 // digita vira valor, e nunca rota, cabeçalho novo ou destino.
 func operationCall(request core.Request) (outbound.Call, error) {
-	if request.Operation == nil || request.Operation.HTTP == nil {
+	if request.Operation == nil || request.Operation.HTTP == nil || request.Operation.SOAP != nil {
 		return outbound.Call{}, outbound.InvalidOperation()
 	}
 	binding := request.Operation.HTTP
