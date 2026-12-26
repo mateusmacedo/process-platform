@@ -7,10 +7,12 @@ import { renderBlock } from './block-properties-test-kit';
 
 const INSTRUCTIONS = 'Instruções';
 const EXPECTED_RESULT = 'Resultado esperado';
+const UNDO = 'Como desfazer esta etapa se o processo for cancelado';
 const INSTRUCTIONS_PROBLEM =
   'Conferir: as instruções passam de 5000 caracteres.';
 const RESULT_PROBLEM =
   'Conferir: o resultado esperado passa de 1000 caracteres.';
+const UNDO_PROBLEM = 'Conferir: o que desfazer passa de 500 caracteres.';
 
 const TOO_LONG_INSTRUCTIONS: ProcessIssue = {
   key: 'instructions-too-long:step',
@@ -22,6 +24,13 @@ const TOO_LONG_RESULT: ProcessIssue = {
   key: 'expected-result-too-long:step',
   severity: 'error',
   message: RESULT_PROBLEM,
+  nodeId: 'step',
+};
+
+const TOO_LONG_UNDO: ProcessIssue = {
+  key: 'compensation-too-long:step',
+  severity: 'error',
+  message: UNDO_PROBLEM,
   nodeId: 'step',
 };
 
@@ -45,7 +54,7 @@ function noteOf(field: HTMLElement): string {
   return document.getElementById(noteId)?.textContent ?? '';
 }
 
-describe('BlockProperties: limite das instruções e do resultado esperado', () => {
+describe('BlockProperties: limite dos textos longos da etapa', () => {
   it.each(['human-task', 'approval'] as const)(
     'mostra ao lado das instruções da etapa %s que elas passaram do limite',
     (type) => {
@@ -71,9 +80,20 @@ describe('BlockProperties: limite das instruções e do resultado esperado', () 
     expect(noteOf(instructions)).toBe('');
   });
 
+  it('mostra no texto da compensação que ele passou do limite', () => {
+    renderStep({ type: 'human-task', issues: [TOO_LONG_UNDO] });
+
+    const undo = screen.getByLabelText(UNDO);
+
+    expect(undo.getAttribute('aria-invalid')).toBe('true');
+    expect(noteOf(undo)).toContain(UNDO_PROBLEM);
+    expect(noteOf(undo)).toContain('Diga o que precisa ser desfeito.');
+  });
+
   it.each([
     [INSTRUCTIONS, 'instructions', 5001],
     [EXPECTED_RESULT, 'expectedResult', 1001],
+    [UNDO, 'compensation', 501],
   ] as const)(
     'aceita inteiro o texto colado em "%s", mesmo acima do limite',
     (label, field, length) => {
