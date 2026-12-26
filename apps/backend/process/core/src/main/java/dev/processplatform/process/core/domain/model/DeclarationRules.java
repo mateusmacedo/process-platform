@@ -56,6 +56,7 @@ final class DeclarationRules {
     elements.addAll(declarations.correlationKeys());
     elements.addAll(declarations.correlationSubscriptions());
     elements.addAll(InterfaceRules.elementsOf(declarations));
+    elements.addAll(ServiceContractRules.elementsOf(declarations));
     elements.addAll(declarations.eventDefinitions());
     declarations.collaboration().ifPresent(collaboration -> {
       elements.add(collaboration);

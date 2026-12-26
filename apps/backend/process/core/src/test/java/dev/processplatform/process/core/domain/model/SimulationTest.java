@@ -28,6 +28,7 @@ import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.BoundaryGraphs;
 import dev.processplatform.process.graph.domain.model.Candidate;
 import dev.processplatform.process.graph.domain.model.CandidateLookup;
+import dev.processplatform.process.graph.domain.model.ContractGraphs;
 import dev.processplatform.process.graph.domain.model.ErrorGraphs;
 import dev.processplatform.process.graph.domain.model.EscalationGraphs;
 import dev.processplatform.process.graph.domain.model.DataMapping;
@@ -492,6 +493,27 @@ class SimulationTest {
     assertTrue(result.finished());
     assertEquals(Map.of("status", 201.0, "body", "{}"),
         result.data().get("a").values());
+  }
+
+  @Test
+  void asksTheResultOfTheGuidedActivityByTheOutputOfItsOperation() {
+    Simulation simulation = new Simulation(new ScriptedExpressions(),
+        ContractGraphs.catalog());
+    Graph drawing = around(ContractGraphs.reserving("a"))
+        .withDeclarations(ContractGraphs.declarations());
+
+    SimulationResult waiting = simulation.run(drawing, Map.of(), List.of(),
+        PublishedGraphs.none(), Semantics.CURRENT);
+    SimulationResult answered = simulation.run(drawing, Map.of(),
+        List.of(new RunEvent.ActivityResult("a", null,
+            Map.of("reserva", "R-1"))),
+        PublishedGraphs.none(), Semantics.CURRENT);
+
+    assertEquals(List.of("reserva", "validade"), waiting.open().get(0)
+        .fields().stream().map(StepField::key).toList());
+    assertTrue(answered.finished());
+    assertEquals(Map.of("reserva", "R-1"),
+        answered.data().get("a").values());
   }
 
   @Test
