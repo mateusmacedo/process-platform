@@ -146,7 +146,7 @@ public final class TimerCycle {
    * quando ele não acaba.
    *
    * <p>
-   * NOTE: o ciclo que ficou todo no passado tem uma, porque dispara no próprio
+   * NOTE: o ciclo que ficou inteiro no passado tem uma, porque dispara no próprio
    * começo ({@link RunTimer#dueAt}).
    */
   public Optional<Integer> total(Instant startedAt) {
