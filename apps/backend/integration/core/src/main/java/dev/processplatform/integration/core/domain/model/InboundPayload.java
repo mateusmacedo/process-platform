@@ -33,6 +33,8 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields,
   static final int RUN_ID_MAX_LENGTH = 128;
   static final int EVENT_NAME_MAX_LENGTH = 500;
   static final int SUMMARY_MAX_LENGTH = 80;
+  /** Os níveis de campos que uma estrutura de dados do processo tem. */
+  static final int MAX_STRUCTURE_DEPTH = 5;
   private static final String TITLE_FIELD = "title";
   private static final String RUN_ID_FIELD = "runId";
   private static final String EVENT_NAME_FIELD = "eventName";
@@ -191,10 +193,8 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields,
 
   /**
    * Os valores do sinal ou da mensagem, nas formas que a execução lê: texto,
-   * número, verdadeiro ou falso, nulo, lista de textos e números ou lista de
-   * linhas. Arquivo não entra por aqui, porque quem está de fora não tem a
-   * referência dele. A estrutura declarada no processo é conferida na execução
-   * que recebe.
+   * número, verdadeiro ou falso, nulo, objeto e lista. A estrutura declarada no
+   * processo é conferida na execução que recebe.
    */
   private static void readValues(Object raw, Map<String, Object> values,
       List<FieldRefusal> refusals) {
@@ -204,7 +204,7 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields,
       return;
     }
     entries.forEach((name, value) -> {
-      if (isAccepted(value)) {
+      if (isAccepted(value, 1)) {
         values.put(String.valueOf(name), value);
       } else {
         refusals.add(new FieldRefusal(VALUES_FIELD + "." + name,
@@ -213,26 +213,27 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields,
     });
   }
 
-  private static boolean isAccepted(Object value) {
-    if (value == null || value instanceof Boolean || isItem(value)) {
-      return true;
-    }
-    if (!(value instanceof List<?> list)) {
-      return false;
-    }
-    if (!list.isEmpty() && list.get(0) instanceof Map<?, ?>) {
-      return list.stream().allMatch(InboundPayload::isRow);
-    }
-    return list.stream().allMatch(InboundPayload::isItem);
+  /** {@code level} é o nível do campo na estrutura, a partir de 1. */
+  private static boolean isAccepted(Object value, int level) {
+    return switch (value) {
+      case null -> true;
+      case Map<?, ?> members -> level < MAX_STRUCTURE_DEPTH
+          && members.values().stream()
+              .allMatch(member -> isAccepted(member, level + 1));
+      case List<?> items -> items.stream()
+          .allMatch(item -> isItem(item) && isAccepted(item, level));
+      default -> isSimple(value);
+    };
   }
 
+  /** O item é um valor simples ou um objeto: lista de listas não existe. */
   private static boolean isItem(Object value) {
-    return value instanceof String || value instanceof Number;
+    return value instanceof Map<?, ?> || isSimple(value);
   }
 
-  private static boolean isRow(Object row) {
-    return row instanceof Map<?, ?> cells && cells.values().stream()
-        .allMatch(cell -> cell instanceof Boolean || isItem(cell));
+  private static boolean isSimple(Object value) {
+    return value instanceof String || value instanceof Number
+        || value instanceof Boolean;
   }
 
   /**
