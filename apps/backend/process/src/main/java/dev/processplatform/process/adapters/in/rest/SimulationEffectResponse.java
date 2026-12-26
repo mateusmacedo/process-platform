@@ -77,7 +77,8 @@ import dev.processplatform.process.graph.domain.model.RunTimer;
     SimulationEffectResponse.RepetitionStopped.class,
     SimulationEffectResponse.BoundaryTimerArmed.class,
     SimulationEffectResponse.BoundaryTimerCarried.class,
-    SimulationEffectResponse.BoundaryTriggered.class})
+    SimulationEffectResponse.BoundaryTriggered.class,
+    SimulationEffectResponse.ScopeTerminated.class})
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = SimulationEffectResponse.ProcessStarted.class,
@@ -172,7 +173,9 @@ import dev.processplatform.process.graph.domain.model.RunTimer;
         value = SimulationEffectResponse.BoundaryTimerCarried.class,
         name = SimulationEffectTypes.BOUNDARY_TIMER_CARRIED),
     @JsonSubTypes.Type(value = SimulationEffectResponse.BoundaryTriggered.class,
-        name = SimulationEffectTypes.BOUNDARY_TRIGGERED)})
+        name = SimulationEffectTypes.BOUNDARY_TRIGGERED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.ScopeTerminated.class,
+        name = SimulationEffectTypes.SCOPE_TERMINATED)})
 public sealed interface SimulationEffectResponse {
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
@@ -558,6 +561,21 @@ public sealed interface SimulationEffectResponse {
         SimulationEffectResponse {
   }
 
+  /**
+   * Um Fim de término encerrou o que estava em curso no nível dele:
+   * {@code scope} é o subprocesso, ou nulo na raiz, {@code step} é o Fim, e
+   * {@code droppedArrivals} conta os caminhos que ainda iam chegar a um bloco.
+   */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.SCOPE_TERMINATED))
+  record ScopeTerminated(@Schema(nullable = true) String scope, String step,
+      String name, List<String> cancelledActivities, int cancelledSteps,
+      int cancelledItems, int droppedArrivals)
+      implements
+        SimulationEffectResponse {
+  }
+
   /** Uma saída seguida, com a condição que a escolheu, quando houve. */
   record ExitTaken(String id, String name,
       @Schema(nullable = true) String condition) {
@@ -649,6 +667,9 @@ public sealed interface SimulationEffectResponse {
         new SubscriptionOpened(step, token, signalName);
       case RunEffect.SubscriptionClosed(String step, String token, String signalName) ->
         new SubscriptionClosed(step, token, signalName);
+      case RunEffect.ScopeTerminated(String scope, String step, String name, List<String> cancelledActivities, int cancelledSteps, int cancelledItems, int droppedArrivals) ->
+        new ScopeTerminated(scope, step, name, cancelledActivities,
+            cancelledSteps, cancelledItems, droppedArrivals);
       case RunEffect.MessageEffect message -> ofMessage(message);
       case RunEffect.CorrelationEffect correlation ->
         ofCorrelation(correlation);

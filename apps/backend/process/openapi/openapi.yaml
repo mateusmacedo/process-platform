@@ -834,6 +834,21 @@ components:
         maxBytes:
           type: integer
           format: int32
+    FlowTimer:
+      type: object
+      properties:
+        timeDate:
+          type:
+          - string
+          - "null"
+        timeDuration:
+          type:
+          - string
+          - "null"
+        timeCycle:
+          type:
+          - string
+          - "null"
     GroupDeclarationEntry:
       type: object
       properties:
@@ -1513,6 +1528,35 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Omission"
+    ScopeTerminated:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: scope-terminated
+        scope:
+          type:
+          - string
+          - "null"
+        step:
+          type: string
+        name:
+          type: string
+        cancelledActivities:
+          type: array
+          items:
+            type: string
+        cancelledSteps:
+          type: integer
+          format: int32
+        cancelledItems:
+          type: integer
+          format: int32
+        droppedArrivals:
+          type: integer
+          format: int32
+      type: object
     ServiceInterface:
       type: object
       properties:
@@ -1621,6 +1665,7 @@ components:
       - $ref: "#/components/schemas/BoundaryTimerArmed"
       - $ref: "#/components/schemas/BoundaryTimerCarried"
       - $ref: "#/components/schemas/BoundaryTriggered"
+      - $ref: "#/components/schemas/ScopeTerminated"
       type: object
     SimulationOpenStepResponse:
       type: object
@@ -1900,6 +1945,10 @@ components:
           type:
           - string
           - "null"
+        timer:
+          anyOf:
+          - $ref: "#/components/schemas/FlowTimer"
+          - type: "null"
     UsingProcess:
       type: object
       properties:

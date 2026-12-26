@@ -208,6 +208,34 @@ class SimulationResourceTest extends ResourceTestBase {
       {"id":"late-expired","source":"late","target":"expired",\
       "sourceHandle":"out","targetHandle":"in"}]}}""";
 
+  private static final String WITH_TERMINATE = """
+      {"version":2,"lanes":[],"graph":{"nodes":[\
+      {"id":"start","type":"start","position":{"x":0,"y":0},\
+      "data":{"label":"Início","trigger":"manual"}},\
+      {"id":"both","type":"parallel-split","position":{"x":0,"y":120},\
+      "data":{"label":"Em paralelo","branches":[\
+      {"id":"b-time","label":"Prazo"},{"id":"b-work","label":"Trabalho"}]}},\
+      {"id":"limit","type":"timer","position":{"x":0,"y":240},\
+      "data":{"label":"Esperar","eventDefinitions":[\
+      {"id":"prazo","type":"timer","timeDuration":"PT2H"}]}},\
+      {"id":"stop","type":"end","position":{"x":0,"y":360},\
+      "data":{"label":"Encerrar tudo","outcome":"cancelled",\
+      "eventDefinitions":[{"id":"fim-tudo","type":"terminate"}]}},\
+      {"id":"task-1","type":"task","position":{"x":160,"y":240},\
+      "data":{"label":"Pedido"}},\
+      {"id":"end","type":"end","position":{"x":160,"y":360},\
+      "data":{"label":"Fim","outcome":"completed"}}],"edges":[\
+      {"id":"e1","source":"start","target":"both",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"e2","source":"both","target":"limit",\
+      "sourceHandle":"b-time","targetHandle":"in"},\
+      {"id":"e3","source":"both","target":"task-1",\
+      "sourceHandle":"b-work","targetHandle":"in"},\
+      {"id":"e4","source":"limit","target":"stop",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"e5","source":"task-1","target":"end",\
+      "sourceHandle":"out","targetHandle":"in"}]}}""";
+
   private static Map<String, Object> pdf(int size) {
     return Map.of("fileId", "f-1", "taskId", "t-1", "name", "contrato.pdf",
         "mediaType", "application/pdf", "size", size);
@@ -606,5 +634,27 @@ class SimulationResourceTest extends ResourceTestBase {
         .statusCode(200).body("applied", equalTo(2))
         .body("open[0].boundaryTimers", empty())
         .body("issues[0].code", equalTo("timer-not-armed"));
+  }
+
+  @Test
+  void showsTheTimeOfTheFlowAndWhatTheTerminateEndCloses() {
+    String id = createdId("Pedido com limite");
+    Map<String, Object> due = Map.of("type", "deadline", "step", "limit");
+
+    simulate(id, request(WITH_TERMINATE, Map.of(), List.of())).statusCode(200)
+        .body("open.step", contains("limit", "task-1"))
+        .body("open[0].waiting", equalTo("time"))
+        .body("open[0].times.timer.timeDuration", equalTo("PT2H"))
+        .body("open[0].times.duration", nullValue())
+        .body("open[1].times.timer", nullValue());
+    simulate(id, request(WITH_TERMINATE, Map.of(), List.of(due)))
+        .statusCode(200).body("status", equalTo("completed"))
+        .body("outcome.kind", equalTo("cancelled")).body("open", empty())
+        .body("trail.find { it.type == 'scope-terminated' }.step",
+            equalTo("stop"))
+        .body("trail.find { it.type == 'scope-terminated' }.scope",
+            nullValue())
+        .body("trail.find { it.type == 'scope-terminated' }.cancelledSteps",
+            equalTo(1));
   }
 }

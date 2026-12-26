@@ -139,6 +139,35 @@ class EventRulesTest {
         of(end(EventDefinition.ErrorDefinition.of("d", "e")), withoutCode)));
   }
 
+  @Test
+  void acceptsTheTerminationOnlyAtAnEnd() {
+    EventDefinition all = EventDefinition.TerminateDefinition.of("d9");
+
+    assertEquals(List.of(), of(end(all)));
+    assertEquals(List.of("event-definition-not-allowed:b:d9"),
+        keys(of(boundary(all))));
+    for (NodeKind kind : List.of(NodeKind.THROW_EVENT, NodeKind.WAIT_EVENT)) {
+      Node misplaced = node("w", kind).with(NodeField.EVENT_DEFINITIONS,
+          List.of(all));
+      assertEquals(List.of("event-definition-not-allowed:w:d9"),
+          keys(of(misplaced)));
+    }
+  }
+
+  /** NOTE: a entrada de cada definição existe, também a do término, vazia. */
+  @Test
+  void theTerminationCarriesNoData() {
+    EventDefinition all = EventDefinition.TerminateDefinition.of("d9");
+    EventInput reason = new EventInput("d1", REASON);
+
+    assertEquals(List.of(), of(thrown(end(STOCK, all), reason,
+        new EventInput("d9", List.of()))));
+    assertEquals(List.of("missing-event-input:x:d9"),
+        keys(of(thrown(end(STOCK, all), reason))));
+    assertEquals(List.of("event-input-without-structure:x:d9"),
+        keys(of(thrown(end(all), new EventInput("d9", REASON)))));
+  }
+
   static Stream<Arguments> dataOutOfShape() {
     EventInput reason = new EventInput("d1", REASON);
     EventInput nothing = new EventInput("d2", List.of());

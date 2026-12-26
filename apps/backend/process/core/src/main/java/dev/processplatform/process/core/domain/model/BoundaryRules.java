@@ -156,6 +156,7 @@ final class BoundaryRules {
           .messageOf(message).map(found -> nameOrNone(found.name()))
           .orElse(null);
       case EventDefinition.TimerDefinition timer -> null;
+      case EventDefinition.TerminateDefinition terminate -> null;
     };
   }
 

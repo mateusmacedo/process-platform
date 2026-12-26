@@ -31,6 +31,7 @@ import dev.processplatform.process.graph.domain.model.CandidateLookup;
 import dev.processplatform.process.graph.domain.model.ErrorGraphs;
 import dev.processplatform.process.graph.domain.model.EscalationGraphs;
 import dev.processplatform.process.graph.domain.model.DataMapping;
+import dev.processplatform.process.graph.domain.model.FlowEventGraphs;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Lane;
 import dev.processplatform.process.graph.domain.model.CorrelationGraphs;
@@ -54,6 +55,7 @@ import dev.processplatform.process.graph.domain.model.RunToken;
 import dev.processplatform.process.graph.domain.model.ScriptGraphs;
 import dev.processplatform.process.graph.domain.model.ScriptedExpressions;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.process.graph.domain.model.SignalGraphs;
 import dev.processplatform.process.graph.domain.model.StepCandidate;
 import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.process.graph.domain.model.SubscriptionGraphs;
@@ -346,6 +348,64 @@ class SimulationTest {
         last.open().stream().map(RunOpenStep::step).toList());
     assertEquals(2, last.applied());
     assertEquals("timer-not-armed", last.issues().get(0).code());
+  }
+
+  @Test
+  void theTimeOfTheFlowIsShownAndFiresByTheDeadline() {
+    Graph drawing = FlowEventGraphs.chain(
+        FlowEventGraphs.cycling("w", NodeKind.TIMER, "R/P1D"), task("t"));
+
+    RunOpenStep waiting = run(drawing, Map.of(), List.of()).open().get(0);
+    SimulationResult due = run(drawing, Map.of(),
+        List.of(new RunEvent.DeadlineReached("w", null, null)));
+
+    assertEquals(RunStep.Waiting.TIME, waiting.waiting());
+    assertEquals("R/P1D", waiting.times().timer().timeCycle());
+    assertEquals(List.of("t"),
+        due.open().stream().map(RunOpenStep::step).toList());
+  }
+
+  @Test
+  void theTimeOfTheFlowThatIsNotCalculatedIsReportedOnTheStep() {
+    Graph drawing = FlowEventGraphs.chain(FlowEventGraphs.lasting("w",
+        NodeKind.WAIT_EVENT, "etapas.pedido.prazo"));
+
+    SimulationResult result = run(drawing, Map.of(), List.of());
+
+    assertEquals("timer-not-evaluated", result.issues().get(0).code());
+    assertEquals("w", result.issues().get(0).step());
+    assertEquals(RunStep.Waiting.PERSON, result.open().get(0).waiting());
+  }
+
+  @Test
+  void aProcessWithEveryEventIsSimulatedToTheEnd() {
+    SimulationResult result = run(FlowEventGraphs.everyEvent(), Map.of(),
+        List.of(
+            new RunEvent.MessageReceived("wm", null, MessageGraphs.CANCELLED,
+                Map.of()),
+            new RunEvent.DeadlineReached("wt", null, null),
+            complete("aprovar")));
+
+    assertTrue(result.finished());
+    assertEquals(List.of(), result.issues());
+    assertEquals(FlowEventGraphs.CANCELLED, result.outcome().label());
+  }
+
+  /** A etapa encerrada pelo término não conta como concluída. */
+  @Test
+  void theTerminationEndsTheSimulationAndSaysWhatItClosed() {
+    Graph drawing = SignalGraphs.parallel(
+        List.of(task("t"), FlowEventGraphs.terminating("x")),
+        List.of(task("other")));
+
+    SimulationResult result = run(drawing, Map.of(), List.of(complete("t")));
+
+    assertTrue(result.finished());
+    assertEquals(FlowEventGraphs.CANCELLED, result.outcome().label());
+    assertTrue(result.trail().contains(new RunEffect.ScopeTerminated(null,
+        "x", "x", List.of(), 1, 0, 0)));
+    assertEquals(RunStepStates.State.DONE, result.states().get("t"));
+    assertFalse(result.states().containsKey("other"));
   }
 
   @Test

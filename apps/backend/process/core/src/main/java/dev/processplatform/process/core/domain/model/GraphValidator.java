@@ -105,6 +105,7 @@ public final class GraphValidator {
     List<Node> flowNodes = flowNodesOf(level);
     List<Node> starts = startsOf(flowNodes);
     List<ValidationIssue> issues = new ArrayList<>(startIssues(starts));
+    issues.addAll(endIssues(flowNodes, starts));
     for (Node node : flowNodes) {
       issues.addAll(NodeRules.of(level, node));
       issues.addAll(EventRules.of(level, node));
@@ -160,6 +161,18 @@ public final class GraphValidator {
           start.name() + ": o processo deve ter um só Início."));
     }
     return issues;
+  }
+
+  /** O nível que tem Início precisa ter ao menos um Fim (BPMN 10.4.3). */
+  private static List<ValidationIssue> endIssues(List<Node> flowNodes,
+      List<Node> starts) {
+    boolean ended = flowNodes.stream()
+        .anyMatch(node -> node.kind() == NodeKind.END);
+    if (starts.isEmpty() || ended) {
+      return List.of();
+    }
+    return List.of(ValidationIssue.ofProcess("missing-end",
+        "O processo não tem um bloco Fim."));
   }
 
   /**
