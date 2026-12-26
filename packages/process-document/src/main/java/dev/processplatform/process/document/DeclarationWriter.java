@@ -117,6 +117,8 @@ final class DeclarationWriter {
       }
       case EventDefinition.TimerDefinition timer ->
         TimerDefinitionJson.write(timer, written);
+      case EventDefinition.TerminateDefinition terminate ->
+        written.retain("id", "type");
     }
     baseElement(written, definition);
     return written;
