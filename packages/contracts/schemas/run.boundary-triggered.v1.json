@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:process-platform:contracts:run.boundary-triggered.v1",
+  "title": "run.boundary-triggered.v1",
+  "description": "Evento do run: um evento de borda disparou sem ninguém o acionar. Hoje é o da borda por tempo, no instante que o relógio dela marcou.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único do evento.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "run.boundary-triggered.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace da execução e do cartão.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Execução da atividade que tem a borda.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão da execução depois do disparo, para o consumidor conferir a ordem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "Quem causou o passo: system, porque o disparo é do relógio, e não de uma pessoa.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: a chave do passo da execução que aplicou o vencimento.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "run"
+    },
+    "occurredAt": {
+      "description": "Instante em que o disparo foi registrado, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "chainDepth": {
+      "description": "Profundidade da cadeia de automações: 0 quando uma pessoa causou o fato, e a profundidade de origem mais 1 quando uma automação causou. Ausente vale 0.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "automationId": {
+      "description": "Automação que causou o fato. Ausente quando uma pessoa causou o fato.",
+      "type": "string",
+      "minLength": 1
+    },
+    "traceparent": {
+      "description": "Contexto W3C do trace que gravou o fato, para o consumidor apontar para ele por link. Ausente quando não há trace amostrado; um valor inválido é ignorado.",
+      "type": "string"
+    },
+    "body": {
+      "description": "O disparo: a execução, a etapa e a borda, o gatilho, se a atividade foi interrompida e os instantes do relógio.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runId",
+        "step",
+        "stepName",
+        "exception",
+        "exceptionName",
+        "trigger",
+        "interrupting",
+        "dueAt",
+        "firedAt",
+        "cancelledItems"
+      ],
+      "properties": {
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Execução da atividade que tem a borda (o mesmo valor de aggregateId)."
+        },
+        "step": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Endereço da etapa a que a borda está presa no desenho."
+        },
+        "stepName": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nome da etapa na tela."
+        },
+        "exception": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id da borda no desenho."
+        },
+        "exceptionName": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nome da borda na tela."
+        },
+        "trigger": {
+          "enum": ["timer"],
+          "description": "O gatilho da borda."
+        },
+        "interrupting": {
+          "type": "boolean",
+          "description": "Se a borda interrompeu a atividade; falso quando a atividade segue."
+        },
+        "dueAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$",
+          "description": "Instante previsto do disparo, em UTC (ISO-8601). Pode ser anterior à ativação da atividade, quando a data do desenho já tinha passado."
+        },
+        "firedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$",
+          "description": "Instante em que a borda disparou, em UTC (ISO-8601). Na execução pausada, é anterior ao registro."
+        },
+        "cancelledItems": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Quantos itens do \"para cada\" a interrupção deixou sem terminar; 0 nos outros casos."
+        }
+      }
+    }
+  }
+}
