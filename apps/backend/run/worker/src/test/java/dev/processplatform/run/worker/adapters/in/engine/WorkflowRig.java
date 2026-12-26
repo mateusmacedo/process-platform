@@ -216,6 +216,20 @@ public final class WorkflowRig implements AutoCloseable {
   }
 
   /**
+   * Recomeça o histórico e espera o seguinte carregar o estado, para cancelar a
+   * execução em seguida.
+   *
+   * <p>
+   * WHY: o servidor de teste recusa a tarefa que cancela uma atividade que
+   * acabou de concluir; o do Temporal a aceita. Cancelada logo depois do
+   * recomeço, a execução ainda está concluindo a carga das versões.
+   */
+  void renewAndLoad(String runId) {
+    renew(runId);
+    loadedView(runId);
+  }
+
+  /**
    * A visão da execução depois de o histórico em curso carregar o estado. WHY:
    * a consulta também é atendida enquanto as versões carregam, e aí a visão
    * ainda não tem as etapas.

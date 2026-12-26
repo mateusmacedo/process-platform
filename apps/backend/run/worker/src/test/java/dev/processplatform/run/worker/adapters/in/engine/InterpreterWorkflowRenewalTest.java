@@ -550,7 +550,7 @@ class InterpreterWorkflowRenewalTest {
   void theCancelledRunUndoesWhatAnEarlierHistoryConcluded() {
     try (WorkflowRig rig = WorkflowRig.renewable(undoablePayment())) {
       payAndShip(rig);
-      rig.renew(RUN);
+      rig.renewAndLoad(RUN);
       rig.stub(RUN).cancel();
 
       assertEquals("pay", undoneAfterTheCancellation(rig).compensationOf());
