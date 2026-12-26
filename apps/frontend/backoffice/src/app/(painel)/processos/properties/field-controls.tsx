@@ -33,11 +33,6 @@ export const TEXTAREA_FIELDS = new Set<BlockField>([
   'compensation',
 ]);
 
-/** O limite de caracteres que o serviço aceita em um campo de texto, quando ele tem. */
-export const MAX_LENGTH: Readonly<Partial<Record<BlockField, number>>> = {
-  compensation: 500,
-};
-
 /** A explicação que o campo de texto leva embaixo, quando ele precisa de uma. */
 const FIELD_HELP: Readonly<Partial<Record<BlockField, string>>> = {
   compensation:
@@ -48,13 +43,14 @@ const FIELD_HELP: Readonly<Partial<Record<BlockField, string>>> = {
 };
 
 /**
- * O problema do texto que passou do limite do serviço, nos campos que não o cortam.
+ * O problema do texto que passou do limite do serviço.
  *
  * WHY: um texto colado pela metade se perde sem aviso; inteiro na tela, a pessoa escolhe o que tirar.
  */
 const TOO_LONG_CODE: Readonly<Partial<Record<BlockField, string>>> = {
   instructions: 'instructions-too-long',
   expectedResult: 'expected-result-too-long',
+  compensation: 'compensation-too-long',
 };
 
 function tooLongIssue({
@@ -164,7 +160,6 @@ export function TextField(props: Readonly<FieldProps>) {
         label={label}
         rows={field === 'description' ? 2 : 3}
         className="mb-3"
-        maxLength={MAX_LENGTH[field]}
         invalid={issue !== undefined}
         aria-invalid={issue ? true : undefined}
         aria-describedby={issue ? noteId : undefined}

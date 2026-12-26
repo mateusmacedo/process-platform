@@ -21,13 +21,13 @@ describe('BlockProperties: compensação', () => {
     'automated-task',
     'send-message',
   ] as const)(
-    'oferece o texto da compensação na etapa %s, limitado a 500 caracteres',
+    'oferece o texto da compensação na etapa %s, sem cortar o que passa do limite',
     (type) => {
       renderStep(type);
 
-      const field = screen.getByLabelText(TEXT) as HTMLTextAreaElement;
+      const field = screen.getByLabelText(TEXT);
 
-      expect(field.maxLength).toBe(500);
+      expect(field.hasAttribute('maxlength')).toBe(false);
       expect(
         screen.getByText(/Sem texto, a etapa concluída não é desfeita/),
       ).toBeTruthy();
