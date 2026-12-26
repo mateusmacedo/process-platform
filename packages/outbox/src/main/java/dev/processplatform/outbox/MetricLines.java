@@ -77,6 +77,10 @@ public final class MetricLines {
   public static final String MESSAGE_SENT = "MessageSent";
   /** Mensagem do processo que uma borda recebeu. */
   public static final String MESSAGE_CAUGHT = "MessageCaught";
+  /** Evento de borda que disparou, por qualquer gatilho. */
+  public static final String BOUNDARY_TRIGGERED = "BoundaryTriggered";
+  /** Do instante previsto do relógio até o disparo dele. */
+  public static final String TIMER_FIRE_DELAY = "TimerFireDelay";
   /** Esperas que receberam a mensagem do processo, com o resultado. */
   public static final String MESSAGE_DELIVERIES = "MessageDeliveries";
   /** Mensagem do processo que a execução não aplicou, com o motivo. */
