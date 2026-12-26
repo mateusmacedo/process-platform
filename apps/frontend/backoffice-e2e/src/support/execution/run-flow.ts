@@ -12,6 +12,7 @@ import type {
   OutcomeKind,
   ProgressRecord,
   RunRecord,
+  TerminationRecord,
 } from './records';
 import { openRepetition } from './repetition-opening';
 import { type ScriptStop, stepOf } from './run-scripts';
@@ -24,6 +25,7 @@ import {
   type RunAt,
   type StepOpening,
 } from './task-opening';
+import { recordTerminatedScope } from './terminated-scope';
 import { openWait } from './wait-opening';
 
 /** O rótulo de cada desfecho, como o `run` o devolve no fim que não declara um. */
@@ -176,12 +178,12 @@ function stopsOf({ world, run }: RunAt): readonly ScriptStop[] {
 
 /** O fim do desenho, que espera a última atividade avulsa sair: até lá, a execução segue ativa. */
 function finishDrawing({ world, run, stop }: StopEntry): void {
-  if (adHocOf(run).length > 0) {
+  const { outcome = 'completed', termination } = world.scriptOf(run.processId);
+  if (termination === undefined && adHocOf(run).length > 0) {
     world.saveRun({ ...run, stop });
     return;
   }
-  const outcome = world.scriptOf(run.processId).outcome ?? 'completed';
-  closeRun({ world, run, cause: 'completed', outcome });
+  closeRun({ world, run, cause: 'completed', outcome, termination });
 }
 
 interface EntriesOpening extends RunAt {
@@ -255,6 +257,8 @@ export interface RunClosing extends RunAt {
   readonly cause: ClosingCause;
   readonly outcome?: OutcomeKind;
   readonly reason?: string | null;
+  /** O Fim com término que encerrou a execução; sem ele, ela acabou de outro jeito. */
+  readonly termination?: TerminationRecord;
 }
 
 /** Fecha as tarefas que ainda esperavam a pessoa: a execução acabou, e elas deixam de valer. */
@@ -269,11 +273,14 @@ function closeOpenTasks({ world, run }: RunAt): void {
 
 /** O fim da execução (`run.closed.v1`): a execução fecha, as tarefas abertas fecham e o `board` libera o card. */
 export function closeRun(closing: RunClosing): void {
-  const { world, run, cause, outcome, reason = null } = closing;
+  const { world, run, cause, outcome, reason = null, termination } = closing;
   const outcomeRecord =
     outcome === undefined
       ? null
       : { kind: outcome, label: OUTCOME_LABELS[outcome] };
+  if (termination !== undefined) {
+    recordTerminatedScope({ world, runId: run.runId, end: termination });
+  }
   const closed = world.saveRun({
     ...world.run(run.runId),
     lifecycle: 'closed',
@@ -287,6 +294,7 @@ export function closeRun(closing: RunClosing): void {
       outcome: outcomeRecord,
       reason,
       closedAt: new Date().toISOString(),
+      termination,
     },
   });
   closeOpenTasks({ world, run: closed });
@@ -300,6 +308,7 @@ export function closeRun(closing: RunClosing): void {
       cause,
       outcome: outcomeRecord,
       reason,
+      ...(termination === undefined ? {} : { termination: { ...termination } }),
     },
   });
   closeCardRun({

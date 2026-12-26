@@ -74,7 +74,7 @@ test.describe('editor de processos: aprovação', () => {
     });
     await page
       .getByRole('dialog', { name: 'Criar bloco ligado à saída' })
-      .getByRole('button', { name: /^Fim/ })
+      .getByRole('button', { name: /^Fim Encerra o caminho/ })
       .click();
 
     await expect(

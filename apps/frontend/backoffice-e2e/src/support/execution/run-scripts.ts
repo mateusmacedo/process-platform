@@ -7,6 +7,7 @@ import type {
   InitialValue,
   OutcomeKind,
   ProgressRecord,
+  TerminationRecord,
 } from './records';
 import type { ScriptedRepetition } from './repetition-records';
 
@@ -91,6 +92,8 @@ export interface RunScript {
   readonly stops: readonly ScriptStop[];
   /** Sem ele, `completed`. */
   readonly outcome?: OutcomeKind;
+  /** O Fim com término a que o último caminho chega; sem ele, a execução acaba num Fim comum. */
+  readonly termination?: TerminationRecord;
 }
 
 /** O "Processo de exemplo" da base do e2e: "Primeira etapa" e o fim. */

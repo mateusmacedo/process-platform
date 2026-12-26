@@ -34,6 +34,7 @@ import { RunActivities } from './run-activities';
 import { RunBoundaries } from './run-boundaries';
 import { beginRun, settleWaitingMilestone } from './run-entries';
 import type { RunScript } from './run-scripts';
+import { type RunTerminationRequest, terminateRun } from './run-termination';
 import { type StoppedScript, stopScript } from './script-stops';
 import { assignCandidates, claimTask } from './task-claims';
 import { decideTask } from './task-decisions';
@@ -413,6 +414,14 @@ export class ProcessRuns implements ExecutionPort {
         exception: null,
       },
     });
+  }
+
+  /**
+   * Um caminho chegou a um Fim com término: as etapas em curso saem com o motivo `terminated`, e a execução fecha na hora
+   * com o desfecho dele (`run.scope-terminated.v1` e `run.closed.v1`).
+   */
+  terminate(termination: RunTerminationRequest): void {
+    terminateRun({ ...termination, world: this.world });
   }
 
   /** O que as mensagens de antes deixaram nas chaves de correlação da execução, sem passar pela tela. */
