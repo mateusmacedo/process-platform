@@ -9,6 +9,7 @@ import {
 import { useEffect, useMemo } from 'react';
 
 import { type CanvasActions, CanvasActionsProvider } from '../canvas-actions';
+import { useDeclarations } from '../declarations-context';
 import { EdgeDisplayProvider } from '../edges/edge-display-context';
 import { IssuesProvider } from '../issues-context';
 import { type LaneResize, LanesLayer } from '../lanes-layer';
@@ -97,11 +98,12 @@ export function RunCanvas({
   onResizeLane,
   onOpenSubprocess,
 }: Readonly<RunCanvasProps>) {
+  const declarations = useDeclarations();
   const displays = useMemo(() => edgeDisplays(level), [level]);
   const links = useMemo(() => exceptionLinks(arranged), [arranged]);
   const nodes = useMemo(
-    () => runNodes({ nodes: arranged, marks: marks.nodes }),
-    [arranged, marks.nodes],
+    () => runNodes({ nodes: arranged, marks: marks.nodes, declarations }),
+    [arranged, marks.nodes, declarations],
   );
   const edges = useMemo(
     () =>

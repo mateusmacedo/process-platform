@@ -3,8 +3,10 @@ import { type NodeTypes, ReactFlowProvider } from '@xyflow/react';
 import type { ComponentProps } from 'react';
 
 import { type CanvasActions, CanvasActionsProvider } from '../canvas-actions';
+import { DeclarationsProvider } from '../declarations-context';
 import { IssuesProvider } from '../issues-context';
 import type { BlockData, BlockKind } from '../model/blocks';
+import type { Declarations } from '../model/declarations';
 import type { ProcessIssue } from '../model/issues';
 import { nodeTypes } from './node-types';
 
@@ -21,6 +23,8 @@ export interface RenderNodeParams {
   readonly type: BlockKind;
   readonly data?: Partial<BlockData>;
   readonly issues?: readonly ProcessIssue[];
+  /** As definições do processo em que o bloco está. */
+  readonly declarations?: Declarations;
 }
 
 /** Desenha um bloco sozinho, com o componente que o canvas usa para o tipo dele. */
@@ -28,6 +32,7 @@ export function renderNode({
   type,
   data,
   issues = [],
+  declarations,
 }: RenderNodeParams): RenderResult {
   const Component = nodeTypes[type];
   const props = {
@@ -39,7 +44,9 @@ export function renderNode({
     <ReactFlowProvider>
       <CanvasActionsProvider value={NO_ACTIONS}>
         <IssuesProvider value={new Map([[NODE_ID, issues]])}>
-          <Component {...props} />
+          <DeclarationsProvider value={declarations}>
+            <Component {...props} />
+          </DeclarationsProvider>
         </IssuesProvider>
       </CanvasActionsProvider>
     </ReactFlowProvider>,

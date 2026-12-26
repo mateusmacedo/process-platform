@@ -1,5 +1,6 @@
 import type { NodeProps } from '@xyflow/react';
 
+import { useDeclarations } from '../declarations-context';
 import type { PortNode } from '../model/ports';
 import type { ProcessNode } from '../process-graph';
 import { BlockBody } from './block-body';
@@ -10,9 +11,15 @@ import { ElementShape } from './element-shape';
  * de dados que ele representa.
  */
 export function DataObjectNode({ id, data }: NodeProps<ProcessNode>) {
+  const declarations = useDeclarations();
   const node: PortNode = { type: 'data-object', data };
   return (
-    <ElementShape id={id} node={node} className="process-data-object">
+    <ElementShape
+      id={id}
+      node={node}
+      className="process-data-object"
+      declarations={declarations}
+    >
       <BlockBody node={node}>
         {data.itemRef ? (
           <span className="process-block__description">{data.itemRef}</span>

@@ -42,7 +42,11 @@ function openObject({ data, issues = [] }: OpenParams = {}) {
     <DeclarationsProvider
       value={{
         ...EMPTY_DECLARATIONS,
-        itemDefinitions: [{ id: 'pedido' }, { id: 'recibo' }],
+        itemDefinitions: [
+          { id: 'pedido' },
+          { id: 'recibo' },
+          { id: 'recibos', collection: true },
+        ],
       }}
     >
       <BlockProperties
@@ -93,11 +97,44 @@ describe('propriedades do objeto de dados', () => {
     });
   });
 
+  it('com um item escolhido, só mostra a marca de lista, que é a do item', () => {
+    openObject({ data: { itemRef: 'recibos' } });
+    const mark = screen.getByRole('checkbox', { name: 'É uma lista' });
+
+    expect(mark).toHaveProperty('checked', true);
+    expect(mark).toHaveProperty('disabled', true);
+    expect(
+      screen.getByText(/^Quem diz se é uma lista é o item "recibos"/),
+    ).toBeTruthy();
+  });
+
+  it('escolher o item tira a marca que o objeto tinha', () => {
+    const commands = openObject({ data: { collection: true } });
+
+    fireEvent.change(screen.getByLabelText(ITEM), {
+      target: { value: 'pedido' },
+    });
+
+    expect(commands.updateBlock.mock.calls).toStrictEqual([
+      [
+        {
+          nodeId: 'order',
+          patch: { itemRef: 'pedido', collection: undefined },
+        },
+      ],
+    ]);
+  });
+
   it('escolhe o item de dados e o tira', () => {
     const commands = openObject({ data: { itemRef: 'pedido' } });
     const select = screen.getByLabelText(ITEM);
 
-    expect(optionsOf(select)).toEqual(['Nenhum', 'pedido', 'recibo']);
+    expect(optionsOf(select)).toEqual([
+      'Nenhum',
+      'pedido',
+      'recibo',
+      'recibos',
+    ]);
     fireEvent.change(select, { target: { value: 'recibo' } });
     fireEvent.change(select, { target: { value: '' } });
 

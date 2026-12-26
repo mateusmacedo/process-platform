@@ -81,10 +81,13 @@ export function ProcessCanvas({
 }: Readonly<ProcessCanvasProps>) {
   const { screenToFlowPosition } = useReactFlow();
   const connections = useAnchoredConnections(editor);
-  const { graph, issues } = editor;
+  const { graph, issues, declarations } = editor;
   const issuesById = useMemo(() => issuesByElement(issues), [issues]);
   const displays = useMemo(() => edgeDisplays(graph), [graph]);
-  const nodes = useMemo(() => displayNodes(graph.nodes), [graph.nodes]);
+  const nodes = useMemo(
+    () => displayNodes(graph.nodes, declarations),
+    [graph.nodes, declarations],
+  );
   const links = useMemo(() => exceptionLinks(graph.nodes), [graph.nodes]);
   const edges = useMemo(
     () => displayEdges({ graph, issuesById }),
