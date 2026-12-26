@@ -93,7 +93,7 @@ test.describe('processos: mensagem na borda, no editor', () => {
       .click();
     await panel.getByRole('button', { name: 'Adicionar mensagem' }).click();
     await panel
-      .getByRole('combobox', { name: 'Mensagem 1' })
+      .getByRole('combobox', { name: 'Mensagem 1', exact: true })
       .selectOption({ label: COMMENT_MESSAGE });
     await panel.getByLabel(/^Interrompe a atividade/).uncheck();
     await saveDraft(page);

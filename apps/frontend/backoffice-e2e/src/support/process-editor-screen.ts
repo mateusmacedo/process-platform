@@ -56,7 +56,7 @@ export function edge(page: Page, name: string): Locator {
 export interface OpenEditorOptions {
   /** Endereço a abrir; o padrão é o editor sem processo pedido (`/processos`). */
   readonly address?: string;
-  /** Texto de um bloco do processo que vai abrir; o padrão é o do processo da base do e2e. */
+  /** Nome inteiro de um bloco do processo que vai abrir; o padrão é o do processo da base do e2e. */
   readonly block?: string;
 }
 
@@ -67,7 +67,7 @@ export interface OpenEditorOptions {
 export async function openEditor(page: Page, options: OpenEditorOptions = {}) {
   const { address = EDITOR_ADDRESS, block = INITIAL_BLOCK } = options;
   await page.goto(address);
-  await expect(canvas(page).getByText(block)).toBeVisible();
+  await expect(canvas(page).getByText(block, { exact: true })).toBeVisible();
 }
 
 /** Seleciona o bloco pelo clique. */

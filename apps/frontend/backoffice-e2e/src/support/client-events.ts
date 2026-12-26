@@ -42,7 +42,7 @@ export class ClientEventLog {
 }
 
 const HANDLERS: ServiceHandlers<ClientEventLog> = {
-  'POST /v1/client-events': ({ world, body }) => {
+  'post /v1/client-events': ({ world, body }) => {
     world.record(body as ClientEventReport);
     return { status: 204 };
   },
