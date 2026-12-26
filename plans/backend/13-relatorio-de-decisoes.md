@@ -2852,6 +2852,15 @@ Fonte das decisões do quadro: `13-levantamento/retornos/retorno-inicios-quadro.
 - **Por quê**: nenhuma das seis issues a pede. As recusas são do vínculo (removido, versão trocada, coluna excluída ou bloqueada, cadeia acima do limite): corrigido o vínculo, a próxima ocorrência entra. Guardar o pedido deixaria os dados do evento parados no banco.
 - **Perde**: a ocorrência recusada não vira cartão depois.
 
+### Pacote D: a repetição de uma troca de reserva já respondida (26/12/2026, 06:06)
+
+- **Passo:** o achado do agente `inicios-quadro`, fora do escopo dele, que faltava decidir (`13-levantamento/retornos/retorno-inicios-quadro.md`, "Recibo da troca de reserva").
+- **O defeito, reproduzido por teste:** a resposta da troca gravava o recibo com um resultado vazio, e a leitura do recibo procurava a chave dentro dele. A mesma mensagem entregue de novo pela fila dava `NullPointerException`, em vez da resposta anterior, e iria para a fila de falhas.
+- **Opções:** (1) corrigir agora, no pacote D; (2) deixar registrado para outra entrega.
+- **Escolhida:** 1. O recibo passa a ser gravado sem resultado, como já fazem as exclusões, a automação e a ocorrência do Início.
+- **Por quê:** o mantenedor mandou resolver na hora o que se descobre, sem issue nova. A mudança é de uma linha, e a repetição de mensagem é normal na fila.
+- **Prova:** `DynamoRunSwapAnswersTest`, com os dois casos vermelhos antes e verdes depois.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
