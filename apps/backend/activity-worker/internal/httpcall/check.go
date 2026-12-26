@@ -2,9 +2,11 @@ package httpcall
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"apps/backend/activity-worker/internal/core"
+	"apps/backend/activity-worker/internal/outbound"
 )
 
 // Check chama a API externa da conferência com GET, pelo mesmo cliente
@@ -17,7 +19,7 @@ func (c *Connector) Check(ctx context.Context, call core.CheckCall) core.CheckOu
 	if code != "" {
 		return core.CheckOutcome{Verdict: core.VerdictUnavailable, Code: code}
 	}
-	response, err := c.client.Do(request)
+	response, err := c.client.Exchange(request)
 	if err != nil {
 		return core.CheckOutcome{Verdict: core.VerdictUnavailable, Code: checkTransportCode(err)}
 	}
@@ -27,10 +29,10 @@ func (c *Connector) Check(ctx context.Context, call core.CheckCall) core.CheckOu
 
 func (c *Connector) newCheckRequest(ctx context.Context, call core.CheckCall) (*http.Request, string) {
 	connection := call.Connection
-	if connection.AuthHeader != "" && !headerName.MatchString(connection.AuthHeader) {
+	if connection.AuthHeader != "" && !outbound.ValidHeaderName(connection.AuthHeader) {
 		return nil, core.CheckInvalidConnection
 	}
-	target, err := joinTarget(connection.Destination, call.Target)
+	target, err := outbound.Target(connection.Destination, call.Target)
 	if err != nil {
 		return nil, core.CheckInvalidConnection
 	}
@@ -38,9 +40,9 @@ func (c *Connector) newCheckRequest(ctx context.Context, call core.CheckCall) (*
 	if err != nil {
 		return nil, core.CheckInvalidConnection
 	}
-	request.Header.Set("User-Agent", userAgent)
+	request.Header.Set("User-Agent", outbound.UserAgent)
 	if connection.AuthHeader != "" && connection.SecretConfigured {
-		secret, err := c.secret(ctx, core.Request{WorkspaceID: call.WorkspaceID, Connection: connection})
+		secret, err := c.client.Secret(ctx, call.WorkspaceID, connection.ID)
 		if err != nil {
 			return nil, core.CheckSecretUnavailable
 		}
@@ -50,8 +52,8 @@ func (c *Connector) newCheckRequest(ctx context.Context, call core.CheckCall) (*
 }
 
 func checkTransportCode(err error) string {
-	failure := blockedFailure(err)
-	if failure != nil && failure.Code == codeDestinationBlocked {
+	var failure *core.CallError
+	if errors.As(err, &failure) && failure.Code == outbound.CodeDestinationBlocked {
 		return core.CheckDestinationBlocked
 	}
 	return core.CheckCallFailed

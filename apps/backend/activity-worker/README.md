@@ -70,8 +70,10 @@ internal/catalog/      adaptador do catálogo: lê entries/ (go:embed) e valida 
 internal/dynamo/       registro de efeito, vagas e janela por minuto na tabela do worker
                        (escrita condicional)
 internal/secrets/      leitor do segredo da conexão no Secrets Manager (sem cache)
-internal/httpcall/     conectores http.request e http.operation, no mesmo cliente
-                       (destino interno e porta fora de 80 e 443 recusados no Dial)
+internal/outbound/     saída HTTP dos conectores: cliente com o destino interno e a porta
+                       fora de 80 e 443 recusados no Dial, segredo, idempotência,
+                       classificação da falha e leitura da resposta da operação
+internal/httpcall/     conectores http.request e http.operation, sobre o outbound
 internal/email/        conector email.send (SES v2, remetente da plataforma, sem
                        retentativa do SDK)
 ```

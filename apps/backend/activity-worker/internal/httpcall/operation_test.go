@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"apps/backend/activity-worker/internal/core"
+	"apps/backend/activity-worker/internal/outbound"
 )
 
 const declaredCode = "reservar_produto_409"
@@ -84,7 +85,7 @@ func operationTo(destination string, operation *core.Operation, input map[string
 }
 
 func callOperation(service *externalService, request core.Request) (core.Result, error) {
-	return NewOperation(allowed(service.Server, &fakeSecrets{value: "Bearer segredo", found: true})).Execute(context.Background(), request)
+	return NewOperation(allowedClient(service.Server, &fakeSecrets{value: "Bearer segredo", found: true})).Execute(context.Background(), request)
 }
 
 func TestOperacaoPoeCadaCampoNoLugarEDevolveSoOsDeclarados(t *testing.T) {
@@ -171,7 +172,7 @@ func TestOperacaoRecusaValorQueTrocariaARotaOuOCabecalho(t *testing.T) {
 
 			_, err := callOperation(service, operationTo(service.URL, operation, input))
 
-			failure := requireCallError(t, err, core.CallRefused, codeInvalidInput)
+			failure := requireCallError(t, err, core.CallRefused, outbound.CodeInvalidInput)
 			if want := []core.FieldViolation{{Name: tc.field, Message: core.FieldInvalid}}; !reflect.DeepEqual(failure.Fields, want) {
 				t.Fatalf("campos %+v", failure.Fields)
 			}
@@ -314,21 +315,21 @@ func TestOperacaoClassificaAResposta(t *testing.T) {
 		code     string
 		declared string
 	}{
-		{name: "409 declarado", status: 409, outcome: core.CallRefused, code: codeOperationError, declared: declaredCode},
-		{name: "404 não declarado", status: 404, outcome: core.CallRefused, code: codeClientError},
-		{name: "408 declarado continua como hoje", status: 408, outcome: core.CallRefused, code: codeClientError},
-		{name: "429 declarado continua pedindo espera", status: 429, outcome: core.CallNotSent, code: codeThrottled},
-		{name: "503 declarado continua incerto", status: 503, outcome: core.CallUnanswered, code: codeServerError},
-		{name: "redirecionamento", status: 302, outcome: core.CallUnanswered, code: codeResponseInvalid},
-		{name: "resposta que não é JSON", status: 200, body: "<html>", outcome: core.CallUnanswered, code: codeResponseInvalid},
-		{name: "JSON seguido de outro texto", status: 200, body: `{"reservationId":"R-1"} fim`, outcome: core.CallUnanswered, code: codeResponseInvalid},
-		{name: "resposta vazia", status: 200, outcome: core.CallUnanswered, code: codeResponseInvalid},
-		{name: "raiz que não é objeto", status: 200, body: `["R-1"]`, outcome: core.CallUnanswered, code: codeResponseInvalid},
-		{name: "sem o campo obrigatório", status: 200, body: `{"expiresAt":"2026-12-31"}`, outcome: core.CallUnanswered, code: codeResponseInvalid},
-		{name: "obrigatório nulo", status: 200, body: `{"reservationId":null}`, outcome: core.CallUnanswered, code: codeResponseInvalid},
-		{name: "campo de outro tipo", status: 200, body: `{"reservationId":10}`, outcome: core.CallUnanswered, code: codeResponseInvalid},
-		{name: "resposta acima de 1 MiB", status: 200, body: `{"reservationId":"R-1","x":"` + strings.Repeat("a", maxResponseBytes) + `"}`, outcome: core.CallUnanswered, code: codeResponseTooLarge},
-		{name: "dados acima de 64 KiB", status: 200, body: `{"reservationId":"` + strings.Repeat("a", maxOutputBytes) + `"}`, outcome: core.CallUnanswered, code: codeResponseTooLarge},
+		{name: "409 declarado", status: 409, outcome: core.CallRefused, code: outbound.CodeOperationError, declared: declaredCode},
+		{name: "404 não declarado", status: 404, outcome: core.CallRefused, code: outbound.CodeClientError},
+		{name: "408 declarado continua como hoje", status: 408, outcome: core.CallRefused, code: outbound.CodeClientError},
+		{name: "429 declarado continua pedindo espera", status: 429, outcome: core.CallNotSent, code: outbound.CodeThrottled},
+		{name: "503 declarado continua incerto", status: 503, outcome: core.CallUnanswered, code: outbound.CodeServerError},
+		{name: "redirecionamento", status: 302, outcome: core.CallUnanswered, code: outbound.CodeResponseInvalid},
+		{name: "resposta que não é JSON", status: 200, body: "<html>", outcome: core.CallUnanswered, code: outbound.CodeResponseInvalid},
+		{name: "JSON seguido de outro texto", status: 200, body: `{"reservationId":"R-1"} fim`, outcome: core.CallUnanswered, code: outbound.CodeResponseInvalid},
+		{name: "resposta vazia", status: 200, outcome: core.CallUnanswered, code: outbound.CodeResponseInvalid},
+		{name: "raiz que não é objeto", status: 200, body: `["R-1"]`, outcome: core.CallUnanswered, code: outbound.CodeResponseInvalid},
+		{name: "sem o campo obrigatório", status: 200, body: `{"expiresAt":"2026-12-31"}`, outcome: core.CallUnanswered, code: outbound.CodeResponseInvalid},
+		{name: "obrigatório nulo", status: 200, body: `{"reservationId":null}`, outcome: core.CallUnanswered, code: outbound.CodeResponseInvalid},
+		{name: "campo de outro tipo", status: 200, body: `{"reservationId":10}`, outcome: core.CallUnanswered, code: outbound.CodeResponseInvalid},
+		{name: "resposta acima de 1 MiB", status: 200, body: `{"reservationId":"R-1","x":"` + strings.Repeat("a", 1024*1024) + `"}`, outcome: core.CallUnanswered, code: outbound.CodeResponseTooLarge},
+		{name: "dados acima de 64 KiB", status: 200, body: `{"reservationId":"` + strings.Repeat("a", 64*1024) + `"}`, outcome: core.CallUnanswered, code: outbound.CodeResponseTooLarge},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -352,7 +353,7 @@ func TestOperacaoDizOsCamposForaDoContratoSemOsValores(t *testing.T) {
 
 	_, err := callOperation(service, operationTo(service.URL, reservation(), map[string]any{"codigo": marker, "deposito": marker}))
 
-	failure := requireCallError(t, err, core.CallUnanswered, codeResponseInvalid)
+	failure := requireCallError(t, err, core.CallUnanswered, outbound.CodeResponseInvalid)
 	want := []core.FieldViolation{{Name: "reserva", Message: core.FieldWrongType}, {Name: "validade", Message: core.FieldBadFormat}}
 	if !reflect.DeepEqual(failure.Fields, want) {
 		t.Fatalf("campos %+v", failure.Fields)
@@ -363,17 +364,6 @@ func TestOperacaoDizOsCamposForaDoContratoSemOsValores(t *testing.T) {
 	encoded, _ := json.Marshal(failure.Fields)
 	if strings.Contains(err.Error()+string(encoded), marker) {
 		t.Fatalf("o valor saiu na falha: %v %s", err, encoded)
-	}
-}
-
-func TestFieldNamesResumeAListaLonga(t *testing.T) {
-	violations := make([]core.FieldViolation, 0, 7)
-	for _, name := range []string{"a", "b", "c", "d", "e", "f", "g"} {
-		violations = append(violations, core.FieldViolation{Name: name})
-	}
-
-	if got := fieldNames(violations); got != "campos: a, b, c, d, e e mais 2" {
-		t.Fatalf("resumo %q", got)
 	}
 }
 
@@ -416,13 +406,13 @@ func (brokenBody) Read([]byte) (int, error) { return 0, errors.New("a conexão c
 func TestReadOutputRespostaInterrompidaFicaSemResposta(t *testing.T) {
 	_, err := readOutput(reservation(), brokenBody{})
 
-	requireCallError(t, err, core.CallUnanswered, codeNoResponse)
+	requireCallError(t, err, core.CallUnanswered, outbound.CodeNoResponse)
 }
 
 func TestOperacaoRecusaDestinoInternoEFalhaSemSair(t *testing.T) {
-	connector := NewOperation(New(&fakeSecrets{}, Options{}))
+	connector := NewOperation(guarded(&fakeSecrets{}))
 
 	_, err := connector.Execute(context.Background(), operationTo("http://127.0.0.1", reservation(), map[string]any{"codigo": "A"}))
 
-	requireCallError(t, err, core.CallRefused, codeDestinationBlocked)
+	requireCallError(t, err, core.CallRefused, outbound.CodeDestinationBlocked)
 }
