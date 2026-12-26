@@ -54,11 +54,26 @@ class ActivityBlocksTest {
 
     assertEquals(Optional.of(HTTP_REQUEST.resultFields()),
         ActivityBlocks.activityResult(stale, Semantics.CURRENT,
-            TestActivities.catalog()));
+            Declarations.empty(), TestActivities.catalog()));
     assertEquals(Optional.of(List.of()), ActivityBlocks.activityResult(stale,
-        Semantics.CURRENT, ActivityTypes.none()));
+        Semantics.CURRENT, Declarations.empty(), ActivityTypes.none()));
     assertEquals(Optional.empty(), ActivityBlocks.activityResult(stale,
-        SECOND, TestActivities.catalog()));
+        SECOND, Declarations.empty(), TestActivities.catalog()));
+  }
+
+  @Test
+  void theResultOfTheGuidedActivityIsTheOutputOfItsOperation() {
+    Node guided = ContractGraphs.reserving("r");
+
+    List<StepField> fields = ActivityBlocks.activityResult(guided,
+        Semantics.CURRENT, ContractGraphs.declarations(),
+        ContractGraphs.catalog()).orElseThrow();
+
+    assertEquals(List.of("reserva", "validade"),
+        fields.stream().map(StepField::key).toList());
+    assertEquals(Optional.of(List.of()),
+        ActivityBlocks.activityResult(guided, Semantics.CURRENT,
+            Declarations.empty(), ContractGraphs.catalog()));
   }
 
   @Test

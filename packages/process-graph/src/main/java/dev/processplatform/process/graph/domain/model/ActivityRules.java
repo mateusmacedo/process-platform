@@ -32,7 +32,8 @@ public final class ActivityRules {
     for (Node node : level.nodes()) {
       if (ActivityBlocks.isActivityBlock(node)
           && !MessageTasks.sentByPlatform(node)) {
-        problems.addAll(blockProblems(node, activities));
+        problems.addAll(
+            blockProblems(node, level.declarations(), activities));
       }
     }
     return problems;
@@ -66,11 +67,16 @@ public final class ActivityRules {
             type.connectionType()));
   }
 
+  /**
+   * NOTE: a atividade guiada sem operação não tem campos a conferir; a falta
+   * dela é problema de quem confere a operação do bloco.
+   */
   private static List<ActivityProblem> blockProblems(Node node,
-      ActivityTypes activities) {
+      Declarations declarations, ActivityTypes activities) {
     List<ActivityProblem> problems = new ArrayList<>();
     Optional<ActivityType> activity = activityProblem(node, activities,
-        problems);
+        problems)
+        .flatMap(type -> ActivityInForce.of(node, declarations, activities));
     if (filled(node.data().text(NodeField.CONNECTION_ID)) == null) {
       problems.add(ActivityProblem.ofNode(
           ActivityProblem.Code.CONNECTION_MISSING, node,

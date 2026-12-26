@@ -17,11 +17,17 @@ import java.util.Set;
  * <p>
  * NOTE: {@code connectionType} é o tipo das conexões do {@code process}
  * ({@code http}, {@code email}), aberto a tipos novos.
+ * {@code guidedByOperation} marca a atividade cuja entrada, saída e falhas vêm
+ * da operação que o bloco escolheu, e não do catálogo
+ * ({@link ActivityInForce}).
  */
 public record ActivityType(ActivityRef ref, String title,
     ActivityCategory category, String connectionType,
     List<ActivityField> input, List<ActivityField> output,
-    List<String> failureCodes) {
+    List<String> failureCodes, boolean guidedByOperation) {
+
+  /** O valor de {@code contract} no catálogo da atividade guiada. */
+  public static final String OPERATION_CONTRACT = "operation";
 
   public ActivityType {
     Objects.requireNonNull(ref, "ref");
@@ -33,6 +39,14 @@ public record ActivityType(ActivityRef ref, String title,
     failureCodes = List.copyOf(failureCodes);
     requireDistinctNames(ref, input);
     requireDistinctNames(ref, output);
+  }
+
+  /** A atividade com a entrada, a saída e as falhas do catálogo. */
+  public ActivityType(ActivityRef ref, String title, ActivityCategory category,
+      String connectionType, List<ActivityField> input,
+      List<ActivityField> output, List<String> failureCodes) {
+    this(ref, title, category, connectionType, input, output, failureCodes,
+        false);
   }
 
   /** A atividade lida sem os códigos de falha dela. */
