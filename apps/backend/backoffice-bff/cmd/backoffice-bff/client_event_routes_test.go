@@ -53,6 +53,24 @@ func clientEventLines(t *testing.T, logs *bytes.Buffer) []map[string]any {
 	})
 }
 
+func requireFields(t *testing.T, line, want map[string]any) {
+	t.Helper()
+	for field, value := range want {
+		if line[field] != value {
+			t.Errorf("campo %q: esperava %v, veio %v", field, value, line[field])
+		}
+	}
+}
+
+func requireNoFields(t *testing.T, line map[string]any, absent []string) {
+	t.Helper()
+	for _, field := range absent {
+		if _, present := line[field]; present {
+			t.Errorf("o campo %q não é deste tipo de erro: %v", field, line)
+		}
+	}
+}
+
 func TestClientEventsEscreveUmaLinhaPorErroDoNavegador(t *testing.T) {
 	tests := map[string]struct {
 		event  string
@@ -97,16 +115,8 @@ func TestClientEventsEscreveUmaLinhaPorErroDoNavegador(t *testing.T) {
 			test.want["requestId"] = "req-7"
 			test.want["workspaceId"] = "ws-1"
 			test.want["appVersion"] = "1.4.0"
-			for field, value := range test.want {
-				if lines[0][field] != value {
-					t.Errorf("campo %q: esperava %v, veio %v", field, value, lines[0][field])
-				}
-			}
-			for _, field := range test.absent {
-				if _, present := lines[0][field]; present {
-					t.Errorf("o campo %q não é deste tipo de erro: %v", field, lines[0])
-				}
-			}
+			requireFields(t, lines[0], test.want)
+			requireNoFields(t, lines[0], test.absent)
 		})
 	}
 }
