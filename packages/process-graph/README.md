@@ -161,6 +161,7 @@ O processo tem um ou mais Inícios alternativos, e cada execução começa por u
 - **Várias saídas do Início**: uma ficha por saída, no mesmo passo.
 - **Decisão por evento**: `event-gateway` abre cada destino de uma vez, e o primeiro evento decide. `EventRaceDecided` traz quem venceu e as esperas que saíram (`LostWait`, com a ficha), antes de a etapa vencedora se resolver; o evento atrasado é recusado como em qualquer etapa fechada.
 - **Entradas da chamada**: `RunLevel.withInputs` põe no plano o que a chamada mandou, e o canvas principal as lê em `entrada.<dado>`; o canvas de um subprocesso continua lendo as do bloco dele. A execução que ninguém chamou tem entradas vazias.
+- **Saídas da chamada**: a expressão de saída do bloco lê também as entradas que ele recebeu (`Semantics.childOutputsReadInputs`), como a validação oferece e como já era no subprocesso embutido. Antes da semântica 6, essa saída não era calculada.
 
 ## Colaboração
 

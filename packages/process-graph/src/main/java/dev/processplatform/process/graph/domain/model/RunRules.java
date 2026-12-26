@@ -119,15 +119,17 @@ public final class RunRules {
    * Registra o fim da execução filha e calcula as saídas com o que as
    * expressões dela leem ({@code offered}, pela chave do bloco), como as do
    * subprocesso embutido com os dados de dentro (ADR 0043); as entradas que
-   * a etapa recebeu ficam com ela.
+   * a etapa recebeu ficam com ela, e a saída também as lê.
    */
   static void leaveChild(RunFlow flow, RunPlace place,
       Map<String, Map<String, Object>> offered) {
     RunStep step = place.step();
-    Mapped mapped = mapValues(flow, step.dataOutputs(),
-        new Scope(offered, Map.of()));
     RunStepData before = flow.data().get(place.ref());
     Map<String, Object> inputs = before == null ? Map.of() : before.inputs();
+    Map<String, Object> readable = flow.plan().semantics()
+        .childOutputsReadInputs() ? inputs : Map.of();
+    Mapped mapped = mapValues(flow, step.dataOutputs(),
+        new Scope(offered, readable));
     flow.keep(place.ref(),
         new RunStepData(mapped.values(), null, null, inputs));
     flow.addEffect(new RunEffect.SubprocessFinished(place.ref(), step.name(),
