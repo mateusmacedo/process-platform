@@ -2,6 +2,29 @@
 
 Primeiro passo da parte: conferência dos requisitos na `main` (commit `8adf06af9`), decisões, desenho e divisão em fatias. Nenhum arquivo versionado foi alterado. O desenho se apoia na base da parte 1 (declarações do processo no documento e no grafo, definição de evento, catálogo de nós 6 e semântica 4) e nos desenhos das partes 8, 9 e 15.
 
+## Escopo revisto em 25/12/2026
+
+O mantenedor trocou o critério da entrega: em vez da especificação inteira, vale o uso prático em processos internos de empresas. A entrega 13 termina na primeira etapa. A segunda etapa e o que saiu estão na milestone "BPMN: próximas etapas". O desenho abaixo continua valendo como referência; onde ele pede mais do que esta tabela, vale a tabela.
+
+| Fatia | Nome                                                                                | Situação       | Pontos | O que fica, ou por que saiu                                                                                                                          |
+| ----- | ----------------------------------------------------------------------------------- | -------------- | -----: | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 14.2  | Definição de item completa: natureza, coleção, JSON Schema, XML Schema e importação | Primeira etapa |      8 | Fica: a estrutura do item com objeto e lista, e a importação de JSON Schema. Sai: XML Schema.                                                        |
+| 14.3  | Data Object, referência e associação de dados nas atividades                        | Primeira etapa |      5 | Voltou a pedido do mantenedor: o objeto de dados entra só no desenho, sem efeito na execução.                                                        |
+| 14.1  | Depósitos de dados do espaço: cadastro, conteúdo e tela                             | Fora           |      - | Cadastro de registros do espaço (fornecedores, centros de custo) é um bom recurso de produto, mas não é BPMN. Se interessar, merece entrega própria. |
+| 14.4  | Transformação e atribuições                                                         | Fora           |      - | O mapeamento em CEL já transforma.                                                                                                                   |
+| 14.5  | Conjuntos de entrada e de saída, espera por dado e regra de E/S                     | Fora           |      - | Conjuntos de entrada e espera por dado: a condição do fluxo já resolve.                                                                              |
+| 14.6  | Estados do dado                                                                     | Fora           |      - | "Pedido [Aprovado]" já é a coluna do quadro.                                                                                                         |
+| 14.7  | Properties do processo, da atividade e do evento                                    | Fora           |      - | Variável do processo: os campos das etapas anteriores já são lidos por todas.                                                                        |
+| 14.8  | Depósito de dados no desenho e na execução                                          | Fora           |      - | Sai com a 14.1.                                                                                                                                      |
+| 14.9  | Dados nos eventos de captura e de lançamento                                        | Fora           |      - | O dado da mensagem entra pela F4, sem Data Object.                                                                                                   |
+| 14.10 | Entradas e saídas do processo e do processo chamado                                 | Fora           |      - | O subprocesso já declara o que recebe.                                                                                                               |
+| 14.11 | Início que preenche as entradas do processo                                         | Fora           |      - | "O site abre o processo com os dados do pedido" é importante, mas cabe no Início por mensagem.                                                       |
+| 14.12 | Subprocesso embutido sem entradas próprias e dado no Sequence Flow                  | Fora           |      - | Trocaria o que funciona por outra forma do mesmo.                                                                                                    |
+| 14.13 | Expression e FormalExpression                                                       | Fora           |      - | Uma linguagem só (CEL) é mais simples para quem modela.                                                                                              |
+| 14.14 | XPath 1.0 como linguagem de expressão, com as funções de dados                      | Fora           |      - | XPath: ninguém escreve num produto novo. São 21 pontos.                                                                                              |
+| 14.15 | Entradas avaliadas e saídas produzidas durante a execução                           | Fora           |      - | Sem caso nos processos de demonstração.                                                                                                              |
+| 14.16 | Fecho com as outras partes                                                          | Fora           |      - | Fecho dos 100%.                                                                                                                                      |
+
 ## 1. Resumo
 
 - Requisitos da parte: 314. Ausentes: 177. Parciais: 133. Atendidos: 4. A lista de 24/12 dizia 180, 130 e 4: 01:01-371, 01:01-463 e 07:07-213 passaram de ausente a parcial por releitura, sem mudança de código.

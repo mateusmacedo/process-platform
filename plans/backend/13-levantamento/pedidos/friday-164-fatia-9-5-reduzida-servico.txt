@@ -1,0 +1,52 @@
+Pedido ao agente "fatia-9-5-servico" (fatia 9.5 reduzida, issue #164), escrito em 25/12/2026, depois da decisão de escopo do mantenedor. Abre depois de a 9.4 ter commit.
+
+OBJETIVO
+"O gestor da unidade de quem pediu" decide: no desenho, o candidato de uma tarefa pode vir de uma expressão, e pode ser recortado pela unidade de uma pessoa. Esta é a PARTE DE SERVIÇO; o editor e o e2e são de outro agente.
+
+DECISÕES JÁ TOMADAS (não reabra; se uma for impossível, diga por quê no retorno)
+- O candidato da 9.4 (`{kind, id}`) ganha duas formas opcionais:
+  a) `expression` no lugar de `id`: CEL que devolve texto ou lista de textos, com o `kind` dizendo o tipo do resultado (D11 opção A). Pessoa: id interno ou e-mail; papel, grupo, cargo e unidade: id ou nome, sem diferenciar maiúsculas, como o diretório já compara.
+  b) `sameUnitAs`: CEL que devolve UMA pessoa (id ou e-mail). O candidato vale só para quem também está numa unidade dessa pessoa. "Gestor da unidade de quem pediu" é `kind: position`, o cargo Gestor e `sameUnitAs: execucao.iniciadaPor`.
+- O diretório não tem hierarquia, e esta fatia não cria nenhuma. Quem está em duas unidades conta nas duas. Diga isso no texto do guia.
+- Raiz nova `execucao` nas expressões do candidato, só com `iniciadaPor` (id interno da pessoa, ausente quando um sistema iniciou). O `RunInput.startedBy` já traz o dado. Ela existe só nessas expressões; nas outras, a validação aponta o problema.
+- Onde resolve (D09 opção A): quando a etapa abre, uma atividade do worker consulta o `access` com o token de máquina do `run`, e o resultado vai no despacho. Candidato com `id` fixo e sem recorte continua como na 9.4, sem consulta. Com recorte ou com e-mail, o resultado são pessoas.
+- A rota nova do `access` é só de leitura, aberta só ao token de máquina com escopo próprio, isolada pelo workspace do pedido, e devolve só ids. Siga o molde do `process`, que já aceita token de máquina (`MachineCallers`, `@OpenToMachine`, `ProcessConfig`). O e-mail vai no corpo, nunca no caminho nem no log.
+- Falha transitória da consulta: a atividade repete, com limite. Esgotou, expressão que falha, referência desconhecida ou ninguém no recorte: aquele candidato não acrescenta ninguém. Se a lista inteira ficar vazia, vale a regra da 9.4, com o motivo de cada um na linha do tempo.
+- Teto de 20 referências por tarefa (D42 opção A): as 20 primeiras, em ordem estável, com `WARN` e o corte visível no histórico.
+- Marcador novo no workflow, consultado só quando há candidato a resolver. Históricos antigos intactos e um novo gravado.
+- A simulação não consulta o diretório: mostra a expressão e o valor dela, e diz que a pessoa sai do diretório na execução.
+
+O QUE JÁ ESTÁ PRONTO (25/12, 20:35; não refaça)
+- A rota do `access`: `POST /workspaces/{id}/directory-resolutions`, só para o token de máquina do `run` com o escopo `process-platform-services/directory.read`. Pedido: `{ "references": [{ "kind", "values", "sameUnitAs" }] }`, até 20 referências de até 20 valores de até 320 caracteres; `kind` em `person`, `role`, `group`, `position`, `unit`; `sameUnitAs` é o id ou o e-mail da pessoa e não pode vir em branco. Resposta: `{ "resolutions": [{ "kind", "ids", "gap" }] }`, na mesma ordem; com recorte, `kind` volta `person`; `gap` é vazio, `unknown_reference` ou `no_member`, e pode vir junto com ids. O contrato está em `apps/backend/access/openapi/openapi.yaml`.
+- O escopo no Terraform (`infra/terraform/envs/local/platform/identity.tf`), a variável do `access` e o adendo do ADR 0033.
+- Falta do lado do `run`: o escopo novo em `quarkus.oidc-client.scopes` do worker (hoje só `processes.read`), o endereço do `access` (`ACCESS_BASE_URL` em `infra/terraform/envs/local/services/services.auto.tfvars`: o trecho vai no retorno) e o cliente REST no molde do `ProcessClient`.
+- A sua lista de arquivos NÃO inclui mais `apps/backend/access/**`.
+
+LEIA ANTES, por faixas
+1. O retorno da 9.4.
+2. `plans/backend/13-partes/09-recursos-e-interacao-humana.md`: a tabela "Escopo revisto em 25/12/2026", D09, D10, D11, D33, D36, D42 e a seção "9.5". Onde o desenho pedir mais, vale este pedido.
+3. `docs/adr/0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md` e `docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md`.
+4. Convenções: o `AGENTS.md` da raiz, de `apps/backend`, do `access`, de `process`, de `run` e de `task`; as rules `services-java`, `services-errors`, `testing-conventions`, `file-size-limits`, `file-organization` e `observability-delivery`; as skills `skill-ddd`, `skill-error-handling` e `skill-clean-code`.
+5. O código: `ExpressionEngine.java` e `CelExpressionEngine.java`; o que a 9.4 criou; `RunInput.java`, `RunActivityCalls.java` e `EngineActivities.java`; `ProcessClient.java` do worker, o molde do cliente com token de máquina; no `access`, `AccessTokenClaims.java`, `Caller.java`, `GroupKind.java`, `DirectoryGroup.java` e a leitura dos agrupamentos; `infra/terraform/envs/local/platform/identity.tf` e o módulo `cognito` (só leitura: o trecho vai no retorno).
+
+O QUE ENTREGAR, por camada
+Raiz e interpretador, com casos em `HumanTaskCases`; documento e validação; caso de uso, rota e segurança no `access`, com teste de token de pessoa, de máquina sem escopo e de outro workspace; atividade do worker, com um caso por motivo de falha e replay novo; testes de cada camada; os trechos exatos do Terraform (escopo do client do `run` e endereço do `access`), do OpenAPI, dos ADRs e dos guias.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `packages/process-graph/src/**`, `packages/process-cel/src/**`, `packages/process-document/src/**` e `apps/backend/process/core/src/**`: só o candidato por expressão
+- `apps/backend/run/core/src/**`, `apps/backend/run/worker/**` e `packages/run-persistence/src/**`: só a resolução
+- `packages/contracts/schemas/task.dispatched.v1.json` e exemplos, se o despacho mudar
+NÃO edite: os `openapi.yaml`, `apps/backend/access/**`, `apps/backend/task/**` (a 9.4 já aceita a lista), `apps/frontend/**`, `infra/**`, `docs/**` e `plans/**`. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Trabalhe só na worktree GH-234, com caminhos absolutos em todo comando. Outros agentes podem escrever nela: não toque nem reverta o que não é seu.
+- NÃO rode validação: nada de gradle, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. Quem valida é a sessão.
+- NÃO faça commit, push, checkout, stash, merge nem mude de branch. NÃO abra subagentes. Nada de rede. NÃO use o Serena. Nunca `rm`: use `trash`.
+- Junção com a outra frente (branch local `feat/GH-185-service-interfaces-and-contracts`, só leitura com `git show`): o que é novo vai em ARQUIVO PRÓPRIO; nos arquivos da base, o mínimo de linhas, em bloco único, no fim da lista; nada reordenado, renomeado ou reformatado. `InterpreterWorkflow.java` já passa de 2.500 linhas: ali, só a chamada; a regra vai em classe própria.
+- Código em inglês; texto para a pessoa, Javadoc e log no idioma dos vizinhos. Comentário só do porquê, acima da declaração, nunca dentro do corpo. Limites de tamanho das rules.
+- Sonar sem achado: padrão de record em Java, `Set` para conferir existência, sem literal repetido, sem teste sem asserção, `includes` no lugar de `some`, `dataset` no lugar de `getAttribute('data-...')`, sem ternário aninhado.
+- Nada suposto: a dúvida vai no retorno, com a sua recomendação. Biblioteca nova não entra.
+- Espere qualquer comando dentro do seu turno, com tempo limite; só encerre com o retorno gravado.
+
+RETORNO
+Em `tmp/friday-13/pacote-164/retorno-9-5-servico.md`: PRIMEIRO o "Contrato para o painel", assim que estiver firme (situação PARCIAL); depois a situação, os arquivos por projeto, cada decisão com as opções, a escolhida e o porquê, a ordem de implantação, o que não foi testado, o que quebra fora da lista, os textos prontos e as dúvidas. A última mensagem é um resumo de até 40 linhas com o caminho do arquivo.

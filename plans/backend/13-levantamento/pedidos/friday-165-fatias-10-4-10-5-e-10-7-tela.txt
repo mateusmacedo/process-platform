@@ -1,0 +1,54 @@
+Pedido ao agente "fatia-10-4-tela" (fatias 10.4, 10.5 e 10.7 reduzidas, issue #165), escrito em 26/12/2026. O serviço está pronto, testado e com commit na branch desta worktree.
+
+OBJETIVO
+Quem desenha marca, na tarefa de pessoa e na aprovação, "Repetir esta etapa": por item de uma lista, por número ou por candidato; em paralelo ou uma de cada vez; e, se quiser, com uma condição que encerra antes ("dois de três aprovam"). Simula, publica, acompanha a execução e a pessoa vê "Instância 2 de 3" na tarefa. Você entrega o painel e o e2e, com os testes.
+
+LEIA ANTES, por faixas
+1. `plans/backend/13-levantamento/retornos/retorno-10-4-servico.md`, linhas 1 a 118: é o contrato (campo, problemas da validação, efeitos e problemas da simulação, fatos, causa de incidente, motivos, textos prontos). As linhas finais dizem os arquivos do serviço. Confira a forma exata nos três `openapi.yaml` (`apps/backend/{process,run,task}/openapi/openapi.yaml`, procure "epetition" e "Instance"): `repetition` é opcional em todos.
+2. `plans/backend/13-partes/10-lacos-e-multi-instancia.md`: a tabela "Escopo revisto em 25/12/2026" (linhas 5 a 22) e as seções 10.4 (1012 a 1058), 10.5 (1060 a 1098) e 10.7 (1135 a 1165), só pelos itens de painel, tela e e2e. Onde o desenho pedir mais, vale este pedido.
+3. `docs/adr/0041-listas-laco-declarado-e-para-cada.md`.
+4. Convenções: o `AGENTS.md` da raiz, de `apps/frontend`, do `backoffice` e do `backoffice-e2e`; as rules de cada escopo e, na raiz, `testing-conventions`, `file-size-limits`, `file-organization` e `login-required`; as skills `skill-react-best-practices`, `skill-react-component-structure` e `skill-clean-code`.
+5. O que já existe e você reusa: o bloco "Para cada" (`properties/for-each-fields.tsx`, `model/list-sources.ts`, `viewer/run-step-items.tsx`, `shared/api/collection-item-contract.ts`), a raiz `repeticao` nas expressões (`form-builder/repetition-data.tsx`, `model/expression-roots.ts`, `model/data-catalog.ts`), os candidatos (`properties/step-candidates-field.tsx`, `properties/candidate-rule-fields.tsx`, `model/step-candidates.ts`) e o Script (`model/script-blocks.ts`, `properties/script-field.tsx`), que é o exemplo mais novo de campo de etapa com expressão.
+6. Os arquivos em que a outra frente mexe: `git show feat/GH-185-service-interfaces-and-contracts:<caminho>` antes de tocar em qualquer um da lista de CONFLITOS abaixo.
+
+DECISÕES JÁ TOMADAS (não reabra; se uma for impossível, diga por quê no retorno)
+- Palavras na tela: "Repetir esta etapa", "Instância 2 de 3", "ao mesmo tempo" e "uma de cada vez", "condição de conclusão", "dispensada" para a tarefa retirada pela condição. Nada de "multi-instância" nem "paralelo" no texto para a pessoa.
+- As três origens são uma escolha só: "Por item de uma lista" (`list`), "Por número" (`count`) e "Uma por candidato" (`candidates`). Com `count` e um papel, grupo, posição ou unidade como candidato, a tela avisa: a mesma pessoa pode assumir mais de uma instância; para cada pessoa uma vez, use "Uma por candidato". Com `candidates` e um candidato calculado, a tela explica que ele não serve, no próprio campo.
+- A etapa que se repete tem uma saída só (`out`). Ao ligar a repetição numa aprovação com as saídas de aprovado e rejeitado ligadas, siga o que o editor já faz quando um bloco perde uma saída; se ele não faz nada, a ligação fica e o problema `repetition-exits-connected` aparece. Não apague ligação sem a pessoa pedir. Desligar a repetição devolve as saídas da aprovação.
+- Expressões: na origem não há `repeticao`; no valor inicial, no assunto, na prioridade e no CANDIDATO CALCULADO, `repeticao` aparece (`item` só com a origem `list`); na condição de conclusão, aparecem `repeticao` e as listas da própria etapa (`etapas.<chave>.<campo>`, `.saida` na aprovação e `.parecer`). Ajude com um exemplo pronto ao lado da condição: "basta a primeira resposta" (`repeticao.concluidas >= 1.0`) e, na aprovação, "dois aprovam" (confira no `CelExpressionEngineTest` e no `SimulationEquivalenceTest` a forma que o motor aceita, inclusive com posição vazia).
+- Depois da etapa, os dados dela são listas por posição, com posição vazia para quem não respondeu: o catálogo de dados diz "lista" e o texto de ajuda diz da posição vazia.
+- O painel não calcula CEL. Não escreva avaliador.
+- O marcador do bloco no desenho segue a notação: três linhas verticais (ao mesmo tempo) e três horizontais (uma de cada vez), na base, junto do ícone, com nome acessível.
+- A borda da etapa que se repete vale para o conjunto: a tela que aciona a exceção numa instância diz que todas as instâncias saem.
+- Limites que a tela confere antes de publicar: ao mesmo tempo de 1 a 100. O resto quem diz é a validação do serviço; o código do problema aparece no campo certo.
+
+O QUE ENTREGAR
+1. EDITOR: o campo em arquivo próprio (`properties/repetition-fields.tsx` e `model/repetition.ts`, com os testes); leitura e gravação do documento, com ida e volta; uma saída em `ports.ts`; as raízes de expressão; os dados para as etapas seguintes; os problemas da validação (`invalid-repetition`, `invalid-repetition-concurrency`, `empty-repetition-source`, `repetition-without-candidates`, `repetition-with-computed-candidates`, `repetition-exits-connected`, `repetition-source-expression`, `repetition-condition-expression` e `for-each-list-field`) no campo certo; copiar e colar, desfazer e a comparação de revisões tratando o campo novo.
+2. SIMULAÇÃO: `repetition` na etapa aberta ("Instância 2 de 3" e o item), os efeitos `repetition-started`, `repetition-ended`, `repetition-problem` e `repetition-stopped` na trilha e os problemas `repetition-input` e `repetition-condition`.
+3. EXECUÇÃO E INTERVENÇÕES: os fatos `run.repetition-started.v1`, `run.repetition-ended.v1` e `run.repetition-problem.v1` na linha do tempo; as instâncias da etapa no painel da execução; o motivo `completion_condition`; a causa `repetition-input` com "Repetir" e o texto dela; pular sem escolher saída; o incidente de uma instância dizendo qual; o bloqueio de migração `repetition_in_progress`. A tela de quem acompanha o cartão usa a mesma linha do tempo: confira.
+4. TAREFAS: a instância e o item na lista e no detalhe da tarefa; a linha do grupo em "rótulo: valor", com booleano como "Sim" e "Não"; tarefa dispensada com o motivo.
+5. E2E: `process-step-repetition.spec.ts` (nome seu, se os vizinhos pedirem outro) com o `run`, o `task` e o `process` simulados conferidos contra o OpenAPI: (a) desenhar por lista, publicar, cada fornecedor com a sua tarefa e a lista de respostas na etapa seguinte; (b) uma por candidato com "dois de três aprovam", a terceira dispensada; (c) uma de cada vez; (d) origem que falha, incidente e repetir. Não repita no navegador o que o teste de componente já prova.
+6. No retorno, a tabela dos requisitos das três seções que a tela fecha, com o teste que prova cada um, para eu marcar na issue #165.
+
+CONFLITOS: a outra frente também mudou estes arquivos. Neles, só as linhas indispensáveis, em bloco único, chamando código seu em arquivo próprio:
+painel: `execucao/run-situation.tsx`, `execucao/run-step-states.spec.ts`, `intervencoes/incident-resolution-dialog.tsx`, `model/shape-geometry.ts`, `model/block-specs.ts` e o spec, `nodes/block-ports.tsx`, `process-graph.ts`, `properties/block-fields.tsx`, `properties/block-properties.tsx`, `simulation-step.tsx`, `viewer/step-details.ts`, `viewer/run-step-panel.tsx`, `shared/api/run-contract.ts`, `run-contract-readers.ts`, `run-incident-contract.ts`, `shared/process/incident-text.ts` e `timeline-text.ts`, e o `README.md` do painel
+e2e: `support/execution/run-flow.ts`, `run-scripts.ts` e `support/run-service/run-handlers.ts`
+Já no limite de linhas (não crescem; extraia só o que for seu): `model/conversion.ts` 367, `properties/block-fields.tsx` 321, `model/block-specs.ts` 310, `model/data-catalog.ts` 307, `shared/process/timeline-text.ts` 299.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `apps/frontend/backoffice/src/**` e `apps/frontend/backoffice/README.md`
+- `apps/frontend/backoffice-e2e/src/**` e o `AGENTS.md` e o `README.md` do e2e, só se um texto deles ficar falso
+NÃO edite: `support/process-service/node-types.json`, `packages/**`, `apps/backend/**`, `infra/**`, `docs/**` e `plans/**`. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo. Se o contrato do serviço não der o que a tela precisa, pare nesse ponto, diga no retorno e siga com o resto.
+
+LIMITES (valem do início ao fim)
+- Trabalhe só na worktree GH-234, com caminhos absolutos em todo comando. Outros agentes podem escrever nela: não toque nem reverta o que não é seu.
+- NÃO rode validação: nada de gradle, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. Quem valida é a sessão.
+- NÃO faça commit, push, checkout, stash, merge nem mude de branch. NÃO abra subagentes. Nada de rede. NÃO use o Serena. Nunca `rm`: use `trash`.
+- Junção com a outra frente (branch local `feat/GH-185-service-interfaces-and-contracts`, só leitura com `git show`): o que é novo vai em ARQUIVO PRÓPRIO; nos arquivos da base, o mínimo de linhas, em bloco único, no fim da lista; nada reordenado, renomeado ou reformatado. `InterpreterWorkflow.java` já passa de 2.500 linhas: ali, só a chamada; a regra vai em classe própria.
+- Código em inglês; texto para a pessoa, Javadoc e log no idioma dos vizinhos. Comentário só do porquê, acima da declaração, nunca dentro do corpo. Limites de tamanho das rules.
+- Sonar sem achado: padrão de record em Java, `Set` para conferir existência, sem literal repetido, sem teste sem asserção, `includes` no lugar de `some`, `dataset` no lugar de `getAttribute('data-...')`, sem ternário aninhado.
+- Nada suposto: a dúvida vai no retorno, com a sua recomendação. Biblioteca nova não entra.
+- Espere qualquer comando dentro do seu turno, com tempo limite; só encerre com o retorno gravado.
+
+RETORNO
+Vá gravando `tmp/friday-13/pacote-165/retorno-10-4-tela.md` conforme avança, e não só no fim: situação de cada frente (1 a 5), arquivos por projeto, cada decisão com as opções, a escolhida e o porquê, o que não foi testado, o que quebra fora da lista, os textos prontos para guia e ADR, a tabela de requisitos e as dúvidas. A última mensagem é um resumo de até 40 linhas com o caminho do arquivo.

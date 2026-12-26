@@ -1,0 +1,42 @@
+Pedido ao agente "fatia-14-3" (fatia 14.3 reduzida, objeto de dados só no desenho, issue #169), escrito em 25/12/2026, depois da decisão de escopo do mantenedor. Abre depois de a 14.2 (serviço e tela) ter commit.
+
+OBJETIVO
+Quem modela desenha um dado ("Pedido de compra", "Nota fiscal"), diz qual item de dados ele representa e o liga por linha tracejada às etapas que o leem ou gravam. É documentação do processo: a execução não muda em nada. Você entrega o serviço, o painel e o e2e.
+
+DECISÕES JÁ TOMADAS (não reabra; se uma for impossível, diga por quê no retorno)
+- Tipo novo `data-object` no catálogo, fora do fluxo como a Anotação, sem portas de fluxo: nome, descrição, "é uma lista" e `itemRef` opcional para `declarations.items`.
+- A associação é uma ligação comum em que uma das pontas é o objeto. Do objeto para a etapa, ela lê; da etapa para o objeto, grava. Etapa é toda atividade e evento; gateway, anotação e outro objeto não entram.
+- UM lugar só responde "esta ligação é de dados?", e toda regra que percorre ligações o consulta: compilação, alcance, ciclos, entradas e saídas permitidas, saídas com nome, contagem de portas, simulação, diagrama da execução, comparação de revisões, disposição automática e migração de versão. Liste no retorno cada lugar que percorre ligações e o que ficou em cada um.
+- Provas centrais: o plano compilado de um processo com e sem objetos de dados é idêntico, e publicar com objeto solto, sem ligação, passa.
+- `itemRef` que não existe é problema na validação; apagar o item mostra onde ele é usado, como já acontece com os outros usos.
+- Sem `ioSpecification`, estado do dado, depósito, entrada e saída de processo nem gravação na execução. Nada na tela sugere que o dado circula: o painel de propriedades diz que ele documenta o processo.
+- A versão do catálogo é a que esta branch já usa para a entrega: não suba de novo.
+
+LEIA ANTES, por faixas
+1. `plans/backend/13-partes/14-dados.md`: a tabela "Escopo revisto em 25/12/2026" e, da seção "14.3", só o que é desenho (forma, linha, propriedades). Onde o desenho pedir mais, vale este pedido.
+2. Os dois retornos da 14.2.
+3. Convenções: o `AGENTS.md` da raiz, de `apps/backend`, de `process`, de `apps/frontend`, do `backoffice` e do `backoffice-e2e`; as rules de cada escopo, `testing-conventions`, `file-size-limits` e `file-organization`; as skills `skill-ddd`, `skill-clean-code` e `skill-react-best-practices`.
+4. O código da Anotação, de ponta a ponta: `NodeKind.java`, `NodeTypes.java`, `RunCompiler.java`, `GraphValidator.java`, `UndeclaredLoopRule.java`; `nodes/annotation-node.tsx`, `nodes/node-types.ts`, `model/blocks.ts`, `block-notation.ts`, `shape-geometry.ts`, `auto-layout.ts`, `conversion.ts`, `viewer/document-steps.ts` e `viewer/run-marks.ts`; e as ligações: `ConnectionProblem.java`, `model/connections.ts` e `edges/process-edge.tsx`.
+5. A versão da jarvis dos mesmos arquivos (`git show feat/GH-182-bpmn-messages:<caminho>`).
+
+O QUE ENTREGAR, por camada
+Catálogo e documento (com o texto exato para as duas cópias do `node-types.json`); validação; compilação, com a prova do plano idêntico; bloco na biblioteca, com a forma do BPMN (folha com o canto dobrado e a marca de lista), linha tracejada com seta, propriedades, teclado e leitor de tela; o diagrama da execução mostra o objeto sem estado; o e2e `process-data-objects.spec.ts`; o texto pronto para os guias.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `packages/process-graph/src/**`, `packages/process-document/src/**` e `apps/backend/process/core/src/**`: só o objeto de dados
+- `apps/frontend/backoffice/src/app/(painel)/processos/**`: arquivos novos e, nos que existem, o registro do bloco e da ligação
+- `apps/frontend/backoffice-e2e/src/`: o spec novo e o apoio dele
+NÃO edite: os `openapi.yaml`, as cópias do `node-types.json`, `apps/backend/run/**`, `packages/contracts/**`, `infra/**`, `docs/**` e `plans/**`. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Trabalhe só na worktree GH-234, com caminhos absolutos em todo comando. Outros agentes podem escrever nela: não toque nem reverta o que não é seu.
+- NÃO rode validação: nada de gradle, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. Quem valida é a sessão.
+- NÃO faça commit, push, checkout, stash, merge nem mude de branch. NÃO abra subagentes. Nada de rede. NÃO use o Serena. Nunca `rm`: use `trash`.
+- Junção com a outra frente (branch local `feat/GH-182-bpmn-messages`, só leitura com `git show`): o que é novo vai em ARQUIVO PRÓPRIO; nos arquivos da base, o mínimo de linhas, em bloco único, no fim da lista; nada reordenado, renomeado ou reformatado. `InterpreterWorkflow.java` já passa de 2.500 linhas: ali, só a chamada; a regra vai em classe própria.
+- Código em inglês; texto para a pessoa, Javadoc e log no idioma dos vizinhos. Comentário só do porquê, acima da declaração, nunca dentro do corpo. Limites de tamanho das rules.
+- Sonar sem achado: padrão de record em Java, `Set` para conferir existência, sem literal repetido, sem teste sem asserção, `includes` no lugar de `some`, `dataset` no lugar de `getAttribute('data-...')`, sem ternário aninhado.
+- Nada suposto: a dúvida vai no retorno, com a sua recomendação. Biblioteca nova não entra.
+- Espere qualquer comando dentro do seu turno, com tempo limite; só encerre com o retorno gravado.
+
+RETORNO
+Em `tmp/friday-13/pacote-169/retorno-14-3.md`: situação, arquivos por projeto, a lista dos lugares que percorrem ligações, cada decisão com as opções, a escolhida e o porquê, o que não foi testado, o que quebra fora da lista, os textos prontos e as dúvidas. A última mensagem é um resumo de até 40 linhas com o caminho do arquivo.

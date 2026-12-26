@@ -1,0 +1,64 @@
+SEM EFEITO desde 25/12/2026, 16:38: a revisão de escopo do mantenedor substituiu este pedido por `friday-164-fatia-9-4-reduzida-servico.txt`.
+
+Pedido ao agente "fatia-9-4-servico" (fatia 9.4, dentro da issue #164), escrito em 25/12/2026, antes de o agente abrir. Abre depois de a 9.3 e a 9.8 terem commit e de a jarvis ser avisada (o agente da execução da F6 dela mexe no `InterpreterWorkflow.java`).
+
+OBJETIVO
+Implementar a PARTE DE SERVIÇO da fatia 9.4 da parte 9 da entrega 13: toda atividade recebe uma lista de `ResourceRole` (`resourceRole`, `performer`, `humanPerformer` ou `potentialOwner`) com referência a um Resource; a tarefa de usuário abre com a UNIÃO dos candidatos; e os recursos das outras atividades ficam gravados e visíveis na execução. A expressão de atribuição e a consulta ao diretório em execução são da 9.5, e os parâmetros ligados (bindings), da 9.6: aqui a referência simples segue no despacho como está. O painel (seção Responsáveis, diagrama da execução) e o e2e são de OUTRO agente, que escreve contra o contrato que você deixar.
+
+ONDE VOCÊ TRABALHA
+Na worktree em que a sessão está: a raiz dela é o diretório atual, e todos os caminhos partem dela. Confira a branch com `git status` e o que já entrou com `git log -20 --oneline`: a 9.2 (vários candidatos, `eligible`, diretório do espaço) está na `main`; a 9.3 (`declarations.resources`) e a 9.8 (`implementation`, `renderings`, `priority`) já têm commit nesta branch. Em `tmp/friday-13/` grave só o seu retorno.
+
+A OUTRA FRENTE, NOS MESMOS ARQUIVOS DA BASE
+A jarvis escreve as fatias F4 a F8 da parte 1 na branch remota `origin/feat/GH-182-bpmn-messages`, que você pode LER com `git show origin/feat/GH-182-bpmn-messages:<caminho>` (nunca checkout, merge, cherry-pick nem cópia). Leia a versão dela de `InterpreterWorkflow.java`, `EffectViews.java`, `RunStep.java`, `RunCompiler.java`, `NodeTypes.java`, `NodeField.java` e `EventBodies.java` da `run-persistence` ANTES de editar a desta branch. Regra da junção: registro e classe novos em arquivo próprio; nos arquivos comuns, o mínimo de linhas, em bloco único, depois do último item; nada reordenado nem reformatado; no retorno, as linhas exatas por arquivo da base.
+
+LEIA ANTES, por faixas
+1. Os retornos do serviço das fatias 9.3 e 9.8, em `plans/backend/13-levantamento/retornos/` (`friday-164-fatia-9-3-servico.md` e `friday-164-fatia-9-8-servico.md`) ou, se ainda não existirem ali, em `tmp/friday-13/pacote-164/`.
+2. Desenho: `plans/backend/13-partes/09-recursos-e-interacao-humana.md`: a seção 1; as decisões D03, D04, D07, D10, D12, D13, D14, D15, D25, D26, D33, D34 e D35, pelo título; as seções 4.1 a 4.9 e 4.11; e a seção "9.4" inteira. Vale a opção RECOMENDADA de cada decisão. Onde o desenho e o código divergirem, vale o código, e a divergência vai no retorno.
+3. Os 12 requisitos, pelo id, nas listas de `plans/backend/13-requisitos/`: 01:01-428, 01:01-429, 01:01-430, 03:03-073, 03:03-075, 07:07-009, 07:07-042, 07:07-060, 07:07-061, 07:07-160, 07:07-162 e 07:07-164; e os dois que a fatia prepara (07:07-041 e 07:07-161).
+4. Convenções: o `AGENTS.md` da raiz, de `apps/backend`, do `process`, do `run` e do `task`; as rules `services-java`, `services-errors`, `testing-conventions`, `file-size-limits` e `observability-delivery`; o guia `docs/guides/observabilidade-de-recurso-novo.md`; as skills `skill-ddd` e `skill-clean-code`.
+5. O código-molde: `packages/process-graph` (`Assignee.java`, `StepAssignee.java`, `RunStep.java`, `RunCompiler.java`, `RunOpenStep.java`, `RunOpenSteps.java`, `NodeTypes.java` com o helper das atividades, e a pasta `conformance` dos testes); `packages/process-document` (`DocumentValues.java`); `apps/backend/process/core` (`ResourceRules.java`, `FieldRules.java`, `Simulation.java`); `apps/backend/run/**` (`EffectView.java`, `EffectViews.java`, `EffectTranslation.java`, `InterpreterWorkflow.java`, `ResolutionAssignee.java`, `TaskAssignee.java`, `InterpreterEffect.java`, `ProcessRun.java`, `RunFact.java`); `packages/run-persistence` (`EventBodies.java`); `packages/contracts/schemas/task.dispatched.v1.json`; `apps/backend/task/**` (`Dispatches.java`, `TaskDispatch.java`, `HumanTask.java`, `TaskFact.java`) e `packages/task-persistence`.
+
+SUA PARTE (a ordem: catálogo e documento; validação; interpretador; contrato e worker; consumidor e task)
+1. Catálogo e documento: `ResourceRole.java` (novo) com `id`, `name`, `role`, `resourceRef` e `documentation`; `resources` em toda atividade, pelo helper comum, inclusive nos tipos que a parte 1 criou; `assignee` continua lido e interpretado como hoje (D15). A leitura estrita RECUSA, com o caminho, o que é da 9.5 e da 9.6 (`assignmentExpression`, `parameterBindings`), até elas entrarem.
+2. Validação: `resourceRef` que não existe; papel humano que aponta recurso sem origem (D14); `assignee` e `resources` no mesmo bloco (D15); id repetido no processo inteiro. A simulação mostra, por etapa, quem seria atribuído, sem consultar o diretório.
+3. Interpretador: os pedidos de recurso na abertura da atividade; a semântica de cada papel (D12): a união dos `potentialOwner` vira a lista de candidatos, e o dono único reserva a tarefa; nas demais atividades o recurso é só gravado (D13).
+4. Contrato e worker: `task.dispatched.v1` com `candidates` e `reserveFor`, opcionais; `candidates: []` quer dizer "ninguém", e NÃO "qualquer membro": prove com teste no contrato, no consumidor e no `task` (risco 2 do desenho). O marcador do workflow (`Workflow.getVersion`) só se o comando gerado mudar: os históricos de replay que existem têm de continuar passando; diga no retorno por quê. O fato `run.resources-resolved.v1` (D34) e o texto dele no corpo do evento. A reatribuição por intervenção aceita os tipos novos.
+5. Task: a tarefa abre com os candidatos do despacho ou já reservada para o dono único, sem virar `task.claimed.v1`; `task.opened.v1` diz quantos candidatos ela tem e se nasceu reservada; o item gravado antes da fatia continua sendo lido.
+6. Observabilidade: o item da fatia, inteiro: a linha "Recurso sem resultado", a medida `UnassignedTasks` e os textos. A constante do nome da medida mora em `packages/outbox/src/main/java/dev/processplatform/outbox/MetricLines.java`: acrescente SÓ a linha dela.
+7. Testes de cada camada, com a prova de cada um dos 12 requisitos; os casos da suíte de conformidade em `packages/process-graph/src/test/java/dev/processplatform/process/graph/conformance/`; o caso "processo Buyer com Approve Order e Review Order" (07:07-164) no interpretador, além do e2e do outro agente.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `packages/process-graph/src/**`, `packages/process-document/src/**`, `apps/backend/process/core/src/**` e `apps/backend/process/src/**` (o golden do catálogo e as respostas que mudarem)
+- `apps/backend/run/**` (menos o `openapi.yaml` e os históricos de replay que já existem) e `packages/run-persistence/src/**`
+- `packages/contracts/schemas/task.dispatched.v1.json` e os exemplos dele, e o esquema e os exemplos do fato novo, se os vizinhos os tiverem
+- `apps/backend/task/**` (menos o `openapi.yaml`) e `packages/task-persistence/src/**`
+- `packages/outbox/src/main/java/dev/processplatform/outbox/MetricLines.java` (uma linha)
+Em todos eles, só o que a fatia pede. NÃO edite: os `openapi.yaml` (gerados; a sessão os regera), `apps/frontend/**`, `apps/backend/integration/**`, `apps/backend/access/**`, `infra/**`, `docs/**` e `plans/**`. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Edite SÓ os arquivos da sua lista.
+- NÃO rode validação: nada de gradle, gradlew, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. O ambiente local (Floci) está parado e não pode ser religado. Quem valida é a sessão que orquestra, pela trava da máquina. Escreva o código e os testes até o fim, com cuidado redobrado na leitura (assinaturas, imports, pacotes, tipos, nomes, anotações, construtores do registro das declarações e TODOS os lugares que o chamam), porque você não vai compilar. Diga no retorno o que não foi testado.
+- Memória da máquina: NÃO use o Serena (nenhuma ferramenta `mcp__serena__*`, em especial `activate_project`). Use Read, Grep, Glob, Edit e Write. Não grave nada grande em `/tmp`.
+- Git: só leitura (`git diff`, `git status`, `git log`, `git show`), e só nesta worktree e na branch remota citada. Não faça commit, add, stash, checkout, fetch nem push.
+- Não crie issue, PR nem comentário no GitHub. Não abra subagentes nem tarefas em segundo plano; termine no seu turno, com o retorno gravado. Se precisar esperar algo, espere dentro do seu turno, por comando bloqueante com tempo limite.
+- Leitura de arquivo grande: leia por faixas (`offset` e `limit`). zsh: padrão com `*` ou `?` como argumento vai entre aspas simples.
+
+DEFINIÇÕES DO MANTENEDOR, inegociáveis
+- Nada deduzido, suposto ou pressuposto: confira no código e na especificação antes de usar. O que não der para conferir vai dito como "não conferido" no retorno.
+- 100% do funcionamento: nada conceitual e nada podado. Não entregue versão menor de um item; o que não couber na sua lista de arquivos vai dito no retorno.
+- Convenções do repositório à risca, e o código vizinho do mesmo tipo como modelo: núcleo puro (não importa SDK nem Quarkus), um caso de uso por classe, erro no formato do serviço, registros imutáveis.
+- Biblioteca ou ferramenta nova NÃO entra: use o que o repositório já tem; se algo pedir dependência nova, descreva no retorno.
+- Dado que sobrevive: o item novo da tabela não pode quebrar a leitura das versões já publicadas (versão sem `resources` lê como lista vazia, com o mesmo hash).
+- Comentários: o padrão é nenhum. Comentário só do porquê, acima da declaração, com `WHY:` ou `NOTE:`, nunca dentro do corpo (Javadoc de API pública pode). Código em inglês; texto de problema que a pessoa vê, descrição de teste e comentário em português do Brasil, com acentuação correta. Nenhuma menção a ferramenta de geração em código, teste ou documento.
+- Arquivo com cerca de 300 linhas e função com cerca de 80 no máximo: arquivo da base que já passa disso não cresce além do mínimo, e o que é novo vai em arquivo próprio.
+- Testes: cobertura de linhas e de ramos acima de 90% no código novo. Não altere teste existente só para passar; se um teste existente precisa mudar, mude e explique no retorno. Não apague teste que falha.
+- Sonar sem achado: sem literal repetido três vezes ou mais sem constante, record pattern no lugar de variável de padrão, nenhum teste sem asserção, nenhum campo ou import sem uso, sem função com complexidade alta, sem blocos duplicados (teto de 3% no código novo).
+- Valem só nesta entrega (seção "Só nesta entrega (25/12/2026)" de `plans/backend/13-catalogo-de-nos-bpmn.md`): não se cria issue, e cada PR fecha pelo menos cinco issues. No retorno, nada de "abrir issue": o que você achar fora da lista vai descrito, e a sessão faz.
+
+DECISÕES
+Toda escolha sua que o desenho não fecha entra no retorno com: questão, opções (o que cada uma ganha e perde), escolhida, por quê e fonte (arquivo e linha). Escolha a opção que segue a convenção existente; diante de lacuna ou contradição de convenção, escolha a recomendada, marque "precisa do mantenedor" e siga.
+
+RETORNO
+Grave o retorno completo em `tmp/friday-13/pacote-164/retorno-9-4-servico.md`, com: o que foi feito; arquivos por projeto; as linhas exatas em cada arquivo da base; o CONTRATO para o agente do painel (`resources` no documento, com exemplo; o catálogo; cada código, com o texto e o que ele aponta; o que a simulação, a execução e a tarefa devolvem, com exemplo de JSON; o corpo do fato novo); decisões; a prova de cada um dos 12 requisitos; testes que já existiam e mudaram, e por quê; o que não foi testado; o que não foi conferido; mudanças fora da lista (com as frases para README, AGENTS, guias e ADR); e os comandos de validação, um por linha (Java só nos projetos alterados, com `--max-workers=2`). Grave aos poucos: "Situação: PARCIAL" no topo enquanto escreve e "Situação: FINAL" no fim. Na mensagem final, só um resumo de até 40 linhas.
+
+Modelo opus, esforço xhigh. Espere tarefas dentro do seu turno, por comando bloqueante com tempo limite; encerre o turno só com o retorno final gravado.

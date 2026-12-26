@@ -3943,3 +3943,1044 @@ Origem: arquivo final e resumo do agente `conferencia-18-lote-4`, terminado às 
 - **Validação na máquina**: `:outbox:spotlessApply` e `:outbox:test` (164 testes, nenhuma falha) e o Biome nos dois arquivos do painel.
 - **Como o Gradle é chamado**: o hook da máquina recusa `gradlew` num comando que não mostre o `heavy-run`. A forma passa a ser `flock <trava> ~/.claude/bin/heavy-run '<comando>'`, com a mesma trava combinada com a jarvis.
 - **Fonte**: registro da `Análise` (SonarQube run 51829545260) e a busca de achados do PR 243 no SonarCloud.
+
+#### Friday (25/12 16:13): o desenho da parte 20 (#175) recebido, conferido e guardado
+
+- **O que veio** (agente `desenho-20`): 31 fatias, 306 pontos, 30 decisões. Conferido por script: os 82 requisitos do Anexo A são os da lista, sem falta nem sobra; o Anexo B tem 138 linhas com id único; a soma das estimativas dá 306. Guardado em `13-partes/20-conformidade-e-intercambio.md`, com a conferência em `13-levantamento/conferencias/`. Estimativa da #175 no Project: de 13 para 306.
+- **"A implementar" da parte 20 vai de 63 para 79** (D21): 16 requisitos eram dados por atendidos sem código e teste que os provassem.
+- **As recomendadas valem enquanto o mantenedor não responder**, menos a D01 no que ela acrescenta: os 138 requisitos dos capítulos 12, 14 e 15 e das seções 7.6, 8.1 e 8.2 são escopo novo, e escopo quem confirma é ele (rule `scope-confirmation`). A pergunta vai a ele antes da primeira fatia que dependa dela (20.2). A 20.1, a matriz de conformidade, não depende.
+- **D05, para o mantenedor**: baixar o pacote de esquemas da OMG (DTC/2010-05-04), que o site recusa a pedido automático. Só a validação da 20.9 espera por isso.
+- **Para combinar com a jarvis**: o leitor de WSDL da F8 nasce para as versões 1.1 e 2.0 (D14), e todo tipo de nó novo entra na lista de pendentes ou ganha a forma XML no mesmo PR (D15).
+- **Estados corrigidos**: as partes 6, 16 e 19 passam a "em andamento" no plano, e a #171 a `In Progress` no Project, porque já têm fatia pronta.
+- **A 9.3 abriu às 16:12, antes do merge do #243**. **Opções**: (a) esperar o merge, como estava registrado às 15:33: ordem mais simples, com a vaga parada; (b) abrir na branch local nova, com a mesma árvore do PR. **Escolhida**: (b). **Por quê**: o merge por rebase não muda a árvore, e a troca de base depois dele não toca nos arquivos do agente.
+- **Fonte**: `13-partes/20-conformidade-e-intercambio.md`, seções 1, 3 e 5 e anexos A e B.
+
+#### Friday (25/12 16:19): o #243 na `main` e o que mudou com ele
+
+- **Merge**: a segunda rodada (ponta `62026125`) passou nos 13 checks, com o Sonar em A, nenhum achado aberto, 99,5% de cobertura e 0% de duplicação no código novo. PR tirado do rascunho e mesclado por rebase às 16:18, preso ao commit conferido; ponta da `main` em `98a03b9a4`. A jarvis foi avisada para refazer a base.
+- **Fecho das seis issues**: #238, #239, #241, #242, #244 e #245 fechadas e em `Done`, com o `Target date` de 25/12. A milestone foi de 72 para 65 itens abertos: as seis issues e o próprio PR, que o GitHub também conta.
+- **Limpeza**: branch remota de cópia `feat/GH-242-process-collaboration-model` apagada (nenhum commit fora da `main`, conferido com `git cherry`) e branch local `feat/GH-238-diagram-lines-and-edge-anchors` apagada (estava em `d4e80329`). A worktree `GH-234` continua, porque é a pasta de trabalho desta sessão na entrega.
+- **Base da branch nova**: `feat/GH-164-human-interaction-resources` refeita sobre a `main`, com a árvore igual à do PR (conferida com `git diff`).
+- **WSDL (D14 da parte 20)**: a jarvis achou uma biblioteca mantida que lê as versões 1.1 e 2.0, a `easywsdl-wsdl` 2.9.0; conferi versão, data e licença no Maven Central. O desenho dizia que as bibliotecas estavam velhas e recomendava um leitor próprio: corrigido. A escolha é do mantenedor, na pergunta que a jarvis já fez.
+- **O que o #243 ainda deve à entrega**: o `flociTest` do uso dos parceiros e a conferência no navegador, no fim, com o código todo na `main` (rule `local-ci-first`).
+- **Fonte**: `gh pr checks 243`; registro da `Análise`; `gh issue view`; milestone 23; `maven-metadata.xml` da `easywsdl-wsdl` no Maven Central.
+
+#### Friday (25/12 16:29): revisão do escopo da entrega e parada da fatia 9.3
+
+- **Fato**: às 16:20 o mantenedor pediu, na sessão da jarvis, conselho das duas sessões para reduzir o escopo ("acredito que acabei por exagerar no pedido de 100% de aderencia BPMN") e ampliar a importação de contratos além de WSDL. Às 16:22, nesta sessão, mandou usar o conselheiro "nessa nova direção". A decisão é dele, e até lá plano, issues e rules não mudam.
+- **Agente da 9.3 (16:22)**. **Opções**: (a) deixar terminar, como a jarvis fez com os dela; ganha a fatia pronta se ela ficar; perde o trabalho se ela sair; (b) parar agora; ganha não gastar com código que o parecer recomenda tirar; perde o embalo da leitura. **Escolhida**: (b). **Por quê**: ele tinha só lido, e o `Resource` declarado repete o diretório da 9.2. Não deixou arquivo nenhum (`git status` vazio às 16:24). Se a fatia ficar, ele retoma de onde estava.
+- **Pedidos do painel da 9.8 e da 9.4**: não escritos; dependem da decisão.
+- **Régua do parecer**. **Opções**: (a) adotar a sub-classe Common Executable inteira; ganha um corte oficial; perde script e regra de negócio, que ficam fora dela, e mantém Data Object e `Resource`, que os produtos conferidos não executam ou a plataforma já resolve; (b) três testes por fatia: norma, mercado e uso num processo real. **Escolhida**: (b), igual à da jarvis. **Por quê**: o critério do mantenedor é o uso prático, e a norma serve de indício.
+- **Parecer**: `tmp/friday-13/parecer-escopo.md` (fora do repositório; vai com a proposta conjunta). Nas partes desta sessão, de 1.479 para 242 pontos a fazer: 12 fatias mantidas, 30 reduzidas e 121 tiradas; as 10 que já estão na `main` ficam. Contratos em conta separada, com OpenAPI primeiro.
+- **Limite**: os pontos das fatias reduzidas são estimativa, sem desenho; "quem usa" é leitura dos seis processos de demonstração, porque a proposta citada como alvo do programa não está no repositório.
+- **Fonte**: mensagens da jarvis de 16:22 e 16:26; mensagem do mantenedor de 16:22; retorno do conselheiro; páginas de cobertura do Camunda 8.10 e da UiPath, lidas em 25/12.
+
+#### Friday (25/12 16:33): parecer de escopo corrigido, de 242 para 265 pontos
+
+- **Fato**: o conselheiro apontou que fatias mantidas citam, no "Depende de", fatias que saem, e que parte do trabalho volta para quem fica. O cruzamento por script achou 19 fatias nessa situação. Isso corrige os números da entrada das 16:29.
+- **Opções**: (a) manter 242 e avisar da folga; ganha tempo; perde porque o mantenedor decide por um número que se sabe baixo; (b) refazer pelas contas dos desenhos e mostrar também o teto. **Escolhida**: (b). **Por quê**: seis fatias crescem (10.4, 20.4, 20.6, 20.10, 20.17 e 20.18), e o teto, sem nenhum corte dentro das reduzidas, é 396. As fatias ficam em 13 mantidas, 29 reduzidas e 121 tiradas.
+- **Compensação**: a jarvis pediu um caso que a borda de erro com caminho desenhado não resolva. **Opções**: (a) manter a divergência; (b) concordar em tirar. **Escolhida**: (b). **Por quê**: nenhum dos seis processos de demonstração traz o caso. A #184 fica, pelo caso do protocolo que ela mostrou.
+- **WSDL**: a biblioteca segue como pergunta aberta ao mantenedor. A D14 da parte 20 foi combinada só entre as duas sessões, e tirar o WSDL 2.0 não reverte decisão dele.
+- **Proposta conjunta**: `plans/backend/13-levantamento/proposta-de-escopo.md`, na worktree da jarvis, que leva ao mantenedor; com a correção, 516 pontos a fazer, com contratos, contra 1.894.
+- **Fonte**: retorno do conselheiro; `tmp/friday-13/parecer/cruza.py` e `gera.py`; contas das fatias em `plans/backend/13-partes/`; proposta conjunta e mensagem da jarvis de 16:31.
+
+#### Friday (25/12 16:44): escopo decidido e a 14.2 reduzida como primeira fatia
+
+- **Fato**: o mantenedor respondeu na sessão da jarvis, das 16:34 às 16:39, com o texto dele no relatório dela: critério "Uso prático"; público "Processos internos"; lista confirmada, com o objeto de dados de volta só no desenho; e a entrega 13 termina na primeira etapa. A lista está em `plans/backend/13-levantamento/proposta-de-escopo.md`. O destino das issues ainda é pergunta aberta: nenhuma muda até a resposta.
+- **Etapa 1 nas partes desta sessão**: 6.8, 8.2, 8.5, 8.6, 8.7, 8.8, 9.4, 9.5, 9.8, 10.1, 10.2, 10.4, 10.5, 10.7, 14.2 reduzida, objeto de dados no desenho e F10 da parte 15; 100 pontos, contra 170 da etapa 2.
+- **O pacote suspenso da parte 9**: a 9.3, a 9.6, a 9.7, a 8.4 e a 9.9 saem. O pedido da 9.3 fica no repositório como registro.
+- **Primeira fatia**. **Opções**: (a) 8.2, os dados do pedido na tarefa; ganha o maior efeito para quem aprova; perde porque os contratos da #186 esperam; (b) 14.2 reduzida, a estrutura em JSON Schema; ganha destravar os contratos das duas sessões; perde a ordem de uso que o parecer sugeria. **Escolhida**: (b), pedida pela jarvis. **Por quê**: outra frente depende dela, e a 8.2 não segura ninguém.
+- **Esteira da `main`** em `98a03b9a4`: `SonarQube` verde; `CI` ainda em andamento às 16:44.
+- **Fonte**: mensagens da jarvis de 16:34 a 16:42; relatório dela, tabela do que o mantenedor decidiu; `gh api .../sub_issues`.
+
+#### Friday (25/12 16:47): forma da 14.2 reduzida e abertura do agente do serviço
+
+- **Linguagem de tipos (D12 da parte 14)**: passa da opção A (JSON Schema e XML Schema) para a B (só JSON Schema). Não é escolha desta sessão: o mantenedor tirou "XPath e XML Schema como linguagem do processo" na lista confirmada às 16:38.
+- **Como guardar a estrutura**. **Opções**: (a) o recorte do ADR 0035, que cresce com objeto e lista; ganha um formato só, que as telas e as expressões já leem; perde o que não cabe no recorte (`oneOf`, por exemplo), que precisa ser dito na importação; (b) o texto inteiro do JSON Schema, conferido por biblioteca; ganha fidelidade; perde a leitura pelas telas e pelas expressões, e cada tela precisaria interpretar o esquema. **Escolhida**: (a). **Por quê**: o próprio ADR 0035 prevê a revisão para "objeto aninhado", e o que se quer é usar os campos do contrato no processo.
+- **Onde converter o arquivo**. **Opções**: (a) no navegador; ganha uma rota a menos; perde porque a importação de contratos precisaria de um segundo conversor em Java; (b) no `process`, por uma rota que só calcula. **Escolhida**: (b). **Por quê**: o mesmo conversor serve ao OpenAPI e ao WSDL da #186, e a regra mora no backend.
+- **Estimativa**: o parecer dizia 5; com a rota, o BFF e o conversor, a conta dá 9 e o degrau mais próximo é 8. A etapa 1 desta sessão vai de 100 para 103.
+- **Branch**: `feat/GH-164-human-interaction-resources`, só local, renomeada para `feat/GH-169-item-structures`, porque a fatia da frente mudou de issue.
+- **Agente**: `fatia-14-2-servico`, com o pedido em `plans/backend/13-levantamento/pedidos/friday-169-fatia-14-2-servico.txt`.
+- **Fonte**: ADR 0035, linha 37; `ItemDeclaration.java`; D12 e 14.2 de `13-partes/14-dados.md`; lista confirmada na proposta de escopo.
+
+#### Friday (25/12 17:00): a `main` reprovada pelo relógio do servidor de teste
+
+- **Questão**: o `CI` da `main` em `98a03b9a` (execução 51835300529) reprovou num teste só, `InterpreterWorkflowErrorsTest.theFailedActivityOfTheChildReachesTheBoundaryOfTheCall`, com `WorkflowNotFoundException` na decisão da mãe. O mesmo teste tinha passado nos checks do PR #243.
+- **Causa**: o `getResult` do servidor de teste do Temporal destrava o relógio enquanto espera (`TimeLockingInterceptor.java`, linha 97, versão 1.42.0), e o relógio destravado salta até o próximo temporizador (`SelfAdvancingTimerImpl.updateTimeLocked`). O teste lia o resultado da filha com a mãe ainda aberta e ociosa. O próximo temporizador era o prazo da mãe, de 10 anos (`StateMachines.DEFAULT_WORKFLOW_EXECUTION_TIMEOUT_MILLISECONDS`), e a decisão seguinte encontrava a execução vencida.
+- **Prova**: com a janela aberta de propósito, 12 falhas em 12, com o relógio adiantado em 3.649 ou 3.650 dias. Sem forçar a janela, a ordem antiga passou nas 66 repetições locais, e por isso a falha só apareceu com a carga do CI. Com a ordem nova, as 20 repetições passaram, e a classe inteira passou (14 testes).
+- **Opções**:
+  1. ler o resultado da filha depois de a mãe terminar, nos dois testes que tinham essa ordem. Ganha: tira a janela, sem mexer no aparato. Perde: um teste novo pode repetir a ordem antiga;
+  2. criar no `WorkflowRig` uma leitura de resultado que não destrava o relógio. Ganha: protege os testes futuros. Perde: muda o aparato de todos os testes, e parte deles depende do salto para vencer prazo;
+  3. só repetir o job. Ganha: nada a escrever. Perde: o defeito fica e volta a reprovar a `main`.
+- **Escolhida**: 1, e o job foi repetido para a `main` voltar ao verde enquanto a correção segue no próximo PR.
+- **Por quê**: corrige na causa com a menor mudança. Os outros três testes que leem o resultado da filha não decidem nada na mãe depois da leitura. Não abri issue nem PR próprio, porque a definição de 25/12 15:26 só permite issue nova em necessidade extrema e todo PR precisa fechar uma. Se a repetição reprovar, a correção sai antes, num PR só dela.
+- **Fonte**: log da execução 51835300529; fontes do `temporal-test-server` e do `temporal-testing` 1.42.0.
+
+#### Friday (25/12 17:01): dois trechos a mais na lista do agente da 14.2
+
+- **Questão**: o agente da fatia 14.2 (serviço) pediu três trechos fora da lista dele: o `switch` de `PayloadValues.java`, uma chamada em `ExpressionFinding.java` e a carga da execução em `RunExpressions.java` e `RunPayloads.java`.
+- **Opções**: (1) autorizar os dois primeiros e só descrever o terceiro; (2) autorizar os três; (3) não autorizar nenhum e aplicar tudo na conferência.
+- **Escolhida**: 1.
+- **Por quê**: sem o primeiro, o `process-graph` não compila, e sem o segundo o nome errado de um campo de dentro não é apontado. O terceiro muda a execução e a versão da semântica, e pertence às fatias 8.7 e 8.8.
+- **Fonte**: mensagem do agente `fatia-14-2-servico`, 25/12 16:53.
+
+#### Friday (25/12 17:03): objeto e lista da 14.2 em tipos próprios
+
+- **Questão**: como o campo de um item de dados passa a ser objeto ou lista, com a F7 da outra sessão usando `ActivityField` ao mesmo tempo.
+- **Opções**:
+  1. crescer o `ActivityField.Type` com objeto e lista. Ganha: um tipo só para todo campo. Perde: quebra cada `switch` sobre o tipo, aqui e na branch da outra sessão, e abre objeto e lista em saídas de etapa, que a execução não leva;
+  2. registros próprios (`ObjectField` e `ListField`) ao lado do `ActivityField`, sob a interface selada `ItemField`; `properties()` segue só com os campos simples e `fields()` traz todos. Ganha: nenhum consumidor quebra. Perde: quem continuar em `properties()` deixa de ver os campos novos.
+- **Escolhida**: 2, proposta pelo agente, com uma condição minha: o retorno lista cada uso de `properties()`, e a estrutura com objeto ou lista usada numa carga gera problema visível na validação.
+- **Por quê**: separa a estrutura declarada do que a execução leva hoje (texto, número e verdadeiro ou falso) e não cria conflito com a F7. A condição evita campo que some sem aviso.
+- **Efeito**: a autorização das 17:01 (trechos em `PayloadValues.java` e `ExpressionFinding.java`) deixa de valer; o agente não edita nada fora da lista dele.
+- **Fonte**: mensagens do agente `fatia-14-2-servico`, 25/12 16:53 e 16:58.
+
+#### Friday (25/12 17:06): a 8.2 e a 9.8 num pedido só, e a forma das duas
+
+- **Questão**: como executar as próximas fatias da tarefa humana (8.2, dados do processo na tarefa; 9.8 reduzida, assunto, instruções, resultado esperado e prioridade).
+- **Juntar ou separar**. Opções: (1) um agente de serviço para as duas, e depois um de painel. Ganha: um contrato mexido uma vez, uma janela, um e2e. Perde: pacote de 13 pontos; (2) uma fatia por vez. Ganha: pacotes menores. Perde: os mesmos arquivos abertos duas vezes. **Escolhida**: 1.
+- **Quando os dados aparecem** (D16 do desenho das tarefas). Opções no desenho: A, B e C. **Escolhida**: B, só versões publicadas com a semântica nova, porque processo já publicado não passa a expor dado que quem o desenhou não esperava.
+- **Rótulos do retrato**. Opções: (1) o despacho leva nome da etapa, rótulo, tipo e valor; (2) a tela busca os rótulos na versão do processo, como a janela do cartão faz (`process-data-section.tsx`). **Escolhida**: 1, porque quem decide a tarefa pode não ter permissão de ler o processo nem a execução.
+- **Onde o `task` guarda o retrato**. Opções: (1) no item da tarefa. Ganha: uma leitura só. Perde: até 100 KB repetidos em três índices e lidos a cada página da caixa de entrada; (2) num item próprio, na mesma transação, lido só no detalhe. Ganha: as listas não mudam de custo. Perde: uma leitura a mais no detalhe. **Escolhida**: 2. O desenho não previa este ponto.
+- **Assunto e prioridade**. Opções: (1) expressões CEL, com constante valendo como valor fixo (D21 opção A); (2) valores fixos. **Escolhida**: 1, com a D41 opção A: o que não se calcula abre a tarefa com o padrão e escreve um aviso no log.
+- **Número da semântica**. **Escolhida**: manter a 4, como as outras fatias da entrega, porque ela ainda não foi publicada (decisão registrada na F3).
+- **O que a conferência do código tirou da fatia**: a prioridade no `task` (entregue na 9.1), a `description` do contrato e o dashboard de execuções já existem na `main`.
+- **Fonte**: `EffectViews.java`, `TaskItem.java` (linhas 32 a 38), `TaskPriority.java`, `task.dispatched.v1.json`, `Semantics.java`; D16 de `13-partes/08-tarefas.md`; D19, D21 e D41 de `13-partes/09-recursos-e-interacao-humana.md`. Pedido em `plans/backend/13-levantamento/pedidos/friday-163-164-fatias-8-2-e-9-8-servico.txt`.
+
+#### Friday (25/12 17:07): as seis issues ajustadas ao escopo novo
+
+- **Questão**: como refletir no GitHub o escopo que o mantenedor confirmou às 16:38.
+- **Opções**: (1) reescrever o corpo das issues que ficaram e registrar o que saiu; (2) só comentar. **Escolhida**: 1, porque quem abre a issue lê o escopo certo. O texto antigo das seis foi guardado fora do repositório.
+- **Feito**: #161, #163, #164, #165, #169 e #170 com a tabela de fatias, os critérios novos e a situação das outras fatias; estimativas de 66 para 3, 87 para 28, 57 para 21, 107 para 33, 188 para 13 e 108 para 5; a #169 em andamento desde 25/12; comentário na #163 e na #170 sobre as fatias que foram para a milestone "BPMN: próximas etapas" sem issue própria, porque não se cria issue nova.
+- **Fonte**: respostas do mantenedor registradas no relatório da outra sessão às 16:34, 16:36, 16:38, 16:39 e 16:44.
+
+#### Friday (25/12 17:07): os desenhos das minhas partes marcados com o escopo novo
+
+- **Questão**: como os 11 desenhos das minhas partes mostram o que ficou, sem perder o trabalho de desenho do que saiu.
+- **Opções**:
+  1. uma seção no começo de cada desenho, com a situação de cada fatia e o motivo. Ganha: quem abre o desenho lê primeiro o que vale. Perde: o resto do texto ainda descreve o escopo antigo;
+  2. apagar as fatias que saíram. Ganha: documento menor. Perde: o que pode voltar quando um cliente pedir;
+  3. reescrever os desenhos. Ganha: texto sem contradição. Perde: horas em 11 documentos, sem mudar o que se constrói.
+- **Escolhida**: 1, gerada a partir dos dados do parecer (`marca-escopo.py`), com a regra escrita na própria seção: onde o desenho pede mais do que a tabela, vale a tabela.
+- **Conferido**: 129 fatias classificadas: 10 na `main`, 17 na primeira etapa (103 pontos), 26 na segunda (170) e 76 fora; as partes 17 e 18 saíram inteiras. A 14.3 entrou como "primeira etapa", contra o meu parecer, porque o mantenedor pediu o objeto de dados de volta às 16:38.
+- **Fonte**: `proposta-de-escopo.md`, seção "Lista confirmada pelo mantenedor"; corpo das issues #161, #163, #164, #165, #169 e #170.
+
+#### Friday (25/12 17:11): a lista de arquivos do agente da 8.2 com a 9.8 ganha o caminho do despacho
+
+- **Questão**: O pedido do agente `fatia-8-2-9-8-servico` listou, no `run`, só `EffectView.java`, `EffectViews.java` e a linha de log. O agente mostrou que o dado passa também por `EffectTranslation.java`, por `TaskForm.java` do `run-core` e por `EventBodies.java` do `run-persistence` antes de chegar ao `task.dispatched.v1`.
+- **Opções**:
+  - A. Ampliar a lista do agente para esses três arquivos, com o que é novo em arquivo próprio. Ganha: a fatia fica inteira numa mão só e é validada de uma vez. Perde: mais três arquivos comuns com a branch da jarvis.
+  - B. O agente deixa os trechos no retorno, e a sessão os aplica. Ganha: a lista não muda. Perde: o agente escreve testes contra código que ainda não existe, e a sessão refaz o trabalho.
+- **Escolhida**: A.
+- **Por quê**: Nenhum agente em andamento usa os três: o pedido da 14.2 exclui `apps/backend/run/**` e `packages/run-*`. Na branch da jarvis, a diferença é de 1 linha em `EffectTranslation.java`, 2 em `EventBodies.java` e nenhuma em `TaskForm.java`, o que cabe na junção.
+- **Fonte**: mensagem do agente às 17:10; `git diff --stat 98a03b9a feat/GH-182-bpmn-messages` nos arquivos; `plans/backend/13-levantamento/pedidos/friday-169-fatia-14-2-servico.txt:50`.
+
+#### Friday (25/12 17:13): a volta por ligação da 6.8 para em 100 voltas, com incidente
+
+- **Questão**: O escopo confirmado manda aceitar a ligação de volta "com o teto de voltas padrão", e nenhum número padrão existe: o Laço pede `maxPasses` de 1 a 100, e o ADR 0041 recusou "limite padrão de 1.000" porque ele ficaria implícito e sem saída para o esgotamento.
+- **Opções**:
+  - A. 100 voltas, o maior valor que o Laço aceita, contadas na Convergência em que a volta entra; na volta seguinte, a execução para num incidente com o motivo, e quem opera decide se continua. O editor mostra o teto ao fechar a ligação. Ganha: um número que a plataforma já tem, e o esgotamento fica visível e tem quem o resolva. Perde: um incidente em vez de uma saída desenhada.
+  - B. 1.000 voltas. Ganha: folga. Perde: é o número que o ADR 0041 recusou.
+  - C. Um campo na ligação para o teto. Ganha: cada desenho escolhe. Perde: quem quer escolher o número já tem o bloco Laço.
+- **Escolhida**: A.
+- **Por quê**: O caso confirmado é "reprovado, volta para correção", que não chega a 100. Quem precisa de outro número ou de uma saída própria usa o Laço, que continua como está.
+- **Fonte**: `plans/backend/13-partes/06-fluxos-de-sequencia.md`, tabela "Escopo revisto em 25/12/2026", linha 6.8; `docs/adr/0041-listas-laco-declarado-e-para-cada.md:42`.
+
+#### Friday (25/12 17:13): o que a tarefa avulsa da F10 leva
+
+- **Questão**: A F10 ficou como "a tarefa avulsa, com histórico", e o desenho (D22 e D23, opção A nas duas) diz quem cria e que a execução espera por ela, mas não diz o que a pessoa preenche nem o que devolve.
+- **Opções**:
+  - A. Quem conduz escreve o nome, as instruções, o prazo opcional e os candidatos da 9.4; quem executa responde num formulário fixo de dois campos opcionais, "Resposta" (texto longo) e "Arquivos". O que foi respondido fica no histórico da execução e não vira dado das etapas. Ganha: atende o caso confirmado, "faltou um documento", com os tipos de campo que existem. Perde: não monta outro formulário.
+  - B. Montar o formulário na hora. Ganha: qualquer pergunta. Perde: leva o construtor de formulário para a tela da execução, fora dos 5 pontos.
+  - C. Só o nome e a conclusão. Ganha: mínimo. Perde: o documento que faltou não tem onde entrar.
+- **Escolhida**: A.
+- **Por quê**: O campo de arquivo já existe (ADR 0053), e a resposta fora dos dados das etapas mantém o caminho do desenho igual, que é a prova do requisito 04:04-182.
+- **Fonte**: `plans/backend/13-partes/15-processo-raias-instancias.md`, linha F10 do escopo revisto, D22 e D23; `packages/process-graph/.../StepField.java:38` (`FILE_TYPE`).
+
+#### Friday (25/12 17:13): como a 9.5 escreve "o gestor da unidade de quem pediu"
+
+- **Questão**: O diretório não tem hierarquia: guarda grupos, cargos e unidades, cada um com as pessoas dele, e atributos por membro. Uma lista de candidatos é união, e "gestor da unidade de quem pediu" é interseção: quem tem o cargo de gestor E está na unidade de quem pediu.
+- **Opções**:
+  - A. O candidato do desenho aceita, no lugar do id fixo, uma expressão com o tipo do resultado declarado (D11, opção A), e aceita o recorte "da mesma unidade de", com uma expressão que devolve a pessoa. A raiz `execucao` traz `iniciadaPor`. O worker resolve no `access` quando a etapa abre (D09, opção A). Ganha: o caso confirmado se escreve sem hierarquia nova, e o cargo e a unidade continuam mantidos onde já são. Perde: quem está em duas unidades conta nas duas.
+  - B. Campo "gestor" na unidade do diretório. Ganha: uma resposta direta. Perde: dado novo no `access`, com tela e migração, e só serve a esse caso.
+  - C. Funções de diretório dentro da expressão. Ganha: qualquer consulta. Perde: a CEL do núcleo não faz I/O (`ExpressionEngine`), e o resultado não caberia no replay.
+- **Escolhida**: A.
+- **Por quê**: Usa o cargo e a unidade que existem e mantém a consulta numa atividade do worker, como o ADR 0033 prevê para o que roda sem pessoa. Vale enquanto o mantenedor não disser o contrário.
+- **Fonte**: `plans/backend/13-partes/09-recursos-e-interacao-humana.md`, linha 9.5 do escopo revisto, D09, D10, D11 e D42; `apps/backend/access/core/.../GroupKind.java`, `DirectoryGroup.java` e `MemberAttributes.java`; `packages/process-graph/.../ExpressionEngine.java` ("Não faz I/O e não lê relógio").
+
+#### Friday (25/12 17:13): 8.5 e 8.6 seguem as opções recomendadas do desenho
+
+- **Questão**: O desenho da parte 8 deixou a linguagem do script (D07), o lugar em que ele roda (D08) e os canais do envio (D06) à espera do mantenedor, com a recomendada valendo até lá.
+- **Opções**: as da D06, da D07 e da D08, em `plans/backend/13-partes/08-tarefas.md`.
+- **Escolhida**: a A das três. O script é uma expressão CEL que devolve um mapa com os resultados declarados, roda no interpretador puro com tetos de 4.000 caracteres e 10.000 iterações e, quando falha, lança o erro `script_error`. O editor deixa de oferecer Canal, Destinatário e Conteúdo no envio sem atividade, e as versões publicadas continuam lendo os campos.
+- **Por quê**: Nenhuma biblioteca nova, a mesma linguagem das condições e uma tela que só oferece o que executa. A linha 8.6 do escopo confirmado já diz "tirar da tela o canal de envio que nada envia".
+- **Fonte**: `plans/backend/13-partes/08-tarefas.md`, tabela "Escopo revisto em 25/12/2026", D06, D07 e D08.
+
+#### Friday (25/12 17:16): como o objeto de dados da 14.3 entra só no desenho
+
+- **Questão**: O escopo confirmado põe o objeto de dados só no desenho, sem efeito na execução. O desenho da 14.3 (82 requisitos) monta `ioSpecification`, associações e gravação; falta dizer com que forma mínima o dado e a linha tracejada entram no documento.
+- **Opções**:
+  - A. Um tipo de bloco `data-object`, fora do fluxo como a Anotação, com nome, descrição, "é uma lista" e o item de dados que ele representa (opcional), e a associação como uma ligação comum em que uma das pontas é o objeto. Compilador, validação de fluxo e simulação ignoram o bloco e as ligações dele. Ganha: nenhum membro novo no documento, e o editor reusa arrastar, ligar e desfazer. Perde: cada regra que percorre as ligações precisa saber pular essas.
+  - B. Uma lista própria no documento para objetos e associações. Ganha: o fluxo não muda. Perde: leitura, gravação, comparação, seleção e desfazer novos para um elemento que só aparece.
+  - C. O nome do bloco escrito num campo do objeto, sem linha. Ganha: mínimo. Perde: sem a linha tracejada, o desenho não diz quem lê e quem grava o dado.
+- **Escolhida**: A, com um lugar só que responde "esta ligação é de dados?", lido por todas as regras.
+- **Por quê**: Segue o molde da Anotação, que já fica fora do fluxo (`RunCompiler.java:82` e `GraphValidator.java:123`).
+- **Fonte**: `plans/backend/13-partes/14-dados.md`, linha 14.3 do escopo revisto e seção "14.3"; os dois arquivos citados.
+
+#### Friday (25/12 17:17): a `main` reprovou de novo pelo mesmo teste, e a correção sai no primeiro PR
+
+- **Questão**: a repetição do job `Checks` da `main` (execução 51835300529) reprovou às 17:16 no mesmo teste e na mesma linha (531), com 408 testes e 1 falha. A entrada das 17:00 dizia que, nesse caso, a correção sairia num PR só dela. Todo PR precisa fechar uma issue, e nenhuma aberta trata disso.
+- **Opções**:
+  1. abrir uma issue e um PR só da correção. Ganha: a `main` volta ao verde antes. Perde: contraria duas definições de 25/12: issue nova só em necessidade extrema, e cada PR desta entrega fecha pelo menos cinco issues;
+  2. levar o commit `e824157e` para o primeiro PR que sair, o da jarvis, e repetir o job enquanto isso. Ganha: respeita as duas definições, e o PR dela precisa da correção de qualquer jeito para não reprovar nos próprios checks. Perde: a `main` pode ficar vermelha até esse PR entrar;
+  3. fechar uma issue da entrega que não terminou. Perde: o registro ficaria falso.
+- **Escolhida**: 2, no lugar do que a entrada das 17:00 previa.
+- **Por quê**: o defeito é da ordem de leitura de um teste, e não do código que roda; a causa e a correção estão provadas. Não é o caso de necessidade extrema.
+- **Fonte**: log da execução 51835300529 (linhas 1171 a 1173); `node tools/ai/github/pr-create.mjs --help`.
+
+#### Friday (25/12 17:18): a linha do tempo da execução não repete os dados do processo do despacho
+
+- **Questão**: A linha do tempo grava o mesmo corpo do evento da outbox (`TimelineItem.java`, `EventBodies.of(fact)`). Com a 8.2, o corpo do despacho ganha até 100 KB de dados do processo, que iriam em dobro na mesma transação e sairiam crus na rota da linha do tempo.
+- **Opções**:
+  - A. Gravar na linha do tempo o despacho sem os dados do processo. Ganha: metade do tamanho por tarefa aberta, e a rota da linha do tempo continua leve e sem dados novos. Perde: o corpo da linha do tempo deixa de ser idêntico ao do evento nesse tipo.
+  - B. Manter o corpo idêntico. Ganha: uma regra só. Perde: até 200 KB por tarefa aberta numa transação de até 4 MB, e os dados aparecem para quem só lê a linha do tempo.
+- **Escolhida**: A. `TimelineItem.java` entra na lista do agente `fatia-8-2-9-8-servico`. O pedido das fatias 10.1 e 10.2 passa a cortar o lote da projeção também por tamanho, porque 30 aberturas de 100 KB somam 3 MB.
+- **Por quê**: Os dados já ficam no item próprio da tarefa e na execução; a linha do tempo só precisa dizer que a tarefa abriu.
+- **Fonte**: mensagem do agente às 17:18; `packages/run-persistence/src/main/java/dev/processplatform/run/persistence/TimelineItem.java`.
+
+#### Friday (25/12 17:40): fatia 14.2, as escolhas do serviço (agente `fatia-14-2-servico`)
+
+Fonte: `plans/backend/13-levantamento/retornos/retorno-14-2-servico.md`, seção "Decisões", com as opções de cada uma.
+
+- **Modelo da estrutura**. Opções: crescer `ActivityField.Type` com objeto e lista (menos tipos, mas quebra todo `switch` sobre o tipo, também na outra frente); registros próprios com `properties()` devolvendo todos os campos (um método só, mas muda o tipo em quatro lugares); registros próprios com `properties()` só dos simples e `fields()` com tudo (nada quebra, mas há dois métodos parecidos). **Escolhida**: a terceira. **Por quê**: a carga de evento, que usa `properties()`, só leva campo simples, e a outra frente continua compilando.
+- **Carga de erro, escalação e sinal com objeto ou lista**. Opções: erro, aviso ou nada. **Escolhida**: erro (`nested-payload-structure`). **Por quê**: a execução ainda não leva esse valor, e o aviso deixaria publicar um processo que perde dado.
+- **Profundidade**. Opções: 3, 5 ou 10 níveis. **Escolhida**: 5. **Por quê**: cobre pedido, itens, produto e imposto com folga, e é o teto que os subprocessos já têm (`SubprocessCalls.MAX_DEPTH`).
+- **Total de campos da estrutura**. Opções: sem total, 100 ou 200. **Escolhida**: 200. **Por quê**: sem total, 30 campos por nível em 5 níveis passa de 24 milhões; 100 aperta um contrato real. Não há precedente no repositório: o número é proposta do agente, adotada pela meta do mantenedor, e muda numa constante (`StructureLimits`).
+- **Tamanho do arquivo e do trabalho**. Opções: sem teto próprio, ou 512.000 caracteres, 10.000 partes e 100 referências encadeadas. **Escolhida**: os três tetos. **Por quê**: sem eles, um arquivo pequeno com referências repetidas cresce de forma exponencial.
+- **Ciclo de referência**. Opções: cortar na primeira volta ou repetir até o 5º nível. **Escolhida**: repetir até o limite e avisar do resto. **Por quê**: "chefe do chefe" cabe na estrutura.
+- **Onde fica a rota**. Opções: no processo ou no workspace. **Escolhida**: `/schema-conversions`, no workspace, com `processes:read`. **Por quê**: a conversão não lê processo e não grava nada, e a importação de contratos usa a mesma.
+- **`networknt`**. Opções: usar ou não. **Escolhida**: não usar. **Por quê**: ele valida um valor contra um esquema, e não traduz o esquema.
+- **Fora do recorte, com aviso na lista**: `nullable` do OpenAPI 3.0, `$anchor` e a referência pelo próprio `$id`. A importação de OpenAPI 3.0 precisa tratar `nullable` antes de chamar o conversor.
+
+**Validação**: numa cópia separada (`main-ci-1650`), porque a worktree tem a 8.2 pela metade. Compilação dos quatro projetos, 213 testes da `process-document`, 67 do `process-core` e 134 do `process` (os ligados à fatia), e os do BFF: sem falha. Da `process-graph` rodaram só os testes da estrutura e das declarações. Não conferido: a imagem nativa, a rota no Floci e o tempo do conversor no pior caso.
+
+#### Friday (25/12 17:40): a ida e volta da estrutura comparava o documento inteiro
+
+- **Questão**: `StructureDocumentTest.writesTheSameNestedStructureBackWithoutLosingAnything` falhou, porque o escritor acrescenta `typeLanguage`, `errors` e `eventDefinitions` às declarações, o que ele já fazia antes desta fatia.
+- **Opções**: pôr esses membros no documento de entrada do teste (compara tudo, mas repete o que outros testes já cobrem); comparar só o item de dados (compara o que a fatia mudou).
+- **Escolhida**: comparar o item. **Por quê**: o teste é sobre não perder campo da estrutura, e o item saiu idêntico; o erro era do teste, e não do código.
+
+#### Friday (25/12 17:40): cópia por cima de um arquivo que o agente ainda editava
+
+- **O que aconteceu**: o retorno da 14.2 dizia FINAL às 17:34 e eu copiei os arquivos para validar, mas o agente ainda corrigiu o Javadoc de `ItemDeclaration.properties()` às 17:36. Ao trazer a cópia validada de volta, gravei por cima. O texto foi recuperado do histórico do agente e reaplicado; as duas cópias foram comparadas arquivo a arquivo, e nada mais se perdeu.
+- **Opções para as próximas**: esperar só a palavra FINAL; esperar o agente encerrar o turno e comparar as duas cópias antes de trazer de volta. **Escolhida**: a segunda. **Por quê**: o arquivo de retorno pode ficar pronto antes da última correção.
+
+#### Friday (25/12 17:44): mensagem com objeto ou lista, erro ou aviso
+
+- **Questão**: na junção com a frente da jarvis, `MessageDeclarationRules` chama a mesma regra da carga de evento, e toda mensagem com objeto ou lista viraria erro. Isso impediria publicar um processo com contrato importado (parte 7), cujas mensagens quase sempre têm objeto.
+- **Opções**: erro em toda mensagem (simples, mas trava os contratos importados); aviso em toda mensagem (publica, mas a execução perderia o dado de quem envia ou recebe); erro quando a plataforma envia ou recebe a mensagem, por evento ou por tarefa, e aviso quando ela só descreve uma operação de serviço.
+- **Escolhida**: a terceira. **Por quê**: o erro fica só onde o dado se perderia de verdade. A correlação entra no erro: a chave que aponta para um objeto não pode ser ignorada, porque mensagens diferentes casariam.
+- **Fonte**: recomendação do agente em `retorno-14-2-servico.md`; a mudança é feita na junção, depois do merge do PR da jarvis.
+
+#### Friday (25/12 18:03): fatias 8.2 e 9.8, as escolhas do serviço (agente `fatia-8-2-9-8-servico`)
+
+Fonte: `plans/backend/13-levantamento/retornos/retorno-8-2-9-8-servico.md`, seções "Decisões" (16, com as opções de cada uma) e "Revisão depois das autorizações". As que mudam o que a pessoa ou a operação vê:
+
+- **Onde os dados do processo são calculados**. Opções: dentro da etapa aberta (entra na projeção e no resumo que o motor compara) ou numa função chamada só no despacho. **Escolhida**: a segunda. **Por quê**: as versões publicadas antes continuam idênticas.
+- **Corte quando passa do teto**. Opções: cortar a etapa inteira; parar no primeiro campo que não cabe; pular o campo e seguir. **Escolhida**: pular e contar. **Por quê**: um campo longo não esconde os curtos que vêm depois.
+- **Tamanho da mensagem**. Opções: teto fixo de 100 KB para os dados; teto de 100 KB que diminui quando o formulário é longo, com 240 KB para formulário, textos e dados. **Escolhida**: a segunda. **Por quê**: o menor limite do caminho é a fila do `task`, com 262.144 bytes (estado do Terraform local), e o formulário não tem limite no código.
+- **Linha do tempo**. O despacho fica sem os dados, as instruções e o resultado esperado; assunto e prioridade ficam. Decisão da sessão, de 17:18, estendida às instruções e ao resultado esperado.
+- **Prioridade fora de 0 a 10 no consumidor**. Opções: recusar ou aceitar com o padrão. **Escolhida**: recusar. **Por quê**: é erro de contrato; o interpretador já troca pelo padrão antes de enviar. O dado do processo com formato inesperado é aceito, porque só serve à leitura.
+- **Tarefa migrada para outra versão**. Opções: herdar a prioridade da antiga (regra do ADR 0058) ou usar a do desenho novo. **Escolhida**: herdar. **Por quê**: a pessoa pode ter mudado a prioridade à mão.
+
+**Fica de fora, por escrito**: a simulação não mostra o assunto, a prioridade nem os dados; "para cada", Etapa e compensação não levam a apresentação; a expressão que lê dado e devolve outro tipo só aparece na execução, com o aviso "Apresentação incompleta".
+
+#### Friday (25/12 18:03): limite das instruções e do resultado esperado
+
+- **Questão**: os dois textos passaram a ir na mensagem da tarefa e não tinham limite nenhum. Um texto muito longo impediria a mensagem de caber na fila, e a tarefa não abriria.
+- **Opções**: deixar sem limite (nada muda para quem desenha, mas o risco fica); cortar o texto na execução (a tarefa abre, mas a pessoa lê uma instrução pela metade); recusar na publicação acima de 5.000 e de 1.000 caracteres, com o problema apontado no campo.
+- **Escolhida**: a terceira, no molde da regra que já existe para a compensação (`compensation-too-long`). **Por quê**: o problema aparece para quem pode corrigi-lo, antes de publicar. Versão já publicada não é conferida de novo. Os dois números são proposta do agente e mudam em `PresentationRules`.
+
+#### Friday (25/12 18:03): campo sem nome e arquivo sem regras nos testes dos dados do processo
+
+- **Questão**: dois testes de `RunTaskData` falharam, porque desenhavam um campo sem nome e um arquivo sem tipos aceitos, e o compilador do processo descarta os dois.
+- **Opções**: mudar o compilador; corrigir os testes. **Escolhida**: corrigir os testes e tirar de `RunTaskData` o "sem rótulo, vale o id", que nunca seria usado. **Por quê**: a regra do compilador já existia e tem teste próprio (`FileFieldRunTest`).
+
+**Validação das fatias 8.2 e 9.8 (serviço)**: compilação dos dez projetos; `process-graph`, `task-core` e `task-consumer` inteiros; e os testes ligados à fatia em `process-document`, `process-core`, `process`, `run-core`, `run-worker`, `run-persistence`, `task-persistence` e `task`. Sem falha na última rodada. Não conferido: o caminho no Floci, a fila com mensagem de 100 KB e a imagem nativa.
+
+#### Friday (25/12 18:25): fatia 6.8, o ciclo sem Laço (serviço)
+
+Feita na própria sessão, porque as vagas de agente estavam ocupadas. Fonte: `plans/backend/13-partes/06-fluxos-de-sequencia.md` (desenho e tabela "Escopo revisto"), ADR 0041 e o código do interpretador. As escolhas:
+
+- **O que conta como volta**. Opções: contar só a ligação que volta, o que pediria uma marca na ligação; contar cada chegada na Convergência que fecha o ciclo, a primeira também. **Escolhida**: a segunda. **Por quê**: é a conta do Laço, então o contador, o progresso ("n de 100") e o zerar dos ciclos internos são os mesmos.
+- **Onde fica a marca de quem fecha o ciclo**. Opções: gravar no campo de máximo do bloco; um componente próprio em `RunStep` (`closesCycle`). **Escolhida**: a segunda. **Por quê**: o campo é do desenho, e o que o compilador deduz não pode parecer escolha de quem desenhou.
+- **O que acontece na 101ª chegada**. Opções: encerrar a execução como falha; sair por um caminho de esgotado, que a Convergência não tem; parar a ficha num incidente. **Escolhida**: o incidente `cycle-limit`, só com "repetir", que zera o contador e segue. **Por quê**: não há valor a confirmar nem saída a escolher; quem não quer repetir cancela a execução, que já existe.
+- **Como o motor avisa**. Opções: reaproveitar `NodeProblem` ou `LoopPassed`; efeito próprio, `CycleStopped`. **Escolhida**: a segunda. **Por quê**: os dois outros não param a ficha, e a simulação e a trilha precisam dizer que parou.
+- **Que ciclo publica**. Opções: aceitar todo ciclo pela Convergência; aceitar só quando algo nele espera. **Escolhida**: a segunda. **Por quê**: o ciclo sem espera daria as 100 voltas num instante. Contam como espera a tarefa, a tarefa humana, a aprovação, a espera de evento, o Temporizador, a decisão tomada por pessoa e o subprocesso em que todo caminho espera. A atividade automática, o "para cada" e o processo chamado não contam, porque a plataforma os faz sozinha ou porque o desenho não mostra o que eles fazem.
+- **Volta que entra por Junção**. Continua recusada, com o texto dizendo por onde ela pode entrar. **Por quê**: a Junção espera todos os caminhos, e a volta a deixaria presa.
+- **Marcador de versão do Temporal**. Não entra. **Por quê**: só a semântica 4, que ainda não foi publicada, chega ao incidente novo.
+- **Teste da recusa antiga** (`InterpreterTest`). O ciclo só de Convergências era recusado por inteiro (`ENDLESS_LOOP`) e agora para no limite. Opções: apagar o teste; mantê-lo na semântica 3 e escrever o caso novo na 4. **Escolhida**: a segunda. **Por quê**: as versões publicadas seguem com a recusa.
+
+**Limite conhecido**: num ciclo com duas entradas, a busca do compilador e a da validação podem escolher Convergências diferentes; o ciclo continua contado, mas o incidente pode aparecer em outra Convergência do mesmo ciclo.
+
+**Validação**: testes ligados à fatia em `process-graph`, `process-core`, `process`, `run-core` e `run-worker`, com o replay dos históricos gravados, sem falha. Não conferido: o Floci e a tela, que vem depois.
+
+#### Friday (25/12 18:25): fatia 14.2, a tela (agente `fatia-14-2-painel`)
+
+Fonte: `plans/backend/13-levantamento/retornos/retorno-14-2-painel.md`, decisões D1 a D19, cada uma com as opções. Todas aceitas. As que a pessoa percebe: a confirmação e a prévia da importação aparecem dentro da própria janela (D5); os campos de um grupo ficam sempre abertos (D6); trocar o tipo de um grupo com campos pergunta antes (D7); cada problema aparece no campo dele (D8); os limites são cobrados na tela (D9).
+
+As quatro pendências que o agente deixou em aberto:
+
+- **Rota da conversão no teste das rotas do e2e**: acrescentada. **Por quê**: é o teste que diz quem é o dono de cada chamada.
+- **Descrição do arquivo na prévia** (D12). Opções: tirar a caixa ou manter. **Escolhida**: manter. **Por quê**: é o que ajuda a reconhecer o arquivo importado.
+- **Aviso de campo aninhado no bloco que lança o evento e na resposta da simulação**. Opções: deixar o aviso só no cartão da definição; repetir nos dois lugares. **Escolhida**: a segunda. **Por quê**: é ali que a pessoa procura o campo que falta.
+- **Erros de tipo dos arquivos de teste** (`tsconfig.spec.json`, 28). Já existiam em arquivos que a fatia não tocou, e nenhum alvo do Nx usa esse arquivo de configuração. Não corrigidos, por estarem fora do escopo.
+
+#### Friday (25/12 18:42): fatias 8.2 e 9.8, a tela (agente `fatia-8-2-9-8-painel`)
+
+Fonte: `plans/backend/13-levantamento/retornos/retorno-8-2-9-8-painel.md`, 19 decisões com as opções de cada uma. Todas aceitas. As que a pessoa percebe: a janela de decidir mostra as instruções e os dados das etapas anteriores, da mais recente à mais antiga; a falha ao carregar os dados não impede decidir; o assunto e a prioridade aceitam texto ou expressão; o texto longo demais fica inteiro no campo, com o problema apontado.
+
+As dúvidas que o agente deixou, com a recomendação dele adotada:
+
+- **Assunto nos botões e na janela de reatribuir do quadro** (patch à parte). Opções: deixar o nome da etapa no quadro; aplicar. **Escolhida**: aplicar. **Por quê**: sem ele, o botão diria um nome e a janela que ele abre, outro.
+- **Dados ao lado do formulário em tela larga**. Opções: dar um tamanho ao `ConfirmModal`; manter abaixo. **Escolhida**: abaixo. **Por quê**: a janela é de uso comum, e mudá-la passa do escopo da fatia.
+- **Aviso de que os dados são vistos**. Opções: só na ajuda das instruções; também na dos candidatos. **Escolhida**: só na das instruções, que aparece sempre.
+- **Cabeçalho "Etapa" da caixa de tarefas**. **Escolhida**: manter. **Por quê**: a etapa continua na célula.
+
+**Validação**: Biome nos arquivos da fatia, tipos do painel e do e2e e 3.238 testes do Vitest (tarefas, quadro, propriedades, modelo e o que é comum), sem falha. O e2e roda na esteira do GitHub.
+
+#### Friday (25/12 18:42): fatia 6.8, a tela
+
+- **Nome da resolução**. Opções: "Repetir a etapa", o nome comum do `retry`; "Continuar o ciclo". **Escolhida**: a segunda. **Por quê**: nada se repete na Convergência; o que a pessoa decide é deixar o ciclo seguir.
+- **Andamento no diagrama**. A Convergência usa o mesmo "n de 100 passagens" do Laço, sem código novo. **Por quê**: o `progress` já vem pelo endereço do bloco.
+- **Teste no navegador**. O spec novo (`process-flow-cycle.spec.ts`) roda na esteira, e não na máquina, como manda a rule `local-ci-first`.
+
+**Validação**: tipos do painel e do e2e e 398 testes do Vitest ligados à fatia, sem falha.
+
+#### Friday (25/12 18:48): fatia 8.6 reduzida (canal do envio) e o aviso do ciclo no editor (6.8)
+
+- **Textos antigos do envio**. Opções: esconder; mostrar cada um no lugar do campo; juntar num quadro só de leitura, com "Limpar" em cada um. **Escolhida**: o quadro "Textos antigos do envio", que só aparece quando há texto. **Por quê**: esconder deixaria no documento algo que a pessoa não vê; o quadro diz uma vez que nada daquilo envia.
+- **Avisos da validação** (fora do pedido escrito). O serviço ainda avisava "não tem destinatário" e "não indica o canal" no envio sem atividade. Opções: manter; tirar os dois. **Escolhida**: tirar. **Por quê**: sem o campo na tela, o aviso ficaria sem saída; quem falta é a atividade, e esse erro continua. O par da tabela de equivalência saiu à mão, com a nota no teste.
+- **Linha do bloco no desenho** ("E-mail para Cliente"). **Escolhida**: manter para os desenhos antigos. **Por quê**: é leitura do que foi escrito, e some quando a pessoa limpa.
+- **Onde o editor diz o teto de 100 voltas**. Opções: aviso que aparece sozinho ao ligar; nota na conexão que fecha a volta e na Convergência. **Escolhida**: a nota nos dois painéis. **Por quê**: fica à vista enquanto o ciclo existir e não pede estado novo no canvas. O ciclo que passa por um Laço não mostra a nota.
+
+**Validação**: `NodeRulesTest`, `GraphValidator*` e `ValidationParityTest`; tipos do painel e do e2e e 1.162 testes do Vitest (propriedades e modelo), sem falha.
+
+#### Friday (25/12 18:48): dois arquivos a mais para o agente da 9.4
+
+- **Questão**: o agente pediu para editar `packages/run-persistence` (o corpo do `task.dispatched.v1` e a tarefa que migra de versão) e a resposta REST da simulação no `process`. Opções: receber como patch no retorno; autorizar. **Escolhida**: autorizar. **Por quê**: sem o primeiro os candidatos não saem do `run`, e a tarefa migrada sem candidatos abriria para qualquer membro; nenhum outro agente usa esses arquivos.
+- A validação confere só a forma dos candidatos, como já faz com papel e pessoa: o `process` não consulta diretório. O `task.opened.v1` não tem esquema publicado, e a contagem entra só no corpo gravado.
+
+#### Friday (25/12 18:57): 14.3, o contrato do objeto de dados entre o painel e o serviço
+
+As decisões de fundo já estavam no pedido da fatia (tipo `data-object` fora do fluxo, a associação como ligação comum com uma ponta no objeto, um lugar só que responde se a ligação é de dados, plano compilado idêntico). O que faltava escolher:
+
+- **Os campos do bloco.** Opções: (a) `collection` e `itemRef`; (b) `isCollection` e `itemSubjectRef`, como no BPMN. **Escolhida:** (a). **Por quê:** o item de dados do documento já usa `collection`, e o pedido fixou `itemRef`; os dois lados do mesmo documento falam a mesma língua.
+- **Que ponto da etapa a ligação de dados usa.** Opções: (a) um ponto novo, só de dados, em toda atividade e todo evento; (b) os pontos que já existem: chega pela entrada e sai pela primeira saída da etapa, qualquer que seja a saída de onde a pessoa arrastou; (c) guardar a saída de onde ela arrastou. **Escolhida:** (b). **Por quê:** em (a) todo bloco ganha mais dois pontos no canvas para um recurso de documentação; em (c) a gravação sairia por "Aprovado" ou "Prazo expirado", o que o BPMN não diz, e sumiria junto com a saída. A primeira saída de toda atividade e de todo evento existe sempre. O serviço aceita qualquer saída que a etapa tenha.
+- **Quem lê e quem grava.** Opções: (a) toda atividade e todo evento leem e gravam; (b) as atividades leem e gravam, os eventos que capturam (Início, Aguardar evento, Temporizador e Evento de exceção) só gravam, e os que lançam (Lançar evento e Fim) só leem. **Escolhida:** (b). **Por quê:** é a regra da norma (linhas 10989 e 11046 do texto extraído, citadas na seção 3 de `13-partes/14-dados.md`: associação de saída no evento de captura e conjunto de entrada no de lançamento). O desvio, a anotação e outro objeto não entram.
+- **Os motivos de recusa.** `data-end` (a outra ponta não é atividade nem evento), `data-write-only` (o evento só grava), `data-read-only` (o evento só lê) e o `duplicate` que já existe, agora também para a ligação de dados. `output-taken` e `input-taken` não contam ligação de dados.
+- **Os problemas do item.** `unknown-data-item` quando o `itemRef` não existe. Apagar o item é recusado com o nome do objeto que o usa, e renomear o item leva o `itemRef` junto, em todos os níveis.
+- **Onde a linha toca a etapa.** Opções: (a) nos pontos de ligação, como o fluxo; (b) sem lugar escolhido pela pessoa, no meio do lado que está de frente para a outra ponta. **Escolhida:** (b). **Por quê:** em (a) a linha do dado se confunde com a do fluxo, que chega e sai pelos mesmos dois pontos. O lugar que a pessoa escolhe na borda continua valendo.
+- **Organizar o desenho.** Opções: (a) o objeto fica parado, como a Anotação; (b) ele acompanha a primeira etapa a que está ligado, na mesma distância; (c) ele entra nas camadas. **Escolhida:** (b). **Por quê:** em (a) a etapa sai de perto do dado; em (c) o dado viraria um passo do processo. Sem ligação, ele fica parado.
+- **Ligar pelo teclado.** O painel de propriedades do objeto lista quem lê e quem grava, com a escolha da etapa e o botão de desligar. **Por quê:** o objeto não entra no seletor de bloco, que é o caminho do teclado para o fluxo, e o arraste não pode ser o único jeito.
+- **A biblioteca** ganha o grupo "Dados". **Por quê:** o objeto não é nota, e o BPMN tem a categoria própria. O grupo é só do painel, o catálogo do serviço não tem categoria.
+- **A ordem do trabalho.** O painel primeiro e o serviço depois do agente da 9.4. **Por quê:** o agente está escrevendo no mesmo `process-graph` e no mesmo `process/core`.
+
+**Origem:** pedido `friday-169-fatia-14-3.txt`, leitura do código do painel e do `ConnectionProblem.java`, e a segunda opinião pedida antes de escrever.
+
+#### Friday (25/12 19:23): 9.4, os três caminhos em que a tarefa com candidatos ainda chegava a qualquer membro
+
+Fonte: retorno do agente da fatia (`plans/backend/13-levantamento/retornos/retorno-9-4-servico.md`, seção "Onde o 'nunca' ainda não vale") e a autorização dada a ele às 18:53.
+
+- **O que o agente podia mudar fora da lista dele (18:53).**
+  - **Opções:** (a) manter a lista e aceitar que a tarefa migrada perca os candidatos; (b) liberar só os pontos sem os quais a regra não fecha.
+  - **Escolhida:** (b): dois pontos do `InterpreterWorkflow.java` (a retomada da tarefa migrada e o aviso de tarefa sem candidato), o caminho do responsável em `packages/run-persistence` e o campo na resposta da simulação. Os `openapi.yaml` ficaram comigo.
+  - **Por quê:** sem eles, a tarefa que migra de versão abriria a qualquer membro, que é o que a fatia proíbe.
+- **Vencimento com o responsável do cartão, num cartão sem responsável.**
+  - **Opções:** (a) reabrir a qualquer membro, como hoje; (b) reabrir para os candidatos da etapa, quando ela os usa; (c) reabrir sem ninguém, à espera de quem distribui.
+  - **Escolhida:** (b). A etapa sem candidatos continua como hoje.
+  - **Por quê:** (a) entrega a tarefa a quem o desenho não escolheu, em silêncio; (c) para o processo tendo candidatos válidos à mão.
+- **Compensação sem responsável próprio, num cartão sem responsável.**
+  - **Opções:** (a) manter; (b) usar os candidatos da etapa desfeita.
+  - **Escolhida:** (a). **Por quê:** é outra tarefa, com regra própria no ADR 0043, e não está no pedido.
+- **Incidente resolvido com "Qualquer membro com a permissão".**
+  - **Opções:** (a) manter; (b) tirar a opção quando a etapa usa candidatos.
+  - **Escolhida:** (a). **Por quê:** é escolha explícita de quem resolve o incidente.
+- **Tarefa com uma pessoa só como candidata.**
+  - **Opções:** (a) nasce livre, como a do responsável único de hoje; (b) nasce já assumida por ela.
+  - **Escolhida:** (a). **Por quê:** o escopo reduzido não pede a mudança.
+- **Onde fica o quadro da medida `UnassignedTasks`.**
+  - **Opções:** (a) no dashboard "Execução"; (b) num dashboard novo de tarefas.
+  - **Escolhida:** (a). **Por quê:** não existe dashboard de tarefas, e um quadro só não justifica criar um.
+- As demais decisões do agente (A1 a A14: tipo próprio para "não usa" e "ninguém", omissão no histórico, precedência na mensagem, recusa do valor que não é lista, validação só da forma, herança na migração, motivo do aviso, contagem na medida e item gravado) foram aceitas como estão no retorno, cada uma com as opções e o porquê.
+
+#### Friday (25/12 19:23): 14.3, escolhas pequenas ao escrever a tela do objeto de dados
+
+Fonte: o código do painel nesta branch e o contrato registrado às 18:57.
+
+- **Onde a execução mostra o dado.**
+  - **Opções:** (a) junto de "Chega" e "Sai"; (b) em listas à parte, "Lê" e "Grava" na etapa e "Lido por" e "Gravado por" no objeto.
+  - **Escolhida:** (b). **Por quê:** "Chega" e "Sai" dizem por onde a execução passa, e ela não passa pelo dado.
+- **O que o painel diz do bloco fora do fluxo.**
+  - **Opções:** (a) nada, como a Anotação até aqui; (b) "A execução não passa por este bloco: ele só documenta o processo.", no objeto e na Anotação.
+  - **Escolhida:** (b). **Por quê:** sem o texto, a falta de situação parece falha da tela.
+- **Legenda.**
+  - **Opções:** (a) sem item; (b) item "Dados" no seletor de bloco e na legenda da execução.
+  - **Escolhida:** (b). **Por quê:** a linha pontilhada é nova nos dois lugares.
+- **Ponta sem lugar escolhido.**
+  - **Opções:** (a) sair de um ponto fixo; (b) sair do meio do lado de frente para a outra ponta, com esse nome no painel ("De frente para a outra ponta").
+  - **Escolhida:** (b). **Por quê:** o objeto fica ao lado da etapa, e o ponto fixo faria a linha contornar o bloco.
+- **Tamanho da forma no CSS.**
+  - **Opções:** (a) uma variável só, como até aqui; (b) largura e altura separadas.
+  - **Escolhida:** (b). **Por quê:** a folha não é quadrada (36 por 48).
+- **Editar o objeto apagava quem o lê.**
+  - **Opções:** (a) dar saídas próprias ao objeto; (b) não limpar as ligações de um bloco sem saídas de fluxo quando ele é de dados.
+  - **Escolhida:** (b), com teste. **Por quê:** o objeto não tem saída no catálogo, e (a) mudaria o contrato do bloco.
+
+#### Friday (25/12 19:29): 9.4, a tela dos candidatos da tarefa
+
+Fonte: contrato no retorno do serviço (`plans/backend/13-levantamento/retornos/retorno-9-4-servico.md`, seções 1 a 5) e o que o painel já tem para a reatribuição (`shared/process/task-candidates-fields.tsx`).
+
+- **Onde se escolhem os candidatos no editor.**
+  - **Opções:** (a) um campo novo, ao lado de "Responsável"; (b) mais uma forma em "Responsável", "Candidatos escolhidos", com a mesma lista da janela de reatribuir.
+  - **Escolhida:** (b). **Por quê:** o serviço recusa os dois juntos, e numa escolha só eles nunca se juntam; a pessoa reconhece a lista que já usa ao reatribuir.
+- **O que acontece ao trocar de "Um papel" ou "Uma pessoa" para os candidatos.**
+  - **Opções:** (a) começar vazio; (b) levar a escolha feita como o primeiro candidato.
+  - **Escolhida:** (b). **Por quê:** quem troca quase sempre quer acrescentar alguém, e não recomeçar.
+- **Lista de candidatos que o painel não consegue ler num rascunho.**
+  - **Opções:** (a) tirar o campo, como nos outros; (b) deixar a lista vazia, que não publica, e contar o ajuste.
+  - **Escolhida:** (b). **Por quê:** sem o campo, a tarefa abriria a qualquer membro sem ninguém ter escolhido isso.
+- **Como a tarefa de ninguém aparece.**
+  - **Opções:** (a) só o texto "Sem candidato"; (b) o texto em destaque na lista de tarefas e no cartão, e a frase "sem candidato: indique quem a faz" na linha do tempo.
+  - **Escolhida:** (b). **Por quê:** a tarefa fica parada até alguém indicar uma pessoa, e só quem distribui a vê.
+- **Simulação.**
+  - **Opções:** (a) não mostrar os candidatos; (b) mostrar "Quem pode assumir" na etapa aberta, com o responsável do cartão pelo nome da forma.
+  - **Escolhida:** (b). **Por quê:** é o lugar de conferir quem receberia a tarefa antes de publicar.
+
+#### Friday (25/12 19:39): 9.4, a conferência dos contratos e a contagem dos exemplos
+
+Fonte: rodadas de testes das 19:20 às 19:38 (Java dos 12 projetos, `packages/contracts` e tipos do painel e do e2e).
+
+- **A resposta da simulação foi recusada pelo contrato do `process` (`OpenApiResponsesTest`).**
+  - **Opções:** (a) declarar os candidatos à mão no `openapi.yaml`; (b) repetir o teste com o arquivo que o build regerou.
+  - **Escolhida:** (b). **Por quê:** o teste leu o arquivo sete segundos antes de o build gravar o campo novo; refeito, passou, sem mudança de código.
+- **O teste de `packages/contracts` contava 300 exemplos, e a pasta tem 307.**
+  - **Opções:** (a) tirar a contagem do teste; (b) atualizar o número.
+  - **Escolhida:** (b). **Por quê:** a contagem existe para exemplo novo não passar sem ninguém ver; três são desta fatia e quatro, das anteriores.
+
+#### Friday (25/12 19:41): 14.3, o objeto de dados no serviço
+
+Fonte: `plans/backend/13-levantamento/pedidos/friday-169-fatia-14-3.txt` e a busca de quem percorre `edges()` e `nodes()` em `packages/` e `apps/backend` (14 lugares de ligação, 38 de nó).
+
+- **Como garantir que o dado não muda o fluxo.**
+  - **Opções:** (a) cada regra pular o objeto e as linhas dele; (b) um lugar só tirar os objetos e as linhas do nível, e a compilação e a validação receberem o nível já sem eles.
+  - **Escolhida:** (b), em `DataObjects.flowOf`. **Por quê:** a prova do plano idêntico passa a valer para toda regra, inclusive as que ainda vão nascer; com a (a), bastaria esquecer uma.
+- **O que continua vendo o nível inteiro.**
+  - **Opções:** (a) só a leitura e a gravação do documento; (b) também a comparação de versões, a marca do conteúdo (hash) e o mapa inicial da migração.
+  - **Escolhida:** (b). **Por quê:** o objeto é parte do que se publica, então mudá-lo é mudança de versão; na migração ele segue a Anotação, que já entra no mapa sem efeito.
+- **A linha que sai de uma etapa com várias saídas.**
+  - **Opções:** (a) exigir a primeira saída; (b) aceitar qualquer saída que a etapa tem.
+  - **Escolhida:** (b). **Por quê:** o painel sempre grava a primeira, e recusar as outras só quebraria um documento feito por API sem ganho nenhum.
+- **O tipo do campo `itemRef` no catálogo.**
+  - **Opções:** (a) texto livre; (b) um tipo novo, `item-reference`.
+  - **Escolhida:** (b). **Por quê:** o catálogo já dá um tipo próprio a cada referência (nó, ramo, conexão, atividade), e quem lê sabe que ali vai o id de um item.
+
+#### Friday (25/12 19:44): a ordem de entrada do meu PR e do pacote da jarvis
+
+Fonte: mensagem da jarvis das 19:44; `git log` desta branch; catálogo e semântica lidos em `origin/main` (`24d72140`).
+
+- **Quem entra antes na `main`.**
+  - **Opções:** (a) manter o meu primeiro, como estava combinado, com a jarvis esperando; (b) entrar o que ficar pronto antes, e o outro refazer a base.
+  - **Escolhida:** (b). **Por quê:** das 16:44 às 19:41 fechei 39 dos 103 pontos, cerca de 13 por hora; os 64 que faltam levam o PR para depois de 1h de 26/12. O pacote dela já tem o núcleo com commit. Dividir o meu não resolve: nenhuma das seis issues fecha antes das fatias que faltam, e cada PR fecha pelo menos cinco.
+  - **O que perco:** os conflitos do pacote dela ficam comigo, e o número do catálogo (9 aqui, 10 no dela) sobe na hora da minha base.
+
+#### Friday (25/12 19:52): 14.3, a prova do plano idêntico, e a base refeita agora
+
+Fonte: rodadas de testes de 19:48 e 19:52; mensagem da jarvis das 19:52; `git merge-tree` desta branch com `origin/main` (`24d72140`).
+
+- **O subprocesso guarda, na etapa compilada, o nó como foi desenhado, com os objetos dentro.**
+  - **Opções:** (a) tirar os objetos também do desenho guardado; (b) provar em separado: no nível principal, o plano inteiro igual; no subprocesso, o nível que ele executa igual.
+  - **Escolhida:** (b). **Por quê:** só o `RunCompiler` executa a partir desse desenho, e já o recebe filtrado; reescrever o nó mudaria o que a tela da execução mostra, sem mudar a execução.
+- **A ordem dos PRs.** A jarvis aceitou: o pacote dela (#185 e #189 a #193) entra antes, e a #186 passa para depois do meu, porque usa a conversão de JSON Schema da 14.2.
+- **Quando refazer a base.**
+  - **Opções:** (a) uma vez só, depois do pacote dela; (b) agora, sobre a `main` atual, e de novo depois dele.
+  - **Escolhida:** (b). **Por quê:** são 41 arquivos em conflito hoje, e as fatias que faltam mexem nos mesmos; escritas sobre o código novo, elas não aumentam essa conta. A 8.7 e a 8.8 dependem do que já está na `main`.
+- **Como resolver os conflitos de dezenas de commits.**
+  - **Opções:** (a) resolver commit a commit no rebase; (b) resolver a junção uma vez, testá-la e usar o resultado como destino do rebase.
+  - **Escolhida:** (b). **Por quê:** o mesmo trecho não é resolvido várias vezes, e a árvore final é a que foi testada. **O que perco:** um commit do meio pode não compilar sozinho.
+
+#### Friday (25/12 20:18): junção com a `main` (`24d72140`) resolvida e testada
+
+Fontes: `git merge` da `origin/main` nesta branch, com 44 arquivos em conflito; retornos da 14.2 e da 9.4, nas seções de junção.
+
+- **A mensagem com objeto ou lista que só descreve uma operação.** O combinado era avisar, em vez de impedir a publicação.
+  - **Opções:** (a) escrever o aviso agora; (b) manter o erro para toda mensagem até a 8.7.
+  - **Escolhida:** (b). **Por quê:** a 8.7 entra neste mesmo PR e tira a recusa inteira; o aviso seria código escrito para ser apagado, e nada publicado depende dele antes.
+- **O dado recebido aparecia duas vezes para a pessoa.** A etapa que recebe mensagem ou sinal guarda a carga como `<chave>.<campo>` entre os próprios dados, e a tarefa seguinte mostrava esse nome cru e, de novo, o campo com o título.
+  - **Opções:** (a) tirar a chave crua do escopo das expressões; (b) mostrar cada valor uma vez só, pela parte da captura.
+  - **Escolhida:** (b). **Por quê:** o escopo é o que as expressões publicadas leem, e mudá-lo poderia quebrar uma delas. Só o que a pessoa vê muda.
+- **A chave de correlação e o contrato da operação diante de objeto e lista.** A propriedade cujo tipo tem um campo desses é recusada (`nested-correlation-type`), porque a chave perderia o campo sem aviso; no contrato, o objeto e a lista nunca casam com um campo da atividade. São os trechos prontos do retorno da 14.2, agora com teste.
+- **A divisão de `draft-declarations.ts`.** Entrou igual ao commit `3f658967` da jarvis, com o leitor de estrutura em árvore da 14.2 no lugar do antigo.
+- **Objeto e lista: quem leva até onde.** A jarvis perguntou às 19:54.
+  - **Opções:** (a) a 8.8 muda também o `activity-worker`; (b) a 8.7 e a 8.8 param no motor e no `run-worker`, e o conector fica com a I10 da #186.
+  - **Escolhida:** (b), proposta a ela. **Por quê:** o `activity-worker` não está nos projetos da 8.8, e o conector HTTP hoje lê e devolve só texto; o uso que pede objeto ali é o contrato importado, que é da #186.
+- **O que foi conferido.** Testes Java dos 15 projetos juntados (duas falhas, corrigidas e repetidas), 4.896 testes do painel de processos (duas falhas, idem), contratos (38), `tsc` do painel e do e2e. O e2e e o Floci ficam para a esteira e para o fim da entrega.
+
+#### Friday (25/12 20:35): a consulta ao diretório no `access` (fatia 9.5, primeira parte)
+
+Fontes: pedido `friday-164-fatia-9-5-reduzida-servico.txt`; D09, D10, D11 e D42 da parte 9; código do `access`; documentação e jar do `quarkus-oidc` 3.40.1.2.
+
+- **Quem escreve esta parte.** O pedido da 9.5 juntava o `access`, o motor e o worker, e o motor está com o agente da 10.1 e da 10.2.
+  - **Opções:** (a) esperar o agente terminar; (b) escrever já a rota do `access`, que não cruza com nenhum arquivo dele, e deixar o motor para depois.
+  - **Escolhida:** (b). **Por quê:** a vaga de agente é uma só, e a rota é independente.
+- **Como o `access` aceita o token de máquina.** O tenant padrão exige o perfil da pessoa no provedor, que o token de máquina não tem.
+  - **Opções:** (a) tirar a exigência e filtrar as rotas por anotação, como no `process`; (b) um tenant próprio do `quarkus-oidc`, escolhido pelo caminho.
+  - **Escolhida:** (b). **Por quê:** cada token só vale nas rotas dele, dos dois lados, e uma rota nova nasce fechada à máquina. Na (a), o perfil passaria a ser lido em cada rota, e o esquecimento de uma anotação abriria a rota. **O que perco:** mais uma leitura das chaves do provedor, feita só no primeiro token de máquina.
+- **O que a resposta traz.**
+  - **Opções:** (a) só os ids; (b) os ids e o que faltou (`unknown_reference` ou `no_member`), que pode vir junto com ids.
+  - **Escolhida:** (b). **Por quê:** com três nomes na expressão e um errado, a (a) entregaria a tarefa a dois sem avisar ninguém.
+- **Recorte vazio (`sameUnitAs` em branco).** É recusado com 400, e não ignorado: sem o recorte, a tarefa iria a todos os que têm o cargo.
+- **Pessoa desativada.** Não entra no resultado, como em `ViewMember`: a tarefa que fosse só dela ficaria parada.
+- **Pessoa de fora do workspace.** Volta como `unknown_reference`, sem dizer que ela existe em outro lugar.
+- **O escopo.** `process-platform-services/directory.read`, só do client do `run`, no Terraform local. Token sem ele recebe 403.
+- **O que foi conferido.** 365 testes do `access` (um faltava a linha da rota na matriz, corrigido e repetido), com token assinado de verdade nos dois sentidos. O Floci fica para o fim da entrega.
+
+#### Friday (25/12 20:38): por onde passa a tarefa avulsa (F10)
+
+Fontes: `InterpreterWorkflow.java` (compensação, marco estacionado, portão da pausa), `ProcessRun.java`, `RunMigrationAnalyzer.java`, ADR 0053 (um arquivo por campo) e o pedido `friday-170-fatia-f10-servico.txt`. Nada foi escrito em código ainda.
+
+- **Onde a avulsa vive.**
+  - **Opções:** (a) no interpretador, com evento e ficha novos (D22, como o desenho previa); (b) no workflow, como a tarefa de compensação, que também não tem etapa no caminho.
+  - **Escolhida:** (b). **Por quê:** o motor continua sendo a verdade, com histórico e replay, e o interpretador, a simulação e o catálogo não mudam. **O que perco:** a avulsa não aparece na simulação, onde não faria sentido.
+- **Como a avulsa abre e fecha.**
+  - **Opções:** (a) efeitos próprios, com fatos e projeção só dela; (b) os efeitos que já existem: etapa aberta, decisão tomada e etapa retirada.
+  - **Escolhida:** (b), com o motivo novo `cancelled` no `task.withdrawn.v1`. **Por quê:** a projeção, o despacho ao `task`, a linha do tempo e a medida já sabem tratar esses efeitos. **O que perco:** a tarefa cancelada aparece como superada, e o porquê fica no motivo.
+- **Como se sabe que a tarefa é avulsa.**
+  - **Opções:** (a) o campo `adHoc` no `task.dispatched.v1` e na projeção, como o desenho pedia; (b) um tipo a mais em `nodeKind`, `ad-hoc`, e o endereço igual à própria ativação (`ad-hoc-<n>`).
+  - **Escolhida:** (b). **Por quê:** é o que a tarefa de compensação já faz, não grava campo novo, e a `HumanWaitTime` já separa por tipo de etapa (`stepKind`). **O que perco:** o consumidor antigo recusa o tipo que não conhece, e por isso o `task` é implantado antes do `run`.
+- **O fim do processo com avulsa aberta.**
+  - **Opções:** (a) reter o fim no workflow e soltá-lo quando a última avulsa sair; (b) concluir e retirar as avulsas (D23 B).
+  - **Escolhida:** (a), que é a D23 A, já decidida. O mecanismo é o do marco estacionado: o resto do passo fica guardado e é projetado depois. **O que perco:** uma avulsa esquecida segura a execução; o cancelamento e a linha de log existem para isso.
+- **Migração de versão com avulsa aberta.**
+  - **Opções:** (a) levar a avulsa para a execução nova; (b) recusar, com motivo próprio.
+  - **Escolhida:** (b). **Por quê:** a migração de hoje leva exatamente uma etapa em espera (`RunMigrationAnalyzer`, `open.size() != 1`), e levar a avulsa pediria refazer a tarefa e a sua resposta do outro lado. O motivo entra nas conferências da execução, antes das da ficha, para não aparecer "ficha inválida" no lugar dele. **O que perco:** quem migra precisa concluir ou cancelar a avulsa antes.
+- **Resposta da avulsa.**
+  - **Opções:** (a) virar dado das etapas, lido pelas expressões; (b) ficar só no histórico da execução.
+  - **Escolhida:** (b), já decidida no pedido. São um texto longo e **um** arquivo, os dois opcionais. O texto do desenho dizia "arquivos", no plural; o campo de arquivo aceita um só (ADR 0053, l. 21), e por isso é um.
+- **Prazo da avulsa.** O `task` recusa a decisão depois do vencimento (`HumanTask.requireNotDue`), e nas outras etapas quem segue o caminho é o temporizador do workflow.
+  - **Opções:** (a) o workflow vence a avulsa no prazo e a execução segue sem a resposta; (b) o prazo só informa: a tarefa continua aberta e aceita a decisão depois dele.
+  - **Escolhida:** (b). **Por quê:** quem pediu um documento ainda precisa dele no dia seguinte, e a avulsa não tem caminho de vencimento para seguir. Sem mudar o `task`, a avulsa vencida não poderia ser respondida e prenderia a execução. **O que perco:** o tipo `ad-hoc` vira uma exceção na regra do vencimento.
+- **Avulsa sem candidatos.**
+  - **Opções:** (a) qualquer membro com a permissão a assume; (b) a regra da 9.4 para a lista vazia: ninguém é candidato, e quem distribui as tarefas indica alguém.
+  - **Escolhida:** (b), como o pedido fixou; o pedido vai com `candidates` vazio, e a tela diz o que isso quer dizer. Corrige a minha nota de trabalho, que dizia (a).
+- **Recusas.** Na API, `409 run_closed` (encerrada ou em cancelamento), `409 run_paused` (pausada ou com pausa pedida), `409 migration_in_progress` e, no cancelamento de uma avulsa que já saiu, `409 activation_not_waiting`.
+  - **Opções:** (a) os códigos que a API já tem; (b) códigos novos só da avulsa.
+  - **Escolhida:** (a). **Por quê:** dizem a mesma coisa que nos outros pedidos, e o painel já tem o texto deles. No motor, a recusa vira o fato `run.ad-hoc-activity-rejected.v1`, com os mesmos motivos.
+- **Ordem de escrita** (leitura do conselheiro, 21:45).
+  - **Opções:** (a) escrever já o núcleo do `run`; (b) agora só os contratos, o `task` e os textos, e o `run` inteiro depois do retorno da 10.1 e da 10.2.
+  - **Escolhida:** (b). **Por quê:** o `switch` de `EventBodies` sobre os fatos é exaustivo, e um fato novo quebraria a compilação do agente que trabalha na mesma árvore.
+- **Teto de 100 commits do PR.** Há 70, e faltam oito fatias.
+  - **Opções:** (a) dividir em dois PRs; (b) agrupar os commits por tema no segundo rebase, com a mesma árvore final, e levar tudo num PR só.
+  - **Escolhida:** (b). **Por quê:** o mantenedor pediu ao menos cinco issues por PR, e a regra do repositório já prevê o agrupamento.
+
+#### Friday (25/12 21:54): o núcleo e a API da avulsa não esperam a 10.1 e a 10.2 (F10)
+
+- **Ordem de escrita (corrige a entrada das 20:38).**
+  - **Opções:** (a) esperar o retorno da 10.1 e da 10.2 para escrever o `run`; (b) escrever já `run/core`, `run/src` e o que não é lote em `packages/run-persistence`, e deixar só o `run/worker` para depois.
+  - **Escolhida:** (b). **Por quê:** o motivo da entrada anterior (quebrar a compilação do agente) não vale: ele não compila nem testa nada, só escreve. A única restrição é não mexer nos arquivos dele, e o worker é o único em comum. **O que perco:** entre a escrita e o worker, a árvore só compila os projetos que não dependem do worker.
+- **Limites do pedido.** O desenho não os fixa.
+  - **Opções:** (a) limites próprios (as minhas primeiras instruções tinham 2.000 caracteres); (b) os que o desenho do processo já usa: nome até 200, instruções até 5.000 (`PresentationRules`) e até 20 candidatos (9.4).
+  - **Escolhida:** (b). **Por quê:** quem escreve as instruções de uma tarefa encontra o mesmo limite nos dois lugares. O contrato `run.ad-hoc-activity-requested.v1` passou a 5.000.
+- **Candidato repetido e prazo no passado.**
+  - **Opções:** (a) aceitar e limpar; (b) recusar com `400 invalid_input`.
+  - **Escolhida:** (b). **Por quê:** os dois são engano de quem pede, e a tela mostra a mensagem na hora.
+- **O recibo.**
+  - **Opções:** (a) devolver o endereço da tarefa; (b) devolver só o `requestId`, com `202`.
+  - **Escolhida:** (b). **Por quê:** quem numera a avulsa é o motor, depois; o `requestId` aparece também na linha do tempo, na recusa.
+- **Rotas no BFF.** As duas linhas entram já no `run_routes.go` desta branch, e não só no segundo rebase, como combinado com a jarvis às 21:47.
+  - **Opções:** (a) esperar o rebase; (b) escrever agora e resolver ali se houver conflito.
+  - **Escolhida:** (b). **Por quê:** o arquivo na branch dela não muda, e sem as linhas o teste do contrato do BFF falha contra o OpenAPI novo.
+
+#### Friday (25/12 22:00): a tela das atividades avulsas (F10)
+
+- **Onde fica**: uma seção própria na tela da execução, entre os botões de pausar, retomar e cancelar e o registro de sinal.
+  - **Opções**: (a) seção na situação da execução: aparece sempre, com as abertas e o botão, mas ocupa espaço acima do desenho; (b) painel da etapa selecionada, onde ficam o sinal e a mensagem: não ocupa espaço, mas a avulsa não tem bloco no desenho para selecionar; (c) só no cartão do quadro: perto de quem trabalha, mas a execução sem cartão ficaria sem a ação.
+  - **Escolhida**: (a).
+  - **Por quê**: a avulsa não está no desenho, e o cancelamento precisa de um lugar que mostre as abertas. No cartão ela já aparece na lista das etapas em curso.
+- **Quando os botões aparecem**: com `executions:manage`, a execução ativa e nenhum pedido pendente. Pausada, cancelando ou sem a permissão, a seção só informa as abertas; sem nenhuma aberta e sem os botões, ela não aparece.
+  - **Opções**: esconder os botões ou deixá-los e mostrar a recusa do serviço. **Escolhida**: esconder, como o `RunControls` já faz; a recusa ainda tem texto próprio, para a execução que mudou enquanto a janela estava aberta.
+- **O nome na tela**: "atividade avulsa" nos textos do painel, e "Avulsa" como o tipo dela nas tarefas. O código e a documentação técnica dizem "tarefa avulsa".
+  - **Opções**: um termo só nos dois lados ou o termo do desenho em cada um. **Escolhida**: o do desenho ("Adicionar atividade avulsa"); o motivo da migração, que o serviço devolve à tela, passou a dizer "atividade avulsa".
+- **O desenho da execução**: a avulsa não marca bloco nenhum. **Por quê**: o endereço dela é a própria ativação, e marcar criaria o detalhe de uma etapa que não existe.
+- **Fonte**: `run-situation.tsx`, `run-step-states.ts` e o desenho em `plans/backend/13-partes/`.
+
+#### Friday (25/12 22:03): a consulta do diretório fica fora do repasse do BFF (9.5)
+
+- **Questão**: o `go test` do BFF, rodado por causa das rotas da avulsa, reprovou em `TestAccessRoutesSeguemOContratoDoAccess`: o contrato do `access` ganhou `POST /workspaces/{id}/directory-resolutions` na parte já feita da 9.5, e a lista do BFF não tem essa rota.
+- **Opções**: (a) repassar a rota ao painel: o teste passa, mas a sessão da pessoa não tem o escopo de máquina, e a rota só devolveria recusa; (b) declarar a rota como de fora do repasse, no mecanismo que o teste já tem (a consulta de um membro está lá pelo mesmo motivo).
+- **Escolhida**: (b).
+- **Por quê**: quem consulta é o `run`, com o token dele. A falha entrou com o commit do `access`, feito sem o teste do BFF: a mudança em qualquer OpenAPI pede o `go test` do BFF junto.
+- **Fonte**: `access_directory_test.go` e `contract_operations_test.go` (`relayedOperations`).
+
+#### Friday (25/12 22:15): o trabalho do agente das fatias 10.2 e 10.1
+
+O agente `fatia-10-1-10-2` terminou às 22:02, e li o retorno (`retornos/retorno-10-1-10-2.md`), o patch e o código principal (`FittedWrites`, `CommandRecords`, `ProjectionBatches`, `RepetitionScope`, `DataContext` e `CelExpressionEngine`). Adotei as 16 decisões dele:
+
+1. **Causa de cada lote.** Opções: (a) sufixo em todos; (b) a causa do passo no primeiro e `/2`, `/3` nos demais; (c) um hash. **Escolhida: (b).** **Por quê:** a entrega repetida é reconhecida pelo fato com a causa original, que precisa continuar num lote, e a causa cabe nos 128 caracteres da chave.
+2. **Onde mora o corte.** Opções: (a) no `InterpreterWorkflow`; (b) classe própria, chamada por `RunActivityCalls.project`. **Escolhida: (b).** **Por quê:** todo passo já passa por ali, e o workflow não ganha linha.
+3. **O que conta nos 2 MB.** Opções: (a) só os efeitos; (b) o corpo inteiro. **Escolhida: (b).** **Por quê:** o limite do Temporal vale para a entrada inteira.
+4. **Estado das etapas em cada lote.** Opções: (a) só no último; (b) o mesmo em todos. **Escolhida: (b).** **Por quê:** a execução não fica com estado antigo entre dois lotes. **O que perco:** o estado vai repetido.
+5. **O número de fatos do log.** Opções: (a) os fatos gravados; (b) os efeitos do passo. **Escolhida: (b).** **Por quê:** o workflow não vê os fatos.
+6. **Encerramento com muitos incidentes.** Opções: (a) gravar o excedente antes, em transações próprias; (b) depois; (c) antes, com a conferência da revisão da execução. **Escolhida: (a).** **Por quê:** com (b), uma falha no meio deixa no índice o incidente aberto de uma execução encerrada; a (c) pede uma permissão que a role do `run` não tem. **O que perco:** se a transação da execução for recusada depois, o item derivado fica adiantado até a nova tentativa, que o regrava.
+7. **Prova do cancelamento dos 100 itens.** Opções: (a) exceção acionada por pessoa; (b) borda de sinal. **Escolhida: (b).** **Por quê:** a exceção acionada por pessoa cancela só o item dela.
+8. **Prova do replay novo.** Opções: (a) JSON escrito à mão; (b) o nome na lista sem o arquivo; (c) refazer em memória o histórico do próprio teste. **Escolhida: (c)** pelo agente, que não podia rodar o teste; eu gravo o arquivo e ponho o nome nas duas listas.
+9. **Forma da raiz `repeticao` no escopo.** Opções: (a) um tipo da repetição na porta; (b) um mapa, com a regra em `RepetitionScope`. **Escolhida: (b).** **Por quê:** a porta não conhece o "Para cada", e as fatias 10.4 a 10.7 montam o mesmo mapa.
+10. **O que `total` conta em sequência.** Opções: (a) as instâncias já criadas; (b) os itens da lista. **Escolhida: (b).** **Por quê:** é o "Item 3 de 12" do pedido; por isso o 08:08-147 não foi dado como atendido.
+11. **Quando se conta.** Opções: (a) no momento em que o passo abre os itens; (b) na ordem de abertura. **Escolhida: (a).** **Por quê:** com (b), itens abertos juntos leriam números diferentes.
+12. **Números como decimais**, como os demais das expressões. Opções não registradas na fonte.
+13. **Dados da repetição no formulário.** Opções: (a) estender "Dados disponíveis"; (b) componente próprio abaixo do valor inicial. **Escolhida: (b).** **O que perco:** a lista nova não tem o botão "Copiar".
+14. **De onde vêm as contagens da tela.** Opções: (a) campos novos na API; (b) o andamento que já chega ao painel e os itens abertos. **Escolhida: (b).** **Por quê:** nenhum contrato muda.
+15. **Texto.** "Item 3 de 12: Caixa C" e "2 ativos, 1 concluído, 12 no total". O cartão e a tarefa continuam sem o total. Opções não registradas na fonte.
+16. **Arquivos do painel fora da lista dele.** Opções: (a) editar; (b) deixar um patch. **Escolhida: (b).** **Por quê:** eu mexia no `run-step-states.ts` ao mesmo tempo.
+
+Das dúvidas dele:
+
+- **A exceção que uma pessoa aciona num item cancela só aquele item.** Opções: (a) mudar agora; (b) decidir na 10.4, que trata da conclusão antecipada. **Escolhida: (b).** **Por quê:** é a mesma regra, a de quem encerra o conjunto.
+- **A simulação recalcula `ativas` e `concluidas` a cada passo.** Opções: (a) guardar o valor da abertura; (b) aceitar e escrever no ADR. **Escolhida: (b).** **Por quê:** a simulação não guarda o que a tarefa mostrou, e o valor só difere depois de um item terminar.
+- **Tamanho do item da execução com 100 itens abertos.** Opções: (a) estimar; (b) medir no Floci, no fim da entrega. **Escolhida: (b).**
+- **Leitura entre dois lotes.** Opções: (a) esconder o passo até o último lote; (b) aceitar que a execução apareça com parte dos itens. **Escolhida: (b).** **Por quê:** o intervalo é de uma atividade do Temporal, e a (a) pede um estado novo na execução.
+
+#### Friday (25/12 22:16): o worker e o workflow das atividades avulsas (F10, parte 3)
+
+Fonte: `plans/backend/13-partes/15-processo-raias-instancias.md` (F10, D22 e D23) e o código de `apps/backend/run/worker`.
+
+1. **Onde mora a regra.** Opções: (a) no interpretador (`RunEvent`, `RunEffect` e `RunState`), como a lista de arquivos do desenho; (b) numa classe do worker (`AdHocTasks`), que o workflow chama. **Escolhida: (b).** **Por quê:** a avulsa não está no desenho e não muda o caminho; o interpretador, que também roda na simulação e no editor, não ganha um conceito que só existe na execução, e o arquivo que a jarvis está mudando fica quase intocado. O motor continua sendo a verdade, porque o estado é do workflow. **O que perco:** a suíte de conformidade do interpretador não vê a avulsa, e a prova do 04:04-182 é o teste do workflow.
+2. **Entrada do pedido.** Opções: (a) um update com o tipo dentro; (b) dois updates com validador, abrir e cancelar. **Escolhida: (b).** **Por quê:** cada validador recusa o que é dele, no molde do sinal e da decisão.
+3. **Pedido que chega antes de a versão carregar.** Opções: (a) recusar como execução encerrada; (b) falhar a entrega, e a mensagem volta à fila. **Escolhida: (b).** **Por quê:** a recusa é definitiva e aparece para quem pediu; a execução só ainda não começou.
+4. **Abrir uma avulsa quando o fluxo já terminou e outra segura a execução.** Opções: (a) recusar; (b) aceitar. **Escolhida: (b).** **Por quê:** a execução ainda está ativa para quem a vê, e o desenho não distingue os dois momentos.
+5. **Conferência dos valores da resposta no workflow.** Opções: (a) abrir a conferência de campos do `process-graph` para fora do pacote; (b) conferir só a ação e a ativação, e deixar os valores com o `task`, que já os confere contra o formulário. **Escolhida: (b).** **Por quê:** no caminho das etapas o motor confere porque o valor vira dado de outra etapa; o da avulsa fica na tarefa e no histórico.
+6. **Execução filha que termina por erro sem captura, com avulsa aberta.** Opções: (a) segurar também esse fim; (b) retirar a avulsa como interrompida. **Escolhida: (b).** **Por quê:** o erro encerra tudo o que a filha tinha (`RunErrors.propagate`), e a mãe espera o erro para seguir.
+7. **Execução cancelada com avulsa aberta.** Opções: (a) uma projeção que retira cada uma; (b) deixar com o `run.closed.v1`, que já fecha as tarefas da execução. **Escolhida: (b).** **Por quê:** é o que acontece com as tarefas do desenho.
+8. **Marcador de versão do workflow.** Opções: (a) criar um; (b) nenhum. **Escolhida: (b).** **Por quê:** o código novo só emite comando depois de um pedido de avulsa, que nenhum histórico gravado tem. O replay dos históricos antigos é a prova.
+
+#### Friday (25/12 22:21): fecho da F10 e da 10.1 com a 10.2, e como a 10.4 e a 9.5 andam ao mesmo tempo
+
+1. **Quadro da espera das atividades avulsas.** **Opções**: (A) um quadro próprio no dashboard de tarefas; (B) deixar a avulsa como mais uma série do quadro "Espera por uma pessoa", que já separa por `stepKind`. **Escolhida**: B. **Por quê**: a `HumanWaitTime` da avulsa sai com o `stepKind` dela, então a série aparece sozinha; um quadro novo repetiria a consulta. Fonte: `infra/local/grafana/provisioning/dashboards/grafana-dashboard-tasks.json`.
+2. **Caso da raiz `repeticao` nos casos de conformidade das expressões.** **Opções**: (A) acrescentar em `packages/contracts/conformance/expression-cases.json`; (B) provar só no `CelExpressionEngineTest`. **Escolhida**: B. **Por quê**: o arquivo de conformidade existe para dois adaptadores darem o mesmo resultado, e só o adaptador em Java avalia expressão fora do formulário; o caso não teria segundo leitor.
+3. **A borda numa tarefa que se repete (10.4).** **Opções**: (A) a exceção que interrompe retira todas as instâncias, e a ficha sai uma vez; (B) ela encerra só a instância em que a pessoa a acionou, como o "Para cada" faz hoje. **Escolhida**: A, só para a repetição nova. **Por quê**: o desenho já decidiu (`plans/backend/13-partes/10-*.md`, linha 582: "para o conjunto", com a parte 2, E18). O "Para cada" não muda, para as execuções abertas não mudarem de comportamento.
+4. **Repetição "uma por candidato" com candidato calculado (10.4 com a 9.5).** **Opções**: (A) a 10.4 espera a 9.5 e aceita os dois; (B) a 10.4 aceita só candidatos fixos, e a validação recusa o calculado. **Escolhida**: B. **Por quê**: o número de instâncias sai no interpretador puro, antes de o worker consultar o diretório; aceitar o calculado pediria uma ida ao diretório no meio do interpretador. "Três diretores aprovam" se escreve com as três pessoas.
+5. **Ordem da 10.4, da 9.5 e da 8.5.** **Opções**: (A) uma fatia por vez, na mesma worktree; (B) a 10.4, 10.5 e 10.7 com o agente numa worktree própria (`.claude/worktrees/GH-165`), e a 9.5 comigo na GH-234, com listas de arquivos separadas e o resultado do agente entrando por patch. **Escolhida**: B. **Por quê**: as duas tocam `packages/process-graph` e o worker, e numa worktree só o código de uma deixaria a outra sem compilar (regra `agent-orchestration`, motivo de 07/12). O patch junta no fim, com a validação feita uma vez.
+
+#### Friday (25/12 22:34): 9.5 no serviço, o candidato que sai de uma expressão
+
+Fonte: `plans/backend/13-levantamento/pedidos/friday-164-fatia-9-5-reduzida-servico.txt`, as decisões D09, D11, D36 e D42 de `plans/backend/13-partes/09-recursos-e-interacao-humana.md` e o código da GH-234. A fatia foi feita pela sessão, e não por um agente, porque a única vaga estava com a 10.4.
+
+**1. Onde o motivo de cada candidato aparece na linha do tempo**
+
+- **Opções**: A. fato próprio, `run.candidates-unresolved.v1`, gravado no mesmo passo da abertura; B. campo novo no `task.dispatched.v1` e no efeito `step-opened`.
+- **Escolhida**: A.
+- **Por quê**: o `task.dispatched.v1` vai ao serviço `task`, que não usa o motivo, e mudaria um contrato publicado. O fato próprio fica só na linha do tempo, como o da escalação sem captura. Perde: a linha do tempo tem dois itens para a mesma abertura.
+
+**2. O que o fato diz de cada candidato**
+
+- **Opções**: A. tipo e motivo; B. também a posição do candidato no desenho; C. também o valor que a expressão deu.
+- **Escolhida**: B.
+- **Por quê**: dois candidatos do mesmo tipo ficariam iguais sem a posição. O valor pode ser um e-mail, e o repositório não grava pessoa em log nem em fato além do id.
+
+**3. Marcador no workflow**
+
+- **Opções**: A. marcador novo, consultado só quando há candidato a resolver, como o pedido dizia; B. sem marcador.
+- **Escolhida**: B.
+- **Por quê**: nenhuma versão publicada tem candidato por expressão, então nenhum histórico gravado passa pelo código novo, e a consulta só acontece nesses candidatos. O marcador seria sempre verdadeiro. A prova é a repetição de todos os históricos gravados e um novo, `candidate-directory`.
+
+**4. Quantas vezes a consulta tenta**
+
+- **Opções**: A. sem limite, como as outras atividades do workflow; B. 5 tentativas, com a espera crescendo de 1 a 8 segundos.
+- **Escolhida**: B.
+- **Por quê**: o pedido manda desistir, e a tarefa precisa abrir mesmo com o `access` fora do ar: quem distribui as tarefas indica a pessoa. Perde: uma queda do `access` de mais de 15 segundos abre a tarefa sem quem o diretório daria.
+
+**5. Quem conta como quem iniciou na simulação**
+
+- **Opções**: A. a pessoa que simula; B. ninguém, e a expressão falha; C. um campo a mais no pedido da simulação.
+- **Escolhida**: A.
+- **Por quê**: é quem inicia quando a pessoa roda o processo à mão, e o resultado mostra o recorte funcionando. A opção C pede tela para um caso raro.
+
+**6. A tarefa que reabre e a que migra**
+
+- **Opções**: A. a reaberta pelo vencimento consulta de novo e a migrada fica com quem tinha; B. as duas consultam; C. nenhuma consulta.
+- **Escolhida**: A.
+- **Por quê**: a reabertura é uma ativação nova, e o diretório pode ter mudado. A migração não pode trocar o dono da tarefa aberta (decisão da 9.4).
+
+**7. Como a posição entra na validação e na execução**
+
+- **Opções**: A. uma expressão que não lê dado nenhum é calculada na validação e conferida; B. só o tipo é conferido, na execução.
+- **Escolhida**: A, com a mesma função que a 9.8 já usava para o assunto e a prioridade, agora em `ExpressionFinding.ofResult`.
+- **Por quê**: o texto fixo errado aparece antes de publicar. A que lê dado só se conhece na execução.
+
+#### Friday (25/12 22:45): 9.5 na tela, o candidato por regra
+
+1. **Como o problema de uma expressão chega ao campo dela**
+   - **Opções**: (a) um código só por etapa, com todos os problemas no fim da lista de candidatos: menos códigos, e a pessoa procura qual regra está errada; (b) dois códigos por item, `candidate-expression:<nó>:<posição>` e `candidate-unit:<nó>:<posição>`: o erro aparece no campo da regra certa, e a chave não se repete na lista de problemas.
+   - **Escolhida**: b.
+   - **Por quê**: a etapa pode ter 20 candidatos, e dois com o mesmo erro teriam a mesma chave no painel. Fonte: `CandidateExpressionRules` e `candidate-rule-fields.tsx`.
+2. **Onde a regra é escrita**
+   - **Opções**: (a) na mesma lista de caixas de marcar, com um item especial: um lugar só, e a caixa não comporta expressão nem unidade; (b) num bloco próprio, "Adicionar candidato por regra", abaixo das listas: um passo a mais, e cada regra mostra tipo, quem é e quem vale; (c) só expressão livre: menos tela, e quem desenha precisa saber CEL para o caso mais comum.
+   - **Escolhida**: b, e a regra nova já nasce como "um cargo da unidade de quem iniciou".
+   - **Por quê**: o gestor da unidade de quem pediu é o caso de uso que justificou a fatia, e assim ele sai sem expressão. As listas marcadas continuam como estavam.
+3. **O que a simulação mostra de um candidato por regra**
+   - **Opções**: (a) esconder: a pessoa não confere a regra; (b) mostrar o que a execução perguntaria ao diretório, com a nota de que a simulação não pergunta; (c) perguntar ao diretório durante a simulação: mostra as pessoas, e liga a simulação ao `access`, com permissão e falha novas.
+   - **Escolhida**: b.
+   - **Por quê**: a simulação do `process` não tem efeito nem dependência de rede (ADR 0033), e o texto calculado basta para achar o erro da expressão.
+4. **A regra incompleta**
+   - **Opções**: (a) não gravar até completar: a pessoa perde o que escreveu ao sair da etapa; (b) gravar como está, e a validação aponta o que falta.
+   - **Escolhida**: b.
+   - **Por quê**: é o que o editor já faz com o papel e a pessoa por escolher (`invalid-assignee`).
+
+#### Friday (25/12 22:56): 8.5, o Script em CEL no serviço
+
+1. **Como a ficha para quando o script falha sem borda que capture**
+   - **Opções**: (a) abrir a etapa como atividade e o worker reprovar em seguida: reusa o caminho da atividade, e a linha do tempo mostra uma atividade que nunca saiu; (b) parar a ficha na etapa com um efeito próprio, `ScriptStopped`, como o ciclo que passa do máximo de voltas já faz com `CycleStopped`: um efeito a mais, e nenhum passo falso no histórico; (c) usar `ErrorUnresolved` e procurar o motivo no efeito anterior: nenhum efeito novo, e o worker passa a depender da ordem deles.
+   - **Escolhida**: b.
+   - **Por quê**: o motivo chega ao incidente junto do efeito, e a ficha continua pendente, então "Repetir", "Seguir sem os valores" e "Concluir com os valores" valem como na atividade. Fonte: `RunTurns.arrive` e `InterpreterWorkflow.cycleStopped`.
+2. **Que origem o incidente do script leva**
+   - **Opções**: (a) origem nova, `script-failed`: nome exato, e muda o contrato do `run`, o BFF e a tela; (b) `activity-failed` com o código `script_error`: nada muda no contrato, e a tela traduz o código.
+   - **Escolhida**: b.
+   - **Por quê**: as saídas do incidente são as mesmas da atividade que falhou, e o pedido já trata `script_error` como código de falha.
+3. **O que a simulação devolve quando o script para**
+   - **Opções**: (a) um efeito novo na resposta; (b) o efeito `error-unresolved`, que o painel já lê, com o motivo no `node-problem` da mesma etapa.
+   - **Escolhida**: b.
+   - **Por quê**: o motivo já aparece na trilha e nos problemas, e o contrato da simulação fica igual.
+4. **Como o valor devolvido é conferido**
+   - **Opções**: (a) a conferência do formulário, que aceita o número escrito como texto e recusa o texto em branco; (b) a do dado de evento (`PayloadValues`), que só aceita o tipo declarado, mais a chave que falta e a que sobra.
+   - **Escolhida**: b.
+   - **Por quê**: o pedido manda falhar com tipo diferente. O formulário lê o que uma pessoa digita, e o script não digita: `"10"` num resultado numérico é erro de quem escreveu.
+5. **Que tipos o resultado aceita**
+   - **Opções**: (a) todos os do formulário; (b) texto, número, data, escolha e caixa, os da saída de uma atividade.
+   - **Escolhida**: b.
+   - **Por quê**: é a "mesma forma dos campos de resultado da tarefa automatizada" do pedido. Lista e objeto entram com a 8.7 e a 8.8.
+6. **O script sem resultado declarado**
+   - **Opções**: (a) publica e não deixa nada; (b) a publicação aponta o problema, como a do script vazio.
+   - **Escolhida**: b.
+   - **Por quê**: o pedido já recusa o bloco que não calcula nada.
+7. **O texto que dobra a cada `cel.bind`**
+   - **Opções**: (a) só os dois tetos decididos, de tamanho e de voltas; (b) os dois e um teto do tamanho de cada valor no meio do cálculo, de 100.000 caracteres ou itens.
+   - **Escolhida**: b.
+   - **Por quê**: `cel.bind(b, a + a, ...)` repetido cabe em 4.000 caracteres, não dá nenhuma volta e dobra o texto a cada linha: 30 linhas passam de 1 GB e derrubam o worker, que é de todos os espaços. O decidido na D08 é que o teto valha de verdade.
+8. **Como o erro de escrita aponta o lugar**
+   - **Opções**: (a) só a posição na linha, como nas condições; (b) a linha e a posição.
+   - **Escolhida**: b, só no script.
+   - **Por quê**: o script tem várias linhas, e a posição sozinha não diz em qual. O texto das condições é o mesmo do painel e fica como está.
+
+#### Friday (25/12 23:37): 8.5, o Script em CEL na validação, no worker e na tela
+
+1. **O motivo da falha pode citar uma chave montada com um dado?**
+   - **Opções**: (a) trocar o motivo por um texto fixo quando a chave que falta não está escrita no script: mais código, e um motivo pior; (b) manter o motivo da biblioteca, que só cita a chave escrita, e provar com um teste que a montada não aparece.
+   - **Escolhida**: b.
+   - **Por quê**: a troca foi escrita e retirada. O teste mostrou que a biblioteca não cita a chave montada com o dado, então o texto fixo só atrapalhava. Ficou o teste `theReasonDoesNotShowAKeyBuiltWithTheData`. A chave que sobra no mapa é só contada, porque ela o script pode montar com um dado.
+2. **Todos os resultados são obrigatórios?**
+   - **Opções**: (a) usar a marca "obrigatório" do campo; (b) todos obrigatórios, menos a caixa de seleção, que vale desmarcada.
+   - **Escolhida**: b.
+   - **Por quê**: o pedido manda o script devolver todos os declarados. Quem informa o resultado no lugar dele, no incidente, precisa dar o mesmo.
+3. **Um problema por chave ou um por script**
+   - **Opções**: (a) um problema por chave que falta: a chave do problema é a do bloco, e dois problemas iguais apareceriam como um só na tela; (b) um problema só, com todas as que faltam, e outro com todas as que sobram.
+   - **Escolhida**: b.
+   - **Por quê**: era um defeito da primeira versão, achado ao escrever a tela. Fonte: `blockIssue`, que acha o problema pelo código e pelo bloco.
+4. **A repetição do script conta como tentativa?**
+   - **Opções**: (a) contar, como na atividade; (b) não contar.
+   - **Escolhida**: b.
+   - **Por quê**: a tentativa entra na chave do efeito que vai ao worker de atividades, e o script não chama ninguém.
+5. **Os resultados na tela**
+   - **Opções**: (a) um editor próprio de resultados; (b) o construtor de campos que já existe, só com nome, tipo e chave no Script.
+   - **Escolhida**: b.
+   - **Por quê**: os resultados são os campos do bloco (`fields`), no mesmo formato. Obrigatório, regra de exibição e valor inicial não fazem sentido no que ninguém preenche, e por isso saem.
+6. **O texto acima do limite**
+   - **Opções**: (a) cortar em 4.000 caracteres ao digitar; (b) não cortar e deixar a validação apontar.
+   - **Escolhida**: b.
+   - **Por quê**: cortar um script colado muda o cálculo em silêncio.
+7. **A linha do log do script parado**
+   - **Opções**: (a) a do pedido, sem a origem; (b) a do pedido mais a origem, na ordem das linhas vizinhas.
+   - **Escolhida**: b.
+   - **Por quê**: o quadro "Incidentes por origem" lê `origem=` dessas linhas, e sem ela o incidente do script cairia num grupo sem nome.
+8. **A resolução com o erro capturado por uma borda**
+   - **Opções**: (a) escrever já a linha "Erro da etapa seguiu pela borda", do desenho; (b) deixá-la para a 8.8.
+   - **Escolhida**: b.
+   - **Por quê**: a linha vale para todo erro que uma borda captura, e não só para o do script; a 8.8 mexe nesse ponto. Enquanto isso, a linha do tempo já grava `run.error-caught.v1`, com o código.
+
+#### Friday (26/12 00:14): 10.4, 10.5 e 10.7, a tarefa que se repete, no serviço
+
+As 26 decisões do agente, com as opções de cada uma, estão em [retorno-10-4-servico.md](./13-levantamento/retornos/retorno-10-4-servico.md) e foram aceitas como ele as escreveu. As opções foram redigidas por ele no retorno, e não na hora de cada escolha. Abaixo, o que decidi ao juntar e validar.
+
+1. **O candidato calculado enxerga o item da repetição?**
+   - **Opções**: (a) não, e o texto da tela não promete; (b) sim: a expressão que diz quem recebe a tarefa lê `repeticao`, como o assunto e a prioridade.
+   - **Escolhida**: b.
+   - **Por quê**: "cada fornecedor vai para o comprador dele" é o caso comum da repetição por lista, e sem isso todas as instâncias iriam para as mesmas pessoas. `CandidateLookups.of` passou a receber a etapa aberta no lugar do endereço, e a validação aceita `repeticao` só na etapa que se repete.
+2. **O que a simulação mostra em cada instância da repetição por candidato**
+   - **Opções**: (a) todos os candidatos do desenho em cada uma; (b) só o candidato daquela instância.
+   - **Escolhida**: b.
+   - **Por quê**: era um erro da junção das duas frentes, apontado pelo agente: a simulação guardava os candidatos por etapa, e agora guarda por ficha.
+3. **O candidato com a unidade de uma pessoa é fixo?**
+   - **Opções**: (a) sim, porque o id está no desenho; (b) não, porque só se sabe quem é perguntando ao diretório.
+   - **Escolhida**: b, com o `hasFixedId` que a 9.5 já tem.
+   - **Por quê**: a repetição por candidato abre uma instância para cada um antes de perguntar ao diretório.
+4. **A lista com posição vazia nas expressões**
+   - **Opções**: (a) tirar as posições vazias da lista, o que desalinha uma lista da outra; (b) entregar à CEL o nulo da própria biblioteca no lugar do nulo do Java.
+   - **Escolhida**: b.
+   - **Por quê**: `filter`, `exists` e `all` falhavam com qualquer posição vazia, e "dois de três aprovam" nunca valeria. O "Para cada" com item sem resposta tinha o mesmo defeito, e a correção vale para os dois.
+5. **A prova de que a simulação e a execução concordam na repetição**
+   - **Opções**: (a) só os casos do interpretador, que os dois usam; (b) um cenário novo na comparação entre os dois.
+   - **Escolhida**: b, com três diretores, dois que bastam e a Decisão que lê a lista com a posição vazia de quem foi dispensado.
+   - **Por quê**: é o caso do pedido de ponta a ponta, e custou um teste.
+6. **A versão do catálogo de blocos**
+   - **Opções**: (a) subir para 10, como veio do agente; (b) ficar na 9 desta branch.
+   - **Escolhida**: b.
+   - **Por quê**: a 9 ainda não saiu da branch, e a 10 é da outra sessão. A junção com ela leva a 11.
+7. **A compensação das instâncias**
+   - **Opções**: (a) uma tarefa de desfazer por instância concluída; (b) uma por conjunto.
+   - **Escolhida**: a, como o agente deixou.
+   - **Por quê**: é o que o worker já faz com os itens do "Para cada".
+
+Validação na máquina: compilação dos 15 projetos ligados; testes completos de `process-cel`, `process-document`, `process-graph`, `process-core`, `outbox`, `run-core`, `run-persistence`, `run-worker`, `run-consumer`, `task-core`, `task-persistence` e `task-consumer`; os da simulação, da validação e do contrato no `process`; os da repetição no `run` e no `task`; e os testes do BFF com os contratos novos. A história de replay `task-repetition` foi gravada, e as antigas passam sem mudança. Nada rodou contra o Floci.
+
+#### Friday (26/12 00:25): 10.4, 10.5 e 10.7, conferência do serviço antes da tela
+
+1. **Candidato calculado que lê a repetição.** O motor CEL escolhia o grupo da execução ou o da repetição, nunca os dois. Na etapa que se repete, `repeticao.item` no candidato falhava sempre (`expression_failed`), e a tarefa abria sem ninguém. Os testes do núcleo não viam, porque usam o motor de mentira. A prova é `InterpreterWorkflowDirectoryTest.eachInstanceGoesToWhoItsItemNames`, com o motor de verdade.
+   - **Opções:** (a) acrescentar a raiz `repeticao` ao dialeto do candidato; (b) um dialeto próprio para o candidato da instância; (c) tirar a repetição do candidato calculado.
+   - **Escolhida:** (b). **Por quê:** na (a), testada antes, `repeticao.item` fora da repetição deixou de falhar e deu um valor desconhecido da biblioteca (`CelExpressionEngineTest`). A (c) tira o uso mais comum: cada item com o responsável dele.
+2. **Esquema do `task.dispatched.v1` fora do modo estrito.** O `packages/contracts` recusava a linha do grupo escrita com `type` em lista.
+   - **Opções:** (a) ligar `allowUnionTypes` no verificador; (b) escrever a união com `anyOf`.
+   - **Escolhida:** (b). **Por quê:** é a forma que o próprio esquema já usa no `item`, e a (a) afrouxa a conferência de todos os contratos. Resultado: 28 esquemas e 358 exemplos conferidos.
+3. **Ordem de implantação da entrega.** O retorno da repetição põe o `run-worker` antes do `run`; o do Script (8.5) pede o contrário.
+   - **Opções:** (a) `access`, `task`, `run-worker`, `run`, `process`, painel; (b) `access`, `task`, `run`, `run-worker`, `process`, painel.
+   - **Escolhida:** (b). **Por quê:** a API do `run` só lê o que o worker grava. Implantada antes, ela já conhece os tipos novos; nada na repetição exige o worker antes dela, porque nenhuma versão com repetição é publicada antes do `process`.
+
+#### Friday (26/12 00:49): junção com o pacote das bordas (PR #248) antes da 8.7 e da 8.8
+
+A junção é feita numa branch local (`chore/GH-169-boundary-merge`), sobre a ponta `c610be1d` da jarvis, para as duas fatias que faltam nascerem já sobre os eventos de borda, os ciclos e o recomeço do histórico dela.
+
+1. **Versão do catálogo de blocos.** **Opções**: ficar com a 10 dela (não registra o script nem os campos novos da tarefa); a soma das duas, 11 (cada catálogo que muda ganha um número). **Escolhida**: 11. **Por quê**: a versão identifica o conteúdo do catálogo, e o conteúdo é o das duas entregas.
+2. **Quem aceita evento de borda.** **Opções**: manter a lista de tipos que falham, minha; usar a categoria "atividades", dela. **Escolhida**: a categoria. **Por quê**: toda atividade aceita borda na norma, e o Script passa a aceitar sem um caso à parte.
+3. **Candidato da instância no estado que atravessa o recomeço.** **Opções**: guardar o candidato inteiro em cada posição da lista (o estado vai e volta em JSON e o tipo se perde); guardar só o número e pegar o candidato do desenho pela posição. **Escolhida**: o número. **Por quê**: o desenho da versão não muda durante a execução, e o estado fica menor.
+4. **Atividade avulsa aberta quando o histórico enche.** **Opções**: a avulsa aberta impede o recomeço (a execução longa volta a correr o risco do limite); a avulsa vai no que passa para o histórico novo. **Escolhida**: ela vai junto, no fim do `RunContinuation`, com a contagem para o número seguinte. **Por quê**: a avulsa pode ficar aberta por semanas, e o campo novo no fim não quebra o que já foi gravado.
+5. **Pedido da avulsa que chega no recomeço.** **Opções**: recusar até o estado chegar; esperar o estado e reconhecer o pedido repetido pela chave dele. **Escolhida**: esperar e reconhecer. **Por quê**: é o que ela fez com as decisões e os sinais, e a API repete o pedido com a mesma chave.
+6. **Borda por tempo que interrompe a tarefa que se repete.** **Opções**: só tirar as instâncias; tirar e contar o fim da repetição como interrompida. **Escolhida**: contar. **Por quê**: a trilha e o quadro de repetições contam todo fim, e a borda por erro já contava.
+7. **Escuta da borda na tarefa que se repete.** **Opções**: uma escuta por instância (o mesmo prazo dispararia várias vezes); uma pela atividade, na instância aberta mais antiga, como no "para cada". **Escolhida**: uma pela atividade. **Por quê**: na norma a borda é da atividade inteira. O teste da repetição no worker esperava só a decisão no passo e passou a conferir também para qual instância a escuta foi.
+8. **Quadros do painel de execuções no Grafana.** **Opções**: renumerar os dela; renumerar os meus. **Escolhida**: os meus, de 18 a 23. **Por quê**: os dela chegam antes à `main`.
+
+#### Friday (26/12 01:00): objeto e lista na carga dos eventos (8.7), no serviço
+
+Fontes: desenho da 8.7 em `plans/backend/13-partes/08-tarefas.md`, o contrato do [retorno da 14.2](./13-levantamento/retornos/retorno-14-2-servico.md) (seção "Para a 8.7 e a 8.8") e o código da junção `2fbc238c`.
+
+1. **O campo de dentro que não serve**
+   - **Opções:** (a) derrubar o objeto inteiro: quem lê nunca vê um objeto pela metade, mas um campo ruim apaga os bons; (b) tirar só o campo, com o caminho no problema (`cliente.idade`): o resto do objeto chega, e o aviso diz o que faltou.
+   - **Escolhida:** (b) no objeto. Na lista, o item que não serve tira a lista inteira, com o caminho do item (`itens[2]`).
+   - **Por quê:** é a regra que a raiz da carga já segue (sai o campo, fica o resto). Na lista, tirar um item mudaria a posição dos seguintes, e a soma dos itens daria um total errado sem ninguém notar.
+2. **O valor que chega num campo que a estrutura não declara**
+   - **Opções:** (a) problema na etapa, como o retorno da 14.2 sugere: nada some calado, mas todo sistema de fora que mandar um campo a mais gera aviso; (b) ignorar, como hoje.
+   - **Escolhida:** (b).
+   - **Por quê:** a perda silenciosa que o retorno descreve era a do objeto e da lista **declarados**, que ficavam fora do plano; com `fields()` no plano, ela acaba. O campo a mais segue a regra dos contratos: o consumidor ignora o que não conhece (`packages/contracts/README.md`).
+3. **Como a expressão entrega objeto ou lista**
+   - **Opções:** (a) ampliar o `asData`: um método só, mas muda o resultado de expressões já publicadas e deixa entrar lista dentro de lista no "para cada" (ADR 0041); (b) um método separado, `structured`, usado só quando o campo de destino é objeto ou lista.
+   - **Escolhida:** (b).
+   - **Por quê:** o campo simples continua recusando objeto com o texto de hoje, e nenhum histórico gravado muda.
+4. **Versão dos contratos `run.message-requested`, `run.message-publication-requested` e `run.signal-publication-requested`**
+   - **Opções:** (a) versão 2 dos três, como o desenho escreveu, com as duas convivendo: separa produtor novo de consumidor antigo, ao custo de três esquemas, três regras no barramento e seis rotas; (b) aceitar o objeto na versão 1.
+   - **Escolhida:** (b), com o acréscimo escrito no ADR 0031.
+   - **Por quê:** o ADR 0031 já aceita valor novo na mesma versão quando produtor e consumidor mudam juntos, na mesma entrega e sem implantação com versões misturadas, que é o caso (só há o Floci). O `values` do `task.decided.v1` ganhou lista, linhas de grupo e arquivo assim, três vezes (commits `2d6e19a7`, `c0dea49a` e `5271d6ba`). A ordem de implantação continua: `run-worker` antes de `run` e `integration`. **Diverge do desenho**, que pedia a versão nova; o que a pessoa usa não muda.
+5. **Objeto e lista nos dados mostrados na tarefa** (`processData` do `task.dispatched.v1`)
+   - **Opções:** (a) tipo novo `object` no contrato, no `task` e no painel; (b) achatar: o objeto vira um campo por folha, com o caminho no rótulo ("Cliente: Nome"), e a lista de objetos vira o grupo que o contrato já tem, uma linha por item.
+   - **Escolhida:** (b).
+   - **Por quê:** quem aprova lê "Cliente: Nome" e uma tabela de itens, que é o que precisa; o contrato, o `task` e a tela da 8.2 não mudam. O que fica mais fundo que a linha da tabela aparece como texto na célula.
+6. **Número da semântica**
+   - **Opções:** (a) semântica nova; (b) a mesma.
+   - **Escolhida:** (b).
+   - **Por quê:** a publicação recusava objeto e lista na carga (`nested-payload-structure`), então nenhuma versão publicada muda de comportamento, e nenhum comando novo do Temporal é criado. O replay dos históricos prova.
+
+#### Friday (26/12 01:35): carga com objeto e lista (8.7) e log do erro capturado (8.8), no código
+
+1. **Esquema de `values` nos três contratos**
+   - **Opções**: acrescentar `object` ao `anyOf` dos valores; tirar o `additionalProperties`, porque os seis tipos de JSON passariam a caber.
+   - **Escolhida**: tirar, com as formas e o limite de cinco níveis na descrição.
+   - **Por quê**: o `anyOf` com todos os tipos não recusa nada; `run.message-sent.v1` e `run.signal-thrown.v1` já são assim. O exemplo inválido passou a ser a carga escrita como lista.
+2. **Item da lista pela posição (`itens[0]`)**
+   - **Opções**: passar a aceitar no dialeto; manter fora.
+   - **Escolhida**: manter fora.
+   - **Por quê**: o ADR 0041 já o exclui, porque todo inteiro escrito vira decimal. O item se lê por `map`, `filter`, `exists` e `all`.
+3. **Lista de verdadeiro ou falso pela entrada externa**
+   - **Opções**: continuar recusando; aceitar.
+   - **Escolhida**: aceitar.
+   - **Por quê**: a estrutura declarada tem lista de verdadeiro ou falso, e quem confere o tipo é a execução que recebe.
+4. **Quais erros capturados deixam a linha `Erro da etapa seguiu pela borda`**
+   - **Opções**: todo erro capturado; só a falha da etapa (atividade ou script).
+   - **Escolhida**: só a falha da etapa.
+   - **Por quê**: o erro que um fim de erro lança está previsto no desenho e não é uma falha. O script não tem ativação aberta, e a linha sai com `ativação=-`.
+
+#### Friday (26/12 03:50): tela da etapa que se repete (10.4, 10.5 e 10.7)
+
+As 21 decisões do agente da tela (D1 a D21), com as opções de cada uma, estão no retorno, copiado em `13-levantamento/retornos/friday-retorno-10-4-tela.md`. Adotei todas. As dúvidas que ele deixou:
+
+1. **Ligar a repetição tira a conexão da saída que some** (D1)
+   - **Opções**: manter a conexão e só mostrar o problema; tirar, com aviso antes e um desfazer só.
+   - **Escolhida**: tirar.
+   - **Por quê**: é o que o editor já faz com a saída do prazo, e a conexão sem o ponto de saída não aparece no desenho para a pessoa apagar.
+2. **Lista de tarefas sem o motivo da retirada** (dúvida 2)
+   - **Opções**: o `task` devolver o motivo na lista; deixar o motivo no histórico da tarefa e na linha do tempo.
+   - **Escolhida**: deixar como está.
+   - **Por quê**: quem abre a tarefa vê o motivo, e o contrato da lista não muda por um texto.
+3. **Subcampo do item mostrado pela chave** (dúvida 3)
+   - **Opções**: o serviço mandar os rótulos junto do item; mostrar a chave.
+   - **Escolhida**: mostrar a chave nesta etapa.
+   - **Por quê**: os rótulos já aparecem nos dados da tarefa; no título da instância a chave identifica o item. Fica como limite conhecido.
+4. **Copiar e colar mantém na condição a chave da etapa original** (dúvida 4)
+   - **Opções**: reescrever a expressão no painel; aceitar.
+   - **Escolhida**: aceitar.
+   - **Por quê**: o painel não interpreta CEL, e as outras expressões do editor já se comportam assim.
+5. **01:01-422 e o problema de expressão sem caso no navegador** (dúvidas 6 e 7)
+   - **Opções**: mais dois casos de e2e; aceitar o teste de modelo e o de texto.
+   - **Escolhida**: aceitar.
+   - **Por quê**: o e2e simula o resultado, e não o cálculo; o cálculo é provado no serviço.
+6. **01:01-420, o `id` próprio da característica** (dúvida 8)
+   - **Opções**: acrescentar o `id` ao contrato; dizer no fechamento que ele não é atendido.
+   - **Escolhida**: dizer no fechamento.
+   - **Por quê**: a tabela do escopo revisto da parte 10 não o inclui, e ninguém o usa na tela nem na execução.
+
+Validação: Biome em 148 arquivos, `tsc` do painel e do e2e sem erro e 7.025 testes de componente verdes. O e2e roda na esteira.
+
+#### Friday (26/12 04:25): agrupamento dos commits, issue principal e conferências antes do PR
+
+1. **Quantos commits o PR leva**
+   - **Opções:** (a) levar os 167 commits da branch; (b) dividir o trabalho em dois PRs; (c) agrupar por projeto e por tema, com a mesma árvore final e os assuntos originais no corpo.
+   - **Escolhida:** (c), em 20 commits, na ordem das dependências (contratos, bibliotecas, serviços, infraestrutura, BFF, painel, e2e e documentos).
+   - **Por quê:** o merge por rebase recusa mais de 100 commits, e o mantenedor pediu um PR com pelo menos cinco issues. Em (b), as seis issues mexem nos mesmos arquivos do núcleo e da tela, e o segundo PR esperaria o primeiro.
+2. **Issue principal, que dá a chave da branch e do título**
+   - **Opções:** (a) #169, da branch local usada até aqui; (b) #163, com cinco fatias, a que junta tarefas, pessoas e dados; (c) #165, a de mais pontos.
+   - **Escolhida:** (b), na branch `feat/GH-163-tasks-people-and-data`.
+   - **Por quê:** o nome da #169 (estruturas de item) descreve uma parte pequena do PR, e a branch com esse nome já existe em outra worktree. A #163 tem fatias em todas as camadas alteradas.
+3. **O roteiro do agrupamento, corrigido depois da segunda opinião**
+   - **Questão:** a conferência final comparava a ponta com ela mesma, e o roteiro aceitava arquivo sem commit.
+   - **Opções:** (a) conferir à mão no fim; (b) fixar o SHA da árvore final, recusar worktree suja e exigir que todo assunto original caia num grupo.
+   - **Escolhida:** (b). **Por quê:** os hooks do commit reescrevem arquivo (Biome, `gofmt`, `terraform fmt`), e a diferença passaria sem aviso.
+4. **Testes dos projetos que dependem da carga estruturada**
+   - **Questão:** a rodada anterior não tinha incluído `integration`, `integration-consumer`, `integration-persistence`, `access` e o Vitest dos contratos.
+   - **Opções:** (a) deixar para a esteira; (b) rodar na máquina antes do PR.
+   - **Escolhida:** (b). **Por quê:** a rodada única de correções fica menor. Resultado: 997 testes Java verdes e 2 falhas nos contratos, a contagem de exemplos (`check-contracts.spec.ts`), que passou de 368 para 371 com os três exemplos válidos de carga estruturada; os três inválidos só trocaram de nome.
+5. **A palavra "todo" nos comentários**
+   - **Opções:** (a) esperar o Sonar apontar; (b) trocar já nas linhas novas de Java.
+   - **Escolhida:** (b), em sete comentários ("cada", "qualquer" ou a frase reescrita). **Por quê:** a regra `java:S1135` a lê como marcador de pendência, e a jarvis já corrigiu o mesmo achado no PR anterior.
+
+#### Friday (26/12 04:43): tela da carga estruturada (8.7) e da operação que falha (8.8)
+
+Origem: retorno do agente da tela, em `plans/backend/13-levantamento/retornos/friday-retorno-8-7-tela.md`. As 18 decisões foram lidas e aceitas pela sessão.
+
+1. **A lista de uma carga não é oferecida como fonte do "Para cada"**
+   - **Opções**: (a) oferecer toda lista do catálogo, inclusive a da carga e a de dentro de um objeto; (b) deixar de oferecer a lista que vem de carga.
+   - **Escolhida**: (b).
+   - **Por quê**: o serviço recusaria a escolha. `DataRules.isListBefore` (`apps/backend/process/core/.../DataRules.java:116-153`) exige `etapas.<bloco>.<dado>` com três partes, e `OfferedStep.listKeys` (`packages/process-graph/.../OfferedStep.java`) só conta os campos de lista desenhados no bloco e a etapa que se repete. Fora disso sai `for-each-source-not-list`.
+2. **A etapa que se repete oferece a lista da carga, inclusive por dentro do objeto**
+   - **Opções**: (a) igual ao "Para cada", não oferecer; (b) oferecer.
+   - **Escolhida**: (b).
+   - **Por quê**: a origem da repetição é uma expressão qualquer (`RepetitionDataRules`, por `ExpressionFinding`), e `RunInstances.perItem` aceita texto, número e linha de grupo com valores simples. A lista cujos itens têm outro objeto ou outra lista dentro não é oferecida, porque `RunInstances.rowOf` a recusa na execução.
+3. **A condição montada por campos passa a reconhecer o caminho**
+   - **Opções**: (a) ampliar a leitura da condição para `etapas.<bloco>.<caminho>`; (b) não oferecer o caminho no montador.
+   - **Escolhida**: (a).
+   - **Por quê**: as expressões leem por dentro do objeto (`StructurePath`, `ExpressionFinding`); sem (a), a condição que o próprio montador escreve voltaria como expressão livre.
+4. **A correlação oferece folha simples ou objeto, nunca lista**
+   - **Opções**: (a) oferecer todo campo da estrutura; (b) a regra do serviço: a propriedade simples lê uma folha simples, a propriedade de estrutura lê um objeto ou a mensagem inteira.
+   - **Escolhida**: (b).
+   - **Por quê**: `CorrelationRules.pathIssue`, `serves` e `servesSimple` recusam o resto com `correlation-type-mismatch`.
+5. **A lista de sim ou não de uma carga também não serve à repetição**
+   - **Opções**: (a) oferecer; (b) não oferecer.
+   - **Escolhida**: (b).
+   - **Por quê**: `RunInstances.perItem` aceita texto, número e linha com valores simples; o item verdadeiro ou falso é recusado na execução.
+6. **A correlação só oferece os campos do tipo da propriedade, e mantém à vista o já escrito**
+   - **Opções**: (a) oferecer todos e deixar a validação recusar; (b) oferecer só os que servem, com o já escrito sempre na lista.
+   - **Escolhida**: (b), com o texto "Nenhum campo desta mensagem é do tipo da propriedade." quando não sobra nenhum.
+   - **Por quê**: com o caminho por dentro, a lista cresce muito, e a maioria dos campos daria `correlation-type-mismatch`. O já escrito fica para a pessoa ver o que a validação aponta.
+7. **Trocar a mensagem da propriedade só troca a leitura pura**
+   - **Opções**: (a) apagar qualquer expressão que cite a mensagem; (b) apagar só `mensagem.<caminho>` puro.
+   - **Escolhida**: (b).
+   - **Por quê**: a leitura por caminho reconhece só a leitura pura. A expressão composta (`mensagem.valor * 2`) antes sumia na troca, por ser lida como um campo; agora fica, e a validação do serviço a confere.
+8. **A ajuda da expressão mostra no máximo dois campos, e a lista de objetos aparece como `[{…}]`**
+   - **Opções**: (a) a estrutura inteira; (b) dois campos. Para a lista de objetos: (a) um exemplo com `map`; (b) `[{…}]`.
+   - **Escolhida**: (b) nos dois casos.
+   - **Por quê**: com 30 campos o exemplo não cabe no painel. Não achei em `expression-cases.json` caso que monte objeto dentro de `map`, e o exemplo não pode prometer o que não está provado. No campo de grupo ou de lista a ajuda substitui o placeholder, e some quando o campo tem problema.
+9. **A caixa de dentro de um grupo só conta depois de tocada**
+   - **Opções**: (a) a caixa vai sempre como `false`, como na raiz; (b) sozinha ela não preenche o grupo, e vai junto quando o grupo tem outra coisa ou quando a pessoa a tocou.
+   - **Escolhida**: (b). Na raiz nada muda: a caixa vai sempre.
+   - **Por quê**: com (a), todo grupo opcional com uma caixa iria como `{"vip": false}` e passaria a cobrar o obrigatório de dentro, sem a pessoa ter preenchido nada.
+10. **O texto do valor é um só (`shared/process/value-text.ts`)**
+
+- **Opções**: (a) vírgula em tudo; (b) ponto e vírgula entre os campos de um objeto, com os itens da lista de objetos um por linha.
+- **Escolhida**: (b). O objeto é `Nome: Ana; Cidade: Recife`; a lista de objetos é `Linha 1: Produto: Caixa, Quantidade: 2` e uma linha por item; o objeto e o item de dentro de outro valor vão entre parênteses.
+- **Por quê**: o ponto e vírgula é o do pedido e separa os campos das listas de valores, que usam vírgula. A linha só de valores simples mantém a vírgula, que é o formato do histórico do grupo (`group-rows.ts`) e o dos testes e do e2e que já existem. O que muda para a pessoa: na trilha da simulação, `true` vira `Sim` e a lista deixa os colchetes; na chave de correlação de estrutura, a vírgula vira ponto e vírgula.
+
+11. **O leitor dos dados da execução deixa de descartar o objeto**
+
+- **Opções**: (a) manter o filtro e mostrar só o que é plano; (b) aceitar objeto e lista de objetos em qualquer nível.
+- **Escolhida**: (b), em `run-data-contract.ts` (`isStructuredObject`, em `stored-values.ts`). O objeto vazio e a lista que mistura objeto e valor continuam de fora.
+- **Por quê**: a carga guardada sumia da tela sem aviso. Consequência: um objeto que parece uma referência de arquivo incompleta (`{ fileId: 'x' }`) agora aparece campo a campo; antes ele sumia.
+
+12. **Na borda da tarefa com operação declarada, os erros da operação vêm primeiro, sem filtrar os outros**
+
+- **Opções**: (a) nada, porque todos os erros já aparecem; (b) agrupar em "Erros da operação" e "Outros erros"; (c) mostrar só os da operação.
+- **Escolhida**: (b) (`model/operation-errors.ts`, `properties/declaration-options.tsx`).
+- **Por quê**: o serviço não restringe a borda aos erros da operação (`BoundaryRules`, `EventRules`): (c) seria regra inventada na tela. Com (a), a pessoa não sabe quais erros a operação pode dar.
+
+13. **As listas da carga: o que conta como item**
+
+- **Opções**: (a) mandar o item em branco e deixar o serviço recusar; (b) tirar o item em branco.
+- **Escolhida**: (b). Na lista de caixas, o item acrescentado e não tocado vale "não", porque a pessoa o acrescentou.
+- **Por quê**: `StructuredFields` recusa a lista inteira por um item que não serve; um item em branco esquecido derrubaria os outros. A lista de texto, número e data usa o `ListFieldInput` que já existia, e os botões de acrescentar e tirar viraram `shared/process/list-item-buttons.tsx`, usados pelos dois.
+
+14. **`event-payload.tsx` virou `event-payload.ts` e `payload-inputs.tsx`**
+
+- **Opções**: (a) crescer o arquivo; (b) separar a leitura da carga dos campos da tela.
+- **Escolhida**: (b), com a montagem dos valores em `model/typed-payload.ts`.
+- **Por quê**: o teto de 300 linhas e um conceito por arquivo. `propertiesOf` saiu de `declarations.ts` por ficar sem uso.
+
+15. **O valor nulo de dentro de um objeto aparece como "—"**
+
+- **Opções**: (a) esconder o campo; (b) mostrar "—".
+- **Escolhida**: (b).
+- **Por quê**: é o texto que a tela já usa para o que não tem valor (`NO_VALUE_TEXT`); esconder faria o dado nulo parecer que não existe.
+
+16. **O motor simulado do e2e passou a guardar a carga e a achatá-la**
+
+- **Opções**: (a) pôr os dados prontos no roteiro; (b) o falso guardar a carga da tarefa de recebimento pela chave dela e mostrá-la pela estrutura da mensagem.
+- **Escolhida**: (b), em `execution/message-capture.ts` e `task-service/structured-fields.ts`.
+- **Por quê**: com (a), o e2e afirmaria um dado que ele mesmo escreveu, sem ligação com o que a pessoa registrou. Não são simulados: a captura da espera por evento e a da borda, a lista de valores e a data nos dados da tarefa (as duas são erro do teste).
+
+17. **"O envio leva o objeto montado" é provado pelas expressões da versão publicada**
+
+- **Opções**: (a) calcular CEL no falso; (b) conferir no e2e as expressões publicadas e deixar o cálculo com o teste do serviço.
+- **Escolhida**: (b).
+- **Por quê**: a rule `simulated-run` diz que o falso não interpreta o desenho. O cálculo tem prova em `InterpreterStructuredPayloadTest.theSentMessageCarriesTheObjectAndTheList` e em `InterpreterWorkflowStructuredDataTest`. **O e2e não prova o valor enviado.**
+
+18. **A operação que falha ficou em `process-interfaces.spec.ts`**
+
+- **Opções**: (a) `process-boundary-errors.spec.ts`; (b) `process-interfaces.spec.ts`; (c) o spec novo.
+- **Escolhida**: (b), com a amostra das bordas recebendo as definições (`declarations` em `startBoundariesRun`).
+- **Por quê**: o que muda em relação ao caso "sem estoque" que já existe é a operação declarada. O caso confere a operação no painel e a chegada à etapa que trata o erro, sem repetir a linha do tempo, que `process-boundary-errors.spec.ts` já prova. O agrupamento "Erros da operação" fica só no teste de componente.
+
+19. **Os quatro requisitos que o retorno deixou sem prova fechada (09:09-095, 09:09-098, 07:07-111 e 07:07-081)**
+
+- **Opções**: (a) escrever um caso novo no serviço para os dois de cardinalidade, como o agente recomendou; (b) usar os casos que já enumeram os campos dos blocos.
+- **Escolhida**: (b).
+- **Por quê**: `NodeTypesTest.activityBlocksKeepTheActivityTheConnectionAndTheInput` e `theMessageTasksReferTheMessageAndTheReceivedDataMayStayOut` comparam a lista inteira de campos: o envio só tem um conjunto de entrada, e o recebimento, uma saída. Um segundo conjunto os faria falhar. O 07:07-081 já estava atendido, e a operação que falha agora é executada no e2e.
+
+20. **O nome dos campos nos dados da execução**
+
+- **Opções**: (a) aceitar a chave crua no rótulo (`origem.cliente`); (b) levar a estrutura da versão até `shared/process`.
+- **Escolhida**: (a).
+- **Por quê**: a tarefa já mostra os nomes certos, que vêm do serviço; (b) muda o contrato de leitura da execução e não está na tabela da fatia.
+
+21. **Arquivos acima do teto de linhas (`model/declarations.ts` e `execution/records.ts` do e2e)**
+
+- **Opções**: (a) dividir agora; (b) deixar como estão.
+- **Escolhida**: (b).
+- **Por quê**: os dois já passavam do teto antes, e o primeiro diminuiu de 374 para 346 linhas.
+
+22. **Validação da tela**
+
+- **Opções**: (a) deixar o Vitest para a esteira; (b) rodar inteiro na máquina, depois da junção com a `main`.
+- **Escolhida**: (b).
+- **Por quê**: a junção resolveu 13 conflitos à mão. Biome sem erro depois de trocar um nome que escondia uma propriedade global (`valueOf`), `tsc` do painel e do e2e sem erro e 7.823 testes verdes. O e2e roda na esteira.

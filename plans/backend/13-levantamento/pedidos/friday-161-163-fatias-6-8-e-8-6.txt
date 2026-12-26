@@ -1,0 +1,48 @@
+Pedido ao agente "fatia-6-8-8-6" (fatia 6.8 reduzida, issue #161, e 8.6 reduzida, issue #163), escrito em 25/12/2026, depois da decisão de escopo do mantenedor. Abre depois de a 9.4 ter commit.
+
+OBJETIVO
+1. (6.8) Quem desenha liga "Reprovado" de volta a uma etapa anterior, sem o bloco Laço, e publica.
+2. (8.6) O editor deixa de oferecer, no envio de mensagem sem atividade, o Canal, o Destinatário e o Conteúdo, que nada enviam.
+Você entrega o serviço, o painel e o e2e das duas.
+
+DECISÕES JÁ TOMADAS (não reabra; se uma for impossível, diga por quê no retorno)
+6.8
+- A volta entra por uma Convergência, como a regra de entradas já pede. Ligação ao próprio bloco continua recusada.
+- A publicação aceita o ciclo sem Laço quando, no caminho da volta, há uma etapa em que uma pessoa ou um prazo espera (confira no catálogo quais tipos esperam na semântica 4). Sem essa etapa, o `undeclared-loop` continua erro, com o texto dizendo o motivo e o que fazer.
+- O teto é de 100 voltas, numa constante só, igual ao maior valor do Laço, contado na Convergência em que a volta entra. Na volta seguinte, a execução para num incidente com o motivo; "repetir" zera o contador e segue. Se o incidente não couber num bloco que não é atividade, proponha o menor ajuste e avise por mensagem antes de escrever.
+- O contador de um ciclo interno volta a zero a cada volta do externo, como nos Laços (`RunLoops.java`).
+- Só na semântica 4 em diante: as versões antigas com ciclo sem Laço (anteriores ao ADR 0041) seguem sem contador, com os históricos de replay intactos.
+- O editor mostra o teto de 100 voltas quando a pessoa fecha a ligação e no painel da Convergência, e diz que o Laço serve para outro número.
+8.6
+- Só o que o editor oferece muda (D06 opção A). O campo continua no catálogo e na leitura: rascunho e versão que já têm `channel` abrem, mostram o valor como texto e deixam limpar. Nada se perde sem a pessoa pedir.
+- Quem envia por mensagem do processo (a frente da jarvis) não muda: leia a versão dela de `node-details.ts` e `block-fields.tsx`.
+
+LEIA ANTES, por faixas
+1. `plans/backend/13-partes/06-fluxos-de-sequencia.md` (tabela "Escopo revisto em 25/12/2026", D18 e seção "6.8") e `08-tarefas.md` (a mesma tabela, D06 e seção "8.6"). Onde o desenho pedir mais, vale este pedido.
+2. `docs/adr/0041-listas-laco-declarado-e-para-cada.md`.
+3. Convenções: o `AGENTS.md` da raiz, de `apps/backend`, de `process`, de `run`, de `apps/frontend`, do `backoffice` e do `backoffice-e2e`; as rules de cada escopo, `testing-conventions`, `file-size-limits` e `file-organization`; as skills `skill-ddd` e `skill-clean-code`.
+4. O código: `UndeclaredLoopRule.java`, `GraphValidator.java`, `ConnectionProblem.java`, `NodeRules.java` e `Simulation.java` (`process/core`); `RunLoops.java`, `RunSettle.java`, `RunState.java`, `RunStep.java` e `RunCompiler.java` (`packages/process-graph`); `Incident.java` (`run/core`) e `Incidents.java` (`run/worker`); no painel, `model/connections.ts`, `properties/block-fields.tsx`, `nodes/node-details.ts` e `src/shared/process/incident-text.ts`.
+
+O QUE ENTREGAR
+Validação e simulação com o motivo claro do corte; interpretador, com casos em `FlowCases` ("reprovado volta e depois aprova", 100 voltas, a 101ª, ciclo interno e versão antiga); o incidente de ponta a ponta, com o texto na tela; editor; o e2e `process-flow-cycle.spec.ts` e o ajuste dos que usam o canal; o texto pronto para a revisão do ADR 0041 e para o guia do editor.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `packages/process-graph/src/**` e `apps/backend/process/core/src/**`: só o ciclo
+- `apps/backend/run/core/src/**`, `apps/backend/run/worker/src/**` e `packages/run-persistence/src/**`: só a causa nova do incidente
+- `apps/frontend/backoffice/src/app/(painel)/processos/**`: `model/connections.ts`, `properties/block-fields.tsx`, `nodes/node-details.ts`, os testes deles e arquivos novos
+- `apps/frontend/backoffice/src/shared/process/incident-text.ts` e o teste
+- `apps/frontend/backoffice-e2e/src/`: o spec novo e os que usam o canal
+NÃO edite: os `openapi.yaml`, `packages/contracts/**`, `infra/**`, `docs/**` e `plans/**`. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Trabalhe só na worktree GH-234, com caminhos absolutos em todo comando. Outros agentes podem escrever nela: não toque nem reverta o que não é seu.
+- NÃO rode validação: nada de gradle, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. Quem valida é a sessão.
+- NÃO faça commit, push, checkout, stash, merge nem mude de branch. NÃO abra subagentes. Nada de rede. NÃO use o Serena. Nunca `rm`: use `trash`.
+- Junção com a outra frente (branch local `feat/GH-182-bpmn-messages`, só leitura com `git show`): o que é novo vai em ARQUIVO PRÓPRIO; nos arquivos da base, o mínimo de linhas, em bloco único, no fim da lista; nada reordenado, renomeado ou reformatado. `InterpreterWorkflow.java` já passa de 2.500 linhas: ali, só a chamada; a regra vai em classe própria.
+- Código em inglês; texto para a pessoa, Javadoc e log no idioma dos vizinhos. Comentário só do porquê, acima da declaração, nunca dentro do corpo. Limites de tamanho das rules.
+- Sonar sem achado: padrão de record em Java, `Set` para conferir existência, sem literal repetido, sem teste sem asserção, `includes` no lugar de `some`, `dataset` no lugar de `getAttribute('data-...')`, sem ternário aninhado.
+- Nada suposto: a dúvida vai no retorno, com a sua recomendação. Biblioteca nova não entra.
+- Espere qualquer comando dentro do seu turno, com tempo limite; só encerre com o retorno gravado.
+
+RETORNO
+Em `tmp/friday-13/pacote-161/retorno-6-8-8-6.md`: situação, arquivos por projeto, cada decisão com as opções, a escolhida e o porquê, o que não foi testado, o que quebra fora da lista, os textos prontos e as dúvidas. A última mensagem é um resumo de até 40 linhas com o caminho do arquivo.

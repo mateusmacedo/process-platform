@@ -1,0 +1,69 @@
+Pedido ao agente "fatia-8-2-9-8-servico" (fatias 8.2, issue #163, e 9.8 reduzida, issue #164), escrito em 25/12/2026, depois da decisão de escopo do mantenedor.
+
+OBJETIVO
+Quem executa uma tarefa humana ou uma aprovação passa a ver, na própria tarefa:
+1. os dados das etapas anteriores e as entradas do subprocesso que estavam no escopo quando a tarefa abriu, só para leitura (8.2);
+2. o assunto, as instruções, o resultado esperado e a prioridade que o desenho definiu (9.8).
+As duas fatias andam juntas porque usam o mesmo caminho: interpretador, `EffectViews`, `task.dispatched.v1`, `task` e a janela da tarefa. Esta é a PARTE DE SERVIÇO; o editor, a janela da tarefa e o e2e são de outro agente, que escreve contra o contrato que você deixar.
+
+O QUE JÁ EXISTE NA `main` (não refaça)
+- `instructions` e `expectedResult` já são campos do desenho (`NodeField.java`, linhas 27 a 30) e o editor já os grava. Eles NÃO chegam à tarefa: `EffectViews.formOf` passa `null` como descrição.
+- `description` já existe em `FormView`, no `task.dispatched.v1` (até 500 caracteres) e no `TaskForm`; hoje só a compensação usa.
+- A prioridade da tarefa já existe no `task` (`TaskPriority`, de 0 a 10, 0 a mais alta, 5 quando falta), com a rota que a altera (9.1, #224). Falta ela vir do desenho.
+- O dashboard de execuções já existe; não crie outro.
+
+DECISÕES JÁ TOMADAS (não reabra; se uma for impossível, diga por quê no retorno)
+- Só versões publicadas com a semântica 4 em diante recebem o comportamento novo: métodos nomeados em `Semantics.java`, com o número 4, sem número novo. Versão antiga segue idêntica, inclusive no hash da projeção (leia o WHY de `EffectViews.fieldsOf`).
+- Dados (8.2, D16 opção B): o retrato é montado no interpretador quando a tarefa abre e é AUTOSSUFICIENTE: cada etapa com o endereço e o nome, e cada campo com id, rótulo, tipo e valor. MOTIVO: quem decide a tarefa pode não ter permissão de ler o processo nem a execução, então a tela não pode buscar os rótulos em outro serviço. Arquivo aparece pelo nome, sem chave de armazenamento. Teto de 100 KB por tarefa, medido no JSON; o que passa do teto fica de fora por campo inteiro, com a contagem dos cortados no despacho. Nada some em silêncio.
+- Só entra no retrato o que está no escopo da etapa, pela mesma regra que as expressões usam (dentro de um subprocesso, o que ele enxerga). Não invente outra regra: ache a que existe e reutilize.
+- Armazenamento no `task`: o retrato NÃO vai no item da tarefa, que os índices `gsi1`, `gsi2` e `gsi4` listam. Vai num item próprio da mesma partição, gravado na mesma transação que abre a tarefa e sem chave de índice. Só o detalhe (`GET .../tasks/{taskId}`) o lê e o devolve; as listas não. Não entra em `task.opened.v1` nem em outro evento. A tarefa sucessora (troca de responsável) continua mostrando os dados: veja como `successor` funciona e escolha entre copiar e apontar, com o motivo.
+- Assunto e prioridade (9.8, D21 opção A e D41 opção A) são expressões CEL no desenho, campos novos do catálogo na tarefa humana e na aprovação: `subject` devolve texto (corta em 200 caracteres) e `priority` devolve inteiro de 0 a 10. Uma constante também é expressão, então o valor fixo já fica coberto. Vazio: assunto é o nome da etapa e prioridade é 5. Quando não se calcula na execução, ou sai fora da faixa: a tarefa abre assim mesmo com o valor padrão e o workflow escreve `WARN` "Apresentação incompleta" com a execução, a etapa, o campo e o motivo, sem o valor. Reutilize a validação de expressão que o desenho já tem (`ExpressionFinding` e vizinhos): expressão inválida e tipo errado são problema na publicação.
+- Instruções e resultado esperado vão em campos separados do despacho (`instructions` e `expectedResult`), sem virar `description`, que continua sendo da compensação. Os limites são os que o desenho já impõe; se não houver limite, diga e proponha.
+- Fora: `renderings`, `implementation`, idioma por apresentação, parâmetro em texto (`{{...}}`), raiz `atividades` nas expressões, e filtro ou ordem por prioridade na caixa.
+
+ONDE VOCÊ TRABALHA
+Na worktree `<raiz>/.claude/worktrees/GH-234`, SEMPRE com caminhos absolutos: o ambiente pode mudar o seu diretório atual sozinho. Confira a branch com `git status` e o que já entrou com `git log -8 --oneline`. Em `tmp/friday-13/` grave só o seu retorno.
+
+OUTRO AGENTE NESTA MESMA WORKTREE
+O agente `fatia-14-2-servico` está escrevendo agora, aqui, a estrutura dos itens de dados. NÃO toque nos arquivos dele: em `packages/process-graph`, `ItemDeclaration.java`, `ActivityField.java`, `OfferedStep.java`, `ObjectField.java`, `ListField.java`, `ItemField.java` e os testes deles; em `packages/process-document`, `DeclarationReader.java`, `DeclarationWriter.java` e os arquivos novos dele (leitor, gravador e conversor de estrutura); em `apps/backend/process/core`, `DeclarationRules.java`, `CanonicalDeclarations.java` e `RevisionDiff.java`; e em `apps/backend/process` e `apps/backend/backoffice-bff`, tudo. Antes de editar um arquivo de `process-graph`, `process-document` ou `process/core`, confira com `git status --short -- <caminho>` se ele já não está alterado por ele. O que aparecer alterado e não for seu, não reverta.
+
+A OUTRA FRENTE
+A sessão jarvis escreve mensagens e contratos (F4 a F7) na branch local `feat/GH-182-bpmn-messages` e já mudou `RunStep.java`, `RunState.java`, `Semantics.java`, `NodeTypes.java`, `RunCompiler.java` e outros. Você pode LER com `git show feat/GH-182-bpmn-messages:<caminho>` (nunca checkout, merge, cherry-pick nem cópia do código). Para a junção ser mecânica: o que é novo vai em ARQUIVO PRÓPRIO; nos arquivos da base, o mínimo de linhas, em bloco único, no fim da lista; nada reordenado, renomeado ou reformatado.
+
+LEIA ANTES, por faixas
+1. `plans/backend/13-partes/08-tarefas.md`: a D16 e a seção "8.2"; `plans/backend/13-partes/09-recursos-e-interacao-humana.md`: a linha 91, a D19, a D21, a D41 e a seção "9.8". Onde o desenho pedir mais do que este pedido, vale este pedido.
+2. Convenções: o `AGENTS.md` da raiz, de `apps/backend`, de `run` e de `task`; as rules `services-java`, `services-errors`, `testing-conventions`, `file-size-limits`, `file-organization` e `observability-delivery`; as skills `skill-ddd`, `skill-error-handling` e `skill-clean-code`.
+3. O código: `RunOpenStep.java`, `RunOpenSteps.java`, `RunStep.java`, `RunCompiler.java`, `NodeField.java`, `NodeTypes.java` e `Semantics.java` (`packages/process-graph`); `EffectView.java` e `EffectViews.java` (`run/worker`) e quem os chama; `Dispatches.java` e `InboxMessages.java` (`task/consumer`); `TaskForm.java`, `HumanTask.java` e `TaskFact.java` (`task/core`); `TaskItem.java`, `TaskTable.java`, `JsonText.java` e quem grava a abertura (`packages/task-persistence`); `TaskResponse.java` e o recurso do detalhe (`task`). No painel, só leitura: `src/shared/process/process-data.ts` e `process-data-list.tsx`, para o retrato ter o que essa lista precisa.
+
+O QUE ENTREGAR, por camada
+1. Catálogo e documento: `subject` e `priority` no fim dos campos da tarefa humana e da aprovação, com leitura e escrita, e o texto exato para as duas cópias do `node-types.json`. A versão do catálogo (`NodeTypes.VERSION`) é 7 nesta branch; a da outra sessão vai a 8 na junção, então esta fatia usa a 9 e diz no retorno cada lugar que confere o número.
+2. Validação na publicação e na simulação, pelas regras que já existem para expressão.
+3. Interpretador: o retrato, o assunto e a prioridade calculados na abertura, com casos na suíte de conformidade (`HumanTaskCases`): 09:09-101 (os dados do escopo no despacho), 07:07-154 (prioridade) e um caso de versão antiga sem nada disso.
+4. Worker: `FormView` e `EffectViews`, com a linha "Apresentação incompleta" e um teste de que o histórico gravado antes continua igual (replay).
+5. Contrato: `task.dispatched.v1` com os campos opcionais novos e a marca do corte, com exemplos válidos e um inválido.
+6. `task`: consumidor, núcleo, persistência e detalhe; `task.opened.v1` leva a prioridade que veio do desenho, se ele ainda não levar; `WARN` "Task opened with process data cut" no consumidor, com `taskId` e a contagem, sem valor nenhum.
+7. Testes de cada camada, no padrão dos vizinhos.
+8. Texto pronto do que a mudança desatualiza em ADR, guia e README, e os quadros que valeria acrescentar aos dashboards (a sessão aplica).
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `packages/process-graph/src/**`: arquivos novos; `RunOpenStep.java`, `RunOpenSteps.java`, `RunStep.java`, `RunCompiler.java`, `NodeField.java`, `NodeTypes.java`, `Semantics.java` e `HumanTaskCases` (o mínimo), com os testes e as `testFixtures`; a cópia do `node-types.json` que houver nesse pacote
+- `packages/process-document/src/**`: só o que ler e gravar os dois campos pedir
+- `apps/backend/process/core/src/**`: só a validação dos dois campos, em arquivo novo quando passar de poucas linhas
+- `apps/backend/run/worker/src/**`: `EffectView.java`, `EffectViews.java` e a linha nova de log, com os testes
+- (acrescentado às 17:11) `EffectTranslation.java` do `run/worker` (só `formOf`), `TaskForm.java` do `run/core` e `EventBodies.java` de `packages/run-persistence` (uma chamada), com o que é novo em arquivo próprio e os testes
+- (acrescentado às 17:19) `TimelineItem.java` de `packages/run-persistence`: a linha do tempo grava o despacho sem os dados do processo
+- `packages/contracts/**`: só `task.dispatched.v1` e `task.opened.v1`, com os exemplos
+- `apps/backend/task/**` e `packages/task-persistence/**`
+NÃO edite: os `openapi.yaml` (gerados pelo build; a sessão os regera), `apps/frontend/**`, `infra/**`, `docs/**`, `plans/**` e `InterpreterWorkflow.java` além do estritamente necessário para a linha de log (se precisar, diga antes por mensagem). O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo. Confira TODOS os lugares que chamam o que você mudar e liste os que quebram fora da sua lista.
+
+LIMITES (valem do início ao fim)
+- Edite SÓ os arquivos da sua lista.
+- NÃO rode validação: nada de gradle, gradlew, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. O ambiente local (Floci) está parado e não pode ser religado. Quem valida é a sessão, uma vez, depois do seu retorno.
+- NÃO faça commit, push, checkout, stash, merge nem mude de branch. NÃO abra subagentes. Nada de rede.
+- NÃO apague arquivo com `rm`; se precisar tirar um, use `trash` e diga no retorno.
+- Código em inglês; texto para a pessoa, Javadoc e mensagens de log no idioma dos vizinhos do mesmo serviço. Comentário só do porquê, acima da declaração, nunca dentro do corpo. Limites de tamanho de arquivo e de método das rules.
+- Nada suposto: o que não estiver no código ou nos documentos vai no retorno como dúvida, com a sua recomendação.
+- Espere qualquer comando dentro do seu turno, com tempo limite; só encerre com o retorno gravado.
+
+RETORNO
+Grave em `<raiz>/.claude/worktrees/GH-234/tmp/friday-13/pacote-163/retorno-8-2-9-8-servico.md`: PRIMEIRO, assim que o contrato estiver firme, a seção "Contrato para o painel" (campos do desenho com id, tipo e rótulo; o corpo do detalhe da tarefa com um exemplo completo; o que a lista não traz; os códigos de problema); depois a situação, os arquivos por projeto, cada decisão com as opções, a escolhida e o porquê, o que não foi testado, o que quebra fora da lista, os textos prontos e as dúvidas. A última mensagem é só um resumo de até 40 linhas com o caminho do arquivo.

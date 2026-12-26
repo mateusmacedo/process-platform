@@ -1,0 +1,43 @@
+Pedido ao agente "fatia-10-1-10-2" (fatias 10.2 e 10.1, issue #165), escrito em 25/12/2026, depois da decisão de escopo do mantenedor. Abre depois de a 9.4 ter commit (mesmos arquivos) e de a jarvis ser avisada (mexe no `InterpreterWorkflow.java`).
+
+OBJETIVO
+1. O "Para cada" abre até 100 itens ao mesmo tempo, e o passo que abre, fecha ou cancela muitas etapas continua gravando (10.2).
+2. Quem desenha usa, no valor inicial dos campos de cada item, o item, o número dele e as contagens; quem acompanha vê "Item 3 de 12", com ativas, concluídas e o total (10.1).
+Você entrega o serviço, o painel e o e2e.
+
+DECISÕES JÁ TOMADAS (não reabra; se uma for impossível, diga por quê no retorno)
+- D15 opção A, só no que toca o "Para cada": o teto escrito no desenho vai de 1 a 100 (hoje, 10); vazio continua valendo um de cada vez, como hoje. Lista com mais de 100 itens segue a regra que já existe; confira qual é e diga.
+- D24, só a parte da gravação: a projeção do passo sai em lotes de até 30 fatos E de até 2 MB de corpo (a tarefa aberta leva até 100 KB de dados do processo desde a 8.2, e a transação do DynamoDB aceita 4 MB), números em constantes, atrás de um marcador novo do workflow (`bpmn-projection-batches`), consultado só quando o passo passa do tamanho de um lote. Histórico gravado antes continua igual: prove com o replay dos que existem e com um novo.
+- A causa de cada lote precisa continuar única e repetível: leia como `project` usa a `cause` e como a persistência evita gravar duas vezes.
+- Raiz nova `repeticao` nas expressões, com `item`, `numero` (começa em 1), `total`, `ativas` e `concluidas`. Existe só dentro de um bloco que repete; fora dele, a validação aponta o problema. As fatias 10.4 a 10.7 vão usar a mesma raiz numa tarefa que repete: deixe o escopo num arquivo próprio, sem amarrar ao "Para cada".
+- Log "Passo projetado em lotes", em `INFO`, com a causa, o número de fatos e o de lotes, só quando há mais de um.
+- Fora: laço, tipos novos de repetição, condição de conclusão e teto acima de 100.
+
+LEIA ANTES, por faixas
+1. `plans/backend/13-partes/10-lacos-multi-instancia.md`, ou o arquivo que começa por `10-` nessa pasta: a tabela "Escopo revisto em 25/12/2026", a D15, a D24 e as seções "10.1" e "10.2". Onde o desenho pedir mais, vale este pedido.
+2. `docs/adr/0041-listas-laco-declarado-e-para-cada.md`.
+3. Convenções: o `AGENTS.md` da raiz, de `apps/backend`, de `run`, de `apps/frontend`, do `backoffice` e do `backoffice-e2e`; as rules de cada escopo, `testing-conventions`, `file-size-limits`, `file-organization` e `observability-delivery`; as skills `skill-ddd`, `skill-clean-code` e `skill-react-best-practices`.
+4. O código: `ConcurrentItems.java`, `RunCollection.java`, `RunCollections.java`, `RunOpenSteps.java`, `RunExpressions.java` e `ExpressionEngine.java` (`packages/process-graph`); `CelExpressionEngine.java`; `ExpressionFinding.java`, `DataContext.java`, `DataRules.java` e `FieldRules.java` (`process/core`); `InterpreterWorkflow.project` e quem o chama, `RunActivityCalls.java` e os testes de replay; `CommandRecords.java`, `IncidentItems.java` e o encerramento (`packages/run-persistence`), contando as ações de cada transação; no painel, `model/fields.ts`, `model/expression-roots.ts`, `form-builder/field-settings.tsx` e `viewer/run-step-items.tsx`.
+
+O QUE ENTREGAR
+Interpretador e raiz, com casos na suíte (08:08-111, 08:08-145 e 08:08-245); validação; lotes no worker e na persistência, com um teste que conta as ações de cada transação num passo de 100 itens e outro que cancela os 100; painel; e2e do "Para cada" com 12 itens ao mesmo tempo e do texto "Item 3 de 12"; o texto pronto para o ADR 0041 e os guias.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `packages/process-graph/src/**`, `packages/process-cel/src/**` e `apps/backend/process/core/src/**`: só o que as duas fatias pedem
+- `apps/backend/run/worker/src/**` e `packages/run-persistence/src/**`: só os lotes
+- `apps/frontend/backoffice/src/app/(painel)/processos/**`: só os arquivos citados e os novos
+- `apps/frontend/backoffice-e2e/src/process-for-each.spec.ts` e `src/support/execution/collections.ts`
+NÃO edite: os `openapi.yaml`, `infra/**`, `docs/**`, `plans/**` e a janela da tarefa. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Trabalhe só na worktree GH-234, com caminhos absolutos em todo comando. Outros agentes podem escrever nela: não toque nem reverta o que não é seu.
+- NÃO rode validação: nada de gradle, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. Quem valida é a sessão.
+- NÃO faça commit, push, checkout, stash, merge nem mude de branch. NÃO abra subagentes. Nada de rede. NÃO use o Serena. Nunca `rm`: use `trash`.
+- Junção com a outra frente (branch local `feat/GH-185-service-interfaces-and-contracts`, só leitura com `git show`): o que é novo vai em ARQUIVO PRÓPRIO; nos arquivos da base, o mínimo de linhas, em bloco único, no fim da lista; nada reordenado, renomeado ou reformatado. `InterpreterWorkflow.java` já passa de 2.500 linhas: ali, só a chamada; a regra vai em classe própria.
+- Código em inglês; texto para a pessoa, Javadoc e log no idioma dos vizinhos. Comentário só do porquê, acima da declaração, nunca dentro do corpo. Limites de tamanho das rules.
+- Sonar sem achado: padrão de record em Java, `Set` para conferir existência, sem literal repetido, sem teste sem asserção, `includes` no lugar de `some`, `dataset` no lugar de `getAttribute('data-...')`, sem ternário aninhado.
+- Nada suposto: a dúvida vai no retorno, com a sua recomendação. Biblioteca nova não entra.
+- Espere qualquer comando dentro do seu turno, com tempo limite; só encerre com o retorno gravado.
+
+RETORNO
+Em `tmp/friday-13/pacote-165/retorno-10-1-10-2.md`: situação, arquivos por projeto, cada decisão com as opções, a escolhida e o porquê, o que não foi testado, o que quebra fora da lista, os textos prontos e as dúvidas. A última mensagem é um resumo de até 40 linhas com o caminho do arquivo.

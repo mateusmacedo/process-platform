@@ -1,3 +1,5 @@
+SEM EFEITO desde 25/12/2026, 16:38: a revisão de escopo do mantenedor substituiu este pedido por `friday-163-164-fatias-8-2-e-9-8-servico.txt`.
+
 Pedido ao agente "fatia-9-8-servico" (fatia 9.8, dentro da issue #164), escrito em 25/12/2026, antes de o agente abrir. Abre depois de a 9.3 ter commit.
 
 OBJETIVO
