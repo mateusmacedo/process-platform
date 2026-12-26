@@ -2871,6 +2871,16 @@ Fonte das decisões do quadro: `13-levantamento/retornos/retorno-inicios-quadro.
 - **O que não muda:** as perguntas do WSDL, do Swagger 2, do webhook com objeto, da autenticação e da estimativa continuam com o mantenedor.
 - **Como o PR dela fica:** a #186 é a última issue aberta com código. As mães #156 a #160 e a #151 fecham no mesmo PR, e a regra das cinco issues por PR é cumprida.
 
+### Pacote D: a saída da chamada que lê as entradas do bloco (26/12/2026, 06:11)
+
+- **Passo:** o achado do agente `inicios-nucleo`, fora do escopo dele, que faltava decidir.
+- **O defeito, reproduzido por teste:** a validação e o subprocesso embutido deixam a expressão de saída ler as entradas que o bloco recebeu (`DataRules.subprocessIssues` e `RunExpressions.scopeOf`). Quando o subprocesso roda como execução filha, a mesma expressão não era calculada, e a saída faltava, com o aviso "Saídas não calculadas".
+- **Opções:** (1) corrigir na semântica 6, que ainda não foi publicada; (2) corrigir para todas as versões; (3) tirar as entradas da validação da saída.
+- **Escolhida:** 1.
+- **Por quê:** a 2 muda o que uma versão já publicada calcula e pode divergir do histórico gravado de uma execução em curso. A 3 tira do processo o que o subprocesso embutido já faz. A semântica 6 nasce nos pacotes C e D, e quem publicou antes segue igual.
+- **Prova:** `InterpreterChildRunsTest`, com o caso da semântica nova vermelho antes e verde depois, e o da semântica 5 igual ao que era; `SemanticsTest`.
+- **Organização:** as notas da #186 que estavam na branch dela passaram para a do pacote D, porque são do plano da entrega e conflitavam a cada decisão registrada.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
