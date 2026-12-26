@@ -77,6 +77,12 @@ class SemanticsTest {
   }
 
   @Test
+  void theOutputsOfTheChildReadItsInputsFromTheSixthSemanticsOn() {
+    assertFalse(new Semantics(5).childOutputsReadInputs());
+    assertTrue(Semantics.CURRENT.childOutputsReadInputs());
+  }
+
+  @Test
   void theMessageEventsRunFromTheFourthSemanticsOn() {
     assertFalse(new Semantics(3).runsMessageEvents());
     assertTrue(Semantics.CURRENT.runsMessageEvents());

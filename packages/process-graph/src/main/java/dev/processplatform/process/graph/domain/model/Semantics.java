@@ -22,9 +22,10 @@ public record Semantics(int number) {
    * A semântica que toda publicação nova grava.
    *
    * <p>
-   * WHY: a sexta, porque o fim de término passou a encerrar o nível em que está
-   * e a espera de tempo no meio do fluxo passou a seguir a definição dela; as
-   * versões publicadas antes seguem com a semântica gravada nelas.
+   * WHY: a sexta, porque o fim de término passou a encerrar o nível em que
+   * está, a espera de tempo no meio do fluxo passou a seguir a definição dela e
+   * a saída da execução filha passou a ler as entradas; as versões publicadas
+   * antes seguem com a semântica gravada nelas.
    */
   public static final Semantics CURRENT = new Semantics(SIXTH_NUMBER);
 
@@ -176,6 +177,15 @@ public record Semantics(int number) {
    * campos do próprio bloco, que continuam valendo no bloco sem definição.
    */
   public boolean runsTimerEvents() {
+    return number >= SIXTH_NUMBER;
+  }
+
+  /**
+   * A saída do subprocesso que roda como execução filha lê as entradas que ele
+   * recebeu, como a validação oferece. Antes, a expressão que as usava não era
+   * calculada, e a saída faltava.
+   */
+  public boolean childOutputsReadInputs() {
     return number >= SIXTH_NUMBER;
   }
 }

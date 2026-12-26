@@ -109,6 +109,36 @@ class InterpreterChildRunsTest {
     assertEquals(List.of("after"), driver.refs());
   }
 
+  /** O subprocesso chamado cuja saída repete a entrada que ele recebeu. */
+  private static RunDriver returningTheInput(Semantics semantics) {
+    Node returning = called().with(NodeField.DATA_OUTPUTS,
+        List.of(new DataMapping("o1", "pedido", "entrada.pedido")));
+    return RunDriver.started(RunLevel.withChildRuns(flow(returning),
+        PublishedGraphs.none(), semantics), expressions());
+  }
+
+  @Test
+  void anOutputReadsTheInputsThatTheStepReceived() {
+    RunDriver driver = returningTheInput(Semantics.CURRENT);
+
+    driver.apply(
+        new RunEvent.ChildFinished("sp", token(driver), Map.of()));
+
+    assertEquals(Map.of("pedido", 1.0), driver.values("sp"));
+    assertEquals(List.of("after"), driver.refs());
+  }
+
+  @Test
+  void aVersionPublishedBeforeKeepsTheOutputWithoutTheInputs() {
+    RunDriver driver = returningTheInput(new Semantics(5));
+
+    driver.apply(
+        new RunEvent.ChildFinished("sp", token(driver), Map.of()));
+
+    assertEquals(Map.of(), driver.values("sp"));
+    assertEquals(List.of("after"), driver.refs());
+  }
+
   @Test
   void anOutputThatCannotBeComputedBecomesANotice() {
     RunDriver driver = waitingChild();
