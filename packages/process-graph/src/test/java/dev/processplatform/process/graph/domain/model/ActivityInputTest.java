@@ -113,4 +113,49 @@ class ActivityInputTest {
     assertEquals(ActivityInput.EMPTY, ActivityBlocks.inputOf(run.plan(),
         run.state(), "nowhere", expressions));
   }
+
+  private static RunDriver reservingWith(ScriptedExpressions expressions) {
+    Declarations declared = ContractGraphs.withReserveInput(
+        ContractGraphs.declarations(), ContractGraphs.text("codigo", true),
+        StructureGraphs.customer(), StructureGraphs.items());
+    Node block = ContractGraphs.reserving("r", "codigo", "code", "cliente",
+        "customer", "itens", "items");
+    return RunDriver.started(
+        RunLevel.of(around(block).withDeclarations(declared),
+            PublishedGraphs.none(), Semantics.CURRENT,
+            ContractGraphs.catalog()),
+        expressions);
+  }
+
+  @Test
+  void theOperationTakesTheObjectsAndTheListsOfTheExpressions() {
+    ScriptedExpressions expressions = new ScriptedExpressions()
+        .returning("code", "P-1")
+        .returning("customer", StructureGraphs.customerOf("Ana", "Recife"))
+        .returning("items", List.of(StructureGraphs.itemOf("caixa-c", 3)));
+    RunDriver run = reservingWith(expressions);
+
+    ActivityInput input = ActivityBlocks.inputOf(run.plan(), run.state(), "r",
+        expressions);
+
+    assertEquals(new ActivityInput(Map.of("codigo", "P-1", "cliente",
+        StructureGraphs.customerOf("Ana", "Recife"), "itens",
+        List.of(StructureGraphs.itemOf("caixa-c", 3.0))), List.of()), input);
+  }
+
+  @Test
+  void whatDoesNotFitTheStructureIsAProblemOfItsPath() {
+    ScriptedExpressions expressions = new ScriptedExpressions()
+        .returning("code", "P-1").returning("customer", "Ana")
+        .returning("items", List.of(StructureGraphs.itemOf("caixa-c", "três"),
+            StructureGraphs.itemOf("caixa-d", 1)));
+    RunDriver run = reservingWith(expressions);
+
+    ActivityInput input = ActivityBlocks.inputOf(run.plan(), run.state(), "r",
+        expressions);
+
+    assertEquals(List.of("cliente: " + RunExpressions.NOT_STRUCTURED,
+        "itens[0].quantidade: o valor não é do tipo do campo."),
+        input.problems());
+  }
 }

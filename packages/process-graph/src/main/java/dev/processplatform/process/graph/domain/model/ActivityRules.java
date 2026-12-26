@@ -140,7 +140,7 @@ public final class ActivityRules {
     Set<String> repeated = new HashSet<>();
     for (DataMapping mapping : writtenMappings(node)) {
       String key = mapping.key();
-      Optional<ActivityField> field = activity.inputField(key);
+      Optional<ItemField> field = activity.inputField(key);
       boolean secondExpression = field.isPresent() && !written.add(key);
       if (field.isEmpty()) {
         problems.add(ActivityProblem.ofInput(
@@ -171,7 +171,7 @@ public final class ActivityRules {
   private static List<ActivityProblem> missingInputs(Node node,
       ActivityType activity, Set<String> written) {
     List<ActivityProblem> problems = new ArrayList<>();
-    for (ActivityField field : activity.input()) {
+    for (ItemField field : activity.input()) {
       if (field.required() && !written.contains(field.name())) {
         problems.add(ActivityProblem.ofInput(
             ActivityProblem.Code.ACTIVITY_INPUT_MISSING, node, field.name(),
@@ -183,7 +183,7 @@ public final class ActivityRules {
     return problems;
   }
 
-  private static String titleOf(ActivityField field) {
+  private static String titleOf(ItemField field) {
     String title = field.title().isBlank() ? field.name() : field.title();
     return "\"" + title + "\"";
   }

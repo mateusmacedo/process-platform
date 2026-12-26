@@ -34,8 +34,8 @@ final class RunTaskData {
 
     static Source of(RunStep step) {
       List<Part> parts = new ArrayList<>();
-      parts.add(new Part(step.dataKey(), step.fields(), List.of(),
-          step.kind() == NodeKind.APPROVAL));
+      parts.add(new Part(step.dataKey(), step.fields(),
+          step.structuredResults(), step.kind() == NodeKind.APPROVAL));
       parts.addAll(partsOf(step.captures()));
       return new Source(step.name(), parts);
     }
@@ -63,7 +63,7 @@ final class RunTaskData {
 
   /**
    * O que as expressões leem numa chave, com os campos do desenho e, na carga
-   * capturada, os da estrutura declarada.
+   * capturada e na resposta de uma operação, os da estrutura declarada.
    */
   private record Part(String key, List<StepField> fields,
       List<ItemField> structure, boolean approval) {

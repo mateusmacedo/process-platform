@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,11 @@ class RepeatedStepsTest {
   private static RunStep compiled(Node node, Semantics semantics) {
     return RunLevel.of(around(node), PublishedGraphs.none(), semantics)
         .step(node.id()).orElseThrow();
+  }
+
+  private static List<String> listKeys(Node node) {
+    return OfferedStep.listKeys(node, Semantics.CURRENT, Declarations.empty(),
+        ActivityTypes.none());
   }
 
   @Test
@@ -54,9 +60,9 @@ class RepeatedStepsTest {
         StepField.of("n", "Nota", "number")), times(PARALLEL, "3"));
 
     assertEquals(List.of("nota", "saida", "parecer"),
-        OfferedStep.listKeys(form, Semantics.CURRENT));
+        listKeys(form));
     assertEquals(List.of("nota", "parecer"),
-        OfferedStep.listKeys(task, Semantics.CURRENT));
+        listKeys(task));
     assertEquals(List.of("nota", "parecer"),
         OfferedStep.of(around(task)).get(0).data());
   }

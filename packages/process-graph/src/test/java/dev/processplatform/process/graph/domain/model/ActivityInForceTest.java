@@ -32,8 +32,8 @@ class ActivityInForceTest {
         operationRef);
   }
 
-  private static List<String> namesOf(List<ActivityField> fields) {
-    return fields.stream().map(ActivityField::name).toList();
+  private static List<String> namesOf(List<ItemField> fields) {
+    return fields.stream().map(ItemField::name).toList();
   }
 
   @Test
@@ -61,13 +61,21 @@ class ActivityInForceTest {
   }
 
   @Test
-  void leavesOutTheObjectsAndTheLists() {
-    Declarations structured = ContractGraphs.withReserveInput(DECLARED,
-        ContractGraphs.text("codigo", true), new ObjectField("cliente",
-            "Cliente", false, List.of(ContractGraphs.text("nome", true))));
+  void theObjectsAndTheListsOfTheMessagesAreFieldsToo() {
+    Declarations structured = ContractGraphs.withReserveOutput(
+        ContractGraphs.withReserveInput(DECLARED,
+            ContractGraphs.text("codigo", true), StructureGraphs.customer()),
+        ContractGraphs.text("reserva", true), StructureGraphs.items());
 
-    assertEquals(List.of("codigo"),
-        namesOf(of(reserving("b"), structured).orElseThrow().input()));
+    ActivityType found = of(reserving("b"), structured).orElseThrow();
+
+    assertEquals(List.of(ContractGraphs.text("codigo", true),
+        StructureGraphs.customer()), found.input());
+    assertEquals(Optional.of(StructureGraphs.customer()),
+        found.inputField("cliente"));
+    assertEquals(List.of("reserva", "itens"), namesOf(found.output()));
+    assertEquals(List.of("reserva"),
+        found.resultFields().stream().map(StepField::key).toList());
   }
 
   @Test

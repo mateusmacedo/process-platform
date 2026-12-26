@@ -28,6 +28,7 @@ public record HttpBinding(Method method, String path, String contentType,
   public static final String TRANSPORT = "http";
 
   private static final String ACTIVITY = "http.operation";
+  private static final String JSON = "application/json";
   private static final Pattern PATH_PARAMETER = Pattern
       .compile("\\{([^{}]+)\\}");
   private static final String PROXY_PREFIX = "proxy-";
@@ -141,6 +142,25 @@ public record HttpBinding(Method method, String path, String contentType,
   public static boolean isReservedHeader(String header) {
     String name = header.toLowerCase(Locale.ROOT);
     return RESERVED_HEADERS.contains(name) || name.startsWith(PROXY_PREFIX);
+  }
+
+  /**
+   * Se o lugar leva o campo. O corpo em JSON leva qualquer um. A consulta e o
+   * formulário levam também a lista de valores simples, com o nome repetido em
+   * cada item, a forma padrão do OpenAPI. O caminho e o cabeçalho, só o valor
+   * simples.
+   */
+  public boolean carries(Place place, ItemField field) {
+    return field instanceof ActivityField || switch (place) {
+      case PATH, HEADER -> false;
+      case QUERY -> isSimpleList(field);
+      case BODY -> JSON.equals(contentType) || isSimpleList(field);
+    };
+  }
+
+  private static boolean isSimpleList(ItemField field) {
+    return field instanceof ListField list
+        && list.item() instanceof ListField.SimpleItem;
   }
 
   /** Os nomes entre chaves no caminho, na ordem dele. */

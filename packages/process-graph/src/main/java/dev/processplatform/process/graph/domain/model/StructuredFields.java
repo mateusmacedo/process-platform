@@ -23,6 +23,8 @@ final class StructuredFields {
   private static final String WITHIN = ": ";
   private static final String BETWEEN_VALUES = ", ";
   private static final String BETWEEN_ITEMS = "; ";
+  private static final String CUT = "…";
+  private static final int MAX_ENTRY_TEXT = 500;
 
   private StructuredFields() {
   }
@@ -46,6 +48,28 @@ final class StructuredFields {
       }
     }
     return shown;
+  }
+
+  /**
+   * Os campos do valor como a trilha da execução os mostra, um texto por campo.
+   *
+   * <p>
+   * WHY: o texto tem limite porque os dados da etapa já guardam o valor
+   * inteiro, e uma lista longa por extenso passaria do que um registro aceita.
+   */
+  static List<RunEffect.Entry> entriesOf(ItemField field, Object value) {
+    List<Leaf> leaves = new ArrayList<>();
+    collect(field, "", "", value, leaves);
+    return leaves.stream().filter(leaf -> leaf.value() != null)
+        .map(leaf -> new RunEffect.Entry(leaf.label(),
+            shortened(textOf(leaf))))
+        .toList();
+  }
+
+  private static String shortened(String text) {
+    return text.length() <= MAX_ENTRY_TEXT
+        ? text
+        : text.substring(0, MAX_ENTRY_TEXT) + CUT;
   }
 
   private static boolean hasColumns(ItemField field) {
@@ -85,7 +109,7 @@ final class StructuredFields {
     }
   }
 
-  private static String labelOf(ItemField field) {
+  static String labelOf(ItemField field) {
     return field.title().isBlank() ? field.name() : field.title();
   }
 

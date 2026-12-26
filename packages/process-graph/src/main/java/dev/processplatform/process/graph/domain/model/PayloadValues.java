@@ -7,13 +7,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * O valor de um campo da carga de um evento, no tipo que a estrutura pede, em
- * qualquer nível dela.
+ * O valor de um campo da carga de um evento ou da mensagem de uma operação, no
+ * tipo que a estrutura pede, em qualquer nível dela.
  */
 final class PayloadValues {
 
   private static final String MEMBER = ".";
   private static final int MAX_MISFITS = 10;
+  private static final String WRONG_TYPE = ": o valor não é do tipo do campo.";
 
   private PayloadValues() {
   }
@@ -37,6 +38,11 @@ final class PayloadValues {
     List<String> misfits = new ArrayList<>();
     Object fitted = fitAt(field, value, field.name(), misfits);
     return new Fitted(fitted, shortened(misfits));
+  }
+
+  /** Uma frase para cada caminho que ficou de fora. */
+  static List<String> problemsOf(List<String> misfits) {
+    return misfits.stream().map(path -> path + WRONG_TYPE).toList();
   }
 
   /** WHY: uma lista grande com o mesmo erro em cada item encheria o aviso. */

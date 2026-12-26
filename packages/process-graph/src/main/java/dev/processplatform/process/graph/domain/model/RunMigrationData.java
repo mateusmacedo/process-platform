@@ -104,6 +104,7 @@ public final class RunMigrationData {
     for (Map<String, Object> form : formsOf(step, values)) {
       RunFieldValues.Check check = RunFieldValues.check(step.fields(), form,
           expressions);
+      StructuredResults.checkKept(check, step, values);
       found.invalid().addAll(check.invalid());
       found.missing().addAll(check.missing());
     }

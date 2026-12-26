@@ -212,4 +212,32 @@ class RunMigrationDataTest {
             List.of("Campo f1"))),
         check(forEachTarget(), Map.of("t1", data(Map.of("valor", 10)))));
   }
+
+  private static RunLevel answering(ItemField... output) {
+    return RunLevel.of(
+        TestGraphs.around(ContractGraphs.reserving("t1")).withDeclarations(
+            ContractGraphs.withReserveOutput(ContractGraphs.declarations(),
+                output)),
+        PublishedGraphs.none(), Semantics.CURRENT, ContractGraphs.catalog());
+  }
+
+  @Test
+  void theObjectsAndListsThatAnOperationLeftAreCheckedToo() {
+    RunLevel target = answering(StructureGraphs.items(),
+        new ObjectField("cliente", "Cliente", true,
+            StructureGraphs.customer().fields()));
+    RunLevel before = answering(StructureGraphs.items());
+
+    assertEquals(
+        List.of(
+            new RunMigrationData.Problem("t1", RunMigrationData.INVALID,
+                List.of("itens[0].quantidade")),
+            new RunMigrationData.Problem("t1", RunMigrationData.MISSING,
+                List.of("Cliente"))),
+        check(before, target, Map.of("t1", data(Map.of("itens",
+            List.of(StructureGraphs.itemOf("caixa-c", "três")))))));
+    assertEquals(List.of(), check(target, target, Map.of("t1",
+        data(Map.of("itens",
+            List.of(StructureGraphs.itemOf("caixa-c", 3.0)))))));
+  }
 }

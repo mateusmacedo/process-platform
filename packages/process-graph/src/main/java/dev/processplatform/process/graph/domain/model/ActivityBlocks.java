@@ -49,7 +49,7 @@ public final class ActivityBlocks {
    * da saída dela, com o nome como chave (nenhuma, quando o catálogo não a
    * tem); vazio quando o bloco não executa atividade nessa semântica, e o
    * resultado é o dos campos a preencher desenhados. Na atividade guiada, são
-   * os da mensagem de saída da operação ({@link ActivityInForce}).
+   * os simples da mensagem de saída da operação ({@link ActivityInForce}).
    */
   public static Optional<List<StepField>> activityResult(Node node,
       Semantics semantics, Declarations declarations,
@@ -63,13 +63,29 @@ public final class ActivityBlocks {
   }
 
   /**
+   * A saída inteira da atividade que o bloco executa, com os objetos e as
+   * listas; vazio quando ele não executa atividade nessa semântica.
+   */
+  static Optional<List<ItemField>> activityOutput(Node node,
+      Semantics semantics, Declarations declarations,
+      ActivityTypes activities) {
+    if (!runsActivity(node, semantics)) {
+      return Optional.empty();
+    }
+    List<ItemField> output = ActivityInForce.of(node, declarations, activities)
+        .map(ActivityType::output).orElse(List.of());
+    return Optional.of(output);
+  }
+
+  /**
    * A entrada da atividade da etapa no endereço dado, calculada pelas
    * expressões do bloco com os dados que a etapa enxerga (as etapas do nível
    * dela e as entradas do subprocesso dono do nível), como os valores
    * iniciais dos campos de uma etapa aberta: cada campo com expressão entra
    * pela chave, exata, e o que não se calcula vira um problema com o nome do
-   * campo. A expressão em branco não entra; o endereço que não leva a um
-   * bloco de atividade dá a entrada vazia.
+   * campo. O objeto e a lista da operação entram ajustados à estrutura, e o que
+   * não serve dentro deles também é um problema. A expressão em branco não
+   * entra; o endereço que não leva a um bloco de atividade dá a entrada vazia.
    */
   public static ActivityInput inputOf(RunLevel plan, RunState state,
       String ref, ExpressionEngine expressions) {
@@ -85,15 +101,43 @@ public final class ActivityBlocks {
       if (mapping.expression().isBlank()) {
         continue;
       }
-      RunExpressions.Computed result = RunExpressions.value(expressions,
-          mapping.expression(), scope);
-      if (result.ok()) {
-        values.put(mapping.key(), result.value());
-      } else {
+      Optional<ItemField> structured = structuredInput(place.step(),
+          mapping.key());
+      RunExpressions.Computed result = structured
+          .map(field -> RunExpressions.ofField(expressions, field,
+              mapping.expression(), scope))
+          .orElseGet(() -> RunExpressions.value(expressions,
+              mapping.expression(), scope));
+      if (!result.ok()) {
         problems.add(mapping.key() + ": " + result.problem());
+        continue;
+      }
+      Object value = structured.isEmpty()
+          ? result.value()
+          : fitted(structured.get(), result.value(), problems);
+      if (value != null) {
+        values.put(mapping.key(), value);
       }
     }
     return new ActivityInput(values, problems);
+  }
+
+  /** O valor ajustado à estrutura; o que não serve nela vai aos problemas. */
+  private static Object fitted(ItemField field, Object value,
+      List<String> problems) {
+    PayloadValues.Fitted fitted = PayloadValues.fitted(field, value);
+    problems.addAll(PayloadValues.problemsOf(fitted.misfits()));
+    return fitted.value();
+  }
+
+  /** O campo da operação da etapa que recebe um objeto ou uma lista. */
+  private static Optional<ItemField> structuredInput(RunStep step,
+      String name) {
+    return step.call() == null
+        ? Optional.empty()
+        : step.call().input().stream()
+            .filter(field -> !(field instanceof ActivityField))
+            .filter(field -> field.name().equals(name)).findFirst();
   }
 
   private static String written(Node node) {
