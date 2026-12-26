@@ -37,6 +37,8 @@ import dev.processplatform.run.core.domain.model.RunFact.StepDecided;
 import dev.processplatform.run.core.domain.model.RunFact.TaskDispatched;
 import dev.processplatform.run.core.domain.model.RunFact.TaskWithdrawn;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
+import dev.processplatform.run.core.domain.model.TaskCandidate;
+import dev.processplatform.run.core.domain.model.TaskCandidates;
 import dev.processplatform.run.core.domain.model.TaskForm;
 import dev.processplatform.run.core.domain.model.TaskForm.ExceptionOption;
 import dev.processplatform.run.core.domain.model.TaskForm.FieldType;
@@ -56,6 +58,7 @@ class EventBodiesTest {
       throws JsonProcessingException {
     JsonNode wanted = JSON.readTree(expected.replace('\'', '"'));
     assertEquals(wanted, JSON.readTree(EventBodies.of(fact)));
+    assertEquals(EventBodies.of(fact), TaskBriefingBodies.forTimeline(fact));
   }
 
   @Test
@@ -427,6 +430,42 @@ class EventBodiesTest {
         + "'signalId':'k-signal','reason':'activation_not_waiting'}",
         new RunFact.SignalRejected(BY_SYSTEM, "token-2", "pago", "k-signal",
             "activation_not_waiting"));
+  }
+
+  @Test
+  void sendsTheAdHocTaskToTheWorkerWithWhatItHas()
+      throws JsonProcessingException {
+    assertBody("{'runId':'r-1','requestId':'k-1','name':'Ligar',"
+        + "'instructions':'Confirmar o prazo.',"
+        + "'dueAt':'2026-12-28T21:00:00Z',"
+        + "'candidates':[{'kind':'group','id':'g-1'}]}",
+        new RunFact.AdHocActivityRequested(BY_SYSTEM, "k-1", "Ligar",
+            Optional.of("Confirmar o prazo."),
+            Optional.of(Instant.parse("2026-12-28T21:00:00Z")),
+            new TaskCandidates(List.of(
+                new TaskCandidate(TaskCandidate.Kind.GROUP, "g-1")))));
+    assertBody("{'runId':'r-1','requestId':'k-1','name':'Ligar',"
+        + "'candidates':[]}",
+        new RunFact.AdHocActivityRequested(BY_SYSTEM, "k-1", "Ligar",
+            Optional.empty(), Optional.empty(),
+            new TaskCandidates(List.of())));
+  }
+
+  @Test
+  void writesTheCancellationOfTheAdHocTaskAndTheRefusals()
+      throws JsonProcessingException {
+    assertBody("{'runId':'r-1','requestId':'k-1',"
+        + "'activationId':'ad-hoc-1'}",
+        new RunFact.AdHocActivityCancelRequested(BY_SYSTEM, "ad-hoc-1",
+            "k-1"));
+    assertBody("{'runId':'r-1','requestId':'k-1','name':'Ligar',"
+        + "'reason':'run_paused'}",
+        new RunFact.AdHocActivityRejected(BY_SYSTEM, "k-1",
+            Optional.of("Ligar"), Optional.empty(), "run_paused"));
+    assertBody("{'runId':'r-1','requestId':'k-1',"
+        + "'activationId':'ad-hoc-1','reason':'activation_not_waiting'}",
+        new RunFact.AdHocActivityRejected(BY_SYSTEM, "k-1", Optional.empty(),
+            Optional.of("ad-hoc-1"), "activation_not_waiting"));
   }
 
   @Test

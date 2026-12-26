@@ -36,6 +36,7 @@ final class MigrationVerdicts {
       Map<String, Integer> passes, String assigneeKind, String assigneeId,
       String dueAt, String eventName,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<CorrelationEntries.KeyValueEntry> keys,
+      List<TaskCandidateBodies.CandidateEntry> candidates,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<BoundaryDueEntry> boundaryDues) {
   }
 
@@ -102,6 +103,9 @@ final class MigrationVerdicts {
         assignee == null ? null : assignee.id(),
         entry.dueAt() == null ? null : entry.dueAt().toString(),
         entry.eventName(), CorrelationEntries.entriesOf(entry.keys()),
+        entry.candidates() == null
+            ? null
+            : TaskCandidateBodies.stored(entry.candidates()),
         boundaryDues(entry.boundaryDues()));
   }
 
@@ -126,6 +130,9 @@ final class MigrationVerdicts {
         entry.dueAt() == null ? null : Instant.parse(entry.dueAt()),
         entry.eventName(), uncheckedFields,
         CorrelationEntries.keyValuesOf(entry.keys()),
+        entry.candidates() == null
+            ? null
+            : TaskCandidateBodies.read(entry.candidates()),
         boundaryDuesOf(entry.boundaryDues()));
   }
 

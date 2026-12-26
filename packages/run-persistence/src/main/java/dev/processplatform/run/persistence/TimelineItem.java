@@ -16,7 +16,8 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 /**
  * NOTE: um registro da linha do tempo da execução, na partição dela, gravado
  * na transação do fato: o {@code eventId} é o mesmo do evento da outbox, e o
- * corpo, o mesmo que a outbox leva ({@link EventBodies}). Não expira.
+ * corpo, o mesmo que a outbox leva ({@link EventBodies}), menos o que só a
+ * tarefa aberta mostra ({@link TaskBriefingBodies}). Não expira.
  */
 final class TimelineItem {
 
@@ -43,7 +44,7 @@ final class TimelineItem {
     item.put(OCCURRED_AT, RunTable.text(occurrence.occurredAt()));
     item.put(CORRELATION, RunTable.text(context.correlationId()));
     item.put(CAUSATION, RunTable.text(occurrence.cause()));
-    item.put(BODY, RunTable.text(EventBodies.of(fact)));
+    item.put(BODY, RunTable.text(TaskBriefingBodies.forTimeline(fact)));
     return item;
   }
 

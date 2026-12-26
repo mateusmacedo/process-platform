@@ -7,17 +7,21 @@ import java.util.Optional;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.run.core.domain.model.CandidateGap;
 import dev.processplatform.run.core.domain.model.Outcome;
 import dev.processplatform.run.core.domain.model.RunFact;
+import dev.processplatform.run.core.domain.model.RunFact.AboutAdHocActivity;
 import dev.processplatform.run.core.domain.model.RunFact.AboutBoundary;
 import dev.processplatform.run.core.domain.model.RunFact.AboutIncident;
 import dev.processplatform.run.core.domain.model.RunFact.AboutMessage;
 import dev.processplatform.run.core.domain.model.RunFact.AboutMigration;
 import dev.processplatform.run.core.domain.model.RunFact.AboutProcessEvent;
+import dev.processplatform.run.core.domain.model.RunFact.AboutRepetition;
 import dev.processplatform.run.core.domain.model.RunFact.ActivityCompleted;
 import dev.processplatform.run.core.domain.model.RunFact.ActivityStarted;
 import dev.processplatform.run.core.domain.model.RunFact.ActivityWithdrawn;
 import dev.processplatform.run.core.domain.model.RunFact.CancellationRequested;
+import dev.processplatform.run.core.domain.model.RunFact.CandidatesUnresolved;
 import dev.processplatform.run.core.domain.model.RunFact.ChildClosed;
 import dev.processplatform.run.core.domain.model.RunFact.ChildStarted;
 import dev.processplatform.run.core.domain.model.RunFact.ChildWithdrawn;
@@ -109,6 +113,7 @@ final class EventBodies {
     ObjectNode body = switch (fact) {
       case RunStarted started -> started(started);
       case TaskDispatched dispatched -> dispatched(dispatched);
+      case CandidatesUnresolved unresolved -> gaps(unresolved);
       case TimerStarted started -> run(started)
           .put(ACTIVATION, started.activationId()).put(STEP, started.step())
           .put(STEP_NAME, started.stepName())
@@ -152,6 +157,7 @@ final class EventBodies {
           .put(ACTIVATION, withdrawn.activationId())
           .put(REASON, withdrawn.reason());
       case AboutIncident about -> incident(about);
+      case AboutAdHocActivity about -> AdHocBodies.fill(run(about), about);
       case ChildStarted started -> run(started)
           .put(ACTIVATION, started.activationId()).put(STEP, started.step())
           .put(STEP_NAME, started.stepName())
@@ -188,6 +194,7 @@ final class EventBodies {
           .put(ACTIVATION, withdrawn.activationId())
           .put(REASON, withdrawn.reason());
       case AboutProcessEvent about -> processEvent(about);
+      case AboutRepetition about -> RepetitionBodies.fill(run(about), about);
     };
     return JsonText.write(body);
   }
@@ -237,6 +244,19 @@ final class EventBodies {
         .put(STEP_NAME, thrown.stepName())
         .put(SIGNAL_NAME, thrown.signalName());
     body.set("values", JsonText.tree(thrown.values()));
+    return body;
+  }
+
+  private static ObjectNode gaps(CandidatesUnresolved unresolved) {
+    ObjectNode body = run(unresolved)
+        .put(ACTIVATION, unresolved.activationId())
+        .put(STEP, unresolved.step()).put(STEP_NAME, unresolved.stepName());
+    ArrayNode gaps = body.putArray("gaps");
+    for (CandidateGap gap : unresolved.gaps()) {
+      gaps.addObject().put("position", gap.position())
+          .put("kind", gap.kind().value())
+          .put(REASON, gap.reason().value());
+    }
     return body;
   }
 
@@ -408,8 +428,12 @@ final class EventBodies {
     form.item().ifPresent(item -> item(body.putObject("item"), item));
     form.description().ifPresent(text -> body.put("description", text));
     dispatched.assignee().ifPresent(assignee -> assignee(body, assignee));
+    dispatched.candidates().ifPresent(
+        candidates -> TaskCandidateBodies.write(body, candidates));
     dispatched.dueAt()
         .ifPresent(dueAt -> body.put(DUE_AT, dueAt.toString()));
+    TaskBriefingBodies.write(body, form.briefing());
+    RepetitionBodies.write(body, form.repetition());
     return body;
   }
 

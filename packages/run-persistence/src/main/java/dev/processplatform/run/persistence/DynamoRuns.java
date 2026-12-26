@@ -154,6 +154,7 @@ public class DynamoRuns implements Runs {
         .invoke(() -> {
           measureTransitions(change, stored);
           events.count(change.facts());
+          RepetitionMeasures.count(metrics, change.facts());
         });
   }
 
