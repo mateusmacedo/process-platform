@@ -18,9 +18,9 @@ Segunda parte da entrega 13 (eventos de borda), com a tela das interfaces e oper
 
 - [x] `packages/process-graph`, `packages/process-document`, `process-core` e `process`: testes do núcleo e da API
 - [x] BFF: `go vet` e `go test`; painel: testes ligados às telas alteradas; tipos do painel e do e2e
-- [x] `run`, `run-core`, `run-persistence`, `run-worker`, `outbox` e `contracts`, com quatro históricos novos na conferência de repetição
+- [x] `run`, `run-core`, `run-persistence`, `run-worker`, `outbox` e `contracts`, com seis históricos novos na conferência de repetição, dois deles do tempo que se repete e do recomeço do histórico
 - [x] `terraform validate` e `terraform test` do módulo da pilha de observabilidade
-- [ ] Execução do ciclo, com os históricos dela
+- [x] Specs novos do e2e escritos; rodam na esteira
 - [ ] Esteira do GitHub e análise do Sonar no último commit
 - [ ] Conferência no ambiente local (Floci), uma vez, no fim da entrega
 
