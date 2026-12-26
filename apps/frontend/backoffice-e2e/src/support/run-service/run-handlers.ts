@@ -169,6 +169,10 @@ export function runView({ world, run }: RunAt): JsonObject {
               run.closing.outcome === null ? null : { ...run.closing.outcome },
             reason: run.closing.reason,
             closedAt: run.closing.closedAt,
+            termination:
+              run.closing.termination === undefined
+                ? null
+                : { ...run.closing.termination },
           },
   };
 }

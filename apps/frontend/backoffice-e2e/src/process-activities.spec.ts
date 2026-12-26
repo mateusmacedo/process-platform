@@ -43,7 +43,9 @@ async function insertBlock({ page, kind }: InsertParams): Promise<Locator> {
     address: `/processos?processo=${PROCESS_ID}`,
     block: STEP_TITLE,
   });
-  await page.getByRole('button', { name: `Inserir ${kind}` }).click();
+  await page
+    .getByRole('button', { name: `Inserir ${kind}`, exact: true })
+    .click();
   const panel = properties(page);
   await expect(panel.getByLabel('Atividade', { exact: true })).toBeVisible();
   return panel;

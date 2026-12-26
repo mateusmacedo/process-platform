@@ -94,6 +94,13 @@ export interface OutcomeRecord {
 
 export type ClosingCause = 'completed' | 'cancelled' | 'failed' | 'migrated';
 
+/** O Fim com término que encerrou a execução. */
+export interface TerminationRecord {
+  /** O endereço do Fim no desenho. */
+  readonly step: string;
+  readonly name: string;
+}
+
 export interface ClosingRecord {
   readonly cause: ClosingCause;
   readonly outcome: OutcomeRecord | null;
@@ -101,6 +108,8 @@ export interface ClosingRecord {
   readonly closedAt: string;
   /** A execução nova que recebeu a migração, só na execução fechada como `migrated`. */
   readonly migratedTo?: string | null;
+  /** Só na execução que um Fim com término encerrou. */
+  readonly termination?: TerminationRecord;
 }
 
 /** Um item da lista de valores nos dados: texto (a data como `AAAA-MM-DD`) ou número. */
