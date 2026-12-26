@@ -12,7 +12,8 @@
 # administração (`admin-create-user`).
 #
 # NOTE: o client de máquina do run lê as versões publicadas no process, para o
-# worker do Temporal carregar o grafo (ADR 0030 e ADR 0033). Os da conferência
+# worker do Temporal carregar o grafo (ADR 0030 e ADR 0033), e consulta o
+# diretório no access, para achar o candidato que sai de uma expressão. Os da conferência
 # de campo por API (ADR 0054): o do task chama o activity-worker, e o do
 # activity-worker lê a conexão no process.
 module "identity" {
@@ -41,12 +42,18 @@ module "identity" {
         "processes.read"      = "Ler versões publicadas de processos"
         "integrations.ingest" = "Enviar eventos de entrada de uma integração"
         "connections.check"   = "Conferir o valor de um campo numa conexão"
+        "directory.read"      = "Consultar o diretório de um workspace"
       }
     }
   }
 
   machine_clients = {
-    run             = { scopes = ["process-platform-services/processes.read"] }
+    run = {
+      scopes = [
+        "process-platform-services/processes.read",
+        "process-platform-services/directory.read",
+      ]
+    }
     task            = { scopes = ["process-platform-services/connections.check"] }
     activity-worker = { scopes = ["process-platform-services/processes.read"] }
   }
