@@ -357,11 +357,11 @@ O efeito sai do interpretador puro e vira fato no núcleo do `run`. Cada elo é 
 
 **Tem de ser escrito**
 
-- A entrada no catálogo ([http.request.v1.json:2](../../packages/contracts/activities/http.request.v1.json#L2) (`"name": "http.request",`)) e a ligação ao conector **com `measured`**, que é o que dá duração e falha ([engine.go:90](../../apps/backend/activity-worker/cmd/activity-worker/engine.go#L90) (`httpRequestV1: measured(core.ConnectionHTTP, httpConnector, metrics),`)). Tipo de conexão novo vira valor novo da dimensão `Connector`.
+- A entrada no catálogo ([http.request.v1.json:2](../../packages/contracts/activities/http.request.v1.json#L2) (`"name": "http.request",`)) e a ligação ao conector **com `measured`**, que é o que dá duração e falha ([engine.go:95](../../apps/backend/activity-worker/cmd/activity-worker/engine.go#L95) (`measured(connectorHTTP, httpcall.New(client), metrics),`)). Tipo de conexão novo vira valor novo da dimensão `Connector`.
 - O `code` da falha, em minúsculas e sublinhado, e a mensagem sem dado de quem chama. O valor do segredo não entra em log nenhum ([AGENTS.md:11](../../apps/backend/activity-worker/AGENTS.md#L11) (`nunca o valor do segredo nem a entrada inteira da atividade`)).
 - Chave de log nova em [runtime.go:197](../../apps/backend/activity-worker/cmd/activity-worker/runtime.go#L197) (`var safeKeys = map[string]bool{`); fora dela, o valor sai `[redacted]`.
 - O destino de terceiro sem instrumentação: só o cliente entre serviços usa [tracing.go:167](../../apps/backend/activity-worker/cmd/activity-worker/tracing.go#L167) (`func (t *tracing) serviceTransport() http.RoundTripper {`).
-- Os testes vizinhos: [connector_metrics_test.go:151](../../apps/backend/activity-worker/cmd/activity-worker/connector_metrics_test.go#L151) (`func TestConnectorsMedemCadaConectorComOTipoDaConexao(t *testing.T) {`) e [activities_test.go:0](../../apps/backend/activity-worker/cmd/activity-worker/activities_test.go#L0) (``for _, snippet := range []string{`"activity_completed"`,``).
+- Os testes vizinhos: [connector_metrics_test.go:151](../../apps/backend/activity-worker/cmd/activity-worker/connector_metrics_test.go#L151) (`func TestConnectorsMedemCadaConectorComONomeDele(t *testing.T) {`) e [activities_test.go:0](../../apps/backend/activity-worker/cmd/activity-worker/activities_test.go#L0) (``for _, snippet := range []string{`"activity_completed"`,``).
 
 ### Rota nova no BFF
 

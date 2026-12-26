@@ -22,6 +22,7 @@ import (
 	"apps/backend/activity-worker/internal/httpcall"
 	"apps/backend/activity-worker/internal/outbound"
 	"apps/backend/activity-worker/internal/secrets"
+	"apps/backend/activity-worker/internal/soapcall"
 )
 
 // taskQueue é a fila do perfil standard (ADR 0044); perfil novo vira fila nova.
@@ -46,6 +47,7 @@ var (
 	emailSendV1   = core.ActivityRef{Name: "email.send", Version: 1}
 
 	httpOperationV1 = core.ActivityRef{Name: "http.operation", Version: 1}
+	soapCallV1      = core.ActivityRef{Name: "soap.call", Version: 1}
 )
 
 // engineWorker é o worker do Temporal, no que o laço de vida usa.
@@ -90,9 +92,10 @@ func connectors(cfg config, clients awsClients, metrics *metricsWriter) map[core
 	client := outbound.New(secretReader, outbound.Options{PrivateAllowlist: cfg.privateAllowlist})
 	emailConnector := email.New(clients.ses, cfg.senderAddress)
 	return map[core.ActivityRef]core.ActivityHandler{
-		httpRequestV1:   measured(core.ConnectionHTTP, httpcall.New(client), metrics),
-		httpOperationV1: measured(core.ConnectionHTTP, httpcall.NewOperation(client), metrics),
-		emailSendV1:     measured(core.ConnectionEmail, emailConnector, metrics),
+		httpRequestV1:   measured(connectorHTTP, httpcall.New(client), metrics),
+		httpOperationV1: measured(connectorHTTP, httpcall.NewOperation(client), metrics),
+		soapCallV1:      measured(connectorSOAP, soapcall.New(client), metrics),
+		emailSendV1:     measured(connectorEmail, emailConnector, metrics),
 	}
 }
 

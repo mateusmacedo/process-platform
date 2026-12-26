@@ -107,7 +107,7 @@ func TestMeasuredConnectorMedeACadaChamadaADuracaoEAFalha(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				var output bytes.Buffer
 				want := core.Result{Effect: core.EffectSummary{Summary: "HTTP 201"}}
-				connector := measured(core.ConnectionHTTP, slowConnector{delay: 250 * time.Millisecond, result: want, err: tc.err}, newMetricsWriter(&output, metricsService))
+				connector := measured(connectorHTTP, slowConnector{delay: 250 * time.Millisecond, result: want, err: tc.err}, newMetricsWriter(&output, metricsService))
 
 				result, err := connector.Execute(context.Background(), activityRequest(httpRequestV1))
 
@@ -148,14 +148,14 @@ func assertConnectorLine(t *testing.T, root map[string]any, wantFailures float64
 	}
 }
 
-func TestConnectorsMedemCadaConectorComOTipoDaConexao(t *testing.T) {
+func TestConnectorsMedemCadaConectorComONomeDele(t *testing.T) {
 	handlers := connectors(config{secretPrefix: "prefixo/"}, awsClients{}, newMetricsWriter(&bytes.Buffer{}, metricsService))
 
-	wantTypes := map[core.ActivityRef]core.ConnectionType{httpRequestV1: core.ConnectionHTTP, emailSendV1: core.ConnectionEmail}
-	for ref, wantType := range wantTypes {
+	wantNames := map[core.ActivityRef]string{httpRequestV1: "http", httpOperationV1: "http", soapCallV1: "soap", emailSendV1: "email"}
+	for ref, wantName := range wantNames {
 		handler, ok := handlers[ref].(measuredConnector)
-		if !ok || handler.connector != wantType {
-			t.Errorf("%s deveria ser medido como %s: %#v", ref.TaskName(), wantType, handlers[ref])
+		if !ok || handler.connector != wantName {
+			t.Errorf("%s deveria ser medido como %s: %#v", ref.TaskName(), wantName, handlers[ref])
 		}
 	}
 }
