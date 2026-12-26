@@ -194,6 +194,7 @@ func endToEnd(t *testing.T, server *httptest.Server) (*activities, *bytes.Buffer
 		Handlers: map[core.ActivityRef]core.ActivityHandler{
 			httpRequestV1:   httpcall.New(outbound.New(noSecrets{}, outbound.Options{PrivateAllowlist: allowlist})),
 			httpOperationV1: unusedConnector{},
+			soapCallV1:      unusedConnector{},
 			emailSendV1:     unusedConnector{},
 		},
 		Effects:     &memEffects{effects: map[string]core.Effect{}},

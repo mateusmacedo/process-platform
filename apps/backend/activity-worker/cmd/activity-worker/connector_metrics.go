@@ -15,6 +15,16 @@ const (
 	connectorDimension = "Connector"
 )
 
+// Conectores, como a dimensão Connector os diz.
+//
+// NOTE: o SOAP sai pela conexão HTTP e tem nome próprio, para a falha de um
+// serviço não se misturar com a do outro.
+const (
+	connectorHTTP  = "http"
+	connectorSOAP  = "soap"
+	connectorEmail = "email"
+)
+
 // callOutcomeNames dá nome, na linha EMF, ao que se sabe do efeito na falha;
 // o erro que não é *core.CallError vale como sem resposta, como no núcleo.
 var callOutcomeNames = map[core.CallOutcome]string{
@@ -24,19 +34,19 @@ var callOutcomeNames = map[core.CallOutcome]string{
 }
 
 // measuredConnector mede cada chamada ao conector: a duração e se falhou, com
-// a dimensão do tipo de conector.
+// a dimensão do conector.
 //
 // WHY: o ConnectorFailures sai com 0 no sucesso e 1 na falha; assim o
 // SampleCount é o número de chamadas e o Average é a taxa de falha, sem uma
 // terceira métrica. Os ids e o desfecho ficam como propriedades, e não como
 // dimensões, para não multiplicar as séries.
 type measuredConnector struct {
-	connector core.ConnectionType
+	connector string
 	next      core.ActivityHandler
 	metrics   *metricsWriter
 }
 
-func measured(connector core.ConnectionType, next core.ActivityHandler, metrics *metricsWriter) core.ActivityHandler {
+func measured(connector string, next core.ActivityHandler, metrics *metricsWriter) core.ActivityHandler {
 	return measuredConnector{connector: connector, next: next, metrics: metrics}
 }
 
@@ -59,7 +69,7 @@ func (m measuredConnector) report(request core.Request, elapsed time.Duration, e
 		failures = 1
 		properties["outcome"] = outcomeOf(err)
 	}
-	m.metrics.emit([]dimension{{name: connectorDimension, value: string(m.connector)}}, []metric{
+	m.metrics.emit([]dimension{{name: connectorDimension, value: m.connector}}, []metric{
 		{name: metricCallDuration, unit: unitMilliseconds, value: elapsed.Milliseconds()},
 		{name: metricCallFailures, unit: unitCount, value: failures},
 	}, properties)
