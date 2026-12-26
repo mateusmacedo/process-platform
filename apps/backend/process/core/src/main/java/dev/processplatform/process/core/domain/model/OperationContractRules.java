@@ -8,7 +8,6 @@ import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.ActivityType;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
-import dev.processplatform.process.graph.domain.model.ItemDeclaration;
 import dev.processplatform.process.graph.domain.model.ItemField;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -49,17 +48,13 @@ final class OperationContractRules {
       Declarations declarations, ActivityType activity) {
     List<ValidationIssue> issues = new ArrayList<>();
     issues.addAll(dataIssues(node, Side.INPUT,
-        fieldsOf(operation.inMessageRef(), declarations), activity.input()));
+        declarations.messageFields(operation.inMessageRef()),
+        activity.input()));
     issues.addAll(dataIssues(node, Side.OUTPUT,
-        fieldsOf(operation.outMessageRef(), declarations), activity.output()));
+        declarations.messageFields(operation.outMessageRef()),
+        activity.output()));
     issues.addAll(errorIssues(node, operation, declarations, activity));
     return issues;
-  }
-
-  private static List<ItemField> fieldsOf(String messageRef,
-      Declarations declarations) {
-    return declarations.message(messageRef).flatMap(declarations::structureOf)
-        .map(ItemDeclaration::fields).orElse(List.of());
   }
 
   /** O objeto e a lista não casam com nenhum campo da atividade. */

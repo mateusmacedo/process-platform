@@ -38,7 +38,24 @@ final class ActivityShapes {
         entry.path("connectionType").asText(),
         fieldsOf(ref, entry.path("input")),
         fieldsOf(ref, entry.path("output")),
-        textsOf(entry.path("failureCodes")));
+        textsOf(entry.path("failureCodes")), isGuidedByOperation(entry));
+  }
+
+  /**
+   * WHY: um valor desconhecido em {@code contract} impede a partida, porque
+   * tratá-lo como ausente faria a atividade perder os campos em silêncio.
+   */
+  static boolean isGuidedByOperation(JsonNode entry) {
+    JsonNode contract = entry.path("contract");
+    if (contract.isMissingNode()) {
+      return false;
+    }
+    if (ActivityType.OPERATION_CONTRACT.equals(contract.asText())) {
+      return true;
+    }
+    throw new IllegalStateException(
+        "valor desconhecido em contract na atividade "
+            + entry.path("name").asText());
   }
 
   private static List<ActivityField> fieldsOf(ActivityRef ref,
