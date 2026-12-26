@@ -8,11 +8,13 @@ import java.util.Optional;
 import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.RunFact;
+import dev.processplatform.run.core.domain.model.TimerFiring;
 
 /**
- * As medidas (EMF) dos fatos de erro, de escalação, de sinal e de mensagem
- * (ADR 0057): uma linha por fato gravado, de valor 1, com um nome por
- * acontecimento, para a soma de cada nome dizer quantos houve.
+ * As medidas (EMF) dos fatos de erro, de escalação, de sinal, de mensagem e de
+ * término (ADR 0057): uma linha por fato gravado, de valor 1, com um nome por
+ * acontecimento, para a soma de cada nome dizer quantos houve. O evento de
+ * tempo sai com o atraso do disparo.
  *
  * <p>
  * NOTE: a linha leva o código, o nome do sinal ou da mensagem e a origem; os
@@ -64,7 +66,16 @@ final class EventMeasures {
       measureOf(fact).ifPresent(measure -> metrics.count(measure.name(), ONE,
           measure.properties()));
       boundaries.count(fact);
+      if (fact instanceof RunFact.StepDecided decided) {
+        decided.firing().ifPresent(this::fired);
+      }
     }
+  }
+
+  /** O atraso do evento de tempo que é uma etapa do fluxo. */
+  private void fired(TimerFiring firing) {
+    metrics.milliseconds(MetricLines.TIMER_FIRE_DELAY, firing.delay(),
+        Map.of("timerKind", "intermediate"));
   }
 
   private static Optional<Measure> measureOf(RunFact fact) {
@@ -111,6 +122,9 @@ final class EventMeasures {
           Measure.of(MetricLines.MESSAGE_CAUGHT)
               .with(MESSAGE_NAME, caught.messageName())
               .with(INTERRUPTING, caught.interrupting()));
+      case RunFact.ScopeTerminated terminated -> Optional.of(
+          Measure.of(MetricLines.SCOPE_TERMINATED)
+              .with("level", terminated.scope().level()));
       default -> Optional.empty();
     };
   }

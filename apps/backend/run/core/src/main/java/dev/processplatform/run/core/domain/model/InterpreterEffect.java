@@ -20,7 +20,8 @@ import dev.processplatform.process.graph.domain.model.StepRepetition;
  * o marco resolvido, o incidente aberto, resolvido ou retirado, a execução
  * filha iniciada e fechada, a atividade iniciada e concluída pelo worker, a
  * compensação aberta e concluída, os sinais escutados, lançados e capturados,
- * as mensagens esperadas, enviadas e recebidas e o fim.
+ * as mensagens esperadas, enviadas e recebidas, o nível que um Fim de término
+ * encerrou e o fim.
  *
  * <p>
  * NOTE: {@code step} é o endereço da etapa no desenho e {@code stepName} o
@@ -94,13 +95,26 @@ public sealed interface InterpreterEffect {
     }
   }
 
+  /**
+   * A etapa seguiu pelas saídas. {@code firing} são os instantes do relógio que
+   * a decidiu, e falta na que outra coisa decidiu.
+   */
   record DecisionTaken(Optional<ActivationId> activation, String step,
-      String stepName, List<String> exits) implements InterpreterEffect {
+      String stepName, List<String> exits, Optional<TimerFiring> firing)
+      implements
+        InterpreterEffect {
 
     public DecisionTaken {
       requireActivation(activation);
       requireStep(step, stepName);
       exits = List.copyOf(exits);
+      Objects.requireNonNull(firing, "firing");
+    }
+
+    /** A decisão que não veio do relógio. */
+    public DecisionTaken(Optional<ActivationId> activation, String step,
+        String stepName, List<String> exits) {
+      this(activation, step, stepName, exits, Optional.empty());
     }
   }
 
@@ -127,11 +141,11 @@ public sealed interface InterpreterEffect {
 
   /**
    * A etapa de uma pessoa, o temporizador ou a espera por sinal saiu sem a
-   * decisão dela: uma
-   * exceção interruptiva ou o prazo de uma exceção a interrompeu, o caminho
-   * dela terminou, o prazo da própria tarefa venceu, na tarefa avulsa, quem
-   * conduz a execução a cancelou ou, na etapa que se repete, a condição de
-   * conclusão valeu com esta instância aberta.
+   * decisão dela: uma exceção interruptiva ou o prazo de uma exceção a
+   * interrompeu, o caminho dela terminou, o prazo da própria tarefa venceu, um
+   * Fim de término encerrou o nível dela, na tarefa avulsa, quem conduz a
+   * execução a cancelou ou, na etapa que se repete, a condição de conclusão
+   * valeu com esta instância aberta.
    */
   record StepWithdrawn(ActivationId activation, String step, String stepName,
       Reason reason) implements InterpreterEffect {
@@ -140,6 +154,7 @@ public sealed interface InterpreterEffect {
       INTERRUPTED("interrupted"),
       PATH_ENDED("path_ended"),
       EXPIRED("expired"),
+      TERMINATED("terminated"),
       CANCELLED("cancelled"),
       COMPLETION_CONDITION("completion_condition");
 
@@ -627,14 +642,18 @@ public sealed interface InterpreterEffect {
   }
 
   /**
-   * A borda que interrompe cancelou a atividade que o worker executava: o
-   * efeito dela fora da plataforma pode ter ocorrido. A mensagem só existe na
-   * borda que recebeu uma, e a borda falta na projeção de um histórico anterior
-   * a ela.
+   * A borda que interrompe ou o Fim de término cancelou a atividade que o
+   * worker executava: o efeito dela fora da plataforma pode ter ocorrido.
+   *
+   * <p>
+   * NOTE: a mensagem só existe na borda que recebeu uma; sem a borda e sem o Fim
+   * de término, a projeção é de um histórico anterior às bordas.
    */
   record ActivityCancelled(ActivationId activation, String step,
       String stepName, String activityTitle, Optional<String> messageName,
-      Optional<BoundaryRef> boundary) implements BoundaryEffect {
+      Optional<BoundaryRef> boundary, Optional<Termination> termination)
+      implements
+        BoundaryEffect {
 
     public ActivityCancelled {
       requireActivation(activation);
@@ -642,6 +661,15 @@ public sealed interface InterpreterEffect {
       Texts.require(activityTitle, "o título da atividade");
       Objects.requireNonNull(messageName, "messageName");
       Objects.requireNonNull(boundary, "boundary");
+      Objects.requireNonNull(termination, "termination");
+    }
+
+    /** A atividade que uma borda cancelou. */
+    public ActivityCancelled(ActivationId activation, String step,
+        String stepName, String activityTitle, Optional<String> messageName,
+        Optional<BoundaryRef> boundary) {
+      this(activation, step, stepName, activityTitle, messageName, boundary,
+          Optional.empty());
     }
   }
 
@@ -687,11 +715,33 @@ public sealed interface InterpreterEffect {
     }
   }
 
-  /** Não sobrou ficha: a execução chegou ao fim com o desfecho. */
-  record Finished(Outcome outcome) implements InterpreterEffect {
+  /** Um Fim de término encerrou o nível dele, com o que deixou sem terminar. */
+  record ScopeTerminated(Termination by, TerminatedScope scope)
+      implements
+        InterpreterEffect {
+
+    public ScopeTerminated {
+      Objects.requireNonNull(by, "by");
+      Objects.requireNonNull(scope, "scope");
+    }
+  }
+
+  /**
+   * Não sobrou ficha: a execução chegou ao fim com o desfecho. O Fim de término
+   * falta quando os caminhos acabaram sozinhos.
+   */
+  record Finished(Outcome outcome, Optional<Termination> termination)
+      implements
+        InterpreterEffect {
 
     public Finished {
       Objects.requireNonNull(outcome, "outcome");
+      Objects.requireNonNull(termination, "termination");
+    }
+
+    /** O fim em que os caminhos acabaram sozinhos. */
+    public Finished(Outcome outcome) {
+      this(outcome, Optional.empty());
     }
   }
 

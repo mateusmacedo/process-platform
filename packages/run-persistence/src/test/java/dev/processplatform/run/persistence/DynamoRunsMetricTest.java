@@ -30,6 +30,9 @@ import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.Occurrence;
 import dev.processplatform.run.core.domain.model.RunFact;
 import dev.processplatform.run.core.domain.model.RunFact.RunClosed;
+import dev.processplatform.run.core.domain.model.TerminatedScope;
+import dev.processplatform.run.core.domain.model.Termination;
+import dev.processplatform.run.core.domain.model.TimerFiring;
 
 class DynamoRunsMetricTest {
 
@@ -115,7 +118,11 @@ class DynamoRunsMetricTest {
         Arguments.of("MessageCaught",
             new RunFact.MessageCaught(at, "pay", "Pagar", "catch", "Tratar",
                 "pagamento", false),
-            Map.of("messageName", "pagamento", "interrupting", "false")));
+            Map.of("messageName", "pagamento", "interrupting", "false")),
+        Arguments.of("ScopeTerminated",
+            new RunFact.ScopeTerminated(at, new Termination("end", "Parar"),
+                new TerminatedScope(Optional.empty(), 1, 0, 0, 0)),
+            Map.of("level", "process")));
   }
 
   private static RunFact incident(Occurrence at, String cause,
@@ -243,6 +250,38 @@ class DynamoRunsMetricTest {
 
     assertEquals(0,
         linesOf("TimerFireDelay").get(0).path("TimerFireDelay").asLong());
+  }
+
+  /** O tempo que é uma etapa do fluxo, armado e disparado nos instantes. */
+  private static RunFact waited(Instant armedAt, Instant firedAt) {
+    return new RunFact.StepDecided(
+        RunSamples.occurrence("system", "evt-close"), Optional.of("token-1"),
+        "wait", "Esperar", List.of(),
+        Optional.of(new TimerFiring(DUE_AT, armedAt, firedAt)));
+  }
+
+  static Stream<Arguments> waits() {
+    Instant dayAfter = DUE_AT.plusSeconds(86_400);
+    return Stream.of(
+        Arguments.of("armado antes do vencimento",
+            waited(DUE_AT.minusSeconds(60), DUE_AT.plusMillis(120)), 120L),
+        Arguments.of("armado com a data já passada",
+            waited(dayAfter, dayAfter), 0L));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("waits")
+  void measuresOnceHowLateTheClockOfTheStepFired(String armed, RunFact fact,
+      long delay) throws Exception {
+    dynamo.acceptsWrites();
+
+    await(runs.save(WORKSPACE, Change.of(RunSamples.activeRun(), fact),
+        CLOSE));
+
+    List<JsonNode> measured = linesOf("TimerFireDelay");
+    assertEquals(1, measured.size(), armed);
+    assertEquals(delay, measured.get(0).path("TimerFireDelay").asLong(-1));
+    assertEquals("intermediate", measured.get(0).path("timerKind").asText());
   }
 
   private List<JsonNode> linesOf(String metric) throws Exception {

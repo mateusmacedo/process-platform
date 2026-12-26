@@ -222,12 +222,20 @@ public record RunResponse(String runId, String cardId, String boardId,
       String requestedAt) {
   }
 
-  /** O encerramento: a causa, o desfecho do Fim e o motivo. */
+  /**
+   * O encerramento: a causa, o desfecho do Fim, o motivo e o Fim de término,
+   * quando foi um que a encerrou.
+   */
   public record RunClosing(
       @Schema(enumeration = {
           "completed", "cancelled", "failed", "migrated"}) String cause,
       @Schema(nullable = true) RunOutcome outcome,
-      @Schema(nullable = true) String reason, String closedAt) {
+      @Schema(nullable = true) String reason, String closedAt,
+      @Schema(nullable = true) RunTermination termination) {
+  }
+
+  /** O Fim de término que encerrou a execução inteira. */
+  public record RunTermination(String step, String name) {
   }
 
   /** O desfecho do Fim em que a execução concluída terminou. */
@@ -370,6 +378,9 @@ public record RunResponse(String runId, String cardId, String boardId,
         .map(outcome -> new RunOutcome(outcome.kind().value(),
             outcome.label()))
         .orElse(null), closing.reason().orElse(null),
-        closing.at().toString());
+        closing.at().toString(),
+        closing.termination()
+            .map(by -> new RunTermination(by.step(), by.name()))
+            .orElse(null));
   }
 }

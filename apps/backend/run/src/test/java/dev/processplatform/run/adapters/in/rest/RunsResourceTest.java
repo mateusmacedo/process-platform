@@ -43,6 +43,7 @@ import dev.processplatform.run.core.domain.model.SignalListener;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.TaskForm;
+import dev.processplatform.run.core.domain.model.Termination;
 import dev.processplatform.run.core.domain.model.TimelineEntry;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
@@ -97,11 +98,29 @@ class RunsResourceTest extends ResourceTestBase {
         .body("items.runId", contains("r-1", "r-2", "r-3"))
         .body("items[2].lifecycle", is("closed"))
         .body("items[2].closing.cause", is("completed"))
-        .body("items[2].closing.outcome.label", is("Comprado"));
+        .body("items[2].closing.outcome.label", is("Comprado"))
+        .body("items[2].closing.termination", nullValue());
     given().queryParam("state", "active").when().get(RUNS).then()
         .statusCode(200).body("items.runId", contains("r-1", "r-2"));
     given().queryParam("state", "").queryParam("cursor", "").when().get(RUNS)
         .then().statusCode(200).body("items", hasSize(3));
+  }
+
+  @Test
+  void showsWhichTerminationEndClosedTheRun() {
+    ProcessRun terminated = store("r-1", "c-1", 0)
+        .project(new InterpreterEffect.Finished(
+            new Outcome(Outcome.Kind.REJECTED, "Recusado"),
+            Optional.of(new Termination("n-stop", "Encerrar tudo"))),
+            bySystem("evt-end"))
+        .state();
+    runs.put(WORKSPACE, terminated);
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("closing.cause", is("completed"))
+        .body("closing.outcome.label", is("Recusado"))
+        .body("closing.termination.step", is("n-stop"))
+        .body("closing.termination.name", is("Encerrar tudo"));
   }
 
   @Test

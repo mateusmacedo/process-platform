@@ -629,6 +629,10 @@ components:
           - "null"
         closedAt:
           type: string
+        termination:
+          anyOf:
+          - $ref: "#/components/schemas/RunTermination"
+          - type: "null"
     RunCorrelationKey:
       type: object
       properties:
@@ -881,6 +885,13 @@ components:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/RunProgress"
+    RunTermination:
+      type: object
+      properties:
+        step:
+          type: string
+        name:
+          type: string
     RunTimelineResponse:
       type: object
       properties:
