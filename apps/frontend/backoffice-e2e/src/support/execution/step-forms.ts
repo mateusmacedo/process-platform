@@ -37,7 +37,7 @@ const TASK_NODE_KINDS = new Set([
 /** O teto do "para cada" que o processo aceita; fora dele, o rascunho simulado abre um item por vez. */
 const MIN_CONCURRENCY = 1;
 
-const MAX_CONCURRENCY = 10;
+const MAX_CONCURRENCY = 100;
 
 const CHOSEN_KINDS = new Set(['approval', 'decision', 'inclusive-split']);
 
@@ -172,7 +172,8 @@ function subfieldsOf({
   return { fields };
 }
 
-function fieldsOf(node: GraphNode): FieldRecord[] {
+/** Os campos que o bloco declara, na ordem do desenho. */
+export function fieldsOf(node: GraphNode): FieldRecord[] {
   const raw = drawnFieldsOf(node.data);
   const conditional = raw.some((field) => ruleOf(field) !== '');
   const fields: FieldRecord[] = [];
@@ -193,7 +194,7 @@ function fieldsOf(node: GraphNode): FieldRecord[] {
   return fields;
 }
 
-/** Quantos itens o "para cada" deixa abertos ao mesmo tempo, pelo bloco do desenho; fora de 1 a 10, um por vez. */
+/** Quantos itens o "para cada" deixa abertos ao mesmo tempo, pelo bloco do desenho; fora de 1 a 100, um por vez. */
 export function maxConcurrencyOf(params: StepFormParams): number {
   const value = nodeAt(params).node.data.maxConcurrency;
   const valid =

@@ -47,6 +47,7 @@ import {
   INTERRUPTING_ID,
   NON_INTERRUPTING_ID,
   RECEIVE_ID,
+  SCRIPT_ID,
   SHAPE_NODES,
   SHAPES_PROCESS_ID,
   STEP_ID,
@@ -230,6 +231,7 @@ test.describe('processos: forma dos elementos', () => {
     for (const [id, marker] of [
       [HUMAN_ID, 'user'],
       [AUTOMATED_ID, 'service'],
+      [SCRIPT_ID, 'script'],
       [RECEIVE_ID, 'receive'],
     ] as const) {
       const block = await boxOf(activity(id));

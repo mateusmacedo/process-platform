@@ -36,7 +36,7 @@ const FIX = 'Corrigir';
 const LOOP = 'De novo?';
 const CYCLE_EDGE = 'check-nao-fix';
 const CYCLE_PROBLEM =
-  'Ficou bom?: a conexão para "Corrigir" fecha um ciclo sem um Laço.';
+  'Ficou bom?: a conexão para "Corrigir" fecha um ciclo sem um Laço. A volta entra por uma Convergência ou por um Laço.';
 
 const FIX_NODE: DraftNode = {
   id: 'fix',

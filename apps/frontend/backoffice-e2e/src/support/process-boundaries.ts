@@ -182,6 +182,8 @@ function boundaryEdges(boundary: BoundarySample): readonly DraftEdge[] {
 export interface BoundariesProcess {
   readonly activity: ActivityBlock;
   readonly boundaries: readonly BoundarySample[];
+  /** As definições do processo; sem elas, as da amostra. */
+  readonly declarations?: JsonObject;
 }
 
 /**
@@ -191,6 +193,7 @@ export interface BoundariesProcess {
 function boundariesProcess({
   activity,
   boundaries,
+  declarations = BOUNDARY_DECLARATIONS,
 }: BoundariesProcess): ProcessSeed {
   const document = {
     ...draftDocument({
@@ -215,7 +218,7 @@ function boundariesProcess({
         connect({ source: CLOSE_ID, target: 'end' }),
       ],
     }),
-    declarations: BOUNDARY_DECLARATIONS,
+    declarations,
   };
   return {
     id: BOUNDARIES_PROCESS_ID,

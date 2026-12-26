@@ -35,6 +35,11 @@ const CATALOG = JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as {
   readonly types: readonly FileTypeEntry[];
 };
 
+/** Todos os tipos de arquivo do catálogo. */
+export const FILE_TYPES: readonly string[] = CATALOG.types.map(
+  ({ type }) => type,
+);
+
 /** O pedido de envio, no formato do corpo do `task`. */
 export interface SendFileAsked {
   readonly fieldId: string;

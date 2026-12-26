@@ -449,6 +449,30 @@
           "type": "assignee",
           "required": false,
           "requirement": "optional"
+        },
+        {
+          "name": "subject",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "priority",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "candidates",
+          "type": "candidates",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "repetition",
+          "type": "repetition",
+          "required": false,
+          "requirement": "optional"
         }
       ],
       "eventDefinitionTypes": [],
@@ -546,6 +570,30 @@
         {
           "name": "compensationAssignee",
           "type": "assignee",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "subject",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "priority",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "candidates",
+          "type": "candidates",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "repetition",
+          "type": "repetition",
           "required": false,
           "requirement": "optional"
         }
@@ -649,6 +697,61 @@
         {
           "name": "compensationAssignee",
           "type": "assignee",
+          "required": false,
+          "requirement": "optional"
+        }
+      ],
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "both"
+    },
+    {
+      "kind": "script-task",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "key",
+          "type": "data-key",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "scriptFormat",
+          "type": "text",
+          "required": true,
+          "requirement": "required"
+        },
+        {
+          "name": "script",
+          "type": "long-text",
+          "required": true,
+          "requirement": "required"
+        },
+        {
+          "name": "fields",
+          "type": "step-fields",
+          "required": true,
+          "requirement": "required"
+        },
+        {
+          "name": "milestone",
+          "type": "text",
           "required": false,
           "requirement": "optional"
         }
@@ -1187,6 +1290,34 @@
       "outputMode": "none",
       "ports": [],
       "fields": [],
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "none"
+    },
+    {
+      "kind": "data-object",
+      "inputLimit": 0,
+      "outputMode": "none",
+      "ports": [],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "collection",
+          "type": "boolean",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "itemRef",
+          "type": "item-reference",
+          "required": false,
+          "requirement": "optional"
+        }
+      ],
       "eventDefinitionTypes": [],
       "messageFlowSide": "none"
     }

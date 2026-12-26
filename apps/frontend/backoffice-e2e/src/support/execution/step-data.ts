@@ -139,13 +139,13 @@ interface AskedDecision {
   readonly note: string | null;
 }
 
-interface DecisionData {
+export interface DecisionData {
   readonly task: TaskRecord;
   readonly asked: AskedDecision;
 }
 
 /** O nome da saída escolhida; concluir e acionar uma exceção não seguem uma saída com nome. */
-function chosenExitName({ task, asked }: DecisionData): string | null {
+export function chosenExitName({ task, asked }: DecisionData): string | null {
   if (asked.action !== 'choose') {
     return null;
   }

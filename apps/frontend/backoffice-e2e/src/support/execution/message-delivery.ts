@@ -1,4 +1,5 @@
 import { correlate } from './correlation';
+import { captureMessage } from './message-capture';
 import {
   type MessageSubscription,
   messageSubscriptionsOf,
@@ -38,10 +39,15 @@ interface Delivery {
   readonly runId: string;
   readonly activation: ActivationRecord;
   readonly subscription: MessageSubscription;
+  readonly values: JsonObject;
 }
 
-/** A espera por evento sai pelo `received`; a tarefa de recebimento só tem a saída única e sai sem dizer qual. */
-function deliverToStep({ world, runId, activation }: Delivery): void {
+/**
+ * A espera por evento sai pelo `received`; a tarefa de recebimento só tem a saída única e sai sem dizer qual, depois de
+ * guardar a carga.
+ */
+function deliverToStep({ world, runId, activation, values }: Delivery): void {
+  captureMessage({ world, runId, activation, values });
   const run = world.run(runId);
   const document = documentOf({ world, run });
   const { node } = nodeAt({ document, step: activation.step });
@@ -123,7 +129,7 @@ function deliverByPredicate(publication: PublicationToRun): number {
       ({ activationId }) => activationId === subscription.activationId,
     );
     if (activation !== undefined && subscription.messageName === messageName) {
-      deliver({ world, runId: run.runId, activation, subscription });
+      deliver({ world, runId: run.runId, activation, subscription, values });
       delivered += 1;
     }
   }
@@ -203,6 +209,6 @@ export function receiveMessage(request: MessageRequest): MessageReceipt {
     return receipt;
   }
   world.saveRun({ ...run, correlationKeys: correlation.keys });
-  deliver({ world, runId, activation, subscription });
+  deliver({ world, runId, activation, subscription, values });
   return receipt;
 }

@@ -18,6 +18,7 @@ export const CHECK_STEP = 'Conferir pedido';
 export const SPLIT_ID = 'high';
 export const SPLIT = 'Valor alto?';
 export const EMBEDDED_ID = 'quote';
+const DATA_ID = 'invoice';
 export const CALLED_ID = 'pay';
 export const NOTE = 'Acima do limite, a diretoria confere.';
 export const RAISED_ID = 'late';
@@ -115,12 +116,18 @@ const NODES: readonly DraftNode[] = [
     position: { x: 520, y: 110 },
     data: { label: NOTE },
   },
+  {
+    id: DATA_ID,
+    type: 'data-object',
+    position: { x: 560, y: 250 },
+    data: { label: 'Nota fiscal' },
+  },
   endNode({ x: 240, y: 740 }),
 ];
 
 /**
  * Um processo com cada elemento que tem regra de linha no BPMN: tarefa, subprocesso embutido, atividade de chamada,
- * decisão, as três reuniões, os dois eventos de borda e a Anotação. Publicado na versão 1.
+ * decisão, as três reuniões, os dois eventos de borda, a Anotação e o Objeto de dados. Publicado na versão 1.
  */
 export function linesProcess(): ProcessSeed {
   const document = draftDocument({
@@ -135,6 +142,8 @@ export function linesProcess(): ProcessSeed {
       connect({ source: 'merge', target: WAITING_JOIN_ID }),
       connect({ source: 'gather', target: WAITING_JOIN_ID }),
       connect({ source: WAITING_JOIN_ID, target: 'end' }),
+      connect({ source: CHECK_ID, target: DATA_ID }),
+      connect({ source: DATA_ID, target: CALLED_ID }),
     ],
   });
   return {

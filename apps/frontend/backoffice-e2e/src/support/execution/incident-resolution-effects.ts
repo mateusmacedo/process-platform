@@ -19,6 +19,7 @@ import type {
   IncidentRecord,
   RunRecord,
 } from './records';
+import { retryRepetition } from './repetition-opening';
 import { enterStop } from './run-flow';
 import { keepDecidedData } from './step-data';
 import type { RunAt } from './task-opening';
@@ -118,7 +119,7 @@ function retryChild({ world, run, incident }: Applying): void {
 
 /**
  * `retry` e `reassign`: a tarefa vencida abre de novo, o marco é pedido de novo, a filha que falhou recomeça e a
- * atividade é chamada de novo.
+ * atividade é chamada de novo, o ciclo parado segue da Convergência e a origem da repetição é calculada de novo.
  */
 function reopen(applying: Applying): void {
   const { world, run, incident, request } = applying;
@@ -128,6 +129,15 @@ function reopen(applying: Applying): void {
   }
   if (comesFromActivity(incident.cause)) {
     retryActivity(applying);
+    return;
+  }
+  if (incident.cause === 'cycle-limit') {
+    const { activationId } = incident;
+    leaveActivation({ world, run: world.run(run.runId), activationId });
+    return;
+  }
+  if (incident.cause === 'repetition-input') {
+    retryRepetition(applying);
     return;
   }
   if (incident.taskId === null) {

@@ -7,7 +7,12 @@ import type {
   RunReservation,
 } from '../board-service/execution-port';
 import { completeChild, failChild } from './child-runs';
-import { throwUncaughtError, type UncaughtError } from './error-events';
+import {
+  type StoppedCycle,
+  stopCycle,
+  throwUncaughtError,
+  type UncaughtError,
+} from './error-events';
 import { requestResolution } from './incident-resolution';
 import type { ResolutionRequest } from './incident-resolution-rules';
 import { expireCapacityWaitWithIncident } from './incidents';
@@ -29,6 +34,7 @@ import { RunActivities } from './run-activities';
 import { RunBoundaries } from './run-boundaries';
 import { beginRun, settleWaitingMilestone } from './run-entries';
 import type { RunScript } from './run-scripts';
+import { type StoppedScript, stopScript } from './script-stops';
 import { assignCandidates, claimTask } from './task-claims';
 import { decideTask } from './task-decisions';
 import { expireTask } from './task-expiry';
@@ -172,6 +178,16 @@ export class ProcessRuns implements ExecutionPort {
   /** O caminho chega a um Fim de erro que nenhuma borda captura: a etapa espera em "Intervenções". */
   throwUncaughtError(error: UncaughtError): IncidentRecord {
     return throwUncaughtError({ ...error, world: this.world });
+  }
+
+  /** O ciclo sem Laço passa do máximo de voltas: a Convergência em que a volta entra espera em "Intervenções". */
+  stopCycle(cycle: StoppedCycle): IncidentRecord {
+    return stopCycle({ ...cycle, world: this.world });
+  }
+
+  /** O script do bloco falha: a etapa espera em "Intervenções", com os resultados declarados para informar. */
+  stopScript(script: StoppedScript): IncidentRecord {
+    return stopScript({ ...script, world: this.world });
   }
 
   /** Define o caminho das execuções do processo (veja `RunScript`); vale para as que começarem depois. */

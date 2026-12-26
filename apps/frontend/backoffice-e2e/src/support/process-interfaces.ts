@@ -1,4 +1,12 @@
-/** A amostra dos specs das interfaces de serviço: a interface "Pedidos", com uma operação por mensagem do processo. */
+/**
+ * As amostras dos specs das interfaces de serviço: a interface "Pedidos", com uma operação por mensagem do processo, e a
+ * "Estoque", com uma operação que pode falhar.
+ */
+import {
+  type ActivityBlock,
+  BOUNDARY_DECLARATIONS,
+  RESERVE,
+} from './process-boundaries';
 import {
   MESSAGE_DECLARATIONS,
   MESSAGES_PROCESS_ID,
@@ -24,6 +32,37 @@ export const INTERFACE_DECLARATIONS = {
       ],
     },
   ],
+};
+
+export const STOCK_INTERFACE_NAME = 'Estoque';
+export const RESERVE_OPERATION = { id: 'o-reserve', name: 'Reservar itens' };
+
+/** As definições dos eventos de borda com a interface "Estoque", cuja operação pode dar o erro "Sem estoque". */
+export const STOCK_DECLARATIONS = {
+  ...BOUNDARY_DECLARATIONS,
+  messages: [
+    ...BOUNDARY_DECLARATIONS.messages,
+    { id: 'm-reserve', name: 'estoque.reservar' },
+  ],
+  interfaces: [
+    {
+      id: 'i-stock',
+      name: STOCK_INTERFACE_NAME,
+      operations: [
+        {
+          ...RESERVE_OPERATION,
+          inMessageRef: 'm-reserve',
+          errorRefs: ['e-stock'],
+        },
+      ],
+    },
+  ],
+};
+
+/** A reserva que o worker faz, com a operação "Reservar itens" escolhida. */
+export const RESERVE_BY_OPERATION: ActivityBlock = {
+  ...RESERVE,
+  data: { ...RESERVE.data, operationRef: RESERVE_OPERATION.id },
 };
 
 interface DocumentWithNodes extends JsonObject {

@@ -4,6 +4,7 @@ import type {
   JsonObject,
   TaskRecord,
 } from '../execution/records';
+import { repetitionView } from '../execution/repetition-views';
 import type { TaskInWorld } from '../execution/task-candidates';
 import {
   assignCandidates,
@@ -34,7 +35,9 @@ import type {
   ServiceRequest,
 } from '../service-types';
 import { taskActivityOf } from './task-activity';
+import { taskBriefOf } from './task-brief';
 import { prioritizeTask } from './task-priorities';
+import { taskProcessDataOf } from './task-process-data';
 import { candidatesAskedOf, priorityAskedOf } from './task-request';
 
 const OK = 200;
@@ -99,9 +102,11 @@ export function taskView({ world, task }: TaskInWorld): JsonObject {
     dueAt: task.dueAt,
     item: task.item === undefined ? null : { ...task.item },
     description: task.description ?? null,
+    ...taskBriefOf({ world, task }),
     priority: task.priority,
     activityState: ACTIVITY_STATES[task.state],
     actualOwner: task.claim?.personId ?? null,
+    ...repetitionView(task),
   };
 }
 
@@ -148,7 +153,10 @@ function listMyTasks({ world, query }: TaskRequest): ServiceAnswer {
   };
 }
 
-/** A tarefa; a que quem pede não vê responde `404`, como a que não existe. */
+/**
+ * A tarefa com os dados do processo, que só o detalhe traz; a que quem pede não vê responde `404`, como a que não
+ * existe.
+ */
 function viewTask({ world, params }: TaskRequest): ServiceAnswer {
   const { caller } = world;
   requirePermission(caller, READ_TASKS);
@@ -156,7 +164,13 @@ function viewTask({ world, params }: TaskRequest): ServiceAnswer {
   if (!isVisible({ world, task, caller })) {
     throw notFound('Tarefa não encontrada.');
   }
-  return { status: OK, body: taskView({ world, task }) };
+  return {
+    status: OK,
+    body: {
+      ...taskView({ world, task }),
+      ...taskProcessDataOf({ world, task }),
+    },
+  };
 }
 
 /** O histórico da tarefa que quem pede vê, numa página só; a que não vê responde `404`, como a leitura dela. */

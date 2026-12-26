@@ -1,6 +1,8 @@
 import type { RunReservation } from '../board-service/execution-port';
-import { settleItem } from './collections';
-import type { TaskRecord } from './records';
+import { isStopDone } from './ad-hoc-activations';
+import { type ItemSettling, settleItem } from './collections';
+import type { ActivationRecord, TaskRecord } from './records';
+import { settleRepetition } from './repetition-settling';
 import { enterStop } from './run-flow';
 import type { RunAt } from './task-opening';
 import type { ExecutionWorld } from './world';
@@ -55,6 +57,15 @@ export interface StepResolution extends RunAt {
   readonly exits: readonly string[];
 }
 
+/** As etapas em curso depois da resolvida: o item do "para cada" e a instância que terminaram podem abrir outra. */
+function settle(settling: ItemSettling): readonly ActivationRecord[] {
+  const { task, others } = settling;
+  if (task.repetition !== undefined) {
+    return settleRepetition(settling);
+  }
+  return task.item === undefined ? others : settleItem(settling);
+}
+
 /**
  * A etapa resolvida (`run.step-decided.v1`) sai das em curso; o item do "para cada" abre o seguinte da lista, até o
  * teto. Sem nenhuma etapa em curso, abre a parada seguinte.
@@ -76,10 +87,9 @@ export function resolveStep({ world, run, task, exits }: StepResolution): void {
   const others = run.activations.filter(
     (candidate) => candidate.taskId !== task.taskId,
   );
-  const activations =
-    task.item === undefined ? others : settleItem({ world, run, task, others });
+  const activations = settle({ world, run, task, others });
   const remaining = world.saveRun({ ...world.run(run.runId), activations });
-  if (activations.length === 0) {
+  if (isStopDone(activations)) {
     enterStop({ world, run: remaining, stop: remaining.stop + 1 });
   }
 }
@@ -121,7 +131,7 @@ export function settleWaitingMilestone({
     (candidate) => candidate.activationId !== parked.activationId,
   );
   const remaining = world.saveRun({ ...run, activations });
-  if (activations.length === 0) {
+  if (isStopDone(activations)) {
     enterStop({ world, run: remaining, stop: remaining.stop + 1 });
   }
 }

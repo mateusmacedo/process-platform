@@ -1,3 +1,4 @@
+import { isAdHoc } from '../execution/ad-hoc-activations';
 import {
   activationBoundaries,
   blockBoundaries,
@@ -18,6 +19,10 @@ import type {
   RunRecord,
   TimelineRecord,
 } from '../execution/records';
+import {
+  repetitionProgress,
+  repetitionView,
+} from '../execution/repetition-views';
 import { signalSubscriptionsOf } from '../execution/signal-listening';
 import { documentOf, type RunAt } from '../execution/task-opening';
 import { receiveSignal } from '../execution/waits';
@@ -28,6 +33,7 @@ import type {
   ServiceHandlers,
   ServiceRequest,
 } from '../service-types';
+import { AD_HOC_HANDLERS } from './ad-hoc-handlers';
 import { INCIDENT_HANDLERS } from './incident-handlers';
 import { MIGRATION_HANDLERS } from './migration-service';
 
@@ -60,12 +66,16 @@ function dataView(run: RunRecord): JsonObject {
 }
 
 /**
- * O `stepStates` só com o andamento dos Laços que o roteiro deu e dos "para cada" em curso: o `run` simulado não
- * interpreta o desenho nem guarda o estado de cada etapa, e sem andamento o campo fica de fora, como na execução gravada
- * antes dele (o painel marca pela linha do tempo).
+ * O `stepStates` só com o andamento dos Laços que o roteiro deu, dos "para cada" e das etapas que se repetem: o `run`
+ * simulado não interpreta o desenho nem guarda o estado de cada etapa, e sem andamento o campo fica de fora, como na
+ * execução gravada antes dele (o painel marca pela linha do tempo).
  */
 function stepStatesView(run: RunRecord): JsonObject {
-  const progress = { ...run.progress, ...collectionProgress(run) };
+  const progress = {
+    ...run.progress,
+    ...collectionProgress(run),
+    ...repetitionProgress(run),
+  };
   if (Object.keys(progress).length === 0) {
     return {};
   }
@@ -96,7 +106,9 @@ function activationView(at: ActivationAt): JsonObject {
     childRunId: activation.childRunId ?? null,
     compensationOf: activation.compensationOf ?? null,
     activityTitle: activation.activityTitle ?? null,
+    adHoc: isAdHoc(activation),
     boundaries: activationBoundaries(at),
+    ...repetitionView(activation),
   };
 }
 
@@ -266,6 +278,7 @@ export const RUN_HANDLERS: ServiceHandlers<ExecutionWorld> = {
   'post /runs/{runId}/resumptions': intervention('resume'),
   'post /runs/{runId}/signals': signal,
   'post /runs/{runId}/messages': message,
+  ...AD_HOC_HANDLERS,
   ...INCIDENT_HANDLERS,
   ...MIGRATION_HANDLERS,
 };

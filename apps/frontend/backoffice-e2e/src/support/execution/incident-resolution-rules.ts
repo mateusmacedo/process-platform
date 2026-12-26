@@ -22,6 +22,8 @@ const ALLOWED_BY_CAUSE: Readonly<
   'activity-failed': ['retry', 'skip', 'confirm'],
   'uncertain-effect': ['confirm', 'retry'],
   'unhandled-error': ['confirm'],
+  'cycle-limit': ['retry'],
+  'repetition-input': ['retry'],
 };
 
 /** O responsável que a reatribuição pede: `anyone` sem `id`, pessoa e papel com `id`. */

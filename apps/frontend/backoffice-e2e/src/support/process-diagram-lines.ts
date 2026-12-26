@@ -27,10 +27,13 @@ export async function styleOf(
   }, property);
 }
 
-/** O que se lê de cada elemento; o reservado é a borda tracejada do evento que não interrompe a atividade. */
+/**
+ * O que se lê de cada elemento; o reservado é a borda tracejada do evento que não interrompe a atividade e a linha
+ * pontilhada da ligação de dados.
+ */
 const LINE_SCAN = {
   reserved:
-    '.process-exception--non-interrupting, .process-symbol--non-interrupting',
+    '.process-exception--non-interrupting, .process-symbol--non-interrupting, .process-edge--data .react-flow__edge-path',
   parts: ['', '::before', '::after'],
   properties: [
     'border-top-style',
@@ -105,11 +108,22 @@ export function noteOf(diagram: Locator): Locator {
   return diagram.locator('.process-annotation');
 }
 
+/** As linhas das ligações de dados de um diagrama. */
+export function dataLinesOf(diagram: Locator): Locator {
+  return diagram.locator('.process-edge--data .react-flow__edge-path');
+}
+
 /** A linha de uma ligação de um diagrama, pelo id dela no desenho. */
 export function lineOf(diagram: Locator, id: string): Locator {
   return diagram.locator(
     `.react-flow__edge[data-id="${id}"] .react-flow__edge-path`,
   );
+}
+
+/** Confere a linha pontilhada de uma ligação de dados, com a seta aberta na ponta. */
+export async function expectDottedDataLine(line: Locator): Promise<void> {
+  await expect(line).not.toHaveCSS('stroke-dasharray', 'none');
+  await expect(line).toHaveAttribute('marker-end', /type=arrow(&|')/);
 }
 
 /** Confere a linha contínua de uma ligação, com a espessura do realce e a seta cheia na ponta. */

@@ -6,6 +6,7 @@ import type {
   RunRecord,
   TaskRecord,
 } from './records';
+import type { InstanceRecord } from './repetition-records';
 import type { ScriptStep } from './run-scripts';
 import { stepFormOf } from './step-forms';
 import type { ExecutionWorld } from './world';
@@ -39,6 +40,8 @@ export interface StepOpening extends RunAt {
   readonly scripted: ScriptStep;
   /** O item do "para cada" que a tarefa resolve; sem ele, a tarefa é da etapa. */
   readonly item?: ItemRecord;
+  /** A instância da etapa que se repete que a tarefa resolve; sem ela, a etapa não se repete. */
+  readonly repetition?: InstanceRecord;
 }
 
 /** A etapa que espera uma pessoa: a tarefa nasce aberta no `task`, com o formulário do bloco. */
@@ -47,6 +50,7 @@ export function openTask({
   run,
   scripted,
   item,
+  repetition,
 }: StepOpening): ActivationRecord {
   const activationId = `activation-${world.nextNumber()}`;
   const taskId = `${run.runId}${TASK_ID_SEPARATOR}${activationId}`;
@@ -55,6 +59,7 @@ export function openTask({
     step: scripted.step,
   });
   const assignee = scripted.assignee ?? ANYONE;
+  const { candidates } = scripted;
   const task: TaskRecord = {
     ...form,
     taskId,
@@ -70,11 +75,12 @@ export function openTask({
     openedAt: new Date().toISOString(),
     rejection: null,
     assignee,
-    candidates: [assignee],
+    candidates: candidates ?? [assignee],
     priority: DEFAULT_PRIORITY,
     claim: null,
     dueAt: scripted.dueAt ?? null,
     item,
+    repetition,
   };
   world.addTask(task);
   world.record({
@@ -86,7 +92,9 @@ export function openTask({
       step: scripted.step,
       stepName: form.stepName,
       nodeKind: form.nodeKind,
+      ...(candidates === undefined ? {} : { candidates }),
       ...(item === undefined ? {} : { item: { ...item } }),
+      ...(repetition === undefined ? {} : { repetition: { ...repetition } }),
     },
   });
   return {
@@ -97,5 +105,6 @@ export function openTask({
     waiting: 'person',
     milestone: null,
     item,
+    repetition,
   };
 }

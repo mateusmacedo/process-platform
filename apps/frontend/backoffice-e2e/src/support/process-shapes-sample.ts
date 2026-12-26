@@ -21,6 +21,7 @@ export const HUMAN_ID = 'human';
 export const HUMAN_STEP = 'Conferir pedido';
 export const APPROVAL_ID = 'approval';
 export const AUTOMATED_ID = 'automated';
+export const SCRIPT_ID = 'script';
 export const SEND_ID = 'send';
 export const RECEIVE_ID = 'receive';
 export const FOR_EACH_ID = 'each';
@@ -65,6 +66,7 @@ export const ACTIVITY_IDS = [
   HUMAN_ID,
   APPROVAL_ID,
   AUTOMATED_ID,
+  SCRIPT_ID,
   SEND_ID,
   RECEIVE_ID,
   FOR_EACH_ID,
@@ -166,6 +168,12 @@ const ACTIVITIES: readonly DraftNode[] = [
     data: { label: 'Registrar no ERP' },
   },
   {
+    id: SCRIPT_ID,
+    type: 'script-task',
+    position: at({ column: 5, row: 2 }),
+    data: { label: 'Calcular o total' },
+  },
+  {
     id: SEND_ID,
     type: 'send-message',
     position: at({ column: 4, row: 1 }),
@@ -262,12 +270,17 @@ export const SHAPE_NODES: readonly DraftNode[] = [
   ...GATEWAYS,
 ];
 
-/** Os tipos de nó do catálogo do serviço, menos a Anotação, que fica fora do fluxo. */
+/** Os que só documentam o processo e ficam fora do fluxo. */
+const OUT_OF_FLOW: readonly string[] = ['annotation', 'data-object'];
+
+/** Os tipos de nó do catálogo do serviço, menos a Anotação e o Objeto de dados, que ficam fora do fluxo. */
 export function flowKindsOfCatalog(): string[] {
   const { items } = readJsonFile('node-types.json') as {
     readonly items: readonly { readonly kind: string }[];
   };
-  return items.map(({ kind }) => kind).filter((kind) => kind !== 'annotation');
+  return items
+    .map(({ kind }) => kind)
+    .filter((kind) => !OUT_OF_FLOW.includes(kind));
 }
 
 /** Um processo com um bloco de cada tipo do catálogo, em grade, publicado na versão 1. */
