@@ -12,7 +12,8 @@ import java.util.Optional;
  * o marco (só na espera por vaga vencida), o formulário da etapa (só na
  * tarefa vencida, para o {@code confirm} e as saídas do {@code skip}), a
  * resolução pedida, o motivo (o do worker na atividade que falhou ou ficou com
- * o efeito incerto, ADR 0044, e o erro lançado no erro sem captura) e, no
+ * o efeito incerto, ADR 0044, o erro lançado no erro sem captura, e por que a
+ * borda que se repete parou) e, no
  * efeito incerto de versão que tem eventos de erro, se ele aceita ser
  * registrado como falha.
  *
@@ -39,7 +40,9 @@ public record Incident(IncidentId id, ActivationId activation, String step,
         ResolutionKind.SKIP, ResolutionKind.CONFIRM)),
     UNCERTAIN_EFFECT("uncertain-effect",
         List.of(ResolutionKind.CONFIRM, ResolutionKind.RETRY)),
-    UNHANDLED_ERROR("unhandled-error", List.of(ResolutionKind.CONFIRM));
+    UNHANDLED_ERROR("unhandled-error", List.of(ResolutionKind.CONFIRM)),
+    TIMER_NOT_EVALUATED("timer-not-evaluated", List.of(ResolutionKind.SKIP)),
+    HISTORY_LIMIT("history-limit", List.of(ResolutionKind.RETRY));
 
     private final String value;
     private final List<ResolutionKind> allowed;
@@ -65,9 +68,19 @@ public record Incident(IncidentId id, ActivationId activation, String step,
       return this == ACTIVITY_FAILED || this == UNCERTAIN_EFFECT;
     }
 
+    /**
+     * A origem vem do relógio de uma borda que se repete: a repetição que não
+     * se calcula e a que parou porque o histórico do motor está no limite. A
+     * atividade segue aberta, e o incidente fica numa ativação própria.
+     */
+    public boolean comesFromBoundaryClock() {
+      return this == TIMER_NOT_EVALUATED || this == HISTORY_LIMIT;
+    }
+
     /** O incidente diz o que aconteceu, e não só onde parou. */
     public boolean carriesDetail() {
-      return comesFromActivity() || this == UNHANDLED_ERROR;
+      return comesFromActivity() || comesFromBoundaryClock()
+          || this == UNHANDLED_ERROR;
     }
   }
 
@@ -122,8 +135,8 @@ public record Incident(IncidentId id, ActivationId activation, String step,
     Objects.requireNonNull(detail, "detail");
     if (detail.isPresent() != cause.carriesDetail()) {
       throw new IllegalArgumentException(
-          "só o incidente da atividade e o do erro sem captura têm o motivo: "
-              + id.value());
+          "só o incidente da atividade, o do erro sem captura e o do relógio da"
+              + " borda têm o motivo: " + id.value());
     }
     if (acceptsFailure && cause != Cause.UNCERTAIN_EFFECT) {
       throw new IllegalArgumentException(

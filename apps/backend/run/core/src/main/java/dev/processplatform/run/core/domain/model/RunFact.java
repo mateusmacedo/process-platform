@@ -65,7 +65,10 @@ public sealed interface RunFact {
    * que falhou ({@code child-failed}), a atividade que falhou
    * ({@code activity-failed}) ou ficou com o efeito incerto
    * ({@code uncertain-effect}, ADR 0044), com o motivo do worker, ou o erro
-   * que ninguém capturou ({@code unhandled-error}), com o erro lançado.
+   * que ninguém capturou ({@code unhandled-error}), com o erro lançado. Na
+   * borda que se repete, a repetição que não se calcula
+   * ({@code timer-not-evaluated}) ou a que parou no limite do histórico do
+   * motor ({@code history-limit}), com o motivo.
    */
   record IncidentOpened(Occurrence occurrence, String incidentId,
       String activationId, String step, String stepName, String cause,
