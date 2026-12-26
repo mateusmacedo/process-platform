@@ -13,7 +13,9 @@ import org.slf4j.Logger;
 import dev.processplatform.outbox.LogContext;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
+import dev.processplatform.process.graph.domain.model.RunState;
 import dev.processplatform.process.graph.domain.model.RunStep;
+import dev.processplatform.process.graph.domain.model.RunToken;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.ResolutionKind;
@@ -25,7 +27,8 @@ import dev.processplatform.run.worker.adapters.in.engine.EffectView.AssigneeView
  * vencimento ou a resolução {@code reassign} reabre como ativação nova e a
  * tentativa da atividade que a resolução {@code retry} reabre (ADR 0044).
  * Registra o que abre pelo vencimento da tarefa, pelo da vaga e pela filha; o
- * da atividade e o do erro sem captura têm a linha onde a causa é conhecida.
+ * da atividade, o do erro sem captura e o do relógio da borda têm a linha onde
+ * a causa é conhecida.
  *
  * <p>
  * WHY: as linhas saem pelo logger do workflow, que cala no replay.
@@ -37,6 +40,7 @@ import dev.processplatform.run.worker.adapters.in.engine.EffectView.AssigneeView
 final class Incidents {
 
   private static final String INCIDENT_PREFIX = "incident-";
+  private static final String CLOCK_PREFIX = "boundary-";
 
   private final Map<String, OpenIncident> open = new LinkedHashMap<>();
   private final Set<String> resolving = new HashSet<>();
@@ -60,10 +64,37 @@ final class Incidents {
   /**
    * Um incidente aberto: a origem e, na tarefa vencida e na filha que falhou,
    * a etapa aberta (com a ficha, que segue no interpretador) ou, na espera
-   * por vaga vencida, a espera estacionada do marco.
+   * por vaga vencida, a espera estacionada do marco. No do relógio da borda, a
+   * etapa é a atividade, que segue aberta.
    */
   private record OpenIncident(String id, Incident.Cause cause,
       RunOpenStep step, Parked parked, boolean acceptsFailure) {
+
+    /** Fica no relógio de uma borda, e não na etapa. */
+    boolean isOnClock() {
+      return cause.comesFromBoundaryClock();
+    }
+
+    /** A ativação do incidente; a do relógio da borda é só dele. */
+    String activation() {
+      return isOnClock() ? CLOCK_PREFIX + id : step.token();
+    }
+
+    /**
+     * Se a etapa do incidente segue aberta. WHY: o do relógio da borda vale
+     * para a atividade, que pode ter reaberto em outra ficha.
+     */
+    boolean isAlive(RunState state) {
+      for (RunToken token : state.tokens()) {
+        boolean same = isOnClock()
+            ? token.ref().equals(step.step())
+            : token.id().equals(step.token());
+        if (same) {
+          return true;
+        }
+      }
+      return false;
+    }
   }
 
   /** Abre o incidente na etapa aberta e devolve o id dele. */
@@ -121,6 +152,44 @@ final class Incidents {
     return id;
   }
 
+  /**
+   * Abre o incidente do relógio de uma borda da atividade, com o motivo, numa
+   * ativação própria, e devolve o que a projeção mostra.
+   */
+  EffectView.IncidentOpened openOnClock(Incident.Cause cause,
+      RunOpenStep activity, String message) {
+    String id = add(cause, activity, null, false);
+    return new EffectView.IncidentOpened(open.get(id).activation(), id,
+        activity.step(),
+        EffectViews.nameOr(activity.name(), activity.step()), cause.value(),
+        null, null, new EffectView.DetailView(cause.value(), message));
+  }
+
+  /** O incidente aberto é do relógio de uma borda, e não de uma etapa. */
+  boolean isOnClock(String id) {
+    OpenIncident incident = open.get(id);
+    return incident != null && incident.isOnClock();
+  }
+
+  /**
+   * O incidente aberto da repetição que parou no limite do histórico; falta
+   * ({@code null}) quando não há.
+   */
+  String onHistoryLimit() {
+    for (OpenIncident incident : open.values()) {
+      if (incident.cause() == Incident.Cause.HISTORY_LIMIT) {
+        return incident.id();
+      }
+    }
+    return null;
+  }
+
+  /** Fecha o incidente do relógio e devolve o que a projeção mostra. */
+  EffectView.IncidentResolved settle(String id, String kind) {
+    OpenIncident incident = open.remove(id);
+    return new EffectView.IncidentResolved(incident.activation(), id, kind);
+  }
+
   /** A linha de um incidente, com o id dele e a ativação entre as chaves. */
   static void about(String id, String activation, Runnable line) {
     LogContext.adding(Map.of(LogContext.INCIDENT_ID, id,
@@ -169,12 +238,13 @@ final class Incidents {
   }
 
   /**
-   * A etapa aberta do incidente; falta ({@code null}) no da espera por vaga
-   * e no que não está aberto.
+   * A etapa que o incidente aberto parou; falta ({@code null}) no da espera
+   * por vaga, no do relógio da borda, que não para a atividade, e no que não
+   * está aberto.
    */
   RunOpenStep stepOf(String id) {
     OpenIncident incident = open.get(id);
-    return incident == null ? null : incident.step();
+    return incident == null || incident.isOnClock() ? null : incident.step();
   }
 
   /**
@@ -214,18 +284,17 @@ final class Incidents {
    * a não ser no passo que encerra a execução (em que o
    * {@code run.closed.v1} já os fecha), viram retirados com o motivo.
    */
-  List<EffectView> withdrawn(Set<String> alive, boolean ending,
+  List<EffectView> withdrawn(RunState state, boolean ending,
       String withdrawal) {
     List<EffectView> withdrawn = new ArrayList<>();
     for (OpenIncident incident : List.copyOf(open.values())) {
-      if (incident.step() == null
-          || alive.contains(incident.step().token())) {
+      if (incident.step() == null || incident.isAlive(state)) {
         continue;
       }
       open.remove(incident.id());
       if (!ending) {
-        withdrawn.add(new EffectView.IncidentWithdrawn(
-            incident.step().token(), incident.id(), withdrawal));
+        withdrawn.add(new EffectView.IncidentWithdrawn(incident.activation(),
+            incident.id(), withdrawal));
       }
     }
     return withdrawn;
@@ -285,6 +354,45 @@ final class Incidents {
     String token = incident.step().token();
     attempts.put(reopened, attemptOf(token) + 1);
     attempts.remove(token);
+  }
+
+  /**
+   * O que atravessa o recomeço do histórico: a contagem, os abertos, na ordem,
+   * e a tentativa das atividades.
+   *
+   * <p>
+   * NOTE: o marco parado e a resolução a caminho impedem o recomeço, e o
+   * responsável escolhido só espera o despacho do mesmo passo; por isso não
+   * vão.
+   */
+  RunContinuation.Incidents carried() {
+    List<RunContinuation.OpenIncident> carried = new ArrayList<>();
+    for (OpenIncident incident : open.values()) {
+      carried.add(new RunContinuation.OpenIncident(incident.id(),
+          incident.cause(), incident.step().token(),
+          incident.step().step(), incident.acceptsFailure()));
+    }
+    return new RunContinuation.Incidents(count, carried,
+        Map.copyOf(attempts));
+  }
+
+  /** Repõe o que veio do histórico anterior, com as etapas abertas de agora. */
+  void restore(RunContinuation.Incidents carried, List<RunOpenStep> steps) {
+    count = carried.count();
+    attempts.putAll(carried.attempts());
+    for (RunContinuation.OpenIncident incident : carried.open()) {
+      steps.stream().filter(step -> isOf(incident, step)).findFirst()
+          .ifPresent(step -> open.put(incident.id(),
+              new OpenIncident(incident.id(), incident.cause(), step, null,
+                  incident.acceptsFailure())));
+    }
+  }
+
+  private static boolean isOf(RunContinuation.OpenIncident incident,
+      RunOpenStep step) {
+    return incident.cause().comesFromBoundaryClock()
+        ? step.step().equals(incident.step())
+        : step.token().equals(incident.token());
   }
 
   /** A resolução da etapa do incidente como acontecimento. */

@@ -82,7 +82,15 @@ import io.temporal.testing.WorkflowReplayer;
  * {@code boundary-messages}, do {@link InterpreterWorkflowBoundariesTest}, e
  * {@code boundary-timers}, do {@link InterpreterWorkflowBoundaryTimersTest};
  * eles provam as bordas armadas na projeção, a atividade em curso que cada
- * gatilho cancela e o relógio que dispara sem interromper e interrompendo.
+ * gatilho cancela e o relógio que dispara sem interromper e interrompendo. O
+ * {@code boundary-cycles} sai do cenário
+ * {@code eachOccurrenceFiresAtItsInstantWithItsNumberUntilTheLastOne} do
+ * {@link InterpreterWorkflowBoundaryCyclesTest} e prova a borda que se repete,
+ * com o número de cada ocorrência. O {@code history-renewal} sai do cenário
+ * {@code theSuggestionOfTheServerRenewsTheHistory} do
+ * {@link InterpreterWorkflowRenewalTest}: é o segundo histórico de uma execução
+ * que recomeçou, e prova o estado, as esperas e o relógio que vieram do
+ * primeiro.
  */
 class RecordedHistoriesReplayTest {
 
@@ -93,7 +101,8 @@ class RecordedHistoriesReplayTest {
       "activities", "decision-left-queued", "decision-rejections", "errors",
       "escalations", "signal-broadcast", "messages", "correlation",
       "correlation-context", "boundaries", "boundary-timers",
-      "boundary-errors", "boundary-messages");
+      "boundary-errors", "boundary-messages", "boundary-cycles",
+      "history-renewal");
 
   /**
    * WHY: os históricos gravados com a forma de hoje da projeção. O
@@ -108,7 +117,8 @@ class RecordedHistoriesReplayTest {
       "compensation", "activities", "decision-left-queued",
       "decision-rejections", "errors", "escalations", "signal-broadcast",
       "messages", "correlation", "correlation-context", "boundaries",
-      "boundary-timers", "boundary-errors", "boundary-messages");
+      "boundary-timers", "boundary-errors", "boundary-messages",
+      "boundary-cycles", "history-renewal");
   private static final String PROJECT_ACTIVITY = "Project";
   private static final ObjectMapper JSON = new ObjectMapper();
 

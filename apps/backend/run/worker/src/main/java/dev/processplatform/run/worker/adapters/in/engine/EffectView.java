@@ -175,9 +175,11 @@ public sealed interface EffectView {
    * ({@code activity-failed}) ou ficou com o efeito incerto
    * ({@code uncertain-effect}, ADR 0044), com um campo por propriedade da
    * saída e o motivo do worker, ou o erro sem captura
-   * ({@code unhandled-error}), sem formulário; o que não se aplica falta
-   * ({@code null}). {@code acceptsFailure} diz que o efeito incerto pode ser
-   * registrado como falha.
+   * ({@code unhandled-error}), sem formulário, ou a repetição de uma borda
+   * que não se calcula ({@code timer-not-evaluated}) ou parou no limite do
+   * histórico ({@code history-limit}), numa ativação própria e com o motivo;
+   * o que não se aplica falta ({@code null}). {@code acceptsFailure} diz que o
+   * efeito incerto pode ser registrado como falha.
    *
    * <p>
    * WHY: sem o motivo e sem a falha aceita, os campos saem do JSON, e a
@@ -394,23 +396,42 @@ public sealed interface EffectView {
   /**
    * Uma borda armada: a etapa e a ativação que ela atende, que falta no bloco
    * desenhado por dentro, o gatilho e o instante em que vence
-   * ({@code AAAA-MM-DDTHH:MM:SSZ}), só na borda por tempo.
+   * ({@code AAAA-MM-DDTHH:MM:SSZ}), só na borda por tempo. {@code cycle} só
+   * existe na que se repete.
    */
   record ArmedBoundaryView(String step,
       @JsonInclude(JsonInclude.Include.NON_NULL) String activation,
       String exception, String name, String trigger, boolean interrupting,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String dueAt) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String dueAt,
+      @JsonInclude(JsonInclude.Include.NON_NULL) BoundaryCycleView cycle) {
+
+    /** A borda que não se repete. */
+    ArmedBoundaryView(String step, String activation, String exception,
+        String name, String trigger, boolean interrupting, String dueAt) {
+      this(step, activation, exception, name, trigger, interrupting, dueAt,
+          null);
+    }
   }
 
   /**
    * O tempo da borda venceu: o instante previsto, o em que o relógio foi armado
    * e o em que ela disparou, e quantos itens do "para cada" ela cancelou.
+   * {@code occurrence} é o número da ocorrência, só na borda que se repete.
    */
   record BoundaryTriggered(String step, String stepName, String exception,
       String exceptionName, String trigger, boolean interrupting, String dueAt,
-      String armedAt, String firedAt, int cancelledItems)
+      String armedAt, String firedAt, int cancelledItems,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Integer occurrence)
       implements
         BoundaryView {
+
+    /** O disparo da borda que não se repete. */
+    BoundaryTriggered(String step, String stepName, String exception,
+        String exceptionName, String trigger, boolean interrupting,
+        String dueAt, String armedAt, String firedAt, int cancelledItems) {
+      this(step, stepName, exception, exceptionName, trigger, interrupting,
+          dueAt, armedAt, firedAt, cancelledItems, null);
+    }
   }
 
   /**

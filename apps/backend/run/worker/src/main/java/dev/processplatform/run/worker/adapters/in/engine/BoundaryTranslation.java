@@ -34,7 +34,8 @@ final class BoundaryTranslation {
         Optional.ofNullable(view.activation()).map(ActivationId::new),
         new BoundaryRef(view.exception(), view.name(), view.trigger()),
         view.interrupting(),
-        Optional.ofNullable(view.dueAt()).map(Instant::parse));
+        Optional.ofNullable(view.dueAt()).map(Instant::parse),
+        Optional.ofNullable(view.cycle()).map(BoundaryCycleView::cycle));
   }
 
   private static InterpreterEffect triggered(
@@ -42,7 +43,8 @@ final class BoundaryTranslation {
     BoundaryRef boundary = new BoundaryRef(view.exception(),
         view.exceptionName(), view.trigger());
     BoundaryFiring firing = new BoundaryFiring(Instant.parse(view.dueAt()),
-        Instant.parse(view.armedAt()), Instant.parse(view.firedAt()));
+        Instant.parse(view.armedAt()), Instant.parse(view.firedAt()),
+        Optional.ofNullable(view.occurrence()));
     return new InterpreterEffect.BoundaryTriggered(view.step(),
         view.stepName(), boundary, view.interrupting(), firing,
         view.cancelledItems());

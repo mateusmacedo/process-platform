@@ -13,6 +13,10 @@ import jakarta.enterprise.context.ApplicationScoped;
  * Temporal: só o workflow interpretador ({@code RunWorkflow}), com o
  * {@code workspaceId} que o início gravou como atributo de busca (ADR 0029 e
  * ADR 0033).
+ *
+ * <p>
+ * NOTE: o histórico que recomeçou ({@code ContinuedAsNew}) fica de fora: a
+ * execução segue aberta no histórico seguinte.
  */
 @ApplicationScoped
 public class ClosedRuns {
@@ -33,7 +37,8 @@ public class ClosedRuns {
   /** Os encerramentos de {@code since} (inclusive) a {@code until}. */
   public Stream<ClosedRun> between(Instant since, Instant until) {
     String query = "WorkflowType = '" + RunWorkflow.class.getSimpleName()
-        + "' AND ExecutionStatus != 'Running' AND CloseTime >= '" + since
+        + "' AND ExecutionStatus != 'Running'"
+        + " AND ExecutionStatus != 'ContinuedAsNew' AND CloseTime >= '" + since
         + "' AND CloseTime < '" + until + "'";
     return client.listExecutions(query).map(ClosedRuns::closedRunOf);
   }

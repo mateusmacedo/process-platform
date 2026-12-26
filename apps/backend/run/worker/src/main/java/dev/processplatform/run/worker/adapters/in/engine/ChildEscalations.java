@@ -24,6 +24,15 @@ final class ChildEscalations {
     return List.copyOf(thrown);
   }
 
+  /**
+   * Repõe as escalações lançadas no histórico anterior, que a mãe já recebeu
+   * lá. NOTE: até onde cada filha mandou não vem, porque nenhuma está aberta.
+   */
+  void restore(List<RunView.EscalationView> carried) {
+    thrown.addAll(carried);
+    sent = thrown.size();
+  }
+
   /** As escalações ainda não mandadas, que passam a contar como mandadas. */
   List<ChildEscalation> takeUnsent(String childRunId) {
     List<ChildEscalation> unsent = after(childRunId, thrown, sent);

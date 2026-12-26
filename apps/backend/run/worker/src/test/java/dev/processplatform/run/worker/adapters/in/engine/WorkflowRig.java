@@ -7,10 +7,12 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import dev.processplatform.process.document.GraphDocument;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import io.temporal.api.enums.v1.IndexedValueType;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowOptions;
@@ -19,6 +21,7 @@ import io.temporal.testing.TestEnvironmentOptions;
 import io.temporal.testing.TestWorkflowEnvironment;
 import io.temporal.worker.Worker;
 import io.temporal.worker.WorkerFactoryOptions;
+import io.temporal.workflow.Functions.Func;
 
 /**
  * O workflow interpretador no servidor em memória do Temporal, com as
@@ -33,6 +36,7 @@ public final class WorkflowRig implements AutoCloseable {
   public static final String CORRELATION = "corr-1";
 
   private static final Duration PAUSE_SEEN_WITHIN = Duration.ofSeconds(10);
+  private static final Duration RENEWED_WITHIN = Duration.ofSeconds(10);
 
   private final TestWorkflowEnvironment environment;
   private final FakeActivities activities;
@@ -47,6 +51,16 @@ public final class WorkflowRig implements AutoCloseable {
 
   private WorkflowRig(VersionDocuments documents, boolean pauseGates,
       Object activityWorker) {
+    this(documents, workflowOf(pauseGates), activityWorker);
+  }
+
+  private static Func<RunWorkflow> workflowOf(boolean pauseGates) {
+    return pauseGates ? null : PauseBeforeGates::new;
+  }
+
+  /** NOTE: sem {@code workflow}, vale o {@link InterpreterWorkflow} de hoje. */
+  private WorkflowRig(VersionDocuments documents, Func<RunWorkflow> workflow,
+      Object activityWorker) {
     environment = TestWorkflowEnvironment.newInstance(TestEnvironmentOptions
         .newBuilder().setWorkerFactoryOptions(WorkerFactoryOptions.newBuilder()
             .setWorkerInterceptors(new CorrelatedLines()).build())
@@ -56,11 +70,11 @@ public final class WorkflowRig implements AutoCloseable {
     activities = new FakeActivities(documents,
         environment.getWorkflowClient().newActivityCompletionClient());
     Worker worker = environment.newWorker(QUEUE);
-    if (pauseGates) {
+    if (workflow == null) {
       worker.registerWorkflowImplementationTypes(InterpreterWorkflow.class);
     } else {
       worker.registerWorkflowImplementationFactory(RunWorkflow.class,
-          PauseBeforeGates::new);
+          workflow);
     }
     worker.registerActivitiesImplementations(activities);
     if (activityWorker != null) {
@@ -78,6 +92,26 @@ public final class WorkflowRig implements AutoCloseable {
       Semantics semantics, Object activityWorker) {
     return new WorkflowRig(new VersionDocuments(document(graph), List.of(),
         semantics.number()), true, activityWorker);
+  }
+
+  /**
+   * A versão de hoje num workflow que recomeça o histórico quando o teste manda
+   * ({@link RenewableWorkflow}).
+   */
+  public static WorkflowRig renewable(Graph graph) {
+    return renewable(graph, null);
+  }
+
+  /** Como o anterior, com as atividades do worker Go. */
+  public static WorkflowRig renewable(Graph graph, Object activityWorker) {
+    return running(graph, RenewableWorkflow::new, activityWorker);
+  }
+
+  /** A versão de hoje no workflow dado. */
+  static WorkflowRig running(Graph graph, Func<RunWorkflow> workflow,
+      Object activityWorker) {
+    return new WorkflowRig(new VersionDocuments(document(graph), List.of(),
+        Semantics.CURRENT.number()), workflow, activityWorker);
   }
 
   /** A versão publicada antes da semântica, que segue a primeira. */
@@ -152,6 +186,52 @@ public final class WorkflowRig implements AutoCloseable {
       if (Instant.now().isAfter(deadline)) {
         throw new AssertionError(
             "a pausa não apareceu na consulta do workflow");
+      }
+      Thread.onSpinWait();
+    }
+  }
+
+  /** Começa a execução com a entrada dada, como a da migração. */
+  RunWorkflow start(RunInput input) {
+    RunWorkflow workflow = client().newWorkflowStub(RunWorkflow.class,
+        WorkflowOptions.newBuilder().setWorkflowId(input.runId())
+            .setTaskQueue(QUEUE).build());
+    WorkflowClient.start(workflow::run, input);
+    return workflow;
+  }
+
+  /**
+   * A execução pelo {@code workflowId}, como a aplicação a chama. WHY: o stub
+   * que a começou guarda o primeiro histórico, que o recomeço fecha.
+   */
+  RunWorkflow current(String runId) {
+    return client().newWorkflowStub(RunWorkflow.class, runId);
+  }
+
+  /** Manda recomeçar o histórico e espera o seguinte carregar as versões. */
+  void renew(String runId) {
+    int histories = activities.loadsOf(runId);
+    tell(runId, RenewableWorkflow.RENEW);
+    awaitHistories(runId, histories + 1);
+  }
+
+  /** Difunde o sinal que ninguém escuta, com um id novo a cada vez. */
+  void tell(String runId, String signal) {
+    current(runId).signalBroadcast(new SignalBroadcast(
+        signal + "-" + System.nanoTime(), signal, Map.of()));
+  }
+
+  /** Espera a execução ter carregado as versões em cada um dos históricos. */
+  void awaitHistories(String runId, int histories) {
+    awaitHistories(activities, runId, histories);
+  }
+
+  static void awaitHistories(FakeActivities activities, String runId,
+      int histories) {
+    Instant deadline = Instant.now().plus(RENEWED_WITHIN);
+    while (activities.loadsOf(runId) < histories) {
+      if (Instant.now().isAfter(deadline)) {
+        throw new AssertionError("o histórico não recomeçou: " + runId);
       }
       Thread.onSpinWait();
     }

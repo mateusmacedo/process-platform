@@ -67,6 +67,21 @@ final class RunActivityCalls {
     if (input.resume() != null) {
       unchecked.resumed(input.resume());
     }
+    RunContinuation carried = input.continuation();
+    if (carried != null) {
+      interventions = carried.counters().interventions();
+      unchecked.restore(carried.unchecked(), carried.state());
+    }
+  }
+
+  /** Quantas vezes o estado do motor foi informado, para o id da próxima. */
+  int interventions() {
+    return interventions;
+  }
+
+  /** Os campos sem conferência, para o histórico seguinte. */
+  RunContinuation.Unchecked uncheckedIn(RunState state) {
+    return unchecked.carriedFrom(state);
   }
 
   /** O documento da versão e o das versões que os subprocessos chamam. */

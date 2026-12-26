@@ -21,6 +21,21 @@ class ChildEscalationsTest {
   private static final RunView.EscalationView LIMIT = new RunView.EscalationView(
       "OVER_LIMIT", "AcimaDoLimite", Map.of("valor", 10));
 
+  /** O histórico seguinte não manda de novo o que o anterior já mandou. */
+  @Test
+  void whatCameFromTheEarlierHistoryIsNotSentAgain() {
+    ChildEscalations escalations = new ChildEscalations();
+    escalations.restore(List.of(LATE));
+
+    List<ChildEscalation> repeated = escalations.takeUnsent(CHILD);
+    escalations.raise(LIMIT);
+
+    assertEquals(List.of(), repeated);
+    assertEquals(List.of(new ChildEscalation(CHILD, 2, LIMIT)),
+        escalations.takeUnsent(CHILD));
+    assertEquals(List.of(LATE, LIMIT), escalations.thrown());
+  }
+
   @Test
   void sendsEachRaisedEscalationOnceInTheOrderOfTheThrows() {
     ChildEscalations escalations = new ChildEscalations();
