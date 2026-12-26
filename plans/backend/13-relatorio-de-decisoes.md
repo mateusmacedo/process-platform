@@ -2881,6 +2881,15 @@ Fonte das decisões do quadro: `13-levantamento/retornos/retorno-inicios-quadro.
 - **Prova:** `InterpreterChildRunsTest`, com o caso da semântica nova vermelho antes e verde depois, e o da semântica 5 igual ao que era; `SemanticsTest`.
 - **Organização:** as notas da #186 que estavam na branch dela passaram para a do pacote D, porque são do plano da entrega e conflitavam a cada decisão registrada.
 
+### Importação de contratos (#186): quem escreve o conector HTTP da operação (26/12/2026, 06:24)
+
+- **Questão**: o conector HTTP da operação (I4) estava no pedido do agente `importacao-conector`, que só abre depois do núcleo da importação e da execução dos inícios. As três vagas de agente estão ocupadas, e nenhum agente mexe no `activity-worker`.
+- **Opções**: (a) esperar uma vaga e deixar I3, I4 e I11 com o agente. Ganha: um dono só. Perde: o conector fica parado enquanto há trabalho independente. (b) A sessão escreve a I4 agora, e o agente fica com I3 e I11. Ganha: o conector fica pronto antes. Perde: os nomes dos campos precisam ser conferidos com o núcleo quando ele terminar. (c) A sessão escreve a I4 e a I11.
+- **Escolhida**: (b), com o consultor.
+- **Por quê**: a I4 depende do núcleo só no formato do membro `operation`, que fica isolado num arquivo e tem teste de leitura do JSON da seção 3.4 do desenho. A I11 começa por uma extração que o desenho manda sair em entrega própria, revisada como mudança de segurança.
+- **Como**: código na branch `feat/GH-186-contract-import`; relatório e pedidos na do pacote D. A I4 só é dada por pronta depois de conferida com `retorno-importacao-nucleo.md`. A entrada `http.operation.v1` do catálogo é do núcleo: aqui ela é testada com catálogo em memória, e a ligação real fica para a junção.
+- **Fonte**: `plans/backend/13-partes/01b-importacao-de-contratos.md`, seções 3.5 e 8.2 (I4 e I11).
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
