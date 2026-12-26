@@ -18,10 +18,12 @@ import {
   readChecked,
   readText,
 } from './draft-reading';
+import { readRepetition } from './draft-repetition';
 import {
   readAssignee,
   readBranches,
   readCalled,
+  readCandidates,
   readDefaultBranch,
   readFields,
   readMappings,
@@ -71,6 +73,7 @@ export function sanitizeBlockData({
     triggerMessage: take(readText(raw.triggerMessage)),
     role: take(readText(raw.role)),
     assignee: take(readAssignee(raw.assignee)),
+    candidates: take(readCandidates(raw.candidates)),
     instructions: take(readText(raw.instructions)),
     expectedResult: take(readText(raw.expectedResult)),
     milestone: take(readText(raw.milestone)),
@@ -94,6 +97,8 @@ export function sanitizeBlockData({
     operationRef: take(readText(raw.operationRef)),
     outputKey: take(readText(raw.outputKey)),
     inputMappings: take(readMappings(raw.inputMappings)),
+    scriptFormat: take(readText(raw.scriptFormat)),
+    script: take(readText(raw.script)),
     eventName: take(readText(raw.eventName)),
     deadline: take(readDuration(raw.deadline)),
     timerMode: take(
@@ -131,6 +136,11 @@ export function sanitizeBlockData({
     maxConcurrency: take(
       readChecked({ value: raw.maxConcurrency, isValid: isNumber }),
     ),
+    subject: take(readText(raw.subject)),
+    priority: take(readText(raw.priority)),
+    collection: take(readBoolean(raw.collection)),
+    itemRef: take(readText(raw.itemRef)),
+    repetition: take(readRepetition(raw.repetition)),
   };
   return { data: withoutEmpty(data), adjusted };
 }

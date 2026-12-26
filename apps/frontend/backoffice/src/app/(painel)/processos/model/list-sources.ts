@@ -22,10 +22,11 @@ export interface ListSourcesParams {
 }
 
 /**
- * As listas que o "para cada" pode percorrer: os campos do tipo lista de valores dos blocos anteriores.
+ * As listas que o "para cada" pode percorrer: os campos do tipo lista de valores dos blocos anteriores e os dados da
+ * etapa que se repete.
  *
- * WHY: o resultado de outro "para cada" também é uma lista, mas não é um campo de lista, e a regra
- * `for-each-source-not-list` do `process` o recusa como fonte (ADR 0041).
+ * WHY: o resultado de outro "para cada" e a lista da carga de um evento também são listas, mas não são um campo de
+ * lista, e a regra `for-each-source-not-list` do `process` os recusa como fonte (ADR 0041).
  */
 export function listSources({ graph, steps }: ListSourcesParams): ListSource[] {
   const forEachIds = new Set<string>();
@@ -40,7 +41,7 @@ export function listSources({ graph, steps }: ListSourcesParams): ListSource[] {
       continue;
     }
     for (const data of step.data) {
-      if (data.type === 'list') {
+      if (data.type === 'list' && data.payloadList === undefined) {
         sources.push({
           path: `${STEPS_ROOT}.${step.key}.${data.key}`,
           label: `${step.name}: ${data.label}`,

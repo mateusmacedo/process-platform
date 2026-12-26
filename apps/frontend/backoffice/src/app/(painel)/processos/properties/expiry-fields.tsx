@@ -3,6 +3,7 @@ import { useId } from 'react';
 
 import type { BlockData, Duration, ExpiryPolicy } from '../model/blocks';
 import { FIELD_LABEL } from '../model/conversion';
+import { isRepeated } from '../model/repeated-steps';
 import { AssigneeField } from './assignee-field';
 import type { ChoiceOption, FieldProps } from './field-controls';
 
@@ -19,6 +20,22 @@ const POLICY_HELP: Readonly<Record<ExpiryPolicy, string>> = {
   'expired-path': 'A tarefa vencida segue pela saída "Prazo expirado".',
   'open-incident': `A etapa para, e uma pessoa resolve na tela "Intervenções": repetir, pular, confirmar o resultado ou reatribuir.${REMOVES_EXIT}`,
   reassign: `A tarefa vencida sai como vencida, e a etapa reabre com o responsável escolhido e o mesmo prazo.${REMOVES_EXIT}`,
+};
+
+/** Na etapa que se repete, o prazo é de cada instância, e a saída "Prazo expirado" não existe. */
+const INSTANCE_POLICIES: readonly ChoiceOption<ExpiryPolicy>[] = [
+  { value: 'expired-path', label: 'Encerrar a instância sem resposta' },
+  { value: 'open-incident', label: 'Abrir uma intervenção' },
+  { value: 'reassign', label: 'Reatribuir a tarefa' },
+];
+
+const INSTANCE_POLICY_HELP: Readonly<Record<ExpiryPolicy, string>> = {
+  'expired-path':
+    'A instância vencida termina sem resposta, e a etapa segue com as outras.',
+  'open-incident':
+    'A instância para, e uma pessoa resolve na tela "Intervenções": repetir, pular, confirmar o resultado ou reatribuir.',
+  reassign:
+    'A tarefa vencida sai como vencida, e a instância reabre com o responsável escolhido e o mesmo prazo.',
 };
 
 function isPolicy(value: string): value is ExpiryPolicy {
@@ -48,13 +65,16 @@ export function ExpiryPolicyField({ node, update }: Readonly<FieldProps>) {
     return null;
   }
   const policy = node.data.onExpiry ?? 'expired-path';
+  const repeated = isRepeated(node);
+  const policies = repeated ? INSTANCE_POLICIES : POLICIES;
+  const help = repeated ? INSTANCE_POLICY_HELP : POLICY_HELP;
   return (
     <div className="mb-3">
       <CFormSelect
         id={id}
         label={FIELD_LABEL.onExpiry}
         value={policy}
-        text={POLICY_HELP[policy]}
+        text={help[policy]}
         onChange={(event) => {
           const chosen = event.target.value;
           if (isPolicy(chosen)) {
@@ -62,7 +82,7 @@ export function ExpiryPolicyField({ node, update }: Readonly<FieldProps>) {
           }
         }}
       >
-        {POLICIES.map((option) => (
+        {policies.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>

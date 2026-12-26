@@ -23,6 +23,8 @@ const TYPE_HINT: Readonly<Record<FieldType, string>> = {
 
 export interface FieldTypePaletteProps {
   readonly kind: BlockKind;
+  /** A etapa abre uma tarefa por instância. */
+  readonly repeated?: boolean;
   readonly drag: FormDrag;
   readonly onInsert: (type: FieldType) => void;
 }
@@ -30,11 +32,12 @@ export interface FieldTypePaletteProps {
 /** Os tipos de campo que o bloco aceita: arrastar põe na posição escolhida, e o botão inclui depois do selecionado. */
 export function FieldTypePalette({
   kind,
+  repeated,
   drag,
   onInsert,
 }: Readonly<FieldTypePaletteProps>) {
   const headingId = useId();
-  const options = fieldTypeOptions({ kind, current: 'text' });
+  const options = fieldTypeOptions({ kind, repeated, current: 'text' });
   return (
     <section aria-labelledby={headingId}>
       <h3 id={headingId} className="h6 fw-semibold">

@@ -1,5 +1,6 @@
-import { kindOf } from './block-specs';
+import { isOutOfFlow, kindOf } from './block-specs';
 import type { Graph, GraphEdge, GraphNode, Point } from './blocks';
+import { followingObjects } from './data-object-layout';
 import { LANE_WIDTH, type Lane, laneBands } from './document';
 import { BLOCK_SIZE, GRID_STEP, snapToGrid } from './geometry';
 
@@ -299,14 +300,15 @@ function rowPositions(params: RowPositionsParams): Map<string, Point> {
 
 /**
  * Organiza o processo de cima para baixo em camadas, sem mudar conexões nem raias: cada bloco fica na raia dele, as
- * raias mantêm a ordem e só a largura delas cresce se uma linha não couber. Exceções seguem a tarefa; anotações ficam.
+ * raias mantêm a ordem e só a largura delas cresce se uma linha não couber. Exceções seguem a tarefa, objetos de dados
+ * acompanham a etapa a que estão ligados e anotações ficam.
  */
 export function autoLayout<N extends GraphNode, E extends GraphEdge>(
   params: AutoLayoutParams<N, E>,
 ): AutoLayoutResult<N, E> {
   const { graph, lanes } = params;
   const layoutNodes = graph.nodes.filter(
-    (node) => node.parentId === undefined && kindOf(node) !== 'annotation',
+    (node) => node.parentId === undefined && !isOutOfFlow(kindOf(node)),
   );
   if (layoutNodes.length === 0) {
     return { graph, lanes };
@@ -346,8 +348,9 @@ export function autoLayout<N extends GraphNode, E extends GraphEdge>(
       positions.set(id, position);
     }
   }
+  const followed = followingObjects({ graph, positions });
   const nodes = graph.nodes.map((node) => {
-    const position = positions.get(node.id);
+    const position = positions.get(node.id) ?? followed.get(node.id);
     return position === undefined ? node : { ...node, position };
   });
   return { graph: { nodes, edges: graph.edges }, lanes: newLanes };

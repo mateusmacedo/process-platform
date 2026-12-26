@@ -7,11 +7,14 @@ import { parseFields } from '@/shared/process/field-parsing';
 import type { StepField } from '@/shared/process/fields';
 
 import type { BlockKind } from '../model/blocks';
+import { returnsResults } from '../model/script-blocks';
 import { fieldTypeOptions } from '../model/step-fields';
 
 export interface PreviewFieldsParams {
   readonly fields: readonly StepField[];
   readonly kind: BlockKind;
+  /** A etapa abre uma tarefa por instância. */
+  readonly repeated?: boolean;
 }
 
 export interface PreviewFields {
@@ -46,26 +49,38 @@ function withSubfieldKeys({
   return { ...field, fields };
 }
 
+interface RequiredParams {
+  readonly field: StepField;
+  readonly kind: BlockKind;
+}
+
+/** O resultado de um script é sempre obrigatório; a caixa de marcação vale também desmarcada. */
+function isRequired({ field, kind }: RequiredParams): boolean {
+  return returnsResults(kind) ? field.type !== 'checkbox' : field.required;
+}
+
 /**
  * O que a tarefa mostraria com os campos do bloco. Quem monta a tarefa tira o campo sem nome, a lista de opções vazia,
- * a lista de valores sem o tipo dos itens, o grupo sem subcampo legível e, no "para cada", a lista e o grupo; a prévia
- * segue a mesma regra. Cada campo leva a chave escrita ou a sugerida, com que a regra de exibição o cita.
+ * a lista de valores sem o tipo dos itens, o grupo sem subcampo legível e, no "para cada" e na etapa que se repete, a
+ * lista e o grupo; a prévia segue a mesma regra. Cada campo leva a chave escrita ou a sugerida, com que a regra de
+ * exibição o cita.
  */
 export function previewFields({
   fields,
   kind,
+  repeated,
 }: PreviewFieldsParams): PreviewFields {
   const readable = parseFields(fields) ?? [];
   const keys = fieldKeys(fields);
-  const offered = new Set(
-    fieldTypeOptions({ kind, current: 'text' }).map(({ value }) => value),
-  );
+  const options = fieldTypeOptions({ kind, repeated, current: 'text' });
+  const offered = new Set(options.map(({ value }) => value));
   const written = new Map(fields.map((field) => [field.id, field]));
   const shown = readable
     .filter((field) => offered.has(field.type))
     .map((field) => ({
       ...withSubfieldKeys({ field, written: written.get(field.id) }),
       key: keys.get(field.id),
+      required: isRequired({ field, kind }),
     }));
   const shownIds = new Set(shown.map((field) => field.id));
   const omitted: string[] = [];

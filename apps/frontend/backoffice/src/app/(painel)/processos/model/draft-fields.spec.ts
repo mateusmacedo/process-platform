@@ -16,6 +16,23 @@ describe('legacyDuration', () => {
   });
 });
 
+describe('sanitizeBlockData: objeto de dados', () => {
+  it('mantém a lista e o item, e conta o ajuste do que não serve', () => {
+    const data = { label: 'Pedido', collection: true, itemRef: 'pedido' };
+
+    expect(sanitizeBlockData({ label: 'Pedido', raw: data })).toEqual({
+      data,
+      adjusted: 0,
+    });
+    expect(
+      sanitizeBlockData({
+        label: 'Pedido',
+        raw: { label: 'Pedido', collection: 'sim', itemRef: 7 },
+      }),
+    ).toEqual({ data: { label: 'Pedido' }, adjusted: 2 });
+  });
+});
+
 describe('sanitizeBlockData', () => {
   it('mantém os dados válidos sem contar ajuste', () => {
     const result = sanitizeBlockData({
@@ -361,6 +378,70 @@ describe('sanitizeBlockData: responsável', () => {
   });
 });
 
+describe('sanitizeBlockData: candidatos', () => {
+  function candidatesOf(candidates: unknown) {
+    return sanitizeBlockData({ label: 'X', raw: { label: 'X', candidates } });
+  }
+
+  it('mantém cada tipo de candidato e o responsável do cartão sem id, na ordem gravada', () => {
+    const candidates = [
+      { kind: 'person', id: 'p-1' },
+      { kind: 'card-assignee' },
+      { kind: 'role', id: 'r-1' },
+      { kind: 'group', id: 'g-1' },
+      { kind: 'position', id: 'g-2' },
+      { kind: 'unit', id: 'g-3' },
+    ];
+
+    expect(candidatesOf(candidates)).toEqual({
+      data: { label: 'X', candidates },
+      adjusted: 0,
+    });
+  });
+
+  it('mantém o candidato por regra, inclusive o que ainda não diz quem é', () => {
+    const candidates = [
+      { kind: 'person', expression: 'etapas.pedido.comprador' },
+      { kind: 'position', id: 'g-2', sameUnitAs: 'execucao.iniciadaPor' },
+      { kind: 'position', sameUnitAs: 'execucao.iniciadaPor' },
+      { kind: 'group', expression: '' },
+    ];
+
+    expect(candidatesOf(candidates)).toEqual({
+      data: { label: 'X', candidates },
+      adjusted: 0,
+    });
+  });
+
+  it('mantém a lista vazia, que não publica, sem contar ajuste', () => {
+    expect(candidatesOf([])).toEqual({
+      data: { label: 'X', candidates: [] },
+      adjusted: 0,
+    });
+  });
+
+  it('tira o candidato que a tela não entende e conta o ajuste', () => {
+    expect(
+      candidatesOf([
+        'Diretoria',
+        { kind: 'anyone' },
+        { kind: 'role', id: ' ' },
+        { kind: 'group', id: 'g-1' },
+      ]),
+    ).toEqual({
+      data: { label: 'X', candidates: [{ kind: 'group', id: 'g-1' }] },
+      adjusted: 1,
+    });
+  });
+
+  it('deixa vazia a lista fora do formato, em vez de abrir a tarefa a qualquer membro', () => {
+    expect(candidatesOf('Diretoria')).toEqual({
+      data: { label: 'X', candidates: [] },
+      adjusted: 1,
+    });
+  });
+});
+
 describe('sanitizeBlockData: vencimento da tarefa', () => {
   function expiryOf(raw: Record<string, unknown>) {
     return sanitizeBlockData({ label: 'X', raw: { label: 'X', ...raw } });
@@ -528,21 +609,21 @@ describe('sanitizeBlockData: máximo de passagens do Laço', () => {
 });
 
 describe('sanitizeBlockData: lista e teto do "para cada"', () => {
-  it('mantém a lista de origem e o teto, mesmo fora de 1 a 10, para a validação apontar', () => {
+  it('mantém a lista de origem e o teto, mesmo fora de 1 a 100, para a validação apontar', () => {
     expect(
       sanitizeBlockData({
         label: 'Conferir',
         raw: {
           label: 'Conferir',
           source: 'etapas.pedido.itens',
-          maxConcurrency: 12,
+          maxConcurrency: 101,
         },
       }),
     ).toEqual({
       data: {
         label: 'Conferir',
         source: 'etapas.pedido.itens',
-        maxConcurrency: 12,
+        maxConcurrency: 101,
       },
       adjusted: 0,
     });
@@ -555,5 +636,27 @@ describe('sanitizeBlockData: lista e teto do "para cada"', () => {
         raw: { label: 'Conferir', source: 3, maxConcurrency: '2' },
       }),
     ).toEqual({ data: { label: 'Conferir' }, adjusted: 2 });
+  });
+
+  it('mantém o assunto e a prioridade da tarefa como foram escritos', () => {
+    const data = {
+      label: 'Aprovar',
+      subject: String.raw`'Caixa d\'água'`,
+      priority: '3',
+    };
+
+    expect(sanitizeBlockData({ label: 'Aprovar', raw: data })).toEqual({
+      data,
+      adjusted: 0,
+    });
+  });
+
+  it('tira o assunto e a prioridade que não são texto, e conta os ajustes', () => {
+    expect(
+      sanitizeBlockData({
+        label: 'Aprovar',
+        raw: { label: 'Aprovar', subject: 7, priority: 3 },
+      }),
+    ).toEqual({ data: { label: 'Aprovar' }, adjusted: 2 });
   });
 });

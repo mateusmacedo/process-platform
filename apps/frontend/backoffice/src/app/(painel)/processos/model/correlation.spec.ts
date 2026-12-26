@@ -4,10 +4,12 @@ import {
   isCelLanguage,
   keyProperties,
   keyUsage,
+  messageFields,
   messageUsage,
   propertyName,
   propertyUsage,
   readField,
+  servingFields,
   structureUsage,
   subscriptionName,
   withRenamedStructure,
@@ -29,9 +31,18 @@ import {
 } from './declarations-test-kit';
 import { DOCUMENT_VERSION, type ProcessDocument } from './document';
 import { parseDocument, serializeDocument } from './draft';
+import { STRUCTURED_DECLARATIONS } from './structured-payload-test-kit';
 
 const NO_GRAPH = { nodes: [], edges: [] };
 const [PROPERTY] = CORRELATION_DECLARATIONS.correlationProperties;
+
+/** Os valores simples de dentro do cliente do pedido. */
+const INNER_FIELDS = [
+  'cliente.nome',
+  'cliente.idade',
+  'cliente.vip',
+  'cliente.endereco.cidade',
+];
 
 const STRUCTURED: Declarations = {
   ...CORRELATION_DECLARATIONS,
@@ -55,7 +66,10 @@ describe('nomes e expressões da correlação', () => {
   it.each([
     [' mensagem.valor ', 'valor'],
     ['mensagem', undefined],
-    ['mensagem.a.b', undefined],
+    ['mensagem.cliente.codigo', 'cliente.codigo'],
+    ['mensagem.', undefined],
+    ['mensagem.valor * 2', undefined],
+    ['mensagem.itens[0].preco', undefined],
     ['etapas.valor', undefined],
     ['', undefined],
   ])('lê de "%s" o campo %s', (expression, field) => {
@@ -64,7 +78,32 @@ describe('nomes e expressões da correlação', () => {
 
   it('escreve a leitura de um campo', () => {
     expect(fieldExpression('valor')).toBe('mensagem.valor');
+    expect(fieldExpression('cliente.codigo')).toBe('mensagem.cliente.codigo');
   });
+
+  it.each([
+    ['sem tipo', undefined, ['motivo', ...INNER_FIELDS]],
+    ['de texto', 'text', ['motivo', 'cliente.nome', 'cliente.endereco.cidade']],
+    ['de número', 'number', ['cliente.idade']],
+    ['de sim ou não', 'boolean', ['cliente.vip']],
+    ['de data', 'date', ['motivo', 'cliente.nome', 'cliente.endereco.cidade']],
+    ['de estrutura', 'pedido_invalido', ['cliente', 'cliente.endereco']],
+  ])(
+    'à propriedade %s servem só os campos do tipo dela',
+    (_what, type, paths) => {
+      const fields = messageFields({
+        messageRef: 'm-pedido',
+        declarations: STRUCTURED_DECLARATIONS,
+      });
+
+      const serving = servingFields({
+        property: { ...PROPERTY, type },
+        fields,
+      });
+
+      expect(serving.map(({ path }) => path)).toEqual(paths);
+    },
+  );
 
   it.each([
     [undefined, true],
@@ -139,7 +178,11 @@ describe('usos na correlação', () => {
       structureUsage({ declarations: STRUCTURED, id: 'pedido_invalido' }),
     ).toEqual(['propriedade de correlação "Pedido inteiro"']);
     expect(
-      itemUsage({ declarations: STRUCTURED, itemId: 'pedido_invalido' }),
+      itemUsage({
+        graph: NO_GRAPH,
+        declarations: STRUCTURED,
+        itemId: 'pedido_invalido',
+      }),
     ).toContain('propriedade de correlação "Pedido inteiro"');
     expect(
       propertyUsage({ declarations: CORRELATION_DECLARATIONS, id: 'p-valor' }),

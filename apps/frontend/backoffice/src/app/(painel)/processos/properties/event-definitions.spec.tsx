@@ -10,6 +10,7 @@ import {
   SUBSCRIBED_DECLARATIONS,
 } from '../model/declarations-test-kit';
 import type { ProcessIssue } from '../model/issues';
+import { STRUCTURED_DECLARATIONS } from '../model/structured-payload-test-kit';
 import { type ProcessNode, toProcessGraph } from '../process-graph';
 import { EventDefinitions } from './event-definitions';
 import {
@@ -132,6 +133,41 @@ describe('EventDefinitions: Fim de erro', () => {
       expect.objectContaining({ typing: 'id-1.motivo' }),
     );
     expect(screen.getByLabelText('origem')).toBeDefined();
+  });
+
+  it('leva o objeto e a lista inteiros, cada um com uma expressão só', () => {
+    const commands = open({
+      role: 'throw',
+      data: {
+        eventDefinitions: [{ id: 'd-1', type: 'error', errorRef: 'e-pedido' }],
+      },
+      declarations: STRUCTURED_DECLARATIONS,
+    });
+
+    expect(
+      screen.getByText(/devolve o objeto inteiro, como \{'nome': /),
+    ).toBeDefined();
+    expect(screen.queryByLabelText('Nome (obrigatório)')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Cliente'), {
+      target: { value: "{'nome': etapas.pedido.nome}" },
+    });
+    fireEvent.change(screen.getByLabelText('Itens'), {
+      target: { value: 'etapas.pedido.itens' },
+    });
+
+    expect(lastPatch(commands)?.eventInputs).toEqual([
+      {
+        definitionId: 'd-1',
+        mappings: [
+          {
+            id: 'id-1',
+            key: 'cliente',
+            expression: "{'nome': etapas.pedido.nome}",
+          },
+          { id: 'id-2', key: 'itens', expression: 'etapas.pedido.itens' },
+        ],
+      },
+    ]);
   });
 
   it('mostra a expressão de um campo que saiu e a remove', () => {

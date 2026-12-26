@@ -108,6 +108,16 @@ describe('createBlock', () => {
     expect(node.data).toEqual({ label: 'Para cada', maxConcurrency: 1 });
   });
 
+  it('cria o Script com o formato que a plataforma executa', () => {
+    const node = createBlock({
+      kind: 'script-task',
+      position: { x: 0, y: 0 },
+      createId: sequentialIds('id'),
+    });
+
+    expect(node.data).toEqual({ label: 'Script', scriptFormat: 'text/x-cel' });
+  });
+
   it('cria o subprocesso com um canvas interno de Início ligado ao Fim', () => {
     const node = createBlock({
       kind: 'subprocess',

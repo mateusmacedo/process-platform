@@ -10,6 +10,7 @@ import { SHOP_COLLABORATION } from '../model/collaboration-test-kit';
 import { type Declarations, EMPTY_DECLARATIONS } from '../model/declarations';
 import { SAMPLE_DECLARATIONS } from '../model/declarations-test-kit';
 import type { ProcessIssue } from '../model/issues';
+import { PURCHASE_ITEM } from '../model/item-structure-test-kit';
 import { processesWithSides } from './collaboration-tab-test-kit';
 import { DefinitionsButton } from './definitions-button';
 import { DefinitionsDialog } from './definitions-dialog';
@@ -215,6 +216,33 @@ describe('DefinitionsDialog: itens de dados', () => {
     expect(seen.current.itemDefinitions).toEqual([]);
   });
 
+  it('recusa remover o item que um objeto de dados representa', () => {
+    const seen = open({
+      initial: { ...EMPTY_DECLARATIONS, itemDefinitions: [{ id: 'pedido' }] },
+      graph: {
+        nodes: [
+          {
+            id: 'order',
+            type: 'data-object',
+            position: { x: 0, y: 0 },
+            data: { label: 'Pedido', itemRef: 'pedido' },
+          },
+        ],
+        edges: [],
+      },
+    });
+    const card = region('Item de dados pedido');
+
+    fireEvent.click(
+      within(card).getByRole('button', { name: /Remover o item/ }),
+    );
+
+    expect(within(card).getByRole('alert').textContent).toContain(
+      'objeto de dados "Pedido"',
+    );
+    expect(seen.current.itemDefinitions).toHaveLength(1);
+  });
+
   it('recusa remover o item em uso e mostra os problemas dele', () => {
     const seen = open({
       initial: SAMPLE_DECLARATIONS,
@@ -312,6 +340,39 @@ describe('DefinitionsDialog: erros', () => {
       'bloco "Recusa"',
     );
     expect(seen.current.errors).toHaveLength(2);
+  });
+
+  it('dá ao erro a estrutura com grupos e listas, com o problema apontado no cartão', () => {
+    const seen = openErrors({
+      initial: {
+        ...EMPTY_DECLARATIONS,
+        itemDefinitions: [PURCHASE_ITEM],
+        errors: [
+          { id: 'e-1', name: 'Falha' },
+          { id: 'e-2', name: 'Recusa' },
+        ],
+      },
+      issues: [
+        {
+          key: 'repeated-error-name:e-1',
+          severity: 'error',
+          itemId: 'e-1',
+          message: 'O nome "Falha" se repete.',
+        },
+      ],
+    });
+    const card = within(region('Erro Falha'));
+
+    fireEvent.change(card.getByLabelText('Dados que o erro leva'), {
+      target: { value: 'pedido' },
+    });
+
+    expect(seen.current.errors).toEqual([
+      { id: 'e-1', name: 'Falha', structureRef: 'pedido' },
+      { id: 'e-2', name: 'Recusa' },
+    ]);
+    expect(card.getByText(/"Falha" se repete/)).toBeDefined();
+    expect(card.queryByText(/campos simples/)).toBeNull();
   });
 
   it('remove o erro sem uso', () => {

@@ -1,9 +1,14 @@
 import { render, screen } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 
+import { EdgeDisplayProvider } from '../edges/edge-display-context';
 import type { PortNode } from '../model/ports';
-import { decisionBranches, link } from '../model/test-graph';
-import type { ProcessEdge } from '../process-graph';
+import { block, decisionBranches, link } from '../model/test-graph';
+import {
+  edgeDisplays,
+  type ProcessEdge,
+  toProcessGraph,
+} from '../process-graph';
 import { mockReactFlow } from '../react-flow-test-setup';
 import { BlockPorts } from './block-ports';
 
@@ -89,6 +94,31 @@ describe('BlockPorts: saídas com nome', () => {
     expect(screen.queryByText('Sim')).toBeNull();
     expect(screen.getByText('Não')).toBeTruthy();
     expect(screen.getByLabelText('Ramo Sim de Aprovado?')).toBeTruthy();
+  });
+
+  it('mantém o nome da saída que só tem ligação de dados', () => {
+    const write = link({
+      source: 'high',
+      target: 'order',
+      sourceHandle: 'yes',
+    });
+    const displays = edgeDisplays(
+      toProcessGraph({
+        nodes: [
+          { ...block({ id: 'high', type: 'task' }) },
+          block({ id: 'order', type: 'data-object' }),
+        ],
+        edges: [write],
+      }),
+    );
+
+    render(
+      <EdgeDisplayProvider value={displays}>
+        {ports({ node: decisionWith(decisionBranches), edges: [write] })}
+      </EdgeDisplayProvider>,
+    );
+
+    expect(screen.getByText('Sim')).toBeTruthy();
   });
 
   it('não escreve nome na saída normal da tarefa humana com prazo', () => {

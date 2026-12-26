@@ -3,57 +3,66 @@ import CIcon from '@coreui/icons-react';
 import { CButton } from '@coreui/react';
 
 import type { DataMapping } from '../model/blocks';
-import type { ItemProperty } from '../model/declarations';
 import type { ProcessIssue } from '../model/issues';
+import type { StructureField } from '../model/structure-fields';
+import { fieldTitle } from '../model/structure-paths';
 import { ExpressionInput } from './expression-input';
+import { payloadHint } from './payload-hint';
+
+const SIMPLE_PLACEHOLDER = 'Expressão, como etapas.pedido.valor';
 
 export interface PayloadRow {
-  readonly property: ItemProperty;
+  readonly field: StructureField;
   /** A expressão já escrita para o campo. */
   readonly mapping: DataMapping | undefined;
 }
 
 export interface PayloadRowsProps {
-  /** Os campos da estrutura da carga; vazios quando ela não tem estrutura. */
-  readonly properties: readonly ItemProperty[];
+  /** Os campos da raiz da estrutura da carga; vazios quando ela não tem estrutura. */
+  readonly fields: readonly StructureField[];
   readonly mappings: readonly DataMapping[];
   /** De quem é a carga, como em "do erro" ou "da mensagem". */
   readonly owner: string;
   readonly issueOf: (row: PayloadRow) => ProcessIssue | undefined;
-  readonly onWrite: (property: ItemProperty, expression: string) => void;
+  readonly onWrite: (field: StructureField, expression: string) => void;
   readonly onRemove: (mapping: DataMapping) => void;
 }
 
-/** Uma expressão por campo da estrutura da carga, e as que sobraram de um campo que saiu dela. */
+/**
+ * Uma expressão por campo da raiz da estrutura da carga, que no grupo e na lista devolve o valor inteiro, e as que
+ * sobraram de um campo que saiu dela.
+ */
 export function PayloadRows({
-  properties,
+  fields,
   mappings,
   owner,
   issueOf,
   onWrite,
   onRemove,
 }: Readonly<PayloadRowsProps>) {
-  const rows: readonly PayloadRow[] = properties.map((property) => ({
-    property,
-    mapping: mappings.find((item) => item.key === property.name),
+  const rows: readonly PayloadRow[] = fields.map((field) => ({
+    field,
+    mapping: mappings.find((item) => item.key === field.name),
   }));
   const used = new Set(rows.map((row) => row.mapping?.id));
   const stale = mappings.filter((mapping) => !used.has(mapping.id));
   return (
     <>
       {rows.map((row) => {
-        const { property, mapping } = row;
-        const title = property.title || property.name;
-        const label = property.required ? `${title} (obrigatório)` : title;
+        const { field, mapping } = row;
+        const title = fieldTitle(field);
+        const label = field.required ? `${title} (obrigatório)` : title;
+        const help = payloadHint(field);
         return (
           <ExpressionInput
-            key={property.name}
+            key={field.name}
             name={label}
             label={label}
             value={mapping?.expression ?? ''}
-            placeholder="Expressão, como etapas.pedido.valor"
+            placeholder={help === undefined ? SIMPLE_PLACEHOLDER : undefined}
+            help={help}
             issue={issueOf(row)}
-            onChange={(expression) => onWrite(property, expression)}
+            onChange={(expression) => onWrite(field, expression)}
           />
         );
       })}

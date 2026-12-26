@@ -53,6 +53,12 @@ describe('readCondition', () => {
         operator: '<',
         value: '2026-12-31',
       },
+      {
+        stepKey: 'recebido',
+        dataKey: 'cliente.endereco.CEP',
+        operator: '==',
+        value: '01000-000',
+      },
     ] as const;
 
     for (const condition of conditions) {

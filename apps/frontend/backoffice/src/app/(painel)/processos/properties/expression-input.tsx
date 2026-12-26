@@ -35,6 +35,8 @@ export interface ExpressionInputProps {
   readonly label?: string;
   readonly value: string;
   readonly placeholder?: string;
+  /** O que a expressão devolve, mostrado abaixo do campo enquanto não há problema. */
+  readonly help?: string;
   readonly issue?: ProcessIssue;
   readonly onChange: (value: string) => void;
 }
@@ -45,12 +47,14 @@ export function ExpressionInput({
   label,
   value,
   placeholder,
+  help,
   issue,
   onChange,
 }: Readonly<ExpressionInputProps>) {
   const inputId = useId();
   const noteId = useId();
   const failed = issue?.severity === 'error';
+  const note = issue?.message ?? help;
   return (
     <div className="mt-1">
       <CFormInput
@@ -59,7 +63,7 @@ export function ExpressionInput({
         size="sm"
         className="font-monospace"
         aria-label={name}
-        aria-describedby={issue ? noteId : undefined}
+        aria-describedby={note ? noteId : undefined}
         placeholder={placeholder}
         invalid={failed}
         aria-invalid={failed ? true : undefined}
@@ -68,12 +72,12 @@ export function ExpressionInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
-      {issue ? (
+      {note ? (
         <div
           id={noteId}
           className={failed ? 'invalid-feedback d-block' : 'form-text'}
         >
-          {issue.message}
+          {note}
         </div>
       ) : null}
     </div>

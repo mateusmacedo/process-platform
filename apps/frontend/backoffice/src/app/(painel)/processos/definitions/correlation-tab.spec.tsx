@@ -10,6 +10,7 @@ import {
   SUBSCRIBED_DECLARATIONS,
 } from '../model/declarations-test-kit';
 import type { ProcessIssue } from '../model/issues';
+import { STRUCTURED_ITEM } from '../model/structured-payload-test-kit';
 import {
   type DefinitionsHarnessParams,
   openDefinitionsTab,
@@ -215,6 +216,55 @@ describe('CorrelationTab: propriedades', () => {
       messageRef: 'm-aviso',
       messagePath: '',
     });
+  });
+
+  it('oferece os campos de dentro do objeto que são do tipo da propriedade', () => {
+    const seen = openTab({
+      initial: {
+        ...withProperty({ type: 'text' }),
+        itemDefinitions: [
+          STRUCTURED_ITEM,
+          ...CORRELATION_DECLARATIONS.itemDefinitions.slice(1),
+        ],
+      },
+    });
+    const field = () =>
+      within(row('pedido.recebido')).getByLabelText('Campo da mensagem');
+
+    expect(
+      within(field())
+        .getAllByRole('option')
+        .slice(1)
+        .map((option) => option.textContent),
+    ).toEqual(['Motivo', 'Cliente: Nome', 'Cliente: Endereço: Cidade']);
+    choose(
+      row('pedido.recebido'),
+      'Campo da mensagem',
+      'mensagem.cliente.nome',
+    );
+    expect(field()).toHaveProperty('value', 'mensagem.cliente.nome');
+    choose(row('pedido.recebido'), 'Mensagem', 'm-pago');
+
+    expect(
+      seen.current.correlationProperties[0].retrievalExpressions[0],
+    ).toMatchObject({ messageRef: 'm-pago', messagePath: '' });
+  });
+
+  it('diz que nenhum campo serve ao tipo e mantém à vista o que a expressão já lê', () => {
+    openTab({ initial: withProperty({ type: 'boolean' }) });
+
+    expect(
+      within(row('pedido.recebido')).getByRole('option', {
+        name: 'valor',
+        selected: true,
+      }),
+    ).toBeDefined();
+    choose(row('pedido.recebido'), 'Mensagem', 'm-pago');
+    choose(row('pedido.pago'), 'Expressão', '');
+
+    expect(
+      within(row('pedido.pago')).getByText(/Nenhum campo desta mensagem é/),
+    ).toBeDefined();
   });
 
   it('mantém à vista a mensagem que não existe mais e a remove', () => {

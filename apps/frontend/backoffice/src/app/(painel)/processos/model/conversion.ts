@@ -23,6 +23,7 @@ export const FIELDS_BY_KIND: Readonly<
     'key',
     'role',
     'assignee',
+    'candidates',
     'instructions',
     'expectedResult',
     'dueIn',
@@ -32,12 +33,16 @@ export const FIELDS_BY_KIND: Readonly<
     'fields',
     'compensation',
     'compensationAssignee',
+    'subject',
+    'priority',
+    'repetition',
   ],
   approval: [
     'description',
     'key',
     'role',
     'assignee',
+    'candidates',
     'instructions',
     'dueIn',
     'onExpiry',
@@ -46,6 +51,9 @@ export const FIELDS_BY_KIND: Readonly<
     'fields',
     'compensation',
     'compensationAssignee',
+    'subject',
+    'priority',
+    'repetition',
   ],
   'automated-task': [
     'description',
@@ -61,6 +69,14 @@ export const FIELDS_BY_KIND: Readonly<
     'milestone',
     'compensation',
     'compensationAssignee',
+  ],
+  'script-task': [
+    'description',
+    'key',
+    'scriptFormat',
+    'script',
+    'fields',
+    'milestone',
   ],
   'for-each': ['description', 'key', 'source', 'maxConcurrency', 'fields'],
   'send-message': [
@@ -146,6 +162,7 @@ export const FIELDS_BY_KIND: Readonly<
     'milestone',
   ],
   annotation: [],
+  'data-object': ['description', 'collection', 'itemRef'],
 };
 
 export const FIELD_LABEL: Readonly<Record<BlockField, string>> = {
@@ -157,6 +174,7 @@ export const FIELD_LABEL: Readonly<Record<BlockField, string>> = {
   triggerMessage: 'Mensagem que inicia',
   role: 'Papel responsável',
   assignee: 'Responsável',
+  candidates: 'Candidatos',
   instructions: 'Instruções',
   expectedResult: 'Resultado esperado',
   dueIn: 'Prazo de atendimento',
@@ -177,6 +195,8 @@ export const FIELD_LABEL: Readonly<Record<BlockField, string>> = {
   activityType: 'Atividade',
   connectionId: 'Conexão',
   inputMappings: 'Entrada da atividade',
+  scriptFormat: 'Formato do script',
+  script: 'Script',
   eventName: 'Evento aguardado',
   deadline: 'Prazo',
   timerMode: 'Tipo de espera',
@@ -205,6 +225,11 @@ export const FIELD_LABEL: Readonly<Record<BlockField, string>> = {
   maxPasses: 'Máximo de passagens',
   source: 'Lista de origem',
   maxConcurrency: 'Itens ao mesmo tempo',
+  subject: 'Assunto',
+  priority: 'Prioridade',
+  collection: 'É uma lista',
+  itemRef: 'Item de dados',
+  repetition: 'Repetir esta etapa',
 };
 
 /** Nome que o campo ganha num tipo específico, quando o nome geral não descreve o papel dele ali. */
@@ -217,6 +242,7 @@ const KIND_FIELD_LABEL: Readonly<
   exception: { eventDefinitions: 'Eventos capturados' },
   'wait-event': { eventDefinitions: 'Eventos recebidos' },
   'for-each': { fields: 'Campos do resultado de cada item' },
+  'script-task': { fields: 'Resultados do script' },
 };
 
 export interface FieldLabelParams {

@@ -1,6 +1,7 @@
 import type { FieldType } from '@/shared/process/fields';
 import type { NewDeclarationChange } from '../declaration-commands';
 import type { BlockData, Branch } from '../model/blocks';
+import type { DataUse } from '../model/data-links';
 import type { MappingList, MappingPatch } from '../model/data-mappings';
 import type { ProcessIssue } from '../model/issues';
 import type { PinnedKey, StepFieldPatch } from '../model/step-fields';
@@ -102,6 +103,13 @@ export interface UpdateEdgeLabelChange {
   readonly label: string;
 }
 
+/** Ligar uma etapa a um objeto de dados, sem arrastar a linha. */
+export interface LinkDataChange {
+  readonly objectId: string;
+  readonly stepId: string;
+  readonly use: DataUse;
+}
+
 export interface LaneCommands {
   readonly addLane: () => void;
   readonly renameLane: (change: RenameLaneChange) => void;
@@ -139,6 +147,9 @@ export interface PanelCommands
   /** A expressão de um campo da entrada da atividade; em branco, o campo sai da lista. */
   readonly setActivityInput: (change: SetActivityInputChange) => void;
   readonly updateEdgeLabel: (change: UpdateEdgeLabelChange) => void;
+  readonly linkData: (change: LinkDataChange) => void;
+  /** Desfaz a ligação de dados, pelo id dela. */
+  readonly unlinkData: (edgeId: string) => void;
   readonly duplicateSelected: () => void;
   readonly deleteSelected: () => void;
   readonly convert: (change: ConvertChange) => void;

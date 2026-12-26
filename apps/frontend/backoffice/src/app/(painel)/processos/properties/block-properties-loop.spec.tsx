@@ -5,6 +5,7 @@ import { renderBlock } from './block-properties-test-kit';
 
 const PROBLEM =
   'O máximo de passagens precisa ser um número inteiro de 1 a 100.';
+const CYCLE_NOTE = /A execução aceita 100 voltas/;
 
 function loopGraph(maxPasses?: number) {
   return {
@@ -66,5 +67,34 @@ describe('BlockProperties: Laço', () => {
 
     expect(screen.getByText(PROBLEM)).toBeTruthy();
     expect(screen.getAllByText(message).length).toBeGreaterThan(0);
+  });
+});
+
+describe('BlockProperties: ciclo sem Laço', () => {
+  function backTo(through: 'merge' | 'loop') {
+    return {
+      nodes: [
+        block({ id: 'back', type: 'merge', data: { label: 'Voltar' } }),
+        block({ id: 'fix', type: 'human-task', data: { label: 'Corrigir' } }),
+        block({ id: 'again', type: through }),
+      ],
+      edges: [
+        link({ source: 'back', target: 'fix' }),
+        link({ source: 'fix', target: 'again' }),
+        link({ source: 'again', target: 'back' }),
+      ],
+    };
+  }
+
+  it('diz na Convergência quantas voltas a execução aceita', () => {
+    renderBlock({ graph: backTo('merge'), nodeId: 'back' });
+
+    expect(screen.getByText(CYCLE_NOTE)).toBeTruthy();
+  });
+
+  it('não diz nada quando a volta passa por um Laço', () => {
+    renderBlock({ graph: backTo('loop'), nodeId: 'back' });
+
+    expect(screen.queryByText(CYCLE_NOTE)).toBeNull();
   });
 });

@@ -19,6 +19,7 @@ describe('problemas da correlação nas definições', () => {
     ['repeated-correlation-property-name', 'p-valor', PROPERTY],
     ['unknown-correlation-type', 'p-valor', PROPERTY],
     ['collection-correlation-type', 'p-valor', PROPERTY],
+    ['nested-correlation-type', 'p-valor', PROPERTY],
     ['missing-retrieval-expression', 'p-valor', PROPERTY],
     ['repeated-retrieval-expression', 'p-valor.m-pedido', PROPERTY],
     ['unknown-message', 'p-valor.m-pedido', PROPERTY],

@@ -14,7 +14,7 @@ import {
   fieldLabel,
 } from '../model/conversion';
 import type { Lane } from '../model/document';
-import { CHANNELS, isChannel, OUTCOMES } from '../model/fields';
+import { OUTCOMES } from '../model/fields';
 import type { ProcessIssue } from '../model/issues';
 import { sendsMessage, sentByPlatform } from '../model/message-tasks';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
@@ -22,6 +22,7 @@ import { ActivityFields } from './activity-fields';
 import { AssigneeField } from './assignee-field';
 import { BlockOperationField } from './block-operation-field';
 import { AutomaticField, KeyField } from './data-fields';
+import { CollectionField, ItemRefField } from './data-object-fields';
 import { EVENT_FIELDS, EventField } from './event-fields';
 import {
   dueInPatch,
@@ -39,26 +40,33 @@ import { InterruptingField } from './interrupting-field';
 import { MaxPassesField } from './max-passes-field';
 import { MessageFields } from './message-fields';
 import { MilestoneField } from './milestone-field';
+import { OldMessageTexts } from './old-message-texts';
 import type { PanelCommands } from './panel-commands';
+import { PriorityField, SubjectField } from './task-brief-fields';
 import { OptionalDuration } from './time-inputs';
 
 /**
  * Campos que o painel desenha à parte: os ramos no editor de ramos, os campos a preencher e as entradas e saídas de
  * dados nos editores deles, a lista e o teto do "para cada", que dependem das etapas anteriores, o canvas interno
- * pela navegação, a conexão e as entradas da atividade, que dependem da atividade escolhida e vêm junto dela, a chave
- * dos dados recebidos, que vem junto da mensagem, e o gatilho da borda, que sai das definições de evento.
+ * pela navegação, a conexão e as entradas da atividade, que dependem da atividade escolhida e vêm junto dela, o canal e
+ * o conteúdo do envio, que aparecem junto do destinatário, a chave dos dados recebidos, que vem junto da mensagem, o
+ * script, que vem depois dos resultados que ele devolve, e o gatilho da borda, que sai das definições de evento.
  */
 const SEPARATE_FIELDS = new Set<BlockField>([
   'branches',
   'defaultBranchId',
   'process',
   'fields',
+  'scriptFormat',
+  'script',
   'dataInputs',
   'dataOutputs',
   'source',
   'maxConcurrency',
   'connectionId',
   'inputMappings',
+  'channel',
+  'content',
   'outputKey',
   'eventDefinitions',
   'eventDefinitionRefs',
@@ -68,11 +76,10 @@ const SEPARATE_FIELDS = new Set<BlockField>([
   'timeout',
 ]);
 
-/** Campos que são de fato texto: nomes de sistema, operação, destinatário, evento e objetivo. */
+/** Campos que são de fato texto: nomes de sistema, operação, evento e objetivo. */
 const TEXT_FIELDS = new Set<BlockField>([
   'system',
   'operation',
-  'recipient',
   'eventName',
   'goal',
 ]);
@@ -217,16 +224,8 @@ function FieldControl(props: Readonly<FieldProps>) {
       return <ExpiryPolicyField {...props} />;
     case 'expiryAssignee':
       return <ExpiryAssigneeField {...props} />;
-    case 'channel':
-      return (
-        <Choice
-          label={FIELD_LABEL.channel}
-          value={isChannel(data.channel) ? data.channel : undefined}
-          options={CHANNELS}
-          placeholder="Escolha o canal"
-          onChange={(channel) => update({ channel })}
-        />
-      );
+    case 'recipient':
+      return <OldMessageTexts data={data} update={update} />;
     case 'pairId':
       return <PairSelect {...props} />;
     case 'outcome':
@@ -245,10 +244,18 @@ function FieldControl(props: Readonly<FieldProps>) {
       return <KeyField {...props} />;
     case 'automatic':
       return <AutomaticField {...props} />;
+    case 'collection':
+      return <CollectionField {...props} />;
+    case 'itemRef':
+      return <ItemRefField {...props} />;
     case 'milestone':
       return <MilestoneField {...props} />;
     case 'maxPasses':
       return <MaxPassesField {...props} />;
+    case 'subject':
+      return <SubjectField {...props} />;
+    case 'priority':
+      return <PriorityField {...props} />;
     default:
       return TEXT_FIELDS.has(field) || TEXTAREA_FIELDS.has(field) ? (
         <TextField {...props} />
@@ -327,6 +334,7 @@ export function BlockFields({
             field={field}
             node={node}
             graph={graph}
+            issues={issues}
             lanes={lanes}
             update={update}
           />

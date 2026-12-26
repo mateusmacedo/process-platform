@@ -2,9 +2,16 @@ import { kindOf, specOf } from './block-specs';
 import {
   type Graph,
   type GraphEdge,
+  type GraphNode,
   INPUT_HANDLE,
   OUTPUT_HANDLE,
 } from './blocks';
+import {
+  type DataLinkProblem,
+  dataLinkProblem,
+  dataUseOf,
+  flowEdges,
+} from './data-links';
 import { inputLimit, outputHandles } from './ports';
 
 export interface ConnectionRequest {
@@ -21,9 +28,9 @@ export type ConnectionProblem =
   | 'unknown-output'
   | 'no-input'
   | 'unknown-input'
-  | 'duplicate'
   | 'output-taken'
-  | 'input-taken';
+  | 'input-taken'
+  | DataLinkProblem;
 
 export const CONNECTION_PROBLEM_TEXT: Readonly<
   Record<ConnectionProblem, string>
@@ -38,6 +45,11 @@ export const CONNECTION_PROBLEM_TEXT: Readonly<
   'output-taken': 'o ponto de saída já está ligado a outro bloco.',
   'input-taken':
     'o bloco de destino aceita uma só entrada; para reunir caminhos, use uma Convergência.',
+  'data-end': 'o objeto de dados só se liga a atividades e a eventos.',
+  'data-write-only':
+    'este evento só grava dados; a linha sai dele e chega ao objeto.',
+  'data-read-only':
+    'este evento só lê dados; a linha sai do objeto e chega a ele.',
 };
 
 /** Ponto de saída da conexão; sem id, é a saída única. */
@@ -49,6 +61,47 @@ export interface ConnectionProblemParams {
   readonly graph: Graph;
   readonly connection: ConnectionRequest;
   readonly ignoreEdgeId?: string;
+}
+
+interface FlowProblemParams extends ConnectionProblemParams {
+  readonly source: GraphNode;
+  readonly target: GraphNode;
+}
+
+/** Motivo para recusar uma ligação do fluxo; a de dados não ocupa a saída nem a entrada. */
+function flowProblem(params: FlowProblemParams): ConnectionProblem | null {
+  const { graph, connection, ignoreEdgeId, source, target } = params;
+  if (specOf(kindOf(source)).output === 'none') {
+    return 'no-output';
+  }
+  const handle = sourceHandleOf(connection);
+  if (!outputHandles(source).includes(handle)) {
+    return 'unknown-output';
+  }
+  const targetLimit = inputLimit(target);
+  if (targetLimit === 'none') {
+    return 'no-input';
+  }
+  const targetHandle = connection.targetHandle ?? INPUT_HANDLE;
+  if (targetHandle !== INPUT_HANDLE) {
+    return 'unknown-input';
+  }
+
+  const others = flowEdges(graph).filter((edge) => edge.id !== ignoreEdgeId);
+  const sameOutput = others.filter(
+    (edge) => edge.source === source.id && sourceHandleOf(edge) === handle,
+  );
+  if (sameOutput.some((edge) => edge.target === target.id)) {
+    return 'duplicate';
+  }
+  if (sameOutput.length > 0) {
+    return 'output-taken';
+  }
+  const targetTaken = others.some((edge) => edge.target === target.id);
+  if (targetLimit === 'one' && targetTaken) {
+    return 'input-taken';
+  }
+  return null;
 }
 
 /**
@@ -67,37 +120,12 @@ export function connectionProblem(
   if (source.id === target.id) {
     return 'self';
   }
-  if (specOf(kindOf(source)).output === 'none') {
-    return 'no-output';
+  const use = dataUseOf({ source, target });
+  if (use === undefined) {
+    return flowProblem({ ...params, source, target });
   }
-  const handle = sourceHandleOf(connection);
-  if (!outputHandles(source).includes(handle)) {
-    return 'unknown-output';
-  }
-  const targetLimit = inputLimit(target);
-  if (targetLimit === 'none') {
-    return 'no-input';
-  }
-  const targetHandle = connection.targetHandle ?? INPUT_HANDLE;
-  if (targetHandle !== INPUT_HANDLE) {
-    return 'unknown-input';
-  }
-
   const others = graph.edges.filter((edge) => edge.id !== ignoreEdgeId);
-  const sameOutput = others.filter(
-    (edge) => edge.source === source.id && sourceHandleOf(edge) === handle,
-  );
-  if (sameOutput.some((edge) => edge.target === target.id)) {
-    return 'duplicate';
-  }
-  if (sameOutput.length > 0) {
-    return 'output-taken';
-  }
-  const targetTaken = others.some((edge) => edge.target === target.id);
-  if (targetLimit === 'one' && targetTaken) {
-    return 'input-taken';
-  }
-  return null;
+  return dataLinkProblem({ source, target, use, others });
 }
 
 export type HandleRole = 'source' | 'target';

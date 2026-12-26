@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { LinkData } from '../model/blocks';
+import { DOCUMENTED_PURCHASE } from '../model/data-object-test-kit';
 import { block, link } from '../model/test-graph';
 import {
   type ProcessEdge,
@@ -45,6 +46,48 @@ function renderProperties(data?: LinkData) {
 function choose(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
+
+describe('EdgeProperties: ligação de dados', () => {
+  const documented = toProcessGraph(DOCUMENTED_PURCHASE);
+
+  function renderDataEdge(id: string) {
+    render(
+      <EdgeProperties
+        edge={documented.edges.find((edge) => edge.id === id) as ProcessEdge}
+        graph={documented}
+        issues={[]}
+        commands={panelCommandsMock()}
+      />,
+    );
+  }
+
+  it.each([
+    ['order-out-pay', 'Lido por', 'Pagar'],
+    ['approve-approved-order', 'Gravado por', 'Aprovar'],
+  ])('diz de %s o objeto e quem o usa', (id, title, step) => {
+    renderDataEdge(id);
+
+    expect(screen.getByText('Objeto de dados').nextSibling?.textContent).toBe(
+      'Pedido',
+    );
+    expect(screen.getByText(title).nextSibling?.textContent).toBe(step);
+  });
+
+  it('não tem transição, rótulo nem inserção, e a ponta solta fica de frente para a outra', () => {
+    renderDataEdge('order-out-pay');
+
+    expect(screen.queryByText('Transição')).toBeNull();
+    expect(screen.queryByLabelText('Rótulo')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Inserir bloco na conexão' }),
+    ).toBeNull();
+    expect(
+      within(screen.getByLabelText(SOURCE_SIDE)).getByRole('option', {
+        name: 'De frente para a outra ponta',
+      }),
+    ).toBeTruthy();
+  });
+});
 
 describe('EdgeProperties: onde cada ponta toca o bloco', () => {
   it('mostra os dois lados em português, com as pontas nos pontos de ligação', () => {
@@ -171,4 +214,35 @@ describe('EdgeProperties: onde cada ponta toca o bloco', () => {
       ).toBeNull();
     },
   );
+});
+
+describe('EdgeProperties: volta de um ciclo sem Laço', () => {
+  const back = link({ source: 'check', target: 'back' });
+  const first = link({ source: 'start', target: 'back' });
+  const cycle = toProcessGraph({
+    nodes: [
+      block({ id: 'start', type: 'start' }),
+      block({ id: 'back', type: 'merge' }),
+      block({ id: 'check', type: 'human-task' }),
+    ],
+    edges: [first, link({ source: 'back', target: 'check' }), back],
+  });
+
+  it.each([
+    ['fecha a volta', back, 1],
+    ['só chega à Convergência', first, 0],
+  ])('avisa o teto de voltas na conexão que %s', (_case, edge, notes) => {
+    render(
+      <EdgeProperties
+        edge={edge}
+        graph={cycle}
+        issues={[]}
+        commands={panelCommandsMock()}
+      />,
+    );
+
+    expect(screen.queryAllByText(/A execução aceita 100 voltas/)).toHaveLength(
+      notes,
+    );
+  });
 });

@@ -3,7 +3,7 @@
  * sempre devolvendo uma cópia, e onde cada uma é usada, para a remoção ser recusada com o motivo.
  */
 import { blockName } from './block-specs';
-import type { Graph, GraphNode } from './blocks';
+import type { Graph, GraphEdge, GraphNode } from './blocks';
 import { collaborationIds } from './collaboration';
 import {
   correlationIds,
@@ -98,19 +98,26 @@ export function declarationIds({ graph, declarations }: UsageParams) {
   return ids;
 }
 
-export interface ItemUsageParams {
-  readonly declarations: Declarations;
+export interface ItemUsageParams extends UsageParams {
   readonly itemId: string;
 }
 
-export function itemUsage({ declarations, itemId }: ItemUsageParams): string[] {
-  return EVENT_DEFINITION_TYPES.flatMap((type) =>
+/** Onde o item é usado: os erros, as escalações e os sinais que o levam e os objetos de dados que o representam. */
+export function itemUsage(params: ItemUsageParams): string[] {
+  const { graph, declarations, itemId } = params;
+  const usage = EVENT_DEFINITION_TYPES.flatMap((type) =>
     declaredOfType(declarations, type)
       .filter((declaration) => structureRefOf(declaration, type) === itemId)
       .map(
         (declaration) => `${EVENT_TYPE_SPECS[type].noun} "${declaration.name}"`,
       ),
   ).concat(structureUsage({ declarations, id: itemId }));
+  for (const { node, name } of namedNodes(graph)) {
+    if (node.data.itemRef === itemId) {
+      usage.push(`objeto de dados "${name}"`);
+    }
+  }
+  return usage;
 }
 
 export interface DeclarationUsageParams extends UsageParams {
@@ -193,10 +200,37 @@ export function changeItem(params: ChangeItemParams): Declarations {
   };
 }
 
-export interface RenameItemParams {
-  readonly declarations: Declarations;
+/** O id que um item de dados tinha e o que ele passa a ter. */
+export interface ItemRenaming {
   readonly from: string;
   readonly to: string;
+}
+
+export interface RenameItemParams extends ItemRenaming {
+  readonly declarations: Declarations;
+}
+
+export interface RenameItemRefsParams<N extends GraphNode, E extends GraphEdge>
+  extends ItemRenaming {
+  readonly graph: Graph<N, E>;
+}
+
+/** Leva o id novo do item aos objetos de dados que o representam, inclusive nos subprocessos. */
+export function renameItemRefs<N extends GraphNode, E extends GraphEdge>(
+  params: RenameItemRefsParams<N, E>,
+): Graph<N, E> {
+  const { graph, from, to } = params;
+  const nodes = graph.nodes.map((node) => {
+    const { process, itemRef } = node.data;
+    if (process !== undefined) {
+      const renamed = renameItemRefs({ graph: process, from, to });
+      return { ...node, data: { ...node.data, process: renamed } };
+    }
+    return itemRef === from
+      ? { ...node, data: { ...node.data, itemRef: to } }
+      : node;
+  });
+  return { nodes, edges: graph.edges };
 }
 
 function withList(

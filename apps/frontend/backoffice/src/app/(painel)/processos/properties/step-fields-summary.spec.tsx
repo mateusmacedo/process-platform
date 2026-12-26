@@ -57,6 +57,7 @@ describe('StepFieldsSummary', () => {
     ['task', 'Campos a preencher'],
     ['approval', 'Campos a preencher'],
     ['for-each', 'Campos do resultado de cada item'],
+    ['script-task', 'Resultados do script'],
   ])('dá ao resumo do bloco %s a legenda "%s"', (type, legend) => {
     renderSummary({ type });
 
@@ -70,6 +71,16 @@ describe('StepFieldsSummary', () => {
       screen.getByText('Nenhum campo: a etapa é resolvida sem preencher nada.'),
     ).toBeTruthy();
     expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  it('pede ao menos um resultado ao script', () => {
+    renderSummary({ type: 'script-task' });
+
+    expect(
+      screen.getByText(
+        'Nenhum resultado: declare ao menos um para o script devolver.',
+      ),
+    ).toBeTruthy();
   });
 
   it('lista cada campo com o nome, o tipo e a obrigatoriedade', () => {

@@ -1,8 +1,9 @@
 import type { Graph } from './blocks';
+import { flowEdges } from './data-links';
 
 /**
  * Para cada bloco, os blocos aonde o fluxo pode ir em seguida: o destino de cada conexão que sai dele e as exceções
- * presas a ele, que também desviam o fluxo da tarefa.
+ * presas a ele, que também desviam o fluxo da tarefa. A ligação de dados não conta.
  */
 export function nextBlocks(
   graph: Graph,
@@ -11,7 +12,7 @@ export function nextBlocks(
   for (const node of graph.nodes) {
     next.set(node.id, []);
   }
-  for (const edge of graph.edges) {
+  for (const edge of flowEdges(graph)) {
     next.get(edge.source)?.push(edge.target);
   }
   for (const node of graph.nodes) {

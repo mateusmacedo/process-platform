@@ -14,6 +14,8 @@ import { previewFields } from './preview-fields';
 
 export interface FormPreviewProps {
   readonly kind: BlockKind;
+  /** A etapa abre uma tarefa por instância. */
+  readonly repeated?: boolean;
   readonly fields: readonly StepField[];
 }
 
@@ -51,10 +53,15 @@ function FormRulesNotice({ status, onRetry }: Readonly<FormRulesNoticeProps>) {
 }
 
 /** O formulário com os mesmos controles da tarefa. O que se preenche aqui fica só na tela. */
-export function FormPreview({ kind, fields }: Readonly<FormPreviewProps>) {
+export function FormPreview({
+  kind,
+  repeated,
+  fields,
+}: Readonly<FormPreviewProps>) {
   const headingId = useId();
   const [values, setValues] = useState<FieldValues>({});
-  const { shown, omitted, calculated } = previewFields({ fields, kind });
+  const preview = previewFields({ fields, kind, repeated });
+  const { shown, omitted, calculated } = preview;
   const rules = useFormRules(shown);
   const visible = rules.visible(values);
   return (

@@ -33,6 +33,14 @@ describe('ZONE_STYLES', () => {
     });
   });
 
+  it('põe na folha metades retas, uma de cada lado', () => {
+    const { top, left } = ZONE_STYLES.sheet;
+
+    expect(top).toMatchObject({ top: -BORDER_REACH, bottom: '50%' });
+    expect(left).toMatchObject({ left: -BORDER_REACH, right: '50%' });
+    expect(top.borderRadius).toBe(0);
+  });
+
   it('põe no losango um triângulo em volta de cada vértice', () => {
     const { diamond } = ZONE_STYLES;
     const shapes = new Set(ANCHOR_SIDES.map((side) => diamond[side].clipPath));

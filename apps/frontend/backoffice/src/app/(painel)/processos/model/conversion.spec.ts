@@ -37,12 +37,13 @@ const withFields: Graph = {
 };
 
 describe('campos de cada tipo', () => {
-  it('dá à Aprovação descrição, chave, papel, responsável, instruções, prazo, política de vencimento, marco do quadro, campos a preencher e compensação', () => {
+  it('dá à Aprovação descrição, chave, papel, responsável, candidatos, instruções, prazo, política de vencimento, marco do quadro, campos a preencher, compensação, assunto, prioridade e repetição', () => {
     expect(FIELDS_BY_KIND.approval).toEqual([
       'description',
       'key',
       'role',
       'assignee',
+      'candidates',
       'instructions',
       'dueIn',
       'onExpiry',
@@ -51,6 +52,9 @@ describe('campos de cada tipo', () => {
       'fields',
       'compensation',
       'compensationAssignee',
+      'subject',
+      'priority',
+      'repetition',
     ]);
   });
 
@@ -237,6 +241,29 @@ describe('conversionReport', () => {
     expect(report.lostEdgeIds).toEqual(['fill-expired-late']);
     expect(converted.nodes[0]?.data.assignee).toBeUndefined();
     expect(converted.edges.map((edge) => edge.id)).toEqual(['fill-out-next']);
+  });
+
+  it('mantém os candidatos ao converter em Aprovação e avisa a perda ao sair das tarefas de pessoa', () => {
+    const shared: Graph = {
+      nodes: [
+        block({
+          id: 'fill',
+          type: 'human-task',
+          data: { candidates: [{ kind: 'group', id: 'g-1' }] },
+        }),
+      ],
+      edges: [],
+    };
+
+    const approval = { graph: shared, nodeId: 'fill', to: 'approval' } as const;
+    expect(conversionReport(approval).lostFields).toEqual([]);
+    expect(convertBlock(approval).nodes[0]?.data.candidates).toEqual([
+      { kind: 'group', id: 'g-1' },
+    ]);
+
+    const task = { graph: shared, nodeId: 'fill', to: 'task' } as const;
+    expect(conversionReport(task).lostFields).toEqual(['Candidatos']);
+    expect(convertBlock(task).nodes[0]?.data.candidates).toBeUndefined();
   });
 
   it('mantém o responsável, o prazo e a conexão do prazo expirado ao converter em Aprovação', () => {

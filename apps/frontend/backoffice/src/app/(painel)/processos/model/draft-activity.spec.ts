@@ -28,6 +28,21 @@ function documentText(blockData: Record<string, unknown>): string {
   });
 }
 
+describe('sanitizeBlockData: script', () => {
+  it('lê o formato e o script, com as quebras de linha, sem contar ajuste', () => {
+    const raw = {
+      label: 'Total',
+      scriptFormat: 'text/x-cel',
+      script: '{\n  "total": etapas.pedido.valor\n}',
+    };
+
+    expect(sanitizeBlockData({ label: 'Total', raw })).toEqual({
+      data: raw,
+      adjusted: 0,
+    });
+  });
+});
+
 describe('sanitizeBlockData: atividade', () => {
   it('lê a atividade, a conexão e as expressões da entrada sem contar ajuste', () => {
     const result = sanitizeBlockData({

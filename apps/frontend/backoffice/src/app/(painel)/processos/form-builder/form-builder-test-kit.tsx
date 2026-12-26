@@ -6,6 +6,7 @@ import type { StepField } from '@/shared/process/fields';
 
 import type { BlockKind, Graph } from '../model/blocks';
 import type { ProcessIssue } from '../model/issues';
+import type { StepRepetition } from '../model/repetition';
 import { reviewStepFields } from '../model/step-field-review';
 import type { StepFieldPatch } from '../model/step-fields';
 import { block, sequentialIds } from '../model/test-graph';
@@ -121,6 +122,7 @@ export interface RenderSettingsParams {
   /** Campos do bloco que vêm antes do campo em teste. */
   readonly before?: readonly StepField[];
   readonly kind?: BlockKind;
+  readonly repetition?: StepRepetition;
   readonly issues?: readonly ProcessIssue[];
   readonly readOnly?: boolean;
 }
@@ -130,6 +132,7 @@ export function renderSettings({
   field,
   before = [],
   kind = 'human-task',
+  repetition,
   issues = [],
   readOnly = false,
 }: Readonly<RenderSettingsParams>): Mock<(patch: StepFieldPatch) => void> {
@@ -140,6 +143,7 @@ export function renderSettings({
     <FieldSettings
       nodeId={STEP_ID}
       kind={kind}
+      repetition={repetition}
       review={reviews[before.length]}
       currentKey={fieldKeys(fields).get(field.id) as string}
       issues={issues}

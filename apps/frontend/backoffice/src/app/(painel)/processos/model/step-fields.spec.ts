@@ -100,6 +100,34 @@ describe('fieldTypeOptions', () => {
     expect(values).toContain('number');
   });
 
+  it('tira a lista e o grupo da etapa que se repete, e mantém o tipo que já está', () => {
+    const typesWith = (current: FieldType) =>
+      fieldTypeOptions({ kind: 'approval', repeated: true, current }).map(
+        ({ value }) => value,
+      );
+
+    expect(typesWith('text')).not.toContain('list');
+    expect(typesWith('text')).not.toContain('group');
+    expect(typesWith('text')).toContain('file');
+    expect(typesWith('group')).toContain('group');
+  });
+
+  it('oferece ao resultado do script só os valores simples, e mantém o tipo que já está', () => {
+    const typesWith = (current: FieldType) =>
+      fieldTypeOptions({ kind: 'script-task', current }).map(
+        ({ value }) => value,
+      );
+
+    expect(typesWith('text')).toEqual([
+      'text',
+      'number',
+      'date',
+      'choice',
+      'checkbox',
+    ]);
+    expect(typesWith('list')).toContain('list');
+  });
+
   it('mantém a lista de valores no campo do "para cada" que já é lista, para o valor aparecer', () => {
     const values = fieldTypeOptions({ kind: 'for-each', current: 'list' }).map(
       (option) => option.value,

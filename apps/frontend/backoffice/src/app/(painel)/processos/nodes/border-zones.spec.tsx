@@ -142,6 +142,18 @@ describe('BorderZones', () => {
     expect(renderZones({ node: end, drag: LEAVING })).toHaveLength(0);
   });
 
+  it('aceita as duas pontas em toda a volta do objeto de dados', () => {
+    const order: PortNode = { type: 'data-object', data: { label: 'Pedido' } };
+
+    const arriving = renderZones({ node: order, drag: ARRIVING });
+    const leaving = renderZones({ node: order, drag: LEAVING });
+
+    expect(arriving).toHaveLength(4);
+    expect(handleIds(arriving)).toEqual(new Set(['in']));
+    expect(leaving).toHaveLength(4);
+    expect(handleIds(leaving)).toEqual(new Set(['out']));
+  });
+
   it('não escolhe por qual ramo a conexão sai: isso é dos pontos com nome', () => {
     expect(renderZones({ node: DECISION, drag: LEAVING })).toHaveLength(0);
   });

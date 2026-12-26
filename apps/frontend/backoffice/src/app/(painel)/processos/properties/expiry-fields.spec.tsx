@@ -58,6 +58,26 @@ describe('ExpiryPolicyField', () => {
     expect(screen.queryByLabelText(POLICY)).toBeNull();
   });
 
+  it('diz, na etapa que se repete, o que acontece com a instância vencida, sem falar da saída que não existe', () => {
+    renderPolicy({
+      dueIn: DUE_IN,
+      repetition: { mode: 'parallel', source: { kind: 'candidates' } },
+    });
+
+    const select = screen.getByLabelText(POLICY);
+    expect(
+      within(select).getByRole('option', {
+        name: 'Encerrar a instância sem resposta',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'A instância vencida termina sem resposta, e a etapa segue com as outras.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/saída "Prazo expirado"/)).toBeNull();
+  });
+
   it('oferece as três políticas e começa pela saída "Prazo expirado", que é o padrão', () => {
     renderPolicy({ dueIn: DUE_IN });
 

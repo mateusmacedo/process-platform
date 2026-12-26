@@ -24,8 +24,7 @@ const END_TEXT: Readonly<Record<EdgeEnd, EndText>> = {
 /** O lado escolhido, ou `handle` para a ponta ficar no ponto de ligação do bloco. */
 type SideChoice = AnchorSide | 'handle';
 
-const SIDE_OPTIONS: readonly ChoiceOption<SideChoice>[] = [
-  { value: 'handle', label: 'Ponto de ligação do bloco' },
+const SIDES: readonly ChoiceOption<SideChoice>[] = [
   { value: 'top', label: 'Em cima' },
   { value: 'right', label: 'À direita' },
   { value: 'bottom', label: 'Embaixo' },
@@ -128,12 +127,14 @@ export interface AnchorCommands {
 }
 
 interface EdgeEndFieldsProps {
+  readonly unanchored: string;
   readonly end: EdgeEnd;
   readonly anchor: EdgeAnchor | undefined;
   readonly onChange: (change: EdgeAnchorChange) => void;
 }
 
 function EdgeEndFields({
+  unanchored,
   end,
   anchor,
   onChange,
@@ -144,7 +145,7 @@ function EdgeEndFields({
       <Choice
         label={text.side}
         value={anchor?.side ?? 'handle'}
-        options={SIDE_OPTIONS}
+        options={[{ value: 'handle', label: unanchored }, ...SIDES]}
         onChange={(side) =>
           onChange({
             end,
@@ -165,6 +166,8 @@ function EdgeEndFields({
 }
 
 export interface EdgeAnchorFieldsProps {
+  /** Onde a ponta fica enquanto ninguém escolhe um lado. */
+  readonly unanchored: string;
   readonly anchors: EdgeAnchors | undefined;
   readonly onChange: (change: EdgeAnchorChange) => void;
 }
@@ -173,6 +176,7 @@ export interface EdgeAnchorFieldsProps {
  * Onde cada ponta da conexão toca o bloco: o lado e a posição nele. É o caminho de quem não arrasta a ponta pelo canvas.
  */
 export function EdgeAnchorFields({
+  unanchored,
   anchors,
   onChange,
 }: Readonly<EdgeAnchorFieldsProps>) {
@@ -180,11 +184,13 @@ export function EdgeAnchorFields({
     <fieldset className="mb-3">
       <legend className="fs-6 fw-semibold">Lugar nas bordas</legend>
       <EdgeEndFields
+        unanchored={unanchored}
         end="source"
         anchor={anchors?.source}
         onChange={onChange}
       />
       <EdgeEndFields
+        unanchored={unanchored}
         end="target"
         anchor={anchors?.target}
         onChange={onChange}

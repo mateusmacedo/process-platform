@@ -13,7 +13,7 @@ import {
 } from './block-specs';
 
 describe('catálogo de blocos', () => {
-  it('lista os vinte e dois blocos na ordem da biblioteca', () => {
+  it('lista os vinte e quatro blocos na ordem da biblioteca', () => {
     expect(BLOCK_SPECS.map((spec) => spec.label)).toEqual([
       'Início',
       'Aguardar evento',
@@ -25,6 +25,7 @@ describe('catálogo de blocos', () => {
       'Tarefa humana',
       'Aprovação',
       'Tarefa automatizada',
+      'Script',
       'Para cada',
       'Enviar mensagem',
       'Receber mensagem',
@@ -36,6 +37,7 @@ describe('catálogo de blocos', () => {
       'Abertura paralela',
       'Sincronização paralela',
       'Laço',
+      'Objeto de dados',
       'Anotação',
     ]);
   });
@@ -105,7 +107,7 @@ describe('catálogo de blocos', () => {
     expect(hasBranches('merge')).toBe(false);
   });
 
-  it('aceita evento de borda nas oito atividades, e em nenhum outro bloco', () => {
+  it('aceita evento de borda nas nove atividades, e em nenhum outro bloco', () => {
     const owners = BLOCK_SPECS.filter((spec) => acceptsExceptions(spec.kind));
 
     expect(owners.map((spec) => spec.kind).toSorted()).toEqual([
@@ -114,6 +116,7 @@ describe('catálogo de blocos', () => {
       'for-each',
       'human-task',
       'receive-task',
+      'script-task',
       'send-message',
       'subprocess',
       'task',
@@ -133,6 +136,7 @@ describe('catálogo de blocos', () => {
 
   it('dá campos do resultado às atividades que registram o que voltou, e não ao bloco de passagem', () => {
     expect(hasStepFields('for-each')).toBe(true);
+    expect(hasStepFields('script-task')).toBe(true);
     expect(hasStepFields('timer')).toBe(false);
     expect(hasStepFields('decision')).toBe(false);
   });

@@ -1,3 +1,5 @@
+import { stepFieldName } from '@/shared/process/field-keys';
+
 import { kindOf } from '../model/block-specs';
 import type { BlockData, GraphNode } from '../model/blocks';
 import {
@@ -43,6 +45,8 @@ export function nodeDetail(node: NodeDetailParams): string {
       return filled(data.role) ? `Aprovador: ${data.role}` : '';
     case 'automated-task':
       return filled(data.system) ? `Sistema: ${data.system}` : '';
+    case 'script-task':
+      return resultsDetail(data) || (data.description ?? '');
     case 'send-message':
       return messageName === '' ? channelDetail(data) : `Envia: ${messageName}`;
     case 'receive-task':
@@ -70,6 +74,13 @@ function taskMessageName({ data, declarations }: NodeDetailParams): string {
   return ref === undefined || declarations === undefined
     ? ''
     : declaredName({ type: 'message', ref, declarations });
+}
+
+function resultsDetail({ fields = [] }: BlockData): string {
+  const names = fields.map((field, index) =>
+    stepFieldName({ field, position: index + 1 }),
+  );
+  return names.length === 0 ? '' : `Calcula: ${names.join(', ')}`;
 }
 
 function channelDetail(data: BlockData): string {

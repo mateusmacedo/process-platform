@@ -1,7 +1,9 @@
+import type { GroupKind } from '@/shared/api/access-contract';
 import type { StepField } from '@/shared/process/fields';
 
 import type { EventCapability, EventDefinition } from './declarations';
 import type { EdgeAnchors } from './edge-anchors';
+import type { StepRepetition } from './repetition';
 
 export type BlockKind =
   | 'start'
@@ -9,6 +11,7 @@ export type BlockKind =
   | 'human-task'
   | 'approval'
   | 'automated-task'
+  | 'script-task'
   | 'for-each'
   | 'send-message'
   | 'receive-task'
@@ -25,7 +28,8 @@ export type BlockKind =
   | 'exception'
   | 'subprocess'
   | 'end'
-  | 'annotation';
+  | 'annotation'
+  | 'data-object';
 
 /** Um caminho de saída de uma decisão ou abertura; o `id` também é o id do ponto de saída dele. */
 export interface Branch {
@@ -86,6 +90,22 @@ export interface Assignee {
   readonly id?: string;
 }
 
+/** O que um candidato do desenho aponta; "qualquer membro" não é um deles, porque é a falta do campo. */
+export type StepCandidateKind = AssigneeKind | GroupKind;
+
+/**
+ * Quem pode assumir a tarefa humana ou a aprovação: uma pessoa, um papel, um grupo, um cargo ou uma unidade do
+ * workspace, pelo id ou por uma expressão, ou o responsável do cartão, sem os dois.
+ */
+export interface StepCandidate {
+  readonly kind: StepCandidateKind;
+  readonly id?: string;
+  /** A expressão que diz quem é, no lugar do id; a execução a calcula quando a tarefa abre. */
+  readonly expression?: string;
+  /** A expressão que dá uma pessoa: o candidato passa a valer só para quem também está numa unidade dela. */
+  readonly sameUnitAs?: string;
+}
+
 /** O que acontece quando o prazo de atendimento da tarefa humana ou da aprovação vence. */
 export type ExpiryPolicy = 'expired-path' | 'open-incident' | 'reassign';
 
@@ -141,6 +161,8 @@ export type BlockData = {
   readonly role?: string;
   /** Sem ele, a tarefa é de qualquer membro com a permissão de decidir tarefas. */
   readonly assignee?: Assignee;
+  /** Os candidatos, no lugar do responsável: qualquer um deles assume a tarefa. A lista vazia não publica. */
+  readonly candidates?: readonly StepCandidate[];
   readonly instructions?: string;
   readonly expectedResult?: string;
   /** Prazo de atendimento; com ele, a tarefa humana e a aprovação ganham a saída "Prazo expirado". */
@@ -184,6 +206,10 @@ export type BlockData = {
   readonly outputKey?: string;
   /** A expressão de cada campo da entrada da atividade; a `key` é o nome do campo no esquema da entrada. */
   readonly inputMappings?: readonly DataMapping[];
+  /** O formato do script, como `text/x-cel`; a plataforma só executa esse, e a validação recusa outro. */
+  readonly scriptFormat?: string;
+  /** A expressão que devolve um mapa com os resultados que o bloco declara em `fields`. */
+  readonly script?: string;
   readonly eventName?: string;
   /** Prazo da espera; sem ele, a espera não tem a saída "Prazo expirado". */
   readonly deadline?: Duration;
@@ -232,8 +258,18 @@ export type BlockData = {
   readonly maxPasses?: number;
   /** A lista que o "para cada" percorre: o caminho `etapas.<bloco>.<campo>` de um campo de lista de uma etapa anterior. */
   readonly source?: string;
-  /** Quantos itens o "para cada" deixa abertos ao mesmo tempo: um inteiro de 1 a 10, que a validação confere. */
+  /** Quantos itens o "para cada" deixa abertos ao mesmo tempo: um inteiro de 1 a 100, que a validação confere. */
   readonly maxConcurrency?: number;
+  /** O objeto de dados representa uma lista, e não um valor só. */
+  readonly collection?: boolean;
+  /** O item de dados das definições que o objeto de dados representa, pelo id. */
+  readonly itemRef?: string;
+  /** Do que a tarefa trata: uma expressão que o processo calcula ao abri-la. O texto comum é gravado entre aspas. */
+  readonly subject?: string;
+  /** Com que prioridade a tarefa nasce, de 0 a 10: o nível escrito como texto ou uma expressão que o calcula. */
+  readonly priority?: string;
+  /** Como a tarefa humana e a aprovação se repetem; com ela, a etapa tem uma saída só. */
+  readonly repetition?: StepRepetition;
 };
 
 /** Dados próprios da conexão; o rótulo de um ramo vem do ramo, não daqui. */
@@ -293,7 +329,12 @@ export type OutputMode =
   | 'verdicts'
   | 'passes';
 
-export type BlockCategory = 'events' | 'activities' | 'gateways' | 'notes';
+export type BlockCategory =
+  | 'events'
+  | 'activities'
+  | 'gateways'
+  | 'data'
+  | 'notes';
 
 export interface BlockSpec {
   readonly kind: BlockKind;

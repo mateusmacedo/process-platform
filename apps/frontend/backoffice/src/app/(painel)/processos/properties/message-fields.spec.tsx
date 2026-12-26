@@ -10,6 +10,7 @@ import {
   SUBSCRIBED_DECLARATIONS,
 } from '../model/declarations-test-kit';
 import type { ProcessIssue } from '../model/issues';
+import { STRUCTURED_DECLARATIONS } from '../model/structured-payload-test-kit';
 import { block } from '../model/test-graph';
 import { type ProcessNode, toProcessGraph } from '../process-graph';
 import { MessageFields } from './message-fields';
@@ -137,6 +138,41 @@ describe('MessageFields: envio', () => {
     expect(lastPatch(commands)).toHaveProperty('messageRef', undefined);
   });
 
+  it('preenche o objeto e a lista da mensagem com uma expressão cada', () => {
+    const commands = open({
+      type: 'send-message',
+      data: { messageRef: 'm-pedido' },
+      declarations: STRUCTURED_DECLARATIONS,
+    });
+    const list = screen.getByLabelText('Itens');
+
+    expect(screen.getByText(/com um objeto por item, como \[/)).toBeDefined();
+    expect(list.getAttribute('aria-describedby')).not.toBeNull();
+    fireEvent.change(list, { target: { value: 'etapas.compra.itens' } });
+
+    expect(commands.setActivityInput).toHaveBeenCalledWith({
+      nodeId: 'n',
+      key: 'itens',
+      expression: 'etapas.compra.itens',
+    });
+    expect(screen.getByLabelText('Cliente')).toBeDefined();
+  });
+
+  it('mostra o problema do objeto no lugar da ajuda dele', () => {
+    open({
+      type: 'send-message',
+      data: {
+        messageRef: 'm-pedido',
+        inputMappings: [{ id: 'i-1', key: 'cliente', expression: '???' }],
+      },
+      issues: [issue('payload-expression', 'i-1')],
+      declarations: STRUCTURED_DECLARATIONS,
+    });
+
+    expect(screen.getByText('Problema de payload-expression.')).toBeDefined();
+    expect(screen.queryByText(/devolve o objeto inteiro/)).toBeNull();
+  });
+
   it('mostra a expressão do campo que saiu da estrutura e a remove', () => {
     const commands = open({
       type: 'send-message',
@@ -230,6 +266,28 @@ describe('MessageFields: recebimento', () => {
     fireEvent.change(key, { target: { value: '' } });
 
     expect(lastPatch(commands)).toEqual({ outputKey: undefined });
+  });
+
+  it('dá como exemplo o caminho por dentro do objeto da mensagem', () => {
+    const cliente = {
+      type: 'object' as const,
+      properties: { nome: { type: 'string' as const } },
+    };
+    open({
+      type: 'receive-task',
+      data: { messageRef: 'm-pedido', outputKey: 'pedido' },
+      declarations: {
+        ...STRUCTURED_DECLARATIONS,
+        itemDefinitions: [
+          {
+            id: 'pedido_invalido',
+            structure: { type: 'object', properties: { cliente } },
+          },
+        ],
+      },
+    });
+
+    expect(screen.getByText(/etapas\.pedido\.cliente\.nome/)).toBeDefined();
   });
 
   it('continua mostrando a chave da mensagem que ficou sem estrutura', () => {

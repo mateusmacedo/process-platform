@@ -9,6 +9,7 @@ import {
 } from './blocks';
 import { newBoundaryPosition } from './boundary-place';
 import { type ConnectionRequest, connectionProblem } from './connections';
+import { dataUseOf } from './data-links';
 import { type LabeledEdge, unselected } from './editing';
 import { BLOCK_SIZE, snapToGrid } from './geometry';
 import { outputHandles } from './ports';
@@ -62,7 +63,7 @@ export interface InsertOnEdgeParams<N extends GraphNode> {
 /**
  * Divide a conexão e põe o bloco no meio, num passo só. O trecho que sai da origem mantém o id, o ramo e o rótulo da
  * conexão original; o bloco sai pela primeira saída dele até o destino antigo. Cada trecho fica com a ponta que a pessoa
- * prendeu na borda do bloco dele.
+ * prendeu na borda do bloco dele. A ligação de dados não se divide.
  */
 export function insertOnEdge<N extends GraphNode>(
   params: InsertOnEdgeParams<N>,
@@ -73,6 +74,9 @@ export function insertOnEdge<N extends GraphNode>(
   const target = graph.nodes.find((node) => node.id === edge?.target);
   const [firstOutput] = outputHandles(block);
   if (!edge || !source || !target || firstOutput === undefined) {
+    return graph;
+  }
+  if (dataUseOf({ source, target }) !== undefined) {
     return graph;
   }
   const placed: N = {

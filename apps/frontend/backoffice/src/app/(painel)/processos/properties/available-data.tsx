@@ -99,6 +99,9 @@ export function AvailableData({
       {offering.map((step) => (
         <div key={`${step.nodeId}:${step.key}`}>
           <p className="small fw-semibold mt-2 mb-1">{step.name}</p>
+          {step.note === undefined ? null : (
+            <p className="small text-body-secondary mb-1">{step.note}</p>
+          )}
           <ul className="list-unstyled d-grid gap-1 mb-0">
             {step.data.map((data) => {
               const reference = `${STEPS_ROOT}.${step.key}.${data.key}`;

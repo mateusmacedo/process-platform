@@ -3,11 +3,7 @@ import { useId } from 'react';
 
 import { isDataKey } from '@/shared/process/data-keys';
 
-import {
-  type EventDefinition,
-  type ItemProperty,
-  propertiesOf,
-} from '../model/declarations';
+import type { EventDefinition } from '../model/declarations';
 import {
   needsDataEntry,
   removeMapping,
@@ -15,6 +11,11 @@ import {
   setPayload,
 } from '../model/event-data';
 import { structureOf, triggerWords } from '../model/event-types';
+import {
+  type StructureField,
+  structureFieldsOf,
+} from '../model/structure-fields';
+import { leafPaths } from '../model/structure-paths';
 import type { EventBlock } from './event-block';
 import { applyStep } from './event-block';
 import { itemIssue } from './expression-input';
@@ -31,45 +32,44 @@ function ofNoun({ type }: EventDefinition): string {
   return `d${article} ${noun}`;
 }
 
-/** Uma expressão por campo da estrutura do que é lançado, e as que sobraram de um campo que saiu dela. */
+/** Uma expressão por campo da raiz da estrutura do que é lançado, e as que sobraram de um campo que saiu dela. */
 export function ThrownPayload({
   block,
   definition,
 }: Readonly<EventDataFieldsProps>) {
   const { node, declarations, issues, commands } = block;
-  const structure = structureOf(definition, declarations);
-  const properties = structure === undefined ? [] : propertiesOf(structure);
+  const fields = structureFieldsOf(structureOf(definition, declarations));
   const input = node.data.eventInputs?.find(
     (entry) => entry.definitionId === definition.id,
   );
 
-  function issueOf({ property, mapping }: PayloadRow) {
+  function issueOf({ field, mapping }: PayloadRow) {
     return issues.find(
       (item) =>
-        item.itemId === `${definition.id}.${property.name}` ||
+        item.itemId === `${definition.id}.${field.name}` ||
         (mapping !== undefined && item.itemId === mapping.id),
     );
   }
 
-  function write(property: ItemProperty, expression: string) {
+  function write(field: StructureField, expression: string) {
     const patch = setPayload({
       data: node.data,
       declarations,
       definitionId: definition.id,
-      property: property.name,
+      property: field.name,
       expression,
       createId: commands.createId,
     });
     commands.updateBlock({
       nodeId: node.id,
       patch,
-      typing: `${definition.id}.${property.name}`,
+      typing: `${definition.id}.${field.name}`,
     });
   }
 
   return (
     <PayloadRows
-      properties={properties}
+      fields={fields}
       mappings={input?.mappings ?? []}
       owner={ofNoun(definition)}
       issueOf={issueOf}
@@ -119,11 +119,13 @@ export function CaptureKey({
     nodeId: node.id,
     itemId: definition.id,
   });
-  const structure = structureOf(definition, declarations);
-  const first =
-    structure === undefined ? undefined : propertiesOf(structure)[0]?.name;
+  const [first] = leafPaths(
+    structureFieldsOf(structureOf(definition, declarations)),
+  );
   const example =
-    isDataKey(key) && first !== undefined ? ` em etapas.${key}.${first}` : '';
+    isDataKey(key) && first !== undefined
+      ? ` em etapas.${key}.${first.path}`
+      : '';
   return (
     <div className="mt-1">
       <CFormInput

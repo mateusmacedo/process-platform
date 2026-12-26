@@ -6,6 +6,7 @@ import {
 } from './declarations-test-kit';
 import { readDeclarations } from './draft-declarations';
 import type { Tally } from './draft-members';
+import { PURCHASE_ITEM } from './item-structure-test-kit';
 
 function read(value: unknown) {
   const tally: Tally = { count: 0 };
@@ -24,6 +25,15 @@ describe('readDeclarations', () => {
         },
       ],
     };
+
+    const { declarations, tally } = read(value);
+
+    expect(tally.count).toBe(0);
+    expect(declarations).toEqual(value);
+  });
+
+  it('lê a estrutura com grupos e listas sem perder nenhum campo de dentro', () => {
+    const value = { ...SAMPLE_DECLARATIONS, itemDefinitions: [PURCHASE_ITEM] };
 
     const { declarations, tally } = read(value);
 

@@ -8,7 +8,9 @@ import { EmptyState } from '@/shared/ui/states';
 import { addItem } from '../model/declaration-edits';
 import type { ItemDefinition } from '../model/declarations';
 import type { DefinitionsTabProps } from './definitions-types';
+import { addImportedItem } from './imported-structure';
 import { ItemCard } from './item-card';
+import { StructureImport } from './structure-import';
 
 interface ItemRow {
   readonly key: string;
@@ -37,7 +39,12 @@ function useCardKeys(items: readonly ItemDefinition[]) {
   return { rows, rename };
 }
 
-/** A aba dos itens de dados do processo, a estrutura do que os erros levam. */
+/**
+ * A aba dos itens de dados do processo, a estrutura do que os erros levam.
+ *
+ * WHY: a importação fica no mesmo lugar da árvore com a lista vazia ou não, para o foco voltar ao botão dela quando o
+ * primeiro item nasce.
+ */
 export function ItemsTab(props: Readonly<DefinitionsTabProps>) {
   const { declarations, graph, editor, readOnly } = props;
   const { rows, rename } = useCardKeys(declarations.itemDefinitions);
@@ -51,24 +58,40 @@ export function ItemsTab(props: Readonly<DefinitionsTabProps>) {
       Novo item de dados
     </CButton>
   );
-  if (rows.length === 0) {
-    return (
-      <EmptyState message="Nenhum item de dados definido. Um item de dados dá os campos que um erro leva a quem o captura.">
-        {addButton}
-      </EmptyState>
-    );
-  }
   return (
     <>
-      {rows.map(({ key, item }) => (
-        <ItemCard
-          key={key}
-          {...props}
-          item={item}
-          onRename={(to) => rename(item.id, to)}
-        />
-      ))}
-      {addButton}
+      {rows.length === 0 ? (
+        <EmptyState message="Nenhum item de dados definido. Um item de dados dá os campos que um erro leva a quem o captura.">
+          {addButton}
+        </EmptyState>
+      ) : (
+        <>
+          {rows.map(({ key, item }) => (
+            <ItemCard
+              key={key}
+              {...props}
+              item={item}
+              onRename={(to) => rename(item.id, to)}
+            />
+          ))}
+          {addButton}
+        </>
+      )}
+      {readOnly ? null : (
+        <div className="mt-2">
+          <StructureImport
+            place="como item novo"
+            replaces={false}
+            documented={false}
+            onUse={(imported) =>
+              editor.changeDeclarations({
+                update: (current) =>
+                  addImportedItem({ graph, declarations: current, imported }),
+              })
+            }
+          />
+        </div>
+      )}
     </>
   );
 }

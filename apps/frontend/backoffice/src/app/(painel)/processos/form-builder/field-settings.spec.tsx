@@ -227,3 +227,35 @@ describe('propriedades do campo no "para cada"', () => {
     expect(screen.getByText(message)).toBeTruthy();
   });
 });
+
+describe('propriedades do resultado de um script', () => {
+  it('pede o nome, o tipo e a chave, e não o que vale só para quem preenche', () => {
+    renderSettings({ field: amount, kind: 'script-task' });
+
+    expect(screen.getByLabelText('Nome do campo 1')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Chave nas expressões do campo Valor aprovado'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByLabelText('Campo Valor aprovado obrigatório'),
+    ).toBeNull();
+    expect(
+      screen.queryByLabelText('Valor inicial do campo Valor aprovado'),
+    ).toBeNull();
+    expect(screen.queryByText(/Mostrar/)).toBeNull();
+  });
+
+  it('mostra junto do tipo o problema do que um script não devolve', () => {
+    const message = 'Total: o resultado "Quantidades" precisa ser texto.';
+
+    renderSettings({
+      field: quantities,
+      kind: 'script-task',
+      issues: [
+        issueOf({ key: `script-result-type:items:${STEP_ID}`, message }),
+      ],
+    });
+
+    expect(screen.getByText(message)).toBeTruthy();
+  });
+});

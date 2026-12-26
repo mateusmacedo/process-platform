@@ -16,6 +16,7 @@ import {
   removeItem,
   removeReusableDefinition,
   renameItem,
+  renameItemRefs,
 } from './declaration-edits';
 import { EMPTY_DECLARATIONS, type EventDefinitionType } from './declarations';
 import {
@@ -99,9 +100,9 @@ describe('usos das definições', () => {
   });
 
   it('diz onde o item, o erro e a definição são usados', () => {
-    expect(itemUsage({ declarations, itemId: 'pedido_invalido' })).toEqual([
-      'erro "Pedido inválido"',
-    ]);
+    expect(
+      itemUsage({ graph, declarations, itemId: 'pedido_invalido' }),
+    ).toEqual(['erro "Pedido inválido"']);
     expect(
       declarationUsage({
         graph,
@@ -150,6 +151,56 @@ describe('edição dos itens de dados', () => {
     expect(
       removeItem({ declarations, id: 'pedido_invalido' }).itemDefinitions,
     ).toEqual([]);
+  });
+});
+
+describe('o item de dados nos objetos do desenho', () => {
+  const object = (id: string, label: string) => ({
+    id,
+    type: 'data-object',
+    position,
+    data: { label, itemRef: 'pedido_invalido' },
+  });
+  const documented: Graph = {
+    nodes: [
+      object('o-1', 'Pedido'),
+      { id: 'fim', type: 'end', position, data: { label: 'Fim' } },
+      {
+        id: 'sub',
+        type: 'subprocess',
+        position,
+        data: {
+          label: 'Cobrança',
+          process: { nodes: [object('o-2', 'Recusa')], edges: [] },
+        },
+      },
+    ],
+    edges: [],
+  };
+
+  it('conta como uso o objeto que o representa, em qualquer nível', () => {
+    expect(
+      itemUsage({
+        graph: documented,
+        declarations: EMPTY_DECLARATIONS,
+        itemId: 'pedido_invalido',
+      }),
+    ).toEqual([
+      'objeto de dados "Pedido"',
+      'objeto de dados "Cobrança › Recusa"',
+    ]);
+  });
+
+  it('leva o id novo aos objetos, inclusive nos subprocessos', () => {
+    const renamed = renameItemRefs({
+      graph: documented,
+      from: 'pedido_invalido',
+      to: 'pedido',
+    });
+
+    expect(renamed.nodes[0].data.itemRef).toBe('pedido');
+    expect(renamed.nodes[1]).toBe(documented.nodes[1]);
+    expect(renamed.nodes[2].data.process?.nodes[0].data.itemRef).toBe('pedido');
   });
 });
 
@@ -253,6 +304,7 @@ describe('edição das declarações de evento', () => {
 
     expect(
       itemUsage({
+        graph,
         declarations: EVENT_DECLARATIONS,
         itemId: 'pedido_invalido',
       }),

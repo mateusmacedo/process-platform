@@ -5,6 +5,7 @@ import { fieldKeys } from '@/shared/process/field-keys';
 import { kindOf } from '../model/block-specs';
 import { fieldLabel } from '../model/conversion';
 import type { ProcessIssue } from '../model/issues';
+import { isRepeated } from '../model/repeated-steps';
 import { reviewStepFields } from '../model/step-field-review';
 import type { ProcessNode } from '../process-graph';
 import type { UpdateStepFieldChange } from '../properties/panel-commands';
@@ -51,6 +52,7 @@ export function FormAssembly({
       {readOnly ? null : (
         <FieldTypePalette
           kind={kind}
+          repeated={isRepeated(node)}
           drag={drag}
           onInsert={builder.insertAfterSelected}
         />
@@ -75,6 +77,7 @@ export function FormAssembly({
             key={selected.field.id}
             nodeId={nodeId}
             kind={kind}
+            repetition={isRepeated(node) ? node.data.repetition : undefined}
             review={selected}
             currentKey={fieldKeys(fields).get(selected.field.id) ?? ''}
             issues={issues}

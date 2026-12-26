@@ -93,6 +93,22 @@ describe('insertOnEdge', () => {
     expect(result.edges[1]?.data).toEqual({ anchors: { target } });
   });
 
+  it('não divide a ligação de dados', () => {
+    const documented = {
+      nodes: [...graph.nodes, block({ id: 'order', type: 'data-object' })],
+      edges: [link({ source: 'order', target: 'end' })],
+    };
+
+    expect(
+      insertOnEdge({
+        graph: documented,
+        edgeId: 'order-out-end',
+        block: block({ id: 'step', type: 'task' }),
+        createId: sequentialIds(),
+      }),
+    ).toBe(documented);
+  });
+
   it('não insere bloco sem entrada ou sem saída', () => {
     const result = insertOnEdge({
       graph,

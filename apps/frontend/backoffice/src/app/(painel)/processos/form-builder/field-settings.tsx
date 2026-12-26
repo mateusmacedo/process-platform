@@ -7,6 +7,8 @@ import { CheckField } from '@/shared/ui/check-field';
 import type { BlockKind } from '../model/blocks';
 import { addSubfield } from '../model/group-fields';
 import type { ProcessIssue } from '../model/issues';
+import type { StepRepetition } from '../model/repetition';
+import { returnsResults } from '../model/script-blocks';
 import type { StepFieldReview } from '../model/step-field-review';
 import {
   fieldTypeOptions,
@@ -20,6 +22,7 @@ import { KeySetting, NameSetting } from './field-identity-settings';
 import { OptionsSetting, TypeSetting } from './field-type-settings';
 import { FileSettings } from './file-settings';
 import { type GroupChangeMerge, GroupSettings } from './group-settings';
+import { RepetitionData } from './repetition-data';
 import {
   type FieldRuleChange,
   VisibilitySettings,
@@ -28,6 +31,7 @@ import {
 /** O que a validação do `process` aponta no tipo do campo. */
 const TYPE_ISSUES = [
   'for-each-list-field',
+  'script-result-type',
   'file-without-person',
   'file-initial',
 ] as const;
@@ -35,6 +39,8 @@ const TYPE_ISSUES = [
 export interface FieldSettingsProps {
   readonly nodeId: string;
   readonly kind: BlockKind;
+  /** Como a etapa de pessoa se repete; sem ela, a etapa abre uma tarefa só. */
+  readonly repetition?: StepRepetition;
   readonly review: StepFieldReview;
   /** Chave pela qual as expressões leem o campo: a escrita ou a sugerida pelo nome. */
   readonly currentKey: string;
@@ -56,6 +62,7 @@ export interface FieldSettingsProps {
 export function FieldSettings({
   nodeId,
   kind,
+  repetition,
   review,
   currentKey,
   issues,
@@ -90,7 +97,11 @@ export function FieldSettings({
         <TypeSetting
           {...setting}
           onChange={changeType}
-          options={fieldTypeOptions({ kind, current: field.type })}
+          options={fieldTypeOptions({
+            kind,
+            repeated: repetition !== undefined,
+            current: field.type,
+          })}
           message={typeIssue?.message}
         />
       </div>
@@ -128,27 +139,31 @@ export function FieldSettings({
           }
         />
       ) : null}
-      <CheckField
-        id={requiredId}
-        label={isGroup ? 'Pelo menos uma linha' : 'Obrigatório'}
-        accessibleName={
-          isGroup
-            ? `Pelo menos uma linha no campo ${name}`
-            : `Campo ${name} obrigatório`
-        }
-        checked={field.required}
-        onChange={(required) => onChange({ required })}
-      />
-      <VisibilitySettings
-        key={field.id}
-        {...setting}
-        fields={fields}
-        onRuleChange={onRuleChange}
-      />
+      {returnsResults(kind) ? null : (
+        <>
+          <CheckField
+            id={requiredId}
+            label={isGroup ? 'Pelo menos uma linha' : 'Obrigatório'}
+            accessibleName={
+              isGroup
+                ? `Pelo menos uma linha no campo ${name}`
+                : `Campo ${name} obrigatório`
+            }
+            checked={field.required}
+            onChange={(required) => onChange({ required })}
+          />
+          <VisibilitySettings
+            key={field.id}
+            {...setting}
+            fields={fields}
+            onRuleChange={onRuleChange}
+          />
+        </>
+      )}
       <div>
         <KeySetting {...setting} currentKey={currentKey} />
       </div>
-      {isGroup || field.type === 'file' ? null : (
+      {isGroup || field.type === 'file' || returnsResults(kind) ? null : (
         <ExpressionInput
           name={`Valor inicial do campo ${name}`}
           label="Valor inicial"
@@ -163,6 +178,7 @@ export function FieldSettings({
           onChange={(initial) => onChange({ initial })}
         />
       )}
+      <RepetitionData kind={kind} repetition={repetition} type={field.type} />
     </fieldset>
   );
 }
