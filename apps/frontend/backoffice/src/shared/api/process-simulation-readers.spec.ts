@@ -310,7 +310,7 @@ describe('toSimulationResult', () => {
           type: 'step-resolved',
           step: 'a',
           name: 'Pedido',
-          by: 'person',
+          by: 'engine',
           exits: [{ id: 'out', name: 'Seguir', condition: null }],
           entries: [],
           note: null,
@@ -388,7 +388,7 @@ describe('toSimulationResult', () => {
         type: 'step-resolved',
         step: 'a',
         name: 'Pedido',
-        by: 'person',
+        by: 'engine',
         exits: [{ id: 'out', name: 'Seguir', condition: null }],
         entries: [],
         note: null,
@@ -492,6 +492,24 @@ describe('toSimulationResult', () => {
     expect(result?.progress).toEqual(
       new Map([['again', { done: 2, total: 3 }]]),
     );
+  });
+
+  it('lê a parada do ciclo que passou do máximo de voltas', () => {
+    const result = readWith({
+      trail: [
+        {
+          type: 'cycle-stopped',
+          step: 'back',
+          name: 'Voltar',
+          token: 't-1',
+          maxPasses: 100,
+        },
+      ],
+    });
+
+    expect(result?.trail).toEqual([
+      { type: 'cycle-stopped', step: 'back', name: 'Voltar', maxPasses: 100 },
+    ]);
   });
 
   it('deixa de fora o efeito de um tipo que o painel não conhece e o estado de diagrama desconhecido', () => {
@@ -639,6 +657,7 @@ describe('toSimulationResult', () => {
       'loop-passed sem a passagem',
       { type: 'loop-passed', step: 'a', maxPasses: 3 },
     ],
+    ['cycle-stopped sem o máximo', { type: 'cycle-stopped', step: 'a' }],
     ['path-ended sem desfecho', { type: 'path-ended', step: 'a' }],
     ['process-finished sem desfecho', { type: 'process-finished' }],
     [
@@ -668,6 +687,64 @@ describe('toSimulationResult', () => {
     ['que não é um objeto', 'x'],
   ])('recusa a resposta com a chave %s', (_case, correlation) => {
     expect(readWith({ correlations: [correlation] })).toBeNull();
+  });
+
+  function candidatesWith(...candidates: readonly unknown[]) {
+    return readWith({ open: [{ ...OPEN_APPROVAL, candidates }] })?.open[0]
+      ?.candidates;
+  }
+
+  it('lê o candidato fixo, o responsável do cartão e o que a regra perguntaria', () => {
+    expect(
+      candidatesWith(
+        { kind: 'role', id: 'r-1' },
+        { kind: 'card-assignee', id: null },
+        {
+          kind: 'position',
+          id: 'g-1',
+          lookup: {
+            expression: null,
+            values: ['g-1'],
+            sameUnitAs: 'p-1',
+            problem: null,
+          },
+        },
+        {
+          kind: 'person',
+          id: null,
+          lookup: {
+            expression: 'etapas.x.y',
+            values: [],
+            sameUnitAs: null,
+            problem: 'expression_failed',
+          },
+        },
+      ),
+    ).toEqual([
+      { kind: 'role', id: 'r-1' },
+      { kind: 'card-assignee', id: null },
+      {
+        kind: 'position',
+        lookup: { values: ['g-1'], sameUnitAs: 'p-1', problem: null },
+      },
+      {
+        kind: 'person',
+        lookup: {
+          values: [],
+          sameUnitAs: null,
+          problem: 'expression_failed',
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    'fora do formato',
+    { kind: 'anyone', lookup: { values: [] } },
+    { kind: 'group', lookup: 'texto' },
+    { kind: 'group', lookup: { values: [1] } },
+  ])('deixa os candidatos de fora quando um não se entende', (candidate) => {
+    expect(candidatesWith(candidate)).toBeUndefined();
   });
 
   it('recusa o que não é um objeto', () => {

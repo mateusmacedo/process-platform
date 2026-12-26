@@ -1,6 +1,7 @@
 import { failed } from './api-result';
 import { apiResponse, clientAnswering } from './api-test-kit';
 import { createTaskApi } from './task-api';
+import { PURCHASE_DATA } from './task-brief-test-kit';
 import { ANY_MEMBER } from './task-candidates-contract';
 import { refusedPeopleOf, taskErrorMessage } from './task-errors';
 
@@ -781,5 +782,42 @@ describe('createTaskApi: arquivos', () => {
     expect(lastSent().url).toBe(
       '/panel-api/v1/workspaces/w-1/tasks/r.t/files/f-1/content',
     );
+  });
+});
+
+describe('createTaskApi: o que orienta quem resolve', () => {
+  const ON_TASK = { workspaceId: 'w-1', taskId: 'run-1.a-1' };
+
+  it('lê do detalhe o assunto, as instruções e os dados do processo', async () => {
+    const brief = {
+      subject: 'Compra de Notebook',
+      instructions: 'Confira o orçamento.',
+      expectedResult: null,
+      processData: PURCHASE_DATA,
+    };
+    const { client } = clientAnswering(() =>
+      apiResponse({ body: { ...TASK_BODY, ...brief } }),
+    );
+
+    const result = await createTaskApi(client).viewTask(ON_TASK);
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        subject: 'Compra de Notebook',
+        instructions: 'Confira o orçamento.',
+        processData: PURCHASE_DATA,
+      },
+    });
+    expect(result.ok && result.value.expectedResult).toBeUndefined();
+  });
+
+  it('usa o nome da etapa como assunto da tarefa antiga, sem dados do processo', async () => {
+    const { client } = clientAnswering(() => apiResponse({ body: TASK_BODY }));
+
+    const result = await createTaskApi(client).viewTask(ON_TASK);
+
+    expect(result.ok && result.value.subject).toBe('Escolher fornecedor');
+    expect(result.ok && result.value.processData).toBeUndefined();
   });
 });

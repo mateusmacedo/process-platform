@@ -102,6 +102,22 @@
   transform: rotate(45deg);
 }
 
+// Dado: a folha de canto dobrado, na altura do símbolo. WHY: a cor de texto do tema, como no losango, porque o marcador e
+// a linha ficam sobre o preenchimento e sumiriam no botão sob o ponteiro.
+.process-symbol--data-object {
+  color: var(--cui-body-color);
+}
+
+.process-symbol__sheet {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: auto;
+  fill: var(--cui-body-bg);
+  stroke: currentcolor;
+  stroke-linejoin: round;
+}
+
 // Nota: o colchete da anotação de texto do BPMN, à esquerda.
 .process-symbol--annotation::before {
   position: absolute;
@@ -132,6 +148,13 @@
   --process-flow-stroke: var(--cui-danger);
 }
 
+// A associação de dados do BPMN: linha pontilhada, para não se confundir com o caminho da execução.
+.react-flow__edge.process-edge--data .react-flow__edge-path {
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
 .react-flow__edge.process-run-edge--taken {
   --process-flow-stroke: var(--cui-success);
 }
@@ -154,6 +177,12 @@
 .process-flow-symbol__line {
   fill: none;
   stroke: currentcolor;
+}
+
+.process-flow-symbol__line--data {
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+  stroke-width: 2;
 }
 
 .process-flow-symbol__line--problem {

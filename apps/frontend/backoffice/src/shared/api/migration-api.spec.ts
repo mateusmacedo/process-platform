@@ -291,6 +291,12 @@ describe('migrationBlockText', () => {
     );
   });
 
+  it('diz o que fazer com a etapa que se repete em curso', () => {
+    expect(migrationBlockText('repetition_in_progress')).toBe(
+      'Uma etapa que se repete está em curso. Conclua as instâncias dela antes de migrar.',
+    );
+  });
+
   it('devolve o código cru de um motivo que o painel não conhece', () => {
     expect(migrationBlockText('something_new')).toBe('something_new');
   });

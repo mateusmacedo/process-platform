@@ -98,6 +98,22 @@ const MESSAGE_REFUSALS: Readonly<Record<string, string>> = {
     'A etapa não espera mais esta mensagem. Atualize a tela para ver a situação atual.',
 };
 
+/** O que muda no texto quando a recusa é de uma atividade avulsa. */
+const AD_HOC_REFUSALS: Readonly<Record<string, string>> = {
+  invalid_input:
+    'O serviço de execuções recusou a atividade. Confira o nome, o prazo e quem a faz, e tente de novo.',
+  run_paused:
+    'A execução está pausada, ou a pausa foi pedida: retome a execução para mexer nas atividades avulsas.',
+  activation_not_waiting:
+    'A atividade já foi concluída ou cancelada. Atualize a tela para ver a situação atual.',
+};
+
+/** O texto de tela de um erro ao adicionar ou cancelar uma atividade avulsa. */
+export function adHocErrorMessage(error: ApiError): string {
+  const refusal = AD_HOC_REFUSALS[error.problem?.type ?? ''];
+  return refusal ?? runErrorMessage(error);
+}
+
 /** O texto de tela de um erro ao registrar uma mensagem numa etapa que a espera. */
 export function messageErrorMessage(error: ApiError): string {
   const refusal = MESSAGE_REFUSALS[error.problem?.type ?? ''];

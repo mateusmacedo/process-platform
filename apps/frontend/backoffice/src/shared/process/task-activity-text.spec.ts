@@ -101,6 +101,17 @@ describe('taskActivityText', () => {
     expect(taskActivityText(entryOf(type))).toBe(text);
   });
 
+  it('diz que a condição de conclusão dispensou a tarefa', () => {
+    const dismissed = {
+      ...entryOf('task.superseded.v1'),
+      body: { reason: 'completion_condition' },
+    };
+
+    expect(taskActivityText(dismissed)).toBe(
+      'Tarefa dispensada: a condição de conclusão encerrou a etapa',
+    );
+  });
+
   it('usa o texto genérico para o tipo que o painel não conhece', () => {
     expect(taskActivityText(entryOf('task.novo.v1'))).toBe(
       'Registro da tarefa',

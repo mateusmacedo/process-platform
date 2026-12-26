@@ -105,7 +105,59 @@ describe('timelineText', () => {
     expect(text('task.withdrawn.v1', { reason: 'path_ended' })).toBe(
       'Etapa fechada: o caminho dela terminou',
     );
+    expect(text('task.withdrawn.v1', { reason: 'cancelled' })).toBe(
+      'Atividade avulsa cancelada',
+    );
     expect(text('task.dispatched.v1', { stepName: 'Revisar' })).toBe(
+      'Etapa "Revisar" à espera de uma pessoa',
+    );
+  });
+
+  it('conta os pedidos de atividade avulsa e a recusa deles', () => {
+    const text = (type: string, body: Record<string, unknown> = {}) =>
+      timelineText(fakeTimelineEntry({ type, body }));
+
+    expect(text('run.ad-hoc-activity-requested.v1', { name: 'Ligar' })).toBe(
+      'Atividade avulsa pedida: Ligar',
+    );
+    expect(text('run.ad-hoc-activity-requested.v1')).toBe(
+      'Atividade avulsa pedida',
+    );
+    expect(text('run.ad-hoc-activity-cancel-requested.v1')).toBe(
+      'Cancelamento da atividade avulsa pedido',
+    );
+    expect(
+      text('run.ad-hoc-activity-rejected.v1', {
+        name: 'Ligar',
+        reason: 'run_paused',
+      }),
+    ).toBe('Atividade avulsa "Ligar" recusada: a execução estava pausada');
+    expect(
+      text('run.ad-hoc-activity-rejected.v1', {
+        activationId: 'ad-hoc-1',
+        reason: 'activation_not_waiting',
+      }),
+    ).toBe(
+      'Cancelamento da atividade avulsa recusado: a atividade já não estava aberta',
+    );
+    expect(text('run.ad-hoc-activity-rejected.v1', { reason: 'novo' })).toBe(
+      'Cancelamento da atividade avulsa recusado',
+    );
+  });
+
+  it('diz que a etapa aberta sem candidato espera a indicação de quem a faz', () => {
+    const dispatched = (candidates: readonly unknown[]) =>
+      timelineText(
+        fakeTimelineEntry({
+          type: 'task.dispatched.v1',
+          body: { stepName: 'Revisar', candidates },
+        }),
+      );
+
+    expect(dispatched([])).toBe(
+      'Etapa "Revisar" sem candidato: indique quem a faz',
+    );
+    expect(dispatched([{ kind: 'group', id: 'g-1' }])).toBe(
       'Etapa "Revisar" à espera de uma pessoa',
     );
   });

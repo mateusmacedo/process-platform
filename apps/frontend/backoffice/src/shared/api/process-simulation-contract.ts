@@ -1,5 +1,6 @@
 import type { CollectionItem } from '@/shared/process/collection-item';
 import type { FieldValues, StepField } from '@/shared/process/fields';
+import type { StepInstance } from '@/shared/process/step-instance';
 import type { StepProgress, StepState } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 import type { ProcessDocumentPayload } from './process-contract';
@@ -9,6 +10,11 @@ import type {
 } from './process-simulation-boundary-contract';
 import type { ErrorEffect } from './process-simulation-error-contract';
 import type { EventTrailEffect } from './process-simulation-event-contract';
+import type { RepetitionTrailEffect } from './process-simulation-repetition-contract';
+import type {
+  TaskCandidate,
+  TaskCandidateKind,
+} from './task-candidates-contract';
 
 /** Dados de exemplo: por etapa (o endereço dela) e por campo (o id), o valor que preenche o que a resposta não traz. */
 export type SimulationInput = Readonly<Record<string, FieldValues>>;
@@ -124,13 +130,14 @@ export interface SimulationOutcome {
 /** O que a etapa aberta espera: uma pessoa, o resultado de uma atividade, uma mensagem ou o tempo. */
 export type StepWaiting = 'person' | 'activity' | 'message' | 'time';
 
-/** Quem resolveu a etapa. */
+/** Quem resolveu a etapa; `engine` é o próprio processo, na etapa que não espera ninguém, como o script. */
 export type ResolvedBy =
   | 'person'
   | 'activity'
   | 'deadline'
   | 'message'
-  | 'signal';
+  | 'signal'
+  | 'engine';
 
 /** Uma saída seguida, com a condição que a escolheu, quando houve. */
 export interface TakenExit {
@@ -218,6 +225,12 @@ export interface LoopPassedEffect extends EffectOnStep {
   readonly exhausted: boolean;
 }
 
+/** O ciclo sem Laço passou do máximo de voltas, e a ficha parou na Convergência em que a volta entra. */
+export interface CycleStoppedEffect extends EffectOnStep {
+  readonly type: 'cycle-stopped';
+  readonly maxPasses: number;
+}
+
 export interface PathEndedEffect extends EffectOnStep {
   readonly type: 'path-ended';
   readonly outcome: SimulationOutcome;
@@ -247,12 +260,14 @@ export type SimulationEffect =
   | SubprocessFinishedEffect
   | MilestoneReachedEffect
   | LoopPassedEffect
+  | CycleStoppedEffect
   | PathEndedEffect
   | ProcessFinishedEffect
   | NodeProblemEffect
   | BoundaryTrailEffect
   | ErrorEffect
-  | EventTrailEffect;
+  | EventTrailEffect
+  | RepetitionTrailEffect;
 
 /**
  * `pending` espera uma ação, `waiting` espera os outros caminhos numa junção, `scope` é um subprocesso aberto e
@@ -289,6 +304,37 @@ export interface OpenTimes {
   readonly until: string | null;
 }
 
+/**
+ * Um candidato da tarefa como o desenho o escreve: a simulação não tem cartão, e o responsável dele chega pela forma,
+ * sem id.
+ */
+export type SimulatedCandidate =
+  | TaskCandidate
+  | { readonly kind: 'card-assignee'; readonly id: null }
+  | LookedUpCandidate;
+
+/** Por que a regra não disse quem é: a expressão falhou, não deu um texto ou deu mais de 20. */
+export type LookupProblem =
+  | 'expression_failed'
+  | 'invalid_result'
+  | 'over_limit';
+
+/**
+ * O que a execução perguntaria ao diretório do espaço: os ids ou nomes que a regra deu e a pessoa cuja unidade recorta.
+ * A simulação não faz a pergunta.
+ */
+export interface CandidateLookup {
+  readonly values: readonly string[];
+  readonly sameUnitAs: string | null;
+  readonly problem: LookupProblem | null;
+}
+
+/** O candidato por regra, que só a execução acha. */
+export interface LookedUpCandidate {
+  readonly kind: Exclude<TaskCandidateKind, 'anyone'>;
+  readonly lookup: CandidateLookup;
+}
+
 /** Uma ficha em andamento: a etapa em que ela parou e o que dá para fazer ali. */
 export interface OpenStep {
   readonly token: string;
@@ -311,6 +357,10 @@ export interface OpenStep {
   readonly times: OpenTimes;
   /** O item do "para cada" que a ficha resolve; sem ele, a ficha não é de um item. */
   readonly item?: CollectionItem;
+  /** Quem poderia assumir a tarefa, na etapa desenhada com candidatos. */
+  readonly candidates?: readonly SimulatedCandidate[];
+  /** A instância que a ficha resolve, na etapa que se repete; sem ela, a etapa não se repete. */
+  readonly repetition?: StepInstance;
 }
 
 /**

@@ -62,7 +62,7 @@ function ReassignForm({
   return (
     <ConfirmModal
       visible
-      title={`Reatribuir: ${task.stepName}`}
+      title={`Reatribuir: ${task.subject}`}
       confirmLabel="Reatribuir"
       busy={busy}
       confirmDisabled={chosen === null}

@@ -4,18 +4,15 @@ import type {
 } from '@/shared/api/run-data-contract';
 import { UNCHECKED_MARK } from './field-check';
 import { fieldKeys, subfieldKeys } from './field-keys';
-import type {
-  DataRow,
-  ResultItem,
-  StepField,
-  StepValue,
-  StepValues,
-} from './fields';
+import type { StepField, StepValue, StepValues } from './fields';
 import { type FileReference, isFileReference } from './file-reference';
-import { rowsText } from './group-rows';
+import {
+  EXIT_LABEL,
+  instanceDataLabels,
+  writtenValues,
+} from './repeated-step-data';
 import type { DataEntry } from './step-marks';
-import { isDataRow } from './stored-values';
-
+import { storedText, type ValueShape } from './value-text';
 import type { VersionStep } from './version-steps';
 
 /** O que uma etapa deixou na execução, com o nome dela, pronto para a lista. */
@@ -28,112 +25,37 @@ export interface StepDataView {
 /** Nome da etapa que ficou sem título no desenho. */
 const UNNAMED_STEP = 'Etapa sem nome';
 
-const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
-const ITEM_SEPARATOR = ', ';
-const CHECKED_TEXT = 'Sim';
-const UNCHECKED_TEXT = 'Não';
-/** A posição de um item do "para cada" que ficou sem o valor do campo. */
-const NO_VALUE_TEXT = '—';
-
-interface ItemTextParams {
-  readonly item: ResultItem;
-  /** O item é uma data, guardada como `AAAA-MM-DD`. */
-  readonly date: boolean;
-}
-
-/** Um valor como a pessoa lê: a marca vira "Sim" ou "Não", a data, `DD/MM/AAAA`, e o item sem valor, um travessão. */
-function itemText({ item, date }: ItemTextParams): string {
-  if (item === null) {
-    return NO_VALUE_TEXT;
-  }
-  if (isFileReference(item)) {
-    return item.name;
-  }
-  if (typeof item === 'boolean') {
-    return item ? CHECKED_TEXT : UNCHECKED_TEXT;
-  }
-  const text = String(item);
-  const parts = date ? DATE_ONLY.exec(text) : null;
-  if (parts === null) {
-    return text;
-  }
-  const [, year, month, day] = parts;
-  return `${day}/${month}/${year}`;
-}
-
-/** Os itens são datas: os da lista de valores de datas ou, no resultado do "para cada", os de um campo de data. */
-function holdsDates(field: StepField | undefined): boolean {
-  if (field === undefined) {
-    return false;
-  }
+/** O valor é uma data ou uma lista delas: a lista de valores de datas ou, no resultado do "para cada", as de um campo. */
+function holdsDates(field: StepField): boolean {
   return (
     field.type === 'date' ||
     (field.type === 'list' && field.itemType === 'date')
   );
 }
 
-interface RowTextParams {
-  readonly row: DataRow;
-  /** Os subcampos do grupo; sem eles, vale a chave. */
-  readonly subfields: readonly StepField[];
-}
-
-/** Uma linha de um grupo, na ordem dos subcampos: `Nome: Ana, Documento: 111`. */
-function rowText({ row, subfields }: RowTextParams): string {
-  const order = [...subfieldKeys(subfields).values()];
-  const position = (key: string) => {
-    const found = order.indexOf(key);
-    return found === -1 ? order.length : found;
-  };
-  const cells = Object.entries(row);
-  cells.sort(([left], [right]) => position(left) - position(right));
-  const texts: string[] = [];
-  for (const [key, cell] of cells) {
-    const sub = subfields[position(key)];
-    const text = itemText({ item: cell, date: holdsDates(sub) });
-    texts.push(`${sub?.label ?? key}: ${text}`);
+/** O que o campo diz do valor dele; no grupo, os subcampos pela chave com que o `run` os guarda. */
+function shapeOf(field: StepField): ValueShape {
+  const subfields = field.fields ?? [];
+  const keys = subfieldKeys(subfields);
+  const members = new Map<string, ValueShape>();
+  for (const subfield of subfields) {
+    const key = keys.get(subfield.id);
+    if (key !== undefined) {
+      members.set(key, shapeOf(subfield));
+    }
   }
-  return texts.join(ITEM_SEPARATOR);
+  return { label: field.label, date: holdsDates(field), members };
 }
 
-/** O valor é a lista de linhas de um grupo, e não a de itens. */
-function isRows(value: StepValue): value is readonly DataRow[] {
-  return (
-    Array.isArray(value) &&
-    value.some((item) => !isFileReference(item) && isDataRow(item))
-  );
-}
-
-interface ValueTextParams {
+export interface ValueTextParams {
   readonly value: StepValue;
-  /** Campo que produziu o valor; a saída de subprocesso e a entrada não têm. */
+  /** Campo que produziu o valor; a saída de subprocesso, a entrada e a carga de um evento não têm. */
   readonly field?: StepField;
 }
 
-/**
- * O valor como a pessoa lê: a caixa vira "Sim" ou "Não", a data, `DD/MM/AAAA`, e a lista (a de valores ou o resultado
- * do "para cada"), os itens separados por vírgula, como a trilha da simulação mostra; o grupo, uma linha por linha.
- */
-function valueText({ value, field }: ValueTextParams): string {
-  if (typeof value === 'boolean') {
-    return itemText({ item: value, date: false });
-  }
-  if (isFileReference(value)) {
-    return value.name;
-  }
-  if (typeof value === 'string' || typeof value === 'number') {
-    return itemText({ item: value, date: field?.type === 'date' });
-  }
-  if (isRows(value)) {
-    const subfields = field?.fields ?? [];
-    return rowsText(value.map((row) => rowText({ row, subfields })));
-  }
-  const date = holdsDates(field);
-  const texts: string[] = [];
-  for (const item of value) {
-    texts.push(itemText({ item, date }));
-  }
-  return texts.join(ITEM_SEPARATOR);
+/** O valor como a pessoa lê, com o tipo e os nomes que o campo dele dá. */
+export function valueText({ value, field }: ValueTextParams): string {
+  return storedText({ value, shape: field && shapeOf(field) });
 }
 
 interface ValuesParams {
@@ -143,6 +65,8 @@ interface ValuesParams {
   readonly uncheckedFields?: readonly string[];
   /** Texto antes do nome do dado, como "Entrada: ". */
   readonly prefix?: string;
+  /** O nome do dado que não vem de um campo, pela chave. */
+  readonly labels?: ReadonlyMap<string, string>;
 }
 
 /** O campo de cada chave de dado, pela mesma regra de chave com que o `run` guarda os valores. */
@@ -175,12 +99,13 @@ function filesOf(value: StepValue): FileReference[] {
   return files;
 }
 
-/** Cada valor com o rótulo do campo que o produziu; sem o campo, a própria chave. */
+/** Cada valor com o rótulo do campo que o produziu; sem o campo, o nome dado ou a própria chave. */
 function valueEntries({
   values,
   fields,
   uncheckedFields = [],
   prefix = '',
+  labels,
 }: ValuesParams): DataEntry[] {
   const byKey = fieldsByKey(fields);
   const entries: DataEntry[] = [];
@@ -188,7 +113,7 @@ function valueEntries({
     const field = byKey.get(key);
     const files = filesOf(value);
     entries.push({
-      label: `${prefix}${field?.label || key}`,
+      label: `${prefix}${field?.label || labels?.get(key) || key}`,
       value: valueText({ value, field }),
       ...(files.length > 0 ? { files } : {}),
       ...(uncheckedFields.includes(key) ? { mark: UNCHECKED_MARK } : {}),
@@ -204,6 +129,7 @@ interface StepEntriesParams {
 
 /** A entrada do subprocesso, os valores, o caminho seguido e a observação, nessa ordem. */
 function stepEntries({ stepData, step }: StepEntriesParams): DataEntry[] {
+  const noteLabel = step?.kind === 'approval' ? 'Parecer' : 'Observação';
   const entries = valueEntries({
     values: stepData.inputs,
     fields: [],
@@ -211,17 +137,17 @@ function stepEntries({ stepData, step }: StepEntriesParams): DataEntry[] {
   });
   entries.push(
     ...valueEntries({
-      values: stepData.values,
+      values: writtenValues(stepData.values),
       fields: step?.fields ?? [],
       uncheckedFields: stepData.uncheckedFields,
+      labels: instanceDataLabels(noteLabel),
     }),
   );
   if (stepData.exit !== null) {
-    entries.push({ label: 'Caminho seguido', value: stepData.exit });
+    entries.push({ label: EXIT_LABEL, value: stepData.exit });
   }
   if (stepData.note !== null) {
-    const label = step?.kind === 'approval' ? 'Parecer' : 'Observação';
-    entries.push({ label, value: stepData.note });
+    entries.push({ label: noteLabel, value: stepData.note });
   }
   return entries;
 }

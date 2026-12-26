@@ -8,6 +8,7 @@ import {
 import { listOf } from './access-contract';
 import { BOUNDARY_EFFECT_READERS } from './process-simulation-boundary-readers';
 import type {
+  CycleStoppedEffect,
   DecisionLeftToPersonEffect,
   DecisionTakenEffect,
   ExceptionRaisedEffect,
@@ -28,6 +29,7 @@ import type {
 } from './process-simulation-contract';
 import { ERROR_EFFECT_READERS } from './process-simulation-error-readers';
 import { EVENT_EFFECT_READERS } from './process-simulation-event-readers';
+import { REPETITION_EFFECT_READERS } from './process-simulation-repetition-readers';
 import {
   nameOf,
   recordOrEmpty,
@@ -47,6 +49,7 @@ const RESOLVERS: readonly ResolvedBy[] = [
   'deadline',
   'message',
   'signal',
+  'engine',
 ];
 
 function toTakenExit(value: unknown): TakenExit | null {
@@ -222,6 +225,14 @@ function toLoopPassed(value: UnknownRecord): LoopPassedEffect | null {
   };
 }
 
+function toCycleStopped(value: UnknownRecord): CycleStoppedEffect | null {
+  const { step, maxPasses } = value;
+  if (!isFilledText(step) || !isCount(maxPasses)) {
+    return null;
+  }
+  return { type: 'cycle-stopped', step, name: nameOf(value, step), maxPasses };
+}
+
 function toPathEnded(value: UnknownRecord): PathEndedEffect | null {
   const { step } = value;
   const outcome = toOutcome(value.outcome);
@@ -263,12 +274,14 @@ const EFFECT_READERS: Readonly<Record<string, EffectReader>> = {
   'subprocess-finished': toSubprocessFinished,
   'milestone-reached': toMilestone,
   'loop-passed': toLoopPassed,
+  'cycle-stopped': toCycleStopped,
   'path-ended': toPathEnded,
   'process-finished': toProcessFinished,
   'node-problem': toNodeProblem,
   ...BOUNDARY_EFFECT_READERS,
   ...ERROR_EFFECT_READERS,
   ...EVENT_EFFECT_READERS,
+  ...REPETITION_EFFECT_READERS,
 };
 
 /**

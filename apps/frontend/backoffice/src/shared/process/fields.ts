@@ -20,8 +20,27 @@ export type DataValue =
 /** Uma posição do resultado do "para cada": o valor do campo naquele item, ou `null` no item que ficou sem ele. */
 export type ResultItem = DataItem | boolean | FileReference | null;
 
-/** O que uma etapa deixou num dado: o valor de um campo ou, no "para cada", a lista dos valores do campo em cada item. */
-export type StepValue = DataValue | readonly ResultItem[];
+/** O que não tem nada dentro, num objeto dos dados. */
+type PlainMember = DataItem | boolean | null;
+
+/** Um objeto que a carga de um evento ou uma expressão deixou, com listas e outros objetos dentro. */
+export interface StructuredObject {
+  readonly [name: string]:
+    | PlainMember
+    | StructuredObject
+    | readonly PlainMember[]
+    | readonly StructuredObject[];
+}
+
+/**
+ * O que uma etapa deixou num dado: o valor de um campo; no "para cada", a lista dos valores do campo em cada item; ou,
+ * na carga de um evento, o objeto e a lista de objetos.
+ */
+export type StepValue =
+  | DataValue
+  | readonly ResultItem[]
+  | StructuredObject
+  | readonly StructuredObject[];
 
 /**
  * Valores pela chave. O que não tem valor fica ausente, nunca `null`; só a posição de um item do "para cada" pode ser

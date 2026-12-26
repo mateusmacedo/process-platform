@@ -42,6 +42,7 @@ import {
   toSignalSubscription,
 } from './run-signals-contract';
 import { toRunStepStates } from './run-steps-contract';
+import { toStepInstance } from './step-instance-contract';
 
 const WAITINGS: readonly ActivationWaiting[] = [
   'person',
@@ -104,7 +105,9 @@ function toActivation(value: unknown): RunActivation | null {
     childRunId: optionalText(value.childRunId),
     activityTitle: optionalText(value.activityTitle),
     compensationOf: optionalText(value.compensationOf),
+    adHoc: value.adHoc === true ? true : undefined,
     boundaries,
+    repetition: toStepInstance(value.repetition),
   };
 }
 

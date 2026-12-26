@@ -3,15 +3,8 @@
 import { CButton } from '@coreui/react';
 import { useId, useState } from 'react';
 
-import { FileDownloadButton } from './file-download-button';
-import { MultilineText } from './multiline-text';
 import type { StepDataView } from './process-data';
-import type { DataEntry } from './step-marks';
-
-// WHY: cada arquivo já mostra o nome junto do botão dele.
-function isOnlyFileNames({ value, files }: DataEntry): boolean {
-  return value === files?.map((file) => file.name).join(', ');
-}
+import { StepFacts } from './step-facts';
 
 export interface ProcessDataListProps {
   readonly steps: readonly StepDataView[];
@@ -54,30 +47,7 @@ export function ProcessDataList({
           {steps.map((step) => (
             <li key={step.stepRef}>
               <span className="fw-semibold">{step.name}</span>
-              <dl className="kanban-process__facts mb-0">
-                {step.entries.map((entry) => (
-                  <div key={entry.label}>
-                    <dt>{entry.label}</dt>
-                    <dd>
-                      {isOnlyFileNames(entry) ? null : (
-                        <MultilineText text={entry.value} />
-                      )}
-                      {entry.files?.map((file) => (
-                        <FileDownloadButton
-                          key={`${file.taskId}/${file.fileId}`}
-                          workspaceId={workspaceId}
-                          file={file}
-                        />
-                      ))}
-                      {entry.mark === undefined ? null : (
-                        <span className="d-block text-body-secondary">
-                          {entry.mark}
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+              <StepFacts entries={step.entries} workspaceId={workspaceId} />
             </li>
           ))}
         </ul>

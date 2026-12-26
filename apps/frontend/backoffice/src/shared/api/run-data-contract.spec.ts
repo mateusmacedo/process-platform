@@ -91,14 +91,31 @@ describe('toRunProcessData', () => {
   });
 });
 
-describe('toRunProcessData: grupo', () => {
+describe('toRunProcessData: grupo e carga estruturada', () => {
+  it('lê o objeto e a lista de objetos, com o que há dentro deles', () => {
+    const values = {
+      'origem.cliente': {
+        nome: 'Ana',
+        vip: true,
+        apelido: null,
+        endereco: { cidade: 'Recife' },
+      },
+      'origem.itens': [{ produto: 'Caixa', etiquetas: ['a', 'b'] }],
+    };
+
+    const data = toRunProcessData({ order: { values } });
+
+    expect(data?.get('order')?.values).toEqual(values);
+  });
+
   it('lê as linhas e deixa de fora a lista que mistura linhas e itens', () => {
     const data = toRunProcessData({
       a: {
         values: {
           socios: [{ nome: 'Ana', cota: 60, assina: false }],
           misto: [{ nome: 'Ana' }, 'x'],
-          aninhado: [{ nome: { x: 1 } }],
+          mistura: { socios: [{ nome: 'Ana' }, 'x'] },
+          vazio: [{ nome: {} }],
         },
       },
     });
@@ -120,7 +137,7 @@ describe('toRunProcessData: arquivo', () => {
 
   it('mantém a referência e a lista do "para cada"', () => {
     const data = toRunProcessData({
-      s1: { values: { a: file, b: [file, null], c: { fileId: 'x' } } },
+      s1: { values: { a: file, b: [file, null], c: [file, 'x', {}] } },
     });
 
     expect(data?.get('s1')?.values).toEqual({ a: file, b: [file, null] });

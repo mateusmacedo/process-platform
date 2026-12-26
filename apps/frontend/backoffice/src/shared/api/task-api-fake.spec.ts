@@ -1,6 +1,7 @@
 import type { ApiResult } from './api-result';
 import type { TaskCommand } from './task-api';
 import { fakeTask, fakeTaskApi } from './task-api-fake';
+import { PURCHASE_DATA } from './task-brief-test-kit';
 import { ANY_MEMBER } from './task-candidates-contract';
 import type { TaskData } from './task-contract';
 
@@ -303,5 +304,34 @@ describe('fakeTaskApi: reatribuir', () => {
 
     expect(codeOf(refused)).toBe('forbidden');
     expect(api.assignments).toHaveLength(1);
+  });
+});
+
+describe('fakeTaskApi: dados do processo', () => {
+  it('traz os dados só no detalhe, e não nas listas nem nas respostas dos comandos', async () => {
+    const api = fakeTaskApi([fakeTask({ processData: PURCHASE_DATA })]);
+    const on = command('run-1.a-1');
+
+    const listed = await api.listTasks({ workspaceId: WS });
+    const mine = await api.listMyTasks({ workspaceId: WS });
+    const claimed = await api.claimTask(on);
+    const released = await api.releaseTask(on);
+    const detail = await api.viewTask(on);
+
+    expect(listed.ok && listed.value.items[0]?.processData).toBeUndefined();
+    expect(mine.ok && mine.value.items[0]?.processData).toBeUndefined();
+    expect(claimed.ok && claimed.value.processData).toBeUndefined();
+    expect(released.ok && released.value.processData).toBeUndefined();
+    expect(detail.ok && detail.value.processData).toEqual(PURCHASE_DATA);
+  });
+
+  it('dá à tarefa sem assunto o nome da etapa', () => {
+    expect(fakeTask({ stepName: 'Aprovar compra' }).subject).toBe(
+      'Aprovar compra',
+    );
+    expect(fakeTask({ subject: 'Compra de Notebook' })).toMatchObject({
+      subject: 'Compra de Notebook',
+      stepName: 'Revisar contrato',
+    });
   });
 });

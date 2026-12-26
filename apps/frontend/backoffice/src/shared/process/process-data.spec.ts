@@ -292,6 +292,29 @@ describe('processDataViews: grupo', () => {
   });
 });
 
+describe('processDataViews: carga de um evento', () => {
+  it('mostra o objeto e a lista de objetos que a etapa guardou, campo a campo', () => {
+    const values: RunStepData['values'] = {
+      'origem.cliente': { nome: 'Ana', cidade: 'Recife' },
+      'origem.itens': [
+        { produto: 'Caixa', quantidade: 2 },
+        { produto: 'Fita' },
+      ],
+    };
+    const data: RunProcessData = new Map([
+      ['wait', { values, inputs: {}, exit: null, note: null }],
+    ]);
+
+    expect(processDataViews({ data, steps: new Map() })[0]?.entries).toEqual([
+      { label: 'origem.cliente', value: 'nome: Ana; cidade: Recife' },
+      {
+        label: 'origem.itens',
+        value: 'Linha 1: produto: Caixa, quantidade: 2\nLinha 2: produto: Fita',
+      },
+    ]);
+  });
+});
+
 describe('processDataViews: arquivo', () => {
   const file = {
     fileId: 'f-1',

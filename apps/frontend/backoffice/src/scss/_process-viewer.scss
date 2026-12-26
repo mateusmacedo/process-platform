@@ -175,7 +175,7 @@ $process-run-mark-colors: (
 // outro: a entrada chega por cima dela, e as saídas partem por baixo.
 .process-element:not(.process-exception) ~ .process-run-badge,
 .process-element:not(.process-exception) ~ .process-run-progress {
-  right: calc(50% + var(--process-shape-size) / 2 + 0.625rem);
+  right: calc(50% + var(--process-shape-width) / 2 + 0.625rem);
   left: auto;
   transform: none;
 }

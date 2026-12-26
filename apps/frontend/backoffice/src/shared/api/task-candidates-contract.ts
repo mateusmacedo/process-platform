@@ -24,10 +24,14 @@ export interface TaskCandidate {
 
 export const ANY_MEMBER: TaskCandidate = { kind: 'anyone', id: null };
 
+/** Os tipos que o diretório do espaço nomeia: todos, menos qualquer membro. */
+export const DIRECTORY_CANDIDATE_KINDS: readonly Exclude<
+  TaskCandidateKind,
+  'anyone'
+>[] = ['person', 'role', ...GROUP_KINDS];
+
 const CANDIDATE_KINDS: readonly TaskCandidateKind[] = [
-  'person',
-  'role',
-  ...GROUP_KINDS,
+  ...DIRECTORY_CANDIDATE_KINDS,
   'anyone',
 ];
 
@@ -42,7 +46,8 @@ export interface TaskOwnership {
   readonly eligible: boolean;
 }
 
-function toCandidate(value: unknown): TaskCandidate | null {
+/** Lê um candidato como o `task` o devolve; `null` quando ele sai do contrato. */
+export function toTaskCandidate(value: unknown): TaskCandidate | null {
   if (!isRecord(value)) {
     return null;
   }
@@ -64,7 +69,7 @@ function toCandidate(value: unknown): TaskCandidate | null {
  */
 export function toTaskOwnership(value: UnknownRecord): TaskOwnership | null {
   const { eligible } = value;
-  const candidates = listOf(value.candidates, toCandidate);
+  const candidates = listOf(value.candidates, toTaskCandidate);
   if (candidates === null || typeof eligible !== 'boolean') {
     return null;
   }

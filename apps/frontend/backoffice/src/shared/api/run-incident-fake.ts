@@ -82,12 +82,14 @@ function runRefusalOf(run: RunData): ApiFailure | null {
   return null;
 }
 
-/** A etapa que escolhe pede, no `skip` e no `confirm`, uma das saídas dela. */
+/** A etapa que escolhe pede, no `skip` e no `confirm`, uma das saídas dela; a instância pulada não leva saída. */
 function missingExit(
   incident: IncidentData,
   received: ReceivedResolution,
 ): boolean {
-  const asksExit = received.kind === 'skip' || received.kind === 'confirm';
+  const skipsStep =
+    received.kind === 'skip' && incident.repetition === undefined;
+  const asksExit = skipsStep || received.kind === 'confirm';
   if (!asksExit || incident.choices.length === 0) {
     return false;
   }

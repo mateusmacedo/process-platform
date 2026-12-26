@@ -6,6 +6,8 @@ const MIGRATION_BLOCK_TEXTS: Readonly<Record<string, string>> = {
   run_not_paused: 'A execução não está pausada em um ponto seguro.',
   request_pending: 'Há um pedido pendente na execução.',
   incident_open: 'Há um incidente aberto na execução.',
+  ad_hoc_activity_open:
+    'Há uma atividade avulsa aberta na execução. Conclua ou cancele antes de migrar.',
   run_is_child:
     'A execução é filha de outra; a migração é feita na execução mãe.',
   child_run_in_progress: 'A execução tem uma execução filha em curso.',
@@ -30,6 +32,8 @@ const MIGRATION_BLOCK_TEXTS: Readonly<Record<string, string>> = {
   assignee_unresolved: 'O responsável da tarefa aberta não foi encontrado.',
   data_invalid: 'Os dados levados não validam na versão de destino.',
   data_missing: 'A versão de destino lê dado de uma etapa que não tem dado.',
+  repetition_in_progress:
+    'Uma etapa que se repete está em curso. Conclua as instâncias dela antes de migrar.',
 };
 
 /** O texto de tela de um motivo; um código desconhecido volta como está. */

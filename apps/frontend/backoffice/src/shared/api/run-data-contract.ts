@@ -6,9 +6,9 @@ import type {
 import { isFileReference } from '@/shared/process/file-reference';
 import {
   isDataItem,
-  isDataRow,
   isFilledText,
   isRecord,
+  isStructuredObject,
 } from '@/shared/process/stored-values';
 
 /**
@@ -40,10 +40,10 @@ function isResultItem(value: unknown): value is ResultItem {
 
 function isStepValue(value: unknown): value is StepValue {
   if (Array.isArray(value)) {
-    return value.every(isResultItem) || value.every(isDataRow);
+    return value.every(isResultItem) || value.every(isStructuredObject);
   }
   return (
-    isDataItem(value) || typeof value === 'boolean' || isFileReference(value)
+    isDataItem(value) || typeof value === 'boolean' || isStructuredObject(value)
   );
 }
 
@@ -85,8 +85,8 @@ function toStepData(value: unknown): RunStepData | null {
 /**
  * Lê os dados do processo que o `run` devolve na execução (`data`), na forma do `data` da simulação. `null` quando o
  * campo falta (a execução gravada antes dele, ou antes do primeiro passo do workflow); a etapa fora do formato e o
- * valor que não é texto, número, marca, linhas de um grupo nem lista de textos e números (no resultado do "para
- * cada", também de marcas e de `null`) ficam de fora.
+ * valor que não é texto, número, marca, arquivo, objeto nem lista de um deles (no resultado do "para cada", também com
+ * `null`) ficam de fora, como o objeto vazio e a lista que mistura objetos e valores.
  */
 export function toRunProcessData(value: unknown): RunProcessData | null {
   if (!isRecord(value)) {
