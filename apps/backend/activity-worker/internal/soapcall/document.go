@@ -47,6 +47,22 @@ func (n *node) child(name xml.Name) *node {
 	return nil
 }
 
+// childOfAnySpace acha o elemento só pelo nome, sem ligar para maiúsculas.
+//
+// WHY: os membros do Fault não têm espaço de nomes no SOAP 1.1 e têm no 1.2, e
+// há serviço que os escreve no do envelope também no 1.1.
+func (n *node) childOfAnySpace(local string) *node {
+	if n == nil {
+		return nil
+	}
+	for _, child := range n.children {
+		if strings.EqualFold(child.name.Local, local) {
+			return child
+		}
+	}
+	return nil
+}
+
 // soapBody devolve o corpo do envelope, de qualquer uma das duas versões; nil é
 // a resposta que não é um envelope SOAP que se possa ler.
 func soapBody(content []byte, contentType string) *node {

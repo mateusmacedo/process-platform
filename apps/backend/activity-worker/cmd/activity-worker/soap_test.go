@@ -71,14 +71,24 @@ func TestFaultDeclaradoLevaOCodigoAoProcessoENaoAoLog(t *testing.T) {
 }
 
 func TestFaultNaoDeclaradoSaiComoSoapFaultSemOTexto(t *testing.T) {
-	answer := soapAnswer(`<s:Fault><faultcode>s:Server</faultcode><faultstring>` + operationMarker + `</faultstring></s:Fault>`)
-
-	outcome := runAgainst(t, soapReservationRequest, 500, answer)
-
-	refusal := requireApplicationError(t, outcome.err, errorTypeFailed)
-	if detail := detailOf(t, refusal); detail.Code != "soap_fault" || strings.Contains(detail.Message, operationMarker) {
-		t.Fatalf("detalhe %+v", detail)
+	cases := map[string]struct{ faultCode, errorType, outcome string }{
+		"recusa da mensagem":        {"s:Client", errorTypeFailed, "refused"},
+		"falha no processamento":    {"s:Server", errorTypeUncertain, "unanswered"},
+		"código próprio do serviço": {"e:E-1042", errorTypeUncertain, "unanswered"},
 	}
-	requireInLog(t, outcome.log, `"code":"soap_fault"`)
-	requireHidden(t, outcome, operationMarker)
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			answer := soapAnswer(`<s:Fault><faultcode>` + tc.faultCode + `</faultcode><faultstring>` + operationMarker + `</faultstring></s:Fault>`)
+
+			outcome := runAgainst(t, soapReservationRequest, 500, answer)
+
+			failure := requireApplicationError(t, outcome.err, tc.errorType)
+			if !failure.NonRetryable() || strings.Contains(detailOf(t, failure).Message, operationMarker) {
+				t.Fatalf("falha %v", failure)
+			}
+			requireInLog(t, outcome.log, `"message":"activity_failed"`, `"code":"soap_fault"`)
+			requireInLog(t, outcome.metrics, `"Connector":"soap"`, `"outcome":"`+tc.outcome+`"`)
+			requireHidden(t, outcome, operationMarker, "E-1042")
+		})
+	}
 }

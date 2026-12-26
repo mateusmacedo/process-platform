@@ -13,10 +13,22 @@ import (
 )
 
 const (
-	codeFault    = "soap_fault"
-	faultMessage = "O serviço recusou a operação com um Fault."
-	xmlSpace     = " \t\r\n"
+	codeFault          = "soap_fault"
+	faultMessage       = "O serviço recusou a operação com um Fault."
+	unconfirmedMessage = "O serviço respondeu com um Fault, sem confirmar o efeito."
+	xmlSpace           = " \t\r\n"
 )
+
+// refusingCodes são os códigos de Fault de quem recusou a mensagem pelo que ela
+// traz: SOAP 1.1, seção 4.4.1, e SOAP 1.2 parte 1, seção 5.4.6. O Server e o
+// Receiver falam do processamento, que pode ter começado.
+var refusingCodes = map[string]bool{
+	"Client":              true,
+	"Sender":              true,
+	"VersionMismatch":     true,
+	"MustUnderstand":      true,
+	"DataEncodingUnknown": true,
+}
 
 // decimalText casa o número do XML Schema.
 //
@@ -78,36 +90,51 @@ func faultIn(body *node) *node {
 	return body.child(xml.Name{Space: body.name.Space, Local: "Fault"})
 }
 
-// faultFailure é a recusa definitiva do serviço, com o código do erro do
-// processo quando o detalhe é um dos declarados. O texto do Fault fica fora
-// dela.
+// faultFailure é a recusa definitiva, com o código do erro do processo, quando
+// o detalhe é um dos declarados. Sem ele, só o código de quem recusou a mensagem
+// é recusa; com outro, ou sem código, o efeito fica sem confirmação, como no 5xx
+// do HTTP. O texto do Fault fica fora da falha.
 func (l layout) faultFailure(fault *node) error {
-	code := l.declaredFault(fault)
-	if code == "" {
+	if code := l.declaredFault(fault); code != "" {
+		failure := outbound.Refused(outbound.CodeOperationError, faultMessage, nil)
+		failure.DeclaredCode = code
+		return failure
+	}
+	if refusingCodes[faultCode(fault)] {
 		return outbound.Refused(codeFault, faultMessage, nil)
 	}
-	failure := outbound.Refused(outbound.CodeOperationError, faultMessage, nil)
-	failure.DeclaredCode = code
-	return failure
+	return outbound.Unanswered(codeFault, unconfirmedMessage, nil)
 }
 
+// faultCode é o nome genérico do código: "Client" em "soap:Client.Saldo". Ele
+// fica em faultcode no SOAP 1.1 e em Code/Value no 1.2.
+//
+// NOTE: o prefixo não é conferido, porque muito serviço escreve o código sem
+// ele.
+func faultCode(fault *node) string {
+	code := fault.childOfAnySpace("faultcode")
+	if code == nil {
+		code = fault.childOfAnySpace("Code").childOfAnySpace("Value")
+	}
+	if code == nil {
+		return ""
+	}
+	name := strings.Trim(string(code.text), xmlSpace)
+	name = name[strings.LastIndex(name, ":")+1:]
+	generic, _, _ := strings.Cut(name, ".")
+	return generic
+}
+
+// declaredFault procura o detalhe em "detail", do SOAP 1.1, e em "Detail", do
+// 1.2.
 func (l layout) declaredFault(fault *node) string {
+	detail := fault.childOfAnySpace("detail")
 	for _, declared := range l.faults {
-		if detailOf(fault).child(xmlName(declared.Element)) != nil {
+		if detail.child(xmlName(declared.Element)) != nil {
 			return declared.Code
 		}
 	}
 	return ""
-}
-
-// detailOf acha o detalhe, "detail" no SOAP 1.1 e "Detail" no 1.2.
-func detailOf(fault *node) *node {
-	for _, child := range fault.children {
-		if strings.EqualFold(child.name.Local, "detail") {
-			return child
-		}
-	}
-	return nil
 }
 
 func readMembers(members []element, parent *node) map[string]any {
