@@ -8,6 +8,7 @@ const ACTIVATION: BindingActivation = {
   bindingKey: 'contratos',
   idempotencyKey: 'key-1',
   revision: 0,
+  trigger: 'column',
   triggerColumnId: 'done',
   cardTypeMatch: 'catalog',
   cardTypeId: 'type-x',
@@ -65,5 +66,16 @@ describe('refusalsOf', () => {
       'Coluna a mais.',
       'Campo estranho.',
     ]);
+  });
+
+  it('põe a recusa do Início escolhido no campo dele', () => {
+    const message = 'O início escolhido começa por evento.';
+
+    expect(
+      refusalsOf({
+        activation: ACTIVATION,
+        fields: [{ name: 'startNodeId', message }],
+      }).start,
+    ).toBe(message);
   });
 });

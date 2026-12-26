@@ -51,7 +51,12 @@ export function testBinding(overrides: Partial<BindingData> = {}): BindingData {
   return {
     bindingKey: 'compras',
     version: 1,
-    trigger: { columnId: 'col-1', cardTypeMatch: 'any', cardTypeId: null },
+    trigger: {
+      kind: 'column',
+      columnId: 'col-1',
+      cardTypeMatch: 'any',
+      cardTypeId: null,
+    },
     processId: 'p-1',
     processVersion: 3,
     milestones: [],

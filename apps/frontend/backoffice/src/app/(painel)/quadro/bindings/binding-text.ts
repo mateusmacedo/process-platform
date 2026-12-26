@@ -3,6 +3,8 @@ import type {
   BindingData,
   ManualColumnChanges,
 } from '@/shared/api/binding-contract';
+import type { BoundStart } from '@/shared/api/binding-trigger-contract';
+import { startEventText } from '@/shared/process/start-text';
 
 import type { BoardCardType, BoardLane } from '../model/board';
 import { DEFAULT_CARD_TYPE_NAME } from '../model/card-types';
@@ -112,16 +114,33 @@ function guardedLine({ binding, names }: BindingTextParams): string {
   return `Colunas protegidas: ${columns.join(', ')}.`;
 }
 
+/** Cada Início por evento com o que o dispara: "Todo mês (Tempo); Pedido (Mensagem pedido.recebido)". */
+export function startsText(
+  starts: readonly Omit<BoundStart, 'nodeId'>[],
+): string {
+  return starts
+    .map((start) => `${start.name} (${startEventText(start)})`)
+    .join('; ');
+}
+
+function triggerLine({ binding, names }: BindingTextParams): string {
+  const { kind, columnId, starts = [] } = binding.trigger;
+  const column = columnName({ names, columnId });
+  if (kind === 'column') {
+    return `Começa quando uma pessoa põe ${cardTypeText({ names, binding })} em ${column}.`;
+  }
+  const by = starts.length === 0 ? 'por evento' : `por ${startsText(starts)}`;
+  return `Começa sozinho ${by}, e o cartão nasce em ${column}.`;
+}
+
 export function bindingText(params: BindingTextParams): BindingText {
-  const { binding, names, processName } = params;
-  const trigger = columnName({ names, columnId: binding.trigger.columnId });
-  const cardType = cardTypeText({ names, binding });
+  const { binding, processName } = params;
   const manual = MANUAL_CHANGES_TEXT[binding.manualColumnChangesDuringRun];
   const atCapacity = AT_CAPACITY_TEXT[binding.onAutomatedMoveAtCapacity];
   return {
     title: `${processName ?? UNKNOWN_PROCESS}, versão ${binding.processVersion}`,
     lines: [
-      `Começa quando uma pessoa põe ${cardType} em ${trigger}.`,
+      triggerLine(params),
       milestonesLine(params),
       ...atCapacityLines({ binding, atCapacity }),
       guardedLine(params),

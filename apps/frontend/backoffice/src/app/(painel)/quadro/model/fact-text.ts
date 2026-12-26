@@ -1,4 +1,5 @@
 import { milestoneRefusalText } from '@/shared/process/milestone-refusals';
+import { isStartEventKind, startedBy } from '@/shared/process/start-text';
 import {
   isRecord,
   optionalText,
@@ -259,6 +260,13 @@ function milestoneAnsweredText({ body, names }: FactContext): string {
   return reason ? `${refusal}: ${reason}.` : `${refusal}.`;
 }
 
+/** O pedido de início; o de um evento diz o que o disparou, e a carga dele não aparece no histórico. */
+function startRequestedText({ start }: UnknownRecord): string {
+  const kind = isRecord(start) ? start.kind : undefined;
+  const event = isStartEventKind(kind) ? { kind } : undefined;
+  return `Execução do processo solicitada${startedBy({ event })}.`;
+}
+
 type FactWriter = (fact: FactContext) => string;
 
 /** A frase de cada tipo de fato do histórico do card, pelo nome do contrato. */
@@ -279,7 +287,7 @@ const FACT_WRITERS: Readonly<Record<string, FactWriter>> = {
   'card.capacity-wait-retried.v1': (fact) =>
     `A espera por vaga em ${waitLane(fact)} voltou à fila, com prazo novo.`,
   'card.capacity-wait-ended.v1': waitEndedText,
-  'run.start-requested.v1': () => 'Execução do processo solicitada.',
+  'run.start-requested.v1': ({ body }) => startRequestedText(body),
   'card.milestone-applied.v1': milestoneAnsweredText,
   'card.type-changed.v1': typeText,
   'card.type-cleared.v1': () => `Tipo alterado para ${DEFAULT_TYPE_NAME}.`,

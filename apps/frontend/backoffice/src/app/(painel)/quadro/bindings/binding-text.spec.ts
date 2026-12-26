@@ -10,7 +10,12 @@ const NAMES = { lanes: [], cardTypes: [] };
 const BINDING: BindingData = {
   bindingKey: 'binding-1',
   version: 1,
-  trigger: { columnId: 'todo', cardTypeMatch: 'any', cardTypeId: null },
+  trigger: {
+    kind: 'column',
+    columnId: 'todo',
+    cardTypeMatch: 'any',
+    cardTypeId: null,
+  },
   processId: 'process-1',
   processVersion: 1,
   milestones: [{ milestone: 'Em análise', columnId: 'doing' }],

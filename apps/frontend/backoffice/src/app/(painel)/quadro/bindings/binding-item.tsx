@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { BindingData } from '@/shared/api/binding-contract';
 
+import { occurrenceLines } from './binding-occurrence-text';
 import { type BoardNames, bindingText } from './binding-text';
 
 export interface BindingItemProps {
@@ -18,7 +19,7 @@ export interface BindingItemProps {
   readonly children?: ReactNode;
 }
 
-/** Um vínculo em uso, em frases, com a versão dele e os botões de alterar e de remover. */
+/** Um vínculo em uso, em frases, com os eventos que não viraram cartão e os botões de alterar e de remover. */
 export function BindingItem({
   binding,
   names,
@@ -62,6 +63,11 @@ export function BindingItem({
       </div>
       {text.lines.map((line) => (
         <p key={line} className="mb-0">
+          {line}
+        </p>
+      ))}
+      {occurrenceLines(binding.occurrences).map((line) => (
+        <p key={line} className="mb-0 text-warning-emphasis">
           {line}
         </p>
       ))}

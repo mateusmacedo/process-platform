@@ -4,6 +4,7 @@ import type { RunData } from '@/shared/api/run-contract';
 import { ChildLinkAnchor } from '@/shared/process/child-wait';
 import { ProcessMoment } from '@/shared/process/process-moment';
 import { INCIDENTS_HREF } from '@/shared/process/run-links';
+import { runStartedText } from '@/shared/process/run-start-text';
 import type { RunSituation, RunSituationKind } from './run-situation-model';
 
 const SITUATION_STYLE: Readonly<Record<RunSituationKind, string>> = {
@@ -27,12 +28,6 @@ const SITUATION_STYLE: Readonly<Record<RunSituationKind, string>> = {
   'capacity-waiting': 'border-info',
   'capacity-expired': 'border-danger',
 };
-
-function triggerText(run: RunData): string {
-  return run.trigger === 'manual'
-    ? 'iniciado à mão no cartão'
-    : 'iniciado pela coluna do vínculo';
-}
 
 export interface ProcessSituationProps {
   readonly situation: RunSituation;
@@ -68,8 +63,8 @@ export function ProcessSituation({
       <p className="fw-semibold mb-1">{title}</p>
       {run ? (
         <p className="text-body-secondary mb-1">
-          {run.processName ?? 'Processo'}, versão {run.processVersion},{' '}
-          {triggerText(run)}.
+          {run.processName ?? 'Processo'}, versão {run.processVersion}, iniciado{' '}
+          {runStartedText(run)}.
         </p>
       ) : null}
       <dl className="mb-0">

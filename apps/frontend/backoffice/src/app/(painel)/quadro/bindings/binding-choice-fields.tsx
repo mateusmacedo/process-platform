@@ -7,6 +7,7 @@ import {
   MANUAL_COLUMN_CHANGES,
   type ManualColumnChanges,
 } from '@/shared/api/binding-contract';
+import type { BindingTriggerKind } from '@/shared/api/binding-trigger-contract';
 import { knownOption } from '@/shared/process/stored-values';
 
 import { DEFAULT_CARD_TYPE_NAME } from '../model/card-types';
@@ -90,43 +91,79 @@ export interface BindingChoiceFieldsProps {
   readonly onProcess: (processId: string) => void;
 }
 
-/** O gatilho: o tipo de cartão e a coluna em que uma pessoa o põe. */
+interface CardTypeFieldProps
+  extends Pick<
+    BindingChoiceFieldsProps,
+    'draft' | 'names' | 'refusals' | 'onChange'
+  > {
+  readonly id: string;
+}
+
+function CardTypeField({
+  id,
+  draft,
+  names,
+  refusals,
+  onChange,
+}: Readonly<CardTypeFieldProps>) {
+  return (
+    <CFormSelect
+      id={id}
+      size="sm"
+      label="Tipo de cartão"
+      value={draft.cardType}
+      invalid={refusals.cardType !== undefined}
+      feedbackInvalid={refusals.cardType}
+      onChange={(event) => onChange({ ...draft, cardType: event.target.value })}
+    >
+      <option value={ANY_CARD_TYPE}>Qualquer tipo</option>
+      <option value={DEFAULT_CARD_TYPE}>{DEFAULT_CARD_TYPE_NAME}</option>
+      {names.cardTypes.map((type) => (
+        <option key={type.id} value={type.id}>
+          {type.name}
+        </option>
+      ))}
+    </CFormSelect>
+  );
+}
+
+const TRIGGER_COLUMN_LABEL: Readonly<Record<BindingTriggerKind, string>> = {
+  column: 'Coluna de início',
+  event: 'Coluna em que o cartão nasce',
+};
+
+export interface BindingTriggerFieldsProps extends BindingChoiceFieldsProps {
+  readonly trigger: BindingTriggerKind;
+}
+
+/** A coluna e, quando uma pessoa põe o cartão nela, o tipo que vale; o que nasce de um evento é do tipo padrão. */
 export function BindingTriggerFields({
+  trigger,
   draft,
   names,
   startLaneIds,
   refusals,
   onChange,
-}: Readonly<BindingChoiceFieldsProps>) {
+}: Readonly<BindingTriggerFieldsProps>) {
   const id = useId();
   const startLanes = names.lanes.filter((lane) =>
     startLaneIds.includes(lane.id),
   );
   return (
     <>
-      <CFormSelect
-        id={`${id}-type`}
-        size="sm"
-        label="Tipo de cartão"
-        value={draft.cardType}
-        invalid={refusals.cardType !== undefined}
-        feedbackInvalid={refusals.cardType}
-        onChange={(event) =>
-          onChange({ ...draft, cardType: event.target.value })
-        }
-      >
-        <option value={ANY_CARD_TYPE}>Qualquer tipo</option>
-        <option value={DEFAULT_CARD_TYPE}>{DEFAULT_CARD_TYPE_NAME}</option>
-        {names.cardTypes.map((type) => (
-          <option key={type.id} value={type.id}>
-            {type.name}
-          </option>
-        ))}
-      </CFormSelect>
+      {trigger === 'column' ? (
+        <CardTypeField
+          id={`${id}-type`}
+          draft={draft}
+          names={names}
+          refusals={refusals}
+          onChange={onChange}
+        />
+      ) : null}
       <CFormSelect
         id={`${id}-trigger`}
         size="sm"
-        label="Coluna de início"
+        label={TRIGGER_COLUMN_LABEL[trigger]}
         value={draft.triggerColumnId}
         invalid={refusals.trigger !== undefined}
         feedbackInvalid={refusals.trigger}

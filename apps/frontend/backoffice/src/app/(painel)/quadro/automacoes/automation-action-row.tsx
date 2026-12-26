@@ -231,7 +231,11 @@ interface StartProcessFieldsProps extends FieldProps {
   readonly canStartProcess: boolean;
 }
 
-/** O vínculo cujo processo a ação inicia no cartão do evento; sem permissão, a explicação fica na tela. */
+/**
+ * O vínculo cujo processo a ação inicia no cartão do evento; sem permissão, a explicação fica na tela.
+ *
+ * WHY: o `board` recusa a ação com um vínculo por evento, e ele só aparece quando a regra gravada já o cita.
+ */
 function StartProcessFields({
   action,
   bindings,
@@ -247,6 +251,10 @@ function StartProcessFields({
   if (bindings.kind === 'failed') {
     return <span className="small text-danger">{bindings.message}</span>;
   }
+  const startable = bindings.bindings.filter(
+    ({ trigger, bindingKey }) =>
+      trigger.kind !== 'event' || bindingKey === action.value,
+  );
   return (
     <div>
       <CFormLabel className="small mb-1" htmlFor={id}>
@@ -260,7 +268,7 @@ function StartProcessFields({
         value={action.value}
       >
         <option value="">Escolha o vínculo</option>
-        {bindings.bindings.map((binding) => (
+        {startable.map((binding) => (
           <option key={binding.bindingKey} value={binding.bindingKey}>
             {binding.bindingKey} (processo {binding.processId} v
             {binding.processVersion})

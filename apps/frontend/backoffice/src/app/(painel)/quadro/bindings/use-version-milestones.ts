@@ -2,14 +2,23 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import { processErrorMessage } from '@/shared/api/process-errors';
+import {
+  type ProcessStart,
+  processStarts,
+} from '@/shared/process/process-starts';
 
 import { versionMilestones } from './version-milestones';
 
-/** Os marcos da versão escolhida, ou por que ainda não se sabe. */
+/** Os marcos e os Inícios da versão escolhida, ou por que ainda não se sabe. */
 export type MilestonesReading =
   | { readonly kind: 'loading' }
   | { readonly kind: 'failed'; readonly message: string }
-  | { readonly kind: 'ready'; readonly milestones: readonly string[] };
+  | {
+      readonly kind: 'ready';
+      readonly milestones: readonly string[];
+      /** Os Inícios do canvas principal. */
+      readonly starts: readonly ProcessStart[];
+    };
 
 export interface VersionMilestonesParams {
   readonly workspaceId: string;
@@ -24,9 +33,9 @@ export interface VersionMilestonesState {
 }
 
 const LOADING: MilestonesReading = { kind: 'loading' };
-const NONE: MilestonesReading = { kind: 'ready', milestones: [] };
+const NONE: MilestonesReading = { kind: 'ready', milestones: [], starts: [] };
 
-/** Lê o desenho da versão escolhida e tira dele os marcos; trocar a versão relê. */
+/** Lê o desenho da versão escolhida e tira dele os marcos e os Inícios; trocar a versão relê. */
 export function useVersionMilestones(
   params: VersionMilestonesParams,
 ): VersionMilestonesState {
@@ -54,6 +63,7 @@ export function useVersionMilestones(
             ? {
                 kind: 'ready',
                 milestones: versionMilestones(result.value.document),
+                starts: processStarts(result.value.document),
               }
             : { kind: 'failed', message: processErrorMessage(result.error) },
         );

@@ -5,6 +5,8 @@ import type { ProblemField } from '@/shared/api/problem';
 export interface BindingRefusals {
   readonly trigger?: string;
   readonly cardType?: string;
+  /** O Início por onde o processo começa. */
+  readonly start?: string;
   readonly processVersion?: string;
   /** O que o marco faz com a coluna cheia. */
   readonly atCapacity?: string;
@@ -27,11 +29,15 @@ const GUARDED_FIELD = /^guardedColumnIds\[(\d+)\]$/;
 
 /** Qual campo da tela recebe o motivo de cada nome de campo do corpo. */
 const SIMPLE_FIELDS: Readonly<
-  Record<string, 'trigger' | 'cardType' | 'processVersion' | 'atCapacity'>
+  Record<
+    string,
+    'trigger' | 'cardType' | 'start' | 'processVersion' | 'atCapacity'
+  >
 > = {
   triggerColumnId: 'trigger',
   cardTypeMatch: 'cardType',
   cardTypeId: 'cardType',
+  startNodeId: 'start',
   processId: 'processVersion',
   processVersion: 'processVersion',
   onAutomatedMoveAtCapacity: 'atCapacity',
@@ -40,6 +46,7 @@ const SIMPLE_FIELDS: Readonly<
 interface Collected {
   trigger?: string;
   cardType?: string;
+  start?: string;
   processVersion?: string;
   atCapacity?: string;
   readonly milestones: Record<string, string>;
@@ -82,8 +89,8 @@ export interface RefusalsParams {
 }
 
 /**
- * Lê os campos do `422 binding_invalid` (`triggerColumnId`, `cardTypeId`, `processVersion`, `milestones[i].milestone`,
- * `milestones[i].columnId`, `onAutomatedMoveAtCapacity`, `guardedColumnIds[i]`, `bindingKey`) e põe cada motivo no
+ * Lê os campos do `422 binding_invalid` (`triggerColumnId`, `startNodeId`, `cardTypeId`, `processVersion`,
+ * `milestones[i].milestone`, `milestones[i].columnId`, `onAutomatedMoveAtCapacity`, `guardedColumnIds[i]`, `bindingKey`) e põe cada motivo no
  * campo da tela.
  */
 export function refusalsOf(params: RefusalsParams): BindingRefusals {

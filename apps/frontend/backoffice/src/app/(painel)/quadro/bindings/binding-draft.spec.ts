@@ -1,4 +1,5 @@
 import type { BindingData } from '@/shared/api/binding-contract';
+import type { ProcessStart } from '@/shared/process/process-starts';
 
 import {
   ANY_CARD_TYPE,
@@ -18,7 +19,12 @@ function binding(overrides: Partial<BindingData> = {}): BindingData {
   return {
     bindingKey: 'contratos',
     version: 2,
-    trigger: { columnId: 'todo', cardTypeMatch: 'any', cardTypeId: null },
+    trigger: {
+      kind: 'column',
+      columnId: 'todo',
+      cardTypeMatch: 'any',
+      cardTypeId: null,
+    },
     processId: 'p-1',
     processVersion: 3,
     milestones: [{ milestone: 'Em análise', columnId: 'doing' }],
@@ -64,6 +70,7 @@ describe('draftOfBinding e activationOf', () => {
       draft,
       bindingKey: 'contratos',
       milestones: ['Em análise', 'Aprovado'],
+      starts: [],
       idempotencyKey: 'key-1',
     });
 
@@ -72,6 +79,7 @@ describe('draftOfBinding e activationOf', () => {
       bindingKey: 'contratos',
       idempotencyKey: 'key-1',
       revision: 2,
+      trigger: 'column',
       triggerColumnId: 'todo',
       cardTypeMatch: 'any',
       processId: 'p-1',
@@ -87,6 +95,7 @@ describe('draftOfBinding e activationOf', () => {
     const fallback = draftOfBinding(
       binding({
         trigger: {
+          kind: 'column',
           columnId: 'todo',
           cardTypeMatch: 'default',
           cardTypeId: null,
@@ -96,6 +105,7 @@ describe('draftOfBinding e activationOf', () => {
     const typed = draftOfBinding(
       binding({
         trigger: {
+          kind: 'column',
           columnId: 'todo',
           cardTypeMatch: 'catalog',
           cardTypeId: 'type-1',
@@ -111,6 +121,7 @@ describe('draftOfBinding e activationOf', () => {
         draft: typed,
         bindingKey: 'contratos',
         milestones: [],
+        starts: [],
         idempotencyKey: 'key-1',
       }),
     ).toMatchObject({ cardTypeMatch: 'catalog', cardTypeId: 'type-1' });
@@ -120,9 +131,68 @@ describe('draftOfBinding e activationOf', () => {
         draft: fallback,
         bindingKey: 'contratos',
         milestones: [],
+        starts: [],
         idempotencyKey: 'key-1',
       }),
     ).toMatchObject({ cardTypeMatch: 'default' });
+  });
+
+  it('guarda o Início escolhido e só o envia quando a versão tem mais de um sem gatilho', () => {
+    const draft = draftOfBinding(
+      binding({
+        trigger: {
+          kind: 'column',
+          columnId: 'todo',
+          cardTypeMatch: 'any',
+          cardTypeId: null,
+          startNodeId: 'site',
+        },
+      }),
+    );
+    const sent = (starts: readonly ProcessStart[]) =>
+      activationOf({
+        on: ON_BOARD,
+        draft,
+        bindingKey: 'contratos',
+        milestones: [],
+        starts,
+        idempotencyKey: 'key-1',
+      });
+    const store = { nodeId: 'loja', name: 'Loja', events: [] };
+    const site = { nodeId: 'site', name: 'Site', events: [] };
+
+    expect(sent([store, site]).startNodeId).toBe('site');
+    expect(sent([site])).not.toHaveProperty('startNodeId');
+  });
+
+  it('o vínculo por evento volta por evento, sem tipo de cartão nem Início', () => {
+    const draft = draftOfBinding(
+      binding({
+        trigger: {
+          kind: 'event',
+          columnId: 'todo',
+          cardTypeMatch: 'default',
+          cardTypeId: null,
+          starts: [{ nodeId: 's', name: 'Todo mês', kind: 'timer' }],
+        },
+      }),
+    );
+
+    const activation = activationOf({
+      on: ON_BOARD,
+      draft,
+      bindingKey: 'contratos',
+      milestones: [],
+      starts: [],
+      idempotencyKey: 'key-1',
+    });
+
+    expect(activation).toMatchObject({
+      trigger: 'event',
+      triggerColumnId: 'todo',
+    });
+    expect(activation).not.toHaveProperty('cardTypeMatch');
+    expect(activation).not.toHaveProperty('startNodeId');
   });
 
   it('não envia o marco que a versão não tem, o que ficou sem coluna nem a coluna de início protegida; o vínculo novo espera a vaga', () => {
@@ -141,6 +211,7 @@ describe('draftOfBinding e activationOf', () => {
       draft,
       bindingKey: 'contratos',
       milestones: ['Em análise'],
+      starts: [],
       idempotencyKey: 'key-1',
     });
 

@@ -372,6 +372,17 @@ export const FACT_CASES: readonly FactCase[] = [
     'Execução do processo solicitada.',
   ],
   [
+    'início pedido por um evento, sem a carga dele',
+    'run.start-requested.v1',
+    {
+      runId: 'r-1',
+      cardId: 'c-1',
+      trigger: 'event',
+      start: { nodeId: 'pedido', kind: 'message', values: { cpf: '123' } },
+    },
+    'Execução do processo solicitada pela mensagem.',
+  ],
+  [
     'marco aplicado',
     'card.milestone-applied.v1',
     { runId: 'r-1', milestone: 'Entrega', result: 'applied', columnId: 'done' },

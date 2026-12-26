@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import { failed } from '@/shared/api/api-result';
+import { fakeProcessApi } from '@/shared/api/process-api-fake';
 import { fakeRun, fakeRunApi } from '@/shared/api/run-api-fake';
 import { runRefusal } from '@/shared/api/run-api-fake-rules';
 
@@ -89,11 +90,100 @@ describe('ProcessSection', () => {
     ).toBeNull();
   });
 
+  it('não oferece o início à mão do vínculo por evento e diz por quê', async () => {
+    renderProcessScreen({
+      bindings: [
+        testBinding({
+          trigger: {
+            kind: 'event',
+            columnId: 'col-1',
+            cardTypeMatch: 'default',
+            cardTypeId: null,
+            starts: [
+              {
+                nodeId: 's',
+                name: 'Pedido chegou',
+                kind: 'message',
+                eventName: 'pedido.recebido',
+              },
+            ],
+          },
+        }),
+      ],
+      children: section({ card: CARD }),
+    });
+
+    expect(
+      await screen.findByText(
+        /Compras, versão 3: só começa por evento, e não à mão\. Pedido chegou \(Mensagem pedido\.recebido\)/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Iniciar processo' }),
+    ).toBeNull();
+  });
+
+  it('com um vínculo por Início, a pessoa escolhe por qual começar e vê o nome dele', async () => {
+    const commands = fakeProcessCommands();
+    const startingAt = (startNodeId: string) =>
+      testBinding({
+        bindingKey: `compras-${startNodeId}`,
+        processVersion: 1,
+        trigger: {
+          kind: 'column',
+          columnId: 'col-1',
+          cardTypeMatch: 'any',
+          cardTypeId: null,
+          startNodeId,
+        },
+      });
+    renderProcessScreen({
+      bindings: [startingAt('loja'), startingAt('site')],
+      processes: fakeProcessApi([
+        {
+          id: 'p-1',
+          name: 'Compras',
+          versions: [
+            {
+              document: {
+                version: 2,
+                graph: {
+                  nodes: [
+                    { id: 'loja', type: 'start', data: { label: 'Loja' } },
+                    { id: 'site', type: 'start', data: { label: 'Site' } },
+                  ],
+                  edges: [],
+                },
+              },
+            },
+          ],
+        },
+      ]),
+      children: section({ card: CARD, commands }),
+    });
+    const choice = await screen.findByLabelText(
+      'Iniciar um processo vinculado',
+    );
+    expect(await screen.findByText('Começa pelo Início "Loja".')).toBeTruthy();
+
+    fireEvent.change(choice, { target: { value: 'compras-site' } });
+    expect(await screen.findByText('Começa pelo Início "Site".')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar processo' }));
+
+    await waitFor(() =>
+      expect(commands.startRun).toHaveBeenCalledWith({
+        cardId: 'card-1',
+        bindingKey: 'compras-site',
+      }),
+    );
+  });
+
   it('não oferece o vínculo que não vale para o tipo do cartão', async () => {
     renderProcessScreen({
       bindings: [
         testBinding({
           trigger: {
+            kind: 'column',
             columnId: 'col-1',
             cardTypeMatch: 'catalog',
             cardTypeId: 'tipo-x',
@@ -255,5 +345,24 @@ describe('ProcessSection', () => {
     });
 
     expect(screen.getByText(/pede a permissão de ver execuções/)).toBeTruthy();
+  });
+
+  it('diz no cartão o evento e o Início que começaram a execução', async () => {
+    const run = fakeRun({
+      trigger: 'event',
+      start: {
+        step: 'pedido',
+        name: 'Pedido chegou',
+        kind: 'message',
+        eventName: 'pedido.recebido',
+      },
+    });
+    renderProcessScreen({ runs: fakeRunApi([run]), children: section() });
+
+    expect(
+      await screen.findByText(
+        /iniciado pela mensagem pedido\.recebido, no Início "Pedido chegou"\./,
+      ),
+    ).toBeTruthy();
   });
 });

@@ -2,9 +2,16 @@ import { CButton } from '@coreui/react';
 import { useId } from 'react';
 
 import type { BindingData } from '@/shared/api/binding-contract';
+import type { BindingTriggerKind } from '@/shared/api/binding-trigger-contract';
 import type { OnBoard } from '@/shared/api/board-routes';
 
 import { useBindingRemoval } from './use-binding-removal';
+
+/** O que deixa de começar o processo. */
+const STOPS_TEXT: Readonly<Record<BindingTriggerKind, string>> = {
+  column: 'O cartão que uma pessoa puser na coluna de início deixa',
+  event: 'O tempo, os sinais e as mensagens dos Inícios deixam',
+};
 
 export interface BindingRemovalProps {
   readonly on: OnBoard;
@@ -44,10 +51,9 @@ export function BindingRemoval({
       disabled={removal.busy}
     >
       <p id={questionId} className="mb-1">
-        Remover este vínculo? O cartão que uma pessoa puser na coluna de início
-        deixa de começar o processo, e as colunas deixam de ser protegidas por
-        ele. Os cartões que já seguem o processo continuam na versão em que
-        começaram.
+        Remover este vínculo? {STOPS_TEXT[binding.trigger.kind]} de começar o
+        processo, e as colunas deixam de ser protegidas por ele. Os cartões que
+        já seguem o processo continuam na versão em que começaram.
       </p>
       {removal.failure ? (
         <p role="alert" className="text-danger mb-1">
