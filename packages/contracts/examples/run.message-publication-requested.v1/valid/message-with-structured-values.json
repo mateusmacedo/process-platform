@@ -1,0 +1,38 @@
+{
+  "eventId": "c94a6d18-7e23-4b05-9d6f-0a8b5c1e3f72",
+  "type": "run.message-publication-requested.v1",
+  "workspaceId": "4a1f7c2e-9d3b-4e8a-b6c5-1f2e3d4c5b6a",
+  "aggregateId": "int-pagamentos-01",
+  "aggregateVersion": 1,
+  "actor": "integration",
+  "correlationId": "req-2026-12-24-0001",
+  "causationId": "req-2026-12-24-0001",
+  "origin": "integration",
+  "occurredAt": "2026-12-24T12:00:00.250Z",
+  "body": {
+    "workspaceId": "4a1f7c2e-9d3b-4e8a-b6c5-1f2e3d4c5b6a",
+    "integrationId": "int-pagamentos-01",
+    "integrationName": "Gateway de pagamentos",
+    "senderKey": "conta-7731",
+    "messageName": "pedido.confirmado",
+    "values": {
+      "numero": 1042,
+      "cliente": {
+        "nome": "Ana",
+        "endereco": {
+          "cidade": "Recife"
+        }
+      },
+      "itens": [
+        {
+          "sku": "caixa-c",
+          "quantidade": 3
+        },
+        {
+          "sku": "caixa-d",
+          "quantidade": 1
+        }
+      ]
+    }
+  }
+}

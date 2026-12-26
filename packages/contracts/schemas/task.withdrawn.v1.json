@@ -102,8 +102,14 @@
           "minLength": 1
         },
         "reason": {
-          "description": "Por que a etapa fechou: uma exceção interruptiva acionada pelo workflow (interrupted), o fim do caminho em que ela estava (path_ended) ou o prazo da tarefa, que levou a etapa ao caminho de vencimento (expired).",
-          "enum": ["interrupted", "path_ended", "expired"]
+          "description": "Por que a etapa fechou: uma exceção interruptiva acionada pelo workflow (interrupted), o fim do caminho em que ela estava (path_ended), o prazo da tarefa, que levou a etapa ao caminho de vencimento (expired), o cancelamento da tarefa avulsa por quem conduz a execução (cancelled), ou a condição de conclusão da etapa que se repete, que encerrou o conjunto com esta instância aberta (completion_condition).",
+          "enum": [
+            "interrupted",
+            "path_ended",
+            "expired",
+            "cancelled",
+            "completion_condition"
+          ]
         }
       }
     }

@@ -114,26 +114,7 @@
         },
         "values": {
           "type": "object",
-          "description": "Valores da carga, pelo nome: texto, número, verdadeiro ou falso, nulo ou lista; vazio sem carga.",
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              },
-              {
-                "type": "array"
-              }
-            ]
-          }
+          "description": "Valores da carga, pelo nome: texto, número, verdadeiro ou falso, nulo, objeto ou lista, em até cinco níveis; vazio sem carga."
         }
       }
     },

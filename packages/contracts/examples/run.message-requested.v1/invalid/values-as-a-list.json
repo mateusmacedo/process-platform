@@ -14,10 +14,11 @@
     "activationId": "token-4",
     "messageName": "pedido.confirmado",
     "messageId": "msg-7d1f0c2e",
-    "values": {
-      "a": {
-        "b": 1
+    "values": [
+      {
+        "nome": "numero",
+        "valor": 1042
       }
-    }
+    ]
   }
 }

@@ -48,6 +48,7 @@
     { "kind": "human-task", "source": true, "target": true },
     { "kind": "approval", "source": true, "target": true },
     { "kind": "automated-task", "source": true, "target": true },
+    { "kind": "script-task", "source": true, "target": true },
     { "kind": "send-message", "source": true, "target": true },
     { "kind": "receive-task", "source": true, "target": true },
     { "kind": "subprocess", "source": true, "target": true },
@@ -60,6 +61,7 @@
     { "kind": "loop", "source": false, "target": false },
     { "kind": "for-each", "source": true, "target": true },
     { "kind": "annotation", "source": false, "target": false },
+    { "kind": "data-object", "source": false, "target": false },
     { "kind": "lane", "source": false, "target": false }
   ]
 }
