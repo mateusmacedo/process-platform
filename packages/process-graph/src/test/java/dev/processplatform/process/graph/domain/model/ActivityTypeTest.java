@@ -103,8 +103,8 @@ class ActivityTypeTest {
     ActivityRef ref = new ActivityRef("x", 1);
     ActivityField field = ActivityField.of("a", "A", ActivityField.Type.TEXT,
         false);
-    List<ActivityField> repeated = List.of(field, field);
-    List<ActivityField> single = List.of(field);
+    List<ItemField> repeated = List.of(field, field);
+    List<ItemField> single = List.of(field);
 
     assertThrows(IllegalArgumentException.class,
         () -> new ActivityType(ref, "X", ActivityCategory.REQUEST, "http",

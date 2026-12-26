@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
@@ -382,5 +383,27 @@ class RunTaskDataTest {
     assertEquals(List.of(new TaskData.Step("mensagem", "mensagem",
         List.of(TaskData.Field.plain("corpo", "corpo", "text", "olá")))),
         RunTaskData.of(place, left(Map.of()), scope).steps());
+  }
+
+  @Test
+  void theAnswerOfAnOperationShowsItsObjectsAndLists() {
+    Declarations declared = ContractGraphs.withReserveOutput(
+        ContractGraphs.declarations(), ContractGraphs.text("reserva", true),
+        StructureGraphs.customer(), StructureGraphs.items());
+    RunLevel level = RunLevel.of(
+        MessageGraphs.sequence(ContractGraphs.reserving("r"), HUMAN)
+            .withDeclarations(declared),
+        PublishedGraphs.none(), Semantics.CURRENT, ContractGraphs.catalog());
+
+    List<TaskData.Field> shown = dataOf(level, "h",
+        left(Map.of("r", values(Map.of("reserva", "R-1", "cliente",
+            Map.of("nome", "Ana"), "itens",
+            List.of(StructureGraphs.itemOf("caixa-c", 3.0)))))))
+        .steps().getFirst().fields();
+
+    assertEquals(Map.of("reserva", "text", "cliente.nome", "text", "itens",
+        "group"),
+        shown.stream().collect(Collectors.toMap(TaskData.Field::id,
+            TaskData.Field::type)));
   }
 }

@@ -93,7 +93,8 @@ public record SoapBinding(Version version, String action, Message input,
       Objects.requireNonNull(element, "element");
     }
 
-    private List<String> names() {
+    /** Os nomes do caminho, do campo da mensagem até o de dentro. */
+    List<String> names() {
       return List.of(SEPARATOR.split(path, ALL_NAMES));
     }
   }

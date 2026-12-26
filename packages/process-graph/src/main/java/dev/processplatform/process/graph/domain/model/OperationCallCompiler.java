@@ -2,8 +2,6 @@ package dev.processplatform.process.graph.domain.model;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
 
@@ -12,8 +10,9 @@ import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
  * importado guarda.
  *
  * <p>
- * NOTE: a falha ligada a um erro sem código fica de fora; a publicação a
- * recusa, e a simulação a encontra no rascunho.
+ * NOTE: a falha ligada a um erro sem código e o lugar de um campo que a
+ * mensagem não tem ficam de fora; a publicação os recusa, e a simulação os
+ * encontra no rascunho.
  */
 final class OperationCallCompiler {
 
@@ -43,16 +42,17 @@ final class OperationCallCompiler {
 
   private static OperationCall.Transport transportOf(ServiceBinding binding,
       ActivityType activity, Declarations declarations) {
-    Set<String> input = namesOf(activity.input());
-    Set<String> output = namesOf(activity.output());
+    List<ItemField> input = activity.input();
+    List<ItemField> output = activity.output();
     return switch (binding.transport()) {
       case HttpBinding http -> httpOf(http, input, output, declarations);
       case SoapBinding soap -> soapOf(soap, input, output, declarations);
     };
   }
 
-  private static OperationCall.Http httpOf(HttpBinding http, Set<String> input,
-      Set<String> output, Declarations declarations) {
+  private static OperationCall.Http httpOf(HttpBinding http,
+      List<ItemField> input, List<ItemField> output,
+      Declarations declarations) {
     List<OperationCall.HttpFault> faults = new ArrayList<>();
     for (HttpBinding.Fault fault : http.faults()) {
       ActivityInForce.errorCodeOf(declarations, fault.errorRef())
@@ -61,15 +61,16 @@ final class OperationCallCompiler {
     }
     return new OperationCall.Http(http.method(), http.path(),
         http.contentType(),
-        http.input().stream().filter(place -> input.contains(place.field()))
+        http.input().stream().filter(place -> declares(input, place.field()))
             .toList(),
-        http.output().stream().filter(place -> output.contains(place.field()))
-            .toList(),
+        http.output().stream()
+            .filter(place -> declares(output, place.field())).toList(),
         faults);
   }
 
-  private static OperationCall.Soap soapOf(SoapBinding soap, Set<String> input,
-      Set<String> output, Declarations declarations) {
+  private static OperationCall.Soap soapOf(SoapBinding soap,
+      List<ItemField> input, List<ItemField> output,
+      Declarations declarations) {
     List<OperationCall.SoapFault> faults = new ArrayList<>();
     for (SoapBinding.Fault fault : soap.faults()) {
       ActivityInForce.errorCodeOf(declarations, fault.errorRef())
@@ -81,16 +82,17 @@ final class OperationCallCompiler {
   }
 
   private static SoapBinding.Message carried(SoapBinding.Message message,
-      Set<String> names) {
+      List<ItemField> fields) {
     if (message == null) {
       return null;
     }
     return new SoapBinding.Message(message.element(), message.parts().stream()
-        .filter(part -> names.contains(part.path())).toList());
+        .filter(part -> StructurePath.of(fields, part.names()).field()
+            .isPresent())
+        .toList());
   }
 
-  private static Set<String> namesOf(List<ActivityField> fields) {
-    return fields.stream().map(ActivityField::name)
-        .collect(Collectors.toSet());
+  private static boolean declares(List<ItemField> fields, String name) {
+    return fields.stream().anyMatch(field -> field.name().equals(name));
   }
 }

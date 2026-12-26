@@ -187,4 +187,28 @@ class ServiceContractTest {
         SoapBinding.Version.fromValue("1.2"));
     assertEquals(Optional.empty(), SoapBinding.Version.fromValue("2.0"));
   }
+
+  @Test
+  void eachPlaceOfTheHttpCallCarriesWhatFitsIt() {
+    HttpBinding json = ContractGraphs.reserving();
+    HttpBinding form = new HttpBinding(HttpBinding.Method.POST, "/a",
+        "application/x-www-form-urlencoded", List.of(), List.of(), List.of());
+    ItemField text = ContractGraphs.text("codigo", true);
+    ItemField texts = StructureGraphs.texts("etiquetas", "Etiquetas");
+
+    for (HttpBinding.Place place : HttpBinding.Place.values()) {
+      assertTrue(json.carries(place, text));
+    }
+    assertTrue(json.carries(HttpBinding.Place.BODY,
+        StructureGraphs.customer()));
+    assertTrue(json.carries(HttpBinding.Place.BODY, StructureGraphs.items()));
+    assertTrue(json.carries(HttpBinding.Place.QUERY, texts));
+    assertFalse(json.carries(HttpBinding.Place.QUERY,
+        StructureGraphs.items()));
+    assertFalse(json.carries(HttpBinding.Place.PATH, texts));
+    assertFalse(json.carries(HttpBinding.Place.HEADER, texts));
+    assertTrue(form.carries(HttpBinding.Place.BODY, texts));
+    assertFalse(form.carries(HttpBinding.Place.BODY,
+        StructureGraphs.customer()));
+  }
 }

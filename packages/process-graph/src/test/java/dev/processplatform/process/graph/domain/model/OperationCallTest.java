@@ -58,7 +58,7 @@ class OperationCallTest {
             ContractGraphs.number("quantidade", true)),
         call.input());
     assertEquals(List.of("reserva", "validade"),
-        call.output().stream().map(ActivityField::name).toList());
+        call.output().stream().map(ItemField::name).toList());
     assertEquals(
         new OperationCall.Http(HttpBinding.Method.POST, binding.path(),
             "application/json", binding.input(), binding.output(),
@@ -108,28 +108,58 @@ class OperationCallTest {
   }
 
   @Test
-  void theFieldsThatTheCallDoesNotCarryHaveNoPlace() {
+  void theObjectsAndTheListsGoInTheCallWithTheirPlaces() {
     HttpBinding binding = ContractGraphs.http("/produtos/{codigo}",
         List.of(ContractGraphs.in("codigo", HttpBinding.Place.PATH, "codigo"),
             ContractGraphs.in("cliente", HttpBinding.Place.BODY, "customer")),
-        List.of(ContractGraphs.out("lotes", "lots")), List.of());
+        List.of(ContractGraphs.out("itens", "lots")), List.of());
     Declarations structured = ContractGraphs.withReserveOutput(
         ContractGraphs.withReserveInput(ContractGraphs.declaring(binding),
-            ContractGraphs.text("codigo", true),
-            new ObjectField("cliente", "Cliente", false,
-                List.of(ContractGraphs.text("nome", true)))),
-        new ListField("lotes", "Lotes", false,
-            new ListField.SimpleItem(ActivityField.Type.TEXT, List.of())));
+            ContractGraphs.text("codigo", true), StructureGraphs.customer()),
+        StructureGraphs.items());
 
-    OperationCall call = stepOf(reserving(BLOCK), structured).call();
+    RunStep step = stepOf(reserving(BLOCK), structured);
 
-    assertEquals(List.of(ContractGraphs.text("codigo", true)), call.input());
-    assertEquals(List.of(), call.output());
+    assertEquals(List.of(ContractGraphs.text("codigo", true),
+        StructureGraphs.customer()), step.call().input());
+    assertEquals(List.of(StructureGraphs.items()), step.call().output());
     assertEquals(
         new OperationCall.Http(HttpBinding.Method.POST, "/produtos/{codigo}",
-            "application/json", List.of(binding.input().getFirst()),
-            List.of(), List.of()),
-        call.transport());
+            "application/json", binding.input(), binding.output(),
+            List.of()),
+        step.call().transport());
+    assertEquals(List.of(), step.fields());
+    assertEquals(List.of(StructureGraphs.items()), step.structuredResults());
+  }
+
+  @Test
+  void thePlaceOfAFieldThatTheMessageDoesNotHaveStaysOut() {
+    HttpBinding binding = ContractGraphs.reserving();
+    Declarations smaller = ContractGraphs.withReserveOutput(
+        ContractGraphs.withReserveInput(DECLARED,
+            ContractGraphs.text("codigo", true)),
+        ContractGraphs.text("reserva", true));
+
+    OperationCall.Http http = (OperationCall.Http) stepOf(reserving(BLOCK),
+        smaller).call().transport();
+
+    assertEquals(List.of(binding.input().getFirst()), http.input());
+    assertEquals(List.of(binding.output().getFirst()), http.output());
+  }
+
+  @Test
+  void theSoapPartGoesInsideTheObjectOfTheMessage() {
+    SoapBinding.Part name = ContractGraphs.part("cliente.nome", "Nome");
+    SoapBinding binding = ContractGraphs.soap(
+        List.of(name, ContractGraphs.part("cliente.idade", "Idade")),
+        List.of());
+    Declarations structured = ContractGraphs.withBalanceInput(
+        ContractGraphs.declaring(binding), StructureGraphs.customer());
+
+    OperationCall.Soap soap = (OperationCall.Soap) stepOf(
+        calling(SOAP_CALL, BALANCE), structured).call().transport();
+
+    assertEquals(List.of(name), soap.input().parts());
   }
 
   @Test

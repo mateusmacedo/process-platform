@@ -38,6 +38,7 @@ final class RunActions {
     RunStep step = target.step();
     RunFieldValues.Check check = RunFieldValues.check(step.formFields(),
         values, target.expressions());
+    StructuredResults.check(check, step, values, by);
     if (!check.ok()) {
       return refused(check.refusal());
     }
