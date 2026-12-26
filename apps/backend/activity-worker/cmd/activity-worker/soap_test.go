@@ -1,0 +1,84 @@
+package main
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"apps/backend/activity-worker/internal/core"
+)
+
+const stockNamespace = "urn:estoque"
+
+func soapReservationRequest(destination string) core.Request {
+	part := func(path, name string) core.SOAPPart {
+		return core.SOAPPart{Path: path, ElementName: core.ElementName{Name: name, Namespace: stockNamespace}}
+	}
+	request := reservationRequest(destination)
+	request.Activity = soapCallV1
+	request.Operation.HTTP = nil
+	request.Operation.SOAP = &core.SOAPBinding{
+		Version: "1.1",
+		Action:  "urn:estoque/Reservar",
+		Input:   core.SOAPMessage{Element: core.ElementName{Name: "Reservar", Namespace: stockNamespace}, Parts: []core.SOAPPart{part("codigo", "Codigo")}},
+		Output:  &core.SOAPMessage{Element: core.ElementName{Name: "Reservado", Namespace: stockNamespace}, Parts: []core.SOAPPart{part("reserva", "Reserva")}},
+		Faults:  []core.SOAPFault{{Element: core.ElementName{Name: "SemSaldo", Namespace: stockNamespace}, Code: declaredError}},
+	}
+	return request
+}
+
+func soapAnswer(body string) string {
+	return `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" xmlns:e="` + stockNamespace + `"><s:Body>` + body + `</s:Body></s:Envelope>`
+}
+
+func requireHidden(t *testing.T, outcome operationOutcome, hidden ...string) {
+	t.Helper()
+	for _, text := range hidden {
+		if strings.Contains(outcome.log+outcome.metrics, text) {
+			t.Fatalf("%s saiu no log ou na medida: %s %s", text, outcome.log, outcome.metrics)
+		}
+	}
+}
+
+func TestChamadaSOAPConcluidaSaiNaMedidaDoSOAPSemOsValores(t *testing.T) {
+	answer := soapAnswer(`<e:Reservado><e:Reserva>` + operationMarker + `</e:Reserva></e:Reservado>`)
+
+	outcome := runAgainst(t, soapReservationRequest, 200, answer)
+
+	if outcome.err != nil {
+		t.Fatalf("ExecuteActivity: %v", outcome.err)
+	}
+	if want := map[string]any{"reserva": operationMarker}; !reflect.DeepEqual(outcome.result.Output, want) {
+		t.Fatalf("saída %+v", outcome.result.Output)
+	}
+	requireInLog(t, outcome.log, `"message":"activity_completed"`, `"operationRef":"op-7f3a"`, `"activity":"soap.call.v1"`)
+	requireInLog(t, outcome.metrics, `"Connector":"soap"`, `"activity":"soap.call.v1"`)
+	requireHidden(t, outcome, operationMarker)
+}
+
+func TestFaultDeclaradoLevaOCodigoAoProcessoENaoAoLog(t *testing.T) {
+	answer := soapAnswer(`<s:Fault><faultcode>s:Client</faultcode><faultstring>` + operationMarker + `</faultstring><detail><e:SemSaldo>` + operationMarker + `</e:SemSaldo></detail></s:Fault>`)
+
+	outcome := runAgainst(t, soapReservationRequest, 500, answer)
+
+	refusal := requireApplicationError(t, outcome.err, errorTypeFailed)
+	if detail := detailOf(t, refusal); detail.Code != declaredError || !refusal.NonRetryable() || strings.Contains(detail.Message, operationMarker) {
+		t.Fatalf("detalhe %+v", detail)
+	}
+	requireInLog(t, outcome.log, `"message":"activity_failed"`, `"code":"operation_error"`, `"operationRef":"op-7f3a"`)
+	requireInLog(t, outcome.metrics, `"Connector":"soap"`, `"outcome":"refused"`)
+	requireHidden(t, outcome, operationMarker, declaredError)
+}
+
+func TestFaultNaoDeclaradoSaiComoSoapFaultSemOTexto(t *testing.T) {
+	answer := soapAnswer(`<s:Fault><faultcode>s:Server</faultcode><faultstring>` + operationMarker + `</faultstring></s:Fault>`)
+
+	outcome := runAgainst(t, soapReservationRequest, 500, answer)
+
+	refusal := requireApplicationError(t, outcome.err, errorTypeFailed)
+	if detail := detailOf(t, refusal); detail.Code != "soap_fault" || strings.Contains(detail.Message, operationMarker) {
+		t.Fatalf("detalhe %+v", detail)
+	}
+	requireInLog(t, outcome.log, `"code":"soap_fault"`)
+	requireHidden(t, outcome, operationMarker)
+}

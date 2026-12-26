@@ -17,10 +17,18 @@ import (
 	"apps/backend/activity-worker/internal/core"
 	"apps/backend/activity-worker/internal/httpcall"
 	"apps/backend/activity-worker/internal/outbound"
+	"apps/backend/activity-worker/internal/soapcall"
 )
 
 const operationEntry = `{
   "name": "http.operation", "version": 1, "title": "Chamar operação HTTP",
+  "category": "request", "connectionType": "http", "profile": "standard",
+  "contract": "operation", "safeToRepeat": false, "timeoutSeconds": 30, "heartbeatSeconds": 10,
+  "input": { "type": "object", "additionalProperties": false, "properties": {} }
+}`
+
+const soapEntry = `{
+  "name": "soap.call", "version": 1, "title": "Chamar operação SOAP",
   "category": "request", "connectionType": "http", "profile": "standard",
   "contract": "operation", "safeToRepeat": false, "timeoutSeconds": 30, "heartbeatSeconds": 10,
   "input": { "type": "object", "additionalProperties": false, "properties": {} }
@@ -41,6 +49,12 @@ type operationOutcome struct {
 
 func runOperation(t *testing.T, status int, body string) operationOutcome {
 	t.Helper()
+	return runAgainst(t, reservationRequest, status, body)
+}
+
+// runAgainst executa o pedido contra um serviço que responde sempre o mesmo.
+func runAgainst(t *testing.T, requestTo func(destination string) core.Request, status int, body string) operationOutcome {
+	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
@@ -52,7 +66,8 @@ func runOperation(t *testing.T, status int, body string) operationOutcome {
 	env := suite.NewTestActivityEnvironment()
 	registered.register(env)
 
-	value, err := env.ExecuteActivity(httpOperationV1.TaskName(), reservationRequest(server.URL))
+	request := requestTo(server.URL)
+	value, err := env.ExecuteActivity(request.Activity.TaskName(), request)
 
 	outcome := operationOutcome{err: err, log: logs.String(), metrics: metrics.String()}
 	if err == nil {
@@ -65,14 +80,20 @@ func runOperation(t *testing.T, status int, body string) operationOutcome {
 
 func operationActivities(t *testing.T, server *httptest.Server, logger *slog.Logger, metrics *metricsWriter) *activities {
 	t.Helper()
-	activityCatalog, err := catalog.Parse(fstest.MapFS{"http.operation.v1.json": &fstest.MapFile{Data: []byte(operationEntry)}})
+	activityCatalog, err := catalog.Parse(fstest.MapFS{
+		"http.operation.v1.json": &fstest.MapFile{Data: []byte(operationEntry)},
+		"soap.call.v1.json":      &fstest.MapFile{Data: []byte(soapEntry)},
+	})
 	if err != nil {
 		t.Fatalf("catalog.Parse: %v", err)
 	}
 	client := outbound.New(noSecrets{}, outbound.Options{PrivateAllowlist: []string{server.Listener.Addr().String()}})
 	runner, err := core.NewRunner(core.RunnerDeps{
-		Catalog:     activityCatalog,
-		Handlers:    map[core.ActivityRef]core.ActivityHandler{httpOperationV1: measured(core.ConnectionHTTP, httpcall.NewOperation(client), metrics)},
+		Catalog: activityCatalog,
+		Handlers: map[core.ActivityRef]core.ActivityHandler{
+			httpOperationV1: measured(connectorHTTP, httpcall.NewOperation(client), metrics),
+			soapCallV1:      measured(connectorSOAP, soapcall.New(client), metrics),
+		},
 		Effects:     &memEffects{effects: map[string]core.Effect{}},
 		Slots:       memSlots{},
 		Rates:       memRates{},
@@ -83,7 +104,7 @@ func operationActivities(t *testing.T, server *httptest.Server, logger *slog.Log
 	if err != nil {
 		t.Fatalf("NewRunner: %v", err)
 	}
-	return &activities{runner: runner, refs: []core.ActivityRef{httpOperationV1}, logger: logger}
+	return &activities{runner: runner, refs: []core.ActivityRef{httpOperationV1, soapCallV1}, logger: logger}
 }
 
 func reservationRequest(destination string) core.Request {
