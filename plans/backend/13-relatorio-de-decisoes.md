@@ -2382,6 +2382,18 @@ Origem: `13-levantamento/retornos/retorno-ciclo-execucao.md`, com o porquê e a 
 - **Por quê**: o pacote B entra na `main` antes e já publica versões na 5. Mudar a 5 depois mudaria o comportamento de uma versão publicada.
 - **Fonte**: `Semantics.java` nesta branch (`FIFTH_NUMBER`) e na da outra sessão (`FOURTH_NUMBER`); a ordem dos pacotes combinada entre as sessões.
 
+### Correções da primeira esteira do PR #248 (26/12/2026, 00:25)
+
+- **O código do atendimento sumia na falha com texto próprio**: o e2e achou. A tela troca a mensagem padrão pelo texto do código do erro (`board_unavailable` e os demais), e o código do atendimento ia só na mensagem padrão.
+  - **Opções**: acrescentar o código em cada tela que mostra o erro; acrescentá-lo onde o texto por código é escrito.
+  - **Escolhida**: a segunda, numa função só (`supportedText`, em `api-result.ts`), usada pelos sete arquivos de texto por código.
+  - **Por quê**: a regra de quando mostrar o código (falha do servidor, e não a recusa) já mora ali, e nenhuma tela precisa mudar.
+- **O relato de erro do navegador no e2e**: a chave da rota no servidor simulado estava em maiúsculas (`POST`), e as demais usam minúsculas. Corrigida a chave.
+- **Seletores ambíguos no e2e**: "Mensagem 1" e "Número de vezes" achavam dois campos; o nome do bloco ao abrir o editor achava também o aviso do problema, o que deixava o cenário do Laço instável. Os três passaram a pedir o nome exato.
+- **Teste que soltava um erro**: em `client-events-listener.spec.tsx`, o evento `error` acontecia sem ninguém escutar, e o Vitest reprovava a rodada. O próprio teste passou a escutar, e com isso prova também que o erro aconteceu.
+- **Falhas que não são do código**: o Maven Central respondeu 429 na primeira análise, e o `nx sync:check` passou de 10 minutos montando o grafo do Gradle. A análise foi repetida, e o `Checks` roda de novo com o envio das correções.
+- **Fonte**: execuções 51886336298 e 51886336352 da esteira.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
