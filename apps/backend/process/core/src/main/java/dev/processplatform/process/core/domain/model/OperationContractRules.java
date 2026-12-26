@@ -58,17 +58,18 @@ final class OperationContractRules {
   }
 
   /** O objeto e a lista não casam com nenhum campo da atividade. */
-  private static boolean sameKind(ItemField contract, ActivityField activity) {
+  private static boolean sameKind(ItemField contract, ItemField activity) {
     return contract instanceof ActivityField simple
-        && valueKindOf(simple).equals(valueKindOf(activity));
+        && activity instanceof ActivityField expected
+        && valueKindOf(simple).equals(valueKindOf(expected));
   }
 
   private static List<ValidationIssue> dataIssues(Node node, Side side,
-      List<ItemField> contract, List<ActivityField> activity) {
+      List<ItemField> contract, List<ItemField> activity) {
     List<ValidationIssue> issues = new ArrayList<>();
     List<String> uncovered = new ArrayList<>();
     for (ItemField field : contract) {
-      Optional<ActivityField> match = activity.stream()
+      Optional<ItemField> match = activity.stream()
           .filter(found -> found.name().equals(field.name())).findFirst();
       if (match.isEmpty()) {
         uncovered.add(field.name());
