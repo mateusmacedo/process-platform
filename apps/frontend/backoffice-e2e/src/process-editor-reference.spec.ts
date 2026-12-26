@@ -132,8 +132,6 @@ test.describe('editor de processos: fluxo de referência', () => {
       from: 'Ramo Não de Dados completos?',
       kind: 'Enviar mensagem',
       title: 'Pedir dados',
-      fields: { Destinatário: 'Cliente' },
-      choices: { Canal: 'E-mail' },
     });
     await createFrom(page, {
       from: 'Saída de Pedir dados',

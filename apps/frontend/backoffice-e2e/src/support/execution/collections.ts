@@ -141,7 +141,7 @@ export function keepItemResult({
 }
 
 /** O valor de um campo que não é lista: o resultado de cada item não tem lista (ADR 0041). */
-function isSimpleValue(
+export function isSimpleValue(
   value: FieldValue | undefined,
 ): value is DataItem | FileReferenceRecord | boolean {
   return value !== undefined && !Array.isArray(value);
@@ -182,12 +182,12 @@ function resultLists({
   return lists;
 }
 
-interface StepLookup extends RunAt {
+export interface StepLookup extends RunAt {
   readonly step: string;
 }
 
 /** A etapa da parada em curso no roteiro, de onde vêm o responsável, o prazo e os valores iniciais do item seguinte. */
-function scriptedStep({ world, run, step }: StepLookup): ScriptStep {
+export function scriptedStep({ world, run, step }: StepLookup): ScriptStep {
   const entries = world.scriptOf(run.processId).stops[run.stop] ?? [];
   for (const entry of entries) {
     const scripted = stepOf(entry);

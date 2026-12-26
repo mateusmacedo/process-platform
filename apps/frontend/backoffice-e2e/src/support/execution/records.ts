@@ -1,4 +1,9 @@
 import type { RunTrigger, TaskState } from '../board-service/execution-port';
+import type {
+  InstanceRecord,
+  RepetitionRecord,
+  WithdrawalRecord,
+} from './repetition-records';
 
 /** Valor JSON livre, como o corpo de um fato da linha do tempo. */
 export type JsonObject = Readonly<Record<string, unknown>>;
@@ -52,6 +57,8 @@ export interface ActivationRecord {
    * fica na ativação parada no incidente e soma 1 a cada `retry`. Estado do motor, que o `RunActivation` não mostra.
    */
   readonly attempt?: number;
+  /** A instância da etapa que se repete; sem ela, a etapa não se repete. */
+  readonly repetition?: InstanceRecord;
 }
 
 /** Uma etapa concluída que tem o que desfazer se o processo for cancelado, na ordem em que concluiu. */
@@ -127,14 +134,16 @@ export type FieldValue = DataValue | FileReferenceRecord;
 export type DataRow = Readonly<Record<string, DataItem | boolean>>;
 
 /**
- * O que uma etapa deixou num dado: o valor de um campo, a referência de um arquivo, as linhas de um grupo ou, no
- * "para cada", a lista dos valores do campo em cada item.
+ * O que uma etapa deixou num dado: o valor de um campo, a referência de um arquivo, as linhas de um grupo, no "para
+ * cada", a lista dos valores do campo em cada item ou, na carga de uma mensagem, o objeto e a lista de objetos.
  */
 export type StepValue =
   | DataValue
   | FileReferenceRecord
   | readonly DataRow[]
-  | readonly ResultItem[];
+  | readonly ResultItem[]
+  | JsonObject
+  | readonly JsonObject[];
 
 /** O valor com que um campo começa, como o `task` o devolve: o texto, a marca ou as linhas da lista de valores. */
 export type InitialValue = string | boolean | readonly string[];
@@ -254,6 +263,8 @@ export interface RunRecord {
   readonly progress?: Readonly<Record<string, ProgressRecord>>;
   /** Os "para cada" em curso, pelo endereço da etapa; sem ele, nenhum. */
   readonly collections?: Readonly<Record<string, CollectionRecord>>;
+  /** As etapas que se repetem em curso, pelo endereço; sem ele, nenhuma. */
+  readonly repetitions?: Readonly<Record<string, RepetitionRecord>>;
 }
 
 /** Um fato da linha do tempo da execução, no formato que o `run` devolve. */
@@ -410,8 +421,14 @@ export interface TaskRecord extends StepFormRecord {
   readonly dueAt: string | null;
   /** O que a tarefa pede em texto, como o "o que desfazer" da compensação; sem ele, a tarefa não tem descrição. */
   readonly description?: string;
+  /** Como fazer a atividade avulsa, escrito por quem a pediu; na etapa do desenho, as instruções saem do bloco. */
+  readonly instructions?: string;
   /** O item do "para cada" que a tarefa resolve; sem ele, a tarefa não é de um item. */
   readonly item?: ItemRecord;
+  /** A instância da etapa que se repete; sem ela, a etapa não se repete. */
+  readonly repetition?: InstanceRecord;
+  /** Por que o processo retirou a tarefa, só na instância que a condição de conclusão dispensou. */
+  readonly withdrawal?: WithdrawalRecord;
 }
 
 export type IncidentCause =
@@ -420,7 +437,9 @@ export type IncidentCause =
   | 'child-failed'
   | 'activity-failed'
   | 'uncertain-effect'
-  | 'unhandled-error';
+  | 'unhandled-error'
+  | 'cycle-limit'
+  | 'repetition-input';
 
 /** As origens que vêm da atividade automática, que o worker executa. */
 export type ActivityIncidentCause = Extract<
@@ -472,4 +491,6 @@ export interface IncidentRecord {
   readonly detail: IncidentDetailRecord | null;
   /** O efeito incerto de uma versão com eventos de erro, que a pessoa pode registrar como falha. */
   readonly acceptsFailure?: boolean;
+  /** A instância da etapa que se repete, só na intervenção de uma delas. */
+  readonly repetition?: InstanceRecord;
 }

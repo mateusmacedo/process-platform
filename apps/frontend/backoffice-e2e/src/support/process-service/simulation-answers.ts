@@ -109,6 +109,40 @@ export function singleStepSimulation(single: SingleStep): SimulationAnswer {
   };
 }
 
+/**
+ * A simulação parada na Convergência em que a volta do ciclo entra, depois do máximo de voltas, no formato que o serviço
+ * dá: a trilha com a parada (`cycle-stopped`) e o problema `cycle-limit`.
+ */
+export function cycleStoppedSimulation(
+  merge: Pick<SingleStep, 'step' | 'name'>,
+  maxPasses: number,
+): SimulationAnswer {
+  const { step, name } = merge;
+  return () => ({
+    status: 'running',
+    finished: false,
+    outcome: null,
+    applied: 0,
+    trail: [
+      { type: 'process-started' },
+      { type: 'cycle-stopped', step, name, token: 'token-1', maxPasses },
+    ],
+    open: [],
+    states: { [step]: 'active' },
+    takenExits: [],
+    data: {},
+    issues: [
+      {
+        code: 'cycle-limit',
+        step,
+        nodeId: step,
+        answer: null,
+        message: `${name}: o ciclo passou de ${maxPasses} voltas e parou aqui.`,
+      },
+    ],
+  });
+}
+
 export interface LoopPass {
   /** O Laço: o id do bloco e o nome dele. */
   readonly loop: SingleStep;

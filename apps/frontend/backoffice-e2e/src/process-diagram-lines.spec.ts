@@ -5,6 +5,8 @@ import { boxOf } from './support/box';
 import {
   blockOf,
   contrastOf,
+  dataLinesOf,
+  expectDottedDataLine,
   expectOpenRectangle,
   expectSolidFlow,
   expectThinEvenBorder,
@@ -211,6 +213,19 @@ test.describe('processos: linhas do editor', () => {
     await expectOpenRectangle(note);
     await expect(note).toHaveText(NOTE);
     await expect(note.locator('.process-symbol')).toHaveCount(0);
+  });
+
+  test('a ligação de dados é pontilhada, com a seta aberta', async ({
+    page,
+    processes,
+  }) => {
+    await openLinesEditor({ page, processes });
+
+    const lines = dataLinesOf(canvas(page));
+
+    await expect(lines).toHaveCount(2);
+    await expectDottedDataLine(lines.first());
+    await expectDottedDataLine(lines.last());
   });
 
   test('a cor da linha e o fundo seguem o tema, e o traço não muda', async ({

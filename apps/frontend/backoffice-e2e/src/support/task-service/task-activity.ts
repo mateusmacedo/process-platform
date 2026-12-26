@@ -1,4 +1,8 @@
-import type { DecisionRecord, JsonObject } from '../execution/records';
+import type {
+  DecisionRecord,
+  JsonObject,
+  TaskRecord,
+} from '../execution/records';
 import {
   candidateChangesOf,
   candidateKeyOf,
@@ -47,6 +51,22 @@ function priorityFactsOf(on: TaskInWorld): ActivityFact[] {
   }));
 }
 
+/** A tarefa que a condição de conclusão dispensou guarda o motivo da retirada. */
+function withdrawalFactsOf({ withdrawal }: TaskRecord): ActivityFact[] {
+  if (withdrawal === undefined) {
+    return [];
+  }
+  return [
+    {
+      suffix: 'superseded',
+      type: 'task.superseded.v1',
+      actor: SYSTEM_ACTOR,
+      occurredAt: withdrawal.withdrawnAt,
+      body: { reason: withdrawal.reason },
+    },
+  ];
+}
+
 /** Os fatos da tarefa, do mais antigo ao mais novo. */
 function factsOf({ world, task }: TaskInWorld): ActivityFact[] {
   const facts: ActivityFact[] = [
@@ -75,7 +95,7 @@ function factsOf({ world, task }: TaskInWorld): ActivityFact[] {
       body: decidedBodyOf(task.decision),
     });
   }
-  facts.push(...priorityFactsOf({ world, task }));
+  facts.push(...priorityFactsOf({ world, task }), ...withdrawalFactsOf(task));
   facts.sort(
     (left, right) => Date.parse(left.occurredAt) - Date.parse(right.occurredAt),
   );
@@ -84,9 +104,9 @@ function factsOf({ world, task }: TaskInWorld): ActivityFact[] {
 
 /**
  * O histórico da tarefa no formato do `TaskActivityResponse` do `task`, do registro mais recente ao mais antigo: os
- * fatos que o estado da tarefa simulada guarda (a abertura, cada troca de candidatos, a tomada, a decisão e cada
- * mudança de prioridade). O `task` grava cada fato na mesma transação da mudança; o falso não repete essa regra, que tem
- * teste no serviço.
+ * fatos que o estado da tarefa simulada guarda (a abertura, cada troca de candidatos, a tomada, a decisão, cada mudança
+ * de prioridade e a dispensa pela condição de conclusão). O `task` grava cada fato na mesma transação da mudança; o
+ * falso não repete essa regra, que tem teste no serviço.
  */
 export function taskActivityOf(on: TaskInWorld): JsonObject[] {
   const { task } = on;

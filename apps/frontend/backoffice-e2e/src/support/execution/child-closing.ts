@@ -1,3 +1,4 @@
+import { isStopDone } from './ad-hoc-activations';
 import { openIncident } from './incidents';
 import type { ActivationRecord, FieldRecord, RunRecord } from './records';
 import { outputKeysOf } from './step-settings';
@@ -74,7 +75,7 @@ function followCompleted({
     (candidate) => candidate.activationId !== activation.activationId,
   );
   const remaining = world.saveRun({ ...mother, activations });
-  if (activations.length === 0) {
+  if (isStopDone(activations)) {
     enterStop({ world, run: remaining, stop: remaining.stop + 1 });
   }
 }

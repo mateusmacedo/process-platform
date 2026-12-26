@@ -1,5 +1,6 @@
 import { applyMilestone, closeCardRun } from '../board-service/run-reactions';
 import { openActivity } from './activity-opening';
+import { adHocOf } from './ad-hoc-activations';
 import { settleParent } from './child-closing';
 import { openChild } from './child-opening';
 import { openCollection } from './collections';
@@ -12,6 +13,7 @@ import type {
   ProgressRecord,
   RunRecord,
 } from './records';
+import { openRepetition } from './repetition-opening';
 import { type ScriptStop, stepOf } from './run-scripts';
 import { listeningOf } from './signal-listening';
 import { keepPassedData } from './step-data';
@@ -107,8 +109,8 @@ function stopClocks(entries: ScriptStop): readonly BoundaryClockRecord[] {
 }
 
 /**
- * As etapas em curso que a etapa do roteiro abre: a tarefa, os itens do "para cada", o marco, a espera sem pessoa, a
- * execução filha ou a atividade do worker.
+ * As etapas em curso que a etapa do roteiro abre: a tarefa, os itens do "para cada", as instâncias da etapa que se
+ * repete, o marco, a espera sem pessoa, a execução filha ou a atividade do worker.
  */
 function openStep(opening: StepOpening): readonly ActivationRecord[] {
   const { world, run, scripted } = opening;
@@ -124,6 +126,9 @@ function openStep(opening: StepOpening): readonly ActivationRecord[] {
   }
   if (scripted.items !== undefined) {
     return openCollection(opening);
+  }
+  if (scripted.repetition !== undefined) {
+    return openRepetition(opening);
   }
   if (scripted.milestone === undefined) {
     return [openTask(opening)];
@@ -166,6 +171,16 @@ export interface StopEntry extends RunAt {
 
 function stopsOf({ world, run }: RunAt): readonly ScriptStop[] {
   return world.scriptOf(run.processId).stops;
+}
+
+/** O fim do desenho, que espera a última atividade avulsa sair: até lá, a execução segue ativa. */
+function finishDrawing({ world, run, stop }: StopEntry): void {
+  if (adHocOf(run).length > 0) {
+    world.saveRun({ ...run, stop });
+    return;
+  }
+  const outcome = world.scriptOf(run.processId).outcome ?? 'completed';
+  closeRun({ world, run, cause: 'completed', outcome });
 }
 
 interface EntriesOpening extends RunAt {
@@ -216,15 +231,15 @@ export function enterStop({ world, run, stop }: StopEntry): void {
   const stops = stopsOf({ world, run });
   const entries = stops[stop];
   if (entries === undefined) {
-    const outcome = world.scriptOf(run.processId).outcome ?? 'completed';
-    closeRun({ world, run, cause: 'completed', outcome });
+    finishDrawing({ world, run, stop });
     return;
   }
   const activations = openEntries({ world, run, entries });
+  const current = world.run(run.runId);
   const entered = world.saveRun({
-    ...world.run(run.runId),
+    ...current,
     stop,
-    activations,
+    activations: [...adHocOf(current), ...activations],
     ...stopListening({ world, run, activations }),
     boundaryClocks: stopClocks(entries),
     progress: stopProgress(entries),
@@ -264,6 +279,7 @@ export function closeRun(closing: RunClosing): void {
     activations: [],
     progress: undefined,
     collections: undefined,
+    repetitions: undefined,
     pending: null,
     closing: {
       cause,

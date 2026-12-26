@@ -2,7 +2,7 @@ const PANEL_API_PREFIX = '/panel-api';
 const ACCESS_PREFIX = '/access';
 const WORKSPACE_API = /^\/panel-api\/v1\/workspaces\/[^/]+\//;
 const PROCESS_AREA =
-  /^(processes(\/|$)|connections(\/|$)|partners(\/|$)|node-types$|activity-types$)/;
+  /^(processes(\/|$)|connections(\/|$)|partners(\/|$)|node-types$|activity-types$|schema-conversions$)/;
 const RUN_AREA =
   /^(runs(\/|$)|incidents$|migration-plans(\/|$)|migration-batches(\/|$))/;
 const CARD_RUNS = /^cards\/[^/]+\/runs$/;

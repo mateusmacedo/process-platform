@@ -68,6 +68,7 @@ function incidentOf(
     processName: run.processName,
     detail: opening.detail ?? null,
     acceptsFailure: opening.acceptsFailure,
+    repetition: activation.repetition,
   };
 }
 
@@ -175,6 +176,7 @@ export function reopenTask({
       dueAt: dueAtOf({ world, run, task }),
     },
     item: task.item,
+    repetition: task.repetition,
   });
   const current = world.run(run.runId);
   world.saveRun({

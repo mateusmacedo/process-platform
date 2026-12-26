@@ -25,6 +25,7 @@ import {
 import { openEditor, properties } from './support/process-editor-screen';
 import type { JsonObject } from './support/process-service/records';
 import { saveDraft } from './support/process-workspace-screen';
+import { openCurrentStep } from './support/run-diagram-screen';
 import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -34,6 +35,10 @@ const PROCESS_NAME = 'Conferência de volumes';
 const LIST_STEP = 'Listar volumes';
 const FOR_EACH_STEP = 'Conferir volume';
 const VOLUMES = ['Caixa A', 'Caixa B', 'Caixa C'];
+const TWELVE_VOLUMES = Array.from(
+  { length: 12 },
+  (_, index) => `Volume ${index + 1}`,
+);
 const WEIGHT = 'Peso';
 const DECIDE = 'Decidir a etapa';
 
@@ -63,7 +68,6 @@ const FOR_EACH_NODE: DraftNode = {
   data: {
     label: FOR_EACH_STEP,
     source: 'etapas.listar_volumes.volumes',
-    maxConcurrency: 2,
     fields: [{ id: 'f-peso', label: WEIGHT, type: 'number', required: false }],
   },
 };
@@ -79,13 +83,13 @@ function listOnlyDocument(): JsonObject {
   });
 }
 
-/** Início > Listar volumes > Conferir volume (um item por volume, dois de cada vez) > Fim. */
-function forEachDocument(): JsonObject {
+/** Início > Listar volumes > Conferir volume (um item por volume, até o teto de cada vez) > Fim. */
+function forEachDocument(maxConcurrency = 2): JsonObject {
   return draftDocument({
     nodes: [
       startNode({ x: 40, y: 0 }),
       LIST_NODE,
-      FOR_EACH_NODE,
+      { ...FOR_EACH_NODE, data: { ...FOR_EACH_NODE.data, maxConcurrency } },
       endNode({ x: 40, y: 480 }),
     ],
     edges: [
@@ -220,6 +224,55 @@ test.describe('processos: para cada', () => {
     await expect(data.getByText('10, —, 7', { exact: true })).toBeVisible();
     await expect(
       data.getByText('Caixa A, Caixa B, Caixa C', { exact: true }),
+    ).toBeVisible();
+  });
+
+  test('abre doze itens ao mesmo tempo, e a execução diz qual é cada um, com os ativos, os concluídos e o total', async ({
+    page,
+    board,
+    processes,
+    runs,
+  }) => {
+    const document = forEachDocument(TWELVE_VOLUMES.length);
+    processes.seed({
+      id: PROCESS_ID,
+      name: PROCESS_NAME,
+      draft: document,
+      versions: [{ document }],
+    });
+    seedBinding({
+      board,
+      binding: { triggerColumnId: 'done', processId: PROCESS_ID },
+    });
+    runs.script({
+      processId: PROCESS_ID,
+      stops: [[{ step: 'conferir', items: TWELVE_VOLUMES }]],
+    });
+    const runId = runs.startOnCard({
+      cardId: 'item-1',
+      bindingKey: PROCESS_ID,
+    });
+    await openBoard(page);
+    const section = await openCardProcess({ page, cardTitle: 'Item 1' });
+
+    await expect(
+      runStep({ section, name: FOR_EACH_STEP }).getByRole('button', {
+        name: DECIDE,
+      }),
+    ).toHaveCount(TWELVE_VOLUMES.length);
+    await decideItem({ page, section, item: 'Item 1: Volume 1', weight: '4' });
+    await expect(itemStep(section, 'Item 1: Volume 1')).toHaveCount(0);
+
+    await page.goto(`/processos/execucao?run=${runId}`);
+    const panel = await openCurrentStep({ page, step: FOR_EACH_STEP });
+    const items = panel.getByRole('region', { name: 'Itens em curso' });
+
+    await expect(
+      items.getByText('Item 3 de 12: Volume 3', { exact: true }),
+    ).toBeVisible();
+    await expect(items.getByRole('listitem')).toHaveCount(11);
+    await expect(
+      items.getByText('11 ativos, 1 concluído, 12 no total', { exact: true }),
     ).toBeVisible();
   });
 });

@@ -10,6 +10,7 @@ import type {
   JsonObject,
   ResolutionKind,
 } from '../execution/records';
+import { repetitionView } from '../execution/repetition-views';
 import type { ExecutionWorld } from '../execution/world';
 import { ServiceRefusal } from '../service-refusal';
 import type {
@@ -69,6 +70,7 @@ function incidentView(incident: IncidentRecord): JsonObject {
     processVersion: incident.processVersion,
     processName: incident.processName,
     detail: incident.detail === null ? null : { ...incident.detail },
+    ...repetitionView(incident),
   };
 }
 

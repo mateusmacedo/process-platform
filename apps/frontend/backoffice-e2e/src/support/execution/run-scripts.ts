@@ -1,12 +1,14 @@
 import type {
   AssigneeRecord,
   BoundaryClockRecord,
+  CandidateRecord,
   DataItem,
   DataValue,
   InitialValue,
   OutcomeKind,
   ProgressRecord,
 } from './records';
+import type { ScriptedRepetition } from './repetition-records';
 
 /** O que uma etapa resolvida sem pessoa deixou para as seguintes, como o interpretador guardaria. */
 export interface ScriptStepData {
@@ -49,6 +51,11 @@ export interface ScriptStep {
    * sem ele, qualquer membro com a permissão.
    */
   readonly assignee?: AssigneeRecord;
+  /**
+   * Os candidatos do bloco, no lugar do responsável e já resolvidos pelo `run`; a lista vazia é a etapa cujos candidatos
+   * não deram em ninguém, e só quem distribui as tarefas a vê.
+   */
+  readonly candidates?: readonly CandidateRecord[];
   /** O instante em que a tarefa vence, como o `run` o calcula pelo prazo do bloco; sem ele, a tarefa não vence. */
   readonly dueAt?: string;
   /**
@@ -63,6 +70,8 @@ export interface ScriptStep {
   readonly items?: readonly DataItem[];
   /** Os relógios das bordas de tempo da etapa e dos blocos que a contêm; a borda sem relógio não aparece como ativa. */
   readonly boundaryClocks?: readonly BoundaryClockRecord[];
+  /** Com ela, a etapa se repete, e cada instância é uma tarefa. */
+  readonly repetition?: ScriptedRepetition;
 }
 
 /** Uma parada da execução: as etapas abertas ao mesmo tempo; o texto é o endereço de uma etapa que espera uma pessoa. */

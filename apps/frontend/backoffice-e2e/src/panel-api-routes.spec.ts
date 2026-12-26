@@ -30,6 +30,7 @@ const PROCESS_CALLS: readonly CallRow[] = [
   ['GET', '/processes'],
   ['GET', '/node-types'],
   ['GET', '/activity-types'],
+  ['POST', '/schema-conversions'],
   ['GET', '/connections'],
   ['POST', '/connections'],
   ['PATCH', '/connections/connection-1'],

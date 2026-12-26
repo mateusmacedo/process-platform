@@ -12,6 +12,7 @@ import { DRAFT_HANDLERS } from './draft-handlers';
 import { PARTNER_HANDLERS } from './partner-handlers';
 import { PROCESS_HANDLERS } from './process-handlers';
 import type { ProcessHandlers } from './request';
+import { SCHEMA_CONVERSION_HANDLERS } from './schema-conversion-handlers';
 import { VERSION_HANDLERS } from './version-handlers';
 import type { ProcessWorld } from './world';
 
@@ -35,6 +36,7 @@ const HANDLERS: ProcessHandlers = {
   ...ANALYSIS_HANDLERS,
   ...CONNECTION_HANDLERS,
   ...PARTNER_HANDLERS,
+  ...SCHEMA_CONVERSION_HANDLERS,
 };
 
 let sharedContract: OpenApiContract | null = null;

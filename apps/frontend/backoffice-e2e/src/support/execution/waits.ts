@@ -1,4 +1,5 @@
 import { ServiceRefusal } from '../service-refusal';
+import { isStopDone } from './ad-hoc-activations';
 import type { ActivationRecord, RunRecord } from './records';
 import { enterStop } from './run-flow';
 import type { ExecutionWorld } from './world';
@@ -23,7 +24,7 @@ export function leaveActivation({
     (candidate) => candidate.activationId !== activationId,
   );
   const remaining = world.saveRun({ ...run, activations });
-  if (activations.length === 0) {
+  if (isStopDone(activations)) {
     enterStop({ world, run: remaining, stop: remaining.stop + 1 });
   }
 }

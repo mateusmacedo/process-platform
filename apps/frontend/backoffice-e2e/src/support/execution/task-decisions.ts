@@ -1,7 +1,8 @@
 import { finishDelegatedChild } from '../board-service/run-reactions';
 import { ServiceRefusal } from '../service-refusal';
+import { completeAdHoc } from './ad-hoc-activities';
 import { completeCompensation, keepCompensable } from './cancellation';
-import { keepItemResult } from './collections';
+import { keepDecision } from './decision-keeping';
 import { checkDecidedFields } from './field-checks';
 import { shownFieldsOf, shownValuesOf } from './field-visibility';
 import type {
@@ -13,7 +14,6 @@ import type {
   TaskRecord,
 } from './records';
 import { resolveStep } from './run-entries';
-import { keepDecidedData } from './step-data';
 import { withFileReferences } from './task-files';
 import { requireAccepting, type TaskCaller } from './task-rules';
 import type { ExecutionWorld } from './world';
@@ -266,10 +266,17 @@ export function decideTask({
     completeCompensation({ world, run, task: decided });
     return { taskId, state: 'decided', decision, delivery: 'pending' };
   }
-  const withData =
-    decided.item === undefined
-      ? keepDecidedData({ world, run, task: decided, asked, uncheckedFields })
-      : keepItemResult({ world, run, task: decided, values: asked.values });
+  if (decided.nodeKind === 'ad-hoc') {
+    completeAdHoc({ world, run, task: decided });
+    return { taskId, state: 'decided', decision, delivery: 'pending' };
+  }
+  const withData = keepDecision({
+    world,
+    run,
+    task: decided,
+    asked,
+    uncheckedFields,
+  });
   const concluded =
     asked.action === 'raise'
       ? withData

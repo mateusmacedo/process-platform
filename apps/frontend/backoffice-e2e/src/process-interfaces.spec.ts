@@ -1,5 +1,13 @@
 import { expect } from '@playwright/test';
 
+import {
+  type BoundarySample,
+  pathOf,
+  RESERVE,
+  RESERVE_STEP,
+  STOCK_CODE,
+  startBoundariesRun,
+} from './support/process-boundaries';
 import { MAIN_PROCESS_ID } from './support/process-documents';
 import { openBlock, openEditor } from './support/process-editor-screen';
 import { processWithEvents } from './support/process-events';
@@ -8,6 +16,10 @@ import {
   INTERFACE_DECLARATIONS,
   INTERFACE_NAME,
   RECEIVE_OPERATION,
+  RESERVE_BY_OPERATION,
+  RESERVE_OPERATION,
+  STOCK_DECLARATIONS,
+  STOCK_INTERFACE_NAME,
   seedInterfacesProcess,
 } from './support/process-interfaces';
 import {
@@ -20,13 +32,28 @@ import {
   startMessagesRun,
 } from './support/process-messages';
 import { dialog, publish, saveDraft } from './support/process-workspace-screen';
-import { openCurrentStep, runDiagram } from './support/run-diagram-screen';
+import { returnToTab } from './support/return-to-tab';
+import { openRun } from './support/run-boundaries-screen';
+import {
+  expectCurrentStep,
+  openCurrentStep,
+  runDiagram,
+} from './support/run-diagram-screen';
 import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
+const CALL_ID = 'call';
 const CALL_BLOCK = 'Consultar o pedido';
 const OPERATION_FIELD = 'Operação do serviço';
+/** A borda do erro que a operação da reserva pode dar, com a etapa que o trata. */
+const OUT_OF_STOCK: BoundarySample = {
+  id: 'out-of-stock',
+  name: 'Faltou estoque',
+  interrupting: true,
+  definition: { type: 'error', errorRef: 'e-stock' },
+  leadsTo: 'Comprar o estoque',
+};
 
 test.describe('processos: interfaces de serviço no editor', () => {
   test('a pessoa cria a interface com a operação e diz que o processo a oferece', async ({
@@ -84,7 +111,7 @@ test.describe('processos: interfaces de serviço no editor', () => {
     processes.seed(
       processWithEvents(INTERFACE_DECLARATIONS, [
         {
-          id: 'call',
+          id: CALL_ID,
           type: 'automated-task',
           position: { x: 320, y: 200 },
           data: { label: CALL_BLOCK, activityType: 'http.request.v1' },
@@ -98,11 +125,11 @@ test.describe('processos: interfaces de serviço no editor', () => {
     await saveDraft(page);
     await publish(page, 1);
 
-    await expect
-      .poll(() =>
-        JSON.stringify(processes.find(MAIN_PROCESS_ID)?.versions[0]?.document),
-      )
-      .toContain(`"operationRef":"${CANCEL_OPERATION.id}"`);
+    const [version] = processes.get(MAIN_PROCESS_ID).versions;
+    const published = JSON.stringify(version?.document);
+    expect(published).toContain(`"operationRef":"${CANCEL_OPERATION.id}"`);
+    expect(published).toContain(`"id":"${CALL_ID}"`);
+    expect(published).toContain(`"label":"${CALL_BLOCK}"`);
   });
 });
 
@@ -138,5 +165,43 @@ test.describe('processos: operação do serviço na versão publicada', () => {
     ).toContainText(
       '"http.request.v1", de "Atividades do catálogo" (sem escolha no desenho)',
     );
+  });
+});
+
+test.describe('processos: operação do serviço que falha', () => {
+  test('a execução segue pela borda do erro da operação até a etapa que o trata', async ({
+    page,
+    board,
+    processes,
+    runs,
+  }) => {
+    const runId = startBoundariesRun(
+      { board, processes, runs },
+      {
+        activity: RESERVE_BY_OPERATION,
+        boundaries: [OUT_OF_STOCK],
+        declarations: STOCK_DECLARATIONS,
+        stops: [
+          [{ step: RESERVE.id, wait: { kind: 'activity' } }],
+          [pathOf(OUT_OF_STOCK)],
+        ],
+      },
+    );
+    await openRun(page, runId);
+    const panel = await openCurrentStep({ page, step: RESERVE_STEP });
+    await expect(
+      panel.getByRole('region', { name: OPERATION_FIELD }),
+    ).toContainText(
+      `"${RESERVE_OPERATION.name}", de "${STOCK_INTERFACE_NAME}" (escolhida no desenho)`,
+    );
+
+    runs.boundaries.throwFailure({
+      runId,
+      activationId: runs.activationIdOf({ runId, stepName: RESERVE_STEP }),
+      errorCode: STOCK_CODE,
+    });
+    await returnToTab(page);
+
+    await expectCurrentStep({ page, step: OUT_OF_STOCK.leadsTo });
   });
 });
