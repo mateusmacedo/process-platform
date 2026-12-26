@@ -30,7 +30,7 @@ Uma execução só começava por um cartão: a pessoa o punha na coluna do vínc
 
 **Decisão por evento.** Um bloco próprio, ligado a duas ou mais esperas, cada uma por um evento diferente: "Aguardar evento", "Temporizador" ou "Receber mensagem". As mensagens da decisão vêm todas por "Aguardar evento" ou todas por "Receber mensagem". A primeira que ocorre leva o caminho, e as outras são retiradas, com o motivo. O prazo é um Temporizador ligado ao bloco, e não o campo de prazo de uma das esperas, para não haver dois relógios na mesma corrida. A espera resolvida por uma pessoa também conta como ocorrida.
 
-**Dados na chamada.** O que o bloco Subprocesso declara como entrada chega à execução filha, que lê o dado pelo mesmo nome que leria num subprocesso desenhado dentro. A publicação avisa quando a filha lê uma entrada que a chamada não manda. O processo chamado não declara as entradas dele: essa declaração é da parte de dados, em outra etapa.
+**Dados na chamada.** O que o bloco Subprocesso declara como entrada chega à execução filha, que lê o dado pelo mesmo nome que leria num subprocesso desenhado dentro. A publicação avisa quando a filha lê uma entrada que a chamada não manda. A saída do bloco também lê essas entradas, o que antes só valia no subprocesso embutido. O processo chamado não declara as entradas dele: essa declaração é da parte de dados, em outra etapa.
 
 **Nenhum dado do evento** vai para log, medida ou título de cartão.
 
