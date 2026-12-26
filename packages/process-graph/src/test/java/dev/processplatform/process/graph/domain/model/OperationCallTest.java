@@ -163,6 +163,24 @@ class OperationCallTest {
   }
 
   @Test
+  void theSoapPartGoesInsideTheItemsOfTheList() {
+    List<SoapBinding.Part> parts = List.of(
+        ContractGraphs.part("itens", "Item"),
+        ContractGraphs.part("itens.sku", "Sku"));
+    SoapBinding binding = ContractGraphs.soap(
+        List.of(parts.getFirst(), parts.getLast(),
+            ContractGraphs.part("itens.lote", "Lote")),
+        List.of());
+    Declarations structured = ContractGraphs.withBalanceInput(
+        ContractGraphs.declaring(binding), StructureGraphs.items());
+
+    OperationCall.Soap soap = (OperationCall.Soap) stepOf(
+        calling(SOAP_CALL, BALANCE), structured).call().transport();
+
+    assertEquals(parts, soap.input().parts());
+  }
+
+  @Test
   void theFaultOfAnErrorWithoutACodeStaysOut() {
     Declarations uncoded = ContractGraphs.withErrors(DECLARED,
         ContractGraphs.error(ContractGraphs.OUT_OF_STOCK, "Sem saldo", null));

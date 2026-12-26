@@ -158,12 +158,58 @@ class ServiceContractTest {
   }
 
   @Test
+  void theSoapEnvelopeHasAPlaceForEachLevel() {
+    assertEquals(
+        List.of(List.of("cliente"), List.of("cliente", "nome"),
+            List.of("cliente", "endereco"),
+            List.of("cliente", "endereco", "cidade"), List.of("itens"),
+            List.of("itens", "sku"), List.of("itens", "quantidade"),
+            List.of("etiquetas")),
+        ContractGraphs.balance()
+            .placesOf(List.of(StructureGraphs.customer(),
+                StructureGraphs.items(),
+                StructureGraphs.texts("etiquetas", "Etiquetas"))));
+  }
+
+  @Test
+  void theHttpCallTakesTheStructureWhole() {
+    assertEquals(List.of(List.of("cliente"), List.of("itens")),
+        ContractGraphs.reserving().placesOf(
+            List.of(StructureGraphs.customer(), StructureGraphs.items())));
+  }
+
+  @Test
+  void aSoapPartInsideAnotherComesRightAfterIt() {
+    SoapBinding.Part customer = ContractGraphs.part("cliente", "Cliente");
+    SoapBinding.Part name = ContractGraphs.part("cliente.nome", "Nome");
+    SoapBinding.Part address = ContractGraphs.part("cliente.endereco",
+        "Endereco");
+    SoapBinding.Part city = ContractGraphs.part("cliente.endereco.cidade",
+        "Cidade");
+    SoapBinding.Part code = ContractGraphs.part("codigo", "Codigo");
+
+    assertEquals(Set.of(),
+        detachedIn(List.of(code, customer, address, city, name)));
+    assertEquals(Set.of("cliente.nome"),
+        detachedIn(List.of(customer, code, name)));
+    assertEquals(Set.of("cliente.nome"), detachedIn(List.of(name, customer)));
+    assertEquals(Set.of("cliente.endereco.cidade"),
+        detachedIn(List.of(customer, address, name, city)));
+    assertEquals(Set.of(), detachedIn(List.of(code, name)));
+  }
+
+  private static Set<String> detachedIn(List<SoapBinding.Part> input) {
+    return ContractGraphs.soap(input, List.of()).detachedParts();
+  }
+
+  @Test
   void aSoapBindingWithoutAnAnswerHasNoOutputField() {
     SoapBinding binding = new SoapBinding(SoapBinding.Version.V1_2, null,
         new SoapBinding.Message(ContractGraphs.element("Avisar"), List.of()),
         null, List.of());
 
     assertEquals(List.of(), binding.outputPaths());
+    assertEquals(Set.of(), binding.detachedParts());
   }
 
   @Test

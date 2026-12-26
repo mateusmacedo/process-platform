@@ -198,6 +198,12 @@ public record HttpBinding(Method method, String path, String contentType,
     return output.stream().map(field -> List.of(field.field())).toList();
   }
 
+  /** O objeto e a lista viajam inteiros, no lugar do campo da mensagem. */
+  @Override
+  public List<List<String>> placesOf(List<ItemField> fields) {
+    return fields.stream().map(field -> List.of(field.name())).toList();
+  }
+
   @Override
   public List<String> errorRefs() {
     return faults.stream().map(Fault::errorRef).toList();

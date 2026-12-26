@@ -43,6 +43,12 @@ public record ServiceBinding(String id, String sourceKey, Transport transport)
     /** Os da mensagem de saída que têm lugar na resposta, do mesmo jeito. */
     List<List<String>> outputPaths();
 
+    /**
+     * Os caminhos que os campos de uma mensagem ocupam neste transporte, do
+     * mesmo jeito: cada um deles precisa de um lugar no vínculo.
+     */
+    List<List<String>> placesOf(List<ItemField> fields);
+
     /** Os erros do processo que uma resposta de falha devolve. */
     List<String> errorRefs();
 
