@@ -352,7 +352,7 @@ describe('main', () => {
 
     expect(code).toBe(0);
     expect(log.info).toHaveBeenCalledWith(
-      'ok: 32 esquemas, 407 exemplos e 2 atividades conferidos',
+      'ok: 32 esquemas, 407 exemplos e 3 atividades conferidos',
     );
     expect(log.error).not.toHaveBeenCalled();
   });
