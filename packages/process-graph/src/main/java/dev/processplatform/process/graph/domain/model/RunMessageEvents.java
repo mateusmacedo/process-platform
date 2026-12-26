@@ -102,6 +102,7 @@ final class RunMessageEvents {
     RunStep step = place.step();
     RunStep.Exit received = step.exit(Ports.RECEIVED);
     String resolved = target.token().id();
+    RunEventRaces.decide(flow, place, target.token());
     flow.removeTokens(token -> token.id().equals(resolved));
     List<RunEffect.ExitTaken> taken = received == null
         ? List.of()
@@ -149,6 +150,18 @@ final class RunMessageEvents {
             event.values(), null));
     learn(flow, at, event);
     flow.depart(at, boundary);
+  }
+
+  /**
+   * Guarda na saída do Início os dados da mensagem que iniciou a execução, que
+   * também dá os primeiros valores das chaves de correlação.
+   */
+  static void keepAtStart(RunFlow flow, RunPlace start, RunStep.Catch caught,
+      Map<String, Object> values) {
+    announceMismatch(flow, start, caught.code(),
+        RunPayloads.store(flow, start.ref(), caught, values, null));
+    RunCorrelations.learn(flow, start, caught.code(), values,
+        RunEffect.KeyOrigin.RECEIVED);
   }
 
   private static void learn(RunFlow flow, RunPlace place,

@@ -1,6 +1,7 @@
 package dev.processplatform.process.graph.domain.model;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -9,11 +10,12 @@ import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
 /**
  * Um nível do desenho como o interpretador o executa: o processo principal
  * ou o canvas interno de um subprocesso, com as etapas na ordem do desenho e
- * o Início por onde a execução começa.
+ * o Início por onde a execução começa quando ninguém escolhe outro.
  *
  * <p>
- * NOTE: {@code startId} é {@code null} só no nível de um desenho sem Início
- * ({@link #empty}), que não tem por onde começar. {@code semantics} é a da
+ * NOTE: {@code startId} é o primeiro Início sem gatilho, e é {@code null} no
+ * nível de um desenho sem Início ({@link #empty}) ou em que cada Início espera
+ * um evento ({@link StartPoint}). {@code semantics} é a da
  * versão executada, e o canvas interno de um subprocesso tem a do nível de
  * fora (ADR 0043). {@code called} marca o nível raiz de uma execução filha, em
  * que o erro sem captura do evento de Fim ou de uma filha dela sobe para quem
@@ -22,11 +24,13 @@ import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
  * chaves de correlação das mensagens do processo, e é {@code null} no canvas
  * que usa as definições do nível de fora. {@code keySubscriptions} são as
  * chaves que o processo calcula pelos dados dele, e fica vazio nesse canvas.
+ * {@code inputs} são os dados que a chamada mandou à execução filha, lidos na
+ * raiz como {@code entrada.<dado>}; vazio fora de uma chamada.
  */
 public record RunLevel(String startId, List<RunStep> steps,
     Semantics semantics, boolean called, CaughtByCaller caughtByCaller,
     List<RunMessageTerms> messageTerms,
-    List<RunKeySubscription> keySubscriptions) {
+    List<RunKeySubscription> keySubscriptions, Map<String, Object> inputs) {
 
   public RunLevel {
     steps = List.copyOf(steps);
@@ -36,6 +40,16 @@ public record RunLevel(String startId, List<RunStep> steps,
         : caughtByCaller;
     messageTerms = messageTerms == null ? null : List.copyOf(messageTerms);
     keySubscriptions = List.copyOf(keySubscriptions);
+    inputs = Map.copyOf(inputs);
+  }
+
+  /** O nível sem dados da chamada. */
+  public RunLevel(String startId, List<RunStep> steps, Semantics semantics,
+      boolean called, CaughtByCaller caughtByCaller,
+      List<RunMessageTerms> messageTerms,
+      List<RunKeySubscription> keySubscriptions) {
+    this(startId, steps, semantics, called, caughtByCaller, messageTerms,
+        keySubscriptions, Map.of());
   }
 
   /** O nível sem chave calculada pelos dados do processo. */
@@ -77,19 +91,29 @@ public record RunLevel(String startId, List<RunStep> steps,
    */
   public RunLevel asCalled(CaughtByCaller caught) {
     return new RunLevel(startId, steps, semantics, true, caught,
-        messageTerms, keySubscriptions);
+        messageTerms, keySubscriptions, inputs);
+  }
+
+  /**
+   * O mesmo nível, com os dados que a chamada mandou, já calculados por quem
+   * chamou. Valem do começo ao fim da execução: quem refaz o plano na retomada
+   * ou no histórico seguinte os põe de novo.
+   */
+  public RunLevel withInputs(Map<String, Object> received) {
+    return new RunLevel(startId, steps, semantics, called, caughtByCaller,
+        messageTerms, keySubscriptions, received);
   }
 
   /** O mesmo nível, com as definições de mensagem do próprio processo. */
   RunLevel withMessageTerms(List<RunMessageTerms> terms) {
     return new RunLevel(startId, steps, semantics, called, caughtByCaller,
-        terms, keySubscriptions);
+        terms, keySubscriptions, inputs);
   }
 
   /** O mesmo nível, com as chaves que o próprio processo calcula. */
   RunLevel withKeySubscriptions(List<RunKeySubscription> subscriptions) {
     return new RunLevel(startId, steps, semantics, called, caughtByCaller,
-        messageTerms, subscriptions);
+        messageTerms, subscriptions, inputs);
   }
 
   /**

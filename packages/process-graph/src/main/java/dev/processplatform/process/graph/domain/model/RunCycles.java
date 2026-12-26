@@ -12,7 +12,7 @@ import java.util.Set;
  * passa por nenhum Laço (ADR 0041): são elas que contam as voltas dele.
  *
  * <p>
- * NOTE: a busca em profundidade ignora os Laços, parte do Início e depois de
+ * NOTE: a busca em profundidade ignora os Laços, parte dos Inícios e depois de
  * cada etapa, e marca a Convergência que recebe uma ligação vinda do caminho
  * que ela mesma abriu. Cada ciclo sem Laço tem ao menos uma ligação assim.
  */
@@ -38,10 +38,12 @@ final class RunCycles {
   }
 
   /** As etapas do nível, com as Convergências que fecham um ciclo marcadas. */
-  static List<RunStep> marked(String startId, List<RunStep> level,
+  static List<RunStep> marked(List<String> startIds, List<RunStep> level,
       Map<String, List<String>> next) {
     RunCycles cycles = new RunCycles(level, next);
-    cycles.visit(startId);
+    for (String startId : startIds) {
+      cycles.visit(startId);
+    }
     for (RunStep step : level) {
       cycles.visit(step.id());
     }

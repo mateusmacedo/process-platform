@@ -3,7 +3,7 @@ package dev.processplatform.process.graph.domain.model;
 import java.util.Optional;
 
 /**
- * Os 24 tipos de nó do editor de processos, com o nome que o documento grava
+ * Os 25 tipos de nó do editor de processos, com o nome que o documento grava
  * e o rótulo que as mensagens usam quando o nó não tem título.
  */
 public enum NodeKind {
@@ -19,6 +19,7 @@ public enum NodeKind {
   THROW_EVENT("throw-event", "Lançar evento"),
   TIMER("timer", "Temporizador"),
   DECISION("decision", "Decisão exclusiva"),
+  EVENT_GATEWAY("event-gateway", "Decisão por evento"),
   MERGE("merge", "Convergência de alternativas"),
   INCLUSIVE_SPLIT("inclusive-split", "Decisão inclusiva"),
   INCLUSIVE_JOIN("inclusive-join", "Junção inclusiva"),

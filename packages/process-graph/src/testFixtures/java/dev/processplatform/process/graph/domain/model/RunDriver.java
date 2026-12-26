@@ -28,6 +28,30 @@ public final class RunDriver {
     accept(started);
   }
 
+  private RunDriver(RunLevel plan, StartPoint point,
+      ExpressionEngine expressions) {
+    this.interpreter = new Interpreter(expressions);
+    this.plan = plan;
+    accept(interpreter.start(plan, point));
+  }
+
+  /** A execução iniciada no ponto escolhido, com o resultado das expressões. */
+  public static RunDriver startedAt(RunLevel plan, StartPoint point,
+      ExpressionEngine expressions) {
+    return new RunDriver(plan, point, expressions);
+  }
+
+  /** A execução do desenho iniciada no ponto escolhido. */
+  public static RunDriver startedAt(Graph graph, StartPoint point) {
+    return startedAt(RunGraphs.plan(graph), point, new ScriptedExpressions());
+  }
+
+  /** A recusa do início no ponto dado. */
+  public static RunRefusal refusedStart(Graph graph, StartPoint point) {
+    return refusalOf(new Interpreter(new ScriptedExpressions())
+        .start(RunGraphs.plan(graph), point));
+  }
+
   private RunDriver(Graph graph, ExpressionEngine expressions) {
     this(RunGraphs.plan(graph), expressions);
   }

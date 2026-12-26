@@ -56,7 +56,10 @@ final class RunMessageCompiler {
     return sent;
   }
 
-  /** As que a espera por evento ou a tarefa de recebimento espera. */
+  /**
+   * As que a espera por evento ou a tarefa de recebimento espera, e as que
+   * disparam o Início.
+   */
   static List<RunStep.Catch> awaitedBy(Node node, Declarations declarations,
       Semantics semantics) {
     if (!semantics.runsMessageEvents()) {
@@ -64,7 +67,7 @@ final class RunMessageCompiler {
     }
     return switch (node.kind()) {
       case RECEIVE_TASK -> receivedByTask(node, declarations);
-      case WAIT_EVENT -> catchesOf(node, declarations);
+      case START, WAIT_EVENT -> catchesOf(node, declarations);
       default -> List.of();
     };
   }
@@ -77,7 +80,7 @@ final class RunMessageCompiler {
         .orElse(List.of());
   }
 
-  /** As que a espera ou a borda captura, as das definições dela. */
+  /** As que o Início, a espera ou a borda captura, as das definições dele. */
   static List<RunStep.Catch> catchesOf(Node node, Declarations declarations) {
     List<RunStep.Catch> catches = new ArrayList<>();
     for (EventDefinition definition : EventDefinitions.of(node,

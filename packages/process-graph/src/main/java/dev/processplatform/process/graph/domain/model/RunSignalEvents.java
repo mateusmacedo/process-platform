@@ -17,10 +17,10 @@ import java.util.List;
  */
 final class RunSignalEvents {
 
+  static final String NOT_CAPTURED = "Dados do sinal não capturados.";
+
   private static final String NOT_EVALUATED = "Dados do sinal não "
       + "calculados.";
-  private static final String NOT_CAPTURED = "Dados do sinal não "
-      + "capturados.";
 
   /** Uma borda que escuta o sinal, na ficha da atividade em que está. */
   private record Listener(RunToken token, RunPlace place,
@@ -187,6 +187,7 @@ final class RunSignalEvents {
     if (caught == null || received == null) {
       return;
     }
+    RunEventRaces.decide(flow, place, token);
     flow.removeTokens(item -> item.id().equals(token.id()));
     flow.addEffect(new RunEffect.StepResolved(place.ref(), step.name(),
         RunEffect.ResolvedBy.SIGNAL,

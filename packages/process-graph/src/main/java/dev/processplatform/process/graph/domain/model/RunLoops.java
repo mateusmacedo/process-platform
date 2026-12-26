@@ -28,18 +28,19 @@ final class RunLoops {
   private RunLoops() {
   }
 
-  static List<RunStep> resolved(String startId, List<RunStep> drawn,
+  /** {@code startIds} são os Inícios do nível, por onde a ficha pode entrar. */
+  static List<RunStep> resolved(List<String> startIds, List<RunStep> drawn,
       Semantics semantics) {
     Map<String, List<String>> next = nextOf(drawn);
     List<RunStep> steps = semantics.limitsUndeclaredLoops()
-        ? RunCycles.marked(startId, drawn, next)
+        ? RunCycles.marked(startIds, drawn, next)
         : drawn;
     Map<String, List<String>> previous = previousOf(next);
-    Set<String> reached = walk(List.of(startId), next, null);
+    Set<String> reached = walk(startIds, next, null);
     List<RunStep> resolved = new ArrayList<>();
     for (RunStep step : steps) {
       if (step.countsPasses() && reached.contains(step.id())) {
-        Set<String> cycle = cycleOf(step.id(), startId, next, previous,
+        Set<String> cycle = cycleOf(step.id(), startIds, next, previous,
             reached);
         resolved.add(step.withInnerLoops(loopsIn(steps, cycle, step.id())));
       } else {
@@ -50,10 +51,10 @@ final class RunLoops {
   }
 
   /** As etapas que chegam a uma volta do Laço sem passar por ele. */
-  private static Set<String> cycleOf(String loopId, String startId,
+  private static Set<String> cycleOf(String loopId, List<String> startIds,
       Map<String, List<String>> next, Map<String, List<String>> previous,
       Set<String> reached) {
-    Set<String> aroundLoop = walk(List.of(startId), next, loopId);
+    Set<String> aroundLoop = walk(startIds, next, loopId);
     List<String> backs = new ArrayList<>();
     for (String source : previous.get(loopId)) {
       boolean onlyThroughLoop = reached.contains(source)

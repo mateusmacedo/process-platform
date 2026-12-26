@@ -40,11 +40,15 @@ public record BoundaryClock(String definitionId, String timeDate,
     for (EventDefinition definition : EventDefinitions.of(node,
         declarations)) {
       if (definition instanceof EventDefinition.TimerDefinition timer) {
-        return new BoundaryClock(timer.id(), RunStep.filled(timer.timeDate()),
-            RunStep.filled(timer.timeDuration()),
-            RunStep.filled(timer.timeCycle()));
+        return of(timer);
       }
     }
     return null;
+  }
+
+  static BoundaryClock of(EventDefinition.TimerDefinition timer) {
+    return new BoundaryClock(timer.id(), RunStep.filled(timer.timeDate()),
+        RunStep.filled(timer.timeDuration()),
+        RunStep.filled(timer.timeCycle()));
   }
 }
