@@ -164,7 +164,7 @@ public final class TimerCycle {
     Period calendar = interval.calendar();
     return origin
         .plusMonths(Math.multiplyExact(calendar.toTotalMonths(), index))
-        .plusDays(Math.multiplyExact((long) calendar.getDays(), index))
+        .plusDays(Math.multiplyExact(calendar.getDays(), index))
         .plus(interval.clock().multipliedBy(index)).toInstant();
   }
 
