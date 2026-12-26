@@ -49,7 +49,8 @@ import dev.processplatform.process.core.domain.model.ValidationIssue;
  * de oferecer os dois, porque quem envia é a atividade. Pelo mesmo motivo, a
  * borda aceita em toda atividade (versão 10 do catálogo) entrou à mão, e as
  * regras que nasceram com ela ({@code boundary-without-definition} e
- * {@code boundary-path-rejoins}) ficam só no Java.
+ * {@code boundary-path-rejoins}) ficam só no Java; também à mão, a espera sem
+ * evento passou de aviso a erro ({@code missing-event-definition}, versão 12).
  */
 class ValidationParityTest {
 

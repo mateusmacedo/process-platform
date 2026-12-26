@@ -19,6 +19,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import dev.processplatform.process.graph.domain.model.FlowEventGraphs;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -141,5 +142,43 @@ class BoundaryTimeRulesTest {
     assertEquals(Severity.WARNING, warning.severity());
     assertEquals("b: a data não está em ISO 8601 e é lida como expressão: o "
         + "bloco t pode não ter rodado antes.", warning.message());
+  }
+
+  /** O temporizador "w" entre as aprovações "antes" e "depois". */
+  private static List<ValidationIssue> ofFlow(String duration) {
+    Graph level = graph(
+        List.of(node("s", NodeKind.START),
+            node("a", NodeKind.APPROVAL).with(NodeField.KEY, "antes"),
+            FlowEventGraphs.lasting("w", NodeKind.TIMER, duration),
+            node("t", NodeKind.APPROVAL).with(NodeField.KEY, "depois"),
+            end("e")),
+        List.of(link("s", "a"), link("a", Ports.APPROVED, "w"),
+            link("w", "t"), link("t", Ports.APPROVED, "e")));
+    return new DataRules(new FakeExpressions()).of(level, null);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"PT2H", "etapas.antes.parecer"})
+  void theTimeOfTheFlowIsReadLikeTheOneOfABoundary(String duration) {
+    assertEquals(List.of(), keys(ofFlow(duration)));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+      "30, timer-not-iso", "etapas.nada.x, timer-expression",
+      "etapas.antes.parecer +, timer-expression"})
+  void refusesTheTimeOfTheFlowThatNeverWorks(String duration, String code) {
+    ValidationIssue issue = ofFlow(duration).get(0);
+
+    assertEquals(code + ":w:def-w", issue.key());
+    assertEquals(Severity.ERROR, issue.severity());
+  }
+
+  @Test
+  void theFlowWaitsBeforeWhatComesAfterIt() {
+    ValidationIssue warning = ofFlow("etapas.depois.parecer").get(0);
+
+    assertEquals("timer-expression:w:def-w", warning.key());
+    assertEquals(Severity.WARNING, warning.severity());
   }
 }

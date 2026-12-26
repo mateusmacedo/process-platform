@@ -190,6 +190,7 @@ final class DeclarationRules {
               : List.of(unknownReference("unknown-message", message.id(),
                   "uma mensagem"));
       case EventDefinition.TimerDefinition timer -> List.of();
+      case EventDefinition.TerminateDefinition terminate -> List.of();
     };
   }
 

@@ -252,7 +252,11 @@ final class FieldRules {
     return List.of();
   }
 
+  /** O tempo da definição de evento é conferido por {@link FlowCatchRules}. */
   private static List<ValidationIssue> timerModeIssues(Node node) {
+    if (NodeRules.hasEventDefinitions(node)) {
+      return List.of();
+    }
     if ("until".equals(node.data().text(NodeField.TIMER_MODE))) {
       return untilIssues(node);
     }

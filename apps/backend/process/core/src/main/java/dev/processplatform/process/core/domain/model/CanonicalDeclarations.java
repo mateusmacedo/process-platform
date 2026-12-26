@@ -93,24 +93,33 @@ final class CanonicalDeclarations {
   static String eventDefinition(EventDefinition definition) {
     Map<String, String> members = base(definition);
     members.put("type", string(definition.type().value()));
-    switch (definition) {
+    return object(switch (definition) {
       case EventDefinition.ErrorDefinition error ->
-        putText(members, "errorRef", error.errorRef());
+        with(members, "errorRef", error.errorRef());
       case EventDefinition.EscalationDefinition escalation ->
-        putText(members, "escalationRef", escalation.escalationRef());
+        with(members, "escalationRef", escalation.escalationRef());
       case EventDefinition.SignalDefinition signal ->
-        putText(members, "signalRef", signal.signalRef());
-      case EventDefinition.MessageDefinition message -> {
-        putText(members, "messageRef", message.messageRef());
-        putText(members, "operationRef", message.operationRef());
-      }
-      case EventDefinition.TimerDefinition timer -> {
-        putText(members, "timeCycle", timer.timeCycle());
-        putText(members, "timeDate", timer.timeDate());
-        putText(members, "timeDuration", timer.timeDuration());
-      }
-    }
-    return object(members);
+        with(members, "signalRef", signal.signalRef());
+      case EventDefinition.MessageDefinition message ->
+        with(with(members, "messageRef", message.messageRef()), "operationRef",
+            message.operationRef());
+      case EventDefinition.TimerDefinition timer -> withTime(members, timer);
+      case EventDefinition.TerminateDefinition terminate -> members;
+    });
+  }
+
+  private static Map<String, String> withTime(Map<String, String> members,
+      EventDefinition.TimerDefinition timer) {
+    putText(members, "timeCycle", timer.timeCycle());
+    putText(members, "timeDate", timer.timeDate());
+    putText(members, "timeDuration", timer.timeDuration());
+    return members;
+  }
+
+  private static Map<String, String> with(Map<String, String> members,
+      String name, String text) {
+    putText(members, name, text);
+    return members;
   }
 
   private static String item(ItemDeclaration item) {

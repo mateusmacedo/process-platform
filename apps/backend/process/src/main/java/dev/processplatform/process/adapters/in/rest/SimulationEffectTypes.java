@@ -47,6 +47,7 @@ final class SimulationEffectTypes {
   static final String BOUNDARY_TIMER_ARMED = "boundary-timer-armed";
   static final String BOUNDARY_TIMER_CARRIED = "boundary-timer-carried";
   static final String BOUNDARY_TRIGGERED = "boundary-triggered";
+  static final String SCOPE_TERMINATED = "scope-terminated";
 
   private SimulationEffectTypes() {
   }

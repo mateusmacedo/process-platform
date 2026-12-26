@@ -49,6 +49,27 @@ class GraphValidatorTest {
   }
 
   @Test
+  void asksForAnEndWhenThereIsAStart() {
+    List<ValidationIssue> issues = validator.validate(
+        graph(List.of(node("s", NodeKind.START), node("a", NodeKind.TASK)),
+            List.of(link("s", "a"))));
+
+    ValidationIssue missing = issue(issues, "missing-end");
+    assertEquals("O processo não tem um bloco Fim.", missing.message());
+    assertNull(missing.nodeId());
+    assertTrue(missing.isError());
+    assertTrue(keys(issues).contains("no-output:a"));
+  }
+
+  @Test
+  void aLevelWithoutAStartIsNotAskedForAnEnd() {
+    List<ValidationIssue> issues = validator.validate(
+        graph(List.of(node("a", NodeKind.TASK)), List.of()));
+
+    assertFalse(keys(issues).contains("missing-end"));
+  }
+
+  @Test
   void flagsEachStartWhenThereIsMoreThanOne() {
     Graph graph = graph(List.of(node("s1", NodeKind.START),
         node("s2", NodeKind.START), end("e")),

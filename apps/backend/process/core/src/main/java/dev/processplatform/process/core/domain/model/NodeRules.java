@@ -36,9 +36,6 @@ final class NodeRules {
           NodeKind.AUTOMATED_TASK,
           List.of(new OperationalField(NodeField.SYSTEM,
               "não indica o sistema que executa a operação")),
-          NodeKind.WAIT_EVENT,
-          List.of(new OperationalField(NodeField.EVENT_NAME,
-              "não indica o evento aguardado")),
           NodeKind.END, List.of(new OperationalField(NodeField.OUTCOME,
               "não tem desfecho definido")));
 
@@ -160,9 +157,7 @@ final class NodeRules {
     List<ValidationIssue> issues = new ArrayList<>();
     for (OperationalField entry : OPERATIONAL.getOrDefault(node.kind(),
         List.of())) {
-      boolean described = entry.field() == NodeField.EVENT_NAME
-          && hasEventDefinitions(node);
-      if (!described && isMissing(node, entry.field())) {
+      if (isMissing(node, entry.field())) {
         issues.add(ValidationIssue
             .ofNode("incomplete-" + entry.field().jsonName(), node.id(),
                 node.name() + " " + entry.text() + ".")
@@ -172,8 +167,8 @@ final class NodeRules {
     return issues;
   }
 
-  /** As definições de evento já dizem o que a espera aguarda. */
-  private static boolean hasEventDefinitions(Node node) {
+  /** As definições do próprio nó ou as que ele refere, mesmo inexistentes. */
+  static boolean hasEventDefinitions(Node node) {
     return !node.data().eventDefinitions().isEmpty()
         || !node.data().eventDefinitionRefs().isEmpty();
   }

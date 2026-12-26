@@ -53,6 +53,7 @@ final class EventRules {
     if (catchesEvents(node)) {
       issues.addAll(MessageRules.awaitedIssues(node, definitions));
     }
+    issues.addAll(FlowCatchRules.of(node, definitions));
     issues.addAll(inputIssues(node, declarations, definitions));
     issues.addAll(outputIssues(node, declarations, definitions));
     return issues;
@@ -75,6 +76,7 @@ final class EventRules {
       case EventDefinition.SignalDefinition signal -> "sinal";
       case EventDefinition.MessageDefinition message -> "mensagem";
       case EventDefinition.TimerDefinition timer -> "tempo";
+      case EventDefinition.TerminateDefinition terminate -> "término";
     };
   }
 
@@ -85,6 +87,7 @@ final class EventRules {
       case EventDefinition.SignalDefinition signal -> "um sinal";
       case EventDefinition.MessageDefinition message -> "uma mensagem";
       case EventDefinition.TimerDefinition timer -> "um evento";
+      case EventDefinition.TerminateDefinition terminate -> "um evento";
     };
   }
 
@@ -95,6 +98,7 @@ final class EventRules {
       case EventDefinition.SignalDefinition signal -> "o sinal";
       case EventDefinition.MessageDefinition message -> "a mensagem";
       case EventDefinition.TimerDefinition timer -> "o tempo";
+      case EventDefinition.TerminateDefinition terminate -> "o término";
     };
   }
 
@@ -105,6 +109,7 @@ final class EventRules {
       case EventDefinition.SignalDefinition signal -> "do sinal";
       case EventDefinition.MessageDefinition message -> "da mensagem";
       case EventDefinition.TimerDefinition timer -> "do tempo";
+      case EventDefinition.TerminateDefinition terminate -> "do término";
     };
   }
 
@@ -193,11 +198,6 @@ final class EventRules {
 
   private static List<ValidationIssue> throwIssues(Node node,
       Declarations declarations, List<EventDefinition> definitions) {
-    if (definitions.isEmpty() && node.kind() == NodeKind.THROW_EVENT) {
-      return List.of(nodeIssue("missing-event-definition", node,
-          "sem uma definição de evento, o bloco não lança nada",
-          NodeField.EVENT_DEFINITIONS).warning());
-    }
     List<ValidationIssue> issues = new ArrayList<>();
     for (EventDefinition definition : definitions) {
       issues.addAll(thrownIssues(node, declarations, definition));
@@ -205,7 +205,10 @@ final class EventRules {
     return issues;
   }
 
-  /** O tempo não é lançado: a posição dele já foi recusada. */
+  /**
+   * O tempo não é lançado, e a posição dele já foi recusada; o término não
+   * refere nada.
+   */
   private static List<ValidationIssue> thrownIssues(Node node,
       Declarations declarations, EventDefinition definition) {
     return switch (definition) {
@@ -218,6 +221,7 @@ final class EventRules {
       case EventDefinition.MessageDefinition message ->
         MessageRules.sentIssues(node, message);
       case EventDefinition.TimerDefinition timer -> List.of();
+      case EventDefinition.TerminateDefinition terminate -> List.of();
     };
   }
 
@@ -407,7 +411,7 @@ final class EventRules {
 
   private static String thrown(EventDefinition definition) {
     return switch (definition.type()) {
-      case ERROR, SIGNAL, TIMER -> "lançado";
+      case ERROR, SIGNAL, TIMER, TERMINATE -> "lançado";
       case ESCALATION, MESSAGE -> "lançada";
     };
   }

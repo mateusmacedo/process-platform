@@ -66,9 +66,10 @@ class EscalationRulesTest {
   }
 
   @Test
-  void warnsWhenTheThrowEventThrowsNothing() {
-    assertEquals(List.of("missing-event-definition:x"),
-        keysOf(node("x", NodeKind.THROW_EVENT)));
+  void acceptsTheThrowEventWithoutATriggerAsAMilestone() {
+    assertEquals(List.of(), keysOf(node("x", NodeKind.THROW_EVENT)));
+    assertEquals(List.of(), keysOf(
+        node("x", NodeKind.THROW_EVENT).with(NodeField.MILESTONE, "Pago")));
   }
 
   @Test

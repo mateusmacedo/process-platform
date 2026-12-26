@@ -258,10 +258,10 @@
       "severity": "error"
     },
     {
-      "key": "incomplete-eventName:w",
+      "key": "missing-event-definition:w",
       "nodeId": "w",
-      "message": "w não indica o evento aguardado.",
-      "severity": "warning"
+      "message": "w: escolha o evento que o bloco espera.",
+      "severity": "error"
     },
     {
       "key": "no-input:d",

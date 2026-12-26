@@ -12,6 +12,7 @@ import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunStep;
+import dev.processplatform.process.graph.domain.model.RunTimer;
 import dev.processplatform.process.graph.domain.model.StepCandidate;
 import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.process.graph.domain.model.StepInstance;
@@ -173,15 +174,37 @@ public record SimulationOpenStepResponse(String token, String step,
     }
   }
 
-  /** Os prazos da etapa; os que ela não tem ficam {@code null}. */
+  /**
+   * Os prazos da etapa; os que ela não tem ficam {@code null}. {@code timer} é
+   * o tempo da definição de evento da etapa, no lugar da duração e da data.
+   */
   public record Times(@Schema(nullable = true) Span dueIn,
       @Schema(nullable = true) Span deadline,
       @Schema(nullable = true) Span duration,
-      @Schema(nullable = true) String until) {
+      @Schema(nullable = true) String until,
+      @Schema(nullable = true) FlowTimer timer) {
 
     static Times of(RunOpenStep.Times times) {
       return new Times(Span.of(times.dueIn()), Span.of(times.deadline()),
-          Span.of(times.duration()), times.until());
+          Span.of(times.duration()), times.until(),
+          FlowTimer.of(times.timer()));
+    }
+  }
+
+  /**
+   * O tempo que a etapa espera no meio do fluxo, com a expressão já calculada:
+   * a data, a duração ou a repetição, em ISO 8601. A repetição vence uma vez,
+   * na próxima ocorrência.
+   */
+  public record FlowTimer(@Schema(nullable = true) String timeDate,
+      @Schema(nullable = true) String timeDuration,
+      @Schema(nullable = true) String timeCycle) {
+
+    static FlowTimer of(RunTimer timer) {
+      return timer == null
+          ? null
+          : new FlowTimer(timer.timeDate(), timer.timeDuration(),
+              timer.timeCycle());
     }
   }
 
