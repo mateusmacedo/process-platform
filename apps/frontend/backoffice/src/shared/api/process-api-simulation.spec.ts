@@ -10,6 +10,25 @@ function apiAnswering(response: () => Response) {
 }
 
 describe('createProcessApi: simulação', () => {
+  it('só manda o Início quando a pessoa escolheu um', async () => {
+    const { api, lastSent } = apiAnswering(() =>
+      apiResponse({ body: { status: 'running', applied: 0, trail: [] } }),
+    );
+    const run = {
+      workspaceId: 'w-1',
+      processId: 'p-1',
+      document: DOCUMENT,
+      input: {},
+      answers: [],
+    };
+    const start = { nodeId: 's', definitionId: 'd', values: { valor: 3 } };
+
+    await api.simulateProcess(run);
+    expect(lastSent()?.body).not.toHaveProperty('start');
+    await api.simulateProcess({ ...run, start });
+    expect(lastSent()?.body).toMatchObject({ start });
+  });
+
   it('envia o desenho, os dados de exemplo e as respostas e lê o resultado', async () => {
     const { api, lastSent } = apiAnswering(() =>
       apiResponse({

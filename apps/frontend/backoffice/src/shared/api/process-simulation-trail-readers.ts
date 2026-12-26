@@ -31,6 +31,7 @@ import { ERROR_EFFECT_READERS } from './process-simulation-error-readers';
 import { EVENT_EFFECT_READERS } from './process-simulation-event-readers';
 import { FLOW_EFFECT_READERS } from './process-simulation-flow-readers';
 import { REPETITION_EFFECT_READERS } from './process-simulation-repetition-readers';
+import { START_EFFECT_READERS } from './process-simulation-start-readers';
 import {
   nameOf,
   recordOrEmpty,
@@ -265,7 +266,6 @@ function toNodeProblem(value: UnknownRecord): NodeProblemEffect | null {
 type EffectReader = (value: UnknownRecord) => SimulationEffect | null;
 
 const EFFECT_READERS: Readonly<Record<string, EffectReader>> = {
-  'process-started': () => ({ type: 'process-started' }),
   'step-opened': toStepOpened,
   'step-resolved': toStepResolved,
   'decision-taken': toDecisionTaken,
@@ -284,6 +284,7 @@ const EFFECT_READERS: Readonly<Record<string, EffectReader>> = {
   ...EVENT_EFFECT_READERS,
   ...FLOW_EFFECT_READERS,
   ...REPETITION_EFFECT_READERS,
+  ...START_EFFECT_READERS,
 };
 
 /**

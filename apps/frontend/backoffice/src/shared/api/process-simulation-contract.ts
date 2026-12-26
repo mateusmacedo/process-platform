@@ -16,6 +16,10 @@ import type {
 } from './process-simulation-flow-contract';
 import type { RepetitionTrailEffect } from './process-simulation-repetition-contract';
 import type {
+  SimulationStart,
+  StartTrailEffect,
+} from './process-simulation-start-contract';
+import type {
   TaskCandidate,
   TaskCandidateKind,
 } from './task-candidates-contract';
@@ -120,6 +124,8 @@ export interface SimulationBody {
   readonly document: ProcessDocumentPayload;
   readonly input: SimulationInput;
   readonly answers: readonly SimulationAnswer[];
+  /** O Início escolhido; sem ele, a simulação começa pelo único Início sem gatilho. */
+  readonly start?: SimulationStart;
 }
 
 /** `not-started`: o desenho não começa e o motivo está nos problemas. */
@@ -159,10 +165,6 @@ export interface FilledEntry {
 interface EffectOnStep {
   readonly step: string;
   readonly name: string;
-}
-
-export interface ProcessStartedEffect {
-  readonly type: 'process-started';
 }
 
 export interface StepOpenedEffect extends EffectOnStep {
@@ -254,7 +256,7 @@ export interface NodeProblemEffect extends EffectOnStep {
 
 /** Um acontecimento da simulação; em ordem, os efeitos são a trilha dela. */
 export type SimulationEffect =
-  | ProcessStartedEffect
+  | StartTrailEffect
   | StepOpenedEffect
   | StepResolvedEffect
   | DecisionTakenEffect

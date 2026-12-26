@@ -175,6 +175,7 @@ function toNodeType(value: unknown): NodeType | null {
     kind,
     inputLimit,
     outputMode,
+    outputLimit: toInputLimit(value.outputLimit),
     ports,
     fields,
     eventDefinitionTypes,

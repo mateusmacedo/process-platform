@@ -41,6 +41,7 @@ describe('createBindingApi', () => {
           bindingKey: 'contract-review',
           version: 2,
           trigger: {
+            kind: 'column',
             columnId: 'c-todo',
             cardTypeMatch: 'catalog',
             cardTypeId: 'type-1',
@@ -103,6 +104,7 @@ describe('createBindingApi', () => {
       bindingKey: 'contract-review',
       idempotencyKey: 'key-1',
       revision: 1,
+      trigger: 'column',
       triggerColumnId: 'c-todo',
       cardTypeMatch: 'any',
       processId: 'p-1',
@@ -121,6 +123,7 @@ describe('createBindingApi', () => {
     expect(sent.headers['idempotency-key']).toBe('key-1');
     expect(sent.headers['if-match']).toBe('"1"');
     expect(sent.body).toEqual({
+      trigger: 'column',
       triggerColumnId: 'c-todo',
       cardTypeMatch: 'any',
       processId: 'p-1',
@@ -158,6 +161,7 @@ describe('createBindingApi', () => {
       bindingKey: 'contract-review',
       idempotencyKey: 'key-1',
       revision: 0,
+      trigger: 'column',
       triggerColumnId: 'c-todo',
       cardTypeMatch: 'any',
       processId: 'p-1',
@@ -209,5 +213,49 @@ describe('createBindingApi', () => {
     expect(sent.headers['if-match']).toBe('"2"');
     expect(sent.body).toBeUndefined();
     expect(result).toMatchObject({ ok: true, value: { version: 3 } });
+  });
+
+  it('ativa o vínculo por evento sem Início nem tipo de cartão, e o por coluna com o Início escolhido', async () => {
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({ body: BINDING_BODY, revision: 2 }),
+    );
+    const common = {
+      ...ON_BOARD,
+      bindingKey: 'compras',
+      idempotencyKey: 'key-1',
+      revision: 0,
+      triggerColumnId: 'c-todo',
+      processId: 'p-1',
+      processVersion: 3,
+      milestones: [],
+      guardedColumnIds: [],
+      manualColumnChangesDuringRun: 'allowed',
+      onAutomatedMoveAtCapacity: 'wait',
+    } as const;
+    const api = createBindingApi(client);
+
+    await api.activateBinding({ ...common, trigger: 'event' });
+    expect(lastSent().body).toEqual({
+      trigger: 'event',
+      triggerColumnId: 'c-todo',
+      processId: 'p-1',
+      processVersion: 3,
+      milestones: [],
+      guardedColumnIds: [],
+      manualColumnChangesDuringRun: 'allowed',
+      onAutomatedMoveAtCapacity: 'wait',
+    });
+
+    await api.activateBinding({
+      ...common,
+      trigger: 'column',
+      startNodeId: 'balcao',
+      cardTypeMatch: 'any',
+    });
+    expect(lastSent().body).toMatchObject({
+      trigger: 'column',
+      startNodeId: 'balcao',
+      cardTypeMatch: 'any',
+    });
   });
 });

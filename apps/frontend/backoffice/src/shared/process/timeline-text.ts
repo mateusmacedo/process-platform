@@ -17,6 +17,10 @@ import {
   errorThrownText,
 } from './error-timeline-text';
 import {
+  EVENT_RACE_DECIDED,
+  raceDecidedText,
+} from './event-race-timeline-text';
+import {
   escalationCaughtText,
   escalationPropagatedText,
   escalationThrownText,
@@ -34,12 +38,19 @@ import { milestoneRefusalText } from './milestone-refusals';
 import { formatMoment } from './process-moment';
 import { COMPLETION_CONDITION, DISMISSED_TASK_TEXT } from './repetition-text';
 import { REPETITION_TEXTS } from './repetition-timeline-text';
+import {
+  INPUTS_RECEIVED,
+  inputsReceivedText,
+  START_TAKEN,
+  startedEntryText,
+  startTakenText,
+} from './run-start-text';
 import { isFilledText, isRecord } from './stored-values';
 import {
   scopeTerminatedText,
   terminationCause,
 } from './termination-timeline-text';
-import { withdrawalText } from './wait-withdrawals';
+import { EVENT_RACE_LOST, withdrawalText } from './wait-withdrawals';
 
 function textOf(value: unknown): string {
   return isFilledText(value) ? value : '';
@@ -60,9 +71,7 @@ function startedText(entry: TimelineEntry): string {
   if (origin !== '') {
     return `Iniciada por migração da execução ${origin}`;
   }
-  return entry.body.trigger === 'manual'
-    ? 'Processo iniciado à mão no cartão'
-    : 'Processo iniciado pela coluna do vínculo';
+  return startedEntryText(entry);
 }
 
 function decidedText(entry: TimelineEntry): string {
@@ -126,6 +135,7 @@ const TASK_WITHDRAWALS: Readonly<Record<string, string>> = {
     'Etapa encerrada: um Fim com término encerrou o que ainda estava aberto',
   cancelled: 'Atividade avulsa cancelada',
   [COMPLETION_CONDITION]: DISMISSED_TASK_TEXT,
+  [EVENT_RACE_LOST]: 'Etapa fechada: outro evento da decisão ocorreu primeiro',
 };
 
 function withdrawnText(entry: TimelineEntry): string {
@@ -135,7 +145,7 @@ function withdrawnText(entry: TimelineEntry): string {
   );
 }
 
-/** NOTE: só o término é dito no temporizador; nos outros motivos, o fato da borda ou da etapa já diz o que houve. */
+/** NOTE: só o término é dito no temporizador; nos outros motivos, o fato da borda, da etapa ou da decisão por evento já diz o que houve. */
 function timerWithdrawnText(entry: TimelineEntry): string {
   const { reason } = entry.body;
   const text = 'Temporizador retirado';
@@ -265,6 +275,8 @@ type EntryText = (entry: TimelineEntry) => string;
 
 const TEXTS: Readonly<Record<string, EntryText>> = {
   'run.started.v1': startedText,
+  [START_TAKEN]: startTakenText,
+  [INPUTS_RECEIVED]: inputsReceivedText,
   'task.dispatched.v1': taskDispatchedText,
   'run.step-decided.v1': decidedText,
   'card.milestone-requested.v1': (entry) =>
@@ -324,6 +336,7 @@ const TEXTS: Readonly<Record<string, EntryText>> = {
   ...AD_HOC_TEXTS,
   ...CANDIDATE_GAP_TEXTS,
   ...REPETITION_TEXTS,
+  [EVENT_RACE_DECIDED]: raceDecidedText,
 };
 
 /** O fato da linha do tempo da execução em uma frase para a tela; tipo desconhecido vira o próprio nome. */

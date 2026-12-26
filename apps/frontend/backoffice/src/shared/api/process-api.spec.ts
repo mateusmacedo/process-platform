@@ -328,6 +328,25 @@ describe('createProcessApi: catálogo de nós, validação e comparação', () =
     });
   });
 
+  it.each([
+    { sent: null, read: null },
+    { sent: 1, read: 1 },
+    { sent: undefined, read: undefined },
+    { sent: -1, read: undefined },
+  ])(
+    'lê o limite de ligações da saída $sent do catálogo como $read',
+    async ({ sent, read }) => {
+      const type = { kind: 'task', inputLimit: 1, outputMode: 'single' };
+      const { api } = apiAnswering(() =>
+        apiResponse({ body: { items: [{ ...type, outputLimit: sent }] } }),
+      );
+
+      const types = await api.listNodeTypes({ workspaceId: WORKSPACE });
+
+      expect(types).toMatchObject({ ok: true, value: [{ outputLimit: read }] });
+    },
+  );
+
   it('valida o grafo em edição e devolve as issues e as de cada subprocesso', async () => {
     const issue = {
       key: 'missing_end:n-1',

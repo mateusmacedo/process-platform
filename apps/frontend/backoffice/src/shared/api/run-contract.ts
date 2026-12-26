@@ -7,6 +7,7 @@ import type { RunCorrelationKey } from './run-correlation-contract';
 import type { RunProcessData } from './run-data-contract';
 import type { RunMessageSubscription } from './run-messages-contract';
 import type { RunSignalSubscription } from './run-signals-contract';
+import type { RunStart } from './run-start-contract';
 
 /** O ciclo de vida da execução: ativa, pausada, em cancelamento ou encerrada. */
 export type RunLifecycle = 'active' | 'paused' | 'cancelling' | 'closed';
@@ -34,7 +35,7 @@ export type ActivationWaiting =
   | 'activity';
 
 /** Como a execução começou: pela coluna de início do vínculo ou à mão, no cartão. */
-export type RunTrigger = 'column' | 'manual' | 'automation';
+export type RunTrigger = 'column' | 'manual' | 'automation' | 'event';
 
 /** O pedido de uma pessoa que o motor ainda não confirmou. */
 export type PendingKind = 'cancel' | 'pause' | 'resume';
@@ -126,6 +127,8 @@ export interface RunData {
   readonly bindingVersion: number;
   readonly milestones: readonly string[];
   readonly trigger: RunTrigger;
+  /** O Início por onde a execução entrou; ausente na execução que não o traz. */
+  readonly start?: RunStart;
   readonly startedBy: string;
   readonly startedAt: string;
   readonly lifecycle: RunLifecycle;

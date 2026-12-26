@@ -237,6 +237,7 @@ export function createProcessApi(client: HttpClient): ProcessApi {
             document: run.document,
             input: run.input,
             answers: run.answers,
+            ...(run.start !== undefined && { start: run.start }),
           },
         },
         read: toSimulationResult,

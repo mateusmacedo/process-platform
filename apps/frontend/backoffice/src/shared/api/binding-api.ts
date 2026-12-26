@@ -2,12 +2,15 @@ import type { ApiResult } from './api-result';
 import {
   type AutomatedMoveAtCapacity,
   type BindingData,
-  type CardTypeMatch,
   type ManualColumnChanges,
   type MilestoneColumn,
   toBinding,
   toBindings,
 } from './binding-contract';
+import type {
+  BindingTriggerKind,
+  CardTypeMatch,
+} from './binding-trigger-contract';
 import {
   boardPath,
   type Command,
@@ -24,8 +27,12 @@ import type { HttpClient } from './http-client';
  */
 export interface BindingActivation extends OnBoard, Command {
   readonly bindingKey: string;
+  readonly trigger: BindingTriggerKind;
   readonly triggerColumnId: string;
-  readonly cardTypeMatch: CardTypeMatch;
+  /** Só por coluna, e só quando a versão tem mais de um Início sem gatilho. */
+  readonly startNodeId?: string;
+  /** Só por coluna: o cartão que nasce de um evento é do tipo padrão. */
+  readonly cardTypeMatch?: CardTypeMatch;
   /** Só com `cardTypeMatch` igual a `catalog`. */
   readonly cardTypeId?: string;
   readonly processId: string;
@@ -66,12 +73,13 @@ function bindingsPath(on: OnBoard): string {
 }
 
 function activationBody(activation: BindingActivation): object {
+  const { startNodeId, cardTypeMatch, cardTypeId } = activation;
   return {
+    trigger: activation.trigger,
     triggerColumnId: activation.triggerColumnId,
-    cardTypeMatch: activation.cardTypeMatch,
-    ...(activation.cardTypeId === undefined
-      ? {}
-      : { cardTypeId: activation.cardTypeId }),
+    ...(startNodeId !== undefined && { startNodeId }),
+    ...(cardTypeMatch !== undefined && { cardTypeMatch }),
+    ...(cardTypeId !== undefined && { cardTypeId }),
     processId: activation.processId,
     processVersion: activation.processVersion,
     milestones: activation.milestones,
