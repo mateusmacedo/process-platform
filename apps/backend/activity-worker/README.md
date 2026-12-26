@@ -70,8 +70,8 @@ internal/catalog/      adaptador do catálogo: lê entries/ (go:embed) e valida 
 internal/dynamo/       registro de efeito, vagas e janela por minuto na tabela do worker
                        (escrita condicional)
 internal/secrets/      leitor do segredo da conexão no Secrets Manager (sem cache)
-internal/httpcall/     conector http.request (destino interno e porta fora de 80 e 443
-                       recusados no Dial)
+internal/httpcall/     conectores http.request e http.operation, no mesmo cliente
+                       (destino interno e porta fora de 80 e 443 recusados no Dial)
 internal/email/        conector email.send (SES v2, remetente da plataforma, sem
                        retentativa do SDK)
 ```
@@ -85,6 +85,15 @@ As entradas vêm de `packages/contracts/activities` (uma por versão, imutáveis
 O `core.Runner` valida o pedido e a entrada, lê o efeito da chave (concluído devolve a saída gravada; enviado sem concluído fica incerto, salvo repetição segura da atividade ou cabeçalho de idempotência da conexão), ocupa uma vaga da conexão (sem vaga, falha transitória), conta a chamada na janela de um minuto da conexão (`ratePerMinute`, padrão 60; acima do limite, falha transitória `rate_limited`, com `NextRetryDelay` até o minuto seguinte mais 1 s), grava o enviado, chama o conector com prazo menor que o da atividade, grava o concluído e libera a vaga. A falha sai como `*core.ActivityError`, com `Kind` (`transient`, `failed` ou `uncertain`) e `Code` estável.
 
 Na tabela, a janela é o item `PK = RATE#<workspaceId>#<connectionId>`, `SK` = início do minuto em epoch (segundos), com o contador somado por escrita condicional abaixo do limite e `expiresAt` dois minutos depois do início. O conector HTTP manda no cabeçalho de idempotência da conexão o SHA-256 (hex) da `effectKey`, e não a chave crua. O `email.send` recusa (`recipient_not_allowed`, falha permanente) o destinatário fora dos `allowedRecipientDomains` da conexão, quando a lista existe (domínio inteiro, sem subdomínios, um endereço só).
+
+### Operação de contrato importado
+
+O `http.operation` chama a operação de um contrato importado (OpenAPI ou parecido). A entrada do catálogo diz `"contract": "operation"`, e os campos, os lugares deles na chamada e os erros vêm no membro `operation` do pedido, gravado na versão publicada do processo (`core.Operation`).
+
+- **Entrada**: conferida contra os campos da operação antes da chamada; o que não bate sai como `invalid_input`, com o nome de cada campo. Contrato que o worker não sabe chamar sai como `operation_invalid`.
+- **Montagem**: cada campo vai no caminho, na consulta, no cabeçalho ou no corpo (JSON ou formulário), como o contrato manda. O valor do caminho ocupa um segmento só: a barra é escapada, e `.` e `..` são recusados. O contrato não escolhe cabeçalho de autenticação, de rastro nem de transporte, nem o da conexão.
+- **Resposta**: só os campos declarados voltam ao processo. Resposta que não é JSON, sem campo obrigatório ou com valor de outro tipo sai como `response_invalid`; acima de 1 MiB, ou com mais de 64 KiB de dados, como `response_too_large`. Nos dois casos o serviço pode ter feito o pedido: a operação de leitura (`GET` e `HEAD`) tenta de novo, e as demais abrem incidente incerto. A mensagem diz os campos, e nunca os valores.
+- **Erro do contrato**: a resposta 4xx que o contrato declara chega ao processo com o código declarado, que a borda de erro captura. No log, na medida e no registro de efeito o código é sempre `operation_error`, porque o declarado é texto de quem importou o contrato.
 
 ## Comandos
 
