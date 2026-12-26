@@ -71,6 +71,18 @@ func TestReserveDoProdutoInstavelRecusaEDepoisAceita(t *testing.T) {
 	}
 }
 
+func TestConfirmDoProdutoInstavelRecusaEDepoisAceita(t *testing.T) {
+	stock := NewStock()
+	order := Order{Items: []OrderItem{{Code: CodeAvailable, Quantity: 1}, {Code: CodeUnstable, Quantity: 1}}}
+
+	if _, err := stock.Confirm(order, "chave"); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("erro %v, esperava fora do ar", err)
+	}
+	if _, err := stock.Confirm(order, "chave"); err != nil {
+		t.Fatalf("o segundo pedido falhou: %v", err)
+	}
+}
+
 func TestConfirmSomaOsItensEGuardaOCliente(t *testing.T) {
 	order := Order{
 		Customer: Customer{Name: "Oficina Sul", Document: "123"},

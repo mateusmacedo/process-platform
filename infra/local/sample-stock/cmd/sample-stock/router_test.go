@@ -83,6 +83,15 @@ func TestReservaDoProdutoInstavelFalhaEDepoisPassa(t *testing.T) {
 	}
 }
 
+func TestPedidoDoProdutoInstavelFalhaEDepoisPassa(t *testing.T) {
+	const body = `{"itens":[{"codigo":"X-90","quantidade":1}]}`
+	router := newRouter(core.NewStock())
+
+	if first, second := send(router, http.MethodPost, "/pedidos", body), send(router, http.MethodPost, "/pedidos", body); first.Code != http.StatusServiceUnavailable || second.Code != http.StatusCreated {
+		t.Fatalf("estados %d e %d", first.Code, second.Code)
+	}
+}
+
 func TestTextoGrandeTemOTamanhoPedido(t *testing.T) {
 	const mebibyte = 1024 * 1024
 	router := newRouter(core.NewStock())

@@ -91,7 +91,7 @@ type ConfirmedOrder struct {
 }
 
 // Stock é o estoque de exemplo. O estoque não baixa: a mesma chamada dá sempre
-// o mesmo resultado, menos a reserva do produto instável.
+// o mesmo resultado, menos a do produto instável.
 type Stock struct {
 	products []Product
 	unstable atomic.Int64
@@ -132,13 +132,19 @@ func (s *Stock) Reserve(code string, quantity int, key string) (Reservation, err
 	if err := s.check(OrderItem{Code: code, Quantity: quantity}); err != nil {
 		return Reservation{}, err
 	}
-	if code == CodeUnstable && s.unstable.Add(1)%2 == 1 {
+	if s.failsNow(code) {
 		return Reservation{}, ErrUnavailable
 	}
 	return Reservation{ID: "R-" + identity(key, code, quantity), Code: code, Quantity: quantity}, nil
 }
 
-// Confirm aceita o pedido inteiro ou nenhuma linha dele.
+// failsNow diz se o produto instável recusa esta chamada.
+func (s *Stock) failsNow(code string) bool {
+	return code == CodeUnstable && s.unstable.Add(1)%2 == 1
+}
+
+// Confirm aceita o pedido inteiro ou nenhuma linha dele. O pedido com o produto
+// instável é recusado uma vez e aceito na seguinte.
 func (s *Stock) Confirm(order Order, key string) (ConfirmedOrder, error) {
 	if len(order.Items) == 0 {
 		return ConfirmedOrder{}, ErrEmptyOrder
@@ -160,6 +166,9 @@ func (s *Stock) Confirm(order Order, key string) (ConfirmedOrder, error) {
 		subtotal := product.Price * float64(item.Quantity)
 		confirmed.Items = append(confirmed.Items, ConfirmedItem{Code: item.Code, Name: product.Name, Quantity: item.Quantity, Subtotal: subtotal})
 		confirmed.Total += subtotal
+	}
+	if slices.ContainsFunc(order.Items, func(item OrderItem) bool { return s.failsNow(item.Code) }) {
+		return ConfirmedOrder{}, ErrUnavailable
 	}
 	return confirmed, nil
 }

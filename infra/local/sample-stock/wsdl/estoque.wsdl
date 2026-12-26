@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions name="Estoque"
+    targetNamespace="urn:process-platform:estoque"
+    xmlns:est="urn:process-platform:estoque"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <wsdl:types>
+    <xs:schema targetNamespace="urn:process-platform:estoque" elementFormDefault="qualified">
+      <xs:complexType name="Cliente">
+        <xs:sequence>
+          <xs:element name="Nome" type="xs:string"/>
+        </xs:sequence>
+      </xs:complexType>
+      <xs:element name="ConfirmarPedido">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Cliente" type="est:Cliente"/>
+            <xs:element name="Item" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:sequence>
+                  <xs:element name="Codigo" type="xs:string"/>
+                  <xs:element name="Quantidade" type="xs:int"/>
+                </xs:sequence>
+              </xs:complexType>
+            </xs:element>
+            <xs:element name="Observacao" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="PedidoConfirmado">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Numero" type="xs:string"/>
+            <xs:element name="Cliente" type="est:Cliente"/>
+            <xs:element name="Item" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:sequence>
+                  <xs:element name="Codigo" type="xs:string"/>
+                  <xs:element name="Nome" type="xs:string"/>
+                  <xs:element name="Quantidade" type="xs:int"/>
+                  <xs:element name="Subtotal" type="xs:decimal"/>
+                </xs:sequence>
+              </xs:complexType>
+            </xs:element>
+            <xs:element name="Observacao" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:element name="Total" type="xs:decimal"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="ProdutoSemEstoque">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Mensagem" type="xs:string"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </wsdl:types>
+  <wsdl:message name="ConfirmarPedidoEntrada">
+    <wsdl:part name="parameters" element="est:ConfirmarPedido"/>
+  </wsdl:message>
+  <wsdl:message name="ConfirmarPedidoSaida">
+    <wsdl:part name="parameters" element="est:PedidoConfirmado"/>
+  </wsdl:message>
+  <wsdl:message name="ProdutoSemEstoqueFalha">
+    <wsdl:part name="fault" element="est:ProdutoSemEstoque"/>
+  </wsdl:message>
+  <wsdl:portType name="EstoquePort">
+    <wsdl:operation name="ConfirmarPedido">
+      <wsdl:documentation>Confirma o pedido inteiro ou nenhuma linha dele.</wsdl:documentation>
+      <wsdl:input message="est:ConfirmarPedidoEntrada"/>
+      <wsdl:output message="est:ConfirmarPedidoSaida"/>
+      <wsdl:fault name="ProdutoSemEstoque" message="est:ProdutoSemEstoqueFalha"/>
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="EstoqueSoap" type="est:EstoquePort">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="ConfirmarPedido">
+      <soap:operation soapAction="urn:process-platform:estoque/ConfirmarPedido"/>
+      <wsdl:input>
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal"/>
+      </wsdl:output>
+      <wsdl:fault name="ProdutoSemEstoque">
+        <soap:fault name="ProdutoSemEstoque" use="literal"/>
+      </wsdl:fault>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="Estoque">
+    <wsdl:port name="EstoqueSoap" binding="est:EstoqueSoap">
+      <soap:address location="http://localhost:4566/soap"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>
