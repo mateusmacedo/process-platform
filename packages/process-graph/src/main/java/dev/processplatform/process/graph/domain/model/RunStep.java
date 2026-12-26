@@ -28,7 +28,8 @@ import java.util.Set;
  * que roda embutido. {@code messages} são as mensagens que a etapa envia, e
  * {@code signalCatches} e {@code messageCatches}, os sinais e as mensagens que
  * ela mesma espera; {@code flowEvent} é o tempo que ela espera ou o término que
- * ela dispara.
+ * ela dispara. {@code call} é a operação do serviço que a etapa guiada por ela
+ * chama, e falta ({@code null}) nas demais.
  */
 public record RunStep(Node node, String key, String role, List<Exit> exits,
     List<Boundary> boundaries, List<StepField> fields,
@@ -36,7 +37,8 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     List<String> innerLoops, CalledProcess child, List<Thrown> thrown,
     List<ThrownEscalation> escalations, List<ThrownSignal> signals,
     List<Catch> signalCatches, List<SentMessage> messages,
-    List<Catch> messageCatches, boolean closesCycle, FlowEvent flowEvent) {
+    List<Catch> messageCatches, boolean closesCycle, FlowEvent flowEvent,
+    OperationCall call) {
 
   /** Como uma etapa que pede ação é resolvida. */
   public enum Resolution {
@@ -91,6 +93,19 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     Objects.requireNonNull(flowEvent, "flowEvent");
   }
 
+  /** A etapa que não chama a operação de um contrato importado. */
+  public RunStep(Node node, String key, String role, List<Exit> exits,
+      List<Boundary> boundaries, List<StepField> fields,
+      List<Mapping> dataInputs, List<Mapping> dataOutputs, RunLevel inner,
+      List<String> innerLoops, CalledProcess child, List<Thrown> thrown,
+      List<ThrownEscalation> escalations, List<ThrownSignal> signals,
+      List<Catch> signalCatches, List<SentMessage> messages,
+      List<Catch> messageCatches, boolean closesCycle, FlowEvent flowEvent) {
+    this(node, key, role, exits, boundaries, fields, dataInputs, dataOutputs,
+        inner, innerLoops, child, thrown, escalations, signals, signalCatches,
+        messages, messageCatches, closesCycle, flowEvent, null);
+  }
+
   /**
    * A etapa que não fecha um ciclo sem Laço, sem tempo da definição de evento
    * e que não é fim de término.
@@ -141,13 +156,13 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
   RunStep withInnerLoops(List<String> loops) {
     return new RunStep(node, key, role, exits, boundaries, fields, dataInputs,
         dataOutputs, inner, loops, child, thrown, escalations, signals,
-        signalCatches, messages, messageCatches, closesCycle, flowEvent);
+        signalCatches, messages, messageCatches, closesCycle, flowEvent, call);
   }
 
   RunStep closingCycle() {
     return new RunStep(node, key, role, exits, boundaries, fields, dataInputs,
         dataOutputs, inner, innerLoops, child, thrown, escalations, signals,
-        signalCatches, messages, messageCatches, true, flowEvent);
+        signalCatches, messages, messageCatches, true, flowEvent, call);
   }
 
   public String id() {

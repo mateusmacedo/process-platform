@@ -118,7 +118,9 @@ final class RunCompiler {
         RunMessageCompiler.awaitedBy(node, level.graph().declarations(),
             level.semantics()),
         false,
-        FlowEvent.of(node, level.graph().declarations(), level.semantics()));
+        FlowEvent.of(node, level.graph().declarations(), level.semantics()),
+        OperationCallCompiler.of(node, level.graph().declarations(),
+            level.semantics(), level.activities()));
   }
 
   /**
@@ -440,7 +442,7 @@ final class RunCompiler {
    */
   private static List<StepField> fieldsOf(Level level, Node node) {
     Optional<List<StepField>> activity = ActivityBlocks.activityResult(node,
-        level.semantics(), level.activities());
+        level.semantics(), level.graph().declarations(), level.activities());
     if (activity.isPresent()) {
       return activity.get();
     }
