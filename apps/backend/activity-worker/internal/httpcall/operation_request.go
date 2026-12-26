@@ -6,10 +6,10 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"apps/backend/activity-worker/internal/core"
+	"apps/backend/activity-worker/internal/outbound"
 )
 
 const (
@@ -22,11 +22,6 @@ const (
 const (
 	contentTypeJSON = "application/json"
 	contentTypeForm = "application/x-www-form-urlencoded"
-)
-
-const (
-	invalidOperationMessage = "O contrato da operação não pode ser chamado com esta conexão. Revise a operação e a conexão."
-	invalidValueMessage     = "O valor de um campo não cabe no lugar dele na chamada."
 )
 
 var operationMethods = map[string]bool{
@@ -54,55 +49,40 @@ type placedValue struct {
 
 // operationCall monta a chamada pelo vínculo do contrato. O que a pessoa
 // digita vira valor, e nunca rota, cabeçalho novo ou destino.
-func operationCall(request core.Request) (call, error) {
+func operationCall(request core.Request) (outbound.Call, error) {
 	if request.Operation == nil || request.Operation.HTTP == nil {
-		return call{}, invalidOperation()
+		return outbound.Call{}, outbound.InvalidOperation()
 	}
 	binding := request.Operation.HTTP
 	if !callable(request.Operation, request.Connection) {
-		return call{}, invalidOperation()
+		return outbound.Call{}, outbound.InvalidOperation()
 	}
 	values := placedValues(binding.Input, request.Input)
 	path, err := operationPath(binding.Path, values)
 	if err != nil {
-		return call{}, err
+		return outbound.Call{}, err
 	}
 	headers, err := operationHeaders(request.Operation, values)
 	if err != nil {
-		return call{}, err
+		return outbound.Call{}, err
 	}
 	body, err := operationBody(binding, values)
 	if err != nil {
-		return call{}, err
+		return outbound.Call{}, err
 	}
-	target, err := joinTarget(request.Connection.Destination, path+operationQuery(values))
+	target, err := outbound.Target(request.Connection.Destination, path+operationQuery(values))
 	if err != nil {
-		return call{}, err
+		return outbound.Call{}, err
 	}
-	return call{method: binding.Method, target: target, body: body, contentType: bodyType(binding), headers: headers}, nil
-}
-
-func invalidOperation() error {
-	return refused(core.CodeInvalidOperation, invalidOperationMessage, nil)
-}
-
-func invalidValue(field string) error {
-	failure := refused(codeInvalidInput, invalidValueMessage, nil)
-	failure.Fields = []core.FieldViolation{{Name: field, Message: core.FieldInvalid}}
-	return failure
+	return outbound.Call{Method: binding.Method, Target: target, Body: body, ContentType: bodyType(binding), Headers: headers}, nil
 }
 
 // callable confere o vínculo de novo, mesmo depois da publicação: a conexão
 // pode ter mudado, e o destino é o ponto sensível (SSRF).
 func callable(operation *core.Operation, connection core.Connection) bool {
 	binding := operation.HTTP
-	if !operationMethods[binding.Method] || !literalPath(binding.Path) {
+	if !operationMethods[binding.Method] || !literalPath(binding.Path) || !outbound.ValidHeaders(connection) {
 		return false
-	}
-	for _, name := range []string{connection.AuthHeader, connection.IdempotencyHeader} {
-		if name != "" && !headerName.MatchString(name) {
-			return false
-		}
 	}
 	for _, place := range binding.Input {
 		if !validPlace(place, binding, connection) {
@@ -146,7 +126,7 @@ func validPlace(place core.HTTPInput, binding *core.HTTPBinding, connection core
 // plataforma nem o da autenticação ou da idempotência da conexão.
 func freeHeader(name string, connection core.Connection) bool {
 	lower := strings.ToLower(name)
-	if !headerName.MatchString(name) || reservedHeaders[lower] || strings.HasPrefix(lower, proxyHeaderPrefix) {
+	if !outbound.ValidHeaderName(name) || reservedHeaders[lower] || strings.HasPrefix(lower, proxyHeaderPrefix) {
 		return false
 	}
 	return !strings.EqualFold(name, connection.AuthHeader) && !strings.EqualFold(name, connection.IdempotencyHeader)
@@ -217,9 +197,9 @@ func operationPath(path string, values []placedValue) (string, error) {
 		if placed.place.In != placePath {
 			continue
 		}
-		text := plainText(placed.value)
+		text := outbound.PlainText(placed.value)
 		if text == "" || hasDotSegment(text) {
-			return "", invalidValue(placed.place.Field)
+			return "", outbound.InvalidValue(placed.place.Field)
 		}
 		segments[placed.place.Name] = url.PathEscape(text)
 	}
@@ -228,7 +208,7 @@ func operationPath(path string, values []placedValue) (string, error) {
 	for _, match := range pathParameter.FindAllStringSubmatchIndex(path, -1) {
 		segment, found := segments[path[match[2]:match[3]]]
 		if !found {
-			return "", invalidOperation()
+			return "", outbound.InvalidOperation()
 		}
 		built.WriteString(escapedLiteral(path[last:match[0]]))
 		built.WriteString(segment)
@@ -285,9 +265,9 @@ func operationHeaders(operation *core.Operation, values []placedValue) (http.Hea
 		if placed.place.In != placeHeader {
 			continue
 		}
-		text := plainText(placed.value)
+		text := outbound.PlainText(placed.value)
 		if hasControl(text) {
-			return nil, invalidValue(placed.place.Field)
+			return nil, outbound.InvalidValue(placed.place.Field)
 		}
 		headers.Set(placed.place.Name, text)
 	}
@@ -335,7 +315,7 @@ func jsonBody(values []placedValue) (string, error) {
 	}
 	encoded, err := json.Marshal(body)
 	if err != nil {
-		return "", refused(codeInvalidInput, "Não foi possível montar o corpo da operação.", nil)
+		return "", outbound.Refused(outbound.CodeInvalidInput, "Não foi possível montar o corpo da operação.", nil)
 	}
 	return string(encoded), nil
 }
@@ -354,26 +334,11 @@ func formBody(values []placedValue) string {
 func plainTexts(value any) []string {
 	items, isList := value.([]any)
 	if !isList {
-		return []string{plainText(value)}
+		return []string{outbound.PlainText(value)}
 	}
 	texts := make([]string, 0, len(items))
 	for _, item := range items {
-		texts = append(texts, plainText(item))
+		texts = append(texts, outbound.PlainText(item))
 	}
 	return texts
-}
-
-// plainText escreve o valor fora do JSON: o número sai sem expoente e sem
-// casa decimal à toa.
-func plainText(value any) string {
-	switch typed := value.(type) {
-	case string:
-		return typed
-	case float64:
-		return strconv.FormatFloat(typed, 'f', -1, 64)
-	case bool:
-		return strconv.FormatBool(typed)
-	default:
-		return ""
-	}
 }

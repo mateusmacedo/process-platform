@@ -1,4 +1,4 @@
-package httpcall
+package outbound
 
 import (
 	"net"
@@ -20,7 +20,7 @@ func TestTransportFailureNomeQueNaoResolveENomeInternoSaemIguais(t *testing.T) {
 	if internal.Outcome != core.CallRefused || unresolvable.Outcome != internal.Outcome {
 		t.Fatalf("desfechos diferentes: interno %v, nome que não resolve %v", internal.Outcome, unresolvable.Outcome)
 	}
-	if unresolvable.Code != codeDestinationBlocked || unresolvable.Code != internal.Code {
+	if unresolvable.Code != CodeDestinationBlocked || unresolvable.Code != internal.Code {
 		t.Fatalf("códigos diferentes: interno %q, nome que não resolve %q", internal.Code, unresolvable.Code)
 	}
 	if unresolvable.Message != internal.Message {
@@ -39,7 +39,7 @@ func TestTransportFailureFalhaTemporariaDeDNSNaoEnviouEPodeRepetir(t *testing.T)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			failure := transportFailure(viaClient(tc.err), false)
-			if failure.Outcome != core.CallNotSent || failure.Code != codeUnreachable {
+			if failure.Outcome != core.CallNotSent || failure.Code != CodeUnreachable {
 				t.Fatalf("transportFailure = %+v", failure)
 			}
 		})

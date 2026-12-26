@@ -1,4 +1,4 @@
-package httpcall
+package outbound
 
 import (
 	"context"
@@ -121,15 +121,15 @@ func blockedFailure(err error) *core.CallError {
 	switch {
 	case errors.As(err, new(*safeurl.AllowedPortError)),
 		errors.As(err, new(*disallowedPortError)):
-		return refused(codeDestinationBlocked, "O destino da conexão usa uma porta que o worker não chama (só 80 e 443).", err)
+		return Refused(CodeDestinationBlocked, "O destino da conexão usa uma porta que o worker não chama (só 80 e 443).", err)
 	case errors.As(err, new(*safeurl.AllowedIPError)),
 		errors.As(err, new(*safeurl.IPv6BlockedError)),
 		errors.As(err, new(*safeurl.InvalidHostError)),
 		isUnresolvableName(err):
-		return refused(codeDestinationBlocked, unusableDestinationMessage, err)
+		return Refused(CodeDestinationBlocked, unusableDestinationMessage, err)
 	case errors.As(err, new(*safeurl.AllowedSchemeError)),
 		errors.As(err, new(*safeurl.SendingCredentialsBlockedError)):
-		return refused(codeInvalidDestination, invalidDestinationMessage, err)
+		return Refused(CodeInvalidDestination, invalidDestinationMessage, err)
 	default:
 		return nil
 	}

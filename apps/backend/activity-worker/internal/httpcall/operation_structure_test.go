@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"apps/backend/activity-worker/internal/core"
+	"apps/backend/activity-worker/internal/outbound"
 )
 
 func customerField() core.OperationField {
@@ -182,7 +183,7 @@ func TestOperacaoApontaOCaminhoDoQueFogeDoContrato(t *testing.T) {
 
 	_, err := callOperation(service, operationTo(service.URL, operation, nil))
 
-	failure := requireCallError(t, err, core.CallUnanswered, codeResponseInvalid)
+	failure := requireCallError(t, err, core.CallUnanswered, outbound.CodeResponseInvalid)
 	want := []core.FieldViolation{
 		{Name: "produtos[1].codigo", Message: core.FieldRequired},
 		{Name: "produtos[1].quantidade", Message: core.FieldWrongType},
