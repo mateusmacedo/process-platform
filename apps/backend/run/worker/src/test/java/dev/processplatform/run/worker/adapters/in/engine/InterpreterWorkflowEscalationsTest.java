@@ -153,7 +153,8 @@ class InterpreterWorkflowEscalationsTest {
       workflow.decide(complete(RUN, effectOf(StepOpened.class, caught)));
       RunView done = rig.stub(RUN).getResult(RunView.class);
 
-      assertEquals(new EscalationCaught("sp", "sp", "b", "b", CODE, true),
+      assertEquals(
+          new EscalationCaught("sp", "sp", "b", "b", CODE, true, false),
           effectOf(EscalationCaught.class, caught));
       assertEquals("r-b", effectOf(StepOpened.class, caught).step());
       assertEquals(RunView.COMPLETED, done.status());
@@ -178,7 +179,8 @@ class InterpreterWorkflowEscalationsTest {
           effectOf(EscalationPropagated.class, raised));
       assertEquals(new EscalationThrown("sp", "sp", CODE, NAME, "child"),
           effectOf(EscalationThrown.class, caught));
-      assertEquals(new EscalationCaught("sp", "sp", "b", "b", CODE, true),
+      assertEquals(
+          new EscalationCaught("sp", "sp", "b", "b", CODE, true, false),
           effectOf(EscalationCaught.class, caught));
       assertEquals(InterpreterWorkflow.INTERRUPTED,
           effectOf(StepWithdrawn.class, caught).reason());
@@ -203,7 +205,8 @@ class InterpreterWorkflowEscalationsTest {
       Projection closed = rig.activities().nextProjectionOf(RUN);
       RunView child = rig.stub(CHILD).getResult(RunView.class);
 
-      assertEquals(new EscalationCaught("sp", "sp", "b", "b", CODE, false),
+      assertEquals(
+          new EscalationCaught("sp", "sp", "b", "b", CODE, false, false),
           effectOf(EscalationCaught.class, caught));
       assertEquals(new ChildClosed("token-1", CHILD, "completed"),
           closed.effects().get(0));

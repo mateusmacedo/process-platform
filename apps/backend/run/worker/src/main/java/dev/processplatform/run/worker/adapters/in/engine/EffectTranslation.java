@@ -131,9 +131,9 @@ final class EffectTranslation {
             Optional.ofNullable(errorCode), errorName,
             byValue(InterpreterEffect.ErrorOrigin.values(),
                 InterpreterEffect.ErrorOrigin::value, origin));
-      case EffectView.ErrorCaught(var step, var stepName, var exception, var exceptionName, var errorCode) ->
+      case EffectView.ErrorCaught(var step, var stepName, var exception, var exceptionName, var errorCode, var anyCode) ->
         new InterpreterEffect.ErrorCaught(step, stepName, exception,
-            exceptionName, Optional.ofNullable(errorCode));
+            exceptionName, Optional.ofNullable(errorCode), anyCode);
       case EffectView.ErrorPropagated(var errorCode, var errorName) ->
         new InterpreterEffect.ErrorPropagated(
             Optional.ofNullable(errorCode), errorName);
@@ -142,9 +142,10 @@ final class EffectTranslation {
             Optional.ofNullable(escalationCode), escalationName,
             byValue(InterpreterEffect.EscalationOrigin.values(),
                 InterpreterEffect.EscalationOrigin::value, origin));
-      case EffectView.EscalationCaught(var step, var stepName, var exception, var exceptionName, var escalationCode, var interrupting) ->
+      case EffectView.EscalationCaught(var step, var stepName, var exception, var exceptionName, var escalationCode, var interrupting, var anyCode) ->
         new InterpreterEffect.EscalationCaught(step, stepName, exception,
-            exceptionName, Optional.ofNullable(escalationCode), interrupting);
+            exceptionName, Optional.ofNullable(escalationCode), interrupting,
+            anyCode);
       case EffectView.EscalationUnresolved(var step, var stepName, var escalationCode, var escalationName, var origin) ->
         new InterpreterEffect.EscalationUnresolved(step, stepName,
             Optional.ofNullable(escalationCode), escalationName,
@@ -194,6 +195,7 @@ final class EffectTranslation {
         new InterpreterEffect.SignalCaught(step, stepName, exception,
             exceptionName, signalName, interrupting);
       case EffectView.MessageView about -> MessageTranslation.effectOf(about);
+      case EffectView.BoundaryView about -> BoundaryTranslation.effectOf(about);
       case EffectView.Finished(var outcomeKind, var outcomeLabel) ->
         new InterpreterEffect.Finished(new Outcome(byValue(
             Outcome.Kind.values(), Outcome.Kind::value, outcomeKind),

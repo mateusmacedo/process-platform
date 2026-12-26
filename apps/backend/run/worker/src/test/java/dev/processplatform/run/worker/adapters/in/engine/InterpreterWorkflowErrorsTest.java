@@ -36,6 +36,8 @@ import dev.processplatform.process.graph.domain.model.TestActivities;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import dev.processplatform.run.worker.CapturedLog;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ActivityStarted;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.ArmedBoundaryView;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.BoundariesArmed;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ChildClosed;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.DetailView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ErrorCaught;
@@ -189,8 +191,8 @@ class InterpreterWorkflowErrorsTest {
           new ErrorThrown("registrar", "registrar", "http_client_error",
               "http_client_error", "activity"),
           new ErrorCaught("registrar", "registrar", "recusada", "recusada",
-              "http_client_error"),
-          recovery), caught.effects());
+              "http_client_error", false),
+          recovery, new BoundariesArmed(List.of())), caught.effects());
       assertEquals("r-recusada", recovery.step());
       assertEquals(Map.of("falha.code", "http_client_error",
           "falha.message", NOT_FOUND),
@@ -242,7 +244,7 @@ class InterpreterWorkflowErrorsTest {
           "effect_uncertain", "effect_uncertain", "activity"),
           effectOf(ErrorThrown.class, caught));
       assertEquals(new ErrorCaught("registrar", "registrar", "recusada",
-          "recusada", "effect_uncertain"),
+          "recusada", "effect_uncertain", true),
           effectOf(ErrorCaught.class, caught));
       assertEquals("r-recusada",
           effectOf(StepOpened.class, caught).step());
@@ -311,8 +313,12 @@ class InterpreterWorkflowErrorsTest {
     try (WorkflowRig rig = rigOf(requesting(registrar, caughtBy(null)),
         worker)) {
       rig.start(RUN, List.of());
+      BoundariesArmed armed = effectOf(BoundariesArmed.class,
+          rig.activities().nextProjection());
       Projection caught = rig.activities().nextProjection();
 
+      assertEquals(List.of("recusada"), armed.boundaries().stream()
+          .map(ArmedBoundaryView::exception).toList());
       assertEquals(RUN + "/activity-ended-token-1", caught.cause());
       assertEquals(new ErrorThrown("registrar", "registrar",
           ActivityFailures.INVALID_INPUT, ActivityFailures.INVALID_INPUT,
@@ -478,7 +484,7 @@ class InterpreterWorkflowErrorsTest {
       assertEquals(new ErrorThrown("sp", "sp", ErrorGraphs.STOCK_CODE,
           "SemEstoque", "child"), effectOf(ErrorThrown.class, caught));
       assertEquals(new ErrorCaught("sp", "sp", "b", "b",
-          ErrorGraphs.STOCK_CODE), effectOf(ErrorCaught.class, caught));
+          ErrorGraphs.STOCK_CODE, false), effectOf(ErrorCaught.class, caught));
       assertEquals("r-b", effectOf(StepOpened.class, caught).step());
       assertEquals(RunView.COMPLETED, done.status());
     }
@@ -534,7 +540,8 @@ class InterpreterWorkflowErrorsTest {
       assertEquals("http_client_error",
           effectOf(ErrorPropagated.class, propagated).errorCode());
       assertEquals("http_client_error", child.error().code());
-      assertEquals(new ErrorCaught("sp", "sp", "b", "b", "http_client_error"),
+      assertEquals(
+          new ErrorCaught("sp", "sp", "b", "b", "http_client_error", true),
           effectOf(ErrorCaught.class, caught));
       assertEquals("r-b", effectOf(StepOpened.class, caught).step());
       assertEquals(RunView.COMPLETED, done.status());

@@ -37,9 +37,6 @@ final class MessageTranslation {
       case EffectView.MessageCaught(var step, var stepName, var exception, var exceptionName, var messageName, var interrupting) ->
         new InterpreterEffect.MessageCaught(step, stepName, exception,
             exceptionName, messageName, interrupting);
-      case EffectView.ActivityCancelled(var activation, var step, var stepName, var activityTitle, var messageName) ->
-        new InterpreterEffect.ActivityCancelled(new ActivationId(activation),
-            step, stepName, activityTitle, messageName);
     };
   }
 

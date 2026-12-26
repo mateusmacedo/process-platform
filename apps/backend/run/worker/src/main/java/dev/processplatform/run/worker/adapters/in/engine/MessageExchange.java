@@ -166,18 +166,17 @@ final class MessageExchange {
    * linha do tempo: o efeito dela fora da plataforma pode ter ocorrido.
    */
   EffectView cancelled(AddressedMessage message, RunOpenStep step,
-      RunLevel plan) {
+      RunLevel plan, List<RunEffect> effects) {
+    Interruption by = Interruption.of(step.step(), effects).orElseThrow();
     Node node = plan.stepAt(step.step()).orElseThrow().node();
     String run = run();
     String activity = node.data().text(NodeField.ACTIVITY_TYPE);
     log.warn("Atividade em curso cancelada pela mensagem da borda; o efeito"
-        + " pode ter ocorrido run={} ativação={} atividade={} mensagem={}"
-        + " messageId={} operação={}", run, step.token(), activity,
-        message.messageName(),
-        message.messageId(), operation);
-    return new EffectView.ActivityCancelled(step.token(), step.step(),
-        EffectViews.nameOr(step.name(), step.step()),
-        ActivityCatalog.titleOf(node), message.messageName());
+        + " pode ter ocorrido run={} etapa={} ativação={} borda={}"
+        + " atividade={} mensagem={} messageId={} operação={}", run,
+        step.step(), step.token(), by.exception(), activity,
+        message.messageName(), message.messageId(), operation);
+    return InterruptedActivities.viewOf(by, step, node);
   }
 
   /**

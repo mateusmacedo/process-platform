@@ -182,7 +182,7 @@ class InterpreterWorkflowMessagesTest {
           effectOf(MessageListeners.class, received).listeners());
       assertEquals(List.of(
           new ActivityCancelled(activity, "a", "a", "Requisição HTTP",
-              CANCELLED),
+              CANCELLED, "b", "b", "message"),
           new StepWithdrawn(activity, "a", "a",
               InterpreterWorkflow.INTERRUPTED),
           new MessageCaught("a", "a", "b", "b", CANCELLED, true)),
@@ -211,9 +211,10 @@ class InterpreterWorkflowMessagesTest {
 
       assertEquals(
           List.of("Atividade em curso cancelada pela mensagem da borda; o"
-              + " efeito pode ter ocorrido run=" + RUN + " ativação=" + TOKEN
-              + " atividade=http.request.v1 mensagem=" + CANCELLED
-              + " messageId=m-1 operação=" + WorkflowRig.CORRELATION),
+              + " efeito pode ter ocorrido run=" + RUN + " etapa=a ativação="
+              + TOKEN + " borda=b atividade=http.request.v1 mensagem="
+              + CANCELLED + " messageId=m-1 operação="
+              + WorkflowRig.CORRELATION),
           log.messagesStartingWith("Atividade em curso cancelada"));
       assertTrue(
           log.messages().stream().noneMatch(line -> line.contains(SECRET)));

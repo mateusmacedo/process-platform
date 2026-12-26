@@ -91,6 +91,10 @@ import dev.processplatform.run.core.domain.model.SignalSubscription;
         name = "message-caught"),
     @JsonSubTypes.Type(value = EffectView.ActivityCancelled.class,
         name = "activity-cancelled"),
+    @JsonSubTypes.Type(value = EffectView.BoundariesArmed.class,
+        name = "boundaries-armed"),
+    @JsonSubTypes.Type(value = EffectView.BoundaryTriggered.class,
+        name = "boundary-triggered"),
     @JsonSubTypes.Type(value = EffectView.Finished.class, name = "finished")})
 public sealed interface EffectView {
 
@@ -204,10 +208,14 @@ public sealed interface EffectView {
       String errorName, String origin) implements EffectView {
   }
 
-  /** A exceção de erro da borda da etapa capturou o erro lançado. */
+  /**
+   * A exceção de erro da borda da etapa capturou o erro lançado;
+   * {@code anyCode} diz se ela aceita qualquer código.
+   */
   record ErrorCaught(String step, String stepName, String exception,
       String exceptionName,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String errorCode)
+      @JsonInclude(JsonInclude.Include.NON_NULL) String errorCode,
+      @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean anyCode)
       implements
         EffectView {
   }
@@ -229,12 +237,16 @@ public sealed interface EffectView {
 
   /**
    * A exceção da borda da etapa capturou a escalação;
-   * {@code interrupting} diz se a atividade saiu.
+   * {@code interrupting} diz se a atividade saiu, e {@code anyCode}, se ela
+   * aceita qualquer código.
    */
   record EscalationCaught(String step, String stepName, String exception,
       String exceptionName,
       @JsonInclude(JsonInclude.Include.NON_NULL) String escalationCode,
-      boolean interrupting) implements EffectView {
+      boolean interrupting,
+      @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean anyCode)
+      implements
+        EffectView {
   }
 
   /** A escalação que ninguém capturou; o caminho que a lançou segue. */
@@ -365,12 +377,56 @@ public sealed interface EffectView {
         MessageView {
   }
 
+  /** O que o passo fez com os eventos de borda das atividades. */
+  sealed interface BoundaryView extends EffectView {
+  }
+
+  /** As bordas que escutam por uma atividade ativa depois do passo, todas. */
+  record BoundariesArmed(List<ArmedBoundaryView> boundaries)
+      implements
+        BoundaryView {
+
+    public BoundariesArmed {
+      boundaries = List.copyOf(boundaries);
+    }
+  }
+
   /**
-   * A mensagem que a borda recebeu cancelou a atividade que o worker Go
-   * executava na ativação; o efeito dela pode ter ocorrido.
+   * Uma borda armada: a etapa e a ativação que ela atende, que falta no bloco
+   * desenhado por dentro, o gatilho e o instante em que vence
+   * ({@code AAAA-MM-DDTHH:MM:SSZ}), só na borda por tempo.
+   */
+  record ArmedBoundaryView(String step,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String activation,
+      String exception, String name, String trigger, boolean interrupting,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String dueAt) {
+  }
+
+  /**
+   * O tempo da borda venceu: o instante previsto, o em que o relógio foi armado
+   * e o em que ela disparou, e quantos itens do "para cada" ela cancelou.
+   */
+  record BoundaryTriggered(String step, String stepName, String exception,
+      String exceptionName, String trigger, boolean interrupting, String dueAt,
+      String armedAt, String firedAt, int cancelledItems)
+      implements
+        BoundaryView {
+  }
+
+  /**
+   * A borda que interrompeu a etapa cancelou a atividade que o worker Go
+   * executava na ativação; o efeito dela pode ter ocorrido. A mensagem só
+   * existe na borda que recebeu uma, e a borda falta no histórico gravado
+   * antes de ela entrar na projeção.
    */
   record ActivityCancelled(String activation, String step, String stepName,
-      String activityTitle, String messageName) implements MessageView {
+      String activityTitle,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String messageName,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String exception,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String exceptionName,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String trigger)
+      implements
+        BoundaryView {
   }
 
   /**

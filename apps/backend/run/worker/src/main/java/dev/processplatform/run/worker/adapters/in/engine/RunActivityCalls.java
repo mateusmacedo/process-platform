@@ -207,6 +207,16 @@ final class RunActivityCalls {
     return started.getFirst();
   }
 
+  /** Se a atividade da ativação saiu do workflow e ainda não terminou. */
+  boolean isInCourse(String activation) {
+    return scheduled.containsKey(activation);
+  }
+
+  /** A atividade da ativação terminou, com a saída ou com a falha. */
+  void activityEnded(String activation) {
+    scheduled.remove(activation);
+  }
+
   /**
    * Pede ao worker Go o cancelamento da atividade da ativação e diz se ela
    * tinha saído do workflow. O pedido chega pelo heartbeat, e o efeito pode já
