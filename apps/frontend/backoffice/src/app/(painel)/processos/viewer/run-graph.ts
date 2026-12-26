@@ -1,3 +1,4 @@
+import type { Declarations } from '../model/declarations';
 import {
   DATA_EDGE_CLASS,
   type DisplayEdgesParams,
@@ -18,6 +19,8 @@ export const NO_ISSUES: DisplayEdgesParams['issuesById'] = new Map();
 export interface RunNodesParams {
   readonly nodes: readonly ProcessNode[];
   readonly marks: ReadonlyMap<string, RunMark>;
+  /** As definições da versão, que dizem se um objeto de dados é uma lista. */
+  readonly declarations?: Declarations;
 }
 
 /**
@@ -25,8 +28,8 @@ export interface RunNodesParams {
  * leitor de tela. Bloco sem marca fica como no editor.
  */
 export function runNodes(params: RunNodesParams): ProcessNode[] {
-  const { nodes, marks } = params;
-  return displayNodes(nodes).map((node) => {
+  const { nodes, marks, declarations } = params;
+  return displayNodes(nodes, declarations).map((node) => {
     const mark = marks.get(node.id);
     if (mark === undefined) {
       return node;

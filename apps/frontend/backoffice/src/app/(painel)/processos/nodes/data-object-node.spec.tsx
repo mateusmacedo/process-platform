@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
 
+import { EMPTY_DECLARATIONS } from '../model/declarations';
 import { mockReactFlow } from '../react-flow-test-setup';
 import { partOf, renderNode } from './node-test-kit';
 
@@ -36,6 +37,19 @@ describe('DataObjectNode', () => {
 
     expect(partOf(container, LIST_MARKER)).toBeTruthy();
     expect(screen.getByText('recibo')).toBeTruthy();
+  });
+
+  it('mostra as três barras quando o item que ele representa é uma lista', () => {
+    const { container } = renderNode({
+      type: 'data-object',
+      data: { label: 'Recibos', itemRef: 'recibos' },
+      declarations: {
+        ...EMPTY_DECLARATIONS,
+        itemDefinitions: [{ id: 'recibos', collection: true }],
+      },
+    });
+
+    expect(partOf(container, LIST_MARKER)).toBeTruthy();
   });
 
   it('dá nome ao ponto em que é gravado e ao ponto em que é lido', () => {

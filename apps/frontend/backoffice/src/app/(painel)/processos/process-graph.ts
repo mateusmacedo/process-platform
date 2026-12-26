@@ -22,6 +22,8 @@ import {
 } from './model/boundary-place';
 import { sourceHandleOf } from './model/connections';
 import { type DataUse, dataUseOf } from './model/data-links';
+import { isDataList } from './model/data-lists';
+import { type Declarations, EMPTY_DECLARATIONS } from './model/declarations';
 import { exceptionLinks } from './model/exceptions';
 import { BLOCK_SIZE } from './model/geometry';
 import type { ProcessIssue } from './model/issues';
@@ -271,9 +273,12 @@ const SEE_THROUGH_BOX: ProcessNode['style'] = { pointerEvents: 'none' };
 /**
  * Blocos como aparecem no canvas: com o tipo e o nome em PT-BR para o leitor de tela, a etapa dona no nome do evento de
  * borda, ele na borda real da etapa e o destaque de quem está ligado ao bloco selecionado. No evento e no
- * desvio, só a forma e o nome recebem o ponteiro.
+ * desvio, só a forma e o nome recebem o ponteiro. As definições dizem se o objeto de dados é uma lista.
  */
-export function displayNodes(nodes: readonly ProcessNode[]): ProcessNode[] {
+export function displayNodes(
+  nodes: readonly ProcessNode[],
+  declarations: Declarations = EMPTY_DECLARATIONS,
+): ProcessNode[] {
   const links = exceptionLinks(nodes);
   const linked = linkedIds(nodes);
   const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -284,7 +289,8 @@ export function displayNodes(nodes: readonly ProcessNode[]): ProcessNode[] {
     const named = name === kindLabel ? name : `${kindLabel}: ${name}`;
     const link = links.get(node.id);
     const attached = link ? `${named}, preso a ${link.ownerName}` : named;
-    const ariaLabel = node.data.collection ? `${attached}, lista` : attached;
+    const isList = isDataList({ data: node.data, declarations });
+    const ariaLabel = isList ? `${attached}, lista` : attached;
     return {
       ...node,
       ...anchoredPlace({ node, byId }),

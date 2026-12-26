@@ -2,6 +2,7 @@ import { MarkerType } from '@xyflow/react';
 import { createEditorDocument } from './editor-document';
 import type { GraphEdge } from './model/blocks';
 import { DOCUMENTED_PURCHASE } from './model/data-object-test-kit';
+import { EMPTY_DECLARATIONS } from './model/declarations';
 import { DOCUMENT_VERSION } from './model/document';
 import { parseDocument, serializeDocument } from './model/draft';
 import { BLOCK_SIZE } from './model/geometry';
@@ -314,6 +315,15 @@ describe('ligação de dados no canvas', () => {
 
     expect(names).toContain('Objeto de dados: Pedido');
     expect(names).toContain('Objeto de dados: Recibos, lista');
+  });
+
+  it('diz que o objeto é uma lista quando o item que ele representa é', () => {
+    const names = displayNodes(documented.nodes, {
+      ...EMPTY_DECLARATIONS,
+      itemDefinitions: [{ id: 'pedido', collection: true }],
+    }).map((node) => node.ariaLabel);
+
+    expect(names).toContain('Objeto de dados: Pedido, lista');
   });
 });
 

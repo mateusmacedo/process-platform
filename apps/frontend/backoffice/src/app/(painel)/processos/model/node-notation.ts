@@ -1,6 +1,7 @@
 import { type BlockNotation, notationOf } from './block-notation';
 import { kindOf } from './block-specs';
 import type { BlockData, GraphNode } from './blocks';
+import { type DataObjectParams, isDataList } from './data-lists';
 import { type Declarations, EMPTY_DECLARATIONS } from './declarations';
 import { eventNotation } from './event-notation';
 
@@ -17,9 +18,9 @@ function subprocessNotation(data: BlockData): BlockNotation {
 }
 
 /** O objeto de dados que é uma lista leva as três barras, como a coleção do BPMN. */
-function dataObjectNotation(data: BlockData): BlockNotation {
+function dataObjectNotation(params: DataObjectParams): BlockNotation {
   const object = notationOf('data-object');
-  return data.collection ? { ...object, marker: 'multi-instance' } : object;
+  return isDataList(params) ? { ...object, marker: 'multi-instance' } : object;
 }
 
 /**
@@ -35,7 +36,7 @@ export function nodeNotation(
     return subprocessNotation(node.data);
   }
   if (kind === 'data-object') {
-    return dataObjectNotation(node.data);
+    return dataObjectNotation({ data: node.data, declarations });
   }
   return eventNotation({ kind, data: node.data, declarations });
 }
