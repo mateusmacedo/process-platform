@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,8 +70,30 @@ class InboundMessagePublicationTest {
         refused(Map.of("messageName", NAME, "signalName", "parada")));
     assertEquals(List.of("values"),
         refused(Map.of("messageName", NAME, "values", "texto")));
-    assertEquals(List.of("values.arquivo"), refused(Map.of("messageName",
-        NAME, "values", Map.of("arquivo", Map.of("key", "k")))));
+    assertEquals(List.of("values.matriz"), refused(Map.of("messageName",
+        NAME, "values", Map.of("matriz", List.of(List.of(1))))));
+    assertEquals(List.of("values.lista"), refused(Map.of("messageName",
+        NAME, "values", Map.of("lista", Arrays.asList("a", null)))));
+  }
+
+  @Test
+  void acceptsAnObjectAndAListUpToTheDepthOfAStructure() {
+    Map<String, Object> order = Map.of("cliente",
+        Map.of("nome", "Ana", "endereco", Map.of("cidade", "Recife")),
+        "itens", List.of(Map.of("sku", "a", "tags", List.of("x"))));
+
+    assertEquals(order,
+        parse(Map.of("messageName", NAME, "values", order)).values());
+    assertEquals(Map.of("a", nested(4)),
+        parse(Map.of("messageName", NAME, "values", Map.of("a", nested(4))))
+            .values());
+    assertEquals(List.of("values.a"), refused(
+        Map.of("messageName", NAME, "values", Map.of("a", nested(5)))));
+  }
+
+  /** Um valor com {@code levels} objetos, um dentro do outro. */
+  private static Object nested(int levels) {
+    return levels == 0 ? "fim" : Map.of("a", nested(levels - 1));
   }
 
   @Test

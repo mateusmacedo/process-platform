@@ -71,13 +71,20 @@ class InboundSignalPublicationTest {
     assertEquals(List.of("values"),
         refused(Map.of("signalName", "parada", "values", "texto")));
     Map<String, Object> values = new HashMap<>();
-    values.put("arquivo", Map.of("key", "k"));
-    assertEquals(List.of("values.arquivo"),
+    values.put("matriz", List.of(List.of(1)));
+    assertEquals(List.of("values.matriz"),
         refused(Map.of("signalName", "parada", "values", values)));
-    assertEquals(List.of("values.a"), refused(Map.of("signalName", "parada",
-        "values", Map.of("a", List.of(true)))));
     assertEquals(List.of("values.b"), refused(Map.of("signalName", "parada",
-        "values", Map.of("b", List.of(Map.of("c", List.of()))))));
+        "values", Map.of("b", List.of(Map.of("c", List.of(List.of())))))));
+  }
+
+  @Test
+  void acceptsTheListOfMarksAndTheListInsideAnItem() {
+    Map<String, Object> values = Map.of("a", List.of(true), "b",
+        List.of(Map.of("c", List.of())));
+
+    assertEquals(values,
+        parse(Map.of("signalName", "parada", "values", values)).values());
   }
 
   @Test
