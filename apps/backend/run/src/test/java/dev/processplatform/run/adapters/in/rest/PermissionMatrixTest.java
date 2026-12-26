@@ -81,6 +81,11 @@ class PermissionMatrixTest {
       Route.post(W + "/runs/{runId}/messages")
           .body("{\"activationId\":\"m-activation\",\"messageName\":\"paid\"}")
           .allOf(MANAGE),
+      Route.post(W + "/runs/{runId}/ad-hoc-activities")
+          .body("{\"name\":\"Ligar\"}").allOf(MANAGE),
+      Route.post(W
+          + "/runs/{runId}/ad-hoc-activities/{activationId}/cancellations")
+          .allOf(MANAGE),
       Route.post(W + "/runs/{runId}/incidents/{incidentId}/resolutions")
           .body("{\"kind\":\"retry\"}").allOf(MANAGE),
       Route.post(W + "/migration-plans")

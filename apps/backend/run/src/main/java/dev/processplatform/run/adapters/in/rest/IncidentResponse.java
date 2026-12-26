@@ -31,18 +31,25 @@ import dev.processplatform.run.core.domain.model.TaskForm;
  * código estável ({@code secret_missing}, {@code http_client_error}), que
  * pode faltar no efeito incerto, e a mensagem. No erro sem captura
  * ({@code unhandled-error}), {@code detail} traz o erro lançado, e só o
- * {@code confirm}, sem valores, encerra o caminho. Na borda que se repete
+ * {@code confirm}, sem valores, encerra o caminho; no ciclo que passou do
+ * máximo de voltas ({@code cycle-limit}, ADR 0041), {@code detail} diz quantas
+ * foram, e só o {@code retry} zera a conta e segue; na origem da repetição
+ * que não se calculou ({@code repetition-input}), {@code detail} diz por quê,
+ * e só o {@code retry} a calcula de novo. Na borda que se repete
  * ({@code timer-not-evaluated}, que só aceita {@code skip}, e
  * {@code history-limit}, que só aceita {@code retry}), {@code detail} diz por
  * que ela parou; nas outras origens, é nulo. Mais o cartão, o quadro, o
- * processo e a versão de origem.
+ * processo e a versão de origem. {@code repetition}, a instância, só aparece
+ * na tarefa vencida da etapa que se repete, e nela o {@code skip} não leva
+ * saída.
  */
 public record IncidentResponse(String incidentId, String runId,
     String activationId, String step, String stepName,
     @Schema(enumeration = {
         "task-expired", "capacity-expired", "child-failed",
         "activity-failed", "uncertain-effect", "unhandled-error",
-        "timer-not-evaluated", "history-limit"}) String cause,
+        "cycle-limit", "repetition-input", "timer-not-evaluated",
+        "history-limit"}) String cause,
     @Schema(enumeration = {"open", "resolved", "closed"}) String state,
     @Schema(format = "date-time") String openedAt,
     List<String> allowedResolutions,
@@ -53,7 +60,8 @@ public record IncidentResponse(String incidentId, String runId,
     Map<String, Object> initialValues, String cardId, String boardId,
     String processId, int processVersion,
     @Schema(nullable = true) String processName,
-    @Schema(nullable = true) IncidentDetail detail) {
+    @Schema(nullable = true) IncidentDetail detail,
+    @JsonInclude(JsonInclude.Include.NON_NULL) RunRepetitionResponse repetition) {
 
   /**
    * O motivo da falha da atividade, como o worker o deu: {@code code} falta
@@ -120,7 +128,9 @@ public record IncidentResponse(String incidentId, String runId,
         listed.process().processId(), listed.process().version(),
         listed.processName().orElse(null),
         incident.detail().map(detail -> new IncidentDetail(
-            detail.code().orElse(null), detail.message())).orElse(null));
+            detail.code().orElse(null), detail.message())).orElse(null),
+        form.flatMap(TaskForm::repetition).map(RunRepetitionResponse::of)
+            .orElse(null));
   }
 
   private static List<StepOption> choicesOf(TaskForm form) {

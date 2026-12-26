@@ -8,6 +8,7 @@ import java.util.Map;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import dev.processplatform.process.graph.domain.model.StepField;
+import dev.processplatform.process.graph.domain.model.StructureLimits;
 import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.domain.model.TaskForm;
 
@@ -35,6 +36,65 @@ final class FieldValues {
     return read;
   }
 
+  /**
+   * Os valores da carga de uma mensagem, com objeto e lista em qualquer nível
+   * que uma estrutura do processo declara ({@link StructureLimits}).
+   */
+  static Map<String, Object> payload(Map<String, FieldValue> values) {
+    Map<String, Object> read = new LinkedHashMap<>();
+    if (values == null) {
+      return read;
+    }
+    values.forEach((name, written) -> read.put(name,
+        structuredOf(name, written == null ? null : written.json(), 1)));
+    return read;
+  }
+
+  /** {@code level} é o nível do campo na estrutura, a partir de 1. */
+  private static Object structuredOf(String field, JsonNode value, int level) {
+    if (value == null || value.isNull()) {
+      return null;
+    }
+    if (value.isObject()) {
+      return membersOf(field, value, level + 1);
+    }
+    if (!value.isArray()) {
+      return valueOf(field, value);
+    }
+    requireListSize(field, value);
+    List<Object> items = new ArrayList<>();
+    for (JsonNode item : value) {
+      items.add(structuredOf(field, item, level));
+    }
+    return items;
+  }
+
+  private static Map<String, Object> membersOf(String field, JsonNode object,
+      int level) {
+    if (level > StructureLimits.MAX_DEPTH) {
+      throw RunError.invalidInput("O campo " + field + " passa de "
+          + StructureLimits.MAX_DEPTH + " níveis de campos.");
+    }
+    if (object.size() > StructureLimits.MAX_FIELDS) {
+      throw RunError.invalidInput("O objeto do campo " + field
+          + " aceita até " + StructureLimits.MAX_FIELDS + " campos.");
+    }
+    Map<String, Object> members = new LinkedHashMap<>();
+    for (Map.Entry<String, JsonNode> member : object.properties()) {
+      String path = field + "." + member.getKey();
+      members.put(member.getKey(),
+          structuredOf(path, member.getValue(), level));
+    }
+    return members;
+  }
+
+  private static void requireListSize(String field, JsonNode items) {
+    if (items.size() > TaskForm.MAX_LIST_ITEMS) {
+      throw RunError.invalidInput("A lista do campo " + field + " aceita até "
+          + TaskForm.MAX_LIST_ITEMS + " itens.");
+    }
+  }
+
   private static Object valueOf(String field, JsonNode value) {
     if (value == null || value.isNull()) {
       return null;
@@ -56,10 +116,7 @@ final class FieldValues {
   }
 
   private static List<Object> itemsOf(String field, JsonNode items) {
-    if (items.size() > TaskForm.MAX_LIST_ITEMS) {
-      throw RunError.invalidInput("A lista do campo " + field + " aceita até "
-          + TaskForm.MAX_LIST_ITEMS + " itens.");
-    }
+    requireListSize(field, items);
     List<Object> read = new ArrayList<>();
     for (JsonNode item : items) {
       Object text = itemOf(item);

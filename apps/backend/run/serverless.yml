@@ -123,6 +123,12 @@ functions:
           path: /v1/workspaces/{workspaceId}/runs/{runId}/messages
           method: post
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/runs/{runId}/ad-hoc-activities
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/runs/{runId}/ad-hoc-activities/{activationId}/cancellations
+          method: post
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/runs/{runId}/incidents/{incidentId}/resolutions
           method: post
       - httpApi:

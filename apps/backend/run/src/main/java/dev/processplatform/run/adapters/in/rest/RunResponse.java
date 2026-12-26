@@ -116,8 +116,11 @@ public record RunResponse(String runId, String cardId, String boardId,
    * uma etapa concluída da execução cancelada (ADR 0043), o endereço da etapa
    * desfeita ({@code compensationOf}); na etapa que espera a atividade que o
    * worker executa ({@code activity}, ADR 0044), o título dela
-   * ({@code activityTitle}). {@code boundaries} são os eventos de borda que
-   * escutam por ela agora.
+   * ({@code activityTitle}). {@code adHoc} diz que a tarefa é avulsa: quem
+   * conduz a execução a pediu, e ela não tem etapa no desenho.
+   * {@code repetition}, a instância, só aparece na tarefa da etapa que se
+   * repete. {@code boundaries} são os eventos de borda que escutam por ela
+   * agora.
    */
   public record RunActivation(String activationId,
       @Schema(nullable = true) String taskId, String step, String stepName,
@@ -131,7 +134,8 @@ public record RunResponse(String runId, String cardId, String boardId,
       @Schema(nullable = true) String incidentId,
       @Schema(nullable = true) String childRunId,
       @Schema(nullable = true) String compensationOf,
-      @Schema(nullable = true) String activityTitle,
+      @Schema(nullable = true) String activityTitle, boolean adHoc,
+      @JsonInclude(JsonInclude.Include.NON_NULL) RunRepetitionResponse repetition,
       List<RunBoundary> boundaries) {
   }
 
@@ -272,7 +276,9 @@ public record RunResponse(String runId, String cardId, String boardId,
           activation.incident().map(IncidentId::value).orElse(null),
           activation.childRun().map(RunId::value).orElse(null),
           activation.compensationOf().orElse(null),
-          activation.activityTitle().orElse(null),
+          activation.activityTitle().orElse(null), activation.isAdHoc(),
+          activation.repetition().map(RunRepetitionResponse::of)
+              .orElse(null),
           ArmedBoundary.of(activation.id(), run.boundaries()).stream()
               .map(RunResponse::boundaryOf).toList()));
     }

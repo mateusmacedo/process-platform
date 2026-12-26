@@ -1,13 +1,17 @@
 package dev.processplatform.run.adapters.in.rest;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
@@ -152,15 +156,51 @@ class RunMessagesResourceTest extends ResourceTestBase {
     assertEquals(0, runs.writes());
   }
 
+  /** A mensagem do pagamento com o campo {@code pedido} dado em JSON. */
+  private static String carrying(String order) {
+    return "{\"activationId\":\"token-2\",\"messageName\":\"pagamento\","
+        + "\"values\":{\"pedido\":" + order + "}}";
+  }
+
+  /** Um objeto com {@code levels} níveis de campos dentro dele. */
+  private static String nested(int levels) {
+    return "{\"a\":".repeat(levels) + "1" + "}".repeat(levels);
+  }
+
   @Test
-  void aValueThatIsAnObjectIsRefused() {
+  void theLoadCarriesAnObjectAndAListOfObjects() {
     storeWaiting();
 
-    post("k-1", "{\"activationId\":\"token-2\","
-        + "\"messageName\":\"pagamento\","
-        + "\"values\":{\"anexo\":{\"key\":\"k\"}}}").then().statusCode(400)
-        .body("error.code", is("invalid_input"));
+    post("k-1", carrying("{\"cliente\":{\"nome\":\"Ana\"},\"itens\":"
+        + "[{\"sku\":\"a\",\"peso\":2}],\"tags\":[\"x\"],"
+        + "\"nota\":null}"))
+        .then().statusCode(202);
+
+    Map<String, Object> order = new HashMap<>();
+    order.put("cliente", Map.of("nome", "Ana"));
+    order.put("itens", List.of(Map.of("sku", "a", "peso", 2.0)));
+    order.put("tags", List.of("x"));
+    order.put("nota", null);
+    assertEquals(Map.of("pedido", order), onlyRequest().values());
+  }
+
+  @Test
+  void theLoadStopsAtTheLimitsOfAStructure() {
+    storeWaiting();
+    String wide = IntStream.range(0, 31).mapToObj(at -> "\"c" + at + "\":1")
+        .collect(Collectors.joining(",", "{", "}"));
+    String longList = "[" + "1,".repeat(100) + "1]";
+
+    post("k-1", carrying(nested(5))).then().statusCode(400)
+        .body("error.code", is("invalid_input"))
+        .body("error.message", containsString("passa de 5 níveis"));
+    post("k-2", carrying(wide)).then().statusCode(400)
+        .body("error.message", containsString("até 30 campos"));
+    post("k-3", carrying("{\"itens\":" + longList + "}")).then()
+        .statusCode(400)
+        .body("error.message", containsString("pedido.itens aceita até 100"));
     assertEquals(0, runs.writes());
+    post("k-4", carrying(nested(4))).then().statusCode(202);
   }
 
   @Test
