@@ -2937,6 +2937,29 @@ A primeira esteira reprovou dois checks: E2E (4 testes) e Análise (4 achados, c
 3. **Achados do Sonar.** S6878 (dois): os efeitos de repetição desconstruídos no próprio `switch`. S1192: a mensagem de `TerminatedScope` deixou de repetir a constante. S1135: a palavra "todo", em português, lida como pendência; o comentário foi reescrito.
 4. **Dois testes instáveis** (`access-directory.spec.ts:212` e `process-form-builder.spec.ts:218`) falharam na primeira tentativa e passaram na segunda. Nas onze esteiras anteriores nenhum deles aparece como instável. Opções: (a) mudar os testes agora; (b) observar. **Escolhida: (b).** **Por quê:** não são do que o pacote muda, e uma ocorrência não diz a causa.
 
+### Pacote C na `main` e junção do painel dos inícios (#162, #167, #198 a #201), 26/12/2026, 09:09
+
+O PR #250 entrou na `main` às 08:56, com 13 checks verdes no último commit e nenhum achado no Sonar. Fechou #208, #209, #210, #211, #215, #216, #217, #218 e #221. A #220 segue aberta: depende da confirmação do mantenedor.
+
+O painel e o e2e dos inícios vieram do agente `inicios-painel` ([retorno](./13-levantamento/retornos/retorno-inicios-painel.md), decisões D1 a D30, cada uma com as opções). As que mudam o que a pessoa vê:
+
+1. **O gatilho antigo não é convertido sozinho (D2).** Opções: (a) converter ao abrir o processo; (b) dizer que ele não começa o processo sozinho e oferecer converter ou tirar. **Escolhida: (b)**, porque a conversão depende do dia e do fuso de quem edita e tiraria o início à mão.
+2. **A próxima vez de um Início por tempo é calculada no painel (D14).** Opções: (a) uma rota nova; (b) mostrar só o tempo desenhado; (c) calcular na tela, com os mesmos casos de teste do serviço. **Escolhida: (c)**, com a palavra "prevista": quem dispara é o serviço. Se uma rota passar a devolvê-la, a conta sai da tela.
+3. **No início à mão, a pessoa escolhe o Início pelo vínculo (D16).** Opções: (a) um seletor de Início no cartão; (b) um vínculo por Início, com o nome do Início ao lado. **Escolhida: (b)**, porque o pedido do cartão só leva o vínculo, e ele já fixa o Início.
+4. **O gatilho do vínculo nunca é trocado em silêncio (D15).** A tela diz por que a versão escolhida não serve e trava o botão.
+5. **O nome do Início e o do evento vêm da execução, e não do desenho (D20)**, para o cartão do quadro dizer a mesma frase que a tela da execução.
+6. **A execução começada por automação diz "por uma automação do quadro" (D21).** Antes dizia "pela coluna do vínculo". É a única mudança de texto fora dos inícios.
+7. **O e2e segue o contrato novo da execução (D26).** Quatro testes, dos três `process-start-*`, só passam com a execução junto.
+
+**Na junção**, dois erros de tipo que o agente não podia ver, porque o `tsc` não roda nos agentes: a simulação pedia os dados de um Início por tempo, que não leva nenhum (agora sai antes), e um teste usava `nodeId` onde o contrato diz `step`. Vinte e oito commits foram postos sobre a `main` nova sem conflito, e o painel entrou sem conflito (70 arquivos novos, 128 alterados e 2 retirados).
+
+### Importação de contratos (#186): fatias I14 e I10 prontas e I11 com a friday, 26/12/2026, 09:09
+
+1. **I14 (serviço de teste) e I10 (objeto e lista na operação)** chegaram da friday em quatro commits, sobre a cópia anterior desta branch. Entram por `cherry-pick` depois da junção dos inícios. O retorno dela é copiado para esta pasta nesse momento.
+2. **Quem faz a I11 (conector SOAP).** Opções: (a) o agente do conector, depois da I3; (b) a friday, agora. **Escolhida: (b)**, porque ela acabou de mexer nos mesmos arquivos do `activity-worker` e nenhum agente os edita. A I3 continua aqui.
+3. **Como o vínculo SOAP leva objeto e lista.** Opções: (a) uma parte só para cada campo simples, com o nome do elemento de fora suposto; (b) uma parte para cada nível, sem mudar a forma do documento. **Escolhida: (b)**, proposta por ela: o contrato só diz o nome e o espaço de nomes do elemento que envolve se ele tiver a própria parte. Fonte: [desenho da importação](./13-partes/01b-importacao-de-contratos.md), que já previa `path` com ponto. A validação recusa objeto ou lista sem a parte própria.
+4. **I12 e I13 seguem paradas**: dependem de biblioteca nova, que só o mantenedor escolhe (DC-16 e DC-15).
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
