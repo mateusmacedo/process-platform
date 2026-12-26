@@ -634,29 +634,8 @@ public sealed interface SimulationEffectResponse {
       case RunEffect.ScriptStopped(String step, String name, String token, String errorCode, String reason) ->
         new ErrorUnresolved(step, name, token, errorCode, errorCode,
             SimulationValues.name(RunEffect.ErrorOrigin.ACTIVITY));
-      case RunEffect.ErrorThrown(String step, String name, String errorCode, String errorName, RunEffect.ErrorOrigin origin) ->
-        new ErrorThrown(step, name, errorCode, errorName,
-            SimulationValues.name(origin));
-      case RunEffect.ErrorCaught(String step, String name, String exception, String exceptionName, String errorCode) ->
-        new ErrorCaught(step, name, exception, exceptionName, errorCode);
-      case RunEffect.ErrorUnresolved(String step, String name, String token, String errorCode, String errorName, RunEffect.ErrorOrigin origin) ->
-        new ErrorUnresolved(step, name, token, errorCode, errorName,
-            SimulationValues.name(origin));
-      case RunEffect.ErrorPropagated(String errorCode, String errorName, Map<String, Object> values) ->
-        new ErrorPropagated(errorCode, errorName,
-            SimulationValues.values(values));
-      case RunEffect.EscalationThrown(String step, String name, String escalationCode, String escalationName, RunEffect.EscalationOrigin origin) ->
-        new EscalationThrown(step, name, escalationCode, escalationName,
-            SimulationValues.name(origin));
-      case RunEffect.EscalationCaught(String step, String name, String exception, String exceptionName, String escalationCode, boolean interrupting) ->
-        new EscalationCaught(step, name, exception, exceptionName,
-            escalationCode, interrupting);
-      case RunEffect.EscalationUnresolved(String step, String name, String escalationCode, String escalationName, RunEffect.EscalationOrigin origin) ->
-        new EscalationUnresolved(step, name, escalationCode, escalationName,
-            SimulationValues.name(origin));
-      case RunEffect.EscalationPropagated(String escalationCode, String escalationName, Map<String, Object> values) ->
-        new EscalationPropagated(escalationCode, escalationName,
-            SimulationValues.values(values));
+      case RunEffect.ErrorEffect error -> ofError(error);
+      case RunEffect.EscalationEffect escalation -> ofEscalation(escalation);
       case RunEffect.SignalThrown(String step, String name, String signalName, Map<String, Object> values) ->
         new SignalThrown(step, name, signalName,
             SimulationValues.values(values));
@@ -675,6 +654,41 @@ public sealed interface SimulationEffectResponse {
         ofCorrelation(correlation);
       case RunEffect.RepetitionEffect repetition -> ofRepetition(repetition);
       case RunEffect.BoundaryEffect boundary -> ofBoundary(boundary);
+    };
+  }
+
+  private static SimulationEffectResponse ofError(
+      RunEffect.ErrorEffect effect) {
+    return switch (effect) {
+      case RunEffect.ErrorThrown(String step, String name, String errorCode, String errorName, RunEffect.ErrorOrigin origin) ->
+        new ErrorThrown(step, name, errorCode, errorName,
+            SimulationValues.name(origin));
+      case RunEffect.ErrorCaught(String step, String name, String exception, String exceptionName, String errorCode) ->
+        new ErrorCaught(step, name, exception, exceptionName, errorCode);
+      case RunEffect.ErrorUnresolved(String step, String name, String token, String errorCode, String errorName, RunEffect.ErrorOrigin origin) ->
+        new ErrorUnresolved(step, name, token, errorCode, errorName,
+            SimulationValues.name(origin));
+      case RunEffect.ErrorPropagated(String errorCode, String errorName, Map<String, Object> values) ->
+        new ErrorPropagated(errorCode, errorName,
+            SimulationValues.values(values));
+    };
+  }
+
+  private static SimulationEffectResponse ofEscalation(
+      RunEffect.EscalationEffect effect) {
+    return switch (effect) {
+      case RunEffect.EscalationThrown(String step, String name, String escalationCode, String escalationName, RunEffect.EscalationOrigin origin) ->
+        new EscalationThrown(step, name, escalationCode, escalationName,
+            SimulationValues.name(origin));
+      case RunEffect.EscalationCaught(String step, String name, String exception, String exceptionName, String escalationCode, boolean interrupting) ->
+        new EscalationCaught(step, name, exception, exceptionName,
+            escalationCode, interrupting);
+      case RunEffect.EscalationUnresolved(String step, String name, String escalationCode, String escalationName, RunEffect.EscalationOrigin origin) ->
+        new EscalationUnresolved(step, name, escalationCode, escalationName,
+            SimulationValues.name(origin));
+      case RunEffect.EscalationPropagated(String escalationCode, String escalationName, Map<String, Object> values) ->
+        new EscalationPropagated(escalationCode, escalationName,
+            SimulationValues.values(values));
     };
   }
 
