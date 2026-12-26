@@ -12,18 +12,21 @@ import {
   removeItem,
   renameItem,
 } from '../model/declaration-edits';
-import {
-  type ItemDefinition,
-  type ItemProperty,
-  propertiesOf,
-  withProperties,
-} from '../model/declarations';
+import type { ItemDefinition } from '../model/declarations';
 import { declarationIssues } from '../model/issues';
+import {
+  type StructureField,
+  structureFieldsOf,
+  withStructureFields,
+} from '../model/structure-fields';
+import { placeIssues } from '../model/structure-issues';
 import { IssueList } from '../properties/issue-list';
 import { CommittedField } from './committed-field';
 import { type DefinitionsTabProps, inUseMessage } from './definitions-types';
 import { DocumentationField } from './documentation-field';
+import { withImportedStructure } from './imported-structure';
 import { ItemStructureFields } from './item-structure-fields';
+import { StructureImport } from './structure-import';
 
 /** Identificador que o `process` aceita como id e que não confunde o problema de um campo (`<id>.<campo>`). */
 const ITEM_ID = /^[A-Za-z_][A-Za-z0-9_-]{0,39}$/;
@@ -58,28 +61,21 @@ function useItemEdits(params: ItemEditsParams) {
       return 'Outra definição já usa esse identificador.';
     }
     onRename(next);
+    const renamedItem = { from: item.id, to: next };
     editor.changeDeclarations({
       update: (current) =>
-        renameItem({ declarations: current, from: item.id, to: next }),
+        renameItem({ declarations: current, ...renamedItem }),
+      renamedItem,
     });
     return undefined;
   }
 
-  function writeProperties(
-    properties: readonly ItemProperty[],
-    typing?: string,
-  ) {
-    update((current) => {
-      if (properties.length === 0) {
-        const { structure: _removed, ...rest } = current;
-        return rest;
-      }
-      return withProperties(current, properties);
-    }, typing);
+  function writeFields(fields: readonly StructureField[], typing?: string) {
+    update((current) => withStructureFields({ item: current, fields }), typing);
   }
 
   function remove() {
-    const usage = itemUsage({ declarations, itemId: item.id });
+    const usage = itemUsage({ graph, declarations, itemId: item.id });
     if (usage.length > 0) {
       setRefusal(inUseMessage(usage));
       return;
@@ -89,7 +85,7 @@ function useItemEdits(params: ItemEditsParams) {
     });
   }
 
-  return { refusal, update, rename, writeProperties, remove };
+  return { refusal, update, rename, writeFields, remove };
 }
 
 interface ItemAttributesProps {
@@ -164,8 +160,13 @@ export interface ItemCardProps extends DefinitionsTabProps {
 export function ItemCard(props: Readonly<ItemCardProps>) {
   const { item, issues, readOnly } = props;
   const headingId = useId();
-  const { refusal, update, rename, writeProperties, remove } =
-    useItemEdits(props);
+  const { refusal, update, rename, writeFields, remove } = useItemEdits(props);
+  const fields = structureFieldsOf(item);
+  const placed = placeIssues({
+    issues: declarationIssues(issues, item.id),
+    itemId: item.id,
+    fields,
+  });
   return (
     <section aria-labelledby={headingId} className="border rounded p-3 mb-3">
       <h3 id={headingId} className="h6">{`Item de dados ${item.id}`}</h3>
@@ -176,11 +177,24 @@ export function ItemCard(props: Readonly<ItemCardProps>) {
         onUpdate={update}
       />
       <ItemStructureFields
-        properties={propertiesOf(item)}
+        fields={fields}
+        issues={placed.byPath}
         readOnly={readOnly}
-        onWrite={writeProperties}
+        onWrite={writeFields}
       />
-      <IssueList issues={declarationIssues(issues, item.id)} />
+      {readOnly ? null : (
+        <StructureImport
+          place={`em ${item.id}`}
+          replaces={item.structure !== undefined}
+          documented={(item.documentation?.[0]?.text ?? '') !== ''}
+          onUse={(imported) =>
+            update((current) =>
+              withImportedStructure({ item: current, imported }),
+            )
+          }
+        />
+      )}
+      <IssueList issues={placed.ofItem} />
       {refusal === null ? null : (
         <p role="alert" className="small text-danger mb-2">
           {refusal}

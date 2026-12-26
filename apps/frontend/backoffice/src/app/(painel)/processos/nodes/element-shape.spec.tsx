@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 
-import { BLOCK_SPECS } from '../model/block-specs';
+import { BLOCK_SPECS, isOutOfFlow } from '../model/block-specs';
 import type { BlockData, BlockKind } from '../model/blocks';
 import type { ProcessIssue } from '../model/issues';
 import { mockReactFlow } from '../react-flow-test-setup';
@@ -9,8 +9,8 @@ import { NODE_ID, partOf, renderNode } from './node-test-kit';
 
 mockReactFlow();
 
-/** Os vinte e um tipos do fluxo; a Anotação fica fora dele e tem a forma e o teste dela. */
-const FLOW_SPECS = BLOCK_SPECS.filter((spec) => spec.category !== 'notes');
+/** Os vinte e dois tipos do fluxo; a Anotação e o Objeto de dados ficam fora dele, cada um com a forma e o teste dele. */
+const FLOW_SPECS = BLOCK_SPECS.filter((spec) => !isOutOfFlow(spec.kind));
 const EVENTS = FLOW_SPECS.filter((spec) => spec.category === 'events');
 const GATEWAYS = FLOW_SPECS.filter((spec) => spec.category === 'gateways');
 const ACTIVITIES = FLOW_SPECS.filter((spec) => spec.category === 'activities');
@@ -30,8 +30,8 @@ const kindsOf = (specs: typeof BLOCK_SPECS): BlockKind[] =>
   specs.map((spec) => spec.kind);
 
 describe('a forma de cada elemento', () => {
-  it('cobre os vinte e um tipos do fluxo', () => {
-    expect(FLOW_SPECS).toHaveLength(21);
+  it('cobre os vinte e dois tipos do fluxo', () => {
+    expect(FLOW_SPECS).toHaveLength(22);
   });
 
   it.each(kindsOf(EVENTS))('desenha %s como círculo, sem losango', (type) => {
@@ -80,7 +80,7 @@ describe('a caixa e o tamanho da forma', () => {
       const { style } = partOf(container, '.process-element');
 
       expect([style.width, style.height]).toEqual([width, height]);
-      expect(style.getPropertyValue('--process-shape-size')).toBe(size);
+      expect(style.getPropertyValue('--process-shape-width')).toBe(size);
     },
   );
 
@@ -95,7 +95,7 @@ describe('a caixa e o tamanho da forma', () => {
     });
     const { style } = partOf(container, '.process-element');
 
-    expect(style.getPropertyValue('--process-shape-size')).toBe('80px');
+    expect(style.getPropertyValue('--process-shape-width')).toBe('80px');
     expect(style.height).toBe('64px');
   });
 });

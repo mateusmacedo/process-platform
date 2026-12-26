@@ -22,6 +22,7 @@ const FIGURE_BY_CATEGORY: Readonly<Record<BlockCategory, ElementFigure>> = {
   events: 'circle',
   activities: 'rectangle',
   gateways: 'diamond',
+  data: 'sheet',
   notes: 'rectangle',
 };
 
@@ -46,7 +47,7 @@ function placesOf(node: PortNode): OutputPlace[] {
 }
 
 describe('figureOf', () => {
-  it('dá a todo evento o círculo, a todo desvio o losango e às atividades o retângulo', () => {
+  it('dá a todo evento o círculo, a todo desvio o losango, ao dado a folha e às atividades o retângulo', () => {
     const figures = BLOCK_SPECS.map((spec) => [spec.kind, figureOf(spec.kind)]);
 
     expect(figures).toEqual(

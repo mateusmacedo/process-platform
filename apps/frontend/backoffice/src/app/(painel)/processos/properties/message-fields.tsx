@@ -6,7 +6,6 @@ import { isDataKey } from '@/shared/process/data-keys';
 import { useDeclarations } from '../declarations-context';
 import { kindOf } from '../model/block-specs';
 import { FIELD_LABEL } from '../model/conversion';
-import { propertiesOf } from '../model/declarations';
 import { EVENT_TYPE_SPECS, messageStructure } from '../model/event-types';
 import type { ProcessIssue } from '../model/issues';
 import {
@@ -14,6 +13,8 @@ import {
   sentByPlatform,
   withoutInput,
 } from '../model/message-tasks';
+import { structureFieldsOf } from '../model/structure-fields';
+import { leafPaths } from '../model/structure-paths';
 import type { ProcessNode } from '../process-graph';
 import { KEY_FORMAT_HELP } from './data-fields';
 import { blockIssue, itemIssue } from './expression-input';
@@ -138,20 +139,21 @@ function MessageChoice({
   );
 }
 
-/** A expressão de cada campo da mensagem enviada. */
+/** A expressão de cada campo da raiz da mensagem enviada. */
 function SentData({ node, issues, commands }: Readonly<MessageFieldsProps>) {
   const declarations = useDeclarations();
   const { data } = node;
   const { messageRef, inputMappings = [] } = data;
-  const item = messageStructure({ messageRef, declarations });
-  const properties = item === undefined ? [] : propertiesOf(item);
+  const fields = structureFieldsOf(
+    messageStructure({ messageRef, declarations }),
+  );
 
-  function issueOf({ property, mapping }: PayloadRow) {
+  function issueOf({ field, mapping }: PayloadRow) {
     const missing = itemIssue({
       issues,
       codes: ['missing-payload-property'],
       nodeId: node.id,
-      itemId: property.name,
+      itemId: field.name,
     });
     return mapping === undefined
       ? missing
@@ -166,20 +168,20 @@ function SentData({ node, issues, commands }: Readonly<MessageFieldsProps>) {
   return (
     <fieldset className="mb-3">
       <legend className="fs-6 fw-semibold">Dados da mensagem</legend>
-      {properties.length === 0 ? (
+      {fields.length === 0 ? (
         <p className="small text-body-secondary mb-0">
           A mensagem não leva dados. A estrutura dela se escolhe em Definições.
         </p>
       ) : null}
       <PayloadRows
-        properties={properties}
+        fields={fields}
         mappings={inputMappings}
         owner="da mensagem"
         issueOf={issueOf}
-        onWrite={(property, expression) =>
+        onWrite={(field, expression) =>
           commands.setActivityInput({
             nodeId: node.id,
-            key: property.name,
+            key: field.name,
             expression,
           })
         }
@@ -208,10 +210,10 @@ function ReceivedKey({ node, issues, commands }: Readonly<MessageFieldsProps>) {
   const key = outputKey ?? '';
   const invalid = key.trim() !== '' && !isDataKey(key.trim());
   const issue = blockIssue({ issues, codes: KEY_CODES, nodeId: node.id });
-  const first = item === undefined ? undefined : propertiesOf(item)[0]?.name;
+  const [first] = leafPaths(structureFieldsOf(item));
   const example =
     isDataKey(key) && first !== undefined
-      ? ` Eles ficam em etapas.${key}.${first}.`
+      ? ` Eles ficam em etapas.${key}.${first.path}.`
       : '';
   const help = invalid
     ? KEY_FORMAT_HELP

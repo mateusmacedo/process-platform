@@ -4,8 +4,11 @@ import type { BlockKind, Point } from './blocks';
 import { BLOCK_SIZE } from './geometry';
 import { type OutputPort, outputPorts, type PortNode } from './ports';
 
-/** A figura com que o BPMN desenha o elemento: círculo no evento, losango no desvio e retângulo nos demais. */
-export type ElementFigure = 'circle' | 'diamond' | 'rectangle';
+/**
+ * A figura com que o BPMN desenha o elemento: círculo no evento, losango no desvio, folha no objeto de dados e retângulo
+ * nos demais.
+ */
+export type ElementFigure = 'circle' | 'diamond' | 'rectangle' | 'sheet';
 
 const FIGURE_BY_SHAPE: Readonly<Record<NotationShape, ElementFigure>> = {
   'start-event': 'circle',
@@ -17,6 +20,7 @@ const FIGURE_BY_SHAPE: Readonly<Record<NotationShape, ElementFigure>> = {
   subprocess: 'rectangle',
   'call-activity': 'rectangle',
   annotation: 'rectangle',
+  'data-object': 'sheet',
 };
 
 /** A figura de um tipo de bloco. Sai da notação dele, para um tipo novo não precisar de outro cadastro. */
@@ -43,6 +47,9 @@ export const OUTPUT_STEP = 16;
 
 const CIRCLE_SIZE: Size = { width: EVENT_SIZE, height: EVENT_SIZE };
 
+/** A folha do objeto de dados: três quartos da altura, a proporção com que o CSS a desenha. */
+const SHEET_SIZE: Size = { width: 36, height: 48 };
+
 /** A caixa que o bloco ocupa no canvas: a nominal ou, no Evento de borda, que fica preso à etapa, a do círculo. */
 export function nominalSize(node: PortNode): Size {
   return kindOf(node) === 'exception' ? CIRCLE_SIZE : BLOCK_SIZE;
@@ -56,6 +63,9 @@ export function shapeSize(node: PortNode): Size {
   }
   if (figure === 'rectangle') {
     return BLOCK_SIZE;
+  }
+  if (figure === 'sheet') {
+    return SHEET_SIZE;
   }
   const diagonal = Math.max(
     GATEWAY_SIZE,

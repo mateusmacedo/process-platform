@@ -203,6 +203,54 @@ describe('connectionProblem nos tipos novos', () => {
   });
 });
 
+describe('connectionProblem: objeto de dados', () => {
+  const documented: Graph = {
+    nodes: [
+      block({ id: 'task', type: 'task' }),
+      block({ id: 'next', type: 'task' }),
+      block({ id: 'end', type: 'end' }),
+      block({
+        id: 'decision',
+        type: 'decision',
+        data: { branches: decisionBranches },
+      }),
+      block({ id: 'order', type: 'data-object' }),
+    ],
+    edges: [link({ source: 'task', target: 'order' })],
+  };
+  const refusal = (connection: ReturnType<typeof link>) =>
+    connectionProblem({ graph: documented, connection });
+
+  it('não conta a ligação de dados na saída nem na entrada da etapa', () => {
+    expect(refusal(link({ source: 'task', target: 'next' }))).toBeNull();
+    expect(refusal(link({ source: 'order', target: 'task' }))).toBeNull();
+    expect(refusal(link({ source: 'next', target: 'order' }))).toBeNull();
+  });
+
+  it('recusa o desvio, a leitura e a gravação que o evento não faz e a dupla repetida', () => {
+    expect(
+      refusal(
+        link({ source: 'decision', target: 'order', sourceHandle: 'yes' }),
+      ),
+    ).toBe('data-end');
+    expect(refusal(link({ source: 'end', target: 'order' }))).toBe(
+      'data-read-only',
+    );
+    expect(refusal(link({ source: 'task', target: 'order' }))).toBe(
+      'duplicate',
+    );
+    expect(refusal(link({ source: 'order', target: 'order' }))).toBe('self');
+  });
+
+  it('explica a recusa pelo sentido da linha', () => {
+    expect(refusalText('data-end')).toBe(
+      'Conexão recusada: o objeto de dados só se liga a atividades e a eventos.',
+    );
+    expect(refusalText('data-read-only')).toContain('só lê dados');
+    expect(refusalText('data-write-only')).toContain('só grava dados');
+  });
+});
+
 describe('sourceHandleOf', () => {
   it('usa a saída única quando a conexão não diz o ponto', () => {
     expect(sourceHandleOf({ sourceHandle: null })).toBe('out');

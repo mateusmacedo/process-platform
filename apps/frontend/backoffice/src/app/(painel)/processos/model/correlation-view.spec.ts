@@ -4,6 +4,7 @@ import {
   CORRELATION_DECLARATIONS,
   SUBSCRIBED_DECLARATIONS,
 } from './declarations-test-kit';
+import { STRUCTURED_ITEM } from './structured-payload-test-kit';
 
 const retrievalExpressions = [
   { messageRef: 'm-pedido', messagePath: 'mensagem.valor' },
@@ -67,9 +68,32 @@ describe('keyViews', () => {
     ).toEqual([
       {
         label: 'Pedido inteiro',
-        value: 'Motivo: novo, em: 25/12/2026, extra: 1',
+        value: 'Motivo: novo; em: 25/12/2026; extra: 1',
       },
     ]);
+  });
+
+  it('mostra o objeto e a lista de dentro da estrutura, sem nenhum valor cru', () => {
+    const [entry] = keyViews({
+      declarations: { ...TYPED, itemDefinitions: [STRUCTURED_ITEM] },
+      readings: [
+        {
+          key: 'k-pedido',
+          values: {
+            'p-pedido': {
+              itens: [{ produto: 'Caixa', quantidade: 2 }, { produto: 'Fita' }],
+              cliente: { nome: 'Ana', endereco: { cidade: 'Recife' } },
+              canais: ['site', 'loja'],
+            },
+          },
+          missing: [],
+        },
+      ],
+    })[0].entries;
+
+    expect(entry?.value).toBe(
+      'Cliente: (Nome: Ana; Endereço: (Cidade: Recife)); Canais: site, loja; Itens: (Produto: Caixa, Quantidade: 2), (Produto: Fita)',
+    );
   });
 
   it('diz a chave ainda livre e a que ficou sem valor', () => {

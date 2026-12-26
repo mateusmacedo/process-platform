@@ -6,6 +6,7 @@ import { useId } from 'react';
 import {
   fieldExpression,
   messageFields,
+  servingFields,
   typeStructureRef,
 } from '../model/correlation';
 import {
@@ -38,7 +39,18 @@ interface FieldChoiceProps {
   readonly onChoose: (messagePath: string) => void;
 }
 
-/** Os campos da estrutura da mensagem, que escrevem a expressão; a mensagem inteira só serve ao tipo de estrutura. */
+interface NoFieldProps {
+  readonly text: string;
+}
+
+function NoField({ text }: Readonly<NoFieldProps>) {
+  return <p className="small text-body-secondary mb-1">{text}</p>;
+}
+
+/**
+ * Os campos da mensagem que servem ao tipo da propriedade, inclusive os de dentro de um objeto, que escrevem a
+ * expressão; o que ela já lê segue à vista, e a mensagem inteira só serve ao tipo de estrutura.
+ */
 function FieldChoice({
   expression,
   property,
@@ -48,17 +60,24 @@ function FieldChoice({
   const id = useId();
   const { messageRef, messagePath } = expression;
   const fields = messageFields({ messageRef, declarations });
-  const path = messagePath.trim();
+  const written = messagePath.trim();
   const whole = typeStructureRef(property) !== undefined;
-  const simple =
-    fields.some((field) => fieldExpression(field.name) === path) ||
-    (whole && path === MESSAGE_ROOT);
+  const serving = servingFields({ property, fields });
+  const offered = fields.filter(
+    (field) =>
+      serving.includes(field) || fieldExpression(field.path) === written,
+  );
+  const reading =
+    offered.some((field) => fieldExpression(field.path) === written) ||
+    (whole && written === MESSAGE_ROOT);
   if (fields.length === 0) {
     return (
-      <p className="small text-body-secondary mb-1">
-        Esta mensagem não leva dados. A estrutura dela se escolhe na aba
-        Mensagens.
-      </p>
+      <NoField text="Esta mensagem não leva dados. A estrutura dela se escolhe na aba Mensagens." />
+    );
+  }
+  if (offered.length === 0 && !whole) {
+    return (
+      <NoField text="Nenhum campo desta mensagem é do tipo da propriedade." />
     );
   }
   return (
@@ -67,18 +86,18 @@ function FieldChoice({
       label="Campo da mensagem"
       size="sm"
       className="mb-1"
-      value={simple ? path : ''}
+      value={reading ? written : ''}
       onChange={(event) => onChoose(event.target.value)}
     >
       <option value="">
-        {path === ''
+        {written === ''
           ? 'Escolha o campo ou escreva a expressão'
           : 'Outra expressão'}
       </option>
       {whole ? <option value={MESSAGE_ROOT}>A mensagem inteira</option> : null}
-      {fields.map((field) => (
-        <option key={field.name} value={fieldExpression(field.name)}>
-          {field.title || field.name}
+      {offered.map(({ path, label }) => (
+        <option key={path} value={fieldExpression(path)}>
+          {label}
         </option>
       ))}
     </CFormSelect>

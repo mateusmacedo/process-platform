@@ -5,9 +5,7 @@ import { useId, useState } from 'react';
 
 import type {
   DeclaredEventDefinition,
-  EventDeclaration,
   EventDefinition,
-  EventDefinitionType,
 } from '../model/declarations';
 import {
   chooseDeclaration,
@@ -15,13 +13,13 @@ import {
   removeDefinition,
 } from '../model/event-data';
 import {
-  declarationCode,
   declaredOfType,
   definitionRef,
   EVENT_TYPE_SPECS,
   reusableDefinitionLabel,
   triggerWords,
 } from '../model/event-types';
+import { DeclarationOptions } from './declaration-options';
 import { ContainedOperation } from './definition-operation';
 import { applyDefinitionStep, applyStep, type EventBlock } from './event-block';
 import { CaptureKey, ThrownPayload } from './event-payload-fields';
@@ -29,17 +27,6 @@ import { itemIssue } from './expression-input';
 import { MessageCriterionNote } from './message-criterion-note';
 import { NewDeclarationForm } from './new-declaration-form';
 import { TimerDefinitionFields } from './timer-definition-fields';
-
-interface OptionLabelParams {
-  readonly declaration: EventDeclaration;
-  readonly type: EventDefinitionType;
-}
-
-function optionLabel({ declaration, type }: OptionLabelParams): string {
-  const name = declaration.name || EVENT_TYPE_SPECS[type].unnamedOption;
-  const code = declarationCode(declaration, type);
-  return code ? `${name} (${code})` : name;
-}
 
 interface DefinitionChoiceProps {
   readonly block: EventBlock;
@@ -99,11 +86,7 @@ function DefinitionChoice({
         <option value="">
           {role === 'catch' ? spec.anyOption : spec.chooseOption}
         </option>
-        {declared.map((declaration) => (
-          <option key={declaration.id} value={declaration.id}>
-            {optionLabel({ declaration, type })}
-          </option>
-        ))}
+        <DeclarationOptions block={block} type={type} />
         {stray ? <option value={value}>{spec.missingOption}</option> : null}
       </CFormSelect>
       {issue ? (

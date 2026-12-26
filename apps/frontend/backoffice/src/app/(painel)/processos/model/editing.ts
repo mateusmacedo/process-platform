@@ -13,6 +13,7 @@ import {
   connectionProblem,
   sourceHandleOf,
 } from './connections';
+import { isDataObject, settledLink } from './data-links';
 import { outputHandles } from './ports';
 
 /** Deslocamento da cópia em relação ao original, para as duas não ficarem sobrepostas. */
@@ -103,11 +104,12 @@ export function reconnectEdge<N extends GraphNode, E extends GraphEdge>(
       edges.push(edge);
       continue;
     }
+    const settled = settledLink({ graph, link: connection });
     edges.push({
       ...edge,
-      ...connection,
-      sourceHandle: connection.sourceHandle ?? null,
-      targetHandle: connection.targetHandle ?? null,
+      ...settled,
+      sourceHandle: settled.sourceHandle ?? null,
+      targetHandle: settled.targetHandle ?? null,
     });
   }
   return { nodes: graph.nodes, edges };
@@ -119,7 +121,8 @@ interface WithBlockDataParams<N extends GraphNode, E extends GraphEdge> {
   readonly change: (data: BlockData) => BlockData;
 }
 
-// NOTE: mudar dados pode tirar uma saída (prazo apagado, ramo removido); a conexão que saía dela vai junto.
+// NOTE: mudar dados pode tirar uma saída (prazo apagado, ramo removido); a conexão que saía dela vai junto. O objeto de
+// dados não tem saídas do fluxo, e as ligações de quem o lê ficam.
 function withBlockData<N extends GraphNode, E extends GraphEdge>(
   params: WithBlockDataParams<N, E>,
 ): Graph<N, E> {
@@ -132,7 +135,10 @@ function withBlockData<N extends GraphNode, E extends GraphEdge>(
   const changed = { ...node, data };
   const handles = outputHandles(changed);
   const kept = graph.edges.filter(
-    (edge) => edge.source !== nodeId || handles.includes(sourceHandleOf(edge)),
+    (edge) =>
+      edge.source !== nodeId ||
+      isDataObject(node) ||
+      handles.includes(sourceHandleOf(edge)),
   );
   const edges = kept.length === graph.edges.length ? graph.edges : kept;
   return {

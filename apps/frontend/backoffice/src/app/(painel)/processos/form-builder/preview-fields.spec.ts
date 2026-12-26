@@ -101,6 +101,18 @@ describe('previewFields', () => {
     expect(result.calculated).toEqual(['Total']);
   });
 
+  it('trata todo resultado do script como obrigatório, menos a caixa de marcação', () => {
+    const { shown } = previewFields({
+      fields: [
+        field({ id: 'total', type: 'number' }),
+        field({ id: 'aprovado', type: 'checkbox', required: true }),
+      ],
+      kind: 'script-task',
+    });
+
+    expect(shown.map(({ required }) => required)).toEqual([true, false]);
+  });
+
   it('não mostra nada quando o bloco não tem campos', () => {
     expect(preview({ fields: [] })).toEqual({
       shown: [],
@@ -125,6 +137,16 @@ describe('previewFields com grupo', () => {
     const { shown } = previewFields({ fields: [group], kind: 'human-task' });
 
     expect(shown[0].fields?.[0].key).toBe('participacao');
+  });
+
+  it('deixa o grupo de fora na etapa que se repete', () => {
+    const { omitted } = previewFields({
+      fields: [group],
+      kind: 'human-task',
+      repeated: true,
+    });
+
+    expect(omitted).toEqual(['Sócios']);
   });
 
   it('deixa o grupo de fora no "para cada"', () => {

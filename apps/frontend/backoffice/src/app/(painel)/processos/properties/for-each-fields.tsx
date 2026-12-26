@@ -42,7 +42,7 @@ function sourceIssue({
 }
 
 /** O número digitado; vazio ou ilegível, o "para cada" fica sem teto, e a validação do processo aponta. */
-function concurrencyOf(text: string): number | undefined {
+export function concurrencyOf(text: string): number | undefined {
   const trimmed = text.trim();
   if (trimmed === '') {
     return undefined;
@@ -123,8 +123,8 @@ interface ConcurrencyFieldProps {
 }
 
 /**
- * O teto de itens abertos ao mesmo tempo: um inteiro de 1 a 10. O valor fora disso fica no rascunho como foi digitado,
- * com o aviso no campo, e a publicação o recusa.
+ * O teto de itens abertos ao mesmo tempo: um inteiro de 1 a 100. O valor fora disso fica no rascunho como foi
+ * digitado, com o aviso no campo, e a publicação o recusa.
  */
 function ConcurrencyField({
   value,

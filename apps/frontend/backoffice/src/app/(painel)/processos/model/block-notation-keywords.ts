@@ -55,6 +55,7 @@ export const NOTATION_KEYWORDS: Readonly<Record<BlockKind, readonly string[]>> =
     'human-task': ['user task', 'tarefa de usuário', 'pessoa'],
     approval: ['user task', 'approval', 'aprovar', 'revisão'],
     'automated-task': ['service task', 'sistema', 'integração', 'automação'],
+    'script-task': ['script task', 'cálculo', 'fórmula', 'expressão', 'cel'],
     'send-message': ['send task', 'message', 'notificação', 'e-mail'],
     'receive-task': ['receive task', 'message', 'espera', 'chegada'],
     'for-each': ['multi-instance', 'for each', 'lista', 'repetição'],
@@ -87,4 +88,13 @@ export const NOTATION_KEYWORDS: Readonly<Record<BlockKind, readonly string[]>> =
     ],
     loop: ['loop', 'loop activity', 'repetição', 'iteração'],
     annotation: ['text annotation', 'comentário', 'nota'],
+    'data-object': [
+      'data object',
+      'data collection',
+      'dado',
+      'documento',
+      'formulário',
+      'planilha',
+      'lista',
+    ],
   };

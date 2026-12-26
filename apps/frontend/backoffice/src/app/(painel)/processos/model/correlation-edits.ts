@@ -181,10 +181,9 @@ export function withMessage({
   messageRef,
   declarations,
 }: ChooseMessageParams): RetrievalExpression {
-  const field = readField(expression.messagePath);
+  const read = readField(expression.messagePath);
   const fields = messageFields({ messageRef, declarations });
-  const lost =
-    field !== undefined && fields.every((property) => property.name !== field);
+  const lost = read !== undefined && fields.every(({ path }) => path !== read);
   return {
     ...expression,
     messageRef,

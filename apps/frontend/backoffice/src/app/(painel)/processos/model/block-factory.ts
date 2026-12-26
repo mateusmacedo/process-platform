@@ -14,6 +14,7 @@ import {
   DEFAULT_MAX_PASSES,
 } from './fields';
 import { suggestedName } from './names';
+import { CEL_SCRIPT_FORMAT } from './script-blocks';
 
 /** Distância vertical entre o Início e o Fim do canvas interno de um subprocesso novo. */
 const INNER_GAP = 160;
@@ -107,6 +108,8 @@ function defaultData(params: DefaultDataParams): BlockData {
       return { label, maxPasses: DEFAULT_MAX_PASSES };
     case 'for-each':
       return { label, maxConcurrency: DEFAULT_CONCURRENCY };
+    case 'script-task':
+      return { label, scriptFormat: CEL_SCRIPT_FORMAT };
     default:
       return { label };
   }
@@ -120,7 +123,7 @@ export interface CreateBlockParams {
 
 /**
  * Bloco novo com os dados padrão do tipo; a Decisão exclusiva já nasce com os ramos "Sim" e "Não", o Laço, com 3
- * passagens, e o "para cada", com um item por vez.
+ * passagens, o "para cada", com um item por vez, e o Script, com o formato que a plataforma executa.
  */
 export function createBlock(params: CreateBlockParams) {
   const { kind, position, createId } = params;

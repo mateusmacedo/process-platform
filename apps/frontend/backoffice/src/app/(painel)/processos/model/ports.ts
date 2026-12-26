@@ -6,6 +6,7 @@ import {
   OUTPUT_HANDLE,
 } from './blocks';
 import { uniformType } from './event-types';
+import { isRepeated } from './repeated-steps';
 
 /** Id da saída de Aguardar evento quando o evento chega. */
 export const RECEIVED_HANDLE = 'received';
@@ -159,8 +160,14 @@ function modePorts(node: PortNode): readonly OutputPort[] {
   return [];
 }
 
-/** Saídas reais do bloco, na ordem da tela: as do modo de saída e, por último, a do prazo expirado, quando há prazo. */
+/**
+ * Saídas reais do bloco, na ordem da tela: as do modo de saída e, por último, a do prazo expirado, quando há prazo. A
+ * etapa que se repete só tem a de seguir, porque cada instância pode ter um desfecho.
+ */
 export function outputPorts(node: PortNode): readonly OutputPort[] {
+  if (isRepeated(node)) {
+    return [{ id: OUTPUT_HANDLE, meaning: 'next' }];
+  }
   return [...modePorts(node), ...duePorts(node)];
 }
 

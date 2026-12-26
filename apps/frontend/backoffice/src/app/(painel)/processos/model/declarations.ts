@@ -34,11 +34,34 @@ export interface SchemaProperty {
   readonly default?: unknown;
 }
 
+/** Um grupo de campos: um objeto dentro da estrutura. */
+export interface ObjectProperty {
+  readonly type: 'object';
+  readonly title?: string;
+  readonly additionalProperties?: false;
+  /** Ausente no grupo que outro cliente gravou sem nenhum campo. */
+  readonly properties?: Readonly<Record<string, StructureProperty>>;
+  readonly required?: readonly string[];
+}
+
+/** O que cada posição de uma lista guarda: um valor simples ou um grupo, sem título nem valor inicial. */
+export type ListItemSchema =
+  | Pick<SchemaProperty, 'type' | 'format' | 'enum'>
+  | Omit<ObjectProperty, 'title'>;
+
+export interface ListProperty {
+  readonly type: 'array';
+  readonly title?: string;
+  readonly items: ListItemSchema;
+}
+
+export type StructureProperty = SchemaProperty | ObjectProperty | ListProperty;
+
 export interface ItemStructure {
   readonly $schema?: string;
   readonly type: 'object';
   readonly additionalProperties?: false;
-  readonly properties: Readonly<Record<string, SchemaProperty>>;
+  readonly properties: Readonly<Record<string, StructureProperty>>;
   readonly required?: readonly string[];
 }
 
@@ -250,21 +273,23 @@ function propertyType(schema: SchemaProperty): PropertyType {
   return schema.enum === undefined ? 'text' : 'choice';
 }
 
-/** Os campos da estrutura, na ordem em que o documento os declara. */
-export function propertiesOf(item: ItemDefinition): readonly ItemProperty[] {
-  const structure = item.structure;
-  if (structure === undefined) {
-    return [];
-  }
-  const required = new Set(structure.required ?? []);
-  return Object.entries(structure.properties).map(([name, schema]) => ({
+export interface PropertyParams {
+  readonly name: string;
+  readonly schema: SchemaProperty;
+  readonly required: boolean;
+}
+
+/** Um campo simples do documento como a tela o edita. */
+export function propertyOf(params: PropertyParams): ItemProperty {
+  const { name, schema, required } = params;
+  return {
     name,
     title: schema.title ?? '',
     type: propertyType(schema),
     options: schema.enum ?? [],
-    required: required.has(name),
+    required,
     defaultValue: schema.default,
-  }));
+  };
 }
 
 function schemaType(type: PropertyType): SchemaProperty['type'] {
@@ -274,7 +299,8 @@ function schemaType(type: PropertyType): SchemaProperty['type'] {
   return type === 'boolean' ? 'boolean' : 'string';
 }
 
-function schemaOf(property: ItemProperty): SchemaProperty {
+/** Um campo simples da tela no formato do documento. */
+export function schemaOf(property: ItemProperty): SchemaProperty {
   const { title, type, options, defaultValue } = property;
   return {
     type: schemaType(type),
@@ -282,32 +308,6 @@ function schemaOf(property: ItemProperty): SchemaProperty {
     ...(type === 'date' ? { format: 'date' as const } : {}),
     ...(type === 'choice' ? { enum: options } : {}),
     ...(defaultValue === undefined ? {} : { default: defaultValue }),
-  };
-}
-
-/** O item com a estrutura dos campos dados; o que a estrutura tinha além dos campos fica. */
-export function withProperties(
-  item: ItemDefinition,
-  properties: readonly ItemProperty[],
-): ItemDefinition {
-  const written = Object.fromEntries(
-    properties.map((property) => [property.name, schemaOf(property)]),
-  );
-  const required = properties
-    .filter((property) => property.required)
-    .map((property) => property.name);
-  const { required: _previous, ...rest } = item.structure ?? {
-    type: 'object' as const,
-    properties: {},
-  };
-  return {
-    ...item,
-    structure: {
-      ...rest,
-      type: 'object',
-      properties: written,
-      ...(required.length === 0 ? {} : { required }),
-    },
   };
 }
 

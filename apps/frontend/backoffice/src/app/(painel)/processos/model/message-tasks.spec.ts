@@ -7,6 +7,7 @@ import {
   withoutInput,
 } from './message-tasks';
 import { messageOperation } from './operation-refs';
+import { STRUCTURED_DECLARATIONS } from './structured-payload-test-kit';
 
 const REASON = { id: 'i-1', key: 'motivo', expression: '"falta"' };
 const OLD = { id: 'i-2', key: 'antigo', expression: '1' };
@@ -98,6 +99,30 @@ describe('messageChange', () => {
       connectionId: undefined,
       inputMappings: [REASON],
     });
+  });
+
+  it('fica com as expressões do objeto e da lista que a mensagem também tem', () => {
+    const customer = {
+      id: 'i-3',
+      key: 'cliente',
+      expression: "{'nome': etapas.pedido.nome}",
+    };
+    const items = {
+      id: 'i-4',
+      key: 'itens',
+      expression: 'etapas.pedido.itens',
+    };
+
+    const patch = messageChange({
+      node: {
+        type: 'send-message',
+        data: { label: 'Enviar', inputMappings: [customer, items, OLD] },
+      },
+      messageRef: 'm-pedido',
+      declarations: STRUCTURED_DECLARATIONS,
+    });
+
+    expect(patch.inputMappings).toEqual([customer, items]);
   });
 
   it('tira todas as expressões quando nenhuma serve à mensagem', () => {

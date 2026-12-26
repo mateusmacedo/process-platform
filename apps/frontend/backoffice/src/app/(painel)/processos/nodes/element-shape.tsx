@@ -7,14 +7,19 @@ import { kindOf } from '../model/block-specs';
 import type { Declarations } from '../model/declarations';
 import { nodeNotation } from '../model/node-notation';
 import type { PortNode } from '../model/ports';
+import { isRepeated } from '../model/repeated-steps';
 import { nominalSize, shapeSize } from '../model/shape-geometry';
 import { BlockPorts } from './block-ports';
 import { blockClassName, IssueMarker } from './issue-marker';
+import { RepetitionMarker } from './repetition-marker';
 
 /** O tamanho da forma, para o CSS pôr em volta dela o que fica do lado de fora: o nome e os selos. */
 export function shapeSizeStyle(node: PortNode): CSSProperties {
-  const { width } = shapeSize(node);
-  return { '--process-shape-size': `${width}px` } as CSSProperties;
+  const { width, height } = shapeSize(node);
+  return {
+    '--process-shape-width': `${width}px`,
+    '--process-shape-height': `${height}px`,
+  } as CSSProperties;
 }
 
 export interface ElementShapeProps {
@@ -34,8 +39,8 @@ export interface ElementShapeProps {
 }
 
 /**
- * Um evento ou um desvio: a forma do BPMN com o marcador dentro, no centro da caixa do bloco, e o nome ao lado. O
- * marcador de problema e os pontos de ligação ficam na forma.
+ * Um evento, um desvio ou um objeto de dados: a forma do BPMN com o marcador dentro, no centro da caixa do bloco, e o
+ * nome ao lado. O marcador de problema e os pontos de ligação ficam na forma.
  *
  * WHY: a caixa tem o tamanho com que as posições foram gravadas e não aparece; assim o centro do elemento é o de sempre.
  */
@@ -82,11 +87,13 @@ export function ActivityShape({
   const issues = useElementIssues(id);
   const { shape, marker } = nodeNotation(node);
   const place = marker === 'none' ? 'none' : markerPlace(marker);
+  const repetition = isRepeated(node) ? node.data.repetition : undefined;
+  const repeated = repetition ? ' process-activity--repeated' : '';
   const classes = blockClassName({ kind: kindOf(node), issues });
 
   return (
     <div
-      className={`${classes} process-activity process-activity--${shape} process-activity--marker-${place}`}
+      className={`${classes} process-activity process-activity--${shape} process-activity--marker-${place}${repeated}`}
     >
       {place === 'corner' ? (
         <span aria-hidden="true" className="process-activity__type">
@@ -99,6 +106,7 @@ export function ActivityShape({
           <BlockMarker marker={marker} />
         </span>
       ) : null}
+      {repetition ? <RepetitionMarker mode={repetition.mode} /> : null}
       <IssueMarker issues={issues} />
       <BlockPorts id={id} node={node} />
     </div>

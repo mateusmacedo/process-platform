@@ -1,7 +1,7 @@
 /** As chaves de correlação de uma execução ou de uma simulação como a tela as mostra: o nome e o valor de cada uma. */
-import { calendarDate } from '@/shared/process/item-values';
 import type { DataEntry } from '@/shared/process/step-marks';
-import { isRecord, type UnknownRecord } from '@/shared/process/stored-values';
+import type { UnknownRecord } from '@/shared/process/stored-values';
+import { storedText, type ValueShape } from '@/shared/process/value-text';
 
 import { correlationName, typeStructureRef } from './correlation';
 import { bindingRows } from './correlation-subscription-edits';
@@ -10,11 +10,10 @@ import {
   type CorrelationProperty,
   type Declarations,
   EMPTY_DECLARATIONS,
-  propertiesOf,
 } from './declarations';
 import { calculatedKeyIds } from './message-criterion';
-
-const NO_VALUE_TEXT = '—';
+import { type StructureField, structureFieldsOf } from './structure-fields';
+import { fieldTitle } from './structure-paths';
 
 /** A etapa de subprocesso que chamou o processo dono da chave. */
 export interface CallingStep {
@@ -56,44 +55,46 @@ export interface KeyView {
   readonly missing: readonly string[];
 }
 
-interface SimpleTextParams {
-  readonly value: unknown;
-  readonly date: boolean;
+function membersOf(
+  fields: readonly StructureField[],
+): ReadonlyMap<string, ValueShape> {
+  const members = new Map<string, ValueShape>();
+  for (const field of fields) {
+    members.set(field.name, shapeOf(field));
+  }
+  return members;
 }
 
-function simpleText({ value, date }: SimpleTextParams): string {
-  if (typeof value === 'boolean') {
-    return value ? 'Sim' : 'Não';
-  }
-  if (value === null || value === undefined) {
-    return NO_VALUE_TEXT;
-  }
-  const text = typeof value === 'string' ? value : JSON.stringify(value);
-  return date ? (calendarDate(text) ?? text) : text;
+/** O que a estrutura diz do valor de um campo: o título, se é data e o que há dentro. */
+function shapeOf(field: StructureField): ValueShape {
+  const content = field.type === 'list' ? field.item : field;
+  return {
+    label: fieldTitle(field),
+    date: content.type === 'date',
+    members: membersOf(content.type === 'group' ? content.fields : []),
+  };
 }
 
-interface ValueTextParams {
-  readonly value: unknown;
+interface PropertyShapeParams {
   /** A propriedade nas definições; a de um processo chamado não está nelas. */
   readonly property: CorrelationProperty | undefined;
   readonly declarations: Declarations;
 }
 
-/** O valor como a pessoa lê; o de uma estrutura traz cada campo com o título dele. */
-function valueText({ value, property, declarations }: ValueTextParams): string {
-  if (!isRecord(value)) {
-    return simpleText({ value, date: property?.type === 'date' });
+function propertyShape({
+  property,
+  declarations,
+}: PropertyShapeParams): ValueShape | undefined {
+  if (property === undefined) {
+    return undefined;
   }
-  const ref = property === undefined ? undefined : typeStructureRef(property);
+  const ref = typeStructureRef(property);
   const item = declarations.itemDefinitions.find(({ id }) => id === ref);
-  const fields = item === undefined ? [] : propertiesOf(item);
-  const texts: string[] = [];
-  for (const [name, member] of Object.entries(value)) {
-    const field = fields.find((candidate) => candidate.name === name);
-    const text = simpleText({ value: member, date: field?.type === 'date' });
-    texts.push(`${field?.title || name}: ${text}`);
-  }
-  return texts.join(', ');
+  return {
+    label: correlationName(property),
+    date: property.type === 'date',
+    members: membersOf(structureFieldsOf(item)),
+  };
 }
 
 interface SourcesParams {
@@ -155,7 +156,10 @@ function readingView({ reading, declarations }: ReadingViewParams): KeyView {
     );
     entries.push({
       label: property === undefined ? propertyId : correlationName(property),
-      value: valueText({ value, property, declarations }),
+      value: storedText({
+        value,
+        shape: propertyShape({ property, declarations }),
+      }),
     });
   }
   return {

@@ -14,19 +14,25 @@ import {
   type Declarations,
   definitionsOf,
   EMPTY_DECLARATIONS,
-  type ItemProperty,
-  type PropertyType,
-  propertiesOf,
 } from './declarations';
 import { messageStructure, structureOf } from './event-types';
 import { sentByPlatform } from './message-tasks';
+import { withRepeatedData } from './repeated-data';
+import { structuredData } from './structured-data';
 import { nextBlocks, previousBlocks, walk } from './validation-graph';
 
 /** Tipo de um dado oferecido: o do campo ou, no que o motor e as expressões produzem, texto ou o que a expressão der. */
 export type OfferedType = FieldType | 'computed';
 
+/** A lista da carga, que nenhum "para cada" lê, porque não é um campo de lista desenhado. */
+export interface PayloadList {
+  /** Cada item dela pode abrir uma instância da etapa que se repete. */
+  readonly repeatable: boolean;
+}
+
 /** Um dado que um bloco produz e os seguintes podem ler. */
 export interface OfferedData {
+  /** O nome do dado ou, por dentro de um objeto da carga, o caminho inteiro, como `cliente.nome`. */
   readonly key: string;
   /** Nome para a pessoa: o do campo ou o que o dado significa. */
   readonly label: string;
@@ -35,6 +41,8 @@ export interface OfferedData {
   readonly fieldId?: string;
   /** Valores possíveis do dado de escolha que não vem de um campo desenhado, como o capturado de um erro. */
   readonly options?: readonly string[];
+  /** Só na lista que vem da carga de um evento. */
+  readonly payloadList?: PayloadList;
 }
 
 /** Um bloco que produz dados, com a chave pela qual as expressões o leem. */
@@ -43,6 +51,8 @@ export interface OfferedStep {
   readonly key: string;
   readonly name: string;
   readonly data: readonly OfferedData[];
+  /** O que a pessoa precisa saber para ler os dados deste bloco. */
+  readonly note?: string;
 }
 
 /** Tipos de bloco que escolhem um caminho e, por isso, oferecem a saída escolhida. */
@@ -195,25 +205,6 @@ function offeredData({
   return data;
 }
 
-const PROPERTY_DATA_TYPE: Readonly<Record<PropertyType, OfferedType>> = {
-  text: 'text',
-  date: 'date',
-  choice: 'choice',
-  number: 'number',
-  boolean: 'checkbox',
-};
-
-function propertyData(property: ItemProperty): OfferedData {
-  const data: OfferedData = {
-    key: property.name,
-    label: property.title.trim() === '' ? property.name : property.title,
-    type: PROPERTY_DATA_TYPE[property.type],
-  };
-  return property.type === 'choice'
-    ? { ...data, options: property.options }
-    : data;
-}
-
 interface CapturedParams {
   readonly node: GraphNode;
   readonly declarations: Declarations;
@@ -229,13 +220,11 @@ function capturedSteps({ node, declarations }: CapturedParams): OfferedStep[] {
       (candidate) => candidate.id === output.definitionId,
     );
     if (isDataKey(key) && definition !== undefined) {
-      const item = structureOf(definition, declarations);
-      const data = item === undefined ? [] : propertiesOf(item);
       steps.push({
         nodeId: node.id,
         key,
         name: blockName(node),
-        data: data.map(propertyData),
+        data: structuredData(structureOf(definition, declarations)),
       });
     }
   }
@@ -249,9 +238,7 @@ function receivedSteps({ node, declarations }: CapturedParams): OfferedStep[] {
     return [];
   }
   const { messageRef } = node.data;
-  const item = messageStructure({ messageRef, declarations });
-  const properties = item === undefined ? [] : propertiesOf(item);
-  const data = properties.map(propertyData);
+  const data = structuredData(messageStructure({ messageRef, declarations }));
   return [{ nodeId: node.id, key, name: blockName(node), data }];
 }
 
@@ -277,12 +264,9 @@ export function offeredSteps(
   for (const node of graph.nodes) {
     const key = keys.get(node.id);
     if (key !== undefined) {
-      steps.push({
-        nodeId: node.id,
-        key,
-        name: blockName(node),
-        data: offeredData({ node, activityResult }),
-      });
+      const data = offeredData({ node, activityResult });
+      const step = { nodeId: node.id, key, name: blockName(node), data };
+      steps.push(withRepeatedData({ node, step }));
     }
     steps.push(
       ...capturedSteps({ node, declarations }),

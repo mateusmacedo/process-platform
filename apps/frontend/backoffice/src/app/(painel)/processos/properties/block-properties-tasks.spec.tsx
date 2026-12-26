@@ -52,27 +52,6 @@ describe('BlockProperties: atividades', () => {
     expect(commands.addException).toHaveBeenCalledWith('person');
   });
 
-  it('escolhe o canal numa lista fechada', () => {
-    const commands = renderBlock({
-      graph: { nodes: [block({ id: 'm', type: 'send-message' })], edges: [] },
-      nodeId: 'm',
-    });
-    const channel = screen.getByLabelText('Canal') as HTMLSelectElement;
-
-    expect([...channel.options].map((option) => option.text)).toEqual([
-      'Escolha o canal',
-      'E-mail',
-      'SMS',
-      'Aplicativo de mensagens',
-      'Notificação no sistema',
-    ]);
-    fireEvent.change(channel, { target: { value: 'sms' } });
-    expect(commands.updateBlock).toHaveBeenCalledWith({
-      nodeId: 'm',
-      patch: { channel: 'sms' },
-    });
-  });
-
   it.each([
     ['human-task', 'Papel responsável'],
     ['approval', 'Papel aprovador'],

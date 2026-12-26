@@ -1,134 +1,68 @@
 import { cilTrash } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
-import { CButton, CFormInput, CFormSelect } from '@coreui/react';
-import { useId } from 'react';
+import { CButton, CFormInput } from '@coreui/react';
+import { type ReactNode, useId } from 'react';
 
 import { CheckField } from '@/shared/ui/check-field';
 
-import type { ItemProperty, PropertyType } from '../model/declarations';
+import type { ProcessIssue } from '../model/issues';
+import {
+  STRUCTURE_LIMITS,
+  type StructureField,
+} from '../model/structure-fields';
+import { IssueList } from '../properties/issue-list';
 import { CommittedField } from './committed-field';
-
-const TYPE_LABEL: Readonly<Record<PropertyType, string>> = {
-  text: 'Texto',
-  date: 'Data',
-  choice: 'Opção de uma lista',
-  number: 'Número',
-  boolean: 'Sim ou não',
-};
-
-const TYPES = Object.keys(TYPE_LABEL) as readonly PropertyType[];
+import { PropertyTypeFields } from './property-type-fields';
+import { shownPath } from './structure-texts';
 
 /** O nome de campo que o `process` aceita. */
 const PROPERTY_NAME = /^\w{1,40}$/;
 
-/** O tamanho máximo do título que o `process` aceita. */
-const TITLE_LIMIT = 80;
-
-/** A lista de opções escrita uma por linha, sem vazias nem repetidas. */
-function optionsOfText(text: string): string[] {
-  const options = text
-    .split('\n')
-    .map((option) => option.trim())
-    .filter((option) => option !== '');
-  return [...new Set(options)];
-}
-
-interface RetypedParams {
-  readonly property: ItemProperty;
-  readonly type: PropertyType;
-}
-
-// WHY: o `process` recusa o documento com um campo de opção sem nenhuma opção; o tipo novo já nasce com uma.
-function retyped({ property, type }: RetypedParams): ItemProperty {
-  const options = type === 'choice' ? ['Opção 1'] : [];
-  return { ...property, type, options, defaultValue: undefined };
-}
-
-export interface PropertyChange {
-  readonly property: ItemProperty;
+export interface FieldChange {
+  readonly field: StructureField;
   /** O campo que está sendo digitado, para o desfazer juntar a digitação. */
   readonly typing?: string;
 }
 
 export interface PropertyFieldsProps {
-  readonly property: ItemProperty;
-  /** Os nomes dos outros campos da estrutura, que este não pode repetir. */
+  readonly field: StructureField;
+  /** O caminho do campo na estrutura, como `endereco.rua` ou `itens[].preco`. */
+  readonly path: string;
+  /** O nível do campo; os da raiz são o primeiro. */
+  readonly level: number;
+  /** Os nomes dos outros campos do mesmo grupo, que este não pode repetir. */
   readonly names: ReadonlySet<string>;
+  readonly issues: readonly ProcessIssue[];
   readonly readOnly: boolean;
-  readonly onChange: (change: PropertyChange) => void;
+  readonly onChange: (change: FieldChange) => void;
   readonly onRemove: () => void;
+  /** Os campos de dentro, no grupo e na lista de grupos. */
+  readonly children?: ReactNode;
 }
 
-interface PropertyTypeFieldsProps {
-  readonly property: ItemProperty;
-  readonly readOnly: boolean;
-  readonly onChange: (change: PropertyChange) => void;
+interface FieldPatch {
+  readonly name?: string;
+  readonly title?: string;
+  readonly required?: boolean;
 }
 
-/** O tipo do campo e, na lista de opções, as opções dela. */
-function PropertyTypeFields({
-  property,
-  readOnly,
-  onChange,
-}: Readonly<PropertyTypeFieldsProps>) {
-  const typeId = useId();
-
-  function writeOptions(text: string): string | undefined {
-    const options = optionsOfText(text);
-    if (options.length === 0) {
-      return 'Informe ao menos uma opção.';
-    }
-    onChange({ property: { ...property, options } });
-    return undefined;
-  }
-
-  return (
-    <>
-      <CFormSelect
-        id={typeId}
-        label="Tipo"
-        size="sm"
-        className="mb-2"
-        disabled={readOnly}
-        value={property.type}
-        onChange={(event) => {
-          const type = TYPES.find((known) => known === event.target.value);
-          if (type !== undefined) {
-            onChange({ property: retyped({ property, type }) });
-          }
-        }}
-      >
-        {TYPES.map((type) => (
-          <option key={type} value={type}>
-            {TYPE_LABEL[type]}
-          </option>
-        ))}
-      </CFormSelect>
-      {property.type === 'choice' ? (
-        <CommittedField
-          label="Opções (uma por linha)"
-          rows={3}
-          value={property.options.join('\n')}
-          disabled={readOnly}
-          onCommit={writeOptions}
-        />
-      ) : null}
-    </>
-  );
-}
-
-/** Um campo da estrutura: nome, título, tipo, opções e se é obrigatório. */
+/** Um campo da estrutura: nome, título, tipo, se é obrigatório, os problemas dele e os campos de dentro. */
 export function PropertyFields({
-  property,
+  field,
+  path,
+  level,
   names,
+  issues,
   readOnly,
   onChange,
   onRemove,
+  children,
 }: Readonly<PropertyFieldsProps>) {
   const titleId = useId();
   const requiredId = useId();
-  const change = (patch: Partial<ItemProperty>, typing?: string) =>
-    onChange({ property: { ...property, ...patch }, typing });
+  const shown = shownPath({ field, path });
+  const change = (patch: FieldPatch, typing?: string) =>
+    onChange({ field: { ...field, ...patch }, typing });
 
   function rename(name: string): string | undefined {
     const next = name.trim();
@@ -143,13 +77,10 @@ export function PropertyFields({
   }
 
   return (
-    <li
-      className="border rounded p-2"
-      aria-label={`Campo ${property.name || 'sem nome'}`}
-    >
+    <li className="border rounded p-2" aria-label={`Campo ${shown}`}>
       <CommittedField
         label="Nome do campo"
-        value={property.name}
+        value={field.name}
         disabled={readOnly}
         onCommit={rename}
       />
@@ -158,22 +89,24 @@ export function PropertyFields({
         label="Título"
         size="sm"
         className="mb-2"
-        maxLength={TITLE_LIMIT}
+        maxLength={STRUCTURE_LIMITS.title}
         disabled={readOnly}
-        value={property.title}
+        value={field.title}
         onChange={(event) => change({ title: event.target.value }, 'title')}
       />
       <PropertyTypeFields
-        property={property}
+        field={field}
+        path={shown}
+        level={level}
         readOnly={readOnly}
-        onChange={onChange}
+        onChange={(changed) => onChange({ field: changed })}
       />
       <div className="d-flex align-items-center justify-content-between gap-2">
         <CheckField
           id={requiredId}
           label="Obrigatório"
           disabled={readOnly}
-          checked={property.required}
+          checked={field.required}
           onChange={(required) => change({ required })}
         />
         {readOnly ? null : (
@@ -181,13 +114,15 @@ export function PropertyFields({
             color="danger"
             variant="ghost"
             size="sm"
-            aria-label={`Remover o campo ${property.name}`}
+            aria-label={`Remover o campo ${shown}`}
             onClick={onRemove}
           >
             <CIcon icon={cilTrash} aria-hidden="true" />
           </CButton>
         )}
       </div>
+      <IssueList issues={issues} />
+      {children}
     </li>
   );
 }

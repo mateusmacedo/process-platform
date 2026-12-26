@@ -9,3 +9,9 @@ export const FORM_ROOT = 'formulario';
 
 /** Nome, na expressão que tira o valor de uma propriedade de correlação, da mensagem: `mensagem.<campo>`. */
 export const MESSAGE_ROOT = 'mensagem';
+
+/** Nome, nas expressões, do grupo com os dados do item que um bloco que repete abre: `repeticao.<dado>` (ADR 0041). */
+export const REPETITION_ROOT = 'repeticao';
+
+/** Quem iniciou a execução, nas expressões que dizem quem recebe uma tarefa: o id da pessoa. */
+export const STARTED_BY = 'execucao.iniciadaPor';

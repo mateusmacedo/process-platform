@@ -51,11 +51,11 @@ export function isPassCount(value: unknown): value is number {
 /** O menor teto de itens abertos ao mesmo tempo de um "para cada", como o processo aceita (ADR 0041). */
 export const MIN_CONCURRENCY = 1;
 /** O maior teto de itens abertos ao mesmo tempo de um "para cada", como o processo aceita (ADR 0041). */
-export const MAX_CONCURRENCY = 10;
+export const MAX_CONCURRENCY = 100;
 /** O teto com que o "para cada" novo nasce: um item por vez, o mesmo que o rascunho simulado usa com o teto inválido. */
 export const DEFAULT_CONCURRENCY = 1;
 
-/** O teto de itens ao mesmo tempo que o processo aceita: um inteiro de 1 a 10. */
+/** O teto de itens ao mesmo tempo que o processo aceita: um inteiro de 1 a 100. */
 export function isConcurrency(value: unknown): value is number {
   return (
     typeof value === 'number' &&

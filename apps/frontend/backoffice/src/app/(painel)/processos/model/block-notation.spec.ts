@@ -2,8 +2,8 @@ import { notationCaption, notationOf } from './block-notation';
 import { BLOCK_SPECS } from './block-specs';
 
 describe('notationOf', () => {
-  it('dá a cada um dos vinte e dois tipos um nome em BPMN e termos de busca', () => {
-    expect(BLOCK_SPECS).toHaveLength(22);
+  it('dá a cada um dos vinte e quatro tipos um nome em BPMN e termos de busca', () => {
+    expect(BLOCK_SPECS).toHaveLength(24);
     for (const spec of BLOCK_SPECS) {
       const { bpmnName, keywords, interrupting } = notationOf(spec.kind);
 
@@ -29,6 +29,7 @@ describe('notationOf', () => {
     ['human-task', 'task', 'user', 'Tarefa de usuário'],
     ['approval', 'task', 'approval', 'Tarefa de usuário'],
     ['automated-task', 'task', 'service', 'Tarefa de serviço'],
+    ['script-task', 'task', 'script', 'Tarefa de script'],
     ['send-message', 'task', 'send', 'Tarefa de envio'],
     ['receive-task', 'task', 'receive', 'Tarefa de recebimento'],
     ['for-each', 'task', 'multi-instance', 'Atividade multi-instância'],
@@ -51,6 +52,7 @@ describe('notationOf', () => {
     ['parallel-join', 'gateway', 'parallel', 'Gateway paralelo (convergente)'],
     ['loop', 'gateway', 'loop', 'Atividade em laço'],
     ['annotation', 'annotation', 'none', 'Anotação de texto'],
+    ['data-object', 'data-object', 'none', 'Objeto de dados'],
   ] as const)(
     'desenha %s como %s com o marcador %s: %s',
     (kind, shape, marker, bpmnName) => {

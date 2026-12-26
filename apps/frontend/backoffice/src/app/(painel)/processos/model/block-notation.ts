@@ -11,7 +11,8 @@ export type NotationShape =
   | 'subprocess'
   | 'call-activity'
   | 'gateway'
-  | 'annotation';
+  | 'annotation'
+  | 'data-object';
 
 /** O sinal dentro da forma, que diz o tipo do evento, da atividade ou do desvio. */
 export type NotationMarker =
@@ -29,6 +30,7 @@ export type NotationMarker =
   | 'user'
   | 'approval'
   | 'service'
+  | 'script'
   | 'send'
   | 'receive'
   | 'multi-instance'
@@ -122,6 +124,12 @@ const NOTATION_BY_KIND: Readonly<Record<BlockKind, NotationDrawing>> = {
     bpmnName: 'Tarefa de serviço',
     ...EXACT,
   },
+  'script-task': {
+    shape: 'task',
+    marker: 'script',
+    bpmnName: 'Tarefa de script',
+    ...EXACT,
+  },
   'send-message': {
     shape: 'task',
     marker: 'send',
@@ -192,6 +200,12 @@ const NOTATION_BY_KIND: Readonly<Record<BlockKind, NotationDrawing>> = {
     shape: 'annotation',
     marker: 'none',
     bpmnName: 'Anotação de texto',
+    ...EXACT,
+  },
+  'data-object': {
+    shape: 'data-object',
+    marker: 'none',
+    bpmnName: 'Objeto de dados',
     ...EXACT,
   },
 };

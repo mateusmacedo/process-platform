@@ -117,8 +117,11 @@ export function writeCondition(condition: SimpleCondition): string {
   return `${STEPS_ROOT}.${stepKey}.${dataKey} ${operator} ${writeLiteral(value)}`;
 }
 
+/** O nome do dado ou o caminho por dentro de um objeto da carga, em que os nomes aceitam maiúsculas. */
+const DATA_PATH = String.raw`[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*`;
+
 const SIMPLE = new RegExp(
-  String.raw`^${STEPS_ROOT}\.([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)\s*(==|!=|>=|<=|>|<)\s*(.+)$`,
+  String.raw`^${STEPS_ROOT}\.([a-z][a-z0-9_]*)\.(${DATA_PATH})\s*(==|!=|>=|<=|>|<)\s*(.+)$`,
 );
 
 const NUMBER = /^-?\d+(\.\d+)?$/;

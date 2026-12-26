@@ -17,6 +17,7 @@ const SIDE_BY_KIND: Readonly<Record<BlockKind, MessageFlowSide>> = {
   'human-task': 'both',
   approval: 'both',
   'automated-task': 'both',
+  'script-task': 'both',
   'send-message': 'both',
   'receive-task': 'both',
   subprocess: 'both',
@@ -29,6 +30,7 @@ const SIDE_BY_KIND: Readonly<Record<BlockKind, MessageFlowSide>> = {
   loop: 'none',
   'for-each': 'both',
   annotation: 'none',
+  'data-object': 'none',
 };
 
 /** O catálogo de nós do serviço no que a colaboração lê dele. */

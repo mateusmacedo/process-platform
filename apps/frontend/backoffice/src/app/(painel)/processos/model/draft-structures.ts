@@ -1,11 +1,18 @@
+import { GROUP_KINDS } from '@/shared/api/access-contract';
 import type { StepField } from '@/shared/process/fields';
-import { isFilledText, isRecord } from '@/shared/process/stored-values';
+import {
+  isFilledText,
+  isRecord,
+  knownOption,
+} from '@/shared/process/stored-values';
 import type {
   Assignee,
   AssigneeKind,
   Branch,
   CalledProcess,
   DataMapping,
+  StepCandidate,
+  StepCandidateKind,
 } from './blocks';
 import { ABSENT, DROPPED, kept, type Reading } from './draft-reading';
 import { readStepFields } from './step-field-reading';
@@ -117,6 +124,50 @@ export function readAssignee(value: unknown): Reading<Assignee> {
   }
   const assignee: Assignee = { kind: value.kind };
   return { value: assignee, adjusted: value.id !== undefined };
+}
+
+const CANDIDATE_KINDS: readonly StepCandidateKind[] = [
+  ...ASSIGNEE_KINDS,
+  ...GROUP_KINDS,
+];
+
+/** NOTE: a regra que ainda não diz quem é fica, para quem desenha terminar; a validação do serviço a aponta. */
+function toCandidate(value: unknown): StepCandidate | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const { id, expression, sameUnitAs } = value;
+  const kind = knownOption({ value: value.kind, options: CANDIDATE_KINDS });
+  if (kind === 'card-assignee') {
+    return { kind };
+  }
+  const candidate = {
+    ...(isFilledText(id) ? { id } : {}),
+    ...(typeof expression === 'string' ? { expression } : {}),
+    ...(typeof sameUnitAs === 'string' ? { sameUnitAs } : {}),
+  };
+  return kind === undefined || Object.keys(candidate).length === 0
+    ? null
+    : { kind, ...candidate };
+}
+
+/**
+ * Os candidatos da tarefa, sem os que a tela não entende.
+ *
+ * WHY: o que não é uma lista vira a lista vazia, e não a falta do campo: sem o campo, a tarefa abriria a qualquer
+ * membro do espaço sem ninguém ter escolhido isso, e a lista vazia não publica.
+ */
+export function readCandidates(
+  value: unknown,
+): Reading<readonly StepCandidate[]> {
+  if (value === undefined) {
+    return ABSENT;
+  }
+  if (!Array.isArray(value)) {
+    return { value: [], adjusted: true };
+  }
+  const candidates = value.flatMap((item) => toCandidate(item) ?? []);
+  return { value: candidates, adjusted: candidates.length !== value.length };
 }
 
 /** A versão que o subprocesso chama: o processo, o nome dele e o número da versão; o que não tiver os três sai. */

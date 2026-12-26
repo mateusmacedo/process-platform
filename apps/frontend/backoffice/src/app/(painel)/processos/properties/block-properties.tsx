@@ -13,22 +13,28 @@ import {
 } from '../model/block-specs';
 import type { GraphNode } from '../model/blocks';
 import { hasDataKey, offeredSteps, upstreamIds } from '../model/data-catalog';
+import { isDataObject } from '../model/data-links';
 import { definitionsOf } from '../model/declarations';
 import { declaredInputs } from '../model/declared-inputs';
 import type { Lane } from '../model/document';
 import type { ProcessIssue } from '../model/issues';
 import { nodeNotation } from '../model/node-notation';
 import { type DataPick, keysToPin } from '../model/pinned-keys';
+import { returnsWithoutLoop } from '../model/undeclared-cycle';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
 import { AvailableData } from './available-data';
 import { BlockActions } from './block-actions';
 import { BlockEvents } from './block-events';
 import { BlockFields } from './block-fields';
 import { BranchEditor, type RuleSupport } from './branch-editor';
+import { CycleNote } from './cycle-note';
 import { DataMappingsEditor } from './data-mappings-editor';
+import { DataObjectLinks } from './data-object-links';
 import { ForEachFields } from './for-each-fields';
 import { IssueList } from './issue-list';
 import type { PanelCommands } from './panel-commands';
+import { RepetitionFields } from './repetition-fields';
+import { ScriptField } from './script-field';
 import { SelectionActions } from './selection-actions';
 import { StepFieldsSummary } from './step-fields-summary';
 import { SubprocessCallField } from './subprocess-call-field';
@@ -48,7 +54,7 @@ const NO_DATA_BEFORE_ACTIVITY =
 
 /**
  * Propriedades do bloco selecionado: tipo, título, campos do tipo, a lista e o teto do "para cada", campos a
- * preencher, entradas e saídas de dados, ramos, os dados que as expressões dele podem ler, ações, problemas, duplicar
+ * preencher, o script, entradas e saídas de dados, ramos, os dados que as expressões dele podem ler, ações, problemas, duplicar
  * e excluir.
  *
  * WHY: o relógio do evento de borda arma quando a atividade começa, então a expressão dele lê o que veio antes da
@@ -154,6 +160,9 @@ export function BlockProperties({
         issues={issues}
         commands={commands}
       />
+      {kind === 'merge' && returnsWithoutLoop({ graph, mergeId: node.id }) ? (
+        <CycleNote />
+      ) : null}
       {kind === 'for-each' ? (
         <ForEachFields
           node={node}
@@ -164,11 +173,31 @@ export function BlockProperties({
           onPick={pinKeys}
         />
       ) : null}
+      <RepetitionFields
+        node={node}
+        graph={graph}
+        steps={available}
+        issues={issues}
+        onChange={(change) =>
+          commands.updateBlock({ nodeId: node.id, ...change })
+        }
+        onPick={pinKeys}
+      />
+      {isDataObject(node) ? (
+        <DataObjectLinks node={node} graph={graph} commands={commands} />
+      ) : null}
       {hasStepFields(kind) ? (
         <StepFieldsSummary
           node={node}
           issues={issues}
           onOpen={() => commands.openFormBuilder(node.id)}
+        />
+      ) : null}
+      {kind === 'script-task' ? (
+        <ScriptField
+          node={node}
+          issues={issues}
+          update={(patch) => commands.updateBlock({ nodeId: node.id, patch })}
         />
       ) : null}
       {kind === 'subprocess' ? (

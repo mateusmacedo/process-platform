@@ -53,6 +53,18 @@ describe('withPinnedKeys', () => {
     expect(withPinnedKeys({ graph, pick })).toBe(graph);
   });
 
+  it('não grava nada para o caminho por dentro de um objeto capturado', () => {
+    const pick = {
+      ...PICK,
+      stepKey: 'recebido',
+      dataKey: 'cliente.nome',
+      fieldId: undefined,
+    };
+    const graph = graphWith();
+
+    expect(withPinnedKeys({ graph, pick })).toBe(graph);
+  });
+
   it('devolve o mesmo desenho com as chaves já escritas ou sem o bloco', () => {
     const fields = [{ ...FIELD, key: 'total' }] as BlockData['fields'];
     const written = graphWith({ key: 'compra', fields });

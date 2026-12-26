@@ -22,6 +22,25 @@ describe('nodeDetail', () => {
     ).toBe('Aprovador: Diretoria');
     expect(
       nodeDetail({
+        type: 'script-task',
+        data: {
+          label: 'A',
+          description: 'Soma os itens',
+          fields: [
+            { id: 'f-1', label: 'Total', type: 'number', required: false },
+            { id: 'f-2', label: '', type: 'text', required: false },
+          ],
+        },
+      }),
+    ).toBe('Calcula: Total, Campo 2');
+    expect(
+      nodeDetail({
+        type: 'script-task',
+        data: { label: 'A', description: 'Soma os itens' },
+      }),
+    ).toBe('Soma os itens');
+    expect(
+      nodeDetail({
         type: 'wait-event',
         data: { label: 'A', deadline: { amount: 48, unit: 'hours' } },
       }),

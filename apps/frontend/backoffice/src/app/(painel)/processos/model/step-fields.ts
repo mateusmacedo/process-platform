@@ -8,6 +8,7 @@ import { updateBlockData } from './editing';
 import { withFollowedRules } from './field-visibility';
 import type { Option } from './fields';
 import { addSubfield, withoutInitial } from './group-fields';
+import { isScriptResult, returnsResults } from './script-blocks';
 import { withRenamedField } from './step-field-keys';
 
 /** Tipos de campo com o nome que a tela mostra, na ordem da lista. */
@@ -52,28 +53,40 @@ export function hasPerson(kind: BlockKind): boolean {
 
 export interface FieldTypeOptionsParams {
   readonly kind: BlockKind;
+  /** A etapa abre uma tarefa por instância, e o resultado dela é uma lista por campo, como no "para cada". */
+  readonly repeated?: boolean;
   /** O tipo que o campo já tem, que continua na lista para aparecer. */
   readonly current: FieldType;
 }
 
-/** Os tipos que o resultado de cada item do "para cada" não pode ter. */
-const NOT_IN_FOR_EACH: ReadonlySet<FieldType> = new Set(['list', 'group']);
+/** Os tipos que o resultado de cada item do "para cada" e de cada instância não pode ter. */
+const NOT_IN_REPETITION: ReadonlySet<FieldType> = new Set(['list', 'group']);
+
+/** Os tipos que um script não devolve. */
+const NOT_FROM_A_SCRIPT: ReadonlySet<FieldType> = new Set(
+  FIELD_TYPE_OPTIONS.map(({ value }) => value).filter(
+    (type) => !isScriptResult(type),
+  ),
+);
 
 /** Os blocos sem pessoa, onde ninguém envia arquivo (ADR 0053). */
 const WITHOUT_A_PERSON: ReadonlySet<BlockKind> = new Set([
   'automated-task',
+  'script-task',
   'send-message',
 ]);
 
 /**
- * Os tipos que o campo de um bloco pode ter. O resultado de cada item do "para cada" não pode ser lista nem grupo, que
- * dariam lista de listas (ADR 0041); o campo que já está no documento mantém a opção, e a validação o aponta.
+ * Os tipos que o campo de um bloco pode ter. O resultado de cada item do "para cada" e de cada instância da etapa que se
+ * repete não pode ser lista nem grupo, que dariam lista de listas (ADR 0041), e o do script é um valor simples; o campo
+ * que já está no documento mantém a opção, e a validação o aponta.
  */
 export function fieldTypeOptions({
   kind,
+  repeated = false,
   current,
 }: FieldTypeOptionsParams): readonly Option<FieldType>[] {
-  const refused = refusedTypes(kind);
+  const refused = repeated ? NOT_IN_REPETITION : refusedTypes(kind);
   if (refused.size === 0) {
     return FIELD_TYPE_OPTIONS;
   }
@@ -84,7 +97,10 @@ export function fieldTypeOptions({
 
 function refusedTypes(kind: BlockKind): ReadonlySet<FieldType> {
   if (kind === 'for-each') {
-    return NOT_IN_FOR_EACH;
+    return NOT_IN_REPETITION;
+  }
+  if (returnsResults(kind)) {
+    return NOT_FROM_A_SCRIPT;
   }
   return WITHOUT_A_PERSON.has(kind) ? new Set(['file']) : new Set();
 }

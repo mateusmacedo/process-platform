@@ -132,6 +132,32 @@ describe('reconnectEdge', () => {
     });
   });
 
+  it('grava o dado pela primeira saída da etapa para onde a ponta foi', () => {
+    const documented: Graph = {
+      nodes: [
+        block({ id: 'task', type: 'task' }),
+        block({ id: 'approve', type: 'approval' }),
+        block({ id: 'order', type: 'data-object' }),
+      ],
+      edges: [link({ source: 'task', target: 'order' })],
+    };
+
+    const moved = reconnectEdge({
+      graph: documented,
+      edgeId: 'task-out-order',
+      connection: {
+        source: 'approve',
+        target: 'order',
+        sourceHandle: 'rejected',
+        targetHandle: 'in',
+      },
+    });
+
+    expect(moved.edges).toEqual([
+      expect.objectContaining({ source: 'approve', sourceHandle: 'approved' }),
+    ]);
+  });
+
   it('troca os dados da conexão só quando eles vêm com a ligação', () => {
     const labeled: Graph<(typeof graph.nodes)[number], LabeledEdge> = {
       nodes: graph.nodes,

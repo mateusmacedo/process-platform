@@ -71,11 +71,19 @@ const DIAMOND_ZONES: ZoneStyles = {
   left: { ...AROUND, clipPath: 'polygon(50% 100%, 0 50%, 50% 0)' },
 };
 
+/** A metade da folha de cada lado, sem canto arredondado. */
+const SHEET_ZONES: ZoneStyles = {
+  top: { ...AROUND, bottom: MIDDLE },
+  right: { ...AROUND, left: MIDDLE },
+  bottom: { ...AROUND, top: MIDDLE },
+  left: { ...AROUND, right: MIDDLE },
+};
+
 /**
  * O estilo da faixa de cada lado, por figura: ela acompanha a borda da forma, e não a da caixa do bloco.
  *
- * WHY: o círculo e o losango são cobertos por inteiro, e não só na borda, porque neles a ponta solta no meio ficaria ao
- * alcance de um ponto de saída, e o canvas recusaria a ligação.
+ * WHY: o círculo, o losango e a folha são cobertos por inteiro, e não só na borda, porque neles a ponta solta no meio
+ * ficaria ao alcance de um ponto de saída, e o canvas recusaria a ligação.
  *
  * NOTE: as faixas vizinhas se encontram ou se sobrepõem nos cantos, para a borda não ter um ponto que recuse a ponta.
  */
@@ -83,4 +91,5 @@ export const ZONE_STYLES: Readonly<Record<ElementFigure, ZoneStyles>> = {
   rectangle: RECTANGLE_ZONES,
   circle: CIRCLE_ZONES,
   diamond: DIAMOND_ZONES,
+  sheet: SHEET_ZONES,
 };

@@ -6,8 +6,10 @@ import {
 } from '@xyflow/react';
 import { type CSSProperties, Fragment, useEffect, useRef } from 'react';
 
+import { useHasFlowEdge } from '../edges/edge-display-context';
 import { kindOf, specOf } from '../model/block-specs';
 import { INPUT_HANDLE } from '../model/blocks';
+import { isDataObject } from '../model/data-links';
 import {
   inputPortLabel,
   outputPortLabel,
@@ -20,6 +22,7 @@ import {
   placedOutputs,
 } from '../model/shape-geometry';
 import { BorderZones } from './border-zones';
+import { DataObjectPorts } from './data-object-ports';
 
 function percent(fraction: number): string {
   return `${fraction * 100}%`;
@@ -34,14 +37,18 @@ interface LooseNameProps extends PlacedOutput {
   readonly id: string;
 }
 
-/** O nome da saída ao lado do ponto dela, só enquanto nada sai por ele: depois, quem mostra o nome é a conexão. */
+/**
+ * O nome da saída ao lado do ponto dela, só enquanto o fluxo não sai por ele: depois, quem mostra o nome é a conexão. A
+ * ligação de dados não conta, porque não mostra o nome da saída.
+ */
 function LooseName({ id, port, place }: Readonly<LooseNameProps>) {
   const connections = useNodeConnections({
     id,
     handleType: 'source',
     handleId: port.id,
   });
-  if (port.label === undefined || connections.length > 0) {
+  const hasFlow = useHasFlowEdge(connections.map(({ edgeId }) => edgeId));
+  if (port.label === undefined || hasFlow) {
     return null;
   }
   return (
@@ -94,7 +101,7 @@ function NamedOutputs({ id, node }: Readonly<BlockPortsProps>) {
  *
  * NOTE: as faixas da borda vêm depois dos pontos porque repetem o id deles, e o React Flow usa o primeiro que acha.
  */
-export function BlockPorts({
+function FlowPorts({
   id,
   node,
   outputPosition = Position.Bottom,
@@ -140,5 +147,14 @@ export function BlockPorts({
       ) : null}
       <BorderZones id={id} node={node} />
     </>
+  );
+}
+
+/** Os pontos de ligação do bloco: os do fluxo ou, no objeto de dados, os de leitura e de gravação. */
+export function BlockPorts(props: Readonly<BlockPortsProps>) {
+  return isDataObject(props.node) ? (
+    <DataObjectPorts {...props} />
+  ) : (
+    <FlowPorts {...props} />
   );
 }

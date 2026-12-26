@@ -9,8 +9,9 @@ import {
 import { SIDE_POSITION } from '../edges/anchored-ends';
 import { useReconnectingEdge } from '../edges/reconnecting-edge-context';
 import { kindOf } from '../model/block-specs';
-import { INPUT_HANDLE } from '../model/blocks';
+import { INPUT_HANDLE, OUTPUT_HANDLE } from '../model/blocks';
 import { sourceHandleOf } from '../model/connections';
+import { isDataObject } from '../model/data-links';
 import { ANCHOR_SIDES } from '../model/edge-anchors';
 import { inputLimit, outputHandles, type PortNode } from '../model/ports';
 import { figureOf } from '../model/shape-geometry';
@@ -45,10 +46,14 @@ interface ZoneHandleParams extends BorderZonesProps {
 
 /**
  * O ponto de ligação que a borda representa: a entrada; a saída única; ou, na conexão que já sai deste bloco, a saída
- * dela. `undefined` quando a borda não diz qual saída é, e aí só os pontos com nome aceitam a ponta.
+ * dela. `undefined` quando a borda não diz qual saída é, e aí só os pontos com nome aceitam a ponta. O objeto de dados
+ * aceita as duas pontas em toda a volta: ele não tem saídas para confundir.
  */
 function zoneHandle(params: ZoneHandleParams): string | undefined {
   const { id, node, end, reconnecting } = params;
+  if (isDataObject(node)) {
+    return end === 'target' ? INPUT_HANDLE : OUTPUT_HANDLE;
+  }
   if (end === 'target') {
     return inputLimit(node) === 'none' ? undefined : INPUT_HANDLE;
   }

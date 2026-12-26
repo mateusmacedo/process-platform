@@ -41,6 +41,14 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
     input: 'one',
     output: 'single',
   },
+  'script-task': {
+    kind: 'script-task',
+    label: 'Script',
+    hint: 'Calcula valores com os dados das etapas anteriores, sem chamar outro sistema.',
+    category: 'activities',
+    input: 'one',
+    output: 'single',
+  },
   'for-each': {
     kind: 'for-each',
     label: 'Para cada',
@@ -177,6 +185,14 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
     input: 'none',
     output: 'none',
   },
+  'data-object': {
+    kind: 'data-object',
+    label: 'Objeto de dados',
+    hint: 'Um dado que as etapas leem ou gravam. Só documenta o processo.',
+    category: 'data',
+    input: 'none',
+    output: 'none',
+  },
 };
 
 export interface CategorySpec {
@@ -189,6 +205,7 @@ export const BLOCK_CATEGORIES: readonly CategorySpec[] = [
   { category: 'events', label: 'Eventos' },
   { category: 'activities', label: 'Atividades' },
   { category: 'gateways', label: 'Desvios' },
+  { category: 'data', label: 'Dados' },
   { category: 'notes', label: 'Notas' },
 ];
 
@@ -204,6 +221,7 @@ export const BLOCK_SPECS: readonly BlockSpec[] = [
   SPEC_BY_KIND['human-task'],
   SPEC_BY_KIND.approval,
   SPEC_BY_KIND['automated-task'],
+  SPEC_BY_KIND['script-task'],
   SPEC_BY_KIND['for-each'],
   SPEC_BY_KIND['send-message'],
   SPEC_BY_KIND['receive-task'],
@@ -215,6 +233,7 @@ export const BLOCK_SPECS: readonly BlockSpec[] = [
   SPEC_BY_KIND['parallel-split'],
   SPEC_BY_KIND['parallel-join'],
   SPEC_BY_KIND.loop,
+  SPEC_BY_KIND['data-object'],
   SPEC_BY_KIND.annotation,
 ];
 
@@ -236,6 +255,11 @@ export function blockName(node: Pick<GraphNode, 'type' | 'data'>): string {
   return node.data.label.trim() || specOf(kindOf(node)).label;
 }
 
+/** Tipos que só aparecem no desenho: a execução não passa por eles, e eles não têm estado. */
+export function isOutOfFlow(kind: BlockKind): boolean {
+  return kind === 'annotation' || kind === 'data-object';
+}
+
 /** Tipos que se dividem em ramos com nome. */
 export function hasBranches(kind: BlockKind): boolean {
   return specOf(kind).output === 'branches';
@@ -252,12 +276,17 @@ export function acceptsExceptions(kind: BlockKind): boolean {
 }
 
 /**
- * Atividades sem papel que também têm campos: a Etapa e o "para cada", que registram um resultado ao concluir. A tarefa
- * automatizada e o envio de mensagem não entram: o resultado deles é a saída da atividade do catálogo.
+ * Atividades sem papel que também têm campos: a Etapa e o "para cada", que registram um resultado ao concluir, e o
+ * Script, que devolve os dele. A tarefa automatizada e o envio de mensagem não entram: o resultado deles é a saída da
+ * atividade do catálogo.
  */
-const STEP_FIELD_KINDS: ReadonlySet<BlockKind> = new Set(['task', 'for-each']);
+const STEP_FIELD_KINDS: ReadonlySet<BlockKind> = new Set([
+  'task',
+  'for-each',
+  'script-task',
+]);
 
-/** Tipos de atividade em que a pessoa preenche campos ao resolver a etapa. */
+/** Tipos de atividade em que o desenho declara campos: os que a pessoa preenche ou os que o script devolve. */
 export function hasStepFields(kind: BlockKind): boolean {
   return hasRole(kind) || STEP_FIELD_KINDS.has(kind);
 }

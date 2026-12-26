@@ -1,7 +1,9 @@
 import { fireEvent, screen } from '@testing-library/react';
 
 import type { BlockData, Graph } from '../model/blocks';
+import type { Declarations } from '../model/declarations';
 import { EVENT_DECLARATIONS } from '../model/declarations-test-kit';
+import { STRUCTURED_DECLARATIONS } from '../model/structured-payload-test-kit';
 import { block, link } from '../model/test-graph';
 import { renderBlock } from './block-properties-test-kit';
 
@@ -29,12 +31,8 @@ function waitThenTask(data: Partial<BlockData> = {}): Graph {
   };
 }
 
-const open = (graph: Graph) =>
-  renderBlock({
-    graph,
-    nodeId: 'tarefa',
-    declarations: EVENT_DECLARATIONS,
-  });
+const open = (graph: Graph, declarations: Declarations = EVENT_DECLARATIONS) =>
+  renderBlock({ graph, nodeId: 'tarefa', declarations });
 const copy = (path: string) =>
   fireEvent.click(screen.getByRole('button', { name: `Copiar ${path}` }));
 
@@ -43,6 +41,17 @@ describe('chave de um dado capturado por um evento', () => {
     const commands = open(waitThenTask());
 
     copy('etapas.recebido.motivo');
+
+    expect(commands.updateBlock).not.toHaveBeenCalled();
+    expect(commands.updateStepField).not.toHaveBeenCalled();
+  });
+
+  it('copia o caminho por dentro do objeto, com o nome dele à vista, sem gravar chave', () => {
+    const commands = open(waitThenTask(), STRUCTURED_DECLARATIONS);
+
+    expect(screen.getByText('Cliente: Endereço: Cidade')).toBeDefined();
+    copy('etapas.recebido.cliente.endereco.cidade');
+    copy('etapas.recebido.itens');
 
     expect(commands.updateBlock).not.toHaveBeenCalled();
     expect(commands.updateStepField).not.toHaveBeenCalled();

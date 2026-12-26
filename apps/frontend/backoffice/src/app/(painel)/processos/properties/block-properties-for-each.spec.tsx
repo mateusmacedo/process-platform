@@ -7,7 +7,7 @@ import { block, link } from '../model/test-graph';
 import { renderBlock } from './block-properties-test-kit';
 
 const CEILING_PROBLEM =
-  'O número de itens ao mesmo tempo precisa ser um número inteiro de 1 a 10.';
+  'O número de itens ao mesmo tempo precisa ser um número inteiro de 1 a 100.';
 
 const volumes: StepField = {
   id: 'f-volumes',
@@ -106,16 +106,16 @@ describe('BlockProperties: "para cada"', () => {
     ).toBeTruthy();
   });
 
-  it('grava o teto digitado e avisa o que foge de 1 a 10', () => {
+  it('grava o teto digitado e avisa o que foge de 1 a 100', () => {
     const commands = renderBlock({
-      graph: forEachGraph({ maxConcurrency: 12 }),
+      graph: forEachGraph({ maxConcurrency: 101 }),
       nodeId: 'check',
     });
     const ceiling = screen.getByLabelText<HTMLInputElement>(
       'Itens ao mesmo tempo',
     );
 
-    expect(ceiling.value).toBe('12');
+    expect(ceiling.value).toBe('101');
     expect(screen.getByText(CEILING_PROBLEM)).toBeTruthy();
     fireEvent.change(ceiling, { target: { value: '3' } });
     fireEvent.change(ceiling, { target: { value: '' } });

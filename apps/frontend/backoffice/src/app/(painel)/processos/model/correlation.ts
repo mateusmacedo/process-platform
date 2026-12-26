@@ -3,17 +3,17 @@
  * diz de qual execução é a mensagem (chaves) e as chaves que o processo calcula pelos dados dele (assinaturas), com o
  * nome de cada um e onde cada definição é usada.
  */
-import {
-  type CorrelationKey,
-  type CorrelationProperty,
-  type CorrelationSubscription,
-  type Declarations,
-  type ItemProperty,
-  propertiesOf,
-  type RetrievalExpression,
+import type {
+  CorrelationKey,
+  CorrelationProperty,
+  CorrelationSubscription,
+  Declarations,
+  RetrievalExpression,
 } from './declarations';
 import { messageStructure } from './event-types';
 import { MESSAGE_ROOT } from './expression-roots';
+import { type StructureField, structureFieldsOf } from './structure-fields';
+import { type FieldPath, fieldPaths } from './structure-paths';
 
 export type SimpleKeyType = 'text' | 'number' | 'date' | 'boolean';
 
@@ -102,14 +102,17 @@ export function isCelLanguage(language: string | undefined): boolean {
   return CEL_LANGUAGES.has(language);
 }
 
-/** O campo que a expressão lê, quando ela é só a leitura de um campo. */
+const FIELD_READING = new RegExp(
+  String.raw`^${MESSAGE_ROOT}\.(\w+(?:\.\w+)*)$`,
+);
+
+/** O caminho do campo que a expressão lê, como `cliente.codigo`, quando ela é só a leitura de um campo. */
 export function readField(expression: string): string | undefined {
-  const [root, field, ...rest] = expression.trim().split('.');
-  return root === MESSAGE_ROOT && rest.length === 0 ? field : undefined;
+  return FIELD_READING.exec(expression.trim())?.[1];
 }
 
-export function fieldExpression(field: string): string {
-  return `${MESSAGE_ROOT}.${field}`;
+export function fieldExpression(path: string): string {
+  return `${MESSAGE_ROOT}.${path}`;
 }
 
 export interface MessageFieldsParams {
@@ -117,12 +120,52 @@ export interface MessageFieldsParams {
   readonly declarations: Declarations;
 }
 
-/** Os campos que a expressão pode ler: os da estrutura da mensagem, nenhum quando ela não leva dados. */
+/** Os campos da estrutura da mensagem, inclusive os de dentro de um objeto; nenhum quando ela não leva dados. */
 export function messageFields(
   params: MessageFieldsParams,
-): readonly ItemProperty[] {
-  const structure = messageStructure(params);
-  return structure === undefined ? [] : propertiesOf(structure);
+): readonly FieldPath[] {
+  return fieldPaths(structureFieldsOf(messageStructure(params)));
+}
+
+type FieldType = StructureField['type'];
+
+const SIMPLE_FIELD_TYPES: ReadonlySet<FieldType> = new Set([
+  'text',
+  'number',
+  'boolean',
+  'date',
+  'choice',
+]);
+
+/** Os campos que cada tipo simples da propriedade aceita, como o `process` os confere na publicação. */
+const FIELD_TYPES_OF: Readonly<Record<SimpleKeyType, ReadonlySet<FieldType>>> =
+  {
+    text: new Set(['text', 'choice', 'date']),
+    number: new Set(['number']),
+    date: new Set(['date', 'text']),
+    boolean: new Set(['boolean']),
+  };
+
+function fieldTypesFor(property: CorrelationProperty): ReadonlySet<FieldType> {
+  const { type } = property;
+  if (type === undefined) {
+    return SIMPLE_FIELD_TYPES;
+  }
+  return isSimpleKeyType(type) ? FIELD_TYPES_OF[type] : new Set(['group']);
+}
+
+export interface ServingFieldsParams {
+  readonly property: CorrelationProperty;
+  readonly fields: readonly FieldPath[];
+}
+
+/** Os campos que servem à propriedade: os simples do tipo dela ou, quando o tipo é uma estrutura, os objetos. */
+export function servingFields({
+  property,
+  fields,
+}: ServingFieldsParams): readonly FieldPath[] {
+  const types = fieldTypesFor(property);
+  return fields.filter(({ field }) => types.has(field.type));
 }
 
 /** Os ids das propriedades, das chaves e das assinaturas: no documento inteiro, o id não se repete. */

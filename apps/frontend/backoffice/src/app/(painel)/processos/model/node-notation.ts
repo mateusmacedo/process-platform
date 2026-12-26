@@ -16,7 +16,16 @@ function subprocessNotation(data: BlockData): BlockNotation {
   };
 }
 
-/** A notação de um bloco do canvas: a do tipo, ajustada pelo gatilho, pelas definições ou pelo processo chamado. */
+/** O objeto de dados que é uma lista leva as três barras, como a coleção do BPMN. */
+function dataObjectNotation(data: BlockData): BlockNotation {
+  const object = notationOf('data-object');
+  return data.collection ? { ...object, marker: 'multi-instance' } : object;
+}
+
+/**
+ * A notação de um bloco do canvas: a do tipo, ajustada pelo gatilho, pelas definições, pelo processo chamado ou pela
+ * marca de lista.
+ */
 export function nodeNotation(
   node: Pick<GraphNode, 'type' | 'data'>,
   declarations: Declarations = EMPTY_DECLARATIONS,
@@ -24,6 +33,9 @@ export function nodeNotation(
   const kind = kindOf(node);
   if (kind === 'subprocess') {
     return subprocessNotation(node.data);
+  }
+  if (kind === 'data-object') {
+    return dataObjectNotation(node.data);
   }
   return eventNotation({ kind, data: node.data, declarations });
 }

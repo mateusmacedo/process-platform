@@ -35,6 +35,24 @@ describe('AvailableData', () => {
     );
   });
 
+  it('diz como ler os dados da etapa que se repete, só junto dela', () => {
+    const note = 'Cada dado é uma lista.';
+    const quote: OfferedStep = {
+      nodeId: 'n-2',
+      key: 'cotar',
+      name: 'Cotar',
+      data: [{ key: 'preco', label: 'Preço', type: 'list' }],
+      note,
+    };
+    render(
+      <AvailableData inputs={[]} onPick={vi.fn()} steps={[ORDER, quote]} />,
+    );
+
+    expect(screen.getByText(note).previousElementSibling?.textContent).toBe(
+      'Cotar',
+    );
+  });
+
   it('não repete a dica quando nenhum bloco oferece dado', () => {
     render(<AvailableData inputs={[]} onPick={vi.fn()} steps={[]} />);
 

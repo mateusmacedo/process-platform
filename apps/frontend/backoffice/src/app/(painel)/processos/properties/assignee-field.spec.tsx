@@ -9,7 +9,7 @@ import {
   type WorkspaceDetailsReader,
   WorkspaceDirectoryProvider,
 } from '@/shared/process/workspace-directory';
-import type { Assignee } from '../model/blocks';
+import type { Assignee, StepCandidate } from '../model/blocks';
 import { block } from '../model/test-graph';
 import { type ProcessNode, toProcessGraph } from '../process-graph';
 import { AssigneeField, assigneePatch } from './assignee-field';
@@ -63,8 +63,12 @@ function fakeReader(...answers: Promise<DetailsResult>[]): FakeReader {
   };
 }
 
-function nodeWith(assignee: Assignee | undefined): ProcessNode {
-  const data = assignee === undefined ? {} : { assignee };
+interface ResponsibleData {
+  readonly assignee?: Assignee;
+  readonly candidates?: readonly StepCandidate[];
+}
+
+function nodeWith(data: ResponsibleData): ProcessNode {
   const graph = toProcessGraph({
     nodes: [block({ id: 'fill', type: 'human-task', data })],
     edges: [],
@@ -72,13 +76,12 @@ function nodeWith(assignee: Assignee | undefined): ProcessNode {
   return graph.nodes[0] as ProcessNode;
 }
 
-interface FieldParams {
-  readonly assignee?: Assignee;
+interface FieldParams extends ResponsibleData {
   readonly update: Update;
 }
 
-function field({ assignee, update }: FieldParams): ReactNode {
-  const node = nodeWith(assignee);
+function field({ update, ...data }: FieldParams): ReactNode {
+  const node = nodeWith(data);
   return (
     <AssigneeField
       field="assignee"
@@ -90,15 +93,14 @@ function field({ assignee, update }: FieldParams): ReactNode {
   );
 }
 
-interface RenderParams {
-  readonly assignee?: Assignee;
+interface RenderParams extends ResponsibleData {
   /** O `access` do editor; sem ele, o campo fica fora do editor de um espaço. */
   readonly reader?: WorkspaceDetailsReader;
 }
 
-function renderField({ assignee, reader }: RenderParams = {}): Mock<Update> {
+function renderField({ reader, ...data }: RenderParams = {}): Mock<Update> {
   const update = vi.fn<Update>();
-  const content = field({ assignee, update });
+  const content = field({ ...data, update });
   if (reader === undefined) {
     render(content);
     return update;
@@ -124,7 +126,7 @@ function select(label: string): HTMLSelectElement {
 }
 
 describe('AssigneeField: formas do responsável', () => {
-  it('oferece as quatro formas e começa sem responsável', () => {
+  it('oferece as cinco formas e começa sem responsável', () => {
     renderField();
 
     expect(optionTexts('Responsável')).toEqual([
@@ -132,6 +134,7 @@ describe('AssigneeField: formas do responsável', () => {
       'Um papel do espaço',
       'Uma pessoa do espaço',
       'O responsável do cartão',
+      'Candidatos escolhidos',
     ]);
     expect(select('Responsável').value).toBe('anyone');
     expect(
@@ -179,6 +182,58 @@ describe('AssigneeField: formas do responsável', () => {
 
     expect(screen.queryByLabelText('Pessoa')).toBeNull();
     expect(reader.workspace).not.toHaveBeenCalled();
+  });
+});
+
+describe('AssigneeField: candidatos escolhidos', () => {
+  it.each<[string, Assignee | undefined, readonly StepCandidate[]]>([
+    ['qualquer membro', undefined, []],
+    ['um papel ainda por escolher', { kind: 'role' }, []],
+    [
+      'uma pessoa',
+      { kind: 'person', id: 'p-1' },
+      [{ kind: 'person', id: 'p-1' }],
+    ],
+    [
+      'o responsável do cartão',
+      { kind: 'card-assignee' },
+      [{ kind: 'card-assignee' }],
+    ],
+  ])(
+    'a partir de %s, começa a lista e tira o responsável',
+    (_, assignee, candidates) => {
+      const update = renderField({ assignee });
+
+      fireEvent.change(select('Responsável'), {
+        target: { value: 'candidates' },
+      });
+
+      expect(update.mock.calls).toStrictEqual([
+        [{ assignee: undefined, candidates }],
+      ]);
+    },
+  );
+
+  it('fica na forma com a lista vazia e grava só os candidatos marcados', async () => {
+    const update = renderField({ candidates: [], reader: fakeReader() });
+
+    expect(select('Responsável').value).toBe('candidates');
+    expect(screen.queryByLabelText('Papel')).toBeNull();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Diretoria' }));
+
+    expect(update.mock.calls).toStrictEqual([
+      [{ assignee: undefined, candidates: [{ kind: 'role', id: 'r-1' }] }],
+    ]);
+  });
+
+  it('tira a lista ao trocar para outra forma', () => {
+    const update = renderField({ candidates: [{ kind: 'card-assignee' }] });
+
+    fireEvent.change(select('Responsável'), { target: { value: 'anyone' } });
+
+    expect(update.mock.calls).toStrictEqual([
+      [{ assignee: undefined, candidates: undefined }],
+    ]);
   });
 });
 

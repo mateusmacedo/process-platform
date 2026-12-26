@@ -16,6 +16,7 @@ import { useId, useState } from 'react';
 import { HistoryActions } from '../editor-toolbar';
 import { blockName, kindOf } from '../model/block-specs';
 import type { ProcessIssue } from '../model/issues';
+import { isRepeated } from '../model/repeated-steps';
 import type { ProcessNode } from '../process-graph';
 import { FormAssembly } from './form-assembly';
 import { FormPreview } from './form-preview';
@@ -96,7 +97,11 @@ export function FormBuilderDialog({
             </CTabPanel>
             <CTabPanel className="pt-3" itemKey={PREVIEW_TAB}>
               {tab === PREVIEW_TAB ? (
-                <FormPreview kind={kindOf(node)} fields={builder.fields} />
+                <FormPreview
+                  kind={kindOf(node)}
+                  repeated={isRepeated(node)}
+                  fields={builder.fields}
+                />
               ) : null}
             </CTabPanel>
           </CTabContent>

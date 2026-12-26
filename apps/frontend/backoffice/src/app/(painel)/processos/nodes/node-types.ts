@@ -3,6 +3,7 @@ import type { NodeTypes } from '@xyflow/react';
 import type { BlockKind } from '../model/blocks';
 import { AnnotationNode } from './annotation-node';
 import { BlockNode } from './block-node';
+import { DataObjectNode } from './data-object-node';
 import { EventNode } from './event-node';
 import { GatewayNode } from './gateway-node';
 
@@ -13,6 +14,7 @@ export const nodeTypes: NodeTypes = {
   'human-task': BlockNode,
   approval: BlockNode,
   'automated-task': BlockNode,
+  'script-task': BlockNode,
   'for-each': BlockNode,
   'send-message': BlockNode,
   'receive-task': BlockNode,
@@ -30,4 +32,5 @@ export const nodeTypes: NodeTypes = {
   subprocess: BlockNode,
   end: EventNode,
   annotation: AnnotationNode,
+  'data-object': DataObjectNode,
 } satisfies Record<BlockKind, NodeTypes[string]>;
