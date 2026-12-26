@@ -12,6 +12,7 @@ import dev.processplatform.process.graph.domain.model.ActivityCategory;
 import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.ActivityRef;
 import dev.processplatform.process.graph.domain.model.ActivityType;
+import dev.processplatform.process.graph.domain.model.ItemField;
 
 /**
  * Uma entrada do catálogo como a porta {@code ActivityTypes} da lib a lê: os
@@ -58,13 +59,13 @@ final class ActivityShapes {
             + entry.path("name").asText());
   }
 
-  private static List<ActivityField> fieldsOf(ActivityRef ref,
+  private static List<ItemField> fieldsOf(ActivityRef ref,
       JsonNode schema) {
     Set<String> required = new HashSet<>();
     for (JsonNode name : schema.path("required")) {
       required.add(name.asText());
     }
-    List<ActivityField> fields = new ArrayList<>();
+    List<ItemField> fields = new ArrayList<>();
     for (Map.Entry<String, JsonNode> property : schema.path("properties")
         .properties()) {
       fields.add(fieldOf(ref, property.getKey(), property.getValue(),

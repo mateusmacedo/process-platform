@@ -25,17 +25,16 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.ContractGraphs;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.HttpBinding;
 import dev.processplatform.process.graph.domain.model.HttpBinding.Place;
-import dev.processplatform.process.graph.domain.model.ListField;
 import dev.processplatform.process.graph.domain.model.ObjectField;
 import dev.processplatform.process.graph.domain.model.OperationGraphs;
 import dev.processplatform.process.graph.domain.model.ServiceBinding;
 import dev.processplatform.process.graph.domain.model.ServiceContract;
+import dev.processplatform.process.graph.domain.model.StructureGraphs;
 
 /** O contrato importado e o vínculo de cada operação, código por código. */
 class ServiceContractRulesTest {
@@ -314,37 +313,57 @@ class ServiceContractRulesTest {
   }
 
   @Test
-  void warnsThatObjectsAndListsAreNotCarriedYet() {
+  void acceptsObjectsAndListsWhereTheCallCarriesThem() {
     HttpBinding binding = http(PATH,
-        List.of(INPUT.get(0), in("cliente", Place.BODY, "customer")),
-        List.of(out("lotes", "lots")), FAULTS);
+        List.of(INPUT.get(0), in("cliente", Place.BODY, "customer"),
+            in("itens", Place.BODY, "items"),
+            in("etiquetas", Place.QUERY, "tag")),
+        List.of(out("itens", "")), FAULTS);
     Declarations declared = ContractGraphs.withReserveOutput(
         ContractGraphs.withReserveInput(declaring(binding),
-            ContractGraphs.text("codigo", true),
-            new ObjectField("cliente", "Cliente", true,
-                List.of(ContractGraphs.text("nome", true)))),
-        new ListField("lotes", "Lotes", false,
-            new ListField.SimpleItem(ActivityField.Type.TEXT, List.of())));
+            ContractGraphs.text("codigo", true), StructureGraphs.customer(),
+            StructureGraphs.items(),
+            StructureGraphs.texts("etiquetas", "Etiquetas")),
+        StructureGraphs.items());
 
-    assertOnly("binding-structure-not-carried:" + RESERVE, Severity.WARNING,
-        "A operação \"Reservar produto\" tem campos com objeto ou lista, que "
-            + "a chamada ainda não leva: cliente, lotes.",
+    assertEquals(List.of(), of(declared));
+  }
+
+  @Test
+  void refusesObjectsAndListsWhereTheCallDoesNotCarryThem() {
+    HttpBinding binding = http(PATH,
+        List.of(INPUT.get(0), in("cliente", Place.HEADER, "X-Customer"),
+            in("itens", Place.QUERY, "items")),
+        OUTPUT, FAULTS);
+    Declarations declared = ContractGraphs.withReserveInput(
+        declaring(binding), ContractGraphs.text("codigo", true),
+        StructureGraphs.customer(), StructureGraphs.items());
+
+    assertOnly("binding-structure-misplaced:" + RESERVE, Severity.ERROR,
+        "A operação \"Reservar produto\" põe objetos ou listas onde a "
+            + "chamada não os leva: cliente, itens.",
         of(declared));
   }
 
   @Test
-  void theFieldsOfAnObjectHaveTheirPlaceInTheSoapEnvelope() {
-    Declarations declared = declaring(ContractGraphs.soap(
-        List.of(ContractGraphs.part("codigo", "Codigo"),
-            ContractGraphs.part("cliente.nome", "Nome")),
-        List.of()));
-    Declarations structured = ContractGraphs.withBalanceInput(declared,
-        ContractGraphs.text("codigo", true),
-        new ObjectField("cliente", "Cliente", true,
-            List.of(ContractGraphs.text("nome", true))));
+  void theSoapEnvelopeTakesAnObjectByTheFieldsInsideIt() {
+    ObjectField customer = StructureGraphs.customer();
+    Declarations byField = ContractGraphs.withBalanceInput(
+        declaring(ContractGraphs.soap(
+            List.of(ContractGraphs.part("codigo", "Codigo"),
+                ContractGraphs.part("cliente.nome", "Nome")),
+            List.of())),
+        ContractGraphs.text("codigo", true), customer);
+    Declarations whole = ContractGraphs.withBalanceInput(
+        declaring(ContractGraphs.soap(
+            List.of(ContractGraphs.part("codigo", "Codigo"),
+                ContractGraphs.part("cliente", "Cliente")),
+            List.of())),
+        ContractGraphs.text("codigo", true), customer);
 
-    assertEquals("binding-structure-not-carried:" + ContractGraphs.BALANCE,
-        only(of(structured)).key());
+    assertEquals(List.of(), of(byField));
+    assertEquals("binding-structure-misplaced:" + ContractGraphs.BALANCE,
+        only(of(whole)).key());
   }
 
   @Test

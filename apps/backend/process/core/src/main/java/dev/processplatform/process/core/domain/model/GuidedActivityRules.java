@@ -1,17 +1,14 @@
 package dev.processplatform.process.core.domain.model;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 import dev.processplatform.process.graph.domain.model.ActivityBlocks;
-import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.ActivityInForce;
 import dev.processplatform.process.graph.domain.model.ActivityType;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.EndPointDeclaration;
 import dev.processplatform.process.graph.domain.model.Graph;
-import dev.processplatform.process.graph.domain.model.ItemField;
 import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -21,8 +18,8 @@ import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
 
 /**
  * O bloco cuja atividade tira os campos da operação que ele escolheu: ela
- * existe, tem um vínculo que a atividade sabe chamar, não exige o que a chamada
- * ainda não leva e é do mesmo ponto de acesso que a conexão.
+ * existe, tem um vínculo que a atividade sabe chamar e é do mesmo ponto de
+ * acesso que a conexão.
  */
 final class GuidedActivityRules {
 
@@ -51,36 +48,13 @@ final class GuidedActivityRules {
     return operation
         .filter(chosen -> ActivityInForce
             .bindingOf(chosen, declarations, activity).isPresent())
-        .map(callable -> callIssues(node, callable, declarations))
+        .map(callable -> connectionIssue(node, callable, declarations)
+            .stream().toList())
         .orElseGet(() -> List.of(EventRules.nodeIssue(
             "activity-without-binding", node,
             "a atividade \"" + activity.title() + "\" precisa da operação de "
                 + "um contrato importado que ela saiba chamar",
             NodeField.OPERATION_REF)));
-  }
-
-  private static List<ValidationIssue> callIssues(Node node,
-      OperationDeclaration operation, Declarations declarations) {
-    List<ValidationIssue> issues = new ArrayList<>();
-    structureIssue(node, operation, declarations).ifPresent(issues::add);
-    connectionIssue(node, operation, declarations).ifPresent(issues::add);
-    return issues;
-  }
-
-  private static Optional<ValidationIssue> structureIssue(Node node,
-      OperationDeclaration operation, Declarations declarations) {
-    List<String> structured = declarations
-        .messageFields(operation.inMessageRef()).stream()
-        .filter(ItemField::required)
-        .filter(field -> !(field instanceof ActivityField))
-        .map(ItemField::name).toList();
-    if (structured.isEmpty()) {
-      return Optional.empty();
-    }
-    return Optional.of(EventRules.nodeIssue("operation-structure-required",
-        node, "a operação exige campos com objeto ou lista, que a chamada "
-            + "ainda não leva: " + String.join(", ", structured),
-        NodeField.OPERATION_REF));
   }
 
   /** WHY: só avisa, porque a conexão que vale na execução é a do bloco. */
