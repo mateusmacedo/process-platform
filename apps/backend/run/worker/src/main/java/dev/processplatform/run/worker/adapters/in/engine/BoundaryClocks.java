@@ -356,7 +356,11 @@ final class BoundaryClocks {
   }
 
   private Optional<Nearest> nearestIn(RunState state) {
-    return nearestIn(state, clock -> !cyclesHeld || !clock.repeats());
+    return nearestIn(state, this::running);
+  }
+
+  private boolean running(Clock clock) {
+    return !cyclesHeld || !clock.repeats();
   }
 
   private Optional<Nearest> nearestIn(RunState state,
