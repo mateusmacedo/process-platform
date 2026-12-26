@@ -60,7 +60,7 @@ public record RunTimer(String timeDate, String timeDuration, String timeCycle,
    * falta, de {@code armedAt}.
    *
    * <p>
-   * NOTE: o ciclo que ficou todo no passado vence no próprio começo, como a
+   * NOTE: o ciclo que ficou inteiro no passado vence no próprio começo, como a
    * data que já passou.
    */
   public Instant dueAt(Instant armedAt) {
