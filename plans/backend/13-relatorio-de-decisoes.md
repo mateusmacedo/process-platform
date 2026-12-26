@@ -2610,6 +2610,14 @@ As opções, a escolhida, o porquê e a fonte de cada decisão estão em [`retor
 
 - **Fonte**: `plans/backend/13-partes/03-inicio-por-evento.md` (D03 a D05, D12, D16, D23 e D24, e as seções 4.5, 4.7 e 4.12); `retorno-inicios-nucleo.md`, decisão 1.
 
+### Pacote D: duração no Início por tempo (#199; 26/12/2026, 04:35)
+
+- **Questão**: o Início do processo aceita duração, além de data e repetição? O agente do núcleo aceitou (decisão 10 do retorno dele), porque o item 3 do pedido dizia "data, duração e ciclo", e pediu conferência.
+- **Opções**: (a) recusar na publicação, como o D07 do desenho 03; (b) aceitar, contada da ativação do vínculo.
+- **Escolhida**: (a). O pedido estava escrito com folga, e o desenho vale sobre ele.
+- **Por quê**: a especificação descreve o Início por tempo com data e hora ou ciclo (Table 10.84), e nenhum texto diz de onde a duração contaria. Contar da ativação faria o processo começar uma vez, num instante que ninguém escreveu, e outra a cada versão nova do vínculo. Quem quer isso escreve a data.
+- **Origem**: `retorno-inicios-nucleo.md`, decisão 10; a correção foi pedida ao agente na mesma hora.
+
 ### Junção do pacote C com o PR da friday (#249; 26/12/2026, 04:56)
 
 **Como juntar os dois pacotes** (53 arquivos em conflito)
