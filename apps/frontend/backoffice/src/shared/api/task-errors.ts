@@ -1,4 +1,8 @@
-import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
+import {
+  type ApiError,
+  SESSION_EXPIRED_MESSAGE,
+  supportedText,
+} from './api-result';
 
 /** Os `code` que o serviço `task` e o BFF devolvem nas rotas de tarefas. */
 export type TaskErrorCode =
@@ -103,5 +107,5 @@ export function taskErrorMessage(error: ApiError): string {
   if (code === 'invalid_input' && reason && reason !== code) {
     return `${message} ${reason}`;
   }
-  return message;
+  return supportedText({ text: message, error });
 }

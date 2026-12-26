@@ -1,4 +1,8 @@
-import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
+import {
+  type ApiError,
+  SESSION_EXPIRED_MESSAGE,
+  supportedText,
+} from './api-result';
 import type { ProblemField } from './problem';
 
 /** Os `code` que o serviço `process` e o BFF devolvem nas rotas de processo. */
@@ -76,7 +80,7 @@ export function processErrorMessage(error: ApiError): string {
   if (code === undefined || !isProcessErrorCode(code)) {
     return error.message;
   }
-  const message = PROCESS_ERROR_MESSAGES[code];
+  const message = supportedText({ text: PROCESS_ERROR_MESSAGES[code], error });
   const fields = error.problem?.fields ?? [];
   if (fields.length === 0) {
     return message;

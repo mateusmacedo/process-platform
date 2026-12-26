@@ -1,4 +1,8 @@
-import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
+import {
+  type ApiError,
+  SESSION_EXPIRED_MESSAGE,
+  supportedText,
+} from './api-result';
 
 /** Os `code` que o serviço `integration` devolve nas rotas de webhook, em `problem.type`. */
 export type WebhookErrorCode =
@@ -68,5 +72,5 @@ export function webhookErrorMessage(error: ApiError): string {
   if (code === undefined || !isWebhookErrorCode(code)) {
     return error.message;
   }
-  return WEBHOOK_ERROR_MESSAGES[code];
+  return supportedText({ text: WEBHOOK_ERROR_MESSAGES[code], error });
 }

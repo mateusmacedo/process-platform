@@ -1,4 +1,8 @@
-import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
+import {
+  type ApiError,
+  SESSION_EXPIRED_MESSAGE,
+  supportedText,
+} from './api-result';
 
 /** Os `code` que o serviço `run` e o BFF devolvem nas rotas de execuções. */
 export type RunErrorCode =
@@ -69,7 +73,7 @@ export function runErrorMessage(error: ApiError): string {
   if (code === undefined || !isRunErrorCode(code)) {
     return error.message;
   }
-  return RUN_ERROR_MESSAGES[code];
+  return supportedText({ text: RUN_ERROR_MESSAGES[code], error });
 }
 
 const RESOLVE_WHILE_PAUSED =

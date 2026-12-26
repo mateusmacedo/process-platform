@@ -4,6 +4,7 @@ import {
   failed,
   kindOfStatus,
   succeeded,
+  supportedText,
 } from './api-result';
 
 describe('kindOfStatus', () => {
@@ -61,6 +62,32 @@ describe('failed', () => {
     expect(result.error.problem).toBe(problem);
     expect(result.error.message).toBe(
       'Este item foi alterado em outro lugar depois que você o abriu.',
+    );
+  });
+});
+
+describe('supportedText', () => {
+  it.each([
+    ['a falha do servidor', 502, 'Falhou. Código do atendimento: r-1'],
+    [
+      'a resposta que não deu para ler',
+      200,
+      'Falhou. Código do atendimento: r-1',
+    ],
+    ['a recusa', 409, 'Falhou.'],
+    ['o pedido sem resposta', undefined, 'Falhou.'],
+  ])(
+    'com o código do atendimento só onde ele serve: %s',
+    (_case, status, text) => {
+      const error = { status, requestId: 'r-1' };
+
+      expect(supportedText({ text: 'Falhou.', error })).toBe(text);
+    },
+  );
+
+  it('fica só com o texto quando a resposta não trouxe o código', () => {
+    expect(supportedText({ text: 'Falhou.', error: { status: 502 } })).toBe(
+      'Falhou.',
     );
   });
 });
