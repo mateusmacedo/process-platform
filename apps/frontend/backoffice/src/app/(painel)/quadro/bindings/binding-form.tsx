@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import type { BindingData } from '@/shared/api/binding-contract';
 import type { OnBoard } from '@/shared/api/board-routes';
+import type { ProcessStart } from '@/shared/process/process-starts';
 
 import {
   BindingCapacityFields,
@@ -19,7 +20,9 @@ import {
 import { BindingGuardFields } from './binding-guard-fields';
 import { BindingMilestoneFields } from './binding-milestone-fields';
 import type { BindingRefusals } from './binding-refusals';
+import { BindingStartFields } from './binding-start-fields';
 import type { BoardNames } from './binding-text';
+import { isTriggerReady, triggerOf } from './binding-trigger-choice';
 import type { PublishedProcess } from './published-processes';
 import {
   type BindingActivationState,
@@ -66,6 +69,8 @@ function ActivationFailure({ message, refusals }: Readonly<FailureProps>) {
   );
 }
 
+const NO_STARTS: readonly ProcessStart[] = [];
+
 type FormLogicParams = Pick<
   BindingFormProps,
   'on' | 'initial' | 'processes' | 'takenKeys' | 'onActivated' | 'onStale'
@@ -75,7 +80,9 @@ interface BindingFormLogic {
   readonly draft: BindingDraft;
   readonly activation: BindingActivationState;
   readonly milestones: VersionMilestonesState;
-  /** O rascunho tem coluna de início, versão e os marcos dela lidos. */
+  /** Os Inícios da versão escolhida; vazio até a leitura chegar. */
+  readonly starts: readonly ProcessStart[];
+  /** O rascunho tem coluna de início, versão, os marcos dela lidos e um gatilho que ela aceita. */
   readonly ready: boolean;
   readonly change: (next: BindingDraft) => void;
   readonly chooseProcess: (processId: string) => void;
@@ -92,8 +99,11 @@ function useBindingForm(params: FormLogicParams): BindingFormLogic {
     processId: draft.processId,
     version: draft.processVersion,
   });
+  const { reading } = milestones;
+  const starts = reading.kind === 'ready' ? reading.starts : NO_STARTS;
   const ready =
-    milestones.reading.kind === 'ready' &&
+    reading.kind === 'ready' &&
+    isTriggerReady({ draft, starts }) &&
     draft.processVersion > 0 &&
     draft.triggerColumnId !== '';
 
@@ -110,7 +120,7 @@ function useBindingForm(params: FormLogicParams): BindingFormLogic {
   }
 
   async function activate() {
-    if (milestones.reading.kind !== 'ready') {
+    if (reading.kind !== 'ready') {
       return;
     }
     const process = processes.find((item) => item.id === draft.processId);
@@ -120,7 +130,8 @@ function useBindingForm(params: FormLogicParams): BindingFormLogic {
     const saved = await activation.activate({
       draft,
       bindingKey,
-      milestones: milestones.reading.milestones,
+      milestones: reading.milestones,
+      starts,
     });
     if (saved) {
       onActivated(saved);
@@ -131,6 +142,7 @@ function useBindingForm(params: FormLogicParams): BindingFormLogic {
     draft,
     activation,
     milestones,
+    starts,
     ready,
     change,
     chooseProcess,
@@ -139,13 +151,14 @@ function useBindingForm(params: FormLogicParams): BindingFormLogic {
 }
 
 /**
- * O vínculo que a pessoa escolhe e ativa: o gatilho, o processo na versão publicada, o destino de cada marco, o que o
- * marco faz com a coluna cheia, as colunas protegidas e o movimento manual. A ativação grava na hora; os motivos de uma recusa aparecem em cada campo.
+ * O vínculo que a pessoa escolhe e ativa: o processo na versão publicada, o que o começa, o destino de cada marco, o
+ * que o marco faz com a coluna cheia, as colunas protegidas e o movimento manual. A ativação grava na hora; os motivos
+ * de uma recusa aparecem em cada campo.
  */
 export function BindingForm(props: Readonly<BindingFormProps>) {
   const { names, startLaneIds, processes, onCancel } = props;
   const form = useBindingForm(props);
-  const { draft, activation, milestones, change } = form;
+  const { draft, activation, milestones, starts, change } = form;
   const { refusals } = activation;
   const choiceProps = {
     draft,
@@ -161,8 +174,17 @@ export function BindingForm(props: Readonly<BindingFormProps>) {
       <legend className="small fw-semibold mb-0">
         {draft.bindingKey ? 'Alterar o vínculo' : 'Vínculo novo'}
       </legend>
-      <BindingTriggerFields {...choiceProps} />
       <BindingProcessFields {...choiceProps} />
+      <BindingStartFields
+        draft={draft}
+        starts={starts}
+        refusal={refusals.start}
+        onChange={change}
+      />
+      <BindingTriggerFields
+        {...choiceProps}
+        trigger={triggerOf({ draft, starts })}
+      />
       <BindingMilestoneFields
         reading={milestones.reading}
         onRetry={milestones.retry}

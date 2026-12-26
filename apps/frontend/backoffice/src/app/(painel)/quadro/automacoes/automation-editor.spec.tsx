@@ -538,6 +538,24 @@ describe('ação de início de processo', () => {
     expect(screen.getByRole('option', { name: /contrato/ })).toBeTruthy();
   });
 
+  it('não oferece o vínculo por evento, que o quadro recusaria', () => {
+    const [byColumn] = READY.kind === 'ready' ? READY.bindings : [];
+    const byEvent = {
+      ...byColumn,
+      bindingKey: 'compras',
+      trigger: { ...byColumn.trigger, kind: 'event' },
+    } as const;
+    renderEditor({
+      bindings: { kind: 'ready', bindings: [byColumn, byEvent] },
+      canStartProcess: true,
+    });
+
+    addStartProcess();
+
+    expect(screen.getByRole('option', { name: /contrato/ })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /compras/ })).toBeNull();
+  });
+
   it('mostra o carregamento enquanto os vínculos são lidos', () => {
     renderEditor({ bindings: { kind: 'loading' }, canStartProcess: true });
     addStartProcess();

@@ -103,8 +103,8 @@ function BindingsSection({
 }
 
 /**
- * Processos vinculados ao quadro, lidos do serviço `board`: o cartão que uma pessoa põe na coluna de início começa a
- * versão publicada escolhida. Cada vínculo é ativado ou removido na hora, com o próprio botão, e não pelo "Salvar" da
+ * Processos vinculados ao quadro, lidos do serviço `board`: o cartão que uma pessoa põe na coluna de início, ou um
+ * evento, começa a versão publicada escolhida. Cada vínculo é ativado ou removido na hora, com o próprio botão, e não pelo "Salvar" da
  * janela.
  */
 export function ProcessBindingsField({
@@ -121,7 +121,8 @@ export function ProcessBindingsField({
       <legend className="fs-6 fw-semibold">Processos vinculados</legend>
       <p className="small text-body-secondary mb-2">
         O cartão que uma pessoa põe na coluna de início, e que não tem processo
-        em andamento, começa a versão publicada do processo. Mudar um vínculo
+        em andamento, começa a versão publicada do processo. No vínculo por
+        evento, o processo começa sozinho e cria o cartão. Mudar um vínculo
         grava uma versão nova dele na hora; os cartões que já seguem o processo
         continuam na versão em que começaram.
       </p>

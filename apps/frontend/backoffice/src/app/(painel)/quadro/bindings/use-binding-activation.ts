@@ -8,6 +8,7 @@ import {
 } from '@/shared/api/board-errors';
 import type { OnBoard } from '@/shared/api/board-routes';
 import { usePanelApi } from '@/shared/api/panel-api-context';
+import type { ProcessStart } from '@/shared/process/process-starts';
 
 import { activationOf, type BindingDraft } from './binding-draft';
 import {
@@ -23,6 +24,8 @@ export interface ActivateParams {
   readonly bindingKey: string;
   /** Os marcos da versão escolhida. */
   readonly milestones: readonly string[];
+  /** Os Inícios da versão escolhida. */
+  readonly starts: readonly ProcessStart[];
 }
 
 export interface BindingActivationState {

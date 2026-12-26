@@ -2,12 +2,17 @@ import type { BindingActivation } from '@/shared/api/binding-api';
 import type {
   AutomatedMoveAtCapacity,
   BindingData,
-  CardTypeMatch,
   ManualColumnChanges,
   MilestoneColumn,
 } from '@/shared/api/binding-contract';
+import type {
+  BindingTriggerKind,
+  CardTypeMatch,
+} from '@/shared/api/binding-trigger-contract';
 import type { OnBoard } from '@/shared/api/board-routes';
+import type { ProcessStart } from '@/shared/process/process-starts';
 
+import { chosenStart, triggerOf } from './binding-trigger-choice';
 import {
   latestActiveVersion,
   type PublishedProcess,
@@ -27,6 +32,10 @@ export interface BindingDraft {
   readonly bindingKey?: string;
   /** A versão em uso lida, que vai no `If-Match`; `0` num vínculo novo. */
   readonly revision: number;
+  /** O que começa o processo; ausente enquanto a pessoa não escolhe, e vale o que a versão aceita. */
+  readonly trigger?: BindingTriggerKind;
+  /** O Início escolhido; vazio sem escolha. */
+  readonly startNodeId: string;
   readonly triggerColumnId: string;
   /** `ANY_CARD_TYPE`, `DEFAULT_CARD_TYPE` ou o id de um tipo do catálogo. */
   readonly cardType: string;
@@ -58,6 +67,8 @@ export function draftOfBinding(binding: BindingData): BindingDraft {
   return {
     bindingKey: binding.bindingKey,
     revision: binding.version,
+    trigger: binding.trigger.kind,
+    startNodeId: binding.trigger.startNodeId ?? '',
     triggerColumnId: binding.trigger.columnId,
     cardType: cardTypeOf(binding),
     processId: binding.processId,
@@ -83,6 +94,7 @@ export interface NewDraftParams {
 export function newBindingDraft(params: NewDraftParams): BindingDraft {
   return {
     revision: 0,
+    startNodeId: '',
     triggerColumnId: params.startColumnIds[0] ?? '',
     cardType: ANY_CARD_TYPE,
     processId: params.processId,
@@ -144,19 +156,35 @@ export interface ActivationParams {
   readonly draft: BindingDraft;
   readonly bindingKey: string;
   readonly milestones: readonly string[];
+  /** Os Inícios da versão escolhida. */
+  readonly starts: readonly ProcessStart[];
   readonly idempotencyKey: string;
+}
+
+/** O que só o vínculo por coluna diz: o Início, quando há mais de um, e o tipo do cartão. */
+function columnPart({
+  draft,
+  starts,
+}: Pick<ActivationParams, 'draft' | 'starts'>): Partial<BindingActivation> {
+  const startNodeId = chosenStart({ draft, starts })?.nodeId;
+  return {
+    ...(startNodeId !== undefined && { startNodeId }),
+    ...cardTypeFilter(draft.cardType),
+  };
 }
 
 /** A ativação que a tela envia para o rascunho, com só os marcos da versão e sem proteger a coluna de início. */
 export function activationOf(params: ActivationParams): BindingActivation {
-  const { on, draft, bindingKey, milestones, idempotencyKey } = params;
+  const { on, draft, bindingKey, milestones, starts, idempotencyKey } = params;
+  const trigger = triggerOf({ draft, starts });
   return {
     ...on,
     bindingKey,
     idempotencyKey,
     revision: draft.revision,
+    trigger,
     triggerColumnId: draft.triggerColumnId,
-    ...cardTypeFilter(draft.cardType),
+    ...(trigger === 'column' && columnPart({ draft, starts })),
     processId: draft.processId,
     processVersion: draft.processVersion,
     milestones: milestoneTargets({ draft, milestones }),
@@ -219,13 +247,14 @@ export interface WithProcessParams {
   readonly process: PublishedProcess;
 }
 
-/** O rascunho com outro processo, na versão ativa mais nova dele, e sem os marcos do processo anterior. */
+/** O rascunho com outro processo, na versão ativa mais nova dele, sem os marcos nem o Início do anterior. */
 export function withProcess(params: WithProcessParams): BindingDraft {
   const { draft, process } = params;
   return {
     ...draft,
     processId: process.id,
     processVersion: latestActiveVersion(process),
+    startNodeId: '',
     milestoneColumns: {},
   };
 }

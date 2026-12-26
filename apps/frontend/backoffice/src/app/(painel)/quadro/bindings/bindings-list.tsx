@@ -16,6 +16,8 @@ import {
 import { BindingForm } from './binding-form';
 import { BindingItem } from './binding-item';
 import { BindingRemoval } from './binding-removal';
+import { needsVersionStarts } from './binding-start-lines';
+import { BindingStartsNote } from './binding-starts-note';
 import type { BoardNames } from './binding-text';
 import {
   bindableProcesses,
@@ -50,6 +52,20 @@ function activatedText({ binding, before }: ActivatedTextParams): string {
 
 const REMOVED_TEXT =
   'Vínculo removido. Os cartões que já seguem o processo continuam na versão em que começaram.';
+
+interface DeactivatedParams {
+  readonly binding: BindingData;
+  readonly processes: readonly PublishedProcess[];
+}
+
+/** O vínculo por evento está numa versão que o catálogo diz desativada. */
+function isDeactivated({ binding, processes }: DeactivatedParams): boolean {
+  const process = processes.find((item) => item.id === binding.processId);
+  const version = process?.versions.find(
+    (item) => item.number === binding.processVersion,
+  );
+  return binding.trigger.kind === 'event' && version?.active === false;
+}
 
 interface BindingsListProps {
   readonly on: OnBoard;
@@ -138,6 +154,19 @@ export function BindingsList({
               }
               onRemove={idle ? () => askRemoval(binding.bindingKey) : undefined}
             >
+              {needsVersionStarts(binding) ? (
+                <BindingStartsNote
+                  key={binding.version}
+                  workspaceId={on.workspaceId}
+                  binding={binding}
+                />
+              ) : null}
+              {isDeactivated({ binding, processes }) ? (
+                <p className="mb-0 text-warning-emphasis">
+                  A versão {binding.processVersion} está desativada e não aceita
+                  novos inícios: os eventos não começam o processo.
+                </p>
+              ) : null}
               {removing === binding.bindingKey ? (
                 <BindingRemoval
                   on={on}

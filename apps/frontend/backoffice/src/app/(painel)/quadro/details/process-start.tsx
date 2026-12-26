@@ -5,9 +5,16 @@ import { useId, useState } from 'react';
 
 import type { BindingData } from '@/shared/api/binding-contract';
 import { useProcessCatalog } from '@/shared/process/use-process-catalog';
+import { needsVersionStarts } from '../bindings/binding-start-lines';
+import { BindingStartsNote } from '../bindings/binding-starts-note';
+import { startsText } from '../bindings/binding-text';
 import { useBoardBindings } from '../bindings/use-board-bindings';
 import type { BoardCommands } from '../board-commands';
 import type { BoardCard } from '../model/board';
+
+function isByEvent({ trigger }: BindingData): boolean {
+  return trigger.kind === 'event';
+}
 
 interface CardTypeParams {
   readonly binding: BindingData;
@@ -36,6 +43,29 @@ function bindingLabel({ binding, names }: BindingLabelParams): string {
   return `${name}, versão ${binding.processVersion}`;
 }
 
+/** Com um vínculo por Início, dois deles teriam o mesmo nome: a chave do vínculo os distingue. */
+function optionLabel({ binding, names }: BindingLabelParams): string {
+  const label = bindingLabel({ binding, names });
+  return binding.trigger.startNodeId === undefined
+    ? label
+    : `${label} (${binding.bindingKey})`;
+}
+
+interface EventOnlyNotesProps {
+  readonly bindings: readonly BindingData[];
+  readonly names: ReadonlyMap<string, string>;
+}
+
+/** Por que os vínculos por evento não aparecem entre os que a pessoa inicia. */
+function EventOnlyNotes({ bindings, names }: Readonly<EventOnlyNotesProps>) {
+  return bindings.map((binding) => (
+    <p key={binding.bindingKey} className="small text-body-secondary mb-0">
+      {bindingLabel({ binding, names })}: só começa por evento, e não à mão.{' '}
+      {startsText(binding.trigger.starts ?? [])}
+    </p>
+  ));
+}
+
 export interface ProcessStartProps {
   readonly card: BoardCard;
   readonly workspaceId: string;
@@ -46,8 +76,9 @@ export interface ProcessStartProps {
 }
 
 /**
- * O início à mão de um processo vinculado ao quadro: a pessoa escolhe o vínculo que vale para o tipo do card, e o
- * `board` reserva a execução, que o `run` começa.
+ * O início à mão de um processo vinculado ao quadro: a pessoa escolhe o vínculo que vale para o tipo do card, com o
+ * Início por onde ele começa, e o `board` reserva a execução, que o `run` começa. O vínculo por evento não entra na
+ * escolha, e a tela diz por quê.
  */
 export function ProcessStart({
   card,
@@ -82,15 +113,19 @@ export function ProcessStart({
   const names = new Map(
     catalog.processes.map((process) => [process.id, process.name]),
   );
-  const bindings = reading.bindings.filter((binding) =>
-    servesCard({ binding, card }),
+  const byEvent = reading.bindings.filter(isByEvent);
+  const bindings = reading.bindings.filter(
+    (binding) => !isByEvent(binding) && servesCard({ binding, card }),
   );
   if (bindings.length === 0) {
     return (
-      <p className="small text-body-secondary mb-0">
-        Nenhum processo vinculado ao quadro vale para este cartão. Vincule um
-        processo em "Configurar quadro".
-      </p>
+      <>
+        <p className="small text-body-secondary mb-0">
+          Nenhum processo vinculado ao quadro vale para este cartão. Vincule um
+          processo em "Configurar quadro".
+        </p>
+        <EventOnlyNotes bindings={byEvent} names={names} />
+      </>
     );
   }
   const selected =
@@ -112,28 +147,40 @@ export function ProcessStart({
   }
 
   return (
-    <div className="d-flex flex-wrap align-items-end gap-2">
-      <CFormSelect
-        id={selectId}
-        size="sm"
-        label="Iniciar um processo vinculado"
-        value={selected?.bindingKey ?? ''}
-        onChange={(event) => setChosen(event.target.value)}
-      >
-        {bindings.map((binding) => (
-          <option key={binding.bindingKey} value={binding.bindingKey}>
-            {bindingLabel({ binding, names })}
-          </option>
-        ))}
-      </CFormSelect>
-      <CButton
-        size="sm"
-        color="primary"
-        disabled={busy}
-        onClick={() => void start()}
-      >
-        Iniciar processo
-      </CButton>
+    <div className="d-grid gap-1">
+      <div className="d-flex flex-wrap align-items-end gap-2">
+        <CFormSelect
+          id={selectId}
+          size="sm"
+          label="Iniciar um processo vinculado"
+          value={selected?.bindingKey ?? ''}
+          onChange={(event) => setChosen(event.target.value)}
+        >
+          {bindings.map((binding) => (
+            <option key={binding.bindingKey} value={binding.bindingKey}>
+              {optionLabel({ binding, names })}
+            </option>
+          ))}
+        </CFormSelect>
+        <CButton
+          size="sm"
+          color="primary"
+          disabled={busy}
+          onClick={() => void start()}
+        >
+          Iniciar processo
+        </CButton>
+      </div>
+      {selected && needsVersionStarts(selected) ? (
+        <div className="small text-body-secondary">
+          <BindingStartsNote
+            key={selected.bindingKey}
+            workspaceId={workspaceId}
+            binding={selected}
+          />
+        </div>
+      ) : null}
+      <EventOnlyNotes bindings={byEvent} names={names} />
     </div>
   );
 }

@@ -84,7 +84,12 @@ export function inUse(overrides: Partial<BindingData> = {}): BindingData {
   return {
     bindingKey: 'revisao-de-contrato',
     version: 1,
-    trigger: { columnId: 'todo', cardTypeMatch: 'any', cardTypeId: null },
+    trigger: {
+      kind: 'column',
+      columnId: 'todo',
+      cardTypeMatch: 'any',
+      cardTypeId: null,
+    },
     processId: 'p-1',
     processVersion: 1,
     milestones: [],
