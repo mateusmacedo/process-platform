@@ -122,7 +122,7 @@ class InterpreterWorkflowRenewedChildrenTest {
   void theCancelledMotherCancelsTheRenewedChild() {
     try (WorkflowRig rig = rigOfTheMother()) {
       childWaiting(rig);
-      rig.renew(CHILD);
+      rig.renewAndLoad(CHILD);
       rig.stub(MOTHER).cancel();
       EngineResult child = rig.activities().nextResultOf(CHILD);
       Projection children = rig.activities().nextProjectionOf(MOTHER);
