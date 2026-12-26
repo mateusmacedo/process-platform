@@ -57,6 +57,14 @@ class MessageListeningTest {
   }
 
   @Test
+  void theBoundaryAloneSubscribesLikeAStep() {
+    MessageListening listening = MessageListening.of(List.of())
+        .to(List.of(BOUNDARY));
+
+    assertEquals(Set.of(BOUNDARY.subscription()), listening.added());
+  }
+
+  @Test
   void theWaitThatLeftReleasesItsSubscription() {
     MessageListening next = MessageListening.of(List.of(STEP))
         .to(List.of(OTHER));

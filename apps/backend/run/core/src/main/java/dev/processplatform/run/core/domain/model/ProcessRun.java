@@ -16,6 +16,9 @@ import dev.processplatform.run.core.domain.model.EngineState.Running;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ActivityCancelled;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ActivityCompleted;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ActivityStarted;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.BoundariesArmed;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.BoundaryEffect;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.BoundaryTriggered;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ChildClosed;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ChildStarted;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.CompensationCompleted;
@@ -100,6 +103,11 @@ import dev.processplatform.run.core.domain.model.RunFact.TaskWithdrawn;
  * NOTE: {@code correlationKeys} são os valores das chaves de correlação que a
  * execução já tem, cada um com o dono (ADR 0057); ficam depois do encerramento,
  * para a leitura e para a migração. A chave que ninguém preencheu não aparece.
+ *
+ * <p>
+ * NOTE: {@code boundaries} são os eventos de borda que escutam agora pelas
+ * atividades ativas, com o vencimento de cada um que é por tempo; o
+ * encerramento as desarma.
  */
 public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     BoardId board, ProcessRef process, Optional<String> processName,
@@ -112,7 +120,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Revision revision, Optional<ParentRun> parent, CausalChain chain,
     Optional<RunId> migratedFrom, Optional<RunId> migratedTo,
     SignalListening listening, MessageListening messages,
-    List<RunKeyValue> correlationKeys) {
+    List<RunKeyValue> correlationKeys, List<ArmedBoundary> boundaries) {
 
   private static final String VERSION_MISSING = "A versão publicada do"
       + " processo não foi encontrada.";
@@ -182,6 +190,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Objects.requireNonNull(listening, "listening");
     Objects.requireNonNull(messages, "messages");
     correlationKeys = List.copyOf(correlationKeys);
+    boundaries = List.copyOf(boundaries);
     if (closing.isPresent() != (lifecycle == Lifecycle.CLOSED)) {
       throw new IllegalArgumentException(
           "só a execução encerrada tem encerramento: " + id.value());
@@ -190,6 +199,25 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       throw new IllegalArgumentException(
           "o pedido pendente não cabe no ciclo de vida: " + id.value());
     }
+  }
+
+  /** A execução sem borda armada, na forma de antes delas. */
+  public ProcessRun(RunId id, WorkspaceId workspace, CardId card,
+      BoardId board, ProcessRef process, Optional<String> processName,
+      BindingRef binding, List<String> milestones, Trigger trigger,
+      Optional<PersonId> cardAssignee, Actor startedBy, Instant startedAt,
+      Lifecycle lifecycle, List<Activation> activations,
+      List<Incident> incidents, Optional<StepStates> steps,
+      Optional<Intervention> pending, Optional<Closing> closing,
+      Revision revision, Optional<ParentRun> parent, CausalChain chain,
+      Optional<RunId> migratedFrom, Optional<RunId> migratedTo,
+      SignalListening listening, MessageListening messages,
+      List<RunKeyValue> correlationKeys) {
+    this(id, workspace, card, board, process, processName, binding,
+        milestones, trigger, cardAssignee, startedBy, startedAt, lifecycle,
+        activations, incidents, steps, pending, closing, revision, parent,
+        chain, migratedFrom, migratedTo, listening, messages, correlationKeys,
+        List.of());
   }
 
   /** A execução sem chave de correlação, na forma de antes delas. */
@@ -398,6 +426,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case SignalThrown thrown -> recordSignal(thrown, by);
       case SignalCaught caught -> recordSignal(caught, by);
       case MessageEffect about -> exchangeMessage(about, by);
+      case BoundaryEffect about -> attend(about, by);
       case Finished(Outcome outcome) -> close(Closing.Cause.COMPLETED,
           Optional.of(outcome), Optional.empty(), by);
     };
@@ -1149,10 +1178,10 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case ErrorThrown(var step, var stepName, var errorCode, var errorName, var origin) ->
         new RunFact.ErrorThrown(occurrence(by), step, stepName,
             errorCode, errorName, origin.value());
-      case ErrorCaught(var step, var stepName, var exception, var exceptionName, var errorCode) ->
+      case ErrorCaught(var step, var stepName, var exception, var exceptionName, var errorCode, var anyCode) ->
         new RunFact.ErrorCaught(
             occurrence(by), step, stepName, exception, exceptionName,
-            errorCode);
+            errorCode, anyCode);
       case ErrorPropagated(var errorCode, var errorName) ->
         new RunFact.ErrorPropagated(occurrence(by), errorCode, errorName);
       default -> throw new IllegalArgumentException(
@@ -1174,9 +1203,9 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         new RunFact.EscalationThrown(
             occurrence(by), step, stepName, escalationCode, escalationName,
             origin.value());
-      case EscalationCaught(var step, var stepName, var exception, var exceptionName, var escalationCode, var interrupting) ->
+      case EscalationCaught(var step, var stepName, var exception, var exceptionName, var escalationCode, var interrupting, var anyCode) ->
         new RunFact.EscalationCaught(occurrence(by), step, stepName, exception,
-            exceptionName, escalationCode, interrupting);
+            exceptionName, escalationCode, interrupting, anyCode);
       case EscalationUnresolved(var step, var stepName, var escalationCode, var escalationName, var origin) ->
         new RunFact.EscalationUnresolved(
             occurrence(by), step, stepName, escalationCode, escalationName,
@@ -1422,7 +1451,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt, next,
         activations, incidents, steps, request, closing, revision, parent,
         chain, migratedFrom, migratedTo, listening, messages,
-        correlationKeys);
+        correlationKeys, boundaries);
   }
 
   private ProcessRun withSteps(StepStates next) {
@@ -1430,7 +1459,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, activations, incidents, Optional.of(next), pending, closing,
         revision, parent, chain, migratedFrom, migratedTo, listening,
-        messages, correlationKeys);
+        messages, correlationKeys, boundaries);
   }
 
   private ProcessRun closedAs(Closing closed, Optional<RunId> migratedInto) {
@@ -1439,7 +1468,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         Lifecycle.CLOSED, List.of(), closedIncidents(),
         steps.map(StepStates::settled), Optional.empty(), Optional.of(closed),
         revision, parent, chain, migratedFrom, migratedInto,
-        listening.to(List.of()), messages.to(List.of()), correlationKeys);
+        listening.to(List.of()), messages.to(List.of()), correlationKeys,
+        List.of());
   }
 
   private ProcessRun withActivations(List<Activation> next) {
@@ -1447,7 +1477,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, next, incidents, steps, pending, closing, revision,
         parent, chain, migratedFrom, migratedTo, listening, messages,
-        correlationKeys);
+        correlationKeys, boundaries);
   }
 
   private ProcessRun withIncidents(List<Activation> nextActivations,
@@ -1456,7 +1486,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, nextActivations, nextIncidents, steps, pending, closing,
         revision, parent, chain, migratedFrom, migratedTo, listening,
-        messages, correlationKeys);
+        messages, correlationKeys, boundaries);
   }
 
   private ProcessRun withListening(SignalListening next) {
@@ -1464,7 +1494,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, activations, incidents, steps, pending, closing, revision,
         parent, chain, migratedFrom, migratedTo, next, messages,
-        correlationKeys);
+        correlationKeys, boundaries);
   }
 
   private ProcessRun withMessages(MessageListening next) {
@@ -1472,14 +1502,23 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, activations, incidents, steps, pending, closing, revision,
         parent, chain, migratedFrom, migratedTo, listening, next,
-        correlationKeys);
+        correlationKeys, boundaries);
   }
 
   private ProcessRun withCorrelationKeys(List<RunKeyValue> next) {
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, activations, incidents, steps, pending, closing, revision,
-        parent, chain, migratedFrom, migratedTo, listening, messages, next);
+        parent, chain, migratedFrom, migratedTo, listening, messages, next,
+        boundaries);
+  }
+
+  private ProcessRun withBoundaries(List<ArmedBoundary> next) {
+    return new ProcessRun(id, workspace, card, board, process, processName,
+        binding, milestones, trigger, cardAssignee, startedBy, startedAt,
+        lifecycle, activations, incidents, steps, pending, closing, revision,
+        parent, chain, migratedFrom, migratedTo, listening, messages,
+        correlationKeys, next);
   }
 
   /**
@@ -1514,9 +1553,26 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case MessageCaught(var step, var stepName, var exception, var exceptionName, var messageName, var interrupting) ->
         Change.of(this, new RunFact.MessageCaught(occurrence(by), step,
             stepName, exception, exceptionName, messageName, interrupting));
-      case ActivityCancelled(var activation, var step, var stepName, var activityTitle, var messageName) ->
+    };
+  }
+
+  /**
+   * Troca as bordas armadas, sem fato, ou registra o disparo da borda e a
+   * atividade que ela cancelou.
+   */
+  private Change<ProcessRun> attend(BoundaryEffect effect, Authorship by) {
+    if (isClosed()) {
+      return Change.none(this);
+    }
+    return switch (effect) {
+      case BoundariesArmed(var armed) -> Change.none(withBoundaries(armed));
+      case BoundaryTriggered(var step, var stepName, var boundary, var interrupting, var firing, var cancelledItems) ->
+        Change.of(this, new RunFact.BoundaryTriggered(occurrence(by), step,
+            stepName, boundary, interrupting, firing, cancelledItems));
+      case ActivityCancelled(var activation, var step, var stepName, var activityTitle, var messageName, var boundary) ->
         Change.of(this, new RunFact.ActivityCancelled(occurrence(by),
-            activation.value(), step, stepName, activityTitle, messageName));
+            activation.value(), step, stepName, activityTitle, messageName,
+            boundary));
     };
   }
 

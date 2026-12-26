@@ -260,7 +260,8 @@ public final class RunMigrationAnalyzer {
         nextToken(activation), remapped.takenExits(), remapped.data(),
         remapped.passes(), assigneeFor(input, activation), dueFor(activation),
         destination.eventName(), remapped.uncheckedFields(),
-        input.run().correlationKeys());
+        input.run().correlationKeys(),
+        MigrationBoundaryDues.of(input, activation));
   }
 
   private void remapData(Input input, StepStates states,
