@@ -77,17 +77,22 @@ export interface RemoveStepFieldChange {
   readonly fieldId: string;
 }
 
-export interface AddMappingChange {
+interface MappingChange {
   readonly nodeId: string;
   readonly list: MappingList;
 }
 
-export interface UpdateMappingChange extends AddMappingChange {
+export interface AddMappingChange extends MappingChange {
+  /** A chave já escolhida, como a de uma entrada que a versão chamada lê. */
+  readonly key?: string;
+}
+
+export interface UpdateMappingChange extends MappingChange {
   readonly mappingId: string;
   readonly patch: MappingPatch;
 }
 
-export interface RemoveMappingChange extends AddMappingChange {
+export interface RemoveMappingChange extends MappingChange {
   readonly mappingId: string;
 }
 

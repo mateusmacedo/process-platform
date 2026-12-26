@@ -159,6 +159,18 @@ describe('dados disponíveis', () => {
     );
   });
 
+  it('no canvas do processo, oferece as entradas que os blocos já leem da chamada', () => {
+    const graph = flowWith(decision('entrada.minimo > 3'));
+
+    renderBlock({ graph, nodeId: 'decisao' });
+
+    expect(screen.getByText('Entradas da chamada')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Copiar entrada.minimo' }),
+    ).toBeTruthy();
+    expect(screen.getByText(/Quando outro processo chama este/)).toBeTruthy();
+  });
+
   it('avisa quando nada está disponível', () => {
     const alone: Graph = { nodes: [decision()], edges: [] };
 

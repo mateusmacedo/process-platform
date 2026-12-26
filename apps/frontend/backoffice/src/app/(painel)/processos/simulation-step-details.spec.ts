@@ -93,6 +93,42 @@ describe('simulationStepDetails', () => {
     expect(unreached?.state).toBeUndefined();
   });
 
+  it('registra no Início o evento que começou e, na corrida, quem ocorreu e quem saiu', () => {
+    const details = simulationStepDetails({
+      steps: LINEAR,
+      result: resultOf({
+        trail: [
+          {
+            type: 'process-started',
+            at: {
+              step: 'start',
+              name: 'Início',
+              event: { kind: 'signal', eventName: 'pago' },
+            },
+          },
+          {
+            type: 'event-race-decided',
+            step: 'a',
+            name: 'a',
+            winner: 'b',
+            winnerName: 'b',
+            lost: [{ step: 'end', name: 'Fim' }],
+          },
+        ],
+      }),
+    });
+
+    expect(details.get('start')?.events).toMatchObject([
+      { kind: 'started', detail: 'Sinal pago' },
+    ]);
+    expect(details.get('a')?.events).toMatchObject([
+      { kind: 'race-won', detail: 'b' },
+    ]);
+    expect(details.get('end')?.events).toMatchObject([
+      { kind: 'race-lost', detail: 'b ocorreu primeiro' },
+    ]);
+  });
+
   it('traz os itens do "para cada" das fichas abertas na etapa delas', () => {
     const item = { step: 'b', kind: 'for-each', waiting: 'activity' as const };
     const details = simulationStepDetails({

@@ -104,9 +104,15 @@ describe('connectionProblem', () => {
         },
       }),
     ).toBe('duplicate');
-    expect(problem({ connection: { source: 'start', target: 'other' } })).toBe(
-      'output-taken',
-    );
+    expect(
+      problem({
+        connection: {
+          source: 'decision',
+          target: 'end',
+          sourceHandle: 'yes',
+        },
+      }),
+    ).toBe('output-taken');
   });
 
   it('recusa a segunda entrada numa Etapa ou Decisão', () => {
@@ -281,4 +287,85 @@ describe('draggedRequest e refusalText', () => {
       'Conexão recusada: o bloco não pode ligar a ele mesmo.',
     );
   });
+});
+
+describe('a saída que leva a vários blocos', () => {
+  const race: Graph = {
+    nodes: [
+      block({ id: 'inicio', type: 'start' }),
+      block({ id: 'decisao', type: 'event-gateway' }),
+      block({ id: 'resposta', type: 'receive-task' }),
+      block({ id: 'prazo', type: 'timer' }),
+      block({ id: 'aviso', type: 'wait-event' }),
+      block({ id: 'etapa', type: 'task' }),
+      block({ id: 'outra', type: 'task' }),
+    ],
+    edges: [
+      link({ source: 'inicio', target: 'etapa' }),
+      link({ source: 'decisao', target: 'resposta' }),
+      link({ source: 'etapa', target: 'decisao' }),
+    ],
+  };
+
+  function between(source: string, target: string) {
+    return connectionProblem({
+      graph: race,
+      connection: { source, target, sourceHandle: 'out' },
+    });
+  }
+
+  it('o Início e a Decisão por evento aceitam mais de uma ligação na mesma saída', () => {
+    expect(between('inicio', 'outra')).toBeNull();
+    expect(between('decisao', 'prazo')).toBeNull();
+    expect(between('decisao', 'aviso')).toBeNull();
+  });
+
+  it('a mesma ligação duas vezes e a segunda saída de uma etapa seguem recusadas', () => {
+    expect(between('inicio', 'etapa')).toBe('duplicate');
+    expect(between('etapa', 'outra')).toBe('output-taken');
+  });
+
+  it('a Decisão por evento diz por que não leva a uma etapa', () => {
+    expect(between('decisao', 'outra')).toBe('not-an-event');
+    expect(refusalText('not-an-event')).toBe(
+      'Conexão recusada: a Decisão por evento só leva a Aguardar evento, Temporizador e Receber mensagem.',
+    );
+  });
+});
+
+describe('a entrada única dos blocos que recebem alternativas', () => {
+  const drawn: Graph = {
+    nodes: [
+      block({ id: 'balcao', type: 'start' }),
+      block({ id: 'site', type: 'start' }),
+      block({ id: 'reunir', type: 'merge' }),
+      block({ id: 'etapa', type: 'task' }),
+      block({ id: 'decisao', type: 'event-gateway' }),
+      block({ id: 'resposta', type: 'wait-event' }),
+      block({ id: 'prazo', type: 'timer' }),
+      block({ id: 'aviso', type: 'receive-task' }),
+    ],
+    edges: ['etapa', 'reunir', 'resposta', 'prazo', 'aviso'].map((target) =>
+      link({ source: 'balcao', target }),
+    ),
+  };
+
+  function between(source: string, target: string) {
+    return connectionProblem({
+      graph: drawn,
+      connection: { source, target, sourceHandle: 'out' },
+    });
+  }
+
+  it('o segundo Início não entra direto na etapa ocupada, e sim na Convergência', () => {
+    expect(between('site', 'etapa')).toBe('input-taken');
+    expect(between('site', 'reunir')).toBeNull();
+  });
+
+  it.each(['resposta', 'prazo', 'aviso'])(
+    'a Decisão por evento não leva a %s que já tem outra entrada',
+    (target) => {
+      expect(between('decisao', target)).toBe('input-taken');
+    },
+  );
 });

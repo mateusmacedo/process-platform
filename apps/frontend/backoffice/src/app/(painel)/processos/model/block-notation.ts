@@ -40,6 +40,7 @@ export type NotationMarker =
   | 'exclusive'
   | 'inclusive'
   | 'parallel'
+  | 'event-based'
   | 'loop';
 
 /**
@@ -160,6 +161,12 @@ const NOTATION_BY_KIND: Readonly<Record<BlockKind, NotationDrawing>> = {
     shape: 'gateway',
     marker: 'exclusive',
     bpmnName: 'Gateway exclusivo (divergente)',
+    ...EXACT,
+  },
+  'event-gateway': {
+    shape: 'gateway',
+    marker: 'event-based',
+    bpmnName: 'Gateway baseado em eventos',
     ...EXACT,
   },
   merge: {

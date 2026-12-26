@@ -8,6 +8,7 @@ import type {
   SimulationInput,
   SimulationResult,
 } from '@/shared/api/process-simulation-contract';
+import type { SimulationStart } from '@/shared/api/process-simulation-start-contract';
 
 /** Pede ao serviço a simulação do desenho em edição; o editor não sabe de rota, espaço nem processo. */
 export type ProcessSimulator = (
@@ -20,9 +21,15 @@ export interface UseSimulationParams {
   readonly simulator: ProcessSimulator;
   readonly document: ProcessDocumentPayload;
   readonly input: SimulationInput;
+  /** A pessoa escolhe por onde começar: nenhum pedido sai antes de `begin`. */
+  readonly choosesStart?: boolean;
 }
 
 export interface SimulationState {
+  /** Falta escolher por onde começar. */
+  readonly choosing: boolean;
+  /** Começa pelo Início escolhido. */
+  readonly begin: (start: SimulationStart) => void;
   /** O que a simulação respondeu por último; `null` até a primeira resposta. */
   readonly result: SimulationResult | null;
   /** Há um pedido a caminho; as ações esperam. */
@@ -34,7 +41,7 @@ export interface SimulationState {
   readonly act: (answer: SimulationAnswer) => void;
   /** Várias respostas num pedido só; o serviço as aplica em ordem e para na primeira que recusar. */
   readonly deliver: (answers: readonly SimulationAnswer[]) => void;
-  /** Zera as respostas e começa do Início. */
+  /** Zera as respostas e começa do Início, ou volta à escolha dele. */
   readonly restart: () => void;
   readonly retry: () => void;
 }
@@ -50,6 +57,9 @@ interface Reading {
 
 /** O pedido: as respostas a enviar e um contador, para repetir o mesmo pedido sem mudar as respostas. */
 interface Attempt {
+  /** Falso enquanto a pessoa não escolhe por onde começar. */
+  readonly begun: boolean;
+  readonly start?: SimulationStart;
   readonly answers: readonly SimulationAnswer[];
   readonly count: number;
 }
@@ -111,7 +121,12 @@ function settle({ before, sent, outcome }: SettleParams): Reading {
  * NOTE: o simulador, o desenho e os dados de exemplo são lidos de uma referência; só um pedido novo envia de novo.
  */
 export function useSimulation(params: UseSimulationParams): SimulationState {
-  const [attempt, setAttempt] = useState<Attempt>({ answers: [], count: 0 });
+  const { choosesStart = false } = params;
+  const [attempt, setAttempt] = useState<Attempt>({
+    begun: !choosesStart,
+    answers: [],
+    count: 0,
+  });
   const [reading, setReading] = useState<Reading>(LOADING);
   const latest = useRef(params);
 
@@ -120,11 +135,16 @@ export function useSimulation(params: UseSimulationParams): SimulationState {
   });
 
   useEffect(() => {
+    if (!attempt.begun) {
+      return;
+    }
     const { simulator, document, input } = latest.current;
-    const sent = attempt.answers;
+    const { start, answers: sent } = attempt;
     let current = true;
     setReading((before) => ({ ...before, busy: true, failure: null }));
-    void simulator({ document, input, answers: sent }).then((outcome) => {
+    const body = { document, input, answers: sent };
+    const request = start === undefined ? body : { ...body, start };
+    void simulator(request).then((outcome) => {
       if (current) {
         setReading((before) => settle({ before, sent, outcome }));
       }
@@ -138,9 +158,10 @@ export function useSimulation(params: UseSimulationParams): SimulationState {
     if (reading.busy) {
       return;
     }
-    setAttempt(({ count }) => ({
+    setAttempt((before) => ({
+      ...before,
       answers: [...reading.answers, ...answers],
-      count: count + 1,
+      count: before.count + 1,
     }));
   }
 
@@ -148,15 +169,41 @@ export function useSimulation(params: UseSimulationParams): SimulationState {
     deliver([answer]);
   }
 
+  function begin(start: SimulationStart) {
+    setReading(LOADING);
+    setAttempt(({ count }) => ({
+      begun: true,
+      start,
+      answers: [],
+      count: count + 1,
+    }));
+  }
+
   function restart() {
     setReading(LOADING);
-    setAttempt(({ count }) => ({ answers: [], count: count + 1 }));
+    setAttempt(({ count }) => ({
+      begun: !choosesStart,
+      answers: [],
+      count: count + 1,
+    }));
   }
 
   function retry() {
-    setAttempt(({ answers, count }) => ({ answers, count: count + 1 }));
+    setAttempt((before) => ({ ...before, count: before.count + 1 }));
   }
 
   const { result, busy, refusal, failure } = reading;
-  return { result, busy, refusal, failure, act, deliver, restart, retry };
+  const choosing = !attempt.begun;
+  return {
+    choosing,
+    begin,
+    result,
+    busy,
+    refusal,
+    failure,
+    act,
+    deliver,
+    restart,
+    retry,
+  };
 }

@@ -174,6 +174,8 @@ export interface TimerEventDefinition extends BaseElement {
   readonly timeDate?: string;
   readonly timeDuration?: string;
   readonly timeCycle?: string;
+  /** O fuso IANA em que se lê o horário sem deslocamento; só no Início, e sem ele vale o UTC. */
+  readonly timeZone?: string;
 }
 
 /** As definições que referem o que o processo declara; o tempo é escrito no próprio evento. */

@@ -8,7 +8,13 @@ import type {
   SubprocessFinishedEffect,
   TakenExit,
 } from '@/shared/api/process-simulation-contract';
+import type {
+  EventRaceDecidedEffect,
+  ProcessStartedEffect,
+} from '@/shared/api/process-simulation-start-contract';
 import type { CollectionItem } from '@/shared/process/collection-item';
+import { raceLossText } from '@/shared/process/event-race-text';
+import { startEventText } from '@/shared/process/start-text';
 import type { DataEntry, RunEvent } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 import { terminationDetails } from '@/shared/process/termination-text';
@@ -140,6 +146,8 @@ function eventOf(effect: StepEffect): RunEvent | null {
     case 'repetition-problem':
     case 'repetition-stopped':
       return { ...base, kind: 'repetition', detail: repetitionDetail(effect) };
+    case 'event-race-decided':
+      return { ...base, kind: 'race-won', detail: effect.winnerName };
     case 'correlation-updated':
     case 'step-opened':
     case 'subprocess-entered':
@@ -148,16 +156,60 @@ function eventOf(effect: StepEffect): RunEvent | null {
   }
 }
 
+/** Um registro com o endereço da etapa em que ele aparece. */
+interface StepRecord extends RunEvent {
+  readonly stepRef: string;
+}
+
+/** O registro no Início por onde o processo começou, com o evento que o disparou. */
+function startRecords({ at }: ProcessStartedEffect): readonly StepRecord[] {
+  if (at === undefined) {
+    return [];
+  }
+  const { step, name, event } = at;
+  const detail = event && startEventText(event);
+  return [
+    { at: NO_MOMENT, kind: 'started', stepRef: step, label: name, detail },
+  ];
+}
+
+/** O registro em cada etapa que saiu da espera porque outra ocorreu primeiro. */
+function lossRecords(effect: EventRaceDecidedEffect): readonly StepRecord[] {
+  const detail = raceLossText(effect.winnerName);
+  return effect.lost.map(({ step, name }) => ({
+    at: NO_MOMENT,
+    kind: 'race-lost',
+    stepRef: step,
+    label: name,
+    detail,
+  }));
+}
+
+/** Os registros que o efeito deixa em outras etapas, e não na que o traz. */
+function recordsElsewhere(effect: SimulationEffect): readonly StepRecord[] {
+  if (effect.type === 'process-started') {
+    return startRecords(effect);
+  }
+  return effect.type === 'event-race-decided' ? lossRecords(effect) : [];
+}
+
 function tracesOf(
   trail: readonly SimulationEffect[],
 ): ReadonlyMap<string, StepTrace> {
   const traces = new Map<string, StepTrace>();
+  const traceOf = (stepRef: string): StepTrace => {
+    const trace = traces.get(stepRef) ?? { events: [] };
+    traces.set(stepRef, trace);
+    return trace;
+  };
   for (const effect of trail) {
+    for (const record of recordsElsewhere(effect)) {
+      traceOf(record.stepRef).events.push(record);
+    }
     if (!isStepEffect(effect)) {
       continue;
     }
-    const trace = traces.get(effect.step) ?? { events: [] };
-    traces.set(effect.step, trace);
+    const trace = traceOf(effect.step);
     switch (effect.type) {
       case 'subprocess-entered':
         trace.entered = effect;

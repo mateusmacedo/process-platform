@@ -123,8 +123,21 @@ export function momentForInput(text: string): string {
   return isMoment(moment) ? untilForInput(withZone(moment)) : '';
 }
 
-/** A data como a pessoa lê, no fuso do navegador; `null` quando o texto não é uma data com o horário. */
-export function momentText(text: string): string | null {
+/** O horário está escrito sem o deslocamento: quem diz o fuso é a definição. */
+export function isLocalMoment(text: string): boolean {
   const moment = text.trim();
-  return isMoment(moment) ? formatDateTime(withZone(moment)) : null;
+  return isMoment(moment) && !hasOffset(moment);
+}
+
+/**
+ * A data como a pessoa lê, no fuso do navegador; `null` quando o texto não é uma data com o horário. Com o fuso escrito
+ * na definição, o horário sem deslocamento aparece como está.
+ */
+export function momentText(text: string, timeZone?: string): string | null {
+  const moment = text.trim();
+  if (!isMoment(moment)) {
+    return null;
+  }
+  const written = timeZone !== undefined && isLocalMoment(moment);
+  return formatDateTime(written ? moment : withZone(moment));
 }

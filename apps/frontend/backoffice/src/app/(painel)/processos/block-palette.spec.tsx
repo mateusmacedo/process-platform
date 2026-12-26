@@ -36,11 +36,11 @@ function itemOf(label: string) {
 }
 
 describe('BlockPalette', () => {
-  it('lista os vinte e quatro blocos e insere pelo botão', () => {
+  it('lista os vinte e cinco blocos e insere pelo botão', () => {
     const onAdd = vi.fn();
     render(<BlockPalette onAdd={onAdd} />);
 
-    expect(screen.getAllByRole('listitem')).toHaveLength(24);
+    expect(screen.getAllByRole('listitem')).toHaveLength(25);
     expect(screen.getByRole('button', { name: 'Inserir Laço' })).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Inserir Decisão exclusiva' }),
@@ -167,6 +167,7 @@ describe('BlockPalette', () => {
 
     expect(insertNames()).toEqual([
       'Inserir Decisão exclusiva',
+      'Inserir Decisão por evento',
       'Inserir Convergência de alternativas',
       'Inserir Decisão inclusiva',
       'Inserir Junção inclusiva',

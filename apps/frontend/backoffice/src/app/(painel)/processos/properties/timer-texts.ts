@@ -1,3 +1,4 @@
+import type { StartTimerKind } from '../model/start-timer';
 import type { TimerKind } from '../model/timer-definition';
 
 export interface KindTexts {
@@ -50,6 +51,35 @@ function kindTexts(params: KindTextsParams): KindTexts {
 const BEFORE_ACTIVITY = 'do que veio antes da atividade';
 
 const BEFORE_BLOCK = 'das etapas anteriores';
+
+/** O tempo do Início não tem duração: antes de o processo começar, não há de onde contá-la. */
+export type StartTimerTexts = Omit<TimerTexts, 'kinds'> & {
+  readonly kinds: Readonly<Record<StartTimerKind, KindTexts>>;
+};
+
+const START_EXPRESSIONS: Readonly<Record<StartTimerKind, KindTexts>> = {
+  date: {
+    lead: 'Começa',
+    fieldsHelp:
+      'O processo começa uma vez. Se a data já passou quando o vínculo é ativado, ele começa logo.',
+    expressionHelp: `A expressão é calculada quando o vínculo é ativado e dá ${EXPRESSION_RESULTS.date}`,
+    expressionExample: '"2027-01-31T18:00"',
+  },
+  cycle: {
+    lead: 'Começa',
+    fieldsHelp:
+      'Cada vez começa uma execução nova. As vezes que já passaram quando o vínculo é ativado não contam.',
+    expressionHelp: `A expressão é calculada quando o vínculo é ativado e dá ${EXPRESSION_RESULTS.cycle}`,
+    expressionExample: '"R/2027-01-31T09:00/P1D"',
+  },
+};
+
+/** O tempo do Início começa o processo, contado da ativação do vínculo por evento. */
+export const START_TIMER_TEXTS: StartTimerTexts = {
+  choice: 'Quando começa',
+  missing: 'Escolha quando o processo começa.',
+  kinds: START_EXPRESSIONS,
+};
 
 /** O tempo da borda conta desde o começo da atividade. */
 export const BOUNDARY_TIMER_TEXTS: TimerTexts = {

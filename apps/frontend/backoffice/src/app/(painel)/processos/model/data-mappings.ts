@@ -39,18 +39,20 @@ function withMappings<N extends GraphNode, E extends GraphEdge>(
 export interface AddMappingParams<N extends GraphNode, E extends GraphEdge>
   extends ListParams<N, E> {
   readonly createId: () => string;
+  /** A chave já escolhida; sem ela, a pessoa a escreve. */
+  readonly key?: string;
 }
 
-/** Dado novo no fim da lista, ainda sem chave nem expressão: a validação aponta o que falta. */
+/** Dado novo no fim da lista, ainda sem expressão: a validação aponta o que falta. */
 export function addMapping<N extends GraphNode, E extends GraphEdge>(
   params: AddMappingParams<N, E>,
 ): Graph<N, E> {
-  const { createId } = params;
+  const { createId, key = '' } = params;
   return withMappings({
     ...params,
     change: (mappings) => [
       ...mappings,
-      { id: createId(), key: '', expression: '' },
+      { id: createId(), key, expression: '' },
     ],
   });
 }

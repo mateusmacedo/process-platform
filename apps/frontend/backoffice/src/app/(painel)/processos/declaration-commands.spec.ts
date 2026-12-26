@@ -113,6 +113,30 @@ describe('createDeclarationCommands', () => {
     ]);
   });
 
+  it('põe a definição no bloco e escolhe nela a mensagem criada, num passo só', () => {
+    const { commands, changes, current } = commandsOn(documentWith());
+
+    commands.createDeclarationFor({
+      nodeId: 'fim',
+      definitionId: 'd-novo',
+      type: 'message',
+      name: 'Pedido',
+      code: '',
+      patch: {
+        trigger: undefined,
+        eventDefinitions: [{ id: 'd-novo', type: 'message' }],
+      },
+    });
+
+    expect(changes).toHaveLength(1);
+    expect(current().declarations?.messages).toEqual([
+      { id: 'e-novo', name: 'Pedido' },
+    ]);
+    expect(current().graph.nodes[0].data.eventDefinitions).toEqual([
+      { id: 'd-novo', type: 'message', messageRef: 'e-novo' },
+    ]);
+  });
+
   it('cria o erro sem código e ignora o bloco que não existe', () => {
     const { commands, current } = commandsOn(documentWith());
 

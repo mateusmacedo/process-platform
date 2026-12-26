@@ -99,6 +99,36 @@ describe('notação do início e da borda pelo gatilho', () => {
     });
   });
 
+  it('marca o Início pela definição de evento, contida ou reutilizável', () => {
+    const start = (data: Partial<BlockData>) =>
+      nodeNotation(
+        block({ id: 'node', type: 'start', data }),
+        EVENT_DECLARATIONS,
+      );
+
+    expect(
+      start({ eventDefinitions: [{ id: 'd', type: 'timer' }] }),
+    ).toMatchObject({
+      marker: 'timer',
+      bpmnName: 'Evento de início por timer',
+    });
+    expect(start({ eventDefinitionRefs: ['r-pago'] })).toMatchObject({
+      marker: 'signal',
+      bpmnName: 'Evento de início por sinal',
+    });
+    expect(
+      start({
+        eventDefinitions: [
+          { id: 'd-1', type: 'signal' },
+          { id: 'd-2', type: 'message' },
+        ],
+      }),
+    ).toMatchObject({
+      marker: 'multiple',
+      bpmnName: 'Evento de início múltiplo',
+    });
+  });
+
   it('marca a borda por erro ou por tempo', () => {
     expect(notationFor({ type: 'exception' })).toEqual(notationOf('exception'));
     expect(

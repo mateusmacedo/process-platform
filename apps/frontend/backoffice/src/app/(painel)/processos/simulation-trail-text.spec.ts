@@ -21,6 +21,32 @@ describe('trailLines', () => {
       text: 'Processo iniciado.',
       details: [],
     });
+    expect(
+      lineOf({ type: 'process-started', at: { step: 's', name: 'Loja' } }).text,
+    ).toBe('Processo iniciado no Início "Loja".');
+    expect(
+      lineOf({
+        type: 'process-started',
+        at: { step: 's', name: 'Rotina', event: { kind: 'timer' } },
+      }).text,
+    ).toBe('Processo iniciado pelo tempo, no Início "Rotina".');
+  });
+
+  it('diz o evento que decidiu a corrida e as esperas que saíram', () => {
+    expect(
+      lineOf({
+        type: 'event-race-decided',
+        step: 'g',
+        name: 'O que chega primeiro?',
+        winner: 'r',
+        winnerName: 'Resposta',
+        lost: [{ step: 'p', name: 'Prazo' }],
+      }),
+    ).toEqual({
+      key: '0:event-race-decided',
+      text: 'O que chega primeiro?: seguiu por Resposta, o primeiro evento a ocorrer.',
+      details: ['Saiu da espera: Prazo.'],
+    });
   });
 
   it.each([

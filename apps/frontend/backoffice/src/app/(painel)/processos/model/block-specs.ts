@@ -8,6 +8,7 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
     category: 'events',
     input: 'none',
     output: 'single',
+    outputLimit: 'many',
   },
   task: {
     kind: 'task',
@@ -104,6 +105,15 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
     category: 'gateways',
     input: 'one',
     output: 'branches',
+  },
+  'event-gateway': {
+    kind: 'event-gateway',
+    label: 'Decisão por evento',
+    hint: 'Espera vários eventos e segue pelo primeiro que ocorrer: uma mensagem, um sinal ou um tempo.',
+    category: 'gateways',
+    input: 'many',
+    output: 'single',
+    outputLimit: 'many',
   },
   merge: {
     kind: 'merge',
@@ -227,6 +237,7 @@ export const BLOCK_SPECS: readonly BlockSpec[] = [
   SPEC_BY_KIND['receive-task'],
   SPEC_BY_KIND.subprocess,
   SPEC_BY_KIND.decision,
+  SPEC_BY_KIND['event-gateway'],
   SPEC_BY_KIND.merge,
   SPEC_BY_KIND['inclusive-split'],
   SPEC_BY_KIND['inclusive-join'],

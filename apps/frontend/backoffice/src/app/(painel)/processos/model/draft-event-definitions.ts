@@ -38,6 +38,7 @@ function readTimerDefinition(
     timeDate: time('timeDate'),
     timeDuration: time('timeDuration'),
     timeCycle: time('timeCycle'),
+    timeZone: time('timeZone'),
   });
 }
 

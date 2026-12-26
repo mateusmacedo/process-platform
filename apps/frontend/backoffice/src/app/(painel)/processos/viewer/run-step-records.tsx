@@ -29,7 +29,11 @@ function eventText(event: RunEvent): string {
   const { detail } = event;
   switch (event.kind) {
     case 'started':
-      return 'Processo iniciado';
+      return withDetail({ text: 'Processo iniciado', detail });
+    case 'race-won':
+      return withDetail({ text: 'Primeiro evento a ocorrer', detail });
+    case 'race-lost':
+      return withDetail({ text: 'Saiu da espera', detail });
     case 'step':
       return withDetail({ text: 'Concluída', detail });
     case 'choice':

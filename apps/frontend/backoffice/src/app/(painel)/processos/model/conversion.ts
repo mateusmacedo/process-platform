@@ -16,7 +16,14 @@ export type BlockField = Exclude<keyof BlockData, 'label' | 'laneId'>;
 export const FIELDS_BY_KIND: Readonly<
   Record<BlockKind, readonly BlockField[]>
 > = {
-  start: ['trigger', 'schedule', 'triggerMessage'],
+  start: [
+    'trigger',
+    'schedule',
+    'triggerMessage',
+    'eventDefinitions',
+    'eventDefinitionRefs',
+    'eventOutputs',
+  ],
   task: ['description', 'key', 'milestone', 'fields'],
   'human-task': [
     'description',
@@ -128,6 +135,7 @@ export const FIELDS_BY_KIND: Readonly<
     'milestone',
   ],
   decision: ['description', 'key', 'automatic', 'branches', 'defaultBranchId'],
+  'event-gateway': ['description'],
   merge: ['description'],
   'inclusive-split': [
     'description',
@@ -245,6 +253,7 @@ const KIND_FIELD_LABEL: Readonly<
   Partial<Record<BlockKind, Partial<Record<BlockField, string>>>>
 > = {
   approval: { role: 'Papel aprovador' },
+  start: { eventDefinitions: 'Gatilho' },
   end: { eventDefinitions: 'Resultados do fim' },
   'throw-event': { eventDefinitions: 'Eventos lançados' },
   exception: { eventDefinitions: 'Eventos capturados' },

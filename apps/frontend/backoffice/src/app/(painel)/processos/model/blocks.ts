@@ -19,6 +19,7 @@ export type BlockKind =
   | 'throw-event'
   | 'timer'
   | 'decision'
+  | 'event-gateway'
   | 'merge'
   | 'inclusive-split'
   | 'inclusive-join'
@@ -343,6 +344,8 @@ export interface BlockSpec {
   readonly category: BlockCategory;
   readonly input: InputLimit;
   readonly output: OutputMode;
+  /** `many` quando a saída única leva a vários blocos; sem ele, cada ponto de saída aceita uma ligação só. */
+  readonly outputLimit?: 'many';
   /** Só no catálogo lido do serviço, e só nos blocos que lançam ou capturam definições de evento. */
   readonly event?: EventCapability;
 }

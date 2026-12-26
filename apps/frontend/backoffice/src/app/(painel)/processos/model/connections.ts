@@ -12,6 +12,7 @@ import {
   dataUseOf,
   flowEdges,
 } from './data-links';
+import { canFollow } from './event-gateway';
 import { inputLimit, outputHandles } from './ports';
 
 export interface ConnectionRequest {
@@ -28,6 +29,7 @@ export type ConnectionProblem =
   | 'unknown-output'
   | 'no-input'
   | 'unknown-input'
+  | 'not-an-event'
   | 'output-taken'
   | 'input-taken'
   | DataLinkProblem;
@@ -41,6 +43,8 @@ export const CONNECTION_PROBLEM_TEXT: Readonly<
   'unknown-output': 'o ponto de saída não existe mais.',
   'no-input': 'o bloco de destino não aceita entrada.',
   'unknown-input': 'o ponto de chegada não é uma entrada do bloco de destino.',
+  'not-an-event':
+    'a Decisão por evento só leva a Aguardar evento, Temporizador e Receber mensagem.',
   duplicate: 'já existe a mesma conexão.',
   'output-taken': 'o ponto de saída já está ligado a outro bloco.',
   'input-taken':
@@ -68,6 +72,10 @@ interface FlowProblemParams extends ConnectionProblemParams {
   readonly target: GraphNode;
 }
 
+function leadsToMany(node: GraphNode): boolean {
+  return specOf(kindOf(node)).outputLimit === 'many';
+}
+
 /** Motivo para recusar uma ligação do fluxo; a de dados não ocupa a saída nem a entrada. */
 function flowProblem(params: FlowProblemParams): ConnectionProblem | null {
   const { graph, connection, ignoreEdgeId, source, target } = params;
@@ -86,6 +94,9 @@ function flowProblem(params: FlowProblemParams): ConnectionProblem | null {
   if (targetHandle !== INPUT_HANDLE) {
     return 'unknown-input';
   }
+  if (!canFollow({ source: kindOf(source), target: kindOf(target) })) {
+    return 'not-an-event';
+  }
 
   const others = flowEdges(graph).filter((edge) => edge.id !== ignoreEdgeId);
   const sameOutput = others.filter(
@@ -94,7 +105,7 @@ function flowProblem(params: FlowProblemParams): ConnectionProblem | null {
   if (sameOutput.some((edge) => edge.target === target.id)) {
     return 'duplicate';
   }
-  if (sameOutput.length > 0) {
+  if (sameOutput.length > 0 && !leadsToMany(source)) {
     return 'output-taken';
   }
   const targetTaken = others.some((edge) => edge.target === target.id);

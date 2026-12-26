@@ -7,8 +7,10 @@ import { kindOf } from '../model/block-specs';
 import { hasEventDefinitions } from '../model/declarations';
 import type { ProcessIssue } from '../model/issues';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
+import type { EventBlock } from './event-block';
 import { EventDefinitions } from './event-definitions';
 import type { PanelCommands } from './panel-commands';
+import { StartTriggerFields } from './start-trigger-fields';
 
 interface UnreadEventsProps {
   readonly catalog: Exclude<BlockCatalog, { readonly kind: 'ready' }>;
@@ -33,40 +35,44 @@ export interface BlockEventsProps {
   readonly graph: ProcessGraph;
   readonly issues: readonly ProcessIssue[];
   readonly commands: PanelCommands;
+  /** O canvas aberto é o de um subprocesso. */
+  readonly nested?: boolean;
 }
 
 /**
  * Os eventos que o bloco lança ou captura, com os tipos que o catálogo do serviço aceita nele. O bloco que já tem
- * eventos avisa enquanto o catálogo não chega.
+ * eventos avisa enquanto o catálogo não chega, e o Início também, porque sem o catálogo não há gatilho a oferecer.
  */
 export function BlockEvents({
   node,
   graph,
   issues,
   commands,
+  nested = false,
 }: Readonly<BlockEventsProps>) {
   const catalog = useBlockCatalog();
   const declarations = useDeclarations();
-  const hasEvents = hasEventDefinitions(node.data);
+  const kind = kindOf(node);
+  const hasEvents = kind === 'start' || hasEventDefinitions(node.data);
   if (catalog.kind !== 'ready') {
     return hasEvents ? <UnreadEvents catalog={catalog} /> : null;
   }
-  const kind = kindOf(node);
   const event = catalog.specs.find((spec) => spec.kind === kind)?.event;
   if (event === undefined) {
     return null;
   }
-  return (
-    <EventDefinitions
-      block={{
-        node,
-        graph,
-        role: event.role,
-        types: event.types,
-        declarations,
-        issues,
-        commands,
-      }}
-    />
+  const block: EventBlock = {
+    node,
+    graph,
+    role: event.role,
+    types: event.types,
+    declarations,
+    issues,
+    commands,
+  };
+  return kind === 'start' ? (
+    <StartTriggerFields block={block} nested={nested} />
+  ) : (
+    <EventDefinitions block={block} />
   );
 }
