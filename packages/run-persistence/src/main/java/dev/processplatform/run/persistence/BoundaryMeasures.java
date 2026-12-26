@@ -29,7 +29,6 @@ final class BoundaryMeasures {
     this.metrics = metrics;
   }
 
-  /** NOTE: a borda de erro sempre interrompe, pela especificação BPMN. */
   /**
    * O gatilho do fato de borda; vazio nos demais, que não entram na medida.
    *
