@@ -26,6 +26,7 @@ import type {
   TaskRecord,
 } from './records';
 import { RunActivities } from './run-activities';
+import { RunBoundaries } from './run-boundaries';
 import { beginRun, settleWaitingMilestone } from './run-entries';
 import type { RunScript } from './run-scripts';
 import { assignCandidates, claimTask } from './task-claims';
@@ -99,10 +100,13 @@ export class ProcessRuns implements ExecutionPort {
   readonly world: ExecutionWorld;
   /** As atividades automáticas em curso: o teste as conclui, as falha ou as retira (veja `RunActivities`). */
   readonly activities: RunActivities;
+  /** Os eventos de borda que disparam sem a tela: o tempo e a falha capturada (veja `RunBoundaries`). */
+  readonly boundaries: RunBoundaries;
 
   constructor(world: ExecutionWorld) {
     this.world = world;
     this.activities = new RunActivities(world);
+    this.boundaries = new RunBoundaries(world);
   }
 
   readonly startRun = (reservation: RunReservation): void => {

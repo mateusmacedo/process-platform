@@ -137,8 +137,7 @@ const ACTIVITIES: readonly DraftNode[] = [
     data: {
       label: 'Atrasou',
       interrupting: true,
-      exceptionTrigger: 'timeout',
-      timeout: { amount: 3, unit: 'days' },
+      eventDefinitions: [{ id: 'd-late', type: 'timer', timeDuration: 'P3D' }],
     },
   },
   {
@@ -149,8 +148,9 @@ const ACTIVITIES: readonly DraftNode[] = [
     data: {
       label: 'Lembrar',
       interrupting: false,
-      exceptionTrigger: 'timeout',
-      timeout: { amount: 1, unit: 'days' },
+      eventDefinitions: [
+        { id: 'd-reminder', type: 'timer', timeDuration: 'P1D' },
+      ],
     },
   },
   {

@@ -46,6 +46,15 @@ function saveCollection({
   return world.saveRun({ ...current, collections });
 }
 
+export interface CollectionDrop extends RunAt {
+  readonly step: string;
+}
+
+/** Tira o "para cada" que uma borda interrompeu, sem gravar resultado: os itens que faltavam não abrem mais. */
+export function dropCollection(drop: CollectionDrop): void {
+  saveCollection(drop);
+}
+
 interface ItemOpening extends RunAt {
   readonly scripted: ScriptStep;
   readonly collection: CollectionRecord;

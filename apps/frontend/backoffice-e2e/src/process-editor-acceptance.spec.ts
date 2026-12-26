@@ -196,7 +196,7 @@ test.describe('editor de processos: aceite da edição', () => {
     ).toHaveCount(1);
   });
 
-  test('a exceção nasce interrompendo a atividade, com traço contínuo, e passa a tracejado sem interromper', async ({
+  test('o evento de borda nasce interrompendo a atividade, com traço contínuo, e passa a tracejado sem interromper', async ({
     page,
   }) => {
     await openEditor(page);
@@ -204,11 +204,11 @@ test.describe('editor de processos: aceite da edição', () => {
       .getByRole('button', { name: 'Inserir Tarefa automatizada' })
       .click();
     await properties(page)
-      .getByRole('button', { name: 'Adicionar evento de exceção' })
+      .getByRole('button', { name: 'Adicionar evento de borda' })
       .click();
     const interrupting = properties(page).getByLabel(/Interrompe a atividade/);
     const exception = nodes(page)
-      .filter({ hasText: /^Evento de exceção: / })
+      .filter({ hasText: /^Evento de borda: / })
       .getByTitle(/.+/)
       .first();
 
@@ -220,7 +220,7 @@ test.describe('editor de processos: aceite da edição', () => {
     await expect(exception).toHaveCSS('border-top-style', 'dashed');
   });
 
-  test('diz a que etapa a exceção está presa e leva de uma à outra pelo painel', async ({
+  test('diz a que etapa o evento de borda está preso e leva de um à outra pelo painel', async ({
     page,
   }) => {
     await openEditor(page);
@@ -228,28 +228,28 @@ test.describe('editor de processos: aceite da edição', () => {
       .getByRole('button', { name: 'Inserir Tarefa automatizada' })
       .click();
     await properties(page)
-      .getByRole('button', { name: 'Adicionar evento de exceção' })
+      .getByRole('button', { name: 'Adicionar evento de borda' })
       .click();
 
     await expect(
       canvas(page).getByRole('group', {
-        name: 'Evento de exceção, presa a Tarefa automatizada',
+        name: 'Evento de borda, preso a Tarefa automatizada',
         exact: true,
       }),
     ).toBeVisible();
-    await expect(properties(page).getByText('Presa à etapa:')).toBeVisible();
+    await expect(properties(page).getByText('Preso à etapa:')).toBeVisible();
     await properties(page)
       .getByRole('button', { name: 'Tarefa automatizada', exact: true })
       .click();
 
     const attached = properties(page).getByRole('region', {
-      name: 'Exceções desta etapa',
+      name: 'Eventos de borda desta etapa',
     });
     await expect(attached.getByRole('listitem')).toHaveText(
-      'Evento de exceção · Erro técnico',
+      'Evento de borda · Erro técnico',
     );
-    await attached.getByRole('button', { name: 'Evento de exceção' }).click();
-    await expect(properties(page).getByText('Presa à etapa:')).toBeVisible();
+    await attached.getByRole('button', { name: 'Evento de borda' }).click();
+    await expect(properties(page).getByText('Preso à etapa:')).toBeVisible();
   });
 
   test('deixa "Duplicar" desabilitado com só conexões selecionadas', async ({

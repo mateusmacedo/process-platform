@@ -190,6 +190,19 @@ export interface AwaitedMessageRecord {
   readonly exception: ExceptionRecord | null;
 }
 
+/** O relógio de uma borda de tempo, que o roteiro dá porque o e2e não calcula o vencimento. */
+export interface BoundaryClockRecord {
+  /** O endereço da atividade em que a borda está presa: a etapa ou o bloco que a contém. */
+  readonly step: string;
+  /** O id da borda no desenho. */
+  readonly boundary: string;
+  readonly dueAt: string;
+  /** O número da ocorrência que o relógio espera, só na borda que se repete. */
+  readonly occurrence?: number;
+  /** Quantas ocorrências a repetição tem; sem ele, ela não para sozinha. */
+  readonly occurrences?: number;
+}
+
 /** O valor de uma chave de correlação da execução; a que nenhuma mensagem preencheu ainda não tem registro. */
 export interface CorrelationKeyRecord {
   /** O id da chave nas definições. */
@@ -220,6 +233,8 @@ export interface RunRecord {
   readonly listening?: readonly ListeningRecord[];
   /** As mensagens que as etapas da parada esperam enquanto estão em curso; sem ele, nenhuma. */
   readonly awaitedMessages?: readonly AwaitedMessageRecord[];
+  /** Os relógios que correm nas bordas de tempo da parada; sem ele, nenhum. */
+  readonly boundaryClocks?: readonly BoundaryClockRecord[];
   /** As chaves de correlação que a execução já preencheu ou não conseguiu calcular; sem ele, nenhuma. */
   readonly correlationKeys?: readonly CorrelationKeyRecord[];
   readonly pending: PendingRecord | null;

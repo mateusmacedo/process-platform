@@ -1,5 +1,6 @@
 import type {
   AssigneeRecord,
+  BoundaryClockRecord,
   DataItem,
   DataValue,
   InitialValue,
@@ -60,6 +61,8 @@ export interface ScriptStep {
    * teto vem do bloco no desenho, e o `run` simulado abre os itens até ele.
    */
   readonly items?: readonly DataItem[];
+  /** Os relógios das bordas de tempo da etapa e dos blocos que a contêm; a borda sem relógio não aparece como ativa. */
+  readonly boundaryClocks?: readonly BoundaryClockRecord[];
 }
 
 /** Uma parada da execução: as etapas abertas ao mesmo tempo; o texto é o endereço de uma etapa que espera uma pessoa. */
