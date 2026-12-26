@@ -28,8 +28,9 @@ A PRIMEIRA entrega é a tabela do que já existe, issue a issue, com arquivo e l
 5. **#217 e #218**: os fins com dados, de erro, de escalação e de sinal: o fato com o nome do Fim, as medidas e o incidente do erro sem captura, no que faltar.
 6. **#220 e #221**: o desfecho "Concluído" do nível sem Fim em `run.closed.v1`; a escolha sem saída separada dele; o término num subprocesso de várias instâncias diz qual instância terminou.
 7. **Históricos** `intermediate-messages.json`, `intermediate-timers.json`, `terminate.json` e `end-results.json`, nas duas listas de replay, com o comando que os grava. Os já gravados NÃO mudam: marcador novo só é consultado quando o desenho tem o elemento novo.
-8. **Documentação**: os ADRs da sua lista, e o texto pronto, no retorno, do que fica fora dela (0039, 0060, guias, gráficos do painel "Execução" com a asserção do Terraform).
-9. **Testes** de cada coisa, com cobertura acima de 90% em linhas e ramos no que você criar ou alterar, e o caso de equivalência com a simulação (`SimulationEquivalenceTest`) de cada elemento novo.
+8. **Total de ocorrências**: troque a busca de `BoundaryCycle` (`run-core`) pelo `total()` do `TimerCycle`, se o núcleo o entregou.
+9. **Documentação**: os ADRs da sua lista, e o texto pronto, no retorno, do que fica fora dela (0039, 0060, guias, gráficos do painel "Execução" com a asserção do Terraform).
+10. **Testes** de cada coisa, com cobertura acima de 90% em linhas e ramos no que você criar ou alterar, e o caso de equivalência com a simulação (`SimulationEquivalenceTest`) de cada elemento novo.
 
 ## Regras (definições do mantenedor)
 
