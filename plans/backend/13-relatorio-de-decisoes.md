@@ -2570,6 +2570,46 @@ As opções, a escolhida, o porquê e a fonte de cada decisão estão em [`retor
 - **Fim opcional e implícito (10:10-148 e 10:10-149)**: não construídos, à espera da confirmação do mantenedor na #220.
 - **Fonte**: `plans/backend/13-levantamento/retornos/retorno-fluxo-e-fins-nucleo.md` (seção "Os 159 requisitos") e os retornos da execução e do painel.
 
+### Pacote D: contratos dos inícios por evento (#198 a #201; 26/12/2026, 04:31)
+
+**Quem escreve os contratos**
+
+- **Opções**: (a) o agente da execução, como dizia o pedido dele; (b) a sessão, agora, sobre o desenho 03 e a forma do ponto de início que o núcleo já fixou (`StartPoint`).
+- **Escolhida**: (b).
+- **Por quê**: o quadro depende só dos contratos. Com eles prontos, o agente do quadro trabalha enquanto o núcleo termina, em vez de esperar o núcleo e o começo da execução.
+
+**O valor novo `event` em `trigger` do `run.start-requested.v1`** (o desenho 03, 4.7, deixou para o PR)
+
+- **Opções**: (a) mesma versão do esquema, com quem consome implantado antes de quem produz; (b) `run.start-requested.v2`, com as duas versões convivendo.
+- **Escolhida**: (a), com a regra escrita no README de `packages/contracts`.
+- **Por quê**: um único consumidor lê a mensagem (o `run-consumer`), e o vínculo por evento só existe depois de o `board` novo entrar. A versão nova custaria dois caminhos no produtor e no consumidor sem proteger mais nada.
+
+**De onde vem o identificador da execução**
+
+- **Opções**: (a) o `board` sorteia, como no vínculo de coluna; (b) o `run` deriva da ocorrência e manda no `card.start-requested.v1`.
+- **Escolhida**: (b), como no desenho 03, 4.5.
+- **Por quê**: a repetição do comando reserva a mesma execução, e o `run` sabe qual execução vai nascer antes de o cartão existir, que é o que a mensagem que chega nesse intervalo precisa.
+
+**A forma do ponto de início nas mensagens**
+
+- **Opções**: (a) campos soltos (`startNodeId`, `startValues`); (b) um objeto `start` com o nó, o tipo, a definição e os valores.
+- **Escolhida**: (b), o mesmo objeto nas duas mensagens.
+- **Por quê**: casa com o `StartPoint` do núcleo e deixa claro que os campos só existem juntos. Sem `start`, vale o único Início sem gatilho do processo, que é o caso de toda mensagem de antes.
+
+**O título do cartão da ocorrência** (o desenho não diz)
+
+- **Opções**: (a) o `run` compõe com o nome do processo e o do Início e manda no comando; (b) o `board` compõe; (c) a pessoa escreve um modelo com os valores da mensagem.
+- **Escolhida**: (a).
+- **Por quê**: o `run` já lê o documento da versão para abrir as inscrições, e o consumidor do `board` não. A (c) levaria valor de mensagem, que pode ser dado pessoal, para a lista de cartões e para o log, e é recurso novo.
+
+**Quais vínculos publicam `binding.activated.v1`**
+
+- **Opções**: (a) só o vínculo por evento; (b) todos, com o tipo do gatilho no corpo.
+- **Escolhida**: (b).
+- **Por quê**: o vínculo que deixa de ser por evento e vira de coluna precisa encerrar as inscrições abertas, e com a (a) o `run` nunca saberia. O fato já é gravado para todos na outbox.
+
+- **Fonte**: `plans/backend/13-partes/03-inicio-por-evento.md` (D03 a D05, D12, D16, D23 e D24, e as seções 4.5, 4.7 e 4.12); `retorno-inicios-nucleo.md`, decisão 1.
+
 ### Junção do pacote C com o PR da friday (#249; 26/12/2026, 04:56)
 
 **Como juntar os dois pacotes** (53 arquivos em conflito)
