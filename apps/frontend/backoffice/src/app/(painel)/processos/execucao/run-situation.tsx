@@ -118,21 +118,23 @@ export function RunSituation({
           <Link href={INCIDENTS_HREF}>Abrir as intervenções</Link>
         </output>
       ) : null}
-      {canManage && run.lifecycle !== 'closed' ? (
-        <div className="mb-2">
-          <RunControls
-            run={run}
-            workspaceId={workspaceId}
-            onChanged={onChanged}
-          />
-        </div>
-      ) : null}
-      <AdHocActivities
-        run={run}
-        workspaceId={workspaceId}
-        canManage={canManage}
-        onChanged={onChanged}
-      />
+      <div className="d-flex flex-wrap column-gap-2">
+        {canManage && run.lifecycle !== 'closed' ? (
+          <div className="mb-2">
+            <RunControls
+              run={run}
+              workspaceId={workspaceId}
+              onChanged={onChanged}
+            />
+          </div>
+        ) : null}
+        <AdHocActivities
+          run={run}
+          workspaceId={workspaceId}
+          canManage={canManage}
+          onChanged={onChanged}
+        />
+      </div>
       <SignalRegistration
         workspaceId={workspaceId}
         runId={run.runId}

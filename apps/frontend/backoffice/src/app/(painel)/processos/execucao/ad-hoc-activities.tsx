@@ -94,6 +94,9 @@ export interface AdHocActivitiesProps {
 /**
  * As atividades avulsas da execução, que não estão no desenho: as abertas e, para quem tem `executions:manage` com a
  * execução ativa, os botões de adicionar uma e de cancelar cada uma.
+ *
+ * WHY: sem nenhuma aberta, a seção é só o botão, ao lado dos outros da execução: uma linha a mais acima do diagrama
+ * tiraria a altura dele e faria a página rolar.
  */
 export function AdHocActivities({
   run,
@@ -119,8 +122,14 @@ export function AdHocActivities({
     return null;
   }
   return (
-    <section aria-labelledby={titleId} className="mb-2">
-      <h3 id={titleId} className="h6 mb-1">
+    <section
+      aria-labelledby={titleId}
+      className={open.length === 0 ? 'mb-2' : 'w-100 mb-2'}
+    >
+      <h3
+        id={titleId}
+        className={open.length === 0 ? 'visually-hidden' : 'h6 mb-1'}
+      >
         Atividades avulsas
       </h3>
       {open.length === 0 ? null : (
