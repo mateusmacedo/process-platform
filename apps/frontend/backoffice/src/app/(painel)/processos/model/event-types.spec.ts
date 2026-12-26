@@ -1,4 +1,8 @@
-import type { EventDefinition } from './declarations';
+import type {
+  DeclaredEventDefinition,
+  EventDefinition,
+  TimerEventDefinition,
+} from './declarations';
 import {
   EVENT_DECLARATIONS,
   ORDER_ITEM,
@@ -12,22 +16,28 @@ import {
   definitionsSummary,
   reusableDefinitionLabel,
   structureOf,
+  triggerWords,
   uniformType,
   withDefinitionRef,
 } from './event-types';
 
-const ESCALATION: EventDefinition = {
+const TIMER: TimerEventDefinition = {
+  id: 'd-t',
+  type: 'timer',
+  timeDuration: 'P2D',
+};
+const ESCALATION: DeclaredEventDefinition = {
   id: 'd-x',
   type: 'escalation',
   escalationRef: 'x-atraso',
 };
-const SIGNAL: EventDefinition = {
+const SIGNAL: DeclaredEventDefinition = {
   id: 'd-s',
   type: 'signal',
   signalRef: 's-pago',
 };
 
-const MESSAGE: EventDefinition = {
+const MESSAGE: DeclaredEventDefinition = {
   id: 'd-m',
   type: 'message',
   messageRef: 'm-pedido',
@@ -65,6 +75,31 @@ describe('referência e declaração da definição', () => {
       id: 'd-x',
       type: 'escalation',
     });
+  });
+});
+
+describe('definição de tempo', () => {
+  it('não refere declaração nem tem estrutura', () => {
+    expect(definitionRef(TIMER)).toBeUndefined();
+    expect(declarationOf(TIMER, EVENT_DECLARATIONS)).toBeUndefined();
+    expect(structureOf(TIMER, EVENT_DECLARATIONS)).toBeUndefined();
+    expect(withDefinitionRef(TIMER, 's-pago')).toEqual(TIMER);
+  });
+
+  it('tem as palavras e o nome próprios', () => {
+    expect(triggerWords('timer')).toMatchObject({
+      title: 'Tempo',
+      addButton: 'Adicionar tempo',
+    });
+    expect(triggerWords('signal').title).toBe('Sinal');
+    expect(definitionName(TIMER, EVENT_DECLARATIONS)).toBe('após 2 dias');
+    expect(uniformType([TIMER])).toBe('timer');
+    expect(
+      definitionsSummary(
+        { eventDefinitions: [TIMER, SIGNAL] },
+        EVENT_DECLARATIONS,
+      ),
+    ).toBe('Sinal: pedido-pago; Tempo: após 2 dias');
   });
 });
 

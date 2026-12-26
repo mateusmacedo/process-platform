@@ -6,7 +6,8 @@ import { useId } from 'react';
 import { kindOf } from '../model/block-specs';
 import {
   definitionsOf,
-  type EventDefinitionType,
+  type EventDefinition,
+  type EventTriggerType,
   hasEventDefinitions,
 } from '../model/declarations';
 import {
@@ -14,19 +15,28 @@ import {
   addReference,
   type EventPatch,
 } from '../model/event-data';
-import {
-  EVENT_TYPE_SPECS,
-  reusableDefinitionLabel,
-} from '../model/event-types';
+import { reusableDefinitionLabel, triggerWords } from '../model/event-types';
+import { newTimerDefinition } from '../model/timer-definition';
 import { applyDefinitionStep, type EventBlock } from './event-block';
 import { EventDefinitionRow } from './event-definition-row';
+import { blockIssue } from './expression-input';
 
 const TITLE = {
   throw: 'Eventos lançados',
   catch: 'Eventos capturados',
 } as const;
 
-function emptyText({ node, role }: EventBlock): string {
+/** WHY: sem gatilho, o motor só captura o erro na borda que interrompe; a outra espera que uma pessoa a acione. */
+function noTriggerText({ node }: EventBlock): string {
+  const effect =
+    node.data.interrupting === false
+      ? 'sem interromper a atividade, a borda só é acionada por uma pessoa.'
+      : 'a borda captura qualquer erro da atividade, e uma pessoa também a aciona.';
+  return `Nenhum gatilho escolhido: ${effect} Para outro gatilho, escolha o tipo do evento.`;
+}
+
+function emptyText(block: EventBlock): string {
+  const { node, role } = block;
   const kind = kindOf(node);
   if (kind === 'throw-event') {
     return 'Sem evento: o bloco apenas segue o fluxo.';
@@ -36,29 +46,55 @@ function emptyText({ node, role }: EventBlock): string {
   }
   return role === 'throw'
     ? 'Sem evento: o fim encerra o caminho com o desfecho.'
-    : 'Sem evento escolhido, a borda só é acionada por uma pessoa.';
+    : noTriggerText(block);
 }
 
-// WHY: a captura de erro sempre interrompe a atividade; a de escalação, a de sinal e a de mensagem deixam a pessoa
-// escolher.
-function withInterruption(
-  block: EventBlock,
-  type: EventDefinitionType,
-  patch: EventPatch,
-): EventPatch {
-  const forced = kindOf(block.node) === 'exception' && type === 'error';
-  return forced ? { ...patch, interrupting: true } : patch;
+function capturesError({ node, declarations }: EventBlock): boolean {
+  return definitionsOf(node.data, declarations).some(
+    (definition) => definition.type === 'error',
+  );
+}
+
+interface AddedParams {
+  readonly block: EventBlock;
+  readonly type: EventTriggerType;
+  readonly patch: EventPatch;
+}
+
+/**
+ * WHY: a captura de erro sempre interrompe a atividade. A de escalação nasce ao lado dela, porque escalar é avisar sem
+ * parar o trabalho; a pessoa pode mudar, como nos demais gatilhos.
+ */
+function withInterruption({ block, type, patch }: AddedParams): EventPatch {
+  if (kindOf(block.node) !== 'exception') {
+    return patch;
+  }
+  if (type === 'error') {
+    return { ...patch, interrupting: true };
+  }
+  return type === 'escalation' && !capturesError(block)
+    ? { ...patch, interrupting: false }
+    : patch;
+}
+
+interface NewDefinitionParams {
+  readonly id: string;
+  readonly type: EventTriggerType;
+}
+
+function newDefinition({ id, type }: NewDefinitionParams): EventDefinition {
+  return type === 'timer' ? newTimerDefinition(id) : { id, type };
 }
 
 /** Uma definição nova no bloco. */
-function addContained(block: EventBlock, type: EventDefinitionType) {
+function addContained(block: EventBlock, type: EventTriggerType) {
   const { node, declarations, commands } = block;
   const patch = addDefinition({
     data: node.data,
     declarations,
-    definition: { id: commands.createId(), type },
+    definition: newDefinition({ id: commands.createId(), type }),
   });
-  applyDefinitionStep(block, withInterruption(block, type, patch));
+  applyDefinitionStep(block, withInterruption({ block, type, patch }));
 }
 
 function addShared(block: EventBlock, definitionId: string) {
@@ -72,7 +108,16 @@ function addShared(block: EventBlock, definitionId: string) {
     (definition) => definition.id === definitionId,
   );
   const type = found?.type ?? 'error';
-  applyDefinitionStep(block, withInterruption(block, type, patch));
+  applyDefinitionStep(block, withInterruption({ block, type, patch }));
+}
+
+/** Os gatilhos que o evento ainda aceita: um relógio só, e quantos quiser dos demais. */
+function offeredTypes(block: EventBlock): readonly EventTriggerType[] {
+  const { node, declarations, types } = block;
+  const timed = definitionsOf(node.data, declarations).some(
+    (definition) => definition.type === 'timer',
+  );
+  return timed ? types.filter((type) => type !== 'timer') : types;
 }
 
 interface AddControlsProps {
@@ -82,7 +127,8 @@ interface AddControlsProps {
 /** Os jeitos de ligar o evento ao que ele lança ou captura: uma definição do bloco ou uma reutilizável. */
 function AddControls({ block }: Readonly<AddControlsProps>) {
   const reusableId = useId();
-  const { node, declarations, types } = block;
+  const { node, declarations } = block;
+  const types = offeredTypes(block);
   const used = new Set(node.data.eventDefinitionRefs);
   const offered = declarations.eventDefinitions.filter(
     (definition) => !used.has(definition.id) && types.includes(definition.type),
@@ -99,7 +145,7 @@ function AddControls({ block }: Readonly<AddControlsProps>) {
             onClick={() => addContained(block, type)}
           >
             <CIcon icon={cilPlus} aria-hidden="true" className="me-1" />
-            {EVENT_TYPE_SPECS[type].addButton}
+            {triggerWords(type).addButton}
           </CButton>
         ))}
       </div>
@@ -137,11 +183,15 @@ export interface EventDefinitionsProps {
 /** O que um evento lança ou captura, na ordem em que vale. */
 export function EventDefinitions({ block }: Readonly<EventDefinitionsProps>) {
   const titleId = useId();
-  const { node, declarations, role } = block;
+  const { node, declarations, role, issues } = block;
   const definitions = definitionsOf(node.data, declarations);
   const contained = (node.data.eventDefinitions ?? []).map((item) => item.id);
   const refs = node.data.eventDefinitionRefs ?? [];
-  const takesMore = node.data.exceptionTrigger !== 'timeout';
+  const missing = blockIssue({
+    issues,
+    codes: ['boundary-without-definition'],
+    nodeId: node.id,
+  });
   return (
     <section aria-labelledby={titleId} className="mb-3">
       <h3 id={titleId} className="small fw-semibold mb-1">
@@ -166,7 +216,10 @@ export function EventDefinitions({ block }: Readonly<EventDefinitionsProps>) {
       ) : (
         <p className="small text-body-secondary mb-2">{emptyText(block)}</p>
       )}
-      {takesMore ? <AddControls block={block} /> : null}
+      {missing === undefined ? null : (
+        <p className="invalid-feedback d-block">{missing.message}</p>
+      )}
+      <AddControls block={block} />
     </section>
   );
 }

@@ -38,7 +38,7 @@ describe('BlockProperties: atividades', () => {
       target: { value: 'legal' },
     });
     fireEvent.click(
-      screen.getByRole('button', { name: 'Adicionar evento de exceção' }),
+      screen.getByRole('button', { name: 'Adicionar evento de borda' }),
     );
 
     expect(commands.updateBlock).toHaveBeenCalledWith({
@@ -135,7 +135,7 @@ describe('BlockProperties: atividades', () => {
       ),
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Adicionar evento de exceção' }),
+      screen.getByRole('button', { name: 'Adicionar evento de borda' }),
     );
 
     expect(commands.updateBlock).toHaveBeenCalledWith({

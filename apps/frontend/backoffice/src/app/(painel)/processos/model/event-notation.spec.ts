@@ -26,6 +26,11 @@ const ERRORS = {
   ],
 };
 const ONE = { eventDefinitions: [ERRORS.eventDefinitions[0]] };
+const TIMED = {
+  eventDefinitions: [
+    { id: 'd-1', type: 'timer' as const, timeDuration: 'P2D' },
+  ],
+};
 
 describe('notação dos eventos de erro', () => {
   it('desenha o erro, ou o múltiplo com mais de uma definição', () => {
@@ -92,14 +97,12 @@ describe('notação do início e da borda pelo gatilho', () => {
     });
   });
 
-  it('marca a exceção por erro ou por tempo esgotado', () => {
+  it('marca a borda por erro ou por tempo', () => {
     expect(notationFor({ type: 'exception' })).toEqual(notationOf('exception'));
     expect(
       notationFor({ type: 'exception', data: { exceptionTrigger: 'error' } }),
     ).toMatchObject({ marker: 'error', interrupting: true });
-    expect(
-      notationFor({ type: 'exception', data: { exceptionTrigger: 'timeout' } }),
-    ).toMatchObject({
+    expect(notationFor({ type: 'exception', data: TIMED })).toMatchObject({
       shape: 'boundary-event',
       marker: 'timer',
       bpmnName: 'Evento de borda de timer',
@@ -107,22 +110,19 @@ describe('notação do início e da borda pelo gatilho', () => {
     });
   });
 
-  it.each(['error', 'timeout'] as const)(
-    'marca a exceção por %s que não interrompe a atividade',
-    (exceptionTrigger) => {
-      const notation = notationFor({
-        type: 'exception',
-        data: {
-          exceptionTrigger,
-          interrupting: false,
-        },
-      });
+  it.each([
+    ['erro', { exceptionTrigger: 'error' } as const],
+    ['tempo', TIMED],
+  ])('marca a borda por %s que não interrompe a atividade', (_name, data) => {
+    const notation = notationFor({
+      type: 'exception',
+      data: { ...data, interrupting: false },
+    });
 
-      expect(notation.interrupting).toBe(false);
-    },
-  );
+    expect(notation.interrupting).toBe(false);
+  });
 
-  it('trata como adaptação só a exceção por erro que não interrompe, que o BPMN não tem', () => {
+  it('trata como adaptação só a borda por erro que não interrompe, que o BPMN não tem', () => {
     const open = { interrupting: false } as const;
 
     expect(
@@ -132,11 +132,8 @@ describe('notação do início e da borda pelo gatilho', () => {
       }).adapted,
     ).toBe(true);
     expect(
-      notationFor({
-        type: 'exception',
-        data: { exceptionTrigger: 'timeout', ...open },
-      }).adapted,
-    ).toBe(false);
+      notationFor({ type: 'exception', data: { ...TIMED, ...open } }).adapted,
+    ).toBeFalsy();
     expect(
       notationFor({ type: 'exception', data: { exceptionTrigger: 'error' } })
         .adapted,
@@ -146,7 +143,7 @@ describe('notação do início e da borda pelo gatilho', () => {
 
 describe('notação dos eventos de escalação, de sinal e de mensagem', () => {
   const contained = (
-    ...types: readonly ('escalation' | 'signal' | 'message')[]
+    ...types: readonly ('escalation' | 'signal' | 'message' | 'timer')[]
   ) => types.map((type, index) => ({ id: `d-${index}`, type }));
 
   it.each([
@@ -188,6 +185,8 @@ describe('notação dos eventos de escalação, de sinal e de mensagem', () => {
     ['throw-event', [], 'none', 'Evento intermediário de lançamento'],
     ['exception', ['escalation'], 'escalation', 'Evento de borda de escalação'],
     ['exception', ['signal'], 'signal', 'Evento de borda de sinal'],
+    ['exception', ['timer', 'message'], 'multiple', 'Evento de borda múltiplo'],
+    ['throw-event', ['timer'], 'none', 'Evento intermediário de lançamento'],
     [
       'wait-event',
       ['signal'],

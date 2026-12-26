@@ -13,7 +13,7 @@ export interface ExceptionLinksProviderProps {
   readonly children: ReactNode;
 }
 
-/** Entrega a cada Evento de exceção a etapa a que ele está presa, calculada do grafo, sem guardar dado derivado nele. */
+/** Entrega a cada Evento de borda a etapa a que ele está preso, calculada do grafo, sem guardar dado derivado nele. */
 export function ExceptionLinksProvider({
   value,
   children,

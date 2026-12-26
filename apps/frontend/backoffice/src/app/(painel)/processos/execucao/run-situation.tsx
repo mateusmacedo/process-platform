@@ -5,18 +5,20 @@ import { useMemo } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
 import { sessionAllows } from '@/core/session/session-permissions';
+import type { TimelineEntry } from '@/shared/api/run-contract';
 import { incidentActivations } from '@/shared/process/incident-wait';
 import { ProcessTimeline } from '@/shared/process/process-timeline';
 import { RunControls } from '@/shared/process/run-controls';
 import { INCIDENTS_HREF } from '@/shared/process/run-links';
 import { SignalRegistration } from '@/shared/process/signal-registration';
-import { timelineText } from '@/shared/process/timeline-text';
 import { useRunChildren } from '@/shared/process/use-run-children';
 import { useRunIncidents } from '@/shared/process/use-run-incidents';
 
+import { documentBoundaries } from '../viewer/document-boundaries';
 import { documentSteps } from '../viewer/document-steps';
 import { MessageRegistration } from '../viewer/message-registration';
 import { ProcessRunViewer } from '../viewer/process-run-viewer';
+import { runTimelineText } from './run-decisions';
 import { runMarks } from './run-step-states';
 import { runStatusText } from './run-texts';
 import type { OlderTimeline, RunView } from './use-run-view';
@@ -60,6 +62,10 @@ export function RunSituation({
   const acceptsEvent =
     canManage && (run.lifecycle === 'active' || run.lifecycle === 'paused');
   const steps = useMemo(() => documentSteps(documentText), [documentText]);
+  const boundaries = useMemo(
+    () => documentBoundaries(documentText),
+    [documentText],
+  );
   const declarations = useMemo(
     () => versionDeclarations(documentText),
     [documentText],
@@ -67,10 +73,21 @@ export function RunSituation({
   const incidents = useRunIncidents({ workspaceId, run });
   const children = useRunChildren({ workspaceId, run });
   const marks = useMemo(
-    () => runMarks({ run, timeline, steps, declarations, incidents, children }),
-    [run, timeline, steps, declarations, incidents, children],
+    () =>
+      runMarks({
+        run,
+        timeline,
+        steps,
+        boundaries,
+        declarations,
+        incidents,
+        children,
+      }),
+    [run, timeline, steps, boundaries, declarations, incidents, children],
   );
   const latest = timeline[0];
+  const textOf = (entry: TimelineEntry) =>
+    runTimelineText({ entry, boundaries });
   return (
     <div className="process-run">
       <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
@@ -90,7 +107,7 @@ export function RunSituation({
           : ', pela coluna do vínculo'}
         .
         {latest
-          ? ` Última mudança: ${timelineText(latest)} (${momentText(latest.occurredAt)}).`
+          ? ` Última mudança: ${textOf(latest)} (${momentText(latest.occurredAt)}).`
           : ''}
         {run.closing?.reason ? ` ${run.closing.reason}` : ''}
       </p>
@@ -139,6 +156,7 @@ export function RunSituation({
           onLoadMore={older.load}
           loadingMore={older.loading}
           error={older.error}
+          textOf={textOf}
         />
       </div>
     </div>

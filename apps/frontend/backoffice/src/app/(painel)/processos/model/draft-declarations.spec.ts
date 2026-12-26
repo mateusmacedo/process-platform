@@ -314,7 +314,7 @@ describe('readDeclarations', () => {
         { id: 'k', structure: { type: 'object', properties: 'x' } },
       ],
       errors: [{ id: 'e' }, { id: 'f', name: 'F', documentation: [{}] }],
-      eventDefinitions: [{ id: 'd', type: 'timer' }, 'x'],
+      eventDefinitions: [{ id: 'd', type: 'outro' }, 'x'],
     });
 
     expect(declarations?.itemDefinitions.map((item) => item.id)).toEqual([

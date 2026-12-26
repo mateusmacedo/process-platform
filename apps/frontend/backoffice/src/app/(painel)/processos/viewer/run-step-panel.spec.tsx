@@ -90,7 +90,12 @@ describe('RunStepPanel', () => {
     ['step', undefined, 'Concluída'],
     ['step', 'antes do previsto', 'Concluída: antes do previsto'],
     ['choice', 'Urgente', 'Caminho escolhido: Urgente'],
-    ['event', 'Falha', 'Exceção: Falha'],
+    ['event', 'Falha', 'Evento de borda acionado: Falha'],
+    [
+      'boundary-triggered',
+      'Avisar pelo tempo',
+      'Evento de borda disparado: Avisar pelo tempo',
+    ],
     ['path-ended', undefined, 'Caminho encerrado'],
     ['finished', 'Concluído', 'Fim do processo: Concluído'],
     ['cancelled', undefined, 'Processo cancelado'],
@@ -182,7 +187,7 @@ describe('RunStepPanel', () => {
           {
             nodeId: 'late',
             name: 'Sem resposta',
-            trigger: 'Tempo esgotado, após 3 dias',
+            trigger: 'Tempo: após 3 dias',
             raised: true,
             leadsTo: ['Escalar', 'Avisar'],
           },
@@ -196,11 +201,13 @@ describe('RunStepPanel', () => {
         ],
       },
     });
-    const list = screen.getByRole('region', { name: 'Exceções desta etapa' });
+    const list = screen.getByRole('region', {
+      name: 'Eventos de borda desta etapa',
+    });
     const [late, broken] = within(list).getAllByRole('listitem');
 
     expect(late?.textContent).toBe(
-      'Sem resposta · Tempo esgotado, após 3 dias · acionadaLeva a Escalar, Avisar',
+      'Sem resposta · Tempo: após 3 dias · acionadoLeva a Escalar, Avisar',
     );
     expect(broken?.textContent).toBe('Falha · Erro técnico');
     fireEvent.click(within(list).getByRole('button', { name: 'Falha' }));
@@ -208,19 +215,19 @@ describe('RunStepPanel', () => {
     expect(handlers.onSelectBlock).toHaveBeenCalledWith('broken');
   });
 
-  it('não mostra a lista de exceções na etapa que não tem nenhuma', () => {
+  it('não mostra a lista de eventos de borda na etapa que não tem nenhum', () => {
     renderPanel();
 
-    expect(screen.queryByText('Exceções desta etapa')).toBeNull();
-    expect(screen.queryByText('Presa à etapa:')).toBeNull();
+    expect(screen.queryByText('Eventos de borda desta etapa')).toBeNull();
+    expect(screen.queryByText('Preso à etapa:')).toBeNull();
   });
 
-  it('diz a que etapa a exceção selecionada está presa e leva a seleção a ela', () => {
+  it('diz a que etapa o evento de borda selecionado está preso e leva a seleção a ela', () => {
     const handlers = renderPanel({
       block: {
         nodeId: 'late',
         name: 'Sem resposta',
-        kindLabel: 'Evento de exceção',
+        kindLabel: 'Evento de borda',
         mark: 'raised',
         incoming: [],
         outgoing: [],
@@ -229,7 +236,7 @@ describe('RunStepPanel', () => {
       },
     });
 
-    expect(screen.getByText('Presa à etapa:')).toBeTruthy();
+    expect(screen.getByText('Preso à etapa:')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Analisar' }));
 
     expect(handlers.onSelectBlock).toHaveBeenCalledWith('review');

@@ -13,6 +13,8 @@ export interface ProcessTimelineProps {
   readonly loadingMore?: boolean;
   /** O motivo da falha ao ler a página seguinte; com ele, a tela oferece a nova tentativa. */
   readonly error?: string | null;
+  /** O texto do fato na tela que sabe mais do que ele traz, como a que tem o desenho; sem ele, o texto comum. */
+  readonly textOf?: (entry: TimelineEntry) => string;
 }
 
 /**
@@ -25,6 +27,7 @@ export function ProcessTimeline({
   onLoadMore,
   loadingMore = false,
   error = null,
+  textOf = timelineText,
 }: Readonly<ProcessTimelineProps>) {
   if (entries.length === 0) {
     return null;
@@ -39,7 +42,7 @@ export function ProcessTimeline({
               at={entry.occurredAt}
               className="text-body-secondary me-2"
             />
-            {timelineText(entry)}
+            {textOf(entry)}
           </li>
         ))}
       </ol>

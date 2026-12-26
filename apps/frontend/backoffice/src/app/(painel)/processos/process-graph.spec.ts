@@ -14,6 +14,7 @@ import {
   issuesByElement,
   LINKED_CLASS,
   type ProcessGraph,
+  type ProcessNode,
   taskAtPoint,
   toProcessGraph,
 } from './process-graph';
@@ -270,10 +271,10 @@ describe('edgeDisplays', () => {
 });
 
 describe('taskAtPoint', () => {
-  it('acha a tarefa que aceita exceção sob o ponto', () => {
+  it('acha a atividade sob o ponto e deixa de fora o bloco que não é atividade', () => {
     const withTasks: ProcessGraph = toProcessGraph({
       nodes: [
-        block({ id: 'step', type: 'task' }),
+        block({ id: 'step', type: 'decision' }),
         {
           ...block({ id: 'work', type: 'automated-task' }),
           position: { x: 400, y: 0 },
@@ -290,15 +291,24 @@ describe('taskAtPoint', () => {
     ).toBeUndefined();
   });
 
-  it('acha a Aprovação, que também aceita exceção', () => {
-    const withApproval: ProcessGraph = toProcessGraph({
-      nodes: [block({ id: 'ok', type: 'approval' })],
+  it.each([
+    'task',
+    'human-task',
+    'approval',
+    'automated-task',
+    'send-message',
+    'receive-task',
+    'for-each',
+    'subprocess',
+  ])('acha a atividade %s, por dentro e com a borda bem perto', (type) => {
+    const graph = toProcessGraph({
+      nodes: [block({ id: 'ok', type })],
       edges: [],
     });
 
-    expect(
-      taskAtPoint({ graph: withApproval, point: { x: 10, y: 10 } })?.id,
-    ).toBe('ok');
+    expect(taskAtPoint({ graph, point: { x: 10, y: 10 } })?.id).toBe('ok');
+    expect(taskAtPoint({ graph, point: { x: 10, y: 75 } })?.id).toBe('ok');
+    expect(taskAtPoint({ graph, point: { x: 10, y: 90 } })).toBeUndefined();
   });
 });
 
@@ -462,6 +472,7 @@ describe('a exceção e a etapa dona no canvas', () => {
           data: { label: 'Sem resposta' },
         }),
         parentId: 'approve',
+        position: { x: 100, y: 48 },
       },
       block({ id: 'pay', type: 'task', data: { label: 'Pagar' } }),
     ],
@@ -476,11 +487,11 @@ describe('a exceção e a etapa dona no canvas', () => {
     return new Map(displayNodes(selected).map((node) => [node.id, node]));
   }
 
-  it('diz no nome da exceção a etapa a que ela está presa', () => {
+  it('diz no nome do evento de borda a etapa a que ele está preso', () => {
     const drawn = drawnBlocksById(null);
 
     expect(drawn.get('late')?.ariaLabel).toBe(
-      'Evento de exceção: Sem resposta, presa a Aprovar a compra',
+      'Evento de borda: Sem resposta, preso a Aprovar a compra',
     );
     expect(drawn.get('approve')?.ariaLabel).toBe('Aprovação: Aprovar a compra');
   });
@@ -507,7 +518,22 @@ describe('a exceção e a etapa dona no canvas', () => {
     expect(drawn.get('late')?.className).toBeUndefined();
   });
 
-  it('põe a exceção na borda inferior medida da etapa, mantendo o lado gravado', () => {
+  it('vira a saída do evento de borda para fora do lado em que ele está', () => {
+    const sideOf = (position: ProcessNode['position']) => {
+      const moved = attached.map((node) =>
+        node.id === 'late' ? { ...node, position } : node,
+      );
+      return displayNodes(moved).find((node) => node.id === 'late')
+        ?.sourcePosition;
+    };
+
+    expect(sideOf({ x: 100, y: 48 })).toBe('bottom');
+    expect(sideOf({ x: 100, y: -24 })).toBe('top');
+    expect(sideOf({ x: 164, y: 10 })).toBe('right');
+    expect(sideOf({ x: -24, y: 10 })).toBe('left');
+  });
+
+  it('põe o evento de borda na borda inferior medida da etapa, no lugar gravado', () => {
     const late = attached.find((node) => node.id === 'late');
     const measured = attached.map((node) =>
       node.id === 'approve'

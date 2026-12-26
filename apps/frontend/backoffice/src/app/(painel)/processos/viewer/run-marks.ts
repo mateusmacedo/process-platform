@@ -9,7 +9,7 @@ import type { Graph, GraphEdge, GraphNode } from '../model/blocks';
 import { sourceHandleOf } from '../model/connections';
 import type { ProcessPath } from '../model/subprocess';
 
-/** Marca de um bloco no diagrama da execução: o estado da etapa ou, no Evento de exceção, que ele foi acionado. */
+/** Marca de um bloco no diagrama da execução: o estado da etapa ou, no Evento de borda, que ele foi acionado. */
 export type RunMark = StepState | 'raised';
 
 /** Nome de cada marca na tela e para o leitor de tela. */
@@ -17,7 +17,7 @@ export const MARK_TEXT: Readonly<Record<RunMark, string>> = {
   active: 'Etapa atual',
   waiting: 'Em espera',
   done: 'Concluída',
-  raised: 'Exceção acionada',
+  raised: 'Borda acionada',
 };
 
 /** Como a conexão por onde a execução já passou é chamada na tela e para o leitor de tela. */
@@ -48,7 +48,7 @@ interface ExceptionKeyParams {
 }
 
 /**
- * Chave do desvio por um Evento de exceção: o endereço da etapa a que ele está preso e o id do próprio bloco.
+ * Chave do desvio por um Evento de borda: o endereço da etapa a que ele está preso e o id do próprio bloco.
  * `undefined` quando o bloco está solto, porque sem etapa não há desvio.
  */
 function exceptionKey(params: ExceptionKeyParams): string | undefined {
@@ -145,7 +145,7 @@ interface EdgeKeyParams {
 }
 
 /**
- * Chave da saída que a conexão representa, na convenção do motor. A conexão que sai de um Evento de exceção vale pelo
+ * Chave da saída que a conexão representa, na convenção do motor. A conexão que sai de um Evento de borda vale pelo
  * desvio da etapa a que ele está preso.
  */
 function edgeKey(params: EdgeKeyParams): string | undefined {

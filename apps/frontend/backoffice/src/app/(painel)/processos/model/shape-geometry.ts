@@ -43,7 +43,7 @@ export const OUTPUT_STEP = 16;
 
 const CIRCLE_SIZE: Size = { width: EVENT_SIZE, height: EVENT_SIZE };
 
-/** A caixa que o bloco ocupa no canvas: a nominal ou, no Evento de exceção, que fica preso à etapa, a do círculo. */
+/** A caixa que o bloco ocupa no canvas: a nominal ou, no Evento de borda, que fica preso à etapa, a do círculo. */
 export function nominalSize(node: PortNode): Size {
   return kindOf(node) === 'exception' ? CIRCLE_SIZE : BLOCK_SIZE;
 }

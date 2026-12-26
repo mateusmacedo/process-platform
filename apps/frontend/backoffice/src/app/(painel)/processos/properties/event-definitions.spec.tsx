@@ -219,10 +219,22 @@ describe('EventDefinitions: Fim de erro', () => {
 });
 
 describe('EventDefinitions: borda', () => {
+  it.each([
+    [undefined, /captura qualquer erro da atividade, e uma pessoa também/],
+    [true, /captura qualquer erro da atividade, e uma pessoa também/],
+    [false, /sem interromper a atividade, a borda só é acionada por uma/],
+  ])(
+    'diz o que aciona a borda sem gatilho (interrompe: %s)',
+    (interrupting, text) => {
+      open({ role: 'catch', data: { interrupting } });
+
+      expect(screen.getByText(text)).toBeDefined();
+    },
+  );
+
   it('captura um erro, sugere a chave e interrompe a atividade', () => {
     const commands = open({ role: 'catch', data: { interrupting: false } });
 
-    expect(screen.getByText(/acionada por uma pessoa/)).toBeDefined();
     click('Adicionar erro');
     expect(lastPatch(commands)?.interrupting).toBe(true);
     fireEvent.change(within(row(1)).getByLabelText('Erro 1'), {
@@ -269,17 +281,105 @@ describe('EventDefinitions: borda', () => {
     expect(lastPatch(commands)?.eventDefinitionRefs).toBeUndefined();
   });
 
-  it('não oferece erro na borda de prazo', () => {
-    open({
+  it('tira o gatilho de erro com a primeira definição e o devolve quando a última sai', () => {
+    const commands = open({
       role: 'catch',
-      data: {
-        exceptionTrigger: 'timeout',
-        eventDefinitions: [{ id: 'd-1', type: 'error' }],
+      data: { exceptionTrigger: 'error' },
+    });
+
+    click('Adicionar sinal');
+    expect(lastPatch(commands)).toHaveProperty('exceptionTrigger', undefined);
+    click('Remover o sinal 1');
+
+    expect(lastPatch(commands)?.exceptionTrigger).toBe('error');
+    expect(screen.getByText(/captura qualquer erro/)).toBeDefined();
+  });
+
+  it('abre a escalação ao lado da atividade, sem mexer numa borda que também captura erro', () => {
+    const commands = open({ role: 'catch', data: { interrupting: true } });
+
+    click('Adicionar escalação');
+    expect(lastPatch(commands)?.interrupting).toBe(false);
+    click('Adicionar erro');
+    expect(lastPatch(commands)?.interrupting).toBe(true);
+    click('Adicionar escalação');
+
+    expect(lastPatch(commands)).not.toHaveProperty('interrupting');
+  });
+
+  it('adiciona um tempo só, que já nasce com uma hora', () => {
+    const commands = open({
+      role: 'catch',
+      declarations: {
+        ...SAMPLE_DECLARATIONS,
+        eventDefinitions: [
+          { id: 'r-tempo', type: 'timer', timeDuration: 'P2D' },
+        ],
       },
     });
 
-    expect(screen.queryByRole('button', { name: 'Adicionar erro' })).toBeNull();
-    expect(screen.queryByLabelText('Chave dos dados capturados')).toBeNull();
+    click('Adicionar tempo');
+
+    expect(lastPatch(commands)?.eventDefinitions).toEqual([
+      { id: 'id-1', type: 'timer', timeDuration: 'PT1H' },
+    ]);
+    expect(
+      screen.queryByRole('button', { name: 'Adicionar tempo' }),
+    ).toBeNull();
+    expect(
+      screen.queryByLabelText('Usar uma definição reutilizável'),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Adicionar erro' }),
+    ).toBeDefined();
+  });
+
+  it('refere um tempo reutilizável e mostra quando ele dispara', () => {
+    const commands = open({
+      role: 'catch',
+      declarations: {
+        ...SAMPLE_DECLARATIONS,
+        eventDefinitions: [
+          { id: 'r-tempo', type: 'timer', timeDuration: 'P2D' },
+        ],
+      },
+    });
+
+    fireEvent.change(screen.getByLabelText('Usar uma definição reutilizável'), {
+      target: { value: 'r-tempo' },
+    });
+
+    expect(lastPatch(commands)?.eventDefinitionRefs).toEqual(['r-tempo']);
+    expect(
+      screen.getByRole('listitem', { name: 'Tempo 1' }).textContent,
+    ).toContain('após 2 dias');
+  });
+
+  it('mostra que falta o gatilho e que a declaração se repete na atividade', () => {
+    open({
+      role: 'catch',
+      data: { eventDefinitions: [{ id: 'd-1', type: 'signal' }] },
+      issues: [
+        {
+          key: 'boundary-without-definition:ev',
+          severity: 'error',
+          nodeId: 'ev',
+          message: 'A borda não diz o que captura.',
+        },
+        {
+          key: 'repeated-boundary-declaration:ev:d-1',
+          severity: 'error',
+          nodeId: 'ev',
+          itemId: 'd-1',
+          message: 'Outra borda da atividade já captura este sinal.',
+        },
+      ],
+    });
+
+    expect(screen.getByText('A borda não diz o que captura.')).toBeDefined();
+    expect(
+      screen.getByText('Outra borda da atividade já captura este sinal.'),
+    ).toBeDefined();
   });
 
   it('cancela o erro novo', () => {
@@ -471,7 +571,7 @@ describe('EventDefinitions: escalação e sinal', () => {
   });
 
   it.each([
-    ['Adicionar escalação', 'escalation'],
+    ['Adicionar mensagem', 'message'],
     ['Adicionar sinal', 'signal'],
   ])('não força a interrupção em %s', (button, type) => {
     const commands = open({ role: 'catch', data: { interrupting: false } });

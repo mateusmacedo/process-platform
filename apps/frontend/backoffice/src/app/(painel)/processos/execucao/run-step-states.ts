@@ -10,11 +10,22 @@ import {
 import { isFilledText } from '@/shared/process/stored-values';
 
 import { type Declarations, EMPTY_DECLARATIONS } from '../model/declarations';
+import {
+  type BoundaryNames,
+  NO_BOUNDARIES,
+} from '../viewer/document-boundaries';
 import type { DocumentStep } from '../viewer/document-steps';
 import { type StepDetails, UNNAMED_STEP } from '../viewer/step-details';
 import { messageWaitsWithReach } from './message-reach';
-import { eventRecords } from './run-event-records';
 import {
+  type DecisionParams,
+  decisionRecords,
+  exitsOf,
+  isDecision,
+} from './run-decisions';
+import { type EventRecord, eventRecords } from './run-event-records';
+import {
+  addBoundaries,
   addCompensation,
   addMessageWait,
   addSignalSubscription,
@@ -23,26 +34,8 @@ import {
   type WaitMarks,
 } from './run-wait-marks';
 
-const DECIDED = 'run.step-decided.v1';
-
 function textOf(value: unknown): string {
   return isFilledText(value) ? value : '';
-}
-
-function exitsOf(entry: TimelineEntry): readonly string[] {
-  const exits = entry.body.exits;
-  return Array.isArray(exits) ? exits.filter(isFilledText) : [];
-}
-
-/** O fato de etapa resolvida dito como registro do painel do diagrama. */
-function decidedEvent(entry: TimelineEntry): RunEvent {
-  const exits = exitsOf(entry);
-  return {
-    at: entry.occurredAt,
-    kind: exits.length > 1 ? 'choice' : 'step',
-    stepRef: textOf(entry.body.step),
-    label: textOf(entry.body.stepName),
-  };
 }
 
 /** As marcas e os detalhes do diagrama de uma execução, lidos do `run`. */
@@ -56,6 +49,8 @@ export interface RunMarksParams {
   readonly timeline: readonly TimelineEntry[];
   /** As etapas do desenho da versão, de onde vêm os nomes das etapas que o `run` marca sem fato na linha do tempo. */
   readonly steps: readonly DocumentStep[];
+  /** Os eventos de borda do desenho, que dizem qual deles a pessoa acionou; sem eles, o registro só diz que a etapa saiu. */
+  readonly boundaries?: BoundaryNames;
   /** As definições da versão, que dizem a quais esperas cada mensagem chega; sem elas, a uma só. */
   readonly declarations?: Declarations;
   /** Os incidentes abertos da execução, que dão a causa das etapas paradas; sem eles, as etapas ficam com o texto geral. */
@@ -73,7 +68,11 @@ interface MarksDraft extends WaitMarks {
   readonly items: Map<string, CollectionItem[]>;
 }
 
-function addDecided(draft: MarksDraft, entry: TimelineEntry) {
+interface AddDecidedParams extends DecisionParams {
+  readonly draft: MarksDraft;
+}
+
+function addDecided({ draft, entry, boundaries }: AddDecidedParams) {
   const stepRef = textOf(entry.body.step);
   if (stepRef === '') {
     return;
@@ -83,14 +82,12 @@ function addDecided(draft: MarksDraft, entry: TimelineEntry) {
   for (const exitId of exitsOf(entry)) {
     draft.takenExits.add(exitKey({ stepRef, exitId }));
   }
-  const events = draft.events.get(stepRef) ?? [];
-  events.push(decidedEvent(entry));
-  draft.events.set(stepRef, events);
+  addRecords(draft, decisionRecords({ entry, boundaries }));
 }
 
-/** O erro lançado ou capturado entra nos registros da etapa e da borda, sem mudar o estado delas. */
-function addEventRecords(draft: MarksDraft, entry: TimelineEntry) {
-  for (const { stepRef, name, event } of eventRecords(entry)) {
+/** Leva os registros à etapa e à borda deles, sem mudar o estado delas. */
+function addRecords(draft: MarksDraft, records: readonly EventRecord[]) {
+  for (const { stepRef, name, event } of records) {
     if (!draft.names.has(stepRef)) {
       draft.names.set(stepRef, name);
     }
@@ -150,13 +147,16 @@ interface NameStepsParams {
   readonly steps: readonly DocumentStep[];
 }
 
-/** A etapa marcada sem nome do `run` (o início, uma junção, uma decisão automática) leva o nome do desenho. */
+/**
+ * A etapa marcada sem nome do `run` (o início, uma junção, uma decisão automática, o subprocesso que só tem eventos de
+ * borda armados) leva o nome do desenho.
+ */
 function nameMarkedSteps({ draft, steps }: NameStepsParams) {
   const labels = new Map<string, string>();
   for (const step of steps) {
     labels.set(step.stepRef, step.label.trim() || UNNAMED_STEP);
   }
-  for (const stepRef of draft.states.keys()) {
+  for (const stepRef of [...draft.states.keys(), ...draft.boundaries.keys()]) {
     if (!draft.names.has(stepRef)) {
       draft.names.set(stepRef, labels.get(stepRef) ?? stepRef);
     }
@@ -180,6 +180,7 @@ function detailsOf(draft: MarksDraft): ReadonlyMap<string, StepDetails> {
       events: draft.events.get(stepRef) ?? [],
       openItems: draft.items.get(stepRef),
       timerDueAts: nearestFirst(draft.timerDueAts.get(stepRef)),
+      boundaries: draft.boundaries.get(stepRef),
       signalWaits: draft.signalWaits.get(stepRef),
       signalSubscriptions: draft.signalSubscriptions.get(stepRef),
       messageWaits: draft.messageWaits.get(stepRef),
@@ -203,6 +204,7 @@ export function runMarks({
   run,
   timeline,
   steps,
+  boundaries = NO_BOUNDARIES,
   declarations = EMPTY_DECLARATIONS,
   incidents = [],
   children = [],
@@ -218,10 +220,10 @@ export function runMarks({
   const incidentsOfRun = incidents.filter((item) => item.runId === run.runId);
   const oldestFirst = [...timeline].reverse();
   for (const entry of oldestFirst) {
-    if (entry.type === DECIDED) {
-      addDecided(draft, entry);
+    if (isDecision(entry)) {
+      addDecided({ draft, entry, boundaries });
     }
-    addEventRecords(draft, entry);
+    addRecords(draft, eventRecords(entry));
   }
   if (run.stepStates !== null) {
     applyStepStates(draft, run.stepStates);
@@ -246,6 +248,7 @@ export function runMarks({
     });
   }
   addListening({ draft, run, declarations });
+  addBoundaries(draft, run);
   nameMarkedSteps({ draft, steps });
   return {
     states: draft.states,

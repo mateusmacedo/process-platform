@@ -4,6 +4,7 @@
  */
 import type { TimelineEntry } from '@/shared/api/run-contract';
 
+import { capturedBy, INTERRUPTED } from './boundary-timeline-text';
 import { isFilledText } from './stored-values';
 
 function textOf(value: unknown): string {
@@ -38,8 +39,8 @@ export function errorThrownText(entry: TimelineEntry): string {
 export function errorCaughtText(entry: TimelineEntry): string {
   const code = textOf(entry.body.errorCode);
   const shown = code === '' ? 'Erro' : `Erro de código ${code}`;
-  const exception = textOf(entry.body.exceptionName) || 'sem nome';
-  return `${shown} capturado pela borda "${exception}" na etapa "${stepOf(entry)}"`;
+  const by = capturedBy({ entry, accepts: 'qualquer erro' });
+  return `${shown} capturado ${by}${INTERRUPTED}`;
 }
 
 export function errorPropagatedText(entry: TimelineEntry): string {

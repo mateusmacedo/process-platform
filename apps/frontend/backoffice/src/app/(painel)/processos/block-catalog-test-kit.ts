@@ -27,7 +27,7 @@ const EVENTS_BY_KIND: Readonly<Partial<Record<BlockKind, EventMembers>>> = {
   },
   exception: {
     fields: [{ name: 'eventOutputs', type: 'event-outputs', required: false }],
-    eventDefinitionTypes: ['error', 'escalation', 'signal', 'message'],
+    eventDefinitionTypes: ['error', 'escalation', 'signal', 'message', 'timer'],
   },
   'wait-event': {
     fields: [{ name: 'eventOutputs', type: 'event-outputs', required: false }],

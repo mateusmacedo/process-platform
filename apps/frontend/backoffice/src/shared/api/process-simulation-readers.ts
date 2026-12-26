@@ -10,6 +10,7 @@ import {
 import { listOf } from './access-contract';
 import { toCollectionItem } from './collection-item-contract';
 import { toFieldValues } from './field-values-contract';
+import { toOpenBoundaryTimer } from './process-simulation-boundary-readers';
 import type {
   OpenChoice,
   OpenException,
@@ -96,13 +97,18 @@ function toOpenStep(value: unknown): OpenStep | null {
   const state = knownOption({ value: value.state, options: OPEN_STATES });
   const choices = listOf(value.choices ?? [], toChoice);
   const exceptions = listOf(value.exceptions ?? [], toOpenException);
+  const boundaryTimers = listOf(
+    value.boundaryTimers ?? [],
+    toOpenBoundaryTimer,
+  );
   if (
     !isFilledText(token) ||
     !isFilledText(step) ||
     !isFilledText(kind) ||
     state === undefined ||
     choices === null ||
-    exceptions === null
+    exceptions === null ||
+    boundaryTimers === null
   ) {
     return null;
   }
@@ -118,6 +124,7 @@ function toOpenStep(value: unknown): OpenStep | null {
     choices,
     multiple: value.multiple === true,
     exceptions,
+    boundaryTimers,
     fields: fieldsOf(value.fields),
     initialValues: toFieldValues(value.initialValues),
     times: toTimes(value.times),

@@ -18,6 +18,11 @@ export function recordOrEmpty(value: unknown): UnknownRecord {
   return isRecord(value) ? value : {};
 }
 
+/** Os textos da lista; o que não é texto fica de fora. */
+export function textsOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter(isFilledText) : [];
+}
+
 export function toOutcome(value: unknown): SimulationOutcome | null {
   if (!isRecord(value)) {
     return null;

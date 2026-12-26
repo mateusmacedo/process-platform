@@ -1,9 +1,14 @@
 /**
- * Os erros, as escalações, os sinais e as mensagens da linha do tempo como registros do painel do diagrama: o lançado, a
- * escalação sem captura e a atividade que uma mensagem cancelou ficam na etapa deles, e o capturado, na etapa e na borda
- * que o pegou.
+ * Os erros, as escalações, os sinais, as mensagens e os eventos de borda da linha do tempo como registros do painel do
+ * diagrama: o lançado, a escalação sem captura e a atividade cancelada ficam na etapa deles, e o capturado e o
+ * disparado, na etapa e no evento de borda.
  */
 import type { TimelineEntry } from '@/shared/api/run-contract';
+import {
+  cancelledItemsText,
+  triggerCause,
+} from '@/shared/process/boundary-text';
+import { firingFacts } from '@/shared/process/boundary-timeline-text';
 import {
   type RunEvent,
   type RunEventKind,
@@ -19,7 +24,8 @@ interface FactSpec {
     | 'escalationName'
     | 'signalName'
     | 'messageName'
-    | 'activityTitle';
+    | 'activityTitle'
+    | 'exceptionName';
   readonly codeMember?: 'errorCode' | 'escalationCode';
   /** O fato traz a borda que capturou. */
   readonly capture: boolean;
@@ -59,6 +65,11 @@ const FACTS: Readonly<Record<string, FactSpec>> = {
     kind: 'message-caught',
     capture: true,
   },
+  'run.boundary-triggered.v1': {
+    nameMember: 'exceptionName',
+    kind: 'boundary-triggered',
+    capture: true,
+  },
   'run.activity-cancelled.v1': {
     nameMember: 'activityTitle',
     kind: 'activity-cancelled',
@@ -81,6 +92,24 @@ function detailOf(entry: TimelineEntry, spec: FactSpec): string | undefined {
   return code === '' ? name : `${name} (código ${code})`;
 }
 
+/** O que o disparo diz além do nome: o gatilho, o instante previsto, a ocorrência e os itens cancelados. */
+function noteOf(entry: TimelineEntry, spec: FactSpec): string | undefined {
+  if (spec.kind !== 'boundary-triggered') {
+    return undefined;
+  }
+  const { trigger, cancelledItems } = entry.body;
+  const facts = [triggerCause(textOf(trigger)), ...firingFacts(entry)];
+  const text = facts.filter((fact) => fact !== null).join(', ');
+  const items =
+    typeof cancelledItems === 'number'
+      ? cancelledItemsText(cancelledItems)
+      : null;
+  const note = [text === '' ? '' : `Disparou ${text}.`, items ?? '']
+    .filter((part) => part !== '')
+    .join(' ');
+  return note === '' ? undefined : note;
+}
+
 /** O endereço da borda no mesmo subprocesso da etapa. */
 function boundaryRef(stepRef: string, exception: string): string {
   const cut = stepRef.lastIndexOf('/');
@@ -95,7 +124,23 @@ export interface EventRecord {
   readonly event: RunEvent;
 }
 
-/** Os registros de um fato de erro, escalação, sinal ou mensagem; outro fato, e o fato sem etapa, não dão nenhum. */
+interface OnBoundaryParams {
+  readonly event: RunEvent;
+  /** O endereço da etapa em que o evento de borda está. */
+  readonly stepRef: string;
+  readonly exception: string;
+  /** Vazio quando o fato não traz o nome do evento de borda. */
+  readonly name: string;
+}
+
+/** O mesmo registro no evento de borda, para quem o abre no diagrama. */
+export function recordOnBoundary(params: OnBoundaryParams): EventRecord {
+  const { event, exception, name } = params;
+  const stepRef = boundaryRef(params.stepRef, exception);
+  return { stepRef, name: name || stepRef, event: { ...event, stepRef } };
+}
+
+/** Os registros de um fato de erro, escalação, sinal, mensagem ou borda; outro fato, e o fato sem etapa, não dão nenhum. */
 export function eventRecords(entry: TimelineEntry): readonly EventRecord[] {
   const stepRef = textOf(entry.body.step);
   const spec = FACTS[entry.type];
@@ -106,6 +151,7 @@ export function eventRecords(entry: TimelineEntry): readonly EventRecord[] {
   const event: RunEvent = {
     at: entry.occurredAt,
     detail: detailOf(entry, spec),
+    note: noteOf(entry, spec),
     label: stepName,
     kind: spec.kind,
     stepRef,
@@ -115,7 +161,6 @@ export function eventRecords(entry: TimelineEntry): readonly EventRecord[] {
   if (exception === '') {
     return [onStep];
   }
-  const ref = boundaryRef(stepRef, exception);
-  const name = textOf(entry.body.exceptionName) || ref;
-  return [onStep, { stepRef: ref, name, event: { ...event, stepRef: ref } }];
+  const name = textOf(entry.body.exceptionName);
+  return [onStep, recordOnBoundary({ event, stepRef, exception, name })];
 }

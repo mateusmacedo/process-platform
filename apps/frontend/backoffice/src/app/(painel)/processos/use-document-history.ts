@@ -8,6 +8,7 @@ import {
   updateLevel,
   validPath,
 } from './editor-document';
+import { settleBoundaries } from './model/boundary-place';
 import { growLanesToFit, syncLanesFromPosition } from './model/document';
 import {
   commit,
@@ -146,11 +147,14 @@ export function useDocumentHistory(createInitial: () => EditorDocument) {
   }
 
   function onNodesChange(changes: NodeChangeset<ProcessNode>) {
+    const moves = changes.getByType('position');
     const update: GraphUpdate = (current) => ({
-      nodes: changes.applyTo([...current.nodes]),
+      nodes: settleBoundaries({
+        nodes: changes.applyTo([...current.nodes]),
+        movedIds: new Set(moves.map((move) => move.id)),
+      }),
       edges: current.edges,
     });
-    const moves = changes.getByType('position');
     const dragging =
       dragOrigin.current !== null || moves.some((move) => move.dragging);
     if (changes.getByType('remove').length > 0) {

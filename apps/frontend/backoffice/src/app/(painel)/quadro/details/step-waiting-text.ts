@@ -4,12 +4,16 @@ import type {
   RunData,
 } from '@/shared/api/run-contract';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
+import { isBoundaryClockCause } from '@/shared/process/boundary-incident-text';
 import {
   compensationActivations,
   compensationName,
 } from '@/shared/process/compensation';
 import { incidentCauseText } from '@/shared/process/incident-text';
-import { incidentWaitsOf } from '@/shared/process/incident-wait';
+import {
+  type IncidentWait,
+  incidentWaitsOf,
+} from '@/shared/process/incident-wait';
 import { messageWaitsOf } from '@/shared/process/message-wait';
 
 /** O fim da frase sobre as etapas, com uma etapa e com várias. */
@@ -177,6 +181,24 @@ export function nextMessageDueAt(run: RunData): string | undefined {
   return nearestDueAt(messageActivations(run));
 }
 
+const STOPPED_ENDING: StepsEnding = {
+  one: 'parou e espera uma pessoa resolver.',
+  many: 'pararam e esperam uma pessoa resolver.',
+};
+
+const RUNNING_ENDING: StepsEnding = {
+  one: 'espera uma pessoa resolver a intervenção.',
+  many: 'esperam uma pessoa resolver a intervenção.',
+};
+
+/** Só a repetição de eventos de borda parou, e as etapas seguem abertas. */
+function onlyClocksStopped(waits: readonly IncidentWait[]): boolean {
+  return waits.every(
+    ({ incident }) =>
+      incident !== undefined && isBoundaryClockCause(incident.cause),
+  );
+}
+
 /**
  * A frase das etapas paradas à espera de uma pessoa, com a causa de cada uma quando o incidente foi lido; sem ele, só a
  * frase geral.
@@ -185,16 +207,14 @@ export function incidentCause(
   run: RunData,
   incidents: readonly IncidentData[],
 ): string {
+  const waits = incidentWaitsOf(run, incidents);
   const phrase = stepsPhrase({
     run,
     waiting: INCIDENT_WAITING,
-    ending: {
-      one: 'parou e espera uma pessoa resolver.',
-      many: 'pararam e esperam uma pessoa resolver.',
-    },
+    ending: onlyClocksStopped(waits) ? RUNNING_ENDING : STOPPED_ENDING,
   });
   const causes: string[] = [];
-  for (const wait of incidentWaitsOf(run, incidents)) {
+  for (const wait of waits) {
     const text = wait.incident && incidentCauseText(wait.incident);
     if (text !== undefined && text !== '' && !causes.includes(text)) {
       causes.push(text);

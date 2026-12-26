@@ -11,6 +11,10 @@ import {
 } from '@/shared/api/run-incident-contract';
 import type { TaskField } from '@/shared/api/task-contract';
 import { AssigneeFields } from '@/shared/process/assignee-fields';
+import {
+  clockResolutionText,
+  isBoundaryClockCause,
+} from '@/shared/process/boundary-incident-text';
 import { FormRuleStatus } from '@/shared/process/form-rule-status';
 import {
   incidentCauseText,
@@ -38,14 +42,17 @@ const CONFIRM_LABEL: Readonly<Record<IncidentResolutionKind, string>> = {
   fail: 'Registrar falha',
 };
 
-/** O rótulo do botão de confirmar; no erro sem captura, confirmar encerra o caminho. */
+/**
+ * O rótulo do botão de confirmar; no erro sem captura, confirmar encerra o caminho, e na repetição do evento de borda a
+ * etapa não é repetida nem pulada.
+ */
 function confirmLabelOf({ kind, cause }: ConfirmLabelParams): string {
   if (kind === null) {
     return 'Resolver';
   }
   return kind === 'confirm' && cause === 'unhandled-error'
     ? 'Encerrar caminho'
-    : CONFIRM_LABEL[kind];
+    : (clockResolutionText({ kind, cause })?.label ?? CONFIRM_LABEL[kind]);
 }
 
 interface ConfirmLabelParams {
@@ -278,7 +285,7 @@ function ResolutionModal({
         </p>
         <KindChoice incident={incident} form={form} />
         <KindFields incident={incident} form={form} />
-        {keepsTheNote(form.kind) ? (
+        {keepsTheNote(form.kind) && !isBoundaryClockCause(incident.cause) ? (
           <CFormTextarea
             id={noteId}
             label="Observação"

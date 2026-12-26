@@ -4,6 +4,11 @@ import {
   activityStartedText,
   activityWithdrawnText,
 } from './activity-text';
+import { recordedClockResolution } from './boundary-incident-text';
+import {
+  activityCancelledText,
+  boundaryTriggeredText,
+} from './boundary-timeline-text';
 import {
   errorCaughtText,
   errorPropagatedText,
@@ -104,7 +109,7 @@ function migratedText(entry: TimelineEntry): string {
 
 function withdrawnText(entry: TimelineEntry): string {
   return entry.body.reason === 'interrupted'
-    ? 'Etapa interrompida por uma exceção ou pelo prazo'
+    ? 'Etapa interrompida por um evento de borda ou pelo prazo'
     : 'Etapa fechada: o caminho dela terminou';
 }
 
@@ -158,7 +163,9 @@ const INCIDENT_RESOLUTIONS: Readonly<Record<string, string>> =
   RESOLUTION_DONE_TEXT;
 
 function incidentResolvedText(entry: TimelineEntry): string {
-  const done = INCIDENT_RESOLUTIONS[textOf(entry.body.kind)];
+  const done =
+    recordedClockResolution(entry.body)?.done ??
+    INCIDENT_RESOLUTIONS[textOf(entry.body.kind)];
   return done === undefined
     ? 'Intervenção resolvida'
     : `Intervenção resolvida: ${done}`;
@@ -167,7 +174,9 @@ function incidentResolvedText(entry: TimelineEntry): string {
 const INCIDENT_ASKED: Readonly<Record<string, string>> = RESOLUTION_ASKED_TEXT;
 
 function incidentResolutionRequestedText(entry: TimelineEntry): string {
-  const asked = INCIDENT_ASKED[textOf(entry.body.kind)];
+  const asked =
+    recordedClockResolution(entry.body)?.asked ??
+    INCIDENT_ASKED[textOf(entry.body.kind)];
   return asked === undefined
     ? 'Resolução da intervenção pedida'
     : `Resolução da intervenção pedida: ${asked}`;
@@ -272,6 +281,8 @@ const TEXTS: Readonly<Record<string, EntryText>> = {
   'run.escalation-propagated.v1': escalationPropagatedText,
   'run.signal-thrown.v1': signalThrownText,
   'run.signal-caught.v1': signalCaughtText,
+  'run.boundary-triggered.v1': boundaryTriggeredText,
+  'run.activity-cancelled.v1': activityCancelledText,
   ...MESSAGE_TEXTS,
 };
 

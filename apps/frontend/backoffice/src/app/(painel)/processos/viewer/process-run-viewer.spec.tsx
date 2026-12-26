@@ -184,24 +184,24 @@ describe('ProcessRunViewer', () => {
     ).toBeTruthy();
   });
 
-  it('marca o Evento de exceção por onde a execução desviou', async () => {
+  it('marca o Evento de borda por onde a execução desviou', async () => {
     render(viewer({ taken: [exitKey({ stepRef: 'review', exitId: 'late' })] }));
 
     const raised = await findBlock(
-      'Evento de exceção: Atrasou, presa a Analisar, exceção acionada',
+      'Evento de borda: Atrasou, preso a Analisar, borda acionada',
     );
-    expect(within(raised).getByText('Exceção acionada')).toBeTruthy();
+    expect(within(raised).getByText('Borda acionada')).toBeTruthy();
   });
 
-  it('liga a etapa às exceções dela pelo painel, nos dois sentidos', async () => {
+  it('liga a etapa aos eventos de borda dela pelo painel, nos dois sentidos', async () => {
     render(viewer({ taken: [exitKey({ stepRef: 'review', exitId: 'late' })] }));
 
     fireEvent.click(await findBlock('Etapa: Analisar'));
     const step = await screen.findByRole('complementary', { name: 'Analisar' });
     const exceptions = within(step).getByRole('region', {
-      name: 'Exceções desta etapa',
+      name: 'Eventos de borda desta etapa',
     });
-    expect(exceptions.textContent).toContain('acionada');
+    expect(exceptions.textContent).toContain('acionado');
     expect(exceptions.textContent).toContain('Leva a Fim');
 
     fireEvent.click(
@@ -211,7 +211,7 @@ describe('ProcessRunViewer', () => {
     const exception = await screen.findByRole('complementary', {
       name: 'Atrasou',
     });
-    expect(within(exception).getByText('Presa à etapa:')).toBeTruthy();
+    expect(within(exception).getByText('Preso à etapa:')).toBeTruthy();
     expect(
       within(exception).getByRole('button', { name: 'Analisar' }),
     ).toBeTruthy();
@@ -237,7 +237,7 @@ describe('ProcessRunViewer', () => {
     expect(within(legend).getByText('Etapa atual')).toBeTruthy();
     expect(within(legend).getByText('Em espera')).toBeTruthy();
     expect(within(legend).getByText('Concluída')).toBeTruthy();
-    expect(within(legend).getByText('Exceção acionada')).toBeTruthy();
+    expect(within(legend).getByText('Borda acionada')).toBeTruthy();
     expect(within(legend).getByText('Caminho percorrido')).toBeTruthy();
     expect(within(legend).getByText('Sem selo')).toBeTruthy();
   });

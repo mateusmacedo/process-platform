@@ -1,3 +1,4 @@
+import type { RunBoundary } from '@/shared/api/run-boundaries-contract';
 import type { RunSignalSubscription } from '@/shared/api/run-signals-contract';
 import type { ActivityWait } from '@/shared/process/activity-text';
 import type { CollectionItem } from '@/shared/process/collection-item';
@@ -54,6 +55,8 @@ export interface StepDetails {
   readonly openItems?: readonly CollectionItem[];
   /** Os vencimentos (ISO 8601) dos temporizadores em curso na etapa, do mais próximo ao mais distante, sem repetir. */
   readonly timerDueAts?: readonly string[];
+  /** Os eventos de borda da etapa que ainda podem disparar, na ordem do serviço; sem eles, nenhum. */
+  readonly boundaries?: readonly RunBoundary[];
   /** As esperas por sinal em curso na etapa, na ordem das ativações; sem elas, nenhuma. */
   readonly signalWaits?: readonly SignalWait[];
   /** Os sinais que a etapa escuta, pela espera dela e pelas bordas, na ordem do serviço; sem eles, nenhum. */
@@ -133,7 +136,7 @@ export interface BlockInfo {
   readonly mark?: RunMark;
   readonly incoming: readonly StepConnection[];
   readonly outgoing: readonly StepConnection[];
-  /** Etapa a que o bloco está preso, quando ele é um Evento de exceção. */
+  /** Etapa a que o bloco está preso, quando ele é um Evento de borda. */
   readonly owner?: BlockRef;
   /** Exceções presas ao bloco, da direita para a esquerda na borda dele. */
   readonly exceptions: readonly AttachedException[];
@@ -197,7 +200,7 @@ interface OwnerParams {
   readonly names: ReadonlyMap<string, string>;
 }
 
-/** A etapa a que o Evento de exceção está preso; outro tipo de bloco, e a exceção solta, não têm dona. */
+/** A etapa a que o Evento de borda está preso; outro tipo de bloco, e o evento solto, não têm dona. */
 function ownerOf({ node, names }: OwnerParams): BlockRef | undefined {
   if (kindOf(node) !== 'exception' || node.parentId === undefined) {
     return undefined;

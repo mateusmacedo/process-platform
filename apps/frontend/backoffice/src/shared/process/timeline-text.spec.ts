@@ -100,7 +100,7 @@ describe('timelineText', () => {
       'O processo recusou a decisão: Valor alto',
     );
     expect(text('task.withdrawn.v1', { reason: 'interrupted' })).toBe(
-      'Etapa interrompida por uma exceção ou pelo prazo',
+      'Etapa interrompida por um evento de borda ou pelo prazo',
     );
     expect(text('task.withdrawn.v1', { reason: 'path_ended' })).toBe(
       'Etapa fechada: o caminho dela terminou',
@@ -267,7 +267,7 @@ describe('timelineText: sinal', () => {
     });
 
     expect(timelineText(interrupted)).toBe(
-      'Espera do sinal retirada: a etapa foi interrompida por uma exceção ou pelo prazo',
+      'Espera do sinal retirada: a etapa foi interrompida por um evento de borda ou pelo prazo',
     );
     expect(timelineText(ended)).toBe(
       'Espera do sinal retirada: o caminho da etapa terminou',
@@ -407,7 +407,7 @@ describe('timelineText: intervenção', () => {
       );
 
     expect(withdrawn('interrupted')).toBe(
-      'Intervenção retirada: a etapa foi interrompida por uma exceção ou pelo prazo',
+      'Intervenção retirada: a etapa foi interrompida por um evento de borda ou pelo prazo',
     );
     expect(withdrawn('path_ended')).toBe(
       'Intervenção retirada: o caminho da etapa terminou',
@@ -427,7 +427,7 @@ describe('timelineText: espera da execução filha retirada', () => {
       );
 
     expect(withdrawn('interrupted')).toBe(
-      'Espera da execução filha retirada: a etapa foi interrompida por uma exceção ou pelo prazo',
+      'Espera da execução filha retirada: a etapa foi interrompida por um evento de borda ou pelo prazo',
     );
     expect(withdrawn('path_ended')).toBe(
       'Espera da execução filha retirada: o caminho da etapa terminou',
@@ -536,12 +536,23 @@ describe('timelineText: erros', () => {
         stepName: 'Cobrar',
         errorCode: 'REC',
         exceptionName: 'Recusa',
+        anyCode: false,
       }),
     ).toBe(
-      'Erro de código REC capturado pela borda "Recusa" na etapa "Cobrar"',
+      'Erro de código REC capturado pela borda "Recusa" na etapa "Cobrar", interrompendo a atividade',
+    );
+    expect(
+      fact('run.error-caught.v1', {
+        stepName: 'Cobrar',
+        errorCode: 'REC',
+        exceptionName: 'Falhou',
+        anyCode: true,
+      }),
+    ).toBe(
+      'Erro de código REC capturado pela borda "Falhou", que aceita qualquer erro, na etapa "Cobrar", interrompendo a atividade',
     );
     expect(fact('run.error-caught.v1', { step: 'a' })).toBe(
-      'Erro capturado pela borda "sem nome" na etapa "a"',
+      'Erro capturado pela borda "sem nome" na etapa "a", interrompendo a atividade',
     );
     expect(
       fact('run.error-propagated.v1', { errorName: 'Recusado' }),

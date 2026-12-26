@@ -251,6 +251,54 @@ describe('SimulationRun: sinais escutados', () => {
   });
 });
 
+describe('SimulationRun: subprocesso aberto por dentro', () => {
+  const scope = openStep({
+    token: 't-scope',
+    step: 'review',
+    kind: 'subprocess',
+    name: 'Análise',
+    state: 'scope',
+    waiting: null,
+    resolution: null,
+  });
+
+  function renderScope(overrides: Partial<SimulationResult>) {
+    render(
+      <SimulationRun
+        documentText={serializeDocument(document)}
+        result={{ ...REVIEW_OPENED, open: [scope], ...overrides }}
+        busy={false}
+        onAct={vi.fn()}
+      />,
+    );
+    return screen.queryByRole('region', { name: 'Análise' });
+  }
+
+  it('fica fora da lista sem evento de borda que possa disparar', () => {
+    expect(renderScope({})).toBeNull();
+  });
+
+  it('entra na lista enquanto a borda dele espera a mensagem do cliente', () => {
+    const region = renderScope({
+      trail: [
+        ...REVIEW_OPENED.trail,
+        {
+          type: 'message-wait-opened',
+          step: 'review',
+          token: 't-scope',
+          exception: 'b1',
+          messageName: 'pedido.cancelado',
+        },
+      ],
+    });
+
+    const name = within(region as HTMLElement).getByLabelText(
+      'Nome da mensagem',
+    ) as HTMLInputElement;
+    expect(name.value).toBe('pedido.cancelado');
+  });
+});
+
 describe('SimulationRun: mensagens esperadas', () => {
   const wait = (
     type: 'message-wait-opened' | 'message-wait-closed',

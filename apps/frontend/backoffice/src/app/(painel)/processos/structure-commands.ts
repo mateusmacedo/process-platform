@@ -59,6 +59,12 @@ export interface ConvertChange {
   readonly to: BlockKind;
 }
 
+export interface DropExceptionChange {
+  readonly taskId: string;
+  /** Onde a pessoa soltou o evento no canvas; sem ele, vale o primeiro lugar livre da borda. */
+  readonly point?: Point;
+}
+
 export interface RenameLaneChange {
   readonly laneId: string;
   readonly name: string;
@@ -129,13 +135,14 @@ export function createStructureCommands(params: StructureCommandsParams) {
     });
   }
 
-  function addException(taskId: string) {
+  function dropException({ taskId, point }: Readonly<DropExceptionChange>) {
     change({
       update: (current) =>
         attachException({
           graph: current,
           taskId,
           block: newBlock({ kind: 'exception', position: ORIGIN }),
+          droppedAt: point,
         }),
     });
   }
@@ -204,7 +211,8 @@ export function createStructureCommands(params: StructureCommandsParams) {
     insertOnEdge: insertBlockOnEdge,
     addConnectedBlock,
     convert,
-    addException,
+    addException: (taskId: string) => dropException({ taskId }),
+    dropException,
     align,
     distribute,
     autoLayout: arrangeAutomatically,

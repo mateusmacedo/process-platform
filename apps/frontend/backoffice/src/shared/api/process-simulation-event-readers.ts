@@ -21,7 +21,12 @@ import type {
   SignalThrownEffect,
   SubscriptionEffect,
 } from './process-simulation-event-contract';
-import { nameOf, recordOrEmpty, textOrNull } from './process-simulation-values';
+import {
+  nameOf,
+  recordOrEmpty,
+  textOrNull,
+  textsOf,
+} from './process-simulation-values';
 
 const ORIGINS: readonly EscalationOrigin[] = ['event', 'child'];
 
@@ -138,11 +143,6 @@ function toSubscription(value: UnknownRecord): SubscriptionEffect | null {
     return null;
   }
   return { type, step, token, signalName: textOrNull(value.signalName) };
-}
-
-/** Os textos da lista; o que não é texto fica de fora. */
-function textsOf(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter(isFilledText) : [];
 }
 
 function toMessageSent(value: UnknownRecord): MessageSentEffect | null {

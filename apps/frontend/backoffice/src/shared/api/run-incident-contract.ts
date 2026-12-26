@@ -19,7 +19,9 @@ import {
 
 /**
  * Por que a etapa parou: a tarefa venceu, a espera por vaga venceu, a execução filha falhou ou foi cancelada, a atividade
- * automática falhou sem repetição ou não se sabe se o efeito dela aconteceu.
+ * automática falhou sem repetição ou não se sabe se o efeito dela aconteceu. Nas duas últimas a etapa segue: a repetição
+ * de um evento de borda não se calcula (`timer-not-evaluated`) ou parou porque o histórico da execução encheu
+ * (`history-limit`).
  */
 export type IncidentCause =
   | 'task-expired'
@@ -27,7 +29,9 @@ export type IncidentCause =
   | 'child-failed'
   | 'activity-failed'
   | 'uncertain-effect'
-  | 'unhandled-error';
+  | 'unhandled-error'
+  | 'timer-not-evaluated'
+  | 'history-limit';
 
 const CAUSES: readonly IncidentCause[] = [
   'task-expired',
@@ -36,6 +40,8 @@ const CAUSES: readonly IncidentCause[] = [
   'activity-failed',
   'uncertain-effect',
   'unhandled-error',
+  'timer-not-evaluated',
+  'history-limit',
 ];
 
 /** O incidente espera uma pessoa (`open`), já foi resolvido (`resolved`) ou foi retirado com a etapa (`closed`). */
@@ -82,7 +88,7 @@ export interface IncidentData {
   readonly step: string;
   readonly stepName: string;
   readonly cause: IncidentCause;
-  /** O motivo da falha, só no incidente `activity-failed`; sem ele, a tela diz só a causa. */
+  /** O motivo que o serviço dá, nas causas que têm um; sem ele, a tela diz só a causa. */
   readonly detail?: IncidentDetail;
   readonly state: IncidentState;
   /** Desde quando a etapa espera (ISO 8601). */

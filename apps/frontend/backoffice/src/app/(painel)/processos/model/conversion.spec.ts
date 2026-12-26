@@ -282,7 +282,7 @@ describe('conversionReport', () => {
     expect(report.lostEdgeIds).toEqual(['work-out-end']);
   });
 
-  it('lista exceções presas quando o tipo novo não aceita exceção', () => {
+  it('lista os eventos de borda presos quando o tipo novo não é uma atividade', () => {
     const withException: Graph = {
       nodes: [
         block({ id: 'work', type: 'automated-task' }),
@@ -292,9 +292,13 @@ describe('conversionReport', () => {
     };
 
     expect(
-      conversionReport({ graph: withException, nodeId: 'work', to: 'task' })
+      conversionReport({ graph: withException, nodeId: 'work', to: 'timer' })
         .lostNodeIds,
     ).toEqual(['failure']);
+    expect(
+      conversionReport({ graph: withException, nodeId: 'work', to: 'task' })
+        .lostNodeIds,
+    ).toEqual([]);
   });
 });
 

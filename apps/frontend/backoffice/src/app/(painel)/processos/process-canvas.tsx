@@ -106,7 +106,7 @@ export function ProcessCanvas({
     const task =
       kind === 'exception' ? taskAtPoint({ graph, point }) : undefined;
     if (task) {
-      editor.addException(task.id);
+      editor.dropException({ taskId: task.id, point });
       return;
     }
     editor.addBlock({ kind, position: blockOrigin(point) });

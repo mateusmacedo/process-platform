@@ -224,6 +224,24 @@ $process-kind-colors: (
   }
 }
 
+// WHY: no lado de cima a fila de rótulos sobe, para não cobrir a atividade; nos lados, a ligação sai na horizontal, e
+// o rótulo desce para não ficar em cima dela.
+.process-exception--top .process-exception__caption {
+  top: calc(50% - 0.7rem - var(--exception-slot, 0) * 1.6rem);
+}
+
+.process-exception--right .process-exception__caption {
+  top: 100%;
+  left: 50%;
+}
+
+.process-exception--left .process-exception__caption {
+  top: 100%;
+  right: 50%;
+  left: auto;
+  text-align: right;
+}
+
 // Raias: retângulos fechados no fundo do canvas, abaixo dos blocos e das conexões.
 .process-lanes {
   position: absolute;

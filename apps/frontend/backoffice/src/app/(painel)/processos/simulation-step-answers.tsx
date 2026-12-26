@@ -2,6 +2,7 @@ import { CButton } from '@coreui/react';
 
 import type { Declarations } from './model/declarations';
 import { filledValues, noteOf } from './simulation-answers';
+import { BoundaryTimers } from './simulation-boundary-timers';
 import type { AwaitedMessage, MessageDelivery } from './simulation-delivery';
 import {
   ActivityFailure,
@@ -154,7 +155,7 @@ function StepActions(props: Readonly<StepAnswersProps>) {
             })
           }
         >
-          {`Exceção: ${exception.name}`}
+          {`Acionar evento de borda: ${exception.name}`}
         </CButton>
       ))}
     </div>
@@ -168,6 +169,7 @@ export function StepAnswers(props: Readonly<StepAnswersProps>) {
   return (
     <>
       <StepActions {...props} />
+      <BoundaryTimers open={open} busy={busy} onAct={onAct} />
       {open.waiting === 'activity' ? (
         <ActivityFailure
           open={open}

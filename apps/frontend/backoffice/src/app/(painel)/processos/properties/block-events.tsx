@@ -28,12 +28,6 @@ function UnreadEvents({ catalog }: Readonly<UnreadEventsProps>) {
   );
 }
 
-function isTimeoutBoundary(node: ProcessNode): boolean {
-  return (
-    kindOf(node) === 'exception' && node.data.exceptionTrigger === 'timeout'
-  );
-}
-
 export interface BlockEventsProps {
   readonly node: ProcessNode;
   readonly graph: ProcessGraph;
@@ -42,8 +36,8 @@ export interface BlockEventsProps {
 }
 
 /**
- * Os eventos que o bloco lança ou captura, com os tipos que o catálogo do serviço aceita nele. A borda de prazo só
- * mostra os que sobraram, para serem removidos, e o bloco que já tem eventos avisa enquanto o catálogo não chega.
+ * Os eventos que o bloco lança ou captura, com os tipos que o catálogo do serviço aceita nele. O bloco que já tem
+ * eventos avisa enquanto o catálogo não chega.
  */
 export function BlockEvents({
   node,
@@ -59,7 +53,7 @@ export function BlockEvents({
   }
   const kind = kindOf(node);
   const event = catalog.specs.find((spec) => spec.kind === kind)?.event;
-  if (event === undefined || (isTimeoutBoundary(node) && !hasEvents)) {
+  if (event === undefined) {
     return null;
   }
   return (

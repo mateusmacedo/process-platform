@@ -4,6 +4,7 @@
  */
 import type { TimelineEntry } from '@/shared/api/run-contract';
 
+import { capturedBy } from './boundary-timeline-text';
 import { isFilledText } from './stored-values';
 
 function textOf(value: unknown): string {
@@ -28,16 +29,6 @@ function signalOf(entry: TimelineEntry): string {
   return name === '' ? 'Sinal' : `Sinal "${name}"`;
 }
 
-function boundaryOf(entry: TimelineEntry): string {
-  return textOf(entry.body.exceptionName) || 'sem nome';
-}
-
-function interruption(entry: TimelineEntry): string {
-  return entry.body.interrupting === false
-    ? ', sem interromper a atividade'
-    : '';
-}
-
 const ORIGIN_TEXT: Readonly<Record<string, string>> = {
   event: 'pelo evento de lançamento',
   child: 'pelo processo chamado',
@@ -52,7 +43,7 @@ export function escalationThrownText(entry: TimelineEntry): string {
 export function escalationCaughtText(entry: TimelineEntry): string {
   const code = textOf(entry.body.escalationCode);
   const shown = code === '' ? 'Escalação' : `Escalação de código ${code}`;
-  return `${shown} capturada pela borda "${boundaryOf(entry)}" na etapa "${stepOf(entry)}"${interruption(entry)}`;
+  return `${shown} capturada ${capturedBy({ entry, accepts: 'qualquer escalação' })}`;
 }
 
 export function escalationUnresolvedText(entry: TimelineEntry): string {
@@ -68,5 +59,5 @@ export function signalThrownText(entry: TimelineEntry): string {
 }
 
 export function signalCaughtText(entry: TimelineEntry): string {
-  return `${signalOf(entry)} capturado pela borda "${boundaryOf(entry)}" na etapa "${stepOf(entry)}"${interruption(entry)}`;
+  return `${signalOf(entry)} capturado ${capturedBy({ entry })}`;
 }

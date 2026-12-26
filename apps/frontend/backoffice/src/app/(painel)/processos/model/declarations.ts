@@ -145,13 +145,28 @@ export interface MessageEventDefinition extends BaseElement {
   readonly operationRef?: string;
 }
 
-export type EventDefinition =
+/** Um só entre os três tempos, em ISO 8601 ou numa expressão calculada quando a atividade começa. */
+export interface TimerEventDefinition extends BaseElement {
+  readonly type: 'timer';
+  readonly timeDate?: string;
+  readonly timeDuration?: string;
+  readonly timeCycle?: string;
+}
+
+/** As definições que referem o que o processo declara; o tempo é escrito no próprio evento. */
+export type DeclaredEventDefinition =
   | ErrorEventDefinition
   | EscalationEventDefinition
   | SignalEventDefinition
   | MessageEventDefinition;
 
-export type EventDefinitionType = EventDefinition['type'];
+export type EventDefinition = DeclaredEventDefinition | TimerEventDefinition;
+
+/** Os tipos com declaração no processo. */
+export type EventDefinitionType = DeclaredEventDefinition['type'];
+
+/** Tudo o que dispara um evento: os tipos com declaração e o tempo. */
+export type EventTriggerType = EventDefinition['type'];
 
 /** O Fim e o Lançar evento lançam; a borda de uma atividade e a espera capturam. */
 export type EventRole = 'throw' | 'catch';
@@ -159,7 +174,7 @@ export type EventRole = 'throw' | 'catch';
 /** O que o serviço aceita como definição de evento num bloco. */
 export interface EventCapability {
   readonly role: EventRole;
-  readonly types: readonly EventDefinitionType[];
+  readonly types: readonly EventTriggerType[];
 }
 
 export interface Declarations {

@@ -82,7 +82,7 @@ function Conversions({ node, graph, commands }: Readonly<ActionProps>) {
                 <li>{report.lostEdgeIds.length} conexão(ões)</li>
               ) : null}
               {report && report.lostNodeIds.length > 0 ? (
-                <li>{report.lostNodeIds.length} evento(s) de exceção</li>
+                <li>{report.lostNodeIds.length} evento(s) de borda</li>
               ) : null}
             </ul>
           </>
@@ -153,7 +153,7 @@ function ExpectedArrivals({
   );
 }
 
-/** A etapa a que a exceção está presa, com o atalho para selecioná-la. */
+/** A etapa a que o evento de borda está preso, com o atalho para selecioná-la. */
 function ExceptionOwner({ node, graph, commands }: Readonly<ActionProps>) {
   const owner = graph.nodes.find((candidate) => candidate.id === node.parentId);
   if (kindOf(node) !== 'exception' || !owner) {
@@ -161,7 +161,7 @@ function ExceptionOwner({ node, graph, commands }: Readonly<ActionProps>) {
   }
   return (
     <p className="small mb-3">
-      <span className="fw-semibold">Presa à etapa: </span>
+      <span className="fw-semibold">Preso à etapa: </span>
       <button
         type="button"
         className="btn btn-link btn-sm p-0 align-baseline"
@@ -173,7 +173,7 @@ function ExceptionOwner({ node, graph, commands }: Readonly<ActionProps>) {
   );
 }
 
-/** As exceções presas à etapa, cada uma com o gatilho e o atalho para selecioná-la. */
+/** Os eventos de borda da etapa, cada um com o gatilho e o atalho para selecioná-lo. */
 function AttachedExceptions({ node, graph, commands }: Readonly<ActionProps>) {
   const titleId = useId();
   const declarations = useDeclarations();
@@ -184,7 +184,7 @@ function AttachedExceptions({ node, graph, commands }: Readonly<ActionProps>) {
   return (
     <section aria-labelledby={titleId} className="mb-3">
       <h3 id={titleId} className="small fw-semibold mb-1">
-        Exceções desta etapa
+        Eventos de borda desta etapa
       </h3>
       <ul className="list-unstyled small mb-0">
         {attached.map((exception) => (
@@ -211,8 +211,9 @@ export interface BlockActionsProps extends ActionProps {
 }
 
 /**
- * Ações que dependem do tipo: converter, prender exceção, abrir subprocesso, raia e chegadas esperadas. Também diz a
- * que etapa a exceção está presa e quais exceções a etapa tem, que é o que o desenho sozinho não deixa claro.
+ * Ações que dependem do tipo: converter, prender um evento de borda, abrir subprocesso, raia e chegadas esperadas.
+ * Também diz a que etapa o evento de borda está preso e quais a etapa tem, que é o que o desenho sozinho não deixa
+ * claro.
  */
 export function BlockActions(props: Readonly<BlockActionsProps>) {
   const { node, commands } = props;
@@ -233,7 +234,7 @@ export function BlockActions(props: Readonly<BlockActionsProps>) {
           onClick={() => commands.addException(node.id)}
         >
           <CIcon icon={cilBolt} aria-hidden="true" className="me-1" />
-          Adicionar evento de exceção
+          Adicionar evento de borda
         </CButton>
       ) : null}
       {kind === 'subprocess' ? (

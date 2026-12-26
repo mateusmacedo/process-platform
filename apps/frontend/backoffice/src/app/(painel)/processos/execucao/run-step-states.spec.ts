@@ -7,7 +7,7 @@ import {
   fakeTimelineEntry,
   fakeTimerActivation,
 } from '@/shared/api/run-api-fake';
-
+import type { RunBoundary } from '@/shared/api/run-boundaries-contract';
 import { fakeChildActivation, fakeChildRun } from '@/shared/api/run-child-fake';
 import { fakeCompensationActivation } from '@/shared/api/run-compensation-fake';
 import { fakeIncident } from '@/shared/api/run-incident-fake';
@@ -447,5 +447,77 @@ describe('runMarks: erros', () => {
 
     expect(marks.details.get('review')?.events).toHaveLength(2);
     expect(marks.details.get('borda')?.name).toBe('Recusa');
+  });
+});
+
+describe('runMarks: eventos de borda', () => {
+  const LATE: RunBoundary = {
+    step: 'review',
+    id: 'late',
+    name: 'Passou de dois dias',
+    trigger: 'timer',
+    interrupting: false,
+    dueAt: '2026-12-12T09:00:00.000Z',
+  };
+  const RAISED = fakeTimelineEntry({
+    type: 'run.step-decided.v1',
+    body: { step: 'review', stepName: 'Analisar', exits: ['late'] },
+  });
+
+  it('leva à etapa em curso os eventos armados dela', () => {
+    const run = fakeRun({
+      activations: [
+        fakeTimerActivation({ step: 'review', boundaries: [LATE] }),
+        fakeTimerActivation({ step: 'review', boundaries: [] }),
+        fakeTimerActivation({ step: 'route' }),
+      ],
+    });
+
+    const marks = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(marks.details.get('review')?.boundaries).toEqual([LATE]);
+    expect(marks.details.get('route')?.boundaries).toBeUndefined();
+  });
+
+  it('leva ao subprocesso desenhado por dentro os eventos armados dele, com o nome do desenho', () => {
+    const run = fakeRun({ activations: [], blockBoundaries: [LATE] });
+
+    const marks = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(marks.details.get('review')).toMatchObject({
+      name: 'Analisar',
+      state: undefined,
+      boundaries: [LATE],
+    });
+  });
+
+  it('diz na etapa e na borda qual evento a pessoa acionou', () => {
+    const marks = runMarks({
+      run: fakeRun({ activations: [] }),
+      timeline: [RAISED],
+      steps: STEPS,
+      boundaries: new Map([['review:late', 'Passou de dois dias']]),
+    });
+
+    const raised = { kind: 'event', detail: 'Passou de dois dias' };
+    expect(marks.details.get('review')?.events).toMatchObject([raised]);
+    expect(marks.details.get('late')).toMatchObject({
+      name: 'Passou de dois dias',
+      events: [raised],
+    });
+    expect(marks.takenExits).toContain('review:late');
+  });
+
+  it('só diz que a etapa saiu quando o desenho não traz o evento acionado', () => {
+    const marks = runMarks({
+      run: fakeRun({ activations: [] }),
+      timeline: [RAISED],
+      steps: STEPS,
+    });
+
+    expect(marks.details.get('review')?.events).toMatchObject([
+      { kind: 'step' },
+    ]);
+    expect(marks.details.has('late')).toBe(false);
   });
 });

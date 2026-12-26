@@ -82,7 +82,7 @@ describe('createBlock', () => {
     expect(
       createBlock({ kind: 'exception', position: at, createId }).data,
     ).toEqual({
-      label: 'Evento de exceção',
+      label: 'Evento de borda',
       exceptionTrigger: 'error',
       interrupting: true,
     });

@@ -1,6 +1,7 @@
 import { ReactFlowProvider } from '@xyflow/react';
 import { useMemo } from 'react';
 import type {
+  OpenStep,
   SimulationAnswer,
   SimulationEffect,
   SimulationResult,
@@ -79,6 +80,27 @@ function awaitedMessages(
   return waits;
 }
 
+interface AcceptsAnswerParams {
+  readonly step: OpenStep;
+  readonly listening: ReadonlyMap<string, readonly (string | null)[]>;
+  readonly awaited: ReadonlyMap<string, readonly AwaitedMessage[]>;
+}
+
+/** O subprocesso aberto por dentro só aparece na lista enquanto um evento de borda dele pode disparar. */
+function acceptsAnswer(params: AcceptsAnswerParams): boolean {
+  const { step, listening, awaited } = params;
+  if (step.state !== 'scope') {
+    return true;
+  }
+  const triggers = [
+    step.exceptions,
+    step.boundaryTimers,
+    listening.get(step.token) ?? [],
+    awaited.get(step.token) ?? [],
+  ];
+  return triggers.some((list) => list.length > 0);
+}
+
 interface CorrelationReadingParams {
   readonly result: SimulationResult;
   readonly steps: readonly DocumentStep[];
@@ -146,12 +168,14 @@ export function SimulationRun({
     () => simulationStepDetails({ steps, result }),
     [steps, result],
   );
-  const open = result.open.filter((step) => step.state !== 'scope');
   const listening = useMemo(
     () => listenedSignals(result.trail),
     [result.trail],
   );
   const awaited = useMemo(() => awaitedMessages(result.trail), [result.trail]);
+  const open = result.open.filter((step) =>
+    acceptsAnswer({ step, listening, awaited }),
+  );
   const delivery = onDeliver && {
     recipientsOf: (messageName: string) =>
       messageRecipients({ messageName, result, awaited, declarations }),

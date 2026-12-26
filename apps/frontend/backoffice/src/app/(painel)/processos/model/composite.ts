@@ -7,13 +7,11 @@ import {
   INPUT_HANDLE,
   type Point,
 } from './blocks';
+import { newBoundaryPosition } from './boundary-place';
 import { type ConnectionRequest, connectionProblem } from './connections';
 import { type LabeledEdge, unselected } from './editing';
-import { BLOCK_SIZE, EXCEPTION_OVERLAP, snapToGrid } from './geometry';
+import { BLOCK_SIZE, snapToGrid } from './geometry';
 import { outputHandles } from './ports';
-
-/** Distância entre exceções presas à mesma tarefa, ao longo da borda inferior dela. */
-const EXCEPTION_SPACING = 40;
 
 /** Afastamento lateral do bloco inserido, para ele não cair em cima das pontas da conexão. */
 const INSERT_SIDE_GAP = BLOCK_SIZE.width + 48;
@@ -145,27 +143,26 @@ export function connectNewBlock<N extends GraphNode>(
 export interface AttachExceptionParams<N extends GraphNode> {
   readonly graph: Graph<N, LabeledEdge>;
   readonly taskId: string;
-  /** Evento de exceção novo, que fica preso à borda inferior da tarefa. */
+  /** Evento de borda novo, que fica preso à borda da atividade. */
   readonly block: N;
+  /** Onde a pessoa soltou o evento no canvas; sem ele, vale o primeiro lugar livre da borda. */
+  readonly droppedAt?: Point;
 }
 
-/** Prende uma exceção nova à tarefa, ao lado das que ela já tem. */
+/** Prende um evento de borda novo à atividade: onde a pessoa soltou ou ao lado dos que ela já tem. */
 export function attachException<N extends GraphNode>(
   params: AttachExceptionParams<N>,
 ): Graph<N, LabeledEdge> {
-  const { graph, taskId, block } = params;
-  const hasTask = graph.nodes.some((node) => node.id === taskId);
-  if (!hasTask || kindOf(block) !== 'exception') {
+  const { graph, taskId, block, droppedAt } = params;
+  const owner = graph.nodes.find((node) => node.id === taskId);
+  if (owner === undefined || kindOf(block) !== 'exception') {
     return graph;
   }
   const siblings = graph.nodes.filter((node) => node.parentId === taskId);
   const attached: N = {
     ...block,
     parentId: taskId,
-    position: {
-      x: BLOCK_SIZE.width - EXCEPTION_SPACING * (siblings.length + 1),
-      y: BLOCK_SIZE.height - EXCEPTION_OVERLAP,
-    },
+    position: newBoundaryPosition({ owner, attached: siblings, droppedAt }),
     selected: true,
   };
   return {

@@ -14,7 +14,7 @@ import {
   setOutputKey,
   setPayload,
 } from '../model/event-data';
-import { EVENT_TYPE_SPECS, structureOf } from '../model/event-types';
+import { structureOf, triggerWords } from '../model/event-types';
 import type { EventBlock } from './event-block';
 import { applyStep } from './event-block';
 import { itemIssue } from './expression-input';
@@ -27,7 +27,7 @@ export interface EventDataFieldsProps {
 
 /** "do erro", "da escalação", "do sinal". */
 function ofNoun({ type }: EventDefinition): string {
-  const { article, noun } = EVENT_TYPE_SPECS[type];
+  const { article, noun } = triggerWords(type);
   return `d${article} ${noun}`;
 }
 

@@ -6,6 +6,7 @@ import type { MessageWait } from '@/shared/process/message-wait';
 import type { SignalWait } from '@/shared/process/signal-wait';
 import { RunMarkBadge } from './run-mark-badge';
 import { RunStepActivities } from './run-step-activities';
+import { RunStepBoundaries } from './run-step-boundaries';
 import { RunStepChildren } from './run-step-children';
 import { RunStepCompensations } from './run-step-compensations';
 import { RunStepIncidents } from './run-step-incidents';
@@ -70,7 +71,7 @@ function StepIndex({ touched, onOpenStep }: Readonly<StepIndexProps>) {
 export interface RunStepPanelProps {
   /** Bloco selecionado no diagrama; sem ele, o painel mostra o índice das etapas. */
   readonly block: BlockInfo | null;
-  /** O que a execução guardou da etapa do bloco; o bloco que não é etapa, como o Evento de exceção, não tem. */
+  /** O que a execução guardou da etapa do bloco; o bloco que não é etapa, como o Evento de borda, não tem. */
   readonly details?: StepDetails;
   /** As operações de serviço que valem no bloco. */
   readonly operations?: readonly StepOperation[];
@@ -139,6 +140,7 @@ export function RunStepPanel({
       <RunStepOperations operations={operations} />
       <RunStepItems items={details?.openItems ?? []} />
       <RunStepTimers dueAts={details?.timerDueAts ?? []} />
+      <RunStepBoundaries boundaries={details?.boundaries ?? []} />
       <RunStepSignals
         waits={details?.signalWaits ?? []}
         subscriptions={details?.signalSubscriptions ?? []}

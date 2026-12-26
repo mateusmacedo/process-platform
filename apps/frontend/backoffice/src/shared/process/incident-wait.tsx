@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { RunActivation, RunData } from '@/shared/api/run-contract';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
 
+import { isBoundaryClockCause } from './boundary-incident-text';
 import { incidentCauseText } from './incident-text';
 import { INCIDENTS_HREF } from './run-links';
 
@@ -51,12 +52,18 @@ export function incidentWaitsOf(
   );
 }
 
-/** O que a etapa em incidente espera, em uma frase, com a causa quando o incidente foi lido. */
-export function incidentWaitText(wait: IncidentWait): string {
-  const base = 'Parou e espera uma pessoa resolver a intervenção.';
-  return wait.incident === undefined
-    ? base
-    : `${base} ${incidentCauseText(wait.incident)}`;
+/**
+ * O que a etapa em incidente espera, em uma frase, com a causa quando o incidente foi lido; na repetição do evento de
+ * borda, a etapa não parou.
+ */
+export function incidentWaitText({ incident }: IncidentWait): string {
+  if (incident === undefined) {
+    return 'Parou e espera uma pessoa resolver a intervenção.';
+  }
+  const base = isBoundaryClockCause(incident.cause)
+    ? 'Espera uma pessoa resolver a intervenção.'
+    : 'Parou e espera uma pessoa resolver a intervenção.';
+  return `${base} ${incidentCauseText(incident)}`;
 }
 
 export interface IncidentWaitFactsProps {

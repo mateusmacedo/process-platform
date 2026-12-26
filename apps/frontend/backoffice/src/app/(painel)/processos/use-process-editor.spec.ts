@@ -661,6 +661,36 @@ describe('useProcessEditor nos subprocessos', () => {
   });
 });
 
+describe('useProcessEditor com evento de borda', () => {
+  it('prende o evento onde a pessoa o soltou e o move pela borda da atividade', () => {
+    const { result } = setup();
+    act(() =>
+      result.current.addBlock({
+        kind: 'human-task',
+        position: { x: 320, y: 0 },
+      }),
+    );
+    const activity = result.current.graph.nodes.at(-1) as ProcessNode;
+    act(() =>
+      result.current.dropException({
+        taskId: activity.id,
+        point: { x: activity.position.x + 60, y: activity.position.y + 2 },
+      }),
+    );
+    const boundary = () =>
+      result.current.graph.nodes.find(
+        (node) => node.parentId === activity.id,
+      ) as ProcessNode;
+
+    expect(boundary().position).toEqual({ x: 40, y: -24 });
+    moveNode({ result, id: boundary().id, position: { x: 260, y: 12 } });
+
+    expect(boundary().position).toEqual({ x: 164, y: 12 });
+    act(() => result.current.undo());
+    expect(boundary().position).toEqual({ x: 40, y: -24 });
+  });
+});
+
 describe('useProcessEditor nos comandos de estrutura', () => {
   it('prende exceção, alinha, distribui e mexe nas raias, cada um num passo', () => {
     const { result } = setup();

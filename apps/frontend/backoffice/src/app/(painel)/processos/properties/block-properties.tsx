@@ -13,6 +13,7 @@ import {
 } from '../model/block-specs';
 import type { GraphNode } from '../model/blocks';
 import { hasDataKey, offeredSteps, upstreamIds } from '../model/data-catalog';
+import { definitionsOf } from '../model/declarations';
 import { declaredInputs } from '../model/declared-inputs';
 import type { Lane } from '../model/document';
 import type { ProcessIssue } from '../model/issues';
@@ -42,10 +43,16 @@ export interface BlockPropertiesProps {
   readonly owner?: GraphNode;
 }
 
+const NO_DATA_BEFORE_ACTIVITY =
+  'Nenhum bloco antes da atividade oferece dados para calcular o tempo.';
+
 /**
  * Propriedades do bloco selecionado: tipo, título, campos do tipo, a lista e o teto do "para cada", campos a
  * preencher, entradas e saídas de dados, ramos, os dados que as expressões dele podem ler, ações, problemas, duplicar
  * e excluir.
+ *
+ * WHY: o relógio do evento de borda arma quando a atividade começa, então a expressão dele lê o que veio antes da
+ * atividade, e não o que ela produz.
  *
  * NOTE: `pinKeys` fixa as chaves que uma expressão passou a citar: a sugerida pelo nome vira a escrita, e renomear o
  * bloco ou o campo depois não quebra a expressão.
@@ -65,7 +72,14 @@ export function BlockProperties({
     commands.updateBlock({ nodeId: node.id, patch: { label } });
   const activityResult = activityResultOf(useActivityChoicesContext());
   const declarations = useDeclarations();
-  const upstream = upstreamIds({ graph, nodeId: node.id });
+  const boundary = kind === 'exception';
+  const upstream = upstreamIds({
+    graph,
+    nodeId: boundary ? (node.parentId ?? node.id) : node.id,
+  });
+  const timed = definitionsOf(node.data, declarations).some(
+    (definition) => definition.type === 'timer',
+  );
   const available = offeredSteps({
     graph,
     activityResult,
@@ -177,8 +191,13 @@ export function BlockProperties({
       {hasBranches(kind) ? (
         <BranchEditor node={node} commands={commands} rules={rules} />
       ) : null}
-      {hasDataKey(kind) ? (
-        <AvailableData steps={available} inputs={inputs} onPick={pinKeys} />
+      {hasDataKey(kind) || timed ? (
+        <AvailableData
+          steps={available}
+          inputs={inputs}
+          emptyText={boundary ? NO_DATA_BEFORE_ACTIVITY : undefined}
+          onPick={pinKeys}
+        />
       ) : null}
       <BlockActions
         node={node}

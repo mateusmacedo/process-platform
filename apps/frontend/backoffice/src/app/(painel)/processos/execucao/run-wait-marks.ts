@@ -1,3 +1,4 @@
+import type { RunBoundary } from '@/shared/api/run-boundaries-contract';
 import type { RunActivation, RunData } from '@/shared/api/run-contract';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
 import type { RunSignalSubscription } from '@/shared/api/run-signals-contract';
@@ -23,6 +24,8 @@ import { runStatusText } from './run-texts';
 export interface WaitMarks {
   /** Os vencimentos dos temporizadores em curso. */
   readonly timerDueAts: Map<string, string[]>;
+  /** Os eventos de borda que ainda podem disparar. */
+  readonly boundaries: Map<string, RunBoundary[]>;
   /** As esperas por sinal em curso. */
   readonly signalWaits: Map<string, SignalWait[]>;
   /** Os sinais que cada etapa escuta, pela espera dela ou por uma borda. */
@@ -43,6 +46,7 @@ export interface WaitMarks {
 export function emptyWaitMarks(): WaitMarks {
   return {
     timerDueAts: new Map(),
+    boundaries: new Map(),
     signalWaits: new Map(),
     signalSubscriptions: new Map(),
     messageWaits: new Map(),
@@ -147,6 +151,22 @@ export function addWaitMarks({
   addIncidentWait({ marks, activation, incidents });
   addChildWait({ marks, activation, children });
   addActivityWait(marks, activation);
+}
+
+/**
+ * Leva os eventos de borda armados para a etapa a que estão presos: os da etapa em curso, que vêm na ativação, e os do
+ * subprocesso desenhado por dentro, que não tem ativação.
+ */
+export function addBoundaries(marks: WaitMarks, run: RunData) {
+  const armed = [
+    ...run.activations.flatMap((activation) => activation.boundaries ?? []),
+    ...(run.blockBoundaries ?? []),
+  ];
+  for (const boundary of armed) {
+    const boundaries = marks.boundaries.get(boundary.step) ?? [];
+    boundaries.push(boundary);
+    marks.boundaries.set(boundary.step, boundaries);
+  }
 }
 
 /** Leva o sinal escutado para a etapa que o escuta. */

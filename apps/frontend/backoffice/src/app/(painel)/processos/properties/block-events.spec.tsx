@@ -72,6 +72,7 @@ describe('BlockEvents', () => {
         'Adicionar escalação',
         'Adicionar sinal',
         'Adicionar mensagem',
+        'Adicionar tempo',
       ],
     ],
     [

@@ -125,8 +125,7 @@ describe('blockInfoOf com exceções presas', () => {
           type: 'exception',
           data: {
             label: 'Sem resposta',
-            exceptionTrigger: 'timeout',
-            timeout: { amount: 3, unit: 'days' },
+            eventDefinitions: [{ id: 'd', type: 'timer', timeDuration: 'P3D' }],
           },
         }),
         parentId: 'approve',
@@ -154,7 +153,7 @@ describe('blockInfoOf com exceções presas', () => {
       {
         nodeId: 'late',
         name: 'Sem resposta',
-        trigger: 'Tempo esgotado, após 3 dias',
+        trigger: 'Tempo: após 3 dias',
         raised: true,
         leadsTo: ['Escalar'],
       },

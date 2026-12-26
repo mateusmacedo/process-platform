@@ -4,12 +4,7 @@ import type { BlockData, BlockKind } from '../model/blocks';
 import type { BlockField } from '../model/conversion';
 import { DEFAULT_DURATION, DEFAULT_SCHEDULE } from '../model/fields';
 import { toProcessGraph } from '../process-graph';
-import {
-  EventField,
-  exceptionPatch,
-  timerModePatch,
-  triggerPatch,
-} from './event-fields';
+import { EventField, timerModePatch, triggerPatch } from './event-fields';
 
 interface RenderFieldParams {
   readonly field: BlockField;
@@ -98,22 +93,6 @@ describe('timerModePatch', () => {
       timerMode: 'duration',
       duration: DEFAULT_DURATION,
       until: undefined,
-    });
-  });
-});
-
-describe('exceptionPatch', () => {
-  it('tempo esgotado entra com o tempo limite padrão', () => {
-    expect(exceptionPatch('timeout')).toEqual({
-      exceptionTrigger: 'timeout',
-      timeout: DEFAULT_DURATION,
-    });
-  });
-
-  it('erro técnico não tem tempo limite', () => {
-    expect(exceptionPatch('error')).toEqual({
-      exceptionTrigger: 'error',
-      timeout: undefined,
     });
   });
 });
@@ -298,96 +277,4 @@ describe('EventField: espera e temporizador', () => {
 
     expect(screen.queryByLabelText('Data e horário')).toBeNull();
   });
-});
-
-describe('EventField: exceção', () => {
-  it('trocar o gatilho da exceção grava ou apaga o tempo limite', () => {
-    const update = renderField({
-      field: 'exceptionTrigger',
-      type: 'exception',
-      data: { label: 'Falha', exceptionTrigger: 'error' },
-    });
-
-    fireEvent.change(screen.getByLabelText('Gatilho da exceção'), {
-      target: { value: 'timeout' },
-    });
-
-    expect(update).toHaveBeenCalledWith(exceptionPatch('timeout'));
-  });
-
-  it('o tempo limite só aparece no tempo esgotado e é gravado quando muda', () => {
-    const update = renderField({
-      field: 'timeout',
-      type: 'exception',
-      data: {
-        label: 'Atraso',
-        exceptionTrigger: 'timeout',
-        timeout: { amount: 3, unit: 'days' },
-      },
-    });
-
-    fireEvent.change(screen.getByLabelText('Tempo limite'), {
-      target: { value: '5' },
-    });
-
-    expect(update).toHaveBeenCalledWith({
-      timeout: { amount: 5, unit: 'days' },
-    });
-  });
-
-  it('o erro técnico não mostra tempo limite', () => {
-    renderField({
-      field: 'timeout',
-      type: 'exception',
-      data: { label: 'Falha', exceptionTrigger: 'error' },
-    });
-
-    expect(screen.queryByLabelText('Tempo limite')).toBeNull();
-  });
-
-  it('a exceção interrompe a atividade até a pessoa desmarcar', () => {
-    const update = renderField({
-      field: 'interrupting',
-      type: 'exception',
-      data: { label: 'Atraso', exceptionTrigger: 'timeout' },
-    });
-    const interrupting = screen.getByLabelText(
-      'Interrompe a atividade (sem marcar, abre um caminho a mais)',
-    ) as HTMLInputElement;
-
-    expect(interrupting.checked).toBe(true);
-    fireEvent.click(interrupting);
-
-    expect(update).toHaveBeenCalledWith({ interrupting: false });
-  });
-});
-
-describe('EventField: interrupção por tipo de evento', () => {
-  const checkbox = () =>
-    screen.getByLabelText(
-      'Interrompe a atividade (sem marcar, abre um caminho a mais)',
-    ) as HTMLInputElement;
-  const boundary = (type: 'error' | 'escalation' | 'signal') =>
-    renderField({
-      field: 'interrupting',
-      type: 'exception',
-      data: { label: 'Borda', eventDefinitions: [{ id: 'd', type }] },
-    });
-
-  it('trava a borda de erro, que sempre interrompe', () => {
-    boundary('error');
-
-    expect(checkbox().disabled).toBe(true);
-  });
-
-  it.each(['escalation', 'signal'] as const)(
-    'deixa a borda de %s sem interromper',
-    (type) => {
-      const update = boundary(type);
-
-      fireEvent.click(checkbox());
-
-      expect(update).toHaveBeenCalledWith({ interrupting: false });
-    },
-  );
 });

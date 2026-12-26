@@ -1,4 +1,5 @@
 import { type Edge, MarkerType, type Node } from '@xyflow/react';
+import { SIDE_POSITION } from './edges/anchored-ends';
 import {
   acceptsExceptions,
   blockName,
@@ -14,9 +15,14 @@ import type {
   LinkData,
   Point,
 } from './model/blocks';
+import {
+  activitySize,
+  BORDER_DROP_REACH,
+  boundaryPlace,
+} from './model/boundary-place';
 import { sourceHandleOf } from './model/connections';
 import { exceptionLinks } from './model/exceptions';
-import { BLOCK_SIZE, EXCEPTION_OVERLAP } from './model/geometry';
+import { BLOCK_SIZE } from './model/geometry';
 import type { ProcessIssue } from './model/issues';
 import {
   findOutputPort,
@@ -71,7 +77,7 @@ export interface TaskAtPointParams {
   readonly point: Point;
 }
 
-/** A tarefa (ou subprocesso) sob o ponto, que pode receber um Evento de exceção solto ali. */
+/** A atividade sob o ponto, ou com a borda bem perto dele, que pode receber um Evento de borda solto ali. */
 export function taskAtPoint(
   params: TaskAtPointParams,
 ): ProcessNode | undefined {
@@ -80,12 +86,11 @@ export function taskAtPoint(
     if (node.parentId !== undefined || !acceptsExceptions(kindOf(node))) {
       return false;
     }
-    const width = node.measured?.width ?? BLOCK_SIZE.width;
-    const height = node.measured?.height ?? BLOCK_SIZE.height;
-    const insideX =
-      point.x >= node.position.x && point.x <= node.position.x + width;
-    const insideY =
-      point.y >= node.position.y && point.y <= node.position.y + height;
+    const { width, height } = activitySize(node);
+    const x = point.x - node.position.x;
+    const y = point.y - node.position.y;
+    const insideX = x >= -BORDER_DROP_REACH && x <= width + BORDER_DROP_REACH;
+    const insideY = y >= -BORDER_DROP_REACH && y <= height + BORDER_DROP_REACH;
     return insideX && insideY;
   });
 }
@@ -208,23 +213,25 @@ interface AnchorParams {
 }
 
 /**
- * Posição da exceção presa à borda inferior real da tarefa dona. WHY: a posição gravada supõe a altura padrão do bloco,
- * e a tarefa mais alta (a Aprovação, com duas saídas) cobriria o círculo; o lado continua o gravado. Antes de a tarefa
+ * O evento de borda na borda real da atividade dona, com a saída virada para fora dela. WHY: a posição gravada supõe o
+ * tamanho que a atividade tinha, e a mais alta (a Aprovação, com duas saídas) cobriria o círculo. Antes de a atividade
  * ser medida, e para os outros blocos, vale a posição gravada.
  */
-function anchoredPosition({
+function anchoredPlace({
   node,
   byId,
-}: AnchorParams): ProcessNode['position'] {
-  if (kindOf(node) !== 'exception' || node.parentId === undefined) {
-    return node.position;
+}: AnchorParams): Pick<ProcessNode, 'position' | 'sourcePosition'> {
+  const owner = byId.get(node.parentId ?? '');
+  if (kindOf(node) !== 'exception' || owner === undefined) {
+    return { position: node.position };
   }
-  const height = byId.get(node.parentId)?.measured?.height;
-  if (height === undefined) {
-    return node.position;
-  }
-  const y = height - EXCEPTION_OVERLAP;
-  return y === node.position.y ? node.position : { x: node.position.x, y };
+  const activity = activitySize(owner);
+  const place = boundaryPlace({ position: node.position, activity });
+  const measured = owner.measured?.height !== undefined;
+  return {
+    position: measured ? place.position : node.position,
+    sourcePosition: SIDE_POSITION[place.side],
+  };
 }
 
 /**
@@ -234,8 +241,8 @@ function anchoredPosition({
 const SEE_THROUGH_BOX: ProcessNode['style'] = { pointerEvents: 'none' };
 
 /**
- * Blocos como aparecem no canvas: com o tipo e o nome em PT-BR para o leitor de tela, a etapa dona no nome da exceção,
- * a exceção na borda inferior real da etapa e o destaque de quem está ligado ao bloco selecionado. No evento e no
+ * Blocos como aparecem no canvas: com o tipo e o nome em PT-BR para o leitor de tela, a etapa dona no nome do evento de
+ * borda, ele na borda real da etapa e o destaque de quem está ligado ao bloco selecionado. No evento e no
  * desvio, só a forma e o nome recebem o ponteiro.
  */
 export function displayNodes(nodes: readonly ProcessNode[]): ProcessNode[] {
@@ -248,10 +255,10 @@ export function displayNodes(nodes: readonly ProcessNode[]): ProcessNode[] {
     const name = blockName(node);
     const named = name === kindLabel ? name : `${kindLabel}: ${name}`;
     const link = links.get(node.id);
-    const ariaLabel = link ? `${named}, presa a ${link.ownerName}` : named;
+    const ariaLabel = link ? `${named}, preso a ${link.ownerName}` : named;
     return {
       ...node,
-      position: anchoredPosition({ node, byId }),
+      ...anchoredPlace({ node, byId }),
       ariaLabel,
       className: linked.has(node.id) ? LINKED_CLASS : undefined,
       style: figureOf(kind) === 'rectangle' ? undefined : SEE_THROUGH_BOX,
