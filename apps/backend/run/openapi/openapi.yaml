@@ -203,6 +203,8 @@ components:
           - activity-failed
           - uncertain-effect
           - unhandled-error
+          - timer-not-evaluated
+          - history-limit
         state:
           type: string
           enum:
@@ -537,6 +539,16 @@ components:
           - string
           - "null"
           format: date-time
+        occurrence:
+          type:
+          - integer
+          - "null"
+          format: int32
+        occurrences:
+          type:
+          - integer
+          - "null"
+          format: int32
     RunClosing:
       type: object
       properties:

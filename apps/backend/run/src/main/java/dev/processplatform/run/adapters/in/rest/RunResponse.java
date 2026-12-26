@@ -12,6 +12,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import dev.processplatform.run.core.domain.model.Activation;
 import dev.processplatform.run.core.domain.model.ArmedBoundary;
+import dev.processplatform.run.core.domain.model.BoundaryCycle;
 import dev.processplatform.run.core.domain.model.BoundaryRef;
 import dev.processplatform.run.core.domain.model.Closing;
 import dev.processplatform.run.core.domain.model.IncidentId;
@@ -138,7 +139,9 @@ public record RunResponse(String runId, String cardId, String boardId,
    * Um evento de borda armado: a etapa a que ele está preso, o id e o nome dele
    * no desenho, o gatilho, se interrompe a atividade e, no que é por tempo, o
    * instante em que vence ({@code dueAt}). O que já disparou por tempo sai da
-   * lista.
+   * lista, a não ser que se repita: {@code occurrence} é a ocorrência que o
+   * relógio espera, a partir de 1, e {@code occurrences}, quantas são, nulo no
+   * que se repete sem fim. Os dois são nulos no que dispara uma vez só.
    *
    * <p>
    * NOTE: o "para cada" é uma atividade só, e as bordas dele vêm na ativação do
@@ -149,7 +152,9 @@ public record RunResponse(String runId, String cardId, String boardId,
           "timer", "message", "signal", "error",
           "escalation"}) String trigger,
       boolean interrupting,
-      @Schema(nullable = true, format = "date-time") String dueAt) {
+      @Schema(nullable = true, format = "date-time") String dueAt,
+      @Schema(nullable = true) Integer occurrence,
+      @Schema(nullable = true) Integer occurrences) {
   }
 
   /** O item de um "para cada": a posição e o valor, texto ou número. */
@@ -284,7 +289,9 @@ public record RunResponse(String runId, String cardId, String boardId,
     BoundaryRef boundary = armed.boundary();
     return new RunBoundary(armed.step(), boundary.id(), boundary.name(),
         boundary.trigger(), armed.interrupting(),
-        armed.dueAt().map(Instant::toString).orElse(null));
+        armed.dueAt().map(Instant::toString).orElse(null),
+        armed.cycle().map(BoundaryCycle::occurrence).orElse(null),
+        armed.occurrences().orElse(null));
   }
 
   private static List<RunSignalSubscription> signalSubscriptionsOf(

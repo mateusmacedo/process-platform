@@ -31,15 +31,18 @@ import dev.processplatform.run.core.domain.model.TaskForm;
  * código estável ({@code secret_missing}, {@code http_client_error}), que
  * pode faltar no efeito incerto, e a mensagem. No erro sem captura
  * ({@code unhandled-error}), {@code detail} traz o erro lançado, e só o
- * {@code confirm}, sem valores, encerra o caminho; nas outras origens,
- * {@code detail} é nulo. Mais o cartão, o quadro, o processo e a versão de
- * origem.
+ * {@code confirm}, sem valores, encerra o caminho. Na borda que se repete
+ * ({@code timer-not-evaluated}, que só aceita {@code skip}, e
+ * {@code history-limit}, que só aceita {@code retry}), {@code detail} diz por
+ * que ela parou; nas outras origens, é nulo. Mais o cartão, o quadro, o
+ * processo e a versão de origem.
  */
 public record IncidentResponse(String incidentId, String runId,
     String activationId, String step, String stepName,
     @Schema(enumeration = {
         "task-expired", "capacity-expired", "child-failed",
-        "activity-failed", "uncertain-effect", "unhandled-error"}) String cause,
+        "activity-failed", "uncertain-effect", "unhandled-error",
+        "timer-not-evaluated", "history-limit"}) String cause,
     @Schema(enumeration = {"open", "resolved", "closed"}) String state,
     @Schema(format = "date-time") String openedAt,
     List<String> allowedResolutions,

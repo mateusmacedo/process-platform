@@ -256,6 +256,47 @@ class RunIncidentsResourceTest extends ResourceTestBase {
         .body("error.code", is("resolution_not_allowed"));
   }
 
+  private void storeClockIncident(Incident.Cause cause, String message) {
+    runs.put(WORKSPACE, store("r-1", "c-1", 0)
+        .project(new InterpreterEffect.IncidentOpened(
+            new IncidentId("incident-1"),
+            new ActivationId("boundary-incident-1"), "n-ok", "Aprovar", cause,
+            Optional.empty(), Optional.empty(),
+            Optional.of(new Incident.Detail(Optional.empty(), message))),
+            bySystem("evt-clock"))
+        .state());
+  }
+
+  @Test
+  void theRepetitionThatWasNotCalculatedOnlyAcceptsToBeSkipped() {
+    storeClockIncident(Incident.Cause.TIMER_NOT_EVALUATED,
+        "A repetição não pôde ser calculada.");
+
+    given().when().get(INCIDENTS).then().statusCode(200)
+        .body("items[0].activationId", is("boundary-incident-1"))
+        .body("items[0].cause", is("timer-not-evaluated"))
+        .body("items[0].allowedResolutions", contains("skip"))
+        .body("items[0].detail.code", nullValue())
+        .body("items[0].detail.message",
+            is("A repetição não pôde ser calculada."));
+    post("k-skip", "{\"kind\":\"skip\"}").then().statusCode(202)
+        .body("kind", is("skip"));
+  }
+
+  @Test
+  void theHistoryNearTheLimitOnlyAcceptsAnotherTry() {
+    storeClockIncident(Incident.Cause.HISTORY_LIMIT,
+        "O histórico está perto do limite.");
+
+    given().when().get(INCIDENTS).then().statusCode(200)
+        .body("items[0].cause", is("history-limit"))
+        .body("items[0].allowedResolutions", contains("retry"));
+    post("k-skip", "{\"kind\":\"skip\"}").then().statusCode(422)
+        .body("error.code", is("resolution_not_allowed"));
+    post("k-retry", "{\"kind\":\"retry\"}").then().statusCode(202)
+        .body("kind", is("retry"));
+  }
+
   @Test
   void theTaskIncidentHasNoDetail() {
     storeTaskIncident();

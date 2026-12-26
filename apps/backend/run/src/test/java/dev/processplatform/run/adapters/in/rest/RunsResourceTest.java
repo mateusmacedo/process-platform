@@ -25,6 +25,7 @@ import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.ArmedBoundary;
 import dev.processplatform.run.core.domain.model.Authorship;
+import dev.processplatform.run.core.domain.model.BoundaryCycle;
 import dev.processplatform.run.core.domain.model.BoundaryRef;
 import dev.processplatform.run.core.domain.model.ChildStart;
 import dev.processplatform.run.core.domain.model.Closing;
@@ -348,6 +349,37 @@ class RunsResourceTest extends ResourceTestBase {
         .body("blockBoundaries", hasSize(1))
         .body("blockBoundaries[0].step", is("n-sub"))
         .body("blockBoundaries[0].id", is("n-stop"));
+  }
+
+  private static ArmedBoundary repeating(String id, String cycle) {
+    Instant start = Instant.parse("2026-12-11T12:00:00Z");
+    return new ArmedBoundary("n-buy", Optional.of(new ActivationId("token-1")),
+        new BoundaryRef(id, "Lembrete", "timer"), false,
+        Optional.of(start.plusSeconds(7_200)),
+        Optional.of(new BoundaryCycle(cycle, 2, start)));
+  }
+
+  @Test
+  void showsTheOccurrenceThatTheBoundaryWaitsForAndHowManyThereAre() {
+    ProcessRun run = waitingForAna(store("r-1", "c-1", 0));
+    runs.put(WORKSPACE,
+        run.project(new InterpreterEffect.BoundariesArmed(List.of(
+            repeating("n-five", "R5/PT1H"), repeating("n-ever", "R/PT1H"),
+            armed("n-buy", Optional.of("token-1"),
+                new BoundaryRef("n-late", "Prazo esgotado", "timer"),
+                Optional.of(Instant.parse("2026-12-11T15:00:00Z"))))),
+            bySystem("evt-armed")).state());
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("activations[0].boundaries[0].occurrence", is(2))
+        .body("activations[0].boundaries[0].occurrences", is(5))
+        .body("activations[0].boundaries[0].dueAt",
+            is("2026-12-11T14:00:00Z"))
+        .body("activations[0].boundaries[1].occurrence", is(2))
+        .body("activations[0].boundaries[1].occurrences", nullValue())
+        .body("activations[0].boundaries[2]", hasKey("occurrence"))
+        .body("activations[0].boundaries[2].occurrence", nullValue())
+        .body("activations[0].boundaries[2].occurrences", nullValue());
   }
 
   @Test
