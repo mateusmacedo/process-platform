@@ -597,6 +597,83 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Bordas disparadas por gatilho",
+      "description": "Cada borda de atividade que disparou, pelo gatilho dela. A que uma pessoa registra não entra.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (gatilho) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`BoundaryTriggered` | json gatilho=\"trigger\" [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "legendFormat": "{{gatilho}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Atraso do disparo por tempo",
+      "description": "Do instante previsto até a borda disparar, o maior do intervalo. A data que já tinha passado quando a atividade começou não conta como atraso.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 60,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (tipo) (max_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`TimerFireDelay` | json tipo=\"timerKind\", atraso=\"TimerFireDelay\" | unwrap atraso | __error__=`` [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "legendFormat": "{{tipo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
     }
   ]
 }
