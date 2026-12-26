@@ -2921,6 +2921,13 @@ Escolhas da sessão na junção:
 
 **Medição** (06:59): 3.670 testes de `process-graph`, `process-document`, `process-core` e `process` verdes antes da escolha 3; `process-core`, `process`, `contracts` e o `activity-worker` com o catálogo real, verdes depois dela. O `run-worker` ainda não lê `contract`: o `ActivityCatalogTest` dele fica vermelho até a I3, e as fatias I2, I3 e I4 entram na `main` juntas.
 
+### Pacote C no PR #250: junção sobre a `main` e divisão da #186 com a friday (26/12/2026, 07:02)
+
+1. **Junção do pacote C sobre a ponta da friday.** Opções: (a) esperar o merge dela para começar; (b) refazer a base sobre a ponta do PR #249 e, depois do merge, só trocar a base. **Escolhida: (b).** **Por quê:** a árvore da `main` ficou igual à da ponta (`git diff` vazio), e os testes já rodados valeram sem repetir. Quatro trechos em conflito, em três arquivos do motor, resolvidos pela união.
+2. **Teto de casos do `switch` em `SimulationEffectResponse`.** A união levou a 32 casos, acima dos 30 da regra S1479. Opções: (a) duas tabelas separadas por ordem; (b) famílias seladas no próprio `RunEffect` (`ErrorEffect` e `EscalationEffect`), com um método por família. **Escolhida: (b).** **Por quê:** a família é conceito do domínio, o compilador continua cobrando todos os casos, e o contrato da resposta não muda.
+3. **Prova antes do envio.** Java da junção inteiro e tipos e testes do painel verdes na árvore `a0ded1c2f`, a mesma do PR; formatação, `lint`, `typecheck`, referências e mensagens de commit verdes às 07:01.
+4. **Quem faz o que falta da #186.** Opções: (a) tudo na minha sessão; (b) dividir. **Escolhida: (b).** **Por quê:** a friday está sem código pendente, e os três lugares de agente estão ocupados. Ela faz o serviço HTTP de teste no Floci (I14, seção 8.3) e objeto e lista na operação (I10, sem o painel e sem o `ActivityCall.java`), numa branch a partir da minha. Isso responde também quem faz objeto e lista na execução (item 7 da seção 11 do desenho), que deixa de ser pergunta ao mantenedor.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
