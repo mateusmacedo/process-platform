@@ -43,10 +43,12 @@ public record BoundaryCycle(String timeCycle, int occurrence,
    * instante em que ele armou ({@link RunTimer#startedAt}).
    */
   public static Optional<BoundaryCycle> of(RunTimer timer, Instant armedAt) {
-    return timer.timeCycle() == null
-        ? Optional.empty()
-        : Optional.of(new BoundaryCycle(timer.timeCycle(), timer.occurrence(),
-            timer.startedAt() == null ? armedAt : timer.startedAt()));
+    if (timer.timeCycle() == null) {
+      return Optional.empty();
+    }
+    Instant start = timer.startedAt() == null ? armedAt : timer.startedAt();
+    return Optional.of(
+        new BoundaryCycle(timer.timeCycle(), timer.occurrence(), start));
   }
 
   /** O relógio do ciclo, na ocorrência em que ele está. */
@@ -59,7 +61,7 @@ public record BoundaryCycle(String timeCycle, int occurrence,
    * acaba.
    *
    * <p>
-   * NOTE: o ciclo que ficou todo no passado tem uma, porque dispara no próprio
+   * NOTE: o ciclo que ficou inteiro no passado tem uma, porque dispara no próprio
    * começo ({@link RunTimer#dueAt}).
    */
   public Optional<Integer> occurrences() {
