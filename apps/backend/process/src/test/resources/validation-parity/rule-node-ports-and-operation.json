@@ -325,18 +325,6 @@
       "severity": "warning"
     },
     {
-      "key": "incomplete-recipient:sm",
-      "nodeId": "sm",
-      "message": "sm não tem destinatário.",
-      "severity": "warning"
-    },
-    {
-      "key": "incomplete-channel:sm",
-      "nodeId": "sm",
-      "message": "sm não indica o canal.",
-      "severity": "warning"
-    },
-    {
       "key": "incomplete-outcome:e2",
       "nodeId": "e2",
       "message": "e2 não tem desfecho definido.",

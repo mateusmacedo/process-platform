@@ -17,12 +17,15 @@ import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.EventDefinitions;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
+import dev.processplatform.process.graph.domain.model.ItemField;
 import dev.processplatform.process.graph.domain.model.MessageDeclaration;
 import dev.processplatform.process.graph.domain.model.MessageTasks;
 import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
+import dev.processplatform.process.graph.domain.model.ObjectField;
 import dev.processplatform.process.graph.domain.model.RetrievalExpression;
 import dev.processplatform.process.graph.domain.model.RunKeyType;
+import dev.processplatform.process.graph.domain.model.StructurePath;
 import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Check;
@@ -107,7 +110,21 @@ final class CorrelationRules {
             "collection-correlation-type", property.id(),
             PROPERTY + quoted(property.displayName())
                 + " precisa de uma estrutura que não seja uma coleção."))
-        : Optional.empty();
+        : nestedType(property, item.get());
+  }
+
+  /** WHY: a chave só compara valores simples; o resto sumiria dela. */
+  private static Optional<ValidationIssue> nestedType(
+      CorrelationProperty property, ItemDeclaration item) {
+    List<String> nested = item.fields().stream()
+        .filter(field -> !(field instanceof ActivityField))
+        .map(field -> quoted(field.name())).toList();
+    return nested.isEmpty()
+        ? Optional.empty()
+        : Optional.of(ValidationIssue.ofDeclaration("nested-correlation-type",
+            property.id(), PROPERTY + quoted(property.displayName())
+                + " precisa de uma estrutura só com campos simples; não cabem"
+                + " na chave: " + String.join(", ", nested) + "."));
   }
 
   private static String writtenType(CorrelationProperty property) {
@@ -163,8 +180,8 @@ final class CorrelationRules {
       return Optional.of(ValidationIssue.ofDeclaration(
           "retrieval-expression-blank", itemId, where + " está vazia."));
     }
-    List<ActivityField> fields = declarations.structureOf(message)
-        .map(ItemDeclaration::properties).orElse(List.of());
+    List<ItemField> fields = declarations.structureOf(message)
+        .map(ItemDeclaration::fields).orElse(List.of());
     boolean structured = isStructured(property);
     Check check = expressions.checkMessagePath(path);
     Optional<ExpressionFinding> finding = ExpressionFinding.of(check,
@@ -174,7 +191,9 @@ final class CorrelationRules {
           itemId, where + ": " + finding.get().text() + "."));
     }
     return onlyFieldOf(check, path, fields)
-        .filter(field -> structured || !serves(writtenType(property), field))
+        .filter(field -> !(structured
+            ? field instanceof ObjectField
+            : serves(writtenType(property), field)))
         .map(field -> ValidationIssue.ofDeclaration(
             "correlation-type-mismatch", itemId,
             where + " lê o campo " + quoted(field.name())
@@ -189,7 +208,7 @@ final class CorrelationRules {
 
   /** A mensagem inteira só serve à propriedade que é uma estrutura. */
   private static Optional<ExpressionFinding> referenceFinding(
-      List<String> path, List<ActivityField> fields, boolean structured) {
+      List<String> path, List<ItemField> fields, boolean structured) {
     String root = path.getFirst();
     if (!MESSAGE.equals(root)) {
       return ExpressionFinding.error(quoted(root) + " não pode ser lido "
@@ -201,28 +220,36 @@ final class CorrelationRules {
           : ExpressionFinding
               .error("leia um campo da mensagem como " + READING);
     }
-    String name = path.get(1);
-    return fields.stream().anyMatch(field -> field.name().equals(name))
+    StructurePath reading = StructurePath.of(fields, withoutRoot(path));
+    return reading.field().isPresent()
         ? Optional.empty()
         : ExpressionFinding
-            .error("a mensagem não tem o campo " + quoted(name));
+            .error("a mensagem não tem o campo " + quoted(reading.read()));
   }
 
   /** O campo, quando a expressão é só a leitura dele. */
-  private static Optional<ActivityField> onlyFieldOf(Check check, String path,
-      List<ActivityField> fields) {
+  private static Optional<ItemField> onlyFieldOf(Check check, String path,
+      List<ItemField> fields) {
     if (!(check instanceof Checked(List<List<String>> references))
         || references.size() != 1
         || !path.equals(String.join(SEPARATOR, references.getFirst()))) {
       return Optional.empty();
     }
-    return fields.stream()
-        .filter(field -> path.equals(MESSAGE + SEPARATOR + field.name()))
-        .findFirst();
+    return StructurePath.of(fields, withoutRoot(references.getFirst()))
+        .field();
+  }
+
+  private static List<String> withoutRoot(List<String> path) {
+    return path.subList(1, path.size());
+  }
+
+  /** O valor do campo entra na chave: só o simples, do tipo escrito. */
+  private static boolean serves(String type, ItemField read) {
+    return read instanceof ActivityField field && servesSimple(type, field);
   }
 
   /** O valor do campo pode ser do tipo simples da propriedade. */
-  private static boolean serves(String type, ActivityField field) {
+  private static boolean servesSimple(String type, ActivityField field) {
     boolean text = switch (field.type()) {
       case TEXT, DATE, CHOICE -> true;
       case NUMBER, BOOLEAN -> false;

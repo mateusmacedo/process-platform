@@ -17,6 +17,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Lane;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -101,6 +102,71 @@ class GraphValidatorTest {
   }
 
   @Test
+  void acceptsADataObjectWithoutAnyLink() {
+    Graph base = around(node("t", NodeKind.TASK));
+    Graph graph = graph(
+        append(base.nodes(), node("o", NodeKind.DATA_OBJECT)), base.edges());
+
+    assertEquals(List.of(), validator.validate(graph));
+  }
+
+  @Test
+  void theDataLinksOfAValidProcessRaiseNoProblem() {
+    Graph base = around(node("t", NodeKind.TASK));
+    Graph graph = graph(append(base.nodes(), node("o", NodeKind.DATA_OBJECT)),
+        linked(base, link("s", "o"), link("o", "t"), link("t", "o"),
+            link("o", "e")));
+
+    assertEquals(List.of(), validator.validate(graph));
+  }
+
+  @Test
+  void aDataLinkDoesNotReplaceTheFlowOfAStep() {
+    Graph graph = graph(List.of(node("s", NodeKind.START), end("e"),
+        node("t", NodeKind.TASK), node("o", NodeKind.DATA_OBJECT)),
+        List.of(link("s", "e"), link("t", "o"), link("o", "t")));
+
+    List<String> found = keys(validator.validate(graph));
+
+    assertTrue(found.contains("no-input:t"), found.toString());
+    assertTrue(found.contains("no-output:t"), found.toString());
+  }
+
+  @Test
+  void flagsTheDataObjectOfAnItemThatNoLongerExistsAlsoInTheInnerCanvas() {
+    Node object = node("o", NodeKind.DATA_OBJECT).with(NodeField.ITEM_REF,
+        "pedido");
+    Graph flow = around(node("t", NodeKind.TASK));
+    Graph drawn = graph(append(flow.nodes(), object), flow.edges());
+    Node sub = node("p", NodeKind.SUBPROCESS).with(NodeField.PROCESS, drawn);
+
+    ValidationIssue unknown = issue(validator.validate(drawn),
+        "unknown-data-item:o");
+
+    assertTrue(unknown.isError());
+    assertEquals("o", unknown.nodeId());
+    assertEquals(NodeField.ITEM_REF.jsonName(), unknown.field());
+    assertEquals("o: o item de dados escolhido não existe mais.",
+        unknown.message());
+    assertEquals(List.of("inner-issues:p"),
+        keys(validator.validate(around(sub))));
+  }
+
+  @Test
+  void acceptsTheDataObjectOfADeclaredItem() {
+    Node object = node("o", NodeKind.DATA_OBJECT).with(NodeField.ITEM_REF,
+        "pedido");
+    Graph flow = around(node("t", NodeKind.TASK));
+    Graph drawn = graph(append(flow.nodes(), object), flow.edges())
+        .withDeclarations(TestStructures
+            .declaring(TestStructures.item("pedido",
+                TestStructures.text("numero")))
+            .declarations());
+
+    assertEquals(List.of(), validator.validate(drawn));
+  }
+
+  @Test
   void flagsEachInvalidEdge() {
     Graph graph = graph(List.of(node("s", NodeKind.START), end("e")),
         List.of(link("s", "e"), link("e", "s")));
@@ -179,6 +245,12 @@ class GraphValidatorTest {
         repeated.message());
     assertEquals("l3", repeated.laneId());
     assertEquals(2, issues.size());
+  }
+
+  private static List<Edge> linked(Graph base, Edge... extra) {
+    List<Edge> all = new ArrayList<>(base.edges());
+    all.addAll(List.of(extra));
+    return all;
   }
 
   private static List<Node> append(List<Node> nodes, Node extra) {

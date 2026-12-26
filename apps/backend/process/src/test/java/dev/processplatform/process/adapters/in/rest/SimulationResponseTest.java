@@ -61,7 +61,8 @@ class SimulationResponseTest {
         new RunEffect.ProcessFinished(RunStep.Outcome.DEAD_END),
         new RunEffect.NodeProblem("a", "Pedido", "invalid-value",
             "Valor inválido."),
-        new RunEffect.LoopPassed("l", "Refazer", 3, 2, true));
+        new RunEffect.LoopPassed("l", "Refazer", 3, 2, true),
+        new RunEffect.CycleStopped("m", "Voltar", "token-1", 100));
 
     SimulationResponse response = new SimulationResponse("running", false,
         null, 0, effects.stream().map(SimulationEffectResponse::of).toList(),
@@ -74,11 +75,14 @@ class SimulationResponseTest {
     assertEquals(List.of("process-started", "step-opened", "step-resolved",
         "decision-taken", "decision-left-to-person", "exception-raised",
         "subprocess-entered", "subprocess-finished", "milestone-reached",
-        "path-ended", "process-finished", "node-problem", "loop-passed"),
+        "path-ended", "process-finished", "node-problem", "loop-passed",
+        "cycle-stopped"),
         trail.findValuesAsText("type"));
     assertEquals(3, trail.get(12).get("pass").asInt());
     assertEquals(2, trail.get(12).get("maxPasses").asInt());
     assertTrue(trail.get(12).get("exhausted").asBoolean());
+    assertEquals("token-1", trail.get(13).get("token").asText());
+    assertEquals(100, trail.get(13).get("maxPasses").asInt());
     assertEquals(2, json.valueToTree(response).get("progress").get("l")
         .get("total").asInt());
     assertEquals("human-task", trail.get(1).get("kind").asText());
@@ -118,6 +122,19 @@ class SimulationResponseTest {
     assertEquals(10, trail.get(3).get("values").get("valor").asLong());
   }
 
+  /** O motivo já vai no problema da etapa, que sai antes na trilha. */
+  @Test
+  void theScriptThatStoppedIsAnErrorThatNobodyCaught() {
+    JsonNode stopped = json.valueToTree(SimulationEffectResponse
+        .of(new RunEffect.ScriptStopped("c", "Calcular", "token-1",
+            "script_error", "A expressão divide por zero.")));
+
+    assertEquals("error-unresolved", stopped.get("type").asText());
+    assertEquals("token-1", stopped.get("token").asText());
+    assertEquals("script_error", stopped.get("errorCode").asText());
+    assertEquals("activity", stopped.get("origin").asText());
+  }
+
   @Test
   void writesWholeNumbersWithoutTheDecimalPart() {
     JsonNode entered = json.valueToTree(SimulationEffectResponse
@@ -149,7 +166,8 @@ class SimulationResponseTest {
         Map.of("f-motivo", "Compra acima de 1000"), "Diretoria",
         new RunOpenStep.Times(new Duration(8, "hours"), null, null, null));
 
-    JsonNode shown = json.valueToTree(SimulationOpenStepResponse.of(open));
+    JsonNode shown = json
+        .valueToTree(SimulationOpenStepResponse.of(open, null));
 
     assertEquals("pending", shown.get("state").asText());
     assertEquals("person", shown.get("waiting").asText());
@@ -181,7 +199,8 @@ class SimulationResponseTest {
         false, List.of(), List.of(), Map.of(), null,
         new RunOpenStep.Times(null, null, null, null));
 
-    JsonNode shown = json.valueToTree(SimulationOpenStepResponse.of(scope));
+    JsonNode shown = json
+        .valueToTree(SimulationOpenStepResponse.of(scope, null));
 
     assertEquals("scope", shown.get("state").asText());
     assertTrue(shown.get("waiting").isNull());
@@ -394,14 +413,15 @@ class SimulationResponseTest {
     RunOpenStep open = new RunOpenStep("token-1", "a", NodeKind.TASK, "Cobrar",
         List.of(), RunToken.State.PENDING, RunStep.Waiting.PERSON,
         RunStep.Resolution.COMPLETE, List.of(), false, List.of(), List.of(),
-        Map.of(), null, null, RunOpenStep.Times.NONE, null, null,
+        Map.of(), null, null, RunOpenStep.Times.NONE, null, null, null, null,
         List.of(
             new RunOpenStep.BoundaryTimer("b", "Prazo", false,
                 new RunTimer(null, "PT1H")),
             new RunOpenStep.BoundaryTimer("c", "Aviso", false,
                 RunTimer.every("R/P1D"))));
 
-    JsonNode clocks = json.valueToTree(SimulationOpenStepResponse.of(open))
+    JsonNode clocks = json
+        .valueToTree(SimulationOpenStepResponse.of(open, null))
         .get("boundaryTimers");
     JsonNode clock = clocks.get(0);
 

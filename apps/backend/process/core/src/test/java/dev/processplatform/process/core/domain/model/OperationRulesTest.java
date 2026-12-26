@@ -65,12 +65,15 @@ class OperationRulesTest {
 
   /** Um contrato com um campo da saída e um da entrada da requisição. */
   private static Declarations contractOf(ActivityField.Type status) {
-    ItemDeclaration item = new ItemDeclaration("item",
+    return contractOf(new ItemDeclaration("item",
         ItemDeclaration.Kind.INFORMATION, false,
         new ItemDeclaration.Structure(
             List.of(ActivityField.of("status", "S", status, true),
                 ActivityField.of("method", "M", status, false))),
-        List.of(), Map.of());
+        List.of(), Map.of()));
+  }
+
+  private static Declarations contractOf(ItemDeclaration item) {
     return new Declarations(List.of(item), List.of(), List.of(), List.of(),
         List.of(), List.of(MessageGraphs.message("m", "m", "item")),
         List.of(), List.of(), List.of(),
@@ -264,6 +267,22 @@ class OperationRulesTest {
     assertEquals(List.of("operation-input-type:a:method",
         "operation-input-uncovered:a", "operation-output-uncovered:a"),
         keys(of(node, contractOf(ActivityField.Type.NUMBER))));
+  }
+
+  @Test
+  void aGroupOrAListOfTheContractNeverMatchesTheActivity() {
+    Node node = choosing(request("a"), "o");
+    ItemDeclaration nested = TestStructures.item("item",
+        TestStructures.object("method", TestStructures.text("nome")),
+        TestStructures.texts("etiquetas"));
+
+    List<ValidationIssue> issues = of(node, contractOf(nested));
+
+    assertEquals(List.of("operation-input-type:a:method",
+        "operation-input-uncovered:a", "operation-output-uncovered:a"),
+        keys(issues));
+    assertEquals("a: a atividade não tem na entrada os campos da mensagem da "
+        + "operação: etiquetas.", issues.get(1).message());
   }
 
   @Test

@@ -5,9 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 
-import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.BaseElement;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
@@ -25,13 +23,6 @@ import dev.processplatform.process.graph.domain.model.SignalDeclaration;
  */
 final class DeclarationRules {
 
-  private static final int MAX_PROPERTIES = 30;
-  private static final int MAX_NAME = 40;
-  private static final int MAX_TITLE = 80;
-  private static final int MAX_OPTIONS = 50;
-  private static final int MAX_OPTION = 80;
-  private static final Pattern PROPERTY_NAME = Pattern.compile("\\w+");
-
   private DeclarationRules() {
   }
 
@@ -40,7 +31,7 @@ final class DeclarationRules {
     Declarations declarations = graph.declarations();
     List<ValidationIssue> issues = new ArrayList<>(repeatedIds(graph));
     for (ItemDeclaration item : declarations.itemDefinitions()) {
-      issues.addAll(itemIssues(item));
+      issues.addAll(StructureRules.of(item));
     }
     issues.addAll(errorIssues(declarations));
     issues.addAll(escalationIssues(declarations));
@@ -93,38 +84,6 @@ final class DeclarationRules {
         collectContained(inner, elements);
       }
     }
-  }
-
-  private static List<ValidationIssue> itemIssues(ItemDeclaration item) {
-    List<ValidationIssue> issues = new ArrayList<>();
-    if (item.properties().size() > MAX_PROPERTIES) {
-      issues.add(itemIssue("item-property-limit", item.id(),
-          "A estrutura \"" + item.id() + "\" tem mais de " + MAX_PROPERTIES
-              + " campos."));
-    }
-    for (ActivityField field : item.properties()) {
-      String id = item.id() + "." + field.name();
-      String where = "O campo \"" + field.name() + "\" da estrutura \""
-          + item.id() + "\"";
-      if (field.name().length() > MAX_NAME
-          || !PROPERTY_NAME.matcher(field.name()).matches()) {
-        issues.add(itemIssue("item-property-name", id, where
-            + " precisa de um nome de até " + MAX_NAME
-            + " letras, números ou \"_\"."));
-      }
-      if (field.title().length() > MAX_TITLE) {
-        issues.add(itemIssue("item-property-title", id,
-            where + " tem um título com mais de " + MAX_TITLE
-                + " caracteres."));
-      }
-      if (field.options().size() > MAX_OPTIONS || field.options().stream()
-          .anyMatch(option -> option.length() > MAX_OPTION)) {
-        issues.add(itemIssue("item-property-options", id,
-            where + " aceita até " + MAX_OPTIONS + " opções de até "
-                + MAX_OPTION + " caracteres."));
-      }
-    }
-    return issues;
   }
 
   private static List<ValidationIssue> errorIssues(Declarations declarations) {
@@ -198,11 +157,10 @@ final class DeclarationRules {
       return List.of(itemIssue("unknown-item-definition", id,
           subject + " refere uma estrutura de dados que não existe."));
     }
-    if (item.get().collection()) {
-      return List.of(itemIssue(collectionCode, id,
-          subject + " precisa de uma estrutura que não seja uma coleção."));
-    }
-    return List.of();
+    return item.get().collection()
+        ? List.of(itemIssue(collectionCode, id,
+            subject + " precisa de uma estrutura que não seja uma coleção."))
+        : List.of();
   }
 
   private static List<ValidationIssue> referenceIssues(

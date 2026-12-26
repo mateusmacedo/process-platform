@@ -195,6 +195,7 @@ public record RevisionDiff(List<NodeChange> nodes, List<EdgeChange> edges,
         changes.add(declarationChange(element, RevisionChange.ADDED));
       } else if (!previous.equals(element)) {
         changes.add(declarationChange(element, RevisionChange.CHANGED));
+        changes.addAll(StructureDiff.between(previous, element));
       }
     }
     for (BaseElement element : elementsOf(before)) {

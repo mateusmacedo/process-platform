@@ -107,7 +107,7 @@ class MessageFlowRulesTest {
 
   @ParameterizedTest
   @EnumSource(names = {"TASK", "HUMAN_TASK", "APPROVAL", "AUTOMATED_TASK",
-      "SEND_MESSAGE", "SUBPROCESS", "FOR_EACH"})
+      "SEND_MESSAGE", "RECEIVE_TASK", "SUBPROCESS", "FOR_EACH"})
   void anyActivityIsASourceAndATarget(NodeKind kind) {
     assertEquals(List.of(), keys(of(
         flow("sai", at("p-loja", kind.value()), pool("p-fornecedor")),
@@ -117,7 +117,7 @@ class MessageFlowRulesTest {
   @ParameterizedTest
   @EnumSource(names = {"DECISION", "MERGE", "INCLUSIVE_SPLIT",
       "INCLUSIVE_JOIN", "PARALLEL_SPLIT", "PARALLEL_JOIN", "LOOP", "TIMER",
-      "ANNOTATION"})
+      "ANNOTATION", "DATA_OBJECT"})
   void refusesGatewaysArtifactsAndTimersOnBothEnds(NodeKind kind) {
     List<ValidationIssue> issues = of(
         flow("sai", at("p-loja", kind.value()), pool("p-fornecedor")),

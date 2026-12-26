@@ -11,6 +11,7 @@ import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.RepeatedSteps;
 import dev.processplatform.process.graph.domain.model.StepField;
 
 /**
@@ -20,12 +21,13 @@ import dev.processplatform.process.graph.domain.model.StepField;
  * tipo dos itens: texto, número ou data (ADR 0041). O grupo precisa de 1 a 10
  * subcampos, com as mesmas regras de nome e de opções dentro dele, sem valor
  * inicial no grupo nem no subcampo e sem regra de exibição no subcampo. No
- * "para cada", o campo não pode ser lista nem grupo, porque o resultado de
- * cada campo já é a lista dos itens. O campo de arquivo precisa dos tipos e
- * do tamanho que aceita, não tem valor inicial e só existe na etapa que uma
- * pessoa resolve (ADR 0053). Tipo de nó sem campos fica de fora, e
- * também o bloco que executa a atividade do catálogo, cujo resultado é a saída
- * dela (ADR 0044), e o envio de uma mensagem declarada, que não tem resultado.
+ * "para cada" e na etapa que se repete, o campo não pode ser lista nem grupo,
+ * porque o resultado de cada campo já é a lista dos itens. O campo de arquivo
+ * precisa dos tipos e do tamanho que aceita, não tem valor inicial e só existe
+ * na etapa que uma pessoa resolve (ADR 0053). Tipo de nó sem campos fica de
+ * fora, e também o bloco que executa a atividade do catálogo, cujo resultado é
+ * a saída dela (ADR 0044), e o envio de uma mensagem declarada, que não tem
+ * resultado.
  */
 final class StepFieldRules {
 
@@ -73,7 +75,7 @@ final class StepFieldRules {
   private static List<ValidationIssue> shapeIssues(Node node, StepField field,
       String fieldName) {
     List<ValidationIssue> issues = new ArrayList<>();
-    if (node.kind() == NodeKind.FOR_EACH) {
+    if (node.kind() == NodeKind.FOR_EACH || RepeatedSteps.isRepeated(node)) {
       nestedIssue(node, field, fieldName).ifPresent(issues::add);
     }
     if (field.lacksItemType()) {

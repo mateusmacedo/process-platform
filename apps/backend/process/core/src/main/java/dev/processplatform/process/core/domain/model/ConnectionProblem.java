@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import dev.processplatform.process.graph.domain.model.DataObjects;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.InputLimit;
@@ -26,7 +27,12 @@ public enum ConnectionProblem {
   DUPLICATE("já existe a mesma conexão."),
   OUTPUT_TAKEN("o ponto de saída já está ligado a outro bloco."),
   INPUT_TAKEN("o bloco de destino aceita uma só entrada; para reunir "
-      + "caminhos, use uma Convergência.");
+      + "caminhos, use uma Convergência."),
+  DATA_END("o objeto de dados só se liga a atividades e a eventos."),
+  DATA_WRITE_ONLY(
+      "este evento só grava dados; a linha sai dele e chega ao objeto."),
+  DATA_READ_ONLY(
+      "este evento só lê dados; a linha sai do objeto e chega a ele.");
 
   private final String text;
 
@@ -48,8 +54,11 @@ public enum ConnectionProblem {
     if (source.isEmpty() || target.isEmpty()) {
       return Optional.of(UNKNOWN_BLOCK);
     }
-    return endsProblem(source.get(), target.get(), edge)
-        .or(() -> crowdingProblem(graph, edge, target.get()));
+    if (DataObjects.link(source.get(), target.get())) {
+      return DataLinks.problem(graph, edge, source.get(), target.get());
+    }
+    return endsProblem(source.get(), target.get(), edge).or(
+        () -> crowdingProblem(DataObjects.flowOf(graph), edge, target.get()));
   }
 
   private static Optional<ConnectionProblem> endsProblem(Node source,

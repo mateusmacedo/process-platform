@@ -11,6 +11,7 @@ import dev.processplatform.process.core.application.service.ArchiveProcess;
 import dev.processplatform.process.core.application.service.ChangeConnection;
 import dev.processplatform.process.core.application.service.ChangePartner;
 import dev.processplatform.process.core.application.service.CompareRevisions;
+import dev.processplatform.process.core.application.service.ConvertSchema;
 import dev.processplatform.process.core.application.service.CreateConnection;
 import dev.processplatform.process.core.application.service.CreatePartner;
 import dev.processplatform.process.core.application.service.CreateProcess;
@@ -53,6 +54,7 @@ import dev.processplatform.process.core.domain.port.out.DraftDocuments;
 import dev.processplatform.process.core.domain.port.out.Grants;
 import dev.processplatform.process.core.domain.port.out.Partners;
 import dev.processplatform.process.core.domain.port.out.Receipts;
+import dev.processplatform.process.core.domain.port.out.SchemaConverter;
 import dev.processplatform.process.core.domain.port.out.Versions;
 import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
@@ -271,6 +273,12 @@ public class UseCases {
   @ApplicationScoped
   ListActivityTypes listActivityTypes(Grants grants, ActivityCatalog catalog) {
     return new ListActivityTypes(grants, catalog);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ConvertSchema convertSchema(Grants grants, SchemaConverter converter) {
+    return new ConvertSchema(grants, converter);
   }
 
   @Produces

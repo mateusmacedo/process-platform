@@ -16,8 +16,8 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,9 +44,11 @@ import dev.processplatform.process.core.domain.model.ValidationIssue;
  * catálogo) entrou à mão nas issues esperadas ({@code port-unlinked} e o
  * {@code inner-issues} do subprocesso que a contém): o painel deixou de
  * validar com o ADR 0028 e mostra as issues do {@code process}, então não
- * há outro lado a gerar de novo. Pelo mesmo motivo, a borda aceita em toda
- * atividade (versão 10 do catálogo) entrou à mão, e as regras que nasceram
- * com ela ({@code boundary-without-definition} e
+ * há outro lado a gerar de novo. Pelo mesmo caminho, os avisos do
+ * destinatário e do canal do envio de mensagem saíram à mão: o editor deixou
+ * de oferecer os dois, porque quem envia é a atividade. Pelo mesmo motivo, a
+ * borda aceita em toda atividade (versão 10 do catálogo) entrou à mão, e as
+ * regras que nasceram com ela ({@code boundary-without-definition} e
  * {@code boundary-path-rejoins}) ficam só no Java.
  */
 class ValidationParityTest {
@@ -112,12 +114,11 @@ class ValidationParityTest {
   }
 
   @ParameterizedTest(name = "{0}")
-  @CsvSource(delimiter = '|', value = {
-      "rule-flow-unreachable-and-cycle.json|undeclared-loop:a-out-m",
-      "rule-pairs-and-branch-walks.json|undeclared-loop:tc-out-m0",
-      "rule-invalid-edges.json|", "demo-4-v1.json|"})
-  void flagsTheCyclesWithoutLoopThatThePanelDoesNotKnow(String fixture,
-      String expected) throws IOException {
+  @ValueSource(strings = {"rule-flow-unreachable-and-cycle.json",
+      "rule-pairs-and-branch-walks.json", "rule-invalid-edges.json",
+      "demo-4-v1.json"})
+  void acceptsTheCyclesThatWaitForAPerson(String fixture)
+      throws IOException {
     JsonNode content = read(fixture);
 
     List<String> found = validator
@@ -125,7 +126,7 @@ class ValidationParityTest {
         .filter(issue -> issue.code().equals("undeclared-loop"))
         .map(ValidationIssue::key).toList();
 
-    assertEquals(expected == null ? List.of() : List.of(expected), found);
+    assertEquals(List.of(), found);
   }
 
   @Test

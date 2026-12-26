@@ -5,6 +5,7 @@ import static dev.processplatform.process.core.application.service.Scenario.fail
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -16,6 +17,8 @@ import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.ProcessPermission;
 import dev.processplatform.process.core.domain.model.Revision;
+import dev.processplatform.process.graph.domain.model.ItemDeclaration;
+import dev.processplatform.process.graph.domain.model.SchemaConversion;
 import io.smallrye.mutiny.Uni;
 
 class PermissionsTest {
@@ -62,6 +65,10 @@ class PermissionsTest {
         scenario.definitions).execute(new ListRevisions.Command(WS, ID)));
     commands.put("nodeTypes", () -> new ListNodeTypes(grants)
         .execute(new ListNodeTypes.Command(WS)));
+    commands.put("convertSchema", () -> new ConvertSchema(grants,
+        schema -> new SchemaConversion(
+            new ItemDeclaration.Structure(List.of()), false, null, List.of()))
+        .execute(new ConvertSchema.Command(WS, "{}")));
     commands.put("validate", () -> new ValidateProcess(grants,
         scenario.definitions, scenario.versions, scenario.check())
         .execute(new ValidateProcess.Command(WS, ID,

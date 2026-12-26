@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.BaseElement;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Documentation;
@@ -119,26 +118,8 @@ final class CanonicalDeclarations {
     members.put("collection", String.valueOf(item.collection()));
     members.put("kind", string(item.kind().value()));
     if (item.structure() != null) {
-      List<String> properties = new ArrayList<>();
-      for (ActivityField field : item.properties()) {
-        properties.add(property(field));
-      }
-      members.put("properties", array(properties));
+      members.put("properties", CanonicalStructure.fields(item.fields()));
     }
-    return object(members);
-  }
-
-  private static String property(ActivityField field) {
-    Map<String, String> members = new TreeMap<>();
-    members.put("name", string(field.name()));
-    List<String> options = new ArrayList<>();
-    for (String option : field.options()) {
-      options.add(string(option));
-    }
-    members.put("options", array(options));
-    members.put("required", String.valueOf(field.required()));
-    members.put("title", string(field.title()));
-    members.put("type", string(field.type().stepFieldType()));
     return object(members);
   }
 

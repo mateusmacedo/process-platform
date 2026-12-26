@@ -92,7 +92,10 @@ public record SimulationResponse(String status, boolean finished,
     return new SimulationResponse(SimulationValues.name(result.status()),
         result.finished(), Outcome.of(result.outcome()), result.applied(),
         result.trail().stream().map(SimulationEffectResponse::of).toList(),
-        result.open().stream().map(SimulationOpenStepResponse::of).toList(),
+        result.open().stream()
+            .map(step -> SimulationOpenStepResponse.of(step,
+                result.candidates().get(step.token())))
+            .toList(),
         statesOf(result.states()), result.takenExits(),
         dataOf(result.data()), progressOf(result.progress()),
         result.issues().stream().map(Issue::of).toList(),

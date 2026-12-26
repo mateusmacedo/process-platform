@@ -1,6 +1,7 @@
 package dev.processplatform.process.core.domain.model;
 
 import static dev.processplatform.process.core.domain.model.TestIssues.keys;
+import static dev.processplatform.process.graph.domain.model.RunGraphs.automatic;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.end;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
@@ -31,26 +32,59 @@ class UndeclaredLoopRuleTest {
     return node(id, NodeKind.LOOP).with(NodeField.MAX_PASSES, 3.0);
   }
 
-  @Test
-  void pointsAtTheConnectionThatClosesACycleThroughAMerge() {
-    Graph graph = graph(
-        List.of(node("s", NodeKind.START), node("m", NodeKind.MERGE),
-            node("t", NodeKind.TASK), decision("d"), end("e")),
-        List.of(link("s", "m"), link("m", "t"), link("t", "d"),
+  /** O ciclo pela Convergência, com a etapa dada entre ela e a decisão. */
+  private static Graph throughAMerge(Node step, Node decision) {
+    return graph(
+        List.of(node("s", NodeKind.START), node("m", NodeKind.MERGE), step,
+            decision, end("e")),
+        List.of(link("s", "m"), link("m", step.id()), link(step.id(), "d"),
             link("d", "again", "m"), link("d", "done", "e")));
+  }
+
+  @Test
+  void acceptsTheWayBackThroughAMergeWhenAPersonActsInTheCycle() {
+    Graph graph = throughAMerge(node("t", NodeKind.TASK),
+        automatic(decision("d")));
+
+    assertEquals(List.of(), UndeclaredLoopRule.of(graph));
+  }
+
+  @Test
+  void pointsAtTheWayBackOfACycleInWhichNothingWaits() {
+    Graph graph = throughAMerge(node("t", NodeKind.AUTOMATED_TASK),
+        automatic(decision("d")));
 
     List<ValidationIssue> issues = UndeclaredLoopRule.of(graph);
 
     assertEquals(List.of("undeclared-loop:d-again-m"), keys(issues));
-    assertEquals("d: a conexão para \"m\" fecha um ciclo sem um Laço."
-        + " Troque a Convergência \"m\" por um Laço.",
-        issues.get(0).message());
+    assertEquals("d: a conexão para \"m\" fecha um ciclo em que nada espera"
+        + " uma pessoa nem um prazo. Ponha no caminho da volta uma etapa de"
+        + " pessoa ou um Temporizador, ou troque a Convergência \"m\" por um"
+        + " Laço.", issues.get(0).message());
     assertEquals("d-again-m", issues.get(0).edgeId());
     assertEquals(Severity.ERROR, issues.get(0).severity());
   }
 
   @Test
-  void pointsAtTheConnectionBackToAJoinWithoutSuggestingAMerge() {
+  void pointsAtTheCycleThatCanAvoidTheStepThatWaits() {
+    Node pick = automatic(node("p", NodeKind.DECISION).with(
+        NodeField.BRANCHES,
+        List.of(Branch.named("ask", "Perguntar"), Branch.named("skip",
+            "Seguir"))));
+    Graph graph = graph(
+        List.of(node("s", NodeKind.START), node("m", NodeKind.MERGE), pick,
+            node("t", NodeKind.TASK), node("j", NodeKind.MERGE),
+            automatic(decision("d")), end("e")),
+        List.of(link("s", "m"), link("m", "p"), link("p", "ask", "t"),
+            link("p", "skip", "j"), link("t", "j"), link("j", "d"),
+            link("d", "again", "m"), link("d", "done", "e")));
+
+    assertEquals(List.of("undeclared-loop:d-again-m"),
+        keys(UndeclaredLoopRule.of(graph)));
+  }
+
+  @Test
+  void pointsAtTheConnectionBackToAJoin() {
     Graph graph = graph(
         List.of(node("s", NodeKind.START),
             node("j", NodeKind.INCLUSIVE_JOIN), node("t", NodeKind.TASK),
@@ -61,7 +95,8 @@ class UndeclaredLoopRuleTest {
     List<ValidationIssue> issues = UndeclaredLoopRule.of(graph);
 
     assertEquals(List.of("undeclared-loop:d-again-j"), keys(issues));
-    assertEquals("d: a conexão para \"j\" fecha um ciclo sem um Laço.",
+    assertEquals("d: a conexão para \"j\" fecha um ciclo sem um Laço."
+        + " A volta entra por uma Convergência ou por um Laço.",
         issues.get(0).message());
   }
 
@@ -92,12 +127,11 @@ class UndeclaredLoopRuleTest {
 
   @Test
   void followsTheExceptionAttachedToAStep() {
-    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.ROLE, "Time");
-    Node failure = node("x", NodeKind.EXCEPTION).attachedTo("h");
+    Node failure = node("x", NodeKind.EXCEPTION).attachedTo("a");
     Graph graph = graph(
-        List.of(node("s", NodeKind.START), node("m", NodeKind.MERGE), human,
-            failure, end("e")),
-        List.of(link("s", "m"), link("m", "h"), link("h", "e"),
+        List.of(node("s", NodeKind.START), node("m", NodeKind.MERGE),
+            node("a", NodeKind.AUTOMATED_TASK), failure, end("e")),
+        List.of(link("s", "m"), link("m", "a"), link("a", "e"),
             link("x", "m")));
 
     assertEquals(List.of("undeclared-loop:x-out-m"),

@@ -8,6 +8,7 @@ import java.util.TreeMap;
 import dev.processplatform.process.graph.domain.model.Assignee;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
+import dev.processplatform.process.graph.domain.model.Candidate;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.Edge;
@@ -22,6 +23,7 @@ import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeData;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.Numbers;
+import dev.processplatform.process.graph.domain.model.Repetition;
 import dev.processplatform.process.graph.domain.model.Schedule;
 import dev.processplatform.process.graph.domain.model.StepField;
 
@@ -125,6 +127,7 @@ public final class CanonicalGraph {
       case Assignee assignee -> assignee(assignee);
       case Graph inner -> object(levelMembers(inner));
       case List<?> items -> list(items);
+      case Repetition repetition -> CanonicalRepetition.of(repetition);
       default -> throw new IllegalArgumentException(
           "valor sem forma canônica: " + value.getClass().getName());
     };
@@ -147,6 +150,7 @@ public final class CanonicalGraph {
         CanonicalDeclarations.eventDefinition(definition);
       case EventInput input -> eventInput(input);
       case EventOutput output -> eventOutput(output);
+      case Candidate candidate -> candidate(candidate);
       default -> string((String) item);
     };
   }
@@ -186,6 +190,15 @@ public final class CanonicalGraph {
     Map<String, String> members = new TreeMap<>();
     putText(members, "id", assignee.id());
     members.put("kind", string(assignee.kind()));
+    return object(members);
+  }
+
+  private static String candidate(Candidate candidate) {
+    Map<String, String> members = new TreeMap<>();
+    putText(members, "expression", candidate.expression());
+    putText(members, "id", candidate.id());
+    members.put("kind", string(candidate.kind()));
+    putText(members, "sameUnitAs", candidate.sameUnitAs());
     return object(members);
   }
 

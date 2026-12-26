@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.Assignee;
 import dev.processplatform.process.graph.domain.model.BoundaryGraphs;
+import dev.processplatform.process.graph.domain.model.Candidate;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.Collaboration;
@@ -36,6 +37,7 @@ import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.OperationGraphs;
+import dev.processplatform.process.graph.domain.model.Repetition;
 import dev.processplatform.process.graph.domain.model.RunGraphs;
 import dev.processplatform.process.graph.domain.model.Schedule;
 import dev.processplatform.process.graph.domain.model.SignalGraphs;
@@ -71,6 +73,46 @@ class GraphHashTest {
 
     assertContains(text, "\"assignee\":{\"id\":\"r-1\",\"kind\":\"role\"}");
     assertContains(text, "\"assignee\":{\"kind\":\"card-assignee\"}");
+  }
+
+  @Test
+  void writesTheCandidatesInOrderAndOnlyWhenTheStepHasThem() {
+    Node human = node("a", NodeKind.HUMAN_TASK);
+    Node shared = human.with(NodeField.CANDIDATES,
+        List.of(new Candidate("unit", "u-1"),
+            new Candidate("card-assignee", null),
+            new Candidate("person", null, "a.b", "c.d")));
+
+    assertContains(CanonicalGraph.text(graph(List.of(shared), List.of())),
+        "\"candidates\":[{\"id\":\"u-1\",\"kind\":\"unit\"},"
+            + "{\"kind\":\"card-assignee\"},{\"expression\":\"a.b\","
+            + "\"kind\":\"person\",\"sameUnitAs\":\"c.d\"}]");
+    assertFalse(CanonicalGraph.text(graph(List.of(human), List.of()))
+        .contains("candidates"));
+  }
+
+  @Test
+  void writesTheRepetitionOnlyWithWhatWasDrawn() {
+    Node human = node("a", NodeKind.HUMAN_TASK);
+    Node perCandidate = human.with(NodeField.REPETITION,
+        new Repetition("sequential", null,
+            new Repetition.Source("candidates", null), null));
+    Node perItem = human.with(NodeField.REPETITION,
+        new Repetition("parallel", 5.0,
+            new Repetition.Source("list", "etapas.a.b"),
+            "repeticao.concluidas >= 2.0"));
+
+    assertContains(
+        CanonicalGraph.text(graph(List.of(perCandidate), List.of())),
+        "\"repetition\":{\"mode\":\"sequential\","
+            + "\"source\":{\"kind\":\"candidates\"}}");
+    assertContains(CanonicalGraph.text(graph(List.of(perItem), List.of())),
+        "\"repetition\":{\"completionCondition\":"
+            + "\"repeticao.concluidas >= 2.0\",\"maxConcurrency\":5,"
+            + "\"mode\":\"parallel\",\"source\":{\"expression\":"
+            + "\"etapas.a.b\",\"kind\":\"list\"}}");
+    assertFalse(CanonicalGraph.text(graph(List.of(human), List.of()))
+        .contains("repetition"));
   }
 
   @Test

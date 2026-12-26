@@ -198,14 +198,13 @@ class NodeRulesTest {
   }
 
   @Test
-  void warnsAMessageWithoutRecipientOrChannel() {
-    Node message = node("m", NodeKind.SEND_MESSAGE).with(NodeField.RECIPIENT,
-        " ");
+  void doesNotAskAMessageForTheTextsThatSendNothing() {
+    Node message = node("m", NodeKind.SEND_MESSAGE);
 
     List<ValidationIssue> issues = validator.validate(around(message));
 
-    assertEquals(List.of("incomplete-recipient:m", "incomplete-channel:m",
-        "activity-missing:m", "connection-missing:m"), keys(issues));
+    assertEquals(List.of("activity-missing:m", "connection-missing:m"),
+        keys(issues));
   }
 
   @Test
@@ -218,13 +217,13 @@ class NodeRulesTest {
   }
 
   @Test
-  void acceptsAFilledChannelAndOutcome() {
+  void acceptsTheOldRecipientAndChannelOfAMessage() {
     Node message = node("m", NodeKind.SEND_MESSAGE)
         .with(NodeField.RECIPIENT, "Cliente")
         .with(NodeField.CHANNEL, "email");
 
-    assertFalse(keys(validator.validate(around(message)))
-        .contains("incomplete-channel:m"));
+    assertEquals(List.of("activity-missing:m", "connection-missing:m"),
+        keys(validator.validate(around(message))));
   }
 
   private static Graph connectedByFirstOutput(Node node) {

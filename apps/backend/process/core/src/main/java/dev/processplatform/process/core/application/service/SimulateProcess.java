@@ -27,7 +27,8 @@ import io.smallrye.mutiny.Uni;
  * do pedido, e não o do rascunho, na semântica corrente, a que a próxima
  * publicação grava. A simulação recusa por dentro (resposta
  * que não serve, desenho que não começa) devolvendo o resultado com os
- * problemas; só a permissão e o processo falham o {@code Uni}.
+ * problemas; só a permissão e o processo falham o {@code Uni}. Quem simula
+ * conta como quem iniciou a execução.
  */
 public final class SimulateProcess {
 
@@ -61,11 +62,11 @@ public final class SimulateProcess {
     return grants.in(command.workspace())
         .invoke(granted -> granted.require(ProcessPermission.READ))
         .flatMap(granted -> ProcessLookup.require(definitions,
-            command.workspace(), command.process()))
-        .flatMap(found -> CalledVersions.ofAllLevels(versions,
-            command.workspace(), command.document().graph()))
-        .map(published -> simulation.run(command.document().graph(),
-            command.input(), command.answers(), published,
-            Semantics.CURRENT));
+            command.workspace(), command.process())
+            .flatMap(found -> CalledVersions.ofAllLevels(versions,
+                command.workspace(), command.document().graph()))
+            .map(published -> simulation.run(command.document().graph(),
+                command.input(), command.answers(), published,
+                Semantics.CURRENT, granted.person().value())));
   }
 }

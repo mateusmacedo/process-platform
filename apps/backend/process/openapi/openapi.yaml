@@ -148,6 +148,17 @@ components:
           - "null"
           format: int32
       type: object
+    Candidate:
+      type: object
+      properties:
+        kind:
+          type: string
+        id:
+          type:
+          - string
+          - "null"
+        lookup:
+          $ref: "#/components/schemas/DirectoryLookup"
     ChangeConnectionRequest:
       type: object
       properties:
@@ -431,6 +442,23 @@ components:
           $ref: "#/components/schemas/JsonObject"
       required:
       - document
+    CycleStopped:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: cycle-stopped
+        step:
+          type: string
+        name:
+          type: string
+        token:
+          type: string
+        maxPasses:
+          type: integer
+          format: int32
+      type: object
     DecisionLeftToPerson:
       required:
       - type
@@ -498,6 +526,25 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/IssueResponse"
+    DirectoryLookup:
+      type: object
+      properties:
+        expression:
+          type:
+          - string
+          - "null"
+        values:
+          type: array
+          items:
+            type: string
+        sameUnitAs:
+          type:
+          - string
+          - "null"
+        problem:
+          type:
+          - string
+          - "null"
     DocumentRequest:
       type: object
       required:
@@ -847,6 +894,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/NodeEntry"
+    Instance:
+      type: object
+      properties:
+        mode:
+          type: string
+        loopCounter:
+          type: integer
+          format: int32
+        instancesToGenerate:
+          type: integer
+          format: int32
+        item: {}
     InvalidGraphResponse:
       type: object
       properties:
@@ -1156,6 +1215,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Item1"
+    Omission:
+      type: object
+      properties:
+        code:
+          type: string
+        path:
+          type: string
+        message:
+          type: string
     OperationInUseResponse:
       type: object
       properties:
@@ -1304,6 +1372,80 @@ components:
         total:
           type: integer
           format: int32
+    RepetitionEnded:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: repetition-ended
+        step:
+          type: string
+        name:
+          type: string
+        mode:
+          type: string
+        created:
+          type: integer
+          format: int32
+        completed:
+          type: integer
+          format: int32
+        terminated:
+          type: integer
+          format: int32
+        ending:
+          type: string
+      type: object
+    RepetitionProblem:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: repetition-problem
+        step:
+          type: string
+        name:
+          type: string
+        expression:
+          type: string
+        message:
+          type: string
+      type: object
+    RepetitionStarted:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: repetition-started
+        step:
+          type: string
+        name:
+          type: string
+        mode:
+          type: string
+        instances:
+          type: integer
+          format: int32
+      type: object
+    RepetitionStopped:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: repetition-stopped
+        step:
+          type: string
+        name:
+          type: string
+        token:
+          type: string
+        message:
+          type: string
+      type: object
     Retry:
       type: object
       properties:
@@ -1348,6 +1490,29 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RevisionResponse"
+    SchemaConversionRequest:
+      type: object
+      required:
+      - schema
+      properties:
+        schema:
+          type: string
+          pattern: \S
+    SchemaConversionResponse:
+      type: object
+      properties:
+        structure:
+          $ref: "#/components/schemas/JsonObject"
+        collection:
+          type: boolean
+        description:
+          type:
+          - string
+          - "null"
+        omissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Omission"
     ServiceInterface:
       type: object
       properties:
@@ -1440,6 +1605,7 @@ components:
       - $ref: "#/components/schemas/SignalCaught"
       - $ref: "#/components/schemas/SubscriptionOpened"
       - $ref: "#/components/schemas/SubscriptionClosed"
+      - $ref: "#/components/schemas/CycleStopped"
       - $ref: "#/components/schemas/MessageSent"
       - $ref: "#/components/schemas/MessageCaught"
       - $ref: "#/components/schemas/MessageMismatched"
@@ -1448,6 +1614,10 @@ components:
       - $ref: "#/components/schemas/CorrelationUpdated"
       - $ref: "#/components/schemas/CorrelationMismatched"
       - $ref: "#/components/schemas/CorrelationNotEvaluated"
+      - $ref: "#/components/schemas/RepetitionStarted"
+      - $ref: "#/components/schemas/RepetitionEnded"
+      - $ref: "#/components/schemas/RepetitionProblem"
+      - $ref: "#/components/schemas/RepetitionStopped"
       - $ref: "#/components/schemas/BoundaryTimerArmed"
       - $ref: "#/components/schemas/BoundaryTimerCarried"
       - $ref: "#/components/schemas/BoundaryTriggered"
@@ -1503,6 +1673,16 @@ components:
         item:
           anyOf:
           - $ref: "#/components/schemas/Item2"
+          - type: "null"
+        candidates:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/Candidate"
+        repetition:
+          anyOf:
+          - $ref: "#/components/schemas/Instance"
           - type: "null"
         boundaryTimers:
           type: array
@@ -3598,6 +3778,53 @@ paths:
       summary: Deactivate
       tags:
       - Versions Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/schema-conversions:
+    post:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SchemaConversionRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: A estrutura tirada do JSON Schema e o que não coube nela
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchemaConversionResponse"
+        "401":
+          description: Not Authorized
+      summary: Convert
+      tags:
+      - Schema Conversions Resource
       security:
       - SecurityScheme: []
 info:

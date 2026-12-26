@@ -9,6 +9,9 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Broken;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Check;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Checked;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Evaluated;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.NotEvaluated;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Scope;
 
 /**
  * O primeiro problema de uma expressão: o erro de escrita, depois o primeiro
@@ -19,12 +22,46 @@ record ExpressionFinding(Severity severity, String text) {
   private static final String STEPS = ExpressionEngine.STEPS_ROOT;
   private static final String INPUT = ExpressionEngine.INPUT_ROOT;
   private static final String FORM = ExpressionEngine.FORM_ROOT;
+  private static final String REPETITION = ExpressionEngine.REPETITION_ROOT;
+  private static final String EXECUTION = ExpressionEngine.EXECUTION_ROOT;
   private static final String STEP_DATA = STEPS + ".<bloco>.<dado>";
 
   static Optional<ExpressionFinding> of(ExpressionEngine engine,
       String expression, DataContext context) {
     return of(engine.check(expression),
         path -> ofReference(path, context));
+  }
+
+  /**
+   * O problema da expressão cujo resultado tem de servir a um campo.
+   *
+   * <p>
+   * NOTE: a que não lê dado nenhum tem sempre o mesmo resultado, e
+   * {@code problemOf} o confere aqui; o da que lê dado só se conhece na
+   * execução.
+   */
+  static Optional<ExpressionFinding> ofResult(ExpressionEngine engine,
+      String expression, DataContext context,
+      Function<Object, Optional<String>> problemOf) {
+    return isConstant(engine.check(expression))
+        ? ofConstant(engine, expression, problemOf)
+        : of(engine, expression, context);
+  }
+
+  private static boolean isConstant(Check check) {
+    return check instanceof Checked(List<List<String>> references)
+        && references.isEmpty();
+  }
+
+  private static Optional<ExpressionFinding> ofConstant(
+      ExpressionEngine engine, String expression,
+      Function<Object, Optional<String>> problemOf) {
+    return switch (engine.evaluate(expression, Scope.EMPTY)) {
+      case Evaluated(Object value) ->
+        problemOf.apply(value).flatMap(ExpressionFinding::error);
+      case NotEvaluated(String problem) ->
+        of(new Broken(problem, 0), path -> Optional.empty());
+    };
   }
 
   /** {@code reference} confere cada dado lido, na ordem da expressão. */
@@ -60,6 +97,12 @@ record ExpressionFinding(Severity severity, String text) {
       return error("\"" + FORM + "\" só existe na regra de exibição de um "
           + "campo; use " + STEP_DATA);
     }
+    if (REPETITION.equals(root)) {
+      return repetitionFinding(path, context);
+    }
+    if (EXECUTION.equals(root)) {
+      return executionFinding(path, context);
+    }
     return error("\"" + root + "\" não é um dado conhecido; use "
         + STEP_DATA);
   }
@@ -79,6 +122,40 @@ record ExpressionFinding(Severity severity, String text) {
     return Optional.empty();
   }
 
+  private static Optional<ExpressionFinding> repetitionFinding(
+      List<String> path, DataContext context) {
+    if (context.repetition() == null) {
+      return error("\"" + REPETITION
+          + "\" só existe dentro de um bloco que repete");
+    }
+    if (path.size() < 2) {
+      return error("leia um dado da repetição como " + REPETITION + ".<dado>");
+    }
+    String key = path.get(1);
+    if (!context.repetition().contains(key)) {
+      return error("a repetição não tem o dado \"" + key + "\"; use "
+          + String.join(", ", context.repetition()));
+    }
+    return Optional.empty();
+  }
+
+  private static Optional<ExpressionFinding> executionFinding(
+      List<String> path, DataContext context) {
+    if (context.execution() == null) {
+      return error("\"" + EXECUTION
+          + "\" só existe na escolha de quem recebe a tarefa");
+    }
+    if (path.size() < 2) {
+      return error("leia um dado da execução como " + EXECUTION + ".<dado>");
+    }
+    String key = path.get(1);
+    if (!context.execution().contains(key)) {
+      return error("a execução não tem o dado \"" + key + "\"; use "
+          + String.join(", ", context.execution()));
+    }
+    return Optional.empty();
+  }
+
   private static Optional<ExpressionFinding> stepFinding(List<String> path,
       DataContext context) {
     if (path.size() < 3) {
@@ -91,8 +168,12 @@ record ExpressionFinding(Severity severity, String text) {
       return error("não existe bloco com a chave \"" + stepKey + "\"");
     }
     if (!step.get().offers(dataKey)) {
-      return error("o bloco " + step.get().name() + " não tem o dado \""
-          + dataKey + "\"");
+      return missingData(step.get(), dataKey);
+    }
+    Optional<String> unknown = step.get()
+        .unknownWithin(path.subList(2, path.size()));
+    if (unknown.isPresent()) {
+      return missingData(step.get(), unknown.get());
     }
     boolean ordered = context.upstream() != null;
     if (ordered && !context.upstream().contains(step.get().nodeId())) {
@@ -100,6 +181,12 @@ record ExpressionFinding(Severity severity, String text) {
           "o bloco " + step.get().name() + " pode não ter rodado antes"));
     }
     return Optional.empty();
+  }
+
+  private static Optional<ExpressionFinding> missingData(OfferedStep step,
+      String data) {
+    return error("o bloco " + step.name() + " não tem o dado \"" + data
+        + "\"");
   }
 
   static Optional<ExpressionFinding> error(String text) {
