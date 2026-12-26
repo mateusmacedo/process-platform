@@ -44,3 +44,7 @@ O bloco pode escolher uma operação declarada no processo. Ela é o contrato, e
 ## Adendo de 25/12/2026: atividade interrompida por uma borda
 
 A borda que interrompe pede o cancelamento da atividade em curso e segue sem esperar a resposta. O pedido chega pelo batimento, em até uns 8 segundos com o catálogo de hoje, e corta a chamada em voo. Ela pode já ter saído: a execução registra a atividade cancelada com o efeito possível (`run.activity-cancelled.v1`), e a chave de efeito continua sendo o que evita repetir a chamada. O `activity-worker` escreve `activity_failed` para a chamada cortada, e o workflow ignora essa resposta ([ADR 0060](./0060-eventos-de-borda.md)).
+
+## Adendo de 26/12/2026: atividade encerrada pelo Fim de término
+
+O término ([ADR 0062](./0062-eventos-intermediarios-e-de-fim.md)) pede o cancelamento da atividade em curso e não espera a resposta, como a borda que interrompe. A chamada pode já ter saído: a linha do tempo grava `run.activity-cancelled.v1` com o Fim que a cancelou, e o log avisa que o efeito pode ter ocorrido. A atividade parada num incidente não estava em curso: o incidente é encerrado, e ela não entra na contagem.
