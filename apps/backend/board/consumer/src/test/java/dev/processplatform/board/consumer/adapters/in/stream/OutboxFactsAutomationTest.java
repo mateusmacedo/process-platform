@@ -20,6 +20,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.board.consumer.WaitingOccurrencesStub;
 import dev.processplatform.board.core.application.service.AdmitCapacityWaits;
 import dev.processplatform.board.core.application.service.Handling;
 import dev.processplatform.board.core.application.service.RunAutomations;
@@ -35,7 +36,8 @@ class OutboxFactsAutomationTest {
 
   private final AdmitCapacityWaits admit = mock(AdmitCapacityWaits.class);
   private final RunAutomations runs = mock(RunAutomations.class);
-  private final OutboxFacts facts = new OutboxFacts(admit, runs, JSON);
+  private final OutboxFacts facts = new OutboxFacts(admit,
+      WaitingOccurrencesStub.none(), runs, JSON);
 
   @BeforeEach
   void answerWithNothingToDo() {

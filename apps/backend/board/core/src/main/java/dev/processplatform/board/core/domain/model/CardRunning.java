@@ -19,16 +19,43 @@ public final class CardRunning {
   }
 
   /**
-   * O pedido de início: a execução, o vínculo na versão em uso e como ela
-   * começa.
+   * O pedido de início: a execução, o vínculo na versão em uso, como ela
+   * começa e, quando quem inicia é um evento, a ocorrência dele.
    */
   public record Start(RunId run, BoardBindingVersion binding,
-      RunTrigger trigger) {
+      RunTrigger trigger, Optional<EventOccurrence> occurrence) {
 
     public Start {
       Objects.requireNonNull(run, "run");
       Objects.requireNonNull(binding, "binding");
       Objects.requireNonNull(trigger, "trigger");
+      Objects.requireNonNull(occurrence, "occurrence");
+    }
+
+    /** O início que uma pessoa ou uma automação pede. */
+    public Start(RunId run, BoardBindingVersion binding, RunTrigger trigger) {
+      this(run, binding, trigger, Optional.empty());
+    }
+
+    /** O início que a ocorrência de um evento pede. */
+    public static Start byEvent(RunId run, BoardBindingVersion binding,
+        EventOccurrence occurrence) {
+      return new Start(run, binding, RunTrigger.EVENT,
+          Optional.of(occurrence));
+    }
+
+    /**
+     * O Início do processo por onde a execução começa: o do evento ou o que
+     * o vínculo por coluna guarda; nulo quando o processo só tem um.
+     */
+    RunStartPoint point() {
+      if (occurrence.isPresent()) {
+        return occurrence.get().start();
+      }
+      if (binding.trigger() instanceof BindingTrigger.ByColumn byColumn) {
+        return byColumn.start().map(RunStartPoint::plain).orElse(null);
+      }
+      return null;
     }
   }
 
@@ -59,7 +86,9 @@ public final class CardRunning {
         binding.version(), binding.process().processId(),
         binding.process().number(), binding.terms().milestoneKeys(),
         start.trigger().value(),
-        card.assignee().map(PersonId::value).orElse(null));
+        card.assignee().map(PersonId::value).orElse(null),
+        start.occurrence().map(EventOccurrence::id).orElse(null),
+        start.point());
     return Change.of(card.withRun(Optional.of(reservation)), requested);
   }
 

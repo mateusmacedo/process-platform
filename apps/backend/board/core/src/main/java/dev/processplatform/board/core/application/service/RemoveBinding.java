@@ -15,6 +15,7 @@ import dev.processplatform.board.core.domain.model.BoardPermission;
 import dev.processplatform.board.core.domain.model.Change;
 import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.CommandRequest;
+import dev.processplatform.board.core.domain.model.EventStartClaim;
 import dev.processplatform.board.core.domain.model.Revision;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.board.core.domain.model.WriteSubject;
@@ -26,8 +27,10 @@ import io.smallrye.mutiny.Uni;
 /**
  * Remove o vínculo da chave do quadro: grava a versão seguinte, inativa, e o
  * vínculo deixa de iniciar o processo e de proteger colunas; o cartão em
- * execução segue a versão fixada na reserva dele. O vínculo já removido não
- * muda nada e conta como {@code 0} no {@code If-Match}, como na ativação.
+ * execução segue a versão fixada na reserva dele. O vínculo por evento solta
+ * na mesma gravação o processo e as mensagens que segurava no workspace. O
+ * vínculo já removido não muda nada e conta como {@code 0} no
+ * {@code If-Match}, como na ativação.
  */
 public final class RemoveBinding {
 
@@ -78,8 +81,8 @@ public final class RemoveBinding {
     WorkspaceId workspace = command.workspace();
     return BoardLookup.require(boards, workspace, command.board())
         .flatMap(board -> bindings.head(workspace, board.id(), command.key())
-            .map(head -> planned(command, board, head, context)))
-        .flatMap(change -> save(workspace, change, context));
+            .flatMap(head -> save(workspace, head,
+                planned(command, board, head, context), context)));
   }
 
   private Change<BoardBindingVersion> planned(Command command, Board board,
@@ -105,10 +108,14 @@ public final class RemoveBinding {
   }
 
   private Uni<BoardBindingVersion> save(WorkspaceId workspace,
-      Change<BoardBindingVersion> change, CommandContext context) {
+      BoardBindingVersion head, Change<BoardBindingVersion> change,
+      CommandContext context) {
     if (change.isEmpty()) {
       return Uni.createFrom().item(change.state());
     }
-    return WriteAttempts.stale(bindings.remove(workspace, change, context));
+    EventStartClaim.Changes claims = EventStartClaim.Changes
+        .between(Optional.of(head), change.state());
+    return WriteAttempts
+        .stale(bindings.remove(workspace, change, claims, context));
   }
 }

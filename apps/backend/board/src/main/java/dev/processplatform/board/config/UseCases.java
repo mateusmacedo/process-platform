@@ -17,6 +17,7 @@ import dev.processplatform.board.core.application.service.RemoveBoardLabel;
 import dev.processplatform.board.core.application.service.ViewBoard;
 import dev.processplatform.board.core.domain.model.BoardId;
 import dev.processplatform.board.core.domain.model.LabelId;
+import dev.processplatform.board.core.domain.port.out.Bindings;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.CardTypes;
 import dev.processplatform.board.core.domain.port.out.Changes;
@@ -120,8 +121,9 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  DeleteBoard deleteBoard(Grants grants, Boards boards, Clock clock) {
-    return new DeleteBoard(grants, boards, clock);
+  DeleteBoard deleteBoard(Grants grants, Boards boards, Bindings bindings,
+      Clock clock) {
+    return new DeleteBoard(grants, boards, bindings, clock);
   }
 
   @Produces

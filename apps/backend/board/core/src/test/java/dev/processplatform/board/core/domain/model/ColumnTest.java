@@ -170,6 +170,32 @@ class ColumnTest {
   }
 
   @Test
+  void letsTheCardThatMayExceedPassTheStrictLimit() {
+    Column full = withCards(limited(1, true), 1);
+
+    assertThrows(BoardError.class,
+        () -> full.admit(WipAdmission.WITHIN_LIMIT));
+    Column.Admission admission = full.admit(WipAdmission.BEYOND_LIMIT);
+
+    assertEquals(2, admission.column().occupancy());
+    assertTrue(admission.overLimit());
+  }
+
+  @Test
+  void warnsOnlyAboutTheCardThatPassedTheLimit() {
+    CardId card = new CardId("card-1");
+    Column.Admission inside = limited(1, true).admit();
+    Column.Admission beyond = inside.column()
+        .admit(WipAdmission.BEYOND_LIMIT);
+
+    assertEquals(Optional.empty(), inside.exceededBy(card, BY));
+    assertEquals(
+        Optional.of(new CardFact.WipLimitExceeded(BY.occurrence("card-1"),
+            "c-doing", 2, 1)),
+        beyond.exceededBy(card, BY));
+  }
+
+  @Test
   void releasesACardThatLeft() {
     Column column = withCards(doing(), 2);
     Column empty = doing();

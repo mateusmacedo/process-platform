@@ -2,6 +2,7 @@ package dev.processplatform.board.consumer.adapters.in.queue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -34,6 +35,7 @@ import dev.processplatform.board.core.application.service.ApplyMilestone;
 import dev.processplatform.board.core.application.service.CloseCardRun;
 import dev.processplatform.board.core.application.service.CreateBoard;
 import dev.processplatform.board.core.application.service.CreateCard;
+import dev.processplatform.board.core.application.service.CreateCardForEventStart;
 import dev.processplatform.board.core.application.service.CreateCardFromIntegration;
 import dev.processplatform.board.core.application.service.FinishDelegatedCard;
 import dev.processplatform.board.core.application.service.MoveCard;
@@ -144,7 +146,7 @@ class FlociCommandsTest {
           BoardPermission.UPDATE, BoardPermission.READ)));
   private final ProcessVersions published = (requested, ref) -> Uni
       .createFrom()
-      .item(new PublishedVersion(ref, true, Set.of("Em análise")));
+      .item(new PublishedVersion(ref, true, Set.of("Em análise"), List.of()));
   private final InboxCommands inbox = inboxWithCardCreation();
   private final CommandsHandler handler = new CommandsHandler(JSON, inbox);
 
@@ -156,11 +158,12 @@ class FlociCommandsTest {
         new ReleaseDelegatedSteps(cards, clock),
         new FinishDelegatedCard(boards, columns, cards, clock),
         AutomationRunsStub.none(),
-        new CreateCardFromIntegration(
+        new CardCreations(new CreateCardFromIntegration(
             new CreateCard(grants, boards, columns, cards,
                 new RunStarts(bindings,
                     () -> new RunId("run-" + UUID.randomUUID())),
-                () -> new CardId("card-" + UUID.randomUUID()), clock)));
+                () -> new CardId("card-" + UUID.randomUUID()), clock)),
+            mock(CreateCardForEventStart.class)));
   }
 
   /** O quadro com "A fazer", "Em revisão" (o gatilho) e "Em análise". */
@@ -306,7 +309,7 @@ class FlociCommandsTest {
     ColumnId review = column(addColumn, board, "Em revisão");
     ColumnId analysis = column(addColumn, board, "Em análise");
     BindingTerms terms = new BindingTerms(
-        new BindingTrigger(review, CardTypeMatch.any()),
+        new BindingTrigger.ByColumn(review, CardTypeMatch.any()),
         new ProcessVersionRef("proc-floci", 1),
         List.of(new MilestoneColumn("Em análise", analysis)), List.of(),
         ManualColumnChanges.ALLOWED);

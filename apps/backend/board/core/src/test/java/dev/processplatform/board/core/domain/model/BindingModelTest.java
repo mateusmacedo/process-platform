@@ -91,13 +91,14 @@ class BindingModelTest {
 
   @Test
   void firesForTheCardThatIsInTheColumnWithAnAcceptedType() {
-    BindingTrigger trigger = new BindingTrigger(DOING, CardTypeMatch.of(ORDER));
+    BindingTrigger trigger = new BindingTrigger.ByColumn(DOING,
+        CardTypeMatch.of(ORDER));
 
     assertTrue(trigger.firesFor(card(DOING, Optional.of(ORDER))));
     assertFalse(trigger.firesFor(card(TODO, Optional.of(ORDER))));
     assertFalse(trigger.firesFor(card(DOING, Optional.empty())));
-    assertEquals("card.enteredColumn", BindingTrigger.EVENT);
-    assertEquals("human", BindingTrigger.ORIGIN);
+    assertEquals("card.enteredColumn", BindingTrigger.ByColumn.EVENT);
+    assertEquals("human", BindingTrigger.ByColumn.ORIGIN);
   }
 
   @Test
@@ -142,7 +143,8 @@ class BindingModelTest {
 
   @Test
   void refusesARepeatedMilestoneOrGuardedColumn() {
-    BindingTrigger trigger = new BindingTrigger(TODO, CardTypeMatch.any());
+    BindingTrigger trigger = new BindingTrigger.ByColumn(TODO,
+        CardTypeMatch.any());
     List<MilestoneColumn> repeated = List.of(
         new MilestoneColumn("Aprovado", DOING),
         new MilestoneColumn("Aprovado", TODO));
@@ -172,7 +174,7 @@ class BindingModelTest {
   @Test
   void knowsTheMilestonesOfThePublishedVersion() {
     PublishedVersion published = new PublishedVersion(BindingSamples.PROCESS,
-        true, Set.of("Aprovado"));
+        true, Set.of("Aprovado"), List.of());
 
     assertTrue(published.hasMilestone("Aprovado"));
     assertFalse(published.hasMilestone("Recusado"));

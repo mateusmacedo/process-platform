@@ -10,9 +10,11 @@ import dev.processplatform.board.core.domain.model.BoardBindingVersion;
 import dev.processplatform.board.core.domain.model.BoardId;
 import dev.processplatform.board.core.domain.model.Change;
 import dev.processplatform.board.core.domain.model.CommandContext;
+import dev.processplatform.board.core.domain.model.EventStartClaim;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.board.core.domain.port.out.Bindings;
 import dev.processplatform.outbox.TransactionActions;
+import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
@@ -32,26 +34,30 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * do {@link CommandRecords}, a versão de cabeça, com a condição da versão
  * lida (ou de não existir, na primeira), e a versão guardada, com a condição
  * de ainda não existir: duas gravações sobre a mesma leitura não gravam as
- * duas. A cabeça inativa fica fora da leitura dos vínculos em uso.
+ * duas. A cabeça inativa fica fora da leitura dos vínculos em uso. As
+ * reservas do vínculo por evento ({@link EventStartItem}) vão na mesma
+ * transação, depois das versões.
  */
 @ApplicationScoped
 public class DynamoBindings implements Bindings {
 
-  private static final int IN_USE_ACTION = 0;
-  private static final int KEPT_ACTION = 1;
   private static final String CHANGED = "O vínculo recebeu outra mudança"
       + " desde a leitura. Recarregue e tente de novo.";
   static final TableSchema<BindingItem> BINDING_SCHEMA = TableSchema
       .fromBean(BindingItem.class);
+  static final TableSchema<EventStartItem> EVENT_START_SCHEMA = TableSchema
+      .fromBean(EventStartItem.class);
 
   private final String table;
   private final DynamoDbAsyncTable<BindingItem> bindings;
+  private final DynamoDbAsyncTable<EventStartItem> eventStarts;
   private final CommandRecords records;
 
   public DynamoBindings(DynamoDbEnhancedAsyncClient client,
       TableName tableName, CommandRecords records) {
     this.table = tableName.value();
     this.bindings = client.table(tableName.value(), BINDING_SCHEMA);
+    this.eventStarts = client.table(tableName.value(), EVENT_START_SCHEMA);
     this.records = records;
   }
 
@@ -94,19 +100,42 @@ public class DynamoBindings implements Bindings {
   }
 
   @Override
+  public Uni<List<EventStartClaim>> owners(WorkspaceId workspace,
+      List<EventStartClaim> wanted) {
+    return Multi.createFrom().iterable(wanted).onItem()
+        .transformToUniAndConcatenate(claim -> ownerOf(workspace, claim))
+        .collect().asList();
+  }
+
+  /** O dono da reserva, ou {@code null} quando ela está livre. */
+  private Uni<EventStartClaim> ownerOf(WorkspaceId workspace,
+      EventStartClaim claim) {
+    GetItemEnhancedRequest request = GetItemEnhancedRequest.builder()
+        .key(BoardTable.key(BoardTable.eventStart(workspace, claim),
+            BoardTable.OWNER_SORT_KEY))
+        .consistentRead(true).build();
+    return Uni.createFrom()
+        .completionStage(() -> eventStarts.getItem(request)).onItem()
+        .ifNotNull().transform(item -> item.ownerOf(claim));
+  }
+
+  @Override
   public Uni<BoardBindingVersion> activate(WorkspaceId workspace,
-      Change<BoardBindingVersion> activation, CommandContext context) {
-    return written(workspace, activation, context);
+      Change<BoardBindingVersion> activation, EventStartClaim.Changes claims,
+      CommandContext context) {
+    return written(workspace, activation, claims, context);
   }
 
   @Override
   public Uni<BoardBindingVersion> remove(WorkspaceId workspace,
-      Change<BoardBindingVersion> removal, CommandContext context) {
-    return written(workspace, removal, context);
+      Change<BoardBindingVersion> removal, EventStartClaim.Changes claims,
+      CommandContext context) {
+    return written(workspace, removal, claims, context);
   }
 
   private Uni<BoardBindingVersion> written(WorkspaceId workspace,
-      Change<BoardBindingVersion> activation, CommandContext context) {
+      Change<BoardBindingVersion> activation, EventStartClaim.Changes claims,
+      CommandContext context) {
     BoardBindingVersion binding = activation.state();
     Map<String, AttributeValue> inUse = BINDING_SCHEMA
         .itemToMap(BindingItem.inUse(workspace, binding), true);
@@ -115,17 +144,37 @@ public class DynamoBindings implements Bindings {
     Expression overRead = binding.version() == 1
         ? BoardTable.ABSENT
         : BoardTable.revisionIs(binding.version() - 1L);
-    List<TransactWriteItem> writes = List.of(
-        BoardTable.put(table, inUse, overRead),
-        BoardTable.put(table, kept, BoardTable.ABSENT));
+    List<TransactWriteItem> writes = new ArrayList<>();
+    writes.add(BoardTable.put(table, inUse, overRead));
+    writes.add(BoardTable.put(table, kept, BoardTable.ABSENT));
+    writes.addAll(claimWrites(workspace, claims));
+    int conditions = writes.size();
     return records
         .commit(writes,
             new CommandRecords.Written(workspace, context, activation.facts(),
                 binding.revision(), Outcome.CHANGED, inUse),
-            DynamoBindings::refusal)
+            canceled -> refusal(canceled, conditions))
         .map(winner -> winner == null
             ? binding
             : winner.result(BoardBindingVersion.class));
+  }
+
+  private List<TransactWriteItem> claimWrites(WorkspaceId workspace,
+      EventStartClaim.Changes claims) {
+    List<TransactWriteItem> writes = new ArrayList<>();
+    for (EventStartClaim claim : claims.held()) {
+      writes.add(BoardTable.put(table,
+          EVENT_START_SCHEMA.itemToMap(EventStartItem.of(workspace, claim),
+              true),
+          EventStartItem.freeOrOwnedBy(claim)));
+    }
+    for (EventStartClaim claim : claims.released()) {
+      writes.add(BoardTable.delete(table,
+          BoardTable.keyOf(BoardTable.eventStart(workspace, claim),
+              BoardTable.OWNER_SORT_KEY),
+          EventStartItem.freeOrOwnedBy(claim)));
+    }
+    return writes;
   }
 
   private static List<BoardBindingVersion> inUse(
@@ -139,10 +188,17 @@ public class DynamoBindings implements Bindings {
     return active;
   }
 
-  private static Throwable refusal(TransactionCanceledException canceled) {
-    if (TransactionActions.refusedAt(canceled, IN_USE_ACTION)
-        || TransactionActions.refusedAt(canceled, KEPT_ACTION)) {
-      return BoardError.preconditionFailed(CHANGED);
+  /**
+   * WHY: as {@code conditions} primeiras ações, as das versões e as das
+   * reservas, dizem a mesma coisa quando recusam: outro vínculo gravou
+   * depois da leitura, e quem chama lê de novo.
+   */
+  private static Throwable refusal(TransactionCanceledException canceled,
+      int conditions) {
+    for (int action = 0; action < conditions; action++) {
+      if (TransactionActions.refusedAt(canceled, action)) {
+        return BoardError.preconditionFailed(CHANGED);
+      }
     }
     return canceled;
   }

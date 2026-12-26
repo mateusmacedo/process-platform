@@ -38,7 +38,7 @@ class BoardBindingsTest {
   private static BoardBindingVersion bound(String key, ColumnId column,
       CardTypeMatch match) {
     return BindingSamples.version(BOARD, new BindingKey(key), 1,
-        BindingSamples.terms(new BindingTrigger(column, match)));
+        BindingSamples.terms(new BindingTrigger.ByColumn(column, match)));
   }
 
   private static Card card(ColumnId column, Optional<CardTypeId> type) {

@@ -14,12 +14,16 @@ import org.junit.jupiter.api.Test;
 
 import dev.processplatform.board.core.application.service.AutomationBoardPorts;
 import dev.processplatform.board.core.application.service.AutomationRulePorts;
+import dev.processplatform.board.core.application.service.OccurrencePorts;
 import dev.processplatform.board.core.domain.port.out.Automations;
 import dev.processplatform.board.core.domain.port.out.Bindings;
 import dev.processplatform.board.core.domain.port.out.Boards;
+import dev.processplatform.board.core.domain.port.out.CapacityWaits;
 import dev.processplatform.board.core.domain.port.out.CardFieldsValidator;
 import dev.processplatform.board.core.domain.port.out.CardTypes;
+import dev.processplatform.board.core.domain.port.out.Cards;
 import dev.processplatform.board.core.domain.port.out.Columns;
+import dev.processplatform.board.core.domain.port.out.StartOccurrences;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import jakarta.enterprise.inject.Produces;
 
@@ -66,6 +70,11 @@ class UseCasesTest {
     if (type == AutomationRulePorts.class) {
       return new AutomationRulePorts(mock(Automations.class),
           mock(ExpressionEngine.class), mock(CardFieldsValidator.class));
+    }
+    if (type == OccurrencePorts.class) {
+      return new OccurrencePorts(mock(Boards.class), mock(Columns.class),
+          mock(Cards.class), mock(Bindings.class), mock(CapacityWaits.class),
+          mock(StartOccurrences.class));
     }
     return mock(type);
   }

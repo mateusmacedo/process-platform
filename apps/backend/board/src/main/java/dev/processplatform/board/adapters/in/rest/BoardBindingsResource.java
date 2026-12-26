@@ -66,7 +66,8 @@ public class BoardBindingsResource {
   }
 
   @APIResponse(responseCode = "200",
-      description = "Os vínculos do quadro, cada um na versão em uso",
+      description = "Os vínculos do quadro, cada um na versão em uso, com as"
+          + " ocorrências de evento que não viraram cartão, quando há alguma",
       content = @Content(
           schema = @Schema(implementation = BindingsResponse.class)))
   @GET
@@ -99,8 +100,10 @@ public class BoardBindingsResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "422",
       description = "O vínculo não pode ser ativado (binding_invalid): a"
-          + " versão do processo não está publicada ou foi desativada, ou um"
-          + " marco ou uma coluna não servem, cada motivo em fields",
+          + " versão do processo não está publicada, foi desativada ou não"
+          + " tem o início que o gatilho pede; o processo ou o nome da mensagem"
+          + " já inicia por outro vínculo; ou um marco ou uma coluna não"
+          + " servem, cada motivo em fields",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "503",

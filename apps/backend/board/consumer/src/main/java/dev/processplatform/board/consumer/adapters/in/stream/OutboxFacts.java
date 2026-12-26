@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.board.core.BoardError;
 import dev.processplatform.board.core.application.service.AdmitCapacityWaits;
+import dev.processplatform.board.core.application.service.AdmitWaitingOccurrences;
 import dev.processplatform.board.core.application.service.Handling;
 import dev.processplatform.board.core.application.service.RunAutomations;
 import dev.processplatform.board.core.domain.model.CardId;
@@ -32,7 +33,8 @@ import jakarta.inject.Inject;
  * porque o pai dele foi arquivado na mesma transação. Os fatos que abrem vaga
  * numa coluna (a saída do cartão, o arquivamento, inclusive de descendente, o
  * limite que muda ou sai e a espera que volta à fila) vão para a admissão das
- * esperas por vaga (ADR 0042), depois da política.
+ * esperas por vaga (ADR 0042), depois da política: primeiro a dos cartões que
+ * esperam por um marco, e então a das ocorrências que esperam para criar um.
  *
  * <p>
  * NOTE: o resto do stream (agregados, recibos, histórico e os outros fatos)
@@ -64,12 +66,16 @@ public class OutboxFacts implements StreamChanges {
   private static final Logger LOG = Logger.getLogger(OutboxFacts.class);
 
   private final AdmitCapacityWaits admitCapacityWaits;
+  private final AdmitWaitingOccurrences admitWaitingOccurrences;
   private final RunAutomations runAutomations;
   private final ObjectMapper json;
 
   @Inject
   public OutboxFacts(AdmitCapacityWaits admitCapacityWaits,
+      AdmitWaitingOccurrences admitWaitingOccurrences,
       RunAutomations runAutomations, ObjectMapper json) {
+    this.admitWaitingOccurrences = Objects.requireNonNull(
+        admitWaitingOccurrences, "admitWaitingOccurrences");
     this.runAutomations = Objects.requireNonNull(runAutomations,
         "runAutomations");
     this.admitCapacityWaits = Objects.requireNonNull(admitCapacityWaits,
@@ -167,6 +173,8 @@ public class OutboxFacts implements StreamChanges {
     return admitCapacityWaits.execute(command.get())
         .invoke(handling -> loggedWithKeysOf(fact,
             () -> admissionLogged(fact, column, handling)))
+        .chain(() -> admitWaitingOccurrences.execute(command.get()))
+        .invoke(OccurrenceLines::handled).replaceWithVoid()
         .onFailure(OutboxFacts::isDispute).recoverWithItem(dispute -> {
           loggedWithKeysOf(fact, () -> LOG.warnf(
               "Capacity admission disputed; the reconciler retries"
@@ -174,7 +182,7 @@ public class OutboxFacts implements StreamChanges {
               change.sequenceNumber(), fact.eventId(), column,
               ((BoardError) dispute).code().value()));
           return null;
-        }).replaceWithVoid();
+        });
   }
 
   /**

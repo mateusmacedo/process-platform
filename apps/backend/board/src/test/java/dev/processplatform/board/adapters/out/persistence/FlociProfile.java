@@ -25,7 +25,7 @@ public class FlociProfile implements QuarkusTestProfile {
       + "InMemoryCardTypes,InMemoryCards,InMemoryReceipts,InMemoryComments,"
       + "InMemoryAttachments,InMemoryAttachmentFiles,"
       + "InMemoryCardActivities,InMemoryBindings,InMemoryCapacityWaits,"
-      + "InMemoryAutomations";
+      + "InMemoryAutomations,InMemoryStartOccurrences";
 
   @Override
   public Map<String, String> getConfigOverrides() {

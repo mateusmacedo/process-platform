@@ -1,6 +1,7 @@
 package dev.processplatform.board.core.domain.model;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 
 import dev.processplatform.board.core.domain.model.BindingFact.BindingRemoved;
@@ -14,11 +15,13 @@ import dev.processplatform.board.core.domain.model.BindingFact.BindingRemoved;
  *
  * <p>
  * NOTE: na versão inativa, {@code activatedBy} e {@code activatedAt} dizem
- * quem removeu o vínculo, e quando.
+ * quem removeu o vínculo, e quando. {@code eventStarts} são os Inícios por
+ * evento da versão do processo, que só o vínculo por evento guarda: a tela
+ * mostra o que ele espera, e as reservas do workspace saem deles.
  */
 public record BoardBindingVersion(BoardId board, BindingKey key, int version,
     BindingTerms terms, String activatedBy, Instant activatedAt,
-    boolean active) {
+    boolean active, List<ProcessStart> eventStarts) {
 
   public BoardBindingVersion {
     Objects.requireNonNull(board, "board");
@@ -26,16 +29,25 @@ public record BoardBindingVersion(BoardId board, BindingKey key, int version,
     Objects.requireNonNull(terms, "terms");
     Objects.requireNonNull(activatedBy, "activatedBy");
     Objects.requireNonNull(activatedAt, "activatedAt");
+    eventStarts = List.copyOf(eventStarts);
     if (version < 1) {
       throw new IllegalArgumentException(
           "a versão do vínculo começa em 1: " + version);
     }
   }
 
-  /** Uma versão em uso, a que a ativação grava. */
+  /** Uma versão em uso, a que a ativação de um vínculo por coluna grava. */
   public BoardBindingVersion(BoardId board, BindingKey key, int version,
       BindingTerms terms, String activatedBy, Instant activatedAt) {
     this(board, key, version, terms, activatedBy, activatedAt, true);
+  }
+
+  /** Uma versão, em uso ou inativa, sem Início por evento. */
+  public BoardBindingVersion(BoardId board, BindingKey key, int version,
+      BindingTerms terms, String activatedBy, Instant activatedAt,
+      boolean active) {
+    this(board, key, version, terms, activatedBy, activatedAt, active,
+        List.of());
   }
 
   /**
@@ -53,6 +65,27 @@ public record BoardBindingVersion(BoardId board, BindingKey key, int version,
     return terms.process();
   }
 
+  /** Se o vínculo por evento espera o evento desse Início do processo. */
+  public boolean waitsFor(String startNodeId) {
+    return startsByEvent() && eventStarts.stream()
+        .anyMatch(start -> start.nodeId().equals(startNodeId));
+  }
+
+  public boolean startsByEvent() {
+    return trigger() instanceof BindingTrigger.ByEvent;
+  }
+
+  /**
+   * O que a versão segura no workspace enquanto está em uso; vazio no vínculo
+   * por coluna e na versão inativa.
+   */
+  public List<EventStartClaim> claims() {
+    if (!active || !startsByEvent()) {
+      return List.of();
+    }
+    return EventStartClaim.of(board, key, process().processId(), eventStarts);
+  }
+
   /** O id do vínculo nos fatos: o quadro e a chave. */
   public String aggregateId() {
     return board.value() + "/" + key.value();
@@ -67,7 +100,7 @@ public record BoardBindingVersion(BoardId board, BindingKey key, int version,
       return Change.none(this);
     }
     BoardBindingVersion removal = new BoardBindingVersion(board, key,
-        version + 1, terms, by.actor().value(), by.at(), false);
+        version + 1, terms, by.actor().value(), by.at(), false, eventStarts);
     return Change.of(removal,
         new BindingRemoved(by.occurrence(removal.aggregateId()), board.value(),
             key.value(), removal.version));

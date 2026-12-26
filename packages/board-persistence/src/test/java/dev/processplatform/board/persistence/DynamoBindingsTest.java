@@ -30,6 +30,7 @@ import dev.processplatform.board.core.domain.model.CardTypeId;
 import dev.processplatform.board.core.domain.model.CardTypeMatch;
 import dev.processplatform.board.core.domain.model.Change;
 import dev.processplatform.board.core.domain.model.ColumnId;
+import dev.processplatform.board.core.domain.model.EventStartClaim;
 import dev.processplatform.board.core.domain.model.ManualColumnChanges;
 import dev.processplatform.board.core.domain.model.MilestoneColumn;
 import dev.processplatform.board.core.domain.model.ProcessVersionRef;
@@ -51,11 +52,12 @@ class DynamoBindingsTest {
   private static final ColumnId DONE = new ColumnId("c-done");
   private static final Authorship BY = MockedDynamo.by(WORKSPACE);
   private static final BindingTerms PLAIN = new BindingTerms(
-      new BindingTrigger(TODO, CardTypeMatch.any()),
+      new BindingTrigger.ByColumn(TODO, CardTypeMatch.any()),
       new ProcessVersionRef("proc-1", 5), List.of(), List.of(),
       ManualColumnChanges.ALLOWED);
   private static final BindingTerms FULL = new BindingTerms(
-      new BindingTrigger(TODO, CardTypeMatch.of(new CardTypeId("t-pedido"))),
+      new BindingTrigger.ByColumn(TODO,
+          CardTypeMatch.of(new CardTypeId("t-pedido"))),
       new ProcessVersionRef("proc-1", 6),
       List.of(new MilestoneColumn("Em análise", DOING),
           new MilestoneColumn("Aprovado", DONE)),
@@ -75,7 +77,7 @@ class DynamoBindingsTest {
     BoardBindingVersion binding = version(number, terms);
     return Change.of(binding,
         new BindingActivated(BY.occurrence(binding.aggregateId()), "b-1",
-            "contract-review", number, "proc-1", 5));
+            "contract-review", number, "proc-1", 5, "column"));
   }
 
   private TransactWriteItem action(int index) {
@@ -118,7 +120,8 @@ class DynamoBindingsTest {
     dynamo.acceptsWrites();
 
     BoardBindingVersion saved = await(
-        bindings.activate(WORKSPACE, activated(1, FULL), CONTEXT));
+        bindings.activate(WORKSPACE, activated(1, FULL),
+            EventStartClaim.Changes.none(), CONTEXT));
 
     assertEquals(version(1, FULL), saved);
     assertEquals(4, dynamo.transaction().transactItems().size());
@@ -143,7 +146,8 @@ class DynamoBindingsTest {
   void activatesTheNextVersionOverTheVersionInUse() {
     dynamo.acceptsWrites();
 
-    await(bindings.activate(WORKSPACE, activated(3, PLAIN), CONTEXT));
+    await(bindings.activate(WORKSPACE, activated(3, PLAIN),
+        EventStartClaim.Changes.none(), CONTEXT));
 
     assertTrue(action(0).put().conditionExpression().contains("= :revision"));
     assertEquals("2",
@@ -156,7 +160,8 @@ class DynamoBindingsTest {
   void refusesTheActivationWhenAnotherWroteFirst() {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE, NONE));
     Uni<BoardBindingVersion> overInUse = bindings.activate(WORKSPACE,
-        activated(2, PLAIN), CONTEXT);
+        activated(2, PLAIN),
+        EventStartClaim.Changes.none(), CONTEXT);
 
     BoardError inUse = assertThrows(BoardError.class, () -> await(overInUse));
 
@@ -167,7 +172,8 @@ class DynamoBindingsTest {
   void refusesTheVersionThatAnotherActivationKept() {
     dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED, NONE, NONE));
     Uni<BoardBindingVersion> overKept = bindings.activate(WORKSPACE,
-        activated(2, PLAIN), CONTEXT);
+        activated(2, PLAIN),
+        EventStartClaim.Changes.none(), CONTEXT);
 
     BoardError kept = assertThrows(BoardError.class, () -> await(overKept));
 
@@ -183,7 +189,8 @@ class DynamoBindingsTest {
         MockedDynamo.NOW.plusSeconds(60)));
 
     BoardBindingVersion saved = await(
-        bindings.activate(WORKSPACE, activated(2, PLAIN), CONTEXT));
+        bindings.activate(WORKSPACE, activated(2, PLAIN),
+            EventStartClaim.Changes.none(), CONTEXT));
 
     assertEquals(winner, saved);
   }
@@ -194,7 +201,8 @@ class DynamoBindingsTest {
         NONE, NONE);
     dynamo.refusesWrites(busy);
     Uni<BoardBindingVersion> activating = bindings.activate(WORKSPACE,
-        activated(2, PLAIN), CONTEXT);
+        activated(2, PLAIN),
+        EventStartClaim.Changes.none(), CONTEXT);
 
     TransactionCanceledException kept = assertThrows(
         TransactionCanceledException.class, () -> await(activating));

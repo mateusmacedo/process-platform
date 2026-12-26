@@ -271,9 +271,16 @@ components:
       - processId
       - processVersion
       properties:
+        trigger:
+          type: string
+          pattern: column|event
         triggerColumnId:
           type: string
           pattern: \S
+        startNodeId:
+          type: string
+          pattern: \S+
+          maxLength: 128
         cardTypeMatch:
           type: string
           pattern: any|default|catalog
@@ -338,6 +345,8 @@ components:
           type: string
         active:
           type: boolean
+        occurrences:
+          $ref: "#/components/schemas/OccurrencesResponse"
     BindingsResponse:
       type: object
       properties:
@@ -971,6 +980,21 @@ components:
       properties:
         error:
           $ref: "#/components/schemas/Detail"
+    EventStartResponse:
+      type: object
+      properties:
+        nodeId:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - timer
+          - signal
+          - message
+        eventName:
+          type: string
     Field:
       type: object
       properties:
@@ -1014,6 +1038,16 @@ components:
           type: string
         columnId:
           type: string
+    OccurrencesResponse:
+      type: object
+      properties:
+        waiting:
+          type: integer
+          format: int32
+        refused:
+          type: array
+          items:
+            $ref: "#/components/schemas/RefusedOccurrenceResponse"
     PlannedActionBody:
       type: object
       properties:
@@ -1030,6 +1064,16 @@ components:
         kind:
           type: string
         id:
+          type: string
+    RefusedOccurrenceResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        count:
+          type: integer
+          format: int32
+        lastAt:
           type: string
     SampleCardBody:
       type: object
@@ -1105,6 +1149,11 @@ components:
     TriggerResponse:
       type: object
       properties:
+        kind:
+          type: string
+          enum:
+          - column
+          - event
         event:
           type: string
         origin:
@@ -1117,6 +1166,12 @@ components:
           type:
           - string
           - "null"
+        startNodeId:
+          type: string
+        starts:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventStartResponse"
     WipLimitRequest:
       type: object
       required:
@@ -1483,8 +1538,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "O quadro ainda tem cartões (board_has_cards), ou a chave de\
-            \ idempotência já foi usada em outro pedido"
+          description: "O quadro ainda tem cartões (board_has_cards) ou um vínculo\
+            \ por evento em uso (conflict), ou a chave de idempotência já foi usada\
+            \ em outro pedido"
           content:
             application/json:
               schema:
@@ -2080,7 +2136,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: "Os vínculos do quadro, cada um na versão em uso"
+          description: "Os vínculos do quadro, cada um na versão em uso, com as ocorrê\
+            ncias de evento que não viraram cartão, quando há alguma"
           content:
             application/json:
               schema:
@@ -2268,8 +2325,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "422":
           description: "O vínculo não pode ser ativado (binding_invalid): a versã\
-            o do processo não está publicada ou foi desativada, ou um marco ou uma\
-            \ coluna não servem, cada motivo em fields"
+            o do processo não está publicada, foi desativada ou não tem o início que\
+            \ o gatilho pede; o processo ou o nome da mensagem já inicia por outro\
+            \ vínculo; ou um marco ou uma coluna não servem, cada motivo em fields"
           content:
             application/json:
               schema:

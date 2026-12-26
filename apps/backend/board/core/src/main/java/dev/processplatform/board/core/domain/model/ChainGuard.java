@@ -25,6 +25,14 @@ public final class ChainGuard {
   }
 
   /**
+   * Se o pedido que chega com essa profundidade já passou do máximo: vale
+   * para o processo que outro dispara por sinal ou mensagem.
+   */
+  public static boolean isBeyondLimit(int depth) {
+    return depth > MAX_DEPTH;
+  }
+
+  /**
    * {@code eventAutomationId} é o da automação que produziu o evento, ou
    * {@code null} quando a ação foi de uma pessoa ou de integração.
    */

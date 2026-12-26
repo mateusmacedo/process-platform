@@ -9,6 +9,7 @@ import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.board.core.domain.port.out.Bindings;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.Grants;
+import dev.processplatform.board.core.domain.port.out.StartOccurrences;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -28,21 +29,31 @@ public final class ListBindings {
   private final Grants grants;
   private final Boards boards;
   private final Bindings bindings;
+  private final StartOccurrences occurrences;
 
-  public ListBindings(Grants grants, Boards boards, Bindings bindings) {
+  public ListBindings(Grants grants, Boards boards, Bindings bindings,
+      StartOccurrences occurrences) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.boards = Objects.requireNonNull(boards, "boards");
     this.bindings = Objects.requireNonNull(bindings, "bindings");
+    this.occurrences = Objects.requireNonNull(occurrences, "occurrences");
   }
 
-  public Uni<BoardBindings> execute(Command command) {
+  public Uni<BindingsOverview> execute(Command command) {
     Objects.requireNonNull(command, "command");
     WorkspaceId workspace = command.workspace();
     return grants.in(workspace)
         .invoke(granted -> granted.require(BoardPermission.READ))
         .flatMap(granted -> BoardLookup.require(boards, workspace,
             command.board()))
-        .flatMap(board -> bindings.current(workspace, board.id()))
-        .map(BoardBindings::new);
+        .flatMap(board -> overviewOf(workspace, board.id()));
+  }
+
+  private Uni<BindingsOverview> overviewOf(WorkspaceId workspace,
+      BoardId board) {
+    return Uni.combine().all()
+        .unis(bindings.current(workspace, board).map(BoardBindings::new),
+            occurrences.of(workspace, board))
+        .with(BindingsOverview::new);
   }
 }

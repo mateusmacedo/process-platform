@@ -369,18 +369,39 @@ public sealed interface CardFact extends DomainFact {
   /**
    * O cartão reservou a execução {@code runId} e pediu ao {@code run} que a
    * inicie com o {@code run.start-requested.v1} de {@code packages/contracts}:
-   * os marcos que o vínculo liga a uma coluna e o responsável do cartão
-   * ({@code cardAssignee}, nulo sem responsável; fora do corpo).
+   * os marcos que o vínculo liga a uma coluna, o responsável do cartão
+   * ({@code cardAssignee}), a ocorrência do evento que o criou
+   * ({@code occurrenceId}) e o Início por onde ela começa ({@code start}).
+   * Os três ficam fora do corpo quando faltam; sem {@code start}, o
+   * {@code run} começa pelo único Início sem gatilho da versão.
    */
   record RunStartRequested(Occurrence occurrence, String runId, String cardId,
       String boardId, String bindingKey, int bindingVersion, String processId,
       int processVersion, List<String> milestones, String trigger,
-      String cardAssignee)
+      String cardAssignee, String occurrenceId, RunStartPoint start)
       implements
         CardFact {
 
     public RunStartRequested {
       milestones = List.copyOf(milestones);
+    }
+
+    /** O pedido de uma pessoa ou de uma automação, sem Início escolhido. */
+    public RunStartRequested(Occurrence occurrence, String runId,
+        String cardId, String boardId, String bindingKey, int bindingVersion,
+        String processId, int processVersion, List<String> milestones,
+        String trigger, String cardAssignee) {
+      this(occurrence, runId, cardId, boardId, bindingKey, bindingVersion,
+          processId, processVersion, milestones, trigger, cardAssignee, null,
+          null);
+    }
+
+    /** O mesmo pedido sem os dados que o evento trouxe. */
+    public RunStartRequested withoutEventData() {
+      return new RunStartRequested(occurrence, runId, cardId, boardId,
+          bindingKey, bindingVersion, processId, processVersion, milestones,
+          trigger, cardAssignee, occurrenceId,
+          start == null ? null : start.withoutValues());
     }
 
     @Override

@@ -1,11 +1,13 @@
 package dev.processplatform.board.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -62,6 +64,45 @@ class CardRunningTest {
 
     RunStartRequested requested = (RunStartRequested) change.facts().get(0);
     assertEquals("p-bia", requested.cardAssignee());
+  }
+
+  @Test
+  void requestsTheStartTheColumnBindingChose() {
+    BindingTrigger choosing = new BindingTrigger.ByColumn(DOING,
+        CardTypeMatch.any(), Optional.of("start-desk"));
+    BoardBindingVersion binding = BindingSamples.version(BOARD,
+        BindingSamples.REVIEW, 1, BindingSamples.terms(choosing));
+
+    Change<Card> change = CardRunning.reserve(card(), new CardRunning.Start(
+        new RunId("run-1"), binding, RunTrigger.MANUAL), CONTEXT, BY);
+
+    RunStartRequested requested = (RunStartRequested) change.facts().get(0);
+    assertEquals(RunStartPoint.plain("start-desk"), requested.start());
+    assertNull(requested.occurrenceId());
+  }
+
+  @Test
+  void requestsTheStartOfTheOccurrenceWithWhatTheEventBrought() {
+    BoardBindingVersion binding = BindingSamples.byEvent(BOARD,
+        BindingSamples.REVIEW, 2, BindingSamples.byEvent(DOING),
+        BindingSamples.message("start-order", "pedido"));
+    RunStartPoint point = RunStartPoint.byEvent("start-order",
+        ProcessStart.Kind.MESSAGE, "def-start-order", Map.of("total", 10));
+
+    Change<Card> change = CardRunning.reserve(card(),
+        CardRunning.Start.byEvent(new RunId("run-1"), binding,
+            new EventOccurrence("occurrence-1", point)),
+        CONTEXT, BY);
+
+    assertEquals(RunTrigger.EVENT,
+        change.state().run().orElseThrow().trigger());
+    RunStartRequested requested = (RunStartRequested) change.facts().get(0);
+    assertEquals("event", requested.trigger());
+    assertEquals("occurrence-1", requested.occurrenceId());
+    assertEquals(point, requested.start());
+    assertNull(requested.withoutEventData().start().values());
+    assertEquals("start-order",
+        requested.withoutEventData().start().nodeId());
   }
 
   @Test

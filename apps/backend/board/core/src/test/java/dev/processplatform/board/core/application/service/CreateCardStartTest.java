@@ -104,7 +104,7 @@ class CreateCardStartTest {
   void createsWithoutStartWhenTheBindingIsForACardTypeOfTheCatalog() {
     purchases.bindings.put(WORKSPACE, BindingSamples.version(ID,
         BindingSamples.REVIEW, 1, BindingSamples.terms(
-            new BindingTrigger(DOING, CardTypeMatch.of(ORDER)))));
+            new BindingTrigger.ByColumn(DOING, CardTypeMatch.of(ORDER)))));
 
     CardView created = create(DOING);
 
