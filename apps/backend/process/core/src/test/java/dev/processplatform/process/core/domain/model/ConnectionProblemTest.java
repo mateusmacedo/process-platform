@@ -7,6 +7,7 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -85,9 +86,30 @@ class ConnectionProblemTest {
 
   @Test
   void refusesASecondEdgeOutOfTheSameOutput() {
-    Graph graph = graph(NODES, List.of(link("s", "a"), link("s", "b")));
+    Graph graph = graph(NODES, List.of(link("a", "b"), link("a", "m")));
 
     assertEquals(Optional.of(ConnectionProblem.OUTPUT_TAKEN),
+        ConnectionProblem.of(graph, link("a", "m")));
+  }
+
+  @Test
+  void acceptsManyEdgesOutOfAStartAndOfAnEventGateway() {
+    for (NodeKind kind : List.of(NodeKind.START, NodeKind.EVENT_GATEWAY)) {
+      List<Node> nodes = new ArrayList<>(NODES);
+      nodes.add(node("x", kind));
+      Graph graph = graph(nodes, List.of(link("x", "a"), link("x", "b")));
+
+      assertEquals(Optional.empty(),
+          ConnectionProblem.of(graph, link("x", "b")), kind.value());
+    }
+  }
+
+  @Test
+  void aStartWithManyEdgesStillRespectsTheLimitOfTheTarget() {
+    Graph graph = graph(NODES,
+        List.of(link("s", "a"), link("s", "b"), link("d", "yes", "b")));
+
+    assertEquals(Optional.of(ConnectionProblem.INPUT_TAKEN),
         ConnectionProblem.of(graph, link("s", "b")));
   }
 

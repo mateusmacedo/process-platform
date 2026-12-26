@@ -30,6 +30,7 @@ import dev.processplatform.process.graph.domain.model.Ports;
 import dev.processplatform.process.graph.domain.model.RunEffect;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 import dev.processplatform.process.graph.domain.model.RunStep;
+import dev.processplatform.process.graph.domain.model.StartPoint;
 import dev.processplatform.process.graph.domain.model.StepField;
 
 class SimulateProcessTest {
@@ -205,6 +206,19 @@ class SimulateProcessTest {
         failureOf(simulate().execute(new SimulateProcess.Command(OTHER,
             created.id(), Scenario.document(Graphs.valid()), Map.of(),
             List.of()))));
+  }
+
+  @Test
+  void startsWhereTheRequestSays() {
+    ProcessSummary created = scenario.create("Admissão");
+
+    SimulationResult result = await(simulate()
+        .execute(new SimulateProcess.Command(WS, created.id(),
+            Scenario.document(Graphs.valid()), Map.of(), List.of(),
+            new StartPoint.Plain("nada"))));
+
+    assertEquals(SimulationResult.Status.NOT_STARTED, result.status());
+    assertEquals("unknown-start", result.issues().getFirst().code());
   }
 
   @Test

@@ -25,7 +25,7 @@ class NodeTypesResourceTest extends ResourceTestBase {
   @Test
   void answersEveryKindWithItsPortsAndFields() {
     given().header("Connection", "close").get(NODE_TYPES).then()
-        .statusCode(200).body("items", hasSize(24))
+        .statusCode(200).body("items", hasSize(25))
         .body("items.kind", hasItem("human-task"))
         .body("items.find { it.kind == 'decision' }.outputMode",
             equalTo("branches"))

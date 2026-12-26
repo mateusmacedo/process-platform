@@ -65,7 +65,8 @@ final class EventRules {
 
   private static boolean catchesEvents(Node node) {
     return node.kind() == NodeKind.EXCEPTION
-        || node.kind() == NodeKind.WAIT_EVENT;
+        || node.kind() == NodeKind.WAIT_EVENT
+        || node.kind() == NodeKind.START;
   }
 
   /** O gatilho da definição, como os textos dos problemas o nomeiam. */

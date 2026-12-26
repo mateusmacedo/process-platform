@@ -341,8 +341,8 @@
     {
       "key": "field-initial:h2:i1",
       "nodeId": "h2",
-      "severity": "error",
-      "message": "h2: o valor inicial do campo Ini 1: \"entrada\" só existe dentro de um subprocesso."
+      "severity": "warning",
+      "message": "h2: o valor inicial do campo Ini 1: a entrada \"valor\" só chega quando outro processo chama este."
     },
     {
       "key": "field-initial:h2:i2",

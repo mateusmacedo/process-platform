@@ -63,7 +63,8 @@ public class SimulationResource {
             new ProcessId(processId),
             ProcessDocuments.read(request.document()),
             SimulationReader.input(request.input()),
-            SimulationReader.answers(request.answers())))
+            SimulationReader.answers(request.answers()),
+            SimulationReader.start(request.start())))
         .map(SimulationResponse::of);
   }
 }

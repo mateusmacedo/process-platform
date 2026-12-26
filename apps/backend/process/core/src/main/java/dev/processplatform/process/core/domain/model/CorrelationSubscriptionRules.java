@@ -144,7 +144,8 @@ final class CorrelationSubscriptionRules {
                 : ExpressionFinding.ofReference(read, context))
         .map(finding -> ValidationIssue.ofDeclaration(
             "correlation-binding-expression", itemId,
-            where + ": " + finding.text() + "."));
+            where + ": " + finding.text() + ".")
+            .withSeverity(finding.severity()));
   }
 
   /** Os dados inteiros de um bloco só servem à propriedade com estrutura. */

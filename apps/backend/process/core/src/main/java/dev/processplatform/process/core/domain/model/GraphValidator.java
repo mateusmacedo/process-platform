@@ -104,13 +104,17 @@ public final class GraphValidator {
     Graph level = DataObjects.flowOf(drawn);
     List<Node> flowNodes = flowNodesOf(level);
     List<Node> starts = startsOf(flowNodes);
-    List<ValidationIssue> issues = new ArrayList<>(startIssues(starts));
+    List<ValidationIssue> issues = new ArrayList<>(
+        StartRules.of(level, owner, starts));
     issues.addAll(endIssues(flowNodes, starts));
     for (Node node : flowNodes) {
       issues.addAll(NodeRules.of(level, node));
-      issues.addAll(EventRules.of(level, node));
+      if (!StartRules.isIgnoredByCall(owner, node)) {
+        issues.addAll(EventRules.of(level, node));
+      }
       issues.addAll(MessageRules.ofTask(level, node));
       issues.addAll(OperationRules.of(level, node, activities));
+      issues.addAll(EventGatewayRules.of(level, node));
     }
     issues.addAll(ActivityIssues.of(level, activities, connections));
     issues.addAll(FieldCheckRules.connectionsOf(level, connections));
@@ -145,22 +149,6 @@ public final class GraphValidator {
       }
     }
     return starts;
-  }
-
-  private static List<ValidationIssue> startIssues(List<Node> starts) {
-    if (starts.isEmpty()) {
-      return List.of(ValidationIssue.ofProcess("missing-start",
-          "O processo não tem um bloco Início."));
-    }
-    if (starts.size() == 1) {
-      return List.of();
-    }
-    List<ValidationIssue> issues = new ArrayList<>();
-    for (Node start : starts) {
-      issues.add(ValidationIssue.ofNode("multiple-starts", start.id(),
-          start.name() + ": o processo deve ter um só Início."));
-    }
-    return issues;
   }
 
   /** O nível que tem Início precisa ter ao menos um Fim (BPMN 10.4.3). */

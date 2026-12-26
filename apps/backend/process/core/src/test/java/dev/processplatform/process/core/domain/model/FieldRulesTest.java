@@ -22,6 +22,7 @@ import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.Schedule;
+import dev.processplatform.process.graph.domain.model.StartGraphs;
 import dev.processplatform.process.graph.domain.model.StepField;
 
 class FieldRulesTest {
@@ -194,6 +195,14 @@ class FieldRulesTest {
         start.with(NodeField.TRIGGER_MESSAGE, "Pedido recebido")));
     assertEquals(List.of(), FieldRules.formatIssues(
         node("s", NodeKind.START).with(NodeField.TRIGGER, "manual")));
+  }
+
+  @Test
+  void theOldTriggerAsksForNothingWhenTheStartWaitsForAnEvent() {
+    Node start = StartGraphs.byMessage("s", "pedido")
+        .with(NodeField.TRIGGER, "message");
+
+    assertEquals(List.of(), FieldRules.formatIssues(start));
   }
 
   @Test

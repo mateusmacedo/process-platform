@@ -15,6 +15,7 @@ import dev.processplatform.process.core.domain.port.out.Grants;
 import dev.processplatform.process.core.domain.port.out.Versions;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.process.graph.domain.model.StartPoint;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -34,14 +35,23 @@ public final class SimulateProcess {
 
   public record Command(WorkspaceId workspace, ProcessId process,
       ProcessDocument document, Map<String, Map<String, Object>> input,
-      List<RunEvent> answers) {
+      List<RunEvent> answers, StartPoint start) {
 
     public Command {
       Objects.requireNonNull(workspace, "workspace");
       Objects.requireNonNull(process, "process");
       Objects.requireNonNull(document, "document");
       Objects.requireNonNull(input, "input");
+      Objects.requireNonNull(start, "start");
       answers = List.copyOf(answers);
+    }
+
+    /** O pedido que não escolhe o Início. */
+    public Command(WorkspaceId workspace, ProcessId process,
+        ProcessDocument document, Map<String, Map<String, Object>> input,
+        List<RunEvent> answers) {
+      this(workspace, process, document, input, answers,
+          StartPoint.unchosen());
     }
   }
 
@@ -66,7 +76,7 @@ public final class SimulateProcess {
             .flatMap(found -> CalledVersions.ofAllLevels(versions,
                 command.workspace(), command.document().graph()))
             .map(published -> simulation.run(command.document().graph(),
-                command.input(), command.answers(), published,
+                command.start(), command.input(), command.answers(), published,
                 Semantics.CURRENT, granted.person().value())));
   }
 }

@@ -108,15 +108,22 @@ record ExpressionFinding(Severity severity, String text) {
         + STEP_DATA);
   }
 
+  /**
+   * WHY: o processo não declara o que recebe, e só a chamada sabe o que manda.
+   * Na raiz a leitura é aviso; no desenho chamado, com as entradas do bloco à
+   * mão, a que falta é erro.
+   */
   private static Optional<ExpressionFinding> inputFinding(List<String> path,
       DataContext context) {
-    if (context.inputs() == null) {
-      return error("\"" + INPUT + "\" só existe dentro de um subprocesso");
-    }
     if (path.size() < 2) {
       return error("leia uma entrada como " + INPUT + ANY_DATA);
     }
     String key = path.get(1);
+    if (context.inputs() == null) {
+      return Optional.of(new ExpressionFinding(Severity.WARNING,
+          "a entrada \"" + key + "\" só chega quando outro processo chama "
+              + "este"));
+    }
     if (!context.inputs().contains(key)) {
       return error("o subprocesso não declara a entrada \"" + key + "\"");
     }

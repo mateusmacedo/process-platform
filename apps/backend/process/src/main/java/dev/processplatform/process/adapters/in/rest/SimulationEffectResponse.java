@@ -7,6 +7,7 @@ import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
@@ -78,7 +79,8 @@ import dev.processplatform.process.graph.domain.model.RunTimer;
     SimulationEffectResponse.BoundaryTimerArmed.class,
     SimulationEffectResponse.BoundaryTimerCarried.class,
     SimulationEffectResponse.BoundaryTriggered.class,
-    SimulationEffectResponse.ScopeTerminated.class})
+    SimulationEffectResponse.ScopeTerminated.class,
+    SimulationEffectResponse.EventRaceDecided.class})
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = SimulationEffectResponse.ProcessStarted.class,
@@ -175,12 +177,28 @@ import dev.processplatform.process.graph.domain.model.RunTimer;
     @JsonSubTypes.Type(value = SimulationEffectResponse.BoundaryTriggered.class,
         name = SimulationEffectTypes.BOUNDARY_TRIGGERED),
     @JsonSubTypes.Type(value = SimulationEffectResponse.ScopeTerminated.class,
-        name = SimulationEffectTypes.SCOPE_TERMINATED)})
+        name = SimulationEffectTypes.SCOPE_TERMINATED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.EventRaceDecided.class,
+        name = SimulationEffectTypes.EVENT_RACE_DECIDED)})
 public sealed interface SimulationEffectResponse {
+  /**
+   * O processo começou. Quando a simulação diz por qual Início, {@code step} e
+   * {@code name} são os dele; {@code trigger} é o tipo do evento que o
+   * iniciou, como {@code message}, e {@code eventName} o nome do sinal ou da
+   * mensagem. O que falta não aparece no JSON.
+   */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
           constValue = SimulationEffectTypes.PROCESS_STARTED))
-  record ProcessStarted() implements SimulationEffectResponse {
+  record ProcessStarted(String step, String name, String trigger,
+      String eventName) implements SimulationEffectResponse {
+
+    static ProcessStarted at(String step, String name,
+        EventDefinition.Type trigger, String eventName) {
+      return new ProcessStarted(step, name,
+          trigger == null ? null : trigger.value(), eventName);
+    }
   }
 
   @Schema(requiredProperties = "type",
@@ -576,6 +594,28 @@ public sealed interface SimulationEffectResponse {
         SimulationEffectResponse {
   }
 
+  /**
+   * O primeiro evento a ocorrer decidiu a decisão por evento {@code step}:
+   * {@code winner} é a etapa do caminho seguido, na ficha {@code token}, e
+   * {@code lost}, as esperas que deixaram de valer.
+   */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.EVENT_RACE_DECIDED))
+  record EventRaceDecided(String step, String name, String winner,
+      String winnerName, String token, List<LostWait> lost)
+      implements
+        SimulationEffectResponse {
+  }
+
+  /** Uma espera que perdeu a corrida para o primeiro evento. */
+  record LostWait(String step, String token, String name) {
+
+    static LostWait of(RunEffect.LostWait wait) {
+      return new LostWait(wait.step(), wait.token(), wait.name());
+    }
+  }
+
   /** Uma saída seguida, com a condição que a escolheu, quando houve. */
   record ExitTaken(String id, String name,
       @Schema(nullable = true) String condition) {
@@ -595,7 +635,8 @@ public sealed interface SimulationEffectResponse {
 
   static SimulationEffectResponse of(RunEffect effect) {
     return switch (effect) {
-      case RunEffect.ProcessStarted() -> new ProcessStarted();
+      case RunEffect.ProcessStarted(String step, String name, EventDefinition.Type trigger, String eventName) ->
+        ProcessStarted.at(step, name, trigger, eventName);
       case RunEffect.StepOpened(String step, String token, NodeKind kind, String name, RunStep.Waiting waiting) ->
         new StepOpened(step, token,
             kind.value(), name, SimulationValues.name(waiting));
@@ -649,6 +690,9 @@ public sealed interface SimulationEffectResponse {
       case RunEffect.ScopeTerminated(String scope, String step, String name, List<String> cancelledActivities, int cancelledSteps, int cancelledItems, int droppedArrivals) ->
         new ScopeTerminated(scope, step, name, cancelledActivities,
             cancelledSteps, cancelledItems, droppedArrivals);
+      case RunEffect.EventRaceDecided(String step, String name, String winner, String winnerName, String token, List<RunEffect.LostWait> lost) ->
+        new EventRaceDecided(step, name, winner, winnerName, token,
+            lost.stream().map(LostWait::of).toList());
       case RunEffect.MessageEffect message -> ofMessage(message);
       case RunEffect.CorrelationEffect correlation ->
         ofCorrelation(correlation);

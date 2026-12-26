@@ -55,6 +55,7 @@ import dev.processplatform.process.graph.domain.model.RunToken;
 import dev.processplatform.process.graph.domain.model.ScriptGraphs;
 import dev.processplatform.process.graph.domain.model.ScriptedExpressions;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.process.graph.domain.model.StartPoint;
 import dev.processplatform.process.graph.domain.model.SignalGraphs;
 import dev.processplatform.process.graph.domain.model.StepCandidate;
 import dev.processplatform.process.graph.domain.model.StepField;
@@ -104,8 +105,8 @@ class SimulationTest {
             "execucao.iniciadaPor")));
 
     CandidateLookup manager = SIMULATION
-        .run(around(shared), Map.of(), List.of(), PublishedGraphs.none(),
-            Semantics.CURRENT, "p-1")
+        .run(around(shared), StartPoint.unchosen(), Map.of(), List.of(),
+            PublishedGraphs.none(), Semantics.CURRENT, "p-1")
         .candidates().get("token-1").get(0);
 
     assertEquals(List.of("Gestor"), manager.values());

@@ -21,11 +21,11 @@ import dev.processplatform.process.graph.domain.model.StepRepetition;
  * repete, os dados da repetição, e, no candidato da tarefa, os da execução.
  *
  * <p>
- * NOTE: {@code inputs} é {@code null} no canvas principal, que não tem
- * entradas; {@code upstream} é {@code null} quando a ordem não importa (as
- * saídas do subprocesso leem qualquer nó de dentro); {@code repetition} é
- * {@code null} fora do bloco que repete, e {@code execution}, fora do
- * candidato da tarefa.
+ * NOTE: {@code inputs} é {@code null} no canvas principal, que não declara as
+ * que a chamada manda; {@code upstream} é {@code null} quando a ordem não
+ * importa (as saídas do subprocesso leem qualquer nó de dentro);
+ * {@code repetition} é {@code null} fora do bloco que repete, e
+ * {@code execution}, fora do candidato da tarefa.
  */
 record DataContext(List<OfferedStep> steps, Set<String> inputs,
     Set<String> upstream, Set<String> repetition, Set<String> execution) {

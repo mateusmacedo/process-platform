@@ -194,7 +194,7 @@
       "key": "invalid-edge:s-a",
       "edgeId": "s-a",
       "severity": "error",
-      "message": "Conexão inválida: o ponto de saída já está ligado a outro bloco."
+      "message": "Conexão inválida: o bloco de destino aceita uma só entrada; para reunir caminhos, use uma Convergência."
     },
     {
       "key": "invalid-edge:a-e",

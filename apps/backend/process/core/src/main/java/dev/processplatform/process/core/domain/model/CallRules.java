@@ -13,15 +13,16 @@ import dev.processplatform.process.graph.domain.model.PublishedGraphs;
 import dev.processplatform.process.graph.domain.model.SubprocessCalls;
 
 /**
- * As recusas da chamada a subprocesso viram problemas do nó: a versão
- * chamada precisa existir e ter menos de {@value SubprocessCalls#MAX_DEPTH}
- * níveis de subprocesso. No editor elas só barravam a escolha da versão;
- * aqui valem também para o desenho que chega pronto.
+ * As recusas da chamada a subprocesso viram problemas do nó, no desenho
+ * escolhido no editor e no que chega pronto: a versão chamada precisa existir,
+ * ter menos de {@value SubprocessCalls#MAX_DEPTH} níveis de subprocesso e um
+ * Início sem gatilho por onde a chamada começa.
  */
 final class CallRules {
 
   static final String UNREADABLE = "call-unreadable";
   static final String TOO_DEEP = "call-too-deep";
+  static final String NO_CALL_START = "call-start";
 
   private CallRules() {
   }
@@ -66,7 +67,23 @@ final class CallRules {
     if (SubprocessCalls.depthOf(version.get()) >= SubprocessCalls.MAX_DEPTH) {
       return List.of(issue(TOO_DEEP, node, SubprocessCall.TOO_DEEP));
     }
-    return List.of();
+    return startsByCall(version.get())
+        ? List.of()
+        : List.of(issue(NO_CALL_START, node,
+            "O processo chamado precisa ter um Início sem gatilho, e um só, "
+                + "para a chamada começar por ele."));
+  }
+
+  /**
+   * WHY: a chamada começa pelo Início sem gatilho, e ignora os outros (BPMN
+   * 10.4.2). A versão sem Início nenhum não é publicada, e fica fora daqui.
+   */
+  private static boolean startsByCall(Graph version) {
+    List<Node> starts = version.nodes().stream()
+        .filter(node -> node.kind() == NodeKind.START).toList();
+    long plain = starts.stream()
+        .filter(start -> !start.data().hasEventDefinition()).count();
+    return starts.isEmpty() || plain == 1;
   }
 
   private static ValidationIssue issue(String code, Node node, String text) {

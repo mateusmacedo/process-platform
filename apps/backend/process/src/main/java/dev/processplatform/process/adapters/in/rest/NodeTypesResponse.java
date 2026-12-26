@@ -11,6 +11,7 @@ import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.FieldSpec;
 import dev.processplatform.process.graph.domain.model.InputLimit;
 import dev.processplatform.process.graph.domain.model.NodeType;
+import dev.processplatform.process.graph.domain.model.OutputMode;
 import dev.processplatform.process.graph.domain.model.PortSpec;
 import dev.processplatform.process.graph.domain.model.Ports;
 import dev.processplatform.process.graph.domain.model.Requirement;
@@ -22,8 +23,10 @@ import dev.processplatform.process.graph.domain.model.Requirement;
  *
  * <p>
  * NOTE: {@code inputLimit} é o número de ligações que a entrada aceita, e
- * {@code null} quando não há limite; {@code requirement} diz se o campo é
- * obrigatório, esperado (aviso), condicional ou opcional;
+ * {@code null} quando não há limite; {@code outputLimit} é o mesmo para cada
+ * saída, e o fluxo segue por todas as ligações de uma saída sem limite;
+ * {@code requirement} diz se o campo é obrigatório, esperado (aviso),
+ * condicional ou opcional;
  * {@code eventDefinitionTypes} são os tipos de definição de evento que a
  * posição aceita, vazio nos tipos que não lançam nem capturam definição;
  * {@code messageFlowSide} é o lado de um fluxo de mensagem em que o tipo pode
@@ -34,7 +37,8 @@ import dev.processplatform.process.graph.domain.model.Requirement;
 public record NodeTypesResponse(List<Item> items) {
 
   public record Item(String kind, @Schema(nullable = true) Integer inputLimit,
-      String outputMode, List<Port> ports, List<Field> fields,
+      String outputMode, @Schema(nullable = true) Integer outputLimit,
+      List<Port> ports, List<Field> fields,
       List<String> eventDefinitionTypes,
       @Schema(enumeration = {
           "none", "source", "target", "both"},
@@ -56,7 +60,7 @@ public record NodeTypesResponse(List<Item> items) {
 
   private static Item item(NodeType type) {
     return new Item(type.kind().value(), limitOf(type.input()),
-        type.output().value(), portsOf(type),
+        type.output().value(), outputLimitOf(type), portsOf(type),
         type.fields().stream().map(NodeTypesResponse::field).toList(),
         type.eventDefinitionTypes().stream()
             .map(EventDefinition.Type::value).toList(),
@@ -69,6 +73,13 @@ public record NodeTypesResponse(List<Item> items) {
       case ONE -> 1;
       case MANY -> null;
     };
+  }
+
+  private static Integer outputLimitOf(NodeType type) {
+    if (type.leavesByEveryLink()) {
+      return null;
+    }
+    return type.output() == OutputMode.NONE ? 0 : 1;
   }
 
   private static List<Port> portsOf(NodeType type) {

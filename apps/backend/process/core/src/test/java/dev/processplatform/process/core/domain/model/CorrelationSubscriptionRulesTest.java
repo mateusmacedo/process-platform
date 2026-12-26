@@ -14,6 +14,7 @@ import static dev.processplatform.process.graph.domain.model.SubscriptionGraphs.
 import static dev.processplatform.process.graph.domain.model.SubscriptionGraphs.subscription;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -165,7 +166,7 @@ class CorrelationSubscriptionRulesTest {
       "etapas.t | leia um dado como etapas.<bloco>.<dado>",
       "mensagem.numero | \"mensagem\" não é um dado conhecido; use "
           + "etapas.<bloco>.<dado>",
-      "entrada.numero | \"entrada\" só existe dentro de um subprocesso",
+      "entrada | leia uma entrada como entrada.<dado>",
       "etapas.t.numero + | A expressão tem um erro de escrita perto da "
           + "posição 17"})
   void refusesAnExpressionThatDoesNotReadTheDataOfTheProcess(String path,
@@ -177,6 +178,15 @@ class CorrelationSubscriptionRulesTest {
     assertEquals("O vínculo da propriedade \"Número do pedido\" na "
         + "assinatura da chave \"Pedido\": " + problem + ".",
         issues.getFirst().message());
+  }
+
+  @Test
+  void warnsThatTheInputOfTheCallMayNotCome() {
+    List<ValidationIssue> issues = ofPath("entrada.numero");
+
+    assertEquals(List.of("correlation-binding-expression:s." + PROPERTY_ID),
+        keys(issues));
+    assertFalse(issues.getFirst().isError());
   }
 
   @ParameterizedTest

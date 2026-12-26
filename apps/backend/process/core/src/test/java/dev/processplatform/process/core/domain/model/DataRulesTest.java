@@ -11,6 +11,7 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -246,16 +247,29 @@ class DataRulesTest {
   }
 
   @Test
-  void refusesInputsOutsideASubprocessAndIncompletePaths() {
+  void warnsThatAnInputOfTheProcessOnlyComesFromACall() {
     Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.FIELDS,
-        List.of(StepField.of("f1", "A", "text").withInitial("entrada.x"),
+        List.of(StepField.of("f1", "A", "text").withInitial("entrada.x")));
+
+    ValidationIssue issue = issue(rules.of(flow(human), null),
+        "field-initial:h:f1");
+
+    assertFalse(issue.isError());
+    assertEquals("h: o valor inicial do campo A: a entrada \"x\" só chega "
+        + "quando outro processo chama este.", issue.message());
+  }
+
+  @Test
+  void refusesIncompletePathsOutsideASubprocess() {
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.FIELDS,
+        List.of(StepField.of("f1", "A", "text").withInitial("entrada"),
             StepField.of("f2", "B", "text").withInitial("etapas.h"),
             StepField.of("f3", "C", "text").withInitial("etapas.h.nada")));
 
     List<ValidationIssue> issues = rules.of(flow(human), null);
 
-    assertEquals("h: o valor inicial do campo A: \"entrada\" só existe "
-        + "dentro de um subprocesso.", issues.get(0).message());
+    assertEquals("h: o valor inicial do campo A: leia uma entrada como "
+        + "entrada.<dado>.", issues.get(0).message());
     assertEquals("h: o valor inicial do campo B: leia um dado como "
         + "etapas.<bloco>.<dado>.", issues.get(1).message());
     assertEquals("h: o valor inicial do campo C: o bloco h não tem o dado "
