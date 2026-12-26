@@ -2,22 +2,14 @@ import type {
   ActivationRecord,
   JsonObject,
   OutcomeKind,
-  RunWaiting,
   TerminationRecord,
 } from './records';
 import { closeRun } from './run-flow';
+import { WITHDRAWN_FACTS } from './wait-withdrawal';
 import type { ExecutionWorld } from './world';
 
 const SYSTEM_ACTOR = 'system';
 const TERMINATED = 'terminated';
-
-/** O fato que tira cada espera sem pessoa; a que falta aqui não é simulada no término. */
-const WITHDRAWN_FACTS: Readonly<Partial<Record<RunWaiting, string>>> = {
-  activity: 'run.activity-withdrawn.v1',
-  message: 'run.message-wait-withdrawn.v1',
-  signal: 'run.signal-wait-withdrawn.v1',
-  time: 'run.timer-withdrawn.v1',
-};
 
 export interface RunTerminationRequest {
   readonly runId: string;

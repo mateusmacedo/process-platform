@@ -1,8 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
-import { dragBetween, dragToArea } from './flow-drag';
+import { dragBetween } from './flow-drag';
+import { makeRoom, openLinkedPicker } from './support/process-assembly-screen';
 import {
-  canvas,
   issueStatus,
   nodes,
   openEditor,
@@ -20,22 +20,6 @@ async function openEmptyCanvas(page: Page) {
   const confirm = page.getByRole('dialog', { name: 'Limpar o canvas' });
   await confirm.getByRole('button', { name: 'Limpar' }).click();
   await expect(nodes(page)).toHaveCount(0);
-}
-
-/**
- * Organiza e afasta a vista, deixando o canto superior esquerdo do canvas livre para soltar uma ligação.
- *
- * NOTE: com o processo grande o enquadramento já chega perto do zoom mínimo, e o botão desabilita.
- */
-async function makeRoom(page: Page) {
-  await page.getByRole('button', { name: 'Layout automático' }).click();
-  await page.getByRole('button', { name: 'Ajustar à tela' }).click();
-  const zoomOut = page.getByRole('button', { name: 'Diminuir o zoom' });
-  for (let step = 0; step < 2; step += 1) {
-    if (await zoomOut.isEnabled()) {
-      await zoomOut.click();
-    }
-  }
 }
 
 interface Fields {
@@ -76,16 +60,7 @@ interface CreateFromParams extends BlockInput {
 
 /** Solta uma ligação numa área vazia, escolhe o tipo na biblioteca filtrada e preenche o bloco criado. */
 async function createFrom(page: Page, params: CreateFromParams) {
-  await makeRoom(page);
-  await dragToArea({
-    page,
-    from: port(page, params.from),
-    area: canvas(page),
-    offset: { x: 40, y: 40 },
-  });
-  const picker = page.getByRole('dialog', {
-    name: 'Criar bloco ligado à saída',
-  });
+  const picker = await openLinkedPicker({ page, output: params.from });
   await picker
     .getByRole('button', { name: new RegExp(`^${params.kind}`) })
     .click();

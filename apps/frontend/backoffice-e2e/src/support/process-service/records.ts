@@ -69,9 +69,11 @@ export interface ValidationBody {
 /** O corpo de `POST .../simulations`, no formato do contrato. */
 export type SimulationBody = JsonObject;
 
-/** O pedido de uma simulação: o desenho em edição, os dados de exemplo e as respostas da pessoa até aqui. */
+/** O pedido de uma simulação: o desenho em edição, por onde ela começa, os dados de exemplo e as respostas da pessoa até aqui. */
 export interface SimulationRequest {
   readonly document: JsonObject;
+  /** O Início escolhido e o evento que o dispara, com os dados dele; ausente no único Início sem gatilho. */
+  readonly start?: JsonObject;
   readonly input?: JsonObject;
   readonly answers?: JsonObject;
 }

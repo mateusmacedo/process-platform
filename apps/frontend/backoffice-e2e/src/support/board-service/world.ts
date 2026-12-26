@@ -82,6 +82,8 @@ export interface ActivityEntry {
   readonly type: string;
   readonly body?: JsonObject;
   readonly automation?: { readonly id: string; readonly name: string };
+  /** Quem fez; sem ele, a pessoa logada no e2e. */
+  readonly actor?: string;
 }
 
 export interface RecordActivityParams extends ActivityEntry {
@@ -429,12 +431,13 @@ export class BoardWorld {
     type,
     body = {},
     automation,
+    actor = this.actor,
   }: RecordActivityParams): void {
     const entry: ActivityRecord = {
       eventId: randomUUID(),
       type,
       occurredAt: new Date().toISOString(),
-      actor: this.actor,
+      actor,
       correlationId: randomUUID(),
       causationId: null,
       body,

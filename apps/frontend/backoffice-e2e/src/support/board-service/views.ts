@@ -1,6 +1,7 @@
 import type {
   AttachmentRecord,
   BindingRecord,
+  BindingTriggerRecord,
   BoardRecord,
   CapacityWaitRecord,
   CardRecord,
@@ -194,18 +195,31 @@ export function relationView({ world, card }: CardViewParams): JsonObject {
   };
 }
 
+/** O gatilho no formato do `TriggerResponse`: `startNodeId` e `starts` faltam quando não se aplicam. */
+function triggerView(trigger: BindingTriggerRecord): JsonObject {
+  const { kind, columnId, cardTypeMatch, cardTypeId } = trigger;
+  const { startNodeId, starts } = trigger;
+  const byEvent = kind === 'event';
+  return {
+    kind,
+    event: byEvent ? 'process.startOccurred' : 'card.enteredColumn',
+    origin: byEvent ? 'system' : 'human',
+    columnId,
+    cardTypeMatch,
+    cardTypeId,
+    ...(startNodeId === undefined ? {} : { startNodeId }),
+    ...(starts === undefined
+      ? {}
+      : { starts: starts.map((start) => ({ ...start })) }),
+  };
+}
+
 /** O vínculo como o `board` o devolve: o gatilho, o processo, os marcos, as colunas protegidas e se está em uso. */
 export function bindingView(binding: BindingRecord): JsonObject {
   return {
     bindingKey: binding.bindingKey,
     version: binding.version,
-    trigger: {
-      event: 'card.enteredColumn',
-      origin: 'human',
-      columnId: binding.trigger.columnId,
-      cardTypeMatch: binding.trigger.cardTypeMatch,
-      cardTypeId: binding.trigger.cardTypeId,
-    },
+    trigger: triggerView(binding.trigger),
     processId: binding.processId,
     processVersion: binding.processVersion,
     milestones: binding.milestones.map((milestone) => ({ ...milestone })),

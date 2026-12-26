@@ -1,6 +1,6 @@
 import type { ActivationRecord, RunRecord } from './records';
 import { stepNameOf } from './step-forms';
-import { calledOf } from './step-settings';
+import { calledOf, sentInputsOf } from './step-settings';
 import { documentOf, type StepOpening } from './task-opening';
 
 const SYSTEM_ACTOR = 'system';
@@ -13,7 +13,8 @@ function childIdOf(run: RunRecord, activationId: string): string {
 /**
  * A etapa do roteiro que é um subprocesso chamando uma versão publicada: a filha nasce como execução própria (id
  * `<mãe>.<ativação>`, cartão, quadro e vínculo da mãe, sem marcos, iniciada pelo sistema) e a mãe fica com a ativação
- * `child` (`run.child-started.v1`). A primeira parada da filha abre depois, quando a mãe já guarda a ativação.
+ * `child` (`run.child-started.v1`). A primeira parada da filha abre depois, quando a mãe já guarda a ativação. Com dados
+ * de entrada na chamada, a filha diz o nome de cada um (`run.inputs-received.v1`).
  */
 export function openChild({
   world,
@@ -66,6 +67,15 @@ export function openChild({
     },
     actor: SYSTEM_ACTOR,
   });
+  const inputs = sentInputsOf({ document, step: scripted.step });
+  if (inputs.length > 0) {
+    world.record({
+      run: child,
+      type: 'run.inputs-received.v1',
+      body: { inputs },
+      actor: SYSTEM_ACTOR,
+    });
+  }
   world.record({
     run,
     type: 'run.child-started.v1',

@@ -3,7 +3,9 @@ import { startReservedRun, withReservedRun } from '../board-service/card-runs';
 import type {
   ExecutionPort,
   MilestoneSettlement,
+  ProcessStartRecord,
   ProcessTask,
+  ProcessVersionRef,
   RunReservation,
 } from '../board-service/execution-port';
 import { completeChild, failChild } from './child-runs';
@@ -22,6 +24,7 @@ import {
   publishMessage,
   receiveMessage,
 } from './message-delivery';
+import { startsOfDocument } from './process-starts';
 import type {
   CandidateRecord,
   CorrelationKeyRecord,
@@ -34,6 +37,7 @@ import { RunActivities } from './run-activities';
 import { RunBoundaries } from './run-boundaries';
 import { beginRun, settleWaitingMilestone } from './run-entries';
 import type { RunScript } from './run-scripts';
+import { RunStarts } from './run-starts';
 import { type RunTerminationRequest, terminateRun } from './run-termination';
 import { type StoppedScript, stopScript } from './script-stops';
 import { assignCandidates, claimTask } from './task-claims';
@@ -109,11 +113,14 @@ export class ProcessRuns implements ExecutionPort {
   readonly activities: RunActivities;
   /** Os eventos de borda que disparam sem a tela: o tempo e a falha capturada (veja `RunBoundaries`). */
   readonly boundaries: RunBoundaries;
+  /** Os Inícios por evento que disparam sem a tela: o card nasce e a execução começa nele (veja `RunStarts`). */
+  readonly starts: RunStarts;
 
   constructor(world: ExecutionWorld) {
     this.world = world;
     this.activities = new RunActivities(world);
     this.boundaries = new RunBoundaries(world);
+    this.starts = new RunStarts(world);
   }
 
   readonly startRun = (reservation: RunReservation): void => {
@@ -174,6 +181,17 @@ export class ProcessRuns implements ExecutionPort {
   /** O card entrou na coluna do marco que esperava vaga: o `run` recebe o marco aplicado e segue o roteiro. */
   readonly settleMilestone = (settlement: MilestoneSettlement): void => {
     settleWaitingMilestone({ world: this.world, ...settlement });
+  };
+
+  /** Os Inícios da versão, lidos do desenho publicado; vazio quando ela não existe. */
+  readonly startsOf = ({
+    processId,
+    version,
+  }: ProcessVersionRef): readonly ProcessStartRecord[] => {
+    const published = this.world.processes
+      .find(processId)
+      ?.versions.find(({ number }) => number === version);
+    return published === undefined ? [] : startsOfDocument(published.document);
   };
 
   /** O caminho chega a um Fim de erro que nenhuma borda captura: a etapa espera em "Intervenções". */

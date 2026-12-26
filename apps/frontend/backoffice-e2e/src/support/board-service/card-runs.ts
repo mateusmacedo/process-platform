@@ -1,5 +1,5 @@
 import { currentBindings } from './bindings';
-import type { RunTrigger } from './execution-port';
+import type { ProcessStartRecord, RunTrigger } from './execution-port';
 import { newId } from './handler';
 import type {
   BindingRecord,
@@ -28,7 +28,9 @@ export function triggeredBinding({
   }
   return currentBindings(board).find(
     (binding) =>
-      binding.trigger.columnId === column.id && servesCard({ binding, card }),
+      binding.trigger.kind === 'column' &&
+      binding.trigger.columnId === column.id &&
+      servesCard({ binding, card }),
   );
 }
 
@@ -58,6 +60,24 @@ export interface StartParams {
   readonly card: CardRecord;
   readonly binding: BindingRecord;
   readonly trigger: RunTrigger;
+  /** O Início que o evento disparou; no por coluna e no à mão, vale o que o vínculo escolheu. */
+  readonly start?: ProcessStartRecord;
+}
+
+const SYSTEM_ACTOR = 'system';
+
+/** O Início escolhido no vínculo por coluna; `undefined` quando a versão tem um só e a pessoa não escolheu. */
+function chosenStart({
+  world,
+  binding,
+}: Pick<StartParams, 'world' | 'binding'>): ProcessStartRecord | undefined {
+  const { processId, processVersion, trigger } = binding;
+  if (trigger.startNodeId === undefined) {
+    return undefined;
+  }
+  return world.execution
+    .startsOf({ processId, version: processVersion })
+    .find(({ nodeId }) => nodeId === trigger.startNodeId);
 }
 
 /** Pede ao `run` o início da execução reservada, como a mensagem que o `board` grava junto da reserva. */
@@ -66,6 +86,7 @@ export function startReservedRun({
   card,
   binding,
   trigger,
+  start = chosenStart({ world, binding }),
 }: StartParams): void {
   if (card.run === null) {
     return;
@@ -75,6 +96,7 @@ export function startReservedRun({
     card,
     binding,
     trigger,
-    actor: world.actor,
+    start,
+    actor: trigger === 'event' ? SYSTEM_ACTOR : world.actor,
   });
 }

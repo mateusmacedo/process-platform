@@ -24,6 +24,33 @@ export interface MilestoneChoice {
   readonly lane: string;
 }
 
+export interface LinkByEventParams {
+  readonly bindings: Locator;
+  /** O processo cuja versão em uso só começa por evento. */
+  readonly processName: string;
+  /** A coluna em que o cartão de cada evento nasce. */
+  readonly lane: string;
+}
+
+/** Abre "Vincular processo", escolhe o processo, que já vem por evento, e a coluna em que o cartão nasce, e ativa. */
+export async function linkProcessByEvent({
+  bindings,
+  processName,
+  lane,
+}: LinkByEventParams): Promise<void> {
+  await bindings.getByRole('button', { name: 'Vincular processo' }).click();
+  const form = bindings.getByRole('group', { name: 'Vínculo novo' });
+  await form
+    .getByLabel('Processo', { exact: true })
+    .selectOption({ label: processName });
+  await expect(form.getByLabel('O que começa o processo')).toHaveValue('event');
+  await form
+    .getByLabel('Coluna em que o cartão nasce')
+    .selectOption({ label: lane });
+  await form.getByRole('button', { name: 'Ativar vínculo' }).click();
+  await expect(form).toBeHidden();
+}
+
 export interface LinkProcessParams {
   readonly bindings: Locator;
   readonly triggerLane: string;

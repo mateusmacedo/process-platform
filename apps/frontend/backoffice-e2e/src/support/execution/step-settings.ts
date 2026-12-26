@@ -1,5 +1,5 @@
 import type { AssigneeRecord, JsonObject } from './records';
-import { nodeAt, type StepFormParams, textOf } from './step-graph';
+import { nodeAt, recordsOf, type StepFormParams, textOf } from './step-graph';
 
 const EXPIRY_KINDS = ['expired-path', 'open-incident', 'reassign'] as const;
 
@@ -68,6 +68,13 @@ export function calledOf(params: StepFormParams): CalledOfStep | null {
     return null;
   }
   return { processId, version: raw.version };
+}
+
+/** O nome de cada dado que o bloco manda ao processo chamado, na ordem do desenho. */
+export function sentInputsOf(params: StepFormParams): readonly string[] {
+  return recordsOf(nodeAt(params).node.data.dataInputs).map(({ key }) =>
+    textOf(key),
+  );
 }
 
 /** A atividade que o bloco manda ao worker: o tipo como `<nome>.v<versão>` e a conexão do workspace. */
