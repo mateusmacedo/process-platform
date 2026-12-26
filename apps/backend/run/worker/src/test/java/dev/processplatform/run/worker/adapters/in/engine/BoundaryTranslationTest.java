@@ -18,6 +18,7 @@ import dev.processplatform.run.core.domain.model.BoundaryCycle;
 import dev.processplatform.run.core.domain.model.BoundaryFiring;
 import dev.processplatform.run.core.domain.model.BoundaryRef;
 import dev.processplatform.run.core.domain.model.InterpreterEffect;
+import dev.processplatform.run.core.domain.model.Termination;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ActivityCancelled;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ArmedBoundaryView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.BoundariesArmed;
@@ -97,6 +98,25 @@ class BoundaryTranslationTest {
             "cobrar", "Cobrar", "Requisição HTTP", Optional.empty(),
             Optional.of(DEADLINE)),
         BoundaryTranslation.effectOf(cancelled));
+  }
+
+  @Test
+  void theCancelledActivitySaysWhichTerminateEndStoppedIt()
+      throws JsonProcessingException {
+    ActivityCancelled cancelled = new ActivityCancelled("token-1", "cobrar",
+        "Cobrar", "Requisição HTTP",
+        new EffectView.TerminationView("x", "Encerrar tudo"));
+    String written = JSON.writeValueAsString(cancelled);
+
+    assertEquals(
+        new InterpreterEffect.ActivityCancelled(new ActivationId("token-1"),
+            "cobrar", "Cobrar", "Requisição HTTP", Optional.empty(),
+            Optional.empty(),
+            Optional.of(new Termination("x", "Encerrar tudo"))),
+        BoundaryTranslation.effectOf(cancelled));
+    assertFalse(written.contains("exception"));
+    assertFalse(written.contains("trigger"));
+    assertEquals(cancelled, JSON.readValue(written, EffectView.class));
   }
 
   @Test

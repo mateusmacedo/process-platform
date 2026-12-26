@@ -31,6 +31,9 @@ public record RunView(String status, boolean paused, String outcomeKind,
   public static final String COMPLETED = "completed";
   public static final String FAILED = "failed";
 
+  /** A execução que a mãe encerrou por um Fim de término. */
+  public static final String CANCELLED = "cancelled";
+
   public RunView {
     openSteps = List.copyOf(openSteps);
     escalations = escalations == null ? List.of() : List.copyOf(escalations);

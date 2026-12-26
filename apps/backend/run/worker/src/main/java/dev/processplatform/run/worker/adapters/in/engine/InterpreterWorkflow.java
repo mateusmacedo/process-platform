@@ -238,6 +238,13 @@ import io.temporal.workflow.Workflow;
  * nada disso acontece.
  *
  * <p>
+ * NOTE: na semântica com Fim de término, o passo que chega a um cancela as
+ * atividades em curso do nível e encerra as filhas pelo sinal
+ * {@code terminate}, sem compensar; e a etapa que espera um tempo vence pelo
+ * da definição de evento. No histórico gravado antes do {@link #BPMN_TERMINATE}
+ * e do {@link #BPMN_INTERMEDIATE_TIMERS}, nada disso acontece.
+ *
+ * <p>
  * INVARIANT: nada aqui lê o relógio do sistema, gera número aleatório ou faz
  * I/O fora das atividades; o replay de um histórico gravado tem de dar o
  * mesmo resultado. O vencimento de uma etapa usa o relógio do workflow
@@ -249,6 +256,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   static final String INTERRUPTED = "interrupted";
   static final String PATH_ENDED = "path_ended";
   static final String EXPIRED = "expired";
+  static final String TERMINATED = "terminated";
   private static final String EXPIRY_PREFIX = "/expired-";
 
   // WHY: o temporizador do prazo muda os comandos do workflow; o histórico
@@ -386,6 +394,19 @@ public class InterpreterWorkflow implements RunWorkflow {
   private static final int WITH_BPMN_BOUNDARY_TIMERS = 1;
   private static final String BOUNDARY_EXPIRED = "/boundary-expired-";
 
+  // WHY: o relógio da etapa que espera o tempo da definição de evento dela
+  // muda os comandos do workflow; o marcador só é consultado quando a etapa tem
+  // uma, e o histórico gravado sem ele segue abrindo a etapa como tarefa.
+  static final String BPMN_INTERMEDIATE_TIMERS = "bpmn-intermediate-timers";
+  private static final int WITH_BPMN_INTERMEDIATE_TIMERS = 1;
+
+  // WHY: o Fim de término cancela as atividades em curso do nível, pede às
+  // filhas que encerrem e projeta o fato dele, o que muda os comandos do
+  // workflow; o marcador só é consultado no passo que chega a um, e o histórico
+  // gravado sem ele não o ganha.
+  static final String BPMN_TERMINATE = "bpmn-terminate";
+  private static final int WITH_BPMN_TERMINATE = 1;
+
   // WHY: recomeçar o histórico, ou parar as bordas que se repetem quando não
   // dá, muda os comandos do workflow; o marcador só é consultado depois que o
   // Temporal sugere o recomeço, e o histórico gravado sem a sugestão não o
@@ -488,6 +509,10 @@ public class InterpreterWorkflow implements RunWorkflow {
   private record AdHocGivenUp(AdHocCancellation asked) implements Pending {
   }
 
+  /** A mãe chegou a um Fim de término e manda esta execução encerrar. */
+  private record TerminatedByCaller(String callerRunId) implements Pending {
+  }
+
   /**
    * A atividade do worker Go da ativação concluiu, com os valores da saída e
    * o resumo do efeito.
@@ -550,7 +575,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       if (!started()) {
         return view();
       }
-      while (isRunning() || closingParked()) {
+      while (goesOn()) {
         renewHistory();
         Runnable expiry = awaitWork();
         if (expiry == null) {
@@ -560,11 +585,8 @@ public class InterpreterWorkflow implements RunWorkflow {
         }
       }
       abandonParked();
-      rejectPendingSignals();
-      rejectPendingResolutions();
-      rejectPendingDecisions();
-      rejectPendingAdHoc();
-      discardPendingEvents();
+      events.terminations().awaitChildren();
+      answerPending();
       Workflow.await(Workflow::isEveryHandlerFinished);
       return view();
     } catch (TemporalFailure interrupted) {
@@ -578,15 +600,29 @@ public class InterpreterWorkflow implements RunWorkflow {
         cancelling = true;
         closeChildrenOnCancel();
         compensate();
-        calls.close(EngineResult.CANCELLED, null);
-        rejectPendingSignals();
-        rejectPendingResolutions();
-        rejectPendingDecisions();
-        rejectPendingAdHoc();
-        discardPendingEvents();
+        calls.close(EngineResult.CANCELLED, events.terminations().reason());
+        events.terminations().awaitChildren();
+        answerPending();
       }).run();
       throw interrupted;
     }
+  }
+
+  /**
+   * Se a execução segue: em andamento ou com o fim dela por projetar, até a mãe
+   * encerrá-la.
+   */
+  private boolean goesOn() {
+    return !cancelling && (isRunning() || closingParked());
+  }
+
+  /** Responde ou registra o que ainda esperava quando a execução encerrou. */
+  private void answerPending() {
+    rejectPendingSignals();
+    rejectPendingResolutions();
+    rejectPendingDecisions();
+    rejectPendingAdHoc();
+    discardPendingEvents();
   }
 
   /**
@@ -954,6 +990,19 @@ public class InterpreterWorkflow implements RunWorkflow {
     queue.addLast(new ChildThrew(escalation));
   }
 
+  /**
+   * NOTE: a filha que ainda não carregou a versão também encerra; o pedido
+   * espera na fila o começo dela.
+   */
+  @Override
+  public void terminate(String callerRunId) {
+    awaitCarriedState();
+    boolean open = failure == null && (state == null || goesOn());
+    if (events.terminations().accepts(callerRunId, open)) {
+      queue.addLast(new TerminatedByCaller(callerRunId));
+    }
+  }
+
   @Override
   public void signalBroadcast(SignalBroadcast broadcast) {
     awaitCarriedState();
@@ -967,8 +1016,11 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public RunView view() {
     if (failure != null) {
-      return new RunView(RunView.FAILED, false, null, null, failure, Map.of(),
-          List.of(), null, null, List.of());
+      return endedAs(RunView.FAILED, failure);
+    }
+    String byCaller = events.terminations().reason();
+    if (byCaller != null) {
+      return endedAs(RunView.CANCELLED, byCaller);
     }
     if (state == null) {
       return new RunView(RunView.STARTING, paused, null, null, null, Map.of(),
@@ -984,6 +1036,12 @@ public class InterpreterWorkflow implements RunWorkflow {
         outcome == null ? null : outcome.label(), null, dataOf(state),
         openSteps(), RunInterpreter.offeredBy(plan, state), propagated,
         events.thrown());
+  }
+
+  /** A execução que encerrou sem chegar ao Fim, com o motivo. */
+  private static RunView endedAs(String status, String reason) {
+    return new RunView(status, false, null, null, reason, Map.of(), List.of(),
+        null, null, List.of());
   }
 
   /** Os valores que cada etapa gravou, pela chave dela. */
@@ -1069,6 +1127,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       carried.waiting().forEach(sent -> dispatched.put(sent.token(),
           new Dispatched(open.get(sent.token()), sent.dueAt(),
               Wait.valueOf(sent.kind()))));
+      events.stepClocks().restore(carried.waiting());
       carried.compensable().forEach(this::remember);
       openIncidents.restore(carried.incidents(),
           interpreter.openSteps(plan, state));
@@ -1137,7 +1196,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    * projetar.
    */
   private String renewalObstacle() {
-    if (!children.isEmpty()) {
+    if (!children.isEmpty() || events.terminations().awaitsChildren()) {
       return HistoryRenewal.CHILD_OPEN;
     }
     if (dispatched.values().stream()
@@ -1180,7 +1239,8 @@ public class InterpreterWorkflow implements RunWorkflow {
           .applied(answered, expiries, broadcasts).received(requests)
           .stopped(openIncidents).asked(events.adHoc());
       dispatched.values().forEach(sent -> draft.waits(sent.step().token(),
-          sent.kind().name(), sent.dueAt()));
+          sent.kind().name(), sent.dueAt(),
+          events.stepClocks().armedAt(sent.step().token())));
       compensable.forEach(draft::undoes);
     });
   }
@@ -1284,6 +1344,23 @@ public class InterpreterWorkflow implements RunWorkflow {
   private static boolean boundaryTimersOn() {
     return Workflow.getVersion(BPMN_BOUNDARY_TIMERS, Workflow.DEFAULT_VERSION,
         WITH_BPMN_BOUNDARY_TIMERS) >= WITH_BPMN_BOUNDARY_TIMERS;
+  }
+
+  private static boolean intermediateTimersOn() {
+    return Workflow.getVersion(BPMN_INTERMEDIATE_TIMERS,
+        Workflow.DEFAULT_VERSION,
+        WITH_BPMN_INTERMEDIATE_TIMERS) >= WITH_BPMN_INTERMEDIATE_TIMERS;
+  }
+
+  /**
+   * Se o Fim de término cancela as atividades e as filhas do nível e vai para a
+   * projeção; o marcador só é consultado quando o passo chega a um, para os
+   * demais históricos não o ganharem.
+   */
+  private boolean terminationsOn() {
+    return plan.semantics().runsTerminateEvents()
+        && Workflow.getVersion(BPMN_TERMINATE, Workflow.DEFAULT_VERSION,
+            WITH_BPMN_TERMINATE) >= WITH_BPMN_TERMINATE;
   }
 
   private boolean fail(String reason) {
@@ -1702,8 +1779,9 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * O sinal difundido, a escalação da filha e a mensagem que esperavam na fila
-   * quando a execução foi encerrada não têm quem os receba; a mensagem, que
-   * tinha sido aceita, sai como recusa.
+   * quando a execução foi encerrada não têm quem os receba, e o pedido da mãe
+   * para encerrar não muda nada; a mensagem, que tinha sido aceita, sai como
+   * recusa.
    */
   private void discardPendingEvents() {
     List<AddressedMessage> unanswered = new ArrayList<>();
@@ -1714,11 +1792,14 @@ public class InterpreterWorkflow implements RunWorkflow {
         events.discard(raised, WorkflowMeasures.RUN_CLOSED);
       } else if (waiting instanceof Addressed(var message)) {
         unanswered.add(message);
+      } else if (waiting instanceof TerminatedByCaller(var caller)) {
+        events.terminations().ignore(caller);
       }
     }
     queue.removeIf(Broadcasted.class::isInstance);
     queue.removeIf(ChildThrew.class::isInstance);
     queue.removeIf(Addressed.class::isInstance);
+    queue.removeIf(TerminatedByCaller.class::isInstance);
     for (AddressedMessage message : unanswered) {
       reject(message, MessageVerdict.Rejected.Reason.RUN_CLOSED,
           ALREADY_CLOSED);
@@ -1758,6 +1839,47 @@ public class InterpreterWorkflow implements RunWorkflow {
         activityDone(activation, output, summary);
       case ActivityStopped(var activation, var cause, var detail) ->
         activityStopped(activation, cause, detail);
+      case TerminatedByCaller(var caller) -> endByCaller(caller);
+    }
+  }
+
+  /**
+   * Encerra esta execução a pedido da mãe, que chegou a um Fim de término, pelo
+   * caminho do cancelamento e sem compensar: cancela as atividades em curso,
+   * encerra as filhas do mesmo jeito e grava o encerramento com o motivo. Vale
+   * também na pausa.
+   */
+  private void endByCaller(String callerRunId) {
+    events.terminations().endedBy(callerRunId, paused, compensable.size());
+    cancelling = true;
+    for (Dispatched sent : dispatched.values()) {
+      events.terminations().cancel(calls, sent.step(), plan, callerRunId);
+    }
+    for (OpenChild child : List.copyOf(children.values())) {
+      endChild(child);
+    }
+    events.terminations().tellChildren();
+    children.values()
+        .removeIf(child -> child.policy() != CancelPropagation.CANCEL);
+    closeChildrenOnCancel();
+    calls.close(EngineResult.CANCELLED, events.terminations().reason());
+  }
+
+  /**
+   * Encerra a filha do nível que um Fim de término encerrou: a de
+   * {@code cancel} recebe o pedido e é esperada; a de {@code let-finish} segue
+   * sozinha.
+   *
+   * <p>
+   * WHY: o pedido é um sinal, e não o cancelamento do Temporal, porque a filha
+   * cancelada abre as tarefas que desfazem as etapas, e o término não compensa.
+   */
+  private void endChild(OpenChild child) {
+    if (child.policy() == CancelPropagation.CANCEL) {
+      events.terminations().awaits(child.result());
+      tellChild(child, stub -> stub.terminate(input.runId()));
+    } else {
+      events.terminations().releases();
     }
   }
 
@@ -1842,18 +1964,23 @@ public class InterpreterWorkflow implements RunWorkflow {
     }
   }
 
-  /**
-   * Manda o sinal a cada filha em curso; a que fechou antes recusa o sinal,
-   * e o fim dela chega à mãe pela promessa.
-   */
+  /** Manda o sinal a cada filha em curso. */
   private void signalChildren(Consumer<RunWorkflow> signal) {
     for (OpenChild child : List.copyOf(children.values())) {
-      if (!ExchangedEvents
-          .delivered(() -> signal.accept(currentHistoryOf(child)))) {
-        ExchangedEvents.aboutChild(child.childRunId(),
-            () -> log.info("Filha já encerrada; o sinal fica sem destino"
-                + " run={} filha={}", input.runId(), child.childRunId()));
-      }
+      tellChild(child, signal);
+    }
+  }
+
+  /**
+   * Manda o sinal à filha; a que fechou antes recusa o sinal, e o fim dela
+   * chega à mãe pela promessa.
+   */
+  private void tellChild(OpenChild child, Consumer<RunWorkflow> signal) {
+    if (!ExchangedEvents
+        .delivered(() -> signal.accept(currentHistoryOf(child)))) {
+      ExchangedEvents.aboutChild(child.childRunId(),
+          () -> log.info("Filha já encerrada; o sinal fica sem destino"
+              + " run={} filha={}", input.runId(), child.childRunId()));
     }
   }
 
@@ -2116,9 +2243,12 @@ public class InterpreterWorkflow implements RunWorkflow {
    * para a primeira e uma de cada vez, como o {@code Saga} sequencial: abre a
    * tarefa de uma, espera a conclusão dela e só então abre a seguinte, na
    * mesma projeção que fecha a anterior. A execução que já tinha terminado,
-   * e só esperava os handlers, não compensa.
+   * e só esperava os handlers, não compensa, nem a que a mãe encerrou.
    */
   private void compensate() {
+    if (events.terminations().reason() != null) {
+      return;
+    }
     if (!isActive() || compensable.isEmpty() || !compensationOn()) {
       return;
     }
@@ -2176,10 +2306,10 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
-   * Passa ao estado do passo aceito, acompanha os relógios das bordas e guarda
-   * as escalações que ele entrega à mãe. É o único ponto que faz os dois,
-   * porque os efeitos estacionados no marco ou retidos no portão são projetados
-   * de novo depois.
+   * Passa ao estado do passo aceito, acompanha os relógios das bordas, avisa do
+   * tempo que não se calculou e guarda as escalações que ele entrega à mãe. É o
+   * único ponto que faz isso, porque os efeitos estacionados no marco ou
+   * retidos no portão são projetados de novo depois.
    */
   private void adopt(InterpreterResult.Accepted accepted) {
     new CaughtErrors(log, input.runId(), operation).warn(accepted.effects(),
@@ -2191,6 +2321,8 @@ public class InterpreterWorkflow implements RunWorkflow {
           && escalationsOn()) {
         events.raise(new RunView.EscalationView(raised.escalationCode(),
             raised.escalationName(), raised.values()));
+      } else if (effect instanceof RunEffect.NodeProblem problem) {
+        events.stepClocks().warnNotEvaluated(problem, plan);
       }
     }
   }
@@ -2297,6 +2429,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     keepPropagated(effects);
     if (!effects.isEmpty() && gating()) {
       gate.add(List.copyOf(effects));
+      events.terminations().retained(effects);
       project(start, cause);
       return;
     }
@@ -2491,8 +2624,10 @@ public class InterpreterWorkflow implements RunWorkflow {
           new EffectView.DecisionTaken(null, taken.step(),
               EffectViews.nameOr(taken.name(), taken.step()),
               exitIds(taken.exits())));
-      case RunEffect.ProcessFinished(var outcome) -> List.of(
-          new EffectView.Finished(outcome.kind(), outcome.label()));
+      case RunEffect.ScopeTerminated ended when terminationsOn() ->
+        endedByTermination(ended);
+      case RunEffect.ProcessFinished(var outcome) ->
+        List.of(events.terminations().finished(outcome));
       case RunEffect.ErrorThrown thrown ->
         List.of(EffectViews.errorThrown(thrown));
       case RunEffect.ErrorCaught caught ->
@@ -2533,6 +2668,15 @@ public class InterpreterWorkflow implements RunWorkflow {
         repeated(about);
       default -> List.of();
     };
+  }
+
+  /** O término da execução inteira leva também as tarefas avulsas abertas. */
+  private List<EffectView> endedByTermination(RunEffect.ScopeTerminated ended) {
+    List<EffectView> views = ended.scope() == null
+        ? events.adHoc().terminate()
+        : new ArrayList<>();
+    views.add(events.terminations().reached(ended, plan, views.size()));
+    return views;
   }
 
   /** O erro que encerra a filha interrompe também as tarefas avulsas dela. */
@@ -2641,6 +2785,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   private EffectView waitFor(RunOpenStep step) {
     Instant timerDue = timerDueAt(step);
     if (timerDue != null) {
+      events.stepClocks().arm(step, timerDue);
       dispatched.put(step.token(), new Dispatched(step, timerDue, Wait.TIMER));
       return EffectViews.timerStarted(step, timerDue);
     }
@@ -2990,14 +3135,16 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * Como a filha fechou: concluída, com a visão de concluída; cancelada,
-   * quando o workflow filho terminou cancelado; com falha, nos demais casos
-   * (a visão de falha, como a versão que falta, ou a falha do workflow).
+   * quando o workflow filho terminou cancelado ou a mãe mandou encerrá-la; com
+   * falha, nos demais casos (a visão de falha, como a versão que falta, ou a
+   * falha do workflow).
    */
   private static String closingOf(RunView view, RuntimeException failure) {
     if (failure == null) {
-      return RunView.COMPLETED.equals(view.status())
-          ? RunView.COMPLETED
-          : EngineResult.FAILED;
+      String status = view.status();
+      boolean settled = RunView.COMPLETED.equals(status)
+          || RunView.CANCELLED.equals(status);
+      return settled ? status : EngineResult.FAILED;
     }
     Throwable reason = failure instanceof ChildWorkflowFailure wrapped
         ? wrapped.getCause()
@@ -3043,7 +3190,9 @@ public class InterpreterWorkflow implements RunWorkflow {
   /**
    * As filhas cuja etapa o passo tirou sem o fim delas (ADR 0043): a de
    * {@code cancel} é cancelada, a de {@code let-finish} segue sozinha, e a
-   * espera sai da mãe, a não ser no passo que encerra a execução.
+   * espera sai da mãe, a não ser no passo que encerra a execução. No nível que
+   * um Fim de término encerrou, a de {@code cancel} encerra sem compensar, e a
+   * espera sai também no fim da execução, com o motivo.
    */
   private List<EffectView> withdrawnChildren(Set<String> alive,
       boolean ending, List<RunEffect> effects) {
@@ -3054,16 +3203,21 @@ public class InterpreterWorkflow implements RunWorkflow {
       }
       children.remove(child.activation());
       pausedChildren.remove(child.childRunId());
-      if (child.policy() == CancelPropagation.CANCEL) {
+      RunOpenStep step = child.step();
+      String reason = endingOf(step, effects);
+      boolean terminated = TERMINATED.equals(reason);
+      if (terminated && terminationsOn()) {
+        endChild(child);
+      } else if (child.policy() == CancelPropagation.CANCEL) {
         child.scope().cancel();
       }
-      if (!ending) {
-        RunOpenStep step = child.step();
+      if (!ending || terminated) {
         withdrawn.add(new EffectView.StepWithdrawn(child.activation(),
             step.step(), EffectViews.nameOr(step.name(), step.step()),
-            withdrawalOf(effects)));
+            reason));
       }
     }
+    events.terminations().tellChildren();
     return withdrawn;
   }
 
@@ -3089,7 +3243,8 @@ public class InterpreterWorkflow implements RunWorkflow {
    *
    * <p>
    * NOTE: o temporizador sem duração nem data válidas, que a publicação não
-   * deixa passar, abre como tarefa de pessoa, para não esperar para sempre.
+   * deixa passar, e o tempo que não se calcula abrem como tarefa de pessoa,
+   * para não esperar para sempre.
    */
   private Instant timerDueAt(RunOpenStep step) {
     boolean waitsByItself = step.waiting() == RunStep.Waiting.TIME
@@ -3101,7 +3256,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     if (resumed != null) {
       return resumed.dueAt();
     }
-    return EffectViews.timerDueAt(now(), step.times());
+    return StepClocks.dueAt(step, InterpreterWorkflow::intermediateTimersOn);
   }
 
   /**
@@ -3130,26 +3285,30 @@ public class InterpreterWorkflow implements RunWorkflow {
       DecisionInput decision) {
     Set<String> alive = aliveTokens(accepted.state());
     boolean ending = accepted.state().status() != RunState.Status.RUNNING;
+    List<RunEffect> effects = accepted.effects();
     List<EffectView> closed = new ArrayList<>();
     List<String> gone = new ArrayList<>();
     for (Dispatched sent : dispatched.values()) {
       if (!alive.contains(sent.step().token())) {
         gone.add(sent.step().token());
+        closed.addAll(events.terminations().cancel(calls, sent.step(), plan,
+            effects, this::terminationsOn));
         closed.addAll(events.interrupted().cancel(calls, sent.step(), plan,
-            accepted.effects(), this::boundariesOn));
-        closed.add(isDismissed(sent.step(), accepted.effects())
+            effects, this::boundariesOn));
+        closed.add(isDismissed(sent.step(), effects)
             ? RepetitionViews.dismissed(sent.step())
-            : closedView(sent, accepted.effects(), decision, ending));
+            : closedView(sent, effects, decision, ending));
       }
     }
     for (String token : gone) {
       dispatched.remove(token);
+      events.stepClocks().disarm(token);
     }
     closed.addAll(openIncidents.withdrawn(accepted.state(), ending,
-        step -> isDismissed(step, accepted.effects())
+        step -> isDismissed(step, effects)
             ? RepetitionViews.COMPLETION_CONDITION
-            : withdrawalOf(accepted.effects())));
-    closed.addAll(withdrawnChildren(alive, ending, accepted.effects()));
+            : endingOf(step, effects)));
+    closed.addAll(withdrawnChildren(alive, ending, effects));
     return closed;
   }
 
@@ -3168,12 +3327,13 @@ public class InterpreterWorkflow implements RunWorkflow {
   /**
    * O que a etapa despachada que o passo resolveu vira na projeção: a espera
    * por evento resolvida e o temporizador vencido, como a decisão da própria
-   * ativação; a etapa da decisão (ou a que nenhuma borda interrompeu, no passo
-   * que encerra a execução), como a decisão tomada; a atividade do worker Go,
-   * que ninguém decide, e as demais, como retiradas.
+   * ativação; a etapa da decisão (ou a que nenhuma borda interrompeu e nenhum
+   * Fim de término tirou, no passo que encerra a execução), como a decisão
+   * tomada; a atividade do worker Go, que ninguém decide, e as demais, como
+   * retiradas.
    */
-  private static EffectView closedView(Dispatched sent,
-      List<RunEffect> effects, DecisionInput decision, boolean ending) {
+  private EffectView closedView(Dispatched sent, List<RunEffect> effects,
+      DecisionInput decision, boolean ending) {
     RunOpenStep step = sent.step();
     String name = EffectViews.nameOr(step.name(), step.step());
     String withdrawal = withdrawalOf(step, effects);
@@ -3193,9 +3353,9 @@ public class InterpreterWorkflow implements RunWorkflow {
     }
     if (sent.kind() == Wait.TIMER && expired) {
       return new EffectView.DecisionTaken(step.token(), step.step(), name,
-          List.of());
+          List.of(), events.stepClocks().fired(step.token(), sent.dueAt()));
     }
-    boolean closedByTheEnd = ending
+    boolean closedByTheEnd = ending && !TERMINATED.equals(withdrawal)
         && Interruption.of(step.step(), effects).isEmpty();
     if (!expired && (decided || closedByTheEnd)) {
       return new EffectView.DecisionTaken(step.token(), step.step(), name,
@@ -3224,7 +3384,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   /**
    * Por que a etapa saiu sem decisão: o prazo dela venceu, e ela seguiu o
    * caminho de vencimento; ou, como as demais, pelo passo
-   * ({@link #withdrawalOf(List)}).
+   * ({@link #endingOf}).
    */
   static String withdrawalOf(RunOpenStep step, List<RunEffect> effects) {
     for (RunEffect effect : effects) {
@@ -3235,7 +3395,18 @@ public class InterpreterWorkflow implements RunWorkflow {
         return EXPIRED;
       }
     }
-    return withdrawalOf(effects);
+    return endingOf(step, effects);
+  }
+
+  /**
+   * Por que o passo tirou a etapa: um Fim de término encerrou o nível em que
+   * ela estava, ou o que o passo fez com as demais
+   * ({@link #withdrawalOf(List)}).
+   */
+  private static String endingOf(RunOpenStep step, List<RunEffect> effects) {
+    return Terminations.of(step.step(), effects).isPresent()
+        ? TERMINATED
+        : withdrawalOf(effects);
   }
 
   /**

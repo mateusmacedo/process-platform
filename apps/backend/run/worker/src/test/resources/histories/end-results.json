@@ -1,0 +1,762 @@
+{
+  "events": [
+    {
+      "eventId": "1",
+      "eventTime": "2026-12-26T07:09:44.815Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED",
+      "workflowExecutionStartedEventAttributes": {
+        "workflowType": {
+          "name": "RunWorkflow"
+        },
+        "taskQueue": {
+          "name": "run-worker"
+        },
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+              },
+              "data": "eyJ3b3Jrc3BhY2VJZCI6InctMSIsInJ1bklkIjoici0xIiwicHJvY2Vzc0lkIjoicC1idXkiLCJwcm9jZXNzVmVyc2lvbiI6MiwibWlsZXN0b25lcyI6W10sImNhdXNlIjoiZXZ0LXN0YXJ0IiwiY29ycmVsYXRpb25JZCI6ImNvcnItMSIsImNhcmRBc3NpZ25lZSI6bnVsbCwiZGVwdGgiOm51bGwsInN0YXJ0ZWRCeSI6bnVsbCwicmVzdW1lIjpudWxsLCJjYXVnaHQiOm51bGx9"
+            }
+          ]
+        },
+        "workflowExecutionTimeout": "315360000s",
+        "workflowRunTimeout": "315360000s",
+        "workflowTaskTimeout": "10s",
+        "originalExecutionRunId": "bdf89d2c-76c7-4dde-a6cd-8172b5bbb7d7",
+        "identity": "3638742@dell-latitude",
+        "firstExecutionRunId": "bdf89d2c-76c7-4dde-a6cd-8172b5bbb7d7",
+        "attempt": 1,
+        "firstWorkflowTaskBackoff": "0s",
+        "header": {}
+      }
+    },
+    {
+      "eventId": "2",
+      "eventTime": "2026-12-26T07:09:44.815Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "run-worker"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "3",
+      "eventTime": "2026-12-26T07:09:44.856Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "2",
+        "identity": "3638742@dell-latitude",
+        "historySizeBytes": "465"
+      }
+    },
+    {
+      "eventId": "4",
+      "eventTime": "2026-12-26T07:09:46.197Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "2",
+        "identity": "3638742@dell-latitude",
+        "sdkMetadata": {
+          "langUsedFlags": [1, 3],
+          "sdkName": "temporal-java",
+          "sdkVersion": "1.42.0"
+        },
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "5",
+      "eventTime": "2026-12-26T07:09:46.197Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "fb47928a-6535-3f49-9a75-79262d86d5ae",
+        "activityType": {
+          "name": "LoadVersions"
+        },
+        "taskQueue": {
+          "name": "run-worker"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+              },
+              "data": "eyJ3b3Jrc3BhY2VJZCI6InctMSIsInByb2Nlc3NJZCI6InAtYnV5IiwidmVyc2lvbiI6MiwicnVuSWQiOiJyLTEiLCJjb3JyZWxhdGlvbklkIjoiY29yci0xIn0\u003d"
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "315360000s",
+        "scheduleToStartTimeout": "315360000s",
+        "startToCloseTimeout": "30s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "3",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2.0,
+          "maximumInterval": "60s"
+        }
+      }
+    },
+    {
+      "eventId": "6",
+      "eventTime": "2026-12-26T07:09:46.200Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "5",
+        "identity": "3638742@dell-latitude",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "7",
+      "eventTime": "2026-12-26T07:09:46.237Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+              },
+              "data": "eyJtYWluIjoie1widmVyc2lvblwiOjIsXCJsYW5lc1wiOltdLFwiZ3JhcGhcIjp7XCJub2Rlc1wiOlt7XCJwb3NpdGlvblwiOntcInhcIjowLFwieVwiOjB9LFwiaWRcIjpcInNcIixcInR5cGVcIjpcInN0YXJ0XCIsXCJkYXRhXCI6e1wibGFiZWxcIjpcInNcIn19LHtcInBvc2l0aW9uXCI6e1wieFwiOjAsXCJ5XCI6MH0sXCJpZFwiOlwicGVkaWRvXCIsXCJkYXRhXCI6e1wibGFiZWxcIjpcInBlZGlkb1wiLFwiZmllbGRzXCI6W3tcImlkXCI6XCJjbGllbnRlXCIsXCJsYWJlbFwiOlwiQ2FtcG8gY2xpZW50ZVwiLFwidHlwZVwiOlwidGV4dFwiLFwicmVxdWlyZWRcIjpmYWxzZSxcImtleVwiOlwiY2xpZW50ZVwifV19fSx7XCJwb3NpdGlvblwiOntcInhcIjowLFwieVwiOjB9LFwiaWRcIjpcInBcIixcInR5cGVcIjpcInBhcmFsbGVsLXNwbGl0XCIsXCJkYXRhXCI6e1wibGFiZWxcIjpcInBcIixcImJyYW5jaGVzXCI6W3tcImlkXCI6XCJhXCIsXCJsYWJlbFwiOlwiUmFtbyBhXCJ9LHtcImlkXCI6XCJiXCIsXCJsYWJlbFwiOlwiUmFtbyBiXCJ9LHtcImlkXCI6XCJjXCIsXCJsYWJlbFwiOlwiUmFtbyBjXCJ9LHtcImlkXCI6XCJkXCIsXCJsYWJlbFwiOlwiUmFtbyBkXCJ9XX19LHtcInBvc2l0aW9uXCI6e1wieFwiOjAsXCJ5XCI6MH0sXCJpZFwiOlwiZm1cIixcInR5cGVcIjpcImVuZFwiLFwiZGF0YVwiOntcImxhYmVsXCI6XCJBdmlzYXIgbyBjbGllbnRlXCIsXCJldmVudERlZmluaXRpb25zXCI6W3tcImlkXCI6XCJkZWYtZm1cIixcInR5cGVcIjpcIm1lc3NhZ2VcIixcIm1lc3NhZ2VSZWZcIjpcInBlZGlkb1wifV0sXCJldmVudElucHV0c1wiOlt7XCJkZWZpbml0aW9uSWRcIjpcImRlZi1mbVwiLFwibWFwcGluZ3NcIjpbe1wiaWRcIjpcImluLTBcIixcImtleVwiOlwiY2xpZW50ZVwiLFwiZXhwcmVzc2lvblwiOlwiZXRhcGFzLnBlZGlkby5jbGllbnRlXCJ9XX1dfX0se1wicG9zaXRpb25cIjp7XCJ4XCI6MCxcInlcIjowfSxcImlkXCI6XCJmc1wiLFwidHlwZVwiOlwiZW5kXCIsXCJkYXRhXCI6e1wibGFiZWxcIjpcIkZlY2hhciBvIGxvdGVcIixcImV2ZW50RGVmaW5pdGlvbnNcIjpbe1wiaWRcIjpcImRlZi1mc1wiLFwidHlwZVwiOlwic2lnbmFsXCIsXCJzaWduYWxSZWZcIjpcImZlY2hhZG9cIn1dfX0se1wicG9zaXRpb25cIjp7XCJ4XCI6MCxcInlcIjowfSxcImlkXCI6XCJmZVwiLFwidHlwZVwiOlwiZW5kXCIsXCJkYXRhXCI6e1wibGFiZWxcIjpcIlN1YmlyIGFvIGdlcmVudGVcIixcImV2ZW50RGVmaW5pdGlvbnNcIjpbe1wiaWRcIjpcImRlZi1mZVwiLFwidHlwZVwiOlwiZXNjYWxhdGlvblwiLFwiZXNjYWxhdGlvblJlZlwiOlwibGltaXRlXCJ9XX19LHtcInBvc2l0aW9uXCI6e1wieFwiOjAsXCJ5XCI6MH0sXCJpZFwiOlwiZnhcIixcInR5cGVcIjpcImVuZFwiLFwiZGF0YVwiOntcImxhYmVsXCI6XCJSZWN1c2FyIHBvciBlc3RvcXVlXCIsXCJldmVudERlZmluaXRpb25zXCI6W3tcImlkXCI6XCJkZWYtZnhcIixcInR5cGVcIjpcImVycm9yXCIsXCJlcnJvclJlZlwiOlwiZXN0b3F1ZVwifV19fV0sXCJlZGdlc1wiOlt7XCJpZFwiOlwicy1vdXQtcGVkaWRvXCIsXCJzb3VyY2VcIjpcInNcIixcInRhcmdldFwiOlwicGVkaWRvXCIsXCJzb3VyY2VIYW5kbGVcIjpcIm91dFwiLFwidGFyZ2V0SGFuZGxlXCI6XCJpblwifSx7XCJpZFwiOlwicGVkaWRvLW91dC1wXCIsXCJzb3VyY2VcIjpcInBlZGlkb1wiLFwidGFyZ2V0XCI6XCJwXCIsXCJzb3VyY2VIYW5kbGVcIjpcIm91dFwiLFwidGFyZ2V0SGFuZGxlXCI6XCJpblwifSx7XCJpZFwiOlwicC1hLWZtXCIsXCJzb3VyY2VcIjpcInBcIixcInRhcmdldFwiOlwiZm1cIixcInNvdXJjZUhhbmRsZVwiOlwiYVwiLFwidGFyZ2V0SGFuZGxlXCI6XCJpblwifSx7XCJpZFwiOlwicC1iLWZzXCIsXCJzb3VyY2VcIjpcInBcIixcInRhcmdldFwiOlwiZnNcIixcInNvdXJjZUhhbmRsZVwiOlwiYlwiLFwidGFyZ2V0SGFuZGxlXCI6XCJpblwifSx7XCJpZFwiOlwicC1jLWZlXCIsXCJzb3VyY2VcIjpcInBcIixcInRhcmdldFwiOlwiZmVcIixcInNvdXJjZUhhbmRsZVwiOlwiY1wiLFwidGFyZ2V0SGFuZGxlXCI6XCJpblwifSx7XCJpZFwiOlwicC1kLWZ4XCIsXCJzb3VyY2VcIjpcInBcIixcInRhcmdldFwiOlwiZnhcIixcInNvdXJjZUhhbmRsZVwiOlwiZFwiLFwidGFyZ2V0SGFuZGxlXCI6XCJpblwifV19LFwiZGVjbGFyYXRpb25zXCI6e1widHlwZUxhbmd1YWdlXCI6XCJodHRwczovL2pzb24tc2NoZW1hLm9yZy9kcmFmdC8yMDIwLTEyL3NjaGVtYVwiLFwiaXRlbURlZmluaXRpb25zXCI6W3tcImlkXCI6XCJpdGVtLXBlZGlkb1wiLFwia2luZFwiOlwiaW5mb3JtYXRpb25cIixcImNvbGxlY3Rpb25cIjpmYWxzZSxcInN0cnVjdHVyZVwiOntcInR5cGVcIjpcIm9iamVjdFwiLFwicHJvcGVydGllc1wiOntcIm51bWVyb1wiOntcInR5cGVcIjpcIm51bWJlclwiLFwidGl0bGVcIjpcIk7Dum1lcm9cIn0sXCJjbGllbnRlXCI6e1widHlwZVwiOlwic3RyaW5nXCIsXCJ0aXRsZVwiOlwiQ2xpZW50ZVwifX0sXCJyZXF1aXJlZFwiOltcIm51bWVyb1wiXX19LHtcImlkXCI6XCJmYWxoYVwiLFwia2luZFwiOlwiaW5mb3JtYXRpb25cIixcImNvbGxlY3Rpb25cIjpmYWxzZSxcInN0cnVjdHVyZVwiOntcInR5cGVcIjpcIm9iamVjdFwiLFwicHJvcGVydGllc1wiOntcIm1vdGl2b1wiOntcInR5cGVcIjpcInN0cmluZ1wiLFwidGl0bGVcIjpcIk1vdGl2b1wifSxcInZhbG9yXCI6e1widHlwZVwiOlwibnVtYmVyXCIsXCJ0aXRsZVwiOlwiVmFsb3JcIn0sXCJ1cmdlbnRlXCI6e1widHlwZVwiOlwiYm9vbGVhblwiLFwidGl0bGVcIjpcIlVyZ2VudGVcIn19LFwicmVxdWlyZWRcIjpbXCJtb3Rpdm9cIl19fSx7XCJpZFwiOlwiYXZpc29cIixcImtpbmRcIjpcImluZm9ybWF0aW9uXCIsXCJjb2xsZWN0aW9uXCI6ZmFsc2UsXCJzdHJ1Y3R1cmVcIjp7XCJ0eXBlXCI6XCJvYmplY3RcIixcInByb3BlcnRpZXNcIjp7XCJtb3Rpdm9cIjp7XCJ0eXBlXCI6XCJzdHJpbmdcIixcInRpdGxlXCI6XCJNb3Rpdm9cIn0sXCJ2YWxvclwiOntcInR5cGVcIjpcIm51bWJlclwiLFwidGl0bGVcIjpcIlZhbG9yXCJ9fSxcInJlcXVpcmVkXCI6W1wibW90aXZvXCJdfX1dLFwiZXJyb3JzXCI6W3tcImlkXCI6XCJlc3RvcXVlXCIsXCJuYW1lXCI6XCJTZW1Fc3RvcXVlXCIsXCJlcnJvckNvZGVcIjpcIk5PX1NUT0NLXCIsXCJzdHJ1Y3R1cmVSZWZcIjpcImZhbGhhXCJ9LHtcImlkXCI6XCJjcmVkaXRvXCIsXCJuYW1lXCI6XCJTZW1DcmVkaXRvXCIsXCJlcnJvckNvZGVcIjpcIk5PX0NSRURJVFwifV0sXCJldmVudERlZmluaXRpb25zXCI6W10sXCJlc2NhbGF0aW9uc1wiOlt7XCJpZFwiOlwiYXRyYXNvXCIsXCJuYW1lXCI6XCJBdHJhc29cIixcImVzY2FsYXRpb25Db2RlXCI6XCJMQVRFXCIsXCJzdHJ1Y3R1cmVSZWZcIjpcImF2aXNvXCJ9LHtcImlkXCI6XCJsaW1pdGVcIixcIm5hbWVcIjpcIkFjaW1hRG9MaW1pdGVcIixcImVzY2FsYXRpb25Db2RlXCI6XCJPVkVSX0xJTUlUXCJ9XSxcInNpZ25hbHNcIjpbe1wiaWRcIjpcInBhcmFkYVwiLFwibmFtZVwiOlwicGFyYWRhLmdlcmFsXCIsXCJzdHJ1Y3R1cmVSZWZcIjpcImF2aXNvXCJ9LHtcImlkXCI6XCJmZWNoYWRvXCIsXCJuYW1lXCI6XCJsb3RlLmZlY2hhZG9cIn1dLFwibWVzc2FnZXNcIjpbe1wiaWRcIjpcInBlZGlkb1wiLFwibmFtZVwiOlwicGVkaWRvLnJlY2ViaWRvXCIsXCJpdGVtUmVmXCI6XCJpdGVtLXBlZGlkb1wifSx7XCJpZFwiOlwiY2FuY2VsYWRvXCIsXCJuYW1lXCI6XCJwZWRpZG8uY2FuY2VsYWRvXCJ9XX19IiwiY2FsbGVkIjpbXSwic2VtYW50aWNzIjo2fQ\u003d\u003d"
+            }
+          ]
+        },
+        "scheduledEventId": "5",
+        "startedEventId": "6",
+        "identity": "3638742@dell-latitude"
+      }
+    },
+    {
+      "eventId": "8",
+      "eventTime": "2026-12-26T07:09:46.237Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "run-worker"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "9",
+      "eventTime": "2026-12-26T07:09:46.237Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "8",
+        "identity": "3638742@dell-latitude",
+        "historySizeBytes": "4836"
+      }
+    },
+    {
+      "eventId": "10",
+      "eventTime": "2026-12-26T07:09:46.500Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "8",
+        "identity": "3638742@dell-latitude",
+        "sdkMetadata": {
+          "sdkName": "temporal-java",
+          "sdkVersion": "1.42.0"
+        },
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "11",
+      "eventTime": "2026-12-26T07:09:46.500Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "d62901d2-6b8a-33dc-b86e-c92f49c80e3f",
+        "activityType": {
+          "name": "Project"
+        },
+        "taskQueue": {
+          "name": "run-worker"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+              },
+              "data": "eyJ3b3Jrc3BhY2VJZCI6InctMSIsInJ1bklkIjoici0xIiwiZWZmZWN0cyI6W3sidHlwZSI6InN0ZXAtb3BlbmVkIiwiYWN0aXZhdGlvbiI6InRva2VuLTEiLCJzdGVwIjoicGVkaWRvIiwic3RlcE5hbWUiOiJwZWRpZG8iLCJmb3JtIjp7ImtpbmQiOiJ0YXNrIiwicmVzb2x1dGlvbiI6ImNvbXBsZXRlIiwiY2hvaWNlcyI6W10sImV4Y2VwdGlvbnMiOltdLCJmaWVsZHMiOlt7ImlkIjoiY2xpZW50ZSIsImxhYmVsIjoiQ2FtcG8gY2xpZW50ZSIsInR5cGUiOiJ0ZXh0IiwicmVxdWlyZWQiOmZhbHNlLCJvcHRpb25zIjpbXX1dLCJpbml0aWFsVmFsdWVzIjp7fX0sImFzc2lnbmVlIjpudWxsLCJkdWVBdCI6bnVsbH1dLCJjYXVzZSI6ImV2dC1zdGFydCIsImNvcnJlbGF0aW9uSWQiOiJjb3JyLTEiLCJzdGVwcyI6eyJzdGF0ZXMiOnsicyI6ImRvbmUiLCJwZWRpZG8iOiJhY3RpdmUifSwidGFrZW5FeGl0cyI6WyJzOm91dCJdLCJkYXRhIjp7fX19"
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "315360000s",
+        "scheduleToStartTimeout": "315360000s",
+        "startToCloseTimeout": "30s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "9",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2.0,
+          "maximumInterval": "60s"
+        }
+      }
+    },
+    {
+      "eventId": "12",
+      "eventTime": "2026-12-26T07:09:46.501Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "11",
+        "identity": "3638742@dell-latitude",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "13",
+      "eventTime": "2026-12-26T07:09:46.547Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "YmluYXJ5L251bGw\u003d"
+              }
+            }
+          ]
+        },
+        "scheduledEventId": "11",
+        "startedEventId": "12",
+        "identity": "3638742@dell-latitude"
+      }
+    },
+    {
+      "eventId": "14",
+      "eventTime": "2026-12-26T07:09:46.547Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "run-worker"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "15",
+      "eventTime": "2026-12-26T07:09:46.547Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "14",
+        "identity": "3638742@dell-latitude",
+        "historySizeBytes": "5759"
+      }
+    },
+    {
+      "eventId": "16",
+      "eventTime": "2026-12-26T07:09:46.553Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "14",
+        "identity": "3638742@dell-latitude",
+        "sdkMetadata": {
+          "sdkName": "temporal-java",
+          "sdkVersion": "1.42.0"
+        },
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "17",
+      "eventTime": "2026-12-26T07:09:46.611Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "run-worker"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "18",
+      "eventTime": "2026-12-26T07:09:46.612Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "17",
+        "identity": "3638742@dell-latitude",
+        "historySizeBytes": "5919"
+      }
+    },
+    {
+      "eventId": "19",
+      "eventTime": "2026-12-26T07:09:47.175Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "17",
+        "identity": "3638742@dell-latitude",
+        "sdkMetadata": {
+          "langUsedFlags": [2, 5],
+          "sdkName": "temporal-java",
+          "sdkVersion": "1.42.0"
+        },
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "20",
+      "eventTime": "2026-12-26T07:09:47.175Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_UPDATE_ACCEPTED",
+      "workflowExecutionUpdateAcceptedEventAttributes": {
+        "protocolInstanceId": "4eae391e-e56b-4ecc-9afb-9e3cdd17705c",
+        "acceptedRequestMessageId": "4eae391e-e56b-4ecc-9afb-9e3cdd17705c/request",
+        "acceptedRequestSequencingEventId": "17",
+        "acceptedRequest": {
+          "meta": {
+            "updateId": "4eae391e-e56b-4ecc-9afb-9e3cdd17705c",
+            "identity": "3638742@dell-latitude"
+          },
+          "input": {
+            "header": {},
+            "name": "decide",
+            "args": {
+              "payloads": [
+                {
+                  "metadata": {
+                    "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+                  },
+                  "data": "eyJldmVudElkIjoiZS10b2tlbi0xIiwidGFza0lkIjoici0xLnRva2VuLTEiLCJhY3RpdmF0aW9uSWQiOiJ0b2tlbi0xIiwic3RlcCI6InBlZGlkbyIsImFjdGlvbiI6ImNvbXBsZXRlIiwiZXhpdHMiOltdLCJ2YWx1ZXMiOnsiY2xpZW50ZSI6IkFuYSBDb25maWRlbmNpYWwifSwibm90ZSI6bnVsbCwiZXhjZXB0aW9uIjpudWxsLCJ1bmNoZWNrZWRGaWVsZHMiOltdfQ\u003d\u003d"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "eventId": "21",
+      "eventTime": "2026-12-26T07:09:47.175Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_UPDATE_COMPLETED",
+      "workflowExecutionUpdateCompletedEventAttributes": {
+        "meta": {
+          "updateId": "4eae391e-e56b-4ecc-9afb-9e3cdd17705c",
+          "identity": "3638742@dell-latitude"
+        },
+        "outcome": {
+          "success": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "YmluYXJ5L251bGw\u003d"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "eventId": "22",
+      "eventTime": "2026-12-26T07:09:47.175Z",
+      "eventType": "EVENT_TYPE_MARKER_RECORDED",
+      "markerRecordedEventAttributes": {
+        "markerName": "Version",
+        "details": {
+          "changeId": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+                },
+                "data": "ImJwbW4tbWVzc2FnZXMi"
+              }
+            ]
+          },
+          "version": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+                },
+                "data": "MQ\u003d\u003d"
+              }
+            ]
+          }
+        },
+        "workflowTaskCompletedEventId": "18"
+      }
+    },
+    {
+      "eventId": "23",
+      "eventTime": "2026-12-26T07:09:47.175Z",
+      "eventType": "EVENT_TYPE_MARKER_RECORDED",
+      "markerRecordedEventAttributes": {
+        "markerName": "Version",
+        "details": {
+          "changeId": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+                },
+                "data": "ImJwbW4tc2lnbmFscyI\u003d"
+              }
+            ]
+          },
+          "version": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+                },
+                "data": "MQ\u003d\u003d"
+              }
+            ]
+          }
+        },
+        "workflowTaskCompletedEventId": "18"
+      }
+    },
+    {
+      "eventId": "24",
+      "eventTime": "2026-12-26T07:09:47.175Z",
+      "eventType": "EVENT_TYPE_MARKER_RECORDED",
+      "markerRecordedEventAttributes": {
+        "markerName": "Version",
+        "details": {
+          "changeId": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+                },
+                "data": "ImJwbW4tZXNjYWxhdGlvbnMi"
+              }
+            ]
+          },
+          "version": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+                },
+                "data": "MQ\u003d\u003d"
+              }
+            ]
+          }
+        },
+        "workflowTaskCompletedEventId": "18"
+      }
+    },
+    {
+      "eventId": "25",
+      "eventTime": "2026-12-26T07:09:47.175Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "8965a6c5-7fdc-306f-8c2b-4805658d8798",
+        "activityType": {
+          "name": "Project"
+        },
+        "taskQueue": {
+          "name": "run-worker"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+              },
+              "data": "eyJ3b3Jrc3BhY2VJZCI6InctMSIsInJ1bklkIjoici0xIiwiZWZmZWN0cyI6W3sidHlwZSI6ImRlY2lzaW9uLXRha2VuIiwiYWN0aXZhdGlvbiI6InRva2VuLTEiLCJzdGVwIjoicGVkaWRvIiwic3RlcE5hbWUiOiJwZWRpZG8iLCJleGl0cyI6W119LHsidHlwZSI6Im1lc3NhZ2Utc2VudCIsInN0ZXAiOiJmbSIsInN0ZXBOYW1lIjoiQXZpc2FyIG8gY2xpZW50ZSIsIm1lc3NhZ2VOYW1lIjoicGVkaWRvLnJlY2ViaWRvIiwidmFsdWVzIjp7ImNsaWVudGUiOiJBbmEgQ29uZmlkZW5jaWFsIn19LHsidHlwZSI6InNpZ25hbC10aHJvd24iLCJzdGVwIjoiZnMiLCJzdGVwTmFtZSI6IkZlY2hhciBvIGxvdGUiLCJzaWduYWxOYW1lIjoibG90ZS5mZWNoYWRvIiwidmFsdWVzIjp7fX0seyJ0eXBlIjoiZXNjYWxhdGlvbi10aHJvd24iLCJzdGVwIjoiZmUiLCJzdGVwTmFtZSI6IlN1YmlyIGFvIGdlcmVudGUiLCJlc2NhbGF0aW9uQ29kZSI6Ik9WRVJfTElNSVQiLCJlc2NhbGF0aW9uTmFtZSI6IkFjaW1hRG9MaW1pdGUiLCJvcmlnaW4iOiJldmVudCJ9LHsidHlwZSI6ImVzY2FsYXRpb24tdW5yZXNvbHZlZCIsInN0ZXAiOiJmZSIsInN0ZXBOYW1lIjoiU3ViaXIgYW8gZ2VyZW50ZSIsImVzY2FsYXRpb25Db2RlIjoiT1ZFUl9MSU1JVCIsImVzY2FsYXRpb25OYW1lIjoiQWNpbWFEb0xpbWl0ZSIsIm9yaWdpbiI6ImV2ZW50In0seyJ0eXBlIjoiZXJyb3ItdGhyb3duIiwic3RlcCI6ImZ4Iiwic3RlcE5hbWUiOiJSZWN1c2FyIHBvciBlc3RvcXVlIiwiZXJyb3JDb2RlIjoiTk9fU1RPQ0siLCJlcnJvck5hbWUiOiJTZW1Fc3RvcXVlIiwib3JpZ2luIjoiZXZlbnQifSx7InR5cGUiOiJpbmNpZGVudC1vcGVuZWQiLCJhY3RpdmF0aW9uIjoidG9rZW4tMiIsImluY2lkZW50IjoiaW5jaWRlbnQtMSIsInN0ZXAiOiJmeCIsInN0ZXBOYW1lIjoiUmVjdXNhciBwb3IgZXN0b3F1ZSIsImNhdXNlIjoidW5oYW5kbGVkLWVycm9yIiwibWlsZXN0b25lIjpudWxsLCJmb3JtIjpudWxsLCJkZXRhaWwiOnsiY29kZSI6Ik5PX1NUT0NLIiwibWVzc2FnZSI6Ik8gZXJybyBcIlNlbUVzdG9xdWVcIiBuw6NvIGZvaSBjYXB0dXJhZG8uIn19XSwiY2F1c2UiOiJlLXRva2VuLTEiLCJjb3JyZWxhdGlvbklkIjoiY29yci0xIiwic3RlcHMiOnsic3RhdGVzIjp7InMiOiJkb25lIiwicGVkaWRvIjoiZG9uZSIsInAiOiJkb25lIiwiZm0iOiJkb25lIiwiZnMiOiJkb25lIiwiZmUiOiJkb25lIiwiZngiOiJhY3RpdmUifSwidGFrZW5FeGl0cyI6WyJzOm91dCIsInBlZGlkbzpvdXQiLCJwOmEiLCJwOmIiLCJwOmMiLCJwOmQiXSwiZGF0YSI6eyJwZWRpZG8iOnsidmFsdWVzIjp7ImNsaWVudGUiOiJBbmEgQ29uZmlkZW5jaWFsIn0sImV4aXQiOm51bGwsIm5vdGUiOm51bGwsImlucHV0cyI6e319fX19"
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "315360000s",
+        "scheduleToStartTimeout": "315360000s",
+        "startToCloseTimeout": "30s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "18",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2.0,
+          "maximumInterval": "60s"
+        }
+      }
+    },
+    {
+      "eventId": "26",
+      "eventTime": "2026-12-26T07:09:47.179Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "25",
+        "identity": "3638742@dell-latitude",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "27",
+      "eventTime": "2026-12-26T07:09:47.226Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "YmluYXJ5L251bGw\u003d"
+              }
+            }
+          ]
+        },
+        "scheduledEventId": "25",
+        "startedEventId": "26",
+        "identity": "3638742@dell-latitude"
+      }
+    },
+    {
+      "eventId": "28",
+      "eventTime": "2026-12-26T07:09:47.226Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "run-worker"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "29",
+      "eventTime": "2026-12-26T07:09:47.228Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "28",
+        "identity": "3638742@dell-latitude",
+        "historySizeBytes": "8690"
+      }
+    },
+    {
+      "eventId": "30",
+      "eventTime": "2026-12-26T07:09:47.236Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "28",
+        "identity": "3638742@dell-latitude",
+        "sdkMetadata": {
+          "sdkName": "temporal-java",
+          "sdkVersion": "1.42.0"
+        },
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "31",
+      "eventTime": "2026-12-26T07:09:47.236Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "run-worker"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 2
+      }
+    },
+    {
+      "eventId": "32",
+      "eventTime": "2026-12-26T07:09:47.236Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "31",
+        "identity": "3638742@dell-latitude",
+        "historySizeBytes": "8847"
+      }
+    },
+    {
+      "eventId": "33",
+      "eventTime": "2026-12-26T07:09:47.253Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "31",
+        "identity": "3638742@dell-latitude",
+        "sdkMetadata": {
+          "sdkName": "temporal-java",
+          "sdkVersion": "1.42.0"
+        },
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "34",
+      "eventTime": "2026-12-26T07:09:47.253Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_UPDATE_ACCEPTED",
+      "workflowExecutionUpdateAcceptedEventAttributes": {
+        "protocolInstanceId": "c495d492-e13f-4272-914f-c94f0bee3081",
+        "acceptedRequestMessageId": "c495d492-e13f-4272-914f-c94f0bee3081/request",
+        "acceptedRequestSequencingEventId": "31",
+        "acceptedRequest": {
+          "meta": {
+            "updateId": "c495d492-e13f-4272-914f-c94f0bee3081",
+            "identity": "3638742@dell-latitude"
+          },
+          "input": {
+            "header": {},
+            "name": "resolveIncident",
+            "args": {
+              "payloads": [
+                {
+                  "metadata": {
+                    "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+                  },
+                  "data": "eyJkZWxpdmVyeUlkIjoiZC1jb25maXJtIiwiaW5jaWRlbnRJZCI6ImluY2lkZW50LTEiLCJhY3RpdmF0aW9uSWQiOiJ0b2tlbi0yIiwia2luZCI6ImNvbmZpcm0iLCJleGl0IjpudWxsLCJ2YWx1ZXMiOnt9LCJhc3NpZ25lZUtpbmQiOm51bGwsImFzc2lnbmVlSWQiOm51bGwsIm5vdGUiOm51bGx9"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "eventId": "35",
+      "eventTime": "2026-12-26T07:09:47.253Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_UPDATE_COMPLETED",
+      "workflowExecutionUpdateCompletedEventAttributes": {
+        "meta": {
+          "updateId": "c495d492-e13f-4272-914f-c94f0bee3081",
+          "identity": "3638742@dell-latitude"
+        },
+        "outcome": {
+          "success": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "YmluYXJ5L251bGw\u003d"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "eventId": "36",
+      "eventTime": "2026-12-26T07:09:47.253Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "a7b64a36-8d04-39ba-813d-4269a14ee423",
+        "activityType": {
+          "name": "Project"
+        },
+        "taskQueue": {
+          "name": "run-worker"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+              },
+              "data": "eyJ3b3Jrc3BhY2VJZCI6InctMSIsInJ1bklkIjoici0xIiwiZWZmZWN0cyI6W3sidHlwZSI6ImluY2lkZW50LXJlc29sdmVkIiwiYWN0aXZhdGlvbiI6InRva2VuLTIiLCJpbmNpZGVudCI6ImluY2lkZW50LTEiLCJraW5kIjoiY29uZmlybSJ9LHsidHlwZSI6ImZpbmlzaGVkIiwib3V0Y29tZUtpbmQiOiJvdGhlciIsIm91dGNvbWVMYWJlbCI6IkVycm8gc2VtIGNhcHR1cmEifV0sImNhdXNlIjoiZC1jb25maXJtIiwiY29ycmVsYXRpb25JZCI6ImNvcnItMSIsInN0ZXBzIjp7InN0YXRlcyI6eyJzIjoiZG9uZSIsInBlZGlkbyI6ImRvbmUiLCJwIjoiZG9uZSIsImZtIjoiZG9uZSIsImZzIjoiZG9uZSIsImZlIjoiZG9uZSIsImZ4IjoiZG9uZSJ9LCJ0YWtlbkV4aXRzIjpbInM6b3V0IiwicGVkaWRvOm91dCIsInA6YSIsInA6YiIsInA6YyIsInA6ZCJdLCJkYXRhIjp7InBlZGlkbyI6eyJ2YWx1ZXMiOnsiY2xpZW50ZSI6IkFuYSBDb25maWRlbmNpYWwifSwiZXhpdCI6bnVsbCwibm90ZSI6bnVsbCwiaW5wdXRzIjp7fX19fX0\u003d"
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "315360000s",
+        "scheduleToStartTimeout": "315360000s",
+        "startToCloseTimeout": "30s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "32",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2.0,
+          "maximumInterval": "60s"
+        }
+      }
+    },
+    {
+      "eventId": "37",
+      "eventTime": "2026-12-26T07:09:47.268Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "36",
+        "identity": "3638742@dell-latitude",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "38",
+      "eventTime": "2026-12-26T07:09:47.289Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "YmluYXJ5L251bGw\u003d"
+              }
+            }
+          ]
+        },
+        "scheduledEventId": "36",
+        "startedEventId": "37",
+        "identity": "3638742@dell-latitude"
+      }
+    },
+    {
+      "eventId": "39",
+      "eventTime": "2026-12-26T07:09:47.289Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "run-worker"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "40",
+      "eventTime": "2026-12-26T07:09:47.289Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "39",
+        "identity": "3638742@dell-latitude",
+        "historySizeBytes": "10324"
+      }
+    },
+    {
+      "eventId": "41",
+      "eventTime": "2026-12-26T07:09:47.315Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "39",
+        "identity": "3638742@dell-latitude",
+        "sdkMetadata": {
+          "sdkName": "temporal-java",
+          "sdkVersion": "1.42.0"
+        },
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "42",
+      "eventTime": "2026-12-26T07:09:47.315Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED",
+      "workflowExecutionCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg\u003d\u003d"
+              },
+              "data": "eyJzdGF0dXMiOiJjb21wbGV0ZWQiLCJwYXVzZWQiOmZhbHNlLCJvdXRjb21lS2luZCI6Im90aGVyIiwib3V0Y29tZUxhYmVsIjoiRXJybyBzZW0gY2FwdHVyYSIsInJlYXNvbiI6bnVsbCwiZGF0YSI6eyJwZWRpZG8iOnsiY2xpZW50ZSI6IkFuYSBDb25maWRlbmNpYWwifX0sIm9wZW5TdGVwcyI6W10sIm9mZmVyZWQiOnsicGVkaWRvIjp7ImNsaWVudGUiOiJBbmEgQ29uZmlkZW5jaWFsIn19fQ\u003d\u003d"
+            }
+          ]
+        },
+        "workflowTaskCompletedEventId": "40"
+      }
+    }
+  ]
+}

@@ -604,7 +604,10 @@ public class TemporalExecutionEngine
               view.outcomeLabel())),
           Optional.empty());
     }
-    return new EngineState.Closed(Closing.Cause.FAILED, Optional.empty(),
+    Closing.Cause cause = RunView.CANCELLED.equals(view.status())
+        ? Closing.Cause.CANCELLED
+        : Closing.Cause.FAILED;
+    return new EngineState.Closed(cause, Optional.empty(),
         Optional.ofNullable(view.reason()));
   }
 

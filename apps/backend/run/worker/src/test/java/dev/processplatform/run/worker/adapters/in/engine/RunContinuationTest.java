@@ -27,6 +27,7 @@ import dev.processplatform.process.graph.domain.model.RunRepetition;
 import dev.processplatform.process.graph.domain.model.RunState;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.RunStepData;
+import dev.processplatform.process.graph.domain.model.RunStepTimer;
 import dev.processplatform.process.graph.domain.model.RunTimer;
 import dev.processplatform.process.graph.domain.model.RunToken;
 import dev.processplatform.process.graph.domain.model.StepRepetition;
@@ -75,7 +76,9 @@ class RunContinuationTest {
                     "repeticao.concluidas >= 1"), 1, true))),
         List.of(value(ORDER, 7.0)),
         List.of(new RunBoundaryTimer("a", "token-3", "aviso",
-            new RunTimer(null, null, "R5/PT1H", 2, START))));
+            new RunTimer(null, null, "R5/PT1H", 2, START))),
+        List.of(new RunStepTimer("espera", "token-5",
+            new RunTimer(null, "P2D", null, null, START))));
   }
 
   private static RunState state() {
@@ -91,7 +94,8 @@ class RunContinuationTest {
     return new RunContinuation(4, state, new RunContinuation.Pause(true, true),
         true, new RunContinuation.Counters(1, 2, 3, 4, 5), applied,
         List.of(new Waiting("token-3", "TASK", DUE),
-            new Waiting("token-4", "MESSAGE", null)),
+            new Waiting("token-4", "MESSAGE", null),
+            new Waiting("token-5", "TIMER", DUE, START)),
         List.of("pedido"),
         List.of(
             new ArmedClock("token-3", "aviso", "a", DUE, START,

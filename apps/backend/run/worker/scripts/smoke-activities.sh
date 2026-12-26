@@ -248,9 +248,9 @@ process_id="$(jq -r .id "${body}")"
 revision="$(jq -r .draftRevision.id "${body}")"
 call 201 POST "${workspace_path}/processes/${process_id}/versions" -H "Idempotency-Key: activities-${run_id}-publish" \
   -H "If-Match: \"${revision}\""
-[[ "$(jq -r .semantics "${body}")" == 3 ]] ||
-  fail "a versão publicada nasceu com a semântica $(jq -r .semantics "${body}"), e não 3"
-ok "versão 1 do processo ${process_id} publicada na semântica 3 (http.request.v1 e email.send.v1)"
+[[ "$(jq -r .semantics "${body}")" == 6 ]] ||
+  fail "a versão publicada nasceu com a semântica $(jq -r .semantics "${body}"), e não 6"
+ok "versão 1 do processo ${process_id} publicada na semântica 6 (http.request.v1 e email.send.v1)"
 
 readonly boards_url="${board_url}/v1/workspaces/${workspace_id}/boards"
 readonly cards_url="${board_url}/v1/workspaces/${workspace_id}/cards"

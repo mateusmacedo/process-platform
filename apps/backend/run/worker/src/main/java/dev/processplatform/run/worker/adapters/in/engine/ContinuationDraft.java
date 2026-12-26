@@ -81,8 +81,8 @@ final class ContinuationDraft {
     return this;
   }
 
-  void waits(String token, String kind, Instant dueAt) {
-    waiting.add(new RunContinuation.Waiting(token, kind, dueAt));
+  void waits(String token, String kind, Instant dueAt, Instant armedAt) {
+    waiting.add(new RunContinuation.Waiting(token, kind, dueAt, armedAt));
   }
 
   void undoes(String step) {

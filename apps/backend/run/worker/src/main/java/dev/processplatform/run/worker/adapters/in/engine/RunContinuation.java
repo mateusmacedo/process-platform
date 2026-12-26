@@ -70,9 +70,18 @@ public record RunContinuation(int number, RunState state, Pause pause,
     }
   }
 
-  /** A etapa despachada, o que ela espera e quando vence, se vence. */
+  /**
+   * A etapa despachada, o que ela espera e quando vence, se vence; na que
+   * espera o tempo, também quando o relógio dela armou.
+   */
   public record Waiting(String token, String kind,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Instant dueAt) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) Instant dueAt,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Instant armedAt) {
+
+    /** A etapa que não espera o tempo. */
+    Waiting(String token, String kind, Instant dueAt) {
+      this(token, kind, dueAt, null);
+    }
   }
 
   /** O relógio armado de uma borda e, na de ciclo, a ocorrência dele. */

@@ -48,7 +48,7 @@ import io.temporal.workflow.Workflow;
  */
 final class BoundaryClocks {
 
-  private static final String NOT_EVALUATED = "timer-not-evaluated";
+  static final String NOT_EVALUATED = "timer-not-evaluated";
   private static final Set<String> LATE = Set.of(
       RunRefusal.UNKNOWN_TOKEN.code(), RunRefusal.TIMER_NOT_ARMED.code());
 
@@ -228,7 +228,7 @@ final class BoundaryClocks {
    * NOTE: a frase do problema leva o motivo, que pode citar a expressão e os
    * valores; por isso só a borda dela, achada pelo nome, sai daqui.
    */
-  private static Optional<RunStep.Boundary> notEvaluated(
+  static Optional<RunStep.Boundary> notEvaluated(
       RunEffect.NodeProblem problem, RunLevel plan) {
     if (!NOT_EVALUATED.equals(problem.code())) {
       return Optional.empty();

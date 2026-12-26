@@ -35,7 +35,8 @@ import io.temporal.workflow.WorkflowMethod;
  * pelo sinal {@code childPaused}, quando chega ao ponto seguro da pausa, e
  * pelo sinal {@code childEscalated}, a cada escalação que não captura. O sinal
  * do BPMN que outra execução lançou, ou que veio de fora, é o sinal
- * {@code signalBroadcast}.
+ * {@code signalBroadcast}. A mãe que chega a um Fim de término encerra a filha
+ * pelo sinal {@code terminate}, sem as tarefas que desfazem as etapas.
  *
  * <p>
  * NOTE: a mensagem do BPMN é o update {@code message}, endereçado a uma
@@ -133,6 +134,10 @@ public interface RunWorkflow {
 
   @SignalMethod
   void childEscalated(ChildEscalation escalation);
+
+  /** A mãe chegou a um Fim de término, e esta execução encerra sem compensar. */
+  @SignalMethod
+  void terminate(String callerRunId);
 
   @QueryMethod
   RunView view();

@@ -16,7 +16,8 @@ import io.temporal.workflow.Workflow;
 /**
  * As atividades automáticas em curso que uma borda interrompe, por qualquer
  * gatilho: pede ao worker Go o cancelamento de cada uma, avisa na linha e leva
- * à linha do tempo que o efeito dela pode ter ocorrido (ADR 0044).
+ * à linha do tempo que o efeito dela pode ter ocorrido (ADR 0044). As que um
+ * Fim de término cancela são do {@link Terminations}.
  *
  * <p>
  * WHY: a mensagem já cancelava a atividade antes das outras, sem o marcador que

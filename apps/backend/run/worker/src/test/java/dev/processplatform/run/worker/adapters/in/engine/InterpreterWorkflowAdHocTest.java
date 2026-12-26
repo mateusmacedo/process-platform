@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.ErrorGraphs;
 import dev.processplatform.process.graph.domain.model.FileRules;
+import dev.processplatform.process.graph.domain.model.FlowEventGraphs;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
@@ -332,6 +333,33 @@ class InterpreterWorkflowAdHocTest {
   }
 
   /** WHY: o erro sem captura encerra tudo o que a execução filha tinha. */
+  @Test
+  void theTerminateEndTakesTheOpenAdHocActivityWithIt() {
+    Graph terminated = graph(
+        List.of(node("s", NodeKind.START), task("t"),
+            FlowEventGraphs.terminating("x")),
+        List.of(link("s", "t"), link("t", "x")));
+    try (WorkflowRig rig = WorkflowRig.of(terminated, Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      StepOpened step = effectOf(StepOpened.class,
+          rig.activities().nextProjection());
+      workflow.openAdHocActivity(opening("k-1", CALL));
+      rig.activities().nextProjection();
+      Projection ended = endTheFlow(rig, workflow, step);
+      RunView done = rig.stub(RUN).getResult(RunView.class);
+
+      assertEquals(new StepWithdrawn(FIRST, FIRST, CALL,
+          InterpreterWorkflow.TERMINATED),
+          effectOf(StepWithdrawn.class, ended));
+      assertEquals(
+          new EffectView.ScopeTerminated("x", "x", null, null, 1, 0, 0, 0),
+          effectOf(EffectView.ScopeTerminated.class, ended));
+      assertInstanceOf(EffectView.Finished.class, ended.effects().getLast());
+      assertEquals(RunView.COMPLETED, done.status());
+      assertTrue(done.openSteps().isEmpty());
+    }
+  }
+
   @Test
   void theErrorThatEndsTheChildInterruptsItsAdHocActivity() {
     CalledProcess called = new CalledProcess("p-pay", "Pagamento", 3);

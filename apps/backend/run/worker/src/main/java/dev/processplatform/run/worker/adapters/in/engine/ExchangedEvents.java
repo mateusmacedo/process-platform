@@ -19,8 +19,10 @@ import io.temporal.workflow.Workflow;
  * Entrega as escalações desta execução e registra, com a linha e a medida, o
  * que fica sem quem o receba e o que chega repetido. Guarda também as tarefas
  * avulsas que quem conduz a execução pede ({@link AdHocTasks}), os relógios das
- * bordas ({@link BoundaryClocks}), quem cancela a atividade que uma borda
- * interrompe ({@link InterruptedActivities}) e quem recomeça o histórico
+ * bordas ({@link BoundaryClocks}) e os das etapas que esperam o tempo
+ * ({@link StepClocks}), quem cancela a atividade que uma borda
+ * interrompe ({@link InterruptedActivities}), quem encerra o nível de um Fim de
+ * término ({@link Terminations}) e quem recomeça o histórico
  * ({@link HistoryRenewal}).
  *
  * <p>
@@ -43,7 +45,9 @@ final class ExchangedEvents {
   private final AdHocTasks adHoc = new AdHocTasks();
   private final MessageExchange messages;
   private final BoundaryClocks clocks;
+  private final StepClocks stepClocks;
   private final InterruptedActivities interrupted;
+  private final Terminations terminations;
   private final HistoryRenewal renewal;
   private String runId;
   private String operation;
@@ -52,7 +56,9 @@ final class ExchangedEvents {
     this.log = log;
     this.messages = new MessageExchange(log, measures);
     this.clocks = new BoundaryClocks(log);
+    this.stepClocks = new StepClocks(log);
     this.interrupted = new InterruptedActivities(log);
+    this.terminations = new Terminations(log);
     this.renewal = new HistoryRenewal(log, messages, clocks, escalations);
   }
 
@@ -68,7 +74,9 @@ final class ExchangedEvents {
     operation = input.correlationId();
     messages.identify(input);
     clocks.identify(input);
+    stepClocks.identify(input);
     interrupted.identify(input);
+    terminations.identify(input);
     renewal.identify(input);
   }
 
@@ -86,9 +94,19 @@ final class ExchangedEvents {
     return clocks;
   }
 
+  /** Os relógios das etapas do fluxo que esperam o tempo. */
+  StepClocks stepClocks() {
+    return stepClocks;
+  }
+
   /** As atividades em curso que uma borda cancela. */
   InterruptedActivities interrupted() {
     return interrupted;
+  }
+
+  /** O que um Fim de término encerra, nesta execução e nas filhas. */
+  Terminations terminations() {
+    return terminations;
   }
 
   /** O recomeço do histórico da execução. */
