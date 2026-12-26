@@ -2916,7 +2916,8 @@ public class InterpreterWorkflow implements RunWorkflow {
    * vai para a linha do tempo, como a filha é gravada antes de começar.
    */
   private List<EffectView> startActivity(RunOpenStep step) {
-    Node node = plan.stepAt(step.step()).orElseThrow().node();
+    RunStep planned = plan.stepAt(step.step()).orElseThrow();
+    Node node = planned.node();
     ActivityInput values = interpreter.activityInput(plan, state,
         step.step());
     Optional<Incident.Detail> refusal = calls.refusalOf(node, values);
@@ -2930,7 +2931,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     String activation = step.token();
     int attempt = openIncidents.attemptOf(activation);
     dispatched.put(activation, new Dispatched(step, null, Wait.ACTIVITY));
-    calls.runActivity(node, activation, attempt, connection, values)
+    calls.runActivity(planned, activation, attempt, connection, values)
         .handle((reply, error) -> queue.add(error == null
             ? new ActivityDone(activation, reply.values(), reply.summary())
             : new ActivityStopped(activation, ActivityFailures.causeOf(error),

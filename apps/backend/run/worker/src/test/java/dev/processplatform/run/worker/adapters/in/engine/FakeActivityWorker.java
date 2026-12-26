@@ -15,14 +15,15 @@ import java.util.function.Supplier;
 import io.temporal.failure.ApplicationFailure;
 
 /**
- * O worker Go em memória (ADR 0044), para {@code http.request.v1} e
- * {@code email.send.v1}: guarda cada pedido, na ordem, e responde com o
+ * O worker Go em memória (ADR 0044), para {@code http.request.v1},
+ * {@code http.operation.v1} e {@code email.send.v1}: guarda cada pedido, na ordem, e responde com o
  * desfecho combinado (a saída e o resumo, a falha permanente com código e
  * mensagem ou o efeito incerto); sem desfecho combinado, {@code HTTP 201}.
  */
 public final class FakeActivityWorker
     implements
       HttpRequestActivity,
+      HttpOperationActivity,
       EmailSendActivity {
 
   private static final long WAIT_SECONDS = 10;
@@ -64,6 +65,11 @@ public final class FakeActivityWorker
 
   @Override
   public Map<String, Object> request(Map<String, Object> call) {
+    return serve(call);
+  }
+
+  @Override
+  public Map<String, Object> call(Map<String, Object> call) {
     return serve(call);
   }
 

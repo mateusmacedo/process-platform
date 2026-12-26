@@ -154,8 +154,27 @@ final class ActivityCatalog implements ActivityTypes {
         .orElseThrow(() -> new IllegalStateException(
             "Categoria desconhecida na atividade " + ref.text() + "."));
     return new ActivityType(ref, entry.path("title").asText(), category,
-        entry.path("connectionType").asText(), fieldsOf(entry.path("input")),
-        fieldsOf(entry.path("output")));
+        entry.path("connectionType").asText(),
+        List.copyOf(fieldsOf(entry.path("input"))),
+        List.copyOf(fieldsOf(entry.path("output"))), List.of(),
+        isGuidedByOperation(entry));
+  }
+
+  /**
+   * WHY: um valor desconhecido em {@code contract} impede a partida, como no
+   * {@code process}: tratá-lo como ausente chamaria o serviço sem a operação.
+   */
+  private static boolean isGuidedByOperation(JsonNode entry) {
+    JsonNode contract = entry.path("contract");
+    if (contract.isMissingNode()) {
+      return false;
+    }
+    if (ActivityType.OPERATION_CONTRACT.equals(contract.asText())) {
+      return true;
+    }
+    throw new IllegalStateException(
+        "Valor desconhecido em contract na atividade "
+            + entry.path("name").asText() + ".");
   }
 
   /**
