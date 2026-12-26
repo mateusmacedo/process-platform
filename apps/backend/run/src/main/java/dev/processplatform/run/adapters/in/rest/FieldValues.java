@@ -19,6 +19,8 @@ import dev.processplatform.run.core.domain.model.TaskForm;
  */
 final class FieldValues {
 
+  private static final String ACCEPTS_UP_TO = " aceita até ";
+
   private FieldValues() {
   }
 
@@ -77,7 +79,7 @@ final class FieldValues {
     }
     if (object.size() > StructureLimits.MAX_FIELDS) {
       throw RunError.invalidInput("O objeto do campo " + field
-          + " aceita até " + StructureLimits.MAX_FIELDS + " campos.");
+          + ACCEPTS_UP_TO + StructureLimits.MAX_FIELDS + " campos.");
     }
     Map<String, Object> members = new LinkedHashMap<>();
     for (Map.Entry<String, JsonNode> member : object.properties()) {
@@ -90,7 +92,7 @@ final class FieldValues {
 
   private static void requireListSize(String field, JsonNode items) {
     if (items.size() > TaskForm.MAX_LIST_ITEMS) {
-      throw RunError.invalidInput("A lista do campo " + field + " aceita até "
+      throw RunError.invalidInput("A lista do campo " + field + ACCEPTS_UP_TO
           + TaskForm.MAX_LIST_ITEMS + " itens.");
     }
   }
@@ -132,7 +134,7 @@ final class FieldValues {
   private static List<Object> rowsOf(String field, JsonNode rows) {
     if (rows.size() > StepField.MAX_ROWS) {
       throw RunError.invalidInput("O grupo do campo " + field
-          + " aceita até " + StepField.MAX_ROWS + " linhas.");
+          + ACCEPTS_UP_TO + StepField.MAX_ROWS + " linhas.");
     }
     List<Object> read = new ArrayList<>();
     for (JsonNode row : rows) {

@@ -24,7 +24,8 @@ record ExpressionFinding(Severity severity, String text) {
   private static final String FORM = ExpressionEngine.FORM_ROOT;
   private static final String REPETITION = ExpressionEngine.REPETITION_ROOT;
   private static final String EXECUTION = ExpressionEngine.EXECUTION_ROOT;
-  private static final String STEP_DATA = STEPS + ".<bloco>.<dado>";
+  private static final String ANY_DATA = ".<dado>";
+  private static final String STEP_DATA = STEPS + ".<bloco>" + ANY_DATA;
 
   static Optional<ExpressionFinding> of(ExpressionEngine engine,
       String expression, DataContext context) {
@@ -113,7 +114,7 @@ record ExpressionFinding(Severity severity, String text) {
       return error("\"" + INPUT + "\" só existe dentro de um subprocesso");
     }
     if (path.size() < 2) {
-      return error("leia uma entrada como " + INPUT + ".<dado>");
+      return error("leia uma entrada como " + INPUT + ANY_DATA);
     }
     String key = path.get(1);
     if (!context.inputs().contains(key)) {
@@ -129,7 +130,7 @@ record ExpressionFinding(Severity severity, String text) {
           + "\" só existe dentro de um bloco que repete");
     }
     if (path.size() < 2) {
-      return error("leia um dado da repetição como " + REPETITION + ".<dado>");
+      return error("leia um dado da repetição como " + REPETITION + ANY_DATA);
     }
     String key = path.get(1);
     if (!context.repetition().contains(key)) {
@@ -146,7 +147,7 @@ record ExpressionFinding(Severity severity, String text) {
           + "\" só existe na escolha de quem recebe a tarefa");
     }
     if (path.size() < 2) {
-      return error("leia um dado da execução como " + EXECUTION + ".<dado>");
+      return error("leia um dado da execução como " + EXECUTION + ANY_DATA);
     }
     String key = path.get(1);
     if (!context.execution().contains(key)) {
