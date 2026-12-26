@@ -53,6 +53,7 @@
     { "kind": "receive-task", "source": true, "target": true },
     { "kind": "subprocess", "source": true, "target": true },
     { "kind": "decision", "source": false, "target": false },
+    { "kind": "event-gateway", "source": false, "target": false },
     { "kind": "merge", "source": false, "target": false },
     { "kind": "inclusive-split", "source": false, "target": false },
     { "kind": "inclusive-join", "source": false, "target": false },

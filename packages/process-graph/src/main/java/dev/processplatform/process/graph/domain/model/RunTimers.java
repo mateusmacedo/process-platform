@@ -4,9 +4,11 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
+
 /**
- * O tempo de uma borda ou de uma etapa que espera, conhecido quando o relógio
- * dela arma.
+ * O tempo de uma borda, de uma etapa que espera ou de um Início, conhecido
+ * quando o relógio dele arma.
  */
 final class RunTimers {
 
@@ -14,6 +16,10 @@ final class RunTimers {
       + "a repetição.";
   private static final String NO_STEP_TIME = "A etapa não diz a data, a "
       + "duração nem a repetição.";
+  private static final String NO_START_TIME = "O Início não diz a data nem a "
+      + "repetição.";
+  private static final String START_BY_DURATION = "O tempo do Início não pode "
+      + "ser uma duração; use a data ou a repetição em ISO 8601.";
   private static final String NOT_A_MOMENT = "A expressão precisa resultar em "
       + "data com horário em ISO 8601.";
   private static final String NOT_A_DURATION = "A expressão precisa resultar "
@@ -33,6 +39,8 @@ final class RunTimers {
       text -> new RunTimer(null, text));
   private static final Form CYCLE = new Form(RunTimers::cycleProblem,
       RunTimer::every);
+  private static final Form START_DATE = DATE.refusingDuration();
+  private static final Form START_CYCLE = CYCLE.refusingDuration();
 
   /** A duração em ISO 8601 de cada unidade do tempo limite antigo. */
   private static final Map<String, String> ISO_BY_UNIT = Map.of("minutes",
@@ -65,17 +73,44 @@ final class RunTimers {
     return reading == null ? new Reading(null, NO_STEP_TIME) : reading;
   }
 
-  /** O tempo escrito na definição, ou {@code null} quando ela não diz um. */
+  /**
+   * O tempo de um Início, calculado quando o processo passa a esperar por ele.
+   * Não há execução ainda, e por isso a expressão não lê dado nenhum e a
+   * duração não tem de onde ser contada.
+   */
+  static Reading read(ExpressionEngine expressions, BoundaryClock clock) {
+    if (clock.timeDuration() != null) {
+      return new Reading(null, START_BY_DURATION);
+    }
+    Function<String, RunExpressions.Computed> calculator = text -> RunExpressions
+        .value(expressions, text, ExpressionEngine.Scope.EMPTY);
+    if (clock.timeDate() != null) {
+      return calculated(calculator, clock.timeDate(), START_DATE);
+    }
+    return clock.timeCycle() == null
+        ? new Reading(null, NO_START_TIME)
+        : calculated(calculator, clock.timeCycle(), START_CYCLE);
+  }
+
   private static Reading written(RunFlow flow, RunPlace place,
       BoundaryClock clock) {
+    return written(text -> RunExpressions.value(flow.expressions(), text,
+        RunExpressions.scopeOf(place.level(), place.scope(), flow.data())),
+        clock);
+  }
+
+  /** O tempo escrito na definição, ou {@code null} quando ela não diz um. */
+  private static Reading written(
+      Function<String, RunExpressions.Computed> calculator,
+      BoundaryClock clock) {
     if (clock.timeDate() != null) {
-      return calculated(flow, place, clock.timeDate(), DATE);
+      return calculated(calculator, clock.timeDate(), DATE);
     }
     if (clock.timeDuration() != null) {
-      return calculated(flow, place, clock.timeDuration(), DURATION);
+      return calculated(calculator, clock.timeDuration(), DURATION);
     }
     if (clock.timeCycle() != null) {
-      return calculated(flow, place, clock.timeCycle(), CYCLE);
+      return calculated(calculator, clock.timeCycle(), CYCLE);
     }
     return null;
   }
@@ -93,6 +128,13 @@ final class RunTimers {
           ? new Reading(timerOf.apply(text), null)
           : new Reading(null, problem);
     }
+
+    /** A mesma forma num Início, em que a duração tem o motivo próprio dela. */
+    Form refusingDuration() {
+      return new Form(text -> IsoTime.isDuration(text)
+          ? START_BY_DURATION
+          : problemOf.apply(text), timerOf);
+    }
   }
 
   private static String cycleProblem(String text) {
@@ -107,15 +149,14 @@ final class RunTimers {
     };
   }
 
-  private static Reading calculated(RunFlow flow, RunPlace place,
-      String written, Form form) {
+  private static Reading calculated(
+      Function<String, RunExpressions.Computed> calculator, String written,
+      Form form) {
     Reading literal = form.read(written);
     if (literal.timer() != null) {
       return literal;
     }
-    RunExpressions.Computed computed = RunExpressions.value(flow.expressions(),
-        written,
-        RunExpressions.scopeOf(place.level(), place.scope(), flow.data()));
+    RunExpressions.Computed computed = calculator.apply(written);
     if (!computed.ok()) {
       return new Reading(null, computed.problem());
     }

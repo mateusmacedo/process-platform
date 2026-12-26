@@ -76,7 +76,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * O catálogo dos 24 tipos de nó, que o {@code GET /node-types} serve: portas,
+ * O catálogo dos 25 tipos de nó, que o {@code GET /node-types} serve: portas,
  * limite de entrada, modo de saída e campos de configuração de cada tipo, fiel
  * ao editor do painel ({@code blocks.ts}, {@code ports.ts} e
  * {@code conversion.ts}).
@@ -87,7 +87,7 @@ import java.util.Optional;
  */
 public final class NodeTypes {
 
-  public static final int VERSION = 12;
+  public static final int VERSION = 13;
 
   private static final List<EventDefinition.Type> ENDING_DEFINITIONS = List
       .of(EventDefinition.Type.ERROR, EventDefinition.Type.ESCALATION,
@@ -127,9 +127,9 @@ public final class NodeTypes {
   private static final List<NodeType> LIBRARY = List.of(start(), waitEvent(),
       throwEvent(), timer(), exception(), end(), task(), humanTask(),
       approval(), automatedTask(), scriptTask(), sendMessage(), receiveTask(),
-      subprocess(), decision(), merge(), inclusiveSplit(), inclusiveJoin(),
-      parallelSplit(), parallelJoin(), loop(), forEach(), annotation(),
-      dataObject());
+      subprocess(), decision(), eventGateway(), merge(), inclusiveSplit(),
+      inclusiveJoin(), parallelSplit(), parallelJoin(), loop(), forEach(),
+      annotation(), dataObject());
 
   private static final Map<NodeKind, NodeType> BY_KIND = byKind();
 
@@ -157,8 +157,10 @@ public final class NodeTypes {
     return new NodeType(NodeKind.START, NodeCategory.EVENTS, InputLimit.NONE,
         OutputMode.SINGLE, List.of(SINGLE_OUTPUT),
         fields(TRIGGER, OPTIONAL, SCHEDULE, CONDITIONAL, TRIGGER_MESSAGE,
-            CONDITIONAL),
-        false, Optional.empty()).onMessageFlow(MessageFlowSide.TARGET);
+            CONDITIONAL, EVENT_DEFINITIONS, OPTIONAL, EVENT_DEFINITION_REFS,
+            OPTIONAL, EVENT_OUTPUTS, OPTIONAL),
+        false, Optional.empty(), AWAITED_DEFINITIONS)
+        .onMessageFlow(MessageFlowSide.TARGET);
   }
 
   private static NodeType task() {
@@ -277,6 +279,15 @@ public final class NodeTypes {
         fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, AUTOMATIC, OPTIONAL,
             BRANCHES, REQUIRED, DEFAULT_BRANCH_ID, OPTIONAL),
         Optional.empty());
+  }
+
+  /**
+   * A decisão por evento (BPMN 10.5.6): as etapas ligadas à saída esperam ao
+   * mesmo tempo, e a execução segue pela do primeiro evento a ocorrer.
+   */
+  private static NodeType eventGateway() {
+    return gateway(NodeKind.EVENT_GATEWAY, InputLimit.MANY, OutputMode.SINGLE,
+        fields(DESCRIPTION, OPTIONAL), Optional.empty());
   }
 
   private static NodeType merge() {

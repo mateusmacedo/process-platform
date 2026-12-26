@@ -196,8 +196,8 @@ final class RunSettle {
   }
 
   /**
-   * Atravessa a etapa automática: a abertura paralela segue por todas as
-   * saídas; as demais, pela primeira.
+   * Atravessa a etapa automática: a abertura paralela, o Início e a decisão por
+   * evento seguem por todas as saídas; as demais, pela primeira.
    */
   private static void passThrough(RunFlow flow, RunPlace place) {
     RunStep step = place.step();
@@ -205,7 +205,7 @@ final class RunSettle {
       flow.depart(place, null);
       return;
     }
-    List<RunStep.Exit> ways = step.kind() == NodeKind.PARALLEL_SPLIT
+    List<RunStep.Exit> ways = RunForks.leavesByEveryExit(step)
         ? step.exits()
         : List.of(step.firstExit());
     for (RunStep.Exit way : ways) {

@@ -71,8 +71,8 @@ final class RunCompiler {
 
   /** O nível pronto, ou {@code null} sem Início, sem por onde começar. */
   private static RunLevel compileLevel(Level level) {
-    Node start = firstStart(level.graph());
-    if (start == null) {
+    List<String> starts = RunStarts.idsOf(level.graph());
+    if (starts.isEmpty()) {
       return null;
     }
     Map<String, String> keys = stepKeys(level.graph());
@@ -83,21 +83,12 @@ final class RunCompiler {
             keys.get(node.id())));
       }
     }
-    return new RunLevel(start.id(),
-        RunLoops.resolved(start.id(), steps, level.semantics()),
+    return new RunLevel(RunStarts.plainIdOf(level.graph()),
+        RunLoops.resolved(starts, steps, level.semantics()),
         level.semantics());
   }
 
-  private static Node firstStart(Graph graph) {
-    for (Node node : graph.nodes()) {
-      if (node.kind() == NodeKind.START) {
-        return node;
-      }
-    }
-    return null;
-  }
-
-  private static boolean isStep(Node node) {
+  static boolean isStep(Node node) {
     return node.kind() != NodeKind.EXCEPTION
         && node.kind() != NodeKind.ANNOTATION;
   }
@@ -153,6 +144,9 @@ final class RunCompiler {
   }
 
   private static List<RunStep.Exit> exitsOf(Graph graph, Node node) {
+    if (node.type().leavesByEveryLink()) {
+      return RunForks.linksOf(graph, node);
+    }
     List<RunStep.Exit> exits = new ArrayList<>();
     for (OutputPort port : Ports.outputsOf(node)) {
       exits.add(new RunStep.Exit(port.id(), port.meaning(),
@@ -333,8 +327,9 @@ final class RunCompiler {
   }
 
   private static List<RunStep.Catch> awaitedSignalsOf(Level level, Node node) {
-    if (node.kind() != NodeKind.WAIT_EVENT
-        || !level.semantics().runsSignalEvents()) {
+    boolean catching = node.kind() == NodeKind.WAIT_EVENT
+        || node.kind() == NodeKind.START;
+    if (!catching || !level.semantics().runsSignalEvents()) {
       return List.of();
     }
     return signalCatchesOf(level.graph().declarations(), node);
@@ -551,7 +546,8 @@ final class RunCompiler {
   /**
    * O canvas interno do subprocesso: a cópia que o nó traz, com as definições
    * do processo, ou, sem ela, o desenho da versão que ele chama;
-   * {@code null} sem canvas com Início.
+   * {@code null} sem canvas com Início sem gatilho, o único por onde a ficha
+   * do subprocesso entra (BPMN 13.2.4).
    */
   private static RunLevel innerOf(Level level, Node node) {
     Graph drawn = node.data().process();
@@ -564,8 +560,10 @@ final class RunCompiler {
     RunLevel inner = compileLevel(new Level(process, level.lanes(),
         level.published(), level.depth() + 1, level.semantics(),
         level.childRuns(), level.activities()));
-    boolean ownDefinitions = drawn == null && inner != null;
-    return ownDefinitions ? withOwnMessages(inner, process) : inner;
+    if (inner == null || inner.startId() == null) {
+      return null;
+    }
+    return drawn == null ? withOwnMessages(inner, process) : inner;
   }
 
   /**

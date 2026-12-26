@@ -3,7 +3,6 @@ package dev.processplatform.process.graph.domain.model;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -77,9 +76,10 @@ final class RunResume {
   }
 
   /**
-   * Vê se a etapa está entre uma abertura paralela ou um "para cada" e a
-   * junção que os fecha, andando para trás pelas saídas; a junção encerra o
-   * caminho, porque dali em diante a ficha volta a ser uma só.
+   * Vê se a etapa está entre a que abre ramos e a junção que os fecha, andando
+   * para trás pelas saídas; a junção encerra o caminho, porque dali em diante a
+   * ficha volta a ser uma só. O destino de uma decisão por evento também tem
+   * fichas irmãs, até o primeiro evento ocorrer.
    */
   private static boolean inParallelBranch(RunLevel plan, String stepId) {
     Deque<String> pending = new ArrayDeque<>();
@@ -91,7 +91,9 @@ final class RunResume {
         if (!leadsTo(candidate, current) || !visited.add(candidate.id())) {
           continue;
         }
-        if (opensBranches(candidate)) {
+        boolean racing = candidate.kind() == NodeKind.EVENT_GATEWAY
+            && current.equals(stepId);
+        if (racing || RunForks.opensBranches(candidate)) {
           return true;
         }
         if (!candidate.isJoin()) {
@@ -105,10 +107,5 @@ final class RunResume {
   private static boolean leadsTo(RunStep step, String targetId) {
     return step.ways().stream()
         .anyMatch(way -> targetId.equals(way.target()));
-  }
-
-  private static boolean opensBranches(RunStep step) {
-    return List.of(NodeKind.PARALLEL_SPLIT, NodeKind.FOR_EACH)
-        .contains(step.kind());
   }
 }

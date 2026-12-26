@@ -16,9 +16,21 @@ public record RunRefusal(String code, String message) {
   public static final String CORRELATION_NOT_EXTRACTED = "correlation-not-extracted";
 
   private static final String WRONG_ACTION = "wrong-action";
+  private static final String BY_EVENT = "start-by-event";
 
   public static final RunRefusal MISSING_START = new RunRefusal(
       "missing-start", "O processo não tem um bloco Início.");
+  public static final RunRefusal START_NOT_CHOSEN = new RunRefusal(
+      "start-not-chosen",
+      "O processo tem mais de um Início. Escolha por qual começar.");
+  public static final RunRefusal ONLY_EVENT_STARTS = new RunRefusal(BY_EVENT,
+      "Este processo só começa quando um evento dele ocorre.");
+  public static final RunRefusal START_BY_EVENT = new RunRefusal(BY_EVENT,
+      "Este Início só começa quando o evento dele ocorre.");
+  public static final RunRefusal UNKNOWN_START = new RunRefusal(
+      "unknown-start", "Este Início não existe no processo.");
+  public static final RunRefusal UNKNOWN_START_EVENT = new RunRefusal(
+      "unknown-start-event", "Este Início não espera este evento.");
   public static final RunRefusal NOT_RUNNING = new RunRefusal("not-running",
       "O processo não está em andamento.");
   public static final RunRefusal UNKNOWN_TOKEN = new RunRefusal(

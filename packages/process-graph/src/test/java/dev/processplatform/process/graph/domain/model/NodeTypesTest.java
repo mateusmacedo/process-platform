@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class NodeTypesTest {
 
   @Test
-  void listsTheTwentyFourKindsInTheOrderOfTheEditorLibrary() {
+  void listsTheTwentyFiveKindsInTheOrderOfTheEditorLibrary() {
     List<String> order = new ArrayList<>();
     for (NodeType type : NodeTypes.all()) {
       order.add(type.kind().value());
@@ -26,10 +26,29 @@ class NodeTypesTest {
     assertEquals(List.of("start", "wait-event", "throw-event", "timer",
         "exception", "end", "task", "human-task", "approval",
         "automated-task", "script-task", "send-message", "receive-task",
-        "subprocess", "decision", "merge", "inclusive-split",
+        "subprocess", "decision", "event-gateway", "merge", "inclusive-split",
         "inclusive-join", "parallel-split", "parallel-join", "loop",
-        "for-each", "annotation", "data-object"),
-        order);
+        "for-each", "annotation", "data-object"), order);
+  }
+
+  @Test
+  void theStartAndTheEventGatewayLeaveByEveryLinkOfTheirSingleOutput() {
+    assertEquals(List.of(NodeKind.START, NodeKind.EVENT_GATEWAY),
+        NodeTypes.all().stream().filter(NodeType::leavesByEveryLink)
+            .map(NodeType::kind).toList());
+  }
+
+  @Test
+  void theEventOfTheStartIsOptional() {
+    for (NodeField field : List.of(NodeField.EVENT_DEFINITIONS,
+        NodeField.EVENT_DEFINITION_REFS, NodeField.EVENT_OUTPUTS)) {
+      assertEquals(Requirement.OPTIONAL, requirementOf(NodeKind.START, field),
+          field.jsonName());
+    }
+    assertEquals(
+        List.of(EventDefinition.Type.SIGNAL, EventDefinition.Type.MESSAGE,
+            EventDefinition.Type.TIMER),
+        NodeTypes.of(NodeKind.START).eventDefinitionTypes());
   }
 
   @Test
@@ -38,6 +57,7 @@ class NodeTypesTest {
     assertType(NodeKind.APPROVAL, InputLimit.ONE, OutputMode.VERDICTS);
     assertType(NodeKind.WAIT_EVENT, InputLimit.ONE, OutputMode.EVENTS);
     assertType(NodeKind.DECISION, InputLimit.ONE, OutputMode.BRANCHES);
+    assertType(NodeKind.EVENT_GATEWAY, InputLimit.MANY, OutputMode.SINGLE);
     assertType(NodeKind.MERGE, InputLimit.MANY, OutputMode.SINGLE);
     assertType(NodeKind.LOOP, InputLimit.MANY, OutputMode.PASSES);
     assertType(NodeKind.FOR_EACH, InputLimit.ONE, OutputMode.SINGLE);
@@ -180,7 +200,8 @@ class NodeTypesTest {
   @Test
   void onlyWhatWaitsAcceptsTheTimerDefinition() {
     assertEquals(
-        List.of(NodeKind.WAIT_EVENT, NodeKind.TIMER, NodeKind.EXCEPTION),
+        List.of(NodeKind.START, NodeKind.WAIT_EVENT, NodeKind.TIMER,
+            NodeKind.EXCEPTION),
         kindsWith(EventDefinition.Type.TIMER));
     assertEquals(List.of(EventDefinition.Type.ERROR,
         EventDefinition.Type.ESCALATION, EventDefinition.Type.SIGNAL,
@@ -227,8 +248,8 @@ class NodeTypesTest {
 
   @Test
   void theEventsAcceptMessageDefinitionsInEachPosition() {
-    for (NodeKind kind : List.of(NodeKind.END, NodeKind.THROW_EVENT,
-        NodeKind.WAIT_EVENT, NodeKind.EXCEPTION)) {
+    for (NodeKind kind : List.of(NodeKind.START, NodeKind.END,
+        NodeKind.THROW_EVENT, NodeKind.WAIT_EVENT, NodeKind.EXCEPTION)) {
       assertTrue(NodeTypes.of(kind).eventDefinitionTypes()
           .contains(EventDefinition.Type.MESSAGE), kind.value());
     }
@@ -305,7 +326,7 @@ class NodeTypesTest {
     assertEquals(3, NodeTypes.of(NodeKind.APPROVAL).outputPorts().size());
     assertEquals(List.of(Ports.NEXT, Ports.EXHAUSTED), NodeTypes
         .of(NodeKind.LOOP).outputPorts().stream().map(PortSpec::id).toList());
-    assertEquals(12, NodeTypes.VERSION);
+    assertEquals(13, NodeTypes.VERSION);
   }
 
   @Test
@@ -318,9 +339,9 @@ class NodeTypesTest {
         kindsOn(MessageFlowSide.TARGET));
     assertEquals(List.of("throw-event", "end"),
         kindsOn(MessageFlowSide.SOURCE));
-    assertEquals(List.of("timer", "decision", "merge", "inclusive-split",
-        "inclusive-join", "parallel-split", "parallel-join", "loop",
-        "annotation", "data-object"), kindsOn(MessageFlowSide.NONE));
+    assertEquals(List.of("timer", "decision", "event-gateway", "merge",
+        "inclusive-split", "inclusive-join", "parallel-split", "parallel-join",
+        "loop", "annotation", "data-object"), kindsOn(MessageFlowSide.NONE));
   }
 
   @Test

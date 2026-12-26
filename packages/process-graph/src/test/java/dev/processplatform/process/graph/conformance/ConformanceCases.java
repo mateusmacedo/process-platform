@@ -17,6 +17,9 @@ final class ConformanceCases {
   static List<ConformanceCase> all() {
     return Stream.of(
         FlowCases.all(),
+        StartEventCases.all(),
+        StartOccurrenceCases.all(),
+        EventGatewayCases.all(),
         ExclusiveGatewayCases.all(),
         InclusiveGatewayCases.all(),
         ParallelGatewayCases.all(),
@@ -38,7 +41,8 @@ final class ConformanceCases {
         CorrelationCases.all(),
         ContextCorrelationCases.all(),
         OperationCases.all(),
-        ProcessCases.all())
+        ProcessCases.all(),
+        CallCases.all())
         .flatMap(List::stream)
         .toList();
   }

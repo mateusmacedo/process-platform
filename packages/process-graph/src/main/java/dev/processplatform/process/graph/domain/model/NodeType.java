@@ -93,6 +93,14 @@ public record NodeType(NodeKind kind, NodeCategory category, InputLimit input,
         || kind == NodeKind.PARALLEL_JOIN;
   }
 
+  /**
+   * A saída única aceita várias ligações, e sai uma ficha por cada uma: o
+   * Início (BPMN 10.4.2) e a decisão por evento (BPMN 10.5.6).
+   */
+  public boolean leavesByEveryLink() {
+    return kind == NodeKind.START || kind == NodeKind.EVENT_GATEWAY;
+  }
+
   private static boolean connectsTo(NodeCategory category) {
     return category == NodeCategory.ACTIVITIES
         || category == NodeCategory.EVENTS;

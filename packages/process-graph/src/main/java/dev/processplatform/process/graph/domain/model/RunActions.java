@@ -310,6 +310,7 @@ final class RunActions {
     RunToken token = target.token();
     RunPlace place = target.place();
     if (consume) {
+      RunEventRaces.decide(flow, place, token);
       flow.removeTokens(item -> item.id().equals(token.id())
           || RunRefs.isWithin(item.ref(), token.ref()));
     }

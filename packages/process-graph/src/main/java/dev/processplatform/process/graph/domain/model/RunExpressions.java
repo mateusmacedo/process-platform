@@ -48,7 +48,7 @@ final class RunExpressions {
   /**
    * Os dados que uma expressão do nível enxerga: só as etapas do próprio
    * nível que já deixaram dados, pela chave, e as entradas do subprocesso
-   * dono do nível. O que está dentro de um subprocesso chega ao nível de
+   * dono do nível ou, na raiz, as da chamada. O que está dentro de um subprocesso chega ao nível de
    * fora pelas saídas dele.
    */
   static Scope scopeOf(RunLevel level, String scope,
@@ -65,9 +65,17 @@ final class RunExpressions {
             data.get(RunRefs.of(scope, boundary.id())));
       }
     }
-    RunStepData owner = scope == null ? null : data.get(scope);
-    Map<String, Object> input = owner == null ? Map.of() : owner.inputs();
-    return new Scope(steps, input);
+    return new Scope(steps, inputsOf(level, scope, data));
+  }
+
+  /** Na raiz, as da chamada; no canvas de um subprocesso, as dele. */
+  private static Map<String, Object> inputsOf(RunLevel level, String scope,
+      Map<String, RunStepData> data) {
+    if (scope == null) {
+      return level.inputs();
+    }
+    RunStepData owner = data.get(scope);
+    return owner == null ? Map.of() : owner.inputs();
   }
 
   /**

@@ -109,6 +109,11 @@ public record NodeData(Map<NodeField, Object> values) {
     return listOf(NodeField.EVENT_DEFINITION_REFS, String.class);
   }
 
+  /** O evento tem definição, contida nele ou referida. */
+  public boolean hasEventDefinition() {
+    return !eventDefinitions().isEmpty() || !eventDefinitionRefs().isEmpty();
+  }
+
   /** O dado que o evento de lançamento leva em cada definição. */
   public List<EventInput> eventInputs() {
     return listOf(NodeField.EVENT_INPUTS, EventInput.class);
