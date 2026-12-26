@@ -56,8 +56,8 @@ public sealed interface RunFact {
   }
 
   /**
-   * O fato de um evento do processo: um erro, uma escalação, um sinal ou uma
-   * mensagem.
+   * O fato de um evento do processo: um erro, uma escalação, um sinal, uma
+   * mensagem ou o término de um nível.
    */
   sealed interface AboutProcessEvent extends RunFact {
   }
@@ -151,7 +151,8 @@ public sealed interface RunFact {
 
   /**
    * A etapa do incidente aberto saiu por outro caminho: interrompida
-   * ({@code interrupted}) ou com o caminho terminado ({@code path_ended}).
+   * ({@code interrupted}), com o caminho terminado ({@code path_ended}) ou
+   * encerrada por um Fim de término ({@code terminated}).
    */
   record IncidentWithdrawn(Occurrence occurrence, String incidentId,
       String activationId, String reason) implements AboutIncident {
@@ -350,7 +351,8 @@ public sealed interface RunFact {
 
   /**
    * A espera de mensagem saiu sem a mensagem nem o vencimento: interrompida
-   * ({@code interrupted}) ou com o caminho terminado ({@code path_ended}).
+   * ({@code interrupted}), com o caminho terminado ({@code path_ended}) ou
+   * encerrada por um Fim de término ({@code terminated}).
    */
   record MessageWaitWithdrawn(Occurrence occurrence, String activationId,
       String reason) implements AboutMessage {
@@ -398,15 +400,23 @@ public sealed interface RunFact {
   }
 
   /**
-   * A borda que interrompe cancelou a atividade em curso, por qualquer gatilho:
-   * o efeito dela fora da plataforma pode ter ocorrido. A mensagem só existe na
-   * borda que recebeu uma.
+   * A borda que interrompe, por qualquer gatilho, ou o Fim de término cancelou
+   * a atividade em curso: o efeito dela fora da plataforma pode ter ocorrido. A
+   * mensagem só existe na borda que recebeu uma, e o Fim de término só quando
+   * foi ele que a cancelou.
    */
   record ActivityCancelled(Occurrence occurrence, String activationId,
       String step, String stepName, String activityTitle,
-      Optional<String> messageName, Optional<BoundaryRef> boundary)
-      implements
-        AboutBoundary {
+      Optional<String> messageName, Optional<BoundaryRef> boundary,
+      Optional<Termination> termination) implements AboutBoundary {
+
+    /** A atividade que uma borda cancelou. */
+    public ActivityCancelled(Occurrence occurrence, String activationId,
+        String step, String stepName, String activityTitle,
+        Optional<String> messageName, Optional<BoundaryRef> boundary) {
+      this(occurrence, activationId, step, stepName, activityTitle, messageName,
+          boundary, Optional.empty());
+    }
 
     @Override
     public String type() {
@@ -459,9 +469,8 @@ public sealed interface RunFact {
 
   /**
    * A etapa que esperava a execução filha saiu por outro caminho, sem o fim
-   * dela: interrompida ({@code interrupted}) ou com o caminho terminado
-   * ({@code path_ended}); a filha é cancelada ou segue, pela política do
-   * subprocesso.
+   * dela, com o motivo ({@link InterpreterEffect.StepWithdrawn.Reason}); a filha
+   * é cancelada ou segue, pela política do subprocesso.
    */
   record ChildWithdrawn(Occurrence occurrence, String activationId,
       String childRunId, String reason) implements AboutChild {
@@ -505,11 +514,10 @@ public sealed interface RunFact {
   }
 
   /**
-   * A etapa que esperava a atividade saiu por outro caminho, sem o fim dela:
-   * interrompida ({@code interrupted}) ou com o caminho terminado
-   * ({@code path_ended}); o fim dela não muda a execução. Só a borda de
-   * mensagem cancela a atividade ({@link ActivityCancelled}). Fica na linha do
-   * tempo da execução.
+   * A etapa que esperava a atividade saiu por outro caminho, com o motivo
+   * ({@link InterpreterEffect.StepWithdrawn.Reason}); o fim dela não muda a
+   * execução. Só a borda que interrompe e o término cancelam a atividade
+   * ({@link ActivityCancelled}). Fica na linha do tempo da execução.
    */
   record ActivityWithdrawn(Occurrence occurrence, String activationId,
       String reason) implements AboutActivity {
@@ -682,9 +690,10 @@ public sealed interface RunFact {
   }
 
   /**
-   * O temporizador saiu antes de vencer: interrompido ({@code interrupted})
-   * ou com o caminho terminado ({@code path_ended}). Sem tarefa, não há o que
-   * avisar ao {@code task}; fica na linha do tempo da execução.
+   * O temporizador saiu antes de vencer: interrompido ({@code interrupted}),
+   * com o caminho terminado ({@code path_ended}) ou encerrado por um Fim de
+   * término ({@code terminated}). Sem tarefa, não há o que avisar ao
+   * {@code task}; fica na linha do tempo da execução.
    */
   record TimerWithdrawn(Occurrence occurrence, String activationId,
       String reason) implements RunFact {
@@ -712,8 +721,9 @@ public sealed interface RunFact {
 
   /**
    * A espera por sinal saiu sem o sinal nem o vencimento: interrompida
-   * ({@code interrupted}) ou com o caminho terminado ({@code path_ended});
-   * fica na linha do tempo da execução.
+   * ({@code interrupted}), com o caminho terminado ({@code path_ended}) ou
+   * encerrada por um Fim de término ({@code terminated}); fica na linha do tempo
+   * da execução.
    */
   record SignalWaitWithdrawn(Occurrence occurrence, String activationId,
       String reason) implements RunFact {
@@ -802,11 +812,22 @@ public sealed interface RunFact {
     }
   }
 
+  /**
+   * A etapa seguiu pelas saídas. {@code firing} são os instantes do relógio que
+   * a decidiu, e falta na que outra coisa decidiu.
+   */
   record StepDecided(Occurrence occurrence, Optional<String> activationId,
-      String step, String stepName, List<String> exits) implements RunFact {
+      String step, String stepName, List<String> exits,
+      Optional<TimerFiring> firing) implements RunFact {
 
     public StepDecided {
       exits = List.copyOf(exits);
+    }
+
+    /** A decisão que não veio do relógio. */
+    public StepDecided(Occurrence occurrence, Optional<String> activationId,
+        String step, String stepName, List<String> exits) {
+      this(occurrence, activationId, step, stepName, exits, Optional.empty());
     }
 
     @Override
@@ -885,14 +906,38 @@ public sealed interface RunFact {
     }
   }
 
+  /**
+   * A execução fechou. {@code termination} é o Fim de término que a encerrou,
+   * e falta quando os caminhos acabaram sozinhos ou quando ela não concluiu.
+   */
   record RunClosed(Occurrence occurrence, String cardId, String boardId,
-      String cause, Optional<Outcome> outcome, Optional<String> reason)
-      implements
-        RunFact {
+      String cause, Optional<Outcome> outcome, Optional<String> reason,
+      Optional<Termination> termination) implements RunFact {
+
+    /** O fechamento sem Fim de término. */
+    public RunClosed(Occurrence occurrence, String cardId, String boardId,
+        String cause, Optional<Outcome> outcome, Optional<String> reason) {
+      this(occurrence, cardId, boardId, cause, outcome, reason,
+          Optional.empty());
+    }
 
     @Override
     public String type() {
       return "run.closed.v1";
+    }
+  }
+
+  /**
+   * Um Fim de término encerrou o nível dele, o processo inteiro ou um
+   * subprocesso, com o que ele deixou sem terminar. No processo inteiro sai
+   * logo antes do {@link RunClosed}; fica na linha do tempo da execução.
+   */
+  record ScopeTerminated(Occurrence occurrence, Termination by,
+      TerminatedScope scope) implements AboutProcessEvent {
+
+    @Override
+    public String type() {
+      return "run.scope-terminated.v1";
     }
   }
 
@@ -906,13 +951,9 @@ public sealed interface RunFact {
   }
 
   /**
-   * A etapa de uma tarefa fechou sem a decisão da pessoa: uma exceção
-   * interruptiva ou o prazo de uma exceção a interrompeu
-   * ({@code interrupted}), o caminho dela terminou ({@code path_ended}) ou o
-   * prazo da tarefa venceu e a etapa seguiu o caminho de vencimento
-   * ({@code expired}), na tarefa avulsa, quem conduz a execução a cancelou
-   * ({@code cancelled}) ou, na etapa que se repete, a condição de conclusão
-   * valeu ({@code completion_condition}).
+   * A etapa de uma tarefa fechou sem a decisão da pessoa, com o motivo: um dos
+   * de {@link InterpreterEffect.StepWithdrawn.Reason}, ou o prazo da tarefa,
+   * que levou a etapa ao caminho de vencimento ({@code expired}).
    */
   record TaskWithdrawn(Occurrence occurrence, String taskId,
       String activationId, String reason) implements RunFact {

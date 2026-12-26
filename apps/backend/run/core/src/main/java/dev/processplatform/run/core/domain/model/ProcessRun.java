@@ -46,6 +46,7 @@ import dev.processplatform.run.core.domain.model.InterpreterEffect.MessageWaitSt
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MilestoneReached;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MilestoneSettled;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.RepetitionEffect;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.ScopeTerminated;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalCaught;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalListeners;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalThrown;
@@ -431,8 +432,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case MessageEffect about -> exchangeMessage(about, by);
       case RepetitionEffect about -> recordRepetition(about, by);
       case BoundaryEffect about -> attend(about, by);
-      case Finished(Outcome outcome) -> close(Closing.Cause.COMPLETED,
-          Optional.of(outcome), Optional.empty(), by);
+      case ScopeTerminated terminated -> recordTermination(terminated, by);
+      case Finished finished -> finish(finished, by);
     };
   }
 
@@ -1007,7 +1008,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         .orElse(activations);
     StepDecided decided = new StepDecided(occurrence(by),
         resolved.map(ActivationId::value), taken.step(), taken.stepName(),
-        taken.exits());
+        taken.exits(), taken.firing());
     return Change.of(withActivations(remaining), decided);
   }
 
@@ -1439,11 +1440,24 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Authorship author = cancellation.map(by::onBehalfOf).orElse(by);
     Optional<String> why = Texts.optional(reason)
         .or(() -> cancellation.flatMap(Intervention::reason));
-    Closing closed = new Closing(cause, outcome, why, by.at());
-    ProcessRun run = closedAs(closed, migratedTo);
+    return closeAs(new Closing(cause, outcome, why, by.at()), author);
+  }
+
+  /** O processo chegou ao fim, pelos próprios caminhos ou por um término. */
+  private Change<ProcessRun> finish(Finished finished, Authorship by) {
+    if (isClosed()) {
+      return Change.none(this);
+    }
+    return closeAs(new Closing(Closing.Cause.COMPLETED,
+        Optional.of(finished.outcome()), Optional.empty(), by.at(),
+        finished.termination()), by);
+  }
+
+  private Change<ProcessRun> closeAs(Closing closed, Authorship author) {
     RunClosed fact = new RunClosed(occurrence(author), card.value(),
-        board.value(), cause.value(), outcome, closed.reason());
-    return Change.of(run, fact);
+        board.value(), closed.cause().value(), closed.outcome(),
+        closed.reason(), closed.termination());
+    return Change.of(closedAs(closed, migratedTo), fact);
   }
 
   private void requireNotChild() {
@@ -1632,10 +1646,10 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case BoundaryTriggered(var step, var stepName, var boundary, var interrupting, var firing, var cancelledItems) ->
         Change.of(this, new RunFact.BoundaryTriggered(occurrence(by), step,
             stepName, boundary, interrupting, firing, cancelledItems));
-      case ActivityCancelled(var activation, var step, var stepName, var activityTitle, var messageName, var boundary) ->
+      case ActivityCancelled(var activation, var step, var stepName, var activityTitle, var messageName, var boundary, var termination) ->
         Change.of(this, new RunFact.ActivityCancelled(occurrence(by),
             activation.value(), step, stepName, activityTitle, messageName,
-            boundary));
+            boundary, termination));
     };
   }
 
@@ -1656,6 +1670,16 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       return Change.none(this);
     }
     return Change.of(this, RepetitionFacts.of(effect, occurrence(by)));
+  }
+
+  /** O término de um nível, que só entra na linha do tempo. */
+  private Change<ProcessRun> recordTermination(ScopeTerminated terminated,
+      Authorship by) {
+    if (isClosed()) {
+      return Change.none(this);
+    }
+    return Change.of(this, new RunFact.ScopeTerminated(occurrence(by),
+        terminated.by(), terminated.scope()));
   }
 
   private Change<ProcessRun> recordSignal(InterpreterEffect effect,

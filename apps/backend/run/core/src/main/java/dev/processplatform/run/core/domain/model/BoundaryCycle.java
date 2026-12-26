@@ -21,9 +21,6 @@ public record BoundaryCycle(String timeCycle, int occurrence,
     Instant startedAt) {
 
   private static final int FARTHEST = 1 << 30;
-  private static final String SEPARATOR = "/";
-  private static final int WITH_BOTH_SIDES = 3;
-  private static final String DURATION = "P";
 
   public BoundaryCycle {
     if (!TimerCycle.isCycle(timeCycle)) {
@@ -58,20 +55,10 @@ public record BoundaryCycle(String timeCycle, int occurrence,
 
   /**
    * Quantas ocorrências o ciclo tem, contadas do começo; vazio quando ele não
-   * acaba.
-   *
-   * <p>
-   * NOTE: o ciclo que ficou inteiro no passado tem uma, porque dispara no próprio
-   * começo ({@link RunTimer#dueAt}).
+   * acaba ({@link TimerCycle#total}).
    */
   public Optional<Integer> occurrences() {
-    TimerCycle cycle = TimerCycle.of(timeCycle);
-    if (!ends(cycle)) {
-      return Optional.empty();
-    }
-    int total = lastThat(
-        number -> cycle.next(startedAt, number - 1).isPresent());
-    return Optional.of(Math.max(1, total));
+    return TimerCycle.of(timeCycle).total(startedAt);
   }
 
   /**
@@ -83,14 +70,6 @@ public record BoundaryCycle(String timeCycle, int occurrence,
     int previous = occurrence - 1;
     return lastThat(number -> cycle.next(startedAt, previous + number - 1)
         .filter(due -> due.isBefore(now)).isPresent());
-  }
-
-  /** O ciclo acaba pelo número de repetições ou pela data do fim escrita. */
-  private boolean ends(TimerCycle cycle) {
-    String[] parts = timeCycle.split(SEPARATOR);
-    boolean endsOnDate = parts.length == WITH_BOTH_SIDES
-        && parts[1].startsWith(DURATION);
-    return endsOnDate || !cycle.allows(FARTHEST);
   }
 
   /**

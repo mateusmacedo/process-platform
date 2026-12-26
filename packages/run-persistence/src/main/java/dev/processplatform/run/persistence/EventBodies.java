@@ -56,6 +56,7 @@ import dev.processplatform.run.core.domain.model.RunFact.RunMigrated;
 import dev.processplatform.run.core.domain.model.RunFact.RunPaused;
 import dev.processplatform.run.core.domain.model.RunFact.RunResumed;
 import dev.processplatform.run.core.domain.model.RunFact.RunStarted;
+import dev.processplatform.run.core.domain.model.RunFact.ScopeTerminated;
 import dev.processplatform.run.core.domain.model.RunFact.SignalRejected;
 import dev.processplatform.run.core.domain.model.RunFact.SignalRequested;
 import dev.processplatform.run.core.domain.model.RunFact.SignalWaitStarted;
@@ -226,6 +227,8 @@ final class EventBodies {
       case SignalCaught caught -> caughtSignal(caught);
       case AboutMessage about -> MessageBodies.fill(run(about), about);
       case AboutBoundary about -> BoundaryBodies.fill(run(about), about);
+      case ScopeTerminated terminated -> TerminationBodies
+          .fill(run(terminated), terminated);
       case EscalationPropagated propagated -> escalationIdentity(
           run(propagated), propagated.escalationCode())
           .put(ESCALATION_NAME, propagated.escalationName());
@@ -546,7 +549,8 @@ final class EventBodies {
     Optional<Outcome> outcome = closed.outcome();
     outcome.ifPresent(found -> body.putObject("outcome")
         .put("kind", found.kind().value()).put("label", found.label()));
-    return reason(body, closed.reason());
+    return TerminationBodies.causedBy(reason(body, closed.reason()),
+        closed.termination());
   }
 
   private static ObjectNode reason(ObjectNode body, Optional<String> reason) {

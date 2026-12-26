@@ -31,6 +31,7 @@ import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
 import dev.processplatform.run.core.domain.model.TaskBriefing;
 import dev.processplatform.run.core.domain.model.TaskForm;
+import dev.processplatform.run.core.domain.model.Termination;
 
 /**
  * As partes aninhadas da execução, gravadas como texto JSON no item dela: as
@@ -165,8 +166,16 @@ final class RunParts {
       String request, String at) {
   }
 
+  /**
+   * NOTE: {@code termination} só existe na execução que um Fim de término
+   * encerrou, e sai do JSON nas demais.
+   */
   record ClosingEntry(String cause, String outcomeKind, String outcomeLabel,
-      String reason, String at) {
+      String reason, String at,
+      @JsonInclude(JsonInclude.Include.NON_NULL) TerminationEntry termination) {
+  }
+
+  record TerminationEntry(String step, String name) {
   }
 
   /**
@@ -543,7 +552,10 @@ final class RunParts {
     return JsonText.write(new ClosingEntry(closing.cause().value(),
         outcome.map(found -> found.kind().value()).orElse(null),
         outcome.map(Outcome::label).orElse(null),
-        closing.reason().orElse(null), closing.at().toString()));
+        closing.reason().orElse(null), closing.at().toString(),
+        closing.termination()
+            .map(by -> new TerminationEntry(by.step(), by.name()))
+            .orElse(null)));
   }
 
   static Closing closing(String json) {
@@ -551,7 +563,9 @@ final class RunParts {
     Closing.Cause cause = RunTable.stored(Closing.Cause.values(),
         Closing.Cause::value, entry.cause());
     return new Closing(cause, outcomeOf(entry),
-        Optional.ofNullable(entry.reason()), Instant.parse(entry.at()));
+        Optional.ofNullable(entry.reason()), Instant.parse(entry.at()),
+        Optional.ofNullable(entry.termination())
+            .map(by -> new Termination(by.step(), by.name())));
   }
 
   private static Optional<Outcome> outcomeOf(ClosingEntry entry) {
