@@ -2907,6 +2907,20 @@ Cada uma com teste em `apps/backend/activity-worker/internal/httpcall/operation_
 
 **Medição** (06:31): `go vet ./...` limpo; `httpcall`, `core`, `catalog` e `cmd/activity-worker` verdes, com cobertura de 97,2%, 99,7%, 93,0% e 92,7%. O número do processo é de ponto flutuante: inteiro acima de 2^53 já chega arredondado do `run-worker`.
 
+### Importação de contratos (#186): junção do núcleo (26/12/2026, 06:59)
+
+Origem: agente `importacao-nucleo`, retorno em `plans/backend/13-levantamento/retornos/retorno-importacao-nucleo.md`. As 23 decisões dele (N1 a N23), com opções, escolhida, motivo e fonte, estão na seção 3 do retorno e foram aceitas como vieram. As que mudam o que as outras camadas fazem: a leitura recusa qualquer membro desconhecido do contrato (N13), só GET, HEAD, POST, PUT, PATCH e DELETE entram (N14), estado de falha fora de 4xx, ou 408 e 429, recusa o documento (N15), e a chamada leva só os campos simples até a I10 (N8).
+
+Escolhas da sessão na junção:
+
+1. **Códigos de falha de `http.operation.v1`.** Opções: (a) podar os 20 de `http.request.v1`; (b) manter os 20; (c) manter e somar os que faltam. **Escolhida: (c).** **Por quê:** o conector é o mesmo, e todos os 20 podem sair na operação. Faltavam `http_server_error` e `no_response`: a leitura que esgota as tentativas chega ao processo com eles, e sem os dois na lista a borda de erro não os oferece. Fonte: `apps/backend/activity-worker/internal/httpcall/outcome.go` e `ActivityFailures.java` do `run-worker` (a transitória esgotada leva o código do worker).
+2. **Os mesmos dois códigos em `http.request.v1`.** Opções: (a) deixar; (b) somar. **Escolhida: (b).** **Por quê:** com o cabeçalho de idempotência na conexão, a requisição simples também repete e também esgota com eles. É acréscimo, que o `README.md` de `packages/contracts` trata como compatível; a entrada já recebeu a lista inteira depois de publicada (`cef00359a`).
+3. **Campo com mais de um lugar, ou dois campos no mesmo lugar.** Opções: (a) deixar como o desenho, sem código; (b) recusar na validação. **Escolhida: (b)**, código `binding-repeated-place`. **Por quê:** o conector escreveria um por cima do outro, em silêncio. O cabeçalho compara sem maiúsculas, e o campo que é o corpo inteiro não convive com outro campo do corpo.
+4. **Conexão do ponto de acesso de tipo diferente do transporte.** Opções: (a) código novo; (b) deixar. **Escolhida: (b).** **Por quê:** a conexão que vale é a do bloco (DC-02), e o tipo dela já é conferido contra a atividade.
+5. **Revisão pelo agente `security`** na mudança do conector HTTP, que o `AGENTS.md` do `activity-worker` pede. Opções: (a) abrir o agente; (b) provar por teste. **Escolhida: (b).** **Por quê:** o mantenedor mandou não abrir agente de revisão nesta entrega. O que a revisão olharia está em teste: destino interno recusado, caminho que sobe, cabeçalho reservado, quebra de linha, credencial da conexão que prevalece e marca ausente do log e da medida.
+
+**Medição** (06:59): 3.670 testes de `process-graph`, `process-document`, `process-core` e `process` verdes antes da escolha 3; `process-core`, `process`, `contracts` e o `activity-worker` com o catálogo real, verdes depois dela. O `run-worker` ainda não lê `contract`: o `ActivityCatalogTest` dele fica vermelho até a I3, e as fatias I2, I3 e I4 entram na `main` juntas.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
