@@ -18,10 +18,11 @@ final class TimerDefinitionJson {
   private static final String TIME_DATE = "timeDate";
   private static final String TIME_DURATION = "timeDuration";
   private static final String TIME_CYCLE = "timeCycle";
+  private static final String TIME_ZONE = "timeZone";
   private static final String DOCUMENTATION = "documentation";
   private static final String EXTENSIONS = "extensionElements";
   private static final Set<String> MEMBERS = Set.of(ID, "type", TIME_DATE,
-      TIME_DURATION, TIME_CYCLE, DOCUMENTATION, EXTENSIONS);
+      TIME_DURATION, TIME_CYCLE, TIME_ZONE, DOCUMENTATION, EXTENSIONS);
 
   private TimerDefinitionJson() {
   }
@@ -37,14 +38,18 @@ final class TimerDefinitionJson {
         DeclarationReader.documentation(definition.get(DOCUMENTATION),
             path.member(DOCUMENTATION)),
         DeclarationReader.extensions(definition.get(EXTENSIONS),
-            path.member(EXTENSIONS)));
+            path.member(EXTENSIONS)),
+        path.member(TIME_ZONE).optionalText(definition.get(TIME_ZONE)));
   }
 
-  /** Grava os tempos, e tira do documento o que a definição não tem. */
+  /**
+   * Grava os tempos e o fuso, e tira do documento o que a definição não tem.
+   */
   static void write(EventDefinition.TimerDefinition timer,
       ObjectNode written) {
     DocumentWriter.putOrRemove(written, TIME_DATE, timer.timeDate());
     DocumentWriter.putOrRemove(written, TIME_DURATION, timer.timeDuration());
     DocumentWriter.putOrRemove(written, TIME_CYCLE, timer.timeCycle());
+    DocumentWriter.putOrRemove(written, TIME_ZONE, timer.timeZone());
   }
 }

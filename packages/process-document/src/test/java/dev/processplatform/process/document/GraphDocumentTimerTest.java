@@ -74,6 +74,20 @@ class GraphDocumentTimerTest {
   }
 
   @Test
+  void keepsTheZoneOfTheTime() throws Exception {
+    JsonNode original = document();
+    ((ObjectNode) original.at("/declarations/eventDefinitions/0"))
+        .put("timeZone", "America/Sao_Paulo");
+    GraphDocument read = GraphDocument.read(original);
+
+    assertEquals(
+        EventDefinition.TimerDefinition.after("prazo", "P2D")
+            .in("America/Sao_Paulo"),
+        read.graph().declarations().eventDefinition("prazo").orElseThrow());
+    assertEquals(original, read.toJson(read.graph()));
+  }
+
+  @Test
   void writesNoMemberForATimeTheDefinitionDoesNotHave() throws Exception {
     GraphDocument read = GraphDocument.read(document());
     Graph graph = read.graph();
@@ -93,7 +107,7 @@ class GraphDocumentTimerTest {
 
   @ParameterizedTest
   @CsvSource({"timeDate, 5", "timeDuration, true", "timeCycle, []",
-      "timeZone, '\"UTC\"'"})
+      "timeZone, -3", "timeOffset, '\"-03:00\"'"})
   void refusesATimeOutOfShapeNamingWhereItIs(String member, String value)
       throws Exception {
     JsonNode document = document();
