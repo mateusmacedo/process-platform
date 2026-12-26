@@ -25,10 +25,10 @@ export function createMappingCommands({
   change,
   createId,
 }: Readonly<MappingCommandsParams>) {
-  function add({ nodeId, list }: Readonly<AddMappingChange>) {
+  function add({ nodeId, list, key }: Readonly<AddMappingChange>) {
     change({
       update: (current) =>
-        addMapping({ graph: current, nodeId, list, createId }),
+        addMapping({ graph: current, nodeId, list, key, createId }),
     });
   }
 

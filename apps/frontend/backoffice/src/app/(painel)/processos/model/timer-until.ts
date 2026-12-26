@@ -47,11 +47,19 @@ export function untilForInput(value: string): string {
   return wallClock.toISOString().slice(0, LOCAL_LENGTH);
 }
 
+/** O horário do relógio local, `AAAA-MM-DDTHH:MM`, sem o deslocamento. */
+export function localDateTime(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}T${hours}:${minutes}`;
+}
+
 /** Amanhã às 09:00 no horário local, ponto de partida de um campo de data e horário, sem o deslocamento. */
 export function tomorrowMorning(): string {
   const date = new Date();
   date.setDate(date.getDate() + 1);
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}T09:00`;
+  date.setHours(9, 0);
+  return localDateTime(date);
 }

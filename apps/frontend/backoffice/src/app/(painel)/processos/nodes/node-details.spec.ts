@@ -1,3 +1,4 @@
+import type { BlockData } from '../model/blocks';
 import {
   EMPTY_DECLARATIONS,
   type EventDefinition,
@@ -15,6 +16,67 @@ function timed(times: Omit<TimerEventDefinition, 'id' | 'type'>) {
   const definition = { id: 'd', type: 'timer' as const, ...times };
   return { label: 'A', eventDefinitions: [definition] };
 }
+
+describe('nodeDetail: Início', () => {
+  const start = (data: Partial<BlockData>) =>
+    nodeDetail({
+      type: 'start',
+      data: { label: 'Início', ...data },
+      declarations: EVENT_DECLARATIONS,
+    });
+
+  it('diz quando o processo começa sozinho, no relógio do fuso escrito', () => {
+    expect(
+      start(
+        timed({
+          timeDate: '2027-01-31T18:00',
+          timeZone: 'America/Sao_Paulo',
+        }),
+      ),
+    ).toBe('Começa em 31/01/2027 às 18:00 (America/Sao_Paulo)');
+    expect(
+      start(
+        timed({ timeCycle: 'R/2027-01-31T09:00/P1M', timeZone: 'Asia/Tokyo' }),
+      ),
+    ).toBe('Começa a cada 1 mês, a partir de 31/01/2027 às 09:00 (Asia/Tokyo)');
+  });
+
+  it('fica vazio sem gatilho e com o tempo que o Início não aceita', () => {
+    expect(start({ trigger: 'manual' })).toBe('');
+    expect(start(timed({ timeDuration: 'P1D' }))).toBe('');
+  });
+
+  it('diz o sinal ou a mensagem que o começa, e todos quando são muitos', () => {
+    const signal = { id: 's', type: 'signal', signalRef: 's-pago' } as const;
+    const message = {
+      id: 'm',
+      type: 'message',
+      messageRef: 'm-pedido',
+    } as const;
+
+    expect(start({ eventDefinitions: [signal] })).toBe(
+      'Ao receber: pedido-pago',
+    );
+    expect(start({ eventDefinitions: [message] })).toBe(
+      'Ao receber: pedido.recebido',
+    );
+    expect(start({ eventDefinitions: [signal, message] })).toBe(
+      'Sinal: pedido-pago; Mensagem: pedido.recebido',
+    );
+  });
+
+  it('avisa que o gatilho do formato antigo não começa o processo', () => {
+    expect(
+      start({
+        trigger: 'schedule',
+        schedule: { recurrence: 'daily', time: '07:00' },
+      }),
+    ).toBe('Todos os dias às 07:00 (não começa sozinho)');
+    expect(start({ trigger: 'message', triggerMessage: 'Pedido' })).toBe(
+      'Ao receber: Pedido (não começa sozinho)',
+    );
+  });
+});
 
 describe('nodeDetail', () => {
   it('mostra o campo principal de cada tipo', () => {

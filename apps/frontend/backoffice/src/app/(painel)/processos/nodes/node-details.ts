@@ -17,13 +17,10 @@ import {
   uniformType,
 } from '../model/event-types';
 import { exceptionTriggerText } from '../model/exceptions';
-import {
-  channelLabel,
-  formatDuration,
-  formatSchedule,
-  outcomeText,
-} from '../model/fields';
-import { flowTimerText } from '../model/timer-definition';
+import { channelLabel, formatDuration, outcomeText } from '../model/fields';
+import { startTime } from '../model/start-timer';
+import { oldTriggerText } from '../model/start-trigger';
+import { flowTimerText, timerText } from '../model/timer-definition';
 
 function filled(value: string | undefined): value is string {
   return value !== undefined && value.trim() !== '';
@@ -40,7 +37,7 @@ export function nodeDetail(node: NodeDetailParams): string {
   const messageName = taskMessageName(node);
   switch (kindOf(node)) {
     case 'start':
-      return startDetail(data);
+      return startDetail(data, declarations);
     case 'human-task':
       return filled(data.role) ? `Papel: ${data.role}` : '';
     case 'approval':
@@ -93,14 +90,21 @@ function channelDetail(data: BlockData): string {
   return filled(data.recipient) ? `${channel} para ${data.recipient}` : channel;
 }
 
-function startDetail(data: BlockData): string {
-  if (data.trigger === 'schedule' && data.schedule) {
-    return formatSchedule(data.schedule);
+/** Quando ou com o quê o processo começa sozinho; o gatilho do formato antigo diz que não começa. */
+function startDetail(data: BlockData, declarations: Declarations): string {
+  const definitions = definitionsOf(data, declarations);
+  const [first] = definitions;
+  if (first === undefined) {
+    const old = oldTriggerText(data);
+    return old === undefined ? '' : `${old} (não começa sozinho)`;
   }
-  if (data.trigger === 'message' && filled(data.triggerMessage)) {
-    return `Ao receber: ${data.triggerMessage}`;
+  if (definitions.length > 1) {
+    return summaryOf(definitions, declarations);
   }
-  return '';
+  if (first.type !== 'timer') {
+    return `Ao receber: ${definitionName(first, declarations)}`;
+  }
+  return startTime(first) === undefined ? '' : `Começa ${timerText(first)}`;
 }
 
 function joined(parts: readonly string[]): string {

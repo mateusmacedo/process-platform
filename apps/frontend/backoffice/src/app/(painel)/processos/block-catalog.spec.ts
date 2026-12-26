@@ -44,6 +44,32 @@ describe('specsOfNodeTypes', () => {
     ]);
   });
 
+  it('toma do serviço quantas ligações saem de um bloco', () => {
+    const specs = specsOfNodeTypes([
+      type({ kind: 'start', outputLimit: 1 }),
+      type({ kind: 'task', outputLimit: null }),
+    ]);
+
+    expect(specs.map((spec) => [spec.kind, spec.outputLimit])).toEqual([
+      ['start', undefined],
+      ['task', 'many'],
+    ]);
+  });
+
+  it('sem o limite de saída no serviço, vale o do painel', () => {
+    const specs = specsOfNodeTypes([
+      type({ kind: 'start' }),
+      type({ kind: 'task' }),
+      type({ kind: 'event-gateway' }),
+    ]);
+
+    expect(specs.map((spec) => [spec.kind, spec.outputLimit])).toEqual([
+      ['start', 'many'],
+      ['task', undefined],
+      ['event-gateway', 'many'],
+    ]);
+  });
+
   it('aceita o Laço com a entrada sem limite e o modo de saída das passagens', () => {
     const [loop] = specsOfNodeTypes([
       type({ kind: 'loop', inputLimit: null, outputMode: 'passes' }),

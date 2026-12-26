@@ -3,32 +3,13 @@ import {
   type NotationMarker,
   notationOf,
 } from './block-notation';
-import type { BlockData, BlockKind } from './blocks';
+import type { BlockData, BlockKind, StartTrigger } from './blocks';
 import {
   type Declarations,
   definitionsOf,
   type EventTriggerType,
 } from './declarations';
 import { uniformType } from './event-types';
-
-function startNotation(data: BlockData): BlockNotation {
-  const start = notationOf('start');
-  if (data.trigger === 'message') {
-    return {
-      ...start,
-      marker: 'message',
-      bpmnName: 'Evento de início por mensagem',
-    };
-  }
-  if (data.trigger === 'schedule') {
-    return {
-      ...start,
-      marker: 'timer',
-      bpmnName: 'Evento de início por timer',
-    };
-  }
-  return start;
-}
 
 interface TypedNotation {
   readonly marker: NotationMarker;
@@ -106,6 +87,34 @@ function definedEvent(
     (data.eventDefinitions?.length ?? 0) +
     (data.eventDefinitionRefs?.length ?? 0);
   return { count, type: uniformType(definitionsOf(data, declarations)) };
+}
+
+const START_BY_TYPE: NotationByType = {
+  message: { marker: 'message', bpmnName: 'Evento de início por mensagem' },
+  signal: { marker: 'signal', bpmnName: 'Evento de início por sinal' },
+  timer: { marker: 'timer', bpmnName: 'Evento de início por timer' },
+};
+
+/** O gatilho que o formato antigo desenha; ele não começa o processo sozinho, e o cartão do bloco diz isso. */
+const OLD_START_TYPE: Readonly<
+  Partial<Record<StartTrigger, EventTriggerType>>
+> = { message: 'message', schedule: 'timer' };
+
+function startNotation(
+  data: BlockData,
+  declarations: Declarations,
+): BlockNotation {
+  const start = notationOf('start');
+  const { count, type } = definedEvent(data, declarations);
+  if (count > 1) {
+    return {
+      ...start,
+      marker: 'multiple',
+      bpmnName: 'Evento de início múltiplo',
+    };
+  }
+  const drawn = type ?? OLD_START_TYPE[data.trigger ?? 'manual'];
+  return drawn === undefined ? start : { ...start, ...START_BY_TYPE[drawn] };
 }
 
 // WHY: no BPMN 2.0 o evento de borda de erro sempre interrompe a atividade; o erro que abre um caminho a mais sem
@@ -197,7 +206,7 @@ export function eventNotation({
   declarations,
 }: EventNotationParams): BlockNotation {
   if (kind === 'start') {
-    return startNotation(data);
+    return startNotation(data, declarations);
   }
   if (kind === 'exception') {
     return exceptionNotation(data, declarations);

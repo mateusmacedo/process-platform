@@ -6,12 +6,18 @@ import {
 } from './draft-event-definitions';
 
 describe('leitura da definição de tempo', () => {
-  it('lê os três tempos como estão, literais ou expressões', () => {
+  it('lê os três tempos e o fuso como estão, literais ou expressões', () => {
     const definitions = [
       { id: 'a', type: 'timer', timeDate: '2027-01-31T18:00:00Z' },
       { id: 'b', type: 'timer', timeDuration: 'etapas.pedido.prazo' },
       { id: 'c', type: 'timer', timeCycle: 'R3/PT1H' },
       { id: 'd', type: 'timer' },
+      {
+        id: 'e',
+        type: 'timer',
+        timeCycle: 'R/2027-01-31T09:00/P1D',
+        timeZone: 'America/Sao_Paulo',
+      },
     ];
 
     expect(readEventDefinitions(definitions)).toEqual({

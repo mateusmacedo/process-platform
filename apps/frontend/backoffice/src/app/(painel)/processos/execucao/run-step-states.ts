@@ -36,6 +36,7 @@ import {
   emptyWaitMarks,
   type WaitMarks,
 } from './run-wait-marks';
+import { startRaceRecords } from './start-race-records';
 
 function textOf(value: unknown): string {
   return isFilledText(value) ? value : '';
@@ -233,6 +234,7 @@ export function runMarks({
       addDecided({ draft, entry, boundaries, timers });
     }
     addRecords(draft, eventRecords(entry));
+    addRecords(draft, startRaceRecords(entry));
     const terminated = terminations.get(entry);
     if (terminated !== undefined) {
       addRecords(draft, [terminated]);

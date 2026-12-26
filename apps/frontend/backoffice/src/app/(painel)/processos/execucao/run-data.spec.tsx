@@ -51,4 +51,29 @@ describe('RunDataList', () => {
       expect(container.innerHTML).toBe('');
     },
   );
+
+  it('na chamada de outro processo, mostra os dados enviados e os que voltaram', () => {
+    const called = {
+      data: new Map([
+        [
+          'pedido',
+          {
+            values: { recibo: 'R-9' },
+            exit: null,
+            note: null,
+            inputs: { valor: 1500 },
+          },
+        ],
+      ]),
+    };
+
+    show(called);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Dados do processo (1 etapa)' }),
+    );
+
+    expect(screen.getByText('Entrada: valor')).toBeTruthy();
+    expect(screen.getByText('1500')).toBeTruthy();
+    expect(screen.getByText('R-9')).toBeTruthy();
+  });
 });

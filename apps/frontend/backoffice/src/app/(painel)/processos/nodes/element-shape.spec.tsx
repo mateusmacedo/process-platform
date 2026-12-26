@@ -9,7 +9,7 @@ import { NODE_ID, partOf, renderNode } from './node-test-kit';
 
 mockReactFlow();
 
-/** Os vinte e dois tipos do fluxo; a Anotação e o Objeto de dados ficam fora dele, cada um com a forma e o teste dele. */
+/** Os vinte e três tipos do fluxo; a Anotação e o Objeto de dados ficam fora dele, cada um com a forma e o teste dele. */
 const FLOW_SPECS = BLOCK_SPECS.filter((spec) => !isOutOfFlow(spec.kind));
 const EVENTS = FLOW_SPECS.filter((spec) => spec.category === 'events');
 const GATEWAYS = FLOW_SPECS.filter((spec) => spec.category === 'gateways');
@@ -30,8 +30,8 @@ const kindsOf = (specs: typeof BLOCK_SPECS): BlockKind[] =>
   specs.map((spec) => spec.kind);
 
 describe('a forma de cada elemento', () => {
-  it('cobre os vinte e dois tipos do fluxo', () => {
-    expect(FLOW_SPECS).toHaveLength(22);
+  it('cobre os vinte e três tipos do fluxo', () => {
+    expect(FLOW_SPECS).toHaveLength(23);
   });
 
   it.each(kindsOf(EVENTS))('desenha %s como círculo, sem losango', (type) => {
@@ -49,7 +49,7 @@ describe('a forma de cada elemento', () => {
 
       expect(partOf(container, DIAMOND)).toBeTruthy();
       expect(
-        partOf(container, `${EVENT_SHAPE} > .process-marker`).textContent,
+        partOf(container, `${EVENT_SHAPE} > .process-marker`).innerHTML,
       ).not.toBe('');
       expect(container.querySelector('.process-activity')).toBeNull();
     },

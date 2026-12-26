@@ -76,6 +76,14 @@ export const NOTATION_KEYWORDS: Readonly<Record<BlockKind, readonly string[]>> =
       'atividade de chamada',
     ],
     decision: ['gateway', 'xor', 'exclusive gateway', 'desvio', 'condição'],
+    'event-gateway': [
+      'event-based gateway',
+      'event gateway',
+      'desvio',
+      'primeiro evento',
+      'mensagem ou prazo',
+      'corrida',
+    ],
     merge: ['xor', 'exclusive gateway', 'merge', 'join', 'convergência'],
     'inclusive-split': [
       'or gateway',

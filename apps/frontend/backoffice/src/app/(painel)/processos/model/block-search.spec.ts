@@ -21,9 +21,10 @@ describe('searchBlockSpecs', () => {
     );
   });
 
-  it('acha pelo nome em BPMN os seis desvios de gateway, e não a Etapa', () => {
+  it('acha pelo nome em BPMN os sete desvios de gateway, e não a Etapa', () => {
     expect(kindsFor({ query: 'gateway' })).toEqual([
       'decision',
+      'event-gateway',
       'merge',
       'inclusive-split',
       'inclusive-join',

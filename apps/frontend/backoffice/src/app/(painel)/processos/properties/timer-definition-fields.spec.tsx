@@ -146,6 +146,23 @@ describe('TimerDefinitionFields: duração', () => {
   });
 });
 
+describe('TimerDefinitionFields: fuso', () => {
+  it('avisa que o fuso não vale fora do Início e o tira na primeira mudança', () => {
+    const commands = open({ timeDuration: 'P2D', timeZone: 'Asia/Tokyo' }, [
+      issueOf('timer-zone-not-allowed', 'error'),
+    ]);
+
+    expect(screen.getByText('Problema timer-zone-not-allowed')).toBeDefined();
+    type('Duração', '3');
+
+    expect(lastTimer(commands)).toEqual({
+      id: 't',
+      type: 'timer',
+      timeDuration: 'P3D',
+    });
+  });
+});
+
 describe('TimerDefinitionFields: data', () => {
   it('troca a duração pela data, que nasce amanhã às 09:00 no fuso do navegador', () => {
     vi.useFakeTimers({ toFake: ['Date'] });

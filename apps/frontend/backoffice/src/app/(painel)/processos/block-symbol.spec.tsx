@@ -118,6 +118,17 @@ describe('BlockSymbol', () => {
   );
 });
 
+describe('BlockSymbol: decisão por evento', () => {
+  it('desenha o losango com o círculo duplo e o pentágono vazado', () => {
+    const symbol = symbolFor(notationOf('event-gateway'));
+
+    expect(symbol.querySelector('.process-symbol__diamond')).not.toBeNull();
+    expect(symbol.querySelectorAll('circle')).toHaveLength(2);
+    expect(symbol.querySelectorAll('polygon')).toHaveLength(1);
+    expect(symbol.querySelector('svg')?.getAttribute('fill')).toBe('none');
+  });
+});
+
 describe('BlockSymbol: término', () => {
   it('desenha o círculo cheio, e não um polígono', () => {
     const symbol = symbolFor({ ...notationOf('end'), marker: 'terminate' });

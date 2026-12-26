@@ -7,9 +7,12 @@ import {
 } from '../callable-processes';
 import type { CalledProcess, CancelPropagation } from '../model/blocks';
 import { FIELD_LABEL } from '../model/conversion';
+import type { ProcessIssue } from '../model/issues';
 import { callPatch } from '../model/subprocess-call';
 import type { ProcessNode } from '../process-graph';
+import { blockIssue } from './block-issue';
 import type { PanelCommands } from './panel-commands';
+import { problemProps } from './problem-props';
 
 /** Valor do desenho embutido no seletor; as versões chamadas usam `<processo>:<versão>`. */
 const EMBEDDED = '';
@@ -94,6 +97,7 @@ function CancelPropagationField({
 
 export interface SubprocessCallFieldProps {
   readonly node: ProcessNode;
+  readonly issues?: readonly ProcessIssue[];
   readonly commands: Pick<PanelCommands, 'updateBlock'>;
 }
 
@@ -104,6 +108,7 @@ export interface SubprocessCallFieldProps {
  */
 export function SubprocessCallField({
   node,
+  issues,
   commands,
 }: Readonly<SubprocessCallFieldProps>) {
   const id = useId();
@@ -111,6 +116,8 @@ export function SubprocessCallField({
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
   const { called } = node.data;
+  const start = blockIssue({ issues, code: 'call-start', nodeId: node.id });
+  const problem = error === '' ? start?.message : error;
   const value = called ? `${called.definitionId}:${called.version}` : EMBEDDED;
 
   async function choose(next: string) {
@@ -161,8 +168,7 @@ export function SubprocessCallField({
         value={value}
         text={help}
         disabled={reading}
-        invalid={error !== ''}
-        feedbackInvalid={error}
+        {...problemProps({ controlId: id, message: problem })}
         onChange={(event) => {
           void choose(event.target.value);
         }}

@@ -110,7 +110,28 @@ function FilledCircle() {
   );
 }
 
+/** O marcador da Decisão por evento, como no BPMN: o círculo duplo com o pentágono vazado dentro. */
+function EventGatewayMark() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      width="1.25em"
+      height="1.25em"
+      fill="none"
+      stroke="currentColor"
+    >
+      <circle cx="10" cy="10" r="9.2" />
+      <circle cx="10" cy="10" r="7.2" />
+      <polygon points="10,5.2 14.6,8.5 12.8,13.9 7.2,13.9 5.4,8.5" />
+    </svg>
+  );
+}
+
 function markerContent(marker: NotationMarker) {
+  if (marker === 'event-based') {
+    return <EventGatewayMark />;
+  }
   if (marker === 'message-throw') {
     return <FilledEnvelope />;
   }

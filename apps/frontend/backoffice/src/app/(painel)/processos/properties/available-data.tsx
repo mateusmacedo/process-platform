@@ -8,8 +8,10 @@ import type { DataPick } from '../model/pinned-keys';
 export interface AvailableDataProps {
   /** Blocos anteriores e o que cada um oferece. */
   readonly steps: readonly OfferedStep[];
-  /** Entradas do subprocesso dono do canvas; vazio no processo principal. */
+  /** Entradas do subprocesso dono do canvas; no processo principal, as que os blocos dele já leem da chamada. */
   readonly inputs: readonly string[];
+  /** O canvas é o do processo: a entrada só chega quando outro processo o chama. */
+  readonly fromCall?: boolean;
   /** O que dizer quando não há dado a oferecer; sem ele, o texto de um bloco sem blocos antes. */
   readonly emptyText?: string;
   /** Avisa o dado copiado, para o editor fixar as chaves que a expressão passa a citar. */
@@ -60,6 +62,7 @@ const NO_PREVIOUS_DATA =
 export function AvailableData({
   steps,
   inputs,
+  fromCall = false,
   emptyText = NO_PREVIOUS_DATA,
   onPick,
 }: Readonly<AvailableDataProps>) {
@@ -79,7 +82,9 @@ export function AvailableData({
       ) : null}
       {inputs.length > 0 ? (
         <>
-          <p className="small fw-semibold mt-2 mb-1">Entradas do subprocesso</p>
+          <p className="small fw-semibold mt-2 mb-1">
+            {fromCall ? 'Entradas da chamada' : 'Entradas do subprocesso'}
+          </p>
           <ul className="list-unstyled d-grid gap-1 mb-0">
             {inputs.map((key) => {
               const reference = `${INPUT_ROOT}.${key}`;
@@ -126,6 +131,13 @@ export function AvailableData({
           </ul>
         </div>
       ))}
+      {fromCall ? (
+        <p className="small text-body-secondary mt-2 mb-0">
+          Quando outro processo chama este, <code>entrada.dado</code> lê o que a
+          chamada mandou. Iniciado de outro jeito, o processo não tem essas
+          entradas.
+        </p>
+      ) : null}
       {offering.length > 0 ? (
         <p className="small text-body-secondary mt-2 mb-0">
           Todo número é decimal: <code>string(dado)</code> escreve 3.0, e{' '}

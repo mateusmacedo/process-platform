@@ -15,7 +15,8 @@ import { ProblemFlowLegend } from './edges/edge-problem';
 import { DataLinkLegend, DefaultFlowLegend } from './edges/sequence-flow-marks';
 import { searchBlockSpecs } from './model/block-search';
 import { BLOCK_CATEGORIES, BLOCK_SPECS } from './model/block-specs';
-import type { BlockSpec } from './model/blocks';
+import type { BlockSpec, Graph } from './model/blocks';
+import { type BlockPlace, fitsPlace } from './model/event-gateway';
 import {
   choiceOf,
   type LibraryChoice,
@@ -45,6 +46,32 @@ export function compatibleSpecs(
       ? acceptsInput && continues
       : acceptsInput;
   });
+}
+
+export interface LinkableSpecsParams {
+  readonly request: PickerRequest;
+  readonly specs: readonly BlockSpec[];
+  readonly graph: Graph;
+}
+
+function placeOf(request: PickerRequest, graph: Graph): BlockPlace {
+  if (request.purpose === 'output') {
+    return { sourceId: request.source };
+  }
+  const edge = graph.edges.find(({ id }) => id === request.edgeId);
+  return { sourceId: edge?.source, targetId: edge?.target };
+}
+
+/** Dos tipos que cabem no pedido, os que a ligação dele aceita: a Decisão por evento só leva a quem espera um evento. */
+export function linkableSpecs({
+  request,
+  specs,
+  graph,
+}: LinkableSpecsParams): BlockSpec[] {
+  const place = placeOf(request, graph);
+  return compatibleSpecs(request, specs).filter(({ kind }) =>
+    fitsPlace({ ...place, graph, kind }),
+  );
 }
 
 interface PickerOptionProps {
@@ -124,6 +151,7 @@ interface PickerSearch {
 }
 
 interface PickerCatalogProps {
+  readonly graph: Graph;
   readonly request: PickerRequest | null;
   readonly specs: readonly BlockSpec[];
   readonly onPick: (choice: LibraryChoice) => void;
@@ -137,6 +165,7 @@ interface PickerCatalogProps {
 function PickerCatalog({
   request,
   specs,
+  graph,
   onPick,
 }: Readonly<PickerCatalogProps>) {
   const [search, setSearch] = useState<PickerSearch>({
@@ -144,7 +173,8 @@ function PickerCatalog({
     query: '',
   });
   const query = search.request === request ? search.query : '';
-  const compatible = request === null ? [] : compatibleSpecs(request, specs);
+  const compatible =
+    request === null ? [] : linkableSpecs({ request, specs, graph });
   const matches = searchBlockSpecs({
     specs: libraryEntries(compatible),
     query,
@@ -163,6 +193,8 @@ function PickerCatalog({
 }
 
 export interface BlockPickerProps {
+  /** O canvas aberto, de onde saem os blocos vizinhos do pedido. */
+  readonly graph: Graph;
   readonly request: PickerRequest | null;
   readonly onPick: (choice: LibraryChoice) => void;
   readonly onCancel: () => void;
@@ -170,6 +202,7 @@ export interface BlockPickerProps {
 
 /** A biblioteca filtrada pelos tipos compatíveis, num diálogo: escolher cria e liga o bloco numa ação só. */
 export function BlockPicker({
+  graph,
   request,
   onPick,
   onCancel,
@@ -205,6 +238,7 @@ export function BlockPicker({
           <PickerCatalog
             request={request}
             specs={catalog.specs}
+            graph={graph}
             onPick={onPick}
           />
         ) : null}

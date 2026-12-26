@@ -148,26 +148,6 @@ describe('BlockProperties nos campos de relógio e de lista', () => {
     });
   });
 
-  it('grava o agendamento junto com o gatilho e não oferece texto livre de horário', () => {
-    const commands = renderBlock({
-      graph: { nodes: [block({ id: 's', type: 'start' })], edges: [] },
-      nodeId: 's',
-    });
-
-    fireEvent.change(screen.getByLabelText('Gatilho'), {
-      target: { value: 'schedule' },
-    });
-
-    expect(commands.updateBlock).toHaveBeenCalledWith({
-      nodeId: 's',
-      patch: {
-        trigger: 'schedule',
-        schedule: { recurrence: 'daily', time: '09:00' },
-        triggerMessage: undefined,
-      },
-    });
-  });
-
   it('pede o nome do desfecho quando ele é Outro', () => {
     const commands = renderBlock({
       graph: {
@@ -212,31 +192,6 @@ describe('BlockProperties nos campos de relógio e de lista', () => {
     expect(screen.queryByLabelText('Condição do ramo Sim')).toBeNull();
     expect(screen.getByLabelText('Condição do ramo sim')).toBeTruthy();
     expect(screen.getByText('Já existe um ramo com este nome.')).toBeTruthy();
-  });
-});
-
-describe('BlockProperties nos campos que dependem do modo', () => {
-  it('mostra o agendamento do início agendado', () => {
-    renderBlock({
-      graph: {
-        nodes: [
-          block({
-            id: 's',
-            type: 'start',
-            data: {
-              trigger: 'schedule',
-              schedule: { recurrence: 'daily', time: '07:00' },
-            },
-          }),
-        ],
-        edges: [],
-      },
-      nodeId: 's',
-    });
-
-    expect((screen.getByLabelText('Horário') as HTMLInputElement).value).toBe(
-      '07:00',
-    );
   });
 });
 

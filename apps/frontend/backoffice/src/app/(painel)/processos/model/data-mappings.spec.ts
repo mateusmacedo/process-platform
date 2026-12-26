@@ -34,6 +34,22 @@ describe('addMapping', () => {
     ]);
   });
 
+  it('acrescenta o dado com a chave que a versão chamada lê', () => {
+    const result = addMapping({
+      graph,
+      nodeId: 'sub',
+      list: 'dataInputs',
+      createId: sequentialIds('dado'),
+      key: 'valor',
+    });
+
+    expect(inputsOf(result)?.at(-1)).toEqual({
+      id: 'dado-1',
+      key: 'valor',
+      expression: '',
+    });
+  });
+
   it('cria a lista de saídas quando o bloco ainda não tem nenhuma', () => {
     const result = addMapping({
       graph,

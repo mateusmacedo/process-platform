@@ -12,11 +12,19 @@ import type {
   SimulationInput,
   SimulationIssue,
 } from '@/shared/api/process-simulation-contract';
+import { processStarts } from '@/shared/process/process-starts';
 import { payloadOfText } from './document-payload';
+import { type Declarations, EMPTY_DECLARATIONS } from './model/declarations';
 import type { ProcessDocument } from './model/document';
 import { serializeDocument } from './model/draft';
+import { simulationChoices } from './model/simulation-choices';
 import { SimulationRun } from './simulation-run';
-import { type ProcessSimulator, useSimulation } from './use-simulation';
+import { SimulationStartForm } from './simulation-start-form';
+import {
+  type ProcessSimulator,
+  type SimulationState,
+  useSimulation,
+} from './use-simulation';
 
 /** O ensaio ainda não tem tela para dados de exemplo: o que a pessoa preenche em cada etapa vai na resposta dela. */
 const NO_EXAMPLE_DATA: SimulationInput = {};
@@ -40,6 +48,62 @@ function NotStarted({ issues }: Readonly<NotStartedProps>) {
   );
 }
 
+interface SimulationProgressProps {
+  readonly documentText: string;
+  readonly declarations: Declarations | undefined;
+  readonly simulation: SimulationState;
+}
+
+/** O que o serviço respondeu e as ações nas etapas. */
+function SimulationProgress({
+  documentText,
+  declarations,
+  simulation,
+}: Readonly<SimulationProgressProps>) {
+  const { result, busy, refusal, failure } = simulation;
+  return (
+    <>
+      {refusal ? (
+        <div role="alert" className="alert alert-warning small py-2 mb-0">
+          {refusal}
+        </div>
+      ) : null}
+      {failure ? (
+        <div role="alert" className="alert alert-danger small py-2 mb-0">
+          <p className="mb-2">{failure}</p>
+          <CButton
+            color="primary"
+            variant="outline"
+            size="sm"
+            type="button"
+            onClick={simulation.retry}
+          >
+            Tentar de novo
+          </CButton>
+        </div>
+      ) : null}
+      {result === null && busy ? (
+        <output className="d-block small text-body-secondary">
+          Preparando a simulação…
+        </output>
+      ) : null}
+      {result?.status === 'not-started' ? (
+        <NotStarted issues={result.issues} />
+      ) : null}
+      {result && result.status !== 'not-started' ? (
+        <SimulationRun
+          documentText={documentText}
+          declarations={declarations}
+          result={result}
+          busy={busy}
+          onAct={simulation.act}
+          onDeliver={simulation.deliver}
+        />
+      ) : null}
+    </>
+  );
+}
+
 export interface SimulationDialogProps {
   readonly document: ProcessDocument;
   readonly simulator: ProcessSimulator;
@@ -48,7 +112,8 @@ export interface SimulationDialogProps {
 
 /**
  * Ensaio do processo desenhado: o serviço interpreta o desenho como está agora, etapa a etapa, sem gravar nada. A
- * pessoa preenche os campos, escolhe os caminhos e aciona exceções, e o diagrama mostra o caminho percorrido.
+ * pessoa escolhe por onde começar quando há mais de um jeito, preenche os campos, escolhe os caminhos e aciona
+ * exceções, e o diagrama mostra o caminho percorrido.
  */
 export function SimulationDialog({
   document,
@@ -61,12 +126,16 @@ export function SimulationDialog({
     () => payloadOfText(documentText) ?? NO_DOCUMENT,
     [documentText],
   );
+  const choices = useMemo(
+    () => simulationChoices(processStarts(payload)),
+    [payload],
+  );
   const simulation = useSimulation({
     simulator,
     document: payload,
     input: NO_EXAMPLE_DATA,
+    choosesStart: choices.length > 0,
   });
-  const { result, busy, refusal, failure } = simulation;
   return (
     <CModal
       visible
@@ -84,53 +153,31 @@ export function SimulationDialog({
           card. As tarefas automatizadas e as mensagens não executam: você
           informa o resultado de cada uma.
         </p>
-        {refusal ? (
-          <div role="alert" className="alert alert-warning small py-2 mb-0">
-            {refusal}
-          </div>
-        ) : null}
-        {failure ? (
-          <div role="alert" className="alert alert-danger small py-2 mb-0">
-            <p className="mb-2">{failure}</p>
-            <CButton
-              color="primary"
-              variant="outline"
-              size="sm"
-              type="button"
-              onClick={simulation.retry}
-            >
-              Tentar de novo
-            </CButton>
-          </div>
-        ) : null}
-        {result === null && busy ? (
-          <output className="d-block small text-body-secondary">
-            Preparando a simulação…
-          </output>
-        ) : null}
-        {result?.status === 'not-started' ? (
-          <NotStarted issues={result.issues} />
-        ) : null}
-        {result && result.status !== 'not-started' ? (
-          <SimulationRun
+        {simulation.choosing ? (
+          <SimulationStartForm
+            choices={choices}
+            declarations={document.declarations ?? EMPTY_DECLARATIONS}
+            onStart={simulation.begin}
+          />
+        ) : (
+          <SimulationProgress
             documentText={documentText}
             declarations={document.declarations}
-            result={result}
-            busy={busy}
-            onAct={simulation.act}
-            onDeliver={simulation.deliver}
+            simulation={simulation}
           />
-        ) : null}
+        )}
       </CModalBody>
       <CModalFooter>
-        <CButton
-          color="secondary"
-          variant="outline"
-          type="button"
-          onClick={simulation.restart}
-        >
-          Recomeçar
-        </CButton>
+        {simulation.choosing ? null : (
+          <CButton
+            color="secondary"
+            variant="outline"
+            type="button"
+            onClick={simulation.restart}
+          >
+            Recomeçar
+          </CButton>
+        )}
         <CButton color="secondary" type="button" onClick={onClose}>
           Fechar
         </CButton>

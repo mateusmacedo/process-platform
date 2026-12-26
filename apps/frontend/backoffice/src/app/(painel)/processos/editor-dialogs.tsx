@@ -94,6 +94,7 @@ export function EditorDialogs({
   return (
     <>
       <BlockPicker
+        graph={editor.graph}
         request={dialogs.pickRequest}
         onCancel={dialogs.closePick}
         onPick={(kind) => {

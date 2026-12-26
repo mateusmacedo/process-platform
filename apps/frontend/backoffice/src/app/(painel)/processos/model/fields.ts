@@ -4,7 +4,6 @@ import type {
   EndOutcome,
   MessageChannel,
   Schedule,
-  ScheduleRecurrence,
 } from './blocks';
 import { untilForInput } from './timer-until';
 
@@ -80,13 +79,6 @@ export const OUTCOMES: readonly Option<EndOutcome>[] = [
   { value: 'other', label: 'Outro' },
 ];
 
-export const RECURRENCES: readonly Option<ScheduleRecurrence>[] = [
-  { value: 'once', label: 'Uma vez' },
-  { value: 'daily', label: 'Todos os dias' },
-  { value: 'weekly', label: 'Toda semana' },
-  { value: 'monthly', label: 'Todo mês' },
-];
-
 export const WEEKDAYS: readonly string[] = [
   'domingo',
   'segunda-feira',
@@ -99,11 +91,6 @@ export const WEEKDAYS: readonly string[] = [
 
 /** Último dia do mês que todo mês tem; depois dele, só a opção "último dia". */
 export const LAST_COMMON_MONTH_DAY = 28;
-
-export const DEFAULT_SCHEDULE: Schedule = {
-  recurrence: 'daily',
-  time: '09:00',
-};
 
 interface RangeParams {
   readonly value: unknown;

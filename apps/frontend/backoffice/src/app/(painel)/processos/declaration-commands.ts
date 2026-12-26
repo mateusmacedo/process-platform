@@ -1,4 +1,5 @@
 import { type EditorDocument, updateLevel } from './editor-document';
+import type { BlockData } from './model/blocks';
 import { type ItemRenaming, renameItemRefs } from './model/declaration-edits';
 import {
   type Declarations,
@@ -31,6 +32,8 @@ export interface NewDeclarationChange {
   readonly name: string;
   /** Vazio quando a pessoa não informou e no sinal e na mensagem, que não têm código. */
   readonly code: string;
+  /** O que muda no bloco antes da escolha, no mesmo passo: a definição que passa a usar a declaração. */
+  readonly patch?: Partial<BlockData>;
 }
 
 export interface DeclarationCommandsParams {
@@ -102,8 +105,8 @@ export function createDeclarationCommands({
             if (node === undefined) {
               return graph;
             }
-            const { data } = node;
-            const patch =
+            const data = { ...node.data, ...change.patch };
+            const chosen =
               definitionId === undefined
                 ? messageChange({ node, messageRef: id, declarations })
                 : chooseDeclaration({
@@ -112,7 +115,11 @@ export function createDeclarationCommands({
                     definitionId,
                     ref: id,
                   });
-            return updateBlockData({ graph, nodeId, patch });
+            return updateBlockData({
+              graph,
+              nodeId,
+              patch: { ...change.patch, ...chosen },
+            });
           },
         });
       },

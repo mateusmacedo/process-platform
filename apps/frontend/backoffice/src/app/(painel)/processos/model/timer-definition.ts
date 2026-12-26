@@ -28,7 +28,11 @@ const TIME_MEMBERS: Readonly<Record<TimerKind, TimeMember>> = {
 
 const KINDS = Object.keys(TIME_MEMBERS) as readonly TimerKind[];
 
-export type TimerTimes = Readonly<Partial<Record<TimeMember, string | null>>>;
+export type TimerTimes = Readonly<
+  Partial<Record<TimeMember, string | null>>
+> & {
+  readonly timeZone?: string | null;
+};
 
 export interface TimerTime {
   readonly kind: TimerKind;
@@ -94,7 +98,7 @@ function timesText(times: string): string {
 }
 
 /** A repetição como a pessoa lê; `null` quando o texto não é um ciclo. */
-export function cycleText(text: string): string | null {
+export function cycleText(text: string, timeZone?: string): string | null {
   const match = CYCLE.exec(text.trim());
   if (match === null) {
     return null;
@@ -102,8 +106,8 @@ export function cycleText(text: string): string | null {
   const [, times = '', left = '', right = ''] = match;
   const count = timesText(times);
   const every = durationText(left);
-  const start = momentText(left);
-  const end = momentText(right);
+  const start = momentText(left, timeZone);
+  const end = momentText(right, timeZone);
   if (every !== null && right === '') {
     return `a cada ${every}${count}`;
   }
@@ -126,11 +130,15 @@ const EXPRESSION_LEAD: Readonly<Record<TimerKind, string>> = {
 };
 
 /** O tempo escrito em ISO 8601 como a pessoa lê; `null` quando ele é uma expressão. */
-export function readableTime({ kind, text }: TimerTime): string | null {
+export function readableTime(
+  { kind, text }: TimerTime,
+  timeZone?: string,
+): string | null {
   if (kind === 'cycle') {
-    return cycleText(text);
+    return cycleText(text, timeZone);
   }
-  const reading = kind === 'date' ? momentText(text) : durationText(text);
+  const reading =
+    kind === 'date' ? momentText(text, timeZone) : durationText(text);
   return reading === null ? null : `${EXPRESSION_LEAD[kind]} ${reading}`;
 }
 
@@ -140,9 +148,11 @@ export function timerText(times: TimerTimes): string {
   if (time === undefined || time.text.trim() === '') {
     return 'sem tempo escolhido';
   }
-  return (
-    readableTime(time) ?? `${EXPRESSION_LEAD[time.kind]} ${time.text.trim()}`
-  );
+  const timeZone = times.timeZone ?? undefined;
+  const reading =
+    readableTime(time, timeZone) ??
+    `${EXPRESSION_LEAD[time.kind]} ${time.text.trim()}`;
+  return timeZone === undefined ? reading : `${reading} (${timeZone})`;
 }
 
 /**

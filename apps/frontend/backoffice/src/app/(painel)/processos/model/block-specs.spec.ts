@@ -13,7 +13,7 @@ import {
 } from './block-specs';
 
 describe('catálogo de blocos', () => {
-  it('lista os vinte e quatro blocos na ordem da biblioteca', () => {
+  it('lista os vinte e cinco blocos na ordem da biblioteca', () => {
     expect(BLOCK_SPECS.map((spec) => spec.label)).toEqual([
       'Início',
       'Aguardar evento',
@@ -31,6 +31,7 @@ describe('catálogo de blocos', () => {
       'Receber mensagem',
       'Subprocesso',
       'Decisão exclusiva',
+      'Decisão por evento',
       'Convergência de alternativas',
       'Decisão inclusiva',
       'Junção inclusiva',
@@ -100,6 +101,12 @@ describe('catálogo de blocos', () => {
       input: 'one',
       output: 'single',
     });
+  });
+
+  it('deixa o Início e a Decisão por evento levarem a vários blocos pela mesma saída', () => {
+    const many = BLOCK_SPECS.filter((spec) => spec.outputLimit === 'many');
+
+    expect(many.map((spec) => spec.kind)).toEqual(['start', 'event-gateway']);
   });
 
   it('separa os tipos com ramos', () => {

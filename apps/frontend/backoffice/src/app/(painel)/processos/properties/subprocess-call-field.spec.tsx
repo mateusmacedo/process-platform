@@ -202,6 +202,33 @@ function deepNodes(depth: number): GraphNode[] {
   ];
 }
 
+describe('SubprocessCallField: por onde a chamada começa', () => {
+  it('mostra na versão escolhida que ela não tem um Início sem gatilho', () => {
+    const called = { definitionId: 'process-2', name: 'Pagamento', version: 3 };
+    render(
+      <CallableProcessesProvider value={callable}>
+        <SubprocessCallField
+          node={nodeWith({ label: 'Cobrança', called })}
+          issues={[
+            {
+              key: 'call-start:billing',
+              severity: 'error',
+              nodeId: 'billing',
+              message: 'O processo chamado precisa ter um Início sem gatilho.',
+            },
+          ]}
+          commands={{ updateBlock: vi.fn() }}
+        />
+      </CallableProcessesProvider>,
+    );
+
+    expect(field().ariaInvalid).toBe('true');
+    expect(
+      screen.getByText('O processo chamado precisa ter um Início sem gatilho.'),
+    ).toBeDefined();
+  });
+});
+
 describe('SubprocessCallField: propagação do cancelamento', () => {
   const CALLED = {
     definitionId: 'process-2',

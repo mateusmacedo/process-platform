@@ -2,7 +2,7 @@ import type { NodeType } from '@/shared/api/process-contract';
 
 import { type BlockCatalog, specsOfNodeTypes } from './block-catalog';
 import { BLOCK_SPECS } from './model/block-specs';
-import type { BlockKind, InputLimit } from './model/blocks';
+import type { BlockKind, BlockSpec, InputLimit } from './model/blocks';
 import type { EventCapability } from './model/declarations';
 
 const INPUT_LIMITS: Readonly<Record<InputLimit, number | null>> = {
@@ -40,7 +40,18 @@ const EVENTS_BY_KIND: Readonly<Partial<Record<BlockKind, EventMembers>>> = {
     eventDefinitionTypes: ['signal', 'message', 'timer'],
   },
   timer: { fields: [], eventDefinitionTypes: ['timer'] },
+  start: {
+    fields: [{ name: 'eventOutputs', type: 'event-outputs', required: false }],
+    eventDefinitionTypes: ['signal', 'message', 'timer'],
+  },
 };
+
+function outputLimitOf({ output, outputLimit }: BlockSpec): number | null {
+  if (output === 'none') {
+    return 0;
+  }
+  return outputLimit === 'many' ? null : 1;
+}
 
 /** O catálogo de nós que o serviço devolve, com os mesmos tipos e limites que o painel conhece e os eventos de cada um. */
 export function panelNodeTypes(): NodeType[] {
@@ -48,6 +59,7 @@ export function panelNodeTypes(): NodeType[] {
     kind: spec.kind,
     inputLimit: INPUT_LIMITS[spec.input],
     outputMode: spec.output,
+    outputLimit: outputLimitOf(spec),
     ports: [],
     ...(EVENTS_BY_KIND[spec.kind] ?? NO_EVENTS),
   }));

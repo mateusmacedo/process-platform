@@ -21,7 +21,6 @@ import { AssigneeField } from './assignee-field';
 import { BlockOperationField } from './block-operation-field';
 import { AutomaticField, KeyField } from './data-fields';
 import { CollectionField, ItemRefField } from './data-object-fields';
-import { EVENT_FIELDS, EventField } from './event-fields';
 import {
   dueInPatch,
   ExpiryAssigneeField,
@@ -50,8 +49,8 @@ import { WaitDeadlineField } from './wait-deadline-field';
  * dados nos editores deles, a lista e o teto do "para cada", que dependem das etapas anteriores, o canvas interno
  * pela navegação, a conexão e as entradas da atividade, que dependem da atividade escolhida e vêm junto dela, o canal e
  * o conteúdo do envio, que aparecem junto do destinatário, a chave dos dados recebidos, que vem junto da mensagem, o
- * script, que vem depois dos resultados que ele devolve, e o gatilho da borda e o tempo do temporizador, que saem das
- * definições de evento.
+ * script, que vem depois dos resultados que ele devolve, e o gatilho do Início e da borda e o tempo do temporizador, que
+ * saem das definições de evento.
  */
 const SEPARATE_FIELDS = new Set<BlockField>([
   'branches',
@@ -78,6 +77,9 @@ const SEPARATE_FIELDS = new Set<BlockField>([
   'timerMode',
   'duration',
   'until',
+  'trigger',
+  'schedule',
+  'triggerMessage',
 ]);
 
 /** Campos que são de fato texto: nomes de sistema, operação, evento e objetivo. */
@@ -171,9 +173,6 @@ function PairSelect({ node, graph, update }: Readonly<FieldProps>) {
 function FieldControl(props: Readonly<FieldProps>) {
   const { field, node, update } = props;
   const { data } = node;
-  if (EVENT_FIELDS.has(field)) {
-    return <EventField {...props} />;
-  }
   switch (field) {
     case 'role':
       return <RoleField {...props} />;

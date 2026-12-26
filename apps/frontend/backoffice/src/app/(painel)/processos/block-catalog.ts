@@ -44,6 +44,17 @@ function outputOf(mode: string, fallback: OutputMode): OutputMode {
   return OUTPUT_MODES.find((known) => known === mode) ?? fallback;
 }
 
+/** O limite da saída que o serviço diz; o serviço que não o traz fica com o do painel. */
+function outputLimitOf(
+  limit: number | null | undefined,
+  { outputLimit }: BlockSpec,
+): Pick<BlockSpec, 'outputLimit'> {
+  if (limit === undefined) {
+    return { outputLimit };
+  }
+  return { outputLimit: limit === null ? 'many' : undefined };
+}
+
 interface EventRoleParams {
   readonly type: NodeType;
   readonly types: readonly EventTriggerType[];
@@ -88,6 +99,7 @@ export function specsOfNodeTypes(types: readonly NodeType[]): BlockSpec[] {
         ...spec,
         input: inputOf(type.inputLimit),
         output: outputOf(type.outputMode, spec.output),
+        ...outputLimitOf(type.outputLimit, spec),
         event: eventOf(type),
       });
     }

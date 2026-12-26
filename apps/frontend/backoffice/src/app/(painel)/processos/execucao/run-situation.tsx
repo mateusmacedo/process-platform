@@ -10,6 +10,7 @@ import { incidentActivations } from '@/shared/process/incident-wait';
 import { ProcessTimeline } from '@/shared/process/process-timeline';
 import { RunControls } from '@/shared/process/run-controls';
 import { INCIDENTS_HREF } from '@/shared/process/run-links';
+import { runStartedText } from '@/shared/process/run-start-text';
 import { SignalRegistration } from '@/shared/process/signal-registration';
 import { useRunChildren } from '@/shared/process/use-run-children';
 import { useRunIncidents } from '@/shared/process/use-run-incidents';
@@ -104,11 +105,7 @@ export function RunSituation({
         )}
       </div>
       <p className="small text-body-secondary mb-2">
-        Iniciada em {momentText(run.startedAt)}
-        {run.trigger === 'manual'
-          ? ', à mão no cartão'
-          : ', pela coluna do vínculo'}
-        .
+        Iniciada em {momentText(run.startedAt)}, {runStartedText(run)}.
         {latest
           ? ` Última mudança: ${textOf(latest)} (${momentText(latest.occurredAt)}).`
           : ''}

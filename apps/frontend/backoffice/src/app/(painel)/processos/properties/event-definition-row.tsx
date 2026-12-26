@@ -19,6 +19,7 @@ import {
   reusableDefinitionLabel,
   triggerWords,
 } from '../model/event-types';
+import type { ProcessNode } from '../process-graph';
 import { DeclarationOptions } from './declaration-options';
 import { ContainedOperation } from './definition-operation';
 import { EndEffect } from './end-effect';
@@ -27,7 +28,14 @@ import { CaptureKey, ThrownPayload } from './event-payload-fields';
 import { itemIssue } from './expression-input';
 import { MessageCriterionNote } from './message-criterion-note';
 import { NewDeclarationForm } from './new-declaration-form';
+import { StartMessageNote } from './start-message-note';
+import { StartTimerFields } from './start-timer-fields';
 import { TimerDefinitionFields } from './timer-definition-fields';
+
+/** O Início começa por um sinal ou por uma mensagem só, e nunca por qualquer um. */
+function isStart(node: ProcessNode): boolean {
+  return kindOf(node) === 'start';
+}
 
 interface DefinitionChoiceProps {
   readonly block: EventBlock;
@@ -85,7 +93,9 @@ function DefinitionChoice({
         }
       >
         <option value="">
-          {role === 'catch' ? spec.anyOption : spec.chooseOption}
+          {role === 'catch' && !isStart(node)
+            ? spec.anyOption
+            : spec.chooseOption}
         </option>
         <DeclarationOptions block={block} type={type} />
         {stray ? <option value={value}>{spec.missingOption}</option> : null}
@@ -138,14 +148,14 @@ function ContainedDefinition({
   label,
 }: Readonly<ContainedDefinitionProps>) {
   switch (definition.type) {
-    case 'timer':
+    case 'timer': {
+      const TimerFields = isStart(block.node)
+        ? StartTimerFields
+        : TimerDefinitionFields;
       return (
-        <TimerDefinitionFields
-          block={block}
-          definition={definition}
-          label={label}
-        />
+        <TimerFields block={block} definition={definition} label={label} />
       );
+    }
     case 'terminate':
       return <p className="small fw-semibold mb-0">{label}</p>;
     default:
@@ -175,6 +185,7 @@ export function EventDefinitionRow({
 }: Readonly<EventDefinitionRowProps>) {
   const { node, declarations, role } = block;
   const { title, noun, article } = triggerWords(definition.type);
+  const MessageNote = isStart(node) ? StartMessageNote : MessageCriterionNote;
   const label = `${title} ${position}`;
   const index = siblings.indexOf(definition.id);
   const target = { data: node.data, declarations, definitionId: definition.id };
@@ -208,7 +219,7 @@ export function EventDefinitionRow({
         />
       ) : null}
       {role === 'catch' && definition.type === 'message' ? (
-        <MessageCriterionNote
+        <MessageNote
           messageRef={definitionRef(definition)}
           declarations={declarations}
         />

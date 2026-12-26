@@ -8,7 +8,10 @@ import type {
 } from '@/shared/api/process-simulation-contract';
 import type { ErrorOrigin } from '@/shared/api/process-simulation-error-contract';
 import type { ScopeTerminatedEffect } from '@/shared/api/process-simulation-flow-contract';
+import type { ProcessStartedEffect } from '@/shared/api/process-simulation-start-contract';
 import { reachText } from '@/shared/process/boundary-text';
+import { raceLostDetails, raceWonText } from '@/shared/process/event-race-text';
+import { startedBy } from '@/shared/process/start-text';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 import {
   type TerminationCounts,
@@ -145,6 +148,11 @@ export function terminationCounts(
   };
 }
 
+function startedLine({ at }: ProcessStartedEffect): string {
+  const by = startedBy({ startName: at?.name, event: at?.event });
+  return `Processo iniciado${by}.`;
+}
+
 interface TerminationLineParams {
   readonly effect: ScopeTerminatedEffect;
   readonly names: TrailNames;
@@ -164,7 +172,12 @@ function terminationLine({ effect, names }: TerminationLineParams): Line {
 function lineOf({ effect, declarations, names }: LineParams): Line {
   switch (effect.type) {
     case 'process-started':
-      return { text: 'Processo iniciado.' };
+      return { text: startedLine(effect) };
+    case 'event-race-decided':
+      return {
+        text: `${effect.name}: ${raceWonText(effect.winnerName)}.`,
+        details: raceLostDetails(effect.lost.map(({ name }) => name)),
+      };
     case 'step-opened':
       return {
         text: `${effect.name}: etapa aberta, ${WAITING_TEXT[effect.waiting]}.`,

@@ -144,7 +144,7 @@ describe('useProcessEditor', () => {
 
     act(() =>
       result.current.onConnect({
-        source: 'start',
+        source: 'task-1',
         target: 'new-1',
         sourceHandle: 'out',
         targetHandle: 'in',
@@ -169,13 +169,16 @@ describe('useProcessEditor', () => {
 
   it('valida a conexão em andamento, ignorando a que está sendo reconectada', () => {
     const { result } = setup();
+    act(() =>
+      result.current.addBlock({ kind: 'task', position: { x: 0, y: 0 } }),
+    );
     const busy = {
-      source: 'start',
-      target: 'end',
+      source: 'task-1',
+      target: 'new-1',
       sourceHandle: 'out',
       targetHandle: 'in',
     };
-    const edge = result.current.graph.edges[0] as ProcessEdge;
+    const edge = result.current.graph.edges[1] as ProcessEdge;
 
     expect(result.current.isValidConnection(busy)).toBe(false);
 
@@ -183,9 +186,9 @@ describe('useProcessEditor', () => {
     expect(result.current.isValidConnection(busy)).toBe(true);
 
     act(() => result.current.onReconnect(edge, busy));
-    expect(result.current.graph.edges[0]).toMatchObject({
-      source: 'start',
-      target: 'end',
+    expect(result.current.graph.edges[1]).toMatchObject({
+      source: 'task-1',
+      target: 'new-1',
     });
 
     act(() =>

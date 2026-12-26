@@ -4,9 +4,27 @@ import { BlockCatalogProvider } from './block-catalog-context';
 import {
   BlockPicker,
   compatibleSpecs,
+  linkableSpecs,
   type PickerRequest,
 } from './block-picker';
-import { specOf } from './model/block-specs';
+import { BLOCK_SPECS, specOf } from './model/block-specs';
+import type { Graph } from './model/blocks';
+import { block, link } from './model/test-graph';
+
+const GRAPH: Graph = {
+  nodes: [
+    block({ id: 's', type: 'event-gateway' }),
+    block({ id: 'espera', type: 'wait-event' }),
+    block({ id: 'etapa', type: 'task' }),
+    block({ id: 'fim', type: 'end' }),
+  ],
+  edges: [
+    link({ source: 's', target: 'espera' }),
+    link({ source: 'etapa', target: 'fim' }),
+  ],
+};
+
+const EMPTY_GRAPH: Graph = { nodes: [], edges: [] };
 
 const EDGE_REQUEST: PickerRequest = { purpose: 'edge', edgeId: 'e' };
 
@@ -23,7 +41,14 @@ interface PickerProps {
 }
 
 function picker({ request, onPick = vi.fn() }: Readonly<PickerProps>) {
-  return <BlockPicker request={request} onPick={onPick} onCancel={vi.fn()} />;
+  return (
+    <BlockPicker
+      graph={EMPTY_GRAPH}
+      request={request}
+      onPick={onPick}
+      onCancel={vi.fn()}
+    />
+  );
 }
 
 function findPicker() {
@@ -69,6 +94,34 @@ describe('compatibleSpecs', () => {
   });
 });
 
+describe('linkableSpecs', () => {
+  function kindsFor(request: PickerRequest) {
+    return linkableSpecs({ request, specs: BLOCK_SPECS, graph: GRAPH }).map(
+      (spec) => spec.kind,
+    );
+  }
+
+  it('da Decisão por evento, só oferece quem espera um evento', () => {
+    expect(kindsFor(OUTPUT_REQUEST)).toEqual([
+      'wait-event',
+      'timer',
+      'receive-task',
+    ]);
+    expect(kindsFor({ purpose: 'edge', edgeId: 's-out-espera' })).toEqual([
+      'wait-event',
+      'timer',
+      'receive-task',
+    ]);
+  });
+
+  it('não oferece a Decisão por evento antes de um bloco que não espera nada', () => {
+    const kinds = kindsFor({ purpose: 'edge', edgeId: 'etapa-out-fim' });
+
+    expect(kinds).toContain('decision');
+    expect(kinds).not.toContain('event-gateway');
+  });
+});
+
 describe('compatibleSpecs com os blocos do serviço', () => {
   it('filtra pelos limites que o serviço informa', () => {
     const specs = [
@@ -90,6 +143,7 @@ describe('BlockPicker', () => {
     const onPick = vi.fn();
     render(
       <BlockPicker
+        graph={EMPTY_GRAPH}
         request={{ purpose: 'edge', edgeId: 'e' }}
         onPick={onPick}
         onCancel={vi.fn()}
@@ -110,7 +164,14 @@ describe('BlockPicker', () => {
   });
 
   it('não abre sem pedido', () => {
-    render(<BlockPicker request={null} onPick={vi.fn()} onCancel={vi.fn()} />);
+    render(
+      <BlockPicker
+        graph={EMPTY_GRAPH}
+        request={null}
+        onPick={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
 
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -121,6 +182,7 @@ describe('BlockPicker', () => {
         value={{ kind: 'ready', specs: [specOf('task'), specOf('timer')] }}
       >
         <BlockPicker
+          graph={EMPTY_GRAPH}
           request={{ purpose: 'edge', edgeId: 'e' }}
           onPick={vi.fn()}
           onCancel={vi.fn()}
@@ -143,6 +205,7 @@ describe('BlockPicker', () => {
     const { rerender } = render(
       <BlockCatalogProvider value={{ kind: 'loading' }}>
         <BlockPicker
+          graph={EMPTY_GRAPH}
           request={{ purpose: 'edge', edgeId: 'e' }}
           onPick={vi.fn()}
           onCancel={vi.fn()}
@@ -156,6 +219,7 @@ describe('BlockPicker', () => {
         value={{ kind: 'failed', message: 'Sem rede.', retry: vi.fn() }}
       >
         <BlockPicker
+          graph={EMPTY_GRAPH}
           request={{ purpose: 'edge', edgeId: 'e' }}
           onPick={vi.fn()}
           onCancel={vi.fn()}
@@ -224,15 +288,15 @@ describe('BlockPicker', () => {
 
     expect(
       within(dialog).getAllByRole('button', {
-        name: /^(Aguardar evento|Temporizador)/,
+        name: /^(Aguardar evento|Temporizador|Decisão por evento)/,
       }),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
     expect(
       within(dialog).queryByRole('button', {
         name: /^(Início|Fim|Evento de borda)/,
       }),
     ).toBeNull();
-    expect(within(dialog).getAllByRole('region')).toHaveLength(1);
+    expect(within(dialog).getAllByRole('region')).toHaveLength(2);
   });
 
   it('avisa quando o bloco procurado não cabe no pedido', async () => {

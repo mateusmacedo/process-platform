@@ -20,6 +20,7 @@ import type { Lane } from '../model/document';
 import type { ProcessIssue } from '../model/issues';
 import { nodeNotation } from '../model/node-notation';
 import { type DataPick, keysToPin } from '../model/pinned-keys';
+import { readInputs } from '../model/read-inputs';
 import { returnsWithoutLoop } from '../model/undeclared-cycle';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
 import { AvailableData } from './available-data';
@@ -27,6 +28,7 @@ import { BlockActions } from './block-actions';
 import { BlockEvents } from './block-events';
 import { BlockFields } from './block-fields';
 import { BranchEditor, type RuleSupport } from './branch-editor';
+import { CalledInputs } from './called-inputs';
 import { CycleNote } from './cycle-note';
 import { DataMappingsEditor } from './data-mappings-editor';
 import { DataObjectLinks } from './data-object-links';
@@ -91,7 +93,8 @@ export function BlockProperties({
     activityResult,
     declarations,
   }).filter((step) => upstream.has(step.nodeId));
-  const inputs = owner === undefined ? [] : [...declaredInputs(owner)];
+  const inputs =
+    owner === undefined ? readInputs(graph) : [...declaredInputs(owner)];
 
   function pinKeys(pick: DataPick) {
     const { nodeId, fieldId } = pick;
@@ -159,6 +162,7 @@ export function BlockProperties({
         graph={graph}
         issues={issues}
         commands={commands}
+        nested={owner !== undefined}
       />
       {kind === 'merge' && returnsWithoutLoop({ graph, mergeId: node.id }) ? (
         <CycleNote />
@@ -202,7 +206,12 @@ export function BlockProperties({
       ) : null}
       {kind === 'subprocess' ? (
         <>
-          <SubprocessCallField node={node} commands={commands} />
+          <SubprocessCallField
+            node={node}
+            issues={issues}
+            commands={commands}
+          />
+          <CalledInputs node={node} commands={commands} />
           <DataMappingsEditor
             node={node}
             list="dataInputs"
@@ -224,6 +233,7 @@ export function BlockProperties({
         <AvailableData
           steps={available}
           inputs={inputs}
+          fromCall={owner === undefined}
           emptyText={boundary ? NO_DATA_BEFORE_ACTIVITY : undefined}
           onPick={pinKeys}
         />

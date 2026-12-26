@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import { DurationInput, OptionalDuration, ScheduleInput } from './time-inputs';
+import { DurationInput, OptionalDuration } from './time-inputs';
 
 describe('DurationInput', () => {
   it('só entrega número inteiro válido e avisa enquanto o valor é inválido', () => {
@@ -69,53 +69,5 @@ describe('OptionalDuration', () => {
     );
     fireEvent.click(screen.getByLabelText('Tem prazo'));
     expect(onChange).toHaveBeenLastCalledWith(undefined);
-  });
-});
-
-describe('ScheduleInput', () => {
-  it('troca a recorrência mantendo o horário e mostra só o dia que ela usa', () => {
-    const onChange = vi.fn();
-    const { rerender } = render(
-      <ScheduleInput
-        value={{ recurrence: 'daily', time: '08:30' }}
-        onChange={onChange}
-      />,
-    );
-    expect(screen.queryByLabelText('Dia da semana')).toBeNull();
-
-    fireEvent.change(screen.getByLabelText('Repetição'), {
-      target: { value: 'weekly' },
-    });
-    expect(onChange).toHaveBeenCalledWith({
-      recurrence: 'weekly',
-      time: '08:30',
-      weekday: 1,
-    });
-
-    rerender(
-      <ScheduleInput
-        value={{ recurrence: 'monthly', time: '08:30', monthDay: 1 }}
-        onChange={onChange}
-      />,
-    );
-    const day = screen.getByLabelText('Dia do mês') as HTMLSelectElement;
-    expect([...day.options].map((option) => option.value).at(-1)).toBe('last');
-    expect([...day.options]).toHaveLength(29);
-  });
-
-  it('ignora horário incompleto', () => {
-    const onChange = vi.fn();
-    render(
-      <ScheduleInput
-        value={{ recurrence: 'daily', time: '08:30' }}
-        onChange={onChange}
-      />,
-    );
-
-    fireEvent.change(screen.getByLabelText('Horário'), {
-      target: { value: '' },
-    });
-
-    expect(onChange).not.toHaveBeenCalled();
   });
 });
