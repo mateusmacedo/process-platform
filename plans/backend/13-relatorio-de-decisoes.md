@@ -2799,6 +2799,59 @@ Aceitas ao ler o retorno final do agente `inicios-nucleo`. As decisões 1 a 14 e
 
 - **Fonte**: `plans/backend/13-levantamento/retornos/retorno-inicios-nucleo.md`, seções "Para decidir ou conferir" e "Decisões".
 
+### Pacote D: junção do núcleo dos inícios e o quadro dos inícios por evento (26/12/2026, 05:44)
+
+Fonte das decisões do quadro: `13-levantamento/retornos/retorno-inicios-quadro.md`, seções 2 e 10 (Q1 a Q23, com arquivo e linha). As do núcleo estão na entrada anterior.
+
+1. **A carga do evento que inicia o processo, na simulação**
+
+- **Opções**: (a) só valores simples, como o agente do núcleo escreveu; (b) objeto e lista em qualquer nível, como a outra sessão fez nas demais mensagens.
+- **Escolhida**: (b), em `SimulationReader.start`.
+- **Por quê**: a execução guarda os dados do Início pela mesma função das outras esperas (`RunPayloads.store`), que já aceita objeto e lista. Com (a), a simulação recusaria o que a execução aceita.
+
+2. **Os sete testes que reprovaram na primeira rodada do núcleo**
+
+- **Opções**: (a) mudar o código; (b) corrigir o teste.
+- **Escolhida**: (b) em todos, depois de ler cada um.
+- **Por quê**: a chave numérica é guardada como `7.0`, e o teste usava `7`; o desenho da corrida dupla repetia o id `p`; o sinal sem ninguém ouvindo é recusado (`NOT_ACTIONABLE`), regra anterior ao pacote; a ficha que chega à junção espera nela; e as listas do catálogo ainda não tinham o tipo novo. Na segunda rodada, saída 0 em `process-graph`, `process-document`, `process-cel`, `process-core`, `process` e `run-core`.
+
+3. **O limite de cadeia entre processos que se iniciam por evento (B1 do retorno do quadro)**
+
+- **Opções**: (a) `OutboxEvent`, `CausalChain` e `ChainLink` aceitam profundidade sem automação, e a automação continua pedindo profundidade; (b) o `run` preenche `automationId` com a chave do vínculo; (c) ficar sem o limite entre processos.
+- **Escolhida**: (a).
+- **Por quê**: o contrato já aceitava uma sem a outra, e só o código recusava. Com (b), o histórico do cartão mostraria uma automação que não existe. Com (c), dois processos que se disparam por sinal rodariam sem parar, o que a D24 do desenho 03 proíbe. O histórico do cartão só mostra automação quando há `automationId`.
+- **Perde**: três testes que fixavam a recusa mudaram de sentido, e a regra nova está em `packages/contracts/README.md`.
+
+4. **Decisões do quadro aceitas como o agente propôs**
+
+| Decisão                                  | Opções                                                         | Escolhida e por quê                                                                                                                     |
+| ---------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1 Forma do gatilho                      | interface selada; um registro com campos opcionais             | Interface selada: o compilador cobra os dois casos                                                                                      |
+| Q2 De onde vêm os Inícios                | leitor próprio do documento; `ProcessStart` do `process-graph` | Leitor próprio: a outra pede dependência nova no `board` para ler cinco campos                                                          |
+| Q3 Coluna do cartão                      | `triggerColumnId` nos dois gatilhos; campo próprio             | O mesmo campo: as regras da coluna valem para os dois                                                                                   |
+| Q4 Início do vínculo por coluna          | gravar sempre; gravar só o escolhido                           | Só o escolhido: o vínculo antigo não muda                                                                                               |
+| Q5 Unicidade                             | leitura antes de gravar; reserva com gravação condicional      | Reserva: a garantia é da gravação, e não da leitura                                                                                     |
+| Q6 Excluir quadro com vínculo por evento | remover tudo junto; recusar com `409`                          | Recusar: a exclusão já usa o teto da transação, e sobraria inscrição sem quadro                                                         |
+| Q7 Tipo do cartão                        | padrão; escolhido no vínculo                                   | Padrão: um tipo pode ter campo obrigatório que o evento não traz. Diverge da seção 4.10 do desenho; nenhuma issue do pacote pede o tipo |
+| Q8 Fatos do vínculo                      | converter na publicação; mudar o corpo                         | Mudar o corpo: um só na outbox, conferido contra o esquema                                                                              |
+| Q9 Repetição                             | `eventId`; `occurrenceId`                                      | `occurrenceId`: a mesma ocorrência pode vir em outra mensagem                                                                           |
+| Q10 Ordem das recusas                    | sem ordem na fonte                                             | Do que invalida o pedido ao que é estado da coluna                                                                                      |
+| Q11 Onde a ocorrência espera             | partição do quadro; partição própria; item dos cartões         | Partição própria: a fila sem teto estouraria a exclusão do quadro                                                                       |
+| Q12 Prioridade na vaga                   | por chegada; marcos antes                                      | Marcos antes: o cartão deles já existe e a execução está parada. Sem prazo de espera                                                    |
+| Q13 Versão de quem esperou               | a que aceitou; recusar se trocou                               | A que aceitou, como o cartão em execução                                                                                                |
+| Q14 Quem tira da fila                    | ampliar os casos dos marcos; casos próprios                    | Casos próprios. Custa um segundo `Scan` por minuto no `reconciler`                                                                      |
+| Q16 Dados do evento                      | também no histórico do cartão; só na mensagem                  | Só na mensagem: o histórico é lido por todo o quadro                                                                                    |
+| Q17 Mensagem fora do esquema             | reconhecer; falhar e ir para a DLQ                             | Falhar, como os outros comandos                                                                                                         |
+| Q18 Ocorrências na API                   | rota nova; campo na lista de vínculos                          | Campo: a tela mostra as duas coisas juntas                                                                                              |
+| Q19 a Q23                                | estrutura, sem medida nova no quadro, fixtures nos testes      | Como no retorno                                                                                                                         |
+
+5. **"Nova tentativa pela tela" da ocorrência recusada (D23)**
+
+- **Opções**: (a) construir agora, guardando o pedido inteiro de cada recusa; (b) mostrar o motivo, a contagem e o instante, sem repetir.
+- **Escolhida**: (b).
+- **Por quê**: nenhuma das seis issues a pede. As recusas são do vínculo (removido, versão trocada, coluna excluída ou bloqueada, cadeia acima do limite): corrigido o vínculo, a próxima ocorrência entra. Guardar o pedido deixaria os dados do evento parados no banco.
+- **Perde**: a ocorrência recusada não vira cartão depois.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.

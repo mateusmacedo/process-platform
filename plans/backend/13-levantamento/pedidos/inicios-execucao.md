@@ -64,3 +64,18 @@ Grave em `plans/backend/13-levantamento/retornos/retorno-inicios-execucao.md`, c
 - **BFF**: as rotas novas do `run` são suas agora (`run_routes.go` e o teste dele), em bloco único, sem reordenar: a outra sessão acrescenta rotas no mesmo arquivo.
 - **Término e tempo do pacote C já existem na base**: `StepTimers`, `Terminations`, `ScopeTerminated` e a semântica 6. O relógio do Início é um workflow próprio (D08) e usa a conta pura do núcleo.
 - **ADRs**: não crie nem altere nenhum. O que muda em relação aos ADRs 0029, 0037, 0040, 0043, 0049 e 0057 vai numa seção própria do retorno: o ADR 0063 é escrito por quem orquestra. Painel de observabilidade: descreva no retorno o quadro novo, pronto para colar; a pasta `infra/` não é sua.
+
+## Depois da junção de 26/12/2026, 05:30 (vale sobre o que estiver acima)
+
+- **A base já tem o trabalho da outra sessão** (script, repetição e instâncias, objeto e lista na carga, candidatos, tarefa avulsa e marcadores `bpmn-*` novos no histórico). As linhas citadas nos retornos mudaram: ache o trecho pelo nome, e não pelo número. A restrição sobre os arquivos que "outra sessão muda" deixou de valer: a sua worktree já traz a versão dela.
+- **Leia no retorno do núcleo** as seções "O que o quadro e a execução precisam fazer" e "Contratos para a execução e para o painel": elas são a lista do que falta no `run`.
+- **As entradas da chamada (#167) ficam no plano** (`RunLevel.withInputs`), e não no estado: a decisão foi aceita. Elas voltam ao plano em TODA carga (começo, retomada e recomeço do histórico), e cada caminho tem um teste que falha sem isso, porque o esquecimento não dá erro, só um valor vazio.
+- **Pedido por evento sem `definitionId`** é recusado pela execução, com log e sem retentativa: o esquema o deixa opcional, e o núcleo não o aceita vazio.
+- **`EventRaceDecided` e `ProcessStarted` com o Início**: os `switch` do workflow têm `default`, e o efeito novo passa em silêncio se você não o tratar.
+- **O Início de topo não aceita duração**; o ciclo sem data de começo conta da ativação do vínculo.
+- **Tarefa avulsa e término**: a execução com avulsa aberta espera por ela, salvo no Fim com término da raiz, que a retira (`InterpreterWorkflow.endedByTermination`). Não mude isso.
+- **`InterpreterWorkflow` está no teto de acoplamento** (`java:S6539`): tipo novo do pacote não entra em declaração nele; o que for novo vai para um colaborador.
+- **Compilação e testes**: você não roda Gradle. Quem orquestra compila e testa quando o seu retorno estiver FINAL. Por isso, confira cada assinatura que usar no arquivo de origem, inclusive a ordem dos parâmetros.
+- **O quadro já está na base** (`apps/backend/board`, `packages/board-persistence`): leia `retorno-inicios-quadro.md`, seções 2, 6, 7 e 10. O `binding.activated.v1` e o `binding.removed.v1` agora saem de TODO vínculo, inclusive o por coluna: reconheça o `trigger: column` sem abrir inscrição e sem gravar erro.
+- **A profundidade da cadeia vale sem automação** (`CausalChain`, `OutboxEvent` e `ChainLink`, já mudadas na base): a execução iniciada pelo evento de outra leva a profundidade da origem mais 1, em toda mensagem que ela causar. O máximo é 5, e quem recusa é o quadro.
+- **Coluna cheia, recusa e repetição são do quadro**, que responde só no log e no vínculo. O `run` não espera resposta do `card.start-requested.v1`.
