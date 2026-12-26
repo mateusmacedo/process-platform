@@ -23,7 +23,9 @@ import dev.processplatform.process.graph.domain.model.RunKeyOwner;
 import dev.processplatform.process.graph.domain.model.RunKeyValue;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;
+import dev.processplatform.run.core.domain.model.ArmedBoundary;
 import dev.processplatform.run.core.domain.model.Authorship;
+import dev.processplatform.run.core.domain.model.BoundaryRef;
 import dev.processplatform.run.core.domain.model.ChildStart;
 import dev.processplatform.run.core.domain.model.Closing;
 import dev.processplatform.run.core.domain.model.EngineState;
@@ -306,6 +308,56 @@ class RunsResourceTest extends ResourceTestBase {
     given().when().get(RUNS + "/r-1").then().statusCode(200)
         .body("$", hasKey("signalSubscriptions"))
         .body("signalSubscriptions", empty());
+  }
+
+  private static ArmedBoundary armed(String step, Optional<String> activation,
+      BoundaryRef boundary, Optional<Instant> dueAt) {
+    return new ArmedBoundary(step, activation.map(ActivationId::new), boundary,
+        dueAt.isPresent(), dueAt);
+  }
+
+  @Test
+  void showsTheArmedBoundariesInTheActivationAndTheOnesOfTheBlock() {
+    ProcessRun run = waitingForAna(store("r-1", "c-1", 0));
+    runs.put(WORKSPACE,
+        run.project(new InterpreterEffect.BoundariesArmed(List.of(
+            armed("n-buy", Optional.of("token-1"),
+                new BoundaryRef("n-late", "Prazo esgotado", "timer"),
+                Optional.of(Instant.parse("2026-12-11T12:00:00Z"))),
+            armed("n-buy", Optional.of("token-1"),
+                new BoundaryRef("n-fail", "Falhou", "error"),
+                Optional.empty()),
+            armed("n-sub", Optional.empty(),
+                new BoundaryRef("n-stop", "Parada", "signal"),
+                Optional.empty()))),
+            bySystem("evt-armed")).state());
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("activations[0].boundaries", hasSize(2))
+        .body("activations[0].boundaries[0].step", is("n-buy"))
+        .body("activations[0].boundaries[0].id", is("n-late"))
+        .body("activations[0].boundaries[0].name", is("Prazo esgotado"))
+        .body("activations[0].boundaries[0].trigger", is("timer"))
+        .body("activations[0].boundaries[0].interrupting", is(true))
+        .body("activations[0].boundaries[0].dueAt", is("2026-12-11T12:00:00Z"))
+        .body("activations[0].boundaries[1].id", is("n-fail"))
+        .body("activations[0].boundaries[1].interrupting", is(false))
+        .body("activations[0].boundaries[1]", hasKey("dueAt"))
+        .body("activations[0].boundaries[1].dueAt", nullValue())
+        .body("activations[1].boundaries", empty())
+        .body("blockBoundaries", hasSize(1))
+        .body("blockBoundaries[0].step", is("n-sub"))
+        .body("blockBoundaries[0].id", is("n-stop"));
+  }
+
+  @Test
+  void theRunWithoutBoundariesAnswersEmptyLists() {
+    waitingForAna(store("r-1", "c-1", 0));
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("activations[0].boundaries", empty())
+        .body("$", hasKey("blockBoundaries"))
+        .body("blockBoundaries", empty());
   }
 
   @Test

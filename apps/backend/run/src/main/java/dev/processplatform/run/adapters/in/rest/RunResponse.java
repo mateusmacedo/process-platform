@@ -11,6 +11,8 @@ import java.util.Optional;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import dev.processplatform.run.core.domain.model.Activation;
+import dev.processplatform.run.core.domain.model.ArmedBoundary;
+import dev.processplatform.run.core.domain.model.BoundaryRef;
 import dev.processplatform.run.core.domain.model.Closing;
 import dev.processplatform.run.core.domain.model.IncidentId;
 import dev.processplatform.run.core.domain.model.Intervention;
@@ -41,6 +43,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * as chaves de correlação que a execução já tem (ADR 0057): a que só uma
  * mensagem preenche não aparece antes dela, e a calculada pelos dados do
  * processo aparece desde o início, sem valor enquanto o dado não existe.
+ * {@code blockBoundaries} são as bordas armadas dos subprocessos desenhados por
+ * dentro, que não são etapa em curso da leitura; as das outras atividades vêm
+ * na ativação.
  */
 public record RunResponse(String runId, String cardId, String boardId,
     String processId, int processVersion,
@@ -55,6 +60,7 @@ public record RunResponse(String runId, String cardId, String boardId,
     List<RunSignalSubscription> signalSubscriptions,
     List<RunMessageSubscription> messageSubscriptions,
     List<RunCorrelationKey> correlationKeys,
+    List<RunBoundary> blockBoundaries,
     @Schema(nullable = true) RunStepStates stepStates,
     @Schema(nullable = true) Map<String, RunStepData> data,
     @Schema(nullable = true) RunPending pending,
@@ -109,7 +115,8 @@ public record RunResponse(String runId, String cardId, String boardId,
    * uma etapa concluída da execução cancelada (ADR 0043), o endereço da etapa
    * desfeita ({@code compensationOf}); na etapa que espera a atividade que o
    * worker executa ({@code activity}, ADR 0044), o título dela
-   * ({@code activityTitle}).
+   * ({@code activityTitle}). {@code boundaries} são os eventos de borda que
+   * escutam por ela agora.
    */
   public record RunActivation(String activationId,
       @Schema(nullable = true) String taskId, String step, String stepName,
@@ -123,7 +130,26 @@ public record RunResponse(String runId, String cardId, String boardId,
       @Schema(nullable = true) String incidentId,
       @Schema(nullable = true) String childRunId,
       @Schema(nullable = true) String compensationOf,
-      @Schema(nullable = true) String activityTitle) {
+      @Schema(nullable = true) String activityTitle,
+      List<RunBoundary> boundaries) {
+  }
+
+  /**
+   * Um evento de borda armado: a etapa a que ele está preso, o id e o nome dele
+   * no desenho, o gatilho, se interrompe a atividade e, no que é por tempo, o
+   * instante em que vence ({@code dueAt}). O que já disparou por tempo sai da
+   * lista.
+   *
+   * <p>
+   * NOTE: o "para cada" é uma atividade só, e as bordas dele vêm na ativação do
+   * item aberto mais antigo, e não na de cada item.
+   */
+  public record RunBoundary(String step, String id, String name,
+      @Schema(enumeration = {
+          "timer", "message", "signal", "error",
+          "escalation"}) String trigger,
+      boolean interrupting,
+      @Schema(nullable = true, format = "date-time") String dueAt) {
   }
 
   /** O item de um "para cada": a posição e o valor, texto ou número. */
@@ -212,6 +238,7 @@ public record RunResponse(String runId, String cardId, String boardId,
         run.startedAt().toString(), run.lifecycle().value(),
         activationsOf(run), signalSubscriptionsOf(run),
         messageSubscriptionsOf(run), correlationKeysOf(run),
+        blockBoundariesOf(run),
         run.steps().map(RunResponse::stepStatesOf).orElse(null),
         run.steps().map(RunResponse::dataOf).orElse(null),
         run.pending().map(RunResponse::pendingOf).orElse(null),
@@ -240,9 +267,24 @@ public record RunResponse(String runId, String cardId, String boardId,
           activation.incident().map(IncidentId::value).orElse(null),
           activation.childRun().map(RunId::value).orElse(null),
           activation.compensationOf().orElse(null),
-          activation.activityTitle().orElse(null)));
+          activation.activityTitle().orElse(null),
+          ArmedBoundary.of(activation.id(), run.boundaries()).stream()
+              .map(RunResponse::boundaryOf).toList()));
     }
     return activations;
+  }
+
+  private static List<RunBoundary> blockBoundariesOf(ProcessRun run) {
+    return run.boundaries().stream()
+        .filter(armed -> armed.activation().isEmpty())
+        .map(RunResponse::boundaryOf).toList();
+  }
+
+  private static RunBoundary boundaryOf(ArmedBoundary armed) {
+    BoundaryRef boundary = armed.boundary();
+    return new RunBoundary(armed.step(), boundary.id(), boundary.name(),
+        boundary.trigger(), armed.interrupting(),
+        armed.dueAt().map(Instant::toString).orElse(null));
   }
 
   private static List<RunSignalSubscription> signalSubscriptionsOf(

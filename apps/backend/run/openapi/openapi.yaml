@@ -509,6 +509,34 @@ components:
           type:
           - string
           - "null"
+        boundaries:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunBoundary"
+    RunBoundary:
+      type: object
+      properties:
+        step:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        trigger:
+          type: string
+          enum:
+          - timer
+          - message
+          - signal
+          - error
+          - escalation
+        interrupting:
+          type: boolean
+        dueAt:
+          type:
+          - string
+          - "null"
+          format: date-time
     RunClosing:
       type: object
       properties:
@@ -663,6 +691,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RunCorrelationKey"
+        blockBoundaries:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunBoundary"
         stepStates:
           anyOf:
           - $ref: "#/components/schemas/RunStepStates"
