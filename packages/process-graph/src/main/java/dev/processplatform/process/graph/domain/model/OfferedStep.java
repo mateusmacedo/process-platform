@@ -66,7 +66,8 @@ public record OfferedStep(String nodeId, String key, String name,
     for (Node node : graph.nodes()) {
       String key = keys.get(node.id());
       if (key != null) {
-        List<String> results = resultData(node, semantics, activities);
+        List<String> results = resultData(node, semantics,
+            graph.declarations(), activities);
         steps.add(new OfferedStep(node.id(), key, node.name(),
             offeredData(node, results)));
       }
@@ -231,9 +232,9 @@ public record OfferedStep(String nodeId, String key, String name,
    * plataforma publica não abre formulário e não deixa resultado.
    */
   private static List<String> resultData(Node node, Semantics semantics,
-      ActivityTypes activities) {
+      Declarations declarations, ActivityTypes activities) {
     Optional<List<StepField>> activity = ActivityBlocks.activityResult(node,
-        semantics, activities);
+        semantics, declarations, activities);
     if (activity.isPresent()) {
       return keysOf(activity.get());
     }
