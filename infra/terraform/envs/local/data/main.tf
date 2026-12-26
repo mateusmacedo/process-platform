@@ -248,6 +248,8 @@ locals {
   inbox_services                       = ["run", "task", "board", "integration"]
 
   message_destinations = {
+    "binding.activated.v1"                    = ["run"]
+    "binding.removed.v1"                      = ["run"]
     "run.start-requested.v1"                  = ["run"]
     "run.cancel-requested.v1"                 = ["run"]
     "run.pause-requested.v1"                  = ["run"]
@@ -279,6 +281,7 @@ locals {
     "card.milestone-requested.v1"             = ["board"]
     "card.run-swap-requested.v1"              = ["board"]
     "card.create-requested.v1"                = ["board"]
+    "card.start-requested.v1"                 = ["board"]
     "card.created.v1"                         = ["integration"]
     "card.moved.v1"                           = ["integration"]
     "workspace.deleted.v1"                    = ["run"]
