@@ -14,6 +14,7 @@ import dev.processplatform.run.core.application.service.ListChildRuns;
 import dev.processplatform.run.core.application.service.ListIncidents;
 import dev.processplatform.run.core.application.service.ListRunTimeline;
 import dev.processplatform.run.core.application.service.ListRuns;
+import dev.processplatform.run.core.application.service.RequestAdHocActivity;
 import dev.processplatform.run.core.application.service.RequestCancellation;
 import dev.processplatform.run.core.application.service.RequestMessage;
 import dev.processplatform.run.core.application.service.RequestMigrationAnalysis;
@@ -114,6 +115,13 @@ public class UseCases {
   @ApplicationScoped
   RequestSignal requestSignal(Grants grants, Runs runs, Clock clock) {
     return new RequestSignal(grants, runs, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RequestAdHocActivity requestAdHocActivity(Grants grants, Runs runs,
+      Clock clock) {
+    return new RequestAdHocActivity(grants, runs, clock);
   }
 
   @Produces

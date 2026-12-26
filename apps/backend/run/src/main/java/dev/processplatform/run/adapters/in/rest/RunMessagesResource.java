@@ -93,7 +93,7 @@ public class RunMessagesResource {
         command -> requestMessage
             .execute(new RequestMessage.Command(new RunTarget(workspace, run),
                 activation, body.messageName(),
-                FieldValues.of(body.values()), command))
+                FieldValues.payload(body.values()), command))
             .map(RunMessagesResource::accepted),
         receipt -> Uni.createFrom().item(accepted(receipt.result()
             .messageReceipt(activation, body.messageName()))));

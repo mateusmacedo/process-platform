@@ -1,6 +1,57 @@
 ---
 components:
   schemas:
+    AdHocActivityBody:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          pattern: \S
+          maxLength: 200
+        instructions:
+          type:
+          - string
+          - "null"
+          maxLength: 5000
+        dueAt:
+          type:
+          - string
+          - "null"
+          description: "O prazo, em ISO-8601 com UTC, como 2026-12-28T21:00:00Z"
+          format: date-time
+        candidates:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/AdHocCandidate"
+          maxItems: 20
+    AdHocCandidate:
+      type: object
+      required:
+      - kind
+      - id
+      properties:
+        kind:
+          type: string
+          enum:
+          - person
+          - role
+          - group
+          - position
+          - unit
+          pattern: person|role|group|position|unit
+        id:
+          type: string
+          pattern: \S
+          maxLength: 200
+    AdHocReceiptResponse:
+      type: object
+      properties:
+        requestId:
+          type: string
     AnalysisResponse:
       type: object
       properties:
@@ -160,8 +211,9 @@ components:
         message:
           type: string
     FieldValue:
-      description: "Texto, número, booleano, nulo, lista de até 100 textos e números\
-        \ ou, no grupo, lista de até 50 linhas"
+      description: "Texto, número, booleano, nulo, lista de até 100 textos e números,\
+        \ no grupo, lista de até 50 linhas ou, na carga de uma mensagem, objeto e\
+        \ lista de até 5 níveis"
     FileLimits:
       type: object
       properties:
@@ -203,6 +255,8 @@ components:
           - activity-failed
           - uncertain-effect
           - unhandled-error
+          - cycle-limit
+          - repetition-input
           - timer-not-evaluated
           - history-limit
         state:
@@ -255,6 +309,8 @@ components:
           anyOf:
           - $ref: "#/components/schemas/IncidentDetail"
           - type: "null"
+        repetition:
+          $ref: "#/components/schemas/RunRepetitionResponse"
     IncidentsResponse:
       type: object
       properties:
@@ -511,6 +567,10 @@ components:
           type:
           - string
           - "null"
+        adHoc:
+          type: boolean
+        repetition:
+          $ref: "#/components/schemas/RunRepetitionResponse"
         boundaries:
           type: array
           items:
@@ -643,6 +703,23 @@ components:
         total:
           type: integer
           format: int32
+    RunRepetitionResponse:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum:
+          - sequential
+          - parallel
+        loopCounter:
+          type: integer
+          format: int32
+          minimum: 1
+        instancesToGenerate:
+          type: integer
+          format: int32
+          minimum: 1
+        item: {}
     RunResponse:
       type: object
       properties:
@@ -1477,6 +1554,156 @@ paths:
         "401":
           description: Not Authorized
       summary: View
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/runs/{runId}/ad-hoc-activities:
+    post:
+      tags:
+      - Runs Resource
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdHocActivityBody"
+        required: true
+      responses:
+        "202":
+          description: "O pedido gravado, a caminho do motor"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdHocReceiptResponse"
+        "400":
+          description: "Nome ausente ou longo demais, prazo inválido ou no passado,\
+            \ candidato repetido, ou Idempotency-Key ausente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Execução não encontrada ou com o início pendente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A execução está encerrada ou em cancelamento (run_closed),\
+            \ está pausada (run_paused), está sendo migrada (migration_in_progress),\
+            \ a chave de idempotência foi usada em outro pedido (idempotency_key_reused)\
+            \ ou outro pedido mudava a execução ao mesmo tempo (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Open
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/runs/{runId}/ad-hoc-activities/{activationId}/cancellations:
+    post:
+      tags:
+      - Runs Resource
+      parameters:
+      - name: activationId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      responses:
+        "202":
+          description: "O cancelamento gravado, a caminho do motor"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdHocReceiptResponse"
+        "400":
+          description: Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Execução não encontrada ou com o início pendente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A execução está encerrada ou em cancelamento (run_closed),\
+            \ está pausada (run_paused), a tarefa avulsa já não está aberta (activation_not_waiting),\
+            \ a execução está sendo migrada (migration_in_progress), a chave de idempotê\
+            ncia foi usada em outro pedido (idempotency_key_reused) ou outro pedido\
+            \ mudava a execução ao mesmo tempo (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Cancel
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/runs/{runId}/cancellations:

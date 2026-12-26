@@ -6,7 +6,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 /**
  * Um valor da resolução de um incidente ou da carga de uma mensagem como
  * chegou no JSON, que o {@link FieldValues} confere: texto, número, booleano,
- * nulo, lista de textos e números ou, no grupo, lista de linhas.
+ * nulo, lista de textos e números, no grupo, lista de linhas ou, na carga de
+ * uma mensagem, objeto e lista em qualquer nível.
  *
  * <p>
  * WHY: tipo próprio para o contrato declarar o valor pelo esquema

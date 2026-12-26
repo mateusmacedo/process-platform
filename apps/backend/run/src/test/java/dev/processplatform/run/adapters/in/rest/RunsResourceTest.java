@@ -517,7 +517,8 @@ class RunsResourceTest extends ResourceTestBase {
         .body("activations[0].taskId", is("r-1.compensation-1"))
         .body("activations[0].step", is("n-pay"))
         .body("activations[0].stepName", is("Desfazer: Pagar"))
-        .body("activations[0].compensationOf", is("n-pay"));
+        .body("activations[0].compensationOf", is("n-pay"))
+        .body("activations[0].adHoc", is(false));
   }
 
   @Test
