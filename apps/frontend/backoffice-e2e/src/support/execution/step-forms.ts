@@ -1,3 +1,4 @@
+import { raisedByPerson } from './boundary-triggers';
 import type {
   ExceptionRecord,
   FieldCheckRecord,
@@ -71,21 +72,30 @@ function choicesOf(node: GraphNode): OptionRecord[] {
   return choices;
 }
 
+/** Os blocos das bordas presas à atividade, na ordem do desenho. */
+export function boundariesOf({ graph, node }: NodeAt): readonly GraphNode[] {
+  return graph.nodes.filter(
+    (candidate) =>
+      candidate.type === 'exception' && candidate.parentId === node.id,
+  );
+}
+
+export function exceptionOf(boundary: GraphNode): ExceptionRecord {
+  return {
+    id: boundary.id,
+    name: textOf(boundary.data.label),
+    interrupting: boundary.data.interrupting !== false,
+  };
+}
+
 /** As bordas presas ao bloco, na ordem do desenho. */
-export function exceptionsOf({ graph, node }: NodeAt): ExceptionRecord[] {
-  const exceptions: ExceptionRecord[] = [];
-  for (const candidate of graph.nodes) {
-    const attached =
-      candidate.type === 'exception' && candidate.parentId === node.id;
-    if (attached) {
-      exceptions.push({
-        id: candidate.id,
-        name: textOf(candidate.data.label),
-        interrupting: candidate.data.interrupting !== false,
-      });
-    }
-  }
-  return exceptions;
+export function exceptionsOf(at: NodeAt): ExceptionRecord[] {
+  return boundariesOf(at).map(exceptionOf);
+}
+
+/** As bordas que a tarefa oferece à pessoa: a de tempo, a de sinal e a de mensagem disparam sozinhas. */
+function raisableOf(at: NodeAt): ExceptionRecord[] {
+  return boundariesOf(at).filter(raisedByPerson).map(exceptionOf);
 }
 
 function fieldTypeOf(value: unknown): FieldType {
@@ -207,7 +217,7 @@ export function eventNameOf(params: StepFormParams): string | undefined {
 
 /**
  * O formulário da tarefa tirado do bloco do desenho, como o `run` o manda ao `task`: o nome, o tipo, se a pessoa
- * conclui ou escolhe o caminho (aprovação, decisão e decisão inclusiva), os caminhos, as exceções presas ao bloco e os
+ * conclui ou escolhe o caminho (aprovação, decisão e decisão inclusiva), os caminhos, as bordas que ela aciona e os
  * campos a preencher.
  */
 export function stepFormOf({ document, step }: StepFormParams): StepFormRecord {
@@ -222,7 +232,7 @@ export function stepFormOf({ document, step }: StepFormParams): StepFormRecord {
     nodeKind: node.type,
     resolution: chosen ? 'choose' : 'complete',
     choices: chosen ? choicesOf(node) : [],
-    exceptions: exceptionsOf(at),
+    exceptions: raisableOf(at),
     fields: fieldsOf(node),
   };
 }

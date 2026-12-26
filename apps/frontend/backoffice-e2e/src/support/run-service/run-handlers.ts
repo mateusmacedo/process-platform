@@ -1,3 +1,7 @@
+import {
+  activationBoundaries,
+  blockBoundaries,
+} from '../execution/boundary-listening';
 import { collectionProgress } from '../execution/collections';
 import { correlationKeysOf } from '../execution/context-correlation';
 import { intervene } from '../execution/interventions';
@@ -68,11 +72,16 @@ function stepStatesView(run: RunRecord): JsonObject {
   return { stepStates: { states: {}, takenExits: [], progress } };
 }
 
+interface ActivationAt extends RunAt {
+  readonly activation: ActivationRecord;
+}
+
 /**
  * A etapa em curso no formato do `RunActivation` do `run`: `dueAt`, `eventName` e `activityTitle` só nas esperas que os
  * têm; a tentativa da atividade é do motor e fica de fora.
  */
-function activationView(activation: ActivationRecord): JsonObject {
+function activationView(at: ActivationAt): JsonObject {
+  const { activation } = at;
   return {
     activationId: activation.activationId,
     taskId: activation.taskId,
@@ -87,6 +96,7 @@ function activationView(activation: ActivationRecord): JsonObject {
     childRunId: activation.childRunId ?? null,
     compensationOf: activation.compensationOf ?? null,
     activityTitle: activation.activityTitle ?? null,
+    boundaries: activationBoundaries(at),
   };
 }
 
@@ -122,7 +132,10 @@ export function runView({ world, run }: RunAt): JsonObject {
     parentActivationId: run.parentActivationId ?? null,
     migratedFrom: run.migratedFrom ?? null,
     migratedTo: run.closing?.migratedTo ?? null,
-    activations: run.activations.map(activationView),
+    activations: run.activations.map((activation) =>
+      activationView({ world, run, activation }),
+    ),
+    blockBoundaries: blockBoundaries({ world, run }),
     signalSubscriptions: signalSubscriptionsOf(run),
     messageSubscriptions: messageSubscriptionsOf(run).map(
       messageSubscriptionView,

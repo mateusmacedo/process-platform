@@ -52,7 +52,7 @@ test.describe('processos: escalações no editor', () => {
       .selectOption({ label: `Atraso (${CODE})` });
     await selectNode(page, EVENT_STEP.name);
     await properties(page)
-      .getByRole('button', { name: 'Adicionar evento de exceção' })
+      .getByRole('button', { name: 'Adicionar evento de borda' })
       .click();
     await properties(page)
       .getByRole('button', { name: 'Adicionar escalação' })
@@ -60,9 +60,11 @@ test.describe('processos: escalações no editor', () => {
     await properties(page)
       .getByRole('combobox', { name: 'Escalação 1' })
       .selectOption({ label: `Atraso (${CODE})` });
-    await properties(page)
-      .getByRole('checkbox', { name: /^Interrompe a atividade/ })
-      .uncheck();
+    await expect(
+      properties(page).getByRole('checkbox', {
+        name: /^Interrompe a atividade/,
+      }),
+    ).not.toBeChecked();
     await saveDraft(page);
 
     await expect

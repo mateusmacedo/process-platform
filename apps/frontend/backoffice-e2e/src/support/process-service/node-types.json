@@ -250,7 +250,13 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["error", "escalation", "signal", "message"],
+      "eventDefinitionTypes": [
+        "error",
+        "escalation",
+        "signal",
+        "message",
+        "timer"
+      ],
       "messageFlowSide": "target"
     },
     {

@@ -177,7 +177,7 @@ export const problemsOfEveryKind: ValidationAnswer = () => ({
   levels: [],
 });
 
-/** A simulação parada com as quatro marcas do diagrama: etapa atual, em espera, concluída e exceção acionada. */
+/** A simulação parada com as quatro marcas do diagrama: etapa atual, em espera, concluída e borda acionada. */
 export const everyMarkSimulation: SimulationAnswer = () => ({
   status: 'running',
   finished: false,

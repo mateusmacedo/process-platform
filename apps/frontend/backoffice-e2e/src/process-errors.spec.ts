@@ -117,7 +117,7 @@ function activitySimulation({ answers }: SimulationRequest): SimulationBody {
 
 /**
  * O processo da base do e2e com o erro declarado, a "Primeira etapa" como tarefa automatizada (a Etapa sem papel não
- * aceita Evento de exceção na borda) e sem versão publicada.
+ * aceita evento de borda) e sem versão publicada.
  */
 function processWithError() {
   const seed = withStepKind({ seed: initialProcess(), kind: 'automated-task' });
@@ -152,7 +152,7 @@ test.describe('processos: eventos de erro no editor', () => {
       .selectOption(ERROR_ID);
     await selectNode(page, STEP.name);
     await properties(page)
-      .getByRole('button', { name: 'Adicionar evento de exceção' })
+      .getByRole('button', { name: 'Adicionar evento de borda' })
       .click();
     await properties(page)
       .getByRole('button', { name: 'Adicionar erro' })

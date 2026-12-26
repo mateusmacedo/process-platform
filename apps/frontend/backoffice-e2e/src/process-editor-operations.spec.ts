@@ -118,7 +118,7 @@ test.describe('editor de processos: blocos e operações', () => {
     ).toHaveValue('Primeira etapa');
   });
 
-  test('liga a junção à decisão inclusiva e mostra exceção não interruptiva', async ({
+  test('liga a junção à decisão inclusiva e mostra o evento de borda que não interrompe', async ({
     page,
   }) => {
     await openEditor(page);
@@ -136,7 +136,7 @@ test.describe('editor de processos: blocos e operações', () => {
       .getByRole('button', { name: 'Inserir Tarefa automatizada' })
       .click();
     await properties(page)
-      .getByRole('button', { name: 'Adicionar evento de exceção' })
+      .getByRole('button', { name: 'Adicionar evento de borda' })
       .click();
     await properties(page)
       .getByLabel(/Interrompe a atividade/)

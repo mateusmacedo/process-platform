@@ -267,7 +267,7 @@ test.describe('processos: linhas do diagrama da execução', () => {
     await expectOpenRectangle(noteOf(diagram));
   });
 
-  test('a espera e a exceção acionada têm contorno contínuo fora da borda, com selo', async ({
+  test('a espera e a borda acionada têm contorno contínuo por fora, com selo', async ({
     page,
     processes,
   }) => {
@@ -284,7 +284,7 @@ test.describe('processos: linhas do diagrama da execução', () => {
       await expect(shape).toHaveCSS('outline-style', 'solid');
       await expect(shape).toHaveCSS('outline-offset', '3px');
     }
-    for (const mark of ['Em espera', 'Exceção acionada']) {
+    for (const mark of ['Em espera', 'Borda acionada']) {
       const badge = diagram.getByText(mark, { exact: true });
       await expect(badge).toBeVisible();
       await expect(badge.locator('svg')).toBeVisible();
@@ -350,7 +350,7 @@ test.describe('processos: legendas das linhas', () => {
         'Etapa atual',
         'Em espera',
         'Concluída',
-        'Exceção acionada',
+        'Borda acionada',
         'Sai',
         'Chega',
       ]) {

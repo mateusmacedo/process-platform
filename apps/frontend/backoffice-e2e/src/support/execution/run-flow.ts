@@ -6,6 +6,7 @@ import { openCollection } from './collections';
 import { awaitedMessagesOf } from './message-listening';
 import type {
   ActivationRecord,
+  BoundaryClockRecord,
   ClosingCause,
   OutcomeKind,
   ProgressRecord,
@@ -100,6 +101,11 @@ function stopProgress(
   return progress;
 }
 
+/** Os relógios das bordas de tempo que as etapas da parada trazem do roteiro. */
+function stopClocks(entries: ScriptStop): readonly BoundaryClockRecord[] {
+  return entries.flatMap((entry) => stepOf(entry).boundaryClocks ?? []);
+}
+
 /**
  * As etapas em curso que a etapa do roteiro abre: a tarefa, os itens do "para cada", o marco, a espera sem pessoa, a
  * execução filha ou a atividade do worker.
@@ -162,6 +168,49 @@ function stopsOf({ world, run }: RunAt): readonly ScriptStop[] {
   return world.scriptOf(run.processId).stops;
 }
 
+interface EntriesOpening extends RunAt {
+  readonly entries: ScriptStop;
+}
+
+function openEntries({
+  world,
+  run,
+  entries,
+}: EntriesOpening): readonly ActivationRecord[] {
+  const activations: ActivationRecord[] = [];
+  for (const entry of entries) {
+    const scripted = stepOf(entry);
+    keepPassedData({ world, run, scripted });
+    activations.push(
+      ...openStep({ world, run: world.run(run.runId), scripted }),
+    );
+  }
+  return activations;
+}
+
+/** Abre as etapas ao lado das que já estão em curso, na mesma parada: o caminho a mais de uma borda que não interrompe. */
+export function openBeside({ world, run, entries }: EntriesOpening): void {
+  const opened = openEntries({ world, run, entries });
+  const current = world.run(run.runId);
+  const activations = [...current.activations, ...opened];
+  world.saveRun({
+    ...current,
+    activations,
+    ...stopListening({ world, run: current, activations }),
+    boundaryClocks: [...(current.boundaryClocks ?? []), ...stopClocks(entries)],
+  });
+  enterChildren({ world, run: current, activations: opened });
+}
+
+/** As execuções filhas das etapas abertas começam só depois de a parada da mãe estar gravada. */
+function enterChildren({ world, activations }: OpenedStop): void {
+  for (const { childRunId } of activations) {
+    if (childRunId !== undefined) {
+      enterStop({ world, run: world.run(childRunId), stop: 0 });
+    }
+  }
+}
+
 /** Abre a parada do roteiro: as tarefas e os marcos dela; sem parada, a execução termina pelo fim do desenho. */
 export function enterStop({ world, run, stop }: StopEntry): void {
   const stops = stopsOf({ world, run });
@@ -171,26 +220,16 @@ export function enterStop({ world, run, stop }: StopEntry): void {
     closeRun({ world, run, cause: 'completed', outcome });
     return;
   }
-  const activations: ActivationRecord[] = [];
-  for (const entry of entries) {
-    const scripted = stepOf(entry);
-    keepPassedData({ world, run, scripted });
-    activations.push(
-      ...openStep({ world, run: world.run(run.runId), scripted }),
-    );
-  }
+  const activations = openEntries({ world, run, entries });
   const entered = world.saveRun({
     ...world.run(run.runId),
     stop,
     activations,
     ...stopListening({ world, run, activations }),
+    boundaryClocks: stopClocks(entries),
     progress: stopProgress(entries),
   });
-  for (const activation of activations) {
-    if (activation.childRunId !== undefined) {
-      enterStop({ world, run: world.run(activation.childRunId), stop: 0 });
-    }
-  }
+  enterChildren({ world, run: entered, activations });
   if (activations.length === 0) {
     enterStop({ world, run: entered, stop: stop + 1 });
   }

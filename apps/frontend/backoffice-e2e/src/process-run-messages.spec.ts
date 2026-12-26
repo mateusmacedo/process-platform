@@ -116,10 +116,10 @@ test.describe('processos: mensagens na execução', () => {
 
     const content = page.getByRole('main');
     await expect(content).toContainText(
-      `Mensagem "${CANCEL_MESSAGE}" capturada pela borda "${CANCEL_BOUNDARY}" na etapa "${REGISTER_STEP}"`,
+      `Mensagem "${CANCEL_MESSAGE}" capturada pela borda "${CANCEL_BOUNDARY}" na etapa "${REGISTER_STEP}", interrompendo a atividade`,
     );
     await expect(content).toContainText(
-      `Atividade "${HTTP_ACTIVITY_TITLE}" da etapa "${REGISTER_STEP}" cancelada pela mensagem "${CANCEL_MESSAGE}": o efeito dela pode ter ocorrido`,
+      `Atividade "${HTTP_ACTIVITY_TITLE}" da etapa "${REGISTER_STEP}" cancelada pela mensagem "${CANCEL_MESSAGE}", na borda "${CANCEL_BOUNDARY}": o efeito dela pode ter ocorrido`,
     );
   });
 

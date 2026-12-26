@@ -104,7 +104,7 @@ function allowLongAssembly() {
 }
 
 test.describe('editor de processos: fluxo de referência', () => {
-  test('monta do canvas vazio o processo com retorno, expiração, paralelismo e exceção', async ({
+  test('monta do canvas vazio o processo com retorno, expiração, paralelismo e evento de borda', async ({
     page,
   }) => {
     allowLongAssembly();
@@ -167,7 +167,7 @@ test.describe('editor de processos: fluxo de referência', () => {
       fields: { Sistema: 'ERP' },
     });
     await properties(page)
-      .getByRole('button', { name: 'Adicionar evento de exceção' })
+      .getByRole('button', { name: 'Adicionar evento de borda' })
       .click();
     await fill(page, { title: 'Falha no registro' });
     await createFrom(page, {

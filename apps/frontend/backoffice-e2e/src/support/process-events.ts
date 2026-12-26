@@ -6,7 +6,8 @@ import type {
 } from './process-service/records';
 
 export const EVENT_STEP = { step: 'task-1', name: 'Primeira etapa' };
-const TOKEN = 'token-task-1';
+/** O token com que a simulação abre a etapa. */
+export const TOKEN = 'token-task-1';
 const NO_TIMES = { dueIn: null, deadline: null, duration: null, until: null };
 
 /** O processo da base com as declarações e os blocos dados, sem versão publicada. */
@@ -49,8 +50,8 @@ interface StepKindChange<Seed extends SeedWithDraft> {
 }
 
 /**
- * A "Primeira etapa" da base com outro tipo de bloco. A Etapa sem papel não aceita Evento de exceção na borda; a
- * tarefa automatizada e o subprocesso aceitam.
+ * A "Primeira etapa" da base com outro tipo de bloco. A Etapa sem papel não aceita evento de borda; a tarefa
+ * automatizada e o subprocesso aceitam.
  */
 export function withStepKind<Seed extends SeedWithDraft>({
   seed,
@@ -69,6 +70,8 @@ interface OpenStepSimulation {
   readonly opened?: readonly Readonly<Record<string, unknown>>[];
   /** O que a trilha ganha com a resposta da pessoa. */
   readonly answered: readonly Readonly<Record<string, unknown>>[];
+  /** Os relógios das bordas de tempo da etapa aberta. */
+  readonly boundaryTimers?: readonly Readonly<Record<string, unknown>>[];
 }
 
 /** A etapa aberta e, dada a primeira resposta, o fim da simulação com o que ela causou. */
@@ -76,6 +79,7 @@ export function openStepSimulation({
   kind,
   opened = [],
   answered,
+  boundaryTimers = [],
 }: OpenStepSimulation) {
   const trail = [
     { type: 'process-started' },
@@ -106,6 +110,7 @@ export function openStepSimulation({
         choices: [],
         multiple: false,
         exceptions: [],
+        boundaryTimers,
         fields: [],
         initialValues: {},
         role: null,

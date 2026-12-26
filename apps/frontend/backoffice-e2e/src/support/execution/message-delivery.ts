@@ -1,4 +1,3 @@
-import { withdrawActivity } from './activity-ends';
 import { correlate } from './correlation';
 import {
   type MessageSubscription,
@@ -11,6 +10,7 @@ import type {
   RunRecord,
 } from './records';
 import { nodeAt } from './step-graph';
+import { interruptStep } from './step-interruption';
 import { documentOf } from './task-opening';
 import { refuse, resolveWait } from './waits';
 import type { ExecutionWorld } from './world';
@@ -54,18 +54,15 @@ interface BoundaryDelivery extends Delivery {
 }
 
 /**
- * A borda captura a mensagem: a que não interrompe deixa a etapa como está, e a que interrompe a atividade em curso a
- * cancela, com o aviso de que o efeito pode ter ocorrido.
- *
- * NOTE: a borda que interrompe a etapa de uma pessoa não é simulada: a tarefa teria de ser retirada do `task`.
+ * A borda captura a mensagem: a que não interrompe deixa a etapa como está, e a que interrompe retira a tarefa da pessoa
+ * ou cancela a atividade em curso, com o aviso de que o efeito pode ter ocorrido.
  */
 function deliverToBoundary(delivery: BoundaryDelivery): void {
   const { world, runId, activation, exception, subscription } = delivery;
-  const { activationId, step, stepName } = activation;
+  const { step, stepName } = activation;
   const { messageName } = subscription;
-  const run = world.run(runId);
   world.record({
-    run,
+    run: world.run(runId),
     type: 'run.message-caught.v1',
     body: {
       runId,
@@ -78,28 +75,16 @@ function deliverToBoundary(delivery: BoundaryDelivery): void {
     },
     actor: SYSTEM_ACTOR,
   });
-  if (!exception.interrupting) {
-    return;
-  }
-  if (activation.waiting !== 'activity') {
-    throw new Error(
-      `O e2e só simula a borda que interrompe uma atividade automática, e a etapa ${step} não é uma.`,
-    );
-  }
-  world.record({
-    run,
-    type: 'run.activity-cancelled.v1',
-    body: {
+  if (exception.interrupting) {
+    interruptStep({
+      world,
       runId,
-      activationId,
       step,
-      stepName,
-      activityTitle: activation.activityTitle ?? null,
+      exception,
+      trigger: 'message',
       messageName,
-    },
-    actor: SYSTEM_ACTOR,
-  });
-  withdrawActivity({ world, runId, activationId, reason: 'interrupted' });
+    });
+  }
 }
 
 /** A mensagem que já casou chega à espera: à própria etapa ou à borda que a captura. */
