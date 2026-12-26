@@ -317,7 +317,7 @@ describe('BlockProperties: problemas do evento de borda sem campo próprio', () 
   it.each([
     [
       'detached-exception',
-      'Falhou precisa estar preso a uma atividade: tarefa, aprovação, envio, recebimento, subprocesso ou para cada.',
+      'Falhou precisa estar preso a uma atividade: tarefa, aprovação, script, envio, recebimento, subprocesso ou para cada.',
     ],
     [
       'conflicting-exception-trigger',

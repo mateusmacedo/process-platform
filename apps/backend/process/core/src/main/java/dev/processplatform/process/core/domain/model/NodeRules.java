@@ -144,7 +144,8 @@ final class NodeRules {
     }
     return List.of(ValidationIssue.ofNode("detached-exception", node.id(),
         node.name() + " precisa estar preso a uma atividade: tarefa, "
-            + "aprovação, envio, recebimento, subprocesso ou para cada."));
+            + "aprovação, script, envio, recebimento, subprocesso ou para "
+            + "cada."));
   }
 
   /**

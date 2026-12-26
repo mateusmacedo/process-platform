@@ -297,7 +297,7 @@
     {
       "key": "detached-exception:x1",
       "nodeId": "x1",
-      "message": "x1 precisa estar preso a uma atividade: tarefa, aprovação, envio, recebimento, subprocesso ou para cada.",
+      "message": "x1 precisa estar preso a uma atividade: tarefa, aprovação, script, envio, recebimento, subprocesso ou para cada.",
       "severity": "error"
     },
     {

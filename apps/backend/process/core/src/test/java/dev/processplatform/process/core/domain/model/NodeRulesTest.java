@@ -156,7 +156,7 @@ class NodeRulesTest {
     List<ValidationIssue> issues = validator.validate(graph);
 
     assertEquals("x1 precisa estar preso a uma atividade: tarefa, aprovação, "
-        + "envio, recebimento, subprocesso ou para cada.",
+        + "script, envio, recebimento, subprocesso ou para cada.",
         issue(issues, "detached-exception:x1").message());
     assertTrue(keys(issues).contains("detached-exception:x2"));
     assertTrue(keys(issues).contains("detached-exception:x3"));
