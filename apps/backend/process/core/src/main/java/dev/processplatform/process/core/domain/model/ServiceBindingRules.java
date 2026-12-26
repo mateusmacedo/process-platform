@@ -12,7 +12,6 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
 import dev.processplatform.process.graph.domain.model.HttpBinding;
@@ -43,16 +42,18 @@ record ServiceBindingRules(OperationDeclaration operation,
     List<ItemField> output = declarations
         .messageFields(operation.outMessageRef());
     ServiceBinding.Transport transport = binding.transport();
+    List<String> unknown = both(
+        missing(transport.inputPaths(), transport.placesOf(input)),
+        missing(transport.outputPaths(), transport.placesOf(output)));
     List<ValidationIssue> issues = new ArrayList<>();
     issueOf("binding-field-without-place",
         "tem campos sem lugar na chamada",
-        both(unplaced(input, transport.inputPaths()),
-            unplaced(output, transport.outputPaths())))
+        both(missing(transport.placesOf(input), transport.inputPaths()),
+            missing(transport.placesOf(output), transport.outputPaths())))
         .ifPresent(issues::add);
     issueOf("binding-unknown-field",
         "dá lugar a campos que as mensagens dela não têm",
-        both(unknown(input, transport.inputPaths()),
-            unknown(output, transport.outputPaths())))
+        unknown)
         .ifPresent(issues::add);
     issueOf("binding-repeated-place",
         "dá mais de um lugar ao mesmo campo ou o mesmo lugar a mais de um campo",
@@ -70,7 +71,7 @@ record ServiceBindingRules(OperationDeclaration operation,
         .ifPresent(issues::add);
     issueOf("binding-structure-misplaced",
         "põe objetos ou listas onde a chamada não os leva",
-        misplaced(transport, input, output)).ifPresent(issues::add);
+        misplaced(transport, input, unknown)).ifPresent(issues::add);
     return issues;
   }
 
@@ -105,19 +106,10 @@ record ServiceBindingRules(OperationDeclaration operation,
     return Stream.concat(input.stream(), output.stream()).distinct().toList();
   }
 
-  /** O objeto com um campo de dentro no vínculo já tem lugar. */
-  private static List<String> unplaced(List<ItemField> fields,
-      List<List<String>> paths) {
-    Set<String> placed = paths.stream().map(List::getFirst)
-        .collect(Collectors.toSet());
-    return fields.stream().map(ItemField::name)
-        .filter(Predicate.not(placed::contains)).toList();
-  }
-
-  private static List<String> unknown(List<ItemField> fields,
-      List<List<String>> paths) {
-    return paths.stream()
-        .filter(path -> StructurePath.of(fields, path).field().isEmpty())
+  /** Os caminhos de {@code paths} que não estão em {@code others}. */
+  private static List<String> missing(List<List<String>> paths,
+      List<List<String>> others) {
+    return paths.stream().filter(Predicate.not(others::contains))
         .map(path -> String.join(".", path)).toList();
   }
 
@@ -169,28 +161,16 @@ record ServiceBindingRules(OperationDeclaration operation,
 
   /** O campo que a mensagem não tem já é outro problema. */
   private static List<String> misplaced(ServiceBinding.Transport transport,
-      List<ItemField> input, List<ItemField> output) {
+      List<ItemField> input, List<String> unknown) {
     return switch (transport) {
       case HttpBinding http -> http.input().stream()
           .filter(place -> StructurePath.of(input, List.of(place.field()))
               .field().filter(field -> !http.carries(place.place(), field))
               .isPresent())
           .map(InputField::field).toList();
-      case SoapBinding soap -> both(whole(input, soap.inputPaths()),
-          whole(output, soap.outputPaths()));
+      case SoapBinding soap -> soap.detachedParts().stream()
+          .filter(Predicate.not(unknown::contains)).toList();
     };
-  }
-
-  /**
-   * Os caminhos que param num objeto ou numa lista: cada elemento do envelope
-   * leva um valor simples, e o objeto entra pelos campos de dentro.
-   */
-  private static List<String> whole(List<ItemField> fields,
-      List<List<String>> paths) {
-    return paths.stream()
-        .filter(path -> StructurePath.of(fields, path).field()
-            .filter(field -> !(field instanceof ActivityField)).isPresent())
-        .map(path -> String.join(".", path)).toList();
   }
 
   private static List<String> namesOf(List<InputField> fields) {

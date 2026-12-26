@@ -30,10 +30,10 @@ import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.HttpBinding;
 import dev.processplatform.process.graph.domain.model.HttpBinding.Place;
-import dev.processplatform.process.graph.domain.model.ObjectField;
 import dev.processplatform.process.graph.domain.model.OperationGraphs;
 import dev.processplatform.process.graph.domain.model.ServiceBinding;
 import dev.processplatform.process.graph.domain.model.ServiceContract;
+import dev.processplatform.process.graph.domain.model.SoapBinding;
 import dev.processplatform.process.graph.domain.model.StructureGraphs;
 
 /** O contrato importado e o vínculo de cada operação, código por código. */
@@ -346,24 +346,57 @@ class ServiceContractRulesTest {
   }
 
   @Test
-  void theSoapEnvelopeTakesAnObjectByTheFieldsInsideIt() {
-    ObjectField customer = StructureGraphs.customer();
-    Declarations byField = ContractGraphs.withBalanceInput(
-        declaring(ContractGraphs.soap(
-            List.of(ContractGraphs.part("codigo", "Codigo"),
-                ContractGraphs.part("cliente.nome", "Nome")),
-            List.of())),
-        ContractGraphs.text("codigo", true), customer);
-    Declarations whole = ContractGraphs.withBalanceInput(
-        declaring(ContractGraphs.soap(
-            List.of(ContractGraphs.part("codigo", "Codigo"),
-                ContractGraphs.part("cliente", "Cliente")),
-            List.of())),
-        ContractGraphs.text("codigo", true), customer);
+  void theSoapEnvelopeTakesObjectsAndListsWithAPartForEachLevel() {
+    Declarations declared = withStructures(
+        ContractGraphs.part("cliente", "Cliente"),
+        ContractGraphs.part("cliente.nome", "Nome"),
+        ContractGraphs.part("cliente.endereco", "Endereco"),
+        ContractGraphs.part("cliente.endereco.cidade", "Cidade"),
+        ContractGraphs.part("itens", "Item"),
+        ContractGraphs.part("itens.sku", "Sku"),
+        ContractGraphs.part("itens.quantidade", "Quantidade"));
 
-    assertEquals(List.of(), of(byField));
-    assertEquals("binding-structure-misplaced:" + ContractGraphs.BALANCE,
-        only(of(whole)).key());
+    assertEquals(List.of(), of(declared));
+  }
+
+  @Test
+  void refusesTheSoapStructureWithoutThePartOfALevel() {
+    Declarations declared = withStructures(
+        ContractGraphs.part("cliente.nome", "Nome"),
+        ContractGraphs.part("cliente.endereco", "Endereco"),
+        ContractGraphs.part("cliente.endereco.cidade", "Cidade"),
+        ContractGraphs.part("itens", "Item"),
+        ContractGraphs.part("itens.sku", "Sku"));
+
+    assertOnly("binding-field-without-place:" + ContractGraphs.BALANCE,
+        Severity.ERROR,
+        "A operação \"Consultar saldo\" tem campos sem lugar na chamada: "
+            + "cliente, itens.quantidade.",
+        of(declared));
+  }
+
+  @Test
+  void refusesTheSoapPartAwayFromTheStructureThatWrapsIt() {
+    Declarations declared = withStructures(
+        ContractGraphs.part("itens", "Item"),
+        ContractGraphs.part("cliente", "Cliente"),
+        ContractGraphs.part("cliente.nome", "Nome"),
+        ContractGraphs.part("cliente.endereco", "Endereco"),
+        ContractGraphs.part("cliente.endereco.cidade", "Cidade"),
+        ContractGraphs.part("itens.sku", "Sku"),
+        ContractGraphs.part("itens.quantidade", "Quantidade"));
+
+    assertOnly("binding-structure-misplaced:" + ContractGraphs.BALANCE,
+        Severity.ERROR,
+        "A operação \"Consultar saldo\" põe objetos ou listas onde a "
+            + "chamada não os leva: itens.sku, itens.quantidade.",
+        of(declared));
+  }
+
+  private static Declarations withStructures(SoapBinding.Part... parts) {
+    return ContractGraphs.withBalanceInput(
+        declaring(ContractGraphs.soap(List.of(parts), List.of())),
+        StructureGraphs.customer(), StructureGraphs.items());
   }
 
   @Test
