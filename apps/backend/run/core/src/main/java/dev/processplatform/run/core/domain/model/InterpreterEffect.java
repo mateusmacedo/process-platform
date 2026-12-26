@@ -340,12 +340,16 @@ public sealed interface InterpreterEffect {
     }
   }
 
+  /** O que o passo fez com os erros do processo. */
+  sealed interface ErrorEffect extends InterpreterEffect {
+  }
+
   /**
    * A etapa lançou o erro do processo, pelo Fim de erro ou pela falha
    * definitiva da atividade, ou o recebeu da filha.
    */
   record ErrorThrown(String step, String stepName, Optional<String> errorCode,
-      String errorName, ErrorOrigin origin) implements InterpreterEffect {
+      String errorName, ErrorOrigin origin) implements ErrorEffect {
 
     public ErrorThrown {
       requireStep(step, stepName);
@@ -362,7 +366,7 @@ public sealed interface InterpreterEffect {
   record ErrorCaught(String step, String stepName, String exception,
       String exceptionName, Optional<String> errorCode, boolean anyCode)
       implements
-        InterpreterEffect {
+        ErrorEffect {
 
     public ErrorCaught {
       requireStep(step, stepName);
@@ -377,7 +381,7 @@ public sealed interface InterpreterEffect {
    */
   record ErrorPropagated(Optional<String> errorCode, String errorName)
       implements
-        InterpreterEffect {
+        ErrorEffect {
 
     public ErrorPropagated {
       errorCode = Texts.optional(errorCode);
@@ -401,10 +405,14 @@ public sealed interface InterpreterEffect {
     }
   }
 
+  /** O que o passo fez com as escalações do processo. */
+  sealed interface EscalationEffect extends InterpreterEffect {
+  }
+
   /** A etapa lançou a escalação, ou a recebeu da filha. */
   record EscalationThrown(String step, String stepName,
       Optional<String> escalationCode, String escalationName,
-      EscalationOrigin origin) implements InterpreterEffect {
+      EscalationOrigin origin) implements EscalationEffect {
 
     public EscalationThrown {
       requireStep(step, stepName);
@@ -421,7 +429,7 @@ public sealed interface InterpreterEffect {
    */
   record EscalationCaught(String step, String stepName, String exception,
       String exceptionName, Optional<String> escalationCode,
-      boolean interrupting, boolean anyCode) implements InterpreterEffect {
+      boolean interrupting, boolean anyCode) implements EscalationEffect {
 
     public EscalationCaught {
       requireStep(step, stepName);
@@ -433,7 +441,7 @@ public sealed interface InterpreterEffect {
   /** A escalação que ninguém capturou; o caminho que a lançou segue. */
   record EscalationUnresolved(String step, String stepName,
       Optional<String> escalationCode, String escalationName,
-      EscalationOrigin origin) implements InterpreterEffect {
+      EscalationOrigin origin) implements EscalationEffect {
 
     public EscalationUnresolved {
       requireStep(step, stepName);
@@ -448,7 +456,7 @@ public sealed interface InterpreterEffect {
    * execução que a chamou.
    */
   record EscalationPropagated(Optional<String> escalationCode,
-      String escalationName) implements InterpreterEffect {
+      String escalationName) implements EscalationEffect {
 
     public EscalationPropagated {
       escalationCode = Texts.optional(escalationCode);

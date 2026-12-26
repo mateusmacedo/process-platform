@@ -10,8 +10,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.processplatform.run.core.domain.model.CandidateGap;
 import dev.processplatform.run.core.domain.model.Outcome;
 import dev.processplatform.run.core.domain.model.RunFact;
+import dev.processplatform.run.core.domain.model.RunFact.AboutActivity;
 import dev.processplatform.run.core.domain.model.RunFact.AboutAdHocActivity;
 import dev.processplatform.run.core.domain.model.RunFact.AboutBoundary;
+import dev.processplatform.run.core.domain.model.RunFact.AboutChild;
 import dev.processplatform.run.core.domain.model.RunFact.AboutIncident;
 import dev.processplatform.run.core.domain.model.RunFact.AboutMessage;
 import dev.processplatform.run.core.domain.model.RunFact.AboutMigration;
@@ -158,6 +160,23 @@ final class EventBodies {
           .put(REASON, withdrawn.reason());
       case AboutIncident about -> incident(about);
       case AboutAdHocActivity about -> AdHocBodies.fill(run(about), about);
+      case AboutChild about -> child(about);
+      case CompensationStarted started -> run(started)
+          .put(ACTIVATION, started.activationId())
+          .put(COMPENSATION_OF, started.compensationOf())
+          .put(STEP_NAME, started.stepName());
+      case CompensationCompleted completed -> run(completed)
+          .put(ACTIVATION, completed.activationId())
+          .put(COMPENSATION_OF, completed.compensationOf());
+      case AboutActivity about -> activity(about);
+      case AboutProcessEvent about -> processEvent(about);
+      case AboutRepetition about -> RepetitionBodies.fill(run(about), about);
+    };
+    return JsonText.write(body);
+  }
+
+  private static ObjectNode child(AboutChild fact) {
+    return switch (fact) {
       case ChildStarted started -> run(started)
           .put(ACTIVATION, started.activationId()).put(STEP, started.step())
           .put(STEP_NAME, started.stepName())
@@ -171,13 +190,11 @@ final class EventBodies {
           .put(ACTIVATION, withdrawn.activationId())
           .put(CHILD, withdrawn.childRunId())
           .put(REASON, withdrawn.reason());
-      case CompensationStarted started -> run(started)
-          .put(ACTIVATION, started.activationId())
-          .put(COMPENSATION_OF, started.compensationOf())
-          .put(STEP_NAME, started.stepName());
-      case CompensationCompleted completed -> run(completed)
-          .put(ACTIVATION, completed.activationId())
-          .put(COMPENSATION_OF, completed.compensationOf());
+    };
+  }
+
+  private static ObjectNode activity(AboutActivity fact) {
+    return switch (fact) {
       case ActivityStarted started -> run(started)
           .put(ACTIVATION, started.activationId()).put(STEP, started.step())
           .put(STEP_NAME, started.stepName())
@@ -193,10 +210,7 @@ final class EventBodies {
       case ActivityWithdrawn withdrawn -> run(withdrawn)
           .put(ACTIVATION, withdrawn.activationId())
           .put(REASON, withdrawn.reason());
-      case AboutProcessEvent about -> processEvent(about);
-      case AboutRepetition about -> RepetitionBodies.fill(run(about), about);
     };
-    return JsonText.write(body);
   }
 
   private static ObjectNode processEvent(AboutProcessEvent fact) {

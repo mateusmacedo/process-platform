@@ -166,9 +166,14 @@ class ProcessRunRepetitionTest {
         incident.allowedResolutions());
     assertEquals(Optional.of(why), incident.detail());
     assertFalse(incident.cause().comesFromActivity());
+
+    ProcessRun run = activeRun();
+    IncidentOpened withoutWhy = new IncidentOpened(INCIDENT, TOKEN_1, "n-ok",
+        "Aprovar", Incident.Cause.REPETITION_INPUT, Optional.empty(),
+        Optional.empty());
+    Authorship system = bySystem("evt-1");
+
     assertThrows(IllegalArgumentException.class,
-        () -> activeRun().project(new IncidentOpened(INCIDENT, TOKEN_1,
-            "n-ok", "Aprovar", Incident.Cause.REPETITION_INPUT,
-            Optional.empty(), Optional.empty()), bySystem("evt-1")));
+        () -> run.project(withoutWhy, system));
   }
 }
