@@ -2861,7 +2861,7 @@ Fonte das decisões do quadro: `13-levantamento/retornos/retorno-inicios-quadro.
 - **Por quê:** o mantenedor mandou resolver na hora o que se descobre, sem issue nova. A mudança é de uma linha, e a repetição de mensagem é normal na fila.
 - **Prova:** `DynamoRunSwapAnswersTest`, com os dois casos vermelhos antes e verdes depois.
 
-### Importação de contratos (#186): começar pelo núcleo, em cima do pacote D (26/12/2026, 06:10)
+### Importação de contratos (#186): começar pelo núcleo, em cima do pacote D (26/12/2026, 06:04)
 
 - **Passo:** o que fazer enquanto o PR #249 está na esteira e os dois agentes dos inícios trabalham.
 - **Opções:** (1) esperar o pacote D entrar na `main` para começar a #186; (2) começar já, numa branch em cima do D, só com as fatias que não dependem de resposta do mantenedor; (3) pôr a #186 dentro do pacote D.
