@@ -5,14 +5,16 @@ import type { CollectionItem } from '@/shared/process/collection-item';
 import type { IncidentWait } from '@/shared/process/incident-wait';
 import type { MessageWait } from '@/shared/process/message-wait';
 import type { SignalWait } from '@/shared/process/signal-wait';
+import type { StepInstance } from '@/shared/process/step-instance';
 import {
   type DataEntry,
   type RunEvent,
+  type StepProgress,
   type StepState,
   stepRefPath,
 } from '@/shared/process/step-marks';
 
-import { blockName, kindOf, specOf } from '../model/block-specs';
+import { blockName, isOutOfFlow, kindOf, specOf } from '../model/block-specs';
 import type { Declarations } from '../model/declarations';
 import { exceptionsOf, exceptionTriggerText } from '../model/exceptions';
 import type { EdgeDisplay, ProcessGraph, ProcessNode } from '../process-graph';
@@ -53,6 +55,8 @@ export interface StepDetails {
   readonly events: readonly RunEvent[];
   /** Os itens do "para cada" em curso na etapa, um por ativação; sem eles, nenhum. */
   readonly openItems?: readonly CollectionItem[];
+  /** O andamento do "para cada" ou do Laço em curso na etapa; sem ele, nenhum. */
+  readonly progress?: StepProgress;
   /** Os vencimentos (ISO 8601) dos temporizadores em curso na etapa, do mais próximo ao mais distante, sem repetir. */
   readonly timerDueAts?: readonly string[];
   /** Os eventos de borda da etapa que ainda podem disparar, na ordem do serviço; sem eles, nenhum. */
@@ -71,6 +75,8 @@ export interface StepDetails {
   readonly activityWaits?: readonly ActivityWait[];
   /** As compensações em curso que desfazem esta etapa concluída, na ordem das ativações; sem elas, nenhuma. */
   readonly compensations?: readonly StepCompensation[];
+  /** As instâncias abertas da etapa que se repete, uma por ativação; sem elas, nenhuma. */
+  readonly instances?: readonly StepInstance[];
 }
 
 /** As etapas que a execução já tocou: as que têm estado, dado ou registro. São as do índice do painel. */
@@ -134,8 +140,14 @@ export interface BlockInfo {
   readonly name: string;
   readonly kindLabel: string;
   readonly mark?: RunMark;
+  /** O bloco só aparece no desenho, como a anotação e o objeto de dados: a execução nunca chega a ele. */
+  readonly outOfFlow: boolean;
   readonly incoming: readonly StepConnection[];
   readonly outgoing: readonly StepConnection[];
+  /** Os dados que a etapa lê ou, no objeto de dados, as etapas que o leem. */
+  readonly reads: readonly StepConnection[];
+  /** Os dados que a etapa grava ou, no objeto de dados, as etapas que o gravam. */
+  readonly writes: readonly StepConnection[];
   /** Etapa a que o bloco está preso, quando ele é um Evento de borda. */
   readonly owner?: BlockRef;
   /** Exceções presas ao bloco, da direita para a esquerda na borda dele. */
@@ -209,9 +221,61 @@ function ownerOf({ node, names }: OwnerParams): BlockRef | undefined {
   return name === undefined ? undefined : { nodeId: node.parentId, name };
 }
 
+type BlockConnections = Pick<
+  BlockInfo,
+  'incoming' | 'outgoing' | 'reads' | 'writes'
+>;
+
+interface ConnectionsParams extends LevelNamesParams {
+  readonly nodeId: string;
+  readonly marks: LevelMarks;
+  readonly displays: ReadonlyMap<string, EdgeDisplay>;
+}
+
+/** De que lista do painel a ligação é: a de dados fica à parte, porque a execução não passa por ela. */
+function listOf({
+  display,
+  isOut,
+}: Readonly<{
+  display: EdgeDisplay | undefined;
+  isOut: boolean;
+}>): keyof BlockConnections {
+  if (display?.data !== undefined) {
+    return display.data === 'read' ? 'reads' : 'writes';
+  }
+  return isOut ? 'outgoing' : 'incoming';
+}
+
+/** As ligações do bloco, com o nome de quem está do outro lado de cada uma. */
+function connectionsOf(params: ConnectionsParams): BlockConnections {
+  const { level, names, nodeId, marks, displays } = params;
+  const connections: Record<keyof BlockConnections, StepConnection[]> = {
+    incoming: [],
+    outgoing: [],
+    reads: [],
+    writes: [],
+  };
+  for (const edge of level.edges) {
+    const isOut = edge.source === nodeId;
+    if (!isOut && edge.target !== nodeId) {
+      continue;
+    }
+    const otherId = isOut ? edge.target : edge.source;
+    const display = displays.get(edge.id);
+    connections[listOf({ display, isOut })].push({
+      edgeId: edge.id,
+      nodeId: otherId,
+      name: names.get(otherId) ?? UNNAMED_STEP,
+      label: connectionLabel(display),
+      taken: marks.takenEdges.has(edge.id),
+    });
+  }
+  return connections;
+}
+
 /**
- * O bloco do nível com as ligações que chegam nele e as que saem dele, as exceções presas a ele e, se ele é uma
- * exceção, a etapa dona; `undefined` quando o bloco não existe mais.
+ * O bloco do nível com as ligações que chegam nele e as que saem dele, os dados que ele lê e grava, as exceções presas a
+ * ele e, se ele é uma exceção, a etapa dona; `undefined` quando o bloco não existe mais.
  */
 export function blockInfoOf(params: BlockInfoParams): BlockInfo | undefined {
   const { level, nodeId, marks, displays, declarations } = params;
@@ -223,35 +287,13 @@ export function blockInfoOf(params: BlockInfoParams): BlockInfo | undefined {
   for (const candidate of level.nodes) {
     names.set(candidate.id, blockName(candidate));
   }
-  const incoming: StepConnection[] = [];
-  const outgoing: StepConnection[] = [];
-  for (const edge of level.edges) {
-    const isOut = edge.source === nodeId;
-    const isIn = edge.target === nodeId;
-    if (!isOut && !isIn) {
-      continue;
-    }
-    const otherId = isOut ? edge.target : edge.source;
-    const connection: StepConnection = {
-      edgeId: edge.id,
-      nodeId: otherId,
-      name: names.get(otherId) ?? UNNAMED_STEP,
-      label: connectionLabel(displays.get(edge.id)),
-      taken: marks.takenEdges.has(edge.id),
-    };
-    if (isOut) {
-      outgoing.push(connection);
-    } else {
-      incoming.push(connection);
-    }
-  }
   return {
     nodeId,
     name: blockName(node),
     kindLabel: specOf(kindOf(node)).label,
     mark: marks.nodes.get(nodeId),
-    incoming,
-    outgoing,
+    outOfFlow: isOutOfFlow(kindOf(node)),
+    ...connectionsOf({ level, names, nodeId, marks, displays }),
     owner: ownerOf({ node, names }),
     exceptions: attachedExceptions({
       level,

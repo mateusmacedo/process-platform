@@ -172,7 +172,7 @@ function BoardSteps(props: Readonly<BoardStepsProps>) {
 
   function finishDecision(receipt: DecisionReceipt) {
     if (deciding !== null) {
-      setNotice(`${deciding.stepName}: ${decidedText(receipt)}`);
+      setNotice(`${deciding.subject}: ${decidedText(receipt)}`);
     }
     setDeciding(null);
     reading.reload();

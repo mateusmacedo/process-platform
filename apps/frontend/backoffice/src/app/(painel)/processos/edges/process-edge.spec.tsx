@@ -197,6 +197,31 @@ describe('ProcessEdgeView: conexão com problema', () => {
     ).toHaveLength(1);
   });
 
+  it('não põe o botão de inserir bloco na ligação de dados', async () => {
+    const base = purchase();
+    render(
+      <ProcessEditor
+        initial={{
+          nodes: [
+            ...base.nodes,
+            block({
+              id: 'order',
+              type: 'data-object',
+              data: { label: 'Pedido' },
+            }),
+          ],
+          edges: [...base.edges, link({ source: 'order', target: 'pay' })],
+        }}
+        store={memoryDraftStore()}
+      />,
+    );
+
+    expect(await findEdge('Dado Pedido, lido por Pagar')).toBeTruthy();
+    expect(
+      screen.getAllByRole('button', { name: /^Inserir bloco na/ }),
+    ).toHaveLength(base.edges.length);
+  });
+
   it('mantém o botão de inserir bloco na conexão com problema', async () => {
     await findEdgeWithProblem();
 

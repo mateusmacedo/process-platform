@@ -18,10 +18,11 @@ import {
 import { FormRuleStatus } from '@/shared/process/form-rule-status';
 import {
   incidentCauseText,
-  resolutionHelp,
   resolutionLabel,
 } from '@/shared/process/incident-text';
+import { incidentResolutionHelp } from '@/shared/process/instance-incident-text';
 import { NotCheckedNotice } from '@/shared/process/not-checked-notice';
+import { StepInstanceLine } from '@/shared/process/step-instance-line';
 import { TaskFieldInput } from '@/shared/process/task-field-input';
 import { CheckField } from '@/shared/ui/check-field';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
@@ -43,16 +44,20 @@ const CONFIRM_LABEL: Readonly<Record<IncidentResolutionKind, string>> = {
 };
 
 /**
- * O rótulo do botão de confirmar; no erro sem captura, confirmar encerra o caminho, e na repetição do evento de borda a
+ * O rótulo do botão de confirmar; o erro sem captura e o ciclo parado têm o próprio, e na repetição do evento de borda a
  * etapa não é repetida nem pulada.
  */
 function confirmLabelOf({ kind, cause }: ConfirmLabelParams): string {
   if (kind === null) {
     return 'Resolver';
   }
-  return kind === 'confirm' && cause === 'unhandled-error'
-    ? 'Encerrar caminho'
-    : (clockResolutionText({ kind, cause })?.label ?? CONFIRM_LABEL[kind]);
+  if (kind === 'confirm' && cause === 'unhandled-error') {
+    return 'Encerrar caminho';
+  }
+  if (kind === 'retry' && cause === 'cycle-limit') {
+    return 'Continuar ciclo';
+  }
+  return clockResolutionText({ kind, cause })?.label ?? CONFIRM_LABEL[kind];
 }
 
 interface ConfirmLabelParams {
@@ -78,9 +83,7 @@ function KindChoice({ incident, form }: Readonly<ResolutionPartProps>) {
       label="O que fazer"
       value={kind ?? NONE}
       text={
-        kind === null
-          ? undefined
-          : resolutionHelp({ kind, cause: incident.cause })
+        kind === null ? undefined : incidentResolutionHelp({ kind, incident })
       }
       onChange={(event) => {
         const chosen = incident.allowedResolutions.find(
@@ -216,7 +219,9 @@ function KindFields({ incident, form }: Readonly<ResolutionPartProps>) {
     return <RepeatAcknowledgement form={form} />;
   }
   if (form.kind === 'skip') {
-    return <ExitChoice incident={incident} form={form} />;
+    return incident.repetition === undefined ? (
+      <ExitChoice incident={incident} form={form} />
+    ) : null;
   }
   if (form.kind === 'confirm') {
     return <ConfirmFields incident={incident} form={form} />;
@@ -280,6 +285,7 @@ function ResolutionModal({
       onCancel={onClose}
     >
       <div className="d-grid gap-2">
+        <StepInstanceLine instance={incident.repetition} />
         <p className="small text-body-secondary mb-0">
           {incidentCauseText(incident)}
         </p>

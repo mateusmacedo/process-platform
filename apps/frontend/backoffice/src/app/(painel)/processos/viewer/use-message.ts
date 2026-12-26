@@ -7,7 +7,7 @@ import {
   useRegistration,
 } from '@/shared/process/use-registration';
 
-import type { ItemProperty } from '../model/declarations';
+import type { StructureField } from '../model/structure-fields';
 
 const DONE_TEXT =
   'Mensagem registrada. A etapa segue quando o processo aplicar a mensagem.';
@@ -15,7 +15,7 @@ const DONE_TEXT =
 /** A espera que recebe a mensagem e os campos que ela leva, pela estrutura declarada na versão da execução. */
 export interface MessageRequest {
   readonly wait: MessageWait;
-  readonly properties: readonly ItemProperty[];
+  readonly fields: readonly StructureField[];
 }
 
 /** Os dados da mensagem, pelo nome do campo; sem eles, ela não leva dados. */

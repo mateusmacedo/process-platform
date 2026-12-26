@@ -4,7 +4,7 @@ import type { OperationInUse } from '@/shared/api/process-contract';
 import type { MessageWait } from '@/shared/process/message-wait';
 import { useSignalRegistration } from '@/shared/process/signal-registration';
 import { DeclarationsProvider } from '../declarations-context';
-import { payloadProperties } from '../event-payload';
+import { payloadFields } from '../event-payload';
 import { EMPTY_DECLARATIONS } from '../model/declarations';
 import { RunPrint } from '../print/run-print';
 import { SubprocessBreadcrumb } from '../subprocess-breadcrumb';
@@ -71,12 +71,8 @@ export function RunLevels({
 
   function openMessage(wait: MessageWait) {
     const key = wait.messageName;
-    const properties = payloadProperties({
-      declarations,
-      type: 'message',
-      key,
-    });
-    registerMessage?.({ wait, properties });
+    const fields = payloadFields({ declarations, type: 'message', key });
+    registerMessage?.({ wait, fields });
   }
 
   return (

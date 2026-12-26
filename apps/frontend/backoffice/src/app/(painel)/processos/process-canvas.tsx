@@ -20,6 +20,7 @@ import { IssuesProvider } from './issues-context';
 import { LanesLayer } from './lanes-layer';
 import { isBlockKind } from './model/block-specs';
 import type { Point } from './model/blocks';
+import { isDataObject } from './model/data-links';
 import { exceptionLinks } from './model/exceptions';
 import { GRID_STEP } from './model/geometry';
 import { ExceptionLinksProvider } from './nodes/exception-links-context';
@@ -68,6 +69,9 @@ export interface ProcessCanvasProps {
  * principal.
  *
  * WHY: a assinatura posicional de `handleConnectEnd` é a que o React Flow chama no `onConnectEnd`.
+ *
+ * NOTE: a ligação que sai de um objeto de dados e cai numa área vazia não abre a biblioteca, porque ele só se liga ao
+ * que já está no desenho.
  *
  * NOTE: "Ajustar à tela" fica só na barra do editor, sem botão repetido para o leitor de tela.
  */
@@ -125,7 +129,7 @@ export function ProcessCanvas({
     if (!state.fromNode || !state.fromHandle || !pointer) {
       return;
     }
-    if (state.fromHandle.type !== 'source') {
+    if (state.fromHandle.type !== 'source' || isDataObject(state.fromNode)) {
       return;
     }
     onRequestPick({

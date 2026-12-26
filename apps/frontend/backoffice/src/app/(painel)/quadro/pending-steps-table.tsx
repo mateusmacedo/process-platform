@@ -163,7 +163,12 @@ function StepRow({
       </td>
       <td>{lane?.title ?? '—'}</td>
       <th scope="row" className="fw-normal">
-        {task.stepName}
+        {task.subject}
+        {task.subject === task.stepName ? null : (
+          <span className="d-block small text-body-secondary">
+            {task.stepName}
+          </span>
+        )}
         <TaskFacts
           task={task}
           viewer={viewer}
@@ -186,7 +191,7 @@ function StepRow({
                 variant="outline"
                 size="sm"
                 disabled={!actions.decide}
-                aria-label={`Decidir: ${task.stepName}`}
+                aria-label={`Decidir: ${task.subject}`}
                 onClick={() => onDecide?.(task)}
               >
                 Decidir
@@ -198,7 +203,7 @@ function StepRow({
                 color="secondary"
                 variant="outline"
                 size="sm"
-                aria-label={`Reatribuir: ${task.stepName}`}
+                aria-label={`Reatribuir: ${task.subject}`}
                 onClick={() => onReassign?.(task)}
               >
                 Reatribuir

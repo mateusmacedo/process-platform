@@ -75,8 +75,22 @@ describe('runNodeTypes', () => {
 
     expect(badge.querySelector('svg')).toBeTruthy();
     expect(badge.closest('.process-element')).toBeNull();
-    expect(badge.style.getPropertyValue('--process-shape-size')).toBe('56px');
+    expect(badge.style.getPropertyValue('--process-shape-width')).toBe('56px');
   });
+
+  it.each(['human-task', 'approval'] as const)(
+    'conta as instâncias de %s que se repete',
+    (type) => {
+      renderInRun({
+        Component: runNodeTypes[type],
+        type,
+        marks: { progress: new Map([[NODE_ID, { done: 1, total: 3 }]]) },
+      });
+
+      expect(screen.getByText('1 de 3 instâncias')).toBeTruthy();
+      expect(screen.getByText('Andamento das instâncias:')).toBeTruthy();
+    },
+  );
 
   it('mostra o andamento do Laço, também com o tamanho da forma', () => {
     renderInRun({
@@ -87,7 +101,7 @@ describe('runNodeTypes', () => {
 
     const progress = screen.getByText('1 de 3 passagens');
 
-    expect(progress.style.getPropertyValue('--process-shape-size')).toBe(
+    expect(progress.style.getPropertyValue('--process-shape-width')).toBe(
       '56px',
     );
   });

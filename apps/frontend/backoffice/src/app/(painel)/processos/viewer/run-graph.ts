@@ -1,4 +1,5 @@
 import {
+  DATA_EDGE_CLASS,
   type DisplayEdgesParams,
   displayEdges,
   displayNodes,
@@ -83,6 +84,19 @@ function focusOf({ edge, focusId }: EdgeFocusParams): EdgeFocus | undefined {
   return edge.target === focusId ? 'in' : 'dim';
 }
 
+interface FocusedEdgeParams extends EdgeFocusParams {
+  readonly isData: boolean;
+}
+
+/**
+ * WHY: "Sai" e "Chega" falam do caminho, e o fluxo não passa pela ligação de dados: junto do bloco selecionado ela só
+ * deixa de recuar.
+ */
+function edgeFocus(params: FocusedEdgeParams): EdgeFocus | undefined {
+  const focus = focusOf(params);
+  return params.isData && focus !== 'dim' ? undefined : focus;
+}
+
 /**
  * Conexões como aparecem no diagrama da execução: as do editor, sem o botão de inserir, com o traço reforçado e o
  * nome dizendo quando a execução já passou por elas. Com um bloco selecionado, as que saem dele e as que chegam nele
@@ -95,9 +109,10 @@ export function runEdges(params: RunEdgesParams): ProcessEdge[] {
   const { graph, takenEdges, focusId } = params;
   return displayEdges({ graph, issuesById: NO_ISSUES }).map((edge) => {
     const taken = takenEdges.has(edge.id);
-    const focus = focusOf({ edge, focusId });
+    const isData = edge.className === DATA_EDGE_CLASS;
+    const focus = edgeFocus({ edge, focusId, isData });
     const words = focus && focus !== 'dim' ? FOCUS_WORDS[focus] : undefined;
-    const classes: string[] = [];
+    const classes: string[] = isData ? [DATA_EDGE_CLASS] : [];
     const spoken = [edge.ariaLabel];
     if (taken) {
       classes.push('process-run-edge--taken');

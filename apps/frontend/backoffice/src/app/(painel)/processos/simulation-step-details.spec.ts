@@ -103,6 +103,7 @@ describe('simulationStepDetails', () => {
           openStep({ ...item, token: 't2', item: { index: 1, value: 'B' } }),
           openStep({ token: 't3', step: 'a' }),
         ],
+        progress: new Map([['b', { done: 1, total: 3 }]]),
       }),
     });
 
@@ -110,7 +111,9 @@ describe('simulationStepDetails', () => {
       { index: 0, value: 'A' },
       { index: 1, value: 'B' },
     ]);
+    expect(details.get('b')?.progress).toEqual({ done: 1, total: 3 });
     expect(details.get('a')?.openItems).toBeUndefined();
+    expect(details.get('a')?.progress).toBeUndefined();
   });
 
   it('diz o caminho de uma decisão, com a regra do caminho padrão', () => {
@@ -137,7 +140,7 @@ describe('simulationStepDetails', () => {
     ]);
   });
 
-  it('registra cada passagem pelo Laço, com o limite atingido', () => {
+  it('registra cada passagem pelo Laço, com o limite atingido, e a parada do ciclo', () => {
     const result = resultOf({
       trail: [
         {
@@ -156,6 +159,7 @@ describe('simulationStepDetails', () => {
           maxPasses: 2,
           exhausted: true,
         },
+        { type: 'cycle-stopped', step: 'a', name: 'a', maxPasses: 100 },
       ],
       states: new Map([['a', 'done']]),
     });
@@ -165,6 +169,7 @@ describe('simulationStepDetails', () => {
     expect(loop?.events).toMatchObject([
       { kind: 'loop', detail: 'passagem 1 de 2' },
       { kind: 'loop', detail: 'limite atingido depois de 2 passagens' },
+      { kind: 'loop', detail: 'ciclo parado depois de 100 passagens' },
     ]);
   });
 

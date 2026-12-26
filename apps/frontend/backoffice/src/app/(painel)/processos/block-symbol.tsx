@@ -2,6 +2,7 @@ import {
   cilBolt,
   cilCheckCircle,
   cilClock,
+  cilCode,
   cilEnvelopeClosed,
   cilSettings,
   cilUser,
@@ -19,6 +20,7 @@ const MARKER_ICON: Readonly<Partial<Record<NotationMarker, string[]>>> = {
   user: cilUser,
   approval: cilCheckCircle,
   service: cilSettings,
+  script: cilCode,
 };
 
 const MARKER_SIGN: Readonly<Partial<Record<NotationMarker, string>>> = {
@@ -150,6 +152,20 @@ export function BlockMarker({ marker }: Readonly<BlockMarkerProps>) {
   );
 }
 
+/** A folha com o canto superior direito dobrado, que é a forma do objeto de dados. */
+function Sheet() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="process-symbol__sheet"
+      viewBox="0 0 24 32"
+    >
+      <path d="M 0.5 0.5 H 16 L 23.5 8 V 31.5 H 0.5 Z" />
+      <path d="M 16 0.5 V 8 H 23.5" />
+    </svg>
+  );
+}
+
 export interface BlockSymbolProps {
   readonly notation: BlockNotation;
   /** A dica ao passar o ponteiro sobre a forma. */
@@ -171,6 +187,7 @@ export function BlockSymbol({ notation, title }: Readonly<BlockSymbolProps>) {
       {notation.shape === 'gateway' ? (
         <span className="process-symbol__diamond" />
       ) : null}
+      {notation.shape === 'data-object' ? <Sheet /> : null}
       <BlockMarker marker={notation.marker} />
     </span>
   );

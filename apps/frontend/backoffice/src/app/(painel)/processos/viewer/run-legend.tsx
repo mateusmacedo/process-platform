@@ -1,4 +1,7 @@
-import { DefaultFlowLegend } from '../edges/sequence-flow-marks';
+import {
+  DataLinkLegend,
+  DefaultFlowLegend,
+} from '../edges/sequence-flow-marks';
 import { FOCUS_WORDS, type FocusSide } from './run-graph';
 import { RunMarkBadge } from './run-mark-badge';
 import { type RunMark, TAKEN_TEXT } from './run-marks';
@@ -18,8 +21,8 @@ const MARK_MEANINGS: readonly MarkMeaning[] = [
 const FOCUS_SIDES: readonly FocusSide[] = ['out', 'in'];
 
 /**
- * Legenda do diagrama da execução: o que cada selo, o traço reforçado, a barra do caminho padrão e as etiquetas das
- * conexões do bloco selecionado querem dizer.
+ * Legenda do diagrama da execução: o que cada selo, o traço reforçado, a barra do caminho padrão, a linha pontilhada dos
+ * dados e as etiquetas das conexões do bloco selecionado querem dizer.
  */
 export function RunLegend() {
   return (
@@ -37,6 +40,9 @@ export function RunLegend() {
       </li>
       <li className="process-run-legend__item">
         <DefaultFlowLegend />
+      </li>
+      <li className="process-run-legend__item">
+        <DataLinkLegend />
       </li>
       <li className="process-run-legend__item">
         <strong>Sem selo</strong>

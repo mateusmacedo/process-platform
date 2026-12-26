@@ -1,4 +1,5 @@
 import type {
+  CycleStoppedEffect,
   LoopPassedEffect,
   ResolvedBy,
   SimulationEffect,
@@ -8,6 +9,7 @@ import type {
 import type { ErrorOrigin } from '@/shared/api/process-simulation-error-contract';
 import { reachText } from '@/shared/process/boundary-text';
 import type { UnknownRecord } from '@/shared/process/stored-values';
+import { storedText } from '@/shared/process/value-text';
 
 import type { Declarations } from './model/declarations';
 import {
@@ -16,6 +18,7 @@ import {
   trailNames,
 } from './simulation-boundary-text';
 import { eventLineOf } from './simulation-event-text';
+import { repetitionLine } from './simulation-repetition-text';
 
 /** Uma linha da trilha: o que aconteceu e os detalhes dela (valores, condição, observação). */
 export interface TrailLine {
@@ -38,6 +41,7 @@ const RESOLVED_BY_TEXT: Readonly<Record<ResolvedBy, string>> = {
   deadline: 'pelo prazo vencido',
   message: 'pela mensagem recebida',
   signal: 'pelo sinal recebido',
+  engine: 'pelo próprio processo',
 };
 
 function passesText(count: number): string {
@@ -55,6 +59,11 @@ export function loopPassDetail(effect: LoopPassedEffect): string {
 function loopPassLine(effect: LoopPassedEffect): string {
   const exit = effect.exhausted ? 'Limite atingido' : 'Repetir';
   return `${effect.name}: ${loopPassDetail(effect)}, segue por ${exit}.`;
+}
+
+/** A parada do ciclo em poucas palavras: "ciclo parado depois de 100 passagens". */
+export function cycleStopDetail({ maxPasses }: CycleStoppedEffect): string {
+  return `ciclo parado depois de ${passesText(maxPasses)}`;
 }
 
 const ORIGIN_TEXT: Readonly<Record<ErrorOrigin, string>> = {
@@ -90,18 +99,11 @@ function conditionDetails(exits: readonly TakenExit[]): string[] {
   return details;
 }
 
-/** NOTE: os valores vêm do JSON da simulação ou dos campos: texto, número, booleano, vazio, lista ou objeto. */
+/** O valor como a execução o mostra; o que ficou sem valor aparece como "vazio". */
 export function shown(value: unknown): string {
-  if (typeof value === 'string') {
-    return value;
-  }
-  if (value === null || value === undefined) {
-    return 'vazio';
-  }
-  if (typeof value === 'number' || typeof value === 'boolean') {
-    return String(value);
-  }
-  return JSON.stringify(value);
+  return value === null || value === undefined
+    ? 'vazio'
+    : storedText({ value });
 }
 
 function valueDetails(values: UnknownRecord): string[] {
@@ -179,6 +181,10 @@ function lineOf({ effect, declarations, names }: LineParams): Line {
       return { text: `${effect.name}: marco ${effect.milestone} alcançado.` };
     case 'loop-passed':
       return { text: loopPassLine(effect) };
+    case 'cycle-stopped':
+      return {
+        text: `${effect.name}: ${cycleStopDetail(effect)}; na execução, abre uma intervenção.`,
+      };
     case 'path-ended':
       return {
         text: `${effect.name}: caminho encerrado, ${effect.outcome.label}.`,
@@ -213,6 +219,11 @@ function lineOf({ effect, declarations, names }: LineParams): Line {
         text: `Erro ${errorLabel(effect)} sem captura: sobe para o processo que chamou.`,
         details: valueDetails(effect.values),
       };
+    case 'repetition-started':
+    case 'repetition-ended':
+    case 'repetition-problem':
+    case 'repetition-stopped':
+      return { text: repetitionLine(effect) };
     default: {
       const { text, values = {} } = eventLineOf({ effect, declarations });
       return { text, details: valueDetails(values) };

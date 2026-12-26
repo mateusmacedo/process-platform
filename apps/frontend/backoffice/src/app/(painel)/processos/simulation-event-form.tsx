@@ -1,13 +1,10 @@
 import { CButton, CFormInput } from '@coreui/react';
 import { useId, useState } from 'react';
 
-import {
-  PayloadInputs,
-  payloadProperties,
-  payloadValues,
-  type TypedPayload,
-} from './event-payload';
+import { payloadFields } from './event-payload';
 import type { Declarations, EventDefinitionType } from './model/declarations';
+import { payloadValues, type TypedPayload } from './model/typed-payload';
+import { PayloadInputs } from './payload-inputs';
 
 export interface SentEvent {
   readonly key: string;
@@ -47,12 +44,12 @@ export function EventAnswerForm({
   const [typedKey, setTypedKey] = useState(initialKey);
   const [typed, setTyped] = useState<TypedPayload>({});
   const key = typedKey.trim();
-  const properties = payloadProperties({ declarations, type, key });
+  const fields = payloadFields({ declarations, type, key });
   const note = noteFor?.(key) ?? null;
 
   function send() {
-    const values = payloadValues({ properties, typed });
-    onSend({ key, ...(properties.length > 0 && { values }) });
+    const values = payloadValues({ fields, typed });
+    onSend({ key, ...(fields.length > 0 && { values }) });
   }
 
   return (
@@ -73,11 +70,7 @@ export function EventAnswerForm({
             <option key={option} value={option} />
           ))}
         </datalist>
-        <PayloadInputs
-          properties={properties}
-          typed={typed}
-          onType={setTyped}
-        />
+        <PayloadInputs fields={fields} typed={typed} onType={setTyped} />
         {note === null ? null : (
           <p className="small text-body-secondary mb-0">{note}</p>
         )}

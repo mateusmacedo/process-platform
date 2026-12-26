@@ -46,11 +46,13 @@ export interface ProcessStepsProps {
   readonly onDelegated: (childId: string) => void;
 }
 
-/** Cada item do "para cada" tem tarefa própria na mesma etapa; sem tarefa (marco, temporizador), a etapa e o item a distinguem. */
+/**
+ * Cada item do "para cada" e cada instância da etapa que se repete têm tarefa própria na mesma etapa; sem tarefa (marco,
+ * temporizador), a etapa e o item ou a instância a distinguem.
+ */
 function activationKey(activation: RunActivation): string {
-  return (
-    activation.taskId ?? `${activation.step}#${activation.item?.index ?? ''}`
-  );
+  const { item, repetition, step, taskId } = activation;
+  return taskId ?? `${step}#${item?.index ?? repetition?.number ?? ''}`;
 }
 
 interface StepTaskLineProps {

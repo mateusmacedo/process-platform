@@ -4,6 +4,7 @@ import {
   type IncidentWait,
   IncidentWaitFacts,
 } from '@/shared/process/incident-wait';
+import { StepInstanceLine } from '@/shared/process/step-instance-line';
 
 export interface RunStepIncidentsProps {
   /** As esperas por intervenção em curso na etapa. */
@@ -24,6 +25,7 @@ export function RunStepIncidents({ waits }: Readonly<RunStepIncidentsProps>) {
       <ul className="list-unstyled d-grid gap-2 small mb-0">
         {waits.map((wait) => (
           <li key={wait.activation.incidentId ?? wait.activation.activationId}>
+            <StepInstanceLine instance={wait.activation.repetition} />
             <IncidentWaitFacts wait={wait} className="mb-0" />
           </li>
         ))}

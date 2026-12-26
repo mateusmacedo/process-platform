@@ -8,6 +8,7 @@ import {
 import { incidentCauseText } from '@/shared/process/incident-text';
 import { ProcessMoment } from '@/shared/process/process-moment';
 import { runDiagramHref } from '@/shared/process/run-links';
+import { StepInstanceLine } from '@/shared/process/step-instance-line';
 
 import type { CardSubjects } from '../use-card-subjects';
 
@@ -60,7 +61,10 @@ export function IncidentTable({
         <tbody>
           {incidents.map((incident) => (
             <tr key={incidentKeyOf(incident)}>
-              <td>{incident.stepName}</td>
+              <td>
+                {incident.stepName}
+                <StepInstanceLine instance={incident.repetition} />
+              </td>
               <td>{incidentCauseText(incident)}</td>
               <td>
                 <ProcessMoment at={incident.openedAt} />

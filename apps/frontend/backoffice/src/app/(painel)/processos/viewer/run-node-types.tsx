@@ -13,16 +13,24 @@ type NodeComponent = NodeTypes[string];
 const PROGRESS_NAME: Readonly<Record<ProgressUnit, string>> = {
   passes: 'Andamento do laço: ',
   items: 'Andamento dos itens: ',
+  instances: 'Andamento das instâncias: ',
 };
 
+const UNIT_BY_KIND: ReadonlyMap<string, ProgressUnit> = new Map([
+  ['for-each', 'items'],
+  ['human-task', 'instances'],
+  ['approval', 'instances'],
+]);
+
 function unitOf(kind: string): ProgressUnit {
-  return kind === 'for-each' ? 'items' : 'passes';
+  return UNIT_BY_KIND.get(kind) ?? 'passes';
 }
 
 /**
- * O bloco do editor, na mesma forma, com o selo da marca da execução, quando a execução já o alcançou, e, no Laço e no
- * "para cada" com andamento em curso, o andamento, na unidade do tipo do bloco. O selo e o andamento ficam fora da borda:
- * em cima e embaixo da atividade, e à esquerda do evento e do desvio, que têm o nome à direita.
+ * O bloco do editor, na mesma forma, com o selo da marca da execução, quando a execução já o alcançou, e, no Laço, no
+ * "para cada" e na etapa que se repete com andamento em curso, o andamento, na unidade do tipo do bloco. O selo e o
+ * andamento ficam fora da borda: em cima e embaixo da atividade, e à esquerda do evento e do desvio, que têm o nome à
+ * direita.
  */
 function withRunMark(Component: NodeComponent): NodeComponent {
   function MarkedNode(props: ComponentProps<NodeComponent>) {

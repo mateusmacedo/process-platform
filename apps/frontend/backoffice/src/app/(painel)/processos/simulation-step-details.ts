@@ -14,7 +14,14 @@ import type { UnknownRecord } from '@/shared/process/stored-values';
 
 import { triggeredReason } from './simulation-boundary-text';
 import { escalationLabel, mismatchDetail } from './simulation-event-text';
-import { errorLabel, loopPassDetail, shown } from './simulation-trail-text';
+import { repetitionDetail } from './simulation-repetition-text';
+import {
+  cycleStopDetail,
+  errorLabel,
+  loopPassDetail,
+  shown,
+} from './simulation-trail-text';
+import { withInstances } from './step-instances';
 import type { DocumentStep } from './viewer/document-steps';
 import { type StepDetails, UNNAMED_STEP } from './viewer/step-details';
 
@@ -78,6 +85,8 @@ function eventOf(effect: StepEffect): RunEvent | null {
       return { ...base, kind: 'milestone', detail: effect.milestone };
     case 'loop-passed':
       return { ...base, kind: 'loop', detail: loopPassDetail(effect) };
+    case 'cycle-stopped':
+      return { ...base, kind: 'loop', detail: cycleStopDetail(effect) };
     case 'path-ended':
       return { ...base, kind: 'path-ended', detail: effect.outcome.label };
     case 'node-problem':
@@ -120,6 +129,11 @@ function eventOf(effect: StepEffect): RunEvent | null {
     }
     case 'message-mismatched':
       return { ...base, kind: 'rule', detail: mismatchDetail(effect) };
+    case 'repetition-started':
+    case 'repetition-ended':
+    case 'repetition-problem':
+    case 'repetition-stopped':
+      return { ...base, kind: 'repetition', detail: repetitionDetail(effect) };
     case 'correlation-updated':
     case 'step-opened':
     case 'subprocess-entered':
@@ -255,7 +269,8 @@ export function simulationStepDetails(
       entries: entriesOf({ step, trace }),
       events: trace.events,
       openItems: items.get(stepRef),
+      progress: result.progress?.get(stepRef),
     });
   }
-  return details;
+  return withInstances({ details, open: result.open });
 }

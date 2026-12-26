@@ -4,12 +4,14 @@ import type { CollectionItem } from '@/shared/process/collection-item';
 import {
   exitKey,
   type RunEvent,
+  type StepProgress,
   type StepState,
   type StepStates,
 } from '@/shared/process/step-marks';
 import { isFilledText } from '@/shared/process/stored-values';
 
 import { type Declarations, EMPTY_DECLARATIONS } from '../model/declarations';
+import { withInstances } from '../step-instances';
 import {
   type BoundaryNames,
   NO_BOUNDARIES,
@@ -66,6 +68,7 @@ interface MarksDraft extends WaitMarks {
   readonly events: Map<string, RunEvent[]>;
   /** Os itens do "para cada" em curso, pelo endereço da etapa, um por ativação. */
   readonly items: Map<string, CollectionItem[]>;
+  readonly progress?: ReadonlyMap<string, StepProgress>;
 }
 
 interface AddDecidedParams extends DecisionParams {
@@ -179,6 +182,7 @@ function detailsOf(draft: MarksDraft): ReadonlyMap<string, StepDetails> {
       entries: [],
       events: draft.events.get(stepRef) ?? [],
       openItems: draft.items.get(stepRef),
+      progress: draft.progress?.get(stepRef),
       timerDueAts: nearestFirst(draft.timerDueAts.get(stepRef)),
       boundaries: draft.boundaries.get(stepRef),
       signalWaits: draft.signalWaits.get(stepRef),
@@ -198,7 +202,7 @@ function detailsOf(draft: MarksDraft): ReadonlyMap<string, StepDetails> {
  * numa junção, em curso, resolvidas, saídas percorridas e o andamento dos Laços e dos "para cada"); sem ele (execução
  * antiga), a etapa do fato `run.step-decided.v1` fica concluída, com as saídas dela. A etapa em curso (`activations`)
  * fica ativa, com os itens do "para cada" em curso, e o painel do bloco mostra os registros de resolução de cada etapa
- * tocada.
+ * tocada. A atividade avulsa não tem bloco no desenho e fica de fora.
  */
 export function runMarks({
   run,
@@ -215,6 +219,7 @@ export function runMarks({
     names: new Map(),
     events: new Map(),
     items: new Map(),
+    progress: run.stepStates?.progress,
     ...emptyWaitMarks(),
   };
   const incidentsOfRun = incidents.filter((item) => item.runId === run.runId);
@@ -229,6 +234,9 @@ export function runMarks({
     applyStepStates(draft, run.stepStates);
   }
   for (const activation of run.activations) {
+    if (activation.adHoc) {
+      continue;
+    }
     if (activation.compensationOf !== undefined) {
       addCompensation(draft, activation);
       continue;
@@ -254,6 +262,9 @@ export function runMarks({
     states: draft.states,
     takenExits: draft.takenExits,
     progress: run.stepStates?.progress,
-    details: detailsOf(draft),
+    details: withInstances({
+      details: detailsOf(draft),
+      open: run.activations,
+    }),
   };
 }

@@ -12,7 +12,7 @@ import { useBlockCatalog } from './block-catalog-context';
 import { BlockCatalogEntry } from './block-catalog-entry';
 import { BlockCatalogSearch } from './block-catalog-search';
 import { ProblemFlowLegend } from './edges/edge-problem';
-import { DefaultFlowLegend } from './edges/sequence-flow-marks';
+import { DataLinkLegend, DefaultFlowLegend } from './edges/sequence-flow-marks';
 import { searchBlockSpecs } from './model/block-search';
 import { BLOCK_CATEGORIES, BLOCK_SPECS } from './model/block-specs';
 import type { BlockKind, BlockSpec } from './model/blocks';
@@ -92,7 +92,7 @@ function PickerGroups({ specs, onPick }: Readonly<PickerGroupsProps>) {
   });
 }
 
-/** O que os sinais de uma conexão do canvas querem dizer: a barra do começo e a etiqueta do problema. */
+/** O que os sinais de uma conexão do canvas querem dizer: a barra do começo, a linha pontilhada e a etiqueta do problema. */
 function FlowLegend() {
   return (
     <ul
@@ -101,6 +101,9 @@ function FlowLegend() {
     >
       <li className="d-flex flex-wrap align-items-center gap-2">
         <DefaultFlowLegend />
+      </li>
+      <li className="d-flex flex-wrap align-items-center gap-2 mt-1">
+        <DataLinkLegend />
       </li>
       <li className="d-flex flex-wrap align-items-center gap-2 mt-1">
         <ProblemFlowLegend />

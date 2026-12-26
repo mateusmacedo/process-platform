@@ -71,6 +71,41 @@ const comparison: RevisionComparison = {
   },
 };
 
+describe('comparisonView: ligação de dados', () => {
+  it('diz quem lê e quem grava o objeto, em vez de uma conexão', () => {
+    const documented = payloadOf({
+      nodes: [
+        block({ id: 'task', type: 'task', data: { label: 'Pagar' } }),
+        block({ id: 'order', type: 'data-object', data: { label: 'Pedido' } }),
+      ],
+      edges: [
+        link({ source: 'order', target: 'task' }),
+        link({ source: 'task', target: 'order' }),
+      ],
+    });
+
+    const view = comparisonView({
+      comparison: {
+        from: '1',
+        to: 'draft',
+        nodes: { added: [], removed: [], changed: [] },
+        edges: {
+          added: ['order-out-task', 'task-out-order'],
+          removed: [],
+          changed: [],
+        },
+      },
+      from: before,
+      to: documented,
+    });
+
+    expect(view.connections.map(({ description }) => description)).toEqual([
+      'Dado Pedido, lido por Pagar',
+      'Dado Pedido, gravado por Pagar',
+    ]);
+  });
+});
+
 describe('comparisonView', () => {
   it('dá nome e tipo aos blocos, lendo o removido do lado antigo e o resto do lado novo', () => {
     const view = comparisonView({ comparison, from: before, to: after });

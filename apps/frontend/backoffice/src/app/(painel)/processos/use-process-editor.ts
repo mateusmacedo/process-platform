@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 
+import { createDataLinkCommands } from './data-link-commands';
 import { createDeclarationCommands } from './declaration-commands';
 import {
   type ClipboardRef,
@@ -72,6 +73,7 @@ export function useProcessEditor(params: UseProcessEditorParams) {
   const branches = createBranchCommands({ change, createId });
   const stepFields = createStepFieldCommands({ change, createId });
   const mappings = createMappingCommands({ change, createId });
+  const dataLinks = createDataLinkCommands({ change, createId });
   const structure = createStructureCommands({
     change,
     changeDocument,
@@ -101,6 +103,7 @@ export function useProcessEditor(params: UseProcessEditorParams) {
     ...branches,
     ...stepFields,
     ...mappings,
+    ...dataLinks,
     ...structure,
     ...definitions,
     declarations: document.declarations ?? EMPTY_DECLARATIONS,

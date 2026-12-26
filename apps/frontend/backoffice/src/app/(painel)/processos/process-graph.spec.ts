@@ -1,18 +1,21 @@
 import { MarkerType } from '@xyflow/react';
 import { createEditorDocument } from './editor-document';
 import type { GraphEdge } from './model/blocks';
+import { DOCUMENTED_PURCHASE } from './model/data-object-test-kit';
 import { DOCUMENT_VERSION } from './model/document';
 import { parseDocument, serializeDocument } from './model/draft';
 import { BLOCK_SIZE } from './model/geometry';
 import { block, decisionBranches, link } from './model/test-graph';
 import {
   blockOrigin,
+  DATA_EDGE_CLASS,
   displayEdges,
   displayNodes,
   edgeDisplays,
   edgeLabel,
   issuesByElement,
   LINKED_CLASS,
+  type ProcessEdge,
   type ProcessGraph,
   type ProcessNode,
   taskAtPoint,
@@ -267,6 +270,50 @@ describe('edgeDisplays', () => {
       text: '',
       meaning: 'next',
     });
+  });
+});
+
+describe('ligação de dados no canvas', () => {
+  const documented = toProcessGraph(DOCUMENTED_PURCHASE);
+  const edgeOf = (id: string) =>
+    displayEdges({ graph: documented, issuesById: new Map() }).find(
+      (edge) => edge.id === id,
+    );
+
+  it('é pontilhada, com a seta aberta, e o nome diz quem lê ou grava o quê', () => {
+    expect(edgeOf('order-out-pay')).toMatchObject({
+      className: DATA_EDGE_CLASS,
+      markerEnd: { type: MarkerType.Arrow },
+      ariaLabel: 'Dado Pedido, lido por Pagar',
+      domAttributes: { 'aria-roledescription': 'ligação de dados' },
+    });
+    expect(edgeOf('approve-approved-order')?.ariaLabel).toBe(
+      'Dado Pedido, gravado por Aprovar',
+    );
+    expect(edgeOf('pay-out-end')).toMatchObject({
+      className: undefined,
+      markerEnd: { type: MarkerType.ArrowClosed },
+    });
+  });
+
+  it('não herda o nome da saída de onde parte', () => {
+    const edge = documented.edges.find(
+      ({ id }) => id === 'approve-approved-order',
+    ) as ProcessEdge;
+
+    expect(edgeLabel({ graph: documented, edge })).toBe('');
+    expect(edgeDisplays(documented).get(edge.id)).toMatchObject({
+      text: '',
+      meaning: 'next',
+      data: 'write',
+    });
+  });
+
+  it('diz no nome do objeto que ele é uma lista', () => {
+    const names = displayNodes(documented.nodes).map((node) => node.ariaLabel);
+
+    expect(names).toContain('Objeto de dados: Pedido');
+    expect(names).toContain('Objeto de dados: Recibos, lista');
   });
 });
 

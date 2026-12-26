@@ -21,6 +21,7 @@ import {
   boundaryPlace,
 } from './model/boundary-place';
 import { sourceHandleOf } from './model/connections';
+import { type DataUse, dataUseOf } from './model/data-links';
 import { exceptionLinks } from './model/exceptions';
 import { BLOCK_SIZE } from './model/geometry';
 import type { ProcessIssue } from './model/issues';
@@ -119,11 +120,15 @@ export interface EdgeLabelParams {
 
 /**
  * Rótulo da conexão: o nome da saída quando ela tem um (ramo, evento recebido, prazo expirado, parecer da aprovação,
- * exceção), senão o rótulo próprio da conexão.
+ * exceção), senão o rótulo próprio da conexão. A ligação de dados não tem rótulo, porque não sai por um desfecho.
  */
 export function edgeLabel(params: EdgeLabelParams): string {
   const { graph, edge } = params;
   const source = graph.nodes.find((node) => node.id === edge.source);
+  const target = graph.nodes.find((node) => node.id === edge.target);
+  if (dataUseOf({ source, target }) !== undefined) {
+    return '';
+  }
   const port = source
     ? findOutputPort({ node: source, handle: sourceHandleOf(edge) })
     : undefined;
@@ -158,25 +163,48 @@ function spokenName(display: EdgeDisplay | undefined): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
+/** Classe da ligação de dados: a linha pontilhada do BPMN, para ela não parecer um caminho. */
+export const DATA_EDGE_CLASS = 'process-edge--data';
+
+interface EdgeClassParams {
+  readonly isData: boolean;
+  readonly hasProblem: boolean;
+}
+
+function edgeClassName(params: EdgeClassParams): string | undefined {
+  const classes: string[] = [];
+  if (params.isData) {
+    classes.push(DATA_EDGE_CLASS);
+  }
+  if (params.hasProblem) {
+    classes.push('process-edge--invalid');
+  }
+  return classes.length > 0 ? classes.join(' ') : undefined;
+}
+
 /**
  * Conexões como aparecem no canvas: em degraus, com seta e, nas que quebram as regras, a etiqueta (`label`) com o
  * problema. O nome em PT-BR diz a origem, o destino, o rótulo, o caminho padrão e, na conexão com problema, o mesmo
- * texto da etiqueta.
+ * texto da etiqueta. A ligação de dados é pontilhada, com a seta aberta, e o nome dela diz quem lê ou grava o quê.
  */
 export function displayEdges(params: DisplayEdgesParams): ProcessEdge[] {
   const { graph, issuesById } = params;
   const displays = edgeDisplays(graph);
   return graph.edges.map((edge) => {
-    const name = spokenName(displays.get(edge.id));
+    const display = displays.get(edge.id);
+    const name = spokenName(display);
     const problems = problemsText(issuesById.get(edge.id) ?? []);
+    const isData = display?.data !== undefined;
     return {
       ...edge,
       type: 'process',
-      markerEnd: { type: MarkerType.ArrowClosed },
-      className: problems ? 'process-edge--invalid' : undefined,
+      markerEnd: { type: isData ? MarkerType.Arrow : MarkerType.ArrowClosed },
+      className: edgeClassName({ isData, hasProblem: problems !== undefined }),
       label: problems,
       ariaLabel: problems ? `${name}. ${problems}` : name,
-      domAttributes: { 'aria-roledescription': 'conexão' },
+      domAttributes: {
+        'aria-roledescription': isData ? 'ligação de dados' : 'conexão',
+      },
     };
   });
 }
@@ -255,7 +283,8 @@ export function displayNodes(nodes: readonly ProcessNode[]): ProcessNode[] {
     const name = blockName(node);
     const named = name === kindLabel ? name : `${kindLabel}: ${name}`;
     const link = links.get(node.id);
-    const ariaLabel = link ? `${named}, preso a ${link.ownerName}` : named;
+    const attached = link ? `${named}, preso a ${link.ownerName}` : named;
+    const ariaLabel = node.data.collection ? `${attached}, lista` : attached;
     return {
       ...node,
       ...anchoredPlace({ node, byId }),
@@ -278,6 +307,28 @@ export interface EdgeDisplay {
   readonly description: string;
   /** Sem sinal, a linha começa lisa. */
   readonly mark?: SequenceFlowMark;
+  /** Só na ligação de dados: se a etapa lê ou grava o objeto. */
+  readonly data?: DataUse;
+}
+
+interface DataDisplayParams {
+  readonly use: DataUse;
+  readonly from: string;
+  readonly to: string;
+}
+
+/** A ligação de dados não tem rótulo nem significado de transição: o que ela diz está no sentido da seta e no nome. */
+function dataDisplay({ use, from, to }: DataDisplayParams): EdgeDisplay {
+  return {
+    text: '',
+    meaning: 'next',
+    meaningText: '',
+    description:
+      use === 'read'
+        ? `dado ${from}, lido por ${to}`
+        : `dado ${to}, gravado por ${from}`,
+    data: use,
+  };
 }
 
 interface FlowMarkParams {
@@ -306,12 +357,17 @@ export function edgeDisplays(graph: ProcessGraph): Map<string, EdgeDisplay> {
   for (const edge of graph.edges) {
     const source = graph.nodes.find((node) => node.id === edge.source);
     const target = graph.nodes.find((node) => node.id === edge.target);
+    const from = source ? blockName(source) : 'bloco removido';
+    const to = target ? blockName(target) : 'bloco removido';
+    const use = dataUseOf({ source, target });
+    if (use !== undefined) {
+      displays.set(edge.id, dataDisplay({ use, from, to }));
+      continue;
+    }
     const port = source
       ? findOutputPort({ node: source, handle: sourceHandleOf(edge) })
       : undefined;
     const meaning = port?.meaning ?? 'next';
-    const from = source ? blockName(source) : 'bloco removido';
-    const to = target ? blockName(target) : 'bloco removido';
     displays.set(edge.id, {
       text: edgeLabel({ graph, edge }),
       meaning,

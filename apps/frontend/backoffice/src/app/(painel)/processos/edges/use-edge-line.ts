@@ -7,6 +7,7 @@ import {
 import type { Point } from '../model/blocks';
 import type { ProcessEdge, ProcessNode } from '../process-graph';
 import { type EndSpot, endSpot } from './anchored-ends';
+import { facingAnchors } from './facing-anchors';
 
 /** O traço de uma conexão, com o lugar das pontas e o do rótulo. */
 export interface EdgeLine {
@@ -34,11 +35,17 @@ export function lineBetween({ source, target }: LineBetweenParams): EdgeLine {
   return { path, source, target, label: { x, y } };
 }
 
-/** O traço da conexão no editor e no diagrama da execução: cada ponta no lugar em que foi presa. */
+/**
+ * O traço da conexão no editor e no diagrama da execução: cada ponta no lugar em que foi presa. Na ligação de dados, a
+ * ponta sem lugar escolhido fica de frente para a outra.
+ */
 export function useEdgeLine(props: EdgeProps<ProcessEdge>): EdgeLine {
   const sourceBlock = useInternalNode<ProcessNode>(props.source);
   const targetBlock = useInternalNode<ProcessNode>(props.target);
-  const anchors = props.data?.anchors;
+  const anchors = {
+    ...facingAnchors({ source: sourceBlock, target: targetBlock }),
+    ...props.data?.anchors,
+  };
   const source = endSpot({
     block: sourceBlock,
     anchor: anchors?.source,

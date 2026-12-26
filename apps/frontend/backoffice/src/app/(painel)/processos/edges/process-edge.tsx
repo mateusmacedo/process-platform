@@ -29,8 +29,8 @@ function edgeLabelClassName(params: EdgeLabelClassNameParams): string {
 /**
  * Conexão em degraus, sempre em linha contínua, com seta e, no caminho padrão, a barra no começo. Cada ponta toca o bloco
  * no lugar em que foi presa ou, sem lugar escolhido, no ponto de ligação. O rótulo mostra o nome (ramo, desfecho ou o
- * digitado) e o significado da transição; o "+" no meio divide a conexão e insere um bloco nela. A que quebra uma regra
- * leva ao lado a etiqueta com o problema (`label`).
+ * digitado) e o significado da transição; o "+" no meio divide a conexão e insere um bloco nela, menos na ligação de
+ * dados, que não se divide. A que quebra uma regra leva ao lado a etiqueta com o problema (`label`).
  *
  * WHY: a etiqueta não vai ao leitor de tela porque o nome da conexão já traz o mesmo texto.
  */
@@ -71,14 +71,16 @@ export function ProcessEdgeView(props: EdgeProps<ProcessEdge>) {
           {display.text ? (
             <span className="process-edge-label__text">{display.text}</span>
           ) : null}
-          <button
-            type="button"
-            className="process-edge-label__insert"
-            aria-label={`Inserir bloco na ${display.description}`}
-            onClick={() => requestInsertOnEdge(id)}
-          >
-            <CIcon icon={cilPlus} aria-hidden="true" />
-          </button>
+          {display.data === undefined ? (
+            <button
+              type="button"
+              className="process-edge-label__insert"
+              aria-label={`Inserir bloco na ${display.description}`}
+              onClick={() => requestInsertOnEdge(id)}
+            >
+              <CIcon icon={cilPlus} aria-hidden="true" />
+            </button>
+          ) : null}
           {problem ? (
             <span className="process-edge-label__problem" aria-hidden="true">
               <EdgeProblemTag>{problem}</EdgeProblemTag>

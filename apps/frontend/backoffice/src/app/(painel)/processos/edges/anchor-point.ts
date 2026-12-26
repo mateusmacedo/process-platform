@@ -39,10 +39,14 @@ export const CIRCLE_OUTLINE: BlockOutline = {
 /** O losango dos desvios, com os vértices no meio dos lados da caixa da forma. */
 export const DIAMOND_OUTLINE: BlockOutline = { shape: 'diamond' };
 
+/** A folha do objeto de dados. NOTE: o canto dobrado fica de fora, porque a dobra é menor do que a ponta da linha. */
+export const SHEET_OUTLINE: BlockOutline = { shape: 'rectangle', radius: 0 };
+
 const OUTLINE_BY_FIGURE: Readonly<Record<ElementFigure, BlockOutline>> = {
   circle: CIRCLE_OUTLINE,
   diamond: DIAMOND_OUTLINE,
   rectangle: CARD_OUTLINE,
+  sheet: SHEET_OUTLINE,
 };
 
 /** O contorno com que o canvas desenha cada tipo de bloco. */

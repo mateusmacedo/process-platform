@@ -57,6 +57,33 @@ describe('createDeclarationCommands', () => {
     expect(current().declarations).toBe(SAMPLE_DECLARATIONS);
   });
 
+  it('renomeia o item nas definições e nos objetos de dados no mesmo passo', () => {
+    const { commands, changes, current } = commandsOn(
+      createEditorDocument({
+        declarations: SAMPLE_DECLARATIONS,
+        graph: {
+          nodes: [
+            {
+              id: 'pedido',
+              type: 'data-object',
+              position,
+              data: { label: 'Pedido', itemRef: 'pedido_invalido' },
+            },
+          ],
+          edges: [],
+        },
+      }),
+    );
+
+    commands.changeDeclarations({
+      update: () => SAMPLE_DECLARATIONS,
+      renamedItem: { from: 'pedido_invalido', to: 'pedido' },
+    });
+
+    expect(changes).toHaveLength(1);
+    expect(current().graph.nodes[0].data.itemRef).toBe('pedido');
+  });
+
   it('não troca o documento quando nada muda', () => {
     const initial = documentWith(SAMPLE_DECLARATIONS);
     const { commands, current } = commandsOn(initial);

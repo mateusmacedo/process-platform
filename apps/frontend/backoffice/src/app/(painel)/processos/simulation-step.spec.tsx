@@ -133,6 +133,30 @@ describe('SimulationStep', () => {
     });
   });
 
+  it('mostra a instância da etapa que se repete no nome da ficha e conclui pela ficha dela', () => {
+    const onAct = renderStep(
+      openStep({
+        token: 't-2',
+        step: 'cotar',
+        name: 'Cotar',
+        repetition: { mode: 'parallel', number: 2, total: 3, item: 'Papel' },
+      }),
+    );
+
+    expect(
+      screen.getByRole('region', { name: 'Cotar Instância 2 de 3: Papel' }),
+    ).toBeTruthy();
+    fireEvent.click(button('Concluir'));
+
+    expect(onAct).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'complete',
+        step: 'cotar',
+        token: 't-2',
+      }),
+    );
+  });
+
   it('mostra a etapa que espera os outros caminhos, sem ações', () => {
     renderStep(openStep({ state: 'waiting', waiting: null, resolution: null }));
 

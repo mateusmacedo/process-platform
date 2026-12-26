@@ -217,6 +217,27 @@ describe('IncidentResolutionDialog: erros', () => {
     await waitFor(() => expect(onResolved).toHaveBeenCalled());
     expect(runs.resolutions).toHaveLength(1);
   });
+
+  it('deixa seguir o ciclo que passou do máximo de voltas', async () => {
+    const incident = fakeIncident({
+      cause: 'cycle-limit',
+      stepName: 'Voltar',
+      allowedResolutions: ['retry'],
+      detail: {
+        message: 'O ciclo passou 100 vezes por "Voltar" sem seguir adiante.',
+      },
+    });
+    const { runs, onResolved, dialog } = await renderDialog(incident);
+
+    expect(within(dialog).getByText(/passou 100 vezes/)).toBeTruthy();
+    choose(dialog, 'retry');
+    fireEvent.click(confirmButton(dialog, 'Continuar ciclo'));
+
+    await waitFor(() => expect(onResolved).toHaveBeenCalled());
+    expect(runs.resolutions).toEqual([
+      expect.objectContaining({ kind: 'retry' }),
+    ]);
+  });
 });
 
 describe('IncidentResolutionDialog: repetição do evento de borda', () => {
