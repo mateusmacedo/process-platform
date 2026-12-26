@@ -148,7 +148,7 @@ test.describe('editor de processos: fluxo de referência', () => {
     );
     await createFrom(page, {
       from: 'Saída Prazo expirado de Resposta',
-      kind: 'Fim',
+      kind: 'Fim Encerra o caminho',
       title: 'Expirou',
       choices: { Desfecho: 'Expirado' },
     });
@@ -207,7 +207,7 @@ test.describe('editor de processos: fluxo de referência', () => {
     });
     await createFrom(page, {
       from: 'Saída de Concluir',
-      kind: 'Fim',
+      kind: 'Fim Encerra o caminho',
       title: 'Encerrado',
     });
 
