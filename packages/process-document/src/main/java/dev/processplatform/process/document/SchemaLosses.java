@@ -89,21 +89,27 @@ final class SchemaLosses {
   /** O valor ficou de fora. */
   void leftOut(FlatSchema schema, SchemaShape shape, SchemaPlace at) {
     boolean blocked = reportNotSupported(schema.members(), at, false);
-    boolean described = schema.members().has(StructureReader.PROPERTIES);
+    if (blocked && isUntold(schema, shape)) {
+      return;
+    }
     switch (shape.kind()) {
-      case OBJECT -> {
-        if (described || !blocked) {
-          leftOutObject(schema, at);
-        }
-      }
+      case OBJECT -> leftOutObject(schema, at);
       case LIST -> omissions.listItemNotSupported(at);
-      case MISSING -> {
-        if (!blocked) {
-          omissions.typeMissing(at);
-        }
-      }
+      case MISSING -> omissions.typeMissing(at);
       default -> omissions.typeNotSupported(at, shape.declared());
     }
+  }
+
+  /**
+   * Se o esquema não diz os campos nem o tipo do valor: o que faltou é o que a
+   * palavra sem suporte diria, e ela já foi citada.
+   */
+  private static boolean isUntold(FlatSchema schema, SchemaShape shape) {
+    return switch (shape.kind()) {
+      case OBJECT -> !schema.members().has(StructureReader.PROPERTIES);
+      case MISSING -> true;
+      default -> false;
+    };
   }
 
   private void leftOutObject(FlatSchema schema, SchemaPlace at) {

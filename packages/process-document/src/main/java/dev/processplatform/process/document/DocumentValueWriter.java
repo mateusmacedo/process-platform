@@ -34,6 +34,7 @@ final class DocumentValueWriter {
   private static final String SUBFIELDS = "fields";
   private static final String CHECK_KEY = "check";
   private static final String DEFINITION_ID = "definitionId";
+  private static final String EXPRESSION = "expression";
 
   private DocumentValueWriter() {
   }
@@ -146,7 +147,7 @@ final class DocumentValueWriter {
     }
     for (JsonNode item : items) {
       if (candidate.equals(new Candidate(item.path("kind").asText(""),
-          item.path("id").asText(null), item.path("expression").asText(null),
+          item.path("id").asText(null), item.path(EXPRESSION).asText(null),
           item.path("sameUnitAs").asText(null)))) {
         return item;
       }
@@ -158,7 +159,7 @@ final class DocumentValueWriter {
     ObjectNode written = DocumentWriter.copyOf(source);
     written.put("kind", candidate.kind());
     DocumentWriter.putOrRemove(written, "id", candidate.id());
-    DocumentWriter.putOrRemove(written, "expression", candidate.expression());
+    DocumentWriter.putOrRemove(written, EXPRESSION, candidate.expression());
     DocumentWriter.putOrRemove(written, "sameUnitAs", candidate.sameUnitAs());
     return written;
   }
@@ -239,7 +240,7 @@ final class DocumentValueWriter {
     ObjectNode written = DocumentWriter.copyOf(source);
     written.put("id", mapping.id());
     written.put("key", mapping.key());
-    written.put("expression", mapping.expression());
+    written.put(EXPRESSION, mapping.expression());
     return written;
   }
 
