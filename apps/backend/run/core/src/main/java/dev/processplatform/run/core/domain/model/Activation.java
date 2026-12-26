@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 
+import dev.processplatform.process.graph.domain.model.StepInstance;
+
 /**
  * Uma etapa em curso da execução, à espera de uma pessoa (a tarefa), do
  * movimento do cartão para a coluna de um marco, do relógio (o temporizador),
@@ -27,14 +29,16 @@ import java.util.Optional;
  * que a tarefa desfaz, só existe na tarefa de compensação da execução
  * cancelada (ADR 0043), que espera uma pessoa e tem o mesmo {@code step}.
  * {@code activityTitle}, o título da atividade do catálogo, só existe na
- * etapa que espera a atividade.
+ * etapa que espera a atividade, e {@code repetition}, a instância, na tarefa
+ * da etapa que se repete.
  */
 public record Activation(ActivationId id, String step, String stepName,
     Waiting waiting, Optional<String> milestone,
     Optional<TaskForm.Item> item, Optional<Instant> dueAt,
     Optional<String> eventName, Optional<Instant> signalReceivedAt,
     Optional<IncidentId> incident, Optional<RunId> childRun,
-    Optional<String> compensationOf, Optional<String> activityTitle) {
+    Optional<String> compensationOf, Optional<String> activityTitle,
+    Optional<StepInstance> repetition) {
 
   public enum Waiting {
     PERSON,
@@ -95,6 +99,24 @@ public record Activation(ActivationId id, String step, String stepName,
       throw new IllegalArgumentException(
           "só a etapa que espera a atividade tem atividade: " + id.value());
     }
+    Objects.requireNonNull(repetition, "repetition");
+    if (repetition.isPresent() && waiting != Waiting.PERSON) {
+      throw new IllegalArgumentException(
+          "só a tarefa de uma pessoa é instância de uma repetição: "
+              + id.value());
+    }
+  }
+
+  /** A etapa em curso que não se repete. */
+  public Activation(ActivationId id, String step, String stepName,
+      Waiting waiting, Optional<String> milestone,
+      Optional<TaskForm.Item> item, Optional<Instant> dueAt,
+      Optional<String> eventName, Optional<Instant> signalReceivedAt,
+      Optional<IncidentId> incident, Optional<RunId> childRun,
+      Optional<String> compensationOf, Optional<String> activityTitle) {
+    this(id, step, stepName, waiting, milestone, item, dueAt, eventName,
+        signalReceivedAt, incident, childRun, compensationOf, activityTitle,
+        Optional.empty());
   }
 
   /** A etapa em curso que não espera atividade. */
@@ -159,10 +181,13 @@ public record Activation(ActivationId id, String step, String stepName,
     this(id, step, stepName, waiting, milestone, Optional.empty());
   }
 
+  /** A tarefa que o formulário descreve, com o item e a instância dela. */
   static Activation ofPerson(ActivationId id, String step, String stepName,
-      Optional<TaskForm.Item> item) {
+      TaskForm form) {
     return new Activation(id, step, stepName, Waiting.PERSON, Optional.empty(),
-        item);
+        form.item(), Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.empty(), Optional.empty(),
+        Optional.empty(), form.repetition());
   }
 
   static Activation ofMilestone(ActivationId id, String step, String stepName,
@@ -232,6 +257,15 @@ public record Activation(ActivationId id, String step, String stepName,
         Optional.empty(), Optional.of(compensationOf));
   }
 
+  /**
+   * A tarefa avulsa, que quem conduz a execução pediu (ADR 0043). WHY: ela não
+   * tem etapa no desenho, e o endereço dela é a própria ativação; nenhuma
+   * etapa do desenho tem o endereço igual ao id de uma ativação.
+   */
+  public boolean isAdHoc() {
+    return waiting == Waiting.PERSON && step.equals(id.value());
+  }
+
   /** A tarefa de compensação (ADR 0043). */
   boolean isCompensation() {
     return compensationOf.isPresent();
@@ -256,7 +290,7 @@ public record Activation(ActivationId id, String step, String stepName,
   Activation signalled(Instant at) {
     return new Activation(id, step, stepName, waiting, milestone, item,
         dueAt, eventName, Optional.of(at), incident, childRun,
-        compensationOf, activityTitle);
+        compensationOf, activityTitle, repetition);
   }
 
   private static boolean dueAtFits(Waiting waiting, Optional<Instant> dueAt) {

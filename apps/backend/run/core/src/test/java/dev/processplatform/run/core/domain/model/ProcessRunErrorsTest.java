@@ -8,7 +8,9 @@ import static dev.processplatform.run.core.RunSamples.byAna;
 import static dev.processplatform.run.core.RunSamples.bySystem;
 import static dev.processplatform.run.core.RunSamples.occurrence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.List;
@@ -157,5 +159,18 @@ class ProcessRunErrorsTest {
         () -> Incident.opened(INCIDENT, TOKEN_1, "reg", "Registrar",
             Incident.Cause.UNHANDLED_ERROR, noMilestone, noForm, noDetail,
             openedAt));
+  }
+
+  @Test
+  void theCycleThatPassedTheLimitSaysWhyAndOnlyTakesTheRetry() {
+    ProcessRun run = stopped(new IncidentOpened(INCIDENT, TOKEN_1, "voltar",
+        "Voltar", Incident.Cause.CYCLE_LIMIT, Optional.empty(),
+        Optional.empty(), Optional.of(new Incident.Detail(Optional.empty(),
+            "O ciclo passou 100 vezes por \"Voltar\" sem seguir adiante."))));
+
+    assertEquals(List.of(ResolutionKind.RETRY),
+        incidentOf(run).cause().allowed());
+    assertTrue(incidentOf(run).detail().isPresent());
+    assertFalse(Incident.Cause.CYCLE_LIMIT.comesFromActivity());
   }
 }

@@ -3,6 +3,8 @@ package dev.processplatform.run.core.domain.port.out;
 import java.util.Optional;
 
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
+import dev.processplatform.run.core.domain.model.AdHocCommand;
+import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.CapacityExpiry;
 import dev.processplatform.run.core.domain.model.CommandContext;
 import dev.processplatform.run.core.domain.model.Decision;
@@ -79,6 +81,14 @@ public interface ExecutionEngine {
       CommandContext cause);
 
   Uni<SignalVerdict> signal(ProcessRun run, Signal signal,
+      IdempotencyKey delivery);
+
+  /**
+   * Entrega o pedido sobre uma tarefa avulsa, com o identificador do pedido,
+   * que o motor deduplica, e {@code delivery}, a mensagem que o trouxe, como
+   * causa do que ele mudar; emite a entrega ou a recusa com o motivo.
+   */
+  Uni<AdHocVerdict> adHoc(ProcessRun run, AdHocCommand command,
       IdempotencyKey delivery);
 
   Uni<ResolutionVerdict> resolve(ProcessRun run, Resolution resolution,

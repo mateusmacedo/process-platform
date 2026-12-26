@@ -12,8 +12,9 @@ import java.util.Optional;
  * o marco (só na espera por vaga vencida), o formulário da etapa (só na
  * tarefa vencida, para o {@code confirm} e as saídas do {@code skip}), a
  * resolução pedida, o motivo (o do worker na atividade que falhou ou ficou com
- * o efeito incerto, ADR 0044, o erro lançado no erro sem captura, e por que a
- * borda que se repete parou) e, no
+ * o efeito incerto, ADR 0044, o erro lançado no erro sem captura, as voltas
+ * feitas no ciclo que passou do máximo, ADR 0041, por que a origem da
+ * repetição não se calculou e por que a borda que se repete parou) e, no
  * efeito incerto de versão que tem eventos de erro, se ele aceita ser
  * registrado como falha.
  *
@@ -41,6 +42,8 @@ public record Incident(IncidentId id, ActivationId activation, String step,
     UNCERTAIN_EFFECT("uncertain-effect",
         List.of(ResolutionKind.CONFIRM, ResolutionKind.RETRY)),
     UNHANDLED_ERROR("unhandled-error", List.of(ResolutionKind.CONFIRM)),
+    CYCLE_LIMIT("cycle-limit", List.of(ResolutionKind.RETRY)),
+    REPETITION_INPUT("repetition-input", List.of(ResolutionKind.RETRY)),
     TIMER_NOT_EVALUATED("timer-not-evaluated", List.of(ResolutionKind.SKIP)),
     HISTORY_LIMIT("history-limit", List.of(ResolutionKind.RETRY));
 
@@ -80,7 +83,8 @@ public record Incident(IncidentId id, ActivationId activation, String step,
     /** O incidente diz o que aconteceu, e não só onde parou. */
     public boolean carriesDetail() {
       return comesFromActivity() || comesFromBoundaryClock()
-          || this == UNHANDLED_ERROR;
+          || this == UNHANDLED_ERROR || this == CYCLE_LIMIT
+          || this == REPETITION_INPUT;
     }
   }
 
@@ -135,8 +139,9 @@ public record Incident(IncidentId id, ActivationId activation, String step,
     Objects.requireNonNull(detail, "detail");
     if (detail.isPresent() != cause.carriesDetail()) {
       throw new IllegalArgumentException(
-          "só o incidente da atividade, o do erro sem captura e o do relógio da"
-              + " borda têm o motivo: " + id.value());
+          "só o incidente da atividade, o do erro sem captura, o do ciclo, o da"
+              + " repetição e o do relógio da borda têm o motivo: "
+              + id.value());
     }
     if (acceptsFailure && cause != Cause.UNCERTAIN_EFFECT) {
       throw new IllegalArgumentException(

@@ -11,6 +11,7 @@ import java.util.Set;
 
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
+import dev.processplatform.process.graph.domain.model.StepInstance;
 
 /**
  * O que a pessoa pode fazer numa etapa que a espera, como o
@@ -26,12 +27,15 @@ import dev.processplatform.process.graph.domain.model.FileRules;
  * fora. {@code item} é o item do "para cada" que a tarefa conclui, e falta
  * nas demais etapas (ADR 0041). {@code description} é o texto que explica a
  * tarefa, como o que desfazer na tarefa de compensação (ADR 0043), e falta
- * nas demais.
+ * nas demais. {@code briefing} é o que a pessoa lê além do formulário, só na
+ * tarefa humana e na aprovação ({@link TaskBriefing#NONE} nas demais).
+ * {@code repetition} é a instância da etapa que se repete, e falta nas demais.
  */
 public record TaskForm(StepKind kind, Resolution resolution,
     List<Option> choices, List<ExceptionOption> exceptions,
     List<FormField> fields, Map<String, Object> initialValues,
-    Optional<Item> item, Optional<String> description) {
+    Optional<Item> item, Optional<String> description,
+    TaskBriefing briefing, Optional<StepInstance> repetition) {
 
   /**
    * Os tipos de nó que abrem etapa para uma pessoa.
@@ -42,7 +46,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
    * mensagem, só até a semântica 2; a partir da 3, o worker de atividades os
    * executa (ADR 0044), e o tipo aparece aqui no formulário do incidente da
    * atividade. A compensação é a tarefa que desfaz uma etapa concluída da
-   * execução cancelada (ADR 0043).
+   * execução cancelada, e a avulsa, a que quem conduz a execução pediu e que
+   * não está no desenho (ADR 0043).
    */
   public enum StepKind {
     TASK("task"),
@@ -52,11 +57,13 @@ public record TaskForm(StepKind kind, Resolution resolution,
     INCLUSIVE_SPLIT("inclusive-split"),
     SUBPROCESS("subprocess"),
     AUTOMATED_TASK("automated-task"),
+    SCRIPT_TASK("script-task"),
     SEND_MESSAGE("send-message"),
     TIMER("timer"),
     WAIT_EVENT("wait-event"),
     FOR_EACH("for-each"),
-    COMPENSATION("compensation");
+    COMPENSATION("compensation"),
+    AD_HOC("ad-hoc");
 
     private final String value;
 
@@ -270,6 +277,26 @@ public record TaskForm(StepKind kind, Resolution resolution,
     initialValues = initialsOf(fields, initialValues);
     Objects.requireNonNull(item, "item");
     description = Texts.optional(description);
+    Objects.requireNonNull(briefing, "briefing");
+    Objects.requireNonNull(repetition, "repetition");
+  }
+
+  /** O formulário de uma etapa que não se repete. */
+  public TaskForm(StepKind kind, Resolution resolution, List<Option> choices,
+      List<ExceptionOption> exceptions, List<FormField> fields,
+      Map<String, Object> initialValues, Optional<Item> item,
+      Optional<String> description, TaskBriefing briefing) {
+    this(kind, resolution, choices, exceptions, fields, initialValues, item,
+        description, briefing, Optional.empty());
+  }
+
+  /** O formulário sem nada a ler além dele. */
+  public TaskForm(StepKind kind, Resolution resolution, List<Option> choices,
+      List<ExceptionOption> exceptions, List<FormField> fields,
+      Map<String, Object> initialValues, Optional<Item> item,
+      Optional<String> description) {
+    this(kind, resolution, choices, exceptions, fields, initialValues, item,
+        description, TaskBriefing.NONE);
   }
 
   /** O formulário sem descrição. */

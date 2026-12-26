@@ -6,6 +6,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
+import dev.processplatform.run.core.domain.model.AdHocCommand;
+import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.CapacityExpiry;
 import dev.processplatform.run.core.domain.model.CommandContext;
 import dev.processplatform.run.core.domain.model.Decision;
@@ -31,6 +33,7 @@ public class FakeExecutionEngine implements ExecutionEngine {
   private final List<String> calls = new ArrayList<>();
   private DecisionVerdict verdict = new DecisionVerdict.Accepted();
   private SignalVerdict signalVerdict = new SignalVerdict.Accepted();
+  private AdHocVerdict adHocVerdict = new AdHocVerdict.Accepted();
   private ResolutionVerdict resolutionVerdict = new ResolutionVerdict.Accepted();
   private EngineState state = new EngineState.Running();
   private boolean knowsTheRun = true;
@@ -45,6 +48,10 @@ public class FakeExecutionEngine implements ExecutionEngine {
 
   public void answerSignals(SignalVerdict next) {
     signalVerdict = Objects.requireNonNull(next, "next");
+  }
+
+  public void answerAdHoc(AdHocVerdict next) {
+    adHocVerdict = Objects.requireNonNull(next, "next");
   }
 
   public void answerResolutions(ResolutionVerdict next) {
@@ -114,6 +121,19 @@ public class FakeExecutionEngine implements ExecutionEngine {
         + signal.activation().value() + " " + signal.eventName() + " "
         + signal.id().value() + " " + delivery.value())
         .replaceWith(signalVerdict);
+  }
+
+  @Override
+  public Uni<AdHocVerdict> adHoc(ProcessRun run, AdHocCommand command,
+      IdempotencyKey delivery) {
+    String asked = switch (command) {
+      case AdHocCommand.Open open -> "open " + open.name();
+      case AdHocCommand.Cancel cancel ->
+        "cancel " + cancel.activation().value();
+    };
+    return called("ad-hoc " + run.id().value() + " " + asked + " "
+        + command.requestId().value() + " " + delivery.value())
+        .replaceWith(adHocVerdict);
   }
 
   @Override

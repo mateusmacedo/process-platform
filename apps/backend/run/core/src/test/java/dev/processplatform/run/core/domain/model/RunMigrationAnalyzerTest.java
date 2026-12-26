@@ -19,6 +19,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Interpreter;
@@ -30,6 +32,8 @@ import dev.processplatform.process.graph.domain.model.RunLevel;
 import dev.processplatform.process.graph.domain.model.RunTimer;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
+import dev.processplatform.process.graph.domain.model.StepCandidate;
+import dev.processplatform.process.graph.domain.model.StepCandidates;
 import dev.processplatform.run.core.RunSamples;
 import dev.processplatform.run.core.domain.model.Activation.Waiting;
 
@@ -275,6 +279,17 @@ class RunMigrationAnalyzerTest {
   }
 
   @Test
+  void blocksARunWithAnOpenAdHocTask() {
+    ProcessRun run = run(Lifecycle.PAUSED,
+        List.of(waiting("token-1", "t1", Waiting.PERSON),
+            waiting("ad-hoc-1", "ad-hoc-1", Waiting.PERSON)),
+        Optional.empty(), Optional.empty(), List.of(), Optional.empty());
+    assertTrue(blocksOf(analyze(analyzer(ACCEPTS_DATA), run,
+        planFor(Map.of("t1", "t1")), HUMAN_TASK, HUMAN_TASK))
+        .contains(MigrationBlock.AD_HOC_ACTIVITY_OPEN));
+  }
+
+  @Test
   void blocksAChildRun() {
     ProcessRun run = run(Lifecycle.PAUSED,
         List.of(waiting("token-1", "t1", Waiting.PERSON)), Optional.empty(),
@@ -382,6 +397,39 @@ class RunMigrationAnalyzerTest {
     RunMigrationVerdict.Migratable migratable = assertInstanceOf(
         RunMigrationVerdict.Migratable.class, verdict);
     assertNull(migratable.entry().assignee());
+    assertNull(migratable.entry().candidates());
+  }
+
+  @ParameterizedTest
+  @MethodSource("candidatesOfTheOpenTask")
+  void theEntryKeepsTheCandidatesOfTheTaskEvenWhenItIsOfNobody(
+      StepCandidates candidates) {
+    RunMigrationVerdict verdict = analyzer(ACCEPTS_DATA)
+        .analyze(new RunMigrationAnalyzer.Input(pausedTask(), HUMAN_TASK,
+            HUMAN_TASK, true, planFor(Map.of("t1", "t1")), Optional.empty(),
+            Optional.of(candidates)));
+    RunMigrationVerdict.Migratable migratable = assertInstanceOf(
+        RunMigrationVerdict.Migratable.class, verdict);
+    assertEquals(candidates, migratable.entry().candidates());
+  }
+
+  private static List<StepCandidates> candidatesOfTheOpenTask() {
+    return List.of(new StepCandidates(List.of()), new StepCandidates(
+        List.of(new StepCandidate(StepCandidate.Kind.GROUP, "g-1"))));
+  }
+
+  @Test
+  void theEntryOfATimerTakesNoCandidate() {
+    RunLevel timer = level(MigrationTestGraphs.timer(), Semantics.CURRENT);
+    ProcessRun run = run(Lifecycle.PAUSED,
+        List.of(timedWaiting("token-1", "t1", NOW)), Optional.empty(),
+        Optional.empty(), List.of(), Optional.empty());
+    RunMigrationVerdict verdict = analyzer(ACCEPTS_DATA)
+        .analyze(new RunMigrationAnalyzer.Input(run, timer, timer, true,
+            planFor(Map.of("t1", "t1")), Optional.empty(),
+            Optional.of(new StepCandidates(List.of()))));
+    assertNull(((RunMigrationVerdict.Migratable) verdict).entry()
+        .candidates());
   }
 
   @Test
@@ -415,6 +463,41 @@ class RunMigrationAnalyzerTest {
     assertEquals(List.of(MigrationBlock.IN_PARALLEL_BRANCH),
         blocksOf(analyze(analyzer(ACCEPTS_DATA), run,
             planFor(Map.of("ta", "ta")), parallel, parallel)));
+  }
+
+  @Test
+  void blocksAStepThatIsRepeatingWithEveryOtherReason() {
+    RunLevel repeated = level(MigrationTestGraphs.repeated(),
+        Semantics.CURRENT);
+    ProcessRun oneOpen = run(Lifecycle.PAUSED,
+        List.of(waiting("token-1", "t1", Waiting.PERSON)), Optional.empty(),
+        Optional.empty(), List.of(), Optional.empty());
+    ProcessRun twoOpen = run(Lifecycle.ACTIVE,
+        List.of(waiting("token-1", "t1", Waiting.PERSON),
+            waiting("token-2", "t1", Waiting.PERSON)),
+        Optional.empty(), Optional.empty(), List.of(), Optional.empty());
+
+    assertEquals(List.of(MigrationBlock.REPETITION_IN_PROGRESS),
+        blocksOf(analyze(analyzer(ACCEPTS_DATA), oneOpen,
+            planFor(Map.of("t1", "t1")), repeated, repeated)));
+    assertEquals(
+        List.of(MigrationBlock.RUN_NOT_PAUSED,
+            MigrationBlock.REPETITION_IN_PROGRESS),
+        blocksOf(analyze(analyzer(ACCEPTS_DATA), twoOpen,
+            planFor(Map.of("t1", "t1")), repeated, repeated)));
+  }
+
+  @Test
+  void aStepThatWillRepeatInTheTargetDoesNotTakeTheRun() {
+    RunLevel repeated = level(MigrationTestGraphs.repeated(),
+        Semantics.CURRENT);
+    ProcessRun run = run(Lifecycle.PAUSED,
+        List.of(waiting("token-1", "t1", Waiting.PERSON)), Optional.empty(),
+        Optional.empty(), List.of(), Optional.empty());
+
+    assertEquals(List.of(MigrationBlock.TARGET_NOT_RESUMABLE),
+        blocksOf(analyze(analyzer(ACCEPTS_DATA), run,
+            planFor(Map.of("t1", "t1")), HUMAN_TASK, repeated)));
   }
 
   @Test
