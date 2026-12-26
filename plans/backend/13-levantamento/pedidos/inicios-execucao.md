@@ -52,3 +52,15 @@ ATENÇÃO: o desenho dos inícios é anterior às partes 1, 2, 4 e 5. A PRIMEIRA
 ## Retorno
 
 Grave em `plans/backend/13-levantamento/retornos/retorno-inicios-execucao.md`, com a linha "Situação: PARCIAL" ou "Situação: FINAL" no começo, atualizado a cada item concluído, no formato do `retorno-borda-execucao.md`: a tabela do que já existia; cada decisão (opções, escolhida, porquê, fonte); cada requisito das issues na sua camada com o que foi feito e o arquivo; cada critério de observabilidade com a prova ou com o que falta; "O que o quadro, o BFF e o painel precisam saber", com exemplo de JSON; o texto pronto do que ficou fora da sua lista; os testes a rodar, por projeto e classe, em ordem; o que não foi testado nem compilado; os arquivos por projeto; e os bloqueios. Devolva um resumo de até 30 linhas com o caminho do retorno.
+
+## Atualização de 26/12/2026 (vale sobre o que estiver acima)
+
+- **Os contratos já estão prontos** (item 1 do pedido): `binding.activated.v1`, `binding.removed.v1`, `card.start-requested.v1` e o `run.start-requested.v1` com `start`, `occurrenceId` e `trigger: event`, com exemplos, README, destinos no Terraform e runbook. Eles são a fonte: não os altere; o que faltar vai como bloqueio no retorno, com o motivo. As escolhas estão na entrada "Pacote D: contratos dos inícios por evento" do `plans/backend/13-relatorio-de-decisoes.md`. Do item 1 sobra o OpenAPI do `run`.
+- **Confira as frases do runbook da DLQ** sobre as três mensagens contra o que você construir (a versão do vínculo já superada é ignorada; a ativação parada na DLQ deixa o vínculo sem iniciar nada até o reprocessamento) e diga no retorno se alguma mudou.
+- **O identificador da execução nasce no `run`**, derivado da ocorrência, e volta no `run.start-requested.v1`. A ocorrência é `quadro/vínculo/Início/instante ou evento`, única no workspace.
+- **O título do cartão** é composto por você, com os nomes do processo e do Início, em até 200 caracteres, sem nenhum valor do evento.
+- **O Início de topo não aceita duração**, só data e repetição (D07).
+- **O quadro está no ar em paralelo** (`inicios-quadro`): leia o retorno dele, quando existir, para a forma da recusa registrada no vínculo. A tela do vínculo lê do `run` o estado das inscrições, o próximo disparo e a última ocorrência, e do `board`, as recusas do quadro.
+- **BFF**: as rotas novas do `run` são suas agora (`run_routes.go` e o teste dele), em bloco único, sem reordenar: a outra sessão acrescenta rotas no mesmo arquivo.
+- **Término e tempo do pacote C já existem na base**: `StepTimers`, `Terminations`, `ScopeTerminated` e a semântica 6. O relógio do Início é um workflow próprio (D08) e usa a conta pura do núcleo.
+- **ADRs**: não crie nem altere nenhum. O que muda em relação aos ADRs 0029, 0037, 0040, 0043, 0049 e 0057 vai numa seção própria do retorno: o ADR 0063 é escrito por quem orquestra. Painel de observabilidade: descreva no retorno o quadro novo, pronto para colar; a pasta `infra/` não é sua.

@@ -46,3 +46,11 @@ A PRIMEIRA entrega é a tabela do que já existe na tela, com arquivo e linha. P
 ## Retorno
 
 Grave em `plans/backend/13-levantamento/retornos/retorno-inicios-painel.md`, com a linha "Situação: PARCIAL" ou "Situação: FINAL" no começo, atualizado a cada item concluído, no formato do `retorno-borda-painel.md`: a tabela do que já existia; cada decisão (opções, escolhida, porquê, fonte); cada requisito das issues na sua camada com o que foi feito e o arquivo; cada critério de observabilidade com a prova ou com o que falta; cada critério de aceite que é do painel, com a prova; por qual tela cada recurso é usado; o que entrou nos arquivos que a outra sessão também muda; os testes a rodar, por projeto e classe, em ordem; o que não foi testado nem compilado; os arquivos por projeto; e os bloqueios. Devolva um resumo de até 30 linhas com o caminho do retorno.
+
+## Atualização de 26/12/2026 (vale sobre o que estiver acima)
+
+- **Contratos prontos** na base: leia `packages/contracts/schemas/card.start-requested.v1.json` e `run.start-requested.v1.json` para os nomes dos campos (`start.nodeId`, `start.kind`, `start.definitionId`, `occurrenceId`, `trigger: event`).
+- **O editor de tempo é o do pacote C** (`properties/timer-definition-fields.tsx` e o modelo dele), que a borda, o temporizador e a espera já usam. No Início de topo não existe duração, só data e repetição, com o fuso IANA.
+- **O que já mudou desde o pedido**: catálogo de nós 12 e semântica 6 no pacote C; o seu trabalho sobe o catálogo para 13. O bloco pronto "Fim com término" e o marco do "Lançar evento" já existem.
+- **Execução que uma pessoa inicia num processo com vários Inícios sem gatilho**: ela escolhe por qual, na tela que já inicia a execução à mão. Processo só com Inícios por evento não oferece o início manual, e a tela diz por quê.
+- **Ordem**: comece pelo editor e pela simulação, que dependem só do núcleo. O vínculo e a execução dependem dos retornos do quadro e da execução; se um deles ainda estiver parcial quando você chegar lá, leia o OpenAPI na worktree do agente e diga no retorno em que ponto o leu.
