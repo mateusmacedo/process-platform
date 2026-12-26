@@ -143,8 +143,8 @@ class GraphDocumentInterfaceTest {
       "{\"interfaces\":{}} | declarations.interfaces",
       "{\"interfaces\":[{\"id\":\"a\"}]} | declarations.interfaces[0].name",
       "{\"interfaces\":[{\"id\":\"a\",\"name\":\"b\","
-          + "\"implementationRef\":\"c\"}]} | "
-          + "declarations.interfaces[0].implementationRef",
+          + "\"implementation\":\"c\"}]} | "
+          + "declarations.interfaces[0].implementation",
       "{\"interfaces\":[{\"id\":\"a\",\"name\":\"b\",\"operations\":["
           + "{\"id\":\"o\",\"name\":\"c\"}]}]} | "
           + "declarations.interfaces[0].operations[0].inMessageRef",

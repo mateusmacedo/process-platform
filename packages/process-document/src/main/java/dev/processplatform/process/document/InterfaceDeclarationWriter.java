@@ -21,6 +21,7 @@ final class InterfaceDeclarationWriter {
 
   private static final String INTERFACES = "interfaces";
   private static final String SUPPORTED = "supportedInterfaceRefs";
+  private static final String IMPLEMENTATION_REF = "implementationRef";
 
   private InterfaceDeclarationWriter() {
   }
@@ -45,6 +46,8 @@ final class InterfaceDeclarationWriter {
     ObjectNode written = DocumentWriter.JSON.objectNode();
     written.put("id", declared.id());
     written.put("name", declared.name());
+    DocumentWriter.putOrRemove(written, IMPLEMENTATION_REF,
+        declared.implementationRef());
     ArrayNode operations = written.putArray("operations");
     for (OperationDeclaration operation : declared.operations()) {
       operations.add(operation(operation));
@@ -57,6 +60,8 @@ final class InterfaceDeclarationWriter {
     ObjectNode written = DocumentWriter.JSON.objectNode();
     written.put("id", operation.id());
     written.put("name", operation.name());
+    DocumentWriter.putOrRemove(written, IMPLEMENTATION_REF,
+        operation.implementationRef());
     written.put("inMessageRef", operation.inMessageRef());
     DocumentWriter.putOrRemove(written, "outMessageRef",
         operation.outMessageRef());
