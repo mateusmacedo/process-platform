@@ -46,6 +46,13 @@ class ProcessRunBoundariesTest {
         bySystem("evt-end")).state();
   }
 
+  /** A borda que espera a segunda ocorrência do ciclo dado. */
+  private static ArmedBoundary repeating(String cycle, boolean interrupting) {
+    return new ArmedBoundary("aprovar", Optional.of(TOKEN_1), DEADLINE,
+        interrupting, Optional.of(NOW), Optional.of(
+            new BoundaryCycle(cycle, 2, NOW.minus(Duration.ofHours(2)))));
+  }
+
   private static BoundaryFiring firedAfter(Duration sinceArmed) {
     return new BoundaryFiring(NOW, NOW.minusSeconds(60),
         NOW.minusSeconds(60).plus(sinceArmed));
@@ -126,5 +133,33 @@ class ProcessRunBoundariesTest {
         NOW);
 
     assertEquals(Duration.ZERO, past.delay());
+  }
+
+  @Test
+  void theOccurrenceLeftBehindIsADelayBecauseItsInstantCameFromTheCycle() {
+    BoundaryFiring late = new BoundaryFiring(NOW.minusSeconds(3_600), NOW, NOW,
+        Optional.of(3));
+
+    assertEquals(Duration.ofHours(1), late.delay());
+  }
+
+  @Test
+  void theFactKeepsTheNumberOfTheOccurrence() {
+    BoundaryFiring second = new BoundaryFiring(NOW, NOW.minusSeconds(60), NOW,
+        Optional.of(2));
+    Change<ProcessRun> fired = activeRun().project(new BoundaryTriggered(
+        "aprovar", "Aprovar", DEADLINE, false, second, 0), bySystem(EVENT));
+
+    assertEquals(List.of(new RunFact.BoundaryTriggered(
+        occurrence("system", EVENT), "aprovar", "Aprovar", DEADLINE, false,
+        second, 0)), fired.facts());
+  }
+
+  @Test
+  void theArmedBoundarySaysHowManyTimesItFires() {
+    assertEquals(Optional.of(3), repeating("R3/PT1H", false).occurrences());
+    assertEquals(Optional.empty(), repeating("R/PT1H", false).occurrences());
+    assertEquals(Optional.of(1), repeating("R/PT1H", true).occurrences());
+    assertEquals(Optional.empty(), BY_TIME.occurrences());
   }
 }

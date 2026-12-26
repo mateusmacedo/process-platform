@@ -1,6 +1,5 @@
 package dev.processplatform.run.core.domain.model;
 
-import java.time.Instant;
 import java.util.List;
 
 import dev.processplatform.process.graph.domain.model.ResumeEntry.BoundaryDue;
@@ -13,7 +12,9 @@ import dev.processplatform.process.graph.domain.model.RunStep;
  * <p>
  * WHY: o relógio que corre arma no mesmo instante, para a migração não
  * recomeçar a contagem. A borda por tempo que não está armada já disparou, e
- * vai sem instante, para não disparar de novo.
+ * vai sem instante, para não disparar de novo. A que se repete leva também o
+ * ciclo, com a ocorrência em curso e o começo da contagem, para a execução nova
+ * seguir a mesma série.
  */
 final class MigrationBoundaryDues {
 
@@ -34,14 +35,17 @@ final class MigrationBoundaryDues {
     return input.from().stepAt(activation.step()).stream()
         .flatMap(step -> step.boundaries().stream())
         .filter(RunStep.Boundary::hasClock)
-        .map(boundary -> new BoundaryDue(boundary.id(),
-            dueOf(armed, boundary.id())))
-        .toList();
+        .map(boundary -> dueOf(armed, boundary.id())).toList();
   }
 
-  private static Instant dueOf(List<ArmedBoundary> armed, String boundary) {
+  private static BoundaryDue dueOf(List<ArmedBoundary> armed,
+      String boundary) {
     return armed.stream()
-        .filter(one -> one.boundary().id().equals(boundary))
-        .flatMap(one -> one.dueAt().stream()).findFirst().orElse(null);
+        .filter(one -> one.boundary().id().equals(boundary)
+            && one.dueAt().isPresent())
+        .findFirst()
+        .map(one -> new BoundaryDue(boundary, one.dueAt().orElseThrow(),
+            one.cycle().map(BoundaryCycle::timer).orElse(null)))
+        .orElseGet(() -> new BoundaryDue(boundary, null));
   }
 }

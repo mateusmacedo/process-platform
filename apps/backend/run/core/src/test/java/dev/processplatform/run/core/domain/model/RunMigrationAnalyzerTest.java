@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,7 @@ import dev.processplatform.process.graph.domain.model.ResumeEntry;
 import dev.processplatform.process.graph.domain.model.ResumeEntry.BoundaryDue;
 import dev.processplatform.process.graph.domain.model.RunKeyValue;
 import dev.processplatform.process.graph.domain.model.RunLevel;
+import dev.processplatform.process.graph.domain.model.RunTimer;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
 import dev.processplatform.run.core.RunSamples;
@@ -182,6 +184,22 @@ class RunMigrationAnalyzerTest {
 
     assertEquals(List.of(new BoundaryDue("prazo", NOW),
         new BoundaryDue("aviso", null)), entry.boundaryDues());
+  }
+
+  @Test
+  void theClockOfTheCycleKeepsTheOccurrenceItWaitsFor() {
+    Instant start = NOW.minus(Duration.ofHours(1));
+    ResumeEntry entry = entryOfTheTimedTask(Semantics.CURRENT,
+        List.of(new ArmedBoundary("t1",
+            Optional.of(new ActivationId("token-1")),
+            new BoundaryRef("aviso", "Borda aviso", "timer"), false,
+            Optional.of(NOW.plus(Duration.ofHours(1))),
+            Optional.of(new BoundaryCycle("R5/PT1H", 2, start)))));
+
+    assertEquals(List.of(new BoundaryDue("prazo", null),
+        new BoundaryDue("aviso", NOW.plus(Duration.ofHours(1)),
+            new RunTimer(null, null, "R5/PT1H", 2, start))),
+        entry.boundaryDues());
   }
 
   @Test

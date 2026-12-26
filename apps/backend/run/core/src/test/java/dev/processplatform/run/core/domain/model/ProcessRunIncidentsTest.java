@@ -11,6 +11,7 @@ import static dev.processplatform.run.core.RunSamples.bySystem;
 import static dev.processplatform.run.core.RunSamples.occurrence;
 import static dev.processplatform.run.core.RunSamples.simpleForm;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -37,6 +38,10 @@ class ProcessRunIncidentsTest {
   private static final ActivationId MILESTONE = new ActivationId(
       "milestone-1");
   private static final String MILESTONE_KEY = "approved";
+  private static final ActivationId OF_THE_CLOCK = new ActivationId(
+      "boundary-incident-1");
+  private static final Incident.Detail STOPPED = new Incident.Detail(
+      Optional.empty(), "A repetição parou.");
 
   /** A aprovação vencida com a política de abrir incidente. */
   private static ProcessRun withApprovalIncident() {
@@ -111,6 +116,75 @@ class ProcessRunIncidentsTest {
     assertEquals(false, run.awaitsMilestone(MILESTONE_KEY));
     assertEquals(List.of(ResolutionKind.RETRY, ResolutionKind.SKIP,
         ResolutionKind.CONFIRM), Incident.Cause.CHILD_FAILED.allowed());
+  }
+
+  /** A tarefa aberta e o incidente do relógio de uma borda dela. */
+  private static Change<ProcessRun> withClockIncident(Incident.Cause cause) {
+    return activeRun()
+        .project(new StepOpened(TOKEN_1, "n-ok", "Aprovar", approvalForm(),
+            Optional.empty(), Optional.empty()), bySystem("evt-open"))
+        .state()
+        .project(new IncidentOpened(INCIDENT, OF_THE_CLOCK, "n-ok", "Aprovar",
+            cause, Optional.empty(), Optional.empty(), Optional.of(STOPPED)),
+            bySystem("evt-clock"));
+  }
+
+  @Test
+  void theIncidentOfTheClockKeepsTheTaskOpenAndSaysWhatStopped() {
+    Change<ProcessRun> opened = withClockIncident(
+        Incident.Cause.TIMER_NOT_EVALUATED);
+
+    ProcessRun run = opened.state();
+    assertEquals(List.of(TOKEN_1, OF_THE_CLOCK),
+        run.activations().stream().map(Activation::id).toList());
+    assertEquals(Activation.Waiting.PERSON,
+        run.activation(TOKEN_1).orElseThrow().waiting());
+    assertEquals(Activation.Waiting.INCIDENT,
+        run.activation(OF_THE_CLOCK).orElseThrow().waiting());
+    assertEquals(Optional.of(STOPPED),
+        run.incident(INCIDENT).orElseThrow().detail());
+    assertEquals(List.of(new RunFact.IncidentOpened(
+        occurrence("system", "evt-clock"), "incident-1", OF_THE_CLOCK.value(),
+        "n-ok", "Aprovar", "timer-not-evaluated", Optional.empty(),
+        Optional.of(STOPPED))), opened.facts());
+  }
+
+  @Test
+  void eachOriginOfTheClockAcceptsOnlyItsOwnResolution() {
+    assertEquals(List.of(ResolutionKind.SKIP),
+        Incident.Cause.TIMER_NOT_EVALUATED.allowed());
+    assertEquals(List.of(ResolutionKind.RETRY),
+        Incident.Cause.HISTORY_LIMIT.allowed());
+    assertEquals("history-limit", Incident.Cause.HISTORY_LIMIT.value());
+    assertTrue(Incident.Cause.HISTORY_LIMIT.comesFromBoundaryClock());
+    assertFalse(Incident.Cause.TASK_EXPIRED.comesFromBoundaryClock());
+    assertFalse(Incident.Cause.TASK_EXPIRED.carriesDetail());
+  }
+
+  @Test
+  void theResolutionOfTheClockIncidentNeedsNoExitAndLeavesTheTask() {
+    ProcessRun resolved = withClockIncident(Incident.Cause.HISTORY_LIMIT)
+        .state().requestResolution(INCIDENT,
+            request(ResolutionKind.RETRY, Optional.empty()), byAna("k-1"))
+        .state();
+
+    ProcessRun applied = resolved.project(new IncidentResolved(INCIDENT,
+        OF_THE_CLOCK, ResolutionKind.RETRY), bySystem("evt-resolve")).state();
+
+    assertEquals(List.of(), applied.incidents());
+    assertEquals(List.of(TOKEN_1),
+        applied.activations().stream().map(Activation::id).toList());
+  }
+
+  @Test
+  void theTaskThatLeavesTakesTheClockIncidentWithIt() {
+    ProcessRun withdrawn = withClockIncident(Incident.Cause.HISTORY_LIMIT)
+        .state().project(new IncidentWithdrawn(INCIDENT, OF_THE_CLOCK,
+            StepWithdrawn.Reason.PATH_ENDED), bySystem("evt-step"))
+        .state();
+
+    assertEquals(List.of(TOKEN_1),
+        withdrawn.activations().stream().map(Activation::id).toList());
   }
 
   @Test
