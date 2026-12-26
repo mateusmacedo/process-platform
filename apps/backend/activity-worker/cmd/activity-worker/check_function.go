@@ -24,6 +24,7 @@ import (
 	"apps/backend/activity-worker/internal/dynamo"
 	"apps/backend/activity-worker/internal/httpcall"
 	"apps/backend/activity-worker/internal/machineauth"
+	"apps/backend/activity-worker/internal/outbound"
 	"apps/backend/activity-worker/internal/process"
 	"apps/backend/activity-worker/internal/secrets"
 )
@@ -93,7 +94,7 @@ func buildCheckRouter(ctx context.Context, cfg checkConfig, observers checkObser
 			ClientSecret: clientSecret,
 			Transport:    observers.traces.serviceTransport(),
 		}),
-		Caller:      httpcall.New(secrets.NewReader(secretsClient, cfg.secretPrefix), httpcall.Options{PrivateAllowlist: cfg.privateAllowlist}),
+		Caller:      httpcall.New(outbound.New(secrets.NewReader(secretsClient, cfg.secretPrefix), outbound.Options{PrivateAllowlist: cfg.privateAllowlist})),
 		People:      table,
 		Cache:       table,
 		Slots:       dynamo.NewSlots(tableClient, cfg.tableName),

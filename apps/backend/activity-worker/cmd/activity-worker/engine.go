@@ -20,6 +20,7 @@ import (
 	"apps/backend/activity-worker/internal/dynamo"
 	"apps/backend/activity-worker/internal/email"
 	"apps/backend/activity-worker/internal/httpcall"
+	"apps/backend/activity-worker/internal/outbound"
 	"apps/backend/activity-worker/internal/secrets"
 )
 
@@ -86,11 +87,11 @@ func withoutRetry(options *sesv2.Options) {
 // sem conector faz o NewRunner falhar na partida.
 func connectors(cfg config, clients awsClients, metrics *metricsWriter) map[core.ActivityRef]core.ActivityHandler {
 	secretReader := secrets.NewReader(clients.secrets, cfg.secretPrefix)
-	httpConnector := httpcall.New(secretReader, httpcall.Options{PrivateAllowlist: cfg.privateAllowlist})
+	client := outbound.New(secretReader, outbound.Options{PrivateAllowlist: cfg.privateAllowlist})
 	emailConnector := email.New(clients.ses, cfg.senderAddress)
 	return map[core.ActivityRef]core.ActivityHandler{
-		httpRequestV1:   measured(core.ConnectionHTTP, httpConnector, metrics),
-		httpOperationV1: measured(core.ConnectionHTTP, httpcall.NewOperation(httpConnector), metrics),
+		httpRequestV1:   measured(core.ConnectionHTTP, httpcall.New(client), metrics),
+		httpOperationV1: measured(core.ConnectionHTTP, httpcall.NewOperation(client), metrics),
 		emailSendV1:     measured(core.ConnectionEmail, emailConnector, metrics),
 	}
 }

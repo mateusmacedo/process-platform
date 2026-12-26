@@ -6,32 +6,28 @@ import (
 	"net/http"
 
 	"apps/backend/activity-worker/internal/core"
+	"apps/backend/activity-worker/internal/outbound"
 )
 
 // OperationConnector implementa core.ActivityHandler para http.operation: monta
 // o pedido pelo vínculo do contrato importado e devolve só os campos que ele
-// declara. O destino, o segredo e a proteção contra a rede interna são os do
-// Connector.
+// declara.
 type OperationConnector struct {
-	connector *Connector
+	client *outbound.Client
 }
 
-// NewOperation cria o conector da operação sobre o cliente de http.request.
-func NewOperation(connector *Connector) *OperationConnector {
-	return &OperationConnector{connector: connector}
+// NewOperation cria o conector da operação sobre o cliente da saída.
+func NewOperation(client *outbound.Client) *OperationConnector {
+	return &OperationConnector{client: client}
 }
 
 // Execute faz a chamada da operação; a falha volta como *core.CallError.
 func (c *OperationConnector) Execute(ctx context.Context, request core.Request) (core.Result, error) {
-	parsed, err := operationCall(request)
+	call, err := operationCall(request)
 	if err != nil {
 		return core.Result{}, err
 	}
-	httpRequest, err := c.connector.newRequest(ctx, request, parsed)
-	if err != nil {
-		return core.Result{}, err
-	}
-	response, err := c.connector.exchange(httpRequest)
+	response, err := c.client.Send(ctx, request, call)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -50,22 +46,13 @@ func (c *OperationConnector) Execute(ctx context.Context, request core.Request) 
 // operationFailure classifica a resposta que não conclui a operação: a recusa
 // que o contrato declara leva o código do erro dela, e as demais são as de
 // http.request.
-//
-// WHY: o redirecionamento não é seguido, e a operação só diz o que devolve no
-// 2xx; dado por sucesso, o desvio para uma tela de login passaria calado.
 func operationFailure(faults []core.HTTPFault, status int) error {
 	if code := declaredFault(faults, status); code != "" {
-		failure := refused(codeOperationError, fmt.Sprintf("O serviço recusou a operação com HTTP %d.", status), nil)
+		failure := outbound.Refused(outbound.CodeOperationError, fmt.Sprintf("O serviço recusou a operação com HTTP %d.", status), nil)
 		failure.DeclaredCode = code
 		return failure
 	}
-	if failure := statusFailure(status); failure != nil {
-		return failure
-	}
-	if status >= http.StatusMultipleChoices {
-		return unanswered(codeResponseInvalid, fmt.Sprintf("O serviço respondeu com um redirecionamento (HTTP %d), que não é seguido.", status), nil)
-	}
-	return nil
+	return outbound.AnswerFailure(status)
 }
 
 // declaredFault devolve o código do erro que o contrato liga ao estado.

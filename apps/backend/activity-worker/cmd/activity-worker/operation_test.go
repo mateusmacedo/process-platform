@@ -16,6 +16,7 @@ import (
 	"apps/backend/activity-worker/internal/catalog"
 	"apps/backend/activity-worker/internal/core"
 	"apps/backend/activity-worker/internal/httpcall"
+	"apps/backend/activity-worker/internal/outbound"
 )
 
 const operationEntry = `{
@@ -68,10 +69,10 @@ func operationActivities(t *testing.T, server *httptest.Server, logger *slog.Log
 	if err != nil {
 		t.Fatalf("catalog.Parse: %v", err)
 	}
-	connector := httpcall.New(noSecrets{}, httpcall.Options{PrivateAllowlist: []string{server.Listener.Addr().String()}})
+	client := outbound.New(noSecrets{}, outbound.Options{PrivateAllowlist: []string{server.Listener.Addr().String()}})
 	runner, err := core.NewRunner(core.RunnerDeps{
 		Catalog:     activityCatalog,
-		Handlers:    map[core.ActivityRef]core.ActivityHandler{httpOperationV1: measured(core.ConnectionHTTP, httpcall.NewOperation(connector), metrics)},
+		Handlers:    map[core.ActivityRef]core.ActivityHandler{httpOperationV1: measured(core.ConnectionHTTP, httpcall.NewOperation(client), metrics)},
 		Effects:     &memEffects{effects: map[string]core.Effect{}},
 		Slots:       memSlots{},
 		Rates:       memRates{},

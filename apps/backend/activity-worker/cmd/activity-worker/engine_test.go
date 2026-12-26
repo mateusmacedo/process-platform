@@ -23,6 +23,7 @@ import (
 	"apps/backend/activity-worker/internal/catalog"
 	"apps/backend/activity-worker/internal/core"
 	"apps/backend/activity-worker/internal/httpcall"
+	"apps/backend/activity-worker/internal/outbound"
 )
 
 type memEffects struct {
@@ -191,7 +192,7 @@ func endToEnd(t *testing.T, server *httptest.Server) (*activities, *bytes.Buffer
 	runner, err := core.NewRunner(core.RunnerDeps{
 		Catalog: activityCatalog,
 		Handlers: map[core.ActivityRef]core.ActivityHandler{
-			httpRequestV1:   httpcall.New(noSecrets{}, httpcall.Options{PrivateAllowlist: allowlist}),
+			httpRequestV1:   httpcall.New(outbound.New(noSecrets{}, outbound.Options{PrivateAllowlist: allowlist})),
 			httpOperationV1: unusedConnector{},
 			emailSendV1:     unusedConnector{},
 		},

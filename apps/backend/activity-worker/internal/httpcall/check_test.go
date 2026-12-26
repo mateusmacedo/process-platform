@@ -69,7 +69,7 @@ func TestCheckSegueATabelaDeStatus(t *testing.T) {
 }
 
 func TestCheckRecusaDestinoInterno(t *testing.T) {
-	connector := New(&fakeSecrets{value: "s3", found: true}, Options{})
+	connector := New(guarded(&fakeSecrets{value: "s3", found: true}))
 
 	got := connector.Check(context.Background(), checkCallTo("http://127.0.0.1"))
 

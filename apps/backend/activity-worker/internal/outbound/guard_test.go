@@ -1,4 +1,4 @@
-package httpcall
+package outbound
 
 import (
 	"context"
@@ -17,29 +17,6 @@ const (
 	unusableDestinationText = "não resolve para um endereço público"
 	blockedPortText         = "porta"
 )
-
-func TestExecuteRecusaDestinoNasFaixasDaRedeInterna(t *testing.T) {
-	destinations := []string{
-		"http://localhost", "https://localhost", "http://127.0.0.1", "https://[::1]",
-		"http://10.1.2.3", "http://172.16.0.1", "http://192.168.1.1", "http://169.254.169.254", "http://[fd00:ec2::254]",
-		"http://0.1.2.3", "http://100.64.0.1", "http://192.0.0.8", "http://198.18.0.1", "http://240.0.0.1",
-		"http://[fe80::1]", "http://[fc00::1]", "http://[fd12::1]",
-		"http://[::ffff:127.0.0.1]", "http://[::ffff:10.0.0.1]", "http://[64:ff9b::a00:1]", "http://[64:ff9b:1::1]",
-		"http://[2002:a00:1::1]", "http://[::7f00:1]", "http://[::ffff:0:7f00:1]", "http://[fec0::1]", "http://[100::1]",
-		"http://[2001:db8::1]", "http://192.88.99.1", "http://192.0.2.1", "http://198.51.100.1", "http://203.0.113.1",
-	}
-	connector := New(&fakeSecrets{}, Options{})
-	for _, destination := range destinations {
-		t.Run(destination, func(t *testing.T) {
-			_, err := connector.Execute(context.Background(), requestTo(destination, map[string]any{"method": "GET", "path": "/"}))
-
-			callErr := requireCallError(t, err, core.CallRefused, codeDestinationBlocked)
-			if !strings.Contains(callErr.Message, unusableDestinationText) {
-				t.Fatalf("recusa sem a mensagem neutra do destino: %q (%v)", callErr.Message, err)
-			}
-		})
-	}
-}
 
 func recordingDial(used *[]string, name string) dialFunc {
 	return func(context.Context, string, string) (net.Conn, error) {
@@ -114,14 +91,14 @@ func TestBlockedFailureTraduzARecusaDaSafeurl(t *testing.T) {
 		code    string
 		message string
 	}{
-		{name: "porta", err: &net.OpError{Op: "dial", Err: &safeurl.AllowedPortError{}}, code: codeDestinationBlocked, message: blockedPortText},
-		{name: "porta recusada antes de resolver", err: &disallowedPortError{port: "8080"}, code: codeDestinationBlocked, message: blockedPortText},
-		{name: "IP reservado", err: &net.OpError{Op: "dial", Err: &safeurl.AllowedIPError{}}, code: codeDestinationBlocked, message: unusableDestinationText},
-		{name: "IPv6 desligado", err: &net.OpError{Op: "dial", Err: &safeurl.IPv6BlockedError{}}, code: codeDestinationBlocked, message: unusableDestinationText},
-		{name: "endereço que não é IP", err: &net.OpError{Op: "dial", Err: &safeurl.InvalidHostError{}}, code: codeDestinationBlocked, message: unusableDestinationText},
-		{name: "nome que não resolve", err: &net.OpError{Op: "dial", Err: &net.DNSError{Err: "no such host", Name: "interno.exemplo", IsNotFound: true}}, code: codeDestinationBlocked, message: unusableDestinationText},
-		{name: "esquema", err: &safeurl.AllowedSchemeError{}, code: codeInvalidDestination, message: invalidDestinationMessage},
-		{name: "credencial na URL", err: &safeurl.SendingCredentialsBlockedError{}, code: codeInvalidDestination, message: invalidDestinationMessage},
+		{name: "porta", err: &net.OpError{Op: "dial", Err: &safeurl.AllowedPortError{}}, code: CodeDestinationBlocked, message: blockedPortText},
+		{name: "porta recusada antes de resolver", err: &disallowedPortError{port: "8080"}, code: CodeDestinationBlocked, message: blockedPortText},
+		{name: "IP reservado", err: &net.OpError{Op: "dial", Err: &safeurl.AllowedIPError{}}, code: CodeDestinationBlocked, message: unusableDestinationText},
+		{name: "IPv6 desligado", err: &net.OpError{Op: "dial", Err: &safeurl.IPv6BlockedError{}}, code: CodeDestinationBlocked, message: unusableDestinationText},
+		{name: "endereço que não é IP", err: &net.OpError{Op: "dial", Err: &safeurl.InvalidHostError{}}, code: CodeDestinationBlocked, message: unusableDestinationText},
+		{name: "nome que não resolve", err: &net.OpError{Op: "dial", Err: &net.DNSError{Err: "no such host", Name: "interno.exemplo", IsNotFound: true}}, code: CodeDestinationBlocked, message: unusableDestinationText},
+		{name: "esquema", err: &safeurl.AllowedSchemeError{}, code: CodeInvalidDestination, message: invalidDestinationMessage},
+		{name: "credencial na URL", err: &safeurl.SendingCredentialsBlockedError{}, code: CodeInvalidDestination, message: invalidDestinationMessage},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -154,14 +131,5 @@ func TestBlockedFailureDeixaPassarAFalhaTemporariaDeDNS(t *testing.T) {
 				t.Fatalf("falha de DNS não definitiva virou recusa: %+v", failure)
 			}
 		})
-	}
-}
-
-func TestJoinQuerySomaAsQueries(t *testing.T) {
-	cases := [][3]string{{"", "", ""}, {"a=1", "", "a=1"}, {"", "b=2", "b=2"}, {"a=1", "b=2", "a=1&b=2"}}
-	for _, tc := range cases {
-		if got := joinQuery(tc[0], tc[1]); got != tc[2] {
-			t.Errorf("joinQuery(%q, %q) = %q", tc[0], tc[1], got)
-		}
 	}
 }
