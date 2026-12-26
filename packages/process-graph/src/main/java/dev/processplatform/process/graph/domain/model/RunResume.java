@@ -41,7 +41,8 @@ final class RunResume {
     if (place.step().repeats()) {
       return RunRefusal.RESUME_REPETITION;
     }
-    if (place.step().kind() == NodeKind.TIMER && entry.dueAt() == null) {
+    boolean waitsTime = place.step().waiting() == RunStep.Waiting.TIME;
+    if (waitsTime && entry.dueAt() == null) {
       return RunRefusal.RESUME_DUE;
     }
     if (inParallelBranch(plan, place.step().id())) {

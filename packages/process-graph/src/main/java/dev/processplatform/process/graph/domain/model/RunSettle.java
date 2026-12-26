@@ -71,17 +71,11 @@ final class RunSettle {
     RunSignalEvents.throwAt(flow, place);
     boolean interrupted = !step.escalations().isEmpty() && RunEscalations
         .throwAt(flow, place, !step.thrown().isEmpty());
-    if (!step.thrown().isEmpty()) {
-      RunErrors.throwAtEnd(flow, place);
-      return;
-    }
     if (interrupted) {
       return;
     }
     if (step.kind() == NodeKind.END) {
-      RunStep.Outcome outcome = step.outcome();
-      flow.endPath(place,
-          outcome == null ? RunStep.Outcome.COMPLETED : outcome);
+      reachEnd(flow, place);
       return;
     }
     RunPlace entry = place.innerStart();
@@ -123,6 +117,27 @@ final class RunSettle {
       return;
     }
     stopAt(flow, place, resolution);
+  }
+
+  /**
+   * O caminho termina no Fim, depois do que ele envia e lança.
+   *
+   * <p>
+   * WHY: o término vem depois das mensagens, dos sinais e das escalações, que
+   * ainda saem, e antes do erro, que é crítico e faz o nível de fora tratar a
+   * falha.
+   */
+  private static void reachEnd(RunFlow flow, RunPlace place) {
+    RunStep step = place.step();
+    if (step.flowEvent().terminates()) {
+      RunTermination.at(flow, place);
+    }
+    if (!step.thrown().isEmpty()) {
+      RunErrors.throwAtEnd(flow, place);
+      return;
+    }
+    RunStep.Outcome outcome = step.outcome();
+    flow.endPath(place, outcome == null ? RunStep.Outcome.COMPLETED : outcome);
   }
 
   /**

@@ -157,11 +157,14 @@ final class RunMessageEvents {
         RunEffect.KeyOrigin.RECEIVED);
   }
 
-  /** As fichas da etapa e de dentro dela que executam uma atividade. */
+  /**
+   * As fichas da etapa e de dentro dela que executam uma atividade; sem a
+   * etapa, as da execução inteira.
+   */
   static List<String> activitiesWithin(RunFlow flow, String ref) {
     List<String> activities = new ArrayList<>();
     for (RunToken token : flow.tokens()) {
-      boolean within = token.ref().equals(ref)
+      boolean within = ref == null || token.ref().equals(ref)
           || RunRefs.isWithin(token.ref(), ref);
       RunPlace place = within
           ? RunPlace.locate(flow.plan(), token.ref())

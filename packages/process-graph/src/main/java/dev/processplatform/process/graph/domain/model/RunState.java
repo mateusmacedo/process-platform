@@ -24,13 +24,15 @@ import java.util.Objects;
  * terminar. {@code keys} são os valores das chaves de correlação, cada um com
  * o dono (ADR 0057). {@code boundaryTimers} são os relógios das bordas que
  * estão correndo: o que não está na lista não vence, e quem executa a versão
- * desarma o dele.
+ * desarma o dele. {@code stepTimers} são os das etapas que esperam um tempo no
+ * meio do fluxo, e faltam ({@code null}) no estado gravado antes deles.
  */
 public record RunState(Status status, List<RunToken> tokens, int nextToken,
     List<String> takenExits, Map<String, RunStepData> data,
     RunStep.Outcome outcome, Milestone milestone,
     Map<String, Integer> passes, Map<String, RunCollection> collections,
-    List<RunKeyValue> keys, List<RunBoundaryTimer> boundaryTimers) {
+    List<RunKeyValue> keys, List<RunBoundaryTimer> boundaryTimers,
+    List<RunStepTimer> stepTimers) {
 
   public enum Status {
     RUNNING,
@@ -61,6 +63,17 @@ public record RunState(Status status, List<RunToken> tokens, int nextToken,
         .unmodifiableMap(new LinkedHashMap<>(collections));
     keys = List.copyOf(keys);
     boundaryTimers = List.copyOf(boundaryTimers);
+    stepTimers = stepTimers == null ? List.of() : List.copyOf(stepTimers);
+  }
+
+  /** O estado sem nenhuma etapa à espera do tempo da definição dela. */
+  public RunState(Status status, List<RunToken> tokens, int nextToken,
+      List<String> takenExits, Map<String, RunStepData> data,
+      RunStep.Outcome outcome, Milestone milestone,
+      Map<String, Integer> passes, Map<String, RunCollection> collections,
+      List<RunKeyValue> keys, List<RunBoundaryTimer> boundaryTimers) {
+    this(status, tokens, nextToken, takenExits, data, outcome, milestone,
+        passes, collections, keys, boundaryTimers, List.of());
   }
 
   /** O estado sem nenhum relógio de borda correndo. */
@@ -112,7 +125,10 @@ public record RunState(Status status, List<RunToken> tokens, int nextToken,
   public RunState clocksStartedAt(Instant now) {
     Objects.requireNonNull(now, "now");
     return new RunState(status, tokens, nextToken, takenExits, data, outcome,
-        milestone, passes, collections, keys, boundaryTimers.stream()
+        milestone, passes, collections, keys,
+        boundaryTimers.stream()
+            .map(armed -> armed.with(armed.timer().startedFrom(now))).toList(),
+        stepTimers.stream()
             .map(armed -> armed.with(armed.timer().startedFrom(now)))
             .toList());
   }

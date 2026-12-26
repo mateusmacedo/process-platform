@@ -110,15 +110,30 @@ class DeclarationsTest {
 
   @Test
   void theTimeOfADefinitionRefersToNoDeclaration() {
-    Declarations declarations = MessageGraphs.declarations();
     EventDefinition time = EventDefinition.TimerDefinition.after("d", "PT1H");
 
     assertEquals(EventDefinition.Type.TIMER, time.type());
-    assertEquals(Optional.empty(), declarations.errorOf(time));
-    assertEquals(Optional.empty(), declarations.escalationOf(time));
-    assertEquals(Optional.empty(), declarations.signalOf(time));
-    assertEquals(Optional.empty(), declarations.messageOf(time));
-    assertEquals(Optional.empty(), declarations.structureOf(time));
+    assertRefersToNothing(time);
+  }
+
+  @Test
+  void theTerminationRefersToNoDeclaration() {
+    EventDefinition end = EventDefinition.TerminateDefinition.of("d");
+
+    assertEquals(EventDefinition.Type.TERMINATE, end.type());
+    assertEquals(Optional.of(EventDefinition.Type.TERMINATE),
+        EventDefinition.Type.fromValue("terminate"));
+    assertRefersToNothing(end);
+  }
+
+  private static void assertRefersToNothing(EventDefinition definition) {
+    Declarations declarations = MessageGraphs.declarations();
+
+    assertEquals(Optional.empty(), declarations.errorOf(definition));
+    assertEquals(Optional.empty(), declarations.escalationOf(definition));
+    assertEquals(Optional.empty(), declarations.signalOf(definition));
+    assertEquals(Optional.empty(), declarations.messageOf(definition));
+    assertEquals(Optional.empty(), declarations.structureOf(definition));
   }
 
   @Test

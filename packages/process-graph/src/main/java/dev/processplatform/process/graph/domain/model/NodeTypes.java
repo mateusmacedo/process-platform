@@ -87,16 +87,20 @@ import java.util.Optional;
  */
 public final class NodeTypes {
 
-  public static final int VERSION = 11;
+  public static final int VERSION = 12;
 
   private static final List<EventDefinition.Type> ENDING_DEFINITIONS = List
       .of(EventDefinition.Type.ERROR, EventDefinition.Type.ESCALATION,
-          EventDefinition.Type.SIGNAL, EventDefinition.Type.MESSAGE);
+          EventDefinition.Type.SIGNAL, EventDefinition.Type.MESSAGE,
+          EventDefinition.Type.TERMINATE);
   private static final List<EventDefinition.Type> THROWN_DEFINITIONS = List
       .of(EventDefinition.Type.ESCALATION, EventDefinition.Type.SIGNAL,
           EventDefinition.Type.MESSAGE);
   private static final List<EventDefinition.Type> AWAITED_DEFINITIONS = List
-      .of(EventDefinition.Type.SIGNAL, EventDefinition.Type.MESSAGE);
+      .of(EventDefinition.Type.SIGNAL, EventDefinition.Type.MESSAGE,
+          EventDefinition.Type.TIMER);
+  private static final List<EventDefinition.Type> TIMER_DEFINITIONS = List
+      .of(EventDefinition.Type.TIMER);
   private static final List<EventDefinition.Type> BOUNDARY_DEFINITIONS = List
       .of(EventDefinition.Type.ERROR, EventDefinition.Type.ESCALATION,
           EventDefinition.Type.SIGNAL, EventDefinition.Type.MESSAGE,
@@ -263,8 +267,9 @@ public final class NodeTypes {
     return new NodeType(NodeKind.TIMER, NodeCategory.EVENTS, InputLimit.ONE,
         OutputMode.SINGLE, List.of(SINGLE_OUTPUT),
         fields(DESCRIPTION, OPTIONAL, TIMER_MODE, OPTIONAL, DURATION,
-            CONDITIONAL, UNTIL, CONDITIONAL, MILESTONE, OPTIONAL),
-        false, Optional.empty());
+            CONDITIONAL, UNTIL, CONDITIONAL, EVENT_DEFINITIONS, OPTIONAL,
+            EVENT_DEFINITION_REFS, OPTIONAL, MILESTONE, OPTIONAL),
+        false, Optional.empty(), TIMER_DEFINITIONS);
   }
 
   private static NodeType decision() {

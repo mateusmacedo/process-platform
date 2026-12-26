@@ -13,6 +13,7 @@ public record Semantics(int number) {
   private static final int THIRD_NUMBER = 3;
   private static final int FOURTH_NUMBER = 4;
   private static final int FIFTH_NUMBER = 5;
+  private static final int SIXTH_NUMBER = 6;
 
   /** A semântica das versões publicadas antes do atributo. */
   public static final Semantics FIRST = new Semantics(FIRST_NUMBER);
@@ -21,12 +22,11 @@ public record Semantics(int number) {
    * A semântica que toda publicação nova grava.
    *
    * <p>
-   * WHY: a quinta, porque o evento de borda de tempo passou a disparar sozinho,
-   * sem interromper ou interrompendo, e a borda que a pessoa aciona passou a
-   * valer para a atividade inteira; as versões publicadas antes seguem com a
-   * semântica gravada nelas.
+   * WHY: a sexta, porque o fim de término passou a encerrar o nível em que está
+   * e a espera de tempo no meio do fluxo passou a seguir a definição dela; as
+   * versões publicadas antes seguem com a semântica gravada nelas.
    */
-  public static final Semantics CURRENT = new Semantics(FIFTH_NUMBER);
+  public static final Semantics CURRENT = new Semantics(SIXTH_NUMBER);
 
   public Semantics {
     if (number < FIRST_NUMBER) {
@@ -160,5 +160,22 @@ public record Semantics(int number) {
    */
   public boolean boundaryEndsWholeActivity() {
     return number >= FIFTH_NUMBER;
+  }
+
+  /**
+   * O fim de término do BPMN encerra tudo o que está em curso no nível dele.
+   * Antes, ele encerrava só o próprio caminho.
+   */
+  public boolean runsTerminateEvents() {
+    return number >= SIXTH_NUMBER;
+  }
+
+  /**
+   * O temporizador e a espera por evento esperam o tempo da definição de evento
+   * deles, a data, a duração ou o ciclo. Antes, a espera de tempo só lia os
+   * campos do próprio bloco, que continuam valendo no bloco sem definição.
+   */
+  public boolean runsTimerEvents() {
+    return number >= SIXTH_NUMBER;
   }
 }

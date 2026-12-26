@@ -13,7 +13,7 @@ import java.util.Objects;
  * que a execução anterior deixou parada ({@code activationId}), o limite do
  * próximo número de ficha, os dados e as saídas já remapeados para o destino,
  * as passagens dos Laços e a espera absoluta: o responsável da tarefa, o
- * vencimento do temporizador ou o evento do sinal.
+ * vencimento da espera de tempo ou o evento do sinal.
  *
  * <p>
  * WHY: o responsável e o prazo são instantes absolutos. A etapa que reabre

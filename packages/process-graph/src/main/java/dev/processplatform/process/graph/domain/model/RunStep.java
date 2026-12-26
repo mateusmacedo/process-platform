@@ -27,7 +27,8 @@ import java.util.Set;
  * canvas interno, e falta ({@code null}) nas demais etapas e no subprocesso
  * que roda embutido. {@code messages} são as mensagens que a etapa envia, e
  * {@code signalCatches} e {@code messageCatches}, os sinais e as mensagens que
- * ela mesma espera.
+ * ela mesma espera; {@code flowEvent} é o tempo que ela espera ou o término que
+ * ela dispara.
  */
 public record RunStep(Node node, String key, String role, List<Exit> exits,
     List<Boundary> boundaries, List<StepField> fields,
@@ -35,7 +36,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     List<String> innerLoops, CalledProcess child, List<Thrown> thrown,
     List<ThrownEscalation> escalations, List<ThrownSignal> signals,
     List<Catch> signalCatches, List<SentMessage> messages,
-    List<Catch> messageCatches, boolean closesCycle) {
+    List<Catch> messageCatches, boolean closesCycle, FlowEvent flowEvent) {
 
   /** Como uma etapa que pede ação é resolvida. */
   public enum Resolution {
@@ -87,6 +88,23 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     signalCatches = List.copyOf(signalCatches);
     messages = List.copyOf(messages);
     messageCatches = List.copyOf(messageCatches);
+    Objects.requireNonNull(flowEvent, "flowEvent");
+  }
+
+  /**
+   * A etapa que não fecha um ciclo sem Laço, sem tempo da definição de evento
+   * e que não é fim de término.
+   */
+  public RunStep(Node node, String key, String role, List<Exit> exits,
+      List<Boundary> boundaries, List<StepField> fields,
+      List<Mapping> dataInputs, List<Mapping> dataOutputs, RunLevel inner,
+      List<String> innerLoops, CalledProcess child, List<Thrown> thrown,
+      List<ThrownEscalation> escalations, List<ThrownSignal> signals,
+      List<Catch> signalCatches, List<SentMessage> messages,
+      List<Catch> messageCatches) {
+    this(node, key, role, exits, boundaries, fields, dataInputs, dataOutputs,
+        inner, innerLoops, child, thrown, escalations, signals, signalCatches,
+        messages, messageCatches, false, FlowEvent.NONE);
   }
 
   /** A etapa que não envia nem espera mensagem. */
@@ -99,19 +117,6 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     this(node, key, role, exits, boundaries, fields, dataInputs, dataOutputs,
         inner, innerLoops, child, thrown, escalations, signals, signalCatches,
         List.of(), List.of());
-  }
-
-  /** A etapa que não fecha um ciclo sem Laço. */
-  public RunStep(Node node, String key, String role, List<Exit> exits,
-      List<Boundary> boundaries, List<StepField> fields,
-      List<Mapping> dataInputs, List<Mapping> dataOutputs, RunLevel inner,
-      List<String> innerLoops, CalledProcess child, List<Thrown> thrown,
-      List<ThrownEscalation> escalations, List<ThrownSignal> signals,
-      List<Catch> signalCatches, List<SentMessage> messages,
-      List<Catch> messageCatches) {
-    this(node, key, role, exits, boundaries, fields, dataInputs, dataOutputs,
-        inner, innerLoops, child, thrown, escalations, signals, signalCatches,
-        messages, messageCatches, false);
   }
 
   /** A etapa que não lança nem escuta sinal. */
@@ -136,13 +141,13 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
   RunStep withInnerLoops(List<String> loops) {
     return new RunStep(node, key, role, exits, boundaries, fields, dataInputs,
         dataOutputs, inner, loops, child, thrown, escalations, signals,
-        signalCatches, messages, messageCatches, closesCycle);
+        signalCatches, messages, messageCatches, closesCycle, flowEvent);
   }
 
   RunStep closingCycle() {
     return new RunStep(node, key, role, exits, boundaries, fields, dataInputs,
         dataOutputs, inner, innerLoops, child, thrown, escalations, signals,
-        signalCatches, messages, messageCatches, true);
+        signalCatches, messages, messageCatches, true, flowEvent);
   }
 
   public String id() {
@@ -195,6 +200,9 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     }
     if (ACTIVITY_KINDS.contains(kind())) {
       return Waiting.ACTIVITY;
+    }
+    if (flowEvent.timed()) {
+      return Waiting.TIME;
     }
     if (MESSAGE_KINDS.contains(kind())) {
       return Waiting.MESSAGE;
