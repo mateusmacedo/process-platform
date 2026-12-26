@@ -586,6 +586,22 @@ class EventBodiesTest {
   }
 
   @Test
+  void writesTheNumberOfTheOccurrenceOfACycle()
+      throws JsonProcessingException {
+    Instant dueAt = Instant.parse("2026-12-24T12:00:00Z");
+    BoundaryFiring second = new BoundaryFiring(dueAt, dueAt.minusSeconds(3600),
+        dueAt, Optional.of(2));
+
+    assertBody("{'runId':'r-1','step':'pay','stepName':'Cobrar',"
+        + "'exception':'aviso','exceptionName':'Aviso','trigger':'timer',"
+        + "'interrupting':false,'dueAt':'2026-12-24T12:00:00Z',"
+        + "'firedAt':'2026-12-24T12:00:00Z','cancelledItems':0,"
+        + "'occurrence':2}",
+        new RunFact.BoundaryTriggered(BY_SYSTEM, "pay", "Cobrar",
+            new BoundaryRef("aviso", "Aviso", "timer"), false, second, 0));
+  }
+
+  @Test
   void writesTheFactsOfTheProcessErrors() throws JsonProcessingException {
     assertBody("{'runId':'r-1','step':'fim','stepName':'Fim',"
         + "'errorCode':'NO_STOCK','errorName':'Sem estoque',"

@@ -214,6 +214,26 @@ class DynamoRunsMetricTest {
   }
 
   @Test
+  void eachOccurrenceOfACycleIsMeasuredOnceFromItsOwnInstant()
+      throws Exception {
+    dynamo.acceptsWrites();
+    Instant back = DUE_AT.plusSeconds(3_600);
+    RunFact leftBehind = new RunFact.BoundaryTriggered(
+        RunSamples.occurrence("system", "evt-close"), "pay", "Pagar",
+        new BoundaryRef("catch", "Tratar", "timer"), false,
+        new BoundaryFiring(DUE_AT, back, back, Optional.of(3)), 0);
+
+    await(runs.save(WORKSPACE, Change.of(RunSamples.activeRun(), leftBehind),
+        CLOSE));
+
+    List<JsonNode> measured = linesOf("TimerFireDelay");
+    assertEquals(1, measured.size());
+    assertEquals(3_600_000,
+        measured.get(0).path("TimerFireDelay").asLong());
+    assertEquals(1, linesOf("BoundaryTriggered").size());
+  }
+
+  @Test
   void aDateAlreadyPastWhenItArmedIsNoDelay() throws Exception {
     dynamo.acceptsWrites();
     Instant armedAt = DUE_AT.plusSeconds(86_400);

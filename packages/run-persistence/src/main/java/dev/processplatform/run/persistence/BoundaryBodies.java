@@ -22,15 +22,22 @@ final class BoundaryBodies {
   /** Completa o corpo, que já traz a execução, com os campos do fato. */
   static ObjectNode fill(ObjectNode body, AboutBoundary fact) {
     return switch (fact) {
-      case BoundaryTriggered triggered -> boundary(
-          body.put(STEP, triggered.step())
-              .put(STEP_NAME, triggered.stepName()),
-          triggered.boundary()).put("interrupting", triggered.interrupting())
-          .put("dueAt", triggered.firing().dueAt().toString())
-          .put("firedAt", triggered.firing().firedAt().toString())
-          .put("cancelledItems", triggered.cancelledItems());
+      case BoundaryTriggered triggered -> triggered(body, triggered);
       case ActivityCancelled cancelled -> cancelled(body, cancelled);
     };
+  }
+
+  private static ObjectNode triggered(ObjectNode body,
+      BoundaryTriggered triggered) {
+    boundary(body.put(STEP, triggered.step()).put(STEP_NAME,
+        triggered.stepName()), triggered.boundary())
+        .put("interrupting", triggered.interrupting())
+        .put("dueAt", triggered.firing().dueAt().toString())
+        .put("firedAt", triggered.firing().firedAt().toString())
+        .put("cancelledItems", triggered.cancelledItems());
+    triggered.firing().occurrence()
+        .ifPresent(occurrence -> body.put("occurrence", occurrence));
+    return body;
   }
 
   private static ObjectNode cancelled(ObjectNode body,
