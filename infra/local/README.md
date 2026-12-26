@@ -127,6 +127,10 @@ Além das portas 443, 80 e 3000, listener em outra porta não é publicado: acre
 
 `FLOCI_LAMBDA_HOT_RELOAD=true` habilita criar funções com `S3Bucket=hot-reload` e `S3Key=<caminho absoluto no host>`, para o Floci montar o código direto do disco sem empacotar um zip.
 
+## Serviço de teste
+
+O [`sample-stock`](./sample-stock/README.md) é um serviço HTTP pequeno, implantado como Lambda no próprio Floci, com um contrato OpenAPI para importar num processo. Ele é o destino das conferências da operação importada (`http.operation`), porque responde com sucesso, com erro declarado, com falha temporária e com resposta grande. Não sobe no bootstrap: implante-o com `pnpm nx run sample-stock:deploy`.
+
 ## Limitações conhecidas
 
 - **IAM não é aplicado.** Por padrão o Floci aceita qualquer chamada e não avalia policies: uma permissão faltando passa aqui e falha na AWS. Valide as policies fora do emulador.

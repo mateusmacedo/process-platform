@@ -1,0 +1,408 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Estoque de exemplo",
+    "version": "1.0.0",
+    "description": "Serviço de teste do ambiente local. O produto A-10 responde sempre; o C-30 não tem estoque; o X-90 recusa uma reserva com 503 e aceita a seguinte."
+  },
+  "servers": [
+    {
+      "url": "http://floci:4566/_aws/execute-api/{apiId}/$default",
+      "variables": {
+        "apiId": {
+          "default": "sample-stock",
+          "description": "O id da API, publicado em /process-platform/local/us-east-1/sample-stock/api/id."
+        }
+      }
+    }
+  ],
+  "paths": {
+    "/produtos": {
+      "get": {
+        "operationId": "listarProdutos",
+        "summary": "Listar produtos",
+        "responses": {
+          "200": {
+            "description": "Os produtos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Produto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/produtos/{codigo}": {
+      "get": {
+        "operationId": "consultarProduto",
+        "summary": "Consultar produto",
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "description": "Código do produto.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "warehouse-id",
+            "in": "query",
+            "required": false,
+            "description": "Depósito da consulta; sem ele, o central.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "O produto.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Produto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Produto desconhecido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recusa"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/produtos/{codigo}/reservas": {
+      "post": {
+        "operationId": "reservarProduto",
+        "summary": "Reservar produto",
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "description": "Código do produto.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDeReserva"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "A reserva.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reserva"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Produto desconhecido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recusa"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Produto sem estoque.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recusa"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pedidos": {
+      "post": {
+        "operationId": "enviarPedido",
+        "summary": "Enviar pedido",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Pedido"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "O pedido aceito.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoAceito"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Produto desconhecido em algum item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recusa"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Produto sem estoque em algum item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recusa"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/grande": {
+      "get": {
+        "operationId": "lerTextoGrande",
+        "summary": "Ler texto grande",
+        "parameters": [
+          {
+            "name": "kib",
+            "in": "query",
+            "required": false,
+            "description": "Tamanho do texto em KiB; sem ele, 1100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "O texto.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextoGrande"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Produto": {
+        "type": "object",
+        "required": [
+          "codigo",
+          "nome",
+          "preco",
+          "disponivel",
+          "situacao",
+          "reposicao",
+          "promocao",
+          "deposito"
+        ],
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "description": "Código do produto."
+          },
+          "nome": {
+            "type": "string",
+            "description": "Nome do produto."
+          },
+          "preco": {
+            "type": "number"
+          },
+          "disponivel": {
+            "type": "integer"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": ["novo", "usado"]
+          },
+          "reposicao": {
+            "type": "string",
+            "format": "date"
+          },
+          "promocao": {
+            "type": "boolean"
+          },
+          "deposito": {
+            "type": "string"
+          }
+        }
+      },
+      "PedidoDeReserva": {
+        "type": "object",
+        "required": ["quantidade"],
+        "properties": {
+          "quantidade": {
+            "type": "integer",
+            "description": "Quantas unidades reservar."
+          }
+        }
+      },
+      "Reserva": {
+        "type": "object",
+        "required": ["reservationId", "codigo", "quantidade"],
+        "properties": {
+          "reservationId": {
+            "type": "string"
+          },
+          "codigo": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer"
+          }
+        }
+      },
+      "Cliente": {
+        "type": "object",
+        "required": ["nome"],
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "documento": {
+            "type": "string"
+          }
+        }
+      },
+      "ItemDoPedido": {
+        "type": "object",
+        "required": ["codigo", "quantidade"],
+        "properties": {
+          "codigo": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer"
+          }
+        }
+      },
+      "Pedido": {
+        "type": "object",
+        "required": ["cliente", "itens"],
+        "properties": {
+          "cliente": {
+            "$ref": "#/components/schemas/Cliente"
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemDoPedido"
+            }
+          },
+          "observacoes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ItemAceito": {
+        "type": "object",
+        "required": ["codigo", "nome", "quantidade", "subtotal"],
+        "properties": {
+          "codigo": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "integer"
+          },
+          "subtotal": {
+            "type": "number"
+          }
+        }
+      },
+      "PedidoAceito": {
+        "type": "object",
+        "required": ["numero", "cliente", "itens", "observacoes", "total"],
+        "properties": {
+          "numero": {
+            "type": "string"
+          },
+          "cliente": {
+            "$ref": "#/components/schemas/Cliente"
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemAceito"
+            }
+          },
+          "observacoes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        }
+      },
+      "TextoGrande": {
+        "type": "object",
+        "required": ["conteudo"],
+        "properties": {
+          "conteudo": {
+            "type": "string"
+          }
+        }
+      },
+      "Recusa": {
+        "type": "object",
+        "required": ["mensagem"],
+        "properties": {
+          "mensagem": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
