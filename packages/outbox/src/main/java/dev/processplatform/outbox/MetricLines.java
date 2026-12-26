@@ -98,6 +98,10 @@ public final class MetricLines {
 
   /** Gravação que se repetiu porque outro pedido a disputou. */
   public static final String WRITE_DISPUTES = "WriteDisputes";
+  /** Tarefa criada: 1 na que ninguém pode assumir e 0 nas outras. */
+  public static final String UNASSIGNED_TASKS = "UnassignedTasks";
+  /** Instâncias que a origem deu à etapa que se repete, na chegada. */
+  public static final String REPETITION_INSTANCES = "RepetitionInstances";
 
   static final String SERVICE = "Service";
   static final String APPLICATION = "Application";
