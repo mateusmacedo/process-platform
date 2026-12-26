@@ -2618,6 +2618,22 @@ As opções, a escolhida, o porquê e a fonte de cada decisão estão em [`retor
 - **Por quê**: a especificação descreve o Início por tempo com data e hora ou ciclo (Table 10.84), e nenhum texto diz de onde a duração contaria. Contar da ativação faria o processo começar uma vez, num instante que ninguém escreveu, e outra a cada versão nova do vínculo. Quem quer isso escreve a data.
 - **Origem**: `retorno-inicios-nucleo.md`, decisão 10; a correção foi pedida ao agente na mesma hora.
 
+### Pacote D: decisões 1 a 14 do núcleo dos inícios, aceitas (#198 a #201, #162 e #167; 26/12/2026, 04:44)
+
+- **Questão**: o agente do núcleo fechou 14 pontos que os desenhos não fechavam. Quais valem?
+- **Escolhida**: 13 das 14 como ele propôs; a 10 (duração no Início) foi trocada, na entrada própria. As opções de cada uma estão na tabela "Decisões" do `retorno-inicios-nucleo.md`. As que mudam o que a pessoa vê ou o que a publicação recusa:
+  - vários Inícios no mesmo nível: o do topo passa com aviso; o do subprocesso embutido é recusado, porque a especificação pede um só, vazio (13.2.4);
+  - várias saídas do Início saem da mesma porta, uma ficha por ligação, sem mudar o documento nem o hash das versões publicadas;
+  - dois Inícios que levam à mesma atividade se reúnem numa Convergência, porque a atividade aceita uma entrada só;
+  - a chamada a um processo com vários Inícios sem gatilho é recusada, porque a escolha mudaria ao arrastar um bloco;
+  - o Início por sinal sem nome é recusado: fora de uma execução não há o que escutar;
+  - o fuso é o nome da base IANA, e um deslocamento fixo é recusado, porque erra no horário de verão;
+  - a repetição toda no passado não dispara, e a data passada dispara uma vez (D09);
+  - a expressão do tempo do Início não lê dado do processo, porque a execução ainda não existe.
+- **Por quê**: cada uma segue o desenho recomendado, a especificação ou o que as versões publicadas já supõem.
+- **Correção de registro**: estas decisões foram aceitas por mensagem ao agente às 04:35, e a entrada só foi escrita agora.
+- **Origem**: `retorno-inicios-nucleo.md`, decisões 1 a 14. Table 10.84 conferida no texto da especificação: "A specific time-date or a specific cycle".
+
 ### Junção do pacote C com o PR da friday (#249; 26/12/2026, 04:56)
 
 **Como juntar os dois pacotes** (53 arquivos em conflito)
