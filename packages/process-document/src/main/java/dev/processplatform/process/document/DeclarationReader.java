@@ -71,6 +71,8 @@ final class DeclarationReader {
       STRUCTURE_REF, DOCUMENTATION, EXTENSIONS);
   private static final Set<String> SIGNAL_DEFINITION_MEMBERS = Set.of(ID, TYPE,
       SIGNAL_REF, DOCUMENTATION, EXTENSIONS);
+  private static final Set<String> TERMINATE_DEFINITION_MEMBERS = Set.of(ID,
+      TYPE, DOCUMENTATION, EXTENSIONS);
 
   private DeclarationReader() {
   }
@@ -134,7 +136,18 @@ final class DeclarationReader {
       case SIGNAL -> signalDefinition(written, path);
       case MESSAGE -> MessageDeclarationReader.definition(written, path);
       case TIMER -> TimerDefinitionJson.read(written, path);
+      case TERMINATE -> terminateDefinition(written, path);
     };
+  }
+
+  private static EventDefinition terminateDefinition(JsonNode json,
+      DocumentPath path) {
+    JsonNode definition = closed(json, path, TERMINATE_DEFINITION_MEMBERS);
+    return new EventDefinition.TerminateDefinition(
+        path.member(ID).text(definition.get(ID)),
+        documentation(definition.get(DOCUMENTATION),
+            path.member(DOCUMENTATION)),
+        extensions(definition.get(EXTENSIONS), path.member(EXTENSIONS)));
   }
 
   private static EventDefinition errorDefinition(JsonNode json,
