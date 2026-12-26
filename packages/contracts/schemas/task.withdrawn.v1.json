@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:process-platform:contracts:task.withdrawn.v1",
   "title": "task.withdrawn.v1",
-  "description": "Aviso do run para o task: a etapa da tarefa fechou sem a decisão da pessoa, por uma exceção interruptiva ou um prazo, ou pelo fim do caminho dela, e a tarefa fica superada.",
+  "description": "Aviso do run para o task: a etapa da tarefa fechou sem a decisão da pessoa, por uma exceção interruptiva ou um prazo, ou pelo fim ou pelo término do caminho dela, e a tarefa fica superada.",
   "type": "object",
   "required": [
     "eventId",
@@ -102,10 +102,11 @@
           "minLength": 1
         },
         "reason": {
-          "description": "Por que a etapa fechou: uma exceção interruptiva acionada pelo workflow (interrupted), o fim do caminho em que ela estava (path_ended), o prazo da tarefa, que levou a etapa ao caminho de vencimento (expired), o cancelamento da tarefa avulsa por quem conduz a execução (cancelled), ou a condição de conclusão da etapa que se repete, que encerrou o conjunto com esta instância aberta (completion_condition).",
+          "description": "Por que a etapa fechou: uma exceção interruptiva acionada pelo workflow (interrupted), o fim do caminho em que ela estava (path_ended), um Fim de término que encerrou o processo ou o subprocesso dela (terminated), o prazo da tarefa, que levou a etapa ao caminho de vencimento (expired), o cancelamento da tarefa avulsa por quem conduz a execução (cancelled), ou a condição de conclusão da etapa que se repete, que encerrou o conjunto com esta instância aberta (completion_condition).",
           "enum": [
             "interrupted",
             "path_ended",
+            "terminated",
             "expired",
             "cancelled",
             "completion_condition"
