@@ -34,6 +34,7 @@ final class DocumentValues {
   private static final String CHECK_KEY = "check";
   private static final String FILE = "file";
   private static final String DEFINITION_ID = "definitionId";
+  private static final String EXPRESSION = "expression";
 
   private DocumentValues() {
   }
@@ -189,7 +190,7 @@ final class DocumentValues {
       JsonNode mapping = at.object(items.get(index));
       mappings.add(new DataMapping(at.member("id").text(mapping.get("id")),
           at.member("key").text(mapping.get("key")),
-          at.member("expression").text(mapping.get("expression"))));
+          at.member(EXPRESSION).text(mapping.get(EXPRESSION))));
     }
     return mappings;
   }
@@ -244,8 +245,8 @@ final class DocumentValues {
       candidates.add(
           new Candidate(at.member("kind").text(candidate.get("kind")),
               at.member("id").optionalText(candidate.get("id")),
-              at.member("expression")
-                  .optionalText(candidate.get("expression")),
+              at.member(EXPRESSION)
+                  .optionalText(candidate.get(EXPRESSION)),
               at.member("sameUnitAs")
                   .optionalText(candidate.get("sameUnitAs"))));
     }
