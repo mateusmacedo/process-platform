@@ -23,10 +23,12 @@ final class InterfaceDeclarationReader {
   private static final String ERROR_REFS = "errorRefs";
   private static final String DOCUMENTATION = "documentation";
   private static final String EXTENSIONS = "extensionElements";
+  private static final String IMPLEMENTATION_REF = "implementationRef";
   private static final Set<String> INTERFACE_MEMBERS = Set.of(ID, NAME,
-      OPERATIONS, DOCUMENTATION, EXTENSIONS);
+      OPERATIONS, DOCUMENTATION, EXTENSIONS, IMPLEMENTATION_REF);
   private static final Set<String> OPERATION_MEMBERS = Set.of(ID, NAME,
-      IN_MESSAGE_REF, OUT_MESSAGE_REF, ERROR_REFS, DOCUMENTATION, EXTENSIONS);
+      IN_MESSAGE_REF, OUT_MESSAGE_REF, ERROR_REFS, DOCUMENTATION, EXTENSIONS,
+      IMPLEMENTATION_REF);
 
   private InterfaceDeclarationReader() {
   }
@@ -56,7 +58,9 @@ final class InterfaceDeclarationReader {
         DeclarationReader.documentation(declaration.get(DOCUMENTATION),
             path.member(DOCUMENTATION)),
         DeclarationReader.extensions(declaration.get(EXTENSIONS),
-            path.member(EXTENSIONS)));
+            path.member(EXTENSIONS)),
+        path.member(IMPLEMENTATION_REF)
+            .optionalText(declaration.get(IMPLEMENTATION_REF)));
   }
 
   private static List<OperationDeclaration> operations(JsonNode json,
@@ -86,6 +90,8 @@ final class InterfaceDeclarationReader {
         DeclarationReader.documentation(operation.get(DOCUMENTATION),
             path.member(DOCUMENTATION)),
         DeclarationReader.extensions(operation.get(EXTENSIONS),
-            path.member(EXTENSIONS)));
+            path.member(EXTENSIONS)),
+        path.member(IMPLEMENTATION_REF)
+            .optionalText(operation.get(IMPLEMENTATION_REF)));
   }
 }
