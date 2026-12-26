@@ -1,4 +1,8 @@
-import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
+import {
+  type ApiError,
+  SESSION_EXPIRED_MESSAGE,
+  supportedText,
+} from './api-result';
 
 /** O limite de integrações de entrada por workspace, como o `integration` o aplica. */
 export const INBOUND_INTEGRATION_LIMIT = 20;
@@ -63,5 +67,5 @@ export function inboundErrorMessage(error: ApiError): string {
   if (code === undefined || !isInboundErrorCode(code)) {
     return error.message;
   }
-  return INBOUND_ERROR_MESSAGES[code];
+  return supportedText({ text: INBOUND_ERROR_MESSAGES[code], error });
 }

@@ -1,4 +1,8 @@
-import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
+import {
+  type ApiError,
+  SESSION_EXPIRED_MESSAGE,
+  supportedText,
+} from './api-result';
 import type { ProblemField } from './problem';
 
 /** Os `code` que o serviço `process` e o BFF devolvem nas rotas de conexão. */
@@ -114,7 +118,8 @@ function baseMessage(error: ApiError): string {
   const detail = CODES_WITH_SERVICE_DETAIL.has(code)
     ? serviceDetail(error)
     : '';
-  return detail === '' ? message : `${message} ${detail}`;
+  const text = detail === '' ? message : `${message} ${detail}`;
+  return supportedText({ text, error });
 }
 
 /**

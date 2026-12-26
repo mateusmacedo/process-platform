@@ -1,4 +1,8 @@
-import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
+import {
+  type ApiError,
+  SESSION_EXPIRED_MESSAGE,
+  supportedText,
+} from './api-result';
 import type { ProblemField } from './problem';
 
 /** Os `code` que o serviço `board` e o BFF devolvem nas rotas do quadro. */
@@ -138,7 +142,10 @@ export function boardErrorMessage(error: ApiError): string {
     return error.message;
   }
   const actions = describeActions(error.problem?.allowedActions ?? []);
-  const message = `${BOARD_ERROR_MESSAGES[code]}${actions}`;
+  const message = supportedText({
+    text: `${BOARD_ERROR_MESSAGES[code]}${actions}`,
+    error,
+  });
   const fields = error.problem?.fields ?? [];
   if (fields.length === 0) {
     return message;

@@ -96,12 +96,24 @@ function needsSupport(status: number | undefined): boolean {
   );
 }
 
+interface SupportedTextParams {
+  readonly text: string;
+  readonly error: Pick<ApiError, 'status' | 'requestId'>;
+}
+
+/** O texto de tela da falha, com o código do atendimento quando só quem opera a resolve. */
+export function supportedText({ text, error }: SupportedTextParams): string {
+  return needsSupport(error.status)
+    ? withSupportCode(text, error.requestId)
+    : text;
+}
+
 export function failed(params: FailureParams): ApiFailure {
   const { kind, status, problem, requestId } = params;
-  const text = API_ERROR_MESSAGES[kind];
-  const message = needsSupport(status)
-    ? withSupportCode(text, requestId)
-    : text;
+  const message = supportedText({
+    text: API_ERROR_MESSAGES[kind],
+    error: { status, requestId },
+  });
   return {
     ok: false,
     error: {

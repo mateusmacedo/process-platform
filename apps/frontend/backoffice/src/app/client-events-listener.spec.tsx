@@ -22,6 +22,18 @@ function rejectionOf(reason: unknown): Event {
   return Object.assign(new Event('unhandledrejection'), { reason });
 }
 
+/**
+ * Quem ainda escuta os erros da aba depois de a tela sair.
+ *
+ * WHY: o Vitest reprova a rodada quando um evento `error` acontece sem ninguém escutando.
+ */
+function listenToErrors() {
+  const heard = vi.fn();
+  window.addEventListener('error', heard);
+  onTestFinished(() => window.removeEventListener('error', heard));
+  return heard;
+}
+
 function reportsSentTo(fetchMock: ReturnType<typeof stubFetch>) {
   return fetchMock.mock.calls
     .filter(([url]) => url === CLIENT_EVENTS_ROUTE)
@@ -94,6 +106,7 @@ describe('ClientEventsListener', () => {
 
   it('para de escutar ao sair da tela', () => {
     const fetchMock = stubFetch();
+    const heard = listenToErrors();
     const { unmount } = render(<ClientEventsListener />);
     unmount();
 
@@ -101,6 +114,7 @@ describe('ClientEventsListener', () => {
     window.dispatchEvent(rejectionOf(new TypeError()));
     leavePage();
 
+    expect(heard).toHaveBeenCalledOnce();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
