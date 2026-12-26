@@ -18,8 +18,9 @@ import io.temporal.workflow.Workflow;
  * ({@link MessageExchange}), as respostas de marco e os vencimentos de vaga.
  * Entrega as escalações desta execução e registra, com a linha e a medida, o
  * que fica sem quem o receba e o que chega repetido. Guarda também os relógios
- * das bordas ({@link BoundaryClocks}) e quem cancela a atividade que uma borda
- * interrompe ({@link InterruptedActivities}).
+ * das bordas ({@link BoundaryClocks}), quem cancela a atividade que uma borda
+ * interrompe ({@link InterruptedActivities}) e quem recomeça o histórico
+ * ({@link HistoryRenewal}).
  *
  * <p>
  * WHY: as linhas saem pelo logger do workflow, que cala no replay.
@@ -41,6 +42,7 @@ final class ExchangedEvents {
   private final MessageExchange messages;
   private final BoundaryClocks clocks;
   private final InterruptedActivities interrupted;
+  private final HistoryRenewal renewal;
   private String runId;
   private String operation;
 
@@ -49,6 +51,7 @@ final class ExchangedEvents {
     this.messages = new MessageExchange(log, measures);
     this.clocks = new BoundaryClocks(log);
     this.interrupted = new InterruptedActivities(log);
+    this.renewal = new HistoryRenewal(log, messages, clocks, escalations);
   }
 
   /**
@@ -64,6 +67,7 @@ final class ExchangedEvents {
     messages.identify(input);
     clocks.identify(input);
     interrupted.identify(input);
+    renewal.identify(input);
   }
 
   MessageExchange messages() {
@@ -78,6 +82,11 @@ final class ExchangedEvents {
   /** As atividades em curso que uma borda cancela. */
   InterruptedActivities interrupted() {
     return interrupted;
+  }
+
+  /** O recomeço do histórico da execução. */
+  HistoryRenewal renewal() {
+    return renewal;
   }
 
   /** Guarda a escalação que a execução entrega à mãe. */

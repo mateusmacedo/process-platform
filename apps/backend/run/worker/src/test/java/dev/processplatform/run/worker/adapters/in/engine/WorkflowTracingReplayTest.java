@@ -72,7 +72,8 @@ class WorkflowTracingReplayTest {
       "activities", "errors", "escalations", "signal-broadcast", "messages",
       "correlation", "correlation-context", "decision-left-queued",
       "decision-rejections", "boundaries", "boundary-timers",
-      "boundary-errors", "boundary-messages");
+      "boundary-errors", "boundary-messages", "boundary-cycles",
+      "history-renewal");
 
   private static final String EVENT = "pago";
 
@@ -107,12 +108,16 @@ class WorkflowTracingReplayTest {
 
   private static FakeActivities started(TestWorkflowEnvironment environment,
       VersionDocuments documents) {
+    return started(environment, interpreter(environment), documents);
+  }
+
+  private static FakeActivities started(TestWorkflowEnvironment environment,
+      Worker worker, VersionDocuments documents) {
     environment.registerSearchAttribute("workspaceId",
         IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD);
     FakeActivities activities = new FakeActivities(documents,
         environment.getWorkflowClient().newActivityCompletionClient());
-    interpreter(environment)
-        .registerActivitiesImplementations(activities);
+    worker.registerActivitiesImplementations(activities);
     environment.start();
     return activities;
   }
@@ -250,6 +255,55 @@ class WorkflowTracingReplayTest {
         .findFirst().orElseThrow()
         .getActivityTaskScheduledEventAttributes().getHeader()
         .getFieldsOrThrow("_tracer-data");
+  }
+
+  private static RunWorkflow current(TestWorkflowEnvironment environment) {
+    return environment.getWorkflowClient().newWorkflowStub(RunWorkflow.class,
+        "r-1");
+  }
+
+  /**
+   * NOTE: o sinal que manda recomeçar e a decisão saem fora do trace do início:
+   * só o cabeçalho do recomeço leva esse trace ao histórico seguinte.
+   */
+  @Test
+  void theNextHistoryStaysInTheTraceOfTheStart() throws TimeoutException {
+    Span root = provider.get("test").spanBuilder("root").startSpan();
+    WorkflowExecutionHistory next;
+
+    try (TestWorkflowEnvironment environment = traced()) {
+      Worker worker = environment.newWorker(QUEUE);
+      worker.registerWorkflowImplementationFactory(RunWorkflow.class,
+          RenewableWorkflow::new);
+      FakeActivities activities = started(environment, worker,
+          new VersionDocuments(WorkflowRig.document(around(task("t"))),
+              List.of(), Semantics.CURRENT.number()));
+      try (Scope ignored = root.makeCurrent()) {
+        start(environment, "r-1");
+      }
+      StepOpened opened = opened(activities.nextProjection());
+      current(environment).signalBroadcast(new SignalBroadcast("evt-renew",
+          RenewableWorkflow.RENEW, Map.of()));
+      WorkflowRig.awaitHistories(activities, "r-1", 2);
+      current(environment).decide(InterpreterWorkflowTest.complete("e-1",
+          opened.activation(), "t"));
+      awaitEnd(environment, "r-1");
+      next = environment.getWorkflowClient().fetchHistory("r-1");
+    } finally {
+      root.end();
+    }
+
+    String trace = root.getSpanContext().getTraceId();
+    Matcher header = TRACE_HEADER
+        .matcher(activityHeader(next).getData().toStringUtf8());
+    assertTrue(header.matches(), header.toString());
+    assertEquals(trace, header.group("trace"));
+    List<SpanData> renewals = recorded.all().stream()
+        .filter(span -> span.getName()
+            .equals("StartContinueAsNewWorkflow:RunWorkflow"))
+        .toList();
+    assertEquals(List.of(trace),
+        renewals.stream().map(SpanData::getTraceId).toList());
   }
 
   @Test

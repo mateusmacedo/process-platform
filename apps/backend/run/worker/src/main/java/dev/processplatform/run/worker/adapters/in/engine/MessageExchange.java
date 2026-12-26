@@ -1,7 +1,7 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,7 +42,7 @@ final class MessageExchange {
 
   private final Logger log;
   private final WorkflowMeasures measures;
-  private final Map<String, MessageVerdict.Accepted> received = new HashMap<>();
+  private final Map<String, MessageVerdict.Accepted> received = new LinkedHashMap<>();
   private final QueuedMessages queued = new QueuedMessages();
   private List<RunMessageWait> awaited = List.of();
   private List<RunMessageWait> unsearched = List.of();
@@ -119,6 +119,23 @@ final class MessageExchange {
     received.put(message.deliveryKey(), verdict);
     queued.queue(message);
     return verdict;
+  }
+
+  /** As respostas já dadas, na ordem, pela entrega de cada mensagem. */
+  Map<String, MessageVerdict.Accepted> answered() {
+    return received;
+  }
+
+  /**
+   * Repõe as respostas dadas no histórico anterior. NOTE: as esperas e as
+   * chaves de agora contam como projetadas, porque a projeção delas já saiu lá,
+   * e a busca das mensagens guardadas também.
+   */
+  void restore(Map<String, MessageVerdict.Accepted> carried, RunLevel plan,
+      RunState state) {
+    received.putAll(carried);
+    awaited = RunMessageWaits.of(plan, state);
+    projectedKeys = state.keys();
   }
 
   /** A mensagem aceita saiu da fila para ser aplicada. */

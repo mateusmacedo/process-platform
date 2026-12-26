@@ -61,7 +61,8 @@ class ClosedRunsTest {
         new ClosedRun("r-2", null, "WORKFLOW_EXECUTION_STATUS_COMPLETED")),
         closed);
     verify(client).listExecutions("WorkflowType = 'RunWorkflow' AND"
-        + " ExecutionStatus != 'Running' AND CloseTime >="
+        + " ExecutionStatus != 'Running' AND"
+        + " ExecutionStatus != 'ContinuedAsNew' AND CloseTime >="
         + " '2026-12-10T12:00:00Z' AND CloseTime < '2026-12-10T12:05:00Z'");
   }
 }

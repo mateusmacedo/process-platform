@@ -294,6 +294,12 @@ public final class FakeActivities implements RunActivities {
     return List.copyOf(loads);
   }
 
+  /** Quantas vezes a execução carregou as versões: uma em cada histórico. */
+  int loadsOf(String runId) {
+    return (int) loads.stream()
+        .filter(request -> request.runId().equals(runId)).count();
+  }
+
   public Projection nextProjection() {
     return next(projections);
   }

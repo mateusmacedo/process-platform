@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -371,24 +372,33 @@ public class InterpreterWorkflow implements RunWorkflow {
   private static final int WITH_BPMN_BOUNDARY_TIMERS = 1;
   private static final String BOUNDARY_EXPIRED = "/boundary-expired-";
 
+  // WHY: recomeçar o histórico, ou parar as bordas que se repetem quando não
+  // dá, muda os comandos do workflow; o marcador só é consultado depois que o
+  // Temporal sugere o recomeço, e o histórico gravado sem a sugestão não o
+  // ganha.
+  static final String HISTORY_RENEWAL = "history-renewal";
+  private static final int WITH_HISTORY_RENEWAL = 1;
+  private static final String RENEWED = "/renewed";
+
   private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);
   private final RunInterpreter interpreter = new RunInterpreter();
   private final Incidents openIncidents = new Incidents(log);
 
   private final Deque<Pending> queue = new ArrayDeque<>();
   private final List<MilestoneAnswer> answers = new ArrayList<>();
-  private final Set<String> answered = new HashSet<>();
+  private final Set<String> answered = new LinkedHashSet<>();
   private final Map<String, Dispatched> dispatched = new LinkedHashMap<>();
   private final List<Parked> parked = new ArrayList<>();
   private final Set<String> signalled = new HashSet<>();
   private final List<SignalInput> held = new ArrayList<>();
   private final List<Gated> gate = new ArrayList<>();
-  private final Set<String> expiries = new HashSet<>();
+  private final Set<String> expiries = new LinkedHashSet<>();
   private final Map<String, OpenChild> children = new LinkedHashMap<>();
   private final Set<String> pausedChildren = new HashSet<>();
   private final List<Compensable> compensable = new ArrayList<>();
   private final Set<String> undone = new HashSet<>();
-  private final Set<String> broadcasts = new HashSet<>();
+  private final Set<String> broadcasts = new LinkedHashSet<>();
+  private final Set<String> requests = new LinkedHashSet<>();
   private final ExchangedEvents events = new ExchangedEvents(log);
 
   private RunInput input;
@@ -532,11 +542,13 @@ public class InterpreterWorkflow implements RunWorkflow {
     events.identify(input);
     openIncidents.identify(input);
     this.calls = new RunActivityCalls(input);
+    restoreApplied();
     try {
       if (!started()) {
         return view();
       }
       while (isRunning() || closingParked()) {
+        renewHistory();
         Runnable expiry = awaitWork();
         if (expiry == null) {
           handle(queue.removeFirst());
@@ -556,6 +568,9 @@ public class InterpreterWorkflow implements RunWorkflow {
         throw interrupted;
       }
       Workflow.newDetachedCancellationScope(() -> {
+        if (awaitsCarriedState()) {
+          restoreState();
+        }
         cancelling = true;
         closeChildrenOnCancel();
         compensate();
@@ -569,8 +584,61 @@ public class InterpreterWorkflow implements RunWorkflow {
     }
   }
 
+  /**
+   * Se este histórico continua outro e ainda não tem o estado que veio dele.
+   *
+   * <p>
+   * WHY: o pedido que chega logo no começo roda antes do {@link #run}, e o
+   * estado só vale com o plano carregado. Recusá-lo aqui perderia uma decisão
+   * ou uma mensagem que a execução espera.
+   */
+  private boolean awaitsCarriedState() {
+    return state == null && failure == null && !cancelling
+        && HistoryRenewal.continuesAnother();
+  }
+
+  private void awaitCarriedState() {
+    if (awaitsCarriedState()) {
+      Workflow.await(() -> !awaitsCarriedState());
+    }
+  }
+
+  /**
+   * Se o pedido vai para a fila. O que chegou antes do estado do histórico
+   * anterior, e por isso passou sem conferência, é conferido agora; o que
+   * aquele histórico já recebeu fica de fora, com a resposta de antes.
+   */
+  private boolean admits(String request, Runnable validation) {
+    if (awaitsCarriedState()) {
+      awaitCarriedState();
+      validation.run();
+    }
+    if (receivedBefore(request)) {
+      events.renewal().repeated(request);
+      return false;
+    }
+    requests.add(request);
+    return true;
+  }
+
+  /**
+   * Se um histórico anterior da execução já recebeu o pedido.
+   *
+   * <p>
+   * WHY: o Temporal reconhece a repetição de um update pelo id só dentro do
+   * mesmo histórico. Sem isto, a decisão reentregue pela fila depois do
+   * recomeço seria recusada, porque a etapa dela já saiu.
+   */
+  private boolean receivedBefore(String request) {
+    return input != null && input.continuation() != null
+        && input.continuation().applied().requests().contains(request);
+  }
+
   @Override
   public void validateDecide(DecisionInput decision) {
+    if (awaitsCarriedState() || receivedBefore(decision.eventId())) {
+      return;
+    }
     if (cancelling) {
       validateDuringCancellation(decision);
       return;
@@ -593,7 +661,9 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   @Override
   public void decide(DecisionInput decision) {
-    queue.addLast(new Decided(decision));
+    if (admits(decision.eventId(), () -> validateDecide(decision))) {
+      queue.addLast(new Decided(decision));
+    }
   }
 
   /**
@@ -626,6 +696,9 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   @Override
   public void validateSignal(SignalInput signal) {
+    if (awaitsCarriedState() || receivedBefore(signal.signalId())) {
+      return;
+    }
     if (state == null) {
       throw refusal(SignalInput.ACTIVATION_NOT_WAITING, NOT_STARTED);
     }
@@ -640,8 +713,10 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   @Override
   public void signal(SignalInput signal) {
-    signalled.add(signal.activationId());
-    queue.addLast(new Signaled(signal));
+    if (admits(signal.signalId(), () -> validateSignal(signal))) {
+      signalled.add(signal.activationId());
+      queue.addLast(new Signaled(signal));
+    }
   }
 
   /**
@@ -650,7 +725,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   @Override
   public void validateMessage(AddressedMessage message) {
-    if (!events.messages().knows(message)) {
+    if (!awaitsCarriedState() && !events.messages().knows(message)) {
       rehearsed(message);
     }
   }
@@ -661,6 +736,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   @Override
   public MessageVerdict.Accepted message(AddressedMessage message) {
+    awaitCarriedState();
     if (events.messages().knows(message)) {
       return events.messages().repeated(message);
     }
@@ -706,6 +782,9 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   @Override
   public void validateResolveIncident(ResolutionInput resolution) {
+    if (awaitsCarriedState() || receivedBefore(resolution.deliveryId())) {
+      return;
+    }
     if (state == null) {
       throw refusal(ResolutionInput.INCIDENT_RESOLVED, NOT_STARTED);
     }
@@ -737,12 +816,16 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   @Override
   public void resolveIncident(ResolutionInput resolution) {
-    openIncidents.resolutionQueued(resolution.incidentId());
-    queue.addLast(new Resolving(resolution));
+    if (admits(resolution.deliveryId(),
+        () -> validateResolveIncident(resolution))) {
+      openIncidents.resolutionQueued(resolution.incidentId());
+      queue.addLast(new Resolving(resolution));
+    }
   }
 
   @Override
   public void capacityWaitExpired(CapacityExpiryInput expiry) {
+    awaitCarriedState();
     if (!expiries.add(expiry.eventId())) {
       events.discard(expiry, WorkflowMeasures.REPEATED);
       return;
@@ -752,6 +835,7 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   @Override
   public void milestoneAnswered(MilestoneAnswer answer) {
+    awaitCarriedState();
     if (!answered.add(answer.eventId())) {
       events.discard(answer, WorkflowMeasures.REPEATED);
       return;
@@ -770,6 +854,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   @Override
   public void pause() {
+    awaitCarriedState();
     if ((isRunning() || childAwaitingStart()) && !paused) {
       paused = true;
       queue.addLast(new Paused());
@@ -782,6 +867,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   @Override
   public void resume() {
+    awaitCarriedState();
     if (paused && (isRunning() || childAwaitingStart() || !gate.isEmpty())) {
       paused = false;
       queue.addLast(new Resumed());
@@ -804,6 +890,7 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   @Override
   public void signalBroadcast(SignalBroadcast broadcast) {
+    awaitCarriedState();
     if (!broadcasts.add(broadcast.deliveryId())) {
       events.discard(broadcast, WorkflowMeasures.REPEATED);
       return;
@@ -843,17 +930,14 @@ public class InterpreterWorkflow implements RunWorkflow {
    * níveis.
    */
   private boolean started() {
+    if (input.continuation() != null) {
+      return restoreState();
+    }
     if (input.levels() > SubprocessCalls.MAX_DEPTH) {
       return fail(TOO_DEEP);
     }
-    try {
-      plan = RunDocuments.planOfRun(calls.loadVersions(),
-          InterpreterWorkflow::childRunsOn);
-    } catch (RunDocuments.InvalidVersion invalid) {
-      return fail(invalid.getMessage());
-    }
-    if (isChild() && errorsOn()) {
-      plan = plan.asCalled(input.caughtByCaller());
+    if (!loadedPlan()) {
+      return false;
     }
     InterpreterResult first = input.resume() == null
         ? interpreter.start(plan)
@@ -863,6 +947,172 @@ public class InterpreterWorkflow implements RunWorkflow {
     }
     advance((InterpreterResult.Accepted) first, input.cause(), null);
     return true;
+  }
+
+  private boolean loadedPlan() {
+    try {
+      plan = RunDocuments.planOfRun(calls.loadVersions(),
+          InterpreterWorkflow::childRunsOn);
+    } catch (RunDocuments.InvalidVersion invalid) {
+      return fail(invalid.getMessage());
+    }
+    if (isChild() && errorsOn()) {
+      plan = plan.asCalled(input.caughtByCaller());
+    }
+    return true;
+  }
+
+  /**
+   * Repõe, antes de carregar o plano, o que veio do histórico anterior e não
+   * depende dele: a pausa, que a consulta mostra, os contadores e o que já foi
+   * aplicado.
+   */
+  private void restoreApplied() {
+    HistoryRenewal.carriedBy(input, carried -> {
+      paused = carried.pause().requested();
+      pausedAtSafePoint = carried.pause().reported();
+      parking = carried.parking();
+      milestones = carried.counters().milestones();
+      releases = carried.counters().releases();
+      receptions = carried.counters().receptions();
+      boundaryExpiries = carried.counters().boundaryExpiries();
+      answered.addAll(carried.applied().answers());
+      expiries.addAll(carried.applied().expiries());
+      broadcasts.addAll(carried.applied().broadcasts());
+      requests.addAll(carried.applied().requests());
+    });
+  }
+
+  /**
+   * Carrega o plano e segue do estado que veio do histórico anterior, sem
+   * refazer nada do começo: o fato do início, as tarefas, as inscrições e os
+   * marcos já saíram lá. Antes de seguir, dá a vez aos pedidos que esperavam o
+   * estado.
+   */
+  private boolean restoreState() {
+    if (!loadedPlan()) {
+      return false;
+    }
+    HistoryRenewal.carriedBy(input, carried -> {
+      state = carried.state();
+      Map<String, RunOpenStep> open = openByToken();
+      carried.waiting().forEach(sent -> dispatched.put(sent.token(),
+          new Dispatched(open.get(sent.token()), sent.dueAt(),
+              Wait.valueOf(sent.kind()))));
+      carried.compensable().forEach(this::remember);
+      openIncidents.restore(carried.incidents(),
+          interpreter.openSteps(plan, state));
+      events.renewal().restore(carried, plan);
+    });
+    subscribed = RunSubscriptions.of(plan, state);
+    Workflow.await(Workflow::isEveryHandlerFinished);
+    return true;
+  }
+
+  /**
+   * Recomeça o histórico, quando o Temporal sugere e nada impede. Com algo que
+   * impeça, a execução segue neste histórico; perto do limite dele, as bordas
+   * que se repetem param num incidente.
+   *
+   * <p>
+   * NOTE: só entre dois passos, com a fila vazia; o que chega na tarefa que
+   * recomeça faz o Temporal recusá-la, e ela roda de novo com o que chegou.
+   */
+  private void renewHistory() {
+    if (!isRunning() || !queue.isEmpty() || !renewalSuggested()
+        || !renewalOn()) {
+      return;
+    }
+    String obstacle = renewalObstacle();
+    if (obstacle != null) {
+      events.renewal().waitFor(obstacle);
+      holdCyclesNearLimit(obstacle);
+      return;
+    }
+    String held = openIncidents.onHistoryLimit();
+    if (held == null) {
+      events.renewal().renew(nextInput());
+      return;
+    }
+    project(new ArrayList<>(List.of(
+        openIncidents.settle(held, ResolutionInput.RETRY))),
+        input.runId() + "/" + held + RENEWED);
+    renewHistory();
+  }
+
+  /**
+   * NOTE: é de pacote, e não privado, para o teste sugerir o recomeço sem
+   * encher o histórico, como {@link #historyNearlyFull}.
+   */
+  boolean renewalSuggested() {
+    return Workflow.getInfo().isContinueAsNewSuggested();
+  }
+
+  boolean historyNearlyFull() {
+    return HistoryRenewal.isNearlyFull();
+  }
+
+  private static boolean renewalOn() {
+    return Workflow.getVersion(HISTORY_RENEWAL, Workflow.DEFAULT_VERSION,
+        WITH_HISTORY_RENEWAL) >= WITH_HISTORY_RENEWAL;
+  }
+
+  /**
+   * O que impede o recomeço agora; {@code null} no ponto seguro. A espera por
+   * pessoa, por evento ou pelo tempo não impede, nem a pausa sozinha.
+   *
+   * <p>
+   * WHY: a filha e a atividade respondem por promessa, que é do histórico em
+   * que nasceu; o passo que espera o marco ou a retomada guarda efeitos por
+   * projetar.
+   */
+  private String renewalObstacle() {
+    if (!children.isEmpty()) {
+      return HistoryRenewal.CHILD_OPEN;
+    }
+    if (dispatched.values().stream()
+        .anyMatch(sent -> sent.kind() == Wait.ACTIVITY)) {
+      return HistoryRenewal.ACTIVITY_OPEN;
+    }
+    if (!parked.isEmpty() || !answers.isEmpty()) {
+      return HistoryRenewal.MILESTONE_OPEN;
+    }
+    if (!gate.isEmpty() || !held.isEmpty()) {
+      return HistoryRenewal.STEP_RETAINED;
+    }
+    if (!Workflow.isEveryHandlerFinished()
+        || CancellationScope.current().isCancelRequested()) {
+      return HistoryRenewal.REQUEST_OPEN;
+    }
+    return HistoryRenewal.fits(nextInput())
+        ? null
+        : HistoryRenewal.STATE_TOO_LARGE;
+  }
+
+  private void holdCyclesNearLimit(String obstacle) {
+    if (!historyNearlyFull()) {
+      return;
+    }
+    List<EffectView> opened = events.clocks().holdCycles(obstacle, state,
+        interpreter.openSteps(plan, state), openIncidents);
+    if (!opened.isEmpty()) {
+      project(new ArrayList<>(opened),
+          input.runId() + "/" + openIncidents.onHistoryLimit());
+    }
+  }
+
+  /** A entrada do histórico seguinte, com tudo o que esta execução guarda. */
+  private RunInput nextInput() {
+    return events.renewal().inputOf(input, state, draft -> {
+      draft.flags(paused, pausedAtSafePoint, parking)
+          .counted(milestones, releases, receptions, boundaryExpiries, calls,
+              state)
+          .applied(answered, expiries, broadcasts).received(requests)
+          .stopped(openIncidents);
+      dispatched.values().forEach(sent -> draft.waits(sent.step().token(),
+          sent.kind().name(), sent.dueAt()));
+      compensable.forEach(done -> draft.undoes(done.step()));
+    });
   }
 
   /**
@@ -1190,6 +1440,10 @@ public class InterpreterWorkflow implements RunWorkflow {
       resolveMilestone(id, stopped, resolution);
       return;
     }
+    if (openIncidents.isOnClock(id)) {
+      resolveClock(id, resolution);
+      return;
+    }
     RunOpenStep step = openIncidents.stepOf(id);
     if (step == null) {
       calls.rejectResolution(resolution, ResolutionInput.INCIDENT_RESOLVED,
@@ -1197,6 +1451,27 @@ public class InterpreterWorkflow implements RunWorkflow {
       return;
     }
     resolveTask(id, step, resolution);
+  }
+
+  /**
+   * No relógio de uma borda, a atividade não muda: o {@code skip} fecha o
+   * incidente da repetição que não se calcula, e o {@code retry} do limite do
+   * histórico confere de novo se dá para recomeçar, o que o laço faz em
+   * seguida. O que ainda impede volta o incidente a aberto, com o motivo.
+   */
+  private void resolveClock(String id, ResolutionInput resolution) {
+    String obstacle = id.equals(openIncidents.onHistoryLimit())
+        ? renewalObstacle()
+        : null;
+    if (obstacle != null) {
+      openIncidents.reopen(id);
+      calls.rejectResolution(resolution, ResolutionInput.INVALID_RESOLUTION,
+          HistoryRenewal.refusalOf(obstacle));
+      return;
+    }
+    project(new ArrayList<>(List.of(
+        openIncidents.settle(id, resolution.kind()))),
+        resolution.deliveryId());
   }
 
   /**
@@ -1471,12 +1746,26 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   private void signalChildren(Consumer<RunWorkflow> signal) {
     for (OpenChild child : List.copyOf(children.values())) {
-      if (!ExchangedEvents.delivered(() -> signal.accept(child.stub()))) {
+      if (!ExchangedEvents
+          .delivered(() -> signal.accept(currentHistoryOf(child)))) {
         ExchangedEvents.aboutChild(child.childRunId(),
             () -> log.info("Filha já encerrada; o sinal fica sem destino"
                 + " run={} filha={}", input.runId(), child.childRunId()));
       }
     }
+  }
+
+  /**
+   * A filha pelo {@code workflowId}, depois de ela começar.
+   *
+   * <p>
+   * WHY: o stub dela guarda o primeiro histórico; quando a filha recomeça o
+   * dela, o sinal por ele só alcançaria o que já fechou.
+   */
+  private static RunWorkflow currentHistoryOf(OpenChild child) {
+    Workflow.getWorkflowExecution(child.stub()).get();
+    return Workflow.newExternalWorkflowStub(RunWorkflow.class,
+        child.childRunId());
   }
 
   /**
@@ -1763,8 +2052,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    * de novo depois.
    */
   private void adopt(InterpreterResult.Accepted accepted) {
-    state = accepted.state();
-    events.clocks().follow(accepted, plan,
+    state = events.clocks().follow(accepted, plan,
         InterpreterWorkflow::boundaryTimersOn);
     for (RunEffect effect : accepted.effects()) {
       if (effect instanceof RunEffect.EscalationPropagated raised
@@ -2065,6 +2353,8 @@ public class InterpreterWorkflow implements RunWorkflow {
         events.messages().reported(about);
       case RunEffect.BoundaryTriggered triggered ->
         events.clocks().reported(triggered);
+      case RunEffect.NodeProblem problem -> events.clocks().stopped(problem,
+          plan, interpreter.openSteps(plan, state), openIncidents);
       case RunEffect.EscalationThrown thrown when escalationsOn() ->
         List.of(EffectViews.escalationThrown(thrown));
       case RunEffect.EscalationCaught caught when escalationsOn() ->
@@ -2622,7 +2912,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     for (String token : gone) {
       dispatched.remove(token);
     }
-    closed.addAll(openIncidents.withdrawn(alive, ending,
+    closed.addAll(openIncidents.withdrawn(accepted.state(), ending,
         withdrawalOf(accepted.effects())));
     closed.addAll(withdrawnChildren(alive, ending, accepted.effects()));
     return closed;

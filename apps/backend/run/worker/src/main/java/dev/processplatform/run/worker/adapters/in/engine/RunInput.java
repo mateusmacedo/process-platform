@@ -2,6 +2,8 @@ package dev.processplatform.run.worker.adapters.in.engine;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import dev.processplatform.process.graph.domain.model.CaughtByCaller;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
 
@@ -25,17 +27,29 @@ import dev.processplatform.process.graph.domain.model.ResumeEntry;
  * no histórico anterior a ele. {@code caught} é o que a cadeia de chamada da
  * filha captura de erro, para a falha de atividade sem captura subir só quando
  * alguém acima a trata; falta ({@code null}) nas execuções que não são filhas e
- * no histórico anterior a ele.
+ * no histórico anterior a ele. {@code continuation} é o que veio do histórico
+ * que a execução fechou para recomeçar ({@link HistoryRenewal}); falta no
+ * primeiro histórico e no gravado antes dele.
  */
 public record RunInput(String workspaceId, String runId, String processId,
     int processVersion, List<String> milestones, String cause,
     String correlationId, String cardAssignee, Integer depth,
-    String startedBy, ResumeEntry resume, CaughtByCaller caught)
+    String startedBy, ResumeEntry resume, CaughtByCaller caught,
+    @JsonInclude(JsonInclude.Include.NON_NULL) RunContinuation continuation)
     implements
       CorrelatedInput {
 
   public RunInput {
     milestones = List.copyOf(milestones);
+  }
+
+  /** A entrada do primeiro histórico da execução. */
+  public RunInput(String workspaceId, String runId, String processId,
+      int processVersion, List<String> milestones, String cause,
+      String correlationId, String cardAssignee, Integer depth,
+      String startedBy, ResumeEntry resume, CaughtByCaller caught) {
+    this(workspaceId, runId, processId, processVersion, milestones, cause,
+        correlationId, cardAssignee, depth, startedBy, resume, caught, null);
   }
 
   /** A entrada de quem não é filha. */
@@ -62,6 +76,16 @@ public record RunInput(String workspaceId, String runId, String processId,
       String correlationId, String cardAssignee, Integer depth) {
     this(workspaceId, runId, processId, processVersion, milestones, cause,
         correlationId, cardAssignee, depth, null);
+  }
+
+  /**
+   * A entrada do histórico seguinte da mesma execução. NOTE: a retomada da
+   * migração não vai, porque só vale para o primeiro despacho da etapa.
+   */
+  RunInput continuedWith(RunContinuation carried) {
+    return new RunInput(workspaceId, runId, processId, processVersion,
+        milestones, cause, correlationId, cardAssignee, depth, startedBy, null,
+        caught, carried);
   }
 
   /** O que captura quem chamou; fora de uma filha, nada. */

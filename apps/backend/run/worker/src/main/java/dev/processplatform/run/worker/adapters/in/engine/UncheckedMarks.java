@@ -3,6 +3,7 @@ package dev.processplatform.run.worker.adapters.in.engine;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,30 @@ final class UncheckedMarks {
   void resumed(ResumeEntry entry) {
     entry.uncheckedFields()
         .forEach((ref, keys) -> mark(entry.data().get(ref), keys));
+  }
+
+  /**
+   * As marcas pelo endereço da etapa, para o histórico seguinte: a identidade
+   * do dado não atravessa o JSON.
+   */
+  RunContinuation.Unchecked carriedFrom(RunState state) {
+    Map<String, List<String>> marked = new LinkedHashMap<>();
+    state.data().forEach((ref, data) -> {
+      if (marks.containsKey(data)) {
+        marked.put(ref, marks.get(data));
+      }
+    });
+    Map<String, List<String>> collecting = new LinkedHashMap<>();
+    collected.forEach((ref, keys) -> collecting.put(ref, List.copyOf(keys)));
+    return new RunContinuation.Unchecked(marked, collecting);
+  }
+
+  /** Repõe as marcas do histórico anterior nos dados que vieram com elas. */
+  void restore(RunContinuation.Unchecked carried, RunState state) {
+    carried.marked()
+        .forEach((ref, keys) -> mark(state.data().get(ref), keys));
+    carried.collecting().forEach(
+        (ref, keys) -> collected.put(ref, new LinkedHashSet<>(keys)));
   }
 
   /** Anota a decisão aceita; {@code state} é o estado depois dela. */
