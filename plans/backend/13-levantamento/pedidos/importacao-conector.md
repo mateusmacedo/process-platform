@@ -1,18 +1,19 @@
 # Pedido ao agente `importacao-conector`
 
-Descrição: a operação importada chega ao conector, e o conector HTTP e o SOAP a executam (fatias I3, I4 e I11 da issue #186).
+Descrição: a operação importada chega ao conector, e o conector SOAP a executa (fatias I3 e I11 da issue #186). O conector HTTP da operação (I4) já está escrito quando você abre.
 
 Escrito em: 26/12/2026 06:12. Abre depois que o núcleo da importação (`importacao-nucleo`) e a execução dos inícios (`inicios-execucao`) estiverem com commit, porque parte do que os dois entregam.
 
-Projeto process-platform. Você trabalha SÓ na worktree isolada em que abriu. Sua camada é a EXECUÇÃO da operação: o membro `operation` na chamada que o `run-worker` faz, e os conectores do `activity-worker` em Go. Os leitores de arquivo, a rota de importação, o BFF e o painel são de outros agentes.
+Projeto process-platform. Você trabalha SÓ na worktree isolada em que abriu. Sua camada é a EXECUÇÃO da operação: o membro `operation` na chamada que o `run-worker` faz, e o conector SOAP do `activity-worker` em Go. Os leitores de arquivo, a rota de importação, o BFF e o painel são de outros agentes.
 
 ## De onde você parte
 
 Leia INTEIROS, antes de escrever:
 
-- o desenho, `plans/backend/13-partes/01b-importacao-de-contratos.md`: as seções 2.3, 3, 4 e 7, as fatias I3, I4 e I11 da seção 8.2 e, na seção 10, as decisões DC-03 a DC-08, DC-17, DC-19, DC-23 e DC-24. Vale sempre a opção escolhida nele, inclusive nas marcadas como do mantenedor que tratam só de log (DC-23);
+- o desenho, `plans/backend/13-partes/01b-importacao-de-contratos.md`: as seções 2.3, 3, 4 e 7, as fatias I3 e I11 da seção 8.2 e, na seção 10, as decisões DC-03 a DC-08, DC-17, DC-19, DC-23 e DC-24. Vale sempre a opção escolhida nele, inclusive nas marcadas como do mantenedor que tratam só de log (DC-23);
 - `plans/backend/13-levantamento/retornos/retorno-importacao-nucleo.md`: o que o passo compilado traz (`OperationCall`) e os nomes que ficaram. Onde ele e o desenho divergirem, vale o código;
 - `apps/backend/activity-worker/AGENTS.md`, o ADR 0044, o 0057 e as rules `services-go`, `services-java` e `services-errors`;
+- o conector HTTP da operação, já no repositório: `apps/backend/activity-worker/internal/core/operation.go` e `internal/httpcall/operation*.go`. O SOAP segue os mesmos nomes, códigos e testes, e não os repete;
 - as skills `skill-go` e `skill-go-testing` de `apps/backend/.agents/skills`.
 
 Confira antes: a biblioteca padrão do Go basta para o envelope SOAP (`encoding/xml`)? O desenho diz que sim. Se achar um limite real, com prova, pare nele, descreva no retorno e siga com o resto.
@@ -20,10 +21,9 @@ Confira antes: a biblioteca padrão do Go basta para o envelope SOAP (`encoding/
 ## Entregue, nesta ordem (grave o retorno a cada item)
 
 1. **I3**: `ActivityCall` com o membro `operation`, omitido quando não há operação, e os testes de workflow da fatia: sucesso, erro declarado que vai à borda, erro não declarado que abre `activity-failed` e resposta fora do contrato que abre `uncertain-effect`.
-2. **I4**: o conector HTTP da operação, com a tabela de casos da fatia inteira. O código do erro da operação vai ao processo; a linha de log leva `code=operation_error`.
-3. **I11, extração**: o que o HTTP e o SOAP têm em comum (destino vigiado, vaga, taxa, segredo) sai para `internal/outbound/`, sem mudar comportamento, com os testes de hoje passando sem alteração de regra.
-4. **I11, conector**: `activities/soap.call.v1.json`, o envelope 1.1 e 1.2, a leitura da resposta, o `Fault` declarado e não declarado, e a recusa de `DOCTYPE` e de aninhamento fundo.
-5. **Documentação do serviço**: o `README.md` e o `AGENTS.md` do `activity-worker`, com o que a pessoa que opera vê em log e medida.
+2. **I11, extração**: o que o HTTP e o SOAP têm em comum (destino vigiado, vaga, taxa, segredo) sai para `internal/outbound/`, sem mudar comportamento, com os testes de hoje passando sem alteração de regra.
+3. **I11, conector**: `activities/soap.call.v1.json`, o envelope 1.1 e 1.2, a leitura da resposta, o `Fault` declarado e não declarado, e a recusa de `DOCTYPE` e de aninhamento fundo.
+4. **Documentação do serviço**: o `README.md` e o `AGENTS.md` do `activity-worker`, com o que a pessoa que opera vê em log e medida.
 
 Observabilidade, com teste:
 
