@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.processplatform.process.graph.domain.model.Assignee;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
+import dev.processplatform.process.graph.domain.model.Candidate;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.EventInput;
@@ -53,6 +54,8 @@ final class DocumentValues {
       case EVENT_DEFINITION_REFERENCES -> DeclarationReader.texts(json, path);
       case EVENT_INPUTS -> eventInputs(json, path);
       case EVENT_OUTPUTS -> eventOutputs(json, path);
+      case CANDIDATES -> candidates(json, path);
+      case REPETITION -> RepetitionDocument.read(json, path);
       default -> path.text(json);
     };
   }
@@ -228,6 +231,25 @@ final class DocumentValues {
     JsonNode assignee = path.object(json);
     return new Assignee(path.member("kind").text(assignee.get("kind")),
         path.member("id").optionalText(assignee.get("id")));
+  }
+
+  /** NOTE: guarda a forma como veio, como o responsável. */
+  private static List<Candidate> candidates(JsonNode json,
+      DocumentPath path) {
+    JsonNode items = path.array(json);
+    List<Candidate> candidates = new ArrayList<>();
+    for (int index = 0; index < items.size(); index++) {
+      DocumentPath at = path.item(index);
+      JsonNode candidate = at.object(items.get(index));
+      candidates.add(
+          new Candidate(at.member("kind").text(candidate.get("kind")),
+              at.member("id").optionalText(candidate.get("id")),
+              at.member("expression")
+                  .optionalText(candidate.get("expression")),
+              at.member("sameUnitAs")
+                  .optionalText(candidate.get("sameUnitAs"))));
+    }
+    return candidates;
   }
 
   private static CalledProcess called(JsonNode json, DocumentPath path) {

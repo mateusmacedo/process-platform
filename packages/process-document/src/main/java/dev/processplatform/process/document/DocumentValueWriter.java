@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.processplatform.process.graph.domain.model.Assignee;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
+import dev.processplatform.process.graph.domain.model.Candidate;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.EventDefinition;
@@ -18,6 +19,7 @@ import dev.processplatform.process.graph.domain.model.EventOutput;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.Repetition;
 import dev.processplatform.process.graph.domain.model.Schedule;
 import dev.processplatform.process.graph.domain.model.StepField;
 
@@ -47,6 +49,8 @@ final class DocumentValueWriter {
       case CalledProcess called -> called(called, source);
       case Assignee assignee -> assignee(assignee, source);
       case Graph inner -> level(inner, source);
+      case Repetition repetition ->
+        RepetitionDocument.write(repetition, source);
       case List<?> items -> list(items, source);
       default -> throw new IllegalArgumentException(
           "valor sem formato no documento: " + value.getClass().getName());
@@ -116,6 +120,8 @@ final class DocumentValueWriter {
           ofDefinition(source, input.definitionId()));
       case EventOutput output -> eventOutput(output,
           ofDefinition(source, output.definitionId()));
+      case Candidate candidate -> candidate(candidate,
+          ofCandidate(source, candidate));
       default -> DocumentWriter.JSON.textNode((String) item);
     };
   }
@@ -131,6 +137,30 @@ final class DocumentValueWriter {
       }
     }
     return null;
+  }
+
+  /** O item gravado antes para o mesmo candidato, ou {@code null}. */
+  private static JsonNode ofCandidate(JsonNode items, Candidate candidate) {
+    if (items == null || !items.isArray()) {
+      return null;
+    }
+    for (JsonNode item : items) {
+      if (candidate.equals(new Candidate(item.path("kind").asText(""),
+          item.path("id").asText(null), item.path("expression").asText(null),
+          item.path("sameUnitAs").asText(null)))) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  private static ObjectNode candidate(Candidate candidate, JsonNode source) {
+    ObjectNode written = DocumentWriter.copyOf(source);
+    written.put("kind", candidate.kind());
+    DocumentWriter.putOrRemove(written, "id", candidate.id());
+    DocumentWriter.putOrRemove(written, "expression", candidate.expression());
+    DocumentWriter.putOrRemove(written, "sameUnitAs", candidate.sameUnitAs());
+    return written;
   }
 
   private static ObjectNode eventInput(EventInput input, JsonNode source) {
@@ -213,7 +243,7 @@ final class DocumentValueWriter {
     return written;
   }
 
-  private static void putNumberOrRemove(ObjectNode target, String name,
+  static void putNumberOrRemove(ObjectNode target, String name,
       Double value) {
     if (value == null) {
       target.remove(name);

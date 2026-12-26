@@ -8,7 +8,6 @@ import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Documentation;
 import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
@@ -33,12 +32,6 @@ final class DeclarationReader {
   private static final String TYPE = "type";
   private static final String DOCUMENTATION = "documentation";
   private static final String EXTENSIONS = "extensionElements";
-  private static final String PROPERTIES = "properties";
-  private static final String REQUIRED = "required";
-  private static final String FORMAT = "format";
-  private static final String ENUM = "enum";
-  private static final String STRING = "string";
-  private static final String DATE = "date";
   private static final String TYPE_LANGUAGE_MEMBER = "typeLanguage";
   private static final String ITEM_DEFINITIONS = "itemDefinitions";
   private static final String ERRORS = "errors";
@@ -59,9 +52,6 @@ final class DeclarationReader {
   private static final String ESCALATION_CODE = "escalationCode";
   private static final String ESCALATION_REF = "escalationRef";
   private static final String SIGNAL_REF = "signalRef";
-  private static final String SCHEMA = "$schema";
-  private static final String ADDITIONAL_PROPERTIES = "additionalProperties";
-  private static final String TITLE = "title";
   private static final String TEXT_FORMAT = "textFormat";
   private static final Set<String> MEMBERS = Set.of(TYPE_LANGUAGE_MEMBER,
       ITEM_DEFINITIONS, ERRORS, EVENT_DEFINITIONS, ESCALATIONS, SIGNALS,
@@ -81,10 +71,6 @@ final class DeclarationReader {
       STRUCTURE_REF, DOCUMENTATION, EXTENSIONS);
   private static final Set<String> SIGNAL_DEFINITION_MEMBERS = Set.of(ID, TYPE,
       SIGNAL_REF, DOCUMENTATION, EXTENSIONS);
-  private static final Set<String> SCHEMA_MEMBERS = Set.of(SCHEMA, TYPE,
-      PROPERTIES, REQUIRED, ADDITIONAL_PROPERTIES);
-  private static final Set<String> PROPERTY_MEMBERS = Set.of(TYPE, TITLE,
-      FORMAT, ENUM, "default");
 
   private DeclarationReader() {
   }
@@ -185,7 +171,7 @@ final class DeclarationReader {
         extensions(definition.get(EXTENSIONS), path.member(EXTENSIONS)));
   }
 
-  private static void requireTypeLanguage(JsonNode json, DocumentPath path) {
+  static void requireTypeLanguage(JsonNode json, DocumentPath path) {
     if (!DocumentPath.isAbsent(json)
         && !Declarations.TYPE_LANGUAGE.equals(path.text(json))) {
       throw path.refusal();
@@ -212,7 +198,7 @@ final class DeclarationReader {
         && path.member(COLLECTION).bool(collection);
     return new ItemDeclaration(path.member(ID).text(item.get(ID)),
         kind(item.get("kind"), path.member("kind")), many,
-        structure(item.get(STRUCTURE), path.member(STRUCTURE)),
+        StructureReader.read(item.get(STRUCTURE), path.member(STRUCTURE)),
         documentation(item.get(DOCUMENTATION), path.member(DOCUMENTATION)),
         extensions(item.get(EXTENSIONS), path.member(EXTENSIONS)));
   }
@@ -223,83 +209,6 @@ final class DeclarationReader {
     }
     return ItemDeclaration.Kind.fromValue(path.text(json))
         .orElseThrow(path::refusal);
-  }
-
-  private static ItemDeclaration.Structure structure(JsonNode json,
-      DocumentPath path) {
-    if (DocumentPath.isAbsent(json)) {
-      return null;
-    }
-    JsonNode schema = closed(json, path, SCHEMA_MEMBERS);
-    requireObjectSchema(schema, path);
-    List<String> required = texts(schema.get(REQUIRED), path.member(REQUIRED));
-    JsonNode properties = schema.get(PROPERTIES);
-    Map<String, ActivityField> fields = new LinkedHashMap<>();
-    if (!DocumentPath.isAbsent(properties)) {
-      DocumentPath at = path.member(PROPERTIES);
-      for (Map.Entry<String, JsonNode> entry : at.object(properties)
-          .properties()) {
-        String name = entry.getKey();
-        fields.put(name, property(name, entry.getValue(), at.member(name),
-            required.contains(name)));
-      }
-    }
-    if (!fields.keySet().containsAll(required)) {
-      throw path.member(REQUIRED).refusal();
-    }
-    return new ItemDeclaration.Structure(List.copyOf(fields.values()));
-  }
-
-  private static void requireObjectSchema(JsonNode schema, DocumentPath path) {
-    if (!"object".equals(path.member(TYPE).text(schema.get(TYPE)))) {
-      throw path.member(TYPE).refusal();
-    }
-    requireTypeLanguage(schema.get(SCHEMA), path.member(SCHEMA));
-    JsonNode additional = schema.get(ADDITIONAL_PROPERTIES);
-    boolean open = !DocumentPath.isAbsent(additional)
-        && path.member(ADDITIONAL_PROPERTIES).bool(additional);
-    if (open) {
-      throw path.member(ADDITIONAL_PROPERTIES).refusal();
-    }
-  }
-
-  private static ActivityField property(String name, JsonNode json,
-      DocumentPath path, boolean required) {
-    JsonNode property = closed(json, path, PROPERTY_MEMBERS);
-    String type = path.member(TYPE).text(property.get(TYPE));
-    String format = path.member(FORMAT).optionalText(property.get(FORMAT));
-    List<String> options = texts(property.get(ENUM), path.member(ENUM));
-    boolean listed = !DocumentPath.isAbsent(property.get(ENUM));
-    if (name.isBlank() || listed && options.isEmpty()) {
-      throw path.refusal();
-    }
-    String title = path.member(TITLE)
-        .optionalText(property.get(TITLE));
-    return new ActivityField(name, title == null ? "" : title,
-        propertyType(type, format, listed, path), required, options);
-  }
-
-  private static ActivityField.Type propertyType(String type, String format,
-      boolean listed, DocumentPath path) {
-    boolean plain = format == null && !listed;
-    if (STRING.equals(type)) {
-      if (plain) {
-        return ActivityField.Type.TEXT;
-      }
-      if (listed && format == null) {
-        return ActivityField.Type.CHOICE;
-      }
-      if (DATE.equals(format) && !listed) {
-        return ActivityField.Type.DATE;
-      }
-    }
-    if (plain && "number".equals(type)) {
-      return ActivityField.Type.NUMBER;
-    }
-    if (plain && "boolean".equals(type)) {
-      return ActivityField.Type.BOOLEAN;
-    }
-    throw path.refusal();
   }
 
   private static List<ErrorDeclaration> errors(JsonNode json,

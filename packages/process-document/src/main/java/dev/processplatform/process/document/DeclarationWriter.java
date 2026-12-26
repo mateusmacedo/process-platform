@@ -8,7 +8,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.BaseElement;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Documentation;
@@ -26,10 +25,6 @@ import dev.processplatform.process.graph.domain.model.SignalDeclaration;
 final class DeclarationWriter {
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
-  private static final String PROPERTIES = "properties";
-  private static final String FORMAT = "format";
-  private static final String ENUM = "enum";
-  private static final String TITLE = "title";
   private static final String ESCALATIONS = "escalations";
   private static final String SIGNALS = "signals";
   private static final String STRUCTURE = "structure";
@@ -136,54 +131,10 @@ final class DeclarationWriter {
       written.remove(STRUCTURE);
     } else {
       written.set(STRUCTURE,
-          structure(item.structure(), written.get(STRUCTURE)));
+          StructureWriter.write(item.structure(), written.get(STRUCTURE)));
     }
     baseElement(written, item);
     return written;
-  }
-
-  private static ObjectNode structure(ItemDeclaration.Structure structure,
-      JsonNode source) {
-    ObjectNode written = DocumentWriter.copyOf(source);
-    written.put("type", "object");
-    ObjectNode old = DocumentWriter.copyOf(written.get(PROPERTIES));
-    ObjectNode properties = written.putObject(PROPERTIES);
-    ArrayNode required = DocumentWriter.JSON.arrayNode();
-    for (ActivityField field : structure.properties()) {
-      properties.set(field.name(), property(field, old.get(field.name())));
-      if (field.required()) {
-        required.add(field.name());
-      }
-    }
-    if (required.isEmpty()) {
-      written.remove("required");
-    } else {
-      written.set("required", required);
-    }
-    return written;
-  }
-
-  private static ObjectNode property(ActivityField field, JsonNode source) {
-    ObjectNode written = DocumentWriter.copyOf(source);
-    written.put("type", schemaType(field.type()));
-    DocumentWriter.putOrRemove(written, TITLE,
-        field.title().isEmpty() ? null : field.title());
-    DocumentWriter.putOrRemove(written, FORMAT,
-        field.type() == ActivityField.Type.DATE ? "date" : null);
-    if (field.type() == ActivityField.Type.CHOICE) {
-      written.set(ENUM, texts(field.options()));
-    } else {
-      written.remove(ENUM);
-    }
-    return written;
-  }
-
-  private static String schemaType(ActivityField.Type type) {
-    return switch (type) {
-      case TEXT, DATE, CHOICE -> "string";
-      case NUMBER -> "number";
-      case BOOLEAN -> "boolean";
-    };
   }
 
   private static ObjectNode error(ErrorDeclaration error, JsonNode source) {
