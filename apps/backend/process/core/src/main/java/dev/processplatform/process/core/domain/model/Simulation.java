@@ -26,6 +26,7 @@ import dev.processplatform.process.graph.domain.model.RunRules;
 import dev.processplatform.process.graph.domain.model.RunState;
 import dev.processplatform.process.graph.domain.model.RunStepStates;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.process.graph.domain.model.StartPoint;
 import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
@@ -80,18 +81,21 @@ public final class Simulation {
   public SimulationResult run(Graph graph,
       Map<String, Map<String, Object>> input, List<RunEvent> answers,
       PublishedGraphs published, Semantics semantics) {
-    return run(graph, input, answers, published, semantics, null);
+    return run(graph, StartPoint.unchosen(), input, answers, published,
+        semantics, null);
   }
 
   /**
-   * Simula o desenho como se a pessoa {@code startedBy} o tivesse iniciado,
-   * para a expressão de um candidato que lê quem iniciou a execução.
+   * Simula o desenho desde o Início escolhido em {@code start}, como se a
+   * pessoa {@code startedBy} o tivesse iniciado, para a expressão de um
+   * candidato que lê quem iniciou a execução. O que o evento do Início traz já
+   * vem com os valores, e não usa os dados de exemplo.
    */
-  public SimulationResult run(Graph graph,
+  public SimulationResult run(Graph graph, StartPoint start,
       Map<String, Map<String, Object>> input, List<RunEvent> answers,
       PublishedGraphs published, Semantics semantics, String startedBy) {
     RunLevel plan = RunLevel.of(graph, published, semantics, activities);
-    InterpreterResult started = interpreter.start(plan);
+    InterpreterResult started = interpreter.start(plan, start);
     if (started instanceof InterpreterResult.Refused(RunRefusal refusal)) {
       return SimulationResult.notStarted(new SimulationResult.Issue(
           refusal.code(), null, null, null, refusal.message()));

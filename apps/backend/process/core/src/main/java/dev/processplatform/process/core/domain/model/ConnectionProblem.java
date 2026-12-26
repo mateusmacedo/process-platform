@@ -57,8 +57,9 @@ public enum ConnectionProblem {
     if (DataObjects.link(source.get(), target.get())) {
       return DataLinks.problem(graph, edge, source.get(), target.get());
     }
-    return endsProblem(source.get(), target.get(), edge).or(
-        () -> crowdingProblem(DataObjects.flowOf(graph), edge, target.get()));
+    return endsProblem(source.get(), target.get(), edge)
+        .or(() -> crowdingProblem(DataObjects.flowOf(graph), edge,
+            source.get(), target.get()));
   }
 
   private static Optional<ConnectionProblem> endsProblem(Node source,
@@ -82,7 +83,7 @@ public enum ConnectionProblem {
   }
 
   private static Optional<ConnectionProblem> crowdingProblem(Graph graph,
-      Edge edge, Node target) {
+      Edge edge, Node source, Node target) {
     List<Edge> sameOutput = new ArrayList<>();
     boolean targetTaken = false;
     for (Edge other : graph.edges()) {
@@ -102,7 +103,7 @@ public enum ConnectionProblem {
         return Optional.of(DUPLICATE);
       }
     }
-    if (!sameOutput.isEmpty()) {
+    if (!sameOutput.isEmpty() && !source.type().leavesByEveryLink()) {
       return Optional.of(OUTPUT_TAKEN);
     }
     if (target.type().input() == InputLimit.ONE && targetTaken) {

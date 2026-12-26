@@ -251,6 +251,11 @@ class SimulationResourceTest extends ResourceTestBase {
         input, "answers", answers);
   }
 
+  private static Map<String, Object> startingAt(Map<String, Object> start) {
+    return Map.of("document", ProcessDocuments.toJson(Documents.VALID),
+        "start", start);
+  }
+
   private static Map<String, Object> complete(String step,
       Map<String, Object> values) {
     return Map.of("type", "complete", "step", step, "values", values, "note",
@@ -498,6 +503,35 @@ class SimulationResourceTest extends ResourceTestBase {
 
     simulate(id, Map.of("document", ProcessDocuments.toJson(Documents.VALID)))
         .statusCode(200).body("status", equalTo("running"));
+  }
+
+  @Test
+  void startsFromTheStartThatThePersonChose() {
+    String id = createdId("Admissão");
+
+    simulate(id, startingAt(Map.of("nodeId", "start"))).statusCode(200)
+        .body("status", equalTo("running"))
+        .body("trail[0].type", equalTo("process-started"))
+        .body("trail[0].step", equalTo("start"));
+  }
+
+  @Test
+  void saysThatTheChosenStartDoesNotWaitForTheEvent() {
+    String id = createdId("Admissão");
+
+    simulate(id,
+        startingAt(Map.of("nodeId", "start", "definitionId", "nada")))
+        .statusCode(200).body("status", equalTo("not-started"))
+        .body("issues[0].code", equalTo("unknown-start-event"));
+  }
+
+  @Test
+  void refusesAStartWithoutTheBlock() {
+    String id = createdId("Admissão");
+
+    simulate(id, startingAt(Map.of())).statusCode(400).body("error.message",
+        equalTo(
+            "O pedido de simulação não tem o formato esperado em start.nodeId."));
   }
 
   @Test

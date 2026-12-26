@@ -14,14 +14,15 @@ import dev.processplatform.process.graph.domain.model.IsoTime;
 import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
+import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.OfferedStep;
 import dev.processplatform.process.graph.domain.model.TimerCycle;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
 /**
- * O que a data, a duração e a repetição de uma borda, de um temporizador ou de
- * uma espera por evento dizem: o texto em ISO 8601 ou a expressão que o
- * calcula.
+ * O que a data, a duração e a repetição de uma borda, de um Início, de um
+ * temporizador ou de uma espera por evento dizem: o texto em ISO 8601 ou a
+ * expressão que o calcula.
  *
  * <p>
  * WHY: o relógio arma quando a atividade ou a espera começa, e por isso a
@@ -61,8 +62,10 @@ final class BoundaryTimeRules {
             GraphPaths.upstream(level, armedAt.get()));
         timeIssue(node, timer.id(), timer.timeDate(), DATE, before)
             .ifPresent(issues::add);
-        timeIssue(node, timer.id(), timer.timeDuration(), DURATION, before)
-            .ifPresent(issues::add);
+        if (node.kind() != NodeKind.START) {
+          timeIssue(node, timer.id(), timer.timeDuration(), DURATION, before)
+              .ifPresent(issues::add);
+        }
         cycleLimit(node, timer)
             .or(() -> timeIssue(node, timer.id(), timer.timeCycle(), CYCLE,
                 before))
@@ -73,13 +76,13 @@ final class BoundaryTimeRules {
   }
 
   /**
-   * O nó em que o relógio arma: a atividade da borda, ou o próprio nó no meio
-   * do fluxo. Vazio na borda solta e nos demais, que não esperam um tempo.
+   * O nó em que o relógio arma: a atividade da borda, ou o próprio nó no Início
+   * e no meio do fluxo. Vazio na borda solta e nos que não esperam um tempo.
    */
   private static Optional<String> armedAt(Node node) {
     return switch (node.kind()) {
       case EXCEPTION -> Optional.ofNullable(node.parentId());
-      case TIMER, WAIT_EVENT -> Optional.of(node.id());
+      case START, TIMER, WAIT_EVENT -> Optional.of(node.id());
       default -> Optional.empty();
     };
   }
@@ -116,12 +119,15 @@ final class BoundaryTimeRules {
     if (time.isEmpty() || form.accepts().test(time)) {
       return Optional.empty();
     }
+    if (node.kind() == NodeKind.START && isDuration(time)) {
+      return Optional.of(TimerRules.durationAtStart(node, definitionId));
+    }
     if (isWrongConstant(time, form)) {
       return Optional.of(EventRules.issue("timer-not-iso", node, definitionId,
           form.noun() + " precisa estar em ISO 8601, como " + form.example(),
           NodeField.EVENT_DEFINITIONS));
     }
-    return ExpressionFinding.of(expressions, time, before)
+    return findingOf(node, time, before)
         .map(finding -> EventRules
             .issue("timer-expression", node, definitionId,
                 form.noun() + " não está em ISO 8601 e é lida como expressão: "
@@ -131,15 +137,44 @@ final class BoundaryTimeRules {
   }
 
   /**
+   * WHY: o tempo do Início é calculado antes de haver uma execução. Um dado
+   * lido ali não existe nunca, e não só às vezes, como o de um bloco que pode
+   * não ter rodado antes.
+   */
+  private Optional<ExpressionFinding> findingOf(Node node, String time,
+      DataContext before) {
+    return node.kind() == NodeKind.START
+        ? ExpressionFinding.of(expressions.check(time),
+            path -> ExpressionFinding.error("o Início é calculado antes de o "
+                + "processo começar e não lê \"" + String.join(".", path)
+                + "\""))
+        : ExpressionFinding.of(expressions, time, before);
+  }
+
+  /**
    * WHY: {@code 2026-12-25}, sem o horário, é uma conta válida na linguagem
    * das expressões. A que não lê dado nenhum dá sempre o mesmo resultado, e por
    * isso é calculada já na publicação.
    */
   private boolean isWrongConstant(String time, Form form) {
+    return readsNoData(time) && !resultsIn(time, form);
+  }
+
+  /** A duração, escrita ou resultado de uma expressão que não lê dado. */
+  private boolean isDuration(String time) {
+    return DURATION.accepts().test(time)
+        || readsNoData(time) && resultsIn(time, DURATION);
+  }
+
+  private boolean readsNoData(String time) {
     return expressions
         .check(time) instanceof ExpressionEngine.Checked checked
-        && checked.references().isEmpty() && !isTime(
-            expressions.evaluate(time, ExpressionEngine.Scope.EMPTY), form);
+        && checked.references().isEmpty();
+  }
+
+  private boolean resultsIn(String time, Form form) {
+    return isTime(expressions.evaluate(time, ExpressionEngine.Scope.EMPTY),
+        form);
   }
 
   private static boolean isTime(ExpressionEngine.Evaluation result,

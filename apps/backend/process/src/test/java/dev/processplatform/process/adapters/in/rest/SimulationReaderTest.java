@@ -19,6 +19,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.graph.domain.model.RunEscalation;
 import dev.processplatform.process.graph.domain.model.RunEvent;
+import dev.processplatform.process.graph.domain.model.StartPoint;
 
 class SimulationReaderTest {
 
@@ -178,6 +179,51 @@ class SimulationReaderTest {
         new RunEvent.ChildEscalated("sp", null,
             new RunEscalation("LATE", "LATE", customer)),
         answers.get(2));
+  }
+
+  @Test
+  void readsTheStartWithoutATrigger() {
+    assertEquals(new StartPoint.Plain("s2"),
+        SimulationReader.start(json("{\"nodeId\":\"s2\"}")));
+  }
+
+  @Test
+  void readsTheEventThatStartsTheProcessWithItsData() {
+    StartPoint start = SimulationReader.start(json("""
+        {"nodeId":"sm","definitionId":"d1","values":{"numero":42}}"""));
+
+    assertEquals(
+        new StartPoint.Triggered("sm", "d1", Map.of("numero", 42)), start);
+  }
+
+  @Test
+  void theTimeThatStartsTheProcessBringsNoData() {
+    assertEquals(new StartPoint.Triggered("st", "d1", Map.of()),
+        SimulationReader
+            .start(json("{\"nodeId\":\"st\",\"definitionId\":\"d1\"}")));
+  }
+
+  @Test
+  void withoutAStartNobodyChose() {
+    assertEquals(StartPoint.unchosen(), SimulationReader.start(null));
+    assertEquals(StartPoint.unchosen(), SimulationReader.start(json("null")));
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {"[]|start", "{}|start.nodeId",
+      "{\"nodeId\":1}|start.nodeId",
+      "{\"nodeId\":\"s\",\"definitionId\":1}|start.definitionId",
+      "{\"nodeId\":\"s\",\"values\":{}}|start.definitionId",
+      "{\"nodeId\":\"s\",\"definitionId\":\"d\",\"values\":[]}|start.values"})
+  void refusesAStartThatIsNotShapedAsExpected(String start, String path) {
+    JsonNode sent = json(start);
+
+    ProcessError refusal = assertThrows(ProcessError.class,
+        () -> SimulationReader.start(sent));
+
+    assertEquals(ProcessError.Code.INVALID_INPUT, refusal.code());
+    assertTrue(refusal.getMessage().endsWith("em " + path + "."),
+        refusal.getMessage());
   }
 
   @Test

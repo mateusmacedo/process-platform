@@ -234,7 +234,11 @@ final class FieldRules {
         .about(NodeField.MAX_CONCURRENCY));
   }
 
+  /** O Início com definição de evento é conferido por {@link StartRules}. */
   private static List<ValidationIssue> startModeIssues(Node node) {
+    if (NodeRules.hasEventDefinitions(node)) {
+      return List.of();
+    }
     String trigger = node.data().text(NodeField.TRIGGER);
     Schedule schedule = node.data().schedule();
     if ("schedule".equals(trigger)
