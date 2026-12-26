@@ -28,7 +28,7 @@ class ProcessRunEscalationsTest {
         Optional.of("LATE"), "Atraso", EscalationOrigin.EVENT),
         bySystem("evt-1"));
     Change<ProcessRun> caught = run.project(new EscalationCaught("sub",
-        "Separar", "atraso", "Atraso", Optional.empty(), false),
+        "Separar", "atraso", "Atraso", Optional.empty(), false, true),
         bySystem("evt-2"));
     Change<ProcessRun> unresolved = run.project(new EscalationUnresolved("sp",
         "Pagar", Optional.of("LATE"), "Atraso", EscalationOrigin.CHILD),
@@ -42,7 +42,7 @@ class ProcessRunEscalationsTest {
         "Atraso", "event")), thrown.facts());
     assertEquals(List.of(new RunFact.EscalationCaught(
         occurrence("system", "evt-2"), "sub", "Separar", "atraso", "Atraso",
-        Optional.empty(), false)), caught.facts());
+        Optional.empty(), false, true)), caught.facts());
     assertEquals(List.of(new RunFact.EscalationUnresolved(
         occurrence("system", "evt-3"), "sp", "Pagar", Optional.of("LATE"),
         "Atraso", "child")), unresolved.facts());

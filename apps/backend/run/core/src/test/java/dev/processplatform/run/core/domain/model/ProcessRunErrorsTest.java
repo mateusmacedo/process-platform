@@ -72,7 +72,7 @@ class ProcessRunErrorsTest {
         Optional.of("NO_STOCK"), "Sem estoque", ErrorOrigin.EVENT),
         bySystem("evt-1"));
     Change<ProcessRun> caught = run.project(new ErrorCaught("sub",
-        "Separar", "sem-estoque", "Sem estoque", Optional.empty()),
+        "Separar", "sem-estoque", "Sem estoque", Optional.empty(), true),
         bySystem("evt-2"));
     Change<ProcessRun> propagated = run.project(
         new ErrorPropagated(Optional.of("NO_STOCK"), "Sem estoque"),
@@ -83,7 +83,7 @@ class ProcessRunErrorsTest {
         Optional.of("NO_STOCK"), "Sem estoque", "event")), thrown.facts());
     assertEquals(List.of(new RunFact.ErrorCaught(
         occurrence("system", "evt-2"), "sub", "Separar", "sem-estoque",
-        "Sem estoque", Optional.empty())), caught.facts());
+        "Sem estoque", Optional.empty(), true)), caught.facts());
     assertEquals(List.of(new RunFact.ErrorPropagated(
         occurrence("system", "evt-3"), Optional.of("NO_STOCK"),
         "Sem estoque")), propagated.facts());

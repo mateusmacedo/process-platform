@@ -245,7 +245,7 @@ public class InMemoryRuns implements Runs {
         run.chain(), run.migratedFrom(), run.migratedTo(),
         SignalListening.of(run.listening().current()),
         MessageListening.of(run.messages().current()),
-        run.correlationKeys());
+        run.correlationKeys(), run.boundaries());
   }
 
   private Map<RunId, ProcessRun> of(WorkspaceId workspace) {

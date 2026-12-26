@@ -339,9 +339,12 @@ public sealed interface InterpreterEffect {
     }
   }
 
-  /** A exceção de erro da borda da etapa capturou o erro lançado. */
+  /**
+   * A exceção de erro da borda da etapa capturou o erro lançado;
+   * {@code anyCode} diz se ela aceita qualquer código.
+   */
   record ErrorCaught(String step, String stepName, String exception,
-      String exceptionName, Optional<String> errorCode)
+      String exceptionName, Optional<String> errorCode, boolean anyCode)
       implements
         InterpreterEffect {
 
@@ -397,11 +400,12 @@ public sealed interface InterpreterEffect {
 
   /**
    * A exceção da borda da etapa capturou a escalação;
-   * {@code interrupting} diz se a atividade saiu.
+   * {@code interrupting} diz se a atividade saiu, e {@code anyCode}, se ela
+   * aceita qualquer código.
    */
   record EscalationCaught(String step, String stepName, String exception,
       String exceptionName, Optional<String> escalationCode,
-      boolean interrupting) implements InterpreterEffect {
+      boolean interrupting, boolean anyCode) implements InterpreterEffect {
 
     public EscalationCaught {
       requireStep(step, stepName);
@@ -556,20 +560,53 @@ public sealed interface InterpreterEffect {
     }
   }
 
+  /** O que o passo fez com os eventos de borda das atividades. */
+  sealed interface BoundaryEffect extends InterpreterEffect {
+  }
+
+  /** As bordas que escutam por uma atividade ativa depois do passo, todas. */
+  record BoundariesArmed(List<ArmedBoundary> boundaries)
+      implements
+        BoundaryEffect {
+
+    public BoundariesArmed {
+      boundaries = List.copyOf(boundaries);
+    }
+  }
+
   /**
-   * A borda que interrompe cancelou, ao receber a mensagem, a atividade que o
-   * worker executava: o efeito dela fora da plataforma pode ter ocorrido.
+   * O gatilho da borda aconteceu sem ninguém a acionar, com os instantes do
+   * relógio; {@code cancelledItems} é quantos itens do "para cada" a borda que
+   * interrompe deixou sem terminar.
+   */
+  record BoundaryTriggered(String step, String stepName, BoundaryRef boundary,
+      boolean interrupting, BoundaryFiring firing, int cancelledItems)
+      implements
+        BoundaryEffect {
+
+    public BoundaryTriggered {
+      requireStep(step, stepName);
+      Objects.requireNonNull(boundary, "boundary");
+      Objects.requireNonNull(firing, "firing");
+    }
+  }
+
+  /**
+   * A borda que interrompe cancelou a atividade que o worker executava: o
+   * efeito dela fora da plataforma pode ter ocorrido. A mensagem só existe na
+   * borda que recebeu uma, e a borda falta na projeção de um histórico anterior
+   * a ela.
    */
   record ActivityCancelled(ActivationId activation, String step,
-      String stepName, String activityTitle, String messageName)
-      implements
-        MessageEffect {
+      String stepName, String activityTitle, Optional<String> messageName,
+      Optional<BoundaryRef> boundary) implements BoundaryEffect {
 
     public ActivityCancelled {
       requireActivation(activation);
       requireStep(step, stepName);
       Texts.require(activityTitle, "o título da atividade");
-      requireMessageName(messageName);
+      Objects.requireNonNull(messageName, "messageName");
+      Objects.requireNonNull(boundary, "boundary");
     }
   }
 

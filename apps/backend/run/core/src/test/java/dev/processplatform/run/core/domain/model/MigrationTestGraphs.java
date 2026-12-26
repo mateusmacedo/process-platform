@@ -5,6 +5,7 @@ import java.util.List;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.Edge;
+import dev.processplatform.process.graph.domain.model.EventDefinition.TimerDefinition;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -31,6 +32,27 @@ final class MigrationTestGraphs {
         List.of(start(), task("t1"), boundary, task("r"), end()),
         List.of(link("s", "t1"), link("t1", "e"), link("b1", "r"),
             link("r", "e")));
+  }
+
+  /**
+   * A tarefa "t1" com duas bordas por tempo, "prazo" e "aviso", e a borda "b1",
+   * que só uma pessoa aciona. Cada uma leva à própria tarefa.
+   */
+  static Graph timedTask() {
+    return Graph.of(
+        List.of(start(), task("t1"), boundary("prazo", "PT2H"),
+            boundary("aviso", "PT1H"),
+            Node.of("b1", NodeKind.EXCEPTION, "Falhou").attachedTo("t1"),
+            task("r-prazo"), task("r-aviso"), task("r-b1"), end()),
+        List.of(link("s", "t1"), link("t1", "e"), link("prazo", "r-prazo"),
+            link("aviso", "r-aviso"), link("b1", "r-b1"),
+            link("r-prazo", "e"), link("r-aviso", "e"), link("r-b1", "e")));
+  }
+
+  private static Node boundary(String id, String duration) {
+    return Node.of(id, NodeKind.EXCEPTION, "Borda " + id).attachedTo("t1")
+        .with(NodeField.EVENT_DEFINITIONS,
+            List.of(TimerDefinition.after("def-" + id, duration)));
   }
 
   /** Abertura paralela com duas tarefas que se juntam antes do Fim. */

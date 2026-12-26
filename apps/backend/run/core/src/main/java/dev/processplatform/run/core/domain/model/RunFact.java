@@ -18,8 +18,9 @@ import java.util.Optional;
  * {@code card.milestone-requested.v1}, {@code run.paused.v1},
  * {@code run.resumed.v1}, {@code run.closed.v1},
  * {@code run.decision-rejected.v1}, {@code task.withdrawn.v1},
- * {@code run.signal-thrown.v1}, {@code run.message-sent.v1} e
- * {@code run.message-requested.v1}) e os cinco comandos internos que vão ao
+ * {@code run.signal-thrown.v1}, {@code run.message-sent.v1},
+ * {@code run.message-requested.v1} e {@code run.boundary-triggered.v1}) e os
+ * cinco comandos internos que vão ao
  * worker pela fila de entrada ({@code run.cancel-requested.v1},
  * {@code run.pause-requested.v1}, {@code run.resume-requested.v1}, ADR
  * 0040, e {@code run.signal-requested.v1} e
@@ -51,6 +52,10 @@ public sealed interface RunFact {
 
   /** O fato de uma mensagem do processo, do envio ao recebimento. */
   sealed interface AboutMessage extends AboutProcessEvent {
+  }
+
+  /** O fato de um evento de borda: o disparo e a atividade que ele cancelou. */
+  sealed interface AboutBoundary extends AboutProcessEvent {
   }
 
   /**
@@ -155,11 +160,13 @@ public sealed interface RunFact {
     }
   }
 
-  /** A exceção de erro da borda da etapa capturou o erro lançado. */
+  /**
+   * A exceção de erro da borda da etapa capturou o erro lançado;
+   * {@code anyCode} diz se ela aceita qualquer código.
+   */
   record ErrorCaught(Occurrence occurrence, String step, String stepName,
-      String exception, String exceptionName, Optional<String> errorCode)
-      implements
-        AboutProcessEvent {
+      String exception, String exceptionName, Optional<String> errorCode,
+      boolean anyCode) implements AboutProcessEvent {
 
     @Override
     public String type() {
@@ -194,11 +201,12 @@ public sealed interface RunFact {
 
   /**
    * A exceção da borda da etapa capturou a escalação;
-   * {@code interrupting} diz se a atividade saiu.
+   * {@code interrupting} diz se a atividade saiu, e {@code anyCode}, se ela
+   * aceita qualquer código.
    */
   record EscalationCaught(Occurrence occurrence, String step, String stepName,
       String exception, String exceptionName, Optional<String> escalationCode,
-      boolean interrupting) implements AboutProcessEvent {
+      boolean interrupting, boolean anyCode) implements AboutProcessEvent {
 
     @Override
     public String type() {
@@ -373,17 +381,34 @@ public sealed interface RunFact {
   }
 
   /**
-   * A mensagem que a borda recebeu cancelou a atividade em curso: o efeito
-   * dela fora da plataforma pode ter ocorrido.
+   * A borda que interrompe cancelou a atividade em curso, por qualquer gatilho:
+   * o efeito dela fora da plataforma pode ter ocorrido. A mensagem só existe na
+   * borda que recebeu uma.
    */
   record ActivityCancelled(Occurrence occurrence, String activationId,
-      String step, String stepName, String activityTitle, String messageName)
+      String step, String stepName, String activityTitle,
+      Optional<String> messageName, Optional<BoundaryRef> boundary)
       implements
-        AboutMessage {
+        AboutBoundary {
 
     @Override
     public String type() {
       return "run.activity-cancelled.v1";
+    }
+  }
+
+  /**
+   * A borda disparou sem ninguém a acionar: hoje, só a de tempo, com o instante
+   * previsto e o do disparo; {@code cancelledItems} é quantos itens do "para
+   * cada" ela deixou sem terminar.
+   */
+  record BoundaryTriggered(Occurrence occurrence, String step, String stepName,
+      BoundaryRef boundary, boolean interrupting, BoundaryFiring firing,
+      int cancelledItems) implements AboutBoundary {
+
+    @Override
+    public String type() {
+      return "run.boundary-triggered.v1";
     }
   }
 

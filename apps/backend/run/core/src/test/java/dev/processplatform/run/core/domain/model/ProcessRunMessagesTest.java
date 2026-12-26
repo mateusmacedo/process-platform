@@ -266,14 +266,17 @@ class ProcessRunMessagesTest {
 
   @Test
   void theActivityThatTheMessageCancelledBecomesAFact() {
+    Optional<BoundaryRef> boundary = Optional
+        .of(new BoundaryRef("borda", "Cancelado", "message"));
     Change<ProcessRun> cancelled = activeRun().project(
         new ActivityCancelled(TOKEN_1, "n-call", "Cobrar", "Chamar API",
-            "cancelamento"),
+            Optional.of("cancelamento"), boundary),
         bySystem("evt-1"));
 
     assertEquals(List.of(new RunFact.ActivityCancelled(
         occurrence("system", "evt-1"), "token-1", "n-call", "Cobrar",
-        "Chamar API", "cancelamento")), cancelled.facts());
+        "Chamar API", Optional.of("cancelamento"), boundary)),
+        cancelled.facts());
     assertEquals("run.activity-cancelled.v1",
         cancelled.facts().get(0).type());
   }

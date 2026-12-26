@@ -23,6 +23,7 @@ import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Interpreter;
 import dev.processplatform.process.graph.domain.model.PublishedGraphs;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
+import dev.processplatform.process.graph.domain.model.ResumeEntry.BoundaryDue;
 import dev.processplatform.process.graph.domain.model.RunKeyValue;
 import dev.processplatform.process.graph.domain.model.RunLevel;
 import dev.processplatform.process.graph.domain.model.Semantics;
@@ -149,6 +150,45 @@ class RunMigrationAnalyzerTest {
 
     assertEquals(keys,
         ((RunMigrationVerdict.Migratable) verdict).entry().keys());
+  }
+
+  private static ArmedBoundary armed(String token, BoundaryRef boundary,
+      Optional<Instant> dueAt) {
+    return new ArmedBoundary("t1", Optional.of(new ActivationId(token)),
+        boundary, true, dueAt);
+  }
+
+  private static ResumeEntry entryOfTheTimedTask(Semantics origin,
+      List<ArmedBoundary> armed) {
+    ProcessRun run = pausedTask().project(
+        new InterpreterEffect.BoundariesArmed(armed),
+        RunSamples.bySystem("evt-1")).state();
+    RunMigrationVerdict verdict = analyze(analyzer(ACCEPTS_DATA), run,
+        planFor(Map.of("t1", "t1")),
+        level(MigrationTestGraphs.timedTask(), origin),
+        level(MigrationTestGraphs.timedTask(), Semantics.CURRENT));
+    return ((RunMigrationVerdict.Migratable) verdict).entry();
+  }
+
+  @Test
+  void theClockThatRunsKeepsItsInstantAndTheOneThatFiredHasNone() {
+    ResumeEntry entry = entryOfTheTimedTask(Semantics.CURRENT, List.of(
+        armed("token-1", new BoundaryRef("prazo", "Borda prazo", "timer"),
+            Optional.of(NOW)),
+        armed("token-1", new BoundaryRef("b1", "Falhou", "error"),
+            Optional.empty()),
+        armed("token-9", new BoundaryRef("aviso", "Borda aviso", "timer"),
+            Optional.of(NOW))));
+
+    assertEquals(List.of(new BoundaryDue("prazo", NOW),
+        new BoundaryDue("aviso", null)), entry.boundaryDues());
+  }
+
+  @Test
+  void theOriginWhoseBoundariesHadNoClockArmsThemFromTheStart() {
+    ResumeEntry entry = entryOfTheTimedTask(new Semantics(4), List.of());
+
+    assertEquals(List.of(), entry.boundaryDues());
   }
 
   @Test

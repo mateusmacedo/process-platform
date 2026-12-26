@@ -63,6 +63,15 @@ class ProcessRunSignalEventsTest {
   }
 
   @Test
+  void theBoundaryAloneSubscribesLikeAStep() {
+    SignalListening listening = SignalListening.none()
+        .to(List.of(NAMED_BY_BOUNDARY));
+
+    assertEquals(List.of(NAMED_BY_BOUNDARY.subscription()),
+        listening.added());
+  }
+
+  @Test
   void anotherListenerOfTheSameSubscriptionChangesOnlyWhoListens() {
     SignalListening read = SignalListening
         .of(List.of(NAMED, NAMED_BY_BOUNDARY));
