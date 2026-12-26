@@ -69,6 +69,7 @@ import dev.processplatform.run.worker.adapters.in.engine.EffectView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepOpened;
 import dev.processplatform.run.worker.adapters.in.engine.EngineResult;
 import dev.processplatform.run.worker.adapters.in.engine.Projection;
+import dev.processplatform.run.worker.adapters.in.engine.RunWorkflow;
 import dev.processplatform.run.worker.adapters.in.engine.VersionDocuments;
 import dev.processplatform.run.worker.adapters.in.engine.WorkflowRig;
 import io.temporal.client.WorkflowFailedException;
@@ -512,6 +513,27 @@ class TemporalExecutionEngineTest {
           failing.describe(run).await().atMost(WAIT));
       assertEquals(Closing.Cause.FAILED, failed.cause());
       assertEquals(Optional.of(closed.reason()), failed.reason());
+    }
+  }
+
+  @Test
+  void describesTheRunThatItsCallerEndedAsCancelledWithTheReason() {
+    try (WorkflowRig rig = WorkflowRig.of(around(task("t")))) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      ProcessRun run = run("r-1", List.of());
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      rig.activities().nextProjection();
+
+      rig.client().newWorkflowStub(RunWorkflow.class, "r-1")
+          .terminate("r-0");
+      EngineResult closed = rig.activities().nextResult();
+      rig.stub("r-1").getResult(Object.class);
+      EngineState.Closed ended = assertInstanceOf(EngineState.Closed.class,
+          engine.describe(run).await().atMost(WAIT));
+
+      assertEquals(Closing.Cause.CANCELLED, ended.cause());
+      assertEquals(Optional.empty(), ended.outcome());
+      assertEquals(Optional.of(closed.reason()), ended.reason());
     }
   }
 

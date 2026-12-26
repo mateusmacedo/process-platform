@@ -9,11 +9,16 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import dev.processplatform.process.graph.domain.model.CorrelationGraphs;
+import dev.processplatform.process.graph.domain.model.FlowEventGraphs;
 import dev.processplatform.process.graph.domain.model.MessageGraphs;
+import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
 import dev.processplatform.process.graph.domain.model.RunKeyOwner;
@@ -57,9 +62,16 @@ class InterpreterWorkflowResumeTest {
     }
   }
 
-  @Test
-  void aResumedTimerKeepsItsAbsoluteDue() {
-    try (WorkflowRig rig = WorkflowRig.of(around(node("w", NodeKind.TIMER)),
+  private static Stream<Node> timers() {
+    return Stream.of(node("w", NodeKind.TIMER),
+        FlowEventGraphs.lasting("w", NodeKind.TIMER, "PT2H"),
+        FlowEventGraphs.lasting("w", NodeKind.WAIT_EVENT, "PT2H"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("timers")
+  void aResumedTimerKeepsItsAbsoluteDue(Node timer) {
+    try (WorkflowRig rig = WorkflowRig.of(FlowEventGraphs.chain(timer),
         Semantics.CURRENT)) {
       ResumeEntry entry = entry("w", "token-1", 2, null, DUE);
 

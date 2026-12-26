@@ -16,6 +16,8 @@ import java.util.Optional;
 import org.jboss.logmanager.ExtLogRecord;
 import org.jboss.logmanager.Level;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -271,6 +273,28 @@ class MessageRoutesTest {
 
     assertEquals(List.of(loaded, loaded, loaded),
         messages.stream().map(AddressedMessage::values).toList());
+  }
+
+  /**
+   * NOTE: o evento intermediário, o Fim e a tarefa de envio saem na mesma
+   * mensagem, que não diz o tipo do nó; muda só o endereço e o nome dele.
+   */
+  @ParameterizedTest
+  @CsvSource({"x,Avisar", "fim,Avisar e encerrar", "sp/x,Avisar"})
+  void theMessageOfEachEventOfTheFlowIsCountedOnce(String step, String name)
+      throws Exception {
+    awaits(SECOND);
+    InboxMessage message = message(SENT, "run",
+        sending().put("step", step).put("stepName", name));
+
+    try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
+      consume(new MessageSentRoute(publishMessage, metrics), message);
+
+      assertEquals(line(SENT, "evt-9", "delivered", "esperas=1 receberam=1",
+          "r-2", "token-1", "origem=run remetente=r-1"),
+          onlyLine(log, Level.INFO));
+    }
+    assertMeasured(SENT, "delivered", 1);
   }
 
   @Test

@@ -990,6 +990,12 @@ class InterpreterWorkflowTest {
         List.of(link("s", "tm"), link("tm", "after"), link("after", "e")));
   }
 
+  /** Os instantes do disparo da primeira decisão da projeção. */
+  private static EffectView.FiringView firingIn(Projection projection) {
+    return assertInstanceOf(DecisionTaken.class, projection.effects().get(0))
+        .firing();
+  }
+
   private static Node timerUntil(String id, String until) {
     return node(id, NodeKind.TIMER).with(NodeField.TIMER_MODE, "until")
         .with(NodeField.UNTIL, until);
@@ -1022,8 +1028,13 @@ class InterpreterWorkflowTest {
       Projection elapsed = rig.activities().nextProjection();
 
       assertEquals("r-timer/expired-" + timer.activation(), elapsed.cause());
+      EffectView.FiringView firing = firingIn(elapsed);
       assertEquals(new DecisionTaken(timer.activation(), "tm", "tm",
-          List.of()), elapsed.effects().get(0));
+          List.of(), firing), elapsed.effects().get(0));
+      assertEquals(timer.dueAt(), firing.dueAt());
+      assertEquals(due.minus(Duration.ofHours(1)),
+          Instant.parse(firing.armedAt()));
+      assertFalse(Instant.parse(firing.firedAt()).isBefore(due));
       StepOpened next = assertInstanceOf(StepOpened.class,
           elapsed.effects().get(1));
       assertEquals("after", next.step());
@@ -1050,8 +1061,8 @@ class InterpreterWorkflowTest {
       Projection afterFirst = rig.activities().nextProjection();
 
       assertEquals("2026-01-05T13:00:00Z", first.dueAt());
-      assertEquals(new DecisionTaken(first.activation(), "a", "a", List.of()),
-          afterFirst.effects().get(0));
+      assertEquals(new DecisionTaken(first.activation(), "a", "a", List.of(),
+          firingIn(afterFirst)), afterFirst.effects().get(0));
       assertEquals("2026-01-05T10:00:00Z", assertInstanceOf(
           EffectView.TimerStarted.class, afterFirst.effects().get(1))
           .dueAt());

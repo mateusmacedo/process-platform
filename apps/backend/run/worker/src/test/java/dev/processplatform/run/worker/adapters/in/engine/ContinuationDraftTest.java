@@ -76,11 +76,13 @@ class ContinuationDraftTest {
   }
 
   @Test
-  void theWaitsKeepTheInstantInWhichTheyAreDue() {
+  void theWaitsKeepTheInstantsOfTheirClocks() {
     Instant due = Instant.parse("2026-12-24T12:00:00Z");
+    Instant armed = Instant.parse("2026-12-24T11:00:00Z");
     ContinuationDraft draft = new ContinuationDraft();
-    draft.waits("token-1", "TASK", due);
-    draft.waits("token-2", "SIGNAL", null);
+    draft.waits("token-1", "TASK", due, null);
+    draft.waits("token-2", "SIGNAL", null, null);
+    draft.waits("token-3", "TIMER", due, armed);
     draft.undoes("pagar");
 
     RunContinuation carried = numbered(draft, Map.of());
@@ -88,7 +90,8 @@ class ContinuationDraftTest {
     assertEquals(2, carried.number());
     assertEquals(RUN.state(), carried.state());
     assertEquals(List.of(new RunContinuation.Waiting("token-1", "TASK", due),
-        new RunContinuation.Waiting("token-2", "SIGNAL", null)),
+        new RunContinuation.Waiting("token-2", "SIGNAL", null),
+        new RunContinuation.Waiting("token-3", "TIMER", due, armed)),
         carried.waiting());
     assertEquals(List.of("pagar"), carried.compensable());
     assertEquals(List.of(), carried.clocks());

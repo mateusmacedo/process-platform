@@ -103,6 +103,8 @@ import dev.processplatform.run.core.domain.model.SignalSubscription;
         name = "boundaries-armed"),
     @JsonSubTypes.Type(value = EffectView.BoundaryTriggered.class,
         name = "boundary-triggered"),
+    @JsonSubTypes.Type(value = EffectView.ScopeTerminated.class,
+        name = "scope-terminated"),
     @JsonSubTypes.Type(value = EffectView.Finished.class, name = "finished")})
 public sealed interface EffectView {
 
@@ -174,14 +176,30 @@ public sealed interface EffectView {
   /**
    * A etapa foi resolvida: pela pessoa da ativação, pelo vencimento do
    * temporizador dela, pelo sinal ou pelo vencimento da espera por sinal, ou
-   * pela regra.
+   * pela regra. {@code firing} só existe na que saiu pelo temporizador dela.
    */
   record DecisionTaken(String activation, String step, String stepName,
-      List<String> exits) implements EffectView {
+      List<String> exits,
+      @JsonInclude(JsonInclude.Include.NON_NULL) FiringView firing)
+      implements
+        EffectView {
 
     public DecisionTaken {
       exits = List.copyOf(exits);
     }
+
+    /** A etapa que não saiu pelo temporizador. */
+    DecisionTaken(String activation, String step, String stepName,
+        List<String> exits) {
+      this(activation, step, stepName, exits, null);
+    }
+  }
+
+  /**
+   * O disparo do temporizador de uma etapa: o instante previsto, o em que o
+   * relógio armou e o em que ele disparou ({@code AAAA-MM-DDTHH:MM:SSZ}).
+   */
+  record FiringView(String dueAt, String armedAt, String firedAt) {
   }
 
   record MilestoneReached(String activation, String step, String stepName,
@@ -200,9 +218,10 @@ public sealed interface EffectView {
    * A etapa de uma pessoa, o temporizador, a espera por sinal ou a espera da
    * execução filha saiu sem a decisão dela:
    * interrompida ({@code interrupted}), com o caminho terminado
-   * ({@code path_ended}), vencida pelo prazo da tarefa ({@code expired}) ou
+   * ({@code path_ended}), vencida pelo prazo da tarefa ({@code expired}),
    * dispensada pela condição de conclusão da etapa que se repete
-   * ({@code completion_condition}).
+   * ({@code completion_condition}) ou encerrada com o nível dela por um Fim de
+   * término ({@code terminated}).
    */
   record StepWithdrawn(String activation, String step, String stepName,
       String reason) implements EffectView {
@@ -487,19 +506,36 @@ public sealed interface EffectView {
   }
 
   /**
-   * A borda que interrompeu a etapa cancelou a atividade que o worker Go
-   * executava na ativação; o efeito dela pode ter ocorrido. A mensagem só
-   * existe na borda que recebeu uma, e a borda falta no histórico gravado
-   * antes de ela entrar na projeção.
+   * A atividade que o worker Go executava na ativação foi cancelada, e o efeito
+   * dela pode ter ocorrido: pela borda que interrompeu a etapa ou pelo Fim de
+   * término ({@code termination}). A mensagem só existe na borda que recebeu
+   * uma, e a borda falta também no histórico gravado antes de ela entrar na
+   * projeção.
    */
   record ActivityCancelled(String activation, String step, String stepName,
       String activityTitle,
       @JsonInclude(JsonInclude.Include.NON_NULL) String messageName,
       @JsonInclude(JsonInclude.Include.NON_NULL) String exception,
       @JsonInclude(JsonInclude.Include.NON_NULL) String exceptionName,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String trigger)
+      @JsonInclude(JsonInclude.Include.NON_NULL) String trigger,
+      @JsonInclude(JsonInclude.Include.NON_NULL) TerminationView termination)
       implements
         BoundaryView {
+
+    /** A atividade que uma borda cancelou. */
+    ActivityCancelled(String activation, String step, String stepName,
+        String activityTitle, String messageName, String exception,
+        String exceptionName, String trigger) {
+      this(activation, step, stepName, activityTitle, messageName, exception,
+          exceptionName, trigger, null);
+    }
+
+    /** A atividade que um Fim de término cancelou. */
+    ActivityCancelled(String activation, String step, String stepName,
+        String activityTitle, TerminationView termination) {
+      this(activation, step, stepName, activityTitle, null, null, null, null,
+          termination);
+    }
   }
 
   /** O que o passo fez com a repetição de uma etapa. */
@@ -548,7 +584,8 @@ public sealed interface EffectView {
 
   /**
    * A etapa do incidente saiu por outro caminho: interrompida
-   * ({@code interrupted}) ou com o caminho terminado ({@code path_ended}).
+   * ({@code interrupted}), com o caminho terminado ({@code path_ended}) ou
+   * encerrada com o nível dela ({@code terminated}).
    */
   record IncidentWithdrawn(String activation, String incident, String reason)
       implements
@@ -610,10 +647,40 @@ public sealed interface EffectView {
         EffectView {
   }
 
-  /** A execução chegou ao fim, com o desfecho do Fim. */
-  record Finished(String outcomeKind, String outcomeLabel)
+  /** O que o passo encerrou: um nível, por um Fim de término, ou a execução. */
+  sealed interface EndView extends EffectView {
+  }
+
+  /** O Fim de término: o endereço e o nome dele no desenho. */
+  record TerminationView(String step, String name) {
+  }
+
+  /**
+   * O Fim de término {@code step} encerrou o nível dele: o subprocesso
+   * {@code scope}, que falta quando o nível é a execução inteira, com quantas
+   * etapas, itens de "para cada", atividades em curso e caminhos do mesmo passo
+   * ficaram sem terminar.
+   */
+  record ScopeTerminated(String step, String stepName,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String scope,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String scopeName,
+      int cancelledSteps, int cancelledItems, int cancelledActivities,
+      int droppedArrivals) implements EndView {
+  }
+
+  /**
+   * A execução chegou ao fim, com o desfecho do Fim e, quando um Fim de término
+   * a encerrou, qual foi.
+   */
+  record Finished(String outcomeKind, String outcomeLabel,
+      @JsonInclude(JsonInclude.Include.NON_NULL) TerminationView termination)
       implements
-        EffectView {
+        EndView {
+
+    /** O fim em que cada caminho acabou sozinho. */
+    Finished(String outcomeKind, String outcomeLabel) {
+      this(outcomeKind, outcomeLabel, null);
+    }
   }
 
   /**

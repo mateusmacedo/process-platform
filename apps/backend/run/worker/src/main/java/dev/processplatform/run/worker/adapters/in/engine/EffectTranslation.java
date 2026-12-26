@@ -17,7 +17,6 @@ import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.IncidentId;
 import dev.processplatform.run.core.domain.model.InterpreterEffect;
 import dev.processplatform.run.core.domain.model.MilestoneResult;
-import dev.processplatform.run.core.domain.model.Outcome;
 import dev.processplatform.run.core.domain.model.ProcessRef;
 import dev.processplatform.run.core.domain.model.ResolutionKind;
 import dev.processplatform.run.core.domain.model.RunId;
@@ -28,6 +27,7 @@ import dev.processplatform.run.core.domain.model.TaskAssignee;
 import dev.processplatform.run.core.domain.model.TaskCandidate;
 import dev.processplatform.run.core.domain.model.TaskCandidates;
 import dev.processplatform.run.core.domain.model.TaskForm;
+import dev.processplatform.run.core.domain.model.TimerFiring;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.AssigneeView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ExceptionView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.FieldView;
@@ -109,10 +109,11 @@ final class EffectTranslation {
         new InterpreterEffect.SignalWaitStarted(new ActivationId(activation),
             step, stepName, Optional.ofNullable(eventName),
             Optional.ofNullable(dueAt).map(Instant::parse));
-      case EffectView.DecisionTaken(var activation, var step, var stepName, var exits) ->
+      case EffectView.DecisionTaken(var activation, var step, var stepName, var exits, var firing) ->
         new InterpreterEffect.DecisionTaken(
             Optional.ofNullable(activation).map(ActivationId::new), step,
-            stepName, exits);
+            stepName, exits,
+            Optional.ofNullable(firing).map(EffectTranslation::firingOf));
       case EffectView.MilestoneReached(var activation, var step, var stepName, var milestone) ->
         new InterpreterEffect.MilestoneReached(new ActivationId(activation),
             step, stepName, milestone);
@@ -181,10 +182,7 @@ final class EffectTranslation {
       case EffectView.RepetitionView about ->
         RepetitionTranslation.effectOf(about);
       case EffectView.BoundaryView about -> BoundaryTranslation.effectOf(about);
-      case EffectView.Finished(var outcomeKind, var outcomeLabel) ->
-        new InterpreterEffect.Finished(new Outcome(byValue(
-            Outcome.Kind.values(), Outcome.Kind::value, outcomeKind),
-            outcomeLabel));
+      case EffectView.EndView about -> EndTranslation.effectOf(about);
     };
   }
 
@@ -225,6 +223,11 @@ final class EffectTranslation {
         new InterpreterEffect.EscalationPropagated(
             Optional.ofNullable(escalationCode), escalationName);
     };
+  }
+
+  private static TimerFiring firingOf(EffectView.FiringView view) {
+    return new TimerFiring(Instant.parse(view.dueAt()),
+        Instant.parse(view.armedAt()), Instant.parse(view.firedAt()));
   }
 
   private static Incident.Detail detailOf(EffectView.DetailView view) {

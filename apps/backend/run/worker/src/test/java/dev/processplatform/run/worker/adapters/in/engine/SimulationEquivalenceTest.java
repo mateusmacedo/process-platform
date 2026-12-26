@@ -3,6 +3,12 @@ package dev.processplatform.run.worker.adapters.in.engine;
 import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.after;
 import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.at;
 import static dev.processplatform.process.graph.domain.model.EscalationGraphs.nonInterrupting;
+import static dev.processplatform.process.graph.domain.model.FlowEventGraphs.chain;
+import static dev.processplatform.process.graph.domain.model.FlowEventGraphs.cycling;
+import static dev.processplatform.process.graph.domain.model.FlowEventGraphs.dated;
+import static dev.processplatform.process.graph.domain.model.FlowEventGraphs.everyEvent;
+import static dev.processplatform.process.graph.domain.model.FlowEventGraphs.lasting;
+import static dev.processplatform.process.graph.domain.model.FlowEventGraphs.terminating;
 import static dev.processplatform.process.graph.domain.model.RepetitionGraphs.PARALLEL;
 import static dev.processplatform.process.graph.domain.model.RepetitionGraphs.repeated;
 import static dev.processplatform.process.graph.domain.model.RepetitionGraphs.times;
@@ -34,10 +40,12 @@ import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.core.domain.model.Simulation;
 import dev.processplatform.process.core.domain.model.SimulationResult;
 import dev.processplatform.process.graph.domain.model.ActivityField;
+import dev.processplatform.process.graph.domain.model.BoundaryGraphs;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.ErrorGraphs;
 import dev.processplatform.process.graph.domain.model.EscalationGraphs;
+import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.MessageGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -62,9 +70,9 @@ import dev.processplatform.run.core.domain.model.SignalBroadcast;
  * desenho, levam ao mesmo estado, ao mesmo desfecho, aos mesmos dados e às
  * mesmas etapas abertas, com o mesmo formulário, e ao mesmo andamento dos
  * Laços. Os cenários cobrem todos os tipos de nó, a decisão que a regra toma
- * e a que cai para uma pessoa (ADR 0019), os Laços (ADR 0041) e as bordas que
- * o relógio, o erro, a escalação, a mensagem e o sinal acionam, com os mesmos
- * relógios armados (ADR 0043).
+ * e a que cai para uma pessoa (ADR 0019), os Laços (ADR 0041), as bordas que o
+ * relógio, o erro, a escalação, a mensagem e o sinal acionam, com os mesmos
+ * relógios armados, o tempo numa etapa do fluxo e o Fim de término (ADR 0043).
  *
  * <p>
  * NOTE: com a variável {@code RECORD_HISTORIES} apontando para uma pasta, o
@@ -85,6 +93,8 @@ class SimulationEquivalenceTest {
   private static final String AN_HOUR = "PT1H";
   private static final String TWO_HOURS = "PT2H";
   private static final String TIME = "prazo";
+  private static final String PAST = "2020-01-01T00:00:00Z";
+  private static final String AFTER = "after";
   private static final String EACH = "fe";
 
   /**
@@ -254,9 +264,44 @@ class SimulationEquivalenceTest {
       RunView view = rig.stub(RUN).getResult(RunView.class);
 
       assertEquals(2, simulated.applied());
-      assertEquals(statusOf(simulated), view.status());
-      assertEquals(simulated.outcome().kind(), view.outcomeKind());
-      assertEquals(dataOf(simulated), view.data());
+      assertSameEnd(simulated, view);
+    }
+  }
+
+  /** O fim da execução, igual nos dois lados: o desfecho e os dados. */
+  private static void assertSameEnd(SimulationResult simulated, RunView view) {
+    assertEquals(statusOf(simulated), view.status());
+    assertEquals(simulated.outcome().kind(), view.outcomeKind());
+    assertEquals(simulated.outcome().label(), view.outcomeLabel());
+    assertEquals(dataOf(simulated), view.data());
+  }
+
+  @Test
+  void theProcessWithEachEventOfTheFlow() {
+    Answer approve = Answer.complete("aprovar");
+    SimulationResult simulated = SIMULATION.run(everyEvent(), Map.of(),
+        List.of(new RunEvent.MessageReceived("wm", null,
+            MessageGraphs.CANCELLED, Map.of()),
+            Answer.expire("wt", null).event(), approve.event()),
+        PublishedGraphs.none(), Semantics.CURRENT);
+
+    try (WorkflowRig rig = WorkflowRig.of(everyEvent(), Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      EffectView.MessageWaitStarted wait = Projected.effectOf(
+          EffectView.MessageWaitStarted.class,
+          rig.activities().nextProjection());
+      workflow.message(new AddressedMessage("m-1", "evt-m", wait.activation(),
+          MessageGraphs.CANCELLED, Map.of()));
+      rig.activities().nextProjection();
+      rig.environment().sleep(BETWEEN_CLOCKS);
+      Map<String, EffectView.StepOpened> open = new LinkedHashMap<>();
+      track(open, rig.activities().nextProjection());
+      workflow.decide(approve.decision("e-1",
+          oldestOpen(open, "aprovar").activation()));
+      RunView view = rig.stub(RUN).getResult(RunView.class);
+
+      assertEquals(3, simulated.applied());
+      assertSameEnd(simulated, view);
     }
   }
 
@@ -365,7 +410,7 @@ class SimulationEquivalenceTest {
   @Test
   void theDateOfTheBoundaryThatHasAlreadyPassed() {
     assertEquivalentBoundaries(
-        ErrorGraphs.guarded(task("a"), at(TIME, "a", "2020-01-01T00:00:00Z")),
+        ErrorGraphs.guarded(task("a"), at(TIME, "a", PAST)),
         Answer.expire("a", TIME), Answer.complete("r-prazo"));
   }
 
@@ -436,6 +481,101 @@ class SimulationEquivalenceTest {
             SignalGraphs.catching("b", "a", "parada")),
         Answer.broadcast("a", SignalGraphs.STOP, Map.of("motivo", "chuva")),
         Answer.complete("r-b"));
+  }
+
+  @Test
+  void theTimesOfTheStepsOfTheFlow() {
+    assertEquivalentToday(
+        chain(lasting("wt", NodeKind.TIMER, AN_HOUR),
+            lasting("we", NodeKind.WAIT_EVENT, "PT30M"),
+            cycling("wc", NodeKind.TIMER, "R3/PT1H"), task(AFTER)),
+        Answer.expire("wt", null), Answer.expire("we", null),
+        Answer.expire("wc", null), Answer.complete(AFTER));
+  }
+
+  /** NOTE: o workflow vence sozinho a data que já passou. */
+  @Test
+  void theDateOfTheStepThatHasAlreadyPassed() {
+    assertEquivalentToday(
+        chain(dated("wd", NodeKind.WAIT_EVENT, PAST), task(AFTER)),
+        Answer.expire("wd", null), Answer.complete(AFTER));
+  }
+
+  @Test
+  void theDataThatTellsTheTimeOfTheStep() {
+    assertEquivalentToday(waitingAsOrdered(),
+        Answer.complete("pedido", Map.of(TIME, AN_HOUR)),
+        Answer.expire("wt", null), Answer.complete(AFTER));
+  }
+
+  @Test
+  void theStepWhoseTimeIsNotCalculatedGoesToAPerson() {
+    assertEquivalentToday(waitingAsOrdered(), Answer.complete("pedido"),
+        Answer.complete("wt"), Answer.complete(AFTER));
+  }
+
+  /** O pedido que diz o tempo da etapa "wt" e a tarefa "after". */
+  private static Graph waitingAsOrdered() {
+    return chain(
+        withFields(task("pedido"),
+            RunGraphs.field(TIME, "text").withKey(TIME)),
+        lasting("wt", NodeKind.TIMER, "etapas.pedido.prazo"), task(AFTER));
+  }
+
+  /**
+   * NOTE: a atividade em curso que o término cancela fica fora, porque a
+   * simulação não executa atividade; quem a prova é o
+   * {@link InterpreterWorkflowTerminateTest}.
+   */
+  @Test
+  void theTerminateEndOfTheRun() {
+    assertEquivalentToday(cancellingTheOrder(),
+        Answer.complete("pedido", Map.of("itens", List.of("a", "b", "c"))),
+        Answer.complete("aprovar"));
+  }
+
+  @Test
+  void theTerminateEndOfASubprocess() {
+    assertEquivalentToday(ErrorGraphs.guarded(endingInside(terminating("x"))),
+        Answer.complete("sp/t"), Answer.complete(AFTER));
+  }
+
+  @Test
+  void theErrorOfATerminateEndThatTheBoundaryCatches() {
+    Node both = BoundaryGraphs.defining(end("x"),
+        EventDefinition.ErrorDefinition.of("erro", "estoque"),
+        EventDefinition.TerminateDefinition.of("tudo"));
+
+    assertEquivalentToday(
+        ErrorGraphs.guarded(endingInside(both),
+            ErrorGraphs.catching("b", "sp", "estoque")),
+        Answer.complete("sp/t"), Answer.complete("r-b"));
+  }
+
+  /** O subprocesso "sp", em que "t" leva ao Fim dado ao lado de "outra". */
+  private static Node endingInside(Node ending) {
+    return RunGraphs.subprocess("sp", SignalGraphs
+        .parallel(List.of(task("t"), ending), List.of(task("outra"))));
+  }
+
+  /**
+   * O pedido, com a lista, e três caminhos: uma tarefa, o "para cada" de dois
+   * itens por vez e a aprovação que leva ao Fim de término.
+   */
+  private static Graph cancellingTheOrder() {
+    Node order = withFields(task("pedido"),
+        RunGraphs.list("itens", "text").withKey("itens"));
+    Node each = node(EACH, NodeKind.FOR_EACH)
+        .with(NodeField.SOURCE, "etapas.pedido.itens")
+        .with(NodeField.MAX_CONCURRENCY, 2.0);
+    return graph(
+        List.of(node("s", NodeKind.START), order,
+            RunGraphs.split("p", "a", "b", "c"), task("conferir"), each,
+            task("aprovar"), end("e1"), end("e2"), terminating("x")),
+        List.of(link("s", "pedido"), link("pedido", "p"),
+            link("p", "a", "conferir"), link("p", "b", EACH),
+            link("p", "c", "aprovar"), link("conferir", "e1"),
+            link(EACH, "e2"), link("aprovar", "x")));
   }
 
   /** O pedido que diz o tempo da borda da tarefa "a". */
@@ -600,6 +740,12 @@ class SimulationEquivalenceTest {
 
   /** NOTE: os gatilhos da borda só valem a partir da quinta semântica. */
   private static void assertEquivalentBoundaries(Graph drawing,
+      Answer... answers) {
+    assertEquivalentToday(drawing, answers);
+  }
+
+  /** Na semântica de hoje, que tem os eventos do fluxo e o Fim de término. */
+  private static void assertEquivalentToday(Graph drawing,
       Answer... answers) {
     List<Answer> script = List.of(answers);
     SimulationResult simulated = simulated(drawing, PublishedGraphs.none(),

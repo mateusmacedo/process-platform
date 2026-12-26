@@ -76,7 +76,8 @@ class WorkflowTracingReplayTest {
       "task-repetition",
       "boundaries", "boundary-timers",
       "boundary-errors", "boundary-messages", "boundary-cycles",
-      "history-renewal");
+      "history-renewal", "intermediate-messages", "intermediate-timers",
+      "terminate", "end-results");
 
   private static final String EVENT = "pago";
 
