@@ -20,6 +20,16 @@ Leia INTEIROS, antes de escrever:
 
 ATENÇÃO: o desenho dos inícios foi escrito contra a `main` de 24/12, antes das partes 1, 2, 4 e 5. A PRIMEIRA entrega é a tabela do que já existe, requisito a requisito das seis issues na sua camada, com arquivo e linha, provada pelo caso da suíte de conformidade quando houver. O que já está pronto não se reescreve: diga qual teste prova, e acrescente só o caso que faltar.
 
+## O que mudou depois que o pedido foi escrito (26/12/2026, 03:42)
+
+- As partes 1 e 2 estão na `main` (PRs #247 e #248), e o núcleo das partes 4 e 5 está em commit na sua base. A execução e o painel das partes 4 e 5 são escritos por outros agentes ao mesmo tempo que você, em `apps/backend/run`, `packages/run-*` e `apps/frontend`: não toque neles.
+- O catálogo de nós da sua base está no **12**; o seu próximo número é o **13**. A semântica da base é a **6**, que ainda não está na `main`, mas é do pacote anterior ao seu: se algo seu muda o que uma versão já publicada faz, use a **7** e diga o quê; se só acrescenta elemento novo, fique na 6 e diga por quê.
+- `missing-end` já existe: um nível com Início exige o Fim. O processo sem Início nenhum e o encerramento sem Fim (requisitos 10:10-148 e 10:10-149) não são construídos.
+- "Aguardar evento" sem evento nenhum já é erro de publicação (`missing-event-definition`), e o tempo do meio do fluxo que não se calcula fica com uma pessoa, com o aviso `timer-not-evaluated`. O tempo do Início que não se calcula não tem execução para ficar com ninguém: siga o desenho e diga no retorno o que a execução precisa registrar.
+- Outra sessão entra na `main` antes do seu pacote, com mudanças em `packages/process-graph` (volta sem o bloco Laço, candidatos da tarefa, "Para cada" por atividade, dados estruturados). Mantenha as suas mudanças pequenas e em classes próprias, para a junção ser simples: classe nova em vez de método comprido em `RunInterpreter`, `RunCollections`, `ProcessValidation` ou `PayloadRules`.
+- Os achados do Sonar no pacote anterior, para não repetir: ternário dentro de ternário (`java:S3358`), caso vazio de `switch` (`java:S108`), variável local com o nome de um campo (`java:S1117`), campo privado que só um método usa (`java:S1450`), conversão de tipo sem uso (`java:S1905`), dois comentários de documentação seguidos na mesma declaração (`java:S8491`) e, no `switch` de efeito ou de fato, o padrão que abre o registro sempre que todos os componentes são usados (`java:S6878`).
+- Campo novo de um efeito que sai na projeção não aparece no JSON quando falta ou é o padrão, e componente novo do `RunState` aceita falta: sem isso, a execução aberta antes da mudança deixa de repetir igual.
+
 ## Entregue, nesta ordem (grave o retorno a cada item)
 
 1. **A tabela do que já existe**, com o que falta por issue, e a lista das decisões do desenho que o código de hoje contradiz.
