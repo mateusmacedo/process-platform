@@ -1,11 +1,10 @@
 package dev.processplatform.process.graph.domain.model;
 
-import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * A estrutura de um dado do processo, o {@code ItemDefinition} do BPMN: se é
@@ -46,17 +45,10 @@ public record ItemDeclaration(String id, Kind kind, boolean collection,
   }
 
   /** Os campos do objeto, na ordem em que o documento os declara. */
-  public record Structure(List<ActivityField> properties) {
+  public record Structure(List<? extends ItemField> fields) {
 
     public Structure {
-      properties = List.copyOf(properties);
-      Set<String> names = new HashSet<>();
-      for (ActivityField field : properties) {
-        if (!names.add(field.name())) {
-          throw new IllegalArgumentException(
-              "a estrutura repete o campo " + field.name());
-        }
-      }
+      fields = ItemFields.withoutRepeatedNames(fields);
     }
   }
 
@@ -67,8 +59,23 @@ public record ItemDeclaration(String id, Kind kind, boolean collection,
     extensionElements = Extensions.copy(extensionElements);
   }
 
-  /** Os campos da estrutura, vazio sem estrutura. */
+  /** Os campos da estrutura, de qualquer tipo; vazio sem estrutura. */
+  public List<ItemField> fields() {
+    return structure == null ? List.of() : List.copyOf(structure.fields());
+  }
+
+  /**
+   * Só os campos simples da raiz da estrutura, os que uma chave de correlação
+   * compara. O objeto e a lista ficam de fora: quem precisa de cada campo lê
+   * {@link #fields()}.
+   */
   public List<ActivityField> properties() {
-    return structure == null ? List.of() : structure.properties();
+    List<ActivityField> simple = new ArrayList<>();
+    for (ItemField field : fields()) {
+      if (field instanceof ActivityField property) {
+        simple.add(property);
+      }
+    }
+    return List.copyOf(simple);
   }
 }

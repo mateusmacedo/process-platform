@@ -93,6 +93,31 @@ public record Semantics(int number) {
   }
 
   /**
+   * A tarefa humana e a aprovação levam à pessoa os dados que a etapa enxerga
+   * e o assunto, a prioridade, as instruções e o resultado esperado do
+   * desenho.
+   */
+  public boolean briefsHumanTasks() {
+    return number >= FOURTH_NUMBER;
+  }
+
+  /**
+   * O ciclo desenhado sem um Laço tem as voltas contadas na Convergência por
+   * onde a volta entra, e para num incidente depois do máximo (ADR 0041).
+   */
+  public boolean limitsUndeclaredLoops() {
+    return number >= FOURTH_NUMBER;
+  }
+
+  /**
+   * A tarefa humana e a aprovação abrem para os candidatos do desenho, e para
+   * ninguém quando nenhum deles dá em alguém.
+   */
+  public boolean opensTasksToCandidates() {
+    return number >= FOURTH_NUMBER;
+  }
+
+  /**
    * A mensagem do BPMN é enviada pelo fim, pelo evento intermediário e pela
    * tarefa de envio, e recebida pela espera por evento, pela tarefa de
    * recebimento e pela borda.
@@ -107,6 +132,14 @@ public record Semantics(int number) {
    * dizem, na chave com assinatura. Sem chave declarada, casa só pelo nome.
    */
   public boolean correlatesMessages() {
+    return number >= FOURTH_NUMBER;
+  }
+
+  /**
+   * A tarefa humana e a aprovação se repetem quando o desenho pede, uma
+   * instância por item, por número ou por candidato.
+   */
+  public boolean repeatsAttendedSteps() {
     return number >= FOURTH_NUMBER;
   }
 

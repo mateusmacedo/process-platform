@@ -3,7 +3,7 @@ package dev.processplatform.process.graph.domain.model;
 import java.util.Optional;
 
 /**
- * Os 22 tipos de nó do editor de processos, com o nome que o documento grava
+ * Os 24 tipos de nó do editor de processos, com o nome que o documento grava
  * e o rótulo que as mensagens usam quando o nó não tem título.
  */
 public enum NodeKind {
@@ -12,6 +12,7 @@ public enum NodeKind {
   HUMAN_TASK("human-task", "Tarefa humana"),
   APPROVAL("approval", "Aprovação"),
   AUTOMATED_TASK("automated-task", "Tarefa automatizada"),
+  SCRIPT_TASK("script-task", "Script"),
   SEND_MESSAGE("send-message", "Enviar mensagem"),
   RECEIVE_TASK("receive-task", "Receber mensagem"),
   WAIT_EVENT("wait-event", "Aguardar evento"),
@@ -28,7 +29,8 @@ public enum NodeKind {
   EXCEPTION("exception", "Evento de borda"),
   SUBPROCESS("subprocess", "Subprocesso"),
   END("end", "Fim"),
-  ANNOTATION("annotation", "Anotação");
+  ANNOTATION("annotation", "Anotação"),
+  DATA_OBJECT("data-object", "Objeto de dados");
 
   private final String value;
   private final String label;

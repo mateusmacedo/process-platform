@@ -21,6 +21,8 @@ final class RunExpressions {
       + "verdadeiro ou falso.";
   static final String NOT_A_VALUE = "A expressão precisa resultar em texto, "
       + "número ou verdadeiro/falso.";
+  static final String NOT_STRUCTURED = "A expressão precisa resultar no objeto "
+      + "ou na lista que o campo pede.";
   static final String NOT_A_LIST = "A expressão precisa resultar em uma "
       + "lista de textos ou números.";
 
@@ -120,6 +122,25 @@ final class RunExpressions {
       Scope scope) {
     return switch (engine.evaluate(expression, scope)) {
       case Evaluated(Object value) -> asItems(value);
+      case NotEvaluated(String problem) -> Computed.failed(problem);
+    };
+  }
+
+  /**
+   * O objeto ou a lista de um campo que pede um. O conteúdo é conferido por
+   * quem chama, contra a estrutura do campo ({@link PayloadValues}).
+   *
+   * <p>
+   * WHY: separado do dado simples, porque a condição de aceitar ali um objeto
+   * mudaria o resultado de expressões que já rodam.
+   */
+  static Computed structured(ExpressionEngine engine, String expression,
+      Scope scope) {
+    return switch (engine.evaluate(expression, scope)) {
+      case Evaluated(Object value) ->
+        value instanceof Map<?, ?> || value instanceof List<?>
+            ? Computed.of(value)
+            : Computed.failed(NOT_STRUCTURED);
       case NotEvaluated(String problem) -> Computed.failed(problem);
     };
   }

@@ -15,9 +15,13 @@ import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
  * Um nó que produz dados para os seguintes, com a chave pela qual as
  * expressões o leem e as chaves dos dados que oferece, como no editor
  * ({@code data-catalog.ts}).
+ *
+ * <p>
+ * NOTE: {@code structure} são os campos do dado que tem uma estrutura
+ * declarada, a carga de um evento, e é vazia nos demais.
  */
 public record OfferedStep(String nodeId, String key, String name,
-    List<String> data) {
+    List<String> data, List<ItemField> structure) {
 
   /** Tipos que escolhem um caminho e por isso oferecem a saída seguida. */
   private static final Set<NodeKind> CHOICE_KINDS = Set.of(NodeKind.DECISION,
@@ -25,6 +29,21 @@ public record OfferedStep(String nodeId, String key, String name,
 
   public OfferedStep {
     data = List.copyOf(data);
+    structure = List.copyOf(structure);
+  }
+
+  /** O nó cujos dados não têm uma estrutura declarada. */
+  public OfferedStep(String nodeId, String key, String name,
+      List<String> data) {
+    this(nodeId, key, name, data, List.of());
+  }
+
+  private static OfferedStep captured(Node node, String key,
+      Optional<ItemDeclaration> item) {
+    List<ItemField> fields = item.map(ItemDeclaration::fields)
+        .orElse(List.of());
+    return new OfferedStep(node.id(), key, node.name(),
+        fields.stream().map(ItemField::name).toList(), fields);
   }
 
   /**
@@ -65,11 +84,10 @@ public record OfferedStep(String nodeId, String key, String name,
   private static List<OfferedStep> capturedData(Node node,
       Declarations declarations) {
     List<OfferedStep> captured = new ArrayList<>();
-    MessageTasks.outputKeyOf(node).ifPresent(key -> captured
-        .add(new OfferedStep(node.id(), key, node.name(),
-            MessageTasks.messageOf(node, declarations)
-                .flatMap(declarations::structureOf)
-                .map(OfferedStep::propertyNames).orElse(List.of()))));
+    MessageTasks.outputKeyOf(node).ifPresent(
+        key -> captured.add(captured(node, key, MessageTasks
+            .messageOf(node, declarations)
+            .flatMap(declarations::structureOf))));
     List<EventDefinition> definitions = EventDefinitions.of(node,
         declarations);
     for (EventOutput output : node.data().eventOutputs()) {
@@ -79,9 +97,8 @@ public record OfferedStep(String nodeId, String key, String name,
       }
       for (EventDefinition definition : definitions) {
         if (definition.id().equals(output.definitionId())) {
-          captured.add(new OfferedStep(node.id(), key, node.name(),
-              declarations.structureOf(definition)
-                  .map(OfferedStep::propertyNames).orElse(List.of())));
+          captured.add(captured(node, key,
+              declarations.structureOf(definition)));
           break;
         }
       }
@@ -89,16 +106,22 @@ public record OfferedStep(String nodeId, String key, String name,
     return captured;
   }
 
-  private static List<String> propertyNames(ItemDeclaration item) {
-    List<String> names = new ArrayList<>();
-    for (ActivityField field : item.properties()) {
-      names.add(field.name());
-    }
-    return names;
-  }
-
   public boolean offers(String dataKey) {
     return data.contains(dataKey);
+  }
+
+  /**
+   * O caminho por dentro do dado que a estrutura declarada não tem, ou vazio
+   * quando ela o tem ou não há uma.
+   */
+  public Optional<String> unknownWithin(List<String> path) {
+    if (structure.isEmpty()) {
+      return Optional.empty();
+    }
+    StructurePath reading = StructurePath.of(structure, path);
+    return reading.field().isPresent()
+        ? Optional.empty()
+        : Optional.of(reading.read());
   }
 
   /**
@@ -157,11 +180,15 @@ public record OfferedStep(String nodeId, String key, String name,
 
   /**
    * As chaves dos campos de lista do resultado do nó na semântica dada; a
-   * saída de uma atividade não tem lista (ADR 0035).
+   * saída de uma atividade não tem lista (ADR 0035), e na etapa que se repete
+   * cada dado é uma lista.
    */
   public static List<String> listKeys(Node node, Semantics semantics) {
     if (ActivityBlocks.runsActivity(node, semantics)) {
       return List.of();
+    }
+    if (RepeatedSteps.isRepeated(node)) {
+      return offeredData(node, fieldData(node.data().fields()));
     }
     return listKeys(node);
   }
@@ -233,7 +260,7 @@ public record OfferedStep(String nodeId, String key, String name,
     if (CHOICE_KINDS.contains(node.kind())) {
       data.add(DataKeys.EXIT);
     }
-    if (node.kind() == NodeKind.APPROVAL) {
+    if (node.kind() == NodeKind.APPROVAL || RepeatedSteps.isRepeated(node)) {
       data.add(DataKeys.NOTE);
     }
     return data;

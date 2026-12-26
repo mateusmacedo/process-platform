@@ -2,13 +2,13 @@ package dev.processplatform.process.graph.domain.model;
 
 /**
  * Quantos itens de um "para cada" ficam abertos ao mesmo tempo (ADR 0041):
- * um número inteiro de 1 a 10, que a validação e o interpretador leem pela
+ * um número inteiro de 1 a 100, que a validação e o interpretador leem pela
  * mesma regra.
  */
 public final class ConcurrentItems {
 
   public static final int MIN = 1;
-  public static final int MAX = 10;
+  public static final int MAX = 100;
 
   private ConcurrentItems() {
   }

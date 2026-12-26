@@ -6,6 +6,7 @@ import static dev.processplatform.process.graph.domain.model.NodeField.AUTOMATIC
 import static dev.processplatform.process.graph.domain.model.NodeField.BRANCHES;
 import static dev.processplatform.process.graph.domain.model.NodeField.CALLED;
 import static dev.processplatform.process.graph.domain.model.NodeField.CANCEL_PROPAGATION;
+import static dev.processplatform.process.graph.domain.model.NodeField.CANDIDATES;
 import static dev.processplatform.process.graph.domain.model.NodeField.CHANNEL;
 import static dev.processplatform.process.graph.domain.model.NodeField.COMPENSATION;
 import static dev.processplatform.process.graph.domain.model.NodeField.COMPENSATION_ASSIGNEE;
@@ -21,6 +22,7 @@ import static dev.processplatform.process.graph.domain.model.NodeField.DURATION;
 import static dev.processplatform.process.graph.domain.model.NodeField.EVENT_DEFINITIONS;
 import static dev.processplatform.process.graph.domain.model.NodeField.EVENT_DEFINITION_REFS;
 import static dev.processplatform.process.graph.domain.model.NodeField.EVENT_INPUTS;
+import static dev.processplatform.process.graph.domain.model.NodeField.COLLECTION;
 import static dev.processplatform.process.graph.domain.model.NodeField.EVENT_NAME;
 import static dev.processplatform.process.graph.domain.model.NodeField.EVENT_OUTPUTS;
 import static dev.processplatform.process.graph.domain.model.NodeField.EXCEPTION_TRIGGER;
@@ -32,6 +34,7 @@ import static dev.processplatform.process.graph.domain.model.NodeField.INPUTS;
 import static dev.processplatform.process.graph.domain.model.NodeField.INPUT_MAPPINGS;
 import static dev.processplatform.process.graph.domain.model.NodeField.INSTRUCTIONS;
 import static dev.processplatform.process.graph.domain.model.NodeField.INTERRUPTING;
+import static dev.processplatform.process.graph.domain.model.NodeField.ITEM_REF;
 import static dev.processplatform.process.graph.domain.model.NodeField.KEY;
 import static dev.processplatform.process.graph.domain.model.NodeField.MAX_CONCURRENCY;
 import static dev.processplatform.process.graph.domain.model.NodeField.MAX_PASSES;
@@ -45,11 +48,16 @@ import static dev.processplatform.process.graph.domain.model.NodeField.OUTCOME_L
 import static dev.processplatform.process.graph.domain.model.NodeField.OUTPUTS;
 import static dev.processplatform.process.graph.domain.model.NodeField.OUTPUT_KEY;
 import static dev.processplatform.process.graph.domain.model.NodeField.PAIR_ID;
+import static dev.processplatform.process.graph.domain.model.NodeField.PRIORITY;
 import static dev.processplatform.process.graph.domain.model.NodeField.PROCESS;
 import static dev.processplatform.process.graph.domain.model.NodeField.RECIPIENT;
+import static dev.processplatform.process.graph.domain.model.NodeField.REPETITION;
 import static dev.processplatform.process.graph.domain.model.NodeField.ROLE;
 import static dev.processplatform.process.graph.domain.model.NodeField.SCHEDULE;
+import static dev.processplatform.process.graph.domain.model.NodeField.SCRIPT;
+import static dev.processplatform.process.graph.domain.model.NodeField.SCRIPT_FORMAT;
 import static dev.processplatform.process.graph.domain.model.NodeField.SOURCE;
+import static dev.processplatform.process.graph.domain.model.NodeField.SUBJECT;
 import static dev.processplatform.process.graph.domain.model.NodeField.SYSTEM;
 import static dev.processplatform.process.graph.domain.model.NodeField.TIMEOUT;
 import static dev.processplatform.process.graph.domain.model.NodeField.TIMER_MODE;
@@ -68,7 +76,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * O catálogo dos 22 tipos de nó, que o {@code GET /node-types} serve: portas,
+ * O catálogo dos 24 tipos de nó, que o {@code GET /node-types} serve: portas,
  * limite de entrada, modo de saída e campos de configuração de cada tipo, fiel
  * ao editor do painel ({@code blocks.ts}, {@code ports.ts} e
  * {@code conversion.ts}).
@@ -79,7 +87,7 @@ import java.util.Optional;
  */
 public final class NodeTypes {
 
-  public static final int VERSION = 10;
+  public static final int VERSION = 11;
 
   private static final List<EventDefinition.Type> ENDING_DEFINITIONS = List
       .of(EventDefinition.Type.ERROR, EventDefinition.Type.ESCALATION,
@@ -114,9 +122,10 @@ public final class NodeTypes {
 
   private static final List<NodeType> LIBRARY = List.of(start(), waitEvent(),
       throwEvent(), timer(), exception(), end(), task(), humanTask(),
-      approval(), automatedTask(), sendMessage(), receiveTask(), subprocess(),
-      decision(), merge(), inclusiveSplit(), inclusiveJoin(), parallelSplit(),
-      parallelJoin(), loop(), forEach(), annotation());
+      approval(), automatedTask(), scriptTask(), sendMessage(), receiveTask(),
+      subprocess(), decision(), merge(), inclusiveSplit(), inclusiveJoin(),
+      parallelSplit(), parallelJoin(), loop(), forEach(), annotation(),
+      dataObject());
 
   private static final Map<NodeKind, NodeType> BY_KIND = byKind();
 
@@ -160,7 +169,8 @@ public final class NodeTypes {
             ASSIGNEE, OPTIONAL, INSTRUCTIONS, OPTIONAL, EXPECTED_RESULT,
             OPTIONAL, DUE_IN, OPTIONAL, ON_EXPIRY, OPTIONAL, EXPIRY_ASSIGNEE,
             CONDITIONAL, MILESTONE, OPTIONAL, FIELDS, OPTIONAL, COMPENSATION,
-            OPTIONAL, COMPENSATION_ASSIGNEE, OPTIONAL));
+            OPTIONAL, COMPENSATION_ASSIGNEE, OPTIONAL, SUBJECT, OPTIONAL,
+            PRIORITY, OPTIONAL, CANDIDATES, OPTIONAL, REPETITION, OPTIONAL));
   }
 
   private static NodeType approval() {
@@ -169,7 +179,8 @@ public final class NodeTypes {
             ASSIGNEE, OPTIONAL, INSTRUCTIONS, OPTIONAL, DUE_IN, OPTIONAL,
             ON_EXPIRY, OPTIONAL, EXPIRY_ASSIGNEE, CONDITIONAL, MILESTONE,
             OPTIONAL, FIELDS, OPTIONAL, COMPENSATION, OPTIONAL,
-            COMPENSATION_ASSIGNEE, OPTIONAL));
+            COMPENSATION_ASSIGNEE, OPTIONAL, SUBJECT, OPTIONAL, PRIORITY,
+            OPTIONAL, CANDIDATES, OPTIONAL, REPETITION, OPTIONAL));
   }
 
   /**
@@ -188,6 +199,13 @@ public final class NodeTypes {
             CONDITIONAL, SYSTEM, OPTIONAL, OPERATION, OPTIONAL, INPUTS,
             OPTIONAL, OUTPUTS, OPTIONAL, MILESTONE, OPTIONAL, FIELDS, OPTIONAL,
             COMPENSATION, OPTIONAL, COMPENSATION_ASSIGNEE, OPTIONAL));
+  }
+
+  /** Os campos são os resultados que o script devolve ({@link ScriptBlocks}). */
+  private static NodeType scriptTask() {
+    return activity(NodeKind.SCRIPT_TASK, OutputMode.SINGLE,
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, SCRIPT_FORMAT, REQUIRED,
+            SCRIPT, REQUIRED, FIELDS, REQUIRED, MILESTONE, OPTIONAL));
   }
 
   /**
@@ -341,6 +359,15 @@ public final class NodeTypes {
     return new NodeType(NodeKind.ANNOTATION, NodeCategory.NOTES,
         InputLimit.NONE, OutputMode.NONE, List.of(), List.of(), false,
         Optional.empty());
+  }
+
+  /** O dado que o desenho documenta; as ligações dele não são do fluxo. */
+  private static NodeType dataObject() {
+    return new NodeType(NodeKind.DATA_OBJECT, NodeCategory.NOTES,
+        InputLimit.NONE, OutputMode.NONE, List.of(),
+        fields(DESCRIPTION, OPTIONAL, COLLECTION, OPTIONAL, ITEM_REF,
+            OPTIONAL),
+        false, Optional.empty());
   }
 
   private static NodeType activity(NodeKind kind, OutputMode output,

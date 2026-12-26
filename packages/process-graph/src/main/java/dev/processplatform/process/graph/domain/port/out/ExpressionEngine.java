@@ -3,12 +3,14 @@ package dev.processplatform.process.graph.domain.port.out;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * A linguagem das expressões do processo (CEL, no dialeto do ADR 0019): a
  * condição de um ramo, o valor inicial de um campo, a regra que mostra um
  * campo, as entradas e saídas de um subprocesso e o valor de uma chave de
- * correlação, extraído da carga de uma mensagem ou lido dos dados do processo.
+ * correlação, extraído da carga de uma mensagem ou lido dos dados do processo,
+ * e o script de uma etapa.
  *
  * <p>
  * NOTE: os valores que uma expressão enxerga são {@link Double} (qualquer
@@ -41,6 +43,18 @@ public interface ExpressionEngine {
   String MESSAGE_ROOT = "mensagem";
 
   /**
+   * Nome, na expressão de uma atividade que repete, do grupo com o item e as
+   * contagens da repetição; não existe nas outras expressões.
+   */
+  String REPETITION_ROOT = "repeticao";
+
+  /**
+   * Nome, na expressão de um candidato da tarefa, do grupo com os dados da
+   * execução; não existe nas outras expressões.
+   */
+  String EXECUTION_ROOT = "execucao";
+
+  /**
    * O teto da regra que mostra um campo, em caracteres e em iterações.
    *
    * <p>
@@ -52,7 +66,31 @@ public interface ExpressionEngine {
   int MAX_FORM_RULE_LENGTH = 500;
   int MAX_FORM_RULE_ITERATIONS = 10_000;
 
+  /**
+   * O teto do script de uma etapa, em caracteres e em iterações.
+   *
+   * <p>
+   * INVARIANT: cada adaptador aplica os dois a cada script, qualquer que seja
+   * o limite dele nas outras expressões: o script roda dentro da tarefa do
+   * workflow, que é de todas as execuções.
+   */
+  int MAX_SCRIPT_LENGTH = 4_000;
+  int MAX_SCRIPT_ITERATIONS = 10_000;
+
   Evaluation evaluate(String expression, Scope scope);
+
+  /**
+   * Calcula o script de uma etapa: uma expressão que lê as etapas e as
+   * entradas e devolve um mapa com os resultados, com {@code cel.bind} para
+   * dar nome a um valor no meio.
+   *
+   * <p>
+   * NOTE: a linguagem sem essa diferença calcula o script como as outras
+   * expressões.
+   */
+  default Evaluation evaluateScript(String script, Scope scope) {
+    return evaluate(script, scope);
+  }
 
   Check check(String expression);
 
@@ -81,19 +119,43 @@ public interface ExpressionEngine {
   }
 
   /**
+   * Confere a escrita do script de uma etapa.
+   *
+   * <p>
+   * NOTE: a linguagem sem essa diferença confere o script como as outras
+   * expressões.
+   */
+  default Check checkScript(String script) {
+    return check(script);
+  }
+
+  /**
+   * As chaves do mapa que o script devolve, quando ele termina num mapa
+   * escrito com chaves de texto; vazio quando só o cálculo as diz.
+   */
+  default Optional<List<String>> scriptKeysOf(String script) {
+    return Optional.empty();
+  }
+
+  /**
    * Os dados que uma expressão enxerga: as etapas do mesmo nível, pela chave
    * da etapa, e as entradas do subprocesso; ou, na regra que mostra um campo,
    * só as respostas do mesmo formulário, pela chave do campo; ou, na extração
-   * do valor de uma chave de correlação, só a carga da mensagem.
+   * do valor de uma chave de correlação, só a carga da mensagem. A atividade
+   * que repete soma às etapas e às entradas os dados da repetição, e a
+   * expressão de um candidato da tarefa, os da execução.
    *
    * <p>
    * NOTE: {@code form} é {@code null} fora da regra que mostra um campo, e
    * vazio no formulário que ainda não tem resposta; {@code message} é
-   * {@code null} fora da extração, e vazio na mensagem que não leva dados.
+   * {@code null} fora da extração, e vazio na mensagem que não leva dados;
+   * {@code repetition} é {@code null} fora da atividade que repete, e
+   * {@code execution}, fora da expressão de um candidato.
    */
   record Scope(Map<String, Map<String, Object>> steps,
       Map<String, Object> input, Map<String, Object> form,
-      Map<String, Object> message) {
+      Map<String, Object> message, Map<String, Object> repetition,
+      Map<String, Object> execution) {
 
     public static final Scope EMPTY = new Scope(Map.of(), Map.of());
 
@@ -102,12 +164,14 @@ public interface ExpressionEngine {
       input = Map.copyOf(Objects.requireNonNull(input, "input"));
       form = form == null ? null : Map.copyOf(form);
       message = message == null ? null : Map.copyOf(message);
+      repetition = repetition == null ? null : Map.copyOf(repetition);
+      execution = execution == null ? null : Map.copyOf(execution);
     }
 
-    /** O escopo sem mensagem. */
+    /** O escopo sem mensagem, repetição nem execução. */
     public Scope(Map<String, Map<String, Object>> steps,
         Map<String, Object> input, Map<String, Object> form) {
-      this(steps, input, form, null);
+      this(steps, input, form, null, null, null);
     }
 
     /** O escopo das etapas e das entradas, sem formulário. */
@@ -125,7 +189,19 @@ public interface ExpressionEngine {
     /** O escopo da extração: só a carga da mensagem, sem valor nulo. */
     public static Scope ofMessage(Map<String, Object> payload) {
       return new Scope(Map.of(), Map.of(), null,
-          Objects.requireNonNull(payload, "payload"));
+          Objects.requireNonNull(payload, "payload"), null, null);
+    }
+
+    /** O mesmo escopo, com os dados da repetição, sem valor nulo. */
+    public Scope withRepetition(Map<String, Object> attributes) {
+      return new Scope(steps, input, form, message,
+          Objects.requireNonNull(attributes, "attributes"), execution);
+    }
+
+    /** O mesmo escopo, com os dados da execução, sem valor nulo. */
+    public Scope withExecution(Map<String, Object> attributes) {
+      return new Scope(steps, input, form, message, repetition,
+          Objects.requireNonNull(attributes, "attributes"));
     }
 
     public boolean readsForm() {
@@ -134,6 +210,14 @@ public interface ExpressionEngine {
 
     public boolean readsMessage() {
       return message != null;
+    }
+
+    public boolean readsRepetition() {
+      return repetition != null;
+    }
+
+    public boolean readsExecution() {
+      return execution != null;
     }
   }
 

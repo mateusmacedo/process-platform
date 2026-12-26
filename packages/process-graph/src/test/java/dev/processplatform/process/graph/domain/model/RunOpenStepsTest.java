@@ -75,6 +75,26 @@ class RunOpenStepsTest {
   }
 
   @Test
+  void onlyTheAttendedStepTakesTheCandidatesItWrites() {
+    List<Candidate> written = List.of(new Candidate("unit", "u-1"));
+    Node approval = node("ok", NodeKind.APPROVAL)
+        .with(NodeField.CANDIDATES, written);
+    Node plain = task("t").with(NodeField.CANDIDATES, written);
+
+    assertEquals(
+        new StepCandidates(
+            List.of(new StepCandidate(StepCandidate.Kind.UNIT, "u-1"))),
+        openedFirst(approval).candidates());
+    assertNull(openedFirst(plain).candidates());
+    assertNull(openedFirst(node("h", NodeKind.HUMAN_TASK)).candidates());
+  }
+
+  private static RunOpenStep openedFirst(Node step) {
+    RunDriver run = RunDriver.started(around(step));
+    return RunOpenSteps.of(run.plan(), run.state(), EXPRESSIONS).get(0);
+  }
+
+  @Test
   void carriesTheEventThatTheWaitAwaits() {
     Node wait = node("w", NodeKind.WAIT_EVENT)
         .with(NodeField.EVENT_NAME, "pagamento-confirmado")

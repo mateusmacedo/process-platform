@@ -12,7 +12,7 @@ import java.util.Optional;
 final class RunMessageCompiler {
 
   /** A mensagem que dá para usar: com nome, e os campos da carga dela. */
-  private record Usable(String name, List<ActivityField> payload) {
+  private record Usable(String name, List<ItemField> payload) {
   }
 
   private RunMessageCompiler() {
@@ -109,6 +109,6 @@ final class RunMessageCompiler {
       return Optional.empty();
     }
     return Optional.of(new Usable(name, declarations.structureOf(message)
-        .map(ItemDeclaration::properties).orElse(List.of())));
+        .map(ItemDeclaration::fields).orElse(List.of())));
   }
 }

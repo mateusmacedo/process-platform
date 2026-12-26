@@ -12,10 +12,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class InterpreterForEachTest {
 
@@ -64,6 +67,18 @@ class InterpreterForEachTest {
 
     assertEquals(List.of(1, 2), openItems(run));
     assertEquals(Map.of("fe", new RunProgress(1, 5)),
+        RunProgress.of(run.plan(), run.state()));
+  }
+
+  @ParameterizedTest(name = "teto {0} abre {1}")
+  @CsvSource({"100,100", "101,1"})
+  void opensAHundredItemsAtOnceAndOneByOneAboveTheLimit(int maxConcurrency,
+      int opened) {
+    RunDriver run = ordered(maxConcurrency,
+        Collections.nCopies(StepField.MAX_ITEMS, "a"));
+
+    assertEquals(opened, openItems(run).size());
+    assertEquals(Map.of("fe", new RunProgress(0, 100)),
         RunProgress.of(run.plan(), run.state()));
   }
 

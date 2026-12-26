@@ -19,8 +19,10 @@ import java.util.Set;
  * {@code inner} é {@code null} quando o subprocesso não tem canvas com Início
  * e vale como tarefa simples. Como os prazos, o responsável que a validação
  * aponta como inválido fica de fora ({@link #assignee()}).
- * {@code innerLoops} são os ids dos Laços do mesmo nível que ficam dentro do
- * ciclo deste Laço, e é vazio nas demais etapas. {@code child} é a versão
+ * {@code closesCycle} marca a Convergência por onde entra a volta de um ciclo
+ * sem Laço, que conta as voltas (ADR 0041). {@code innerLoops} são os ids das
+ * etapas do mesmo nível que contam voltas dentro do ciclo desta, e é vazio nas
+ * que não contam. {@code child} é a versão
  * publicada que o subprocesso executa como execução filha (ADR 0043), sem
  * canvas interno, e falta ({@code null}) nas demais etapas e no subprocesso
  * que roda embutido. {@code messages} são as mensagens que a etapa envia, e
@@ -33,7 +35,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     List<String> innerLoops, CalledProcess child, List<Thrown> thrown,
     List<ThrownEscalation> escalations, List<ThrownSignal> signals,
     List<Catch> signalCatches, List<SentMessage> messages,
-    List<Catch> messageCatches) {
+    List<Catch> messageCatches, boolean closesCycle) {
 
   /** Como uma etapa que pede ação é resolvida. */
   public enum Resolution {
@@ -53,12 +55,14 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
   }
 
   private static final Set<NodeKind> COMPLETE_KINDS = Set.of(NodeKind.TASK,
-      NodeKind.HUMAN_TASK, NodeKind.AUTOMATED_TASK, NodeKind.SEND_MESSAGE,
-      NodeKind.RECEIVE_TASK, NodeKind.TIMER, NodeKind.FOR_EACH);
+      NodeKind.HUMAN_TASK, NodeKind.AUTOMATED_TASK, NodeKind.SCRIPT_TASK,
+      NodeKind.SEND_MESSAGE, NodeKind.RECEIVE_TASK, NodeKind.TIMER,
+      NodeKind.FOR_EACH);
   private static final Set<NodeKind> CHOOSE_KINDS = Set.of(NodeKind.DECISION,
       NodeKind.INCLUSIVE_SPLIT, NodeKind.WAIT_EVENT, NodeKind.APPROVAL);
   private static final Set<NodeKind> ACTIVITY_KINDS = Set
-      .of(NodeKind.AUTOMATED_TASK, NodeKind.SEND_MESSAGE, NodeKind.FOR_EACH);
+      .of(NodeKind.AUTOMATED_TASK, NodeKind.SCRIPT_TASK, NodeKind.SEND_MESSAGE,
+          NodeKind.FOR_EACH);
   private static final Set<NodeKind> ATTENDED_KINDS = Set
       .of(NodeKind.HUMAN_TASK, NodeKind.APPROVAL);
   private static final Set<NodeKind> MESSAGE_KINDS = Set
@@ -97,6 +101,19 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
         List.of(), List.of());
   }
 
+  /** A etapa que não fecha um ciclo sem Laço. */
+  public RunStep(Node node, String key, String role, List<Exit> exits,
+      List<Boundary> boundaries, List<StepField> fields,
+      List<Mapping> dataInputs, List<Mapping> dataOutputs, RunLevel inner,
+      List<String> innerLoops, CalledProcess child, List<Thrown> thrown,
+      List<ThrownEscalation> escalations, List<ThrownSignal> signals,
+      List<Catch> signalCatches, List<SentMessage> messages,
+      List<Catch> messageCatches) {
+    this(node, key, role, exits, boundaries, fields, dataInputs, dataOutputs,
+        inner, innerLoops, child, thrown, escalations, signals, signalCatches,
+        messages, messageCatches, false);
+  }
+
   /** A etapa que não lança nem escuta sinal. */
   public RunStep(Node node, String key, String role, List<Exit> exits,
       List<Boundary> boundaries, List<StepField> fields,
@@ -119,7 +136,13 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
   RunStep withInnerLoops(List<String> loops) {
     return new RunStep(node, key, role, exits, boundaries, fields, dataInputs,
         dataOutputs, inner, loops, child, thrown, escalations, signals,
-        signalCatches, messages, messageCatches);
+        signalCatches, messages, messageCatches, closesCycle);
+  }
+
+  RunStep closingCycle() {
+    return new RunStep(node, key, role, exits, boundaries, fields, dataInputs,
+        dataOutputs, inner, innerLoops, child, thrown, escalations, signals,
+        signalCatches, messages, messageCatches, true);
   }
 
   public String id() {
@@ -220,13 +243,29 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     return ACTIVITY_KINDS.contains(kind());
   }
 
+  /** A etapa roda um script no próprio interpretador. */
+  public boolean isScript() {
+    return ScriptBlocks.isScript(node);
+  }
+
   /** O Laço conta as passagens e escolhe a saída sozinho. */
   public boolean isLoop() {
     return kind() == NodeKind.LOOP;
   }
 
-  /** O máximo de passagens do Laço ({@link LoopPasses#of}). */
+  /** A etapa conta as voltas do ciclo: o Laço ou a Convergência que o fecha. */
+  boolean countsPasses() {
+    return isLoop() || closesCycle;
+  }
+
+  /**
+   * O máximo de passagens: o do Laço ({@link LoopPasses#of}) ou, na
+   * Convergência que fecha um ciclo, o maior que um Laço aceita.
+   */
   public int maxPasses() {
+    if (closesCycle) {
+      return LoopPasses.MAX;
+    }
     return LoopPasses.of(node.data().number(NodeField.MAX_PASSES));
   }
 
@@ -260,7 +299,8 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
    * Saídas que a escolha aceita. A espera por evento só oferece o prazo
    * expirado quando tem prazo válido; na aprovação, quem segue pelo prazo
    * expirado é o prazo de atendimento vencido, e não a pessoa. A etapa que
-   * não é de escolha não oferece nenhuma.
+   * não é de escolha não oferece nenhuma. Na aprovação que se repete, a
+   * escolha é o parecer da instância, que não leva a lugar nenhum.
    */
   public List<Exit> choices() {
     if (resolution() != Resolution.CHOOSE) {
@@ -269,6 +309,9 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     if (deadline() != null) {
       return exits;
     }
+    if (repeats()) {
+      return verdicts();
+    }
     List<Exit> offered = new ArrayList<>();
     for (Exit exit : exits) {
       if (exit.meaning() != PortMeaning.EXPIRED) {
@@ -276,6 +319,15 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
       }
     }
     return offered;
+  }
+
+  private static List<Exit> verdicts() {
+    List<Exit> verdicts = new ArrayList<>();
+    for (OutputPort port : Ports.verdictOutputs()) {
+      verdicts.add(
+          new Exit(port.id(), port.meaning(), port.label(), null, null));
+    }
+    return verdicts;
   }
 
   /** A primeira saída, por onde segue a etapa de saída única. */
@@ -392,6 +444,17 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
   }
 
   /**
+   * Os candidatos da tarefa humana e da aprovação, ou {@code null} quando o
+   * desenho não usa candidatos. Escritos no desenho, eles valem no lugar do
+   * {@link #assignee()}, mesmo sem nenhum válido.
+   */
+  public StepCandidates candidates() {
+    return isAttended() && node.data().has(NodeField.CANDIDATES)
+        ? StepCandidates.of(node.data().candidates())
+        : null;
+  }
+
+  /**
    * O responsável da etapa reaberta pela política de reatribuição, ou
    * {@code null} sem um válido.
    */
@@ -440,6 +503,19 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
    */
   public boolean isAttended() {
     return ATTENDED_KINDS.contains(kind());
+  }
+
+  /** A tarefa humana ou a aprovação que o desenho manda repetir. */
+  public boolean repeats() {
+    return isAttended() && RepeatedSteps.isRepeated(node);
+  }
+
+  /**
+   * A repetição da etapa, ou {@code null} na que abre uma vez e na que tem a
+   * repetição incompleta no desenho.
+   */
+  public StepRepetition repetition() {
+    return repeats() ? node.data().repetition().interpreted() : null;
   }
 
   /** Quanto o temporizador espera, quando não espera até uma data. */
@@ -636,7 +712,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
    * guardada.
    */
   public record Catch(String definitionId, String code, String key,
-      List<ActivityField> payload, String name) {
+      List<ItemField> payload, String name) {
 
     public Catch {
       payload = List.copyOf(payload);
@@ -647,7 +723,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
      * escalação guarda, quando uma pessoa a registra.
      */
     public Catch(String definitionId, String code, String key,
-        List<ActivityField> payload) {
+        List<ItemField> payload) {
       this(definitionId, code, key, payload, null);
     }
 
@@ -662,7 +738,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
    * estrutura dele e a expressão de cada um.
    */
   public record Thrown(String definitionId, String errorCode, String errorName,
-      List<ActivityField> payload, List<Mapping> mappings) {
+      List<ItemField> payload, List<Mapping> mappings) {
 
     public Thrown {
       Objects.requireNonNull(definitionId, DEFINITION_ID);
@@ -677,7 +753,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
    * da Escalation, os campos da estrutura dela e a expressão de cada um.
    */
   public record ThrownEscalation(String definitionId, String code, String name,
-      List<ActivityField> payload, List<Mapping> mappings) {
+      List<ItemField> payload, List<Mapping> mappings) {
 
     public ThrownEscalation {
       Objects.requireNonNull(definitionId, DEFINITION_ID);
@@ -692,7 +768,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
    * campos da estrutura dele e a expressão de cada um.
    */
   public record ThrownSignal(String definitionId, String name,
-      List<ActivityField> payload, List<Mapping> mappings) {
+      List<ItemField> payload, List<Mapping> mappings) {
 
     public ThrownSignal {
       Objects.requireNonNull(definitionId, DEFINITION_ID);
@@ -710,7 +786,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
    * NOTE: {@code published} diz que a plataforma a publica; a que não é
    * publicada vai ao serviço pela atividade da tarefa de envio.
    */
-  public record SentMessage(String name, List<ActivityField> payload,
+  public record SentMessage(String name, List<ItemField> payload,
       List<Mapping> mappings, boolean published) {
 
     public SentMessage {
@@ -720,7 +796,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     }
 
     /** A mensagem que a plataforma publica. */
-    public SentMessage(String name, List<ActivityField> payload,
+    public SentMessage(String name, List<ItemField> payload,
         List<Mapping> mappings) {
       this(name, payload, mappings, true);
     }

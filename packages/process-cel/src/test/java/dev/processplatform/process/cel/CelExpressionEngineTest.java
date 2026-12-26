@@ -3,6 +3,7 @@ package dev.processplatform.process.cel;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -260,5 +261,88 @@ class CelExpressionEngineTest {
         limited.evaluate("mensagem.numero", message));
     assertInstanceOf(NotEvaluated.class, limited
         .evaluate("[1, 2, 3, 4, 5, 6, 7].all(x, x > 0)", message));
+  }
+
+  @Test
+  void theRepetitionReadsTheStepsTheInputsAndItsOwnData() {
+    Scope third = SCOPE
+        .withRepetition(Map.of("item", "Caixa", "numero", 3.0, "total", 12.0));
+
+    assertEquals(new Evaluated("Caixa: 3 de 12"),
+        engine.evaluate("repeticao.item + \": \" + string("
+            + "int(repeticao.numero)) + \" de \" + string("
+            + "int(repeticao.total))", third));
+    assertEquals(new Evaluated(4500.0),
+        engine.evaluate("etapas.pedido.valor * repeticao.numero", third));
+    assertEquals(new Evaluated(true),
+        engine.evaluate("entrada.limite > repeticao.numero", third));
+  }
+
+  @Test
+  void theOtherExpressionsDoNotKnowTheRepetition() {
+    assertEquals(FailureMessages.NOT_COMPUTED,
+        failureOf("!has(repeticao.item)"));
+  }
+
+  @Test
+  void listsTheRepetitionDataThatAnExpressionReads() {
+    assertEquals(List.of(List.of("repeticao", "numero"),
+        List.of("repeticao", "total")),
+        referencesOf("repeticao.numero == repeticao.total"));
+  }
+
+  @Test
+  void theCandidateReadsTheStepsTheInputsAndTheExecution() {
+    Scope started = SCOPE.withExecution(Map.of("iniciadaPor", "p-1"));
+
+    assertEquals(new Evaluated("p-1"),
+        engine.evaluate("execucao.iniciadaPor", started));
+    assertEquals(new Evaluated("Compras"), engine.evaluate(
+        "etapas.pedido.valor > entrada.limite ? \"Compras\" : \"Loja\"",
+        started));
+    assertInstanceOf(NotEvaluated.class, engine
+        .evaluate("execucao.iniciadaPor", SCOPE.withExecution(Map.of())));
+    assertEquals(FailureMessages.NOT_COMPUTED,
+        failureOf("!has(execucao.iniciadaPor)"));
+  }
+
+  @Test
+  void theCandidateOfAnInstanceReadsTheRepetitionAndTheExecution() {
+    Scope started = SCOPE.withExecution(Map.of("iniciadaPor", "p-1"));
+    Scope second = started
+        .withRepetition(Map.of("item", "ana@casa.com", "numero", 2.0));
+
+    assertEquals(new Evaluated("ana@casa.com"),
+        engine.evaluate("repeticao.item", second));
+    assertEquals(new Evaluated("p-1"),
+        engine.evaluate("execucao.iniciadaPor", second));
+    assertInstanceOf(NotEvaluated.class,
+        engine.evaluate("repeticao.item", started));
+  }
+
+  @Test
+  void theLimitedEngineAlsoLimitsTheRepetition() {
+    ExpressionEngine limited = new CelExpressionEngine(5);
+    Scope first = Scope.EMPTY.withRepetition(Map.of("numero", 1.0));
+
+    assertEquals(new Evaluated(1.0),
+        limited.evaluate("repeticao.numero", first));
+    assertInstanceOf(NotEvaluated.class, limited
+        .evaluate("[1, 2, 3, 4, 5, 6, 7].all(x, x > 0)", first));
+  }
+
+  @Test
+  void theListWithAnEmptyPositionIsReadPositionByPosition() {
+    List<String> verdicts = Arrays.asList("Aprovado", null, "Aprovado");
+    Scope answered = new Scope(
+        Map.of("diretoria", Map.of("saida", verdicts)), Map.of());
+
+    assertEquals(new Evaluated(true), engine.evaluate(
+        "size(etapas.diretoria.saida.filter(s, s == \"Aprovado\")) >= 2",
+        answered));
+    assertEquals(new Evaluated(false), engine.evaluate(
+        "etapas.diretoria.saida.exists(s, s == \"Rejeitado\")", answered));
+    assertEquals(new Evaluated(verdicts),
+        engine.evaluate("etapas.diretoria.saida", answered));
   }
 }

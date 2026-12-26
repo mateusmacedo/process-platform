@@ -22,6 +22,7 @@ import dev.processplatform.process.graph.domain.model.RunEffect;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 import dev.processplatform.process.graph.domain.model.RunRefusal;
 import dev.processplatform.process.graph.domain.model.ScriptedExpressions;
+import dev.processplatform.process.graph.domain.model.StructureGraphs;
 
 final class MessageCases {
 
@@ -39,6 +40,24 @@ final class MessageCases {
         new ConformanceCase("03:03-062",
             "A mensagem recebida só entrega os campos do ItemDefinition dela",
             MessageCases::receivesOnlyTheFieldsOfTheStructure),
+        new ConformanceCase("07:07-105",
+            "Recebida a mensagem, a tarefa de recebimento conclui",
+            MessageCases::concludesWhenTheMessageArrives),
+        new ConformanceCase("07:07-235",
+            "A tarefa espera a mensagem, guarda o que ela traz e conclui",
+            MessageCases::keepsTheWholeDataOfTheMessage),
+        new ConformanceCase("08:08-195",
+            "O objeto e a lista da mensagem viram o dado da tarefa",
+            MessageCases::keepsTheWholeDataOfTheMessage),
+        new ConformanceCase("08:08-194",
+            "Ao ativar, a mensagem sai com os dados da tarefa, e ela conclui",
+            MessageCases::sendsTheWholeDataAndConcludes),
+        new ConformanceCase("09:09-097",
+            "Sem Data Input, a mensagem sai sem dados",
+            MessageCases::sendsAnEmptyMessageWithoutADataInput),
+        new ConformanceCase("09:09-100",
+            "Sem Data Output, a carga não chega ao processo",
+            MessageCases::keepsThePayloadInTheTaskWithoutADataOutput),
         new ConformanceCase("07:07-115",
             "Sem Data Output, a carga não sai da tarefa de recebimento",
             MessageCases::keepsThePayloadInTheTaskWithoutADataOutput),
@@ -84,6 +103,61 @@ final class MessageCases {
 
     assertEquals(Map.of("pedido.numero", 7.0, "pedido.cliente", "Ana"),
         run.values("r"));
+  }
+
+  private static void concludesWhenTheMessageArrives() {
+    RunDriver run = RunDriver
+        .started(sequence(receiving("r", "pedido"), task("next")));
+    assertEquals(List.of("r"), run.refs());
+
+    run.apply(received("r", ORDER));
+
+    assertEquals(RunEffect.ResolvedBy.MESSAGE,
+        run.effect(RunEffect.StepResolved.class).by());
+    assertEquals(List.of("next"), run.refs());
+  }
+
+  private static void keepsTheWholeDataOfTheMessage() {
+    RunDriver run = RunDriver
+        .started(sequence(receiving("r", "pedido", "pedido"), task("next"))
+            .withDeclarations(StructureGraphs.withMessage()));
+    assertEquals(List.of("r"), run.refs());
+
+    run.apply(new RunEvent.MessageReceived("r", null, ORDER,
+        StructureGraphs.cargo()));
+
+    assertEquals(StructureGraphs.customerOf("Ana", "Recife"),
+        run.values("r").get("pedido.cliente"));
+    assertEquals(
+        List.of(StructureGraphs.itemOf("caixa-c", 3.0),
+            StructureGraphs.itemOf("caixa-d", 1.0)),
+        run.values("r").get("pedido.itens"));
+    assertEquals(List.of("next"), run.refs());
+  }
+
+  private static void sendsTheWholeDataAndConcludes() {
+    Map<String, Object> customer = StructureGraphs.customerOf("Ana",
+        "Recife");
+    ScriptedExpressions expressions = new ScriptedExpressions()
+        .returning("cliente de fora", customer);
+
+    RunDriver run = RunDriver.started(
+        sequence(sending("m", "pedido", "cliente", "cliente de fora"),
+            task("next")).withDeclarations(StructureGraphs.withMessage()),
+        expressions);
+
+    assertEquals(Map.of("cliente", customer),
+        run.effect(RunEffect.MessageSent.class).values());
+    assertEquals(List.of("next"), run.refs());
+  }
+
+  private static void sendsAnEmptyMessageWithoutADataInput() {
+    RunDriver run = RunDriver
+        .started(sequence(sending("m", "pedido"), task("next")));
+
+    assertEquals(Map.of(),
+        run.effect(RunEffect.MessageSent.class).values());
+    assertEquals(List.of("next"), run.refs());
   }
 
   private static void keepsThePayloadInTheTaskWithoutADataOutput() {

@@ -140,6 +140,7 @@ final class RunBoundaries {
     }
     flow.removeTokens(item -> item.id().equals(token.id())
         || RunRefs.isWithin(item.ref(), token.ref()));
+    RunRepetitions.endWithin(flow, token.ref(), RepetitionEnding.INTERRUPTED);
     flow.dropCollectionsWithin(token.ref());
   }
 

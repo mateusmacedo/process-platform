@@ -107,7 +107,17 @@ public enum NodeField {
       "máximo de passagens"),
   SOURCE("source", FieldType.TEXT, "Lista de origem", "lista de origem"),
   MAX_CONCURRENCY("maxConcurrency", FieldType.NUMBER,
-      "Itens ao mesmo tempo", "itens ao mesmo tempo");
+      "Itens ao mesmo tempo", "itens ao mesmo tempo"),
+  SUBJECT("subject", FieldType.TEXT, "Assunto", "assunto"),
+  PRIORITY("priority", FieldType.TEXT, "Prioridade", "prioridade"),
+  CANDIDATES("candidates", FieldType.CANDIDATES, "Candidatos", "candidatos"),
+  COLLECTION("collection", FieldType.BOOLEAN, "É uma lista", "lista"),
+  ITEM_REF("itemRef", FieldType.ITEM_REFERENCE, "Item de dados",
+      "item de dados"),
+  SCRIPT_FORMAT("scriptFormat", FieldType.TEXT, "Formato do script",
+      "formato do script"),
+  SCRIPT("script", FieldType.LONG_TEXT, "Script", "script"),
+  REPETITION("repetition", FieldType.REPETITION, "Repetição", "repetição");
 
   private final String jsonName;
   private final FieldType type;

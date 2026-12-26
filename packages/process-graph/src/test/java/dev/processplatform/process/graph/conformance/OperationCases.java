@@ -11,6 +11,8 @@ import java.util.Map;
 
 import dev.processplatform.process.graph.domain.model.ActivityBlocks;
 import dev.processplatform.process.graph.domain.model.ActivityInput;
+import dev.processplatform.process.graph.domain.model.ErrorGraphs;
+import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.OperationGraphs;
@@ -49,7 +51,11 @@ final class OperationCases {
             OperationCases::keepsTheOutputMessageOfTheOperation),
         new ConformanceCase("08:08-192",
             "A tarefa de serviço espera a operação e conclui com a resposta",
-            OperationCases::keepsTheOutputMessageOfTheOperation));
+            OperationCases::keepsTheOutputMessageOfTheOperation),
+        new ConformanceCase("08:08-193",
+            "O fault declarado na operação interrompe a tarefa e segue pela "
+                + "borda",
+            OperationCases::interruptsWithTheFaultOfTheOperation));
   }
 
   private static RunLevel plan(Node... middle) {
@@ -86,6 +92,24 @@ final class OperationCases {
         run.effect(RunEffect.StepOpened.class).waiting());
     assertEquals(new ActivityInput(Map.of("numero", 7.0), List.of()),
         ActivityBlocks.inputOf(plan, run.state(), "a", numbered()));
+  }
+
+  private static void interruptsWithTheFaultOfTheOperation() {
+    Graph drawn = ErrorGraphs
+        .guarded(calling("a", NodeKind.AUTOMATED_TASK, LOOKUP, "numero", "n"),
+            ErrorGraphs.catching("b", "a", "sem-pedido"))
+        .withDeclarations(OperationGraphs.declarations());
+    RunDriver run = RunDriver.started(
+        RunLevel.of(drawn, PublishedGraphs.none(), Semantics.CURRENT,
+            OperationGraphs.catalog()),
+        numbered());
+
+    run.apply(new RunEvent.ActivityFailed("a", null, "order_not_found",
+        Map.of()));
+
+    assertEquals("order_not_found",
+        run.effect(RunEffect.ErrorCaught.class).errorCode());
+    assertEquals(List.of("r-b"), run.refs());
   }
 
   private static void keepsTheOutputMessageOfTheOperation() {

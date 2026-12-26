@@ -81,6 +81,10 @@ public record RunRefusal(String code, String message) {
   public static final RunRefusal ENDLESS_LOOP = new RunRefusal(
       "endless-loop",
       "O processo entrou num laço sem nenhuma etapa que espere uma ação.");
+  public static final RunRefusal RESUME_REPETITION = new RunRefusal(
+      "resume-repetition",
+      "A etapa se repete nesta versão do processo, e uma execução migrada não "
+          + "traz as instâncias dela.");
 
   public RunRefusal {
     Objects.requireNonNull(code, "code");

@@ -25,7 +25,9 @@ import java.util.Objects;
  * passaram sem a conferência da API (ADR 0054). O interpretador não as lê, e
  * elas faltam ({@code null}) na entrada gravada antes delas. {@code keys} são
  * os valores das chaves de correlação da execução anterior, e também faltam na
- * entrada gravada antes deles. {@code boundaryDues} são os vencimentos dos
+ * entrada gravada antes deles. {@code candidates} são os da tarefa que a
+ * pessoa já via, no lugar do {@code assignee}, e faltam ({@code null}) na que
+ * não os usa: vazio é ninguém. {@code boundaryDues} são os vencimentos dos
  * relógios das bordas da etapa, com a mesma ressalva: a borda sem o dela arma
  * do começo.
  */
@@ -33,7 +35,8 @@ public record ResumeEntry(String step, String activationId, int nextToken,
     List<String> takenExits, Map<String, RunStepData> data,
     Map<String, Integer> passes, StepAssignee assignee, Instant dueAt,
     String eventName, Map<String, List<String>> uncheckedFields,
-    List<RunKeyValue> keys, List<BoundaryDue> boundaryDues) {
+    List<RunKeyValue> keys, StepCandidates candidates,
+    List<BoundaryDue> boundaryDues) {
 
   /**
    * O vencimento do relógio de uma borda da etapa de destino; sem
@@ -59,12 +62,22 @@ public record ResumeEntry(String step, String activationId, int nextToken,
       List<String> takenExits, Map<String, RunStepData> data,
       Map<String, Integer> passes, StepAssignee assignee, Instant dueAt,
       String eventName, Map<String, List<String>> uncheckedFields,
-      List<RunKeyValue> keys) {
+      List<RunKeyValue> keys, StepCandidates candidates) {
     this(step, activationId, nextToken, takenExits, data, passes, assignee,
-        dueAt, eventName, uncheckedFields, keys, List.of());
+        dueAt, eventName, uncheckedFields, keys, candidates, List.of());
   }
 
-  /** A entrada sem chave de correlação. */
+  /** A entrada sem candidatos. */
+  public ResumeEntry(String step, String activationId, int nextToken,
+      List<String> takenExits, Map<String, RunStepData> data,
+      Map<String, Integer> passes, StepAssignee assignee, Instant dueAt,
+      String eventName, Map<String, List<String>> uncheckedFields,
+      List<RunKeyValue> keys) {
+    this(step, activationId, nextToken, takenExits, data, passes, assignee,
+        dueAt, eventName, uncheckedFields, keys, null);
+  }
+
+  /** A entrada sem chave de correlação nem candidatos. */
   public ResumeEntry(String step, String activationId, int nextToken,
       List<String> takenExits, Map<String, RunStepData> data,
       Map<String, Integer> passes, StepAssignee assignee, Instant dueAt,

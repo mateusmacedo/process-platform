@@ -14,8 +14,8 @@ import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
 /**
  * Resolve o grafo nas etapas que o interpretador executa, como o
  * {@code plan-compile.ts} do painel: cada nó vira uma etapa com o mesmo id; a
- * exceção vira desvio da etapa a que está presa; a anotação fica de fora; e o
- * canvas de cada subprocesso é resolvido dentro da etapa dele. O desenho não
+ * exceção vira desvio da etapa a que está presa; a anotação e os objetos de
+ * dados ficam de fora; e o canvas de cada subprocesso é resolvido dentro da etapa dele. O desenho não
  * é validado aqui.
  *
  * <p>
@@ -41,6 +41,10 @@ final class RunCompiler {
   private record Level(Graph graph, List<Lane> lanes,
       PublishedGraphs published, int depth, Semantics semantics,
       boolean childRuns, ActivityTypes activities) {
+
+    private Level {
+      graph = DataObjects.flowOf(graph);
+    }
   }
 
   static RunLevel compile(Graph graph, PublishedGraphs published,
@@ -75,11 +79,13 @@ final class RunCompiler {
     List<RunStep> steps = new ArrayList<>();
     for (Node node : level.graph().nodes()) {
       if (isStep(node)) {
-        steps.add(stepOf(level, node, keys.get(node.id())));
+        steps.add(stepOf(level, RepeatedSteps.readBy(level.semantics(), node),
+            keys.get(node.id())));
       }
     }
     return new RunLevel(start.id(),
-        RunLoops.withInnerLoops(start.id(), steps), level.semantics());
+        RunLoops.resolved(start.id(), steps, level.semantics()),
+        level.semantics());
   }
 
   private static Node firstStart(Graph graph) {
@@ -293,7 +299,7 @@ final class RunCompiler {
     for (EventDefinition definition : EventDefinitions.of(node,
         declarations)) {
       declarations.escalationOf(definition).ifPresent(escalation -> {
-        List<ActivityField> payload = payloadOf(declarations, definition);
+        List<ItemField> payload = payloadOf(declarations, definition);
         thrown.add(new RunStep.ThrownEscalation(definition.id(),
             RunStep.filled(escalation.escalationCode()), escalation.name(),
             payload, payloadMappings(node, definition.id(), payload)));
@@ -347,7 +353,7 @@ final class RunCompiler {
       declarations.signalOf(definition).ifPresent(signal -> {
         String name = RunStep.filled(signal.name());
         if (name != null) {
-          List<ActivityField> payload = payloadOf(declarations, definition);
+          List<ItemField> payload = payloadOf(declarations, definition);
           thrown.add(new RunStep.ThrownSignal(definition.id(), name, payload,
               payloadMappings(node, definition.id(), payload)));
         }
@@ -368,10 +374,10 @@ final class RunCompiler {
     return null;
   }
 
-  private static List<ActivityField> payloadOf(Declarations declarations,
+  private static List<ItemField> payloadOf(Declarations declarations,
       EventDefinition definition) {
     return declarations.structureOf(definition)
-        .map(ItemDeclaration::properties).orElse(List.of());
+        .map(ItemDeclaration::fields).orElse(List.of());
   }
 
   /** Os erros que o fim lança, na ordem das definições. */
@@ -385,7 +391,7 @@ final class RunCompiler {
     for (EventDefinition definition : EventDefinitions.of(node,
         declarations)) {
       declarations.errorOf(definition).ifPresent(error -> {
-        List<ActivityField> payload = payloadOf(declarations, definition);
+        List<ItemField> payload = payloadOf(declarations, definition);
         thrown.add(new RunStep.Thrown(definition.id(),
             RunStep.filled(error.errorCode()), error.name(), payload,
             payloadMappings(node, definition.id(), payload)));
@@ -396,7 +402,7 @@ final class RunCompiler {
 
   /** As expressões dos campos da carga da definição. */
   static List<RunStep.Mapping> payloadMappings(Node node, String definitionId,
-      List<ActivityField> payload) {
+      List<ItemField> payload) {
     List<DataMapping> written = new ArrayList<>();
     for (EventInput input : node.data().eventInputs()) {
       if (input.definitionId().equals(definitionId)) {
@@ -408,9 +414,9 @@ final class RunCompiler {
 
   /** As expressões dos campos da carga, sem campo desconhecido nem repetido. */
   static List<RunStep.Mapping> payloadMappings(List<DataMapping> written,
-      List<ActivityField> payload) {
+      List<ItemField> payload) {
     Set<String> names = new HashSet<>();
-    for (ActivityField field : payload) {
+    for (ItemField field : payload) {
       names.add(field.name());
     }
     List<RunStep.Mapping> kept = new ArrayList<>();
@@ -431,9 +437,9 @@ final class RunCompiler {
    * bloco que executa uma atividade, são as propriedades da saída dela.
    *
    * <p>
-   * NOTE: no "para cada", o campo de lista e o grupo ficam de fora, porque o
-   * resultado de cada campo já é uma lista, e não há lista de listas
-   * (ADR 0041).
+   * NOTE: no "para cada" e na etapa que se repete, o campo de lista e o grupo
+   * ficam de fora, porque o resultado de cada campo já é uma lista, e não há
+   * lista de listas (ADR 0041).
    */
   private static List<StepField> fieldsOf(Level level, Node node) {
     Optional<List<StepField>> activity = ActivityBlocks.activityResult(node,
@@ -450,13 +456,16 @@ final class RunCompiler {
     List<StepField> fields = new ArrayList<>();
     for (StepField field : drawn) {
       StepField readable = readable(field, keys.get(field.id()));
-      boolean nested = node.kind() == NodeKind.FOR_EACH
+      boolean nested = (node.kind() == NodeKind.FOR_EACH
+          || RepeatedSteps.isRepeated(node))
           && (field.isList() || field.isGroup());
       if (readable != null && !nested && ids.add(readable.id())) {
         fields.add(readable);
       }
     }
-    return fields;
+    return ScriptBlocks.isScript(node)
+        ? ScriptBlocks.resultFields(fields)
+        : fields;
   }
 
   private static StepField readable(StepField field, String key) {

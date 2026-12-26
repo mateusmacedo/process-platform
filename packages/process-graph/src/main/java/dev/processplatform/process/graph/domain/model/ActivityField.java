@@ -13,7 +13,7 @@ import java.util.Objects;
  * NOTE: {@code options} só tem valores no tipo {@link Type#CHOICE}.
  */
 public record ActivityField(String name, String title, Type type,
-    boolean required, List<String> options) {
+    boolean required, List<String> options) implements ItemField {
 
   /**
    * Os tipos do recorte do ADR 0035, com o tipo do campo de etapa que lê o

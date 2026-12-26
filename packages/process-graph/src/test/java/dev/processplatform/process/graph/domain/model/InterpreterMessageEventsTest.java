@@ -406,8 +406,11 @@ class InterpreterMessageEventsTest {
     List<OfferedStep> offered = OfferedStep.of(drawn, Semantics.CURRENT,
         ActivityTypes.none());
 
-    assertEquals(new OfferedStep("r", "pedido", "r",
-        List.of("numero", "cliente")), offered.get(0));
+    assertEquals(
+        new OfferedStep("r", "pedido", "r", List.of("numero", "cliente"),
+            MessageGraphs.declarations().item("item-pedido").orElseThrow()
+                .fields()),
+        offered.get(0));
     assertEquals("pedido_2", offered.get(1).key());
     assertEquals(List.of(), offered.get(2).data());
     assertEquals(new OfferedStep("sem", "aviso", "sem", List.of()),

@@ -234,7 +234,7 @@ class FieldValuesTest {
 
   @Test
   void everyNodeKindHasItsWrittenNameAndLabel() {
-    assertEquals(22, NodeKind.values().length);
+    assertEquals(24, NodeKind.values().length);
     assertEquals("Para cada", NodeKind.FOR_EACH.label());
     assertEquals(NodeKind.HUMAN_TASK, NodeKind.fromValue("human-task").get());
     assertEquals("Tarefa humana", NodeKind.HUMAN_TASK.label());
