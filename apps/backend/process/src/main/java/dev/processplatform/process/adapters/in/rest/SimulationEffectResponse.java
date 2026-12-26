@@ -10,9 +10,11 @@ import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
+import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.RunEffect;
 import dev.processplatform.process.graph.domain.model.RunStep;
+import dev.processplatform.process.graph.domain.model.RunTimer;
 
 /**
  * Um passo da trilha, com o {@code type} em kebab-case no lugar do nome do
@@ -583,20 +585,16 @@ public sealed interface SimulationEffectResponse {
   private static SimulationEffectResponse ofBoundary(
       RunEffect.BoundaryEffect effect) {
     return switch (effect) {
-      case RunEffect.BoundaryTimerArmed armed -> new BoundaryTimerArmed(
-          armed.step(), armed.token(), armed.exception(),
-          armed.exceptionName(), armed.timer().timeDate(),
-          armed.timer().timeDuration(), armed.timer().timeCycle(),
-          armed.timer().occurrence());
-      case RunEffect.BoundaryTimerCarried carried -> new BoundaryTimerCarried(
-          carried.step(), carried.token(), carried.exception(),
-          carried.previousToken());
-      case RunEffect.BoundaryTriggered triggered -> new BoundaryTriggered(
-          triggered.step(), triggered.token(), triggered.name(),
-          triggered.exception(), triggered.exceptionName(),
-          triggered.trigger().value(), triggered.interrupting(),
-          triggered.cancelledActivities(), triggered.cancelledItems(),
-          triggered.occurrence());
+      case RunEffect.BoundaryTimerArmed(String step, String token, String exception, String exceptionName, RunTimer timer) ->
+        new BoundaryTimerArmed(step, token, exception, exceptionName,
+            timer.timeDate(), timer.timeDuration(), timer.timeCycle(),
+            timer.occurrence());
+      case RunEffect.BoundaryTimerCarried(String step, String token, String exception, String previousToken) ->
+        new BoundaryTimerCarried(step, token, exception, previousToken);
+      case RunEffect.BoundaryTriggered(String step, String token, String name, String exception, String exceptionName, EventDefinition.Type trigger, boolean interrupting, List<String> cancelledActivities, int cancelledItems, Integer occurrence) ->
+        new BoundaryTriggered(step, token, name, exception, exceptionName,
+            trigger.value(), interrupting, cancelledActivities, cancelledItems,
+            occurrence);
     };
   }
 
@@ -607,12 +605,10 @@ public sealed interface SimulationEffectResponse {
           updated.step(), updated.name(), updated.messageName(),
           updated.key(), updated.keyName(),
           SimulationValues.name(updated.origin()));
-      case RunEffect.CorrelationMismatched mismatched ->
-        new CorrelationMismatched(mismatched.step(), mismatched.name(),
-            mismatched.messageName(), mismatched.keys());
-      case RunEffect.CorrelationNotEvaluated missing ->
-        new CorrelationNotEvaluated(missing.step(), missing.name(),
-            missing.messageName(), missing.properties());
+      case RunEffect.CorrelationMismatched(String step, String name, String messageName, List<String> keys) ->
+        new CorrelationMismatched(step, name, messageName, keys);
+      case RunEffect.CorrelationNotEvaluated(String step, String name, String messageName, List<String> properties) ->
+        new CorrelationNotEvaluated(step, name, messageName, properties);
     };
   }
 
@@ -622,19 +618,15 @@ public sealed interface SimulationEffectResponse {
       case RunEffect.MessageSent sent -> new MessageSent(sent.step(),
           sent.name(), sent.messageName(),
           SimulationValues.values(sent.values()));
-      case RunEffect.MessageCaught caught -> new MessageCaught(caught.step(),
-          caught.token(), caught.name(), caught.exception(),
-          caught.exceptionName(), caught.messageName(), caught.interrupting(),
-          caught.cancelledActivities());
-      case RunEffect.MessageMismatched mismatched -> new MessageMismatched(
-          mismatched.step(), mismatched.name(), mismatched.messageName(),
-          mismatched.fields());
-      case RunEffect.MessageWaitOpened opened -> new MessageWaitOpened(
-          opened.step(), opened.token(), opened.exception(),
-          opened.messageName());
-      case RunEffect.MessageWaitClosed closed -> new MessageWaitClosed(
-          closed.step(), closed.token(), closed.exception(),
-          closed.messageName());
+      case RunEffect.MessageCaught(String step, String token, String name, String exception, String exceptionName, String messageName, boolean interrupting, List<String> cancelledActivities) ->
+        new MessageCaught(step, token, name, exception, exceptionName,
+            messageName, interrupting, cancelledActivities);
+      case RunEffect.MessageMismatched(String step, String name, String messageName, List<String> fields) ->
+        new MessageMismatched(step, name, messageName, fields);
+      case RunEffect.MessageWaitOpened(String step, String token, String exception, String messageName) ->
+        new MessageWaitOpened(step, token, exception, messageName);
+      case RunEffect.MessageWaitClosed(String step, String token, String exception, String messageName) ->
+        new MessageWaitClosed(step, token, exception, messageName);
     };
   }
 }
