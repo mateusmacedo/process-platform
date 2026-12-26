@@ -155,7 +155,9 @@ test.describe('processos: linhas do editor', () => {
     await expect(
       edge(page, `Conexão de ${CHECK_STEP} para ${SPLIT}. ${PROBLEM_TAG}`),
     ).toHaveCount(1);
-    const arrow = canvas(page).locator('.react-flow__arrowhead polyline');
+    const arrow = canvas(page).locator(
+      '.react-flow__arrowhead polyline.arrowclosed',
+    );
     expect(await styleOf(arrow.first(), 'fill')).not.toBe('none');
   });
 

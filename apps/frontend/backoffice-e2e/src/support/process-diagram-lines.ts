@@ -29,11 +29,11 @@ export async function styleOf(
 
 /**
  * O que se lê de cada elemento; o reservado é a borda tracejada do evento que não interrompe a atividade e a linha
- * pontilhada da ligação de dados.
+ * pontilhada da ligação de dados, no diagrama e na amostra da legenda.
  */
 const LINE_SCAN = {
   reserved:
-    '.process-exception--non-interrupting, .process-symbol--non-interrupting, .process-edge--data .react-flow__edge-path',
+    '.process-exception--non-interrupting, .process-symbol--non-interrupting, .process-edge--data .react-flow__edge-path, .process-flow-symbol__line--data',
   parts: ['', '::before', '::after'],
   properties: [
     'border-top-style',

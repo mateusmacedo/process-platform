@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { openBoard } from './support/board-screen';
-import { BUYERS_ROLE } from './support/board-service/baseline';
+import { BUYERS_ROLE, E2E_PERSON } from './support/board-service/baseline';
 import { seedBinding } from './support/board-setup';
 import { completeStep, openCardProcess } from './support/card-process-screen';
 import {
@@ -47,7 +47,7 @@ async function openRun(page: Page, runId: string): Promise<void> {
   await expectCurrentStep({ page, step: PREPARE_STEP });
 }
 
-/** Pede a atividade para o papel Comprador, com as instruções, e espera ela aparecer entre as abertas. */
+/** Pede a atividade para o papel Compras, com as instruções, e espera ela aparecer entre as abertas. */
 async function addActivity(page: Page): Promise<void> {
   await page.getByRole('button', { name: ADD }).click();
   const dialog = page.getByRole('dialog', { name: ADD });
@@ -62,6 +62,14 @@ async function addActivity(page: Page): Promise<void> {
   await expect(page.getByText(ADDED)).toBeVisible();
   await expect(activities(page)).toContainText(ACTIVITY);
 }
+
+test.beforeEach(({ board }) => {
+  board.defineRole(BUYERS_ROLE);
+  board.giveRoles({
+    personId: E2E_PERSON.personId,
+    roleIds: [BUYERS_ROLE.id],
+  });
+});
 
 test.describe('processos: atividade avulsa da execução', () => {
   test('quem conduz a execução adiciona a atividade, a pessoa a conclui pelo cartão e o processo só termina depois dela', async ({

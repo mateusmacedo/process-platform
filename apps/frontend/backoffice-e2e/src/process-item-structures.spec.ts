@@ -232,7 +232,7 @@ test.describe('editor de processos: estrutura dos itens de dados', () => {
     await expect(fieldAt(window, 'itens[].preco')).toBeVisible();
   });
 
-  test('quem só lê vê a estrutura inteira e o que o erro não leva', async ({
+  test('quem só lê vê a estrutura inteira e os dados que o erro leva', async ({
     page,
     processes,
     signIn,
@@ -252,8 +252,8 @@ test.describe('editor de processos: estrutura dos itens de dados', () => {
       window.getByRole('button', { name: /campo|JSON Schema/ }),
     ).toHaveCount(0);
     await window.getByRole('tab', { name: 'Erros' }).click();
-    await expect(
-      window.getByText('os campos "endereco" e "itens" não vão com o erro'),
-    ).toBeVisible();
+    const carried = window.getByLabel('Dados que o erro leva', { exact: true });
+    await expect(carried).toHaveValue('pedido');
+    await expect(carried).toBeDisabled();
   });
 });
