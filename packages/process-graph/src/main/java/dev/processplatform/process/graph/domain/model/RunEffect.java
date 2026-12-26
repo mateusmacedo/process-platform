@@ -93,6 +93,14 @@ public sealed interface RunEffect {
     }
   }
 
+  /** Um efeito do erro do BPMN: lançado, capturado, sem captura ou entregue. */
+  sealed interface ErrorEffect extends RunEffect {
+  }
+
+  /** Um efeito da escalação: lançada, capturada, sem captura ou entregue. */
+  sealed interface EscalationEffect extends RunEffect {
+  }
+
   /** De onde o erro saiu. */
   enum ErrorOrigin {
     EVENT,
@@ -102,7 +110,7 @@ public sealed interface RunEffect {
 
   /** A etapa lançou um erro do BPMN. */
   record ErrorThrown(String step, String name, String errorCode,
-      String errorName, ErrorOrigin origin) implements RunEffect {
+      String errorName, ErrorOrigin origin) implements ErrorEffect {
   }
 
   /**
@@ -110,7 +118,7 @@ public sealed interface RunEffect {
    * interrompida e a execução segue pela borda.
    */
   record ErrorCaught(String step, String name, String exception,
-      String exceptionName, String errorCode) implements RunEffect {
+      String exceptionName, String errorCode) implements ErrorEffect {
   }
 
   /**
@@ -120,7 +128,7 @@ public sealed interface RunEffect {
   record ErrorUnresolved(String step, String name, String token,
       String errorCode, String errorName, ErrorOrigin origin)
       implements
-        RunEffect {
+        ErrorEffect {
   }
 
   /**
@@ -128,7 +136,7 @@ public sealed interface RunEffect {
    * erro sobe, com a carga, para a etapa que a chamou.
    */
   record ErrorPropagated(String errorCode, String errorName,
-      Map<String, Object> values) implements RunEffect {
+      Map<String, Object> values) implements ErrorEffect {
 
     public ErrorPropagated {
       values = ordered(values);
@@ -143,7 +151,8 @@ public sealed interface RunEffect {
 
   /** Uma escalação lançada na etapa. */
   record EscalationThrown(String step, String name, String escalationCode,
-      String escalationName, EscalationOrigin origin) implements RunEffect {
+      String escalationName,
+      EscalationOrigin origin) implements EscalationEffect {
   }
 
   /**
@@ -153,12 +162,13 @@ public sealed interface RunEffect {
   record EscalationCaught(String step, String name, String exception,
       String exceptionName, String escalationCode, boolean interrupting)
       implements
-        RunEffect {
+        EscalationEffect {
   }
 
   /** Nenhuma borda capturou a escalação: ela fica só na trilha. */
   record EscalationUnresolved(String step, String name, String escalationCode,
-      String escalationName, EscalationOrigin origin) implements RunEffect {
+      String escalationName,
+      EscalationOrigin origin) implements EscalationEffect {
   }
 
   /**
@@ -166,7 +176,7 @@ public sealed interface RunEffect {
    * entrega à etapa que a chamou ({@link RunEvent.ChildEscalated}).
    */
   record EscalationPropagated(String escalationCode, String escalationName,
-      Map<String, Object> values) implements RunEffect {
+      Map<String, Object> values) implements EscalationEffect {
 
     public EscalationPropagated {
       values = ordered(values);
