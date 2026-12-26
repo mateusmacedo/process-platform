@@ -29,6 +29,7 @@ import dev.processplatform.run.core.domain.model.SignalListener;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
+import dev.processplatform.run.core.domain.model.TaskBriefing;
 import dev.processplatform.run.core.domain.model.TaskForm;
 
 /**
@@ -53,7 +54,8 @@ final class RunParts {
    * {@code childRunId}, na etapa que espera a execução filha;
    * {@code compensationOf}, na tarefa de compensação; e
    * {@code activityTitle}, o título da atividade, na etapa que espera o
-   * worker. Todos saem do JSON
+   * worker; e {@code repetition}, na tarefa da etapa que se repete. Todos saem
+   * do JSON
    * quando faltam, e a ativação gravada antes deles é lida sem eles.
    */
   record ActivationEntry(String id, String step, String stepName,
@@ -65,7 +67,8 @@ final class RunParts {
       @JsonInclude(JsonInclude.Include.NON_NULL) String incidentId,
       @JsonInclude(JsonInclude.Include.NON_NULL) String childRunId,
       @JsonInclude(JsonInclude.Include.NON_NULL) String compensationOf,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String activityTitle) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String activityTitle,
+      @JsonInclude(JsonInclude.Include.NON_NULL) RepetitionEntry repetition) {
   }
 
   /**
@@ -96,7 +99,8 @@ final class RunParts {
       List<ExceptionEntry> exceptions, List<FieldEntry> fields,
       Map<String, Object> initialValues,
       @JsonInclude(JsonInclude.Include.NON_NULL) ItemEntry item,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String description) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String description,
+      @JsonInclude(JsonInclude.Include.NON_NULL) RepetitionEntry repetition) {
   }
 
   record OptionEntry(String id, String name) {
@@ -255,7 +259,8 @@ final class RunParts {
           activation.incident().map(IncidentId::value).orElse(null),
           activation.childRun().map(RunId::value).orElse(null),
           activation.compensationOf().orElse(null),
-          activation.activityTitle().orElse(null)));
+          activation.activityTitle().orElse(null),
+          RepetitionEntry.of(activation.repetition())));
     }
     return JsonText.write(entries);
   }
@@ -278,7 +283,8 @@ final class RunParts {
           Optional.ofNullable(entry.incidentId()).map(IncidentId::new),
           Optional.ofNullable(entry.childRunId()).map(RunId::new),
           Optional.ofNullable(entry.compensationOf()),
-          Optional.ofNullable(entry.activityTitle())));
+          Optional.ofNullable(entry.activityTitle()),
+          RepetitionEntry.read(entry.repetition())));
     }
     return activations;
   }
@@ -351,7 +357,8 @@ final class RunParts {
         form.initialValues(),
         form.item().map(item -> new ItemEntry(item.index(), item.value()))
             .orElse(null),
-        form.description().orElse(null));
+        form.description().orElse(null),
+        RepetitionEntry.of(form.repetition()));
   }
 
   private static ExceptionEntry exceptionEntry(
@@ -402,7 +409,8 @@ final class RunParts {
         choices, exceptions, fieldsOf(entry.fields()), entry.initialValues(),
         Optional.ofNullable(entry.item())
             .map(item -> new TaskForm.Item(item.index(), item.value())),
-        Optional.ofNullable(entry.description()));
+        Optional.ofNullable(entry.description()), TaskBriefing.NONE,
+        RepetitionEntry.read(entry.repetition()));
   }
 
   /** NOTE: sem {@code entries}, o campo não é um grupo e não tem subcampos. */

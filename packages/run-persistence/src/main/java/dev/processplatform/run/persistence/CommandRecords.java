@@ -31,7 +31,8 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * (ADR 0032 e ADR 0040). Depois do item da execução vêm o recibo da chave do
  * contexto, com a condição de ainda não existir na execução, e, por fato, um
  * evento de outbox e um registro da linha do tempo, com o mesmo
- * {@code eventId} e a condição de não existir. Quando a condição do recibo é
+ * {@code eventId} e a condição de não existir. O que passa do limite de ações
+ * sai antes ({@link FittedWrites}). Quando a condição do recibo é
  * a que falha, a mesma chave já gravou: o mesmo pedido recebe a execução como
  * ela a gravou, e um pedido diferente, {@code idempotency_key_reused}.
  */
@@ -90,17 +91,24 @@ public class CommandRecords {
    */
   Uni<ProcessRun> commit(List<TransactWriteItem> aggregate, Written written,
       Supplier<RunError> refusal) {
-    List<TransactWriteItem> actions = new ArrayList<>(aggregate);
-    int receiptAction = actions.size();
-    actions.addAll(records(written));
+    FittedWrites writes = FittedWrites.of(aggregate, records(written));
+    Uni<Void> early = Uni.createFrom().voidItem();
+    for (List<TransactWriteItem> transaction : writes.before()) {
+      early = early.chain(() -> write(transaction));
+    }
+    return early.chain(() -> write(writes.run()))
+        .map(done -> RunItem.toRun(written.image()))
+        .onFailure(TransactionCanceledException.class)
+        .recoverWithUni(
+            failure -> settle(failure, writes.receipt(), written, refusal));
+  }
+
+  private Uni<Void> write(List<TransactWriteItem> actions) {
     TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
         .transactItems(actions).build();
     return Uni.createFrom()
         .completionStage(() -> dynamo.transactWriteItems(request))
-        .map(done -> RunItem.toRun(written.image()))
-        .onFailure(TransactionCanceledException.class)
-        .recoverWithUni(
-            failure -> settle(failure, receiptAction, written, refusal));
+        .replaceWithVoid();
   }
 
   private List<TransactWriteItem> records(Written written) {

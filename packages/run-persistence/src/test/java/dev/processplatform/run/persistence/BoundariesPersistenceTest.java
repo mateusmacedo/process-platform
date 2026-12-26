@@ -82,7 +82,8 @@ class BoundariesPersistenceTest {
 
   private static ResumeEntry entryWith(List<BoundaryDue> dues) {
     return new ResumeEntry("t1", "token-1", 2, List.of(), Map.of(), Map.of(),
-        StepAssignee.CARD_ASSIGNEE, null, null, Map.of(), List.of(), dues);
+        StepAssignee.CARD_ASSIGNEE, null, null, Map.of(), List.of(), null,
+        dues);
   }
 
   @Test

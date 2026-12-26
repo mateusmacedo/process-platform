@@ -1,6 +1,7 @@
 package dev.processplatform.run.persistence;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -88,6 +89,15 @@ final class MockedDynamo {
         .forClass(GetItemRequest.class);
     verify(client).getItem(sent.capture());
     return sent.getValue();
+  }
+
+  /** As ações de cada transação enviada, na ordem. */
+  List<List<TransactWriteItem>> transactions() {
+    ArgumentCaptor<TransactWriteItemsRequest> sent = ArgumentCaptor
+        .forClass(TransactWriteItemsRequest.class);
+    verify(client, atLeastOnce()).transactWriteItems(sent.capture());
+    return sent.getAllValues().stream()
+        .map(TransactWriteItemsRequest::transactItems).toList();
   }
 
   /** As gravações da transação enviada, na ordem. */
