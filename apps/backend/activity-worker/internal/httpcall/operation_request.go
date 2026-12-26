@@ -109,7 +109,7 @@ func callable(operation *core.Operation, connection core.Connection) bool {
 			return false
 		}
 	}
-	return everyFieldPlaced(operation)
+	return everyFieldPlaced(operation) && everyFieldFits(operation)
 }
 
 // literalPath confere o texto fixo do caminho: ele começa na raiz do serviço,
@@ -178,6 +178,25 @@ func everyFieldPlaced(operation *core.Operation) bool {
 	return true
 }
 
+// everyFieldFits confere que o objeto e a lista só vão aonde cabem. O corpo em
+// JSON leva qualquer campo; a consulta e o formulário levam também a lista de
+// valores simples, com o nome repetido em cada item, a forma padrão do OpenAPI;
+// o caminho e o cabeçalho, só o valor simples.
+func everyFieldFits(operation *core.Operation) bool {
+	for _, place := range operation.HTTP.Input {
+		index := slices.IndexFunc(operation.Input, func(field core.OperationField) bool { return field.Name == place.Field })
+		if index < 0 || operation.Input[index].IsSimple() {
+			continue
+		}
+		repeats := place.In == placeQuery || place.In == placeBody
+		inJSON := place.In == placeBody && operation.HTTP.ContentType == contentTypeJSON
+		if !inJSON && !(repeats && operation.Input[index].IsSimpleList()) {
+			return false
+		}
+	}
+	return true
+}
+
 // placedValues junta cada lugar do contrato ao valor da entrada; o campo
 // opcional sem valor fica de fora.
 func placedValues(places []core.HTTPInput, input map[string]any) []placedValue {
@@ -236,8 +255,11 @@ func escapedLiteral(literal string) string {
 func operationQuery(values []placedValue) string {
 	var pairs []string
 	for _, placed := range values {
-		if placed.place.In == placeQuery {
-			pairs = append(pairs, queryText(placed.place.Name)+"="+queryText(plainText(placed.value)))
+		if placed.place.In != placeQuery {
+			continue
+		}
+		for _, text := range plainTexts(placed.value) {
+			pairs = append(pairs, queryText(placed.place.Name)+"="+queryText(text))
 		}
 	}
 	if len(pairs) == 0 {
@@ -322,10 +344,23 @@ func formBody(values []placedValue) string {
 	form := make(url.Values)
 	for _, placed := range values {
 		if placed.place.In == placeBody {
-			form.Set(placed.place.Name, plainText(placed.value))
+			form[placed.place.Name] = plainTexts(placed.value)
 		}
 	}
 	return form.Encode()
+}
+
+// plainTexts escreve o valor simples uma vez e a lista, uma vez por item.
+func plainTexts(value any) []string {
+	items, isList := value.([]any)
+	if !isList {
+		return []string{plainText(value)}
+	}
+	texts := make([]string, 0, len(items))
+	for _, item := range items {
+		texts = append(texts, plainText(item))
+	}
+	return texts
 }
 
 // plainText escreve o valor fora do JSON: o número sai sem expoente e sem
