@@ -151,7 +151,7 @@ test.describe('processos: tempo na borda, no editor', () => {
       .selectOption({ label: 'dias' });
     await panel.getByLabel('Intervalo', { exact: true }).fill('1');
     await panel.getByLabel('Parar depois de um número de vezes').check();
-    await panel.getByLabel('Número de vezes').fill('5');
+    await panel.getByLabel('Número de vezes', { exact: true }).fill('5');
     await saveDraft(page);
 
     expect(processes.draftText(MAIN_PROCESS_ID)).toContain(
