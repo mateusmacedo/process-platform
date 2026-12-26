@@ -152,8 +152,8 @@ test.describe('editor de processos: blocos e operações', () => {
     await page.getByRole('button', { name: 'Inserir Temporizador' }).click();
 
     await properties(page)
-      .getByLabel('Tipo de espera')
-      .selectOption({ label: 'Até data e horário' });
+      .getByLabel('Até quando esperar')
+      .selectOption({ label: 'Numa data e horário' });
 
     await expect(properties(page).getByLabel('Data e horário')).toBeVisible();
     await expect(properties(page).getByLabel('Duração')).toHaveCount(0);
