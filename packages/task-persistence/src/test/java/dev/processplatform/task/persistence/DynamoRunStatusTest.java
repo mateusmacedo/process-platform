@@ -26,6 +26,7 @@ import dev.processplatform.task.core.domain.model.Actor;
 import dev.processplatform.task.core.domain.model.Change;
 import dev.processplatform.task.core.domain.model.CommandContext;
 import dev.processplatform.task.core.domain.model.HumanTask;
+import dev.processplatform.task.core.domain.model.ProcessData;
 import dev.processplatform.task.core.domain.model.Revision;
 import dev.processplatform.task.core.domain.model.RunPause;
 import dev.processplatform.task.core.domain.model.RunStatus;
@@ -66,7 +67,8 @@ class DynamoRunStatusTest {
     TaskOpened opened = new TaskOpened(
         TaskSamples.occurrence("system", "evt-dispatch"), "r-1", "token-1",
         "c-1", "b-1", "p-buy", 2, "approve", "Aprovar");
-    return tasks.create(WORKSPACE, Change.of(fresh, opened), seen, DISPATCH);
+    return tasks.create(WORKSPACE, Change.of(fresh, opened),
+        ProcessData.NONE, seen, DISPATCH);
   }
 
   private static Map<String, AttributeValue> receipt(String hash,

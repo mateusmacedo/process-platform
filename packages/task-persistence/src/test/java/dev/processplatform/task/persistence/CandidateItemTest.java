@@ -67,6 +67,11 @@ class CandidateItemTest {
   }
 
   @Test
+  void givesNoPlaceToTheTaskOfNobody() {
+    assertEquals(List.of(), CandidateItem.of(WORKSPACE, taskOf()));
+  }
+
+  @Test
   void tellsThePlaceFromTheTask() {
     HumanTask task = taskOf(LEGAL, BUYERS);
 

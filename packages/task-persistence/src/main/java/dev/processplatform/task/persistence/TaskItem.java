@@ -76,16 +76,12 @@ final class TaskItem {
   static Map<String, AttributeValue> of(WorkspaceId workspace, HumanTask task,
       Revision stored) {
     String listed = listedAt(task);
-    TaskAssignee first = task.candidates().assignees().get(0);
     Map<String, AttributeValue> item = new HashMap<>(TaskTable.keyOf(
         TaskTable.task(workspace, task.id()), TaskTable.TASK_SORT_KEY));
     item.put("gsi1pk", text(TaskTable.tasks(workspace)));
     item.put("gsi1sk", text(listed));
     item.put("gsi2pk", text(TaskTable.tasksOfBoard(workspace, task.board())));
     item.put("gsi2sk", text(listed));
-    item.put(TaskInbox.PARTITION_KEY,
-        text(TaskTable.tasksOfAssignee(workspace, first)));
-    item.put(TaskInbox.SORT_KEY, text(listed));
     item.put(WORKSPACE, text(workspace.value()));
     item.put(TASK, text(task.id().value()));
     item.put(RUN, text(task.run().value()));
@@ -104,7 +100,7 @@ final class TaskItem {
         decided -> item.put(DECIDED, text(TaskParts.decided(decided))));
     task.rejection().ifPresent(message -> item.put(REJECTION, text(message)));
     item.put(OPENED_AT, text(task.openedAt().toString()));
-    item.put(ASSIGNEE, text(first.key()));
+    putFirst(item, workspace, task.candidates(), listed);
     putCandidates(item, task.candidates().keys());
     task.claim().ifPresent(claim -> {
       item.put(CLAIMED_BY, text(claim.person().value()));
@@ -126,6 +122,24 @@ final class TaskItem {
         + task.id().value();
   }
 
+  /** O lugar da tarefa na caixa do primeiro candidato; sem um, em nenhuma. */
+  private static void putFirst(Map<String, AttributeValue> item,
+      WorkspaceId workspace, TaskCandidates candidates, String listed) {
+    if (candidates.isEmpty()) {
+      return;
+    }
+    TaskAssignee first = candidates.assignees().get(0);
+    item.put(TaskInbox.PARTITION_KEY,
+        text(TaskTable.tasksOfAssignee(workspace, first)));
+    item.put(TaskInbox.SORT_KEY, text(listed));
+    item.put(ASSIGNEE, text(first.key()));
+  }
+
+  /**
+   * WHY: a lista vazia é gravada: sem ela e sem o responsável, a leitura
+   * tomaria a tarefa de ninguém pela gravada antes do responsável, que é de
+   * qualquer membro.
+   */
   private static void putCandidates(Map<String, AttributeValue> item,
       List<String> keys) {
     if (keys.size() == 1) {

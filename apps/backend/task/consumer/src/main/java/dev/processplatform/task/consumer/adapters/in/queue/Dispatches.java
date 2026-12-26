@@ -20,6 +20,7 @@ import dev.processplatform.task.core.domain.model.ProcessRef;
 import dev.processplatform.task.core.domain.model.RoleId;
 import dev.processplatform.task.core.domain.model.RunId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskDispatch;
 import dev.processplatform.task.core.domain.model.TaskForm;
 import dev.processplatform.task.core.domain.model.TaskForm.ExceptionOption;
@@ -30,6 +31,8 @@ import dev.processplatform.task.core.domain.model.TaskForm.Option;
 import dev.processplatform.task.core.domain.model.TaskForm.Resolution;
 import dev.processplatform.task.core.domain.model.TaskForm.StepKind;
 import dev.processplatform.task.core.domain.model.TaskId;
+import dev.processplatform.task.core.domain.model.TaskPresentation;
+import dev.processplatform.task.core.domain.model.TaskPriority;
 
 /**
  * O corpo do {@code task.dispatched.v1} no pedido de abertura da tarefa, com
@@ -37,10 +40,14 @@ import dev.processplatform.task.core.domain.model.TaskId;
  *
  * <p>
  * NOTE: a mensagem sem {@code initialValues} (anterior a eles) abre o
- * formulário vazio; sem {@code assignee}, a tarefa é de qualquer membro com a
- * permissão; sem {@code dueAt}, ela não vence; sem {@code description}, ela
- * não tem descrição. O responsável do cartão chega já como a pessoa dele,
- * resolvida pelo {@code run}.
+ * formulário vazio; sem {@code candidates} nem {@code assignee}, a tarefa é de
+ * qualquer membro com a permissão (com {@code candidates} vazio, é de ninguém,
+ * {@link DispatchCandidates}); sem {@code dueAt}, ela não vence; sem
+ * {@code description}, ela não tem descrição; sem {@code subject},
+ * {@code instructions} e {@code expectedResult}, ela se apresenta só pelo
+ * nome da etapa; sem {@code priority}, ela abre com a prioridade padrão. O
+ * responsável do cartão chega já como a pessoa dele, resolvida pelo
+ * {@code run}.
  */
 final class Dispatches {
 
@@ -57,7 +64,21 @@ final class Dispatches {
         new ProcessRef(message.text("processId"),
             Math.toIntExact(MessageValues.whole(body, "processVersion"))),
         message.text("step"), message.text("stepName"), formOf(body),
-        assigneeOf(body.path("assignee")), dueOf(body.path("dueAt")));
+        candidatesOf(body), dueOf(body.path("dueAt")),
+        priorityOf(body), ProcessDataBodies.of(body));
+  }
+
+  private static TaskPriority priorityOf(JsonNode body) {
+    if (!body.hasNonNull("priority")) {
+      return TaskPriority.DEFAULT;
+    }
+    return new TaskPriority(
+        Math.toIntExact(MessageValues.whole(body, "priority")));
+  }
+
+  private static TaskCandidates candidatesOf(JsonNode body) {
+    return DispatchCandidates.in(body)
+        .orElseGet(() -> TaskCandidates.of(assigneeOf(body.path("assignee"))));
   }
 
   private static TaskAssignee assigneeOf(JsonNode assignee) {
@@ -93,7 +114,11 @@ final class Dispatches {
             MessageValues.text(body, "resolution")),
         options(body.path("choices")), exceptions(body.path("exceptions")),
         fields(body.path("fields")), initials(body.path("initialValues")),
-        itemOf(body.path("item")), descriptionOf(body.path("description")));
+        itemOf(body.path("item")), descriptionOf(body.path("description")),
+        new TaskPresentation(optionalText(body, "subject"),
+            optionalText(body, "instructions"),
+            optionalText(body, "expectedResult")),
+        DispatchedInstance.of(body.path("repetition")));
   }
 
   /** O texto que explica a tarefa; sem ele, a tarefa não tem descrição. */

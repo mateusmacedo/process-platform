@@ -14,6 +14,7 @@ import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.domain.model.Change;
 import dev.processplatform.task.core.domain.model.CommandContext;
 import dev.processplatform.task.core.domain.model.HumanTask;
+import dev.processplatform.task.core.domain.model.ProcessData;
 import dev.processplatform.task.core.domain.model.RunId;
 import dev.processplatform.task.core.domain.model.RunStatus;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
@@ -39,6 +40,7 @@ public class InMemoryTasks implements Tasks {
       .thenComparing(task -> task.id().value());
 
   private final Map<WorkspaceId, Map<TaskId, HumanTask>> stored = new LinkedHashMap<>();
+  private final Map<WorkspaceId, Map<TaskId, ProcessData>> dataSeen = new LinkedHashMap<>();
   private final List<TaskFact> facts = new ArrayList<>();
   private final List<CommandContext> contexts = new ArrayList<>();
   private final List<WriteDispute> disputes = new ArrayList<>();
@@ -50,6 +52,11 @@ public class InMemoryTasks implements Tasks {
 
   public void put(WorkspaceId workspace, HumanTask task) {
     of(workspace).put(task.id(), task);
+  }
+
+  public void putProcessData(WorkspaceId workspace, TaskId id,
+      ProcessData data) {
+    dataOf(workspace).put(id, data);
   }
 
   public HumanTask get(WorkspaceId workspace, TaskId id) {
@@ -70,6 +77,7 @@ public class InMemoryTasks implements Tasks {
    */
   public void clear() {
     stored.clear();
+    dataSeen.clear();
     facts.clear();
     contexts.clear();
     disputes.clear();
@@ -150,15 +158,23 @@ public class InMemoryTasks implements Tasks {
 
   @Override
   public Uni<HumanTask> create(WorkspaceId workspace,
-      Change<HumanTask> creation, RunStatus runSeen, CommandContext context) {
+      Change<HumanTask> creation, ProcessData data, RunStatus runSeen,
+      CommandContext context) {
     return Uni.createFrom().item(() -> {
       begin(creation);
       if (of(workspace).containsKey(creation.state().id())) {
         throw TaskError.conflict("A tarefa já existe");
       }
       requireUnchanged(workspace, runSeen);
+      putProcessData(workspace, creation.state().id(), data);
       return commit(workspace, creation, context);
     });
+  }
+
+  @Override
+  public Uni<ProcessData> processData(WorkspaceId workspace, TaskId id) {
+    return Uni.createFrom().item(
+        () -> dataOf(workspace).getOrDefault(id, ProcessData.NONE));
   }
 
   @Override
@@ -340,6 +356,10 @@ public class InMemoryTasks implements Tasks {
 
   private Map<TaskId, HumanTask> of(WorkspaceId workspace) {
     return stored.computeIfAbsent(workspace, key -> new LinkedHashMap<>());
+  }
+
+  private Map<TaskId, ProcessData> dataOf(WorkspaceId workspace) {
+    return dataSeen.computeIfAbsent(workspace, key -> new LinkedHashMap<>());
   }
 
   private Map<RunId, RunStatus> statusesOf(WorkspaceId workspace) {

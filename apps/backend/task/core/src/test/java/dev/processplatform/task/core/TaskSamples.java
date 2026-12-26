@@ -28,6 +28,7 @@ import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.IdempotencyKey;
 import dev.processplatform.task.core.domain.model.Occurrence;
 import dev.processplatform.task.core.domain.model.PersonId;
+import dev.processplatform.task.core.domain.model.ProcessData;
 import dev.processplatform.task.core.domain.model.ProcessRef;
 import dev.processplatform.task.core.domain.model.RoleId;
 import dev.processplatform.task.core.domain.model.RunId;
@@ -45,6 +46,7 @@ import dev.processplatform.task.core.domain.model.TaskForm.Option;
 import dev.processplatform.task.core.domain.model.TaskForm.Resolution;
 import dev.processplatform.task.core.domain.model.TaskForm.StepKind;
 import dev.processplatform.task.core.domain.model.TaskId;
+import dev.processplatform.task.core.domain.model.TaskPriority;
 import dev.processplatform.task.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 
@@ -175,6 +177,31 @@ public final class TaskSamples {
         form);
   }
 
+  /** O pedido com a prioridade do desenho e os dados do processo. */
+  public static TaskDispatch dispatch(TaskPriority priority,
+      ProcessData data) {
+    return new TaskDispatch(WORKSPACE, TASK, RUN, TOKEN_1, CARD, BOARD,
+        PROCESS, "n-approve", "Aprovar compra", approvalForm(),
+        TaskCandidates.anyone(), Optional.empty(), priority, data);
+  }
+
+  /** O pedido com os candidatos do desenho. */
+  public static TaskDispatch dispatch(TaskCandidates candidates) {
+    return new TaskDispatch(WORKSPACE, TASK, RUN, TOKEN_1, CARD, BOARD,
+        PROCESS, "n-approve", "Aprovar compra", approvalForm(), candidates,
+        Optional.empty(), TaskPriority.DEFAULT, ProcessData.NONE);
+  }
+
+  /** O que uma etapa de pedido deixou para a aprovação. */
+  public static ProcessData orderData() {
+    ProcessData.Field item = new ProcessData.Field("f-item", "Item", "text",
+        Optional.empty(), List.of(), "Notebook");
+    return new ProcessData(List.of(),
+        List.of(new ProcessData.Step("n-order", "Registrar pedido",
+            List.of(item))),
+        0);
+  }
+
   public static HumanTask openTask(TaskForm form) {
     return HumanTask.open(dispatch(TOKEN_1, form), bySystem("evt-dispatch"))
         .state();
@@ -199,6 +226,20 @@ public final class TaskSamples {
         base.process(), base.step(), base.stepName(), base.form(), assignee,
         dueAt);
     return HumanTask.open(dispatched, bySystem("evt-dispatch")).state();
+  }
+
+  /** A tarefa avulsa: só conclui, com a resposta opcional, e tem prazo. */
+  public static HumanTask openAdHocTask(Instant dueAt) {
+    TaskForm form = new TaskForm(StepKind.AD_HOC, Resolution.COMPLETE,
+        List.of(), List.of(), List.of(new FormField("answer", "Resposta",
+            FieldType.LONG_TEXT, false, List.of())),
+        Map.of());
+    TaskDispatch base = dispatch(TOKEN_1, form);
+    return HumanTask.open(new TaskDispatch(base.workspace(), base.task(),
+        base.run(), base.activation(), base.card(), base.board(),
+        base.process(), base.step(), base.stepName(), base.form(),
+        TaskAssignee.anyone(), Optional.of(dueAt)),
+        bySystem("evt-dispatch")).state();
   }
 
   /** A aprovação aberta, com esses candidatos indicados por quem distribui. */

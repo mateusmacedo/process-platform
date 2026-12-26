@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
+import dev.processplatform.process.graph.domain.model.StepInstance;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.TaskError;
 
@@ -30,14 +31,17 @@ import dev.processplatform.task.core.TaskError;
  * mostra (o número vem como o texto dele), a marca da caixa ou, no campo de
  * lista, a lista dos textos dos itens. O campo sem valor calculado fica de
  * fora, e a pessoa pode alterar qualquer valor. {@code item} é o item do
- * "para cada" que a tarefa conclui, e falta nas demais (ADR 0041).
+ * "para cada" que a tarefa conclui, e falta nas demais (ADR 0041), e
+ * {@code repetition}, a instância da etapa que se repete, como "3 de 5".
  * {@code description} é o texto que explica a tarefa, como o que desfazer na
- * tarefa de compensação (ADR 0043), e falta nas demais.
+ * tarefa de compensação (ADR 0043), e falta nas demais. {@code presentation}
+ * é o assunto, as instruções e o resultado esperado do desenho.
  */
 public record TaskForm(StepKind kind, Resolution resolution,
     List<Option> choices, List<ExceptionOption> exceptions,
     List<FormField> fields, Map<String, Object> initialValues,
-    Optional<Item> item, Optional<String> description) {
+    Optional<Item> item, Optional<String> description,
+    TaskPresentation presentation, Optional<StepInstance> repetition) {
 
   private static final String CHOICE_EXPECTED = "Esta etapa pede a escolha"
       + " de um caminho.";
@@ -54,8 +58,9 @@ public record TaskForm(StepKind kind, Resolution resolution,
   /**
    * Os tipos de nó que abrem tarefa: os que esperam uma pessoa e os que uma
    * pessoa resolve até a execução real deles (atividade automática,
-   * mensagem, temporizador e espera por evento), e a tarefa que desfaz uma
-   * etapa concluída da execução cancelada (ADR 0043).
+   * mensagem, temporizador e espera por evento), a tarefa que desfaz uma etapa
+   * concluída da execução cancelada e a tarefa avulsa, que quem conduz a
+   * execução pediu e não está no desenho (ADR 0043).
    */
   public enum StepKind {
     TASK("task"),
@@ -69,7 +74,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
     TIMER("timer"),
     WAIT_EVENT("wait-event"),
     FOR_EACH("for-each"),
-    COMPENSATION("compensation");
+    COMPENSATION("compensation"),
+    AD_HOC("ad-hoc");
 
     private final String value;
 
@@ -297,6 +303,26 @@ public record TaskForm(StepKind kind, Resolution resolution,
     initialValues = initialsOf(fields, initialValues);
     Objects.requireNonNull(item, "item");
     description = Texts.optional(description);
+    Objects.requireNonNull(presentation, "presentation");
+    Objects.requireNonNull(repetition, "repetition");
+  }
+
+  /** O formulário de uma etapa que não se repete. */
+  public TaskForm(StepKind kind, Resolution resolution, List<Option> choices,
+      List<ExceptionOption> exceptions, List<FormField> fields,
+      Map<String, Object> initialValues, Optional<Item> item,
+      Optional<String> description, TaskPresentation presentation) {
+    this(kind, resolution, choices, exceptions, fields, initialValues, item,
+        description, presentation, Optional.empty());
+  }
+
+  /** O formulário sem assunto, instruções nem resultado esperado. */
+  public TaskForm(StepKind kind, Resolution resolution, List<Option> choices,
+      List<ExceptionOption> exceptions, List<FormField> fields,
+      Map<String, Object> initialValues, Optional<Item> item,
+      Optional<String> description) {
+    this(kind, resolution, choices, exceptions, fields, initialValues, item,
+        description, TaskPresentation.NONE);
   }
 
   /** O formulário sem descrição. */

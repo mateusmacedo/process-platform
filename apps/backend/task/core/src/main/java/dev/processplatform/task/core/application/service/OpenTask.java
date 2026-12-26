@@ -71,7 +71,7 @@ public final class OpenTask {
         .flatMap(predecessor -> tasks.create(dispatch.workspace(),
             HumanTask.open(dispatch, status, Optional.ofNullable(predecessor),
                 authorship(command)),
-            status, context));
+            dispatch.data(), status, context));
   }
 
   /** WHY: a execução antiga da migração é lida pela mesma ativação. */

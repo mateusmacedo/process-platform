@@ -37,6 +37,7 @@ import dev.processplatform.task.core.domain.model.GroupKind;
 import dev.processplatform.task.core.domain.model.GroupRef;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.IdempotencyKey;
+import dev.processplatform.task.core.domain.model.ProcessData;
 import dev.processplatform.task.core.domain.model.Revision;
 import dev.processplatform.task.core.domain.model.RoleId;
 import dev.processplatform.task.core.domain.model.RunStatus;
@@ -84,7 +85,7 @@ class DynamoTasksTest {
     HumanTask fresh = TaskSamples.revised(TaskSamples.openTask(),
         Revision.unsaved());
     return tasks.create(WORKSPACE, Change.of(fresh, OPENED),
-        RunStatus.unknown(RUN), DISPATCH);
+        ProcessData.NONE, RunStatus.unknown(RUN), DISPATCH);
   }
 
   private Uni<HumanTask> save() {
@@ -197,7 +198,8 @@ class DynamoTasksTest {
     HumanTask fresh = TaskSamples.revised(SHARED, Revision.unsaved());
 
     HumanTask created = await(tasks.create(WORKSPACE,
-        Change.of(fresh, OPENED), RunStatus.unknown(RUN), DISPATCH));
+        Change.of(fresh, OPENED), ProcessData.NONE, RunStatus.unknown(RUN),
+        DISPATCH));
 
     List<Put> puts = dynamo.puts();
     assertEquals(SHARED.candidates(), created.candidates());

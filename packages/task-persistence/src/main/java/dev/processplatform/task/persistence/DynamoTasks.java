@@ -13,6 +13,7 @@ import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.domain.model.Change;
 import dev.processplatform.task.core.domain.model.CommandContext;
 import dev.processplatform.task.core.domain.model.HumanTask;
+import dev.processplatform.task.core.domain.model.ProcessData;
 import dev.processplatform.task.core.domain.model.Revision;
 import dev.processplatform.task.core.domain.model.RunId;
 import dev.processplatform.task.core.domain.model.RunStatus;
@@ -44,6 +45,7 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 @ApplicationScoped
 public class DynamoTasks implements Tasks {
 
+  private static final String STEP_KIND = "stepKind";
   private static final String EXISTS = "A tarefa já existe.";
   private static final String CHANGED = "A tarefa mudou desde a leitura."
       + " Recarregue e tente de novo.";
@@ -123,12 +125,14 @@ public class DynamoTasks implements Tasks {
 
   /**
    * Grava a tarefa, que ainda não pode existir, o item que a põe na partição
-   * da execução, os lugares dela na caixa dos candidatos e a guarda do
-   * controle da execução lido.
+   * da execução, os lugares dela na caixa dos candidatos, os dados do processo
+   * que ela mostra, quando há, e a guarda do controle da execução lido. Depois
+   * de gravada, mede se ela abriu sem candidato.
    */
   @Override
   public Uni<HumanTask> create(WorkspaceId workspace,
-      Change<HumanTask> creation, RunStatus runSeen, CommandContext context) {
+      Change<HumanTask> creation, ProcessData data, RunStatus runSeen,
+      CommandContext context) {
     HumanTask task = creation.state();
     Revision stored = task.revision().next();
     Map<String, AttributeValue> image = TaskItem.of(workspace, task, stored);
@@ -136,11 +140,38 @@ public class DynamoTasks implements Tasks {
     writes.add(TransactionActions.putIfAbsent(table, image));
     writes.add(TaskTable.put(table, TaskItem.inRun(workspace, task)));
     writes.addAll(places(workspace, task));
+    if (!data.isEmpty()) {
+      writes.add(TaskTable.put(table,
+          ProcessDataItem.of(workspace, task.id(), data)));
+    }
     return records.commit(writes,
         new CommandRecords.Written(workspace, task.id(), context,
             creation.facts(), stored, Outcome.CREATED, image),
         List.of(unchanged(workspace, runSeen)),
-        () -> TaskError.conflict(EXISTS));
+        () -> TaskError.conflict(EXISTS))
+        .invoke(() -> measureUnassigned(task));
+  }
+
+  /**
+   * A tarefa criada, como a medida {@code UnassignedTasks} (EMF): 1 na que
+   * ninguém pode assumir e 0 nas outras, para a soma contar as primeiras e a
+   * média dar a proporção delas.
+   */
+  private void measureUnassigned(HumanTask task) {
+    metrics.count(MetricLines.UNASSIGNED_TASKS,
+        task.candidates().isEmpty() ? 1 : 0,
+        Map.of(STEP_KIND, task.form().kind().name()));
+  }
+
+  @Override
+  public Uni<ProcessData> processData(WorkspaceId workspace, TaskId id) {
+    GetItemRequest request = GetItemRequest.builder().tableName(table)
+        .key(ProcessDataItem.keyOf(workspace, id)).consistentRead(true)
+        .build();
+    return Uni.createFrom().completionStage(() -> dynamo.getItem(request))
+        .map(response -> response.hasItem()
+            ? ProcessDataItem.toData(response.item())
+            : ProcessData.NONE);
   }
 
   /**
@@ -240,7 +271,7 @@ public class DynamoTasks implements Tasks {
     task.decided().ifPresent(decided -> metrics.milliseconds(
         MetricLines.HUMAN_WAIT_TIME,
         Duration.between(task.openedAt(), decided.at()),
-        Map.of("stepKind", task.form().kind().name())));
+        Map.of(STEP_KIND, task.form().kind().name())));
   }
 
   private static boolean decides(Change<HumanTask> change) {

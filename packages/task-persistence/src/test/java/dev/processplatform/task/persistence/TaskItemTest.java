@@ -40,6 +40,7 @@ import dev.processplatform.task.core.domain.model.TaskForm.FormField;
 import dev.processplatform.task.core.domain.model.TaskForm.Resolution;
 import dev.processplatform.task.core.domain.model.TaskForm.StepKind;
 import dev.processplatform.task.core.domain.model.TaskId;
+import dev.processplatform.task.core.domain.model.TaskPresentation;
 import dev.processplatform.task.core.domain.model.TaskPriority;
 import dev.processplatform.task.core.domain.model.TaskState;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -113,6 +114,22 @@ class TaskItemTest {
     assertFalse(item.containsKey("candidateKeys"));
     assertEquals(
         TaskCandidates.of(TaskAssignee.role(new RoleId("role-buyers"))),
+        TaskItem.toTask(item).candidates());
+  }
+
+  @Test
+  void keepsTheTaskOfNobodyOutOfEveryInboxAndReadsItBackAsSuch() {
+    HumanTask task = TaskSamples.claimedTask(TaskSamples.TASK,
+        TaskCandidates.nobody(), 0);
+
+    Map<String, AttributeValue> item = TaskItem.of(WORKSPACE, task, STORED);
+
+    assertFalse(item.containsKey("gsi4pk"));
+    assertFalse(item.containsKey("gsi4sk"));
+    assertFalse(item.containsKey("assigneeKey"));
+    assertEquals(List.of(), item.get("candidateKeys").l());
+    assertEquals("WS#w-1#TASKS", item.get("gsi1pk").s());
+    assertEquals(TaskCandidates.nobody(),
         TaskItem.toTask(item).candidates());
   }
 
@@ -336,6 +353,34 @@ class TaskItemTest {
     assertEquals(TaskSamples.revised(task, STORED), readBack(task));
     assertFalse(TaskItem.of(WORKSPACE, open, STORED).get("form").s()
         .contains("description"));
+  }
+
+  @Test
+  void readsBackTheSubjectTheInstructionsAndTheExpectedResult() {
+    TaskForm form = presentedAs(new TaskPresentation(
+        Optional.of("Compra de Notebook"), Optional.of("Confira o orçamento."),
+        Optional.of("Compra decidida")));
+    Map<String, AttributeValue> item = new HashMap<>(
+        TaskItem.of(WORKSPACE, TaskSamples.openTask(), STORED));
+    item.put("form", AttributeValue.fromS(TaskParts.form(form)));
+
+    assertEquals(form, TaskItem.toTask(item).form());
+  }
+
+  @Test
+  void leavesThePresentationOutOfTheFormThatHasNone() {
+    String stored = TaskParts.form(presentedAs(TaskPresentation.NONE));
+
+    assertFalse(stored.contains("subject"));
+    assertFalse(stored.contains("instructions"));
+    assertFalse(stored.contains("expectedResult"));
+  }
+
+  private static TaskForm presentedAs(TaskPresentation presentation) {
+    TaskForm form = TaskSamples.approvalForm();
+    return new TaskForm(form.kind(), form.resolution(), form.choices(),
+        form.exceptions(), form.fields(), form.initialValues(), form.item(),
+        form.description(), presentation);
   }
 
   @Test

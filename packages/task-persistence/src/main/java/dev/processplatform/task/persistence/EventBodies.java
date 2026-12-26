@@ -32,6 +32,7 @@ final class EventBodies {
   private static final String RUN = "runId";
   private static final String ACTIVATION = "activationId";
   private static final String STEP = "step";
+  private static final String PRIORITY = "priority";
   private static final String RUN_VERSION = "runVersion";
 
   private EventBodies() {
@@ -53,7 +54,7 @@ final class EventBodies {
       case TaskUnclaimed unclaimed -> task(unclaimed);
       case TaskAssigned assigned -> withCandidates(task(assigned),
           assigned.candidates());
-      case TaskPrioritized prioritized -> task(prioritized).put("priority",
+      case TaskPrioritized prioritized -> task(prioritized).put(PRIORITY,
           prioritized.priority());
       case TaskExpired expired -> task(expired);
     };
@@ -71,13 +72,15 @@ final class EventBodies {
         .put("cardId", opened.cardId()).put("boardId", opened.boardId())
         .put("processId", opened.processId())
         .put("processVersion", opened.processVersion())
-        .put(STEP, opened.step()).put("stepName", opened.stepName());
+        .put(STEP, opened.step()).put("stepName", opened.stepName())
+        .put(PRIORITY, opened.priority())
+        .put("candidateCount", opened.candidateCount());
   }
 
   private static ObjectNode inherited(TaskInherited inherited) {
     ObjectNode body = task(inherited).put("predecessorId",
         inherited.predecessor());
-    return withCandidates(body, inherited.candidates()).put("priority",
+    return withCandidates(body, inherited.candidates()).put(PRIORITY,
         inherited.priority());
   }
 

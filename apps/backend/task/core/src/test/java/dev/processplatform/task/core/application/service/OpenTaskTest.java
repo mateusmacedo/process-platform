@@ -12,6 +12,7 @@ import static dev.processplatform.task.core.TaskSamples.await;
 import static dev.processplatform.task.core.TaskSamples.context;
 import static dev.processplatform.task.core.TaskSamples.dispatch;
 import static dev.processplatform.task.core.TaskSamples.openTask;
+import static dev.processplatform.task.core.TaskSamples.orderData;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -29,6 +30,7 @@ import dev.processplatform.task.core.domain.model.TaskAssignee;
 import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskDispatch;
 import dev.processplatform.task.core.domain.model.TaskFact;
+import dev.processplatform.task.core.domain.model.TaskPriority;
 import dev.processplatform.task.core.domain.model.TaskState;
 
 class OpenTaskTest {
@@ -64,6 +66,28 @@ class OpenTaskTest {
     assertEquals(TaskCandidates.of(TaskAssignee.role(BUYERS)),
         task.candidates());
     assertEquals(Optional.of(NOW.plusSeconds(600)), task.dueAt());
+  }
+
+  @Test
+  void opensTheTaskOfNobodyInsteadOfOpeningItToAnyMember() {
+    OpenTask.Command ofNobody = new OpenTask.Command(
+        dispatch(TaskCandidates.nobody()),
+        context(Actor.system(), "evt-dispatch"));
+
+    HumanTask task = await(openTask.execute(ofNobody));
+
+    assertEquals(TaskState.OPEN, task.state());
+    assertEquals(TaskCandidates.nobody(),
+        tasks.get(WORKSPACE, TASK).candidates());
+  }
+
+  @Test
+  void keepsTheProcessDataOfTheDispatchWithTheTask() {
+    await(openTask.execute(new OpenTask.Command(
+        dispatch(TaskPriority.DEFAULT, orderData()),
+        context(Actor.system(), "evt-dispatch"))));
+
+    assertEquals(orderData(), await(tasks.processData(WORKSPACE, TASK)));
   }
 
   @Test

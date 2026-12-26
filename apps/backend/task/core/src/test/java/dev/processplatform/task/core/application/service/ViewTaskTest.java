@@ -12,6 +12,7 @@ import static dev.processplatform.task.core.TaskSamples.assertFails;
 import static dev.processplatform.task.core.TaskSamples.await;
 import static dev.processplatform.task.core.TaskSamples.openTask;
 import static dev.processplatform.task.core.TaskSamples.openTaskFor;
+import static dev.processplatform.task.core.TaskSamples.orderData;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Optional;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.processplatform.task.core.TaskError.Code;
 import dev.processplatform.task.core.domain.model.HumanTask;
+import dev.processplatform.task.core.domain.model.ProcessData;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
 import dev.processplatform.task.core.domain.model.TaskId;
 import dev.processplatform.task.core.domain.model.TaskPermission;
@@ -42,7 +44,21 @@ class ViewTaskTest {
   @Test
   void readsTheTaskOfTheWorkspace() {
     assertEquals(tasks.get(WORKSPACE, TASK),
-        await(viewTask.execute(new TaskTarget(WORKSPACE, TASK))));
+        await(viewTask.execute(new TaskTarget(WORKSPACE, TASK))).task());
+  }
+
+  @Test
+  void bringsTheProcessDataTheTaskOpenedWith() {
+    tasks.putProcessData(WORKSPACE, TASK, orderData());
+
+    assertEquals(orderData(),
+        await(viewTask.execute(new TaskTarget(WORKSPACE, TASK))).data());
+  }
+
+  @Test
+  void bringsNoProcessDataForATaskOpenedWithoutIt() {
+    assertEquals(ProcessData.NONE,
+        await(viewTask.execute(new TaskTarget(WORKSPACE, TASK))).data());
   }
 
   @Test
@@ -78,7 +94,7 @@ class ViewTaskTest {
     people.join(WORKSPACE, ANA, BUYERS);
 
     assertEquals(ofBuyers,
-        await(viewTask.execute(new TaskTarget(WORKSPACE, TASK))));
+        await(viewTask.execute(new TaskTarget(WORKSPACE, TASK))).task());
   }
 
   @Test
@@ -94,7 +110,7 @@ class ViewTaskTest {
     people.joinGroups(WORKSPACE, ANA, LEGAL);
 
     assertEquals(shared,
-        await(viewTask.execute(new TaskTarget(WORKSPACE, TASK))));
+        await(viewTask.execute(new TaskTarget(WORKSPACE, TASK))).task());
   }
 
   @Test

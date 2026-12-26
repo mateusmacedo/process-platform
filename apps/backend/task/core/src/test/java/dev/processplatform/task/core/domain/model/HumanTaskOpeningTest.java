@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.processplatform.task.core.domain.model.TaskFact.TaskBlocked;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskClosed;
+import dev.processplatform.task.core.domain.model.TaskFact.TaskOpened;
 
 /**
  * A abertura da tarefa conforme o controle da execução já recebido: a pausa,
@@ -63,5 +64,17 @@ class HumanTaskOpeningTest {
     assertEquals(TaskState.OPEN, opened.state().state());
     assertEquals(new RunPause(false, 10), opened.state().runPause());
     assertEquals(List.of("task.opened.v1"), typesOf(opened));
+  }
+
+  @Test
+  void opensWithThePriorityOfTheDispatchAndTellsItInTheFact() {
+    Change<HumanTask> opened = HumanTask.open(
+        dispatch(new TaskPriority(1), ProcessData.NONE),
+        bySystem("evt-dispatch"));
+
+    assertEquals(new TaskPriority(1), opened.state().priority());
+    assertEquals(new TaskOpened(occurrence("system", "evt-dispatch"), "r-1",
+        "token-1", "c-1", "b-1", "p-buy", 2, "n-approve", "Aprovar compra",
+        1), opened.facts().get(0));
   }
 }

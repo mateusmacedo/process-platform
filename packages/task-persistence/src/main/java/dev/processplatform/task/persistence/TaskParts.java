@@ -14,6 +14,7 @@ import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.task.core.domain.model.Decided;
 import dev.processplatform.task.core.domain.model.TaskDecision;
 import dev.processplatform.task.core.domain.model.TaskForm;
+import dev.processplatform.task.core.domain.model.TaskPresentation;
 
 /**
  * As partes aninhadas da tarefa, gravadas como texto JSON no item dela: o
@@ -61,12 +62,18 @@ final class TaskParts {
   /**
    * NOTE: {@code initialValues} nulo é de uma tarefa gravada antes dos valores
    * iniciais, e o formulário dela começa vazio. {@code description} só existe
-   * na tarefa com descrição (a de compensação) e sai do JSON nas demais.
+   * na tarefa com descrição (a de compensação) e sai do JSON nas demais, e
+   * {@code subject}, {@code instructions} e {@code expectedResult}, só na
+   * etapa em que o desenho os define; {@code repetition}, só na que se repete.
    */
   record FormEntry(String kind, String resolution, List<OptionEntry> choices,
       List<ExceptionEntry> exceptions, List<FieldEntry> fields,
       Map<String, Object> initialValues, ItemEntry item,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String description) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String description,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String subject,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String instructions,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String expectedResult,
+      @JsonInclude(JsonInclude.Include.NON_NULL) RepetitionEntry repetition) {
   }
 
   /**
@@ -90,13 +97,17 @@ final class TaskParts {
   }
 
   static String form(TaskForm form) {
+    TaskPresentation presentation = form.presentation();
     return JsonText.write(new FormEntry(form.kind().value(),
         form.resolution().value(), optionEntries(form.choices()),
         exceptionEntries(form.exceptions()), fieldEntries(form.fields()),
         form.initialValues(),
         form.item().map(item -> new ItemEntry(item.index(), item.value()))
             .orElse(null),
-        form.description().orElse(null)));
+        form.description().orElse(null), presentation.subject().orElse(null),
+        presentation.instructions().orElse(null),
+        presentation.expectedResult().orElse(null),
+        form.repetition().map(RepetitionEntry::of).orElse(null)));
   }
 
   static TaskForm form(String json) {
@@ -113,7 +124,11 @@ final class TaskParts {
         .map(stored -> new TaskForm.Item(stored.index(), stored.value()));
     return new TaskForm(kind, resolution, options(entry.choices()),
         exceptions(entry.exceptions()), fields(entry.fields()), initials, item,
-        Optional.ofNullable(entry.description()));
+        Optional.ofNullable(entry.description()),
+        new TaskPresentation(Optional.ofNullable(entry.subject()),
+            Optional.ofNullable(entry.instructions()),
+            Optional.ofNullable(entry.expectedResult())),
+        RepetitionEntry.read(entry.repetition()));
   }
 
   private static List<FieldEntry> fieldEntries(

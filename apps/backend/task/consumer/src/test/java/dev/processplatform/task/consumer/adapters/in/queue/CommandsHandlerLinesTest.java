@@ -131,4 +131,29 @@ class CommandsHandlerLinesTest {
     assertEquals(List.of(), handled());
     assertEquals(1, log.startingWith("Inbox message failed").size());
   }
+
+  @Test
+  void warnsWithTheCountWhenTheProcessDataWasCut() throws IOException {
+    ObjectNode body = plainDispatched("token-1");
+    ObjectNode data = body.putObject("processData").put("omittedFields", 3);
+    data.putArray("inputs").addObject().put("id", "f-item")
+        .put("label", "Item").put("type", "text").put("value", "Notebook");
+    data.putArray("steps");
+
+    handle(event("task.dispatched.v1", "evt-1", 3, body).toString());
+
+    ExtLogRecord line = log.startingWith("Task opened with process data cut")
+        .getFirst();
+    assertEquals("WARN", line.getLevel().getName());
+    assertEquals("Task opened with process data cut taskId=r-1.token-1"
+        + " omittedFields=3", line.getFormattedMessage());
+    assertEquals("r-1", line.getMdc(LogContext.RUN_ID));
+  }
+
+  @Test
+  void doesNotWarnWhenTheProcessDataCameWhole() throws IOException {
+    handle(dispatch());
+
+    assertEquals(List.of(), log.startingWith("Task opened with"));
+  }
 }

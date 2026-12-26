@@ -297,6 +297,25 @@ class CommandsHandlerTest {
   }
 
   @Test
+  void opensTheAdHocTaskAndSupersedesItWhenItIsCancelled()
+      throws IOException {
+    ObjectNode adHoc = plainDispatched("ad-hoc-1").put("nodeKind", "ad-hoc")
+        .put("stepName", "Enviar o comprovante")
+        .put("dueAt", "2026-12-11T09:30:00Z");
+    TaskId task = new TaskId("r-1.ad-hoc-1");
+
+    failedIn(batch(ofTheRun("task.dispatched.v1", "evt-1", 3, adHoc)));
+    HumanTask opened = tasks.get(WORKSPACE, task);
+    List<String> failed = failedIn(batch(ofTheRun("task.withdrawn.v1",
+        "evt-2", 4, withdrawn("ad-hoc-1", "cancelled"))));
+
+    assertEquals(TaskForm.StepKind.AD_HOC, opened.form().kind());
+    assertEquals(TaskState.OPEN, opened.state());
+    assertEquals(List.of(), failed);
+    assertEquals(TaskState.SUPERSEDED, stateOf(task));
+  }
+
+  @Test
   void opensTheCompensationTaskWithWhatToUndo() throws IOException {
     ObjectNode compensation = plainDispatched("compensation-1")
         .put("nodeKind", "compensation")

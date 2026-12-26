@@ -1,6 +1,7 @@
 package dev.processplatform.task.core.domain.model;
 
 import static dev.processplatform.task.core.TaskSamples.EXPRESSIONS;
+import static dev.processplatform.task.core.TaskSamples.NOW;
 import static dev.processplatform.task.core.TaskSamples.RUN;
 import static dev.processplatform.task.core.TaskSamples.TOKEN_1;
 import static dev.processplatform.task.core.TaskSamples.TOKEN_2;
@@ -10,6 +11,7 @@ import static dev.processplatform.task.core.TaskSamples.bySystem;
 import static dev.processplatform.task.core.TaskSamples.choose;
 import static dev.processplatform.task.core.TaskSamples.complete;
 import static dev.processplatform.task.core.TaskSamples.occurrence;
+import static dev.processplatform.task.core.TaskSamples.openAdHocTask;
 import static dev.processplatform.task.core.TaskSamples.openTask;
 import static dev.processplatform.task.core.TaskSamples.raise;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -154,6 +156,29 @@ class HumanTaskEndingsTest {
         WithdrawalReason.PATH_ENDED, bySystem("evt-withdrawn")).state();
 
     assertEquals(TaskState.SUPERSEDED, withdrawn.state());
+  }
+
+  @Test
+  void theConditionThatEndsTheRepetitionSupersedesTheTaskWithTheReason() {
+    Change<HumanTask> withdrawn = openTask(approvalForm()).withdraw(RUN,
+        TOKEN_1,
+        WithdrawalReason.COMPLETION_CONDITION, bySystem("evt-withdrawn"));
+
+    assertEquals(TaskState.SUPERSEDED, withdrawn.state().state());
+    assertEquals(List.of(new TaskSuperseded(
+        occurrence("system", "evt-withdrawn"), "completion_condition")),
+        withdrawn.facts());
+  }
+
+  @Test
+  void cancellingAnAdHocTaskSupersedesItWithTheReason() {
+    Change<HumanTask> cancelled = openAdHocTask(NOW).withdraw(RUN, TOKEN_1,
+        WithdrawalReason.CANCELLED, bySystem("evt-withdrawn"));
+
+    assertEquals(TaskState.SUPERSEDED, cancelled.state().state());
+    assertEquals(List.of(new TaskSuperseded(
+        occurrence("system", "evt-withdrawn"), "cancelled")),
+        cancelled.facts());
   }
 
   @Test

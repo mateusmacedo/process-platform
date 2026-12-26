@@ -9,6 +9,7 @@ import dev.processplatform.task.core.domain.model.BoardId;
 import dev.processplatform.task.core.domain.model.Change;
 import dev.processplatform.task.core.domain.model.CommandContext;
 import dev.processplatform.task.core.domain.model.HumanTask;
+import dev.processplatform.task.core.domain.model.ProcessData;
 import dev.processplatform.task.core.domain.model.RunId;
 import dev.processplatform.task.core.domain.model.RunStatus;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
@@ -51,6 +52,12 @@ import io.smallrye.mutiny.Uni;
  * condição de o controle da execução ainda ser o de {@code runSeen}, a revisão
  * lida antes de abrir: a pausa ou o encerramento gravados nesse meio fazem a
  * criação falhar com {@code conflict}, e a abertura lê de novo.
+ *
+ * <p>
+ * NOTE: os dados do processo entram só no {@code create}, na mesma transação da
+ * tarefa, e não mudam mais. A tarefa não os traz em nenhuma leitura:
+ * {@code processData} os emite, com leitura forte, ou {@link ProcessData#NONE}
+ * quando a tarefa não os tem.
  */
 public interface Tasks extends WriteDisputes {
 
@@ -64,7 +71,9 @@ public interface Tasks extends WriteDisputes {
       CommandContext context);
 
   Uni<HumanTask> create(WorkspaceId workspace, Change<HumanTask> creation,
-      RunStatus runSeen, CommandContext context);
+      ProcessData data, RunStatus runSeen, CommandContext context);
+
+  Uni<ProcessData> processData(WorkspaceId workspace, TaskId id);
 
   Uni<HumanTask> save(WorkspaceId workspace, Change<HumanTask> change,
       CommandContext context);

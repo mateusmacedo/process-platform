@@ -141,7 +141,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
   }
 
   /**
-   * Abre a tarefa que a execução pediu, com o responsável e o prazo do pedido,
+   * Abre a tarefa que a execução pediu, com os candidatos e o prazo do pedido,
    * no estado que o controle já conhecido da execução daria a ela: fechada
    * (encerrada), bloqueada (pausada) ou aberta à decisão, com a revisão da
    * última pausa ou retomada.
@@ -164,12 +164,13 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
         dispatch.board(), dispatch.process(), dispatch.step(),
         dispatch.stepName(), dispatch.form(), initial, status.pause(),
         Optional.empty(), by.at(), Revision.unsaved(), Optional.empty(),
-        TaskCandidates.of(dispatch.assignee()), Optional.empty(),
-        dispatch.dueAt(), successor, false, TaskPriority.DEFAULT);
+        dispatch.candidates(), Optional.empty(),
+        dispatch.dueAt(), successor, false, dispatch.priority());
     TaskOpened opened = new TaskOpened(task.occurrence(by), task.run.value(),
         task.activation.value(), task.card.value(), task.board.value(),
         task.process.processId(), task.process.version(), task.step,
-        task.stepName);
+        task.stepName, task.priority.value(),
+        task.candidates.assignees().size());
     Change<HumanTask> opening = openingChange(task, status, opened, by);
     if (predecessor.isEmpty()) {
       return opening;
@@ -256,6 +257,11 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     return claim.map(TaskClaim::person);
   }
 
+  /** O assunto calculado na abertura ou, sem ele, o nome da etapa. */
+  public String subject() {
+    return form.presentation().subject().orElse(stepName);
+  }
+
   /** O {@code state} da atividade no ciclo de vida do BPMN. */
   public ActivityState activityState() {
     return ActivityState.of(state);
@@ -266,9 +272,17 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     return caller.assigns() || isEligible(caller);
   }
 
-  /** Diz se o prazo da tarefa já venceu no instante dado. */
+  /**
+   * Diz se o prazo da tarefa já venceu no instante dado.
+   *
+   * <p>
+   * WHY: o prazo da tarefa avulsa só informa. Ela não tem caminho de
+   * vencimento e segura o fim da execução: vencida, ninguém mais a
+   * responderia.
+   */
   public boolean isDue(Instant now) {
-    return dueAt.filter(due -> !due.isAfter(now)).isPresent();
+    return form.kind() != TaskForm.StepKind.AD_HOC
+        && dueAt.filter(due -> !due.isAfter(now)).isPresent();
   }
 
   /**
@@ -312,10 +326,10 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
   /**
    * Troca os candidatos e solta a tarefa de quem a tinha assumido; a tarefa
    * em estado final recusa com o erro do estado, e a que já tem esses
-   * candidatos e está livre fica como está.
+   * candidatos e está livre fica como está. A indicação diz ao menos um.
    */
   public Change<HumanTask> reassign(TaskCandidates next, Authorship by) {
-    Objects.requireNonNull(next, "next");
+    Objects.requireNonNull(next, "next").requireSomeone();
     if (state.isFinal()) {
       throw endedBy(state);
     }

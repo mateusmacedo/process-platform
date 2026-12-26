@@ -126,10 +126,23 @@ public class CommandsHandler implements RequestStreamHandler {
       String left = messages.apply(message).await().atMost(MESSAGE_TIMEOUT);
       LOG.infof("Inbox message handled messageId=%s eventId=%s type=%s %s",
           queued.messageId(), message.eventId(), message.type(), left);
+      warnOfDataCut(message);
       return true;
     } catch (RuntimeException failure) {
       span.failed(failure);
       return failed(queued, message, failure);
+    }
+  }
+
+  /**
+   * WHY: a pessoa vê a contagem na tarefa, mas quem opera só sabe pelo log que
+   * um desenho leva mais dados do que cabem. A linha não traz nenhum valor.
+   */
+  private static void warnOfDataCut(InboxMessage message) {
+    int omittedFields = ProcessDataBodies.omittedFieldsOf(message.body());
+    if (omittedFields > 0) {
+      LOG.warnf("Task opened with process data cut taskId=%s"
+          + " omittedFields=%d", message.text("taskId"), omittedFields);
     }
   }
 

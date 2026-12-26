@@ -15,12 +15,15 @@ import static dev.processplatform.task.core.TaskSamples.caller;
 import static dev.processplatform.task.core.TaskSamples.choose;
 import static dev.processplatform.task.core.TaskSamples.claimedBy;
 import static dev.processplatform.task.core.TaskSamples.occurrence;
+import static dev.processplatform.task.core.TaskSamples.openAdHocTask;
 import static dev.processplatform.task.core.TaskSamples.openTask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -99,6 +102,21 @@ class HumanTaskDeadlinesTest {
             EXPRESSIONS));
     assertRefused(Code.TASK_EXPIRED,
         () -> late.decide(choose("x-ok"), byAna("k"), EXPRESSIONS));
+  }
+
+  @Test
+  void theDueDateOfAnAdHocTaskOnlyInforms() {
+    HumanTask late = openAdHocTask(EARLIER);
+    TaskDecision answer = new TaskDecision(TaskDecision.Action.COMPLETE,
+        List.of(), Map.of("answer", "Segue o comprovante"), Optional.empty(),
+        Optional.empty());
+
+    HumanTask decided = late
+        .decide(answer, caller(ANA), byAna("k"), EXPRESSIONS).state();
+
+    assertFalse(late.isDue(NOW));
+    assertEquals(Optional.of(EARLIER), late.dueAt());
+    assertEquals(TaskState.DECIDED, decided.state());
   }
 
   @Test
