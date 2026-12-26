@@ -21,6 +21,7 @@ public class OtherClaimPathProfile implements QuarkusTestProfile {
         "quarkus.oidc.roles.role-claim-path", "realm_access/roles",
         "access.token.client-claim", "azp",
         "access.token.client-id", FakeIdentityProvider.CLIENT_ID,
+        "access.machine.client-id", FakeIdentityProvider.MACHINE_CLIENT_ID,
         "access.token.use-claim", "typ",
         "access.token.use", "Bearer");
   }

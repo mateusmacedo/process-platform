@@ -117,6 +117,12 @@ public class AccessSeeds {
         GroupKind.GROUP, name, Set.of(member))).await().indefinitely();
   }
 
+  String group(WorkspaceId workspace, GroupKind kind, String name,
+      PersonId... members) {
+    return groups.add(workspace, DirectoryGroup.create(new GroupId(newId()),
+        kind, name, Set.of(members))).await().indefinitely().id().value();
+  }
+
   void invited(ExternalIdentity identity, String email, WorkspaceId workspace,
       RoleId role) {
     Person person = Person.invited(new PersonId(newId()),

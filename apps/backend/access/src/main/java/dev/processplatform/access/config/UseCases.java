@@ -23,6 +23,7 @@ import dev.processplatform.access.core.application.service.ListWorkspaces;
 import dev.processplatform.access.core.application.service.ReactivatePerson;
 import dev.processplatform.access.core.application.service.RemoveMember;
 import dev.processplatform.access.core.application.service.RenameWorkspace;
+import dev.processplatform.access.core.application.service.ResolveDirectory;
 import dev.processplatform.access.core.application.service.ResolveGrants;
 import dev.processplatform.access.core.application.service.RevokePlatformAdmin;
 import dev.processplatform.access.core.application.service.SearchPeople;
@@ -109,6 +110,13 @@ public class UseCases {
   ViewWorkspace viewWorkspace(ResolveGrants resolveGrants,
       Memberships memberships, People people, Groups groups) {
     return new ViewWorkspace(resolveGrants, memberships, people, groups);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ResolveDirectory resolveDirectory(Workspaces workspaces, Roles roles,
+      Memberships memberships, Groups groups, People people) {
+    return new ResolveDirectory(workspaces, roles, memberships, groups, people);
   }
 
   @Produces

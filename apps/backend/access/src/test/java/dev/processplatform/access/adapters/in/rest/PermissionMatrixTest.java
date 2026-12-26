@@ -109,6 +109,13 @@ class PermissionMatrixTest {
       Route.delete(WORKSPACE + "/roles/{roleId}")
           .needs(Permission.ROLES_MANAGE));
 
+  /**
+   * As rotas só do token de máquina, que recusam a pessoa antes de olhar a
+   * permissão ({@link MachineTokenTest}).
+   */
+  private static final Set<String> MACHINE_ONLY = Set
+      .of("POST " + WORKSPACE + "/directory-resolutions");
+
   @Inject
   AccessSeeds seeds;
 
@@ -143,7 +150,7 @@ class PermissionMatrixTest {
   @Test
   void coversEveryOperationOfTheOpenApi() {
     Set<String> documented = documentedOperations();
-    Set<String> covered = new TreeSet<>();
+    Set<String> covered = new TreeSet<>(MACHINE_ONLY);
     for (Route route : MATRIX) {
       covered.add(route.operation());
     }
@@ -156,7 +163,8 @@ class PermissionMatrixTest {
             "operations of the OpenAPI without a row: " + withoutRow),
         () -> assertTrue(withoutOperation.isEmpty(),
             "rows without an operation in the OpenAPI: " + withoutOperation),
-        () -> assertEquals(MATRIX.size(), covered.size(),
+        () -> assertEquals(MATRIX.size() + MACHINE_ONLY.size(),
+            covered.size(),
             "the matrix repeats an operation"));
   }
 

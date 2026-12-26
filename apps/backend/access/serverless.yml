@@ -56,6 +56,7 @@ provider:
     ACCESS_COGNITO_USER_POOL_ID: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
     ACCESS_JWT_ISSUER: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     ACCESS_JWT_CLIENT_ID: ${ssm:${self:custom.ssm}/backoffice/cognito-client/id}
+    ACCESS_MACHINE_CLIENT_ID: ${ssm:${self:custom.ssm}/run/cognito-client/id}
     ACCESS_JWT_GROUPS_CLAIM_PATH: '"cognito:groups"'
     ACCESS_JWT_CLIENT_CLAIM: client_id
     ACCESS_JWT_TOKEN_USE_CLAIM: token_use
@@ -172,6 +173,9 @@ functions:
       - httpApi:
           path: /workspaces/{id}/groups/{groupId}
           method: delete
+      - httpApi:
+          path: /workspaces/{id}/directory-resolutions
+          method: post
 
 # WHY: quem consome a API (hoje, o BFF do painel) lê o endereço dela do SSM, o
 # contrato entre as camadas (ADR 0004); o id serve a quem monta o endereço por

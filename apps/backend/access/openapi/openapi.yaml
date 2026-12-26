@@ -15,6 +15,62 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Field"
+    DirectoryReferenceRequest:
+      type: object
+      required:
+      - kind
+      - values
+      properties:
+        kind:
+          type: string
+          pattern: \S
+        values:
+          type: array
+          items:
+            type: string
+            pattern: \S
+            maxLength: 320
+          maxItems: 20
+          minItems: 1
+        sameUnitAs:
+          type: string
+          maxLength: 320
+    DirectoryResolutionResponse:
+      type: object
+      properties:
+        kind:
+          type: string
+          description: O tipo dos ids. É person quando a referência cita uma pessoa
+            ou tem recorte pela unidade
+        ids:
+          type: array
+          items:
+            type: string
+        gap:
+          type:
+          - string
+          - "null"
+          description: "O que faltou: unknown_reference (algum valor não existe no\
+            \ workspace) ou no_member (não sobrou ninguém). Vazio quando tudo foi\
+            \ achado"
+    DirectoryResolutionsRequest:
+      type: object
+      required:
+      - references
+      properties:
+        references:
+          type: array
+          items:
+            $ref: "#/components/schemas/DirectoryReferenceRequest"
+          maxItems: 20
+          minItems: 1
+    DirectoryResolutionsResponse:
+      type: object
+      properties:
+        resolutions:
+          type: array
+          items:
+            $ref: "#/components/schemas/DirectoryResolutionResponse"
     ErrorResponse:
       type: object
       properties:
@@ -836,6 +892,59 @@ paths:
       summary: Delete
       tags:
       - Workspaces Resource
+      security:
+      - SecurityScheme: []
+  /workspaces/{id}/directory-resolutions:
+    post:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DirectoryResolutionsRequest"
+        required: true
+      responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: Quem as referências apontam no diretório do workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryResolutionsResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Token de máquina sem o escopo de leitura do diretório
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Workspace não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Resolve
+      tags:
+      - Directory Resolutions Resource
       security:
       - SecurityScheme: []
   /workspaces/{id}/groups:
