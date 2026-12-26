@@ -11,9 +11,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
 import dev.processplatform.process.graph.domain.model.RunStepData;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
+import dev.processplatform.run.core.domain.model.BoundaryCycle;
 import dev.processplatform.run.core.domain.model.MigrationBlock;
 import dev.processplatform.run.core.domain.model.RunMigrationVerdict;
 import dev.processplatform.run.core.domain.model.TaskId;
+import dev.processplatform.run.persistence.BoundaryEntries.CycleEntry;
 
 /**
  * NOTE: a entrada de retomada e o veredito como JSON, no item que os guarda.
@@ -36,9 +38,13 @@ final class MigrationVerdicts {
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<BoundaryDueEntry> boundaryDues) {
   }
 
-  /** NOTE: sem {@code dueAt}, a borda já disparou e não arma de novo. */
+  /**
+   * NOTE: sem {@code dueAt}, a borda já disparou e não arma de novo;
+   * {@code cycle} só existe na que está no meio de um ciclo.
+   */
   record BoundaryDueEntry(String boundary,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String dueAt) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String dueAt,
+      @JsonInclude(JsonInclude.Include.NON_NULL) CycleEntry cycle) {
   }
 
   record VerdictEntry(String kind, ResumeEntryEntry resume,
@@ -126,8 +132,15 @@ final class MigrationVerdicts {
       List<ResumeEntry.BoundaryDue> dues) {
     return dues.stream()
         .map(due -> new BoundaryDueEntry(due.exception(),
-            due.dueAt() == null ? null : due.dueAt().toString()))
+            due.dueAt() == null ? null : due.dueAt().toString(),
+            cycleEntry(due)))
         .toList();
+  }
+
+  private static CycleEntry cycleEntry(ResumeEntry.BoundaryDue due) {
+    return Optional.ofNullable(due.cycle())
+        .flatMap(timer -> BoundaryCycle.of(timer, due.dueAt()))
+        .map(CycleEntry::of).orElse(null);
   }
 
   /** NOTE: sem {@code entries}, o item é anterior aos relógios das bordas. */
@@ -137,7 +150,8 @@ final class MigrationVerdicts {
         ? List.of()
         : entries.stream()
             .map(entry -> new ResumeEntry.BoundaryDue(entry.boundary(),
-                entry.dueAt() == null ? null : Instant.parse(entry.dueAt())))
+                entry.dueAt() == null ? null : Instant.parse(entry.dueAt()),
+                entry.cycle() == null ? null : entry.cycle().cycle().timer()))
             .toList();
   }
 }

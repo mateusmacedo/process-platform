@@ -20,6 +20,8 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 
 import dev.processplatform.process.graph.domain.model.FieldCheck;
@@ -175,6 +177,24 @@ class IncidentItemsTest {
     Map<String, AttributeValue> item = RunItem.of(WORKSPACE, run, STORED);
 
     assertEquals(List.of(uncertain), RunItem.toRun(item).incidents());
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = Incident.Cause.class, names = {"TIMER_NOT_EVALUATED",
+      "HISTORY_LIMIT"})
+  void keepsTheIncidentOfTheClockOfABoundary(Incident.Cause cause) {
+    Incident stopped = new Incident(TASK,
+        new ActivationId("boundary-incident-1"), "approve", "Aprovar", cause,
+        Incident.State.OPEN, OPENED, Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.of(new Incident.Detail(Optional.empty(),
+            "A repetição parou.")),
+        false);
+    ProcessRun run = withIncidents(Lifecycle.ACTIVE, Optional.empty(),
+        stopped);
+
+    Map<String, AttributeValue> item = RunItem.of(WORKSPACE, run, STORED);
+
+    assertEquals(List.of(stopped), RunItem.toRun(item).incidents());
   }
 
   @Test

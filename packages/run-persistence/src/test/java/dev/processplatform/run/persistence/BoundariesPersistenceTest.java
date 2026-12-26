@@ -3,6 +3,7 @@ package dev.processplatform.run.persistence;
 import static dev.processplatform.run.persistence.RunSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.List;
@@ -23,6 +24,7 @@ import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.ArmedBoundary;
 import dev.processplatform.run.core.domain.model.Authorship;
+import dev.processplatform.run.core.domain.model.BoundaryCycle;
 import dev.processplatform.run.core.domain.model.BoundaryFiring;
 import dev.processplatform.run.core.domain.model.BoundaryRef;
 import dev.processplatform.run.core.domain.model.CausalChain;
@@ -48,6 +50,36 @@ class BoundariesPersistenceTest {
       Optional.empty(), new BoundaryRef("aviso", "Aviso", "message"), false,
       Optional.empty());
 
+  private static final ArmedBoundary OF_A_CYCLE = new ArmedBoundary("aprovar",
+      Optional.of(new ActivationId("token-2")),
+      new BoundaryRef("lembrete", "Lembrete", "timer"), false,
+      Optional.of(DUE_AT), Optional.of(
+          new BoundaryCycle("R5/PT1H", 2, DUE_AT.minusSeconds(7_200))));
+
+  private static ProcessRun armedWith(ArmedBoundary... armed) {
+    Authorship bySystem = new Authorship(WORKSPACE, Actor.system(),
+        new IdempotencyKey("evt-1"), MockedDynamo.NOW);
+    return RunSamples.activeRun()
+        .project(new BoundariesArmed(List.of(armed)), bySystem).state();
+  }
+
+  /** O disparo como a mensagem que sai da tabela. */
+  private static JsonNode messageOf(BoundaryFiring firing,
+      boolean interrupting) {
+    RunFact fired = new RunFact.BoundaryTriggered(
+        RunSamples.occurrence("system", "r-1/boundary-expired-1"), "aprovar",
+        "Aprovar", DEADLINE, interrupting, firing, 0);
+    Map<String, AttributeValue> item = OutboxItem.of(WORKSPACE, fired,
+        "evt-1", RunSamples.STORED,
+        new OutboxItem.Lineage(
+            RunSamples.context(Actor.system(), "r-1/boundary-expired-1"),
+            CausalChain.person()),
+        MockedDynamo.NOW,
+        new ChangeLog.Entry(OutboxItem.RESOURCE_TYPE, ChangeLog.Scope.NONE));
+    return dev.processplatform.outbox.OutboxItem.eventOf(item)
+        .flatMap(OutboxEvent::message).orElseThrow();
+  }
+
   private static ResumeEntry entryWith(List<BoundaryDue> dues) {
     return new ResumeEntry("t1", "token-1", 2, List.of(), Map.of(), Map.of(),
         StepAssignee.CARD_ASSIGNEE, null, null, Map.of(), List.of(), dues);
@@ -55,16 +87,21 @@ class BoundariesPersistenceTest {
 
   @Test
   void keepsTheArmedBoundariesOfTheRun() {
-    List<ArmedBoundary> armed = List.of(BY_TIME, OF_THE_BLOCK);
-    Authorship bySystem = new Authorship(WORKSPACE, Actor.system(),
-        new IdempotencyKey("evt-1"), MockedDynamo.NOW);
-    ProcessRun run = RunSamples.activeRun()
-        .project(new BoundariesArmed(armed), bySystem).state();
+    ProcessRun run = armedWith(BY_TIME, OF_THE_BLOCK, OF_A_CYCLE);
 
     ProcessRun stored = RunItem
         .toRun(RunItem.of(WORKSPACE, run, RunSamples.STORED));
 
-    assertEquals(armed, stored.boundaries());
+    assertEquals(List.of(BY_TIME, OF_THE_BLOCK, OF_A_CYCLE),
+        stored.boundaries());
+  }
+
+  @Test
+  void theBoundaryThatDoesNotRepeatIsWrittenAsBefore() {
+    Map<String, AttributeValue> item = RunItem.of(WORKSPACE,
+        armedWith(BY_TIME, OF_THE_BLOCK), RunSamples.STORED);
+
+    assertFalse(item.get("boundaries").s().contains("cycle"));
   }
 
   @Test
@@ -79,7 +116,8 @@ class BoundariesPersistenceTest {
   @Test
   void theEntryOfTheMigratedRunKeepsTheDueInstantOfEachBoundary() {
     List<BoundaryDue> dues = List.of(new BoundaryDue("prazo", DUE_AT),
-        new BoundaryDue("lembrete", null));
+        new BoundaryDue("aviso", null), new BoundaryDue("lembrete", DUE_AT,
+            OF_A_CYCLE.cycle().orElseThrow().timer()));
 
     assertEquals(dues, MigrationVerdicts
         .resumeOf(MigrationVerdicts.resume(entryWith(dues))).boundaryDues());
@@ -96,23 +134,21 @@ class BoundariesPersistenceTest {
 
   @Test
   void theFiringLeavesAsAMessageThatFitsItsSchema() {
-    BoundaryFiring firing = new BoundaryFiring(DUE_AT,
-        DUE_AT.minusSeconds(3600), DUE_AT.plusMillis(120));
-    RunFact fired = new RunFact.BoundaryTriggered(
-        RunSamples.occurrence("system", "r-1/boundary-expired-1"), "aprovar",
-        "Aprovar", DEADLINE, true, firing, 0);
-    Map<String, AttributeValue> item = OutboxItem.of(WORKSPACE, fired,
-        "evt-1", RunSamples.STORED,
-        new OutboxItem.Lineage(
-            RunSamples.context(Actor.system(), "r-1/boundary-expired-1"),
-            CausalChain.person()),
-        MockedDynamo.NOW,
-        new ChangeLog.Entry(OutboxItem.RESOURCE_TYPE, ChangeLog.Scope.NONE));
-
-    JsonNode message = dev.processplatform.outbox.OutboxItem.eventOf(item)
-        .flatMap(OutboxEvent::message).orElseThrow();
+    JsonNode message = messageOf(new BoundaryFiring(DUE_AT,
+        DUE_AT.minusSeconds(3600), DUE_AT.plusMillis(120)), true);
 
     assertEquals(List.of(),
         new ContractSchemas().refusals("run.boundary-triggered.v1", message));
+    assertTrue(message.findPath("occurrence").isMissingNode());
+  }
+
+  @Test
+  void theOccurrenceOfTheCycleLeavesInTheMessageAndFitsTheSchema() {
+    JsonNode message = messageOf(new BoundaryFiring(DUE_AT,
+        DUE_AT.minusSeconds(3600), DUE_AT, Optional.of(2)), false);
+
+    assertEquals(List.of(),
+        new ContractSchemas().refusals("run.boundary-triggered.v1", message));
+    assertEquals(2, message.findPath("occurrence").asInt());
   }
 }
