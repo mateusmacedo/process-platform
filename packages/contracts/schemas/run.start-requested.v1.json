@@ -43,7 +43,7 @@
       "minimum": 1
     },
     "actor": {
-      "description": "Quem pediu o início: o ID interno da pessoa no access que moveu o cartão para a coluna de gatilho ou iniciou a execução à mão.",
+      "description": "Quem pediu o início: o ID interno da pessoa no access que moveu o cartão para a coluna de gatilho ou iniciou a execução à mão; system quando um evento do processo a iniciou.",
       "type": "string",
       "minLength": 1
     },
@@ -53,7 +53,7 @@
       "minLength": 1
     },
     "causationId": {
-      "description": "Causa direta: a Idempotency-Key do pedido (o movimento ou o início manual).",
+      "description": "Causa direta: a Idempotency-Key do pedido (o movimento ou o início manual) ou o occurrenceId do evento que iniciou a execução.",
       "type": "string",
       "minLength": 1
     },
@@ -142,13 +142,43 @@
           "uniqueItems": true
         },
         "trigger": {
-          "description": "Como a execução começou: pelo movimento de uma pessoa para a coluna de gatilho (column), pelo início manual no cartão (manual) ou por uma automação (automation).",
-          "enum": ["column", "manual", "automation"]
+          "description": "Como a execução começou: pelo movimento de uma pessoa para a coluna de gatilho (column), pelo início manual no cartão (manual), por uma automação (automation) ou por um evento de um Início do processo (event).",
+          "enum": ["column", "manual", "automation", "event"]
         },
         "cardAssignee": {
           "description": "ID interno da pessoa responsável pelo cartão no momento do pedido, quando o cartão tem responsável. O run o usa nas etapas atribuídas ao responsável do cartão; a troca do responsável durante a execução não chega à tarefa. Opcional: sem ele, essas etapas ficam para qualquer membro com a permissão.",
           "type": "string",
           "minLength": 1
+        },
+        "occurrenceId": {
+          "description": "Ocorrência do evento que iniciou a execução. Presente só com trigger event.",
+          "type": "string",
+          "minLength": 1
+        },
+        "start": {
+          "description": "O Início por onde a execução entra. Ausente quando quem inicia não escolheu um: vale o único Início sem gatilho do processo.",
+          "type": "object",
+          "required": ["nodeId", "kind"],
+          "properties": {
+            "nodeId": {
+              "description": "Identificador do Início no desenho do processo.",
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "description": "Sem gatilho, escolhido pelo vínculo ou pela pessoa (none), ou o evento que ocorreu: tempo (timer), sinal (signal) ou mensagem (message).",
+              "enum": ["none", "timer", "signal", "message"]
+            },
+            "definitionId": {
+              "description": "Identificador da definição de evento que ocorreu. Ausente no Início sem gatilho.",
+              "type": "string",
+              "minLength": 1
+            },
+            "values": {
+              "description": "Dados que o evento trouxe, pelo nome do campo: texto, número, verdadeiro ou falso, nulo, objeto ou lista. Vazio no tempo e no evento sem dados. Nunca vai para log nem para medida.",
+              "type": "object"
+            }
+          }
         }
       }
     }
