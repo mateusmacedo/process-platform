@@ -27,9 +27,8 @@ function gapText(gap: unknown): readonly string[] {
       ? ''
       : ` (${CANDIDATE_KIND_LABELS[kind].singular.toLowerCase()})`;
   const reason = isFilledText(gap.reason) ? REASONS[gap.reason] : undefined;
-  return [
-    `${gap.position}º${label}${reason === undefined ? '' : `, ${reason}`}`,
-  ];
+  const text = `${gap.position}º${label}`;
+  return [reason === undefined ? text : `${text}, ${reason}`];
 }
 
 function unresolvedText({ body }: TimelineEntry): string {

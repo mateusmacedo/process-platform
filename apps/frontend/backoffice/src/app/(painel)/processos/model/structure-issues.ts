@@ -23,8 +23,8 @@ function pathsOf({ fields, prefix }: PathsParams): readonly string[] {
   const paths: string[] = [];
   for (const field of fields) {
     const path = `${prefix}${field.name}`;
-    paths.push(path);
     paths.push(
+      path,
       ...pathsOf({
         fields: innerFieldsOf(field),
         prefix: innerPrefix({ field, path }),
@@ -42,7 +42,7 @@ interface IssuePathParams {
 /** O campo a que o problema se refere; o do valor de uma lista (`canais[]`) é do campo da lista. */
 function issuePath({ issue, itemId }: IssuePathParams): string | null {
   const prefix = `${itemId}.`;
-  if (issue.itemId === undefined || !issue.itemId.startsWith(prefix)) {
+  if (!issue.itemId?.startsWith(prefix)) {
     return null;
   }
   const path = issue.itemId.slice(prefix.length);

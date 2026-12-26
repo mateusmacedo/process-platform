@@ -18,9 +18,9 @@ describe('objeto de dados que é uma lista', () => {
   it('sem item, ou com um que não existe mais, segue a própria marca', () => {
     const data = { itemRef: 'sumiu', collection: true };
 
-    expect(representedItem({ data, declarations: DECLARATIONS })).toBe(
-      undefined,
-    );
+    expect(
+      representedItem({ data, declarations: DECLARATIONS }),
+    ).toBeUndefined();
     expect(isDataList({ data, declarations: DECLARATIONS })).toBe(true);
     expect(isDataList({ data: {}, declarations: DECLARATIONS })).toBe(false);
   });
