@@ -67,7 +67,7 @@ final class ScriptRules {
     int position = 0;
     for (StepField result : results) {
       position++;
-      if (!ScriptBlocks.RESULT_TYPES.contains(result.type())) {
+      if (!ScriptBlocks.returns(result.type())) {
         issues.add(ValidationIssue
             .ofItemOfNode("script-result-type", result.id(), node.id(),
                 node.name() + ": o resultado \"" + result.nameAt(position)

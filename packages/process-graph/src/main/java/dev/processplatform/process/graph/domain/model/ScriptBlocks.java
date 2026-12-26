@@ -2,7 +2,6 @@ package dev.processplatform.process.graph.domain.model;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 /**
  * O bloco de script (BPMN 2.0.2, 10.2.3.1): uma expressão CEL que devolve um
@@ -12,12 +11,6 @@ public final class ScriptBlocks {
 
   /** O único formato que a plataforma executa. */
   public static final String CEL_FORMAT = "text/x-cel";
-
-  /**
-   * Os tipos de resultado, os mesmos da saída de uma atividade
-   * ({@link ActivityField.Type}).
-   */
-  public static final Set<String> RESULT_TYPES = StepField.SUBFIELD_TYPES;
 
   private ScriptBlocks() {
   }
@@ -29,6 +22,14 @@ public final class ScriptBlocks {
   /** O script escrito, ou {@code null} sem um. */
   public static String scriptOf(Node node) {
     return RunStep.filled(node.data().text(NodeField.SCRIPT));
+  }
+
+  /**
+   * Se um resultado pode ser do tipo, um dos mesmos da saída de uma atividade
+   * ({@link ActivityField.Type}).
+   */
+  public static boolean returns(String type) {
+    return StepField.SUBFIELD_TYPES.contains(type);
   }
 
   /** O script está no formato que a plataforma executa. */
@@ -48,7 +49,7 @@ public final class ScriptBlocks {
   static List<StepField> resultFields(List<StepField> declared) {
     List<StepField> results = new ArrayList<>();
     for (StepField field : declared) {
-      if (RESULT_TYPES.contains(field.type())) {
+      if (returns(field.type())) {
         boolean required = !ActivityField.Type.BOOLEAN.stepFieldType()
             .equals(field.type());
         results.add(new StepField(field.id(), field.label(), field.type(),

@@ -22,11 +22,11 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Scope;
 public record RepetitionScope(Object item, int number, int total, int active,
     int completed) {
 
-  public static final String ITEM = "item";
-  public static final String NUMBER = "numero";
-  public static final String TOTAL = "total";
-  public static final String ACTIVE = "ativas";
-  public static final String COMPLETED = "concluidas";
+  public static final String ITEM_ATTRIBUTE = "item";
+  public static final String NUMBER_ATTRIBUTE = "numero";
+  public static final String TOTAL_ATTRIBUTE = "total";
+  public static final String ACTIVE_ATTRIBUTE = "ativas";
+  public static final String COMPLETED_ATTRIBUTE = "concluidas";
 
   /**
    * Os dados que a raiz oferece, na ordem em que se mostram a quem desenha,
@@ -34,7 +34,8 @@ public record RepetitionScope(Object item, int number, int total, int active,
    */
   public static final Set<String> ATTRIBUTES = Collections
       .unmodifiableSet(new LinkedHashSet<>(
-          List.of(ITEM, NUMBER, TOTAL, ACTIVE, COMPLETED)));
+          List.of(ITEM_ATTRIBUTE, NUMBER_ATTRIBUTE, TOTAL_ATTRIBUTE,
+              ACTIVE_ATTRIBUTE, COMPLETED_ATTRIBUTE)));
 
   public RepetitionScope {
     Objects.requireNonNull(item, "item");
@@ -59,7 +60,9 @@ public record RepetitionScope(Object item, int number, int total, int active,
 
   /** Os valores pelo nome de cada um, com os números como a expressão os lê. */
   Map<String, Object> values() {
-    return Map.of(ITEM, item, NUMBER, (double) number, TOTAL, (double) total,
-        ACTIVE, (double) active, COMPLETED, (double) completed);
+    return Map.of(ITEM_ATTRIBUTE, item, NUMBER_ATTRIBUTE, (double) number,
+        TOTAL_ATTRIBUTE, (double) total,
+        ACTIVE_ATTRIBUTE, (double) active, COMPLETED_ATTRIBUTE,
+        (double) completed);
   }
 }
