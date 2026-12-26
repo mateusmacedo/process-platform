@@ -227,6 +227,15 @@ import io.temporal.workflow.Workflow;
  * procurada.
  *
  * <p>
+ * NOTE: na semântica em que a borda por tempo dispara, o relógio de cada uma
+ * arma com a atividade, soma no vencimento mais próximo e volta ao
+ * interpretador com a borda; ele continua na pausa, no incidente e na
+ * reatribuição. A execução projeta as bordas armadas quando elas mudam, e a que
+ * interrompe cancela a atividade em curso, por qualquer gatilho. No histórico
+ * gravado antes do {@link #BPMN_BOUNDARIES} e do {@link #BPMN_BOUNDARY_TIMERS},
+ * nada disso acontece.
+ *
+ * <p>
  * INVARIANT: nada aqui lê o relógio do sistema, gera número aleatório ou faz
  * I/O fora das atividades; o replay de um histórico gravado tem de dar o
  * mesmo resultado. O vencimento de uma etapa usa o relógio do workflow
@@ -349,6 +358,19 @@ public class InterpreterWorkflow implements RunWorkflow {
   private static final int WITH_BPMN_CORRELATION = 1;
   private static final String NOT_AWAITED = "A etapa não espera essa mensagem.";
 
+  // WHY: projetar as bordas armadas e cancelar a atividade em curso que
+  // qualquer uma interrompe mudam os comandos do workflow; o histórico gravado
+  // antes (sem o marcador) segue sem eles no replay.
+  static final String BPMN_BOUNDARIES = "bpmn-boundaries";
+  private static final int WITH_BPMN_BOUNDARIES = 1;
+
+  // WHY: o temporizador do tempo da borda muda os comandos do workflow; o
+  // histórico gravado antes dele (sem o marcador) segue sem armar o relógio no
+  // replay.
+  static final String BPMN_BOUNDARY_TIMERS = "bpmn-boundary-timers";
+  private static final int WITH_BPMN_BOUNDARY_TIMERS = 1;
+  private static final String BOUNDARY_EXPIRED = "/boundary-expired-";
+
   private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);
   private final RunInterpreter interpreter = new RunInterpreter();
   private final Incidents openIncidents = new Incidents(log);
@@ -381,6 +403,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   private int releases;
   private int compensations;
   private int receptions;
+  private int boundaryExpiries;
   private List<RunSubscription> subscribed = List.of();
   private boolean cancelling;
   private String undoing;
@@ -514,11 +537,11 @@ public class InterpreterWorkflow implements RunWorkflow {
         return view();
       }
       while (isRunning() || closingParked()) {
-        Dispatched expired = awaitWork();
-        if (expired == null) {
+        Runnable expiry = awaitWork();
+        if (expiry == null) {
           handle(queue.removeFirst());
         } else {
-          expire(expired);
+          expiry.run();
         }
       }
       abandonParked();
@@ -912,6 +935,26 @@ public class InterpreterWorkflow implements RunWorkflow {
             WITH_BPMN_CORRELATION) >= WITH_BPMN_CORRELATION;
   }
 
+  /**
+   * Se a execução projeta as bordas armadas e cancela a atividade em curso que
+   * qualquer uma interrompe; o marcador só é consultado quando há uma, para os
+   * demais históricos não o ganharem.
+   */
+  private boolean boundariesOn() {
+    return plan.semantics().boundaryEndsWholeActivity()
+        && Workflow.getVersion(BPMN_BOUNDARIES, Workflow.DEFAULT_VERSION,
+            WITH_BPMN_BOUNDARIES) >= WITH_BPMN_BOUNDARIES;
+  }
+
+  /**
+   * Se as bordas por tempo vencem pelo relógio do workflow; o marcador só é
+   * consultado quando uma arma, o que já depende da semântica.
+   */
+  private static boolean boundaryTimersOn() {
+    return Workflow.getVersion(BPMN_BOUNDARY_TIMERS, Workflow.DEFAULT_VERSION,
+        WITH_BPMN_BOUNDARY_TIMERS) >= WITH_BPMN_BOUNDARY_TIMERS;
+  }
+
   private boolean fail(String reason) {
     failure = reason;
     calls.close(EngineResult.FAILED, reason);
@@ -920,20 +963,49 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * Espera o que fazer: o que chegou na fila ou, com a fila vazia, o
-   * vencimento mais próximo. Devolve a etapa vencida, ou {@code null} quando
-   * há o que tirar da fila.
+   * vencimento mais próximo, o da etapa ou o da borda dela. Devolve o que o
+   * vencimento faz, ou {@code null} quando há o que tirar da fila.
    */
-  private Dispatched awaitWork() {
-    Dispatched nearest = deadlinesRun() ? nearestDue() : null;
-    if (nearest == null || !deadlineTimersOn()) {
+  private Runnable awaitWork() {
+    boolean run = deadlinesRun();
+    Dispatched nearest = run ? nearestDue() : null;
+    Instant stepDue = nearest == null ? null : nearest.dueAt();
+    boolean boundaryFirst = run
+        && events.clocks().expireBefore(state, stepDue);
+    Instant due = boundaryFirst ? events.clocks().nearestDue(state) : stepDue;
+    if (due == null || !deadlineTimersOn()) {
       Workflow.await(() -> !queue.isEmpty());
       return null;
     }
-    Duration left = Duration.between(now(), nearest.dueAt());
+    Duration left = Duration.between(now(), due);
     if (left.isPositive()) {
       Workflow.await(left, () -> !queue.isEmpty());
     }
-    return queue.isEmpty() ? nearest : null;
+    if (!queue.isEmpty()) {
+      return null;
+    }
+    return boundaryFirst ? this::expireBoundary : () -> expire(nearest);
+  }
+
+  /**
+   * Vence a borda por tempo mais próxima: o interpretador diz se ela tira a
+   * atividade ou abre um caminho a mais. Na pausa, o que o caminho dela abre
+   * fica no portão.
+   *
+   * <p>
+   * WHY: a causa leva um número, porque é a chave da gravação, e a mesma ficha
+   * pode ter mais de uma borda que vence.
+   */
+  private void expireBoundary() {
+    RunEvent.DeadlineReached expiry = events.clocks().expiry(state);
+    InterpreterResult result = interpreter.apply(plan, state, expiry);
+    if (result instanceof InterpreterResult.Refused(var refused)) {
+      events.clocks().refuse(expiry, refused);
+      return;
+    }
+    advance((InterpreterResult.Accepted) result,
+        input.runId() + BOUNDARY_EXPIRED + (++boundaryExpiries), null);
+    reportPauseAtSafePoint();
   }
 
   /** A etapa despachada que vence primeiro; no empate, a mais antiga. */
@@ -1068,8 +1140,9 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
-   * A ficha nova da etapa reaberta: o único efeito da reabertura é a etapa
-   * aberta de novo ({@code RunEvent.Reopen}).
+   * A ficha nova da etapa reaberta: o primeiro efeito da reabertura é a etapa
+   * aberta de novo ({@code RunEvent.Reopen}); depois dele, só os relógios das
+   * bordas, que passam para ela.
    */
   private static String reopenedToken(InterpreterResult.Accepted accepted) {
     return ((RunEffect.StepOpened) accepted.effects().get(0)).token();
@@ -1556,8 +1629,8 @@ public class InterpreterWorkflow implements RunWorkflow {
     for (String activation : MessageExchange.cancelledIn(accepted)) {
       Dispatched running = dispatched.get(activation);
       if (running != null && calls.cancelActivity(activation)) {
-        cancelled.add(
-            events.messages().cancelled(message, running.step(), plan));
+        cancelled.add(events.messages().cancelled(message, running.step(), plan,
+            accepted.effects()));
       }
     }
     return cancelled;
@@ -1684,12 +1757,15 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
-   * Passa ao estado do passo aceito e guarda as escalações que ele entrega à
-   * mãe. É o único ponto que as guarda, porque os efeitos estacionados no
-   * marco ou retidos no portão são projetados de novo depois.
+   * Passa ao estado do passo aceito, acompanha os relógios das bordas e guarda
+   * as escalações que ele entrega à mãe. É o único ponto que faz os dois,
+   * porque os efeitos estacionados no marco ou retidos no portão são projetados
+   * de novo depois.
    */
   private void adopt(InterpreterResult.Accepted accepted) {
     state = accepted.state();
+    events.clocks().follow(accepted, plan,
+        InterpreterWorkflow::boundaryTimersOn);
     for (RunEffect effect : accepted.effects()) {
       if (effect instanceof RunEffect.EscalationPropagated raised
           && escalationsOn()) {
@@ -1971,7 +2047,8 @@ public class InterpreterWorkflow implements RunWorkflow {
       case RunEffect.ErrorThrown thrown ->
         List.of(EffectViews.errorThrown(thrown));
       case RunEffect.ErrorCaught caught ->
-        List.of(EffectViews.errorCaught(caught));
+        List.of(EffectViews.errorCaught(caught,
+            CaughtCode.isAny(plan, caught)));
       case RunEffect.ErrorPropagated raised -> List.of(
           new EffectView.ErrorPropagated(raised.errorCode(),
               raised.errorName()));
@@ -1986,10 +2063,13 @@ public class InterpreterWorkflow implements RunWorkflow {
         MessageViews.of(about);
       case RunEffect.CorrelationEffect about ->
         events.messages().reported(about);
+      case RunEffect.BoundaryTriggered triggered ->
+        events.clocks().reported(triggered);
       case RunEffect.EscalationThrown thrown when escalationsOn() ->
         List.of(EffectViews.escalationThrown(thrown));
       case RunEffect.EscalationCaught caught when escalationsOn() ->
-        List.of(EffectViews.escalationCaught(caught));
+        List.of(EffectViews.escalationCaught(caught,
+            CaughtCode.isAny(plan, caught)));
       case RunEffect.EscalationUnresolved unresolved when escalationsOn() ->
         List.of(EffectViews.escalationUnresolved(unresolved));
       case RunEffect.EscalationPropagated raised when escalationsOn() ->
@@ -2256,6 +2336,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    * por outro caminho, e o fim não muda nada.
    */
   private Dispatched runningActivity(String activation) {
+    calls.activityEnded(activation);
     Dispatched sent = dispatched.get(activation);
     if (sent == null || sent.kind() != Wait.ACTIVITY) {
       log.info("Atividade encerrada depois de a etapa sair; nada muda run={}"
@@ -2533,6 +2614,8 @@ public class InterpreterWorkflow implements RunWorkflow {
     for (Dispatched sent : dispatched.values()) {
       if (!alive.contains(sent.step().token())) {
         gone.add(sent.step().token());
+        closed.addAll(events.interrupted().cancel(calls, sent.step(), plan,
+            accepted.effects(), this::boundariesOn));
         closed.add(closedView(sent, accepted.effects(), decision, ending));
       }
     }
@@ -2556,9 +2639,9 @@ public class InterpreterWorkflow implements RunWorkflow {
   /**
    * O que a etapa despachada que o passo resolveu vira na projeção: a espera
    * por evento resolvida e o temporizador vencido, como a decisão da própria
-   * ativação; a etapa da decisão (ou a de qualquer etapa no passo que encerra
-   * a execução), como a decisão tomada; a atividade do worker Go, que
-   * ninguém decide, e as demais, como retiradas.
+   * ativação; a etapa da decisão (ou a que nenhuma borda interrompeu, no passo
+   * que encerra a execução), como a decisão tomada; a atividade do worker Go,
+   * que ninguém decide, e as demais, como retiradas.
    */
   private static EffectView closedView(Dispatched sent,
       List<RunEffect> effects, DecisionInput decision, boolean ending) {
@@ -2583,7 +2666,9 @@ public class InterpreterWorkflow implements RunWorkflow {
       return new EffectView.DecisionTaken(step.token(), step.step(), name,
           List.of());
     }
-    if (!expired && (decided || ending)) {
+    boolean closedByTheEnd = ending
+        && Interruption.of(step.step(), effects).isEmpty();
+    if (!expired && (decided || closedByTheEnd)) {
       return new EffectView.DecisionTaken(step.token(), step.step(), name,
           decided ? takenBy(decision) : List.of());
     }
@@ -2627,9 +2712,9 @@ public class InterpreterWorkflow implements RunWorkflow {
   /**
    * Por que as etapas saíram sem decisão: uma exceção interruptiva acionada no
    * passo (a da etapa ou o prazo de uma exceção vencido), uma escalação, um
-   * sinal ou uma mensagem capturados por borda que interrompe ou um erro
-   * capturado, ou entregue à mãe, as interrompeu; sem isso, o caminho delas
-   * terminou.
+   * sinal ou uma mensagem capturados por borda que interrompe, o tempo dela
+   * vencido ou um erro capturado, ou entregue à mãe, as interrompeu; sem isso,
+   * o caminho delas terminou.
    */
   static String withdrawalOf(List<RunEffect> effects) {
     return effects.stream().anyMatch(InterpreterWorkflow::interrupts)
@@ -2643,6 +2728,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       case RunEffect.EscalationCaught caught -> caught.interrupting();
       case RunEffect.SignalCaught caught -> caught.interrupting();
       case RunEffect.MessageCaught caught -> caught.interrupting();
+      case RunEffect.BoundaryTriggered triggered -> triggered.interrupting();
       case RunEffect.ErrorCaught caught -> true;
       case RunEffect.ErrorPropagated propagated -> true;
       default -> false;
@@ -2729,7 +2815,9 @@ public class InterpreterWorkflow implements RunWorkflow {
   private void project(List<EffectView> effects, String cause) {
     List<EffectView> listening = events.messages().withListeners(
         withSubscriptions(effects), plan, state, this::messageEventsOn);
-    calls.project(events.messages().withKeys(listening, state,
+    List<EffectView> armed = events.clocks().withArmed(listening, plan, state,
+        this::boundariesOn);
+    calls.project(events.messages().withKeys(armed, state,
         this::correlationOn), cause, plan, state);
     events.messages().searchRetained(calls, plan, this::correlationOn);
   }

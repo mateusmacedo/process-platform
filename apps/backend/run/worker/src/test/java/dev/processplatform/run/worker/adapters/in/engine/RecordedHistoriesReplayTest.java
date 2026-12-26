@@ -77,7 +77,12 @@ import io.temporal.testing.WorkflowReplayer;
  * decisão que fica na fila quando outro passo encerra a execução; o
  * {@code decision-left-queued} é o mesmo cenário gravado antes da recusa e
  * prova a execução aberta que segue sem responder a essa decisão, porque o
- * marcador falta no histórico dela.
+ * marcador falta no histórico dela. Os quatro das bordas (semântica 5) saem dos
+ * cenários que os citam: {@code boundaries}, {@code boundary-errors} e
+ * {@code boundary-messages}, do {@link InterpreterWorkflowBoundariesTest}, e
+ * {@code boundary-timers}, do {@link InterpreterWorkflowBoundaryTimersTest};
+ * eles provam as bordas armadas na projeção, a atividade em curso que cada
+ * gatilho cancela e o relógio que dispara sem interromper e interrompendo.
  */
 class RecordedHistoriesReplayTest {
 
@@ -87,7 +92,8 @@ class RecordedHistoriesReplayTest {
       "pause-gates", "incidents", "child-runs", "compensation",
       "activities", "decision-left-queued", "decision-rejections", "errors",
       "escalations", "signal-broadcast", "messages", "correlation",
-      "correlation-context");
+      "correlation-context", "boundaries", "boundary-timers",
+      "boundary-errors", "boundary-messages");
 
   /**
    * WHY: os históricos gravados com a forma de hoje da projeção. O
@@ -101,7 +107,8 @@ class RecordedHistoriesReplayTest {
       "real-timers", "signals", "pause-gates", "incidents", "child-runs",
       "compensation", "activities", "decision-left-queued",
       "decision-rejections", "errors", "escalations", "signal-broadcast",
-      "messages", "correlation", "correlation-context");
+      "messages", "correlation", "correlation-context", "boundaries",
+      "boundary-timers", "boundary-errors", "boundary-messages");
   private static final String PROJECT_ACTIVITY = "Project";
   private static final ObjectMapper JSON = new ObjectMapper();
 

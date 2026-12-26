@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,7 @@ import org.jboss.logmanager.ExtLogRecord;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.outbox.LogContext;
+import dev.processplatform.process.graph.domain.model.BoundaryGraphs;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Graph;
@@ -25,8 +27,10 @@ import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.RunGraphs;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.process.graph.domain.model.SignalGraphs;
 import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.run.worker.CapturedLog;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.BoundaryTriggered;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ChildClosed;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ChildStarted;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.IncidentOpened;
@@ -540,6 +544,28 @@ class InterpreterWorkflowChildrenTest {
           InterpreterWorkflow.INTERRUPTED),
           effectOf(StepWithdrawn.class, raised));
       assertEquals("after", effectOf(StepOpened.class, raised).step());
+      assertEquals("cancelled", childClosed.closingCause());
+    }
+  }
+
+  @Test
+  void theClockOfTheBoundaryTakesTheChildStepOutAndCancelsTheChild() {
+    try (WorkflowRig rig = rigOf(
+        SignalGraphs.withBoundary(mother(called(null)),
+            BoundaryGraphs.after("b", "sp", "PT1H")))) {
+      rig.start(MOTHER, List.of());
+      rig.activities().nextProjectionOf(MOTHER);
+      rig.activities().nextProjectionOf(CHILD);
+
+      rig.environment().sleep(Duration.ofHours(2));
+      Projection fired = rig.activities().nextProjectionOf(MOTHER);
+      EngineResult childClosed = rig.activities().nextResultOf(CHILD);
+
+      assertTrue(effectOf(BoundaryTriggered.class, fired).interrupting());
+      assertEquals(new StepWithdrawn("token-1", "sp", "sp",
+          InterpreterWorkflow.INTERRUPTED),
+          effectOf(StepWithdrawn.class, fired));
+      assertEquals("r-b", effectOf(StepOpened.class, fired).step());
       assertEquals("cancelled", childClosed.closingCause());
     }
   }

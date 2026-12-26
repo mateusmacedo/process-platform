@@ -71,7 +71,8 @@ class WorkflowTracingReplayTest {
       "pause-gates", "incidents", "child-runs", "compensation",
       "activities", "errors", "escalations", "signal-broadcast", "messages",
       "correlation", "correlation-context", "decision-left-queued",
-      "decision-rejections");
+      "decision-rejections", "boundaries", "boundary-timers",
+      "boundary-errors", "boundary-messages");
 
   private static final String EVENT = "pago";
 

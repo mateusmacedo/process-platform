@@ -17,7 +17,9 @@ import io.temporal.workflow.Workflow;
  * as escalações que a filha entrega à mãe, os sinais difundidos, as mensagens
  * ({@link MessageExchange}), as respostas de marco e os vencimentos de vaga.
  * Entrega as escalações desta execução e registra, com a linha e a medida, o
- * que fica sem quem o receba e o que chega repetido.
+ * que fica sem quem o receba e o que chega repetido. Guarda também os relógios
+ * das bordas ({@link BoundaryClocks}) e quem cancela a atividade que uma borda
+ * interrompe ({@link InterruptedActivities}).
  *
  * <p>
  * WHY: as linhas saem pelo logger do workflow, que cala no replay.
@@ -37,12 +39,16 @@ final class ExchangedEvents {
   private final ChildEscalations escalations = new ChildEscalations();
   private final WorkflowMeasures measures = new WorkflowMeasures();
   private final MessageExchange messages;
+  private final BoundaryClocks clocks;
+  private final InterruptedActivities interrupted;
   private String runId;
   private String operation;
 
   ExchangedEvents(Logger log) {
     this.log = log;
     this.messages = new MessageExchange(log, measures);
+    this.clocks = new BoundaryClocks(log);
+    this.interrupted = new InterruptedActivities(log);
   }
 
   /**
@@ -56,10 +62,22 @@ final class ExchangedEvents {
     runId = input.runId();
     operation = input.correlationId();
     messages.identify(input);
+    clocks.identify(input);
+    interrupted.identify(input);
   }
 
   MessageExchange messages() {
     return messages;
+  }
+
+  /** Os relógios das bordas por tempo e as bordas armadas. */
+  BoundaryClocks clocks() {
+    return clocks;
+  }
+
+  /** As atividades em curso que uma borda cancela. */
+  InterruptedActivities interrupted() {
+    return interrupted;
   }
 
   /** Guarda a escalação que a execução entrega à mãe. */

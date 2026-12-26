@@ -1,5 +1,8 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
+import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.after;
+import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.at;
+import static dev.processplatform.process.graph.domain.model.EscalationGraphs.nonInterrupting;
 import static dev.processplatform.process.graph.domain.model.RunGraphs.automatic;
 import static dev.processplatform.process.graph.domain.model.RunGraphs.branch;
 import static dev.processplatform.process.graph.domain.model.RunGraphs.gateway;
@@ -13,6 +16,7 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -26,6 +30,9 @@ import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.core.domain.model.Simulation;
 import dev.processplatform.process.core.domain.model.SimulationResult;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
+import dev.processplatform.process.graph.domain.model.Edge;
+import dev.processplatform.process.graph.domain.model.ErrorGraphs;
+import dev.processplatform.process.graph.domain.model.EscalationGraphs;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.MessageGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -37,8 +44,11 @@ import dev.processplatform.process.graph.domain.model.RunEvent;
 import dev.processplatform.process.graph.domain.model.RunGraphs;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.process.graph.domain.model.SignalGraphs;
+import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.process.graph.domain.model.VersionRef;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
+import dev.processplatform.run.core.domain.model.SignalBroadcast;
 
 /**
  * Equivalência entre a simulação do {@code process-core} e o workflow no
@@ -46,7 +56,9 @@ import dev.processplatform.run.core.domain.model.AddressedMessage;
  * desenho, levam ao mesmo estado, ao mesmo desfecho, aos mesmos dados e às
  * mesmas etapas abertas, com o mesmo formulário, e ao mesmo andamento dos
  * Laços. Os cenários cobrem todos os tipos de nó, a decisão que a regra toma
- * e a que cai para uma pessoa (ADR 0019) e os Laços (ADR 0041).
+ * e a que cai para uma pessoa (ADR 0019), os Laços (ADR 0041) e as bordas que
+ * o relógio, o erro, a escalação, a mensagem e o sinal acionam, com os mesmos
+ * relógios armados (ADR 0043).
  *
  * <p>
  * NOTE: com a variável {@code RECORD_HISTORIES} apontando para uma pasta, o
@@ -59,10 +71,37 @@ class SimulationEquivalenceTest {
       new CelExpressionEngine());
   private static final String CALLED = "p-sub";
   private static final String INNER = "p-sub-inner";
+  private static final String RUN = "r-eq";
+  private static final String EXPIRE = "expire";
+  private static final String RECEIVE = "receive";
+  private static final String BROADCAST = "broadcast";
+  private static final Duration BETWEEN_CLOCKS = Duration.ofHours(1);
+  private static final String AN_HOUR = "PT1H";
+  private static final String TWO_HOURS = "PT2H";
+  private static final String TIME = "prazo";
+  private static final String EACH = "fe";
 
-  /** A resposta de uma pessoa a uma etapa, pelo endereço dela. */
+  /**
+   * O que chega a uma etapa, pelo endereço dela: a resposta de uma pessoa, a
+   * mensagem ou o sinal que a borda dela captura, pelo nome, ou o vencimento de
+   * uma borda, uma hora depois do que veio antes.
+   */
   private record Answer(String step, String action, List<String> exits,
       Map<String, Object> values, String exception) {
+
+    static Answer expire(String step, String boundary) {
+      return new Answer(step, EXPIRE, List.of(), Map.of(), boundary);
+    }
+
+    static Answer receive(String step, String message,
+        Map<String, Object> values) {
+      return new Answer(step, RECEIVE, List.of(), values, message);
+    }
+
+    static Answer broadcast(String step, String signal,
+        Map<String, Object> values) {
+      return new Answer(step, BROADCAST, List.of(), values, signal);
+    }
 
     static Answer complete(String step) {
       return complete(step, Map.of());
@@ -89,12 +128,17 @@ class SimulationEquivalenceTest {
             values, null);
         case DecisionInput.RAISE -> new RunEvent.Raise(step, null, exception,
             null);
+        case EXPIRE -> new RunEvent.DeadlineReached(step, null, exception);
+        case RECEIVE -> new RunEvent.MessageReceived(step, null, exception,
+            values);
+        case BROADCAST -> new RunEvent.SignalReceived(step, null, exception,
+            values);
         default -> new RunEvent.Complete(step, null, values, null);
       };
     }
 
     DecisionInput decision(String eventId, String activation) {
-      return new DecisionInput(eventId, "r-eq." + activation, activation,
+      return new DecisionInput(eventId, RUN + "." + activation, activation,
           step, action, exits, values, null, exception);
     }
   }
@@ -187,7 +231,7 @@ class SimulationEquivalenceTest {
 
     try (WorkflowRig rig = WorkflowRig.of(receivingOrder(),
         Semantics.CURRENT)) {
-      RunWorkflow workflow = rig.start("r-eq", List.of());
+      RunWorkflow workflow = rig.start(RUN, List.of());
       rig.activities().nextProjection();
       workflow.message(new AddressedMessage("m-1", "evt-m", "token-1",
           MessageGraphs.ORDER, cargo));
@@ -195,7 +239,7 @@ class SimulationEquivalenceTest {
       track(open, rig.activities().nextProjection());
       workflow.decide(review.decision("e-1",
           oldestOpen(open, "conferir").activation()));
-      RunView view = rig.stub("r-eq").getResult(RunView.class);
+      RunView view = rig.stub(RUN).getResult(RunView.class);
 
       assertEquals(2, simulated.applied());
       assertEquals(statusOf(simulated), view.status());
@@ -236,6 +280,149 @@ class SimulationEquivalenceTest {
         new CalledProcess(process, name, 1));
     return graph(List.of(node("s", NodeKind.START), calling, end("e")),
         List.of(link("s", id), link(id, "e")));
+  }
+
+  /** A tarefa "a" com um aviso em uma hora e o prazo em duas. */
+  @Test
+  void theClocksOfTheBoundariesOfATask() {
+    assertEquivalentBoundaries(
+        ErrorGraphs.guarded(task("a"),
+            nonInterrupting(after("aviso", "a", AN_HOUR)),
+            after(TIME, "a", TWO_HOURS)),
+        Answer.expire("a", "aviso"), Answer.expire("a", TIME),
+        Answer.complete("r-aviso"), Answer.complete("r-prazo"));
+  }
+
+  @Test
+  void theTaskThatEndsBeforeTheClockOfItsBoundary() {
+    assertEquivalentBoundaries(
+        ErrorGraphs.guarded(task("a"), after(TIME, "a", AN_HOUR)),
+        Answer.complete("a"), Answer.complete("after"));
+  }
+
+  @Test
+  void theClockOfTheBoundaryOfASubprocess() {
+    assertEquivalentBoundaries(
+        ErrorGraphs.guarded(RunGraphs.subprocess("sp", around(task("it"))),
+            after(TIME, "sp", AN_HOUR)),
+        Answer.expire("sp", TIME), Answer.complete("r-prazo"));
+  }
+
+  /**
+   * NOTE: a simulação só vence o relógio quando o roteiro pede, e o workflow
+   * vence sozinho o que já passou; o estado depois do disparo é o mesmo.
+   */
+  @Test
+  void theDateOfTheBoundaryThatHasAlreadyPassed() {
+    assertEquivalentBoundaries(
+        ErrorGraphs.guarded(task("a"), at(TIME, "a", "2020-01-01T00:00:00Z")),
+        Answer.expire("a", TIME), Answer.complete("r-prazo"));
+  }
+
+  @Test
+  void theBoundaryWithTheTimeoutOfTheEarlierDrawings() {
+    assertEquivalentBoundaries(
+        ErrorGraphs.guarded(task("a"),
+            RunGraphs.timeout(TIME, "a", RunGraphs.hours(1))),
+        Answer.expire("a", TIME), Answer.complete("r-prazo"));
+  }
+
+  /**
+   * O relógio passa do item que terminou para o seguinte sem recomeçar, e a
+   * pessoa que aciona a exceção retira os itens abertos.
+   */
+  @Test
+  void theBoundariesOfAForEach() {
+    Map<String, Object> items = Map.of("itens", List.of("a", "b", "c"));
+
+    assertEquivalentBoundaries(
+        guardedForEach(nonInterrupting(after("aviso", EACH, AN_HOUR)),
+            after(TIME, EACH, TWO_HOURS), RunGraphs.exception("x", EACH)),
+        Answer.complete("pedido", items), Answer.complete(EACH),
+        Answer.expire(EACH, "aviso"), Answer.complete(EACH),
+        Answer.raise(EACH, "x"), Answer.complete("r-aviso"),
+        Answer.complete("r-x"));
+  }
+
+  @Test
+  void theDataThatTellsTheTimeOfTheBoundary() {
+    assertEquivalentBoundaries(timedByTheOrder(),
+        Answer.complete("pedido", Map.of(TIME, AN_HOUR)),
+        Answer.expire("a", TIME), Answer.complete("r-prazo"));
+  }
+
+  @Test
+  void theDataThatDoesNotTellTheTimeOfTheBoundary() {
+    assertEquivalentBoundaries(timedByTheOrder(), Answer.complete("pedido"),
+        Answer.complete("a"), Answer.complete("after"));
+  }
+
+  @Test
+  void theErrorAndTheEscalationThatTheBoundariesCatch() {
+    assertEquivalentBoundaries(
+        ErrorGraphs.guarded(ErrorGraphs.failingSubprocess(),
+            ErrorGraphs.catching("b", "sp", "estoque")),
+        Answer.complete("sp/t1"), Answer.complete("r-b"));
+    assertEquivalentBoundaries(
+        EscalationGraphs.guarded(
+            EscalationGraphs.escalatingSubprocess("atraso"), nonInterrupting(
+                EscalationGraphs.catching("b", "sp", "atraso"))),
+        Answer.complete("sp/t1"), Answer.complete("r-b"),
+        Answer.complete("sp/t3"), Answer.complete("after"));
+  }
+
+  @Test
+  void theMessageAndTheSignalThatTheBoundariesCatch() {
+    assertEquivalentBoundaries(
+        MessageGraphs.guarded(task("a"),
+            nonInterrupting(MessageGraphs.catching("n", "a", "pedido")),
+            MessageGraphs.catching("b", "a", "cancelado")),
+        Answer.receive("a", MessageGraphs.ORDER,
+            Map.of("numero", 7, "cliente", "Ana")),
+        Answer.receive("a", MessageGraphs.CANCELLED, Map.of()),
+        Answer.complete("r-n"), Answer.complete("r-b"));
+    assertEquivalentBoundaries(
+        SignalGraphs.guarded(task("a"),
+            SignalGraphs.catching("b", "a", "parada")),
+        Answer.broadcast("a", SignalGraphs.STOP, Map.of("motivo", "chuva")),
+        Answer.complete("r-b"));
+  }
+
+  /** O pedido que diz o tempo da borda da tarefa "a". */
+  private static Graph timedByTheOrder() {
+    return afterTheOrder(RunGraphs.field(TIME, "text").withKey(TIME),
+        task("a"), after(TIME, "a", "etapas.pedido.prazo"));
+  }
+
+  /** O "para cada" de dois itens por vez da lista que o pedido traz. */
+  private static Graph guardedForEach(Node... boundaries) {
+    Node each = node(EACH, NodeKind.FOR_EACH)
+        .with(NodeField.SOURCE, "etapas.pedido.itens")
+        .with(NodeField.MAX_CONCURRENCY, 2.0);
+    return afterTheOrder(RunGraphs.list("itens", "text").withKey("itens"),
+        each, boundaries);
+  }
+
+  /**
+   * O pedido com um campo, a etapa guardada pelas bordas e a tarefa "after";
+   * cada borda leva à tarefa "r-" mais o id dela.
+   */
+  private static Graph afterTheOrder(StepField field, Node guarded,
+      Node... boundaries) {
+    List<Node> nodes = new ArrayList<>(List.of(node("s", NodeKind.START),
+        withFields(task("pedido"), field), guarded, task("after"),
+        end("e")));
+    List<Edge> edges = new ArrayList<>(List.of(link("s", "pedido"),
+        link("pedido", guarded.id()), link(guarded.id(), "after"),
+        link("after", "e")));
+    for (Node boundary : boundaries) {
+      String handler = "r-" + boundary.id();
+      nodes.add(boundary);
+      nodes.add(task(handler));
+      edges.add(link(boundary.id(), handler));
+      edges.add(link(handler, "e"));
+    }
+    return graph(nodes, edges);
   }
 
   /** Início, as etapas que uma pessoa resolve, o Fim e uma anotação. */
@@ -345,50 +532,96 @@ class SimulationEquivalenceTest {
 
   private static void assertEquivalent(String scenario, Graph drawing,
       PublishedGraphs published, List<Answer> answers) {
+    SimulationResult simulated = simulated(drawing, published, answers,
+        Semantics.FIRST);
+    try (WorkflowRig rig = new WorkflowRig(documentsOf(drawing, published))) {
+      assertEquivalent(rig, simulated, answers);
+      rig.recordHistory(RUN, scenario);
+    }
+  }
+
+  /** NOTE: os gatilhos da borda só valem a partir da quinta semântica. */
+  private static void assertEquivalentBoundaries(Graph drawing,
+      Answer... answers) {
+    List<Answer> script = List.of(answers);
+    SimulationResult simulated = simulated(drawing, PublishedGraphs.none(),
+        script, Semantics.CURRENT);
+    try (WorkflowRig rig = WorkflowRig.of(drawing, Semantics.CURRENT)) {
+      assertEquivalent(rig, simulated, script);
+    }
+  }
+
+  private static SimulationResult simulated(Graph drawing,
+      PublishedGraphs published, List<Answer> answers, Semantics semantics) {
     List<RunEvent> events = new ArrayList<>();
     for (Answer answer : answers) {
       events.add(answer.event());
     }
     SimulationResult simulated = SIMULATION.run(drawing, Map.of(), events,
-        published, Semantics.FIRST);
+        published, semantics);
     assertEquals(answers.size(), simulated.applied(),
         "a simulação recusou uma resposta: " + simulated.issues());
+    return simulated;
+  }
 
-    try (WorkflowRig rig = new WorkflowRig(documentsOf(drawing, published))) {
-      RunWorkflow workflow = rig.start("r-eq", List.of());
-      Map<String, EffectView.StepOpened> open = new LinkedHashMap<>();
-      Projection last = rig.activities().nextProjection();
+  private static void assertEquivalent(WorkflowRig rig,
+      SimulationResult simulated, List<Answer> answers) {
+    RunWorkflow workflow = rig.start(RUN, List.of());
+    Map<String, EffectView.StepOpened> open = new LinkedHashMap<>();
+    Projection last = rig.activities().nextProjection();
+    track(open, last);
+    List<String> clocks = clocksAfter(last, List.of());
+    int sequence = 0;
+    for (Answer answer : answers) {
+      send(answer, rig, workflow, open, ++sequence);
+      last = rig.activities().nextProjection();
       track(open, last);
-      int sequence = 0;
-      for (Answer answer : answers) {
-        EffectView.StepOpened step = oldestOpen(open, answer.step());
-        assertNotNull(step, "o workflow não abriu " + answer.step());
-        workflow.decide(answer.decision("e-" + (++sequence),
-            step.activation()));
-        last = rig.activities().nextProjection();
-        track(open, last);
-      }
-      RunView view = simulated.status() == SimulationResult.Status.COMPLETED
-          ? rig.stub("r-eq").getResult(RunView.class)
-          : workflow.view();
-
-      assertEquals(statusOf(simulated), view.status());
-      assertEquals(simulated.outcome() == null
-          ? null
-          : simulated.outcome().kind(), view.outcomeKind());
-      assertEquals(simulated.outcome() == null
-          ? null
-          : simulated.outcome().label(), view.outcomeLabel());
-      assertEquals(dataOf(simulated), view.data());
-      assertEquals(formsOf(simulated), formsOf(open));
-      assertEquals(progressOf(simulated), last.steps().progress());
-      rig.recordHistory("r-eq", scenario);
+      clocks = clocksAfter(last, clocks);
     }
+    RunView view = simulated.status() == SimulationResult.Status.COMPLETED
+        ? rig.stub(RUN).getResult(RunView.class)
+        : workflow.view();
+
+    assertEquals(statusOf(simulated), view.status());
+    assertEquals(simulated.outcome() == null
+        ? null
+        : simulated.outcome().kind(), view.outcomeKind());
+    assertEquals(simulated.outcome() == null
+        ? null
+        : simulated.outcome().label(), view.outcomeLabel());
+    assertEquals(dataOf(simulated), view.data());
+    assertEquals(formsOf(simulated), formsOf(open));
+    assertEquals(clocksOf(simulated), clocks);
+    assertEquals(progressOf(simulated), last.steps().progress());
+  }
+
+  /** Leva a resposta ao workflow; o vencimento chega com o tempo passando. */
+  private static void send(Answer answer, WorkflowRig rig,
+      RunWorkflow workflow, Map<String, EffectView.StepOpened> open,
+      int sequence) {
+    switch (answer.action()) {
+      case EXPIRE -> rig.environment().sleep(BETWEEN_CLOCKS);
+      case BROADCAST -> workflow.signalBroadcast(new SignalBroadcast(
+          "d-" + sequence, answer.exception(), answer.values()));
+      case RECEIVE -> workflow.message(new AddressedMessage("m-" + sequence,
+          "evt-" + sequence, activationOf(answer, open), answer.exception(),
+          answer.values()));
+      default -> workflow.decide(answer.decision("e-" + sequence,
+          activationOf(answer, open)));
+    }
+  }
+
+  private static String activationOf(Answer answer,
+      Map<String, EffectView.StepOpened> open) {
+    EffectView.StepOpened step = oldestOpen(open, answer.step());
+    assertNotNull(step, "o workflow não abriu " + answer.step());
+    return step.activation();
   }
 
   /**
    * As etapas abertas pela ativação, na ordem em que abriram: o "para cada"
-   * deixa várias abertas na mesma etapa, uma por item.
+   * deixa várias abertas na mesma etapa, uma por item. A etapa sai pela
+   * decisão ou retirada pela borda.
    */
   private static void track(Map<String, EffectView.StepOpened> open,
       Projection projection) {
@@ -398,8 +631,37 @@ class SimulationEquivalenceTest {
       } else if (effect instanceof EffectView.DecisionTaken taken
           && taken.activation() != null) {
         open.remove(taken.activation());
+      } else if (effect instanceof EffectView.StepWithdrawn withdrawn) {
+        open.remove(withdrawn.activation());
       }
     }
+  }
+
+  /** Os relógios das bordas armados depois da projeção, como etapa e borda. */
+  private static List<String> clocksAfter(Projection projection,
+      List<String> before) {
+    List<EffectView.BoundariesArmed> armed = Projected
+        .effectsOf(EffectView.BoundariesArmed.class, projection);
+    return armed.isEmpty()
+        ? before
+        : armed.getLast().boundaries().stream()
+            .filter(boundary -> boundary.dueAt() != null)
+            .map(boundary -> clock(boundary.step(), boundary.exception()))
+            .sorted().toList();
+  }
+
+  private static List<String> clocksOf(SimulationResult simulated) {
+    List<String> clocks = new ArrayList<>();
+    for (RunOpenStep step : simulated.open()) {
+      for (RunOpenStep.BoundaryTimer timer : step.boundaryTimers()) {
+        clocks.add(clock(step.step(), timer.exception()));
+      }
+    }
+    return clocks.stream().sorted().toList();
+  }
+
+  private static String clock(String step, String boundary) {
+    return step + ":" + boundary;
   }
 
   /**
