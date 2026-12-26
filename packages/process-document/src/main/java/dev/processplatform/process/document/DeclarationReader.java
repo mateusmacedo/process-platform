@@ -56,7 +56,8 @@ final class DeclarationReader {
   private static final Set<String> MEMBERS = Set.of(TYPE_LANGUAGE_MEMBER,
       ITEM_DEFINITIONS, ERRORS, EVENT_DEFINITIONS, ESCALATIONS, SIGNALS,
       MESSAGES, PROPERTIES_OF_KEYS, KEYS, SUBSCRIPTIONS, INTERFACES,
-      SUPPORTED, CollaborationReader.COLLABORATION);
+      SUPPORTED, CollaborationReader.COLLABORATION,
+      ServiceContractReader.END_POINTS, ServiceContractReader.CONTRACTS);
   private static final Set<String> ITEM_MEMBERS = Set.of(ID, "kind",
       COLLECTION, STRUCTURE, DOCUMENTATION, EXTENSIONS);
   private static final Set<String> ERROR_MEMBERS = Set.of(ID, NAME, ERROR_CODE,
@@ -106,7 +107,13 @@ final class DeclarationReader {
         InterfaceDeclarationReader.interfaces(declarations.get(INTERFACES),
             path.member(INTERFACES)),
         texts(declarations.get(SUPPORTED), path.member(SUPPORTED)),
-        CollaborationReader.read(declarations, path));
+        CollaborationReader.read(declarations, path),
+        ServiceContractReader.endPoints(
+            declarations.get(ServiceContractReader.END_POINTS),
+            path.member(ServiceContractReader.END_POINTS)),
+        ServiceContractReader.contracts(
+            declarations.get(ServiceContractReader.CONTRACTS),
+            path.member(ServiceContractReader.CONTRACTS)));
   }
 
   /** A lista de definições de evento; ausente vale vazia. */
