@@ -13,6 +13,9 @@ import { MARK_TEXT, type RunMark, TAKEN_TEXT } from './run-marks';
 /** Tipo das conexões do diagrama da execução no React Flow. */
 export const RUN_EDGE_TYPE = 'run';
 
+/** Quanto sobe a conexão com a etiqueta "Sai" ou "Chega", para ficar sobre as que se cruzam com ela. */
+export const FOCUSED_EDGE_LAYER = 1;
+
 /** O diagrama da execução não valida o desenho: nenhum bloco ou conexão aparece com problema. */
 export const NO_ISSUES: DisplayEdgesParams['issuesById'] = new Map();
 
@@ -134,7 +137,7 @@ export function runEdges(params: RunEdgesParams): ProcessEdge[] {
       className: classes.length > 0 ? classes.join(' ') : undefined,
       label: words?.tag,
       ariaLabel: spoken.join(', '),
-      zIndex: words ? 1 : undefined,
+      zIndex: words ? FOCUSED_EDGE_LAYER : undefined,
     };
   });
 }

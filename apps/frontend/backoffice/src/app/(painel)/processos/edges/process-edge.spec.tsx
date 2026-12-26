@@ -302,3 +302,31 @@ describe('ProcessEdgeView: pontas presas na borda', () => {
     expect(gripPlace(edge, 'target')).toEqual(['370.5', '100.5']);
   });
 });
+
+describe('ProcessEdgeView: camada do rótulo', () => {
+  function layerOf(element: Element | null | undefined): number {
+    return Number((element as HTMLElement | SVGElement).style.zIndex);
+  }
+
+  async function layersOf(edgeName: string) {
+    const edge = await findEdge(edgeName);
+    const insert = screen.getByRole('button', {
+      name: `Inserir bloco na ${edgeName.replace('Conexão', 'conexão')}`,
+    });
+    return {
+      line: layerOf(edge.closest('svg')),
+      label: layerOf(insert.closest('.process-edge-label')),
+    };
+  }
+
+  it('sobe com a linha quando o bloco dela é selecionado, para o botão de inserir seguir à mão', async () => {
+    render(<ProcessEditor initial={purchase()} store={memoryDraftStore()} />);
+    const before = await layersOf(ENTRY_EDGE);
+
+    await selectBlock('Início');
+
+    const after = await layersOf(ENTRY_EDGE);
+    expect(after.line).toBeGreaterThan(before.line);
+    expect(after.label).toBe(after.line);
+  });
+});

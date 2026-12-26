@@ -1,6 +1,7 @@
 import {
   type EdgeProps,
   getSmoothStepPath,
+  type InternalNode,
   useInternalNode,
 } from '@xyflow/react';
 
@@ -22,6 +23,39 @@ export interface LineBetweenParams {
   readonly target: EndSpot;
 }
 
+/** A linha no canvas, com a camada em que ela é desenhada. */
+export interface LayeredEdgeLine extends EdgeLine {
+  readonly layer: number;
+}
+
+interface EdgeLayerParams {
+  readonly selected: boolean | undefined;
+  readonly source: InternalNode<ProcessNode> | undefined;
+  readonly target: InternalNode<ProcessNode> | undefined;
+}
+
+/** Quanto a biblioteca sobe a conexão selecionada (`elevateEdgesOnSelect`). */
+const SELECTED_EDGE_LAYER = 1000;
+
+function selectedBlockLayer(
+  block: InternalNode<ProcessNode> | undefined,
+): number {
+  return block?.selected ? block.internals.z : 0;
+}
+
+/**
+ * A camada em que a biblioteca desenha a conexão: a selecionada e a que toca o bloco selecionado sobem.
+ *
+ * WHY: o rótulo é desenhado fora da linha e fica na camada de baixo; sem a mesma camada, a área de clique da linha que
+ * subiu cobre o botão de inserir bloco, e o traço passa por cima do texto.
+ */
+function edgeLayer({ selected, source, target }: EdgeLayerParams): number {
+  const ownLayer = selected ? SELECTED_EDGE_LAYER : 0;
+  return (
+    ownLayer + Math.max(selectedBlockLayer(source), selectedBlockLayer(target))
+  );
+}
+
 /** A linha em degraus entre as duas pontas. */
 export function lineBetween({ source, target }: LineBetweenParams): EdgeLine {
   const [path, x, y] = getSmoothStepPath({
@@ -39,7 +73,7 @@ export function lineBetween({ source, target }: LineBetweenParams): EdgeLine {
  * O traço da conexão no editor e no diagrama da execução: cada ponta no lugar em que foi presa. Na ligação de dados, a
  * ponta sem lugar escolhido fica de frente para a outra.
  */
-export function useEdgeLine(props: EdgeProps<ProcessEdge>): EdgeLine {
+export function useEdgeLine(props: EdgeProps<ProcessEdge>): LayeredEdgeLine {
   const sourceBlock = useInternalNode<ProcessNode>(props.source);
   const targetBlock = useInternalNode<ProcessNode>(props.target);
   const anchors = {
@@ -64,5 +98,12 @@ export function useEdgeLine(props: EdgeProps<ProcessEdge>): EdgeLine {
       position: props.targetPosition,
     },
   });
-  return lineBetween({ source, target });
+  return {
+    ...lineBetween({ source, target }),
+    layer: edgeLayer({
+      selected: props.selected,
+      source: sourceBlock,
+      target: targetBlock,
+    }),
+  };
 }
