@@ -26,6 +26,7 @@ var processRoutePatterns = []string{
 	"GET /panel-api/v1/workspaces/{workspaceId}/processes/{processId}/versions/{number}",
 	"POST /panel-api/v1/workspaces/{workspaceId}/processes/{processId}/versions/{number}/deactivation",
 	"GET /panel-api/v1/workspaces/{workspaceId}/activity-types",
+	"POST /panel-api/v1/workspaces/{workspaceId}/schema-conversions",
 	"GET /panel-api/v1/workspaces/{workspaceId}/connections",
 	"POST /panel-api/v1/workspaces/{workspaceId}/connections",
 	"GET /panel-api/v1/workspaces/{workspaceId}/connections/{connectionId}",

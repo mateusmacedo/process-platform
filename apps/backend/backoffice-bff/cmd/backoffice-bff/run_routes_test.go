@@ -91,6 +91,8 @@ func TestRunRoutesRecusamComNotFoundOQueNaoEstaNaLista(t *testing.T) {
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/runs/r-1/resumptions"},
 		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/runs/r-1/pauses"},
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/runs/r-1/messages"},
+		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/runs/r-1/ad-hoc-activities"},
+		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/runs/r-1/ad-hoc-activities/ad-hoc-1"},
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/runs/r-1/outra"},
 		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/cards/c-1/runs"},
 		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/cards/c-1/runs"},

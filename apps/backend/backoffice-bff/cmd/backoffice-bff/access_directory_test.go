@@ -17,6 +17,10 @@ const accessContractPath = "../../../access/openapi/openapi.yaml"
 // age; o painel lê os membros nos detalhes do espaço.
 const memberQueryShape = "GET /workspaces/{}/members/{}"
 
+// WHY: quem resolve as referências do diretório é o run, com o token de
+// máquina dele; a sessão do painel não tem esse escopo.
+const directoryResolutionShape = "POST /workspaces/{}/directory-resolutions"
+
 var directoryRoutePatterns = []string{
 	"POST /access/workspaces/{workspaceId}/groups",
 	"PUT /access/workspaces/{workspaceId}/groups/{groupId}",
@@ -39,7 +43,7 @@ func routeShapes(operations []string, prefix string) []string {
 
 func TestAccessRoutesSeguemOContratoDoAccess(t *testing.T) {
 	operations := routeShapes(contractOperations(t, accessContractPath), panelAPIPrefix)
-	contract := relayedOperations(t, operations, memberQueryShape)
+	contract := relayedOperations(t, operations, memberQueryShape, directoryResolutionShape)
 	if len(contract) == 0 {
 		t.Fatal("nenhuma operação lida do contrato do access: o formato do arquivo mudou")
 	}

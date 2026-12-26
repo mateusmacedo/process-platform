@@ -142,6 +142,8 @@ func TestProcessRoutesRecusamComNotFoundOQueNaoEstaNaLista(t *testing.T) {
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/processes/p-1/versions/1/outra"},
 		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/activity-types"},
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/activity-types/http.request.v1"},
+		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/schema-conversions"},
+		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/schema-conversions/1"},
 		{http.MethodPut, "/panel-api/v1/workspaces/ws-1/connections"},
 		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/connections"},
 		{http.MethodPut, "/panel-api/v1/workspaces/ws-1/connections/c-1"},
@@ -318,6 +320,8 @@ func TestProcessRoutesRepassamOErroDoProcessComoVeio(t *testing.T) {
 			`{"error":{"code":"precondition_required","message":"Informe a revisão","requestId":"r-17"}}`},
 		{"parceiro de outro workspace", http.MethodGet, "/panel-api/v1/workspaces/ws-1/partners/pa-9", http.StatusNotFound,
 			`{"error":{"code":"not_found","message":"Parceiro não encontrado","requestId":"r-18"}}`},
+		{"arquivo que não é JSON Schema", http.MethodPost, "/panel-api/v1/workspaces/ws-1/schema-conversions", http.StatusBadRequest,
+			`{"error":{"code":"invalid_input","message":"O arquivo não é um JSON válido.","requestId":"r-19"}}`},
 	}
 	for _, test := range cases {
 		t.Run(test.label, func(t *testing.T) {
