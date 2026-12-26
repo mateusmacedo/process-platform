@@ -209,6 +209,16 @@ class CommandsHandlerTest {
   }
 
   @Test
+  void supersedesTheTaskOfALevelThatATerminationEnded() throws IOException {
+    failedIn(batch(dispatch("evt-1", "token-1")));
+
+    assertEquals(List.of(), failedIn(batch(ofTheRun("task.withdrawn.v1",
+        "evt-5", 9, withdrawn("token-1", "terminated")))));
+
+    assertEquals(TaskState.SUPERSEDED, stateOf(TASK));
+  }
+
+  @Test
   void leavesTheTaskExpiredWhenItsDueDateClosedTheStep() throws IOException {
     failedIn(batch(dispatch("evt-1", "token-1")));
 
