@@ -2890,6 +2890,23 @@ Fonte das decisões do quadro: `13-levantamento/retornos/retorno-inicios-quadro.
 - **Como**: código na branch `feat/GH-186-contract-import`; relatório e pedidos na do pacote D. A I4 só é dada por pronta depois de conferida com `retorno-importacao-nucleo.md`. A entrada `http.operation.v1` do catálogo é do núcleo: aqui ela é testada com catálogo em memória, e a ligação real fica para a junção.
 - **Fonte**: `plans/backend/13-partes/01b-importacao-de-contratos.md`, seções 3.5 e 8.2 (I4 e I11).
 
+### Importação de contratos (#186): escolhas do conector HTTP da operação que o desenho não fixava (26/12/2026, 06:31)
+
+Cada uma com teste em `apps/backend/activity-worker/internal/httpcall/operation_test.go`, salvo indicação.
+
+1. **Redirecionamento (3xx).** Opções: (a) conclui a etapa, como em `http.request`; (b) `response_invalid`, incerto. **Escolhida: (b).** **Por quê:** o conector não segue o desvio, e o contrato só diz o que volta no 2xx. Na operação sem saída, a (a) daria por feita uma chamada que caiu numa tela de login. Perde: serviço que responde 304 a uma leitura abre incidente depois das tentativas.
+2. **Valor fora da lista fechada na resposta.** Opções: (a) aceitar o texto; (b) `response_invalid`. **Escolhida: (b).** **Por quê:** no campo de lista, os valores são o tipo, e uma decisão do processo conta com eles. Perde: valor novo no serviço para as etapas até a reimportação.
+3. **Resposta de sucesso sem corpo.** Opções: (a) sempre fora do contrato; (b) nenhum campo veio. **Escolhida: (b).** **Por quê:** só o campo obrigatório ausente quebra o contrato; com saída só de opcionais, um 204 é resposta válida.
+4. **Nomes dos campos fora do contrato.** Opções: (a) só no log; (b) no log e na mensagem do incidente, até cinco nomes. **Escolhida: (b).** **Por quê:** quem resolve o incidente precisa saber qual campo falhou, sem abrir o log. São os nomes dos dados do processo, e não os do transporte; o valor não sai em lugar nenhum. O log já trazia os nomes na entrada inválida (`fields`).
+5. **Subida de pasta dentro do valor do caminho** (`a/../b`, `..\x`). Opções: (a) mandar escapado; (b) recusar, com `invalid_input`. **Escolhida: (b).** **Por quê:** há serviço que desfaz o escape antes de resolver a rota. A barra simples (`A/10`) continua aceita, como `A%2F10`.
+6. **Espaço na consulta.** Opções: (a) `+`; (b) `%20`. **Escolhida: (b).** **Por quê:** o `+` só vale em formulário. No corpo de formulário, continua `+`.
+7. **Corpo JSON quando nenhum campo tem valor.** Opções: (a) não mandar corpo; (b) mandar `{}`. **Escolhida: (b).** **Por quê:** o contrato diz que a operação recebe um objeto.
+8. **Cabeçalho `Accept`.** Opções: (a) não mandar; (b) `application/json` na operação que tem saída. **Escolhida: (b).** **Por quê:** o conector só lê JSON. O contrato pode trocá-lo.
+9. **Resposta que se interrompe no meio.** Opções: (a) ler o que veio, como em `http.request`; (b) `no_response`. **Escolhida: (b).** **Por quê:** um JSON pela metade não se lê.
+10. **Mensagens de campo recusado.** Saíram de `internal/catalog` para `internal/core`, porque a entrada da operação usa as mesmas. Os textos não mudaram.
+
+**Medição** (06:31): `go vet ./...` limpo; `httpcall`, `core`, `catalog` e `cmd/activity-worker` verdes, com cobertura de 97,2%, 99,7%, 93,0% e 92,7%. O número do processo é de ponto flutuante: inteiro acima de 2^53 já chega arredondado do `run-worker`.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
