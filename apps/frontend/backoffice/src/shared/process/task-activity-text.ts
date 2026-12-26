@@ -2,6 +2,7 @@ import type { ActivityEntryData } from '@/shared/api/card-extras-contract';
 import { isTaskPriority } from '@/shared/api/task-attributes-contract';
 
 import { UNCHECKED_MARK } from './field-check';
+import { COMPLETION_CONDITION, DISMISSED_TASK_TEXT } from './repetition-text';
 import { isFilledText } from './stored-values';
 import { priorityText } from './task-attributes-text';
 
@@ -10,6 +11,7 @@ const UNKNOWN_TYPE_TEXT = 'Registro da tarefa';
 const ASSIGNED_TYPE = 'task.assigned.v1';
 const PRIORITIZED_TYPE = 'task.prioritized.v1';
 const INHERITED_TYPE = 'task.inherited.v1';
+const SUPERSEDED_TYPE = 'task.superseded.v1';
 
 /** A chave com que o `task` grava qualquer membro; as outras levam o tipo e o id, como `GROUP#<id>`. */
 const ANYONE_KEY = 'ANYONE';
@@ -24,7 +26,7 @@ const TEXT_BY_TYPE: Readonly<Record<string, string>> = {
   'task.decided.v1': 'Tarefa decidida',
   'task.expired.v1': 'Prazo vencido',
   'task.reopened.v1': 'Tarefa reaberta',
-  'task.superseded.v1': 'Tarefa substituída',
+  [SUPERSEDED_TYPE]: 'Tarefa substituída',
   'task.closed.v1': 'Tarefa encerrada',
   [PRIORITIZED_TYPE]: 'Prioridade alterada',
   [INHERITED_TYPE]: 'Tarefa herdada da execução migrada',
@@ -82,18 +84,25 @@ function uncheckedDetail({ body }: ActivityEntryData): string {
   return unchecked ? `. ${UNCHECKED_MARK}` : '';
 }
 
+/** O texto do tipo; a tarefa que a condição de conclusão dispensou se distingue da que o processo deixou para trás. */
+function typeText({ type, body }: ActivityEntryData): string {
+  if (type === SUPERSEDED_TYPE && body.reason === COMPLETION_CONDITION) {
+    return DISMISSED_TASK_TEXT;
+  }
+  return TEXT_BY_TYPE[type] ?? UNKNOWN_TYPE_TEXT;
+}
+
 /**
  * O texto do registro do histórico da tarefa, com o que ele acrescenta ao tipo: a prioridade, para quantos candidatos a
  * tarefa ficou e a marca da decisão sem conferência. O tipo que o painel não conhece vira o texto genérico.
  */
 export function taskActivityText(entry: ActivityEntryData): string {
-  const text = TEXT_BY_TYPE[entry.type] ?? UNKNOWN_TYPE_TEXT;
   const details = [
     priorityDetail(entry),
     candidatesDetail(entry),
     uncheckedDetail(entry),
   ];
-  return `${text}${details.join('')}`;
+  return `${typeText(entry)}${details.join('')}`;
 }
 
 export function isSystemActor(actor: string): boolean {

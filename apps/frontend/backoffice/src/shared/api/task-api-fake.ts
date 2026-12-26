@@ -16,6 +16,7 @@ import type {
   TaskPrioritization,
   TasksListing,
 } from './task-api';
+import { withoutProcessData } from './task-api-fake-brief';
 import {
   ACTIVITY_STATES,
   assigned,
@@ -37,6 +38,8 @@ import {
 import { DEFAULT_PRIORITY } from './task-attributes-contract';
 import { ANY_MEMBER } from './task-candidates-contract';
 import type { TaskData } from './task-contract';
+
+const FAKE_STEP_NAME = 'Revisar contrato';
 
 /** Quando as tarefas do falso abriram. */
 export const FAKE_TASK_OPENED_AT = '2026-12-10T09:30:00.000Z';
@@ -90,8 +93,8 @@ export interface FakeTaskApi extends TaskApi {
 
 /**
  * Uma tarefa aberta de etapa simples, de qualquer membro, sem prazo, livre e na prioridade padrão, pela qual quem a lê
- * responde, com o que o teste não informar; o estado do ciclo de vida e o dono efetivo saem do estado e da posse, como
- * no `task`.
+ * responde, com o que o teste não informar; o estado do ciclo de vida e o dono efetivo saem do estado e da posse, e o
+ * assunto, do nome da etapa, como no `task`.
  */
 export function fakeTask(overrides: Partial<TaskData> = {}): TaskData {
   const taskId = overrides.taskId ?? 'run-1.a-1';
@@ -104,7 +107,7 @@ export function fakeTask(overrides: Partial<TaskData> = {}): TaskData {
     processId: 'p-1',
     processVersion: 1,
     step: 'step-1',
-    stepName: 'Revisar contrato',
+    stepName: FAKE_STEP_NAME,
     state,
     nodeKind: 'task',
     resolution: 'complete',
@@ -122,6 +125,7 @@ export function fakeTask(overrides: Partial<TaskData> = {}): TaskData {
     priority: DEFAULT_PRIORITY,
     activityState: ACTIVITY_STATES[state],
     actualOwner: overrides.claim?.personId ?? null,
+    subject: overrides.stepName ?? FAKE_STEP_NAME,
     ...overrides,
   };
 }
@@ -232,7 +236,8 @@ export function fakeTaskApi(
       const found = store.filter(
         (task) => matches({ task, listing }) && isVisible({ task, caller }),
       );
-      const read = page({ found, cursor: listing.cursor });
+      const items = found.map(withoutProcessData);
+      const read = page({ found: items, cursor: listing.cursor });
       return failure('listTasks') ?? succeeded(read);
     },
     listMyTasks: async (listing) => {
@@ -240,7 +245,8 @@ export function fakeTaskApi(
       const found = store.filter(
         (task) => matches({ task, listing }) && isEligible({ task, caller }),
       );
-      const read = page({ found, cursor: listing.cursor });
+      const items = found.map(withoutProcessData);
+      const read = page({ found: items, cursor: listing.cursor });
       return failure('listMyTasks') ?? succeeded(read);
     },
     viewTask: async (on) => {

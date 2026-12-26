@@ -13,11 +13,12 @@ import { CheckField } from '@/shared/ui/check-field';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
 import { CheckedFieldInput } from './checked-field-input';
-import { collectionItemText } from './collection-item';
 import type { FieldInputValue } from './fields';
 import { FormRuleStatus } from './form-rule-status';
+import { InstancesLeaveNote } from './instances-leave-note';
+import { TaskBrief } from './task-brief';
 import { TaskFieldInput } from './task-field-input';
-import { taskKindText } from './task-kind-text';
+import { TaskProcessDataSection } from './task-process-data';
 import {
   type DecisionMode,
   type TaskDecisionForm,
@@ -33,11 +34,11 @@ interface DecisionPartProps {
   readonly form: TaskDecisionForm;
 }
 
-/** O título da janela: a tarefa de compensação já se chama "Desfazer: <etapa>", e as outras são "Decidir: <etapa>". */
+/** O título da janela: a tarefa de compensação já se chama "Desfazer: <etapa>"; as outras, "Decidir: <assunto>". */
 function titleOf(task: TaskData): string {
   return task.nodeKind === 'compensation'
     ? task.stepName
-    : `Decidir: ${task.stepName}`;
+    : `Decidir: ${task.subject}`;
 }
 
 function resolveText(task: TaskData): string {
@@ -258,28 +259,18 @@ function DecisionModal({
       onCancel={onClose}
     >
       <div className="d-grid gap-2">
-        <p className="small text-body-secondary mb-0">
-          {taskKindText(task.nodeKind)}, na versão {task.processVersion} do
-          processo.
-        </p>
-        {task.description === undefined ? null : (
-          <p className="small mb-0">{task.description}</p>
-        )}
-        {task.item === undefined ? null : (
-          <p className="small fw-semibold mb-0">
-            {collectionItemText(task.item)}
-          </p>
-        )}
-        {task.rejection ? (
-          <p role="alert" className="small text-danger mb-0">
-            O processo recusou a decisão anterior: {task.rejection}
-          </p>
-        ) : null}
+        <TaskBrief task={task} />
         {task.exceptions.length > 0 ? (
           <ModeChoice task={task} form={form} />
         ) : null}
         {form.mode === 'raise' ? (
-          <ExceptionChoice task={task} form={form} />
+          <>
+            <ExceptionChoice task={task} form={form} />
+            <InstancesLeaveNote
+              instance={task.repetition}
+              exceptions={task.exceptions}
+            />
+          </>
         ) : (
           <ResolveFields task={task} form={form} />
         )}
@@ -295,6 +286,7 @@ function DecisionModal({
             {form.problem}
           </p>
         ) : null}
+        <TaskProcessDataSection task={task} workspaceId={workspaceId} />
       </div>
     </ConfirmModal>
   );
@@ -302,7 +294,8 @@ function DecisionModal({
 
 /**
  * A decisão de uma tarefa pela rota do serviço `task`: concluir a etapa, escolher o caminho (um, ou vários na decisão
- * inclusiva) ou acionar uma exceção, com os campos da etapa e a observação.
+ * inclusiva) ou acionar uma exceção, com os campos da etapa e a observação. As instruções vêm antes do formulário, e
+ * os dados que o processo já tem, depois dele.
  */
 export function TaskDecisionDialog(props: Readonly<TaskDecisionDialogProps>) {
   const { task } = props;

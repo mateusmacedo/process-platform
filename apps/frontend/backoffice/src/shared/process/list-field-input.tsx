@@ -1,10 +1,9 @@
-import { cilPlus, cilTrash } from '@coreui/icons';
-import CIcon from '@coreui/icons-react';
-import { CButton, CFormInput } from '@coreui/react';
+import { CFormInput } from '@coreui/react';
 import { useId, useRef, useState } from 'react';
 
 import { type FieldInputValue, isTextList } from './fields';
-import { type ListItemType, MAX_LIST_ITEMS } from './item-values';
+import type { ListItemType } from './item-values';
+import { AddItemButton, RemoveItemButton } from './list-item-buttons';
 
 /** O controle de cada item, pelo tipo dele: a data usa o calendário do navegador. */
 const ITEM_INPUT_TYPE: Readonly<Record<ListItemType, string>> = {
@@ -64,7 +63,6 @@ export function ListFieldInput({
     onChange(next.map((row) => row.text));
   }
 
-  const full = rows.length >= MAX_LIST_ITEMS;
   return (
     <fieldset aria-describedby={help ? helpId : undefined}>
       <legend className="form-label fs-6 mb-1">{label}</legend>
@@ -89,36 +87,21 @@ export function ListFieldInput({
                   )
                 }
               />
-              <CButton
-                color="danger"
-                variant="ghost"
-                size="sm"
-                aria-label={`Tirar o item ${index + 1} de ${label}`}
-                onClick={() =>
+              <RemoveItemButton
+                label={label}
+                position={index + 1}
+                onRemove={() =>
                   change(rows.filter((current) => current.key !== row.key))
                 }
-              >
-                <CIcon icon={cilTrash} aria-hidden="true" />
-              </CButton>
+              />
             </li>
           ))}
         </ol>
       )}
-      <CButton
-        color="secondary"
-        variant="outline"
-        size="sm"
-        disabled={full}
-        onClick={() => change([...rows, { key: newKey(), text: '' }])}
-      >
-        <CIcon icon={cilPlus} aria-hidden="true" className="me-1" />
-        Acrescentar item
-      </CButton>
-      {full ? (
-        <p className="form-text mb-0">
-          A lista chegou a {MAX_LIST_ITEMS} itens, o máximo.
-        </p>
-      ) : null}
+      <AddItemButton
+        count={rows.length}
+        onAdd={() => change([...rows, { key: newKey(), text: '' }])}
+      />
       {help ? (
         <div id={helpId} className="form-text">
           {help}

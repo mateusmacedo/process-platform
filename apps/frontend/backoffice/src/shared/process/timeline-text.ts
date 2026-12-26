@@ -4,11 +4,13 @@ import {
   activityStartedText,
   activityWithdrawnText,
 } from './activity-text';
+import { AD_HOC_TEXTS } from './ad-hoc-timeline-text';
 import { recordedClockResolution } from './boundary-incident-text';
 import {
   activityCancelledText,
   boundaryTriggeredText,
 } from './boundary-timeline-text';
+import { CANDIDATE_GAP_TEXTS } from './candidate-gaps-text';
 import {
   errorCaughtText,
   errorPropagatedText,
@@ -30,6 +32,8 @@ import {
 import { MESSAGE_TEXTS } from './message-timeline-text';
 import { milestoneRefusalText } from './milestone-refusals';
 import { formatMoment } from './process-moment';
+import { COMPLETION_CONDITION, DISMISSED_TASK_TEXT } from './repetition-text';
+import { REPETITION_TEXTS } from './repetition-timeline-text';
 import { isFilledText, isRecord } from './stored-values';
 import { withdrawalText } from './wait-withdrawals';
 
@@ -107,10 +111,17 @@ function migratedText(entry: TimelineEntry): string {
     : `Migrada para a versão${versionShown}, execução ${target}`;
 }
 
+const WITHDRAWN_TASK: Readonly<Record<string, string>> = {
+  interrupted: 'Etapa interrompida por um evento de borda ou pelo prazo',
+  cancelled: 'Atividade avulsa cancelada',
+  [COMPLETION_CONDITION]: DISMISSED_TASK_TEXT,
+};
+
 function withdrawnText(entry: TimelineEntry): string {
-  return entry.body.reason === 'interrupted'
-    ? 'Etapa interrompida por um evento de borda ou pelo prazo'
-    : 'Etapa fechada: o caminho dela terminou';
+  const { reason } = entry.body;
+  return (
+    WITHDRAWN_TASK[textOf(reason)] ?? 'Etapa fechada: o caminho dela terminou'
+  );
 }
 
 function rejectedText(entry: TimelineEntry): string {
@@ -224,12 +235,19 @@ function compensationStartedText(entry: TimelineEntry): string {
   return `Compensação da etapa "${stepOf(entry)}" iniciada`;
 }
 
+/** A tarefa que a etapa abriu; a de lista de candidatos vazia não é de ninguém até alguém indicar uma pessoa. */
+function taskDispatchedText(entry: TimelineEntry): string {
+  const { candidates } = entry.body;
+  const step = `Etapa "${stepOf(entry)}"`;
+  return Array.isArray(candidates) && candidates.length === 0
+    ? `${step} sem candidato: indique quem a faz`
+    : `${step} à espera de uma pessoa`;
+}
 type EntryText = (entry: TimelineEntry) => string;
 
 const TEXTS: Readonly<Record<string, EntryText>> = {
   'run.started.v1': startedText,
-  'task.dispatched.v1': (entry) =>
-    `Etapa "${stepOf(entry)}" à espera de uma pessoa`,
+  'task.dispatched.v1': taskDispatchedText,
   'run.step-decided.v1': decidedText,
   'card.milestone-requested.v1': (entry) =>
     `Marco "${textOf(entry.body.milestone)}" pedido ao quadro`,
@@ -284,6 +302,9 @@ const TEXTS: Readonly<Record<string, EntryText>> = {
   'run.boundary-triggered.v1': boundaryTriggeredText,
   'run.activity-cancelled.v1': activityCancelledText,
   ...MESSAGE_TEXTS,
+  ...AD_HOC_TEXTS,
+  ...CANDIDATE_GAP_TEXTS,
+  ...REPETITION_TEXTS,
 };
 
 /** O fato da linha do tempo da execução em uma frase para a tela; tipo desconhecido vira o próprio nome. */

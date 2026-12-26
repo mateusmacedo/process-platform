@@ -52,6 +52,11 @@ import {
 } from './process-requests';
 import type { SimulationResult } from './process-simulation-contract';
 import { toSimulationResult } from './process-simulation-readers';
+import type {
+  SchemaConversion,
+  SchemaConverting,
+} from './schema-conversion-contract';
+import { toSchemaConversion } from './schema-conversion-readers';
 
 /**
  * As rotas de definição, rascunho, validação, comparação e versões do serviço `process`, pelo BFF, na própria origem
@@ -88,6 +93,10 @@ export interface ProcessApi {
   readonly listActivityTypes: (
     on: InWorkspace,
   ) => Promise<ApiResult<readonly ActivityType[]>>;
+  /** Tira de um JSON Schema a estrutura de um item de dados e diz o que não coube; não grava nada. */
+  readonly convertSchema: (
+    converting: SchemaConverting,
+  ) => Promise<ApiResult<SchemaConversion>>;
   readonly validateDocument: (
     check: DocumentCheck,
   ) => Promise<ApiResult<ValidationResult>>;
@@ -191,6 +200,16 @@ export function createProcessApi(client: HttpClient): ProcessApi {
           path: `${workspacePath(on)}/activity-types`,
         },
         read: toActivityTypes,
+      }),
+    convertSchema: (converting) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: `${workspacePath(converting)}/schema-conversions`,
+          body: { schema: converting.schema },
+        },
+        read: toSchemaConversion,
       }),
     validateDocument: (check) =>
       call({

@@ -7,6 +7,7 @@ import type {
   TaskPrioritization,
   TasksListing,
 } from './task-api';
+import { withoutProcessData } from './task-api-fake-brief';
 import type { TaskActivityState } from './task-attributes-contract';
 import type { TaskCandidate } from './task-candidates-contract';
 import type {
@@ -269,14 +270,14 @@ export function claimed(params: RuleParams): TaskChange<TaskData> {
     claimedAt: FAKE_CLAIMED_AT,
   };
   const next: TaskData = { ...task, claim, actualOwner: claim.personId };
-  return changed({ task: next, response: next });
+  return changed({ task: next, response: withoutProcessData(next) });
 }
 
 /** Devolve a tarefa: só quem a assumiu, e a que ninguém assumiu fica como está. */
 export function released(params: RuleParams): TaskChange<TaskData> {
   const { task } = params;
   if (task.claim === null) {
-    return changed({ task, response: task });
+    return changed({ task, response: withoutProcessData(task) });
   }
   if (isHeldByOther(params)) {
     return taskRefusal({ status: 403, code: 'not_assignee' });
@@ -285,7 +286,7 @@ export function released(params: RuleParams): TaskChange<TaskData> {
     return endedRefusal(task.state);
   }
   const next: TaskData = { ...task, claim: null, actualOwner: null };
-  return changed({ task: next, response: next });
+  return changed({ task: next, response: withoutProcessData(next) });
 }
 
 interface AssignParams extends RuleParams {
@@ -324,7 +325,7 @@ export function assigned(params: AssignParams): TaskChange<TaskData> {
     actualOwner: null,
   };
   const next = seenBy({ task: reassigned, caller: context.caller });
-  return changed({ task: next, response: next });
+  return changed({ task: next, response: withoutProcessData(next) });
 }
 
 interface PrioritizeParams extends RuleParams {
@@ -338,5 +339,5 @@ export function prioritized(params: PrioritizeParams): TaskChange<TaskData> {
     return endedRefusal(task.state);
   }
   const next: TaskData = { ...task, priority: prioritization.priority };
-  return changed({ task: next, response: next });
+  return changed({ task: next, response: withoutProcessData(next) });
 }

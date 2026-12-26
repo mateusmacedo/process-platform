@@ -17,7 +17,9 @@ import type { Page } from './board-contract';
 import { toPage } from './board-contract-readers';
 import { toCollectionItem } from './collection-item-contract';
 import { toFieldValues } from './field-values-contract';
+import { toStepInstance } from './step-instance-contract';
 import { toTaskAttributes } from './task-attributes-contract';
+import { toTaskBrief } from './task-brief-contract';
 import { toTaskOwnership } from './task-candidates-contract';
 import {
   type DecisionAction,
@@ -321,11 +323,14 @@ export function toTask(value: unknown): TaskData | null {
   ) {
     return null;
   }
+  const stepName = isFilledText(value.stepName)
+    ? value.stepName
+    : identity.step;
   return {
     ...identity,
     ...attributes,
     ...ownership,
-    stepName: isFilledText(value.stepName) ? value.stepName : identity.step,
+    stepName,
     state,
     nodeKind: value.nodeKind,
     resolution,
@@ -338,6 +343,8 @@ export function toTask(value: unknown): TaskData | null {
     dueAt: textOrNull(value.dueAt),
     item: toCollectionItem(value.item) ?? undefined,
     description: textOrNull(value.description) ?? undefined,
+    repetition: toStepInstance(value.repetition),
+    ...toTaskBrief({ value, stepName }),
   };
 }
 

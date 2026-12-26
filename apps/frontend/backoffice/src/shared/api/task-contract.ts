@@ -3,7 +3,9 @@ import type { FieldCheck } from '@/shared/process/field-check';
 import type { DataRow, FieldValues } from '@/shared/process/fields';
 import type { FileReference, FileRules } from '@/shared/process/file-reference';
 import type { DataItem, ListItemType } from '@/shared/process/item-values';
+import type { StepInstance } from '@/shared/process/step-instance';
 import type { TaskAttributes } from './task-attributes-contract';
+import type { TaskBrief } from './task-brief-contract';
 import type { TaskOwnership } from './task-candidates-contract';
 
 /**
@@ -123,7 +125,7 @@ export interface TaskDecisionData {
  * A tarefa humana como o serviço `task` a devolve, sem dado técnico do motor. O `taskId` tem a forma
  * `<runId>.<activationId>`.
  */
-export interface TaskData extends TaskAttributes, TaskOwnership {
+export interface TaskData extends TaskAttributes, TaskOwnership, TaskBrief {
   readonly taskId: string;
   readonly runId: string;
   readonly cardId: string;
@@ -155,6 +157,8 @@ export interface TaskData extends TaskAttributes, TaskOwnership {
   readonly item?: CollectionItem;
   /** O texto que explica a tarefa, como o que desfazer numa tarefa de compensação; sem ele, a tarefa não tem descrição. */
   readonly description?: string;
+  /** A instância da etapa que se repete que a tarefa resolve; sem ela, a etapa não se repete. */
+  readonly repetition?: StepInstance;
 }
 
 /**

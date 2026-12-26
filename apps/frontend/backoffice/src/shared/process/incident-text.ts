@@ -20,10 +20,13 @@ const INCIDENT_CAUSE_TEXT: Readonly<Record<IncidentCause, string>> = {
   'uncertain-effect':
     'Não se sabe se o efeito aconteceu: confira no destino antes de repetir.',
   'unhandled-error': 'Um erro foi lançado e nenhuma borda o capturou.',
+  'cycle-limit': 'O ciclo passou do máximo de voltas sem seguir adiante.',
   'timer-not-evaluated':
     'A repetição de um evento de borda não pôde ser calculada, e ele não vai disparar. A atividade continua.',
   'history-limit':
     'Um evento de borda parou de se repetir: o histórico desta execução está perto do limite. A atividade continua.',
+  'repetition-input':
+    'O processo não conseguiu calcular quantas instâncias a etapa abre.',
 };
 
 /** O motivo que o painel escreve para cada código de falha do worker que ele conhece. */
@@ -54,10 +57,30 @@ function unhandledErrorText(detail: IncidentDetail | undefined): string {
     : `${message} Código: ${detail.code}.`;
 }
 
+/** O código com que o worker para a etapa cujo script falhou. */
+const SCRIPT_ERROR = 'script_error';
+
+const SCRIPT_FAILED_TEXT = 'O script da etapa falhou.';
+
+/** A causa da etapa automática parada: a atividade que falhou ou o script, que não chama nenhuma. */
+function failedStepText(detail: IncidentDetail | undefined): string {
+  if (detail?.code === SCRIPT_ERROR) {
+    return SCRIPT_FAILED_TEXT;
+  }
+  return INCIDENT_CAUSE_TEXT['activity-failed'];
+}
+
+/** A origem que não se calculou, com o que o serviço diz que a expressão precisava dar. */
+function repetitionInputText(detail: IncidentDetail | undefined): string {
+  const text = INCIDENT_CAUSE_TEXT['repetition-input'];
+  return detail?.message === undefined ? text : `${text} ${detail.message}`;
+}
+
 /**
  * A causa do incidente em uma frase, para a coluna da lista, a janela de resolver e a situação do cartão; na falha da
- * atividade e no erro sem captura, com o motivo quando o serviço o informa. Na repetição do evento de borda, a mensagem
- * do serviço já diz a causa, o nome do evento e o que segue valendo, e toma o lugar da frase do painel.
+ * atividade, no erro sem captura, no ciclo parado e na origem da repetição, com o motivo quando o serviço o informa. Na
+ * repetição do evento de borda, a mensagem do serviço já diz a causa, o nome do evento e o que segue valendo, e toma o
+ * lugar da frase do painel.
  */
 export function incidentCauseText({
   cause,
@@ -66,12 +89,17 @@ export function incidentCauseText({
   if (cause === 'unhandled-error') {
     return unhandledErrorText(detail);
   }
-  const text = INCIDENT_CAUSE_TEXT[cause];
-  if (isBoundaryClockCause(cause)) {
-    return detail?.message ?? text;
+  if (cause === 'cycle-limit' || isBoundaryClockCause(cause)) {
+    return detail?.message ?? INCIDENT_CAUSE_TEXT[cause];
   }
-  const reason =
-    cause === 'activity-failed' ? activityFailureReason(detail) : '';
+  if (cause === 'repetition-input') {
+    return repetitionInputText(detail);
+  }
+  if (cause !== 'activity-failed') {
+    return INCIDENT_CAUSE_TEXT[cause];
+  }
+  const text = failedStepText(detail);
+  const reason = activityFailureReason(detail);
   return reason === '' ? text : `${text} ${reason}`;
 }
 
@@ -83,9 +111,11 @@ export const INCIDENT_CAUSE_SHORT: Readonly<Record<IncidentCause, string>> = {
   'activity-failed': 'atividade automática com falha',
   'uncertain-effect': 'efeito da atividade incerto',
   'unhandled-error': 'erro sem captura',
+  'cycle-limit': 'ciclo com voltas demais',
   'timer-not-evaluated': 'repetição do evento de borda não calculada',
   'history-limit':
     'repetição do evento de borda parada, com o histórico da execução perto do limite',
+  'repetition-input': 'origem da repetição não calculada',
 };
 
 /** O que cada resolução fez com a etapa, para a linha do tempo. */
@@ -132,7 +162,17 @@ const RETRY_HELP: Readonly<Partial<Record<IncidentCause, string>>> = {
     'A atividade é chamada de novo, como uma nova tentativa do efeito.',
   'uncertain-effect':
     'A atividade é chamada de novo e pode repetir o efeito, como enviar a mesma mensagem duas vezes. Confira no destino antes.',
+  'cycle-limit':
+    'A contagem de voltas recomeça e o processo segue deste ponto. Para sair do ciclo, cancele a execução ou corrija o que o faz voltar.',
+  'repetition-input':
+    'O processo calcula de novo quantas instâncias abrir, com os dados que a execução tem agora. Se o erro está na expressão do desenho, o cálculo falha outra vez.',
 };
+
+const RETRY_SCRIPT_HELP =
+  'O script roda de novo com os mesmos dados. Se o problema está no script, informe o resultado ou pule a etapa.';
+
+const CONFIRM_SCRIPT_HELP =
+  'A etapa conclui com o resultado que você informar, no lugar do que o script devolveria.';
 
 const CONFIRM_HELP: Readonly<Partial<Record<IncidentCause, string>>> = {
   'activity-failed':
@@ -146,15 +186,27 @@ const CONFIRM_HELP: Readonly<Partial<Record<IncidentCause, string>>> = {
 export interface ResolutionHelpParams {
   readonly kind: IncidentResolutionKind;
   readonly cause: IncidentCause;
+  /** O código da falha, que separa o script da atividade. */
+  readonly code?: string;
 }
 
-/** O que cada resolução faz com a etapa parada; o `retry` depende da causa. */
-function stepResolutionHelp({ kind, cause }: ResolutionHelpParams): string {
+/** O que cada resolução faz com a etapa parada; o `retry` depende da causa e, no script, do código da falha. */
+function stepResolutionHelp({
+  kind,
+  cause,
+  code,
+}: ResolutionHelpParams): string {
+  const isScript = code === SCRIPT_ERROR;
   if (kind === 'retry') {
-    return RETRY_HELP[cause] ?? 'A etapa abre de novo.';
+    return isScript
+      ? RETRY_SCRIPT_HELP
+      : (RETRY_HELP[cause] ?? 'A etapa abre de novo.');
   }
   if (kind === 'skip') {
     return 'A etapa segue sem os valores dela, pelo caminho que você escolher quando ela tem escolhas.';
+  }
+  if (kind === 'confirm' && isScript) {
+    return CONFIRM_SCRIPT_HELP;
   }
   if (kind === 'confirm') {
     return (
@@ -172,10 +224,17 @@ export function resolutionHelp(params: ResolutionHelpParams): string {
   return clockResolutionText(params)?.help ?? stepResolutionHelp(params);
 }
 
-/** O nome da resolução para a causa: no erro sem captura, confirmar encerra o caminho. */
+/**
+ * O nome da resolução para a causa: no erro sem captura, confirmar encerra o caminho; no ciclo parado, repetir o deixa
+ * seguir.
+ */
 export function resolutionLabel(params: ResolutionHelpParams): string {
   const { kind, cause } = params;
-  return kind === 'confirm' && cause === 'unhandled-error'
-    ? 'Encerrar o caminho'
-    : (clockResolutionText(params)?.label ?? RESOLUTION_LABEL[kind]);
+  if (kind === 'confirm' && cause === 'unhandled-error') {
+    return 'Encerrar o caminho';
+  }
+  if (kind === 'retry' && cause === 'cycle-limit') {
+    return 'Continuar o ciclo';
+  }
+  return clockResolutionText(params)?.label ?? RESOLUTION_LABEL[kind];
 }

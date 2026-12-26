@@ -1,4 +1,5 @@
 import type { CollectionItem } from '@/shared/process/collection-item';
+import type { StepInstance } from '@/shared/process/step-instance';
 import type { StepStates } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 import type { RunBoundary } from './run-boundaries-contract';
@@ -73,11 +74,15 @@ export interface RunActivation {
   readonly activityTitle?: string;
   /** O endereço da etapa concluída que esta ativação desfaz (compensação); sem ele, a ativação não é de uma compensação. */
   readonly compensationOf?: string;
+  /** Se a tarefa é avulsa: quem conduz a execução a pediu, e ela não tem etapa no desenho. */
+  readonly adHoc?: true;
   /**
    * Os eventos de borda da etapa que ainda podem disparar; no "para cada", só a ativação do item aberto mais antigo os
    * traz. Sem a lista, o serviço não os informou.
    */
   readonly boundaries?: readonly RunBoundary[];
+  /** A instância da etapa que se repete que esta ativação é; sem ela, a etapa não se repete. */
+  readonly repetition?: StepInstance;
 }
 
 export interface RunPending {

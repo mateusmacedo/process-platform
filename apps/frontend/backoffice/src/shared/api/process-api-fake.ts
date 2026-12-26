@@ -14,6 +14,7 @@ import type {
 } from './process-contract';
 import type { SimulationRun } from './process-params';
 import type { SimulationResult } from './process-simulation-contract';
+import type { SchemaConversion } from './schema-conversion-contract';
 
 export const FAKE_PROCESS_TIME = '2026-12-01T10:00:00.000Z';
 const FAKE_AUTHOR = 'Ana';
@@ -70,7 +71,18 @@ export type ComparisonAnswer = (sides: {
 /** O que a simulação responde para o desenho, os dados de exemplo e as respostas pedidos. */
 export type SimulationResponder = (run: SimulationRun) => SimulationResult;
 
+/** O que a conversão responde para o texto de um arquivo JSON Schema. */
+export type ConversionAnswer = (schema: string) => SchemaConversion;
+
 const NO_ISSUES: ValidationResult = { issues: [], levels: [] };
+
+/** O que a conversão responde quando o teste não dá a resposta dela. */
+const EMPTY_CONVERSION: SchemaConversion = {
+  structure: { type: 'object', properties: {} },
+  collection: false,
+  description: null,
+  omissions: [],
+};
 
 /** O que a simulação responde quando o teste não dá a resposta dele: o desenho não começa, sem motivo. */
 const NOT_STARTED: SimulationResult = {
@@ -102,6 +114,8 @@ export interface FakeProcessApi extends ProcessApi {
   readonly respondComparison: (answer: ComparisonAnswer) => void;
   /** A partir daqui, a simulação responde com o que `answer` calcular; por padrão, o desenho não começa. */
   readonly respondSimulation: (answer: SimulationResponder) => void;
+  /** A partir daqui, a conversão responde com o que `answer` calcular do texto; por padrão, uma estrutura vazia. */
+  readonly respondConversion: (answer: ConversionAnswer) => void;
   /** A próxima publicação é recusada com `422 invalid_graph` e estes problemas; as seguintes voltam ao normal. */
   readonly rejectNextPublication: (issues: readonly ValidationIssue[]) => void;
   /** O catálogo de nós que o serviço passa a devolver; por padrão, vazio. */
@@ -206,6 +220,7 @@ export function fakeProcessApi(
     edges: { added: [], removed: [], changed: [] },
   });
   let simulation: SimulationResponder = () => NOT_STARTED;
+  let conversion: ConversionAnswer = () => EMPTY_CONVERSION;
   let rejection: readonly ValidationIssue[] | null = null;
   let nodeTypes: readonly NodeType[] = [];
   let activityTypes: readonly ActivityType[] = [];
@@ -299,6 +314,9 @@ export function fakeProcessApi(
     },
     respondSimulation: (answer) => {
       simulation = answer;
+    },
+    respondConversion: (answer) => {
+      conversion = answer;
     },
     rejectNextPublication: (issues) => {
       rejection = issues;
@@ -417,6 +435,8 @@ export function fakeProcessApi(
     listNodeTypes: async () => begin('listNodeTypes') ?? succeeded(nodeTypes),
     listActivityTypes: async () =>
       begin('listActivityTypes') ?? succeeded(activityTypes),
+    convertSchema: async ({ schema }) =>
+      begin('convertSchema') ?? succeeded(conversion(schema)),
     validateDocument: async ({ document }) =>
       begin('validateDocument') ?? succeeded(validation(document)),
     compareRevisions: async ({ from, to }) =>

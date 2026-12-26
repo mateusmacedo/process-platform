@@ -55,6 +55,8 @@ interface KindFieldProps {
   readonly onToggle: (candidate: TaskCandidate) => void;
 }
 
+const NONE_REFUSED: readonly string[] = [];
+
 /** As caixas de um tipo de candidato; o tipo que o espaço não tem não aparece. */
 function KindField({
   kind,
@@ -102,13 +104,25 @@ export interface CandidatesFieldsProps {
   readonly onChange: (draft: CandidatesDraft) => void;
 }
 
+export interface CandidateChoicesProps {
+  readonly chosen: readonly TaskCandidate[];
+  /** Os candidatos que continuam nas listas mesmo que o espaço não os tenha mais. */
+  readonly current: readonly TaskCandidate[];
+  /** O id de cada pessoa que o `task` recusou no último pedido. */
+  readonly refused?: readonly string[];
+  /** Quantos candidatos a tela escolhe fora destas listas; contam no total e no teto. */
+  readonly chosenElsewhere?: number;
+  readonly onChange: (chosen: readonly TaskCandidate[]) => void;
+}
+
 /** As pessoas, os papéis e os agrupamentos do espaço para marcar, com quantos já foram escolhidos. */
-function CandidateChoices({
-  draft,
+export function CandidateChoices({
+  chosen,
   current,
-  refused,
+  refused = NONE_REFUSED,
+  chosenElsewhere = 0,
   onChange,
-}: Readonly<CandidatesFieldsProps>) {
+}: Readonly<CandidateChoicesProps>) {
   const reading = useWorkspaceDirectory();
   if (reading.kind === 'loading') {
     return <LoadingState label="Carregando quem está no espaço…" rows={3} />;
@@ -130,7 +144,7 @@ function CandidateChoices({
     );
   }
   const { directory } = reading;
-  const { chosen } = draft;
+  const total = chosen.length + chosenElsewhere;
   return (
     <>
       {KINDS.map((kind) => (
@@ -140,15 +154,13 @@ function CandidateChoices({
           options={candidateOptionsOf({ directory, kind, current })}
           chosen={chosen}
           refused={refused}
-          onToggle={(candidate) =>
-            onChange({ ...draft, chosen: withToggled({ chosen, candidate }) })
-          }
+          onToggle={(candidate) => onChange(withToggled({ chosen, candidate }))}
         />
       ))}
       <p className="small text-body-secondary mb-2" aria-live="polite">
-        {countText(chosen.length)}
+        {countText(total)}
       </p>
-      {chosen.length > MAX_TASK_CANDIDATES ? (
+      {total > MAX_TASK_CANDIDATES ? (
         <p role="alert" className="small text-danger mb-2">
           Uma tarefa tem até {MAX_TASK_CANDIDATES} candidatos.
         </p>
@@ -161,8 +173,12 @@ function CandidateChoices({
  * A escolha dos candidatos de uma tarefa: qualquer membro, ou uma ou mais pessoas, papéis, grupos, cargos e unidades do
  * workspace ativo.
  */
-export function CandidatesFields(props: Readonly<CandidatesFieldsProps>) {
-  const { draft, onChange } = props;
+export function CandidatesFields({
+  draft,
+  current,
+  refused,
+  onChange,
+}: Readonly<CandidatesFieldsProps>) {
   const destinationId = useId();
   return (
     <>
@@ -178,7 +194,14 @@ export function CandidatesFields(props: Readonly<CandidatesFieldsProps>) {
         <option value={ANYONE}>Qualquer membro com a permissão</option>
         <option value={CHOSEN}>Candidatos escolhidos</option>
       </CFormSelect>
-      {draft.anyone ? null : <CandidateChoices {...props} />}
+      {draft.anyone ? null : (
+        <CandidateChoices
+          chosen={draft.chosen}
+          current={current}
+          refused={refused}
+          onChange={(chosen) => onChange({ ...draft, chosen })}
+        />
+      )}
     </>
   );
 }

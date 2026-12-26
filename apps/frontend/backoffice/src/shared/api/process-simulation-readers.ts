@@ -6,18 +6,22 @@ import {
   isFilledText,
   isRecord,
   knownOption,
+  type UnknownRecord,
 } from '@/shared/process/stored-values';
 import { listOf } from './access-contract';
 import { toCollectionItem } from './collection-item-contract';
 import { toFieldValues } from './field-values-contract';
 import { toOpenBoundaryTimer } from './process-simulation-boundary-readers';
 import type {
+  LookedUpCandidate,
+  LookupProblem,
   OpenChoice,
   OpenException,
   OpenResolution,
   OpenState,
   OpenStep,
   OpenTimes,
+  SimulatedCandidate,
   SimulationCorrelation,
   SimulationDuration,
   SimulationIssue,
@@ -31,7 +35,12 @@ import {
   textOrNull,
   toOutcome,
 } from './process-simulation-values';
+import { toStepInstance } from './step-instance-contract';
 import { toProgress } from './step-progress-contract';
+import {
+  DIRECTORY_CANDIDATE_KINDS,
+  toTaskCandidate,
+} from './task-candidates-contract';
 
 const STATUSES: readonly SimulationStatus[] = [
   'not-started',
@@ -89,6 +98,52 @@ function fieldsOf(value: unknown): readonly StepField[] {
   return parseFields(value ?? []) ?? [];
 }
 
+const LOOKUP_PROBLEMS: readonly LookupProblem[] = [
+  'expression_failed',
+  'invalid_result',
+  'over_limit',
+];
+
+function textItem(value: unknown): string | null {
+  return isFilledText(value) ? value : null;
+}
+
+function toLookedUp(value: UnknownRecord): LookedUpCandidate | null {
+  const { lookup } = value;
+  const kind = knownOption({
+    value: value.kind,
+    options: DIRECTORY_CANDIDATE_KINDS,
+  });
+  const values = isRecord(lookup) ? listOf(lookup.values, textItem) : null;
+  if (kind === undefined || !isRecord(lookup) || values === null) {
+    return null;
+  }
+  const problem = knownOption({
+    value: lookup.problem,
+    options: LOOKUP_PROBLEMS,
+  });
+  return {
+    kind,
+    lookup: {
+      values,
+      sameUnitAs: textItem(lookup.sameUnitAs),
+      problem: problem ?? null,
+    },
+  };
+}
+
+function toSimulatedCandidate(value: unknown): SimulatedCandidate | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  if (value.kind === 'card-assignee') {
+    return { kind: 'card-assignee', id: null };
+  }
+  return value.lookup === undefined
+    ? toTaskCandidate(value)
+    : toLookedUp(value);
+}
+
 function toOpenStep(value: unknown): OpenStep | null {
   if (!isRecord(value)) {
     return null;
@@ -129,6 +184,8 @@ function toOpenStep(value: unknown): OpenStep | null {
     initialValues: toFieldValues(value.initialValues),
     times: toTimes(value.times),
     item: toCollectionItem(value.item) ?? undefined,
+    candidates: listOf(value.candidates, toSimulatedCandidate) ?? undefined,
+    repetition: toStepInstance(value.repetition),
   };
 }
 

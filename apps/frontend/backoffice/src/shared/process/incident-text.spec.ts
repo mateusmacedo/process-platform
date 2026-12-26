@@ -118,6 +118,55 @@ describe('resolutionHelp, atividade', () => {
   });
 });
 
+describe('script que falhou', () => {
+  const code = 'script_error';
+
+  it('diz que foi o script, com o motivo do serviço', () => {
+    const message = 'O dado "desconto" não existe.';
+    const incident = fakeIncident({
+      cause: 'activity-failed',
+      detail: { code, message },
+    });
+
+    expect(incidentCauseText(incident)).toBe(
+      `O script da etapa falhou. ${message}`,
+    );
+  });
+
+  it('explica que repetir usa os mesmos dados e que o resultado pode ser informado', () => {
+    const cause = 'activity-failed';
+
+    expect(resolutionHelp({ kind: 'retry', cause, code })).toBe(
+      'O script roda de novo com os mesmos dados. Se o problema está no script, informe o resultado ou pule a etapa.',
+    );
+    expect(resolutionHelp({ kind: 'confirm', cause, code })).toBe(
+      'A etapa conclui com o resultado que você informar, no lugar do que o script devolveria.',
+    );
+  });
+});
+
+describe('ciclo que passou do máximo de voltas', () => {
+  it('mostra a mensagem do serviço e, sem ela, a frase da causa', () => {
+    const message = 'O ciclo passou 100 vezes por "Voltar" sem seguir adiante.';
+
+    expect(
+      incidentCauseText(
+        fakeIncident({ cause: 'cycle-limit', detail: { message } }),
+      ),
+    ).toBe(message);
+    expect(incidentCauseText(fakeIncident({ cause: 'cycle-limit' }))).toBe(
+      'O ciclo passou do máximo de voltas sem seguir adiante.',
+    );
+  });
+
+  it('chama o repetir de continuar o ciclo e diz que a contagem recomeça', () => {
+    const retry = { kind: 'retry', cause: 'cycle-limit' } as const;
+
+    expect(resolutionLabel(retry)).toBe('Continuar o ciclo');
+    expect(resolutionHelp(retry)).toContain('A contagem de voltas recomeça');
+  });
+});
+
 describe('erro sem captura e falha do efeito incerto', () => {
   it('mostra a mensagem do erro com o código', () => {
     const incident = fakeIncident({
@@ -155,5 +204,28 @@ describe('erro sem captura e falha do efeito incerto', () => {
     expect(resolutionLabel({ kind: 'fail', cause: 'uncertain-effect' })).toBe(
       'Registrar como falha',
     );
+  });
+});
+
+describe('origem da etapa que se repete', () => {
+  it('diz que a origem da repetição não se calculou, com o que o serviço explica', () => {
+    const message = 'A expressão precisa resultar em uma lista.';
+
+    expect(
+      incidentCauseText(
+        fakeIncident({ cause: 'repetition-input', detail: { message } }),
+      ),
+    ).toBe(
+      'O processo não conseguiu calcular quantas instâncias a etapa abre. A expressão precisa resultar em uma lista.',
+    );
+    expect(incidentCauseText(fakeIncident({ cause: 'repetition-input' }))).toBe(
+      'O processo não conseguiu calcular quantas instâncias a etapa abre.',
+    );
+  });
+
+  it('diz que repetir calcula de novo a origem da repetição', () => {
+    expect(
+      resolutionHelp({ kind: 'retry', cause: 'repetition-input' }),
+    ).toContain('calcula de novo quantas instâncias abrir');
   });
 });

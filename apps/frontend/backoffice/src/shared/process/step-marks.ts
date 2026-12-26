@@ -40,7 +40,10 @@ export function exitKey(params: ExitKeyParams): string {
 /** Estado de uma etapa no diagrama: em curso, esperando os outros caminhos numa junção, ou já concluída. */
 export type StepState = 'active' | 'waiting' | 'done';
 
-/** O andamento de um Laço (as passagens contadas e o máximo) ou de um "para cada" (os itens concluídos e o total). */
+/**
+ * O andamento de um Laço (as passagens contadas e o máximo), de um "para cada" (os itens concluídos e o total) ou da
+ * etapa que se repete (as instâncias que já terminaram e o total).
+ */
 export interface StepProgress {
   readonly done: number;
   readonly total: number;
@@ -90,7 +93,8 @@ export type RunEventKind =
   | 'message-sent'
   | 'message-caught'
   | 'boundary-triggered'
-  | 'activity-cancelled';
+  | 'activity-cancelled'
+  | 'repetition';
 
 /** Um registro do que aconteceu numa etapa, como o painel do diagrama o mostra. */
 export interface RunEvent {

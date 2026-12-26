@@ -1,4 +1,5 @@
 import type { FieldValues } from '@/shared/process/fields';
+import type { StepInstance } from '@/shared/process/step-instance';
 import {
   isFilledText,
   isPositiveInteger,
@@ -11,6 +12,7 @@ import { listOf } from './access-contract';
 import type { Page } from './board-contract';
 import { toPage } from './board-contract-readers';
 import { toFieldValues } from './field-values-contract';
+import { toStepInstance } from './step-instance-contract';
 import type { TaskField, TaskOption } from './task-contract';
 import {
   toField as toTaskField,
@@ -19,9 +21,9 @@ import {
 
 /**
  * Por que a etapa parou: a tarefa venceu, a espera por vaga venceu, a execução filha falhou ou foi cancelada, a atividade
- * automática falhou sem repetição ou não se sabe se o efeito dela aconteceu. Nas duas últimas a etapa segue: a repetição
- * de um evento de borda não se calcula (`timer-not-evaluated`) ou parou porque o histórico da execução encheu
- * (`history-limit`).
+ * automática falhou sem repetição, não se sabe se o efeito dela aconteceu, nenhuma borda capturou o erro, o ciclo passou do
+ * máximo de voltas ou a origem da etapa que se repete não se calculou. Nas duas da borda a etapa segue: a repetição do
+ * evento não se calcula (`timer-not-evaluated`) ou parou porque o histórico da execução encheu (`history-limit`).
  */
 export type IncidentCause =
   | 'task-expired'
@@ -30,8 +32,10 @@ export type IncidentCause =
   | 'activity-failed'
   | 'uncertain-effect'
   | 'unhandled-error'
+  | 'cycle-limit'
   | 'timer-not-evaluated'
-  | 'history-limit';
+  | 'history-limit'
+  | 'repetition-input';
 
 const CAUSES: readonly IncidentCause[] = [
   'task-expired',
@@ -40,8 +44,10 @@ const CAUSES: readonly IncidentCause[] = [
   'activity-failed',
   'uncertain-effect',
   'unhandled-error',
+  'cycle-limit',
   'timer-not-evaluated',
   'history-limit',
+  'repetition-input',
 ];
 
 /** O incidente espera uma pessoa (`open`), já foi resolvido (`resolved`) ou foi retirado com a etapa (`closed`). */
@@ -105,6 +111,8 @@ export interface IncidentData {
   readonly boardId: string;
   readonly processId: string;
   readonly processVersion: number;
+  /** A instância que parou, na etapa que se repete; sem ela, o incidente é da etapa inteira. */
+  readonly repetition?: StepInstance;
 }
 
 /**
@@ -233,6 +241,7 @@ export function toIncident(value: unknown): IncidentData | null {
     choices,
     fields,
     initialValues: toFieldValues(value.initialValues),
+    repetition: toStepInstance(value.repetition),
   };
 }
 

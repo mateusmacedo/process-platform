@@ -1,5 +1,6 @@
 import { type ApiFailure, type ApiResult, succeeded } from './api-result';
 import type { Page } from './board-contract';
+import { type FakeAdHoc, fakeAdHoc } from './run-ad-hoc-fake';
 import type {
   CardRunsListing,
   ChildrenListing,
@@ -53,6 +54,8 @@ export interface FakeRunApi extends RunApi {
   readonly signals: readonly RunSignal[];
   /** As mensagens recebidas, aceitas ou não, na ordem em que chegaram. */
   readonly messages: readonly RunMessage[];
+  /** Os pedidos de atividade avulsa recebidos, aceitos ou não, na ordem em que chegaram. */
+  readonly adHoc: Pick<FakeAdHoc, 'openings' | 'cancellations'>;
   readonly listings: readonly RunsListing[];
   /** Os incidentes em memória, abertos e resolvidos. */
   readonly incidents: () => readonly IncidentData[];
@@ -217,8 +220,10 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
   const acceptedSignals = new Map<string, AcceptedSignal>();
   const listings: RunsListing[] = [];
   let pageSize = DEFAULT_PAGE_SIZE;
+  const findRun = (runId: string) => store.find((run) => run.runId === runId);
+  const adHoc = fakeAdHoc(findRun);
   const incidents = fakeIncidents({
-    findRun: (runId) => store.find((run) => run.runId === runId),
+    findRun,
     pageSize: () => pageSize,
   });
 
@@ -312,6 +317,7 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
     interventions,
     signals,
     messages,
+    adHoc,
     listings,
     incidents: incidents.all,
     putIncident: incidents.put,
@@ -353,6 +359,9 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
       messages.push(received);
       return failure('sendMessage') ?? message(received);
     },
+    openAdHoc: async (activity) => failure('openAdHoc') ?? adHoc.open(activity),
+    cancelAdHoc: async (cancellation) =>
+      failure('cancelAdHoc') ?? adHoc.cancel(cancellation),
     listIncidents: async (listing) =>
       failure('listIncidents') ?? succeeded(incidents.list(listing)),
     resolveIncident: async (received) =>

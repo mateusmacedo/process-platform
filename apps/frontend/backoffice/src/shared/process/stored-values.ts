@@ -1,4 +1,4 @@
-import type { DataRow } from './fields';
+import type { DataRow, StructuredObject } from './fields';
 import type { DataItem } from './item-values';
 
 /** Objeto lido do armazenamento, ainda sem formato garantido. */
@@ -108,6 +108,26 @@ export function isDataRow(value: unknown): value is DataRow {
     Object.values(value).every(
       (cell) => isDataItem(cell) || typeof cell === 'boolean',
     )
+  );
+}
+
+function isPlainMember(value: unknown): boolean {
+  return isDataItem(value) || typeof value === 'boolean' || value === null;
+}
+
+function isStructuredMember(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.every(isPlainMember) || value.every(isStructuredObject);
+  }
+  return isPlainMember(value) || isStructuredObject(value);
+}
+
+/** Um objeto dos dados: ao menos um campo, e cada um é um valor simples, uma lista ou outro objeto. */
+export function isStructuredObject(value: unknown): value is StructuredObject {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length > 0 &&
+    Object.values(value).every(isStructuredMember)
   );
 }
 

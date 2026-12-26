@@ -17,7 +17,7 @@ export type TaskCommandRequest =
       readonly candidates: readonly TaskCandidate[];
     };
 
-/** O que a tela mostra depois do pedido: o aviso de que deu certo ou o motivo da recusa, já com o nome da etapa. */
+/** O que a tela mostra depois do pedido: o aviso de que deu certo ou o motivo da recusa, já com o assunto da tarefa. */
 export interface TaskCommandOutcome {
   readonly ok: boolean;
   readonly message: string;
@@ -72,14 +72,14 @@ export function useTaskCommands(workspaceId: string): TaskCommands {
     setBusyTaskId(request.task.taskId);
     const result = await send({ api, workspaceId, request });
     setBusyTaskId(null);
-    const step = request.task.stepName;
+    const { subject } = request.task;
     if (result.ok) {
-      const message = `${step}: ${DONE_TEXT[request.kind]}`;
+      const message = `${subject}: ${DONE_TEXT[request.kind]}`;
       return { ok: true, message, refusedPeople: [] };
     }
     return {
       ok: false,
-      message: `${step}: ${taskErrorMessage(result.error)}`,
+      message: `${subject}: ${taskErrorMessage(result.error)}`,
       refusedPeople: refusedPeopleOf(result.error),
     };
   }

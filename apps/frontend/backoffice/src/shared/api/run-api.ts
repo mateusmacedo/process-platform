@@ -10,6 +10,7 @@ import {
   workspacePath,
 } from './board-routes';
 import type { HttpClient } from './http-client';
+import { createRunAdHocApi, type RunAdHocApi } from './run-ad-hoc-api';
 import type {
   RunData,
   RunLifecycle,
@@ -31,6 +32,7 @@ import {
   toResolutionReceipt,
 } from './run-incident-contract';
 import { type MessageReceipt, toMessageReceipt } from './run-messages-contract';
+import { type OnRun, runPath, runsPath } from './run-paths';
 import type { TaskAssignee } from './task-contract';
 
 export interface RunsListing extends InWorkspace {
@@ -42,10 +44,6 @@ export interface RunsListing extends InWorkspace {
 export interface CardRunsListing extends InWorkspace {
   readonly cardId: string;
   readonly cursor?: string;
-}
-
-export interface OnRun extends InWorkspace {
-  readonly runId: string;
 }
 
 /** As filhas de uma execução: as execuções que os subprocessos dela iniciaram. */
@@ -104,7 +102,7 @@ export interface IncidentResolution extends OnRun {
 }
 
 /** As execuções do serviço `run`, pelo BFF, na própria origem (`/panel-api/v1/workspaces/{ws}/runs`). */
-export interface RunApi {
+export interface RunApi extends RunAdHocApi {
   readonly listRuns: (
     listing: RunsListing,
   ) => Promise<ApiResult<Page<RunData>>>;
@@ -143,14 +141,6 @@ export interface RunApi {
   readonly resolveIncident: (
     resolution: IncidentResolution,
   ) => Promise<ApiResult<ResolutionReceipt>>;
-}
-
-function runsPath(on: InWorkspace): string {
-  return `${workspacePath(on)}/runs`;
-}
-
-function runPath(on: OnRun): string {
-  return `${runsPath(on)}/${segment(on.runId)}`;
 }
 
 function cursorQuery(cursor: string | undefined): URLSearchParams {
@@ -248,6 +238,7 @@ function intervene({
 /** O cliente de execuções sobre o cliente da API do painel, que já aponta para `/panel-api`. */
 export function createRunApi(client: HttpClient): RunApi {
   return {
+    ...createRunAdHocApi(client),
     listRuns: (listing) =>
       call({
         client,
