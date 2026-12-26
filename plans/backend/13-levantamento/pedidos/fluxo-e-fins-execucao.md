@@ -19,6 +19,15 @@ Leia INTEIROS, antes de escrever:
 
 A PRIMEIRA entrega é a tabela do que já existe, issue a issue, com arquivo e linha: a parte 1 já fez mensagem, sinal, erro e escalação no fluxo e no fim. O que está pronto não se reescreve; diga o teste que prova e acrescente só o que faltar.
 
+## O que mudou depois que o pedido foi escrito (26/12/2026, 01:25)
+
+- O núcleo está em commit na sua base, com 2.996 testes sem falha. A seção "Contratos para a execução e para o painel" do retorno dele diz, com arquivo e linha, o que o workflow precisa fazer: é o seu ponto de partida.
+- O catálogo de nós é o **12**, e não o 11 (o 11 fica com a outra sessão). A semântica é a 6. Os dois roteiros `smoke-*.sh` do `run` já esperam a 6: não os altere.
+- **Fim implícito (#220)**: os requisitos 10:10-148 e 10:10-149 não são construídos. Não troque o desfecho "Caminho sem continuação" (o item 6 fica sem essa parte): diga no retorno o que o nível em que uma etapa não tem saída mostra hoje.
+- **Tempo que não se calcula no meio do fluxo**: a etapa abre para uma pessoa (`waiting` igual a `PERSON`, aviso `timer-not-evaluated`). O `run` abre a tarefa, grava o fato e escreve `WARN` com o bloco e o motivo, sem o valor da expressão.
+- **Término na raiz**: as etapas interrompidas não podem aparecer como concluídas, e a atividade automática em curso é cancelada. É o ponto que o núcleo deixou explícito para você.
+- Os achados do Sonar no PR anterior, para não repetir: ternário dentro de ternário (`java:S3358`), caso vazio de `switch` (`java:S108`), variável local com o nome de um campo (`java:S1117`), campo privado que só um método usa (`java:S1450`), conversão de tipo sem uso (`java:S1905`) e, no `switch` de efeito ou de fato, o padrão que abre o registro sempre que todos os componentes são usados (`java:S6878`).
+
 ## Entregue, nesta ordem (grave o retorno a cada item)
 
 1. **#208**: o marco sem gatilho grava o mesmo fato e conta na mesma medida de hoje; a passagem pelo lançamento sem marco aparece na execução. A fonte dela está em aberto no desenho (ponto 1 dos "Pontos em aberto de observabilidade" da 4.11): veja no código de onde o diagrama da execução tira hoje os nós já percorridos que não são etapa (gateway, por exemplo), siga o mesmo caminho e registre a decisão com as opções; a escalação lançada no fluxo com o nome do evento.

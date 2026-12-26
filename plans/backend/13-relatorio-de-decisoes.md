@@ -2411,7 +2411,93 @@ Origem: `13-levantamento/retornos/retorno-ciclo-execucao.md`, com o porquê e a 
 - **Prova**: os testes das bordas, dos relógios, da migração, da simulação e do replay dos históricos passaram na máquina, e nenhum comando novo entrou no workflow.
 - **Fonte**: análise do PR #248 no commit `5eefdf3c`.
 
-### Terceira esteira do PR #248 (26/12/2026, 03:05)
+### Núcleo dos eventos intermediários e de fim, #208 a #211, #215 a #218, #220 e #221 (retorno do agente `fluxo-e-fins-nucleo`, 26/12/2026, 01:00)
+
+- **Fonte**: `13-levantamento/retornos/retorno-fluxo-e-fins-nucleo.md`, seção "Decisões". Os desenhos 4 e 5 foram seguidos pela opção recomendada, com as exceções do número da semântica (já decidido, a 6) e do fim implícito (abaixo).
+- **Validação minha**: junção sem conflito, compilação de primeira e 2.996 testes sem falha em `process-graph`, `process-document`, `process-cel`, `process-core` e `process`, com a cobertura acima da meta.
+
+As que os desenhos não fechavam:
+
+- **1. O número da semântica**
+  - **Opções**: (a) acrescentar à 5; (b) criar a 6.
+  - **Escolhida**: (b).
+  - **Por quê**: Já decidido pelo pedido (item 10) e pelo `13-relatorio-de-decisoes.md:2378`: a 5 entra na `main` antes, e mudá-la mudaria versão publicada.
+- **2. Um método de `Semantics` para tudo, ou um por comportamento**
+  - **Opções**: (a) um só; (b) `runsTerminateEvents()` e `runsTimerEvents()`.
+  - **Escolhida**: (b).
+  - **Por quê**: O pedido manda um por comportamento, e é o padrão da borda (`G/Semantics.java:136` e `:145`).
+- **3. A publicação da espera sem evento nenhum**
+  - **Opções**: (a) manter o aviso `incomplete-eventName` ao lado do erro novo; (b) trocar o aviso pelo erro `missing-event-definition`.
+  - **Escolhida**: (b).
+  - **Por quê**: Os dois diriam a mesma coisa em duas linhas. Desenho 4, L314, e 4.D05: captura sem definição é recusada.
+- **4. Onde moram as regras do fluxo**
+  - **Opções**: (a) em `EventRules`; (b) numa classe própria, `FlowCatchRules`, que reusa `TimerRules` e `BoundaryTimeRules`.
+  - **Escolhida**: (b).
+  - **Por quê**: `EventRules` está perto do teto de acoplamento (`java:S6539`), e a outra sessão mexe nos arquivos vizinhos. As regras do tempo são as mesmas da borda, e não uma cópia (`C/FlowCatchRules.java:23`, chamada em `C/EventRules.java:56`).
+- **5. A definição de tempo junto com o tempo antigo do bloco `timer`**
+  - **Opções**: (a) a definição vence em silêncio; (b) recusar, com código próprio.
+  - **Escolhida**: (b).
+  - **Por quê**: Dois tempos no mesmo bloco, e só um valeria. É a exclusividade de 11:11-076, 079 e 082 aplicada ao formato antigo. No `wait-event` o par é `conflicting-deadline`, que o desenho já trazia (4.D07, L318).
+- **6. A expressão de tempo que falha na chegada da ficha**
+  - **Opções**: (a) recusar o passo; (b) incidente no `run`; (c) abrir a etapa para uma pessoa, com o aviso `timer-not-evaluated`.
+  - **Escolhida**: (c).
+  - **Por quê**: A (a) trava a execução no passo anterior. A (b) depende do `run` e deixa a simulação sem saída. A (c) é o que a decisão que a regra não resolve já faz (ADR 0019), sai igual na simulação, e o `run` já abre tarefa para a etapa `PERSON`.
+- **7. O tempo e outro gatilho no mesmo `wait-event`**
+  - **Opções**: (a) aceitar os dois; (b) recusar.
+  - **Escolhida**: (b), `timer-with-other-events`.
+  - **Por quê**: Vários gatilhos no fluxo são a #214, que saiu do escopo (`proposta-de-escopo.md:179`); aceitar sem executar seria pior.
+- **8. O que a etapa de tempo recebe como vencimento**
+  - **Opções**: (a) um acontecimento novo; (b) o `DeadlineReached` sem borda, que já existe.
+  - **Escolhida**: (b).
+  - **Por quê**: O `timer` já vence por ele, e o workflow já o manda (`W/InterpreterWorkflow.java:1302`).
+- **9. O relógio da etapa na simulação**
+  - **Opções**: (a) em `boundaryTimers`; (b) em `times.timer`.
+  - **Escolhida**: (b).
+  - **Por quê**: Não é uma borda, e a tela mostra os dois em lugares diferentes. `duration` e `until` ficam nulos nesse caso, para a tela não mostrar dois tempos (`A/SimulationOpenStepResponse.java:127` e `:141`).
+- **10. O efeito do término**
+  - **Opções**: (a) um `StepWithdrawn` por etapa; (b) um `ScopeTerminated` por nível, com as fichas das atividades e as contagens.
+  - **Escolhida**: (b).
+  - **Por quê**: É a forma dos efeitos de borda (`cancelledActivities`), e o `run` já descobre as etapas que saíram comparando as fichas (`W/InterpreterWorkflow.java:2898`, `closedSteps`).
+- **11. O que conta como etapa encerrada pelo término**
+  - **Opções**: (a) contar as fichas; (b) contar o "para cada" uma vez, com os itens à parte, e não contar o subprocesso que envolve.
+  - **Escolhida**: (b).
+  - **Por quê**: Um "para cada" de cem itens não são cem etapas para quem lê a linha do tempo, e o subprocesso já aparece pelas etapas dele (`G/RunTermination.java:21-31`).
+- **12. Término com erro no mesmo Fim**
+  - **Opções**: (a) o término engole o erro; (b) o término encerra o nível e o erro ainda sobe.
+  - **Escolhida**: (b).
+  - **Por quê**: 5.D08: mensagem, sinal e escalação, depois o término, por último o erro. O erro é tratado pelo nível de fora, que o término não toca.
+- **13. A execução filha que termina**
+  - **Opções**: (a) um desfecho próprio para a mãe; (b) nenhum tratamento, a mãe segue pela saída normal.
+  - **Escolhida**: (b).
+  - **Por quê**: 13.4.6: os níveis de cima não são afetados. O desfecho do Fim vai no `ProcessFinished` da filha, como hoje.
+- **14. `missing-end` ao lado de `no-output` e `no-exit`**
+  - **Opções**: (a) mostrar só um deles; (b) mostrar os que valem.
+  - **Escolhida**: (b).
+  - **Por quê**: Um diz o que falta no processo, os outros dizem em qual bloco. Esconder um exigiria uma ordem entre regras que hoje não existe (`C/GraphValidator.java:163-171` e `:197`, `C/NodeRules.java:118`).
+- **15. O marco no `throw-event`**
+  - **Opções**: (a) efeito novo `EventReached`; (b) o `MilestoneReached` que já existe.
+  - **Escolhida**: (b).
+  - **Por quê**: 4.D11: o marco é o campo "Marco do quadro". Sem ele preenchido, o bloco só aparece no caminho percorrido (`takenExits`).
+- **16. `RunState` com campo novo**
+  - **Opções**: (a) construtor novo obrigatório; (b) 12º componente que aceita falta, com o construtor de 11.
+  - **Escolhida**: (b).
+  - **Por quê**: O estado viaja em JSON entre históricos: o gravado antes do campo lê nulo, que vira lista vazia. Provado em `RunStateJsonTest.readsTheStateWrittenBeforeTheTimeOfTheFlow`.
+
+O que confirmei no retorno e o caminho que segui:
+
+- **Fim implícito (#220)**: a especificação só dispensa o Fim no nível que também não tem Início, e o processo sem Início saiu do escopo da #198 em 25/12 ("Sai o processo sem Início nenhum").
+  - **Opções**: tirar da #220 os requisitos 10:10-148 e 10:10-149, com o mesmo destino do início implícito; devolver o início implícito à #198 e construir os dois.
+  - **Escolhida**: seguir pela primeira, que é a consequência do corte já feito. Com Início, o Fim passa a ser exigido na publicação (`missing-end`).
+  - **Limite**: é mudança no texto de uma issue confirmada. A #220 só fecha depois da confirmação do mantenedor, na próxima pausa com ele; nenhum outro trabalho depende da resposta.
+- **Tempo que não se calcula no meio do fluxo**: fica com uma pessoa (decisão 6), diferente da borda que se repete, que abre incidente. Na borda a atividade segue de pé; aqui a ficha ficaria presa. A execução parada nessa etapa não migra até a pessoa concluir.
+- **"Aguardar evento" vazio deixa de publicar**: o aviso virou erro. As versões já publicadas não mudam.
+- **Número do catálogo de nós**: o agente usou o 11. A `main` tem o 8, o PR #248 leva o 10, e o PR da friday sobe para o 11 ao refazer a base e entra antes do pacote C.
+  - **Opções**: manter o 11 e acertar na hora do conflito; reservar o 12 agora.
+  - **Escolhida**: reservar o 12, para as duas branches não publicarem catálogos diferentes com o mesmo número.
+- **Núcleo e execução entram juntos na `main`**: sem o `run`, o tempo por definição não vence e o término não cancela a atividade. O pacote C já é um PR só, então nada muda no plano.
+- **Arquivos fora da lista do agente**: o catálogo do e2e e os dois roteiros de conferência do `run`, que esperavam a semântica 3, são acertados por mim.
+
+### Terceira esteira do PR #248 (26/12/2026, 03:00)
 
 - **Situação**: o e2e, o CodeQL e a formatação passaram. O `Checks` reprovou num teste do recomeço do histórico (`theNextHistoryProjectsNothingBeforeSomethingHappens`), que passava na máquina, e a `Análise` acusou um comentário solto em `BoundaryMeasures`, que sobrou da correção anterior.
 - **Causa do teste**: a consulta da execução também é atendida enquanto o histórico novo carrega as versões, e nesse instante a visão ainda não tem etapas. No servidor da esteira a consulta chegou antes da carga.
@@ -2419,6 +2505,235 @@ Origem: `13-levantamento/retornos/retorno-ciclo-execucao.md`, com o porquê e a 
 - **Opções**: repetir a esteira e torcer; pôr uma espera fixa no teste; esperar, com prazo, a visão sair de "começando".
 - **Escolhida**: a espera com prazo (`WorkflowRig.loadedView`), no mesmo padrão das outras esperas do apoio de teste. O que o teste confere não mudou.
 - **Prova**: a classe inteira passou em três rodadas seguidas na máquina; o comentário solto saiu, e não há outro no projeto.
+
+### Critérios da #221 que dependiam do que saiu do escopo (26/12/2026, 03:41)
+
+- **Questão**: a #221 pede provar que o término num subprocesso com várias instâncias encerra só a instância afetada, e que a espera do gateway que instancia o processo mostra o que falta. O painel avisou que o fato do término não diz qual item terminou.
+- **O que a fonte diz**: o laço e a multi-instância em subprocesso (fatia 10.6 da parte 10) e o gateway instanciador paralelo (#206) estão fora na lista que o mantenedor confirmou em 25/12/2026; a #206 está na milestone "BPMN: próximas etapas". Hoje o "Para cada" repete um trecho do fluxo, dentro do mesmo nível, e não um subprocesso.
+- **Opções**: pôr a posição do item no fato do término, sem ter quem a preencha; deixar a #221 aberta até a próxima etapa; fechar a #221 com a conclusão por nível, que está no escopo, e anotar nela o destino dos dois trechos.
+- **Escolhida**: a terceira. O fato não ganha campo sem uso, e a #206 e a 10.6 levam os dois trechos quando forem feitas.
+- **O que a #221 prova agora**: a execução não conclui com atividade em curso, conclui quando não resta caminho, e o término num subprocesso não mexe nos níveis de fora (caso com três níveis), em `EndEventCases`.
+
+### Painel e e2e dos eventos intermediários e de fim, #208 a #211, #215 a #218, #220 e #221 (retorno do agente `fluxo-e-fins-painel`, 26/12/2026, 03:51)
+
+As opções e a fonte de cada decisão estão em [`retorno-fluxo-e-fins-painel.md`](./13-levantamento/retornos/retorno-fluxo-e-fins-painel.md), de D1 a D14. As que mudam o que a pessoa vê:
+
+- **D1, tempo antigo do Temporizador**: converter na leitura ou deixar o formato antigo na tela. Escolhida: converter, como a borda já faz. O comportamento é o mesmo, e abrir o desenho não conta como alteração. O aviso `until-without-offset` deixa de aparecer, porque só existia no formato antigo.
+- **D3, Fim com término**: tipo novo de bloco, bloco pronto na biblioteca ou só a opção no Fim. Escolhida: o bloco pronto, que insere o Fim já com o término, e a opção nas propriedades.
+- **D4, raio do Fim de erro**: vazado ou cheio. Escolhida: cheio, porque no BPMN o lançamento é cheio.
+- **D5, editor de tempo**: um editor novo ou o da borda. Escolhida: o da borda, com os textos de cada lugar.
+- **D6, tempo no "Aguardar evento"**: apagar os outros gatilhos ao escolher o tempo, só oferecer o tempo sem outro gatilho, ou deixar errar. Escolhida: a segunda; o prazo antigo sai no mesmo passo do desfazer.
+- **D8, espera de tempo que ficou com uma pessoa**: só a simulação avisa, a tela da etapa avisa com os dois motivos possíveis, ou ler a semântica da versão. Escolhida: a segunda, porque a execução não manda o motivo, e afirmar um só seria falso em um dos casos.
+- **D13, Temporizador antigo incompleto**: preencher com um padrão ou manter a falta visível. Escolhida: manter, para ninguém publicar um prazo que não escolheu.
+- **D14, término no e2e**: interpretar o desenho ou o teste pedir. Escolhida: o teste pede, e só na raiz; o término de subprocesso é provado nos testes de unidade.
+
+**Conferido por quem orquestra**: a junção não teve conflito (28 arquivos novos e 92 alterados). Os tipos reprovaram num teste que usava uma função local de outro teste, e nove casos de unidade reprovaram. Os três motivos eram dos testes, e não da tela:
+
+- a data sem fuso é lida em UTC pelo serviço (`IsoTime.momentOf`), então 09:00 aparece como 06:00 no Brasil; o teste esperava 09:00, que seria mostrar o horário errado;
+- o teste do desenho gravado antes das formas do BPMN esperava o Temporizador no formato antigo, que a D1 converte;
+- a comparação "grava como leu" olhava a ordem dos campos do JSON, que não tem significado.
+
+**Prova**: 5.183 testes de unidade de `processos`, `shared/process` e `shared/api` (5.174 na primeira rodada, e os 9 depois do acerto), tipos do painel e do e2e, e Biome. Os specs e2e só rodam na esteira.
+
+### Execução dos eventos intermediários e de fim, #208 a #211, #215 a #218 e #220 (retorno do agente `fluxo-e-fins-execucao`, 26/12/2026, 04:17)
+
+As opções, a escolhida, o porquê e a fonte de cada decisão estão em [`retorno-fluxo-e-fins-execucao.md`](./13-levantamento/retornos/retorno-fluxo-e-fins-execucao.md), de D1 a D16. As que mudam o comportamento ou a operação:
+
+- **D1 e D2, como o término aparece**: causa própria no encerramento, ou a causa `completed` com um membro a mais. Escolhida: a segunda, com o membro opcional `termination`, porque o quadro move o cartão quando a causa é `completed`. O fato `run.scope-terminated.v1` diz o nível, o Fim e as contagens, na raiz e no subprocesso.
+- **D5 e D6, as execuções filhas**: cancelar pelo Temporal, cancelar com um aviso junto, ou um sinal próprio. Escolhida: o sinal `terminate`, porque a filha cancelada abre as tarefas de compensação, e o término não compensa. A mãe grava o fechamento e só então espera as filhas, para a política de cancelamento do Temporal não chegar antes do sinal.
+- **D7, o motivo das retiradas**: as etapas que sobraram na raiz contam como decisão tomada, ou como retiradas pelo término. Escolhida: retiradas, com o motivo novo `terminated`, que o critério da #216 pede.
+- **D8, contagem das atividades canceladas**: todas as fichas do efeito, ou só a atividade que estava em curso. Escolhida: a segunda, porque a atividade parada num incidente não rodava, e contá-la daria um aviso de efeito que não existe.
+- **D9, marcadores de versão no workflow**: nenhum, um por fatia, ou um a mais para os fins com resultado. Escolhida: dois, `bpmn-terminate` e `bpmn-intermediate-timers`; os fins com resultado saem por efeitos que já têm marcador.
+- **D12, tempo que não se calcula no meio do fluxo**: só o problema na trilha, ou também uma linha no log. Escolhida: também a linha, em `WARN`, sem a expressão nem os valores, porque a etapa fica com uma pessoa.
+- **D13, passagem sem marco**: fato novo, linha de log ou o estado das etapas que já existe. Escolhida: o que já existe, porque o diagrama já a mostra e um fato novo poria um comando a mais em cada histórico.
+- **D16, execução corrigida pela conciliação**: fica sem o nome do Fim de término, porque a conciliação lê o motor, que não o guarda.
+
+**Implantação**: a ordem muda. O `task-consumer`, o `run-consumer` e o `run` vão antes do `run-worker`, porque o `run-consumer` antigo recusa de vez o aviso com `terminated` e o `run` antigo não lê a execução encerrada por término. A #216 só citava o `task`. A ordem vai para a conferência final e para o corpo do PR.
+
+**Conferido por quem orquestra**: a junção não teve conflito (19 arquivos novos e 53 alterados). Três acertos, todos em teste:
+
+- `EndTranslationTest` chamava um método privado; passou a usar o `effectsOf`, como o vizinho `EffectViewsTest`;
+- `RunContinuationTest` reprovou porque o estado ganhou `stepTimers` no núcleo e o exemplo não o preenchia. É o teste de guarda fazendo o papel dele: o exemplo ganhou o valor, e a ida e volta prova que o relógio da etapa atravessa o recomeço do histórico;
+- os quatro históricos novos (`terminate`, `intermediate-timers`, `intermediate-messages` e `end-results`) foram gravados depois de o replay passar por todos os antigos, e nenhum antigo mudou.
+
+**Prova**: as suítes inteiras de `run-core`, `run-persistence`, `outbox`, `task-core`, `task-consumer`, `run-worker`, `run`, `run-consumer` e `task`, os 22 casos dos contratos, o replay dos históricos e a equivalência com a simulação. O painel lê os nomes que a execução grava (`termination`, `terminated` e as quatro contagens), conferido campo a campo.
+
+### Requisitos das partes 4 e 5 depois do pacote C (26/12/2026, 04:27)
+
+- **Questão**: como marcar o requisito que a entrega atende em parte, quando o resto saiu do escopo.
+- **Opções**: (a) contar como atendido; (b) manter como parcial, dizendo o que saiu e o que foi feito, com a prova.
+- **Escolhida**: (b), como nas bordas.
+- **Por quê**: a lista precisa dizer a verdade sobre a especificação inteira, e quem abrir a milestone "BPMN: próximas etapas" parte dela.
+- **Resultado**: intermediários, 45 ausentes, 28 parciais e 77 atendidos (eram 52, 47 e 51); fins, 5 ausentes, 17 parciais e 59 atendidos (eram 24, 16 e 41). As 3.124 citações de código das listas de bordas, intermediários, fins e mensagens foram conferidas contra os arquivos.
+- **Process Break (01:01-671)**: atendido, porque o texto da especificação (linha 3090) usa o evento intermediário para mostrar o atraso e trata o artefato como opcional.
+- **Fim com mais de um resultado**: o término ao lado de outro resultado (01:01-388) está provado e conta como atendido, embora fosse da #219; a prova de que todas as consequências ocorrem continua fora.
+- **Fim opcional e implícito (10:10-148 e 10:10-149)**: não construídos, à espera da confirmação do mantenedor na #220.
+- **Fonte**: `plans/backend/13-levantamento/retornos/retorno-fluxo-e-fins-nucleo.md` (seção "Os 159 requisitos") e os retornos da execução e do painel.
+
+### Junção do pacote C com o PR da friday (#249; 26/12/2026, 04:56)
+
+**Como juntar os dois pacotes** (53 arquivos em conflito)
+
+- **Opções**: (a) rebase dos 21 commits do C sobre a ponta da friday, com o mesmo conflito voltando em vários commits; (b) uma junção de ensaio numa branch local, resolvida e testada inteira, e depois o histórico linear refeito com a mesma árvore final.
+- **Escolhida**: (b), na branch local `chore/GH-208-merge-rehearsal`.
+- **Por quê**: cada conflito é resolvido uma vez, com os dois lados à vista, e a prova roda sobre a árvore que vai para a `main`. O `git diff` vazio contra a árvore testada garante que refazer o histórico não muda nada.
+
+**O Fim com término e a etapa que se repete**
+
+- **Questão**: o término retira o que está aberto no nível. A friday encerra a repetição em curso num ponto (`terminateWithin`) que o pacote C tinha mudado de lugar.
+- **Opções**: (a) manter as duas funções; (b) o término do C encerra também as repetições do escopo, com o motivo "o caminho terminou".
+- **Escolhida**: (b), em `RunFlow.terminate`.
+- **Por quê**: com a (a), o término deixaria a repetição sem o fato que a encerra, e a linha do tempo mostraria instâncias abertas numa execução que já acabou.
+
+**O Fim com término e a tarefa avulsa aberta**
+
+- **Questão**: a execução só termina depois da última tarefa avulsa (decisão da friday, ADR 0043). O Fim com término encerra tudo o que está aberto. Os dois se encontram quando há avulsa aberta e a execução chega ao Fim com término na raiz.
+- **Opções**: (a) a avulsa segura o fim também no término; (b) o término da execução inteira retira a avulsa, com o motivo `terminated`, e a conta entra em `cancelledSteps`; o término dentro de um subprocesso não mexe nela.
+- **Escolhida**: (b).
+- **Por quê**: a especificação diz "all remaining active Activities within the Process are terminated" (BPMN 2.0, texto do Terminate End Event), e a avulsa pertence à execução, e não a um nível. Com a (a), o término deixaria a execução aberta à espera de uma tarefa que ele veio encerrar.
+- **Prova**: `InterpreterWorkflowAdHocTest.theTerminateEndTakesTheOpenAdHocActivityWithIt`.
+- **Fonte**: `apps/backend/run/worker` (`InterpreterWorkflow.endedByTermination`, `AdHocTasks.terminate`, `Terminations.reached`).
+
+### Pacote D: decisões 15 a 35 do núcleo dos inícios (#198 a #201, #162 e #167; 26/12/2026, 04:56)
+
+Aceitas ao ler o retorno final do agente `inicios-nucleo`. As decisões 1 a 14 estão nas entradas de 26/12/2026, 04:31 e 04:35. `G/`, `C/` e `A/` são os pacotes do grafo, do núcleo do `process` e da API dele.
+
+**15. A mensagem que chega com alguém esperando sem chave e um Início ativo**
+
+- **Opções**: (a) abrir execução nova; (b) entregar a quem espera.
+- **Escolhida**: (b), `G/MessageArrival.java`.
+- **Por quê**: D14-A: quem espera e casa recebe primeiro. Sem chave declarada, o nome é a única correlação.
+
+**16. A mensagem que casa com duas execuções**
+
+- **Opções**: (a) abrir uma terceira; (b) não entregar.
+- **Escolhida**: (b), `UNCLAIMED`.
+- **Por quê**: A correlação ambígua é erro do desenho do processo. Abrir outra execução o esconderia.
+
+**17. Onde fica o formato antigo do Início (`trigger`, `schedule`, `triggerMessage`)**
+
+- **Opções**: (a) converter na leitura; (b) ler como antes, e a conversão fica no editor.
+- **Escolhida**: (b), D06-A.
+- **Por quê**: As versões publicadas têm o hash do documento. A conversão na leitura mudaria a versão.
+
+**18. O Início do formato antigo com gatilho**
+
+- **Opções**: (a) avisar na publicação que ele não inicia sozinho; (b) publicar como hoje.
+- **Escolhida**: (b).
+- **Por quê**: Ele já publica assim hoje, e o aviso não estava no pedido.
+- **Conferência da sessão**: Aceita com uma condição: o painel converte o formato antigo quando a pessoa abre o processo (D06-A do desenho 03), e o pedido do painel já traz isso. A versão antiga publicada continua como está.
+
+**19. Como a corrida sabe quais esperas são da mesma passagem**
+
+- **Opções**: (a) guardar no estado o id da corrida em cada ficha; (b) casar as fichas pela posição entre as do mesmo endereço.
+- **Escolhida**: (b), `G/RunEventRaces.java`.
+- **Por quê**: O gateway abre todas as esperas num passo só, então a ordem das fichas em cada destino é a mesma. Não cria campo novo no `RunState`, e o estado gravado continua legível nos dois sentidos.
+
+**20. Onde a corrida é decidida**
+
+- **Opções**: (a) um ponto só, em `RunActions.moveOn`; (b) nos três pontos em que a ficha do destino sai (relógio e pessoa, sinal, mensagem).
+- **Escolhida**: (b).
+- **Por quê**: O desenho 07-e-12 (2.4) supõe um ponto, mas o código tem três: `G/RunActions.java`, `G/RunSignalEvents.java` e `G/RunMessageEvents.java`. Cada um chama `RunEventRaces.decide` antes de tirar a ficha.
+
+**21. Quando sai o efeito `EventRaceDecided`**
+
+- **Opções**: (a) depois do `StepResolved` da vencedora; (b) antes dele.
+- **Escolhida**: (b).
+- **Por quê**: A linha do tempo diz primeiro que a decisão foi tomada e por quem, e depois o que o evento trouxe.
+
+**22. O que o efeito diz de quem perdeu**
+
+- **Opções**: (a) só as etapas; (b) etapa, ficha e nome de cada uma.
+- **Escolhida**: (b), `RunEffect.LostWait`.
+- **Por quê**: A execução cancela o relógio de uma ficha, e não o de uma etapa: com duas corridas abertas no mesmo gateway a etapa sozinha não basta.
+
+**23. O destino com outra entrada (12:12-121)**
+
+- **Opções**: (a) código próprio `event-gateway-target-inputs`; (b) a recusa da ligação que já existe.
+- **Escolhida**: (b).
+- **Por quê**: "Aguardar evento", "Temporizador" e "Receber mensagem" aceitam uma entrada só, e a segunda já é erro (`C/ConnectionProblem.java`, `INPUT_TAKEN`). O código próprio diria o mesmo duas vezes.
+
+**24. "Qualquer sinal" junto de um sinal com nome no mesmo gateway**
+
+- **Opções**: (a) aceitar; (b) contar como evento repetido.
+- **Escolhida**: (b), `event-gateway-repeated-event`.
+- **Por quê**: O sinal com nome serve às duas esperas, e venceria sempre a primeira do desenho.
+
+**25. Dois Temporizadores no mesmo gateway**
+
+- **Opções**: (a) recusar como repetido; (b) aceitar.
+- **Escolhida**: (b).
+- **Por quê**: A norma não proíbe, e dois tempos diferentes podem ser datas: qual vem antes só se sabe na execução.
+
+**26. A retomada (`resume`) num destino da decisão por evento**
+
+- **Opções**: (a) reabrir só a etapa escolhida; (b) recusar.
+- **Escolhida**: (b), `G/RunResume.java`.
+- **Por quê**: Reabrir uma espera sozinha a deixaria fora da corrida: as outras não voltariam. A retomada em qualquer etapa depois da corrida continua aceita.
+
+**27. A retomada numa saída do Início com várias saídas**
+
+- **Opções**: (a) reabrir só aquele caminho; (b) recusar.
+- **Escolhida**: (b), `G/RunResume.java`.
+- **Por quê**: É a regra que já vale para os caminhos de uma abertura paralela: os outros caminhos se perderiam em silêncio.
+
+**28. Onde ficam as entradas que a chamada mandou**
+
+- **Opções**: (a) no `RunState`, como diz a seção 3.2 do desenho 07-e-12; (b) no plano (`RunLevel.inputs`).
+- **Escolhida**: (b), `G/RunLevel.java` (`withInputs`).
+- **Por quê**: A execução refaz o plano no começo, na retomada e no recomeço, o escopo das expressões já recebe o nível, e as entradas não mudam depois do começo. No estado, elas entrariam em cada projeção gravada.
+- **Conferência da sessão**: Diverge da seção 3.2 do desenho 07-e-12, e foi aceita: no estado, as entradas entrariam em cada projeção gravada. O pedido da execução passa a exigir que as entradas voltem ao plano em toda carga (começo, retomada e recomeço do histórico), com um teste por caminho, porque o esquecimento não dá erro, só um valor vazio.
+
+**29. `entrada.<dado>` lido na raiz do processo**
+
+- **Opções**: (a) erro, como na base; (b) aviso.
+- **Escolhida**: (b), `C/ExpressionFinding.java:78`.
+- **Por quê**: O processo não declara o que recebe, e só a chamada sabe o que manda. Com erro, nenhum processo chamado leria uma entrada.
+
+**30. A entrada que o processo chamado lê e a chamada não manda**
+
+- **Opções**: (a) aviso (C03-b); (b) erro, como na base.
+- **Escolhida**: (b), `C/ExpressionFinding.java:83`.
+- **Por quê**: A base já recusa, com o desenho da versão e as entradas do bloco à mão. Afrouxar deixaria publicar uma chamada que não se calcula.
+- **Conferência da sessão**: Diverge do C03-b, e foi aceita: a base já recusa hoje, e afrouxar deixaria publicar uma chamada que falha ao executar.
+
+**31. As entradas da chamada e a semântica**
+
+- **Opções**: (a) só a partir de uma semântica nova (C05); (b) ficar na 6.
+- **Escolhida**: (b).
+- **Por quê**: Nenhuma versão publicada lê `entrada.*` na raiz: a publicação da base recusava. Não há comportamento antigo a preservar.
+
+**32. A mensagem ou o sinal do Início por evento, na cópia que a chamada traz**
+
+- **Opções**: (a) conferir nas declarações do processo que chama; (b) não conferir.
+- **Escolhida**: (b), `C/StartRules.java` (`isIgnoredByCall`).
+- **Por quê**: A chamada não passa por esse Início, e a mensagem está declarada no processo chamado. Com a (a), chamar um processo que também começa por mensagem daria `unknown-message` no que chama.
+
+**33. A forma do ponto de início no pedido de simulação**
+
+- **Opções**: (a) `{ nodeId, kind, definitionId, values }`, igual ao dos contratos das mensagens; (b) o mesmo, sem `kind`.
+- **Escolhida**: (b), `A/SimulationReader.java` (`start`).
+- **Por quê**: Os nomes são os dos contratos. O `kind` sai da própria definição do desenho simulado, e aceitá-lo pediria recusar o que não combina com ela. Os valores sem `definitionId` são recusados, e não ignorados.
+
+**34. Entradas de exemplo para simular sozinho um processo que lê `entrada.<dado>`**
+
+- **Opções**: (a) campo novo no pedido; (b) não criar.
+- **Escolhida**: (b).
+- **Por quê**: O pedido fala só do subprocesso chamado, que já mostra as entradas calculadas em `subprocess-entered`. Sozinho, o processo simula com o aviso do dado que falta. Fica nos achados.
+
+**35. Como o painel sabe quais blocos aceitam várias ligações numa saída**
+
+- **Opções**: (a) o painel repete a regra; (b) um campo novo no catálogo.
+- **Escolhida**: (b), `outputLimit` em `A/NodeTypesResponse.java` (0, 1 ou `null`, sem limite).
+- **Por quê**: O catálogo já diz o limite da entrada (`inputLimit`) com o mesmo sentido de `null`. Repetida no painel, a regra divergiria na próxima mudança.
+
+**Os outros pontos do retorno**
+
+- A repetição sem data de começo (`R/PT1H`) no Início fica aceita, como diz o D07 do desenho 03: conta da ativação do vínculo. A opção de recusá-la, pelo mesmo motivo da duração, contrariaria o desenho.
+- Os caminhos de um Início com várias saídas não se reúnem numa junção paralela publicável, porque a regra do par exige uma abertura paralela. A opção de mudar a regra do par fica fora: nenhum requisito das seis issues a pede.
+- `run.start-requested.v1` deixa `definitionId` opcional para qualquer tipo. A execução recusa o pedido por evento que venha sem ele, em vez de o contrato mudar: o esquema já está gravado, e a regra depende do valor de `kind`.
+
+- **Fonte**: `plans/backend/13-levantamento/retornos/retorno-inicios-nucleo.md`, seções "Para decidir ou conferir" e "Decisões".
 
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 

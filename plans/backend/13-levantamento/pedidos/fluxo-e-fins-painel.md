@@ -20,6 +20,17 @@ Leia INTEIROS, antes de escrever:
 
 A PRIMEIRA entrega é a tabela do que já existe na tela para cada evento, com arquivo e linha. Escreva só o que falta.
 
+## O que mudou depois que o pedido foi escrito (26/12/2026, 01:25)
+
+- O núcleo está em commit na sua base. A seção "O que a tela precisa fazer" do retorno dele é o seu ponto de partida. A execução é escrita ao mesmo tempo, por outro agente (`fluxo-e-fins-execucao`): faça os itens 1 a 5 primeiro e, no 6, leia o contrato na worktree dele, quando o retorno dele já o descrever. Não espere por ele parado: se faltar algo, escreva pelo desenho e diga no retorno o que conferir.
+- O catálogo de nós é o **12**, e não o 11 (o 11 fica com a outra sessão). O `node-types.json` do e2e já está copiado.
+- **Fim implícito (#220)**: os requisitos 10:10-148 e 10:10-149 não são construídos, e o texto "Caminho sem continuação" não muda. O que muda na tela é o código novo `missing-end`: com Início, o Fim é obrigatório.
+- "Aguardar evento" sem evento nenhum deixou de ser aviso e passou a ser erro de publicação (`missing-event-definition`).
+- **Tempo que não se calcula no meio do fluxo**: a etapa fica com uma pessoa, com o aviso `timer-not-evaluated`. A simulação e a execução precisam dizer isso em português simples.
+- **Texto por código de erro**: use `supportedText` (`src/shared/api/api-result.ts`), que acrescenta o código do atendimento na falha do servidor. Texto novo por código não pode perder esse código.
+- **Seletores do e2e**: peça o nome exato (`exact: true`) quando um nome é parte de outro; três cenários reprovaram na esteira por isso. As chaves das rotas simuladas levam o método em minúsculas (`'post /v1/...'`).
+- **Teste que dispara um evento `error` na janela** precisa ter quem o escute, senão o Vitest reprova a rodada inteira.
+
 ## Entregue, nesta ordem (grave o retorno a cada item)
 
 1. **Não perder dado**: ida e volta de cada definição nova ou ampliada; o bloco `timer` e o prazo do `wait-event` no formato antigo abrem e são gravados sem mudar de comportamento (D07).
