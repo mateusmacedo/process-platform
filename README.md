@@ -88,6 +88,7 @@ O painel só funciona com a API: o quadro e as definições de processo vivem no
 │       └── backoffice-e2e/  testes de ponta a ponta (Playwright)
 ├── infra/
 │   ├── local/               Floci: ambiente AWS local (projeto Nx `infra-local`)
+│   │   └── sample-stock/    serviço HTTP de teste, só no Floci: o destino da operação importada (Go)
 │   └── terraform/           Terraform do ambiente local: módulos e envs `platform` e `services`
 ├── packages/                libs compartilhadas
 │   ├── board-persistence/   adaptadores da tabela do board, da API e do consumidor do stream

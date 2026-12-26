@@ -1,0 +1,76 @@
+service: sample-stock
+
+frameworkVersion: '4'
+
+# NOTE: este serviço só existe no ambiente local: é o destino de teste da
+# operação importada (http.operation).
+# WHY: os dois `param` só têm valor no stage local; em qualquer outro, a leitura
+# deste arquivo falha e nada é implantado.
+params:
+  local:
+    apiUrlPrefix: http://localhost:4566/_aws/execute-api/
+    apiUrlSuffix: /$default
+custom:
+  nxServerless:
+    language: go
+    type: http
+    goPackage: cmd/sample-stock
+  ssm: /process-platform/${sls:stage}/${aws:region}/sample-stock
+
+provider:
+  name: aws
+  stage: ${opt:stage, 'local'}
+  region: ${env:AWS_REGION, 'us-east-1'}
+  runtime: provided.al2023
+  architecture: ${env:SLS_ARCH, 'arm64'}
+  memorySize: 128
+  timeout: 10
+  logRetentionInDays: 7
+
+package:
+  individually: true
+
+functions:
+  handler:
+    handler: bootstrap
+    package:
+      artifact: .bin/bootstrap.zip
+    events:
+      - httpApi:
+          path: /produtos
+          method: get
+      - httpApi:
+          path: /produtos/{codigo}
+          method: get
+      - httpApi:
+          path: /produtos/{codigo}/reservas
+          method: post
+      - httpApi:
+          path: /pedidos
+          method: post
+      - httpApi:
+          path: /grande
+          method: get
+
+# WHY: quem monta a conexão lê o endereço do SSM, o contrato entre as camadas
+# (ADR 0004); o id serve ao endereço por dentro do Floci.
+resources:
+  Resources:
+    ApiBaseUrlParameter:
+      Type: AWS::SSM::Parameter
+      Properties:
+        Name: ${self:custom.ssm}/api/base-url
+        Type: String
+        Value:
+          Fn::Join:
+            - ''
+            - - ${param:apiUrlPrefix}
+              - Ref: HttpApi
+              - ${param:apiUrlSuffix}
+    ApiIdParameter:
+      Type: AWS::SSM::Parameter
+      Properties:
+        Name: ${self:custom.ssm}/api/id
+        Type: String
+        Value:
+          Ref: HttpApi
