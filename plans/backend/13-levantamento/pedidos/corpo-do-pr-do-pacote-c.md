@@ -21,7 +21,7 @@ Para voltar atrás, a ordem é a inversa. Não há migração de dado, e a vers�
 
 ## Plano de teste
 
-- [x] `packages/process-graph`, `packages/process-document`, `process-core` e `process`: testes do núcleo e da API
+- [ ] `packages/process-graph`, `packages/process-document`, `process-core` e `process`: testes do núcleo e da API
 - [x] `run`, `run-core`, `run-persistence`, `run-worker`, `run-consumer`, `task`, `task-core`, `task-consumer`, `outbox` e `contracts`, com quatro históricos novos na conferência de repetição e a equivalência entre a simulação e a execução
 - [x] Painel: testes de `processos`, `shared/process` e `shared/api`; tipos do painel e do e2e
 - [x] `terraform test` do módulo da pilha de observabilidade
