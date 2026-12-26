@@ -15,11 +15,11 @@
 # NOTE: o endpoint e as credenciais fictícias levam o SDK ao Floci pela rede
 # process-platform-floci, a das tasks do ECS local; o Temporal é o do env temporal,
 # pelo nome do Cloud Map que o contrato traz (temporal/frontend/address); os
-# endereços do contrato que apontam para o Floci do host (a API do process e o
-# OAuth do pool) trocam localhost:4566 por floci:4566 (parameter_host). O
+# endereços do contrato que apontam para o Floci do host (as APIs do process e
+# do access e o OAuth do pool) trocam localhost:4566 por floci:4566 (parameter_host). O
 # worker lê a run-inbox, grava a projeção na tabela do run e lê as versões no
-# process com o client de máquina do run, cujo segredo ele lê no Secrets
-# Manager (ADR 0033 e ADR 0040). A tag da imagem é o build id do Worker
+# process e o diretório no access com o client de máquina do run, cujo segredo
+# ele lê no Secrets Manager (ADR 0033 e ADR 0040). A tag da imagem é o build id do Worker
 # Versioning (ADR 0029): depois do apply, pnpm nx promote run-worker marca a
 # versão como a corrente.
 #
@@ -57,6 +57,7 @@ services = {
       RUN_INBOX_QUEUE_URL    = "run/inbox-queue/url"
       RUN_TABLE_NAME         = "run/table/name"
       PROCESS_BASE_URL       = "process/api/base-url"
+      ACCESS_BASE_URL        = "access/api/base-url"
       OAUTH_BASE_URL         = "platform/cognito-user-pool/oauth-base-url"
       RUN_MACHINE_CLIENT_ID  = "run/cognito-client/id"
       RUN_MACHINE_SECRET_ARN = "run/cognito-client/secret-arn"
