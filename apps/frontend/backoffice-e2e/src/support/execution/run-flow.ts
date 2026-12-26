@@ -1,6 +1,6 @@
 import { applyMilestone, closeCardRun } from '../board-service/run-reactions';
 import { openActivity } from './activity-opening';
-import { adHocOf } from './ad-hoc-activations';
+import { adHocOf, isAdHoc } from './ad-hoc-activations';
 import { settleParent } from './child-closing';
 import { openChild } from './child-opening';
 import { openCollection } from './collections';
@@ -147,21 +147,22 @@ interface OpenedStop extends RunAt {
 }
 
 /**
- * Os sinais que a parada escuta e as mensagens que ela espera; a que só tem marcos já aplicados não abre etapa nenhuma,
- * e não há desenho a ler.
+ * Os sinais que a parada escuta e as mensagens que ela espera, das etapas do desenho; a que só tem marcos já aplicados
+ * não abre etapa nenhuma, e não há desenho a ler.
  */
 function stopListening({
   world,
   run,
   activations,
 }: OpenedStop): Pick<RunRecord, 'listening' | 'awaitedMessages'> {
-  if (activations.length === 0) {
+  const drawn = activations.filter((activation) => !isAdHoc(activation));
+  if (drawn.length === 0) {
     return { listening: [], awaitedMessages: [] };
   }
   const document = documentOf({ world, run });
   return {
-    listening: listeningOf({ document, activations }),
-    awaitedMessages: awaitedMessagesOf({ document, activations }),
+    listening: listeningOf({ document, activations: drawn }),
+    awaitedMessages: awaitedMessagesOf({ document, activations: drawn }),
   };
 }
 
