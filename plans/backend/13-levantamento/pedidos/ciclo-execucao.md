@@ -2,7 +2,7 @@
 
 Descrição: execução do temporizador de borda cíclico e recomeço do histórico do workflow (fatia B3 da parte 2 da entrega 13), issue #191.
 
-Escrito em: 25/12/2026 20:25. Abre quando a execução da borda (`borda-execucao`) e o núcleo do ciclo (`ciclo-nucleo`) estiverem com commit na branch do pacote.
+Escrito em: 25/12/2026 20:25; ajustado às 21:48. Abre com a execução da borda e o núcleo do ciclo já em commit na branch do pacote.
 
 Projeto process-platform. Você trabalha SÓ na worktree isolada em que abriu. O seu resultado entra na branch `feat/GH-185-service-interfaces-and-contracts`. Sua camada é a EXECUÇÃO: o worker do Temporal, a projeção, os contratos e a API do `run`.
 
@@ -23,6 +23,16 @@ Leia INTEIROS, antes de escrever:
 - O interceptador de trace do SDK escreve o contexto no cabeçalho do recomeço (`OpenTracingWorkflowOutboundCallsInterceptor.continueAsNew`), com o span `StartContinueAsNewWorkflow`.
 - A documentação do Temporal manda esperar os tratadores terminarem (`Workflow.isEveryHandlerFinished()`) antes do recomeço; sem isso, a atualização em curso devolve erro a quem a mandou.
 - `InterpreterWorkflow` guarda muito mais do que o `RunState`: filas (`queue`, `parked`, `gate`, `held`), conjuntos do que já foi aplicado (`answered`, `signalled`, `expiries`, `undone`, `broadcasts`), o que está aberto (`dispatched`, `children`, `pausedChildren`, `compensable`, `subscribed`, os incidentes), sinais de estado (`paused`, `pausedAtSafePoint`, `cancelling`, `undoing`, `propagated`) e CONTADORES (`milestones`, `releases`, `compensations`, `receptions`, `boundaryExpiries`) que formam a causa de cada passo gravado (`runId` + prefixo + número). Contador que volta ao zero repete a causa, e a projeção descarta o passo como repetido.
+
+## Como a execução da borda ficou (parta disto)
+
+- O relógio da borda usa a MESMA espera do workflow que serve ao prazo das etapas (D22 do retorno): não há um `newTimer` por borda. A borda que se repete precisa continuar em `state.boundaryTimers()` e trazer um `BoundaryTimerArmed` novo a cada ocorrência, porque `BoundaryClocks#nearestIn` só vê essa lista.
+- A causa do disparo é `<execução>/boundary-expired-<n>`, com o contador `boundaryExpiries`, que já serve a mais de um disparo da mesma borda.
+- `MigrationBoundaryDues` cria o `BoundaryDue` só com o vencimento: o ciclo se perde na migração, sem erro, até você completá-lo.
+- `state = accepted.state().clocksStartedAt(now)` tem de entrar no ponto de `InterpreterWorkflow` que adota o passo, com o mesmo `now` de `BoundaryClocks.follow` (seção 5 do retorno do núcleo).
+- Os quatro históricos da borda (`boundaries`, `boundary-timers`, `boundary-errors`, `boundary-messages`) já estão gravados e NÃO podem mudar: marcador novo só pode ser consultado com ciclo na borda ou com a sugestão de recomeço. O comando que grava está na seção 7 do `retorno-borda-execucao.md`: escreva o seu no mesmo formato.
+- O contrato novo entra também na contagem de `packages/contracts/src/check-contracts.spec.ts` (esquemas e exemplos): se criar exemplo, ajuste os dois números.
+- A outra sessão acrescenta ao workflow, em classe própria, a tarefa avulsa (`ad-hoc`) e a gravação em lotes: diga no retorno, numa lista curta, o que uma classe com estado próprio dentro do workflow precisa fazer para atravessar o recomeço.
 
 ## Entregue, nesta ordem (grave o retorno a cada item)
 

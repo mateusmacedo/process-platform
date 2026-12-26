@@ -2281,6 +2281,43 @@ Origem: `13-levantamento/retornos/retorno-ciclo-nucleo.md`, seção 3, com as op
 
 Junção: três vias sobre `9c3c3bb5`, sem conflito.
 
+### Retomada depois do limite de uso e execução da borda, #189, #190, #192 e #193 (retorno do agente `borda-execucao`, 25/12/2026, 21:44)
+
+A sessão parou às 20:43 pelo limite da conta e voltou às 21:41 na mesma conversa. **Como retomar o agente parado.** Opções: abrir um agente novo com o que estava no disco; retomar o mesmo, só para terminar o retorno. Escolhida: retomar o mesmo, porque o código já estava inteiro e só ele sabia o que faltava escrever. O código foi juntado por três vias sobre `0bb4bdaa` (74 arquivos), sem conflito.
+
+Origem das decisões: `13-levantamento/retornos/retorno-borda-execucao.md`, seção 2 (D1 a D28), com o porquê e a fonte de cada uma. Todas foram adotadas:
+
+- **Medida `BoundaryTriggered` dos gatilhos que não são tempo (D1).** Opções: contar na gravação dos fatos que já existem; efeito novo no núcleo. Escolhida: contar na gravação.
+- **Onde guardar as bordas armadas (D2).** Opções: lista no nível da execução; campo da ativação. Escolhida: na execução, porque a borda sobrevive ao incidente e à troca da ficha.
+- **Quando as mudanças valem (D3).** Opções: só com o marcador de versão; o marcador e a semântica 5. Escolhida: os dois.
+- **Onde armar e desarmar o relógio (D4).** Opções: em `adopt`; em `viewsOf`. Escolhida: `adopt`, que vê cada efeito uma vez e na hora.
+- **Dois vencimentos no mesmo instante (D5).** Opções: a borda antes do prazo da etapa; o prazo antes. Escolhida: a borda antes, senão a que não interrompe se perderia.
+- **Causa da projeção do disparo (D6).** Opções: a chave do prazo; um contador próprio. Escolhida: o contador, porque duas bordas da mesma ficha repetiriam a chave.
+- **Quando a lista vai à projeção (D7).** Opções: em cada passo; só quando muda. Escolhida: só quando muda, para o histórico não crescer à toa.
+- **Ficha da borda do "para cada" (D8).** Opções: o núcleo expor a lista; repetir a regra no worker. Escolhida: repetir, porque o núcleo estava fora da lista dele.
+- **Etapa interrompida no passo que encerra a execução (D9).** Opções: manter como decidida; sair como interrompida. Escolhida: interrompida, como pede a #189.
+- **Fato da atividade cancelada (D10).** Opções: um fato por gatilho; o que já existe, com a borda e o gatilho. Escolhida: o que já existe.
+- **Falha da própria atividade (D11).** Opções: avisar como cancelada; não avisar. Escolhida: não avisar, porque ela terminou.
+- **Exceção registrada por pessoa (D12).** Opções: contar em `BoundaryTriggered`; não contar. Escolhida: não contar, porque já tem fato próprio.
+- **Borda sem tempo calculado (D13).** Opções: incidente; linha `WARN` sem o motivo. Escolhida: `WARN`, porque a atividade segue e o motivo pode citar dado do processo.
+- **Bordas na leitura (D15).** Opções: uma lista só; em cada ativação, com `blockBoundaries` para o bloco desenhado por dentro. Escolhida: em cada ativação.
+- **Corpo do fato (D16) e esquema sem consumidor (D17).** Opções: chaves novas ou as dos outros fatos de borda; só linha do tempo ou esquema publicado. Escolhidas: as mesmas chaves, e o esquema publicado, com o precedente de `card.created.v1`.
+- **Captura por qualquer código (D20).** Opções: só o código lançado; o painel descobrir pelo desenho; o campo `anyCode` no fato. Escolhida: o campo.
+- **Pausa (D21).** Opções: o relógio para; ele corre e o que abre fica no portão. Escolhida: corre (E09 e ADR 0043).
+- **Temporizador por borda ou espera única (D22).** Opções: um `newTimer` por borda; a espera que já existia, até o vencimento mais próximo. Escolhida: a espera única, que não muda os históricos gravados.
+- **Quatro históricos (D23).** Opções: um cenário por gatilho; cenários que juntam dois caminhos. Escolhida: juntar onde a issue junta.
+- **Espera real de 2 segundos num teste (D24).** Opções: pular o tempo do servidor de teste; esperar de verdade. Escolhida: esperar, porque a atividade em curso trava o relógio do servidor de teste.
+- **Equivalência com a simulação (D25).** Opções: comparar só os efeitos; os efeitos e os relógios armados. Escolhida: os dois.
+- **ADRs 0029, 0041 e 0043 (D27).** Opções: mudar as frases da decisão; adendo datado. Escolhida: adendo. O link para o ADR 0060 entra na junção.
+- D14 e D28 são fatos, e não escolhas: na migração, a borda que já disparou e a que nunca foi calculada chegam iguais, e nenhuma arma depois; e o dublê `InMemoryRuns` passou a levar as bordas. D18, D19 e D26 tratam de classes e testes próprios.
+
+### Validação da execução da borda (25/12/2026, 22:10)
+
+- **`anyCode` no JSON da projeção.** O teste que relê os históricos gravados mostrou que o campo saía sempre, inclusive `false`, e mudaria o hash da projeção de uma execução aberta antes da entrega (`idempotency_key_reused`). Opções: tirar o campo; omiti-lo quando é falso. Escolhida: omitir (`NON_DEFAULT`), como `acceptsFailure`, no mesmo arquivo.
+- **`anActivityRefusedBeforeTheCallReachesTheBoundary`.** Opções: não gravar a borda armada de uma atividade que nem chega a chamar; ajustar o teste. Escolhida: ajustar o teste, que agora confere a borda armada na projeção do início e a captura na seguinte. A primeira opção pediria saber, antes de começar, que a atividade será recusada.
+- **Contagem de `MessageDeliveries` e `SignalBroadcastReach` pela borda (#193).** O agente pediu um teste nas rotas. Opções: esse teste; a prova de que a borda sozinha cria a inscrição. Escolhida: a segunda, em `MessageListeningTest` e `ProcessRunSignalEventsTest`, porque a rota só conhece a execução e a ativação (`MessageTarget`), e o teste nela repetiria o da etapa.
+- **`BoundaryTriggered` e a exceção registrada por pessoa (#190).** Mantida a D12 do agente: o desenho (seção 4 de `02-eventos-de-borda.md`) deixa `ExceptionRaised` para a pessoa, e a medida conta o fato de evento.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.

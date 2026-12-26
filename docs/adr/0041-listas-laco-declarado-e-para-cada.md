@@ -56,3 +56,12 @@ Alternativas que ficaram de fora:
   - A projeção da execução reenvia todo o `data` a cada passo e grava `steps` e `activations` no mesmo item do DynamoDB (400 KB). Os tetos de 100 itens por lista e de 10 itens abertos mantêm o "para cada" longe do limite de 2 MB por payload e de 2.000 ações pendentes do Temporal.
   - O catálogo de nós passa à versão 3, com 20 tipos (a versão 4 vem com os campos de vencimento da tarefa e os demais do [ADR 0043](./0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)); os testes que conferem a cobertura dos tipos e os históricos gravados para o replay crescem junto.
 - **Gatilho de revisão**: os workers da entrega 07 passarem a concluir a atividade de cada item; a necessidade de um corpo com várias etapas por item; uma lista que passe de 100 itens; ou um grupo que passe de 50 linhas, peça subcampo condicional ou precise ser a fonte de um "para cada".
+
+## Adendo (25/12/2026): borda no "para cada"
+
+Na semântica 5, o "para cada" é uma atividade só para as bordas dele, e não uma por item ([ADR 0060](./0060-eventos-de-borda.md)). O bloco continua sem prazo por item.
+
+- **Relógio**: a borda de tempo conta desde que o bloco começa. O relógio fica com o item aberto mais antigo e passa ao seguinte quando ele termina, sem recomeçar.
+- **Interrupção**: a borda que interrompe retira todos os itens abertos, não abre os que faltavam e segue uma vez pelo caminho dela. O fato `run.boundary-triggered.v1` diz quantos itens abertos o disparo por tempo cancelou.
+- **Sem interromper**: a borda abre um caminho a mais, uma vez por disparo, e os itens seguem.
+- **Conclusão**: o bloco que termina para os relógios das bordas, e nenhuma dispara depois.

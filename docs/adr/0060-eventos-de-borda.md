@@ -45,5 +45,5 @@ Alternativas que ficaram de fora:
 ## Consequências
 
 - **Ganhos**: o prazo desenhado acontece; a mesma regra de interrupção para qualquer gatilho; simulação e execução com o mesmo relógio.
-- **Custos e riscos**: mais uma semântica viva no interpretador; um temporizador por borda armada no histórico do workflow; o efeito externo de uma atividade interrompida pode já ter ocorrido, e a execução só registra isso.
+- **Custos e riscos**: mais uma semântica viva no interpretador; a espera do workflow recomeça quando muda o vencimento mais próximo, e cada recomeço põe um temporizador no histórico ([ADR 0029](./0029-motor-de-execucao-temporal-auto-hospedado.md)); o efeito externo de uma atividade interrompida pode já ter ocorrido, e a execução só registra isso.
 - **Gatilho de revisão**: a borda com vários gatilhos; o primeiro processo que precise de prazo por item no "para cada".
