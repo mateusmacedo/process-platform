@@ -15,12 +15,12 @@ Forças em jogo: a versão publicada é imutável e coberta por um hash do grafo
 
 **Onde moram as definições.** No documento do processo, no membro opcional `declarations` do nível de cima, versionado e publicado com ele. A leitura é estrita: membro desconhecido é recusado. Hoje ele tem `typeLanguage`, `itemDefinitions`, `errors`, `escalations`, `signals`, `messages`, `correlationProperties`, `correlationKeys`, `correlationSubscriptions` e `eventDefinitions`.
 
-- `ItemDefinition`: o tipo (`information` ou `physical`), a marca de coleção e a estrutura, no recorte de JSON Schema 2020-12 do [ADR 0035](./0035-campos-por-tipo-de-cartao-como-recorte-de-json-schema.md). A carga de um evento não pode ser uma coleção.
+- `ItemDefinition`: o tipo (`information` ou `physical`), a marca de coleção e a estrutura, no recorte de JSON Schema 2020-12 do [ADR 0035](./0035-campos-por-tipo-de-cartao-como-recorte-de-json-schema.md). A estrutura aceita objeto dentro de objeto e lista. A carga de um evento não pode ser uma coleção e leva a estrutura inteira, com objeto e lista: cada campo da raiz tem uma expressão, que devolve o valor inteiro. O campo de dentro que não serve sai sozinho do objeto, o item que não serve tira a lista, e o aviso diz o caminho.
 - `Error`: nome, `errorCode` e `structureRef`. `Escalation`: nome, `escalationCode` e `structureRef`. `Signal`: nome e `structureRef`. `Message`: nome, único no processo, `itemRef` e, opcional, `retention`, o prazo em que ela fica guardada sem ninguém a esperar.
 - `CorrelationProperty`: nome, tipo e uma expressão por mensagem, que tira o valor da carga ([ADR 0019](./0019-dados-entre-etapas-e-expressoes-em-cel.md)). `CorrelationKey`: nome e as propriedades que a formam. `CorrelationSubscription`: a chave e, para cada propriedade dela, um vínculo (`CorrelationPropertyBinding`), a expressão que tira o valor dos dados do processo.
 - `EventDefinition`: de erro, de escalação, de sinal ou de mensagem, contida no nó ou declarada no processo e referida por id.
 
-**Onde cada uma vale.** O catálogo de nós é a versão 8, com 22 tipos, dois deles novos: "Lançar evento" (`throw-event`) e "Receber mensagem" (`receive-task`).
+**Onde cada uma vale.** Com esta decisão, o catálogo de nós passou à versão 8, com dois tipos novos: "Lançar evento" (`throw-event`) e "Receber mensagem" (`receive-task`).
 
 | Posição                            | Definições                        |
 | ---------------------------------- | --------------------------------- |

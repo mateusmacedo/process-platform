@@ -17,24 +17,29 @@ A linguagem das expressões precisa rodar no backend, que no repositório tem se
 
 **Etapas e campos têm uma chave estável.** A expressão lê `etapas.<chave do bloco>.<chave do dado>`. A chave é a escrita no editor ou, sem ela, a sugerida pelo nome (sem acento, em minúsculas, com `_`). O roteiro publicado leva a chave já resolvida. Toda etapa que escolhe um caminho oferece `saida`, e a aprovação oferece também `parecer`; por isso um campo não pode usar essas duas chaves.
 
+**O dado que veio na carga de um evento pode ser um objeto ou uma lista** ([ADR 0057](./0057-eventos-mensagens-sinais-erros-e-escalacoes.md)). A expressão lê por dentro do objeto, `etapas.<chave do bloco>.<chave do dado>.<campo>`, e a validação confere o caminho pela estrutura declarada. O caminho para na lista, que se lê com as macros `map`, `filter`, `exists` e `all`. Para lançar um objeto, a expressão o monta como mapa: `{'nome': etapas.pedido.nome}`.
+
 **As expressões são escritas em CEL (Common Expression Language).** Quem confere e avalia é o backend: o painel guarda a expressão como texto no desenho e mostra os problemas que a validação do `process` aponta. A única expressão que o painel avalia é a regra de exibição de um campo, descrita abaixo. A porta `ExpressionEngine` mora na lib `process-graph`, ao lado do interpretador, e o adaptador `CelExpressionEngine` na lib `process-cel` (pacote `dev.processplatform.process.cel`), com `dev.cel:cel` 0.13.1, usados pelo `process` na simulação e pelo `run` na execução, a implementação de referência do CEL em Java. A linguagem não tem laço nem acesso ao ambiente.
 
 Regras do dialeto, que o adaptador aplica:
 
-- Só existem os grupos `etapas` e, dentro de um subprocesso, `entrada`. A regra de exibição de um campo lê só o grupo `formulario`, e a expressão que tira da mensagem o valor de uma chave de correlação, só o grupo `mensagem`, a carga dela; nenhum dos dois existe nas outras expressões. O vínculo que liga a chave aos dados do processo lê só o grupo `etapas`.
+- Só existem os grupos `etapas` e, dentro de um subprocesso, `entrada`. No valor inicial dos campos de um bloco que repete existe também o grupo `repeticao` ([ADR 0041](./0041-listas-laco-declarado-e-para-cada.md)). A regra de exibição de um campo lê só o grupo `formulario`, e a expressão que tira da mensagem o valor de uma chave de correlação, só o grupo `mensagem`, a carga dela; nenhum dos dois existe nas outras expressões. O vínculo que liga a chave aos dados do processo lê só o grupo `etapas`. As expressões que dizem quem recebe uma tarefa leem também o grupo `execucao`, com um dado só, `iniciadaPor`: o id da pessoa que iniciou a execução, que falta quando um sistema a iniciou.
 - Todo número inteiro escrito na expressão é tratado como decimal. Os números dos campos são decimais, e o CEL não mistura inteiro com decimal numa conta: sem essa regra, `valor * 2` falharia.
 - Data é texto `AAAA-MM-DD` e compara como texto.
 
 **Onde as expressões entram:**
 
-| Lugar                                       | O que a expressão faz                                                                                                                                                                                                               |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Decisão e decisão inclusiva                 | Com "Decidir sozinho pelas condições" marcado, o motor segue pelo ramo cuja condição for atendida                                                                                                                                   |
-| Campo de uma etapa                          | Calcula o valor com que o campo começa; a pessoa pode alterar                                                                                                                                                                       |
-| Exibição de um campo                        | Diz se o campo aparece, conforme o que a pessoa já respondeu no mesmo formulário                                                                                                                                                    |
-| Subprocesso                                 | Entradas calculadas com os dados do canvas de fora; saídas calculadas com os de dentro e lidas fora como dado do bloco                                                                                                              |
-| Propriedade de correlação                   | Tira da carga de cada mensagem o valor que diz de qual execução ela é ([ADR 0057](./0057-eventos-mensagens-sinais-erros-e-escalacoes.md))                                                                                           |
-| Vínculo da chave de correlação (`dataPath`) | Calcula, com os dados das etapas (`etapas`) do processo que declara a chave, o valor que a mensagem precisa ter para ser desta execução; é refeito a cada passo ([ADR 0057](./0057-eventos-mensagens-sinais-erros-e-escalacoes.md)) |
+| Lugar                                       | O que a expressão faz                                                                                                                                                                                                                                      |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Decisão e decisão inclusiva                 | Com "Decidir sozinho pelas condições" marcado, o motor segue pelo ramo cuja condição for atendida                                                                                                                                                          |
+| Campo de uma etapa                          | Calcula o valor com que o campo começa; a pessoa pode alterar                                                                                                                                                                                              |
+| Exibição de um campo                        | Diz se o campo aparece, conforme o que a pessoa já respondeu no mesmo formulário                                                                                                                                                                           |
+| Subprocesso                                 | Entradas calculadas com os dados do canvas de fora; saídas calculadas com os de dentro e lidas fora como dado do bloco                                                                                                                                     |
+| Propriedade de correlação                   | Tira da carga de cada mensagem o valor que diz de qual execução ela é ([ADR 0057](./0057-eventos-mensagens-sinais-erros-e-escalacoes.md))                                                                                                                  |
+| Vínculo da chave de correlação (`dataPath`) | Calcula, com os dados das etapas (`etapas`) do processo que declara a chave, o valor que a mensagem precisa ter para ser desta execução; é refeito a cada passo ([ADR 0057](./0057-eventos-mensagens-sinais-erros-e-escalacoes.md))                        |
+| Tarefa humana e aprovação                   | Calculam o assunto (texto, até 200 caracteres) e a prioridade (inteiro de 0 a 10) com que a tarefa abre; o que não se calcula fica no padrão, com uma linha `WARN` no worker                                                                               |
+| Candidato da tarefa                         | Diz quem recebe a tarefa (um texto ou uma lista de textos, até 20 de até 320 caracteres) e a pessoa cuja unidade recorta o candidato (um texto); o que não serve não acrescenta ninguém ([ADR 0058](./0058-diretorio-do-espaco-e-candidatos-da-tarefa.md)) |
+| Script                                      | Calcula, com os dados das etapas anteriores, o mapa com os resultados que o bloco declara, sem pessoa e sem outro sistema                                                                                                                                  |
 
 **Um campo pode ter uma regra de exibição (`visibleWhen`).** Ela vale nos blocos em que uma pessoa preenche campos e lê as respostas em andamento como `formulario.<chave do campo>`, que ainda não são dados gravados de uma etapa:
 
@@ -49,6 +54,15 @@ Regras do dialeto, que o adaptador aplica:
 - A regra não lê etapas anteriores: esses dados não vão para a tarefa, e levá-los poria no navegador o que a pessoa talvez não possa ver. Quem precisa de um deles o traz pelo valor inicial de um campo anterior.
 - O formulário leva a chave dos campos e a regra no `task.dispatched.v1` só quando tem alguma regra. O desenho e o resumo da versão também só ganham a propriedade quando ela existe, e o que já foi publicado segue igual, sem mudar a semântica nem o catálogo.
 
+**O bloco Script calcula sem pessoa e sem outro sistema** (`script-task`, a Script Task do BPMN 2.0). O script é uma expressão CEL no mesmo dialeto, que devolve um mapa: `{"total": etapas.pedido.valor * 1.1}`.
+
+- O formato gravado no desenho é `text/x-cel`, o único que a plataforma executa. Formato diferente não publica.
+- Os resultados são os campos que o bloco declara (texto, número, data, escolha ou caixa de seleção), e as etapas seguintes os leem em `etapas.<bloco>.<chave>`. O script precisa devolver todos, e só eles, no tipo declarado: um número escrito como texto é erro. A validação confere as chaves que o script escreve; as que um cálculo monta só se conhecem na execução.
+- `cel.bind(nome, valor, expressão)` dá nome a um valor usado mais de uma vez. Só o script o aceita.
+- O script tem até 4.000 caracteres e 10.000 voltas de laço, e nenhum valor no meio do cálculo passa de 100.000 caracteres ou itens. O terceiro teto existe porque `cel.bind` repetido dobra um texto a cada linha sem dar nenhuma volta, e o worker é de todos os espaços.
+- Roda no próprio interpretador, quando a ficha chega, e não numa atividade: a expressão não faz I/O nem lê relógio, então a simulação, a execução e a reprodução do histórico chegam ao mesmo resultado.
+- A falha lança o erro `script_error`, que a borda de erro da etapa ou de um escopo acima captura. Sem captura, a etapa para num incidente, e a pessoa repete, segue sem os valores ou informa os resultados ([ADR 0043](./0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)). O motivo nunca traz um valor dos dados.
+
 **Quando uma regra não decide, a escolha fica com uma pessoa.** Se nenhuma condição é atendida e não há caminho padrão, ou se uma condição não pode ser calculada, a ficha para na decisão, e o motivo vai para a trilha. Seguir por um caminho qualquer esconderia o erro; travar pararia o processo.
 
 **Tarefa automatizada e envio de mensagem declaram os campos do resultado.** Por enquanto uma pessoa os preenche ao concluir a etapa. O executor de verdade é do backend e vai entregar o resultado pela mesma ação: a partir da semântica 3, o `activity-worker` ([ADR 0044](./0044-atividades-automaticas-e-conectores-no-worker-go.md)).
@@ -57,6 +71,7 @@ Alternativas que ficaram de fora:
 
 - **Mensagem única, como no Node-RED**: colisão de nomes e nenhum contrato entre etapas.
 - **JSONata**: é a linguagem do Node-RED, mas permite laço sem fim, teve falhas críticas de execução de código em 2026 e a versão oficial em Go está parada desde 2021.
+- **JavaScript no bloco Script**: é o que outras ferramentas oferecem, mas pede um ambiente isolado para o código de cada espaço, e o resultado de um código com relógio ou rede não se reproduz no histórico do Temporal.
 - **Regras próprias, só por menus**: sem dependência, mas sem cálculo nem montagem de texto, e cada recurso novo seria código nosso em três linguagens.
 - **`@marcbachmann/cel-js`**: mesma linguagem, com um terço do tamanho, mas com mais divergências relatadas em relação à especificação. Fica como troca possível, atrás da mesma porta.
 - **`org.projectnessie.cel` 0.8.0 (Java)**: outra implementação do CEL; ficou a `dev.cel:cel`, a de referência. Também é uma troca possível, atrás da mesma porta.

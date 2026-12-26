@@ -72,6 +72,18 @@ Este adendo acrescenta o caminho do sinal que chega de fora e não altera as dec
 - **Repetição**: a mesma chave não entrega duas vezes. Uma repetição do mesmo sinal ao motor é deduplicada pelo id do update. Uma repetição que chega pela fila com outro `eventId` é recusada como `activation_not_waiting`, sem efeito.
 - **Prova**: o teste `FlociExternalSignalTest` do worker (tag `floci`, contra o Floci e o Temporal local) cobre a entrega, a repetição e as recusas acima. A entrada pela `run-inbox` foi conferida no worker implantado no Floci, pelo log da rota e do lote.
 
+## Adendo (25/12/2026): atividade avulsa
+
+Quem conduz a execução (`executions:manage`) pode pedir uma tarefa que não está no desenho, durante a execução, sem mudar o processo (requisito 04:04-182 do BPMN). Este adendo não altera as decisões acima.
+
+- **Pedido e cancelamento**: a API do `run` grava `run.ad-hoc-activity-requested.v1` ou `run.ad-hoc-activity-cancel-requested.v1` ([ADR 0040](./0040-topologia-de-mensagens-da-execucao.md)), e o worker os leva ao workflow pelos updates `openAdHocActivity` e `cancelAdHocActivity`, com a `Idempotency-Key` do pedido como id. Os validadores recusam a execução encerrada (`run_closed`), a pausada (`run_paused`) e o cancelamento da que já saiu (`activation_not_waiting`); a recusa vira `run.ad-hoc-activity-rejected.v1`, na linha do tempo. O pedido que chega antes de a versão carregar não é recusa: a mensagem volta à fila.
+- **Tarefa**: a ativação é `ad-hoc-<n>`, numerada pelo workflow, e é também o endereço da etapa. O formulário é fixo, com a resposta e um arquivo, os dois opcionais. Os candidatos são os do pedido; sem nenhum, a tarefa é de ninguém até alguém ser indicado. O prazo só informa. A resposta fica na tarefa e não vira dado das etapas.
+- **Fim da execução**: o caminho do desenho termina sem esperar, mas o que ele projetaria do Fim em diante fica no workflow até a última avulsa ser respondida ou cancelada. Enquanto isso, a execução continua ativa, aceita outra avulsa, a pausa e a retomada, e o worker registra "Fluxo terminado com atividade avulsa aberta; a execução espera" (`INFO`), com quantas são.
+- **Encerramento por fora**: cancelar a execução fecha as avulsas pelo `run.closed.v1`, como as outras tarefas, e o erro sem captura que encerra uma execução filha as retira como interrompidas.
+- **Onde mora**: o estado é do workflow (`AdHocTasks`, no worker), e não do interpretador puro, porque a avulsa não está no desenho nem na simulação. Não há marcador `Workflow.getVersion`: o código novo só emite comando depois de um pedido, que nenhum histórico anterior tem.
+
+Alternativas recusadas: abrir a tarefa só no `run` e no `task`, sem o motor (a execução poderia concluir com ela aberta); e concluir o fluxo retirando as avulsas abertas (o trabalho pedido sumiria).
+
 ## Adendo (25/12/2026): relógio da borda e atividade interrompida
 
 Este adendo vale para a versão publicada na semântica 5 e não altera as decisões acima. A decisão inteira dos eventos de borda está no [ADR 0060](./0060-eventos-de-borda.md).

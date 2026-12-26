@@ -44,3 +44,12 @@ Este adendo acrescenta dois clientes de máquina e não altera as decisões acim
 - O `activity-worker` ganha o próprio cliente de máquina, para ler a conexão no `process`. O `process` passa a aceitar dois clientes de máquina, o do `run` e o do `activity-worker`, cada um só nas rotas de leitura que o escopo dele libera.
 - O `task` ganha um cliente de máquina com um escopo só, `process-platform-services/connections.check`, que libera a rota `POST /v1/workspaces/{workspaceId}/field-checks` do `activity-worker`. A rota recusa qualquer outro cliente e o token de pessoa.
 - Essa rota usa `POST`, mas é de consulta: a permissão da pessoa já foi conferida pelo `task`, e a rota não muda o estado de nenhum serviço. A entrada externa continua a única rota de escrita que aceita credencial de máquina.
+
+## Adendo (25/12/2026): o `run` consulta o diretório do `access`
+
+Este adendo acrescenta uma rota de leitura com credencial de máquina e não altera as decisões acima.
+
+- O candidato de uma tarefa pode sair de uma expressão do desenho ("o gestor da unidade de quem pediu"). Quem o acha é o worker do motor, que roda sem pessoa: ele chama `POST /workspaces/{id}/directory-resolutions` do `access` com o cliente de máquina do `run`, que ganha o escopo `process-platform-services/directory.read`.
+- A rota usa `POST` porque o e-mail da pessoa vai no corpo, e não no caminho, que sai no trace e no log do gateway. Ela não muda nada e só devolve ids, do workspace do pedido.
+- No `access`, o token de máquina tem um tenant próprio do `quarkus-oidc`, escolhido pelo caminho, porque o tenant padrão exige o perfil da pessoa. Cada token vale só nas rotas dele: o da pessoa é recusado nessa, e o de máquina, em todas as outras.
+- **Alternativa recusada**: tirar a exigência do perfil do tenant padrão e filtrar as rotas por anotação, como no `process`. O perfil passaria a ser lido em cada rota da pessoa, e uma rota nova sem a anotação certa ficaria aberta ao token errado.
