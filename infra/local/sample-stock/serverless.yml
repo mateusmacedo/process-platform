@@ -3,7 +3,7 @@ service: sample-stock
 frameworkVersion: '4'
 
 # NOTE: este serviço só existe no ambiente local: é o destino de teste da
-# operação importada (http.operation).
+# operação importada (http.operation e soap.call).
 # WHY: os dois `param` só têm valor no stage local; em qualquer outro, a leitura
 # deste arquivo falha e nada é implantado.
 params:
@@ -51,6 +51,9 @@ functions:
       - httpApi:
           path: /grande
           method: get
+      - httpApi:
+          path: /soap
+          method: post
 
 # WHY: quem monta a conexão lê o endereço do SSM, o contrato entre as camadas
 # (ADR 0004); o id serve ao endereço por dentro do Floci.
