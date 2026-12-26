@@ -37,7 +37,8 @@ type Origin struct {
 }
 
 // Request é o pedido de execução de uma atividade, como o interpretador do
-// run-worker o agenda na fila activity-standard.
+// run-worker o agenda na fila activity-standard. Operation só vem na atividade
+// guiada por uma operação de contrato.
 type Request struct {
 	WorkspaceID  string         `json:"workspaceId"`
 	RunID        string         `json:"runId"`
@@ -47,6 +48,7 @@ type Request struct {
 	Connection   Connection     `json:"connection"`
 	Input        map[string]any `json:"input"`
 	Origin       Origin         `json:"origin"`
+	Operation    *Operation     `json:"operation,omitempty"`
 }
 
 // EffectSummary resume o efeito para a linha do tempo, como "HTTP 201".

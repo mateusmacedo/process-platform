@@ -31,19 +31,24 @@ const (
 	CodeDeadlineExhausted   = "deadline_exhausted"
 	CodeEffectUncertain     = "effect_uncertain"
 	CodeCallUnanswered      = "call_unanswered"
+	CodeInvalidOperation    = "operation_invalid"
 )
 
 // ActivityError é a falha de uma execução, já classificada. Message é segura
 // para a tela (vai no detalhe do incidente); Cause fica só para o log.
 // RetryAfter, na transitória, pede a próxima tentativa depois desse atraso em
 // vez do intervalo da política; zero mantém o da política.
+//
+// NOTE: DeclaredCode é o código do erro que a operação declara. É texto que a
+// pessoa edita: vai ao processo, e o log leva Code.
 type ActivityError struct {
-	Kind       Kind
-	Code       string
-	Message    string
-	Fields     []FieldViolation
-	Cause      error
-	RetryAfter time.Duration
+	Kind         Kind
+	Code         string
+	DeclaredCode string
+	Message      string
+	Fields       []FieldViolation
+	Cause        error
+	RetryAfter   time.Duration
 }
 
 func (e *ActivityError) Error() string {
@@ -84,11 +89,15 @@ const (
 
 // CallError é a falha que o conector devolve; o núcleo a classifica pela
 // repetição segura da atividade e da conexão. Message é segura para a tela.
+// DeclaredCode e Fields só vêm na atividade guiada por operação: o código do
+// erro que ela declara e os campos da resposta fora do contrato.
 type CallError struct {
-	Outcome CallOutcome
-	Code    string
-	Message string
-	Cause   error
+	Outcome      CallOutcome
+	Code         string
+	DeclaredCode string
+	Message      string
+	Fields       []FieldViolation
+	Cause        error
 }
 
 func (e *CallError) Error() string {

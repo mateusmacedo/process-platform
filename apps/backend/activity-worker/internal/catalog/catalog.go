@@ -96,6 +96,7 @@ type entry struct {
 	ConnectionType   string          `json:"connectionType"`
 	Profile          string          `json:"profile"`
 	SafeToRepeat     bool            `json:"safeToRepeat"`
+	Contract         string          `json:"contract"`
 	TimeoutSeconds   int             `json:"timeoutSeconds"`
 	HeartbeatSeconds int             `json:"heartbeatSeconds"`
 	Input            json.RawMessage `json:"input"`
@@ -139,11 +140,16 @@ func parseEntry(fsys fs.FS, name string, ref core.ActivityRef) (core.ActivityTyp
 		ConnectionType: core.ConnectionType(decoded.ConnectionType),
 		Profile:        decoded.Profile,
 		SafeToRepeat:   decoded.SafeToRepeat,
+		ByOperation:    decoded.Contract == operationContract,
 		Timeout:        time.Duration(decoded.TimeoutSeconds) * time.Second,
 		Heartbeat:      time.Duration(decoded.HeartbeatSeconds) * time.Second,
 		Input:          input,
 	}, nil
 }
+
+// operationContract é o contract da entrada cuja entrada, saída e erros vêm da
+// operação do pedido; sem o membro, eles são os do catálogo.
+const operationContract = "operation"
 
 var (
 	knownCategories      = map[string]bool{string(core.CategoryRequest): true, string(core.CategoryMessage): true}
@@ -165,6 +171,9 @@ func checkEntry(decoded entry, ref core.ActivityRef) error {
 	}
 	if !knownConnectionTypes[decoded.ConnectionType] {
 		problems = append(problems, fmt.Errorf("connectionType %q desconhecido", decoded.ConnectionType))
+	}
+	if decoded.Contract != "" && decoded.Contract != operationContract {
+		problems = append(problems, fmt.Errorf("contract %q desconhecido", decoded.Contract))
 	}
 	if decoded.Profile == "" {
 		problems = append(problems, errors.New("profile vazio"))

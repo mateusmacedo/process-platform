@@ -1,6 +1,7 @@
 package httpcall
 
 import (
+	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
@@ -8,12 +9,14 @@ import (
 	"apps/backend/activity-worker/internal/core"
 )
 
-// call é a requisição tirada da entrada da atividade http.request.
+// call é a requisição tirada da entrada da atividade; headers são os do
+// contrato importado, que a http.request não tem.
 type call struct {
 	method      string
 	target      string
 	body        string
 	contentType string
+	headers     http.Header
 }
 
 var allowedMethods = map[string]bool{"GET": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true}

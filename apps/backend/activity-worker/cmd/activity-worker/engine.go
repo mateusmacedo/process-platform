@@ -43,6 +43,8 @@ const temporalDialTimeout = 10 * time.Second
 var (
 	httpRequestV1 = core.ActivityRef{Name: "http.request", Version: 1}
 	emailSendV1   = core.ActivityRef{Name: "email.send", Version: 1}
+
+	httpOperationV1 = core.ActivityRef{Name: "http.operation", Version: 1}
 )
 
 // engineWorker é o worker do Temporal, no que o laço de vida usa.
@@ -87,8 +89,9 @@ func connectors(cfg config, clients awsClients, metrics *metricsWriter) map[core
 	httpConnector := httpcall.New(secretReader, httpcall.Options{PrivateAllowlist: cfg.privateAllowlist})
 	emailConnector := email.New(clients.ses, cfg.senderAddress)
 	return map[core.ActivityRef]core.ActivityHandler{
-		httpRequestV1: measured(core.ConnectionHTTP, httpConnector, metrics),
-		emailSendV1:   measured(core.ConnectionEmail, emailConnector, metrics),
+		httpRequestV1:   measured(core.ConnectionHTTP, httpConnector, metrics),
+		httpOperationV1: measured(core.ConnectionHTTP, httpcall.NewOperation(httpConnector), metrics),
+		emailSendV1:     measured(core.ConnectionEmail, emailConnector, metrics),
 	}
 }
 

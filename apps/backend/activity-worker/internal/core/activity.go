@@ -48,6 +48,8 @@ type InputValidator interface {
 }
 
 // ActivityType é uma entrada do catálogo, no que o worker usa para executar.
+// ByOperation diz que a entrada, a saída e os erros vêm da operação do pedido,
+// e não do catálogo.
 type ActivityType struct {
 	Ref            ActivityRef
 	Title          string
@@ -55,6 +57,7 @@ type ActivityType struct {
 	ConnectionType ConnectionType
 	Profile        string
 	SafeToRepeat   bool
+	ByOperation    bool
 	Timeout        time.Duration
 	Heartbeat      time.Duration
 	Input          InputValidator

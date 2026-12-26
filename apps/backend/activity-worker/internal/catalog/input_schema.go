@@ -13,15 +13,6 @@ import (
 	"apps/backend/activity-worker/internal/core"
 )
 
-const (
-	messageRequired   = "Campo obrigatório."
-	messageUnexpected = "Campo não previsto na atividade."
-	messageEnum       = "Valor fora das opções permitidas."
-	messageType       = "Tipo de valor inválido."
-	messageFormat     = "Formato inválido."
-	messageInvalid    = "Valor inválido."
-)
-
 // rootField nomeia a violação que não é de um campo, como a entrada que não é
 // um objeto.
 const rootField = "input"
@@ -62,7 +53,7 @@ func (s inputSchema) Validate(input map[string]any) []core.FieldViolation {
 	}
 	var validationErr *jsonschema.ValidationError
 	if !errors.As(err, &validationErr) {
-		return []core.FieldViolation{{Name: rootField, Message: messageInvalid}}
+		return []core.FieldViolation{{Name: rootField, Message: core.FieldInvalid}}
 	}
 	var found []core.FieldViolation
 	collect(validationErr, &found)
@@ -89,17 +80,17 @@ func describe(validationErr *jsonschema.ValidationError) []core.FieldViolation {
 	location := strings.Join(validationErr.InstanceLocation, ".")
 	switch errorKind := validationErr.ErrorKind.(type) {
 	case *kind.Required:
-		return fieldsWith(location, errorKind.Missing, messageRequired)
+		return fieldsWith(location, errorKind.Missing, core.FieldRequired)
 	case *kind.AdditionalProperties:
-		return fieldsWith(location, errorKind.Properties, messageUnexpected)
+		return fieldsWith(location, errorKind.Properties, core.FieldUnexpected)
 	case *kind.Enum:
-		return []core.FieldViolation{{Name: fieldName(location, ""), Message: messageEnum}}
+		return []core.FieldViolation{{Name: fieldName(location, ""), Message: core.FieldNotOption}}
 	case *kind.Type:
-		return []core.FieldViolation{{Name: fieldName(location, ""), Message: messageType}}
+		return []core.FieldViolation{{Name: fieldName(location, ""), Message: core.FieldWrongType}}
 	case *kind.Format:
-		return []core.FieldViolation{{Name: fieldName(location, ""), Message: messageFormat}}
+		return []core.FieldViolation{{Name: fieldName(location, ""), Message: core.FieldBadFormat}}
 	default:
-		return []core.FieldViolation{{Name: fieldName(location, ""), Message: messageInvalid}}
+		return []core.FieldViolation{{Name: fieldName(location, ""), Message: core.FieldInvalid}}
 	}
 }
 

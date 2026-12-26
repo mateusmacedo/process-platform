@@ -125,7 +125,11 @@ func (r *Runner) resolve(request Request) (execution, error) {
 		message := fmt.Sprintf("A atividade %s pede uma conexão %s, e a conexão é %s.", taskName, activity.ConnectionType, request.Connection.Type)
 		return execution{}, failed(CodeConnectionMismatch, message, nil)
 	}
-	if fields := activity.Input.Validate(request.Input); len(fields) > 0 {
+	input, err := inputRules(activity, request)
+	if err != nil {
+		return execution{}, failed(CodeInvalidOperation, messageInvalidOperation, err)
+	}
+	if fields := input.Validate(request.Input); len(fields) > 0 {
 		invalid := failed(CodeInvalidInput, messageInvalidInput, nil)
 		invalid.Fields = fields
 		return execution{}, invalid
@@ -134,8 +138,29 @@ func (r *Runner) resolve(request Request) (execution, error) {
 		request:    request,
 		activity:   activity,
 		handler:    handler,
-		repeatable: activity.SafeToRepeat || request.Connection.IdempotencyHeader != "",
+		repeatable: safeToRepeat(activity, request),
 	}, nil
+}
+
+// inputRules diz quem confere a entrada: o esquema do catálogo ou, na
+// atividade guiada por operação, os campos da operação do pedido.
+func inputRules(activity ActivityType, request Request) (InputValidator, error) {
+	if !activity.ByOperation {
+		return activity.Input, nil
+	}
+	if err := request.Operation.check(); err != nil {
+		return nil, err
+	}
+	return request.Operation, nil
+}
+
+// safeToRepeat diz se repetir a chamada depois de ela sair não traz risco: a
+// atividade é segura, a conexão identifica a repetição ou a operação só lê.
+func safeToRepeat(activity ActivityType, request Request) bool {
+	if activity.SafeToRepeat || request.Connection.IdempotencyHeader != "" {
+		return true
+	}
+	return activity.ByOperation && request.Operation.readsOnly()
 }
 
 func (r *Runner) acquire(ctx context.Context, exec execution) (Lease, error) {
@@ -247,13 +272,21 @@ func (r *Runner) classify(ctx context.Context, exec execution, err error) error 
 	case CallNotSent:
 		return r.notSent(ctx, exec.request.EffectKey, call, err)
 	case CallRefused:
-		return failed(call.Code, call.Message, err)
+		refusal := failed(call.Code, call.Message, err)
+		refusal.DeclaredCode = call.DeclaredCode
+		return refusal
 	default:
-		if exec.repeatable {
-			return transient(call.Code, call.Message, err)
-		}
-		return uncertain(call.Code, call.Message, err)
+		return unanswered(exec, call, err)
 	}
+}
+
+func unanswered(exec execution, call *CallError, err error) error {
+	failure := uncertain(call.Code, call.Message, err)
+	if exec.repeatable {
+		failure = transient(call.Code, call.Message, err)
+	}
+	failure.Fields = call.Fields
+	return failure
 }
 
 // notSent desfaz o enviado de uma chamada que não saiu, para a repetição do
@@ -279,6 +312,7 @@ func (r *Runner) recordDone(ctx context.Context, key string, result Result) {
 const (
 	messageInvalidRequest    = "O pedido de execução da atividade está incompleto."
 	messageInvalidInput      = "A entrada da atividade não segue o esquema dela."
+	messageInvalidOperation  = "A operação do contrato está incompleta. Publique o processo de novo."
 	messageStoreUnavailable  = "O registro de execuções do worker está indisponível."
 	messageNoSlot            = "A conexão está no limite de chamadas simultâneas."
 	messageRateLimited       = "A conexão chegou ao limite de chamadas por minuto."

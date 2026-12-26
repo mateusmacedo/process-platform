@@ -21,6 +21,9 @@ const (
 	codeServerError        = "http_server_error"
 	codeSecretMissing      = "secret_missing"
 	codeSecretUnavailable  = "secret_unavailable"
+	codeOperationError     = "operation_error"
+	codeResponseInvalid    = "response_invalid"
+	codeResponseTooLarge   = "response_too_large"
 )
 
 const invalidDestinationMessage = "O destino da conexão não é um endereço HTTP válido."
