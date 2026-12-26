@@ -112,16 +112,6 @@ final class TaskBriefViews {
     return new DataView(inputs, steps, budget.omitted);
   }
 
-  private static DataFieldView fieldOf(TaskData.Field field) {
-    List<SubfieldView> subfields = new ArrayList<>();
-    for (TaskData.Subfield subfield : field.fields()) {
-      subfields.add(new SubfieldView(subfield.id(), subfield.label(),
-          subfield.type()));
-    }
-    return new DataFieldView(field.id(), field.label(), field.type(),
-        field.itemType(), subfields, field.value());
-  }
-
   private static int sizeOf(Object view) {
     return JSON.valueToTree(view).toString()
         .getBytes(StandardCharsets.UTF_8).length;
@@ -170,6 +160,16 @@ final class TaskBriefViews {
         return Optional.empty();
       }
       return Optional.of(new DataStepView(step.step(), step.name(), kept));
+    }
+
+    private static DataFieldView fieldOf(TaskData.Field field) {
+      List<SubfieldView> subfields = new ArrayList<>();
+      for (TaskData.Subfield subfield : field.fields()) {
+        subfields.add(new SubfieldView(subfield.id(), subfield.label(),
+            subfield.type()));
+      }
+      return new DataFieldView(field.id(), field.label(), field.type(),
+          field.itemType(), subfields, field.value());
     }
   }
 }

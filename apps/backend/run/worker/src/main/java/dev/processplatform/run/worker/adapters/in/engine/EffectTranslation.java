@@ -135,34 +135,8 @@ final class EffectTranslation {
             Optional.ofNullable(form).map(EffectTranslation::formOf),
             Optional.ofNullable(detail).map(EffectTranslation::detailOf),
             acceptsFailure);
-      case EffectView.ErrorThrown(var step, var stepName, var errorCode, var errorName, var origin) ->
-        new InterpreterEffect.ErrorThrown(step, stepName,
-            Optional.ofNullable(errorCode), errorName,
-            byValue(InterpreterEffect.ErrorOrigin.values(),
-                InterpreterEffect.ErrorOrigin::value, origin));
-      case EffectView.ErrorCaught(var step, var stepName, var exception, var exceptionName, var errorCode, var anyCode) ->
-        new InterpreterEffect.ErrorCaught(step, stepName, exception,
-            exceptionName, Optional.ofNullable(errorCode), anyCode);
-      case EffectView.ErrorPropagated(var errorCode, var errorName) ->
-        new InterpreterEffect.ErrorPropagated(
-            Optional.ofNullable(errorCode), errorName);
-      case EffectView.EscalationThrown(var step, var stepName, var escalationCode, var escalationName, var origin) ->
-        new InterpreterEffect.EscalationThrown(step, stepName,
-            Optional.ofNullable(escalationCode), escalationName,
-            byValue(InterpreterEffect.EscalationOrigin.values(),
-                InterpreterEffect.EscalationOrigin::value, origin));
-      case EffectView.EscalationCaught(var step, var stepName, var exception, var exceptionName, var escalationCode, var interrupting, var anyCode) ->
-        new InterpreterEffect.EscalationCaught(step, stepName, exception,
-            exceptionName, Optional.ofNullable(escalationCode), interrupting,
-            anyCode);
-      case EffectView.EscalationUnresolved(var step, var stepName, var escalationCode, var escalationName, var origin) ->
-        new InterpreterEffect.EscalationUnresolved(step, stepName,
-            Optional.ofNullable(escalationCode), escalationName,
-            byValue(InterpreterEffect.EscalationOrigin.values(),
-                InterpreterEffect.EscalationOrigin::value, origin));
-      case EffectView.EscalationPropagated(var escalationCode, var escalationName) ->
-        new InterpreterEffect.EscalationPropagated(
-            Optional.ofNullable(escalationCode), escalationName);
+      case EffectView.ErrorView about -> errorOf(about);
+      case EffectView.EscalationView about -> escalationOf(about);
       case EffectView.IncidentResolved(var activation, var incident, var kind) ->
         new InterpreterEffect.IncidentResolved(new IncidentId(incident),
             new ActivationId(activation),
@@ -211,6 +185,45 @@ final class EffectTranslation {
         new InterpreterEffect.Finished(new Outcome(byValue(
             Outcome.Kind.values(), Outcome.Kind::value, outcomeKind),
             outcomeLabel));
+    };
+  }
+
+  private static InterpreterEffect errorOf(EffectView.ErrorView view) {
+    return switch (view) {
+      case EffectView.ErrorThrown(var step, var stepName, var errorCode, var errorName, var origin) ->
+        new InterpreterEffect.ErrorThrown(step, stepName,
+            Optional.ofNullable(errorCode), errorName,
+            byValue(InterpreterEffect.ErrorOrigin.values(),
+                InterpreterEffect.ErrorOrigin::value, origin));
+      case EffectView.ErrorCaught(var step, var stepName, var exception, var exceptionName, var errorCode, var anyCode) ->
+        new InterpreterEffect.ErrorCaught(step, stepName, exception,
+            exceptionName, Optional.ofNullable(errorCode), anyCode);
+      case EffectView.ErrorPropagated(var errorCode, var errorName) ->
+        new InterpreterEffect.ErrorPropagated(
+            Optional.ofNullable(errorCode), errorName);
+    };
+  }
+
+  private static InterpreterEffect escalationOf(
+      EffectView.EscalationView view) {
+    return switch (view) {
+      case EffectView.EscalationThrown(var step, var stepName, var escalationCode, var escalationName, var origin) ->
+        new InterpreterEffect.EscalationThrown(step, stepName,
+            Optional.ofNullable(escalationCode), escalationName,
+            byValue(InterpreterEffect.EscalationOrigin.values(),
+                InterpreterEffect.EscalationOrigin::value, origin));
+      case EffectView.EscalationCaught(var step, var stepName, var exception, var exceptionName, var escalationCode, var interrupting, var anyCode) ->
+        new InterpreterEffect.EscalationCaught(step, stepName, exception,
+            exceptionName, Optional.ofNullable(escalationCode), interrupting,
+            anyCode);
+      case EffectView.EscalationUnresolved(var step, var stepName, var escalationCode, var escalationName, var origin) ->
+        new InterpreterEffect.EscalationUnresolved(step, stepName,
+            Optional.ofNullable(escalationCode), escalationName,
+            byValue(InterpreterEffect.EscalationOrigin.values(),
+                InterpreterEffect.EscalationOrigin::value, origin));
+      case EffectView.EscalationPropagated(var escalationCode, var escalationName) ->
+        new InterpreterEffect.EscalationPropagated(
+            Optional.ofNullable(escalationCode), escalationName);
     };
   }
 

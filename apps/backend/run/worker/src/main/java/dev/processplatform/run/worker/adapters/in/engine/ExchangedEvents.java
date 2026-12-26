@@ -17,8 +17,9 @@ import io.temporal.workflow.Workflow;
  * as escalações que a filha entrega à mãe, os sinais difundidos, as mensagens
  * ({@link MessageExchange}), as respostas de marco e os vencimentos de vaga.
  * Entrega as escalações desta execução e registra, com a linha e a medida, o
- * que fica sem quem o receba e o que chega repetido. Guarda também os relógios
- * das bordas ({@link BoundaryClocks}), quem cancela a atividade que uma borda
+ * que fica sem quem o receba e o que chega repetido. Guarda também as tarefas
+ * avulsas que quem conduz a execução pede ({@link AdHocTasks}), os relógios das
+ * bordas ({@link BoundaryClocks}), quem cancela a atividade que uma borda
  * interrompe ({@link InterruptedActivities}) e quem recomeça o histórico
  * ({@link HistoryRenewal}).
  *
@@ -39,6 +40,7 @@ final class ExchangedEvents {
   private final Logger log;
   private final ChildEscalations escalations = new ChildEscalations();
   private final WorkflowMeasures measures = new WorkflowMeasures();
+  private final AdHocTasks adHoc = new AdHocTasks();
   private final MessageExchange messages;
   private final BoundaryClocks clocks;
   private final InterruptedActivities interrupted;
@@ -72,6 +74,11 @@ final class ExchangedEvents {
 
   MessageExchange messages() {
     return messages;
+  }
+
+  /** As tarefas avulsas abertas e o fim que elas seguram. */
+  AdHocTasks adHoc() {
+    return adHoc;
   }
 
   /** Os relógios das bordas por tempo e as bordas armadas. */
