@@ -5,7 +5,7 @@ Terceira parte da entrega 13: os eventos no meio do fluxo e no Fim do processo.
 - **Marco no meio do fluxo (#208)**: o bloco "Lançar evento" sem gatilho é um marco. Ele publica sem aviso, move o cartão pelo "Marco do quadro" e segue no mesmo passo. A espera sem evento nenhum é recusada, porque esperaria para sempre.
 - **Mensagem e sinal no meio do fluxo (#209 e #210)**: a captura e o lançamento dentro de uma volta recebem e enviam uma vez por passagem. A espera com prazo aparece com a marca de notação adaptada, porque o prazo é da plataforma.
 - **Tempo no meio do fluxo (#211)**: o temporizador e a espera aceitam a mesma definição de tempo da borda (data, duração ou repetição, em ISO 8601 ou por expressão), calculada uma vez, quando o caminho chega. A repetição vence na próxima ocorrência. O tempo que não se calcula deixa a etapa para uma pessoa, com o motivo na trilha. O formato antigo continua lido e executado.
-- **Fim com término (#216)**: o Fim que encerra o nível em que está. Na raiz, a execução termina com o desfecho dele; dentro de um subprocesso, o nível de fora segue. Saem na hora as etapas, os itens do "para cada", os subprocessos, os caminhos a caminho e as execuções filhas. Nada é compensado, e nenhuma borda captura o término.
+- **Fim com término (#216)**: o Fim que encerra o nível em que está. Na raiz, a execução termina com o desfecho dele; dentro de um subprocesso, o nível de fora segue. Saem na hora as etapas, os itens do "para cada", os subprocessos, os caminhos a caminho e as execuções filhas. O término da execução inteira retira também a tarefa avulsa aberta, que pertence à execução. Nada é compensado, e nenhuma borda captura o término.
 - **Resultados do Fim (#217 e #218)**: mensagem com dados, erro, escalação e sinal, a qualquer nível, provados do desenho à execução.
 - **Conclusão da execução (#215, #220 e #221)**: a execução acaba quando não resta caminho, com o desfecho do último Fim alcançado, na raiz e em cada nível.
 - **Compatibilidade**: catálogo de nós na versão 12 e semântica 6. A versão publicada antes mantém o comportamento e o hash, e a execução aberta continua no caminho em que começou. A causa do encerramento por término continua `completed`, com o membro opcional `termination`.
@@ -21,7 +21,7 @@ Para voltar atrás, a ordem é a inversa. Não há migração de dado, e a vers�
 
 ## Plano de teste
 
-- [ ] `packages/process-graph`, `packages/process-document`, `process-core` e `process`: testes do núcleo e da API
+- [x] `packages/process-graph`, `packages/process-document`, `process-core` e `process`: testes do núcleo e da API
 - [x] `run`, `run-core`, `run-persistence`, `run-worker`, `run-consumer`, `task`, `task-core`, `task-consumer`, `outbox` e `contracts`, com quatro históricos novos na conferência de repetição e a equivalência entre a simulação e a execução
 - [x] Painel: testes de `processos`, `shared/process` e `shared/api`; tipos do painel e do e2e
 - [x] `terraform test` do módulo da pilha de observabilidade
