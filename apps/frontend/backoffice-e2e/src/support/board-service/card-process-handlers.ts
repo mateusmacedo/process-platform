@@ -43,6 +43,13 @@ function startCardRun(request: BoardRequest): BoardAnswer {
       message: 'O vínculo não está em uso no quadro ou não vale para o cartão.',
     });
   }
+  if (binding.trigger.kind === 'event') {
+    throw new ServiceRefusal({
+      status: UNPROCESSABLE,
+      code: 'binding_invalid',
+      message: `O vínculo ${bindingKey} só inicia por evento: escolha um vínculo por coluna.`,
+    });
+  }
   const saved = world.saveCard({
     ...withReservedRun({ card, binding }),
     revision: card.revision + 1,

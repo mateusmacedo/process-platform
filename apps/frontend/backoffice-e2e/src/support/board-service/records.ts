@@ -32,11 +32,43 @@ export interface LabelRecord {
 /** O tipo de card que o vínculo aceita: qualquer um, o card sem tipo ou um tipo do catálogo. */
 export type CardTypeMatch = 'any' | 'default' | 'catalog';
 
+/** O que começa o processo do vínculo: o card que uma pessoa põe na coluna, ou um evento que o desenho espera. */
+export type BindingTriggerKind = 'column' | 'event';
+
+export type EventStartKind = 'timer' | 'signal' | 'message';
+
+/** Um Início por evento da versão vinculada, como o `board` o guarda na ativação. */
+export interface EventStartRecord {
+  readonly nodeId: string;
+  readonly name: string;
+  readonly kind: EventStartKind;
+  /** O nome do sinal ou da mensagem; o tempo não tem. */
+  readonly eventName?: string;
+}
+
 export interface BindingTriggerRecord {
-  /** A coluna de início: o card que uma pessoa põe nela começa o processo. */
+  readonly kind: BindingTriggerKind;
+  /** A coluna de início: o card que uma pessoa põe nela começa o processo. No vínculo por evento, a em que o card nasce. */
   readonly columnId: string;
   readonly cardTypeMatch: CardTypeMatch;
   readonly cardTypeId: string | null;
+  /** O Início sem gatilho que a pessoa escolheu, só no vínculo por coluna. */
+  readonly startNodeId?: string;
+  /** Os Inícios que o vínculo espera, só no por evento. */
+  readonly starts?: readonly EventStartRecord[];
+}
+
+/** As ocorrências do vínculo por evento que não viraram card, por motivo. */
+export interface RefusedOccurrenceRecord {
+  readonly code: string;
+  readonly count: number;
+  readonly lastAt: string;
+}
+
+export interface OccurrencesRecord {
+  /** As que esperam o quadro criar o card. */
+  readonly waiting: number;
+  readonly refused: readonly RefusedOccurrenceRecord[];
 }
 
 /** Para onde o card vai quando o processo chega ao marco. */
@@ -64,6 +96,8 @@ export interface BindingRecord {
   readonly activatedBy: string;
   readonly activatedAt: string;
   readonly active: boolean;
+  /** O que o quadro contou dos eventos; sem ele, todos viraram card. */
+  readonly occurrences?: OccurrencesRecord;
 }
 
 export interface BoardRecord {

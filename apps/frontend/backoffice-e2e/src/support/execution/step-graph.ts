@@ -1,6 +1,6 @@
 import type { JsonObject } from './records';
 
-const STEP_REF_SEPARATOR = '/';
+export const STEP_REF_SEPARATOR = '/';
 
 export interface GraphNode {
   readonly id: string;
@@ -9,14 +9,25 @@ export interface GraphNode {
   readonly data: JsonObject;
 }
 
-interface Graph {
-  readonly nodes: readonly GraphNode[];
+export interface GraphEdge {
+  readonly source: string;
+  readonly target: string;
 }
 
-function graphOf(value: unknown): Graph {
+export interface Graph {
+  readonly nodes: readonly GraphNode[];
+  readonly edges: readonly GraphEdge[];
+}
+
+/** Os blocos e as ligações de um canvas do desenho. */
+export function graphOf(value: unknown): Graph {
   const graph = (value ?? {}) as JsonObject;
   const nodes = Array.isArray(graph.nodes) ? graph.nodes : [];
-  return { nodes: nodes as readonly GraphNode[] };
+  const edges = Array.isArray(graph.edges) ? graph.edges : [];
+  return {
+    nodes: nodes as readonly GraphNode[],
+    edges: edges as readonly GraphEdge[],
+  };
 }
 
 export interface StepFormParams {
@@ -53,4 +64,9 @@ export function nodeAt({ document, step }: StepFormParams): NodeAt {
 
 export function textOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
+}
+
+/** Os itens de uma lista do desenho; vazia quando o campo não é uma lista. */
+export function recordsOf(value: unknown): readonly JsonObject[] {
+  return Array.isArray(value) ? value : [];
 }

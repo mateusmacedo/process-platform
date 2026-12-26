@@ -158,6 +158,8 @@ interface NewCard {
   readonly title: string;
   readonly description?: string;
   readonly parent?: CardRecord;
+  /** Quem o cria; sem ele, a pessoa logada no e2e. */
+  readonly actor?: string;
 }
 
 /** Cria o card no fim da coluna, com o número seguinte do quadro. A herança do pai é uma automação, e esta simulação não a faz. */
@@ -168,6 +170,7 @@ export function placeNewCard({
   title,
   description = '',
   parent,
+  actor,
 }: NewCard): CardRecord {
   const card = world.addCard({
     id: newId('card'),
@@ -197,6 +200,7 @@ export function placeNewCard({
     card,
     type: 'card.created.v1',
     body: { columnId, title },
+    actor,
   });
   return card;
 }

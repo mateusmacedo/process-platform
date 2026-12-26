@@ -123,6 +123,15 @@ function messageSubscriptionView({
   };
 }
 
+/** O Início por onde a execução começou, no formato do `RunStart`; nulo no único sem gatilho, que ninguém escolheu. */
+function startView({ start }: RunRecord): JsonObject | null {
+  if (start === undefined) {
+    return null;
+  }
+  const { nodeId, name, kind, eventName = null } = start;
+  return { step: nodeId, stepName: name, kind, eventName };
+}
+
 /** A execução no formato do `RunResponse` do `run`. */
 export function runView({ world, run }: RunAt): JsonObject {
   const document = documentOf({ world, run });
@@ -137,6 +146,7 @@ export function runView({ world, run }: RunAt): JsonObject {
     bindingVersion: run.bindingVersion,
     milestones: [...run.milestones],
     trigger: run.trigger,
+    start: startView(run),
     startedBy: run.startedBy,
     startedAt: run.startedAt,
     lifecycle: run.lifecycle,

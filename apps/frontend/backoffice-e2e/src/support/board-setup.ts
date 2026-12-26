@@ -3,9 +3,12 @@ import { addBindingVersion } from './board-service/bindings';
 import type {
   AutomatedMoveAtCapacity,
   BindingRecord,
+  BindingTriggerRecord,
   CardRecord,
+  EventStartRecord,
   ManualColumnChanges,
   MilestoneRecord,
+  OccurrencesRecord,
 } from './board-service/records';
 import type { BoardSeed, CardSeed, ColumnSeed } from './board-service/seeds';
 import type { BoardWorld } from './board-service/world';
@@ -133,6 +136,31 @@ export interface BindingSeed {
   readonly manualColumnChangesDuringRun?: ManualColumnChanges;
   /** Sem ela, `exceed`, como o vínculo gravado antes da opção existir. */
   readonly onAutomatedMoveAtCapacity?: AutomatedMoveAtCapacity;
+  /** Os Inícios que o vínculo espera: com eles, é por evento, e a coluna de início é a em que o card nasce. */
+  readonly starts?: readonly EventStartRecord[];
+  readonly occurrences?: OccurrencesRecord;
+}
+
+/** O gatilho por coluna, para qualquer tipo de card, ou, com os Inícios, o por evento. */
+function seededTrigger({
+  triggerColumnId,
+  starts,
+}: BindingSeed): BindingTriggerRecord {
+  if (starts === undefined) {
+    return {
+      kind: 'column',
+      columnId: triggerColumnId,
+      cardTypeMatch: 'any',
+      cardTypeId: null,
+    };
+  }
+  return {
+    kind: 'event',
+    columnId: triggerColumnId,
+    cardTypeMatch: 'default',
+    cardTypeId: null,
+    starts,
+  };
 }
 
 export interface SeedBindingParams {
@@ -152,11 +180,7 @@ export function seedBinding({
   const record: BindingRecord = {
     bindingKey: binding.bindingKey ?? binding.processId,
     version: 1,
-    trigger: {
-      columnId: binding.triggerColumnId,
-      cardTypeMatch: 'any',
-      cardTypeId: null,
-    },
+    trigger: seededTrigger(binding),
     processId: binding.processId,
     processVersion: binding.processVersion ?? 1,
     milestones: [...(binding.milestones ?? [])],
@@ -167,6 +191,7 @@ export function seedBinding({
     activatedBy: board.actor,
     activatedAt: new Date().toISOString(),
     active: true,
+    occurrences: binding.occurrences,
   };
   addBindingVersion({ world: board, board: boardRecord, binding: record });
   return record;

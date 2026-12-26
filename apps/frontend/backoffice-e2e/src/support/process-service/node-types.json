@@ -4,6 +4,7 @@
       "kind": "start",
       "inputLimit": 0,
       "outputMode": "single",
+      "outputLimit": null,
       "ports": [
         {
           "id": "out",
@@ -28,15 +29,34 @@
           "type": "text",
           "required": false,
           "requirement": "conditional"
+        },
+        {
+          "name": "eventDefinitions",
+          "type": "event-definitions",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "eventDefinitionRefs",
+          "type": "event-definition-references",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "eventOutputs",
+          "type": "event-outputs",
+          "required": false,
+          "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": [],
+      "eventDefinitionTypes": ["signal", "message", "timer"],
       "messageFlowSide": "target"
     },
     {
       "kind": "wait-event",
       "inputLimit": 1,
       "outputMode": "events",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -108,6 +128,7 @@
       "kind": "throw-event",
       "inputLimit": 1,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -157,6 +178,7 @@
       "kind": "timer",
       "inputLimit": 1,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -218,6 +240,7 @@
       "kind": "exception",
       "inputLimit": 0,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "out",
@@ -275,6 +298,7 @@
       "kind": "end",
       "inputLimit": null,
       "outputMode": "none",
+      "outputLimit": 0,
       "ports": [
         {
           "id": "in",
@@ -332,6 +356,7 @@
       "kind": "task",
       "inputLimit": 1,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -375,6 +400,7 @@
       "kind": "human-task",
       "inputLimit": 1,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -500,6 +526,7 @@
       "kind": "approval",
       "inputLimit": 1,
       "outputMode": "verdicts",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -623,6 +650,7 @@
       "kind": "automated-task",
       "inputLimit": 1,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -726,6 +754,7 @@
       "kind": "script-task",
       "inputLimit": 1,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -781,6 +810,7 @@
       "kind": "send-message",
       "inputLimit": 1,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -884,6 +914,7 @@
       "kind": "receive-task",
       "inputLimit": 1,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -933,6 +964,7 @@
       "kind": "subprocess",
       "inputLimit": 1,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -1018,6 +1050,7 @@
       "kind": "decision",
       "inputLimit": 1,
       "outputMode": "branches",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -1060,9 +1093,36 @@
       "messageFlowSide": "none"
     },
     {
+      "kind": "event-gateway",
+      "inputLimit": null,
+      "outputMode": "single",
+      "outputLimit": null,
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        }
+      ],
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "none"
+    },
+    {
       "kind": "merge",
       "inputLimit": null,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -1088,6 +1148,7 @@
       "kind": "inclusive-split",
       "inputLimit": 1,
       "outputMode": "branches",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -1133,6 +1194,7 @@
       "kind": "inclusive-join",
       "inputLimit": null,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -1164,6 +1226,7 @@
       "kind": "parallel-split",
       "inputLimit": 1,
       "outputMode": "branches",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -1191,6 +1254,7 @@
       "kind": "parallel-join",
       "inputLimit": null,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -1222,6 +1286,7 @@
       "kind": "loop",
       "inputLimit": null,
       "outputMode": "passes",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -1257,6 +1322,7 @@
       "kind": "for-each",
       "inputLimit": 1,
       "outputMode": "single",
+      "outputLimit": 1,
       "ports": [
         {
           "id": "in",
@@ -1306,6 +1372,7 @@
       "kind": "annotation",
       "inputLimit": 0,
       "outputMode": "none",
+      "outputLimit": 0,
       "ports": [],
       "fields": [],
       "eventDefinitionTypes": [],
@@ -1315,6 +1382,7 @@
       "kind": "data-object",
       "inputLimit": 0,
       "outputMode": "none",
+      "outputLimit": 0,
       "ports": [],
       "fields": [
         {

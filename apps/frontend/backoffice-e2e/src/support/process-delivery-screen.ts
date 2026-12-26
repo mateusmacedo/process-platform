@@ -7,8 +7,14 @@ import type { Locator, Page } from '@playwright/test';
 import type { BoardWorld } from './board-service/world';
 import { seedBinding } from './board-setup';
 import type { ProcessRuns } from './execution/process-runs';
+import {
+  type BlockOnConnection,
+  insertBlock,
+  type SavedBlock,
+  savedBlock,
+} from './process-assembly-screen';
 import { MAIN_PROCESS_ID } from './process-documents';
-import { openBlock, properties, toolbar } from './process-editor-screen';
+import { openBlock } from './process-editor-screen';
 import {
   FLOW_EVENTS_CARD_ID,
   MILESTONE,
@@ -17,30 +23,13 @@ import {
   TIMER_STEP,
 } from './process-flow-events';
 import type { ProcessWorld } from './process-service/world';
-import { dialog, saveDraft } from './process-workspace-screen';
+import { saveDraft } from './process-workspace-screen';
 
 const FIRST_STEP_ID = 'task-1';
 const FIRST_STEP = 'Primeira etapa';
 const MILESTONE_STEP = 'Avisar a separação';
 /** O Fim com término do processo montado. */
 export const DELIVERED_END = 'Pedido entregue';
-
-interface SavedBlock {
-  readonly id: string;
-  readonly data: Readonly<Record<string, unknown>>;
-}
-
-/** O bloco como o rascunho o guardou no serviço, pelo nome dele. */
-function savedBlock(processes: ProcessWorld, label: string): SavedBlock {
-  const { graph } = JSON.parse(processes.draftText(MAIN_PROCESS_ID)) as {
-    readonly graph: { readonly nodes: readonly SavedBlock[] };
-  };
-  const found = graph.nodes.find((node) => node.data.label === label);
-  if (found === undefined) {
-    throw new Error(`O rascunho salvo não tem o bloco ${label}.`);
-  }
-  return found;
-}
 
 export interface DeliveryBlocks {
   readonly milestone: SavedBlock;
@@ -59,43 +48,17 @@ export function savedDelivery(processes: ProcessWorld): DeliveryBlocks {
   };
 }
 
-interface BlockBeforeEnd {
-  readonly page: Page;
-  /** O bloco que hoje leva ao Fim. */
-  readonly after: string;
-  /** O começo do nome do tipo no seletor. */
-  readonly kind: RegExp;
-  readonly title: string;
-}
+type BlockBeforeEnd = Omit<BlockOnConnection, 'to'>;
 
-/**
- * Insere um bloco entre o último e o Fim e dá o nome a ele; devolve as propriedades.
- *
- * WHY: o inserido fica ao lado da conexão, e o seguinte cairia em cima dele; em coluna, cada conexão fica à vista.
- */
-async function insertBeforeEnd({
-  page,
-  after,
-  kind,
-  title,
-}: BlockBeforeEnd): Promise<Locator> {
-  await page.getByRole('button', { name: 'Layout automático' }).click();
-  await toolbar(page).getByRole('button', { name: 'Ajustar à tela' }).click();
-  await page
-    .getByLabel(`Inserir bloco na conexão de ${after} para Fim`)
-    .click();
-  await dialog(page, 'Inserir bloco na conexão')
-    .getByRole('button', { name: kind })
-    .click();
-  const panel = properties(page);
-  await panel.getByLabel('Título', { exact: true }).fill(title);
-  return panel;
+/** Insere um bloco entre o último, que hoje leva ao Fim, e o Fim. */
+function insertBeforeEnd(block: BlockBeforeEnd): Promise<Locator> {
+  return insertBlock({ ...block, to: 'Fim' });
 }
 
 async function addMilestone(page: Page): Promise<void> {
   const panel = await insertBeforeEnd({
     page,
-    after: FIRST_STEP,
+    from: FIRST_STEP,
     kind: /^Lançar evento/,
     title: MILESTONE_STEP,
   });
@@ -105,7 +68,7 @@ async function addMilestone(page: Page): Promise<void> {
 async function addTwoDaysWait(page: Page): Promise<void> {
   const panel = await insertBeforeEnd({
     page,
-    after: MILESTONE_STEP,
+    from: MILESTONE_STEP,
     kind: /^Temporizador/,
     title: TIMER_STEP,
   });
@@ -116,7 +79,7 @@ async function addTwoDaysWait(page: Page): Promise<void> {
 async function addPaymentWait(page: Page): Promise<void> {
   const panel = await insertBeforeEnd({
     page,
-    after: TIMER_STEP,
+    from: TIMER_STEP,
     kind: /^Aguardar evento/,
     title: PAYMENT_STEP,
   });

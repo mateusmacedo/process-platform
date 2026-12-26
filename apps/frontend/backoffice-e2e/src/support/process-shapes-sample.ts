@@ -32,7 +32,7 @@ export const DECISION = 'Valor alto?';
 export const INTERRUPTING_ID = 'late';
 export const NON_INTERRUPTING_ID = 'reminder';
 
-/** Os desvios, com o sinal que cada um leva dentro do losango. */
+/** Os desvios, com o sinal que cada um leva dentro do losango; a Decisão por evento leva um desenho, sem texto. */
 export const GATEWAY_SIGNS = {
   [DECISION_ID]: '×',
   merge: '×',
@@ -41,6 +41,7 @@ export const GATEWAY_SIGNS = {
   'parallel-split': '+',
   'parallel-join': '+',
   loop: '↻',
+  'event-gateway': '',
 } as const;
 
 export const GATEWAY_IDS = Object.keys(GATEWAY_SIGNS);
@@ -254,6 +255,12 @@ const GATEWAYS: readonly DraftNode[] = [
     type: 'loop',
     position: at({ column: 4, row: 3 }),
     data: { label: 'Repetir a conta', maxPasses: 3 },
+  },
+  {
+    id: 'event-gateway',
+    type: 'event-gateway',
+    position: at({ column: 5, row: 3 }),
+    data: { label: 'O que chega primeiro?' },
   },
 ];
 

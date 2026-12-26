@@ -1,4 +1,5 @@
 import { ServiceRefusal } from '../service-refusal';
+import { triggerOfRequest } from './binding-trigger';
 import { addBindingVersion, currentBindings } from './bindings';
 import {
   type BoardAnswer,
@@ -13,7 +14,6 @@ import type {
   BindingRecord,
   BindingTriggerRecord,
   BoardRecord,
-  CardTypeMatch,
   JsonObject,
   ManualColumnChanges,
   MilestoneRecord,
@@ -24,11 +24,6 @@ const OK = 200;
 const NOT_FOUND = 404;
 const PRECONDITION_FAILED = 412;
 const UNPROCESSABLE = 422;
-const CARD_TYPE_MATCHES: readonly CardTypeMatch[] = [
-  'any',
-  'default',
-  'catalog',
-];
 
 function bindingAnswer(binding: BindingRecord): BoardAnswer {
   return { status: OK, body: bindingView(binding), revision: binding.version };
@@ -82,9 +77,15 @@ function refuseBinding(message: string): never {
   });
 }
 
+/** NOTE: as ocorrências só vêm na lista, como no `board`; a resposta da ativação não as traz. */
 function listBindings(request: BoardRequest): BoardAnswer {
   const board = boardOfPath(request);
-  const items = currentBindings(board).map(bindingView);
+  const items = currentBindings(board).map((binding) => ({
+    ...bindingView(binding),
+    ...(binding.occurrences === undefined
+      ? {}
+      : { occurrences: binding.occurrences }),
+  }));
   return { status: OK, body: { items } };
 }
 
@@ -125,30 +126,28 @@ interface BindingTerms {
 }
 
 interface TermsRead {
+  readonly request: BoardRequest;
   readonly board: BoardRecord;
-  readonly body: RequestBody;
 }
 
 /** Os termos do pedido, com as colunas conferidas no quadro, como a ativação do `board` confere. */
-function termsOf({ board, body }: TermsRead): BindingTerms {
+function termsOf({ request, board }: TermsRead): BindingTerms {
+  const body = bodyOf(request);
   const columnId = body.requiredText('triggerColumnId');
   const columnIds = new Set(board.columns.map((column) => column.id));
   if (!columnIds.has(columnId)) {
     refuseBinding('A coluna de início não existe no quadro.');
   }
-  const match = body.text('cardTypeMatch') ?? 'any';
-  const cardTypeMatch =
-    CARD_TYPE_MATCHES.find((candidate) => candidate === match) ?? 'any';
   const manual: ManualColumnChanges =
     body.text('manualColumnChangesDuringRun') === 'blocked'
       ? 'blocked'
       : 'allowed';
   return {
-    trigger: {
-      columnId,
-      cardTypeMatch,
-      cardTypeId: body.text('cardTypeId') ?? null,
-    },
+    trigger: triggerOfRequest({
+      world: request.world,
+      body,
+      bindingKey: request.params.bindingKey,
+    }),
     processId: body.requiredText('processId'),
     processVersion: Number(body.json.processVersion),
     milestones: milestonesOf(body),
@@ -182,7 +181,7 @@ function activateBinding(request: BoardRequest): BoardAnswer {
   const { bindingKey } = request.params;
   const head = headOf({ board, bindingKey });
   requireVersion({ request, expected: versionInUse(head) });
-  const terms = termsOf({ board, body: bodyOf(request) });
+  const terms = termsOf({ request, board });
   if (head !== undefined && sameTerms(head, terms)) {
     return bindingAnswer(head);
   }

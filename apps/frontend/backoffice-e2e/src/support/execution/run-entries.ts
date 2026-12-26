@@ -1,7 +1,10 @@
-import type { RunReservation } from '../board-service/execution-port';
+import type {
+  ProcessStartRecord,
+  RunReservation,
+} from '../board-service/execution-port';
 import { isStopDone } from './ad-hoc-activations';
 import { type ItemSettling, settleItem } from './collections';
-import type { ActivationRecord, TaskRecord } from './records';
+import type { ActivationRecord, JsonObject, TaskRecord } from './records';
 import { settleRepetition } from './repetition-settling';
 import { enterStop } from './run-flow';
 import type { RunAt } from './task-opening';
@@ -12,9 +15,26 @@ export interface RunBeginning {
   readonly reservation: RunReservation;
 }
 
+const SYSTEM_ACTOR = 'system';
+
+/** O Início usado no corpo do fato: o gatilho falta no sem gatilho, e o nome do evento falta também no tempo. */
+function startBody({
+  nodeId,
+  name,
+  kind,
+  eventName,
+}: ProcessStartRecord): JsonObject {
+  return {
+    step: nodeId,
+    stepName: name,
+    ...(kind === 'none' ? {} : { trigger: kind }),
+    ...(eventName === undefined ? {} : { eventName }),
+  };
+}
+
 /** Começa a execução reservada pelo `board`: o fato de início e a primeira parada do roteiro. */
 export function beginRun({ world, reservation }: RunBeginning): void {
-  const { runId, card, binding, trigger, actor } = reservation;
+  const { runId, card, binding, trigger, start, actor } = reservation;
   const process = world.processes.find(binding.processId);
   const run = world.addRun({
     runId,
@@ -27,6 +47,7 @@ export function beginRun({ world, reservation }: RunBeginning): void {
     bindingVersion: binding.version,
     milestones: binding.milestones.map((milestone) => milestone.milestone),
     trigger,
+    start,
     startedBy: actor,
     startedAt: new Date().toISOString(),
     lifecycle: 'active',
@@ -48,7 +69,16 @@ export function beginRun({ world, reservation }: RunBeginning): void {
       bindingVersion: binding.version,
       trigger,
     },
+    actor,
   });
+  if (start !== undefined) {
+    world.record({
+      run,
+      type: 'run.start-taken.v1',
+      body: startBody(start),
+      actor: SYSTEM_ACTOR,
+    });
+  }
   enterStop({ world, run, stop: 0 });
 }
 

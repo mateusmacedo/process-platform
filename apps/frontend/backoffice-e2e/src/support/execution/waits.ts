@@ -1,5 +1,6 @@
 import { ServiceRefusal } from '../service-refusal';
 import { isStopDone } from './ad-hoc-activations';
+import { settleRace } from './event-race';
 import type { ActivationRecord, RunRecord } from './records';
 import { enterStop } from './run-flow';
 import type { ExecutionWorld } from './world';
@@ -38,7 +39,7 @@ export interface WaitResolution {
 
 /**
  * A etapa resolvida pelo `run` sem decisão de pessoa (`run.step-decided.v1`, gravado pelo sistema): a ativação sai das
- * em curso e a execução anda.
+ * em curso, com as que disputavam uma Decisão por evento com ela, e a execução anda.
  */
 export function resolveWait({
   world,
@@ -46,6 +47,7 @@ export function resolveWait({
   activation,
   exits,
 }: WaitResolution): void {
+  const settled = settleRace({ world, run, winner: activation });
   world.record({
     run,
     type: 'run.step-decided.v1',
@@ -57,7 +59,11 @@ export function resolveWait({
     },
     actor: SYSTEM_ACTOR,
   });
-  leaveActivation({ world, run, activationId: activation.activationId });
+  leaveActivation({
+    world,
+    run: settled,
+    activationId: activation.activationId,
+  });
 }
 
 export interface TimerElapse {

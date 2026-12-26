@@ -1,4 +1,8 @@
-import type { RunTrigger, TaskState } from '../board-service/execution-port';
+import type {
+  ProcessStartRecord,
+  RunTrigger,
+  TaskState,
+} from '../board-service/execution-port';
 import type {
   InstanceRecord,
   RepetitionRecord,
@@ -243,6 +247,8 @@ export interface RunRecord {
   readonly bindingVersion: number;
   readonly milestones: readonly string[];
   readonly trigger: RunTrigger;
+  /** O Início por onde ela começou, quando um evento o disparou ou o vínculo o escolheu. */
+  readonly start?: ProcessStartRecord;
   readonly startedBy: string;
   readonly startedAt: string;
   readonly lifecycle: RunLifecycle;
