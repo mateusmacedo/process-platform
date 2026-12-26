@@ -1,9 +1,11 @@
+import { kindOf } from '../model/block-specs';
 import type { BlockData } from '../model/blocks';
+import { boundaryTrigger } from '../model/boundary';
 import { takenDataKeys } from '../model/data-catalog';
 import type {
   Declarations,
-  EventDefinitionType,
   EventRole,
+  EventTriggerType,
 } from '../model/declarations';
 import { type EventPatch, requiredEntries } from '../model/event-data';
 import type { ProcessIssue } from '../model/issues';
@@ -16,16 +18,27 @@ export interface EventBlock {
   readonly graph: ProcessGraph;
   readonly role: EventRole;
   /** Os tipos de definição que o catálogo de nós aceita no bloco. */
-  readonly types: readonly EventDefinitionType[];
+  readonly types: readonly EventTriggerType[];
   readonly declarations: Declarations;
   readonly issues: readonly ProcessIssue[];
   readonly commands: PanelCommands;
 }
 
-/** Grava uma ação sobre as definições como um passo próprio do desfazer. */
+/**
+ * Grava uma ação sobre as definições como um passo próprio do desfazer. No evento de borda, o gatilho de quem não tem
+ * definição sai com a primeira e volta quando a última sai.
+ */
 export function applyStep(block: EventBlock, patch: Partial<BlockData>) {
   const { node, commands } = block;
-  commands.updateBlock({ nodeId: node.id, patch, typing: null });
+  const trigger =
+    kindOf(node) === 'exception'
+      ? boundaryTrigger({ ...node.data, ...patch })
+      : {};
+  commands.updateBlock({
+    nodeId: node.id,
+    patch: { ...patch, ...trigger },
+    typing: null,
+  });
 }
 
 /**

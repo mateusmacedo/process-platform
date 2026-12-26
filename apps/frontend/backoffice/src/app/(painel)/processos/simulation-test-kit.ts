@@ -32,6 +32,7 @@ export function openStep(overrides: Partial<OpenStep> = {}): OpenStep {
     choices: [],
     multiple: false,
     exceptions: [],
+    boundaryTimers: [],
     fields: [],
     initialValues: {},
     times: NO_TIMES,

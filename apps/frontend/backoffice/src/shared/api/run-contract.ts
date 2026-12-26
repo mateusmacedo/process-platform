@@ -1,6 +1,7 @@
 import type { CollectionItem } from '@/shared/process/collection-item';
 import type { StepStates } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
+import type { RunBoundary } from './run-boundaries-contract';
 import type { RunCorrelationKey } from './run-correlation-contract';
 import type { RunProcessData } from './run-data-contract';
 import type { RunMessageSubscription } from './run-messages-contract';
@@ -72,6 +73,11 @@ export interface RunActivation {
   readonly activityTitle?: string;
   /** O endereço da etapa concluída que esta ativação desfaz (compensação); sem ele, a ativação não é de uma compensação. */
   readonly compensationOf?: string;
+  /**
+   * Os eventos de borda da etapa que ainda podem disparar; no "para cada", só a ativação do item aberto mais antigo os
+   * traz. Sem a lista, o serviço não os informou.
+   */
+  readonly boundaries?: readonly RunBoundary[];
 }
 
 export interface RunPending {
@@ -110,6 +116,8 @@ export interface RunData {
   readonly startedAt: string;
   readonly lifecycle: RunLifecycle;
   readonly activations: readonly RunActivation[];
+  /** Os eventos de borda armados nos subprocessos desenhados por dentro, que não são etapa em curso. */
+  readonly blockBoundaries?: readonly RunBoundary[];
   /** Os sinais que a execução escuta agora, pela espera de cada etapa e pelas bordas dela; vazia sem escuta. */
   readonly signalSubscriptions: readonly RunSignalSubscription[];
   /** As mensagens que a execução espera agora, pela espera de cada etapa e pelas bordas dela; vazia sem espera. */

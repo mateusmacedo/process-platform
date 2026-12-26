@@ -11,6 +11,7 @@ import {
   removeReusableDefinition,
 } from '../model/declaration-edits';
 import type {
+  DeclaredEventDefinition,
   EventDeclaration,
   EventDefinition,
   EventDefinitionType,
@@ -72,7 +73,7 @@ function DeclarationChoice({
 }
 
 interface ReusableRowProps extends DefinitionsTabProps {
-  readonly definition: EventDefinition;
+  readonly definition: DeclaredEventDefinition;
 }
 
 function ReusableRow({
@@ -195,7 +196,8 @@ export function ReusableDefinitions({
   const { declarations, editor, readOnly } = props;
   const headingId = useId();
   const definitions = declarations.eventDefinitions.filter(
-    (definition) => definition.type === type,
+    (definition): definition is DeclaredEventDefinition =>
+      definition.type === type,
   );
   if (readOnly && definitions.length === 0) {
     return null;

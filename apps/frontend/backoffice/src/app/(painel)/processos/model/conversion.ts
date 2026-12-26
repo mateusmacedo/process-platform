@@ -183,7 +183,7 @@ export const FIELD_LABEL: Readonly<Record<BlockField, string>> = {
   duration: 'Duração',
   until: 'Data e horário',
   pairId: 'Abertura correspondente',
-  exceptionTrigger: 'Gatilho da exceção',
+  exceptionTrigger: 'Gatilho da borda',
   timeout: 'Tempo limite',
   interrupting: 'Interrompe a atividade',
   eventDefinitions: 'Eventos do bloco',

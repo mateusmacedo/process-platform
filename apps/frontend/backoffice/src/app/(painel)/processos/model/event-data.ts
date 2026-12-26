@@ -15,8 +15,8 @@ import {
 } from './declarations';
 import {
   declarationOf,
-  EVENT_TYPE_SPECS,
   structureOf,
+  triggerWords,
   withDefinitionRef,
 } from './event-types';
 
@@ -358,7 +358,7 @@ function suggestedOutputs(params: EntryParams): EventOutput[] {
       continue;
     }
     const name = declarationOf(definition, declarations)?.name ?? '';
-    const fallback = EVENT_TYPE_SPECS[definition.type].baseName;
+    const fallback = triggerWords(definition.type).baseName;
     const base = suggestDataKey(name.trim() === '' ? fallback : name);
     const key = uniqueDataKey({ base, taken });
     taken.add(key);

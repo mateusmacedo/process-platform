@@ -5,6 +5,31 @@ import {
   readEventOutputs,
 } from './draft-event-definitions';
 
+describe('leitura da definição de tempo', () => {
+  it('lê os três tempos como estão, literais ou expressões', () => {
+    const definitions = [
+      { id: 'a', type: 'timer', timeDate: '2027-01-31T18:00:00Z' },
+      { id: 'b', type: 'timer', timeDuration: 'etapas.pedido.prazo' },
+      { id: 'c', type: 'timer', timeCycle: 'R3/PT1H' },
+      { id: 'd', type: 'timer' },
+    ];
+
+    expect(readEventDefinitions(definitions)).toEqual({
+      value: definitions,
+      adjusted: false,
+    });
+  });
+
+  it('descarta o tempo que não é texto e a definição sem id, e avisa', () => {
+    expect(
+      readEventDefinitions([
+        { id: 'a', type: 'timer', timeDuration: 2 },
+        { type: 'timer', timeDuration: 'P2D' },
+      ]),
+    ).toEqual({ value: [{ id: 'a', type: 'timer' }], adjusted: true });
+  });
+});
+
 describe('leitura dos campos de evento do bloco', () => {
   it('lê definições, referências, cargas e capturas', () => {
     const definitions = readEventDefinitions([

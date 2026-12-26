@@ -12,6 +12,7 @@ import type { CollectionItem } from '@/shared/process/collection-item';
 import type { DataEntry, RunEvent } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
+import { triggeredReason } from './simulation-boundary-text';
 import { escalationLabel, mismatchDetail } from './simulation-event-text';
 import { errorLabel, loopPassDetail, shown } from './simulation-trail-text';
 import type { DocumentStep } from './viewer/document-steps';
@@ -69,6 +70,10 @@ function eventOf(effect: StepEffect): RunEvent | null {
         detail: effect.exceptionName,
         note: effect.note ?? undefined,
       };
+    case 'boundary-triggered': {
+      const detail = `${effect.exceptionName} ${triggeredReason(effect)}`;
+      return { ...base, kind: 'boundary-triggered', detail };
+    }
     case 'milestone-reached':
       return { ...base, kind: 'milestone', detail: effect.milestone };
     case 'loop-passed':

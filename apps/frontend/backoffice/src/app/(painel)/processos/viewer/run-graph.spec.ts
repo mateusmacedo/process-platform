@@ -39,7 +39,7 @@ describe('runNodes', () => {
   it.each<[RunMark, string]>([
     ['waiting', 'Etapa: Analisar, em espera'],
     ['done', 'Etapa: Analisar, concluída'],
-    ['raised', 'Etapa: Analisar, exceção acionada'],
+    ['raised', 'Etapa: Analisar, borda acionada'],
   ])('nomeia a marca %s', (mark, ariaLabel) => {
     const nodes = runNodes({
       nodes: graph.nodes,
@@ -76,8 +76,7 @@ describe('runNodes', () => {
     });
 
     expect(nodes.find((node) => node.id === 'late')).toMatchObject({
-      ariaLabel:
-        'Evento de exceção: Atrasou, presa a Analisar, exceção acionada',
+      ariaLabel: 'Evento de borda: Atrasou, preso a Analisar, borda acionada',
       className: `process-run-node process-run-node--raised ${LINKED_CLASS}`,
     });
   });

@@ -1,4 +1,5 @@
 import { fakeTimelineEntry } from '@/shared/api/run-api-fake';
+import { formatMoment } from '@/shared/process/process-moment';
 
 import { eventRecords } from './run-event-records';
 
@@ -104,5 +105,48 @@ describe('eventRecords', () => {
       'sub/borda',
     ]);
     expect(found[1].event).toMatchObject({ kind, detail });
+  });
+});
+
+describe('eventRecords: disparo do evento de borda', () => {
+  const DUE_AT = '2026-12-12T09:00:00.000Z';
+  const TRIGGERED = {
+    step: 'sub/tarefa',
+    stepName: 'Analisar',
+    exception: 'late',
+    exceptionName: 'Passou de dois dias',
+    trigger: 'timer',
+    interrupting: true,
+    dueAt: DUE_AT,
+    firedAt: DUE_AT,
+    cancelledItems: 2,
+    occurrence: 3,
+  };
+
+  it('leva o disparo à etapa e à borda, com o gatilho, o previsto, a ocorrência e os itens cancelados', () => {
+    const found = records('run.boundary-triggered.v1', TRIGGERED);
+
+    expect(found.map(({ stepRef, name }) => [stepRef, name])).toEqual([
+      ['sub/tarefa', 'Analisar'],
+      ['sub/late', 'Passou de dois dias'],
+    ]);
+    expect(found[1].event).toMatchObject({
+      kind: 'boundary-triggered',
+      detail: 'Passou de dois dias',
+      note: `Disparou pelo tempo, previsto para ${formatMoment(DUE_AT)}, ocorrência 3. 2 itens do "para cada" foram cancelados.`,
+    });
+  });
+
+  it('não inventa observação no disparo sem gatilho nem números', () => {
+    const [onStep] = records('run.boundary-triggered.v1', { step: 'a' });
+
+    expect(onStep.event.note).toBeUndefined();
+    expect(onStep.event.detail).toBeUndefined();
+  });
+
+  it('não põe observação nos outros fatos', () => {
+    const [onStep] = records('run.signal-caught.v1', { step: 'a' });
+
+    expect(onStep.event.note).toBeUndefined();
   });
 });

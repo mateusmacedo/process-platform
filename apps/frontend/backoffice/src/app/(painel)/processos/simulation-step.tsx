@@ -179,6 +179,12 @@ export function SimulationStep({
             {collectionItemText(open.item)}
           </p>
         )}
+        {open.state === 'scope' ? (
+          <p className="small text-body-secondary mb-0">
+            As etapas de dentro seguem na lista. Aqui você dispara os eventos de
+            borda do subprocesso.
+          </p>
+        ) : null}
         <StepFields
           fields={open.fields}
           visible={fields}

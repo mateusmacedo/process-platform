@@ -2,7 +2,7 @@ import type { NodeType } from '@/shared/api/process-contract';
 import { BLOCK_SPECS } from './model/block-specs';
 import type { BlockSpec, InputLimit, OutputMode } from './model/blocks';
 import type { EventCapability, EventRole } from './model/declarations';
-import { EVENT_DEFINITION_TYPES } from './model/event-types';
+import { EVENT_TRIGGER_TYPES } from './model/event-types';
 
 /** Os blocos que a biblioteca oferece: lidos do serviço, com a leitura em andamento ou falha. */
 export type BlockCatalog =
@@ -55,7 +55,7 @@ function eventRoleOf(type: NodeType): EventRole | undefined {
 /** O que o nó lança ou captura, com os tipos que o painel conhece, na ordem em que a tela os oferece. */
 function eventOf(type: NodeType): EventCapability | undefined {
   const role = eventRoleOf(type);
-  const types = EVENT_DEFINITION_TYPES.filter((known) =>
+  const types = EVENT_TRIGGER_TYPES.filter((known) =>
     type.eventDefinitionTypes.includes(known),
   );
   return role === undefined || types.length === 0 ? undefined : { role, types };

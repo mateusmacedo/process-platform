@@ -56,7 +56,7 @@ interface RunStepOwnerProps {
   readonly onSelectBlock: (nodeId: string) => void;
 }
 
-/** A etapa a que a exceção selecionada está presa. */
+/** A etapa a que o evento de borda selecionado está preso. */
 export function RunStepOwner({
   owner,
   onSelectBlock,
@@ -66,7 +66,7 @@ export function RunStepOwner({
   }
   return (
     <p className="small mb-2">
-      <span className="fw-semibold">Presa à etapa: </span>
+      <span className="fw-semibold">Preso à etapa: </span>
       <button
         type="button"
         className="btn btn-link btn-sm p-0 align-baseline"
@@ -83,7 +83,7 @@ interface RunStepExceptionsProps {
   readonly onSelectBlock: (nodeId: string) => void;
 }
 
-/** As exceções presas à etapa selecionada: o gatilho de cada uma, se a execução desviou por ela e para onde leva. */
+/** Os eventos de borda da etapa selecionada: o gatilho de cada um, se a execução desviou por ele e para onde leva. */
 export function RunStepExceptions({
   exceptions,
   onSelectBlock,
@@ -95,7 +95,7 @@ export function RunStepExceptions({
   return (
     <section aria-labelledby={titleId} className="mb-2">
       <h4 id={titleId} className="process-run-panel__title">
-        Exceções desta etapa
+        Eventos de borda desta etapa
       </h4>
       <ul className="list-unstyled d-grid gap-1 small mb-0">
         {exceptions.map((exception) => (
@@ -111,7 +111,7 @@ export function RunStepExceptions({
               {` · ${exception.trigger}`}
             </span>
             {exception.raised ? (
-              <span className="text-danger-emphasis"> · acionada</span>
+              <span className="text-danger-emphasis"> · acionado</span>
             ) : null}
             {exception.leadsTo.length > 0 ? (
               <span className="d-block text-body-secondary">

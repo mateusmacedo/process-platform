@@ -228,7 +228,7 @@ describe('BlockPicker', () => {
     ).toHaveLength(2);
     expect(
       within(dialog).queryByRole('button', {
-        name: /^(Início|Fim|Evento de exceção)/,
+        name: /^(Início|Fim|Evento de borda)/,
       }),
     ).toBeNull();
     expect(within(dialog).getAllByRole('region')).toHaveLength(1);

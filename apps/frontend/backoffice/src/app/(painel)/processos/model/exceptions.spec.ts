@@ -35,36 +35,28 @@ const nodes: GraphNode[] = [
 ];
 
 describe('exceptionTriggerText', () => {
-  it('trata a exceção sem gatilho escolhido como erro técnico', () => {
+  it('trata a borda sem definição como a captura de qualquer erro técnico', () => {
     expect(exceptionTriggerText({ data: { label: 'Falhou' } })).toBe(
       'Erro técnico',
     );
+    expect(
+      exceptionTriggerText({
+        data: { label: 'Falhou', exceptionTrigger: 'error' },
+      }),
+    ).toBe('Erro técnico');
   });
 
-  it('diz o prazo da exceção de tempo esgotado', () => {
+  it.each([
+    [{ timeDuration: 'P3D' }, 'Tempo: após 3 dias'],
+    [{ timeCycle: 'R3/PT1H' }, 'Tempo: a cada 1 hora, 3 vezes'],
+    [{}, 'Tempo: sem tempo escolhido'],
+  ])('diz quando a borda de tempo %j dispara', (time, text) => {
     const data = {
       label: 'Atrasou',
-      exceptionTrigger: 'timeout',
-      timeout: { amount: 3, unit: 'days' },
-    } as const;
+      eventDefinitions: [{ id: 'd', type: 'timer' as const, ...time }],
+    };
 
-    expect(exceptionTriggerText({ data })).toBe('Tempo esgotado, após 3 dias');
-  });
-
-  it('fica só com o nome do gatilho quando o prazo ainda não foi preenchido', () => {
-    const data = { label: 'Atrasou', exceptionTrigger: 'timeout' } as const;
-
-    expect(exceptionTriggerText({ data })).toBe('Tempo esgotado');
-  });
-
-  it('não mostra o prazo que sobrou numa exceção de erro técnico', () => {
-    const data = {
-      label: 'Falhou',
-      exceptionTrigger: 'error',
-      timeout: { amount: 1, unit: 'hours' },
-    } as const;
-
-    expect(exceptionTriggerText({ data })).toBe('Erro técnico');
+    expect(exceptionTriggerText({ data })).toBe(text);
   });
 });
 

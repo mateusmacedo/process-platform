@@ -8,6 +8,7 @@ import {
   type Declarations,
   definitionsOf,
   type EventDefinitionType,
+  type EventTriggerType,
 } from './declarations';
 import { uniformType } from './event-types';
 
@@ -35,7 +36,7 @@ interface TypedNotation {
   readonly bpmnName: string;
 }
 
-const BOUNDARY_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
+const BOUNDARY_BY_TYPE: Readonly<Record<EventTriggerType, TypedNotation>> = {
   error: { marker: 'error', bpmnName: 'Evento de borda de erro' },
   escalation: {
     marker: 'escalation',
@@ -43,6 +44,7 @@ const BOUNDARY_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
   },
   signal: { marker: 'signal', bpmnName: 'Evento de borda de sinal' },
   message: { marker: 'message', bpmnName: 'Evento de borda de mensagem' },
+  timer: { marker: 'timer', bpmnName: 'Evento de borda de timer' },
 };
 
 const END_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
@@ -87,7 +89,7 @@ const CAUGHT_SIGNAL: TypedNotation = {
 interface DefinedEvent {
   readonly count: number;
   /** O tipo único das definições; a referência que o processo não declara não conta. */
-  readonly type: EventDefinitionType | undefined;
+  readonly type: EventTriggerType | undefined;
 }
 
 function definedEvent(
@@ -109,14 +111,6 @@ function exceptionNotation(
 ): BlockNotation {
   const exception = notationOf('exception');
   const interrupting = data.interrupting !== false;
-  if (data.exceptionTrigger === 'timeout') {
-    return {
-      ...exception,
-      marker: 'timer',
-      bpmnName: 'Evento de borda de timer',
-      interrupting,
-    };
-  }
   const { count, type = 'error' } = definedEvent(data, declarations);
   if (count > 1) {
     return {
@@ -134,7 +128,8 @@ function exceptionNotation(
   };
 }
 
-// NOTE: no BPMN, o evento com mais de uma definição lança todas e leva o pentágono cheio no lugar do marcador.
+// NOTE: no BPMN, o evento com mais de uma definição lança todas e leva o pentágono cheio no lugar do marcador; o tempo só
+// se captura.
 function throwingNotation(
   data: BlockData,
   declarations: Declarations,
@@ -142,7 +137,7 @@ function throwingNotation(
 ): BlockNotation {
   const base = notationOf(kind);
   const { count, type = 'error' } = definedEvent(data, declarations);
-  if (count === 0) {
+  if (count === 0 || type === 'timer') {
     return base;
   }
   if (count === 1) {

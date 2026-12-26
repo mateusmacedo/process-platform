@@ -46,11 +46,8 @@ export interface OutputPort {
 /** O que as portas de um bloco dependem: o tipo e os dados. */
 export type PortNode = Pick<GraphNode, 'type' | 'data'>;
 
-/** Nome de cada gatilho de exceção na tela. */
-export const EXCEPTION_LABEL = {
-  error: 'Erro técnico',
-  timeout: 'Tempo esgotado',
-} as const;
+/** Como a tela chama a borda sem definição de evento, que captura qualquer erro. */
+export const ANY_ERROR_LABEL = 'Erro técnico';
 
 function branchPorts(node: PortNode): OutputPort[] {
   const meaning: TransitionMeaning =
@@ -124,20 +121,17 @@ const CAPTURE_PORT_LABEL = {
   escalation: 'Escalação',
   signal: 'Sinal',
   message: 'Mensagem',
+  timer: 'Tempo esgotado',
 } as const;
 
 /** A referida não diz o tipo aqui, sem as definições do processo: a saída fica genérica. */
 function exceptionPortLabel(node: PortNode): string {
-  const trigger = node.data.exceptionTrigger ?? 'error';
   const contained = node.data.eventDefinitions ?? [];
-  if (trigger === 'timeout') {
-    return EXCEPTION_LABEL.timeout;
-  }
   if ((node.data.eventDefinitionRefs?.length ?? 0) > 0) {
     return 'Evento capturado';
   }
   if (contained.every((definition) => definition.type === 'error')) {
-    return EXCEPTION_LABEL.error;
+    return ANY_ERROR_LABEL;
   }
   const type = uniformType(contained);
   return type === undefined || type === 'error'
@@ -201,7 +195,7 @@ export interface OutputPortLabelParams {
   readonly port: OutputPort;
 }
 
-/** Nome acessível de uma saída: "Saída de X", "Ramo Y de X" ou o desfecho da espera, da aprovação ou da exceção. */
+/** Nome acessível de uma saída: "Saída de X", "Ramo Y de X" ou o desfecho da espera, da aprovação ou da borda. */
 export function outputPortLabel(params: OutputPortLabelParams): string {
   const { node, port } = params;
   const name = blockName(node);
@@ -223,7 +217,7 @@ export const TRANSITION_TEXT: Readonly<Record<TransitionMeaning, string>> = {
   expired: 'Expiração',
   approved: 'Aprovação',
   rejected: 'Rejeição',
-  exception: 'Exceção',
+  exception: 'Evento de borda',
   repeat: 'Repetição',
   exhausted: 'Limite do laço',
 };

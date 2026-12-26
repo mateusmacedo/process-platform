@@ -1,13 +1,18 @@
 import { blockName, kindOf } from './block-specs';
 import type { BlockData, GraphNode } from './blocks';
 import {
+  activitySize,
+  boundaryPlace,
+  type MeasuredNode,
+} from './boundary-place';
+import {
   type Declarations,
   EMPTY_DECLARATIONS,
   hasEventDefinitions,
 } from './declarations';
+import type { AnchorSide } from './edge-anchors';
 import { definitionsSummary } from './event-types';
-import { formatDuration } from './fields';
-import { EXCEPTION_LABEL } from './ports';
+import { ANY_ERROR_LABEL } from './ports';
 
 export interface ExceptionTextParams {
   readonly data: BlockData;
@@ -15,27 +20,21 @@ export interface ExceptionTextParams {
   readonly declarations?: Declarations;
 }
 
-/** O gatilho da exceção em poucas palavras, como "Tempo esgotado, após 3 dias" ou "Erro: Pagamento recusado". */
+/** O gatilho da borda em poucas palavras, como "Tempo: após 3 dias" ou "Erro: Pagamento recusado". */
 export function exceptionTriggerText({
   data,
   declarations = EMPTY_DECLARATIONS,
 }: ExceptionTextParams): string {
-  const trigger = data.exceptionTrigger ?? 'error';
-  if (trigger === 'error' && hasEventDefinitions(data)) {
-    return definitionsSummary(data, declarations);
-  }
-  const text = EXCEPTION_LABEL[trigger];
-  if (trigger === 'timeout' && data.timeout) {
-    return `${text}, após ${formatDuration(data.timeout)}`;
-  }
-  return text;
+  return hasEventDefinitions(data)
+    ? definitionsSummary(data, declarations)
+    : ANY_ERROR_LABEL;
 }
 
 /** A ligação de uma exceção com a etapa a que está presa. */
 export interface ExceptionLink {
   readonly ownerId: string;
   readonly ownerName: string;
-  /** Posição entre as exceções da mesma etapa, da direita para a esquerda; os rótulos se empilham por ela. */
+  /** Posição na fila do lado em que ela está, da direita para a esquerda; os rótulos se empilham por ela. */
   readonly slot: number;
 }
 
@@ -55,18 +54,25 @@ export function exceptionsOf<N extends GraphNode>(
   return attached.sort((a, b) => b.position.x - a.position.x);
 }
 
+/** Os lados em que os eventos de borda ficam em fila, com os rótulos empilhados. */
+const QUEUED_SIDES: ReadonlySet<AnchorSide> = new Set(['top', 'bottom']);
+
 /** A ligação de cada exceção do nível com a etapa dona, pelo id da exceção; a exceção sem dona fica de fora. */
 export function exceptionLinks(
-  nodes: readonly GraphNode[],
+  nodes: readonly MeasuredNode[],
 ): Map<string, ExceptionLink> {
   const links = new Map<string, ExceptionLink>();
   for (const owner of nodes) {
-    const attached = exceptionsOf({ nodes, ownerId: owner.id });
-    for (const [slot, node] of attached.entries()) {
+    const activity = activitySize(owner);
+    const queues = new Map<AnchorSide, number>();
+    for (const node of exceptionsOf({ nodes, ownerId: owner.id })) {
+      const { side } = boundaryPlace({ position: node.position, activity });
+      const slot = queues.get(side) ?? 0;
+      queues.set(side, slot + 1);
       links.set(node.id, {
         ownerId: owner.id,
         ownerName: blockName(owner),
-        slot,
+        slot: QUEUED_SIDES.has(side) ? slot : 0,
       });
     }
   }

@@ -6,9 +6,15 @@ import type {
   TakenExit,
 } from '@/shared/api/process-simulation-contract';
 import type { ErrorOrigin } from '@/shared/api/process-simulation-error-contract';
+import { reachText } from '@/shared/process/boundary-text';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
 import type { Declarations } from './model/declarations';
+import {
+  boundaryLineOf,
+  type TrailNames,
+  trailNames,
+} from './simulation-boundary-text';
 import { eventLineOf } from './simulation-event-text';
 
 /** Uma linha da trilha: o que aconteceu e os detalhes dela (valores, condição, observação). */
@@ -116,9 +122,10 @@ interface Line {
 interface LineParams {
   readonly effect: SimulationEffect;
   readonly declarations: Declarations;
+  readonly names: TrailNames;
 }
 
-function lineOf({ effect, declarations }: LineParams): Line {
+function lineOf({ effect, declarations, names }: LineParams): Line {
   switch (effect.type) {
     case 'process-started':
       return { text: 'Processo iniciado.' };
@@ -148,14 +155,16 @@ function lineOf({ effect, declarations }: LineParams): Line {
     case 'decision-left-to-person':
       return { text: `${effect.name}: ${effect.reason}` };
     case 'exception-raised': {
-      const reach = effect.interrupting
-        ? 'interrompe a etapa'
-        : 'a etapa continua';
+      const origin = effect.byPerson ? ' por uma pessoa' : '';
       return {
-        text: `${effect.name}: exceção ${effect.exceptionName} acionada, ${reach}.`,
+        text: `${effect.name}: evento de borda ${effect.exceptionName} acionado${origin}; ${reachText(effect.interrupting)}.`,
         details: noteDetails(effect.note),
       };
     }
+    case 'boundary-timer-armed':
+    case 'boundary-timer-carried':
+    case 'boundary-triggered':
+      return boundaryLineOf({ effect, names });
     case 'subprocess-entered':
       return {
         text: `${effect.name}: entrou no subprocesso.`,
@@ -222,8 +231,9 @@ export function trailLines({
   trail,
   declarations,
 }: TrailLinesParams): readonly TrailLine[] {
+  const names = trailNames(trail);
   return trail.map((effect, position) => {
-    const { text, details = [] } = lineOf({ effect, declarations });
+    const { text, details = [] } = lineOf({ effect, declarations, names });
     return { key: `${position}:${effect.type}`, text, details };
   });
 }

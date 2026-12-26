@@ -2,7 +2,34 @@ import { fakeIncidentActivation, fakeRun } from '@/shared/api/run-api-fake';
 import { incidentKeyOf } from '@/shared/api/run-incident-contract';
 import { fakeIncident } from '@/shared/api/run-incident-fake';
 
-import { incidentWaitsOf } from './incident-wait';
+import { incidentWaitsOf, incidentWaitText } from './incident-wait';
+
+describe('incidentWaitText', () => {
+  const activation = fakeIncidentActivation({ incidentId: 'incident-1' });
+
+  it('diz que a etapa parou', () => {
+    expect(incidentWaitText({ activation })).toBe(
+      'Parou e espera uma pessoa resolver a intervenção.',
+    );
+    expect(
+      incidentWaitText({
+        activation,
+        incident: fakeIncident({ cause: 'child-failed' }),
+      }),
+    ).toBe(
+      'Parou e espera uma pessoa resolver a intervenção. A execução filha falhou ou foi cancelada.',
+    );
+  });
+
+  it('não diz que a etapa parou quando quem parou foi a repetição do evento de borda', () => {
+    expect(
+      incidentWaitText({
+        activation,
+        incident: fakeIncident({ cause: 'history-limit' }),
+      }),
+    ).toMatch(/^Espera uma pessoa resolver a intervenção\./);
+  });
+});
 
 describe('incidentKeyOf', () => {
   it('une a execução e o incidente, porque o `incidentId` se repete entre execuções', () => {

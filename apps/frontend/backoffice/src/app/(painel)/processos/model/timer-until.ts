@@ -46,3 +46,12 @@ export function untilForInput(value: string): string {
   const wallClock = new Date(instant - minutesWest * MINUTE_MS);
   return wallClock.toISOString().slice(0, LOCAL_LENGTH);
 }
+
+/** Amanhã às 09:00 no horário local, ponto de partida de um campo de data e horário, sem o deslocamento. */
+export function tomorrowMorning(): string {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}T09:00`;
+}

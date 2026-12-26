@@ -34,8 +34,7 @@ const graph = toProcessGraph({
       label: 'Sem resposta',
       x: 100,
       data: {
-        exceptionTrigger: 'timeout',
-        timeout: { amount: 3, unit: 'days' },
+        eventDefinitions: [{ id: 'd', type: 'timer', timeDuration: 'P3D' }],
       },
     }),
     attached({ id: 'broken', label: 'Sistema fora do ar', x: 60 }),
@@ -57,28 +56,30 @@ function renderActions(nodeId: string) {
 }
 
 describe('BlockActions', () => {
-  it('diz a que etapa a exceção está presa e leva a seleção a ela', () => {
+  it('diz a que etapa o evento de borda está preso e leva a seleção a ela', () => {
     const commands = renderActions('late');
 
-    expect(screen.getByText('Presa à etapa:')).toBeTruthy();
+    expect(screen.getByText('Preso à etapa:')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Aprovar a compra' }));
 
     expect(commands.focusBlock).toHaveBeenCalledWith('approve');
   });
 
-  it('lista as exceções da etapa com o gatilho de cada uma, na ordem em que estão na borda', () => {
+  it('lista os eventos de borda da etapa com o gatilho de cada um, na ordem em que estão na borda', () => {
     renderActions('approve');
 
-    const list = screen.getByRole('region', { name: 'Exceções desta etapa' });
+    const list = screen.getByRole('region', {
+      name: 'Eventos de borda desta etapa',
+    });
     const items = within(list).getAllByRole('listitem');
 
     expect(items.map((item) => item.textContent)).toEqual([
-      'Sem resposta · Tempo esgotado, após 3 dias',
+      'Sem resposta · Tempo: após 3 dias',
       'Sistema fora do ar · Erro técnico',
     ]);
   });
 
-  it('leva a seleção à exceção escolhida na lista da etapa', () => {
+  it('leva a seleção ao evento escolhido na lista da etapa', () => {
     const commands = renderActions('approve');
 
     fireEvent.click(screen.getByRole('button', { name: 'Sistema fora do ar' }));
@@ -86,16 +87,20 @@ describe('BlockActions', () => {
     expect(commands.focusBlock).toHaveBeenCalledWith('broken');
   });
 
-  it('não mostra a lista na etapa sem exceção', () => {
-    renderActions('pay');
+  it('não mostra a lista na etapa sem evento de borda, que ainda pode ganhar um', () => {
+    const commands = renderActions('pay');
 
-    expect(screen.queryByText('Exceções desta etapa')).toBeNull();
-    expect(screen.queryByText('Presa à etapa:')).toBeNull();
+    expect(screen.queryByText('Eventos de borda desta etapa')).toBeNull();
+    expect(screen.queryByText('Preso à etapa:')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Adicionar evento de borda' }),
+    );
+    expect(commands.addException).toHaveBeenCalledWith('pay');
   });
 
-  it('não inventa dona para a exceção solta', () => {
+  it('não inventa dona para o evento solto', () => {
     renderActions('loose');
 
-    expect(screen.queryByText('Presa à etapa:')).toBeNull();
+    expect(screen.queryByText('Preso à etapa:')).toBeNull();
   });
 });

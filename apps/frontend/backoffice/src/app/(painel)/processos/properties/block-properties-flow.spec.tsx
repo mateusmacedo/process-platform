@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import type { ProcessIssue } from '../model/issues';
-import { block, decisionBranches } from '../model/test-graph';
+import { block, decisionBranches, link } from '../model/test-graph';
 import { renderBlock } from './block-properties-test-kit';
 
 describe('BlockProperties: caminhos, eventos e subprocesso', () => {
@@ -223,28 +223,127 @@ describe('BlockProperties nos campos que dependem do modo', () => {
       '07:00',
     );
   });
+});
 
-  it('mostra o tempo limite da exceção por tempo esgotado', () => {
+describe('BlockProperties: borda de tempo', () => {
+  const timed = {
+    ...block({
+      id: 'x',
+      type: 'exception',
+      data: {
+        eventDefinitions: [{ id: 'd', type: 'timer', timeDuration: 'PT30M' }],
+      },
+    }),
+    parentId: 'analyze',
+  };
+
+  it('oferece à expressão o que veio antes da atividade, e não o que ela produz', () => {
     renderBlock({
       graph: {
         nodes: [
           block({
-            id: 'x',
-            type: 'exception',
+            id: 'order',
+            type: 'task',
             data: {
-              exceptionTrigger: 'timeout',
-              timeout: { amount: 30, unit: 'minutes' },
+              label: 'Pedido',
+              key: 'pedido',
+              fields: [
+                {
+                  id: 'f',
+                  type: 'number',
+                  label: 'Prazo',
+                  required: true,
+                  key: 'prazo',
+                },
+              ],
             },
           }),
+          block({
+            id: 'analyze',
+            type: 'human-task',
+            data: {
+              label: 'Analisar',
+              key: 'analise',
+              fields: [
+                {
+                  id: 'g',
+                  type: 'text',
+                  label: 'Nota',
+                  required: true,
+                  key: 'nota',
+                },
+              ],
+            },
+          }),
+          timed,
         ],
+        edges: [link({ source: 'order', target: 'analyze' })],
+      },
+      nodeId: 'x',
+    });
+
+    expect(screen.getByLabelText<HTMLInputElement>('Duração').value).toBe('30');
+    expect(screen.getByText('etapas.pedido.prazo')).toBeDefined();
+    expect(screen.queryByText('etapas.analise.nota')).toBeNull();
+  });
+
+  const analyze = block({ id: 'analyze', type: 'human-task' });
+  const NO_DATA_BEFORE_ACTIVITY =
+    'Nenhum bloco antes da atividade oferece dados para calcular o tempo.';
+
+  it('diz que não há dado antes da atividade', () => {
+    renderBlock({
+      graph: { nodes: [analyze, timed], edges: [] },
+      nodeId: 'x',
+    });
+
+    expect(screen.getByText(NO_DATA_BEFORE_ACTIVITY)).toBeDefined();
+  });
+
+  it('só fala dos dados na borda de tempo', () => {
+    renderBlock({
+      graph: {
+        nodes: [analyze, { ...timed, data: { label: 'Falhou' } }],
         edges: [],
       },
       nodeId: 'x',
     });
 
-    expect(
-      (screen.getByLabelText('Tempo limite') as HTMLInputElement).value,
-    ).toBe('30');
+    expect(screen.queryByText(NO_DATA_BEFORE_ACTIVITY)).toBeNull();
+  });
+});
+
+describe('BlockProperties: problemas do evento de borda sem campo próprio', () => {
+  it.each([
+    [
+      'detached-exception',
+      'Falhou precisa estar preso a uma atividade: tarefa, aprovação, envio, recebimento, subprocesso ou para cada.',
+    ],
+    [
+      'conflicting-exception-trigger',
+      'Falhou: com um evento capturado, o gatilho não pode ser o prazo.',
+    ],
+  ])('mostra o texto do serviço na lista do bloco: %s', (code, message) => {
+    const issue: ProcessIssue = {
+      key: `${code}:x`,
+      severity: 'error',
+      message,
+      nodeId: 'x',
+    };
+    const commands = renderBlock({
+      graph: {
+        nodes: [block({ id: 'x', type: 'exception' })],
+        edges: [],
+      },
+      nodeId: 'x',
+      issues: [issue],
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: new RegExp(`${message}$`) }),
+    );
+
+    expect(commands.focusIssue).toHaveBeenCalledWith(issue);
   });
 });
 

@@ -5,6 +5,7 @@ import type {
   GraphNode,
   LinkData,
 } from './blocks';
+import { currentBoundary } from './boundary';
 import {
   readDeclarationsAndCollaboration,
   savedCollaboration,
@@ -194,7 +195,9 @@ function readNode({ value, adjustments }: ReadParams): GraphNode | null {
     position: { x: value.position.x, y: value.position.y },
     data,
   };
-  return isText(value.parentId) ? { ...node, parentId: value.parentId } : node;
+  return currentBoundary(
+    isText(value.parentId) ? { ...node, parentId: value.parentId } : node,
+  );
 }
 
 function readLinkData({

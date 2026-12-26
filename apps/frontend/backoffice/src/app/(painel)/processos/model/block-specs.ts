@@ -147,8 +147,8 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
   },
   exception: {
     kind: 'exception',
-    label: 'Evento de exceção',
-    hint: 'Desvio de uma tarefa por um erro, capturado ou acionado por alguém, ou por tempo esgotado.',
+    label: 'Evento de borda',
+    hint: 'Preso a uma atividade: segue por outro caminho com um erro, uma escalação, um sinal, uma mensagem ou o tempo.',
     category: 'events',
     input: 'none',
     output: 'single',
@@ -246,9 +246,9 @@ export function hasRole(kind: BlockKind): boolean {
   return kind === 'human-task' || kind === 'approval';
 }
 
-/** Tipos de atividade que aceitam um Evento de exceção preso à borda. */
+/** Toda atividade aceita um Evento de borda, por ser uma atividade, como no catálogo do `process`. */
 export function acceptsExceptions(kind: BlockKind): boolean {
-  return hasRole(kind) || kind === 'automated-task' || kind === 'subprocess';
+  return specOf(kind).category === 'activities';
 }
 
 /**

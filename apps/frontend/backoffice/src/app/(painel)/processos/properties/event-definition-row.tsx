@@ -4,6 +4,7 @@ import { CButton, CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
 
 import type {
+  DeclaredEventDefinition,
   EventDeclaration,
   EventDefinition,
   EventDefinitionType,
@@ -19,6 +20,7 @@ import {
   definitionRef,
   EVENT_TYPE_SPECS,
   reusableDefinitionLabel,
+  triggerWords,
 } from '../model/event-types';
 import { ContainedOperation } from './definition-operation';
 import { applyDefinitionStep, applyStep, type EventBlock } from './event-block';
@@ -26,6 +28,7 @@ import { CaptureKey, ThrownPayload } from './event-payload-fields';
 import { itemIssue } from './expression-input';
 import { MessageCriterionNote } from './message-criterion-note';
 import { NewDeclarationForm } from './new-declaration-form';
+import { TimerDefinitionFields } from './timer-definition-fields';
 
 interface OptionLabelParams {
   readonly declaration: EventDeclaration;
@@ -40,7 +43,7 @@ function optionLabel({ declaration, type }: OptionLabelParams): string {
 
 interface DefinitionChoiceProps {
   readonly block: EventBlock;
-  readonly definition: EventDefinition;
+  readonly definition: DeclaredEventDefinition;
   readonly label: string;
 }
 
@@ -65,6 +68,7 @@ function DefinitionChoice({
       `unknown-${type}`,
       `missing-${type}-reference`,
       `missing-${type}-code`,
+      'repeated-boundary-declaration',
       'event-definition-not-allowed',
     ],
     nodeId: node.id,
@@ -137,6 +141,29 @@ function DefinitionChoice({
   );
 }
 
+interface ContainedDefinitionProps {
+  readonly block: EventBlock;
+  readonly definition: EventDefinition;
+  readonly label: string;
+}
+
+/** O que a definição contida no bloco pede: a declaração que ela refere ou, no tempo, quando ela dispara. */
+function ContainedDefinition({
+  block,
+  definition,
+  label,
+}: Readonly<ContainedDefinitionProps>) {
+  return definition.type === 'timer' ? (
+    <TimerDefinitionFields
+      block={block}
+      definition={definition}
+      label={label}
+    />
+  ) : (
+    <DefinitionChoice block={block} definition={definition} label={label} />
+  );
+}
+
 export interface EventDefinitionRowProps {
   readonly block: EventBlock;
   readonly definition: EventDefinition;
@@ -147,7 +174,7 @@ export interface EventDefinitionRowProps {
   readonly reusable: boolean;
 }
 
-/** Uma definição do evento: a declaração dela, os dados, a ordem e a remoção. */
+/** Uma definição do evento: a declaração ou o tempo dela, os dados, a ordem e a remoção. */
 export function EventDefinitionRow({
   block,
   definition,
@@ -156,7 +183,7 @@ export function EventDefinitionRow({
   reusable,
 }: Readonly<EventDefinitionRowProps>) {
   const { node, declarations, role } = block;
-  const { title, noun, article } = EVENT_TYPE_SPECS[definition.type];
+  const { title, noun, article } = triggerWords(definition.type);
   const label = `${title} ${position}`;
   const index = siblings.indexOf(definition.id);
   const target = { data: node.data, declarations, definitionId: definition.id };
@@ -175,7 +202,11 @@ export function EventDefinitionRow({
           })}
         </p>
       ) : (
-        <DefinitionChoice block={block} definition={definition} label={label} />
+        <ContainedDefinition
+          block={block}
+          definition={definition}
+          label={label}
+        />
       )}
       {!reusable && definition.type === 'message' ? (
         <ContainedOperation

@@ -39,6 +39,17 @@ describe('linha do tempo: escalações e sinais', () => {
     expect(timelineText(fakeTimelineEntry({ type, body: BODY }))).toBe(text);
   });
 
+  it('diz que a borda sem código aceita qualquer escalação', () => {
+    const caught = fakeTimelineEntry({
+      type: 'run.escalation-caught.v1',
+      body: { ...BODY, anyCode: true, interrupting: true },
+    });
+
+    expect(timelineText(caught)).toBe(
+      'Escalação de código AT capturada pela borda "Borda", que aceita qualquer escalação, na etapa "Cobrar", interrompendo a atividade',
+    );
+  });
+
   it('diz o fato sem nome nem origem', () => {
     const entry = (type: string) =>
       timelineText(fakeTimelineEntry({ type, body: { interrupting: false } }));

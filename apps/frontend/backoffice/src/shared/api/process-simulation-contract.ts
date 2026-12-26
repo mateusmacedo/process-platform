@@ -3,6 +3,10 @@ import type { FieldValues, StepField } from '@/shared/process/fields';
 import type { StepProgress, StepState } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 import type { ProcessDocumentPayload } from './process-contract';
+import type {
+  BoundaryTrailEffect,
+  OpenBoundaryTimer,
+} from './process-simulation-boundary-contract';
 import type { ErrorEffect } from './process-simulation-error-contract';
 import type { EventTrailEffect } from './process-simulation-event-contract';
 
@@ -183,6 +187,8 @@ export interface ExceptionRaisedEffect extends EffectOnStep {
   readonly exception: string;
   readonly exceptionName: string;
   readonly interrupting: boolean;
+  /** O serviço diz que uma pessoa o acionou; a simulação de um desenho antigo não diz. */
+  readonly byPerson: boolean;
   readonly note: string | null;
 }
 
@@ -244,6 +250,7 @@ export type SimulationEffect =
   | PathEndedEffect
   | ProcessFinishedEffect
   | NodeProblemEffect
+  | BoundaryTrailEffect
   | ErrorEffect
   | EventTrailEffect;
 
@@ -261,7 +268,7 @@ export interface OpenChoice {
   readonly name: string;
 }
 
-/** Uma exceção que a etapa aceita; `trigger` é `error` ou `timeout`. */
+/** Um evento de borda que uma pessoa pode acionar; `trigger` é `error` ou, num desenho antigo, `timeout`. */
 export interface OpenException {
   readonly id: string;
   readonly name: string;
@@ -296,6 +303,8 @@ export interface OpenStep {
   /** A escolha aceita mais de uma saída. */
   readonly multiple: boolean;
   readonly exceptions: readonly OpenException[];
+  /** Os eventos de borda de tempo armados, que vencem sozinhos e por isso ficam fora das exceções. */
+  readonly boundaryTimers: readonly OpenBoundaryTimer[];
   readonly fields: readonly StepField[];
   /** Os valores com que os campos começam, pelo id do campo. */
   readonly initialValues: FieldValues;

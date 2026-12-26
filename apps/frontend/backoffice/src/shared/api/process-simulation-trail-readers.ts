@@ -6,6 +6,7 @@ import {
   type UnknownRecord,
 } from '@/shared/process/stored-values';
 import { listOf } from './access-contract';
+import { BOUNDARY_EFFECT_READERS } from './process-simulation-boundary-readers';
 import type {
   DecisionLeftToPersonEffect,
   DecisionTakenEffect,
@@ -158,6 +159,7 @@ function toExceptionRaised(value: UnknownRecord): ExceptionRaisedEffect | null {
       ? value.exceptionName
       : exception,
     interrupting: value.interrupting === true,
+    byPerson: value.origin === 'person',
     note: textOrNull(value.note),
   };
 }
@@ -264,6 +266,7 @@ const EFFECT_READERS: Readonly<Record<string, EffectReader>> = {
   'path-ended': toPathEnded,
   'process-finished': toProcessFinished,
   'node-problem': toNodeProblem,
+  ...BOUNDARY_EFFECT_READERS,
   ...ERROR_EFFECT_READERS,
   ...EVENT_EFFECT_READERS,
 };

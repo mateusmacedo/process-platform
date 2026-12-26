@@ -35,6 +35,7 @@ import {
   TextField,
   type Update,
 } from './field-controls';
+import { InterruptingField } from './interrupting-field';
 import { MaxPassesField } from './max-passes-field';
 import { MessageFields } from './message-fields';
 import { MilestoneField } from './milestone-field';
@@ -44,8 +45,8 @@ import { OptionalDuration } from './time-inputs';
 /**
  * Campos que o painel desenha à parte: os ramos no editor de ramos, os campos a preencher e as entradas e saídas de
  * dados nos editores deles, a lista e o teto do "para cada", que dependem das etapas anteriores, o canvas interno
- * pela navegação, a conexão e as entradas da atividade, que dependem da atividade escolhida e vêm junto dela, e a chave
- * dos dados recebidos, que vem junto da mensagem.
+ * pela navegação, a conexão e as entradas da atividade, que dependem da atividade escolhida e vêm junto dela, a chave
+ * dos dados recebidos, que vem junto da mensagem, e o gatilho da borda, que sai das definições de evento.
  */
 const SEPARATE_FIELDS = new Set<BlockField>([
   'branches',
@@ -63,6 +64,8 @@ const SEPARATE_FIELDS = new Set<BlockField>([
   'eventDefinitionRefs',
   'eventInputs',
   'eventOutputs',
+  'exceptionTrigger',
+  'timeout',
 ]);
 
 /** Campos que são de fato texto: nomes de sistema, operação, destinatário, evento e objetivo. */
@@ -305,6 +308,16 @@ export function BlockFields({
               node={node}
               issues={issues}
               commands={commands}
+            />
+          );
+        }
+        if (field === 'interrupting') {
+          return (
+            <InterruptingField
+              key={field}
+              node={node}
+              issues={issues}
+              update={update}
             />
           );
         }

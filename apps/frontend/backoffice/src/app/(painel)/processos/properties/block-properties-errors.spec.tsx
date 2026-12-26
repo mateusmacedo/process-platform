@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 
 import type { BlockData, Graph } from '../model/blocks';
 import { renderBlock } from './block-properties-test-kit';
@@ -35,21 +35,20 @@ describe('BlockProperties: eventos de erro', () => {
     expect(section('Eventos lançados')).not.toBeNull();
   });
 
-  it('não oferece a captura na borda de prazo sem erros', () => {
-    open({ type: 'exception', data: { exceptionTrigger: 'timeout' } });
+  it('oferece na borda os cinco gatilhos', () => {
+    open({ type: 'exception', data: { exceptionTrigger: 'error' } });
+    const captured = section('Eventos capturados') as HTMLElement;
 
-    expect(section('Eventos capturados')).toBeNull();
-  });
-
-  it('mostra os erros que sobraram na borda de prazo, para remover', () => {
-    open({
-      type: 'exception',
-      data: {
-        exceptionTrigger: 'timeout',
-        eventDefinitions: [{ id: 'd-1', type: 'error' }],
-      },
-    });
-
-    expect(section('Eventos capturados')).not.toBeNull();
+    expect(
+      within(captured)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([
+      'Adicionar erro',
+      'Adicionar escalação',
+      'Adicionar sinal',
+      'Adicionar mensagem',
+      'Adicionar tempo',
+    ]);
   });
 });

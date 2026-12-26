@@ -60,3 +60,50 @@ describe('toRun', () => {
     expect(run?.migratedTo).toBeNull();
   });
 });
+
+describe('toRun: eventos de borda', () => {
+  const LATE = {
+    step: 'review',
+    id: 'late',
+    name: 'Passou de dois dias',
+    trigger: 'timer',
+    interrupting: false,
+    dueAt: '2026-12-12T09:00:00Z',
+  };
+  const REVIEW = {
+    activationId: 'token-1',
+    step: 'review',
+    stepName: 'Analisar',
+    waiting: 'person',
+  };
+
+  it('lê os armados na etapa em curso e no subprocesso desenhado por dentro', () => {
+    const run = toRun({
+      ...RUN_BODY,
+      activations: [{ ...REVIEW, boundaries: [LATE] }],
+      blockBoundaries: [{ ...LATE, step: 'sub' }],
+    });
+
+    expect(run?.activations[0].boundaries).toMatchObject([LATE]);
+    expect(run?.blockBoundaries).toMatchObject([{ ...LATE, step: 'sub' }]);
+  });
+
+  it('lê a execução do serviço que ainda não os informa', () => {
+    const run = toRun({ ...RUN_BODY, activations: [REVIEW] });
+
+    expect(run?.activations[0].boundaries).toEqual([]);
+    expect(run?.blockBoundaries).toEqual([]);
+  });
+
+  it('recusa a execução com um evento de borda fora do formato', () => {
+    const broken = { ...LATE, interrupting: 'sim' };
+
+    expect(toRun({ ...RUN_BODY, blockBoundaries: [broken] })).toBeNull();
+    expect(
+      toRun({
+        ...RUN_BODY,
+        activations: [{ ...REVIEW, boundaries: [broken] }],
+      }),
+    ).toBeNull();
+  });
+});

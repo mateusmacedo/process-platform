@@ -11,6 +11,7 @@ import { listOf } from './access-contract';
 import type { Page } from './board-contract';
 import { toPage } from './board-contract-readers';
 import { toCollectionItem } from './collection-item-contract';
+import { type RunBoundary, toRunBoundary } from './run-boundaries-contract';
 import {
   type ActivationWaiting,
   type ClosingCause,
@@ -85,7 +86,8 @@ function toActivation(value: unknown): RunActivation | null {
     return null;
   }
   const waiting = knownOption({ value: value.waiting, options: WAITINGS });
-  if (waiting === undefined) {
+  const boundaries = listOf(value.boundaries ?? [], toRunBoundary);
+  if (waiting === undefined || boundaries === null) {
     return null;
   }
   return {
@@ -102,6 +104,7 @@ function toActivation(value: unknown): RunActivation | null {
     childRunId: optionalText(value.childRunId),
     activityTitle: optionalText(value.activityTitle),
     compensationOf: optionalText(value.compensationOf),
+    boundaries,
   };
 }
 
@@ -174,6 +177,7 @@ interface RunState {
   readonly lifecycle: RunLifecycle;
   readonly trigger: RunTrigger;
   readonly activations: readonly RunActivation[];
+  readonly blockBoundaries: readonly RunBoundary[];
   readonly signalSubscriptions: readonly RunSignalSubscription[];
   readonly messageSubscriptions: readonly RunMessageSubscription[];
   readonly correlationKeys: readonly RunCorrelationKey[];
@@ -187,6 +191,7 @@ function stateOf(value: UnknownRecord): RunState | null {
   });
   const trigger = knownOption({ value: value.trigger, options: TRIGGERS });
   const activations = listOf(value.activations ?? [], toActivation);
+  const blockBoundaries = listOf(value.blockBoundaries ?? [], toRunBoundary);
   const signalSubscriptions = listOf(
     value.signalSubscriptions ?? [],
     toSignalSubscription,
@@ -201,6 +206,7 @@ function stateOf(value: UnknownRecord): RunState | null {
     lifecycle === undefined ||
     trigger === undefined ||
     activations === null ||
+    blockBoundaries === null ||
     signalSubscriptions === null ||
     messageSubscriptions === null ||
     correlationKeys === null ||
@@ -212,6 +218,7 @@ function stateOf(value: UnknownRecord): RunState | null {
     lifecycle,
     trigger,
     activations,
+    blockBoundaries,
     signalSubscriptions,
     messageSubscriptions,
     correlationKeys,

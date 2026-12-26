@@ -12,7 +12,7 @@ const MARK_MEANINGS: readonly MarkMeaning[] = [
   { mark: 'active', meaning: 'onde a execução está agora' },
   { mark: 'waiting', meaning: 'aguarda os outros caminhos chegarem' },
   { mark: 'done', meaning: 'a execução já passou por ela' },
-  { mark: 'raised', meaning: 'o desvio por exceção aconteceu' },
+  { mark: 'raised', meaning: 'o evento de borda desviou a execução' },
 ];
 
 const FOCUS_SIDES: readonly FocusSide[] = ['out', 'in'];

@@ -1,3 +1,4 @@
+import type { Position } from '@xyflow/react';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { BlockMarker, BlockSymbol, markerPlace } from '../block-symbol';
@@ -26,6 +27,8 @@ export interface ElementShapeProps {
   readonly title?: string;
   /** De onde vem o tipo das definições referidas, para o marcador. */
   readonly declarations?: Declarations;
+  /** O lado da saída única; sem ele, embaixo. */
+  readonly outputPosition?: Position;
   /** O nome e o que mais vai ao lado da forma. */
   readonly children: ReactNode;
 }
@@ -53,7 +56,7 @@ export function ElementShape(props: Readonly<ElementShapeProps>) {
           title={title}
         />
         <IssueMarker issues={issues} />
-        <BlockPorts id={id} node={node} />
+        <BlockPorts id={id} node={node} outputPosition={props.outputPosition} />
       </div>
     </div>
   );

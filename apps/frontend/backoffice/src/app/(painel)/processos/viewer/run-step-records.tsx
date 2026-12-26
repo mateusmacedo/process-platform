@@ -37,7 +37,9 @@ function eventText(event: RunEvent): string {
     case 'approval':
       return withDetail({ text: 'Parecer', detail });
     case 'event':
-      return withDetail({ text: 'Exceção', detail });
+      return withDetail({ text: 'Evento de borda acionado', detail });
+    case 'boundary-triggered':
+      return withDetail({ text: 'Evento de borda disparado', detail });
     case 'path-ended':
       return withDetail({ text: 'Caminho encerrado', detail });
     case 'finished':

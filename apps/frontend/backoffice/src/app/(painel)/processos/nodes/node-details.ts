@@ -12,6 +12,7 @@ import {
   definitionsSummary,
   uniformType,
 } from '../model/event-types';
+import { exceptionTriggerText } from '../model/exceptions';
 import {
   channelLabel,
   formatDateTime,
@@ -53,7 +54,7 @@ export function nodeDetail(node: NodeDetailParams): string {
     case 'timer':
       return timerDetail(data);
     case 'exception':
-      return exceptionDetail(data);
+      return exceptionTriggerText({ data, declarations });
     case 'subprocess':
       return filled(data.goal) ? data.goal : '';
     case 'end':
@@ -130,11 +131,4 @@ function timerDetail(data: BlockData): string {
     return data.until ? `Até ${formatDateTime(data.until)}` : '';
   }
   return data.duration ? `Espera ${formatDuration(data.duration)}` : '';
-}
-
-function exceptionDetail(data: BlockData): string {
-  if (data.exceptionTrigger === 'timeout' && data.timeout) {
-    return `Após ${formatDuration(data.timeout)}`;
-  }
-  return '';
 }

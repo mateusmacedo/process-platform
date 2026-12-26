@@ -197,6 +197,7 @@ describe('toSimulationResult', () => {
         exception: 'erro',
         exceptionName: 'Erro de pagamento',
         interrupting: false,
+        byPerson: false,
         note: null,
       },
       {
@@ -278,6 +279,7 @@ describe('toSimulationResult', () => {
           interrupting: true,
         },
       ],
+      boundaryTimers: [],
       fields: [
         {
           id: 'f-motivo',
@@ -321,6 +323,7 @@ describe('toSimulationResult', () => {
           exceptionName: 'Erro',
           interrupting: true,
           note: null,
+          origin: 'person',
         },
       ],
       open: [
@@ -397,6 +400,7 @@ describe('toSimulationResult', () => {
         exception: 'x',
         exceptionName: 'Erro',
         interrupting: true,
+        byPerson: true,
         note: null,
       },
     ]);
@@ -531,6 +535,7 @@ describe('toSimulationResult', () => {
         exception: 'erro',
         exceptionName: 'erro',
         interrupting: true,
+        byPerson: false,
         note: null,
       },
     ]);

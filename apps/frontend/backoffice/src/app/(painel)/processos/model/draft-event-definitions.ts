@@ -1,7 +1,11 @@
-import { isRecord } from '@/shared/process/stored-values';
+import { isRecord, type UnknownRecord } from '@/shared/process/stored-values';
 
 import type { DataMapping, EventInput, EventOutput } from './blocks';
-import type { EventDefinition, EventDefinitionType } from './declarations';
+import type {
+  EventDefinition,
+  EventDefinitionType,
+  TimerEventDefinition,
+} from './declarations';
 import {
   compact,
   isText,
@@ -16,11 +20,34 @@ function isDefinitionType(value: unknown): value is EventDefinitionType {
   return (EVENT_DEFINITION_TYPES as readonly unknown[]).includes(value);
 }
 
+/** A definição de tempo com os tempos como estão: quantos vêm e o que cada um diz é a validação que confere. */
+function readTimerDefinition(
+  record: UnknownRecord,
+  tally: Tally,
+): TimerEventDefinition | null {
+  const base = readBase(record, tally);
+  if (base === null) {
+    return null;
+  }
+  const time = (member: string) =>
+    optional({ record, member, isValid: isText, tally });
+  return compact({
+    ...base,
+    type: 'timer' as const,
+    timeDate: time('timeDate'),
+    timeDuration: time('timeDuration'),
+    timeCycle: time('timeCycle'),
+  });
+}
+
 /** Uma definição de evento; o tipo que o motor não executa não se lê. */
 export function readDefinition(
   value: unknown,
   tally: Tally,
 ): EventDefinition | null {
+  if (isRecord(value) && value.type === 'timer') {
+    return readTimerDefinition(value, tally);
+  }
   if (!isRecord(value) || !isDefinitionType(value.type)) {
     return null;
   }

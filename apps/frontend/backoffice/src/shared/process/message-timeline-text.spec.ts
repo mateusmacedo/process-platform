@@ -15,7 +15,6 @@ const BODY = {
   stepName: 'Cobrar',
   messageName: 'pedido.recebido',
   exceptionName: 'Cancelado',
-  activityTitle: 'Chamada HTTP',
 };
 
 describe('linha do tempo: mensagens', () => {
@@ -33,7 +32,7 @@ describe('linha do tempo: mensagens', () => {
     [
       'run.message-wait-withdrawn.v1',
       { reason: 'interrupted' },
-      'Espera da mensagem retirada: a etapa foi interrompida por uma exceção ou pelo prazo',
+      'Espera da mensagem retirada: a etapa foi interrompida por um evento de borda ou pelo prazo',
     ],
     [
       'run.message-wait-withdrawn.v1',
@@ -48,7 +47,7 @@ describe('linha do tempo: mensagens', () => {
     [
       'run.message-caught.v1',
       { interrupting: true },
-      'Mensagem "pedido.recebido" capturada pela borda "Cancelado" na etapa "Cobrar"',
+      'Mensagem "pedido.recebido" capturada pela borda "Cancelado" na etapa "Cobrar", interrompendo a atividade',
     ],
     [
       'run.message-caught.v1',
@@ -90,11 +89,6 @@ describe('linha do tempo: mensagens', () => {
       { retention: 'depois' },
       'Mensagem "pedido.recebido" enviada na etapa "Cobrar"',
     ],
-    [
-      'run.activity-cancelled.v1',
-      {},
-      'Atividade "Chamada HTTP" da etapa "Cobrar" cancelada pela mensagem "pedido.recebido": o efeito dela pode ter ocorrido',
-    ],
   ])('diz o fato %s com %o', (type, extra, text) => {
     expect(textOf(type, { ...BODY, ...extra })).toBe(text);
   });
@@ -117,10 +111,6 @@ describe('linha do tempo: mensagens', () => {
     ],
     ['run.message-requested.v1', 'Mensagem registrada'],
     ['run.message-rejected.v1', 'Mensagem recusada'],
-    [
-      'run.activity-cancelled.v1',
-      'Atividade da etapa "sem nome" cancelada por uma mensagem: o efeito dela pode ter ocorrido',
-    ],
   ])('diz o fato %s sem os dados que o serviço não mandou', (type, text) => {
     expect(textOf(type)).toBe(text);
   });

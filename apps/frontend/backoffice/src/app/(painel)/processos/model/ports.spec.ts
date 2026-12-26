@@ -148,7 +148,7 @@ describe('outputPorts', () => {
     const exception = block({
       id: 'x',
       type: 'exception',
-      data: { exceptionTrigger: 'timeout' },
+      data: { eventDefinitions: [{ id: 'd', type: 'timer' }] },
     });
 
     expect(outputPorts(split).map((port) => port.meaning)).toEqual([

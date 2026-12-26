@@ -19,10 +19,17 @@ interface RenderEventParams {
   readonly data: EventNodeProps['data'];
   /** Ligação da exceção com a etapa dona; sem ela, a exceção está solta. */
   readonly link?: ExceptionLink;
+  /** O lado da atividade em que o evento de borda está. */
+  readonly side?: string;
 }
 
-function renderEvent({ type, data, link }: RenderEventParams) {
-  const props = { id: 'event', type, data } as unknown as EventNodeProps;
+function renderEvent({ type, data, link, side }: RenderEventParams) {
+  const props = {
+    id: 'event',
+    type,
+    data,
+    sourcePosition: side,
+  } as unknown as EventNodeProps;
   const links = new Map<string, ExceptionLink>();
   if (link) {
     links.set('event', link);
@@ -46,20 +53,19 @@ function renderEvent({ type, data, link }: RenderEventParams) {
   );
 }
 
-describe('EventNode da exceção', () => {
+describe('EventNode da borda', () => {
   it('mostra o nome e o gatilho ao lado do círculo', () => {
     renderEvent({
       type: 'exception',
       data: {
         label: 'Sem resposta',
-        exceptionTrigger: 'timeout',
-        timeout: { amount: 3, unit: 'days' },
+        eventDefinitions: [{ id: 'd', type: 'timer', timeDuration: 'P3D' }],
       },
       link: { ownerId: 'approve', ownerName: 'Aprovar a compra', slot: 0 },
     });
 
     expect(screen.getByText('Sem resposta')).toBeTruthy();
-    expect(screen.getByText('Tempo esgotado, após 3 dias')).toBeTruthy();
+    expect(screen.getByText('Tempo: após 3 dias')).toBeTruthy();
   });
 
   it('diz a etapa dona na dica do círculo', () => {
@@ -70,7 +76,27 @@ describe('EventNode da exceção', () => {
     });
 
     expect(
-      screen.getByTitle('Sem resposta, presa a Aprovar a compra'),
+      screen.getByTitle('Sem resposta, preso a Aprovar a compra'),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    [undefined, 'bottom'],
+    ['top', 'top'],
+    ['right', 'right'],
+    ['left', 'left'],
+  ])('sai para fora da atividade no lado %s', (side, expected) => {
+    const { container } = renderEvent({
+      type: 'exception',
+      data: { label: 'Falha' },
+      side,
+    });
+
+    expect(
+      container.querySelector('.react-flow__handle.source')?.classList,
+    ).toContain(`react-flow__handle-${expected}`);
+    expect(
+      container.querySelector(`.process-exception--${expected}`),
     ).toBeTruthy();
   });
 
@@ -144,15 +170,15 @@ describe('EventNode com o símbolo da notação', () => {
     ]);
   });
 
-  it.each([
-    ['error', 'error'],
-    ['timeout', 'timer'],
-  ] as const)(
-    'segue o gatilho %s da exceção com o marcador %s',
-    (exceptionTrigger, marker) => {
+  it.each(['error', 'escalation', 'signal', 'message', 'timer'] as const)(
+    'desenha o gatilho %s da borda com o marcador dele',
+    (marker) => {
       const { container } = renderEvent({
         type: 'exception',
-        data: { label: 'Falha', exceptionTrigger },
+        data: {
+          label: 'Falha',
+          eventDefinitions: [{ id: 'd', type: marker }],
+        },
       });
 
       expect(symbolClasses(container)).toEqual([

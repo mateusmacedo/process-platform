@@ -5,6 +5,11 @@ import type {
   IncidentResolutionKind,
 } from '@/shared/api/run-incident-contract';
 
+import {
+  clockResolutionText,
+  isBoundaryClockCause,
+} from './boundary-incident-text';
+
 const INCIDENT_CAUSE_TEXT: Readonly<Record<IncidentCause, string>> = {
   'task-expired': 'O prazo da tarefa venceu sem decisão.',
   'capacity-expired':
@@ -15,6 +20,10 @@ const INCIDENT_CAUSE_TEXT: Readonly<Record<IncidentCause, string>> = {
   'uncertain-effect':
     'Não se sabe se o efeito aconteceu: confira no destino antes de repetir.',
   'unhandled-error': 'Um erro foi lançado e nenhuma borda o capturou.',
+  'timer-not-evaluated':
+    'A repetição de um evento de borda não pôde ser calculada, e ele não vai disparar. A atividade continua.',
+  'history-limit':
+    'Um evento de borda parou de se repetir: o histórico desta execução está perto do limite. A atividade continua.',
 };
 
 /** O motivo que o painel escreve para cada código de falha do worker que ele conhece. */
@@ -47,19 +56,22 @@ function unhandledErrorText(detail: IncidentDetail | undefined): string {
 
 /**
  * A causa do incidente em uma frase, para a coluna da lista, a janela de resolver e a situação do cartão; na falha da
- * atividade e no erro sem captura, com o motivo quando o serviço o informa.
+ * atividade e no erro sem captura, com o motivo quando o serviço o informa. Na repetição do evento de borda, a mensagem
+ * do serviço já diz a causa, o nome do evento e o que segue valendo, e toma o lugar da frase do painel.
  */
-export function incidentCauseText(
-  incident: Pick<IncidentData, 'cause' | 'detail'>,
-): string {
-  if (incident.cause === 'unhandled-error') {
-    return unhandledErrorText(incident.detail);
+export function incidentCauseText({
+  cause,
+  detail,
+}: Pick<IncidentData, 'cause' | 'detail'>): string {
+  if (cause === 'unhandled-error') {
+    return unhandledErrorText(detail);
   }
-  const text = INCIDENT_CAUSE_TEXT[incident.cause];
-  if (incident.cause !== 'activity-failed') {
-    return text;
+  const text = INCIDENT_CAUSE_TEXT[cause];
+  if (isBoundaryClockCause(cause)) {
+    return detail?.message ?? text;
   }
-  const reason = activityFailureReason(incident.detail);
+  const reason =
+    cause === 'activity-failed' ? activityFailureReason(detail) : '';
   return reason === '' ? text : `${text} ${reason}`;
 }
 
@@ -71,6 +83,9 @@ export const INCIDENT_CAUSE_SHORT: Readonly<Record<IncidentCause, string>> = {
   'activity-failed': 'atividade automática com falha',
   'uncertain-effect': 'efeito da atividade incerto',
   'unhandled-error': 'erro sem captura',
+  'timer-not-evaluated': 'repetição do evento de borda não calculada',
+  'history-limit':
+    'repetição do evento de borda parada, com o histórico da execução perto do limite',
 };
 
 /** O que cada resolução fez com a etapa, para a linha do tempo. */
@@ -106,7 +121,7 @@ export const RESOLUTION_LABEL: Readonly<
   fail: 'Registrar como falha',
 };
 
-const RETRY_HELP: Readonly<Record<IncidentCause, string>> = {
+const RETRY_HELP: Readonly<Partial<Record<IncidentCause, string>>> = {
   'task-expired':
     'A tarefa vencida sai como vencida e a etapa abre de novo, com tarefa nova e o mesmo prazo.',
   'capacity-expired':
@@ -117,7 +132,6 @@ const RETRY_HELP: Readonly<Record<IncidentCause, string>> = {
     'A atividade é chamada de novo, como uma nova tentativa do efeito.',
   'uncertain-effect':
     'A atividade é chamada de novo e pode repetir o efeito, como enviar a mesma mensagem duas vezes. Confira no destino antes.',
-  'unhandled-error': 'A etapa abre de novo.',
 };
 
 const CONFIRM_HELP: Readonly<Partial<Record<IncidentCause, string>>> = {
@@ -134,11 +148,10 @@ export interface ResolutionHelpParams {
   readonly cause: IncidentCause;
 }
 
-/** O que cada resolução faz com a etapa; o `retry` depende da causa. */
-export function resolutionHelp(params: ResolutionHelpParams): string {
-  const { kind, cause } = params;
+/** O que cada resolução faz com a etapa parada; o `retry` depende da causa. */
+function stepResolutionHelp({ kind, cause }: ResolutionHelpParams): string {
   if (kind === 'retry') {
-    return RETRY_HELP[cause];
+    return RETRY_HELP[cause] ?? 'A etapa abre de novo.';
   }
   if (kind === 'skip') {
     return 'A etapa segue sem os valores dela, pelo caminho que você escolher quando ela tem escolhas.';
@@ -154,9 +167,15 @@ export function resolutionHelp(params: ResolutionHelpParams): string {
   return 'A tarefa reabre com o responsável que você escolher.';
 }
 
+/** O que cada resolução faz com a etapa ou, na repetição do evento de borda, com o evento. */
+export function resolutionHelp(params: ResolutionHelpParams): string {
+  return clockResolutionText(params)?.help ?? stepResolutionHelp(params);
+}
+
 /** O nome da resolução para a causa: no erro sem captura, confirmar encerra o caminho. */
-export function resolutionLabel({ kind, cause }: ResolutionHelpParams): string {
+export function resolutionLabel(params: ResolutionHelpParams): string {
+  const { kind, cause } = params;
   return kind === 'confirm' && cause === 'unhandled-error'
     ? 'Encerrar o caminho'
-    : RESOLUTION_LABEL[kind];
+    : (clockResolutionText(params)?.label ?? RESOLUTION_LABEL[kind]);
 }

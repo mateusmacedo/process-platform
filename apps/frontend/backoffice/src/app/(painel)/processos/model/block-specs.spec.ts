@@ -19,7 +19,7 @@ describe('catálogo de blocos', () => {
       'Aguardar evento',
       'Lançar evento',
       'Temporizador',
-      'Evento de exceção',
+      'Evento de borda',
       'Fim',
       'Etapa',
       'Tarefa humana',
@@ -100,12 +100,24 @@ describe('catálogo de blocos', () => {
     });
   });
 
-  it('separa os tipos com ramos e os que aceitam exceção', () => {
+  it('separa os tipos com ramos', () => {
     expect(hasBranches('inclusive-split')).toBe(true);
     expect(hasBranches('merge')).toBe(false);
-    expect(acceptsExceptions('automated-task')).toBe(true);
-    expect(acceptsExceptions('task')).toBe(false);
-    expect(acceptsExceptions('for-each')).toBe(false);
+  });
+
+  it('aceita evento de borda nas oito atividades, e em nenhum outro bloco', () => {
+    const owners = BLOCK_SPECS.filter((spec) => acceptsExceptions(spec.kind));
+
+    expect(owners.map((spec) => spec.kind).toSorted()).toEqual([
+      'approval',
+      'automated-task',
+      'for-each',
+      'human-task',
+      'receive-task',
+      'send-message',
+      'subprocess',
+      'task',
+    ]);
   });
 
   it('trata a Aprovação como a Tarefa humana: tem papel, aceita exceção e tem campos', () => {

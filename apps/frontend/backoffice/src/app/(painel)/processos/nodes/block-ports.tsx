@@ -57,6 +57,8 @@ function LooseName({ id, port, place }: Readonly<LooseNameProps>) {
 export interface BlockPortsProps {
   readonly id: string;
   readonly node: PortNode;
+  /** O lado da saída única; sem ele, embaixo. Quem o troca avisa o React Flow pelo `sourcePosition` do bloco. */
+  readonly outputPosition?: Position;
 }
 
 /**
@@ -92,7 +94,11 @@ function NamedOutputs({ id, node }: Readonly<BlockPortsProps>) {
  *
  * NOTE: as faixas da borda vêm depois dos pontos porque repetem o id deles, e o React Flow usa o primeiro que acha.
  */
-export function BlockPorts({ id, node }: Readonly<BlockPortsProps>) {
+export function BlockPorts({
+  id,
+  node,
+  outputPosition = Position.Bottom,
+}: Readonly<BlockPortsProps>) {
   const spec = specOf(kindOf(node));
   const ports = outputPorts(node);
   const portIds = ports.map((port) => port.id).join(' ');
@@ -124,7 +130,7 @@ export function BlockPorts({ id, node }: Readonly<BlockPortsProps>) {
       {isSingle ? (
         <Handle
           type="source"
-          position={Position.Bottom}
+          position={outputPosition}
           id={single.id}
           aria-label={outputPortLabel({ node, port: single })}
         />

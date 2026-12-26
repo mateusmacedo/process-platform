@@ -294,7 +294,7 @@ describe('a linha de cada forma', () => {
     (interrupting, style) => {
       const { container } = renderNode({
         type: 'exception',
-        data: { interrupting, exceptionTrigger: 'timeout' },
+        data: { interrupting, eventDefinitions: [{ id: 'd', type: 'timer' }] },
       });
       const circle = partOf(container, EVENT_SHAPE);
 

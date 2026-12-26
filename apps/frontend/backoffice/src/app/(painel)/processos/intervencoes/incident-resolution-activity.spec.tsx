@@ -218,3 +218,46 @@ describe('IncidentResolutionDialog: erros', () => {
     expect(runs.resolutions).toHaveLength(1);
   });
 });
+
+describe('IncidentResolutionDialog: repetição do evento de borda', () => {
+  it('tenta de novo a repetição que parou perto do limite do histórico', async () => {
+    const incident = fakeIncident({
+      cause: 'history-limit',
+      stepName: 'Analisar pedido',
+      allowedResolutions: ['retry'],
+    });
+    const { runs, onResolved, dialog } = await renderDialog(incident);
+
+    expect(
+      within(dialog).getByText(/o histórico desta execução está perto/),
+    ).toBeTruthy();
+    expect(
+      within(dialog)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Tentar repetir de novo']);
+    fireEvent.click(confirmButton(dialog, 'Tentar repetir de novo'));
+
+    await waitFor(() => expect(onResolved).toHaveBeenCalled());
+    expect(runs.resolutions).toEqual([
+      expect.objectContaining({ kind: 'retry' }),
+    ]);
+  });
+
+  it('segue sem o evento de borda que não pôde ser calculado, sem pedir observação', async () => {
+    const incident = fakeIncident({
+      cause: 'timer-not-evaluated',
+      stepName: 'Analisar pedido',
+      allowedResolutions: ['skip'],
+    });
+    const { runs, onResolved, dialog } = await renderDialog(incident);
+
+    expect(within(dialog).queryByLabelText('Observação')).toBeNull();
+    fireEvent.click(confirmButton(dialog, 'Seguir sem o evento de borda'));
+
+    await waitFor(() => expect(onResolved).toHaveBeenCalled());
+    expect(runs.resolutions).toEqual([
+      expect.objectContaining({ kind: 'skip' }),
+    ]);
+  });
+});

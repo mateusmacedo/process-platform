@@ -1205,4 +1205,18 @@ describe('runSituation: incidente de atividade', () => {
       'A etapa "Avisar o fornecedor" parou e espera uma pessoa resolver. Não se sabe se o efeito aconteceu: confira no destino antes de repetir.',
     );
   });
+
+  it('não diz que a etapa parou quando só a repetição do evento de borda parou', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [fakeIncidentActivation({ stepName: 'Analisar pedido' })],
+      }),
+      canDecide: true,
+      incidents: [fakeIncident({ cause: 'history-limit' })],
+    });
+
+    expect(situation.cause).toBe(
+      'A etapa "Analisar pedido" espera uma pessoa resolver a intervenção. Um evento de borda parou de se repetir: o histórico desta execução está perto do limite. A atividade continua.',
+    );
+  });
 });

@@ -1,9 +1,10 @@
 /**
  * Os fatos das mensagens na linha do tempo da execução: a espera que começa e a que é retirada, a mensagem enviada, a
- * capturada por uma borda, a que uma pessoa registrou, a recusada e a atividade que a mensagem cancelou.
+ * capturada por uma borda, a que uma pessoa registrou e a recusada.
  */
 import type { TimelineEntry } from '@/shared/api/run-contract';
 
+import { capturedBy } from './boundary-timeline-text';
 import { retentionText } from './message-retention';
 import { formatMoment } from './process-moment';
 import { isFilledText } from './stored-values';
@@ -46,10 +47,7 @@ function waitStartedText(entry: TimelineEntry): string {
 }
 
 function caughtText(entry: TimelineEntry): string {
-  const boundary = textOf(entry.body.exceptionName) || 'sem nome';
-  const reach =
-    entry.body.interrupting === false ? ', sem interromper a atividade' : '';
-  return `${messageOf(entry)} capturada pela borda "${boundary}" na etapa "${stepOf(entry)}"${reach}`;
+  return `${messageOf(entry)} capturada ${capturedBy({ entry })}`;
 }
 
 /** NOTE: a enviada só fica guardada quando nenhuma execução a espera, e a linha do tempo não diz se foi o caso. */
@@ -77,15 +75,6 @@ function rejectedText(entry: TimelineEntry): string {
   return reason === undefined ? text : `${text}: ${reason}`;
 }
 
-/** NOTE: o cancelamento não desfaz o que a atividade já fez, e quem lê a linha do tempo precisa saber disso. */
-function activityCancelledText(entry: TimelineEntry): string {
-  const title = textOf(entry.body.activityTitle);
-  const activity = title === '' ? 'Atividade' : `Atividade "${title}"`;
-  const name = textOf(entry.body.messageName);
-  const cause = name === '' ? 'por uma mensagem' : `pela mensagem "${name}"`;
-  return `${activity} da etapa "${stepOf(entry)}" cancelada ${cause}: o efeito dela pode ter ocorrido`;
-}
-
 export const MESSAGE_TEXTS: Readonly<
   Record<string, (entry: TimelineEntry) => string>
 > = {
@@ -96,5 +85,4 @@ export const MESSAGE_TEXTS: Readonly<
   'run.message-caught.v1': caughtText,
   'run.message-requested.v1': (entry) => `${messageOf(entry)} registrada`,
   'run.message-rejected.v1': rejectedText,
-  'run.activity-cancelled.v1': activityCancelledText,
 };

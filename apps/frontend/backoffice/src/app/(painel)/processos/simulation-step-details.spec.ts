@@ -168,6 +168,56 @@ describe('simulationStepDetails', () => {
     ]);
   });
 
+  it('registra o evento de borda que uma pessoa acionou e o que o tempo disparou', () => {
+    const result = resultOf({
+      trail: [
+        {
+          type: 'exception-raised',
+          step: 'a',
+          name: 'a',
+          exception: 'b1',
+          exceptionName: 'Faltou',
+          interrupting: false,
+          byPerson: true,
+          note: 'Sem estoque',
+        },
+        {
+          type: 'boundary-timer-armed',
+          step: 'a',
+          token: 't1',
+          exception: 'b2',
+          exceptionName: 'Avisar',
+          timeDate: null,
+          timeDuration: null,
+          timeCycle: 'R3/P1D',
+          occurrence: 1,
+        },
+        {
+          type: 'boundary-triggered',
+          step: 'a',
+          name: 'a',
+          exception: 'b2',
+          exceptionName: 'Avisar',
+          interrupting: false,
+          cancelledActivities: [],
+          cancelledItems: 0,
+          occurrence: 1,
+        },
+      ],
+      states: new Map([['a', 'active']]),
+    });
+
+    const step = simulationStepDetails({ steps: LINEAR, result }).get('a');
+
+    expect(step?.events).toMatchObject([
+      { kind: 'event', detail: 'Faltou', note: 'Sem estoque' },
+      {
+        kind: 'boundary-triggered',
+        detail: 'Avisar pelo tempo, ocorrência 1',
+      },
+    ]);
+  });
+
   it('chama de parecer a observação da aprovação', () => {
     const steps: readonly DocumentStep[] = [
       { stepRef: 'start', label: 'start', kind: 'start' },

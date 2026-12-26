@@ -165,11 +165,12 @@ describe('trailLines', () => {
   });
 
   it.each([
-    [true, 'interrompe a etapa'],
-    [false, 'a etapa continua'],
+    [true, true, ' por uma pessoa; interrompe a atividade'],
+    [false, true, ' por uma pessoa; a atividade continua'],
+    [true, false, '; interrompe a atividade'],
   ])(
-    'diz se a exceção acionada interrompe a etapa (%s)',
-    (interrupting, reach) => {
+    'diz se o evento de borda acionado interrompe a atividade (%s) e se foi uma pessoa (%s)',
+    (interrupting, byPerson, ending) => {
       const line = lineOf({
         type: 'exception-raised',
         step: 'pay',
@@ -177,11 +178,12 @@ describe('trailLines', () => {
         exception: 'x',
         exceptionName: 'Cartão recusado',
         interrupting,
+        byPerson,
         note: 'gateway fora',
       });
 
       expect(line.text).toBe(
-        `Pagamento: exceção Cartão recusado acionada, ${reach}.`,
+        `Pagamento: evento de borda Cartão recusado acionado${ending}.`,
       );
       expect(line.details).toEqual(['Observação: gateway fora']);
     },

@@ -49,7 +49,7 @@ describe('SimulationStep: resposta de uma pessoa', () => {
     expect(screen.queryByRole('button', { name: 'Concluir' })).toBeNull();
   });
 
-  it('escolhe vários caminhos e aciona a exceção', () => {
+  it('escolhe vários caminhos e aciona o evento de borda', () => {
     const onAct = renderStep({
       open: openStep({
         resolution: 'choose',
@@ -60,9 +60,9 @@ describe('SimulationStep: resposta de uma pessoa', () => {
         ],
         exceptions: [
           {
-            id: 'late',
-            name: 'Atrasou',
-            trigger: 'timeout',
+            id: 'missing',
+            name: 'Faltou',
+            trigger: 'error',
             interrupting: true,
           },
         ],
@@ -75,7 +75,7 @@ describe('SimulationStep: resposta de uma pessoa', () => {
     fireEvent.click(screen.getByLabelText('Fiscal'));
     fireEvent.click(screen.getByLabelText('Fiscal'));
     fireEvent.click(go);
-    fireEvent.click(button('Exceção: Atrasou'));
+    fireEvent.click(button('Acionar evento de borda: Faltou'));
 
     expect(onAct.mock.calls).toEqual([
       [
@@ -93,7 +93,7 @@ describe('SimulationStep: resposta de uma pessoa', () => {
           type: 'raise',
           step: 'a',
           token: 't1',
-          exception: 'late',
+          exception: 'missing',
           note: undefined,
         },
       ],
@@ -110,13 +110,18 @@ describe('SimulationStep: resposta de uma pessoa', () => {
         multiple: true,
         choices: [{ id: 'a', name: 'Jurídico' }],
         exceptions: [
-          { id: 'late', name: 'Atrasou', trigger: 'error', interrupting: true },
+          {
+            id: 'missing',
+            name: 'Faltou',
+            trigger: 'error',
+            interrupting: true,
+          },
         ],
       }),
       busy: true,
     });
 
-    expect(button('Exceção: Atrasou').disabled).toBe(true);
+    expect(button('Acionar evento de borda: Faltou').disabled).toBe(true);
     expect(button('Seguir pelos marcados').disabled).toBe(true);
   });
 });
