@@ -125,7 +125,9 @@ final class RunCompiler {
         RunMessageCompiler.sentBy(node, level.graph().declarations(),
             level.semantics()),
         RunMessageCompiler.awaitedBy(node, level.graph().declarations(),
-            level.semantics()));
+            level.semantics()),
+        false,
+        FlowEvent.of(node, level.graph().declarations(), level.semantics()));
   }
 
   /**

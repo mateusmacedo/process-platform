@@ -136,6 +136,38 @@ public final class TimerCycle {
     }
   }
 
+  /** O total de ocorrências escrito no ciclo, vazio na repetição sem número. */
+  public Optional<Integer> total() {
+    return Optional.ofNullable(repetitions);
+  }
+
+  /**
+   * Quantas ocorrências o ciclo tem de {@code startedAt} em diante, vazio
+   * quando ele não acaba.
+   *
+   * <p>
+   * NOTE: o ciclo que ficou todo no passado tem uma, porque dispara no próprio
+   * começo ({@link RunTimer#dueAt}).
+   */
+  public Optional<Integer> total(Instant startedAt) {
+    if (isEndless()) {
+      return Optional.empty();
+    }
+    ZonedDateTime origin = (anchor == null ? startedAt : anchor).atZone(zone);
+    try {
+      long index = Math.max(first, firstFrom(origin, startedAt));
+      long counted = Math.max(1, last - index + 1);
+      return Optional.of((int) Math.min(counted, Integer.MAX_VALUE));
+    } catch (DateTimeException | ArithmeticException beyondCalendar) {
+      return Optional.of(1);
+    }
+  }
+
+  /** Sem número de repetições e sem o fim escrito, que é a ocorrência zero. */
+  private boolean isEndless() {
+    return repetitions == null && last != 0;
+  }
+
   /**
    * O número da ocorrência cabe no total escrito no ciclo. É o que se sabe sem
    * o começo da contagem: o fim e o início escritos podem acabar com ele antes.

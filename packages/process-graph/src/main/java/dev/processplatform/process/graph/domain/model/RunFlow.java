@@ -37,6 +37,7 @@ final class RunFlow {
   private final List<RunSubscription> subscribed;
   private final List<RunMessageWait> awaited;
   private final RunClocks clocks;
+  private final RunStepClocks stepClocks;
   private int nextToken;
   private RunStep.Outcome outcome = RunStep.Outcome.DEAD_END;
   private RunState.Milestone milestone;
@@ -56,6 +57,7 @@ final class RunFlow {
     this.subscribed = subscriptions();
     this.awaited = messageWaits();
     this.clocks = RunClocks.of(state);
+    this.stepClocks = RunStepClocks.of(state);
   }
 
   /** O que está a caminho, na ordem em que o passo o faz. */
@@ -121,6 +123,11 @@ final class RunFlow {
   /** Os relógios das bordas neste passo. */
   RunClocks clocks() {
     return clocks;
+  }
+
+  /** Os relógios das etapas que esperam um tempo neste passo. */
+  RunStepClocks stepClocks() {
+    return stepClocks;
   }
 
   /** Guarda o valor da chave, no lugar do que o mesmo dono tinha dela. */
@@ -240,8 +247,7 @@ final class RunFlow {
 
   /** Descarta as chegadas pendentes de dentro do escopo; sem escopo, todas. */
   void dropArrivalsWithin(String scope) {
-    pending.removeIf(item -> item instanceof Arrival(RunPlace place)
-        && (scope == null || RunRefs.isWithin(place.ref(), scope)));
+    pending.removeIf(item -> isArrival(item, scope));
   }
 
   /** O desfecho da execução que um erro sem captura encerrou. */
@@ -272,9 +278,7 @@ final class RunFlow {
   /** Para a ficha numa etapa que pede ação e abre a tarefa ou a espera. */
   RunToken open(RunPlace place) {
     RunToken token = rest(place, RunToken.State.PENDING);
-    RunStep step = place.step();
-    addEffect(new RunEffect.StepOpened(place.ref(), token.id(), step.kind(),
-        step.name(), step.waiting()));
+    announceOpening(place, token);
     return token;
   }
 
@@ -286,10 +290,38 @@ final class RunFlow {
     RunToken token = new RunToken(tokenId, place.ref(),
         RunToken.State.PENDING);
     tokens.add(token);
-    RunStep step = place.step();
-    addEffect(new RunEffect.StepOpened(place.ref(), token.id(), step.kind(),
-        step.name(), step.waiting()));
+    announceOpening(place, token);
     return token;
+  }
+
+  private void announceOpening(RunPlace place, RunToken token) {
+    RunStep.Waiting waiting = stepClocks.arm(this, place, token);
+    addEffect(new RunEffect.StepOpened(place.ref(), token.id(),
+        place.step().kind(), place.step().name(), waiting));
+  }
+
+  /**
+   * Encerra na hora o que está em curso dentro do escopo: as fichas, as
+   * chegadas pendentes e os itens dos "para cada"; sem escopo, tudo. A ficha do
+   * próprio subprocesso fica, para ele se fechar e o nível de fora seguir.
+   */
+  void terminate(String scope) {
+    removeTokens(token -> scope == null
+        || RunRefs.isWithin(token.ref(), scope));
+    dropArrivalsWithin(scope);
+    RunRepetitions.endWithin(this, scope, RepetitionEnding.PATH_ENDED);
+    dropCollectionsWithin(scope);
+  }
+
+  /** Quantas chegadas de dentro do escopo ainda estão a caminho. */
+  int arrivalsWithin(String scope) {
+    return (int) pending.stream().filter(item -> isArrival(item, scope))
+        .count();
+  }
+
+  private static boolean isArrival(Pending item, String scope) {
+    return item instanceof Arrival(RunPlace place)
+        && (scope == null || RunRefs.isWithin(place.ref(), scope));
   }
 
   /** Encerra um caminho; na raiz, o desfecho vale para a execução. */
@@ -333,8 +365,9 @@ final class RunFlow {
     if (!tokens.isEmpty()) {
       return new RunState(RunState.Status.RUNNING, tokens, nextToken,
           List.copyOf(takenExits), data, null, milestone, passes,
-          collections, keys, clocks.settle(this,
-              RunListening.of(plan, tokens, collections)));
+          collections, keys,
+          clocks.settle(this, RunListening.of(plan, tokens, collections)),
+          stepClocks.remaining(tokens));
     }
     addEffect(new RunEffect.ProcessFinished(outcome));
     return new RunState(RunState.Status.COMPLETED, List.of(), nextToken,

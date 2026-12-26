@@ -80,6 +80,44 @@ class TimerCycleTest {
         cycle.next(START, 1_000_000));
   }
 
+  @ParameterizedTest
+  @CsvSource({"R3/PT1H,3", "R1/P1D,1", "R3/2026-01-31T10:00/PT1H,3",
+      "R/PT1H,", "R/PT1H/2026-01-31T15:00,"})
+  void theTotalIsTheNumberWrittenInTheCycle(String written, Integer total) {
+    assertEquals(Optional.ofNullable(total), TimerCycle.of(written).total());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"R3/PT1H,3", "R500000/PT1M,500000",
+      "R3/2026-01-31T10:30/PT1H,1", "R3/2026-01-31T13:00/PT1H,3",
+      "R/PT1H/2026-01-31T15:00,4", "R2/PT1H/2026-01-31T15:00,2",
+      "R/PT1M/9999-01-31T15:00,2147483647"})
+  void theTotalFromAStartLeavesOutTheOccurrencesBeforeIt(String written,
+      int total) {
+    assertEquals(Optional.of(total), TimerCycle.of(written).total(START));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"R2/2020-01-01T00:00/PT1H",
+      "R/P1D/2026-01-30T12:00"})
+  void theCycleLeftInThePastHasTheOccurrenceOfItsOwnStart(String written) {
+    assertEquals(Optional.of(1), TimerCycle.of(written).total(START));
+  }
+
+  @Test
+  void theCalendarThatRunsOutLeavesTheOccurrenceOfTheStart() {
+    TimerCycle cycle = TimerCycle.of("R2/2020-01-01T00:00/P999999Y");
+
+    assertEquals(Optional.of(1), cycle.total(Instant.MAX));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"R/PT1H", "R/2026-01-31T10:30/PT1H",
+      "R/2026-01-31T10:00/2026-01-31T11:00"})
+  void theCycleWithoutAnEndHasNoTotalFromAStart(String written) {
+    assertEquals(Optional.empty(), TimerCycle.of(written).total(START));
+  }
+
   @Test
   void theFirstOccurrenceCanBeTheStartOfTheCount() {
     TimerCycle cycle = TimerCycle.of("R/2026-01-31T12:00/PT1H");
