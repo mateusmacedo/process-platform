@@ -2960,6 +2960,15 @@ O painel e o e2e dos inícios vieram do agente `inicios-painel` ([retorno](./13-
 3. **Como o vínculo SOAP leva objeto e lista.** Opções: (a) uma parte só para cada campo simples, com o nome do elemento de fora suposto; (b) uma parte para cada nível, sem mudar a forma do documento. **Escolhida: (b)**, proposta por ela: o contrato só diz o nome e o espaço de nomes do elemento que envolve se ele tiver a própria parte. Fonte: [desenho da importação](./13-partes/01b-importacao-de-contratos.md), que já previa `path` com ponto. A validação recusa objeto ou lista sem a parte própria.
 4. **I12 e I13 seguem paradas**: dependem de biblioteca nova, que só o mantenedor escolhe (DC-16 e DC-15).
 
+### Importação de contratos (#186): a operação na chamada da atividade (I3), 26/12/2026, 09:18
+
+1. **Quem escreve a I3.** Opções: (a) um agente, depois da execução dos inícios; (b) eu, agora. **Escolhida: (b)**. Três dos quatro arquivos dela não são tocados pelo agente da execução, e no quarto (`InterpreterWorkflow.java`) ele não mexeu no método da chamada: a junção é por trecho. Antes, a I3 esperava a execução inteira.
+2. **A forma do membro `operation`.** Opções: (a) escrever no JSON o tipo do núcleo (`OperationCall`), como está; (b) um registro próprio do adaptador (`ActivityOperation`), que traduz. **Escolhida: (b)**: os nomes do contrato com o worker Go (`in`, `text`, `1.1`) não são os do núcleo, e o núcleo não leva anotação de JSON.
+3. **O catálogo do `run-worker` lê `contract`** e recusa um valor desconhecido na partida, como o `process` já faz. Os códigos de falha do catálogo seguem fora dele: a execução não os usa.
+4. **Observabilidade**: sem linha nova. Início, fim, incidente e efeito incerto já saem com a etapa e o código (desenho, fatia I3); a duração e a falha por conector são do `activity-worker`.
+
+**Prova**: 7 testes do JSON (HTTP, SOAP, sem corpo, sem ação, tipos simples, objeto e as duas listas), 4 de workflow (sucesso, erro declarado que vai à borda, erro não declarado que abre `activity-failed` e resposta fora do contrato que abre `uncertain-effect` com os campos a preencher). Os testes antigos do pedido, que comparam o JSON inteiro, passaram sem mudança, e o replay dos históricos gravados também.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
