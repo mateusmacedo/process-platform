@@ -58,6 +58,7 @@ final class DeclarationWriter {
     writeSignals(written, declarations.signals());
     MessageDeclarationWriter.write(written, declarations.messages());
     InterfaceDeclarationWriter.write(written, declarations);
+    ServiceContractWriter.write(written, declarations);
     CorrelationDeclarationWriter.write(written, declarations);
     CollaborationWriter.write(written, declarations.collaboration());
     return written;
