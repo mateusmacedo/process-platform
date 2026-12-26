@@ -117,8 +117,8 @@ describe('contratos do projeto', () => {
     const report = checkContracts(readContractSources(PROJECT_ROOT));
 
     expect(report.problems).toEqual([]);
-    expect(report.schemas).toBe(29);
-    expect(report.examples).toBe(374);
+    expect(report.schemas).toBe(32);
+    expect(report.examples).toBe(407);
   });
 
   it('mantém o mesmo envelope em todos os esquemas', () => {
@@ -297,6 +297,8 @@ describe('readContractSources', () => {
     const read = readContractSources(PROJECT_ROOT);
 
     expect(read.schemas.map((schema) => schema.path)).toEqual([
+      'schemas/binding.activated.v1.json',
+      'schemas/binding.removed.v1.json',
       'schemas/card.capacity-wait-expired.v1.json',
       'schemas/card.create-requested.v1.json',
       'schemas/card.created.v1.json',
@@ -305,6 +307,7 @@ describe('readContractSources', () => {
       'schemas/card.moved.v1.json',
       'schemas/card.run-swap-requested.v1.json',
       'schemas/card.run-swapped.v1.json',
+      'schemas/card.start-requested.v1.json',
       'schemas/integration.webhook-event.v1.json',
       'schemas/run.ad-hoc-activity-cancel-requested.v1.json',
       'schemas/run.ad-hoc-activity-requested.v1.json',
@@ -328,7 +331,7 @@ describe('readContractSources', () => {
       'schemas/workspace.deleted.v1.json',
     ]);
     expect(read.examples[0]?.path).toBe(
-      'examples/card.capacity-wait-expired.v1/invalid/body-as-text.json',
+      'examples/binding.activated.v1/invalid/binding-version-zero.json',
     );
   });
 
@@ -349,7 +352,7 @@ describe('main', () => {
 
     expect(code).toBe(0);
     expect(log.info).toHaveBeenCalledWith(
-      'ok: 29 esquemas, 374 exemplos e 2 atividades conferidos',
+      'ok: 32 esquemas, 407 exemplos e 2 atividades conferidos',
     );
     expect(log.error).not.toHaveBeenCalled();
   });
