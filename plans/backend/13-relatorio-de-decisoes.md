@@ -2861,6 +2861,16 @@ Fonte das decisões do quadro: `13-levantamento/retornos/retorno-inicios-quadro.
 - **Por quê:** o mantenedor mandou resolver na hora o que se descobre, sem issue nova. A mudança é de uma linha, e a repetição de mensagem é normal na fila.
 - **Prova:** `DynamoRunSwapAnswersTest`, com os dois casos vermelhos antes e verdes depois.
 
+### Importação de contratos (#186): começar pelo núcleo, em cima do pacote D (26/12/2026, 06:10)
+
+- **Passo:** o que fazer enquanto o PR #249 está na esteira e os dois agentes dos inícios trabalham.
+- **Opções:** (1) esperar o pacote D entrar na `main` para começar a #186; (2) começar já, numa branch em cima do D, só com as fatias que não dependem de resposta do mantenedor; (3) pôr a #186 dentro do pacote D.
+- **Escolhida:** 2, com um agente para as fatias I1 e I2 juntas (`importacao-nucleo`), aberto só se a sessão parceira ceder a vaga dela.
+- **Por quê:** o desenho diz que I1 a I9, I11 e a parte HTTP da I14 não dependem das perguntas em aberto (`13-partes/01b-importacao-de-contratos.md`, seção 11). A opção 1 deixa a vaga parada; a 3 aumenta um pacote que já tem seis issues e atrasa o que está quase pronto. I1 e I2 vão juntas porque mexem nos mesmos arquivos do grafo e do `process`.
+- **Custo:** a branch da #186 é refeita por cima quando o C e o D entrarem na `main`.
+- **O que não muda:** as perguntas do WSDL, do Swagger 2, do webhook com objeto, da autenticação e da estimativa continuam com o mantenedor.
+- **Como o PR dela fica:** a #186 é a última issue aberta com código. As mães #156 a #160 e a #151 fecham no mesmo PR, e a regra das cinco issues por PR é cumprida.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
