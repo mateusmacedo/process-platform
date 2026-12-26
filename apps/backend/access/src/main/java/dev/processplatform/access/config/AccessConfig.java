@@ -27,4 +27,18 @@ public interface AccessConfig {
 
     Optional<String> use();
   }
+
+  Machine machine();
+
+  /**
+   * O client de máquina do {@code run} e o escopo que o Cognito dá a ele, para
+   * a consulta ao diretório (ADR 0033).
+   */
+  interface Machine {
+
+    /** Vazio quando nenhum client de máquina é aceito. */
+    Optional<String> clientId();
+
+    String scope();
+  }
 }

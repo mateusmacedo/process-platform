@@ -29,6 +29,7 @@ import com.sun.net.httpserver.HttpServer;
 final class FakeIdentityProvider {
 
   static final String CLIENT_ID = "access-client";
+  static final String MACHINE_CLIENT_ID = "run-machine";
   static final String SUBJECT = "sub-keycloak";
 
   static final String ISSUER = "https://idp.test/realm";
