@@ -1,7 +1,6 @@
 package dev.processplatform.board.persistence;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import dev.processplatform.board.core.domain.model.BoardId;
@@ -33,7 +32,7 @@ public class DynamoRunSwapAnswers implements RunSwapAnswers {
       Revision revision, Optional<BoardId> board, CommandContext context) {
     CommandRecords.Written written = new CommandRecords.Written(workspace,
         context, List.<DomainFact>of(answer), revision, Outcome.EXECUTED,
-        Map.of());
+        null);
     return records.commit(List.of(),
         board.map(written::on).orElse(written),
         (TransactionCanceledException canceled) -> canceled)
