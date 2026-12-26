@@ -8,9 +8,7 @@ import static dev.processplatform.process.graph.domain.model.SignalGraphs.waitin
 import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
@@ -94,16 +92,10 @@ class SignalRulesTest {
 
   @Test
   void aWaitThatNamesASignalNeedsNoEventName() {
-    Node described = waiting("w", "parada");
     Node blank = node("w", NodeKind.WAIT_EVENT);
 
-    assertFalse(nodeIssues(described).contains("incomplete-eventName:w"));
-    assertTrue(nodeIssues(blank).contains("incomplete-eventName:w"));
-  }
-
-  private static List<String> nodeIssues(Node node) {
-    return keys(NodeRules.of(graph(List.of(node), List.of())
-        .withDeclarations(SignalGraphs.declarations()), node));
+    assertEquals(List.of(), keysOf(waiting("w", "parada")));
+    assertEquals(List.of("missing-event-definition:w"), keysOf(blank));
   }
 
   @Test

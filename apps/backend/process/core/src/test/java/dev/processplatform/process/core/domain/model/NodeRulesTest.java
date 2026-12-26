@@ -178,8 +178,7 @@ class NodeRulesTest {
   @ParameterizedTest
   @CsvSource({"HUMAN_TASK,role,não tem papel responsável",
       "APPROVAL,role,não tem papel aprovador",
-      "AUTOMATED_TASK,system,não indica o sistema que executa a operação",
-      "WAIT_EVENT,eventName,não indica o evento aguardado"})
+      "AUTOMATED_TASK,system,não indica o sistema que executa a operação"})
   void warnsWhatIsMissingToOperateTheNode(NodeKind kind, String field,
       String text) {
     Node node = node("n", kind);

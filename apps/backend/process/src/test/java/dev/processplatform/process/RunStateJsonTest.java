@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
@@ -22,6 +23,7 @@ import dev.processplatform.process.graph.domain.model.RunBoundaryTimer;
 import dev.processplatform.process.graph.domain.model.RunCollection;
 import dev.processplatform.process.graph.domain.model.RunState;
 import dev.processplatform.process.graph.domain.model.RunStepData;
+import dev.processplatform.process.graph.domain.model.RunStepTimer;
 import dev.processplatform.process.graph.domain.model.RunTimer;
 import dev.processplatform.process.graph.domain.model.RunToken;
 
@@ -82,6 +84,38 @@ class RunStateJsonTest {
         """, RunCollection.class);
 
     assertNull(read.repetition());
+  }
+
+  @Test
+  void theStateKeepsTheTimeAStepOfTheFlowWaitsFor() throws Exception {
+    RunState state = new RunState(RunState.Status.RUNNING,
+        List.of(new RunToken("token-2", "w", RunToken.State.PENDING)), 3,
+        List.of("s"), Map.of(), null, null, Map.of(), Map.of(), List.of(),
+        List.of(),
+        List.of(new RunStepTimer("w", "token-2",
+            new RunTimer(null, null, "R/P1D", 1, START))));
+
+    RunState read = readBack(state, RunState.class);
+
+    assertEquals(state, read);
+    assertEquals(Instant.parse("2026-02-01T12:00:00.123456789Z"),
+        read.stepTimers().get(0).timer().dueAt(Instant.EPOCH));
+  }
+
+  /** O histórico em andamento foi gravado sem o tempo das etapas do fluxo. */
+  @Test
+  void readsTheStateWrittenBeforeTheTimeOfTheFlow() throws Exception {
+    RunState written = new RunState(RunState.Status.RUNNING,
+        List.of(new RunToken("token-2", "t", RunToken.State.PENDING)), 3,
+        List.of("s"), Map.of(), null, null, Map.of(), Map.of(), List.of(),
+        List.of());
+    ObjectNode before = JSON.valueToTree(written);
+    before.remove("stepTimers");
+
+    RunState read = JSON.treeToValue(before, RunState.class);
+
+    assertEquals(written, read);
+    assertEquals(List.of(), read.stepTimers());
   }
 
   @Test

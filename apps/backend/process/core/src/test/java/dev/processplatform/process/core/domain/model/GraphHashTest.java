@@ -30,6 +30,7 @@ import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
 import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.EventInput;
 import dev.processplatform.process.graph.domain.model.EventOutput;
+import dev.processplatform.process.graph.domain.model.FlowEventGraphs;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
 import dev.processplatform.process.graph.domain.model.Lane;
@@ -376,6 +377,44 @@ class GraphHashTest {
             + "\"timeDate\":\"2026-12-25T10:00Z\",\"type\":\"timer\"},"
             + "{\"id\":\"d3\",\"timeCycle\":\"R3/PT10M\","
             + "\"type\":\"timer\"}]");
+  }
+
+  /**
+   * O texto e o resumo foram escritos à mão, da forma de antes do tempo na
+   * definição de evento do fluxo e do término: as versões já publicadas com a
+   * espera escrita no bloco continuam com o mesmo.
+   */
+  @Test
+  void keepsTheTextAndTheHashOfTheWaitsWrittenInTheBlock() {
+    Node timer = node("w", NodeKind.TIMER)
+        .with(NodeField.TIMER_MODE, "duration")
+        .with(NodeField.DURATION, RunGraphs.hours(2));
+    Node event = node("ev", NodeKind.WAIT_EVENT)
+        .with(NodeField.EVENT_NAME, "pedido.aprovado")
+        .with(NodeField.DEADLINE, RunGraphs.hours(4));
+    Node end = node("e", NodeKind.END).with(NodeField.OUTCOME, "cancelled");
+    Graph graph = graph(List.of(timer, event, end), List.of());
+
+    assertEquals("{\"edges\":[],\"format\":1,\"lanes\":[],\"nodes\":["
+        + "{\"data\":{\"duration\":{\"amount\":2,\"unit\":\"hours\"},"
+        + "\"timerMode\":\"duration\"},\"id\":\"w\",\"kind\":\"timer\","
+        + "\"label\":\"w\"},{\"data\":{\"deadline\":{\"amount\":4,"
+        + "\"unit\":\"hours\"},\"eventName\":\"pedido.aprovado\"},"
+        + "\"id\":\"ev\",\"kind\":\"wait-event\",\"label\":\"ev\"},"
+        + "{\"data\":{\"outcome\":\"cancelled\"},\"id\":\"e\","
+        + "\"kind\":\"end\",\"label\":\"e\"}]}", CanonicalGraph.text(graph));
+    assertEquals(
+        "cd3ea4f8ef367dfb7328be4b657a17ca9f81a8e4d3c80bfe25cacf121e9b8c0c",
+        GraphHash.of(graph).value());
+  }
+
+  @Test
+  void writesTheTerminationWithItsIdAndTypeOnly() {
+    Graph terminating = graph(List.of(FlowEventGraphs.terminating("x")),
+        List.of());
+
+    assertContains(CanonicalGraph.text(terminating),
+        "\"eventDefinitions\":[{\"id\":\"def-x\",\"type\":\"terminate\"}]");
   }
 
   @Test

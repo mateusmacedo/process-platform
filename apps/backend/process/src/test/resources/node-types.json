@@ -101,7 +101,7 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["signal", "message"],
+      "eventDefinitionTypes": ["signal", "message", "timer"],
       "messageFlowSide": "target"
     },
     {
@@ -193,13 +193,25 @@
           "requirement": "conditional"
         },
         {
+          "name": "eventDefinitions",
+          "type": "event-definitions",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "eventDefinitionRefs",
+          "type": "event-definition-references",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
           "name": "milestone",
           "type": "text",
           "required": false,
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": [],
+      "eventDefinitionTypes": ["timer"],
       "messageFlowSide": "none"
     },
     {
@@ -307,7 +319,13 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["error", "escalation", "signal", "message"],
+      "eventDefinitionTypes": [
+        "error",
+        "escalation",
+        "signal",
+        "message",
+        "terminate"
+      ],
       "messageFlowSide": "source"
     },
     {

@@ -120,8 +120,8 @@ class TimerRulesTest {
   }
 
   @ParameterizedTest
-  @EnumSource(names = {"END", "THROW_EVENT", "WAIT_EVENT"})
-  void onlyABoundaryTakesATime(NodeKind kind) {
+  @EnumSource(names = {"END", "THROW_EVENT"})
+  void aThrowingEventTakesNoTime(NodeKind kind) {
     Node node = node("x", kind).with(NodeField.EVENT_DEFINITIONS,
         List.of(TimerDefinition.after("d", DURATION)));
 

@@ -395,6 +395,49 @@ class SimulationResponseTest {
   }
 
   @Test
+  void writesWhatATerminateEndClosedInItsLevel() {
+    List<RunEffect> effects = List.of(
+        new RunEffect.ScopeTerminated(null, "x", "Encerrar tudo",
+            List.of("token-2"), 3, 2, 1),
+        new RunEffect.ScopeTerminated("sp", "sp/x", "Encerrar", List.of(), 0,
+            0, 0));
+
+    JsonNode trail = json.valueToTree(effects.stream()
+        .map(SimulationEffectResponse::of)
+        .toArray(SimulationEffectResponse[]::new));
+
+    assertEquals(List.of("scope-terminated", "scope-terminated"),
+        trail.findValuesAsText("type"));
+    JsonNode ofTheRun = trail.get(0);
+    assertTrue(ofTheRun.get("scope").isNull());
+    assertEquals("x", ofTheRun.get("step").asText());
+    assertEquals("Encerrar tudo", ofTheRun.get("name").asText());
+    assertEquals("token-2",
+        ofTheRun.get("cancelledActivities").get(0).asText());
+    assertEquals(3, ofTheRun.get("cancelledSteps").asInt());
+    assertEquals(2, ofTheRun.get("cancelledItems").asInt());
+    assertEquals(1, ofTheRun.get("droppedArrivals").asInt());
+    assertEquals("sp", trail.get(1).get("scope").asText());
+  }
+
+  @Test
+  void writesTheTimeThatAStepOfTheFlowWaitsFor() {
+    JsonNode duration = timerOf(new RunTimer(null, "PT1H"));
+    JsonNode cycle = timerOf(RunTimer.every("R/P1D"));
+
+    assertEquals("PT1H", duration.get("timeDuration").asText());
+    assertTrue(duration.get("timeDate").isNull());
+    assertTrue(duration.get("timeCycle").isNull());
+    assertEquals("R/P1D", cycle.get("timeCycle").asText());
+    assertTrue(timerOf(null).isNull());
+  }
+
+  private JsonNode timerOf(RunTimer timer) {
+    return json.valueToTree(SimulationOpenStepResponse.Times.of(
+        new RunOpenStep.Times(null, null, null, null, timer))).get("timer");
+  }
+
+  @Test
   void saysWhenAPersonRaisedTheBoundary() {
     JsonNode raised = json.valueToTree(SimulationEffectResponse
         .of(new RunEffect.ExceptionRaised("a", "Pedido", "x", "Erro", true,
