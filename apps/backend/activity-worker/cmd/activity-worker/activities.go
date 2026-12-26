@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -86,10 +87,11 @@ func (a *activities) execute(ctx context.Context, ref core.ActivityRef, request 
 }
 
 // attemptAttrs é o contexto de toda linha da tentativa: a atividade, a chave do
-// efeito (a da operação) e o número da tentativa, mais o workspace, a execução
-// e a ativação, que ligam a linha aos logs do run e do task.
+// efeito e o número da tentativa, mais o workspace, a execução e a ativação,
+// que ligam a linha aos logs do run e do task, e a operação do contrato, quando
+// a etapa chama uma.
 func attemptAttrs(ctx context.Context, ref core.ActivityRef, request core.Request) []any {
-	return []any{
+	attrs := []any{
 		"activity", ref.TaskName(),
 		"effectKey", request.EffectKey,
 		"attempt", activity.GetInfo(ctx).Attempt,
@@ -97,6 +99,10 @@ func attemptAttrs(ctx context.Context, ref core.ActivityRef, request core.Reques
 		"runId", request.RunID,
 		"activationId", request.ActivationID,
 	}
+	if request.Operation != nil {
+		attrs = append(attrs, "operationRef", request.Operation.Ref)
+	}
+	return attrs
 }
 
 func report(ctx context.Context, logger *slog.Logger, elapsed time.Duration, err error) {
@@ -117,7 +123,8 @@ func report(ctx context.Context, logger *slog.Logger, elapsed time.Duration, err
 // Temporal; o RetryAfter da transitória vira o NextRetryDelay.
 //
 // WHY: só a mensagem segura e o code vão para o histórico do Temporal (e dali
-// para a tela do incidente); a causa fica no log desta tentativa.
+// para a tela do incidente); a causa fica no log desta tentativa. O erro que a
+// operação declara leva o código dela, que o processo lança para a borda.
 func applicationError(err error) error {
 	var activityErr *core.ActivityError
 	if !errors.As(err, &activityErr) {
@@ -125,7 +132,7 @@ func applicationError(err error) error {
 	}
 	switch activityErr.Kind {
 	case core.KindFailed:
-		detail := failureDetail{Code: activityErr.Code, Message: activityErr.Message}
+		detail := failureDetail{Code: cmp.Or(activityErr.DeclaredCode, activityErr.Code), Message: activityErr.Message}
 		return temporal.NewNonRetryableApplicationError(activityErr.Message, errorTypeFailed, nil, detail)
 	case core.KindUncertain:
 		return temporal.NewNonRetryableApplicationError(activityErr.Message, errorTypeUncertain, nil, failureDetail{Message: activityErr.Message})

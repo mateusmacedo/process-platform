@@ -191,8 +191,9 @@ func endToEnd(t *testing.T, server *httptest.Server) (*activities, *bytes.Buffer
 	runner, err := core.NewRunner(core.RunnerDeps{
 		Catalog: activityCatalog,
 		Handlers: map[core.ActivityRef]core.ActivityHandler{
-			httpRequestV1: httpcall.New(noSecrets{}, httpcall.Options{PrivateAllowlist: allowlist}),
-			emailSendV1:   unusedConnector{},
+			httpRequestV1:   httpcall.New(noSecrets{}, httpcall.Options{PrivateAllowlist: allowlist}),
+			httpOperationV1: unusedConnector{},
+			emailSendV1:     unusedConnector{},
 		},
 		Effects:     &memEffects{effects: map[string]core.Effect{}},
 		Slots:       memSlots{},

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptrace"
 	"strings"
@@ -97,6 +98,7 @@ func (c *Connector) newRequest(ctx context.Context, request core.Request, parsed
 		return nil, refused(codeInvalidInput, "Não foi possível montar a requisição HTTP.", withoutURL(err))
 	}
 	httpRequest.Header.Set("User-Agent", userAgent)
+	maps.Copy(httpRequest.Header, parsed.headers)
 	if parsed.contentType != "" {
 		httpRequest.Header.Set("Content-Type", parsed.contentType)
 	}
@@ -140,14 +142,24 @@ func (c *Connector) secret(ctx context.Context, request core.Request) (string, e
 
 // send registra se a conexão chegou a ser obtida, o limite a partir do qual a
 // chamada pode ter saído.
-func (c *Connector) send(httpRequest *http.Request) (core.Result, error) {
+// exchange envia a requisição e devolve a resposta, que quem chama fecha; a
+// falha sem resposta já volta classificada.
+func (c *Connector) exchange(httpRequest *http.Request) (*http.Response, error) {
 	var mayHaveSent atomic.Bool
 	trace := &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { mayHaveSent.Store(true) }}
 	httpRequest = httpRequest.WithContext(httptrace.WithClientTrace(httpRequest.Context(), trace))
 
 	response, err := c.client.Do(httpRequest)
 	if err != nil {
-		return core.Result{}, transportFailure(err, mayHaveSent.Load())
+		return nil, transportFailure(err, mayHaveSent.Load())
+	}
+	return response, nil
+}
+
+func (c *Connector) send(httpRequest *http.Request) (core.Result, error) {
+	response, err := c.exchange(httpRequest)
+	if err != nil {
+		return core.Result{}, err
 	}
 	defer response.Body.Close()
 
