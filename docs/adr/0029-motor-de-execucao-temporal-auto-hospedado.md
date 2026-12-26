@@ -76,3 +76,12 @@ A borda de tempo com repetição (`R3/PT1H`, ou sem fim, `R/PT1H`) dispara em ca
 - **Marcador**: `history-renewal`, consultado só quando a sugestão vem; as execuções abertas antes ganham o recomeço quando chegarem a ela. A repetição não tem marcador: nenhuma versão publicada antes a aceitava.
 - **Prova**: os históricos `boundary-cycles` (a repetição) e `history-renewal` (o segundo histórico de uma execução que recomeçou), no `RecordedHistoriesReplayTest` e no `WorkflowTracingReplayTest`, e os cenários do `InterpreterWorkflowRenewalTest`, que comparam a execução que recomeça com a que não recomeça.
 - **Limite assumido**: a repetição do mesmo pedido depois de mais de 1.000 outros do mesmo tipo não é reconhecida pelo workflow. A decisão, a resolução e o sinal repetidos encontram a ativação já fechada; a mensagem e o sinal difundido que uma borda que não interrompe ainda escuta seriam aplicados de novo.
+
+## Adendo (26/12/2026): término e tempo do fluxo no histórico
+
+O Fim de término e o tempo da definição de evento ([ADR 0043](./0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)) mudam os comandos do workflow, cada um atrás de um marcador.
+
+- **Marcadores**: `bpmn-terminate`, consultado só no passo que alcança um Fim de término, e `bpmn-intermediate-timers`, só quando a etapa espera o tempo de uma definição de evento. Os demais históricos não ganham nenhum dos dois. Os fins com mensagem, sinal, escalação e erro não têm marcador próprio, porque saem pelos efeitos que já tinham o deles.
+- **Espera das filhas**: a mãe que terminou espera, num escopo destacado, as filhas a que mandou o sinal `terminate`, depois da projeção do fechamento. Fora dele, o cancelamento da mãe cortaria a espera.
+- **Recomeço do histórico**: a filha que ainda está encerrando impede o recomeço, como a filha aberta. A continuação leva também o instante em que o relógio de cada espera armou, para o atraso do disparo não contar desde uma data que já tinha passado. O componente falta nas continuações anteriores, e nelas o atraso conta do vencimento.
+- **Prova**: os históricos `intermediate-messages`, `intermediate-timers`, `terminate` e `end-results`, no `RecordedHistoriesReplayTest` e no `WorkflowTracingReplayTest`. Os gravados antes continuam sem alteração.
