@@ -22,6 +22,8 @@ import { runStatusText } from './run-texts';
 
 /** O que cada etapa em curso espera, pelo endereço da etapa, como o painel do bloco no diagrama o mostra. */
 export interface WaitMarks {
+  /** As etapas em curso que uma pessoa resolve. */
+  readonly personWaits: Set<string>;
   /** Os vencimentos dos temporizadores em curso. */
   readonly timerDueAts: Map<string, string[]>;
   /** Os eventos de borda que ainda podem disparar. */
@@ -45,6 +47,7 @@ export interface WaitMarks {
 /** As marcas de espera de uma execução que ainda não leu nenhuma etapa. */
 export function emptyWaitMarks(): WaitMarks {
   return {
+    personWaits: new Set(),
     timerDueAts: new Map(),
     boundaries: new Map(),
     signalWaits: new Map(),
@@ -139,13 +142,16 @@ export interface AddWaitMarksParams {
   readonly children: readonly RunData[];
 }
 
-/** Leva a espera da etapa em curso (temporizador, sinal, intervenção, filha ou atividade) para as marcas dela. */
+/** Leva a espera da etapa em curso (pessoa, temporizador, sinal, intervenção, filha ou atividade) para as marcas dela. */
 export function addWaitMarks({
   marks,
   activation,
   incidents,
   children,
 }: AddWaitMarksParams) {
+  if (activation.waiting === 'person') {
+    marks.personWaits.add(activation.step);
+  }
   addTimerDueAt(marks, activation);
   addSignalWait(marks, activation);
   addIncidentWait({ marks, activation, incidents });

@@ -30,6 +30,33 @@ describe('leitura da definição de tempo', () => {
   });
 });
 
+describe('leitura do término', () => {
+  it('lê o término com a documentação dele e nada além dela', () => {
+    const documented = {
+      id: 'b',
+      type: 'terminate',
+      documentation: [{ text: 'Pedido recusado encerra tudo' }],
+    };
+
+    expect(
+      readEventDefinitions([
+        { id: 'a', type: 'terminate', signalRef: 's' },
+        documented,
+      ]),
+    ).toEqual({
+      value: [{ id: 'a', type: 'terminate' }, documented],
+      adjusted: false,
+    });
+  });
+
+  it('descarta o término sem id, e avisa', () => {
+    expect(readEventDefinitions([{ type: 'terminate' }])).toEqual({
+      value: undefined,
+      adjusted: true,
+    });
+  });
+});
+
 describe('leitura dos campos de evento do bloco', () => {
   it('lê definições, referências, cargas e capturas', () => {
     const definitions = readEventDefinitions([

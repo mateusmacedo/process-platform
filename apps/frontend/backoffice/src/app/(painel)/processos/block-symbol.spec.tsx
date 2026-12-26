@@ -118,8 +118,20 @@ describe('BlockSymbol', () => {
   );
 });
 
-describe('BlockSymbol: escalação e sinal', () => {
+describe('BlockSymbol: término', () => {
+  it('desenha o círculo cheio, e não um polígono', () => {
+    const symbol = symbolFor({ ...notationOf('end'), marker: 'terminate' });
+
+    expect(symbol.querySelector('circle')?.getAttribute('fill')).toBe(
+      'currentColor',
+    );
+    expect(symbol.querySelector('polygon')).toBeNull();
+  });
+});
+
+describe('BlockSymbol: erro, escalação e sinal', () => {
   it.each([
+    ['error-throw', 'currentColor'],
     ['escalation', 'none'],
     ['escalation-throw', 'currentColor'],
     ['signal', 'none'],

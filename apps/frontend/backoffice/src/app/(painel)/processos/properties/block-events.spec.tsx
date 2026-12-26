@@ -44,19 +44,20 @@ const WITH_SIGNAL: Partial<BlockData> = {
 
 const addButtons = () =>
   screen
-    .getAllByRole('button', { name: /^Adicionar/ })
+    .getAllByRole('button', { name: /^(Adicionar|Encerrar)/ })
     .map((button) => button.textContent);
 
 describe('BlockEvents', () => {
   it.each<[BlockKind, string, readonly string[]]>([
     [
       'end',
-      'Eventos lançados',
+      'Resultados do fim',
       [
         'Adicionar erro',
         'Adicionar escalação',
         'Adicionar sinal',
         'Adicionar mensagem',
+        'Encerrar tudo',
       ],
     ],
     [
@@ -78,8 +79,9 @@ describe('BlockEvents', () => {
     [
       'wait-event',
       'Eventos capturados',
-      ['Adicionar sinal', 'Adicionar mensagem'],
+      ['Adicionar sinal', 'Adicionar mensagem', 'Adicionar tempo'],
     ],
+    ['timer', 'Tempo da espera', ['Adicionar tempo']],
   ])('oferece em %s os tipos que o catálogo aceita', (kind, title, buttons) => {
     open({ kind });
 

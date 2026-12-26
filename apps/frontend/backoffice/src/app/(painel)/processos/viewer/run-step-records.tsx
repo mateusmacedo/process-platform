@@ -42,6 +42,10 @@ function eventText(event: RunEvent): string {
       return withDetail({ text: 'Evento de borda disparado', detail });
     case 'path-ended':
       return withDetail({ text: 'Caminho encerrado', detail });
+    case 'terminated':
+      return withDetail({ text: 'Término, encerrou tudo', detail });
+    case 'withdrawn':
+      return 'Encerrada por um Fim com término';
     case 'finished':
       return withDetail({ text: 'Fim do processo', detail });
     case 'cancelled':

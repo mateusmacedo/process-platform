@@ -1,4 +1,5 @@
 import { DOCUMENTED_PURCHASE } from '../model/data-object-test-kit';
+import { EMPTY_DECLARATIONS } from '../model/declarations';
 import { block, decisionBranches, link } from '../model/test-graph';
 import { edgeDisplays, toProcessGraph } from '../process-graph';
 import type { RunMark } from './run-marks';
@@ -225,5 +226,61 @@ describe('blockInfoOf com exceções presas', () => {
 
     expect(blockInfoOf({ ...common, nodeId: 'loose' })?.owner).toBeUndefined();
     expect(blockInfoOf({ ...common, nodeId: 'orphan' })?.owner).toBeUndefined();
+  });
+});
+
+describe('blockInfoOf com espera de tempo', () => {
+  const timer = {
+    id: 'd-1',
+    type: 'timer' as const,
+    timeDuration: 'P2D',
+  };
+  const level = toProcessGraph({
+    nodes: [
+      block({ id: 'pause', type: 'timer' }),
+      block({
+        id: 'timed',
+        type: 'wait-event',
+        data: { eventDefinitions: [timer] },
+      }),
+      block({
+        id: 'shared',
+        type: 'wait-event',
+        data: { eventDefinitionRefs: ['d-1'] },
+      }),
+      block({
+        id: 'signal',
+        type: 'wait-event',
+        data: { eventDefinitions: [{ id: 'd-2', type: 'signal' }] },
+      }),
+      block({ id: 'review', type: 'task' }),
+    ],
+    edges: [],
+  });
+  const common = {
+    level,
+    marks: {
+      nodes: new Map<string, RunMark>(),
+      takenEdges: new Set<string>(),
+    },
+    displays: new Map(),
+  };
+
+  it.each([
+    ['pause', true],
+    ['timed', true],
+    ['signal', false],
+    ['review', false],
+  ])('diz se o bloco "%s" espera um tempo: %s', (nodeId, timed) => {
+    expect(blockInfoOf({ ...common, nodeId })?.timed).toBe(timed);
+  });
+
+  it('acha o tempo na definição reutilizável das declarações', () => {
+    const declarations = { ...EMPTY_DECLARATIONS, eventDefinitions: [timer] };
+
+    expect(
+      blockInfoOf({ ...common, nodeId: 'shared', declarations })?.timed,
+    ).toBe(true);
+    expect(blockInfoOf({ ...common, nodeId: 'shared' })?.timed).toBe(false);
   });
 });

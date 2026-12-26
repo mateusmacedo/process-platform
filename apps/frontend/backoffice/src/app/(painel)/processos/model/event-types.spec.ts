@@ -14,6 +14,7 @@ import {
   definitionName,
   definitionRef,
   definitionsSummary,
+  isDeclared,
   reusableDefinitionLabel,
   structureOf,
   triggerWords,
@@ -100,6 +101,33 @@ describe('definição de tempo', () => {
         EVENT_DECLARATIONS,
       ),
     ).toBe('Sinal: pedido-pago; Tempo: após 2 dias');
+  });
+});
+
+describe('término', () => {
+  const TERMINATE: EventDefinition = { id: 'd-t', type: 'terminate' };
+
+  it('não refere declaração nem tem estrutura', () => {
+    expect(isDeclared(TERMINATE)).toBe(false);
+    expect(isDeclared(SIGNAL)).toBe(true);
+    expect(definitionRef(TERMINATE)).toBeUndefined();
+    expect(declarationOf(TERMINATE, EVENT_DECLARATIONS)).toBeUndefined();
+    expect(structureOf(TERMINATE, EVENT_DECLARATIONS)).toBeUndefined();
+    expect(withDefinitionRef(TERMINATE, 's-pago')).toEqual(TERMINATE);
+  });
+
+  it('tem as palavras e o nome próprios, e vem por último no resumo', () => {
+    expect(triggerWords('terminate')).toMatchObject({
+      title: 'Término',
+      noun: 'término',
+      addButton: 'Encerrar tudo',
+    });
+    expect(
+      definitionsSummary(
+        { eventDefinitions: [TERMINATE, SIGNAL] },
+        EVENT_DECLARATIONS,
+      ),
+    ).toBe('Sinal: pedido-pago; Término: encerra tudo');
   });
 });
 

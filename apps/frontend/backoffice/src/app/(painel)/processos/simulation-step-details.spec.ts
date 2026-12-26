@@ -410,3 +410,33 @@ describe('simulationStepDetails: mensagens', () => {
     ]);
   });
 });
+
+describe('simulationStepDetails: término', () => {
+  it('registra no Fim o que ele encerrou', () => {
+    const details = simulationStepDetails({
+      steps: LINEAR,
+      result: resultOf({
+        trail: [
+          {
+            type: 'scope-terminated',
+            scope: null,
+            step: 'end',
+            name: 'end',
+            cancelledActivities: [],
+            cancelledSteps: 1,
+            cancelledItems: 0,
+            droppedArrivals: 1,
+          },
+        ],
+      }),
+    });
+
+    expect(details.get('end')?.events).toMatchObject([
+      {
+        kind: 'terminated',
+        detail:
+          '1 etapa aberta foi encerrada. 1 caminho que estava a caminho da próxima etapa não seguiu.',
+      },
+    ]);
+  });
+});

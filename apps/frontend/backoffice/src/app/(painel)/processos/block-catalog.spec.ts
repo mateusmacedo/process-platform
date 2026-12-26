@@ -95,6 +95,14 @@ describe('specsOfNodeTypes', () => {
     });
   });
 
+  it('trata como captura o bloco que só espera o tempo, que não traz dado', () => {
+    const [timer] = specsOfNodeTypes([
+      type({ kind: 'timer', eventDefinitionTypes: ['timer'] }),
+    ]);
+
+    expect(timer?.event).toEqual({ role: 'catch', types: ['timer'] });
+  });
+
   it.each([
     ['não tem os dados do evento', [], ['signal']],
     ['não aceita definição nenhuma', ['eventInputs'], []],

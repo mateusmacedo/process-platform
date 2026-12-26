@@ -24,8 +24,9 @@ const UNKNOWN_KIND = 'Etapa';
  *
  * NOTE: a automatizada, o item do "para cada" e a mensagem são resolvidos por uma pessoa até existir a execução real
  * deles; o temporizador e a espera por evento só viram tarefa nas versões publicadas antes da semântica 2 (nas novas,
- * o motor espera sozinho); a compensação é a tarefa que desfaz uma etapa concluída de um processo cancelado; a avulsa é
- * a que quem conduz a execução pediu, fora do desenho; o tipo que a tela não conhece aparece como "Etapa".
+ * o motor espera sozinho) ou quando não deu para calcular o tempo da espera; a compensação é a tarefa que desfaz uma
+ * etapa concluída de um processo cancelado; a avulsa é a que quem conduz a execução pediu, fora do desenho; o tipo que a
+ * tela não conhece aparece como "Etapa".
  */
 export function taskKindText(nodeKind: string): string {
   return Object.hasOwn(KIND_TEXT, nodeKind)

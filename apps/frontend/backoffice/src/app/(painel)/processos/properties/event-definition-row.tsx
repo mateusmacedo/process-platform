@@ -2,7 +2,7 @@ import { cilArrowBottom, cilArrowTop, cilTrash } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 import { CButton, CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
-
+import { kindOf } from '../model/block-specs';
 import type {
   DeclaredEventDefinition,
   EventDefinition,
@@ -21,6 +21,7 @@ import {
 } from '../model/event-types';
 import { DeclarationOptions } from './declaration-options';
 import { ContainedOperation } from './definition-operation';
+import { EndEffect } from './end-effect';
 import { applyDefinitionStep, applyStep, type EventBlock } from './event-block';
 import { CaptureKey, ThrownPayload } from './event-payload-fields';
 import { itemIssue } from './expression-input';
@@ -130,21 +131,28 @@ interface ContainedDefinitionProps {
   readonly label: string;
 }
 
-/** O que a definição contida no bloco pede: a declaração que ela refere ou, no tempo, quando ela dispara. */
+/** O que a definição contida no bloco pede: a declaração que ela refere ou, no tempo, quando ela vence. O término não pede nada. */
 function ContainedDefinition({
   block,
   definition,
   label,
 }: Readonly<ContainedDefinitionProps>) {
-  return definition.type === 'timer' ? (
-    <TimerDefinitionFields
-      block={block}
-      definition={definition}
-      label={label}
-    />
-  ) : (
-    <DefinitionChoice block={block} definition={definition} label={label} />
-  );
+  switch (definition.type) {
+    case 'timer':
+      return (
+        <TimerDefinitionFields
+          block={block}
+          definition={definition}
+          label={label}
+        />
+      );
+    case 'terminate':
+      return <p className="small fw-semibold mb-0">{label}</p>;
+    default:
+      return (
+        <DefinitionChoice block={block} definition={definition} label={label} />
+      );
+  }
 }
 
 export interface EventDefinitionRowProps {
@@ -191,6 +199,7 @@ export function EventDefinitionRow({
           label={label}
         />
       )}
+      {kindOf(node) === 'end' ? <EndEffect type={definition.type} /> : null}
       {!reusable && definition.type === 'message' ? (
         <ContainedOperation
           block={block}

@@ -65,6 +65,7 @@ function Polygon({ points, filled }: Readonly<ShapeParams>) {
 
 const ESCALATION_POINTS = '5,0.8 8.8,9 5,5.8 1.2,9';
 const SIGNAL_POINTS = '5,1 9.2,8.6 0.8,8.6';
+const ERROR_POINTS = '1,9 3.4,1.6 6,5.4 9,1 6.6,8.4 4,4.6';
 
 /** O pentágono do evento múltiplo: vazado na captura e cheio no lançamento, como no BPMN. */
 function Pentagon({ filled }: Readonly<PentagonProps>) {
@@ -100,9 +101,24 @@ function FilledEnvelope() {
   );
 }
 
+/** O círculo cheio do Fim de término, como no BPMN. */
+function FilledCircle() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 10 10" width="1em" height="1em">
+      <circle cx="5" cy="5" r="4.2" fill="currentColor" />
+    </svg>
+  );
+}
+
 function markerContent(marker: NotationMarker) {
   if (marker === 'message-throw') {
     return <FilledEnvelope />;
+  }
+  if (marker === 'terminate') {
+    return <FilledCircle />;
+  }
+  if (marker === 'error-throw') {
+    return <Polygon points={ERROR_POINTS} filled />;
   }
   if (marker === 'multiple' || marker === 'multiple-throw') {
     return <Pentagon filled={marker === 'multiple-throw'} />;

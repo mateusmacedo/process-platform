@@ -1,6 +1,6 @@
 import { updateEdgeAnchor } from './model/anchored-edges';
 import { createBlock } from './model/block-factory';
-import type { BlockKind, Point } from './model/blocks';
+import type { Point } from './model/blocks';
 import {
   type Clip,
   copySelection,
@@ -19,6 +19,7 @@ import {
   updateBranch,
   updateEdgeLabel,
 } from './model/editing';
+import type { LibraryChoice } from './model/library-blocks';
 import type { ProcessEdge, ProcessGraph, ProcessNode } from './process-graph';
 import type { UpdateEdgeAnchorChange } from './properties/edge-anchor-fields';
 import type {
@@ -42,7 +43,7 @@ function clearedGraph(current: ProcessGraph): ProcessGraph {
 }
 
 export interface AddBlockParams {
-  readonly kind: BlockKind;
+  readonly kind: LibraryChoice;
   readonly position: Point;
 }
 

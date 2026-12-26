@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 
+import type { BlockKind } from '../model/blocks';
 import {
   EMPTY_DECLARATIONS,
   type TimerEventDefinition,
@@ -16,18 +17,19 @@ import { TimerDefinitionFields } from './timer-definition-fields';
 type Times = Omit<TimerEventDefinition, 'id' | 'type'>;
 
 interface HarnessProps {
+  readonly kind: BlockKind;
   readonly times: Times;
   readonly issues: readonly ProcessIssue[];
   readonly commands: PanelCommandsMock;
 }
 
-/** A borda com um sinal e um tempo, gravando o que os campos pedem. */
-function Harness({ times, issues, commands }: Readonly<HarnessProps>) {
+/** O bloco com um sinal e um tempo, gravando o que os campos pedem. */
+function Harness({ kind, times, issues, commands }: Readonly<HarnessProps>) {
   const graph = toProcessGraph({
     nodes: [
       {
         id: 'borda',
-        type: 'exception',
+        type: kind,
         position: { x: 0, y: 0 },
         data: {
           label: 'Atrasou',
@@ -62,10 +64,23 @@ function Harness({ times, issues, commands }: Readonly<HarnessProps>) {
   );
 }
 
-function open(times: Times, issues: readonly ProcessIssue[] = []) {
+interface OpenBlockParams {
+  readonly kind: BlockKind;
+  readonly times: Times;
+  readonly issues?: readonly ProcessIssue[];
+}
+
+function openBlock({ kind, times, issues = [] }: OpenBlockParams) {
   const commands = panelCommandsMock();
-  render(<Harness times={times} issues={issues} commands={commands} />);
+  render(
+    <Harness kind={kind} times={times} issues={issues} commands={commands} />,
+  );
   return commands;
+}
+
+/** O tempo na borda de uma atividade. */
+function open(times: Times, issues: readonly ProcessIssue[] = []) {
+  return openBlock({ kind: 'exception', times, issues });
 }
 
 function lastTimer(
@@ -240,6 +255,96 @@ describe('TimerDefinitionFields: por escrito', () => {
     });
     expect(written().checked).toBe(false);
   });
+});
+
+describe('TimerDefinitionFields: no meio do fluxo', () => {
+  it.each([
+    ['timer', { timeDuration: 'P2D' }, /quando a execução chega a este bloco/],
+    [
+      'wait-event',
+      { timeDate: '2027-01-31T18:00-03:00' },
+      /Se a data já passou quando a execução chega aqui, ela segue na hora/,
+    ],
+    ['timer', { timeCycle: 'R3/P1D' }, /a espera vence uma vez só/],
+  ] as const)(
+    'explica em %s quando a espera vence: %j',
+    (kind, times, help) => {
+      openBlock({ kind, times });
+
+      expect(screen.getByLabelText('Até quando esperar')).toBeDefined();
+      expect(screen.getByText(help)).toBeDefined();
+    },
+  );
+
+  it.each([
+    [{ timeDuration: 'P1DT12H' }, 'Segue após 1 dia e 12 horas.'],
+    [{ timeCycle: 'R/P1M' }, 'Segue na próxima vez: a cada 1 mês.'],
+  ])('lê por extenso o que os campos não dizem: %j', (times, reading) => {
+    openBlock({ kind: 'timer', times });
+
+    expect(screen.getByText(reading)).toBeDefined();
+  });
+
+  it('a expressão lê as etapas anteriores', () => {
+    openBlock({
+      kind: 'timer',
+      times: { timeDuration: 'etapas.pedido.prazo' },
+    });
+
+    expect(
+      screen.getByText(/Com os dados das etapas anteriores, a expressão dá/),
+    ).toBeDefined();
+  });
+
+  it('troca a duração por uma data sem deixar as duas', () => {
+    const commands = openBlock({
+      kind: 'timer',
+      times: { timeDuration: 'P2D' },
+    });
+
+    type('Até quando esperar', 'date');
+
+    expect(lastTimer(commands)?.timeDuration).toBeUndefined();
+    expect(lastTimer(commands)?.timeDate).toBeDefined();
+  });
+
+  it('mostra no horário local a data sem fuso, que o serviço lê em UTC, e só a regrava quando a pessoa a altera', () => {
+    vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(180);
+    const commands = openBlock({
+      kind: 'timer',
+      times: { timeDate: '2026-12-01T09:00' },
+    });
+    const moment = screen.getByLabelText<HTMLInputElement>('Data e horário');
+
+    expect(moment.value).toBe('2026-12-01T06:00');
+    expect(commands.updateBlock).not.toHaveBeenCalled();
+    type('Data e horário', '2026-12-01T10:00');
+
+    expect(lastTimer(commands)?.timeDate).toBe('2026-12-01T10:00-03:00');
+  });
+
+  it('pede o tempo antes de a validação responder', () => {
+    openBlock({ kind: 'timer', times: {} });
+
+    expect(
+      screen.getByText('Escolha até quando a execução espera.'),
+    ).toBeDefined();
+  });
+
+  it.each(['timer-with-other-events', 'conflicting-timer-field'])(
+    'mostra %s junto dos campos',
+    (code) => {
+      openBlock({
+        kind: 'wait-event',
+        times: { timeDuration: 'P2D' },
+        issues: [issueOf(code, 'error')],
+      });
+
+      expect(screen.getByText(`Problema ${code}`).className).toContain(
+        'invalid-feedback',
+      );
+    },
+  );
 });
 
 describe('TimerDefinitionFields: problemas', () => {

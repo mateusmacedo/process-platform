@@ -12,6 +12,7 @@ import { groupsProblem, noteOf, withoutHidden } from './simulation-answers';
 import { SimulationCandidates } from './simulation-candidates';
 import type { AwaitedMessage } from './simulation-delivery';
 import { FieldInput } from './simulation-field-input';
+import { FlowTimeNote } from './simulation-flow-time';
 import { StepAnswers, type StepAnswersProps } from './simulation-step-answers';
 
 export interface SimulationStepProps
@@ -183,6 +184,7 @@ export function SimulationStep({
           </p>
         )}
         <StepInstanceLine id={itemId} instance={open.repetition} />
+        <FlowTimeNote open={open} />
         {open.state === 'scope' ? (
           <p className="small text-body-secondary mb-0">
             As etapas de dentro seguem na lista. Aqui você dispara os eventos de

@@ -5,6 +5,7 @@ import {
   type InputLimit,
   OUTPUT_HANDLE,
 } from './blocks';
+import type { EventTriggerType } from './declarations';
 import { uniformType } from './event-types';
 import { isRepeated } from './repeated-steps';
 
@@ -118,26 +119,28 @@ function singlePort(node: PortNode): OutputPort {
   };
 }
 
-const CAPTURE_PORT_LABEL = {
-  escalation: 'Escalação',
-  signal: 'Sinal',
-  message: 'Mensagem',
-  timer: 'Tempo esgotado',
-} as const;
+const SEVERAL_CAPTURES_LABEL = 'Evento capturado';
+
+const CAPTURE_PORT_LABEL: Readonly<Partial<Record<EventTriggerType, string>>> =
+  {
+    escalation: 'Escalação',
+    signal: 'Sinal',
+    message: 'Mensagem',
+    timer: 'Tempo esgotado',
+  };
 
 /** A referida não diz o tipo aqui, sem as definições do processo: a saída fica genérica. */
 function exceptionPortLabel(node: PortNode): string {
   const contained = node.data.eventDefinitions ?? [];
   if ((node.data.eventDefinitionRefs?.length ?? 0) > 0) {
-    return 'Evento capturado';
+    return SEVERAL_CAPTURES_LABEL;
   }
   if (contained.every((definition) => definition.type === 'error')) {
     return ANY_ERROR_LABEL;
   }
   const type = uniformType(contained);
-  return type === undefined || type === 'error'
-    ? 'Evento capturado'
-    : CAPTURE_PORT_LABEL[type];
+  const label = type === undefined ? undefined : CAPTURE_PORT_LABEL[type];
+  return label ?? SEVERAL_CAPTURES_LABEL;
 }
 
 function modePorts(node: PortNode): readonly OutputPort[] {

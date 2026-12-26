@@ -1,7 +1,11 @@
 import type { NodeType } from '@/shared/api/process-contract';
 import { BLOCK_SPECS } from './model/block-specs';
 import type { BlockSpec, InputLimit, OutputMode } from './model/blocks';
-import type { EventCapability, EventRole } from './model/declarations';
+import type {
+  EventCapability,
+  EventRole,
+  EventTriggerType,
+} from './model/declarations';
 import { EVENT_TRIGGER_TYPES } from './model/event-types';
 
 /** Os blocos que a biblioteca oferece: lidos do serviço, com a leitura em andamento ou falha. */
@@ -40,24 +44,31 @@ function outputOf(mode: string, fallback: OutputMode): OutputMode {
   return OUTPUT_MODES.find((known) => known === mode) ?? fallback;
 }
 
+interface EventRoleParams {
+  readonly type: NodeType;
+  readonly types: readonly EventTriggerType[];
+}
+
 /**
  * WHY: o catálogo não tem um campo com o sentido do evento, mas diz os dados que cada nó aceita: só quem lança tem
- * `eventInputs` (os dados lançados), e só quem captura tem `eventOutputs` (os dados capturados).
+ * `eventInputs` (os dados lançados), e só quem captura tem `eventOutputs` (os dados capturados). O tempo não traz dado,
+ * e o bloco que só espera por ele captura sem ter o campo.
  */
-function eventRoleOf(type: NodeType): EventRole | undefined {
+function eventRoleOf({ type, types }: EventRoleParams): EventRole | undefined {
   const names = new Set(type.fields.map((field) => field.name));
   if (names.has('eventInputs')) {
     return 'throw';
   }
-  return names.has('eventOutputs') ? 'catch' : undefined;
+  const onlyTimer = types.every((known) => known === 'timer');
+  return names.has('eventOutputs') || onlyTimer ? 'catch' : undefined;
 }
 
 /** O que o nó lança ou captura, com os tipos que o painel conhece, na ordem em que a tela os oferece. */
 function eventOf(type: NodeType): EventCapability | undefined {
-  const role = eventRoleOf(type);
   const types = EVENT_TRIGGER_TYPES.filter((known) =>
     type.eventDefinitionTypes.includes(known),
   );
+  const role = eventRoleOf({ type, types });
   return role === undefined || types.length === 0 ? undefined : { role, types };
 }
 

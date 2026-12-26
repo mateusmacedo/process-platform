@@ -24,6 +24,7 @@ import {
   type RunLifecycle,
   type RunOutcome,
   type RunPending,
+  type RunTermination,
   type RunTrigger,
   type SignalReceipt,
   type TimelineEntry,
@@ -138,6 +139,13 @@ function toOutcome(value: unknown): RunOutcome | null {
   return { kind, label: textOrEmpty(value.label) };
 }
 
+function toTermination(value: unknown): RunTermination | undefined {
+  if (!isRecord(value) || !isFilledText(value.step)) {
+    return undefined;
+  }
+  return { step: value.step, name: textOrEmpty(value.name) || value.step };
+}
+
 function toClosing(value: unknown): RunClosing | null {
   if (!isRecord(value)) {
     return null;
@@ -151,6 +159,7 @@ function toClosing(value: unknown): RunClosing | null {
     outcome: toOutcome(value.outcome),
     reason: textOrNull(value.reason),
     closedAt: textOrEmpty(value.closedAt),
+    termination: toTermination(value.termination),
   };
 }
 

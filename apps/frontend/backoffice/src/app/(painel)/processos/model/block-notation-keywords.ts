@@ -20,7 +20,9 @@ export const NOTATION_KEYWORDS: Readonly<Record<BlockKind, readonly string[]>> =
       'receive',
       'mensagem',
       'signal catch event',
+      'timer catch event',
       'sinal',
+      'tempo',
     ],
     'throw-event': [
       'intermediate throw event',
@@ -31,8 +33,16 @@ export const NOTATION_KEYWORDS: Readonly<Record<BlockKind, readonly string[]>> =
       'sinal',
       'mensagem',
       'lançar',
+      'marco',
     ],
-    timer: ['timer', 'espera', 'prazo', 'intermediate timer event'],
+    timer: [
+      'timer',
+      'espera',
+      'prazo',
+      'tempo',
+      'repetição',
+      'intermediate timer event',
+    ],
     exception: [
       'boundary event',
       'error boundary event',

@@ -28,6 +28,7 @@ import type {
   SimulationResult,
   SimulationStatus,
 } from './process-simulation-contract';
+import { toFlowTimer } from './process-simulation-flow-readers';
 import { toTrail, WAITINGS } from './process-simulation-trail-readers';
 import {
   nameOf,
@@ -91,6 +92,7 @@ function toTimes(value: unknown): OpenTimes {
     deadline: toDuration(times.deadline),
     duration: toDuration(times.duration),
     until: textOrNull(times.until),
+    timer: toFlowTimer(times.timer),
   };
 }
 

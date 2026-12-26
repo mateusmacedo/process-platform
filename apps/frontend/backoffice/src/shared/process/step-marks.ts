@@ -94,6 +94,8 @@ export type RunEventKind =
   | 'message-caught'
   | 'boundary-triggered'
   | 'activity-cancelled'
+  | 'terminated'
+  | 'withdrawn'
   | 'repetition';
 
 /** Um registro do que aconteceu numa etapa, como o painel do diagrama o mostra. */

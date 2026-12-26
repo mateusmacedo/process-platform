@@ -6,8 +6,8 @@ import { BlockPicker, type PickerRequest } from './block-picker';
 import { DefinitionsDialog } from './definitions/definitions-dialog';
 import { FormBuilderDialog } from './form-builder/form-builder-dialog';
 import { hasStepFields, kindOf } from './model/block-specs';
-import type { BlockKind } from './model/blocks';
 import type { ProcessIssue } from './model/issues';
+import type { LibraryChoice } from './model/library-blocks';
 import type { ProcessGraph } from './process-graph';
 import type { ProcessEditorState } from './use-process-editor';
 
@@ -58,7 +58,7 @@ export type EditorDialogsState = ReturnType<typeof useEditorDialogs>;
 interface PickBlockParams {
   readonly editor: ProcessEditorState;
   readonly request: PickerRequest | null;
-  readonly kind: BlockKind;
+  readonly kind: LibraryChoice;
 }
 
 /** Escolher um tipo no seletor: inserir na conexão ou criar ligado à saída, conforme o pedido. */

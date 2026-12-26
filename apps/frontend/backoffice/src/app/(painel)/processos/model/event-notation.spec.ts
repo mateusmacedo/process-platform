@@ -2,6 +2,7 @@
 import { nodeDetail } from '../nodes/node-details';
 import { notationOf } from './block-notation';
 import type { BlockData } from './blocks';
+import type { EventTriggerType } from './declarations';
 import {
   EVENT_DECLARATIONS,
   SAMPLE_DECLARATIONS,
@@ -39,7 +40,8 @@ describe('notação dos eventos de erro', () => {
     const boundary = (data: typeof ONE) =>
       nodeNotation(block({ id: 'b', type: 'exception', data }));
 
-    expect(end(ONE)).toMatchObject({ marker: 'error' });
+    expect(end(ONE)).toMatchObject({ marker: 'error-throw' });
+    expect(boundary(ONE)).toMatchObject({ marker: 'error' });
     expect(end(ERRORS)).toMatchObject({ marker: 'multiple-throw' });
     expect(boundary(ERRORS)).toMatchObject({ marker: 'multiple' });
   });
@@ -142,9 +144,8 @@ describe('notação do início e da borda pelo gatilho', () => {
 });
 
 describe('notação dos eventos de escalação, de sinal e de mensagem', () => {
-  const contained = (
-    ...types: readonly ('escalation' | 'signal' | 'message' | 'timer')[]
-  ) => types.map((type, index) => ({ id: `d-${index}`, type }));
+  const contained = (...types: readonly EventTriggerType[]) =>
+    types.map((type, index) => ({ id: `d-${index}`, type }));
 
   it.each([
     ['end', ['escalation'], 'escalation-throw', 'Evento de fim de escalação'],
@@ -195,6 +196,26 @@ describe('notação dos eventos de escalação, de sinal e de mensagem', () => {
     ],
     [
       'wait-event',
+      ['timer'],
+      'timer',
+      'Evento intermediário de captura de timer',
+    ],
+    ['end', ['error'], 'error-throw', 'Evento de fim de erro'],
+    ['end', ['terminate'], 'terminate', 'Evento de fim de término'],
+    [
+      'end',
+      ['message', 'terminate'],
+      'multiple-throw',
+      'Evento de fim múltiplo',
+    ],
+    [
+      'throw-event',
+      ['terminate'],
+      'none',
+      'Evento intermediário de lançamento',
+    ],
+    [
+      'wait-event',
       ['signal', 'signal'],
       'multiple',
       'Evento intermediário de captura múltiplo',
@@ -216,6 +237,23 @@ describe('notação dos eventos de escalação, de sinal e de mensagem', () => {
     );
 
     expect(notation.marker).toBe('message');
+  });
+
+  it('marca como adaptação só a espera com prazo, que o evento do BPMN não tem', () => {
+    const eventDefinitions = contained('message');
+    const deadline = { amount: 2, unit: 'days' } as const;
+    const limited = notationFor({
+      type: 'wait-event',
+      data: { eventDefinitions, deadline },
+    });
+
+    expect(limited).toMatchObject({ marker: 'message', adapted: true });
+    expect(
+      notationFor({ type: 'wait-event', data: { deadline } }).adapted,
+    ).toBe(true);
+    expect(
+      notationFor({ type: 'wait-event', data: { eventDefinitions } }).adapted,
+    ).toBe(false);
   });
 
   it('aceita a borda de sinal sem interromper, sem marcar adaptação', () => {

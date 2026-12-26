@@ -76,7 +76,7 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
   'wait-event': {
     kind: 'wait-event',
     label: 'Aguardar evento',
-    hint: 'Espera um evento, um sinal ou uma mensagem, com prazo opcional.',
+    hint: 'Espera uma mensagem, um sinal, um tempo ou um evento registrado por uma pessoa, com prazo opcional.',
     category: 'events',
     input: 'one',
     output: 'events',
@@ -84,7 +84,7 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
   'throw-event': {
     kind: 'throw-event',
     label: 'Lançar evento',
-    hint: 'Lança uma escalação, um sinal ou uma mensagem e segue o fluxo.',
+    hint: 'Registra um marco ou lança uma escalação, um sinal ou uma mensagem, e segue o fluxo.',
     category: 'events',
     input: 'one',
     output: 'single',
@@ -92,7 +92,7 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
   timer: {
     kind: 'timer',
     label: 'Temporizador',
-    hint: 'Espera uma duração ou até uma data e horário.',
+    hint: 'Espera uma duração, uma data e horário ou a próxima vez de uma repetição.',
     category: 'events',
     input: 'one',
     output: 'single',
@@ -172,7 +172,7 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
   end: {
     kind: 'end',
     label: 'Fim',
-    hint: 'Encerra o caminho com um desfecho ou lança um erro, uma escalação, um sinal ou uma mensagem.',
+    hint: 'Encerra o caminho com um desfecho e pode lançar um erro, uma escalação, um sinal ou uma mensagem, ou encerrar tudo.',
     category: 'events',
     input: 'many',
     output: 'none',
