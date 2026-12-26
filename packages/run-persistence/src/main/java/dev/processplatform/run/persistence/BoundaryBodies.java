@@ -47,7 +47,7 @@ final class BoundaryBodies {
         .put("activityTitle", cancelled.activityTitle());
     cancelled.messageName().ifPresent(name -> body.put("messageName", name));
     cancelled.boundary().ifPresent(boundary -> boundary(body, boundary));
-    return body;
+    return TerminationBodies.causedBy(body, cancelled.termination());
   }
 
   private static ObjectNode boundary(ObjectNode body, BoundaryRef boundary) {
