@@ -15,6 +15,7 @@ import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.RunEffect;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.RunTimer;
+import dev.processplatform.process.graph.domain.model.StepRepetition;
 
 /**
  * Um passo da trilha, com o {@code type} em kebab-case no lugar do nome do
@@ -695,15 +696,13 @@ public sealed interface SimulationEffectResponse {
   private static SimulationEffectResponse ofRepetition(
       RunEffect.RepetitionEffect effect) {
     return switch (effect) {
-      case RunEffect.RepetitionStarted started -> new RepetitionStarted(
-          started.step(), started.name(), started.mode().value(),
-          started.instances());
+      case RunEffect.RepetitionStarted(String step, String name, StepRepetition.Mode mode, int instances) ->
+        new RepetitionStarted(step, name, mode.value(), instances);
       case RunEffect.RepetitionEnded ended -> new RepetitionEnded(ended.step(),
           ended.name(), ended.mode().value(), ended.created(),
           ended.completed(), ended.terminated(), ended.ending().value());
-      case RunEffect.RepetitionProblem problem -> new RepetitionProblem(
-          problem.step(), problem.name(), problem.expression(),
-          problem.message());
+      case RunEffect.RepetitionProblem(String step, String name, String expression, String message) ->
+        new RepetitionProblem(step, name, expression, message);
       case RunEffect.RepetitionStopped stopped -> new RepetitionStopped(
           stopped.step(), stopped.name(), stopped.token(), stopped.message());
     };
