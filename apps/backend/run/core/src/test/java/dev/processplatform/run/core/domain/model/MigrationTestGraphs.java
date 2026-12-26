@@ -11,6 +11,7 @@ import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.Ports;
+import dev.processplatform.process.graph.domain.model.Repetition;
 import dev.processplatform.process.graph.domain.model.StepField;
 
 /** Grafos mínimos das versões de teste da migração. */
@@ -93,6 +94,13 @@ final class MigrationTestGraphs {
             null),
         new StepField("m", "Motivo", "text", true, null, "motivo", null)
             .withVisibleWhen("formulario.quantidade > 10"))));
+  }
+
+  /** Início, uma tarefa humana que se repete três vezes, em sequência, Fim. */
+  static Graph repeated() {
+    return line(Node.of("t1", NodeKind.HUMAN_TASK, "Tarefa t1")
+        .with(NodeField.REPETITION, new Repetition("sequential", null,
+            new Repetition.Source("count", "3"), null)));
   }
 
   /** Início, um temporizador de duas horas, Fim. */

@@ -19,8 +19,9 @@ import java.util.Optional;
  * {@code run.resumed.v1}, {@code run.closed.v1},
  * {@code run.decision-rejected.v1}, {@code task.withdrawn.v1},
  * {@code run.signal-thrown.v1}, {@code run.message-sent.v1},
- * {@code run.message-requested.v1} e {@code run.boundary-triggered.v1}) e os
- * cinco comandos internos que vão ao
+ * {@code run.message-requested.v1}, {@code run.boundary-triggered.v1},
+ * {@code run.ad-hoc-activity-requested.v1} e
+ * {@code run.ad-hoc-activity-cancel-requested.v1}) e os cinco comandos internos que vão ao
  * worker pela fila de entrada ({@code run.cancel-requested.v1},
  * {@code run.pause-requested.v1}, {@code run.resume-requested.v1}, ADR
  * 0040, e {@code run.signal-requested.v1} e
@@ -64,11 +65,13 @@ public sealed interface RunFact {
    * vaga vencida ({@code capacity-expired}, com o marco), a execução filha
    * que falhou ({@code child-failed}), a atividade que falhou
    * ({@code activity-failed}) ou ficou com o efeito incerto
-   * ({@code uncertain-effect}, ADR 0044), com o motivo do worker, ou o erro
-   * que ninguém capturou ({@code unhandled-error}), com o erro lançado. Na
-   * borda que se repete, a repetição que não se calcula
-   * ({@code timer-not-evaluated}) ou a que parou no limite do histórico do
-   * motor ({@code history-limit}), com o motivo.
+   * ({@code uncertain-effect}, ADR 0044), com o motivo do worker, o erro que
+   * ninguém capturou ({@code unhandled-error}), com o erro lançado, o ciclo
+   * que passou do máximo de voltas ({@code cycle-limit}, ADR 0041) ou a origem
+   * da repetição que não se calculou ({@code repetition-input}). Na borda que
+   * se repete, a repetição que não se calcula ({@code timer-not-evaluated}) ou
+   * a que parou no limite do histórico do motor ({@code history-limit}), com o
+   * motivo.
    */
   record IncidentOpened(Occurrence occurrence, String incidentId,
       String activationId, String step, String stepName, String cause,
@@ -609,17 +612,48 @@ public sealed interface RunFact {
   /**
    * NOTE: {@code assignee} e {@code dueAt} faltam na tarefa de qualquer
    * membro e na que não vence; a mensagem os leva só quando existem.
+   * {@code candidates} faltam na tarefa que não os usa, e vazios vão na
+   * mensagem assim mesmo: a lista vazia é de ninguém, e a falta dela não.
    */
   record TaskDispatched(Occurrence occurrence, String taskId,
       String activationId, String cardId, String boardId, String processId,
       int processVersion, String step, String stepName, TaskForm form,
-      Optional<TaskAssignee> assignee, Optional<Instant> dueAt)
-      implements
-        RunFact {
+      Optional<TaskAssignee> assignee, Optional<Instant> dueAt,
+      Optional<TaskCandidates> candidates) implements RunFact {
+
+    /** A tarefa que não usa candidatos. */
+    public TaskDispatched(Occurrence occurrence, String taskId,
+        String activationId, String cardId, String boardId, String processId,
+        int processVersion, String step, String stepName, TaskForm form,
+        Optional<TaskAssignee> assignee, Optional<Instant> dueAt) {
+      this(occurrence, taskId, activationId, cardId, boardId, processId,
+          processVersion, step, stepName, form, assignee, dueAt,
+          Optional.empty());
+    }
 
     @Override
     public String type() {
       return "task.dispatched.v1";
+    }
+  }
+
+  /**
+   * O que faltou aos candidatos da tarefa que abriu, calculados por expressão
+   * ou recortados pela unidade de uma pessoa; fica na linha do tempo da
+   * execução.
+   */
+  record CandidatesUnresolved(Occurrence occurrence, String activationId,
+      String step, String stepName, List<CandidateGap> gaps)
+      implements
+        RunFact {
+
+    public CandidatesUnresolved {
+      gaps = List.copyOf(gaps);
+    }
+
+    @Override
+    public String type() {
+      return "run.candidates-unresolved.v1";
     }
   }
 
@@ -690,6 +724,56 @@ public sealed interface RunFact {
     @Override
     public String type() {
       return "run.signal-requested.v1";
+    }
+  }
+
+  /** O fato de um pedido sobre uma tarefa avulsa (ADR 0043). */
+  sealed interface AboutAdHocActivity extends RunFact {
+
+    /** O identificador do pedido, a {@code Idempotency-Key}. */
+    String requestId();
+  }
+
+  /**
+   * Quem conduz a execução pediu uma tarefa avulsa; é também o comando que
+   * leva o pedido ao worker.
+   */
+  record AdHocActivityRequested(Occurrence occurrence, String requestId,
+      String name, Optional<String> instructions, Optional<Instant> dueAt,
+      TaskCandidates candidates) implements AboutAdHocActivity {
+
+    @Override
+    public String type() {
+      return "run.ad-hoc-activity-requested.v1";
+    }
+  }
+
+  /**
+   * Quem conduz a execução pediu o cancelamento de uma tarefa avulsa aberta;
+   * é também o comando que leva o pedido ao worker.
+   */
+  record AdHocActivityCancelRequested(Occurrence occurrence,
+      String activationId, String requestId) implements AboutAdHocActivity {
+
+    @Override
+    public String type() {
+      return "run.ad-hoc-activity-cancel-requested.v1";
+    }
+  }
+
+  /**
+   * O motor recusou o pedido sobre a tarefa avulsa, com o motivo; o pedido de
+   * abrir traz o nome dela, e o de cancelar, a ativação. Fica na linha do
+   * tempo da execução.
+   */
+  record AdHocActivityRejected(Occurrence occurrence, String requestId,
+      Optional<String> name, Optional<String> activationId, String reason)
+      implements
+        AboutAdHocActivity {
+
+    @Override
+    public String type() {
+      return "run.ad-hoc-activity-rejected.v1";
     }
   }
 
@@ -815,7 +899,9 @@ public sealed interface RunFact {
    * interruptiva ou o prazo de uma exceção a interrompeu
    * ({@code interrupted}), o caminho dela terminou ({@code path_ended}) ou o
    * prazo da tarefa venceu e a etapa seguiu o caminho de vencimento
-   * ({@code expired}).
+   * ({@code expired}), na tarefa avulsa, quem conduz a execução a cancelou
+   * ({@code cancelled}) ou, na etapa que se repete, a condição de conclusão
+   * valeu ({@code completion_condition}).
    */
   record TaskWithdrawn(Occurrence occurrence, String taskId,
       String activationId, String reason) implements RunFact {
@@ -823,6 +909,47 @@ public sealed interface RunFact {
     @Override
     public String type() {
       return "task.withdrawn.v1";
+    }
+  }
+
+  /** O fato da repetição de uma etapa, do começo ao fim. */
+  sealed interface AboutRepetition extends RunFact {
+  }
+
+  record RepetitionStarted(Occurrence occurrence, String step,
+      String stepName, String mode, int instancesToGenerate)
+      implements
+        AboutRepetition {
+
+    @Override
+    public String type() {
+      return "run.repetition-started.v1";
+    }
+  }
+
+  /**
+   * NOTE: a repetição em curso na execução cancelada ou que falhou não grava o
+   * fim: o encerramento da execução já o diz.
+   */
+  record RepetitionEnded(Occurrence occurrence, String step, String stepName,
+      String mode, int created, int completed, int terminated, String ending)
+      implements
+        AboutRepetition {
+
+    @Override
+    public String type() {
+      return "run.repetition-ended.v1";
+    }
+  }
+
+  record RepetitionProblem(Occurrence occurrence, String step,
+      String stepName, String expression, String message)
+      implements
+        AboutRepetition {
+
+    @Override
+    public String type() {
+      return "run.repetition-problem.v1";
     }
   }
 }

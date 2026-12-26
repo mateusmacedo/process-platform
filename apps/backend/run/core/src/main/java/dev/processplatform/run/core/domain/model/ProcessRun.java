@@ -43,6 +43,7 @@ import dev.processplatform.run.core.domain.model.InterpreterEffect.MessageSent;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MessageWaitStarted;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MilestoneReached;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MilestoneSettled;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.RepetitionEffect;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalCaught;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalListeners;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalThrown;
@@ -137,6 +138,9 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   private static final String MESSAGE_NOT_AWAITED = "A etapa não espera essa"
       + " mensagem.";
   private static final String PAUSED = "A execução está pausada.";
+  private static final String PAST_DUE_DATE = "O prazo da tarefa já passou.";
+  private static final String NO_AD_HOC = "A tarefa avulsa já não está"
+      + " aberta.";
   private static final String NO_INCIDENT = "O incidente não foi encontrado.";
   private static final String NOT_OPEN = "O incidente já foi resolvido.";
   private static final String NOT_ALLOWED = "O incidente não aceita essa"
@@ -399,6 +403,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   public Change<ProcessRun> project(InterpreterEffect effect, Authorship by) {
     return switch (effect) {
       case StepOpened opened -> openStep(opened, by);
+      case InterpreterEffect.CandidatesUnresolved unresolved ->
+        recordCandidates(unresolved, by);
       case TimerStarted started -> startTimer(started, by);
       case SignalWaitStarted started -> awaitSignal(started, by);
       case DecisionTaken taken -> takeDecision(taken, by);
@@ -426,6 +432,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case SignalThrown thrown -> recordSignal(thrown, by);
       case SignalCaught caught -> recordSignal(caught, by);
       case MessageEffect about -> exchangeMessage(about, by);
+      case RepetitionEffect about -> recordRepetition(about, by);
       case BoundaryEffect about -> attend(about, by);
       case Finished(Outcome outcome) -> close(Closing.Cause.COMPLETED,
           Optional.of(outcome), Optional.empty(), by);
@@ -556,6 +563,61 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     return Change.of(this, new SignalRejected(occurrence(by),
         signal.activation().value(), signal.eventName(), signal.id().value(),
         rejected.reason().value()));
+  }
+
+  /**
+   * Registra o pedido sobre uma tarefa avulsa, que segue ao worker. Só a
+   * execução ativa o aceita: recusa com {@code run_closed} a encerrada ou em
+   * cancelamento, com {@code run_paused} a pausada ou com a pausa pedida, com
+   * {@code invalid_input} o prazo que já passou e com
+   * {@code activation_not_waiting} o cancelamento do que não é uma tarefa
+   * avulsa aberta.
+   */
+  public Change<ProcessRun> requestAdHoc(AdHocCommand command,
+      Authorship by) {
+    requireNotClosing();
+    requireNoMigration();
+    if (lifecycle == Lifecycle.PAUSED || awaits(Kind.PAUSE)) {
+      throw RunError.runPaused(PAUSED);
+    }
+    return Change.of(this, switch (command) {
+      case AdHocCommand.Open open -> adHocRequested(open, by);
+      case AdHocCommand.Cancel cancel -> adHocCancelRequested(cancel, by);
+    });
+  }
+
+  private RunFact adHocRequested(AdHocCommand.Open open, Authorship by) {
+    if (open.dueAt().filter(due -> !due.isAfter(by.at())).isPresent()) {
+      throw RunError.invalidInput(PAST_DUE_DATE);
+    }
+    return new RunFact.AdHocActivityRequested(occurrence(by),
+        open.requestId().value(), open.name(), open.instructions(),
+        open.dueAt(), open.candidates());
+  }
+
+  private RunFact adHocCancelRequested(AdHocCommand.Cancel cancel,
+      Authorship by) {
+    if (activation(cancel.activation()).filter(Activation::isAdHoc)
+        .isEmpty()) {
+      throw RunError.activationNotWaiting(NO_AD_HOC);
+    }
+    return new RunFact.AdHocActivityCancelRequested(occurrence(by),
+        cancel.activation().value(), cancel.requestId().value());
+  }
+
+  /** Registra que o motor recusou o pedido da tarefa avulsa, com o motivo. */
+  public Change<ProcessRun> rejectAdHoc(AdHocCommand command,
+      AdHocVerdict.Rejected rejected, Authorship by) {
+    String requestId = command.requestId().value();
+    String reason = rejected.reason().value();
+    return Change.of(this, switch (command) {
+      case AdHocCommand.Open open -> new RunFact.AdHocActivityRejected(
+          occurrence(by), requestId, Optional.of(open.name()),
+          Optional.empty(), reason);
+      case AdHocCommand.Cancel cancel -> new RunFact.AdHocActivityRejected(
+          occurrence(by), requestId, Optional.empty(),
+          Optional.of(cancel.activation().value()), reason);
+    });
   }
 
   /**
@@ -872,12 +934,13 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       return Change.none(this);
     }
     Activation waiting = Activation.ofPerson(opened.activation(),
-        opened.step(), opened.stepName(), opened.form().item());
+        opened.step(), opened.stepName(), opened.form());
     TaskDispatched dispatched = new TaskDispatched(occurrence(by),
         TaskId.of(id, opened.activation()).value(),
         opened.activation().value(), card.value(), board.value(),
         process.processId(), process.version(), opened.step(),
-        opened.stepName(), opened.form(), opened.assignee(), opened.dueAt());
+        opened.stepName(), opened.form(), opened.assignee(), opened.dueAt(),
+        opened.candidates());
     return Change.of(withActivations(adding(waiting)), dispatched);
   }
 
@@ -1254,7 +1317,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   /**
    * A saída e os campos do pedido cabem na resolução e na etapa: o
    * {@code skip} e o {@code confirm} da etapa que escolhe pedem uma das
-   * saídas dela, e as demais resoluções não escolhem saída; só o
+   * saídas dela, e as demais resoluções não escolhem saída, nem o {@code skip}
+   * da instância de uma etapa que se repete, que só a termina; só o
    * {@code confirm} leva valores, e só o {@code reassign}, responsável.
    *
    * <p>
@@ -1266,7 +1330,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       ResolutionRequest request) {
     ResolutionKind kind = request.kind();
     List<String> choices = choicesOf(incident);
-    boolean chooses = kind.followsAnExit() && !choices.isEmpty();
+    boolean chooses = kind.followsAnExit() && !choices.isEmpty()
+        && !skipsAnInstance(incident, kind);
     if (chooses && request.exit().isEmpty()) {
       throw RunError.invalidInput(EXIT_NEEDED);
     }
@@ -1289,6 +1354,12 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     if (kind != ResolutionKind.REASSIGN && request.assignee().isPresent()) {
       throw RunError.invalidInput(NO_ASSIGNEE);
     }
+  }
+
+  private static boolean skipsAnInstance(Incident incident,
+      ResolutionKind kind) {
+    return kind == ResolutionKind.SKIP
+        && incident.form().flatMap(TaskForm::repetition).isPresent();
   }
 
   private static boolean sendsFile(Incident incident,
@@ -1574,6 +1645,25 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
             activation.value(), step, stepName, activityTitle, messageName,
             boundary));
     };
+  }
+
+  private Change<ProcessRun> recordCandidates(
+      InterpreterEffect.CandidatesUnresolved unresolved, Authorship by) {
+    if (isClosed()) {
+      return Change.none(this);
+    }
+    return Change.of(this,
+        new RunFact.CandidatesUnresolved(occurrence(by),
+            unresolved.activation().value(), unresolved.step(),
+            unresolved.stepName(), unresolved.gaps()));
+  }
+
+  private Change<ProcessRun> recordRepetition(RepetitionEffect effect,
+      Authorship by) {
+    if (isClosed()) {
+      return Change.none(this);
+    }
+    return Change.of(this, RepetitionFacts.of(effect, occurrence(by)));
   }
 
   private Change<ProcessRun> recordSignal(InterpreterEffect effect,

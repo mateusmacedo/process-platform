@@ -19,6 +19,7 @@ import dev.processplatform.process.graph.domain.model.RunRefusal;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.RunStepData;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
+import dev.processplatform.process.graph.domain.model.StepCandidates;
 import dev.processplatform.run.core.domain.model.Activation.Waiting;
 
 /**
@@ -34,10 +35,21 @@ import dev.processplatform.run.core.domain.model.Activation.Waiting;
  */
 public final class RunMigrationAnalyzer {
 
-  /** Os insumos da análise de uma execução, já lidos pelo chamador. */
+  /**
+   * Os insumos da análise de uma execução, já lidos pelo chamador. Os
+   * candidatos são os da tarefa aberta, no lugar do responsável, e faltam na
+   * que não os usa.
+   */
   public record Input(ProcessRun run, RunLevel from, RunLevel to,
       boolean targetActive, MigrationPlan plan,
-      Optional<StepAssignee> assignee) {
+      Optional<StepAssignee> assignee, Optional<StepCandidates> candidates) {
+
+    /** A execução com a tarefa aberta que não usa candidatos. */
+    public Input(ProcessRun run, RunLevel from, RunLevel to,
+        boolean targetActive, MigrationPlan plan,
+        Optional<StepAssignee> assignee) {
+      this(run, from, to, targetActive, plan, assignee, Optional.empty());
+    }
   }
 
   private static final Pattern TOKEN_ID = Pattern
@@ -70,6 +82,9 @@ public final class RunMigrationAnalyzer {
   public RunMigrationVerdict analyze(Input input, Phase phase) {
     List<MigrationBlock> blocks = new ArrayList<>();
     collectRunBlocks(input.run(), phase, blocks);
+    if (repetitionInProgress(input)) {
+      blocks.add(MigrationBlock.REPETITION_IN_PROGRESS);
+    }
     if (!blocks.isEmpty()) {
       return new RunMigrationVerdict.NotMigratable(blocks);
     }
@@ -100,6 +115,9 @@ public final class RunMigrationAnalyzer {
     if (incidentOpen) {
       blocks.add(MigrationBlock.INCIDENT_OPEN);
     }
+    if (run.activations().stream().anyMatch(Activation::isAdHoc)) {
+      blocks.add(MigrationBlock.AD_HOC_ACTIVITY_OPEN);
+    }
     if (run.parent().isPresent()) {
       blocks.add(MigrationBlock.RUN_IS_CHILD);
     }
@@ -108,6 +126,16 @@ public final class RunMigrationAnalyzer {
     if (childInProgress) {
       blocks.add(MigrationBlock.CHILD_RUN_IN_PROGRESS);
     }
+  }
+
+  /**
+   * WHY: as respostas das instâncias que já concluíram ficam só no estado do
+   * interpretador, e a execução nova começaria a repetição de novo.
+   */
+  private static boolean repetitionInProgress(Input input) {
+    return input.run().activations().stream()
+        .map(activation -> input.from().stepAt(activation.step()))
+        .flatMap(Optional::stream).anyMatch(RunStep::repeats);
   }
 
   private static boolean previewLifecycle(Lifecycle lifecycle) {
@@ -260,7 +288,7 @@ public final class RunMigrationAnalyzer {
         nextToken(activation), remapped.takenExits(), remapped.data(),
         remapped.passes(), assigneeFor(input, activation), dueFor(activation),
         destination.eventName(), remapped.uncheckedFields(),
-        input.run().correlationKeys(),
+        input.run().correlationKeys(), candidatesFor(input, activation),
         MigrationBoundaryDues.of(input, activation));
   }
 
@@ -372,6 +400,13 @@ public final class RunMigrationAnalyzer {
       return null;
     }
     return input.assignee().orElse(null);
+  }
+
+  private static StepCandidates candidatesFor(Input input,
+      Activation activation) {
+    return activation.waiting() == Waiting.PERSON
+        ? input.candidates().orElse(null)
+        : null;
   }
 
   private static Instant dueFor(Activation activation) {

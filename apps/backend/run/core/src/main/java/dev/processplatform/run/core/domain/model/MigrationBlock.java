@@ -11,6 +11,9 @@ public enum MigrationBlock {
       "Há um pedido pendente na execução."),
   INCIDENT_OPEN("incident_open",
       "Há um incidente aberto na execução."),
+  AD_HOC_ACTIVITY_OPEN("ad_hoc_activity_open",
+      "Há uma atividade avulsa aberta na execução. Conclua ou cancele antes de"
+          + " migrar."),
   RUN_IS_CHILD("run_is_child",
       "A execução é filha de outra; a migração é feita na execução mãe."),
   CHILD_RUN_IN_PROGRESS("child_run_in_progress",
@@ -44,7 +47,10 @@ public enum MigrationBlock {
   DATA_INVALID("data_invalid",
       "Os dados levados não validam na versão de destino."),
   DATA_MISSING("data_missing",
-      "A versão de destino lê dado de uma etapa que não tem dado.");
+      "A versão de destino lê dado de uma etapa que não tem dado."),
+  REPETITION_IN_PROGRESS("repetition_in_progress",
+      "Uma etapa que se repete está em curso. Conclua as instâncias dela antes"
+          + " de migrar.");
 
   private final String code;
   private final String message;

@@ -8,7 +8,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import dev.processplatform.process.graph.domain.model.RepetitionEnding;
 import dev.processplatform.process.graph.domain.model.RunKeyValue;
+import dev.processplatform.process.graph.domain.model.StepRepetition;
 
 /**
  * O que o workflow manda projetar depois de um passo do interpretador, já na
@@ -34,11 +36,20 @@ public sealed interface InterpreterEffect {
    * NOTE: {@code assignee} é o responsável já resolvido, e falta quando a
    * tarefa é de qualquer membro com a permissão; {@code dueAt} é o instante
    * em que ela vence, e falta quando a etapa não tem prazo.
+   * {@code candidates} valem no lugar do responsável, e faltam quando a etapa
+   * não os usa; vazios, a tarefa é de ninguém.
    */
   record StepOpened(ActivationId activation, String step, String stepName,
-      TaskForm form, Optional<TaskAssignee> assignee, Optional<Instant> dueAt)
-      implements
-        InterpreterEffect {
+      TaskForm form, Optional<TaskAssignee> assignee, Optional<Instant> dueAt,
+      Optional<TaskCandidates> candidates) implements InterpreterEffect {
+
+    /** A etapa que não usa candidatos. */
+    public StepOpened(ActivationId activation, String step, String stepName,
+        TaskForm form, Optional<TaskAssignee> assignee,
+        Optional<Instant> dueAt) {
+      this(activation, step, stepName, form, assignee, dueAt,
+          Optional.empty());
+    }
 
     public StepOpened {
       requireActivation(activation);
@@ -46,6 +57,7 @@ public sealed interface InterpreterEffect {
       Objects.requireNonNull(form, "form");
       Objects.requireNonNull(assignee, "assignee");
       requireDueAt(dueAt);
+      Objects.requireNonNull(candidates, "candidates");
     }
   }
 
@@ -117,7 +129,9 @@ public sealed interface InterpreterEffect {
    * A etapa de uma pessoa, o temporizador ou a espera por sinal saiu sem a
    * decisão dela: uma
    * exceção interruptiva ou o prazo de uma exceção a interrompeu, o caminho
-   * dela terminou ou o prazo da própria tarefa venceu.
+   * dela terminou, o prazo da própria tarefa venceu, na tarefa avulsa, quem
+   * conduz a execução a cancelou ou, na etapa que se repete, a condição de
+   * conclusão valeu com esta instância aberta.
    */
   record StepWithdrawn(ActivationId activation, String step, String stepName,
       Reason reason) implements InterpreterEffect {
@@ -125,7 +139,9 @@ public sealed interface InterpreterEffect {
     public enum Reason {
       INTERRUPTED("interrupted"),
       PATH_ENDED("path_ended"),
-      EXPIRED("expired");
+      EXPIRED("expired"),
+      CANCELLED("cancelled"),
+      COMPLETION_CONDITION("completion_condition");
 
       private final String value;
 
@@ -461,6 +477,17 @@ public sealed interface InterpreterEffect {
     }
   }
 
+  /** O que faltou aos candidatos da tarefa que acabou de abrir. */
+  record CandidatesUnresolved(ActivationId activation, String step,
+      String stepName, List<CandidateGap> gaps) implements InterpreterEffect {
+
+    public CandidatesUnresolved {
+      Objects.requireNonNull(activation, "activation");
+      requireStep(step, stepName);
+      gaps = List.copyOf(gaps);
+    }
+  }
+
   /**
    * A borda da etapa capturou o sinal; {@code interrupting} diz se a
    * atividade saiu.
@@ -607,6 +634,48 @@ public sealed interface InterpreterEffect {
       Texts.require(activityTitle, "o título da atividade");
       Objects.requireNonNull(messageName, "messageName");
       Objects.requireNonNull(boundary, "boundary");
+    }
+  }
+
+  /** O que o passo fez com a repetição de uma etapa. */
+  sealed interface RepetitionEffect extends InterpreterEffect {
+  }
+
+  /** A etapa começou a se repetir, com quantas instâncias a origem deu. */
+  record RepetitionStarted(String step, String stepName,
+      StepRepetition.Mode mode, int instancesToGenerate)
+      implements
+        RepetitionEffect {
+
+    public RepetitionStarted {
+      requireStep(step, stepName);
+      Objects.requireNonNull(mode, "mode");
+    }
+  }
+
+  /**
+   * A repetição da etapa acabou: quantas instâncias abriram, quantas concluíram
+   * e quantas terminaram sem concluir, e por quê.
+   */
+  record RepetitionEnded(String step, String stepName,
+      StepRepetition.Mode mode, int created, int completed, int terminated,
+      RepetitionEnding ending) implements RepetitionEffect {
+
+    public RepetitionEnded {
+      requireStep(step, stepName);
+      Objects.requireNonNull(mode, "mode");
+      Objects.requireNonNull(ending, "ending");
+    }
+  }
+
+  /** A expressão da repetição não se calculou, e a repetição seguiu. */
+  record RepetitionProblem(String step, String stepName, String expression,
+      String message) implements RepetitionEffect {
+
+    public RepetitionProblem {
+      requireStep(step, stepName);
+      Texts.require(expression, "a expressão da repetição");
+      Texts.require(message, "o motivo da repetição");
     }
   }
 

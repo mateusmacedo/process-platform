@@ -111,6 +111,14 @@ public final class RunSamples {
         List.of(), List.of(), Map.of());
   }
 
+  /** A tarefa avulsa: conclui, com uma resposta que não é obrigatória. */
+  public static TaskForm adHocForm() {
+    return new TaskForm(StepKind.AD_HOC, Resolution.COMPLETE, List.of(),
+        List.of(), List.of(new FormField("answer", "Resposta",
+            FieldType.LONG_TEXT, false, List.of())),
+        Map.of());
+  }
+
   public static <T> T await(Uni<T> uni) {
     return uni.await().indefinitely();
   }
