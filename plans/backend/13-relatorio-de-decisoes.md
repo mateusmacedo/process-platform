@@ -2336,6 +2336,45 @@ Origem: `13-levantamento/retornos/retorno-borda-painel.md`, seção "Decisões" 
 - **D12, onde a borda nova nasce.** Opções: sempre embaixo; onde a pessoa soltou, quando foi perto da borda, e no primeiro lugar livre nos outros casos. Escolhida: a segunda.
 - **D13, os nomes na tela.** Opções: trocar toda palavra "exceção"; "evento de borda" no desenho e na execução, e "Acionar exceção" na tarefa. Escolhida: a segunda, porque quem responde a tarefa não conhece o termo do desenho.
 
+### Telas dos eventos de borda, simulação, execução e e2e (retorno do agente `borda-painel`, 25/12/2026, 23:20)
+
+Origem: `13-levantamento/retornos/retorno-borda-painel.md`, D14 a D27. Todas foram adotadas:
+
+- **D14, o subprocesso aberto na simulação.** Opções: escondê-lo sempre; mostrá-lo sempre; mostrá-lo só quando tem borda para disparar. Escolhida: a terceira.
+- **D15, os nomes na trilha do relógio.** Opções: o endereço e o id; os nomes que a própria trilha já disse. Escolhida: a segunda.
+- **D16, o vencimento na simulação.** Opções: um botão só, com a escolha do relógio; um botão por relógio, separado do prazo da etapa. Escolhida: a segunda.
+- **D17, a leitura das bordas armadas.** Opções: exigir tudo; aceitar a lista ausente e o gatilho desconhecido. Escolhida: a segunda, porque o painel pode subir antes do serviço.
+- **D18, onde as bordas armadas aparecem.** Opções: nas seções de sinal e de mensagem; numa seção própria, "Eventos de borda ativos". Escolhida: a segunda.
+- **D19, o texto da captura.** Opções: só "sem interromper a atividade"; dizer também "interrompendo a atividade". Escolhida: a segunda.
+- **D20, o instante previsto e o real.** Opções: sempre os dois; o real só quando saiu em outro minuto. Escolhida: a segunda.
+- **D21, a borda que a pessoa acionou.** Opções: só "Etapa resolvida"; o nome tirado do desenho da versão. Escolhida: a segunda, no diagrama e na linha do tempo da execução.
+- **D22, a intervenção da repetição do tempo.** Opções: só as causas novas; texto próprio também nas resoluções ("Tentar repetir de novo" e "Seguir sem o evento de borda"). Escolhida: a segunda, porque a atividade segue aberta, e "Pular etapa" diria o contrário.
+- **D23 a D27, o e2e.** Opções: o serviço simulado calcula o relógio e dispara sozinho; o teste diz o vencimento e pede o disparo. Escolhida: a segunda, com uma amostra só para os quatro roteiros ("Pedido com bordas"), a tarefa oferecendo só o que a pessoa aciona e erro claro no que os roteiros não usam. A regra é do núcleo, que tem o teste dela.
+
+### Execução do ciclo e recomeço do histórico, #191 (retorno do agente `ciclo-execucao`, 25/12/2026, 23:25)
+
+Origem: `13-levantamento/retornos/retorno-ciclo-execucao.md`, com o porquê e a fonte de cada uma. Todas foram adotadas:
+
+- **Forma do ciclo na projeção e na persistência.** Opções: três campos soltos; um registro `cycle`, omitido quando falta. Escolhida: o registro, que não muda o JSON das projeções gravadas.
+- **Total de ocorrências na leitura.** Opções: contar uma a uma; busca sobre o relógio do núcleo; um método novo no núcleo. Escolhida: a busca, no `run-core`. O método no núcleo seria mais curto, mas não muda o que a pessoa vê. Na borda que interrompe, o total é 1, porque ela só dispara na primeira.
+- **Início do atraso de cada ocorrência.** Opções: o instante em que o relógio armou; o instante previsto. Escolhida: o previsto, que mede o atraso do worker.
+- **Worker parado por várias ocorrências.** Opções: pular as vencidas; disparar todas em ordem. Escolhida: disparar todas, com uma linha de log por rajada, porque cada disparo já tem o fato e a medida.
+- **Ciclo que não se calcula.** Opções: só a linha de log, como a data e a duração (E11, E13 e D13 da borda); um incidente. Escolhida: o incidente `timer-not-evaluated`, só para o ciclo, como o pedido mandou. Ele só aceita seguir sem a borda: o núcleo arma o relógio ao abrir a atividade e não tem como armá-lo de novo.
+- **Quando recomeçar o histórico.** Opções: só com ciclo; a cada N ocorrências; limite próprio de eventos; a sugestão do Temporal. Escolhida: a sugestão, em qualquer execução longa, atrás do marcador `history-renewal`, que só é consultado quando ela aparece. Nenhum dos 26 históricos gravados a tem.
+- **O que atravessa o recomeço.** Cada campo do workflow vai, é refeito ou impede; a tabela está no retorno, item 2. Ids já aplicados: os últimos 1.000 de cada tipo.
+- **Entrada grande demais para o recomeço.** Opções: comprimir; guardar fora; não recomeçar. Escolhida: não recomeçar acima de 1,5 MB e, perto do teto, abrir o incidente. O item de 400 KB do DynamoDB não deixa o estado chegar lá.
+- **Perto do teto sem ponto seguro.** Opções: encerrar a execução; parar tudo; parar só as bordas que se repetem, num incidente `history-limit`. Escolhida: a terceira. Os prazos e as bordas que interrompem seguem. Numa execução pausada por muito tempo com um ciclo de 1 minuto, a repetição só volta depois da retomada.
+- **Sinal da mãe para a filha recomeçada.** Opções: o stub, que guarda o primeiro histórico da filha; o `workflowId`. Escolhida: o `workflowId`, porque o sinal pelo stub falharia depois do recomeço.
+- **Reconciliador de execuções encerradas.** Ele listava também o histórico fechado por recomeço. Opções: deixar, porque nada seria corrigido errado; tirar da consulta. Escolhida: tirar, com teste.
+- **Exceção registrada por pessoa sem projeção própria.** Opções: projetá-la, com marcador novo; deixar. Escolhida: deixar, porque a decisão já sai como fato da etapa.
+
+### Junção do ciclo e das telas da borda (25/12/2026, 23:40)
+
+- **D28 da tela, o texto da borda sem gatilho.** Opções: um texto só, "captura qualquer erro"; um para a que interrompe e outro para a que não interrompe. Escolhida: a segunda, porque o núcleo só captura erro na borda que interrompe; a outra só é acionada por uma pessoa.
+- **O teste do cancelamento que chega antes de o estado voltar.** Ele falhou porque o servidor em memória dos testes recusa a tarefa que cancela uma atividade que acabou de concluir (`ACTIVITY_UNKNOWN`). Opções: repetir o teste; mudar o código de produção; soltar a carga só depois de o cancelamento pedir a outra. Escolhida: a terceira. O servidor real aceita o caso: no Temporal 1.32.4, `AddActivityTaskCancelRequestedEvent` confere o evento de conclusão ainda guardado (`mutable_state_impl.go`, linhas 4633 a 4645).
+- **Outros dois testes do recomeço.** Um esperava a chave `valor`, e a do campo é `campo_valor`; o outro registrava a classe de teste pelo tipo, que o SDK exige pública, e passou a usar a fábrica, como os vizinhos. O código de produção não mudou.
+- **Testes no pacote.** Depois da junção, tipos do painel e do e2e, os testes do painel ligados às telas alteradas e o `run-worker` inteiro. O e2e roda só na esteira, porque o CI sobe o painel e a máquina só o tem pelo Floci.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.

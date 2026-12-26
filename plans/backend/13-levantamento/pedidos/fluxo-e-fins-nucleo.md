@@ -2,7 +2,7 @@
 
 Descrição: núcleo dos eventos intermediários (parte 4) e dos eventos de fim (parte 5) da entrega 13, issues #208, #209, #210, #211, #215, #216, #217, #218, #220 e #221.
 
-Escrito em: 25/12/2026 19:42. Abre quando o núcleo do ciclo (#191) estiver com commit na branch do pacote B, porque a #211 usa o `TimerCycle` dela.
+Escrito em: 25/12/2026 19:42. Revisto às 23:27: o núcleo do ciclo (#191) já está na branch do pacote B.
 
 Projeto process-platform. Você trabalha SÓ na worktree isolada em que abriu. O seu resultado entra no pacote C, um PR só com as dez issues. Sua camada é o NÚCLEO: o grafo, o documento, o interpretador puro, a validação, a simulação e a API do `process`. A execução (`run`) e o painel são de outros agentes, a partir do seu retorno.
 
@@ -34,7 +34,8 @@ ATENÇÃO: os desenhos foram escritos contra a `main` de 24/12, antes da parte 1
 10. **Semântica**: confira com `git show origin/main:<caminho de Semantics.java>` qual é a versão da `main`. Se a 5 ainda não estiver lá, o comportamento novo entra nela; se já estiver, crie a 6. Nos dois casos, um método por comportamento novo, e a versão publicada antes não muda.
 11. **Catálogo de nós**: suba a versão se o catálogo mudar, e atualize o `node-types.json` de teste do `process`.
 12. **Contratos**: `apps/backend/process/openapi/openapi.yaml` e o README do `process`, só no que mudar.
-13. **Testes** de cada coisa, com cobertura acima de 90% em linhas e ramos, e os casos da suíte de conformidade de cada requisito de execução.
+13. **Estado que atravessa o recomeço do histórico**: `RunState` passou a viajar em JSON de um histórico do motor para o outro (README do `run-worker`, "O recomeço do histórico"). Componente novo nele aceita falta, sem quebrar o que já foi gravado. Acrescente também `total()` ao `TimerCycle`, o total de ocorrências (vazio na repetição sem fim), com teste: a execução o calcula hoje por busca em `BoundaryCycle`, do `run-core`, e o agente da execução troca a busca por ele.
+14. **Testes** de cada coisa, com cobertura acima de 90% em linhas e ramos, e os casos da suíte de conformidade de cada requisito de execução.
 
 ## Regras (definições do mantenedor)
 
