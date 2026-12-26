@@ -1029,14 +1029,14 @@ public class InterpreterWorkflow implements RunWorkflow {
       holdCyclesNearLimit(obstacle);
       return;
     }
-    String held = openIncidents.onHistoryLimit();
-    if (held == null) {
+    String limitIncident = openIncidents.onHistoryLimit();
+    if (limitIncident == null) {
       events.renewal().renew(nextInput());
       return;
     }
     project(new ArrayList<>(List.of(
-        openIncidents.settle(held, ResolutionInput.RETRY))),
-        input.runId() + "/" + held + RENEWED);
+        openIncidents.settle(limitIncident, ResolutionInput.RETRY))),
+        input.runId() + "/" + limitIncident + RENEWED);
     renewHistory();
   }
 
