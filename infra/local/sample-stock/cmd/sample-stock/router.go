@@ -63,6 +63,7 @@ func newRouter(stock *core.Stock) http.Handler {
 		return resultOf(http.StatusCreated, confirmed, err)
 	}))
 	mux.HandleFunc("GET /grande", answer(large))
+	mux.HandleFunc("POST /soap", soapEndpoint(stock))
 	return mux
 }
 
@@ -72,11 +73,15 @@ func answer(route func(*http.Request) reply) http.HandlerFunc {
 		result := route(r)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(result.status)
-		if err := json.NewEncoder(w).Encode(result.body); err != nil {
-			slog.WarnContext(r.Context(), "response_write_failed", "route", r.Pattern, "error", err.Error())
-		}
-		slog.InfoContext(r.Context(), "request_completed", "route", r.Pattern, "status", result.status)
+		complete(r, result.status, json.NewEncoder(w).Encode(result.body))
 	}
+}
+
+func complete(r *http.Request, status int, writeError error) {
+	if writeError != nil {
+		slog.WarnContext(r.Context(), "response_write_failed", "route", r.Pattern, "error", writeError.Error())
+	}
+	slog.InfoContext(r.Context(), "request_completed", "route", r.Pattern, "status", status)
 }
 
 func decode(r *http.Request, target any) error {

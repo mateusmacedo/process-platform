@@ -129,7 +129,7 @@ Além das portas 443, 80 e 3000, listener em outra porta não é publicado: acre
 
 ## Serviço de teste
 
-O [`sample-stock`](./sample-stock/README.md) é um serviço HTTP pequeno, implantado como Lambda no próprio Floci, com um contrato OpenAPI para importar num processo. Ele é o destino das conferências da operação importada (`http.operation`), porque responde com sucesso, com erro declarado, com falha temporária e com resposta grande. Não sobe no bootstrap: implante-o com `pnpm nx run sample-stock:deploy`.
+O [`sample-stock`](./sample-stock/README.md) é um serviço HTTP pequeno, implantado como Lambda no próprio Floci, com um contrato OpenAPI e um WSDL para importar num processo. Ele é o destino das conferências da operação importada (`http.operation` e `soap.call`), porque responde com sucesso, com erro declarado, com falha temporária e com resposta grande. Não sobe no bootstrap: implante-o com `pnpm nx run sample-stock:deploy`.
 
 ## Limitações conhecidas
 
