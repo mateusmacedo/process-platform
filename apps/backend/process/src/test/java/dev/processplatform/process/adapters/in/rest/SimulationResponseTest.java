@@ -9,6 +9,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -418,6 +419,40 @@ class SimulationResponseTest {
     assertEquals(2, ofTheRun.get("cancelledItems").asInt());
     assertEquals(1, ofTheRun.get("droppedArrivals").asInt());
     assertEquals("sp", trail.get(1).get("scope").asText());
+  }
+
+  @Test
+  void writesTheStartOnlyWhenItWasChosen() throws JsonProcessingException {
+    JsonNode started = json.valueToTree(new SimulationEffectResponse[]{
+        SimulationEffectResponse.of(new RunEffect.ProcessStarted()),
+        SimulationEffectResponse.of(new RunEffect.ProcessStarted("sm",
+            "Pedido recebido", EventDefinition.Type.MESSAGE,
+            "pedido.recebido"))});
+
+    assertEquals(json.readTree("{\"type\":\"process-started\"}"),
+        started.get(0));
+    assertEquals(
+        json.readTree("{\"type\":\"process-started\",\"step\":\"sm\","
+            + "\"name\":\"Pedido recebido\",\"trigger\":\"message\","
+            + "\"eventName\":\"pedido.recebido\"}"),
+        started.get(1));
+  }
+
+  @Test
+  void writesTheEventThatDecidedAndTheWaitsThatLost()
+      throws JsonProcessingException {
+    JsonNode decided = json.valueToTree(new SimulationEffectResponse[]{
+        SimulationEffectResponse.of(new RunEffect.EventRaceDecided("gw",
+            "Resposta ou prazo?", "o", "Resposta", "token-2",
+            List.of(new RunEffect.LostWait("clk", "token-1", "Prazo"))))});
+
+    assertEquals(
+        json.readTree("[{\"type\":\"event-race-decided\",\"step\":\"gw\","
+            + "\"name\":\"Resposta ou prazo?\",\"winner\":\"o\","
+            + "\"winnerName\":\"Resposta\",\"token\":\"token-2\","
+            + "\"lost\":[{\"step\":\"clk\",\"token\":\"token-1\","
+            + "\"name\":\"Prazo\"}]}]"),
+        decided);
   }
 
   @Test

@@ -736,6 +736,28 @@ components:
         origin:
           type: string
       type: object
+    EventRaceDecided:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: event-race-decided
+        step:
+          type: string
+        name:
+          type: string
+        winner:
+          type: string
+        winnerName:
+          type: string
+        token:
+          type: string
+        lost:
+          type: array
+          items:
+            $ref: "#/components/schemas/LostWait"
+      type: object
     ExceptionRaised:
       required:
       - type
@@ -1013,6 +1035,11 @@ components:
           format: int32
         outputMode:
           type: string
+        outputLimit:
+          type:
+          - integer
+          - "null"
+          format: int32
         ports:
           type: array
           items:
@@ -1083,6 +1110,15 @@ components:
         exhausted:
           type: boolean
       type: object
+    LostWait:
+      type: object
+      properties:
+        step:
+          type: string
+        token:
+          type: string
+        name:
+          type: string
     MessageCaught:
       required:
       - type
@@ -1341,6 +1377,14 @@ components:
         type:
           type: string
           const: process-started
+        step:
+          type: string
+        name:
+          type: string
+        trigger:
+          type: string
+        eventName:
+          type: string
       type: object
     ProcessSummaryResponse:
       type: object
@@ -1666,6 +1710,7 @@ components:
       - $ref: "#/components/schemas/BoundaryTimerCarried"
       - $ref: "#/components/schemas/BoundaryTriggered"
       - $ref: "#/components/schemas/ScopeTerminated"
+      - $ref: "#/components/schemas/EventRaceDecided"
       type: object
     SimulationOpenStepResponse:
       type: object
@@ -1747,6 +1792,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/JsonObject"
+        start:
+          $ref: "#/components/schemas/JsonObject"
     SimulationResponse:
       type: object
       properties:

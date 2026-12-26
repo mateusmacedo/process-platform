@@ -70,7 +70,7 @@ class GraphValidatorTest {
   }
 
   @Test
-  void flagsEachStartWhenThereIsMoreThanOne() {
+  void warnsAboutEachStartWhenThereIsMoreThanOne() {
     Graph graph = graph(List.of(node("s1", NodeKind.START),
         node("s2", NodeKind.START), end("e")),
         List.of(link("s1", "e"), link("s2", "e")));
@@ -79,8 +79,9 @@ class GraphValidatorTest {
 
     assertEquals(List.of("multiple-starts:s1", "multiple-starts:s2"),
         keys(issues));
-    assertEquals("s1: o processo deve ter um só Início.",
-        issues.get(0).message());
+    assertEquals("s1: o processo tem mais de um Início, e cada execução começa "
+        + "por um só.", issues.get(0).message());
+    assertFalse(issues.get(0).isError());
   }
 
   @Test

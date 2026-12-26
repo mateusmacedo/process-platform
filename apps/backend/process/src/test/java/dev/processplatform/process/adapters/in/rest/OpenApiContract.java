@@ -53,7 +53,8 @@ final class OpenApiContract {
       "LaneEntry", Set.of("previousName"),
       "Field2", Set.of("key", "options", "itemType", "visibleWhen"),
       "Detail", Set.of("fields"),
-      "PartnerResponse", Set.of("usedBy"));
+      "PartnerResponse", Set.of("usedBy"), "ProcessStarted",
+      Set.of("step", "name", "trigger", "eventName"));
 
   private final ObjectNode document;
   private final SchemaRegistry registry = SchemaRegistry

@@ -62,14 +62,14 @@
     {
       "key": "multiple-starts:s1",
       "nodeId": "s1",
-      "severity": "error",
-      "message": "s1: o processo deve ter um só Início."
+      "severity": "warning",
+      "message": "s1: o processo tem mais de um Início, e cada execução começa por um só."
     },
     {
       "key": "multiple-starts:s2",
       "nodeId": "s2",
-      "severity": "error",
-      "message": "s2: o processo deve ter um só Início."
+      "severity": "warning",
+      "message": "s2: o processo tem mais de um Início, e cada execução começa por um só."
     }
   ]
 }

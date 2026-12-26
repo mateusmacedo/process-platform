@@ -12,10 +12,11 @@ import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.graph.domain.model.FileReference;
 import dev.processplatform.process.graph.domain.model.RunEscalation;
 import dev.processplatform.process.graph.domain.model.RunEvent;
+import dev.processplatform.process.graph.domain.model.StartPoint;
 
 /**
- * Lê os dados de exemplo e as respostas do pedido de simulação, que chegam
- * como JSON solto, para os tipos do núcleo.
+ * Lê os dados de exemplo, as respostas e o Início do pedido de simulação, que
+ * chegam como JSON solto, para os tipos do núcleo.
  *
  * <p>
  * NOTE: só a forma do pedido é recusada aqui, com {@code 400} e o trecho que
@@ -27,6 +28,7 @@ final class SimulationReader {
 
   private static final String INPUT = "input";
   private static final String ANSWERS = "answers";
+  private static final String START = "start";
 
   private SimulationReader() {
   }
@@ -58,6 +60,28 @@ final class SimulationReader {
       answers.add(answer(node.get(index), ANSWERS + "[" + index + "]"));
     }
     return answers;
+  }
+
+  /**
+   * O Início por onde começar. Sem a definição do evento, é o Início sem
+   * gatilho, que não traz dados: os valores soltos são recusados, e não
+   * ignorados.
+   */
+  static StartPoint start(JsonNode node) {
+    if (isAbsent(node)) {
+      return StartPoint.unchosen();
+    }
+    JsonNode start = object(node, START);
+    String nodeId = text(start, "nodeId", START);
+    String definitionId = optionalText(start, "definitionId", START);
+    if (definitionId != null) {
+      return new StartPoint.Triggered(nodeId, definitionId,
+          payload(start, START));
+    }
+    if (!isAbsent(start.get("values"))) {
+      throw refusal(START + ".definitionId");
+    }
+    return new StartPoint.Plain(nodeId);
   }
 
   private static RunEvent answer(JsonNode node, String path) {

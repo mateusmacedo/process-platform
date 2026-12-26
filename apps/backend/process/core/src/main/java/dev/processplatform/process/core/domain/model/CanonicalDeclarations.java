@@ -113,6 +113,7 @@ final class CanonicalDeclarations {
     putText(members, "timeCycle", timer.timeCycle());
     putText(members, "timeDate", timer.timeDate());
     putText(members, "timeDuration", timer.timeDuration());
+    putText(members, "timeZone", timer.timeZone());
     return members;
   }
 

@@ -16,7 +16,7 @@ readonly run_id
 readonly email="${service}-smoke.${run_id}@example.com"
 readonly outsider_email="${service}-smoke-outsider.${run_id}@example.com"
 readonly password='Smoke-Senha-12345'
-readonly expected_node_types=20
+readonly expected_node_types=23
 work_dir="$(mktemp -d)"
 readonly work_dir
 readonly body="${work_dir}/body"

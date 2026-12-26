@@ -48,6 +48,7 @@ final class SimulationEffectTypes {
   static final String BOUNDARY_TIMER_CARRIED = "boundary-timer-carried";
   static final String BOUNDARY_TRIGGERED = "boundary-triggered";
   static final String SCOPE_TERMINATED = "scope-terminated";
+  static final String EVENT_RACE_DECIDED = "event-race-decided";
 
   private SimulationEffectTypes() {
   }

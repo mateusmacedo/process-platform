@@ -379,6 +379,17 @@ class GraphHashTest {
             + "\"type\":\"timer\"}]");
   }
 
+  @Test
+  void writesTheZoneOfTheTimeOnlyWhenItHasOne() {
+    Node start = BoundaryGraphs.defining(node("s", NodeKind.START),
+        EventDefinition.TimerDefinition.every("d", "R/P1D")
+            .in("America/Sao_Paulo"));
+
+    assertContains(CanonicalGraph.text(graph(List.of(start), List.of())),
+        "\"eventDefinitions\":[{\"id\":\"d\",\"timeCycle\":\"R/P1D\","
+            + "\"timeZone\":\"America/Sao_Paulo\",\"type\":\"timer\"}]");
+  }
+
   /**
    * O texto e o resumo foram escritos à mão, da forma de antes do tempo na
    * definição de evento do fluxo e do término: as versões já publicadas com a
