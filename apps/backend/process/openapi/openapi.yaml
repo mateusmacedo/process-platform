@@ -1023,6 +1023,10 @@ components:
         output:
           type: object
           additionalProperties: {}
+        contract:
+          type:
+          - string
+          - "null"
     Item1:
       type: object
       properties:

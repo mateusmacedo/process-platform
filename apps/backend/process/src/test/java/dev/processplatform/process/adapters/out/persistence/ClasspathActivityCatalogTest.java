@@ -24,9 +24,10 @@ class ClasspathActivityCatalogTest {
   void readsTheCatalogThatTheBuildCopiesFromTheContracts() {
     List<ActivityType> entries = new ClasspathActivityCatalog().all();
 
-    assertEquals(List.of("email.send.v1", "http.request.v1"),
+    assertEquals(
+        List.of("email.send.v1", "http.operation.v1", "http.request.v1"),
         entries.stream().map(ActivityType::key).toList());
-    ActivityType request = entries.get(1);
+    ActivityType request = entries.get(2);
     assertEquals(ActivityCategory.REQUEST, request.category());
     assertEquals(ConnectionType.HTTP, request.connectionType());
     assertEquals(30, request.timeoutSeconds());
@@ -77,6 +78,34 @@ class ClasspathActivityCatalogTest {
         ActivityField.of("body", "Corpo da resposta",
             ActivityField.Type.TEXT, false)),
         request.output());
+  }
+
+  @Test
+  void readsWhichActivityTakesItsFieldsFromTheOperationOfTheBlock() {
+    ClasspathActivityCatalog catalog = new ClasspathActivityCatalog();
+    dev.processplatform.process.graph.domain.model.ActivityType guided = catalog
+        .find(new ActivityRef("http.operation", 1)).orElseThrow();
+
+    assertEquals(List.of(false, true, false), catalog.all().stream()
+        .map(ActivityType::guidedByOperation).toList());
+    assertTrue(guided.guidedByOperation());
+    assertEquals("http", guided.connectionType());
+    assertEquals(List.of(), guided.input());
+    assertEquals(List.of(), guided.output());
+    assertTrue(guided.failureCodes().containsAll(
+        List.of("response_invalid", "response_too_large",
+            "operation_invalid")));
+    assertFalse(catalog.find(new ActivityRef("http.request", 1)).orElseThrow()
+        .guidedByOperation());
+  }
+
+  @Test
+  void refusesAnEntryWithAnUnknownContract() {
+    IllegalStateException refused = assertThrows(IllegalStateException.class,
+        () -> new ClasspathActivityCatalog(
+            "/activity-catalog-unknown-contract/"));
+
+    assertTrue(refused.getMessage().contains("contract"));
   }
 
   @Test
