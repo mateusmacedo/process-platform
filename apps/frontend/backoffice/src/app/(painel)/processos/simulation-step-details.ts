@@ -11,6 +11,7 @@ import type {
 import type { CollectionItem } from '@/shared/process/collection-item';
 import type { DataEntry, RunEvent } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
+import { terminationDetails } from '@/shared/process/termination-text';
 
 import { triggeredReason } from './simulation-boundary-text';
 import { escalationLabel, mismatchDetail } from './simulation-event-text';
@@ -20,6 +21,7 @@ import {
   errorLabel,
   loopPassDetail,
   shown,
+  terminationCounts,
 } from './simulation-trail-text';
 import { withInstances } from './step-instances';
 import type { DocumentStep } from './viewer/document-steps';
@@ -89,6 +91,10 @@ function eventOf(effect: StepEffect): RunEvent | null {
       return { ...base, kind: 'loop', detail: cycleStopDetail(effect) };
     case 'path-ended':
       return { ...base, kind: 'path-ended', detail: effect.outcome.label };
+    case 'scope-terminated': {
+      const detail = terminationDetails(terminationCounts(effect)).join(' ');
+      return { ...base, kind: 'terminated', detail };
+    }
     case 'node-problem':
       return { ...base, kind: 'rule', detail: effect.message };
     case 'error-thrown':

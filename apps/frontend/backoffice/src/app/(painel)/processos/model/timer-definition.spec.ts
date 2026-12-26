@@ -2,6 +2,7 @@ import { isMoment, momentText } from './iso-time';
 import {
   cycleText,
   fitsFields,
+  flowTimerText,
   newTimerDefinition,
   readableTime,
   readCycleFields,
@@ -165,5 +166,29 @@ describe('timerText', () => {
   it('diz que falta o tempo', () => {
     expect(timerText({})).toBe('sem tempo escolhido');
     expect(timerText({ timeDuration: ' ' })).toBe('sem tempo escolhido');
+  });
+});
+
+describe('flowTimerText', () => {
+  it('diz o que a espera do fluxo aguarda', () => {
+    expect(flowTimerText({ timeDuration: 'P2D' })).toBe('Espera 2 dias');
+    expect(flowTimerText({ timeDate: START })).toBe(`Até ${momentText(START)}`);
+    expect(flowTimerText({ timeCycle: 'R3/PT1H' })).toBe(
+      'Espera a próxima vez: a cada 1 hora, 3 vezes',
+    );
+  });
+
+  it('mostra a expressão como foi escrita', () => {
+    expect(flowTimerText({ timeDuration: 'etapas.pedido.prazo' })).toBe(
+      'Espera etapas.pedido.prazo',
+    );
+    expect(flowTimerText({ timeDate: 'etapas.pedido.data' })).toBe(
+      'Até etapas.pedido.data',
+    );
+  });
+
+  it('não diz nada enquanto o tempo não foi escolhido', () => {
+    expect(flowTimerText({})).toBe('');
+    expect(flowTimerText({ timeDuration: ' ' })).toBe('');
   });
 });

@@ -4,6 +4,7 @@ import type { DataMapping, EventInput, EventOutput } from './blocks';
 import type {
   EventDefinition,
   EventDefinitionType,
+  TerminateEventDefinition,
   TimerEventDefinition,
 } from './declarations';
 import {
@@ -40,6 +41,15 @@ function readTimerDefinition(
   });
 }
 
+/** O término só tem o que todo elemento tem: o `process` recusa qualquer membro a mais. */
+function readTerminateDefinition(
+  record: UnknownRecord,
+  tally: Tally,
+): TerminateEventDefinition | null {
+  const base = readBase(record, tally);
+  return base === null ? null : { ...base, type: 'terminate' };
+}
+
 /** Uma definição de evento; o tipo que o motor não executa não se lê. */
 export function readDefinition(
   value: unknown,
@@ -47,6 +57,9 @@ export function readDefinition(
 ): EventDefinition | null {
   if (isRecord(value) && value.type === 'timer') {
     return readTimerDefinition(value, tally);
+  }
+  if (isRecord(value) && value.type === 'terminate') {
+    return readTerminateDefinition(value, tally);
   }
   if (!isRecord(value) || !isDefinitionType(value.type)) {
     return null;

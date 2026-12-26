@@ -30,6 +30,8 @@ export function exitsOf(entry: TimelineEntry): readonly string[] {
 export interface DecisionParams {
   readonly entry: TimelineEntry;
   readonly boundaries: BoundaryNames;
+  /** As ativações que esperavam um tempo do fluxo: a etapa delas só se resolve quando o tempo vence. */
+  readonly timers?: ReadonlySet<string>;
 }
 
 interface RaisedBoundary {
@@ -51,6 +53,10 @@ function raisedBoundary({
   return undefined;
 }
 
+function expired({ entry, timers }: DecisionParams): boolean {
+  return timers?.has(textOf(entry.body.activationId)) === true;
+}
+
 /** Os registros da etapa resolvida no painel do diagrama: o dela e o do evento de borda acionado. */
 export function decisionRecords(
   params: DecisionParams,
@@ -63,7 +69,8 @@ export function decisionRecords(
   const raised = raisedBoundary(params);
   if (raised === undefined) {
     const kind = exitsOf(entry).length > 1 ? 'choice' : 'step';
-    return [{ stepRef, name, event: { ...step, kind } }];
+    const detail = expired(params) ? 'o tempo venceu' : undefined;
+    return [{ stepRef, name, event: { ...step, kind, detail } }];
   }
   const event: RunEvent = { ...step, kind: 'event', detail: raised.name };
   return [
@@ -77,13 +84,18 @@ export function decisionRecords(
   ];
 }
 
-/** O fato na linha do tempo da tela que tem o desenho: diz qual evento de borda a pessoa acionou. */
+/** O fato na linha do tempo da tela que tem o desenho: diz o tempo que venceu e o evento de borda que a pessoa acionou. */
 export function runTimelineText(params: DecisionParams): string {
   const { entry } = params;
-  const raised = isDecision(entry) ? raisedBoundary(params) : undefined;
-  if (raised === undefined) {
+  if (!isDecision(entry)) {
     return timelineText(entry);
   }
   const step = textOf(entry.body.stepName) || textOf(entry.body.step);
+  const raised = raisedBoundary(params);
+  if (raised === undefined) {
+    return expired(params)
+      ? `O tempo da etapa "${step}" venceu`
+      : timelineText(entry);
+  }
   return `Borda "${raised.name}" acionada por uma pessoa na etapa "${step}", interrompendo a atividade`;
 }

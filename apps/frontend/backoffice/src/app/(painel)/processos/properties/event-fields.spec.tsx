@@ -2,9 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import type { BlockData, BlockKind } from '../model/blocks';
 import type { BlockField } from '../model/conversion';
-import { DEFAULT_DURATION, DEFAULT_SCHEDULE } from '../model/fields';
+import { DEFAULT_SCHEDULE } from '../model/fields';
 import { toProcessGraph } from '../process-graph';
-import { EventField, timerModePatch, triggerPatch } from './event-fields';
+import { EventField, triggerPatch } from './event-fields';
 
 interface RenderFieldParams {
   readonly field: BlockField;
@@ -57,47 +57,7 @@ describe('triggerPatch', () => {
   });
 });
 
-/** O navegador está a `minutesWest` minutos a oeste de Greenwich, como o `getTimezoneOffset` informa. */
-function browserWest(minutesWest: number) {
-  vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(minutesWest);
-}
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
-
-describe('timerModePatch', () => {
-  it('até data e horário começa em amanhã às 09:00 com o deslocamento do navegador e apaga a duração', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 10, 28, 15, 30));
-    browserWest(180);
-
-    expect(timerModePatch('until')).toEqual({
-      timerMode: 'until',
-      duration: undefined,
-      until: '2026-11-29T09:00-03:00',
-    });
-  });
-
-  it('amanhã vira o mês quando hoje é o último dia', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 10, 30, 23, 0));
-    browserWest(180);
-
-    expect(timerModePatch('until').until).toBe('2026-12-01T09:00-03:00');
-  });
-
-  it('por duração entra com a duração padrão e apaga a data', () => {
-    expect(timerModePatch('duration')).toEqual({
-      timerMode: 'duration',
-      duration: DEFAULT_DURATION,
-      until: undefined,
-    });
-  });
-});
-
-describe('EventField: início', () => {
+describe('EventField', () => {
   it('trocar o gatilho grava o dado que o gatilho novo pede', () => {
     const update = renderField({
       field: 'trigger',
@@ -156,125 +116,5 @@ describe('EventField: início', () => {
     });
 
     expect(update).toHaveBeenCalledWith({ triggerMessage: 'Proposta aceita' });
-  });
-});
-
-describe('EventField: espera e temporizador', () => {
-  it('o prazo da espera é opcional e entra quando a pessoa marca', () => {
-    const update = renderField({
-      field: 'deadline',
-      type: 'wait-event',
-      data: { label: 'Aguardar a resposta' },
-    });
-
-    fireEvent.click(
-      screen.getByLabelText('Tem prazo (abre a saída Prazo expirado)'),
-    );
-
-    expect(update).toHaveBeenCalledWith({ deadline: DEFAULT_DURATION });
-  });
-
-  it('trocar o tipo de espera deixa só o dado do tipo novo', () => {
-    const update = renderField({
-      field: 'timerMode',
-      type: 'timer',
-      data: { label: 'Esperar', timerMode: 'until', until: '2026-12-01T09:00' },
-    });
-
-    fireEvent.change(screen.getByLabelText('Tipo de espera'), {
-      target: { value: 'duration' },
-    });
-
-    expect(update).toHaveBeenCalledWith(timerModePatch('duration'));
-  });
-
-  it('a duração some no modo até data e horário', () => {
-    renderField({
-      field: 'duration',
-      type: 'timer',
-      data: { label: 'Esperar', timerMode: 'until', until: '2026-12-01T09:00' },
-    });
-
-    expect(screen.queryByLabelText('Duração')).toBeNull();
-  });
-
-  it('a duração é gravada quando muda', () => {
-    const update = renderField({
-      field: 'duration',
-      type: 'timer',
-      data: { label: 'Esperar', duration: { amount: 1, unit: 'weeks' } },
-    });
-
-    fireEvent.change(screen.getByLabelText('Duração'), {
-      target: { value: '2' },
-    });
-
-    expect(update).toHaveBeenCalledWith({
-      duration: { amount: 2, unit: 'weeks' },
-    });
-  });
-
-  it('a data só aparece no modo até data e horário e só grava data completa, com o deslocamento do navegador', () => {
-    browserWest(180);
-    const update = renderField({
-      field: 'until',
-      type: 'timer',
-      data: {
-        label: 'Esperar',
-        timerMode: 'until',
-        until: '2026-12-01T09:00-03:00',
-      },
-    });
-    const until = screen.getByLabelText('Data e horário');
-
-    fireEvent.change(until, { target: { value: '' } });
-    expect(update).not.toHaveBeenCalled();
-
-    fireEvent.change(until, { target: { value: '2026-12-05T14:30' } });
-    expect(update).toHaveBeenCalledWith({ until: '2026-12-05T14:30-03:00' });
-  });
-
-  it('mostra no fuso do navegador a data gravada com outro deslocamento, sem regravá-la', () => {
-    browserWest(180);
-    const update = renderField({
-      field: 'until',
-      type: 'timer',
-      data: {
-        label: 'Esperar',
-        timerMode: 'until',
-        until: '2026-12-01T12:00+00:00',
-      },
-    });
-
-    const until = screen.getByLabelText<HTMLInputElement>('Data e horário');
-
-    expect(until.value).toBe('2026-12-01T09:00');
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it('mostra como horário local a data de um rascunho sem deslocamento e só a regrava quando a pessoa a altera', () => {
-    browserWest(180);
-    const update = renderField({
-      field: 'until',
-      type: 'timer',
-      data: { label: 'Esperar', timerMode: 'until', until: '2026-12-01T09:00' },
-    });
-    const until = screen.getByLabelText<HTMLInputElement>('Data e horário');
-
-    expect(until.value).toBe('2026-12-01T09:00');
-    expect(update).not.toHaveBeenCalled();
-
-    fireEvent.change(until, { target: { value: '2026-12-01T10:00' } });
-    expect(update).toHaveBeenCalledWith({ until: '2026-12-01T10:00-03:00' });
-  });
-
-  it('a data não aparece no modo por duração', () => {
-    renderField({
-      field: 'until',
-      type: 'timer',
-      data: { label: 'Esperar', timerMode: 'duration' },
-    });
-
-    expect(screen.queryByLabelText('Data e horário')).toBeNull();
   });
 });

@@ -98,11 +98,20 @@ export interface RunOutcome {
   readonly label: string;
 }
 
+/** O Fim com término que encerrou a execução. */
+export interface RunTermination {
+  /** O endereço do Fim. */
+  readonly step: string;
+  readonly name: string;
+}
+
 export interface RunClosing {
   readonly cause: ClosingCause;
   readonly outcome: RunOutcome | null;
   readonly reason: string | null;
   readonly closedAt: string;
+  /** Só na execução que um Fim com término encerrou. */
+  readonly termination?: RunTermination;
 }
 
 /** A execução como o serviço `run` a devolve: ciclo de vida, etapas em curso, pedido pendente, encerramento e versão. */

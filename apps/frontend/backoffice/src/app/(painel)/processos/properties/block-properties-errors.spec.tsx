@@ -32,7 +32,7 @@ describe('BlockProperties: eventos de erro', () => {
   it('oferece o lançamento no fim', () => {
     open({ type: 'end' });
 
-    expect(section('Eventos lançados')).not.toBeNull();
+    expect(section('Resultados do fim')).not.toBeNull();
   });
 
   it('oferece na borda os cinco gatilhos', () => {

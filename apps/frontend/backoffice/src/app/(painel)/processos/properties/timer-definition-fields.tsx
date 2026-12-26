@@ -3,6 +3,7 @@ import { type ComponentType, useId, useState } from 'react';
 
 import { CheckField } from '@/shared/ui/check-field';
 
+import { kindOf } from '../model/block-specs';
 import type { TimerEventDefinition } from '../model/declarations';
 import { DEFAULT_DURATION, isDateTime } from '../model/fields';
 import {
@@ -29,11 +30,18 @@ import { applyStep, type EventBlock } from './event-block';
 import { ExpressionInput, itemIssue } from './expression-input';
 import { Choice, type ChoiceOption } from './field-controls';
 import { DurationInput } from './time-inputs';
+import {
+  BOUNDARY_TIMER_TEXTS,
+  FLOW_TIMER_TEXTS,
+  type TimerTexts,
+} from './timer-texts';
 
 const TIMER_ISSUES = [
   'timer-without-time',
   'timer-with-many-times',
   'repeated-timer-definition',
+  'timer-with-other-events',
+  'conflicting-timer-field',
   'timer-not-iso',
   'timer-expression',
   'timer-cycle-without-repetition',
@@ -48,36 +56,6 @@ const KIND_OPTIONS: readonly ChoiceOption<TimerKind>[] = [
   { value: 'date', label: 'Numa data e horário' },
   { value: 'cycle', label: 'A cada intervalo' },
 ];
-
-interface KindTexts {
-  /** Quando a contagem começa, para quem usa os campos. */
-  readonly fieldsHelp: string;
-  readonly expressionHelp: string;
-  readonly expressionExample: string;
-}
-
-const KIND_TEXTS: Readonly<Record<TimerKind, KindTexts>> = {
-  duration: {
-    fieldsHelp: 'A contagem começa quando a atividade começa.',
-    expressionHelp:
-      'Com os dados do que veio antes da atividade, a expressão dá uma duração em ISO 8601, como P2D para 2 dias ou PT4H para 4 horas.',
-    expressionExample: '"P" + string(int(etapas.pedido.prazo)) + "D"',
-  },
-  date: {
-    fieldsHelp:
-      'O horário é o deste navegador. Se a data já passou quando a atividade começa, o evento dispara na hora.',
-    expressionHelp:
-      'Com os dados do que veio antes da atividade, a expressão dá uma data com horário em ISO 8601, como 2027-01-31T18:00:00-03:00.',
-    expressionExample: 'etapas.pedido.vencimento + "T09:00:00-03:00"',
-  },
-  cycle: {
-    fieldsHelp:
-      'A primeira vez vem um intervalo depois do começo da atividade.',
-    expressionHelp:
-      'Com os dados do que veio antes da atividade, a expressão dá uma repetição em ISO 8601, como R3/P1D para a cada 1 dia, 3 vezes.',
-    expressionExample: '"R/PT" + string(int(etapas.pedido.horas)) + "H"',
-  },
-};
 
 interface TimeFieldProps {
   readonly text: string;
@@ -205,14 +183,15 @@ const FIELDS_BY_KIND: Readonly<
 };
 
 interface TimeInputProps {
+  readonly texts: TimerTexts;
   readonly time: TimerTime;
   readonly issue: ProcessIssue | undefined;
   readonly onType: (text: string) => void;
 }
 
 /** O tempo por escrito: a expressão ou o texto em ISO 8601 que os campos não dizem sem perda. */
-function WrittenTime({ time, issue, onType }: Readonly<TimeInputProps>) {
-  const { expressionHelp, expressionExample } = KIND_TEXTS[time.kind];
+function WrittenTime({ texts, time, issue, onType }: Readonly<TimeInputProps>) {
+  const { lead, expressionHelp, expressionExample } = texts.kinds[time.kind];
   const reading = readableTime(time);
   return (
     <>
@@ -225,13 +204,13 @@ function WrittenTime({ time, issue, onType }: Readonly<TimeInputProps>) {
         onChange={onType}
       />
       <p className="form-text mb-2">
-        {reading === null ? expressionHelp : `Dispara ${reading}.`}
+        {reading === null ? expressionHelp : `${lead} ${reading}.`}
       </p>
     </>
   );
 }
 
-function FilledTime({ time, issue, onType }: Readonly<TimeInputProps>) {
+function FilledTime({ texts, time, issue, onType }: Readonly<TimeInputProps>) {
   const TimeField = FIELDS_BY_KIND[time.kind];
   return (
     <>
@@ -247,7 +226,7 @@ function FilledTime({ time, issue, onType }: Readonly<TimeInputProps>) {
           {issue.message}
         </div>
       )}
-      <p className="form-text mb-2">{KIND_TEXTS[time.kind].fieldsHelp}</p>
+      <p className="form-text mb-2">{texts.kinds[time.kind].fieldsHelp}</p>
     </>
   );
 }
@@ -264,6 +243,7 @@ interface TimeEditorProps extends TimeInputProps {
  * neles.
  */
 function TimeEditor({
+  texts,
   time,
   issue,
   onType,
@@ -284,6 +264,7 @@ function TimeEditor({
   return (
     <>
       <TimeInput
+        texts={texts}
         time={time}
         issue={issue}
         onType={(text) => {
@@ -307,13 +288,15 @@ export interface TimerDefinitionFieldsProps {
   readonly label: string;
 }
 
-/** Quando o evento de borda dispara por tempo: a data, a duração ou a repetição, uma só. */
+/** Quando o evento de tempo vence, na borda ou no meio do fluxo: a data, a duração ou a repetição, uma só. */
 export function TimerDefinitionFields({
   block,
   definition,
   label,
 }: Readonly<TimerDefinitionFieldsProps>) {
   const { node, issues, commands } = block;
+  const texts =
+    kindOf(node) === 'exception' ? BOUNDARY_TIMER_TEXTS : FLOW_TIMER_TEXTS;
   const time = timerTime(definition);
   const issue = itemIssue({
     issues,
@@ -334,19 +317,20 @@ export function TimerDefinitionFields({
     <fieldset>
       <legend className="small fw-semibold mb-1">{label}</legend>
       <Choice
-        label="Quando dispara"
+        label={texts.choice}
         value={time?.kind}
         options={KIND_OPTIONS}
-        placeholder={time === undefined ? 'Escolha quando dispara' : undefined}
+        placeholder={time === undefined ? 'Escolha o tempo' : undefined}
         onChange={start}
       />
       {time === undefined ? (
         <p className="invalid-feedback d-block">
-          {issue?.message ?? 'Escolha quando o evento dispara.'}
+          {issue?.message ?? texts.missing}
         </p>
       ) : (
         <TimeEditor
           key={time.kind}
+          texts={texts}
           time={time}
           issue={issue}
           onRestart={() => start(time.kind)}

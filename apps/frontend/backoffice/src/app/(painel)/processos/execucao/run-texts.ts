@@ -54,9 +54,9 @@ export function runStatusText(run: RunData): string {
   if (closing.cause === 'migrated') {
     return 'Migrada para outra execução';
   }
-  return closing.outcome?.label
-    ? `Concluída: ${closing.outcome.label}`
-    : 'Concluída';
+  const text =
+    closing.termination === undefined ? 'Concluída' : 'Encerrada por término';
+  return closing.outcome?.label ? `${text}: ${closing.outcome.label}` : text;
 }
 
 /** O nome do processo da execução e a versão em que ela roda. */

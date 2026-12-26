@@ -19,6 +19,7 @@ import { documentSteps } from '../viewer/document-steps';
 import { MessageRegistration } from '../viewer/message-registration';
 import { ProcessRunViewer } from '../viewer/process-run-viewer';
 import { AdHocActivities } from './ad-hoc-activities';
+import { timedActivations } from './run-closing-records';
 import { runTimelineText } from './run-decisions';
 import { runMarks } from './run-step-states';
 import { runStatusText } from './run-texts';
@@ -86,9 +87,10 @@ export function RunSituation({
       }),
     [run, timeline, steps, boundaries, declarations, incidents, children],
   );
+  const timers = useMemo(() => timedActivations(timeline), [timeline]);
   const latest = timeline[0];
   const textOf = (entry: TimelineEntry) =>
-    runTimelineText({ entry, boundaries });
+    runTimelineText({ entry, boundaries, timers });
   return (
     <div className="process-run">
       <div className="d-flex flex-wrap align-items-center gap-2 mb-1">

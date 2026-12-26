@@ -15,7 +15,11 @@ import {
 } from '@/shared/process/step-marks';
 
 import { blockName, isOutOfFlow, kindOf, specOf } from '../model/block-specs';
-import type { Declarations } from '../model/declarations';
+import {
+  type Declarations,
+  definitionsOf,
+  EMPTY_DECLARATIONS,
+} from '../model/declarations';
 import { exceptionsOf, exceptionTriggerText } from '../model/exceptions';
 import type { EdgeDisplay, ProcessGraph, ProcessNode } from '../process-graph';
 import type { RunMark } from './run-marks';
@@ -57,6 +61,8 @@ export interface StepDetails {
   readonly openItems?: readonly CollectionItem[];
   /** O andamento do "para cada" ou do Laço em curso na etapa; sem ele, nenhum. */
   readonly progress?: StepProgress;
+  /** Uma pessoa precisa resolver a etapa em curso. */
+  readonly waitsPerson?: boolean;
   /** Os vencimentos (ISO 8601) dos temporizadores em curso na etapa, do mais próximo ao mais distante, sem repetir. */
   readonly timerDueAts?: readonly string[];
   /** Os eventos de borda da etapa que ainda podem disparar, na ordem do serviço; sem eles, nenhum. */
@@ -139,6 +145,8 @@ export interface BlockInfo {
   readonly nodeId: string;
   readonly name: string;
   readonly kindLabel: string;
+  /** O bloco espera um tempo, e não uma pessoa: o Temporizador e o "Aguardar evento" com a definição de tempo. */
+  readonly timed?: boolean;
   readonly mark?: RunMark;
   /** O bloco só aparece no desenho, como a anotação e o objeto de dados: a execução nunca chega a ele. */
   readonly outOfFlow: boolean;
@@ -273,6 +281,25 @@ function connectionsOf(params: ConnectionsParams): BlockConnections {
   return connections;
 }
 
+interface TimedParams {
+  readonly node: ProcessNode;
+  readonly declarations: Declarations | undefined;
+}
+
+function waitsForTime({
+  node,
+  declarations = EMPTY_DECLARATIONS,
+}: TimedParams): boolean {
+  const kind = kindOf(node);
+  return (
+    kind === 'timer' ||
+    (kind === 'wait-event' &&
+      definitionsOf(node.data, declarations).some(
+        ({ type }) => type === 'timer',
+      ))
+  );
+}
+
 /**
  * O bloco do nível com as ligações que chegam nele e as que saem dele, os dados que ele lê e grava, as exceções presas a
  * ele e, se ele é uma exceção, a etapa dona; `undefined` quando o bloco não existe mais.
@@ -291,6 +318,7 @@ export function blockInfoOf(params: BlockInfoParams): BlockInfo | undefined {
     nodeId,
     name: blockName(node),
     kindLabel: specOf(kindOf(node)).label,
+    timed: waitsForTime({ node, declarations }),
     mark: marks.nodes.get(nodeId),
     outOfFlow: isOutOfFlow(kindOf(node)),
     ...connectionsOf({ level, names, nodeId, marks, displays }),

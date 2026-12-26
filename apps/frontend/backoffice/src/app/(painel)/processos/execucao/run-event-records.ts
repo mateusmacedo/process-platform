@@ -1,6 +1,6 @@
 /**
- * Os erros, as escalações, os sinais, as mensagens e os eventos de borda da linha do tempo como registros do painel do
- * diagrama: o lançado, a escalação sem captura e a atividade cancelada ficam na etapa deles, e o capturado e o
+ * Os erros, as escalações, os sinais, as mensagens, os términos e os eventos de borda da linha do tempo como registros do
+ * painel do diagrama: o término fica no Fim dele; o lançado, a escalação sem captura e a atividade cancelada ficam na etapa deles, e o capturado e o
  * disparado, na etapa e no evento de borda.
  */
 import type { TimelineEntry } from '@/shared/api/run-contract';
@@ -15,6 +15,10 @@ import {
   stepRefOf,
 } from '@/shared/process/step-marks';
 import { isFilledText } from '@/shared/process/stored-values';
+import {
+  terminatedScopeDetail,
+  terminationCause,
+} from '@/shared/process/termination-timeline-text';
 import { repetitionRecords } from './repetition-records';
 
 interface FactSpec {
@@ -26,7 +30,8 @@ interface FactSpec {
     | 'signalName'
     | 'messageName'
     | 'activityTitle'
-    | 'exceptionName';
+    | 'exceptionName'
+    | 'scopeName';
   readonly codeMember?: 'errorCode' | 'escalationCode';
   /** O fato traz a borda que capturou. */
   readonly capture: boolean;
@@ -76,6 +81,11 @@ const FACTS: Readonly<Record<string, FactSpec>> = {
     kind: 'activity-cancelled',
     capture: false,
   },
+  'run.scope-terminated.v1': {
+    nameMember: 'scopeName',
+    kind: 'terminated',
+    capture: false,
+  },
 };
 
 function textOf(value: unknown): string {
@@ -84,6 +94,9 @@ function textOf(value: unknown): string {
 
 /** O nome e o código, como o fato os traz. */
 function detailOf(entry: TimelineEntry, spec: FactSpec): string | undefined {
+  if (spec.kind === 'terminated') {
+    return terminatedScopeDetail(entry);
+  }
   const name = textOf(entry.body[spec.nameMember]);
   const code =
     spec.codeMember === undefined ? '' : textOf(entry.body[spec.codeMember]);
@@ -93,11 +106,16 @@ function detailOf(entry: TimelineEntry, spec: FactSpec): string | undefined {
   return code === '' ? name : `${name} (código ${code})`;
 }
 
-/** O que o disparo diz além do nome: o gatilho, o instante previsto, a ocorrência e os itens cancelados. */
 function noteOf(entry: TimelineEntry, spec: FactSpec): string | undefined {
-  if (spec.kind !== 'boundary-triggered') {
-    return undefined;
+  if (spec.kind === 'activity-cancelled') {
+    const cause = terminationCause(entry);
+    return cause === null ? undefined : `Cancelada ${cause}.`;
   }
+  return spec.kind === 'boundary-triggered' ? firingNote(entry) : undefined;
+}
+
+/** O que o disparo diz além do nome: o gatilho, o instante previsto, a ocorrência e os itens cancelados. */
+function firingNote(entry: TimelineEntry): string | undefined {
   const { trigger, cancelledItems } = entry.body;
   const facts = [triggerCause(textOf(trigger)), ...firingFacts(entry)];
   const text = facts.filter((fact) => fact !== null).join(', ');

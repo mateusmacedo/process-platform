@@ -1,4 +1,4 @@
-import { CFormFeedback, CFormInput } from '@coreui/react';
+import { CFormInput } from '@coreui/react';
 import { useId } from 'react';
 import {
   blockName,
@@ -6,7 +6,6 @@ import {
   PAIRED_SPLIT,
   usesActivity,
 } from '../model/block-specs';
-import type { BlockData, EndOutcome } from '../model/blocks';
 import {
   type BlockField,
   FIELD_LABEL,
@@ -14,7 +13,6 @@ import {
   fieldLabel,
 } from '../model/conversion';
 import type { Lane } from '../model/document';
-import { OUTCOMES } from '../model/fields';
 import type { ProcessIssue } from '../model/issues';
 import { sendsMessage, sentByPlatform } from '../model/message-tasks';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
@@ -41,16 +39,19 @@ import { MaxPassesField } from './max-passes-field';
 import { MessageFields } from './message-fields';
 import { MilestoneField } from './milestone-field';
 import { OldMessageTexts } from './old-message-texts';
+import { OutcomeField, OutcomeLabelField } from './outcome-fields';
 import type { PanelCommands } from './panel-commands';
 import { PriorityField, SubjectField } from './task-brief-fields';
 import { OptionalDuration } from './time-inputs';
+import { WaitDeadlineField } from './wait-deadline-field';
 
 /**
  * Campos que o painel desenha à parte: os ramos no editor de ramos, os campos a preencher e as entradas e saídas de
  * dados nos editores deles, a lista e o teto do "para cada", que dependem das etapas anteriores, o canvas interno
  * pela navegação, a conexão e as entradas da atividade, que dependem da atividade escolhida e vêm junto dela, o canal e
  * o conteúdo do envio, que aparecem junto do destinatário, a chave dos dados recebidos, que vem junto da mensagem, o
- * script, que vem depois dos resultados que ele devolve, e o gatilho da borda, que sai das definições de evento.
+ * script, que vem depois dos resultados que ele devolve, e o gatilho da borda e o tempo do temporizador, que saem das
+ * definições de evento.
  */
 const SEPARATE_FIELDS = new Set<BlockField>([
   'branches',
@@ -74,6 +75,9 @@ const SEPARATE_FIELDS = new Set<BlockField>([
   'eventOutputs',
   'exceptionTrigger',
   'timeout',
+  'timerMode',
+  'duration',
+  'until',
 ]);
 
 /** Campos que são de fato texto: nomes de sistema, operação, evento e objetivo. */
@@ -121,13 +125,6 @@ function isShown(node: ProcessNode, field: BlockField): boolean {
   return !(FREE_TEXT_OF_ACTIVITY.has(field) && replacesFreeText);
 }
 
-/** Escolher "Outro" abre o nome do desfecho; escolher da lista apaga um nome antigo. */
-export function outcomePatch(outcome: EndOutcome): Partial<BlockData> {
-  return outcome === 'other'
-    ? { outcome, outcomeLabel: '' }
-    : { outcome, outcomeLabel: undefined };
-}
-
 /** Com raias, o papel é o da raia e muda pela raia; sem raias, é o nome digitado. */
 function RoleField({ node, lanes, update }: Readonly<FieldProps>) {
   const id = useId();
@@ -151,33 +148,6 @@ function RoleField({ node, lanes, update }: Readonly<FieldProps>) {
       value={node.data.role ?? ''}
       onChange={(event) => update({ role: event.target.value })}
     />
-  );
-}
-
-function OutcomeLabelField({ node, update }: Readonly<FieldProps>) {
-  const id = useId();
-  const feedbackId = useId();
-  if (node.data.outcome !== 'other') {
-    return null;
-  }
-  const blank = (node.data.outcomeLabel ?? '').trim() === '';
-  return (
-    <div className="mb-3">
-      <CFormInput
-        id={id}
-        label={FIELD_LABEL.outcomeLabel}
-        required
-        invalid={blank}
-        aria-describedby={blank ? feedbackId : undefined}
-        value={node.data.outcomeLabel ?? ''}
-        onChange={(event) => update({ outcomeLabel: event.target.value })}
-      />
-      {blank ? (
-        <CFormFeedback invalid id={feedbackId} className="d-block">
-          Dê um nome ao desfecho.
-        </CFormFeedback>
-      ) : null}
-    </div>
   );
 }
 
@@ -229,15 +199,7 @@ function FieldControl(props: Readonly<FieldProps>) {
     case 'pairId':
       return <PairSelect {...props} />;
     case 'outcome':
-      return (
-        <Choice
-          label={FIELD_LABEL.outcome}
-          value={data.outcome}
-          options={OUTCOMES}
-          placeholder="Escolha o desfecho"
-          onChange={(outcome) => update(outcomePatch(outcome))}
-        />
-      );
+      return <OutcomeField {...props} />;
     case 'outcomeLabel':
       return <OutcomeLabelField {...props} />;
     case 'key':
@@ -321,6 +283,16 @@ export function BlockFields({
         if (field === 'interrupting') {
           return (
             <InterruptingField
+              key={field}
+              node={node}
+              issues={issues}
+              update={update}
+            />
+          );
+        }
+        if (field === 'deadline') {
+          return (
+            <WaitDeadlineField
               key={field}
               node={node}
               issues={issues}

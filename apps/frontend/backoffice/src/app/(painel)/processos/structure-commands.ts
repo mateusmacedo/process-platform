@@ -23,6 +23,7 @@ import {
   renameLane,
   resizeLane,
 } from './model/document';
+import type { LibraryChoice } from './model/library-blocks';
 import type { ProcessPath } from './model/subprocess';
 import type { ProcessNode } from './process-graph';
 import type { DocumentChange, GraphChange } from './use-document-history';
@@ -31,7 +32,7 @@ import type { DocumentChange, GraphChange } from './use-document-history';
 const ORIGIN: Point = { x: 0, y: 0 };
 
 interface NewBlockParams {
-  readonly kind: BlockKind;
+  readonly kind: LibraryChoice;
   readonly position: Point;
 }
 
@@ -44,13 +45,13 @@ export interface StructureCommandsParams {
 
 export interface InsertOnEdgeChange {
   readonly edgeId: string;
-  readonly kind: BlockKind;
+  readonly kind: LibraryChoice;
 }
 
 export interface ConnectedBlockChange {
   readonly source: string;
   readonly sourceHandle: string | null;
-  readonly kind: BlockKind;
+  readonly kind: LibraryChoice;
   readonly position: Point;
 }
 

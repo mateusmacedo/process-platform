@@ -74,6 +74,8 @@ export function activityCompletedText(entry: TimelineEntry): string {
 const ACTIVITY_WITHDRAWALS: Readonly<Record<string, string>> = {
   interrupted: 'Atividade interrompida',
   path_ended: 'Atividade retirada: a etapa saiu por outro caminho',
+  terminated:
+    'Atividade retirada: um Fim com término encerrou o que ainda estava aberto',
 };
 
 /** O fato de atividade retirada pelo motivo; o motivo que o painel não conhece diz só que ela foi retirada. */

@@ -149,6 +149,12 @@ describe('RunStepPanel', () => {
       'Evento de borda disparado: Avisar pelo tempo',
     ],
     ['path-ended', undefined, 'Caminho encerrado'],
+    [
+      'terminated',
+      '1 etapa aberta foi encerrada.',
+      'Término, encerrou tudo: 1 etapa aberta foi encerrada.',
+    ],
+    ['withdrawn', undefined, 'Encerrada por um Fim com término'],
     ['finished', 'Concluído', 'Fim do processo: Concluído'],
     ['cancelled', undefined, 'Processo cancelado'],
     ['delegated', undefined, 'Entregue a um card filho'],
@@ -375,6 +381,39 @@ describe('RunStepPanel: temporizador', () => {
 
     expect(screen.queryByRole('region', { name: 'Temporizador' })).toBeNull();
   });
+
+  it('avisa que a espera de um tempo ficou com uma pessoa', () => {
+    renderPanel({
+      block: { ...block, timed: true, mark: 'active' },
+      details: detailsWith({ state: 'active', waitsPerson: true }),
+    });
+
+    const timer = screen.getByRole('region', { name: 'Temporizador' });
+
+    expect(
+      within(timer).getByText(
+        /^Esta espera ficou com uma pessoa: não deu para calcular o tempo dela/,
+      ),
+    ).toBeTruthy();
+    expect(within(timer).queryByRole('list')).toBeNull();
+  });
+
+  it.each([
+    { timed: true, waitsPerson: undefined },
+    { timed: false, waitsPerson: true },
+  ])(
+    'não avisa quando o tempo corre ou quando a etapa já é de uma pessoa ($timed, $waitsPerson)',
+    ({ timed, waitsPerson }) => {
+      renderPanel({
+        block: { ...block, timed, mark: 'active' },
+        details: detailsWith({ state: 'active', waitsPerson }),
+      });
+
+      expect(
+        screen.queryByText(/^Esta espera ficou com uma pessoa/),
+      ).toBeNull();
+    },
+  );
 });
 
 describe('RunStepPanel: sinal', () => {

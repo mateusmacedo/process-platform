@@ -277,6 +277,25 @@ describe('ProcessEditor', () => {
     expect(fireEvent.drop(canvas(), { dataTransfer: fileDrag })).toBe(true);
   });
 
+  it('insere o Fim com término solto no canvas, já encerrando tudo', async () => {
+    await renderEditor();
+    const drop = createEvent.drop(canvas(), {
+      dataTransfer: {
+        types: [BLOCK_DRAG_TYPE],
+        getData: () => 'terminate-end',
+      },
+    });
+    Object.defineProperties(drop, {
+      clientX: { value: 120 },
+      clientY: { value: 80 },
+    });
+
+    fireEvent(canvas(), drop);
+
+    expect(within(canvas()).getByText('Fim com término')).toBeTruthy();
+    expect(within(canvas()).getByText(/Encerra tudo$/)).toBeTruthy();
+  });
+
   it('limpa o canvas, ajusta a tela e mostra a falta do Início que o serviço aponta', async () => {
     await renderEditor(
       validatorOf((nodes) =>

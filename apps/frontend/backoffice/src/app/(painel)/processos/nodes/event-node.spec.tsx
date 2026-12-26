@@ -244,7 +244,7 @@ describe('EventNode dos eventos intermediários', () => {
       type: 'timer',
       data: {
         label: 'Esperar a compensação',
-        duration: { amount: 2, unit: 'days' },
+        eventDefinitions: [{ id: 'd', type: 'timer', timeDuration: 'P2D' }],
       },
     });
 

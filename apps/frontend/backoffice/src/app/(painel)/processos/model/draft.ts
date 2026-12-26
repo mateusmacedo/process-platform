@@ -18,6 +18,7 @@ import {
 import { DOCUMENT_VERSION, type Lane, type ProcessDocument } from './document';
 import { sanitizeBlockData } from './draft-fields';
 import { readAnchors } from './edge-anchors';
+import { currentTimer } from './flow-timer';
 
 /** Nó como fica salvo: sem o que é só da tela (seleção, medidas, arraste). */
 interface SavedNode {
@@ -195,8 +196,10 @@ function readNode({ value, adjustments }: ReadParams): GraphNode | null {
     position: { x: value.position.x, y: value.position.y },
     data,
   };
-  return currentBoundary(
-    isText(value.parentId) ? { ...node, parentId: value.parentId } : node,
+  return currentTimer(
+    currentBoundary(
+      isText(value.parentId) ? { ...node, parentId: value.parentId } : node,
+    ),
   );
 }
 

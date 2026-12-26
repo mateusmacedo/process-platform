@@ -107,3 +107,31 @@ describe('toRun: eventos de borda', () => {
     ).toBeNull();
   });
 });
+
+describe('toRun: encerramento por término', () => {
+  const closedWith = (termination: unknown) =>
+    toRun({
+      ...RUN_BODY,
+      lifecycle: 'closed',
+      closing: {
+        cause: 'completed',
+        outcome: { kind: 'other', label: 'Recusado' },
+        reason: null,
+        closedAt: '2026-12-10T10:00:00Z',
+        termination,
+      },
+    })?.closing;
+
+  it('lê o Fim com término que encerrou a execução', () => {
+    const termination = { step: 'fim', name: 'Pedido recusado' };
+
+    expect(closedWith(termination)?.termination).toEqual(termination);
+    expect(closedWith({ step: 'fim' })?.termination?.name).toBe('fim');
+  });
+
+  it('aceita o encerramento sem término', () => {
+    expect(closedWith(null)?.cause).toBe('completed');
+    expect(closedWith(null)?.termination).toBeUndefined();
+    expect(closedWith({ name: 'Sem endereço' })?.termination).toBeUndefined();
+  });
+});

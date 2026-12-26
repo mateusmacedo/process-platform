@@ -79,8 +79,30 @@ function placeOf(block: HTMLElement | null) {
   return { x, y };
 }
 
+interface SavedDrawing {
+  readonly graph: { readonly nodes: readonly { readonly id: string }[] };
+}
+
+/** O mesmo desenho, com os dois dias do Temporizador escritos como definição de tempo. */
+function withTimerDefinition(saved: SavedDrawing): SavedDrawing {
+  const nodes = saved.graph.nodes.map((node) =>
+    node.id === 'wait'
+      ? {
+          ...node,
+          data: {
+            label: 'Esperar',
+            eventDefinitions: [
+              { id: 'wait-timer', type: 'timer', timeDuration: 'P2D' },
+            ],
+          },
+        }
+      : node,
+  );
+  return { ...saved, graph: { ...saved.graph, nodes } };
+}
+
 describe('desenho gravado antes das formas do BPMN', () => {
-  it('é lido sem ajuste e escrito com o mesmo conteúdo', () => {
+  it('é lido sem ajuste e escrito com o mesmo conteúdo, e o tempo antigo vira a definição equivalente', () => {
     const reading = parseDocument(SAVED);
     if (reading === null) {
       throw new Error('O rascunho gravado não foi lido.');
@@ -88,7 +110,7 @@ describe('desenho gravado antes das formas do BPMN', () => {
 
     expect(reading.adjusted).toBe(0);
     expect(JSON.parse(serializeDocument(reading.document))).toEqual(
-      JSON.parse(SAVED),
+      withTimerDefinition(JSON.parse(SAVED)),
     );
   });
 

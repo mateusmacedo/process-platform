@@ -286,6 +286,28 @@ describe('runSituation', () => {
     expect(unknown.cause).toBe('O processo terminou.');
   });
 
+  it('encerrada por um Fim com término, diz isso e o desfecho', () => {
+    const endedWith = (label: string) =>
+      runSituation({
+        run: fakeRun({
+          lifecycle: 'closed',
+          closing: {
+            cause: 'completed',
+            outcome: { kind: 'other', label },
+            reason: null,
+            closedAt: '2026-12-10T11:00:00.000Z',
+            termination: { step: 'fim', name: 'Pedido recusado' },
+          },
+        }),
+        canDecide: true,
+      });
+
+    expect(endedWith('Recusado').cause).toBe(
+      'Um Fim com término encerrou o processo: Recusado.',
+    );
+    expect(endedWith('').cause).toBe('Um Fim com término encerrou o processo.');
+  });
+
   it('com falha sem motivo, diz que o processo parou', () => {
     const situation = runSituation({
       run: fakeRun({

@@ -11,6 +11,7 @@ import {
 } from './boundary-text';
 import { formatMoment } from './process-moment';
 import { isFilledText } from './stored-values';
+import { terminationCause } from './termination-timeline-text';
 
 function textOf(value: unknown): string {
   return isFilledText(value) ? value : '';
@@ -94,6 +95,10 @@ export function boundaryTriggeredText(entry: TimelineEntry): string {
 
 /** NOTE: o registro antigo não traz o gatilho, e nele só a mensagem cancelava a atividade. */
 function cancellationCause(entry: TimelineEntry): string {
+  const terminated = terminationCause(entry);
+  if (terminated !== null) {
+    return terminated;
+  }
   const message = textOf(entry.body.messageName);
   if (message !== '') {
     return `pela mensagem "${message}"`;
