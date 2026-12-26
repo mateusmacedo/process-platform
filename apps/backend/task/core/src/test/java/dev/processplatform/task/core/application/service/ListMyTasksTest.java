@@ -121,6 +121,15 @@ class ListMyTasksTest {
   }
 
   @Test
+  void theTaskOfNobodyIsInNoInboxNotEvenOfWhoAssignsTheTasks() {
+    store("t-nobody", 6, TaskCandidates.nobody(), TaskState.OPEN);
+    grants.allow(WORKSPACE, TaskPermission.READ, TaskPermission.ASSIGN);
+
+    assertEquals(List.of("r-1.t-ana", "r-1.t-anyone"),
+        ids(await(listMyTasks.execute(open(null)))));
+  }
+
+  @Test
   void aRoleGainedOrLostCountsAtTheNextRead() {
     List<String> before = ids(await(listMyTasks.execute(open(null))));
     people.join(WORKSPACE, ANA, BUYERS);

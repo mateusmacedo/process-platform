@@ -19,9 +19,31 @@ public sealed interface TaskFact {
 
   String type();
 
+  /**
+   * NOTE: {@code candidateCount} é quantos candidatos a tarefa tem ao abrir: 1
+   * também na de qualquer membro, e 0 só na que ninguém pode assumir.
+   */
   record TaskOpened(Occurrence occurrence, String runId, String activationId,
       String cardId, String boardId, String processId, int processVersion,
-      String step, String stepName) implements TaskFact {
+      String step, String stepName, int priority, int candidateCount)
+      implements
+        TaskFact {
+
+    /** A tarefa aberta para um candidato só. */
+    public TaskOpened(Occurrence occurrence, String runId, String activationId,
+        String cardId, String boardId, String processId, int processVersion,
+        String step, String stepName, int priority) {
+      this(occurrence, runId, activationId, cardId, boardId, processId,
+          processVersion, step, stepName, priority, 1);
+    }
+
+    /** A tarefa aberta com a prioridade padrão. */
+    public TaskOpened(Occurrence occurrence, String runId, String activationId,
+        String cardId, String boardId, String processId, int processVersion,
+        String step, String stepName) {
+      this(occurrence, runId, activationId, cardId, boardId, processId,
+          processVersion, step, stepName, TaskPriority.DEFAULT.value());
+    }
 
     @Override
     public String type() {

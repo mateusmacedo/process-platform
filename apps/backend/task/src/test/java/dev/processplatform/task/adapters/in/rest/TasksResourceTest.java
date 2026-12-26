@@ -155,6 +155,16 @@ class TasksResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void showsThatTheTaskIsAdHoc() {
+    store("ad-hoc-1", "b-1", new TaskForm(StepKind.AD_HOC,
+        Resolution.COMPLETE, List.of(), List.of(), List.of(), Map.of()), 1);
+
+    given().when().get(TASKS + "/r-1.ad-hoc-1").then().statusCode(200)
+        .body("nodeKind", equalTo("ad-hoc"))
+        .body("resolution", equalTo("complete"));
+  }
+
+  @Test
   void showsTheKeyAndTheVisibilityRuleOfTheConditionalForm() {
     store("token-1", "b-1", conditionalForm(), 1);
 

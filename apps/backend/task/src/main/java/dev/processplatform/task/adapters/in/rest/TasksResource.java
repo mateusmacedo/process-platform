@@ -83,7 +83,8 @@ public class TasksResource {
         .flatMap(page -> replies.page(workspace, page));
   }
 
-  @APIResponse(responseCode = "200", description = "A tarefa",
+  @APIResponse(responseCode = "200",
+      description = "A tarefa, com os dados do processo quando ela abriu",
       content = @Content(schema = @Schema(implementation = TaskResponse.class)))
   @APIResponse(responseCode = "404",
       description = "Tarefa não encontrada ou que a pessoa não vê",
@@ -96,6 +97,6 @@ public class TasksResource {
     return viewTask
         .execute(new TaskTarget(new WorkspaceId(workspaceId),
             new TaskId(taskId)))
-        .flatMap(replies::task);
+        .flatMap(replies::detail);
   }
 }

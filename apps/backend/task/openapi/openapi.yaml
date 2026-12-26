@@ -115,6 +115,62 @@ components:
           type: string
         claimedAt:
           type: string
+    DataField:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+          enum:
+          - text
+          - long-text
+          - number
+          - date
+          - choice
+          - checkbox
+          - list
+          - group
+          - file
+        itemType:
+          type: string
+          enum:
+          - text
+          - number
+          - date
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataSubfield"
+        value: {}
+    DataStep:
+      type: object
+      properties:
+        step:
+          type: string
+        name:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataField"
+    DataSubfield:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+          enum:
+          - text
+          - number
+          - date
+          - choice
+          - checkbox
     Decision:
       type: object
       properties:
@@ -275,6 +331,21 @@ components:
           format: int32
           maximum: 10
           minimum: 0
+    ProcessDataResponse:
+      type: object
+      properties:
+        inputs:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataField"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataStep"
+        omittedFields:
+          type: integer
+          format: int32
+          minimum: 0
     StepException:
       type: object
       properties:
@@ -394,6 +465,23 @@ components:
         size:
           type: integer
           format: int32
+    TaskRepetitionResponse:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum:
+          - sequential
+          - parallel
+        loopCounter:
+          type: integer
+          format: int32
+          minimum: 1
+        instancesToGenerate:
+          type: integer
+          format: int32
+          minimum: 1
+        item: {}
     TaskResponse:
       type: object
       properties:
@@ -438,6 +526,7 @@ components:
           - wait-event
           - for-each
           - compensation
+          - ad-hoc
         resolution:
           type: string
           enum:
@@ -494,6 +583,16 @@ components:
           type:
           - string
           - "null"
+        subject:
+          type: string
+        instructions:
+          type:
+          - string
+          - "null"
+        expectedResult:
+          type:
+          - string
+          - "null"
         priority:
           type: integer
           format: int32
@@ -509,6 +608,10 @@ components:
           type:
           - string
           - "null"
+        processData:
+          $ref: "#/components/schemas/ProcessDataResponse"
+        repetition:
+          $ref: "#/components/schemas/TaskRepetitionResponse"
     TasksResponse:
       type: object
       properties:
@@ -740,7 +843,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: A tarefa
+          description: "A tarefa, com os dados do processo quando ela abriu"
           content:
             application/json:
               schema:

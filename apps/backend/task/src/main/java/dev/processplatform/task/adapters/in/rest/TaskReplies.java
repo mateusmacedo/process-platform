@@ -6,6 +6,7 @@ import java.util.Set;
 
 import dev.processplatform.task.core.application.service.FindEligibleTasks;
 import dev.processplatform.task.core.application.service.ListTasks;
+import dev.processplatform.task.core.application.service.ViewTask;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.TaskId;
 import dev.processplatform.task.core.domain.model.WorkspaceId;
@@ -30,6 +31,14 @@ public class TaskReplies {
   Uni<TaskResponse> task(HumanTask task) {
     return eligibleAmong(task.workspace(), List.of(task))
         .map(eligible -> TaskResponse.of(task, eligible.contains(task.id())));
+  }
+
+  /** A tarefa com os dados do processo que ela mostra. */
+  Uni<TaskResponse> detail(ViewTask.Viewed viewed) {
+    HumanTask task = viewed.task();
+    return eligibleAmong(task.workspace(), List.of(task))
+        .map(eligible -> TaskResponse.of(task, eligible.contains(task.id()),
+            viewed.data()));
   }
 
   Uni<TasksResponse> page(WorkspaceId workspace, ListTasks.Page page) {

@@ -48,9 +48,19 @@ class EventBodiesTest {
     assertBody("{'taskId':'r-1.token-1','runId':'r-1',"
         + "'activationId':'token-1','cardId':'c-1','boardId':'b-1',"
         + "'processId':'p-buy','processVersion':2,'step':'approve',"
-        + "'stepName':'Aprovar'}",
+        + "'stepName':'Aprovar','priority':1,'candidateCount':3}",
         new TaskOpened(BY_ANA, "r-1", "token-1", "c-1", "b-1", "p-buy", 2,
-            "approve", "Aprovar"));
+            "approve", "Aprovar", 1, 3));
+  }
+
+  @Test
+  void tellsThatTheOpenedTaskIsOfNobody() throws JsonProcessingException {
+    JsonNode body = JSON.readTree(
+        EventBodies.of(new TaskOpened(BY_ANA, "r-1", "token-1", "c-1", "b-1",
+            "p-buy", 2, "approve", "Aprovar", 1, 0)));
+
+    assertTrue(body.has("candidateCount"));
+    assertEquals(0, body.get("candidateCount").asInt());
   }
 
   @Test

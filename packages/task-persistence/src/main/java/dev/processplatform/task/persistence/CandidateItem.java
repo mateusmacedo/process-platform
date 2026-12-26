@@ -22,7 +22,7 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
  * do próprio item da tarefa. Fica na partição dela, em
  * {@code CANDIDATE#<chave do responsável>}, só com as chaves do {@code gsi4} e
  * o id; quem lê a caixa busca a tarefa por ele. A tarefa de um candidato só
- * não tem nenhum, como a gravada antes de haver vários.
+ * não tem nenhum, como a gravada antes de haver vários, nem a de ninguém.
  *
  * <p>
  * WHY: a cópia da tarefa inteira por candidato repetiria o formulário até 20
@@ -42,7 +42,7 @@ final class CandidateItem {
       HumanTask task) {
     List<TaskAssignee> assignees = task.candidates().assignees();
     List<Map<String, AttributeValue>> places = new ArrayList<>();
-    for (TaskAssignee assignee : assignees.subList(1, assignees.size())) {
+    for (TaskAssignee assignee : afterTheFirst(assignees)) {
       Map<String, AttributeValue> place = new HashMap<>(
           TaskTable.keyOf(TaskTable.task(workspace, task.id()),
               sortKeyOf(assignee.key())));
@@ -53,6 +53,13 @@ final class CandidateItem {
       places.add(place);
     }
     return places;
+  }
+
+  private static List<TaskAssignee> afterTheFirst(
+      List<TaskAssignee> assignees) {
+    return assignees.isEmpty()
+        ? List.of()
+        : assignees.subList(1, assignees.size());
   }
 
   static String sortKeyOf(String assigneeKey) {

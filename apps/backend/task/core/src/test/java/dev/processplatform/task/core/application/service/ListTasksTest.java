@@ -52,6 +52,11 @@ class ListTasksTest {
 
   private void store(String token, int minutesAfter, BoardId board,
       TaskState state, TaskAssignee assignee) {
+    store(token, minutesAfter, board, state, TaskCandidates.of(assignee));
+  }
+
+  private void store(String token, int minutesAfter, BoardId board,
+      TaskState state, TaskCandidates candidates) {
     TaskDispatch base = dispatch(new ActivationId(token), approvalForm());
     TaskDispatch onBoard = new TaskDispatch(base.workspace(), base.task(),
         base.run(), base.activation(), base.card(), board, base.process(),
@@ -64,9 +69,8 @@ class ListTasksTest {
             opened.process(), opened.step(), opened.stepName(),
             opened.form(), state, opened.runPause(), opened.decided(),
             CLOCK.instant().plus(Duration.ofMinutes(minutesAfter)),
-            opened.revision(), Optional.empty(),
-            TaskCandidates.of(assignee), Optional.empty(),
-            Optional.empty()));
+            opened.revision(), Optional.empty(), candidates,
+            Optional.empty(), Optional.empty()));
   }
 
   private static List<String> ids(ListTasks.Page page) {
@@ -183,5 +187,19 @@ class ListTasksTest {
 
     assertEquals(List.of("r-1.token-1"), ids(page));
     assertEquals(0, people.reads());
+  }
+
+  @Test
+  void onlyWhoAssignsTheTasksListsTheOneOfNobody() {
+    store("token-1", 1, OTHER_BOARD, TaskState.OPEN, TaskCandidates.nobody());
+    people.join(WORKSPACE, ANA, BUYERS);
+    List<String> before = ids(
+        await(listTasks.execute(open(Optional.of(OTHER_BOARD), null))));
+
+    grants.allow(WORKSPACE, TaskPermission.READ, TaskPermission.ASSIGN);
+
+    assertEquals(List.of(), before);
+    assertEquals(List.of("r-1.token-1"), ids(
+        await(listTasks.execute(open(Optional.of(OTHER_BOARD), null)))));
   }
 }

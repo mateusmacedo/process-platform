@@ -42,13 +42,15 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
  * da tarefa fica na partição dela, em {@code ACTIVITY#<instante>#<eventId>},
  * sem expiração. Os arquivos enviados também ficam nela, em
  * {@code FILE#<fileId>}, com o contador dos envios em {@code FILES}, os dois
- * com expiração.
+ * com expiração. Os dados do processo que a tarefa mostra ficam nela, em
+ * {@code DATA}, fora dos índices e só quando há.
  */
 final class TaskTable {
 
   static final String PARTITION_KEY = "pk";
   static final String SORT_KEY = "sk";
   static final String TASK_SORT_KEY = "TASK";
+  static final String DATA_SORT_KEY = "DATA";
   static final String TASK_PREFIX = "TASK#";
   static final String RUN_SORT_KEY = "RUN";
   static final String RUN_PREFIX = "RUN#";

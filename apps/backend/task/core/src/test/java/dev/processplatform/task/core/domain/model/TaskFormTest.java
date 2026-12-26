@@ -342,6 +342,7 @@ class TaskFormTest {
     assertEquals(Optional.empty(), blank.description());
     assertEquals(Optional.empty(), simpleForm().description());
     assertEquals("compensation", StepKind.COMPENSATION.value());
+    assertEquals("ad-hoc", StepKind.AD_HOC.value());
   }
 
   @Test

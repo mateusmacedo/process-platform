@@ -8,9 +8,15 @@ import java.util.TreeMap;
 import dev.processplatform.task.core.TaskError;
 
 /**
- * Os donos potenciais da tarefa, os {@code potentialOwners} da User Task: de um
- * a {@value #MAX} responsáveis, e qualquer um deles a assume. Qualquer membro
+ * Os donos potenciais da tarefa, os {@code potentialOwners} da User Task: até
+ * {@value #MAX} responsáveis, e qualquer um deles a assume. Qualquer membro
  * já inclui todos os outros e por isso vem sozinho.
+ *
+ * <p>
+ * WHY: sem responsável nenhum ({@link #nobody()}) ninguém assume a tarefa, o
+ * contrário de {@link #anyone()}. Ela abre assim quando os candidatos do
+ * desenho não dão em ninguém, e fica à vista só de quem distribui as tarefas;
+ * quem indica precisa dizer ao menos um ({@link #requireSomeone()}).
  *
  * <p>
  * NOTE: ficam sem repetição e na ordem da chave, então a mesma indicação feita
@@ -33,9 +39,6 @@ public record TaskCandidates(List<TaskAssignee> assignees) {
 
   public TaskCandidates {
     assignees = distinctByKey(assignees);
-    if (assignees.isEmpty()) {
-      throw TaskError.invalidInput(NONE);
-    }
     if (assignees.size() > MAX) {
       throw TaskError.invalidInput(TOO_MANY);
     }
@@ -52,6 +55,11 @@ public record TaskCandidates(List<TaskAssignee> assignees) {
     return of(TaskAssignee.anyone());
   }
 
+  /** Os da tarefa que ninguém pode assumir. */
+  public static TaskCandidates nobody() {
+    return new TaskCandidates(List.of());
+  }
+
   /** Os candidatos gravados com essas chaves. */
   public static TaskCandidates ofKeys(List<String> keys) {
     List<TaskAssignee> assignees = new ArrayList<>();
@@ -59,6 +67,17 @@ public record TaskCandidates(List<TaskAssignee> assignees) {
       assignees.add(TaskAssignee.ofKey(key));
     }
     return new TaskCandidates(assignees);
+  }
+
+  public boolean isEmpty() {
+    return assignees.isEmpty();
+  }
+
+  /** Recusa a indicação que não diz ninguém. */
+  void requireSomeone() {
+    if (isEmpty()) {
+      throw TaskError.invalidInput(NONE);
+    }
   }
 
   /** As chaves dos candidatos, na ordem deles. */

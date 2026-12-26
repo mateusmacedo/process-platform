@@ -202,6 +202,9 @@ class TaskValuesTest {
     assertEquals("superseded", TaskState.SUPERSEDED.value());
     assertEquals("expired", TaskState.EXPIRED.value());
     assertEquals("expired", WithdrawalReason.EXPIRED.value());
+    assertEquals("cancelled", WithdrawalReason.CANCELLED.value());
+    assertEquals("completion_condition",
+        WithdrawalReason.COMPLETION_CONDITION.value());
     assertEquals("step_already_resolved",
         RejectionReason.STEP_ALREADY_RESOLVED.value());
     assertEquals("raise", Action.RAISE.value());

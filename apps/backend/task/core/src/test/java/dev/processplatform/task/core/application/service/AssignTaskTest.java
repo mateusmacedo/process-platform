@@ -126,6 +126,13 @@ class AssignTaskTest {
   }
 
   @Test
+  void refusesToIndicateNobody() {
+    assertFails(Code.INVALID_INPUT,
+        assignTask.execute(assign(TaskCandidates.nobody(), "k-assign")));
+    assertEquals(0, tasks.writes());
+  }
+
+  @Test
   void refusesAFinalTaskWithTheErrorOfItsState() {
     tasks.put(WORKSPACE, tasks.get(WORKSPACE, TASK).close(bySystem("e"))
         .state());
