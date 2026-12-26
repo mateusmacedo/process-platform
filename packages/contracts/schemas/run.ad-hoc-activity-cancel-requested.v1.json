@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:process-platform:contracts:run.ad-hoc-activity-cancel-requested.v1",
+  "title": "run.ad-hoc-activity-cancel-requested.v1",
+  "description": "Comando do run para o run-worker: quem conduz a execução cancelou uma tarefa avulsa aberta. O run-worker a retira do motor, que avisa o task por task.withdrawn.v1 com o motivo cancelled, e grava a recusa, quando ela já tinha saído, como run.ad-hoc-activity-rejected.v1.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único desta emissão. O identificador do pedido é body.requestId.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "run.ad-hoc-activity-cancel-requested.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Execução da tarefa avulsa.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão da execução depois do registro, para o consumidor conferir a ordem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "Quem cancelou: o ID interno da pessoa no access.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: a Idempotency-Key do pedido.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "run"
+    },
+    "occurredAt": {
+      "description": "Instante do cancelamento, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "chainDepth": {
+      "description": "Profundidade da cadeia de automações: 0 quando uma pessoa causou o fato, e a profundidade de origem mais 1 quando uma automação causou. Ausente vale 0.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "automationId": {
+      "description": "Automação que causou o fato. Ausente quando uma pessoa causou o fato.",
+      "type": "string",
+      "minLength": 1
+    },
+    "traceparent": {
+      "description": "Contexto W3C do trace que gravou o fato, para o consumidor apontar para ele por link. Ausente quando não há trace amostrado; um valor inválido é ignorado.",
+      "type": "string"
+    },
+    "body": {
+      "description": "A tarefa avulsa cancelada: a execução, a ativação dela e o identificador do pedido.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runId", "activationId", "requestId"],
+      "properties": {
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Execução da tarefa avulsa (o mesmo valor de aggregateId)."
+        },
+        "activationId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Ativação da tarefa avulsa (ad-hoc-<n>)."
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Identificador do pedido, a Idempotency-Key."
+        }
+      }
+    }
+  }
+}

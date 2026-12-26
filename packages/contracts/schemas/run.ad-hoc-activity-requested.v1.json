@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:process-platform:contracts:run.ad-hoc-activity-requested.v1",
+  "title": "run.ad-hoc-activity-requested.v1",
+  "description": "Comando do run para o run-worker: quem conduz a execução pediu uma tarefa avulsa, que não está no desenho do processo. O run-worker a abre no motor, que a despacha ao task, e grava a recusa, quando a execução já não está ativa, como run.ad-hoc-activity-rejected.v1. O caminho do desenho não muda, e a execução só conclui depois de a tarefa ser respondida ou cancelada.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único desta emissão. O identificador do pedido é body.requestId.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "run.ad-hoc-activity-requested.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Execução que ganha a tarefa avulsa.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão da execução depois do registro, para o consumidor conferir a ordem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "Quem pediu a tarefa: o ID interno da pessoa no access.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: a Idempotency-Key do pedido.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "run"
+    },
+    "occurredAt": {
+      "description": "Instante do pedido, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "chainDepth": {
+      "description": "Profundidade da cadeia de automações: 0 quando uma pessoa causou o fato, e a profundidade de origem mais 1 quando uma automação causou. Ausente vale 0.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "automationId": {
+      "description": "Automação que causou o fato. Ausente quando uma pessoa causou o fato.",
+      "type": "string",
+      "minLength": 1
+    },
+    "traceparent": {
+      "description": "Contexto W3C do trace que gravou o fato, para o consumidor apontar para ele por link. Ausente quando não há trace amostrado; um valor inválido é ignorado.",
+      "type": "string"
+    },
+    "body": {
+      "description": "A tarefa avulsa pedida: a execução, o identificador do pedido, o nome e quem pode assumi-la, com as instruções e o prazo quando os há.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runId", "requestId", "name", "candidates"],
+      "properties": {
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Execução que ganha a tarefa avulsa (o mesmo valor de aggregateId)."
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Identificador do pedido, a Idempotency-Key. Impede que a repetição abra a tarefa de novo."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Nome da tarefa, como a pessoa a vê na caixa de tarefas."
+        },
+        "instructions": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000,
+          "description": "O que fazer, escrito por quem pediu. Opcional: sem ele, a tarefa não tem instruções."
+        },
+        "dueAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$",
+          "description": "Prazo da tarefa, em UTC. Só informa: depois dele a tarefa continua aberta e aceita a resposta. Opcional: sem ele, a tarefa não tem prazo."
+        },
+        "candidates": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "description": "Quem pode assumir a tarefa; vale a união deles. A lista vazia quer dizer ninguém: a tarefa abre assim mesmo, e só quem distribui as tarefas a vê e indica alguém.",
+          "items": {
+            "type": "object",
+            "required": ["kind", "id"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "description": "person: uma pessoa; role: um papel do workspace; group, position e unit: um grupo, um cargo e uma unidade do diretório.",
+                "enum": ["person", "role", "group", "position", "unit"]
+              },
+              "id": {
+                "description": "ID interno da pessoa, ID do papel ou ID do agrupamento.",
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
