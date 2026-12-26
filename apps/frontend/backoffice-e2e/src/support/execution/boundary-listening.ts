@@ -1,3 +1,4 @@
+import { isAdHoc } from './ad-hoc-activations';
 import { type BoundaryTrigger, triggerOf } from './boundary-triggers';
 import type {
   ActivationRecord,
@@ -84,7 +85,10 @@ function hasLeft({ world, run, activation }: ActivationAt): boolean {
   );
 }
 
-/** As bordas da etapa em curso; no "para cada", só o item aberto há mais tempo as traz. */
+/**
+ * As bordas da etapa em curso; no "para cada", só o item aberto há mais tempo as traz. A atividade avulsa não está no
+ * desenho e não tem borda.
+ */
 export function activationBoundaries(at: ActivationAt): readonly JsonObject[] {
   const { world, run, activation } = at;
   const { step } = activation;
@@ -92,7 +96,7 @@ export function activationBoundaries(at: ActivationAt): readonly JsonObject[] {
     (candidate) =>
       candidate.step === step && candidate.compensationOf === undefined,
   );
-  if (listener !== activation || hasLeft(at)) {
+  if (isAdHoc(activation) || listener !== activation || hasLeft(at)) {
     return [];
   }
   return armedOn({ world, run, step }).map(boundaryView);
