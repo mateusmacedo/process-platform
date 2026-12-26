@@ -22,7 +22,7 @@ public final class InstanceScope {
   public static Set<String> attributesOf(StepRepetition.Origin origin) {
     Set<String> attributes = new LinkedHashSet<>(RepetitionScope.ATTRIBUTES);
     if (origin != StepRepetition.Origin.LIST) {
-      attributes.remove(RepetitionScope.ITEM);
+      attributes.remove(RepetitionScope.ITEM_ATTRIBUTE);
     }
     attributes.add(TERMINATED);
     return Collections.unmodifiableSet(attributes);
@@ -32,13 +32,15 @@ public final class InstanceScope {
   static Map<String, Object> valuesOf(RunCollection collection, int index) {
     Map<String, Object> values = new LinkedHashMap<>();
     if (collection.hasItems()) {
-      values.put(RepetitionScope.ITEM, collection.items().get(index));
+      values.put(RepetitionScope.ITEM_ATTRIBUTE, collection.items().get(index));
     }
-    values.put(RepetitionScope.NUMBER, (double) (index + 1));
-    values.put(RepetitionScope.TOTAL, (double) collection.items().size());
-    values.put(RepetitionScope.ACTIVE,
+    values.put(RepetitionScope.NUMBER_ATTRIBUTE, (double) (index + 1));
+    values.put(RepetitionScope.TOTAL_ATTRIBUTE,
+        (double) collection.items().size());
+    values.put(RepetitionScope.ACTIVE_ATTRIBUTE,
         (double) collection.openItems().size());
-    values.put(RepetitionScope.COMPLETED, (double) collection.completed());
+    values.put(RepetitionScope.COMPLETED_ATTRIBUTE,
+        (double) collection.completed());
     values.put(TERMINATED, (double) collection.repetition().terminated());
     return values;
   }

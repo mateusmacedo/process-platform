@@ -9,6 +9,7 @@ import static dev.processplatform.process.graph.domain.model.ScriptGraphs.script
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -149,7 +150,7 @@ class InterpreterScriptTest {
     expressions.returning(SCRIPT, Map.of("total", 5.0));
     run.apply(new RunEvent.Reopen("s1", second));
 
-    assertFalse(first.equals(second));
+    assertNotEquals(first, second);
     assertEquals(List.of("after"), run.refs());
     assertEquals(Map.of("total", 5.0), run.values("s1"));
   }
