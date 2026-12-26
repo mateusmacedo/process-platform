@@ -308,32 +308,83 @@ func TestExecuteRecusaODestinoEAFalhaDeTransporte(t *testing.T) {
 	}
 }
 
-func TestExecuteClassificaOFault(t *testing.T) {
-	const secretText = "marca-do-fault"
-	fault11 := func(detail string) string {
-		return inEnvelope(`<s:Fault><faultcode>s:Server</faultcode><faultstring>` + secretText + `</faultstring>` + detail + `</s:Fault>`)
+const faultText = "marca-do-fault"
+
+func fault11(code, detail string) string {
+	return inEnvelope(`<s:Fault>` + code + `<faultstring>` + faultText + `</faultstring>` + detail + `</s:Fault>`)
+}
+
+func fault12(code, detail string) string {
+	return `<s:Envelope xmlns:s="` + envelope2 + `"><s:Body><s:Fault><s:Code><s:Value>` + code + `</s:Value></s:Code><s:Reason><s:Text>` + faultText + `</s:Text></s:Reason>` + detail + `</s:Fault></s:Body></s:Envelope>`
+}
+
+func faultFailureOf(t *testing.T, status int, answer string, outcome core.CallOutcome, code string) *core.CallError {
+	t.Helper()
+	service := newSOAPService(t)
+	service.status, service.answer = status, answer
+
+	_, err := service.execute(requestOf(reservation(), map[string]any{"codigo": "A"}))
+
+	failure := requireCallError(t, err, outcome, code)
+	if strings.Contains(err.Error(), faultText) || strings.Contains(failure.Message, faultText) {
+		t.Fatalf("o texto do Fault saiu na falha %+v", failure)
 	}
-	declared := `<e:SemSaldo xmlns:e="` + stock + `">` + secretText + `</e:SemSaldo>`
-	fault12 := `<s:Envelope xmlns:s="` + envelope2 + `"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text>` + secretText + `</s:Text></s:Reason><s:Detail>` + declared + `</s:Detail></s:Fault></s:Body></s:Envelope>`
+	return failure
+}
+
+func TestExecuteLevaOCodigoDoFaultDeclarado(t *testing.T) {
+	const server = `<faultcode>s:Server</faultcode>`
+	declared := `<e:SemSaldo xmlns:e="` + stock + `">` + faultText + `</e:SemSaldo>`
 	cases := []struct {
-		name, answer, code, declared string
-		status                       int
+		name, answer string
+		status       int
 	}{
-		{"declarado com 500", fault11(`<detail>` + declared + `</detail>`), outbound.CodeOperationError, "sem_saldo", 500},
-		{"declarado com 200", fault11(`<detail>` + declared + `</detail>`), outbound.CodeOperationError, "sem_saldo", 200},
-		{"declarado no 1.2 com 400", fault12, outbound.CodeOperationError, "sem_saldo", 400},
-		{"detalhe não declarado", fault11(`<detail><SemSaldo>x</SemSaldo></detail>`), codeFault, "", 500},
-		{"sem detalhe", fault11(""), codeFault, "", 500},
+		{"1.1 com Server e 500", fault11(server, `<detail>`+declared+`</detail>`), 500},
+		{"1.1 com 200", fault11(server, `<detail>`+declared+`</detail>`), 200},
+		{"1.1 sem código", fault11("", `<detail>`+declared+`</detail>`), 500},
+		{"1.2 com Sender e 400", fault12("s:Sender", `<s:Detail>`+declared+`</s:Detail>`), 400},
+		{"1.2 com Receiver e 500", fault12("s:Receiver", `<s:Detail>`+declared+`</s:Detail>`), 500},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			service := newSOAPService(t)
-			service.status, service.answer = tc.status, tc.answer
+			failure := faultFailureOf(t, tc.status, tc.answer, core.CallRefused, outbound.CodeOperationError)
 
-			_, err := service.execute(requestOf(reservation(), map[string]any{"codigo": "A"}))
+			if failure.DeclaredCode != "sem_saldo" {
+				t.Fatalf("falha %+v", failure)
+			}
+		})
+	}
+}
 
-			failure := requireCallError(t, err, core.CallRefused, tc.code)
-			if failure.DeclaredCode != tc.declared || strings.Contains(err.Error(), secretText) || strings.Contains(failure.Message, secretText) {
+func TestExecuteClassificaOFaultNaoDeclaradoPeloCodigo(t *testing.T) {
+	code11 := func(code string) string { return fault11(`<faultcode>`+code+`</faultcode>`, "") }
+	cases := []struct {
+		name, answer string
+		outcome      core.CallOutcome
+	}{
+		{"1.1 Client", code11("s:Client"), core.CallRefused},
+		{"1.1 Client com o específico", code11("s:Client.Autenticacao"), core.CallRefused},
+		{"1.1 Client sem prefixo e com espaços", code11("\n Client\n"), core.CallRefused},
+		{"1.1 Client no espaço do envelope", fault11(`<s:faultcode>s:Client</s:faultcode>`, ""), core.CallRefused},
+		{"1.1 VersionMismatch", code11("s:VersionMismatch"), core.CallRefused},
+		{"1.1 MustUnderstand", code11("s:MustUnderstand"), core.CallRefused},
+		{"1.1 Client com detalhe não declarado", fault11(`<faultcode>s:Client</faultcode>`, `<detail><SemSaldo>x</SemSaldo></detail>`), core.CallRefused},
+		{"1.1 Server", code11("s:Server"), core.CallUnanswered},
+		{"1.1 Server com o específico", code11("s:Server.Client"), core.CallUnanswered},
+		{"1.1 código do serviço", code11("est:E-1042"), core.CallUnanswered},
+		{"1.1 código vazio", code11(""), core.CallUnanswered},
+		{"1.1 sem código", fault11("", ""), core.CallUnanswered},
+		{"1.2 Sender", fault12("s:Sender", ""), core.CallRefused},
+		{"1.2 VersionMismatch", fault12("s:VersionMismatch", ""), core.CallRefused},
+		{"1.2 MustUnderstand", fault12("s:MustUnderstand", ""), core.CallRefused},
+		{"1.2 DataEncodingUnknown", fault12("s:DataEncodingUnknown", ""), core.CallRefused},
+		{"1.2 Receiver", fault12("s:Receiver", ""), core.CallUnanswered},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			failure := faultFailureOf(t, 500, tc.answer, tc.outcome, codeFault)
+
+			if failure.DeclaredCode != "" {
 				t.Fatalf("falha %+v", failure)
 			}
 		})
