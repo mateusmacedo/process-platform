@@ -2928,6 +2928,15 @@ Escolhas da sessão na junção:
 3. **Prova antes do envio.** Java da junção inteiro e tipos e testes do painel verdes na árvore `a0ded1c2f`, a mesma do PR; formatação, `lint`, `typecheck`, referências e mensagens de commit verdes às 07:01.
 4. **Quem faz o que falta da #186.** Opções: (a) tudo na minha sessão; (b) dividir. **Escolhida: (b).** **Por quê:** a friday está sem código pendente, e os três lugares de agente estão ocupados. Ela faz o serviço HTTP de teste no Floci (I14, seção 8.3) e objeto e lista na operação (I10, sem o painel e sem o `ActivityCall.java`), numa branch a partir da minha. Isso responde também quem faz objeto e lista na execução (item 7 da seção 11 do desenho), que deixa de ser pergunta ao mantenedor.
 
+### PR #250: correção da primeira esteira (26/12/2026, 08:32)
+
+A primeira esteira reprovou dois checks: E2E (4 testes) e Análise (4 achados, com quality gate `OK`, cobertura nova de 98,4% e duplicação zero). Tudo foi corrigido num push só.
+
+1. **O "+" da conexão coberto pela própria linha.** O React Flow sobe a linha que toca o bloco selecionado (`elevateEdgesOnSelect`, ligado por padrão), e o rótulo, desenhado fora da linha, ficava embaixo: quem inseria um bloco e queria inserir o seguinte na sequência não conseguia clicar. É defeito da tela, que já existia na `main`, e não do teste. Opções: (a) desligar a subida da linha; (b) pôr todos os rótulos numa camada fixa acima; (c) o rótulo acompanhar a camada da linha dele. **Escolhida: (c).** **Por quê:** a subida também decide qual alça de religação recebe o arraste, segundo a documentação da biblioteca, e uma camada fixa poria o "+" por cima de blocos vizinhos. Vale também para o diagrama da execução, em que o traço passava por cima do texto. Prova: `process-edge.spec.tsx`, "sobe com a linha quando o bloco dela é selecionado".
+2. **Dois testes antigos do e2e.** O seletor tem agora dois tipos que começam com "Fim", e o temporizador usa os campos novos do tempo. Opções: (a) mudar os textos da tela; (b) atualizar os testes. **Escolhida: (b)**, porque o comportamento mudou de propósito (#211 e #216).
+3. **Achados do Sonar.** S6878 (dois): os efeitos de repetição desconstruídos no próprio `switch`. S1192: a mensagem de `TerminatedScope` deixou de repetir a constante. S1135: a palavra "todo", em português, lida como pendência; o comentário foi reescrito.
+4. **Dois testes instáveis** (`access-directory.spec.ts:212` e `process-form-builder.spec.ts:218`) falharam na primeira tentativa e passaram na segunda. Nas onze esteiras anteriores nenhum deles aparece como instável. Opções: (a) mudar os testes agora; (b) observar. **Escolhida: (b).** **Por quê:** não são do que o pacote muda, e uma ocorrência não diz a causa.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
