@@ -180,7 +180,7 @@ class InboxMessageTest {
     MalformedMessage refused = assertThrows(MalformedMessage.class,
         () -> InboxMessage.parse(MAPPER, event(START, detail)));
 
-    assertEquals("A profundidade e a automação da cadeia não batem",
+    assertEquals("A automação da cadeia pede profundidade maior que 0",
         refused.getMessage());
   }
 }
