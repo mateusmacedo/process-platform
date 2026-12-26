@@ -4984,3 +4984,36 @@ Origem: retorno do agente da tela, em `plans/backend/13-levantamento/retornos/fr
 - **Opções**: (a) deixar o Vitest para a esteira; (b) rodar inteiro na máquina, depois da junção com a `main`.
 - **Escolhida**: (b).
 - **Por quê**: a junção resolveu 13 conflitos à mão. Biome sem erro depois de trocar um nome que escondia uma propriedade global (`valueOf`), `tsc` do painel e do e2e sem erro e 7.823 testes verdes. O e2e roda na esteira.
+
+#### Friday (26/12 05:30): PR #249 aberto e a rodada de correções da primeira esteira
+
+O PR #249 foi aberto em rascunho às 04:52, com as 17 fatias da primeira etapa (issues #161, #163, #164, #165, #169 e #170). A primeira esteira terminou às 05:16 e reprovou `PR rules`, `Checks`, `Análise` e `E2E`. Tudo é corrigido numa rodada só, com um envio.
+
+1. **`PR rules` reprovado**
+   - **Opções**: (a) um envio novo; (b) `gh run rerun --failed`.
+   - **Escolhida**: (b), e o check passou.
+   - **Por quê**: o passo esgotou o tempo do `@nx/gradle` ao montar o grafo. É falha de infraestrutura do CI, e a rule `local-ci-first` manda repetir a rodada.
+2. **17 falhas do e2e**
+   - **Opções**: (a) corrigir só os testes; (b) separar o que é erro do teste do que é defeito da tela, e corrigir cada um no seu lugar.
+   - **Escolhida**: (b).
+   - **Por quê**: 16 falhas eram do teste, que nunca tinha rodado (o e2e não roda na máquina): sete conferiam o rascunho sem clicar em "Salvar rascunho"; as dos objetos de dados liam o campo errado do documento e selecionavam o bloco de nome parecido; a da seta pegava a ponta aberta da ligação de dados; a da varredura de linhas contava a amostra pontilhada da legenda; a da estrutura esperava um aviso que a fatia 8.7 tirou; e a da atividade avulsa não dava o papel "Compras" à pessoa. A que sobrou era da tela, no item 3.
+3. **A execução rolava 48 px a mais com a barra da atividade avulsa**
+   - **Opções**: (a) aumentar a folga do teste; (b) pôr "Adicionar atividade avulsa" na mesma linha dos comandos da execução quando não há nenhuma aberta, com o título da seção só para o leitor de tela.
+   - **Escolhida**: (b), em `execucao/run-situation.tsx` e `execucao/ad-hoc-activities.tsx`.
+   - **Por quê**: o teste existe para o diagrama caber na tela, e a seção vazia tomava uma linha inteira. Com atividade aberta, a seção volta a ocupar a largura toda, com o título à vista.
+4. **Teste instável da `main`: `InterpreterWorkflowRenewalTest.theCancelledRunUndoesWhatAnEarlierHistoryConcluded`**
+   - **Opções**: (a) repetir a esteira até passar; (b) um PR só para o teste; (c) corrigir a causa no #249, que é o próximo a entrar, e repetir a rodada da `main`.
+   - **Escolhida**: (c). A jarvis foi avisada para não corrigir em paralelo.
+   - **Por quê**: a `main` reprovou pelo mesmo teste, e `main` reprovada tem prioridade. A falha se repetiu em 2 de 60 execuções na máquina. O teste cancelava a execução enquanto a carga das versões concluía, e o servidor de teste do Temporal recusa a tarefa que cancela uma atividade que acabou de concluir; o servidor de verdade a aceita. O teste agora espera o estado carregar (`WorkflowRig.renewAndLoad`), e o da execução filha, com a mesma ordem, também.
+5. **`VertxWebhookSenderTest.keepsTheQueryStringOfTheDestination`: defeito do código, e não do teste**
+   - **Opções**: (a) tratar como falha de carga do CI e repetir; (b) procurar a causa, porque a falha foi de valor e não de tempo esgotado.
+   - **Escolhida**: (b), com a correção em `VertxWebhookSender.answered` e o defeito provado antes dela.
+   - **Por quê**: 400 repetições na máquina não reproduziram, então a causa saiu da leitura do código e da fonte do Vert.x 4.5.35. `exchange` encadeava `request`, `send` e a leitura da resposta em passos registrados por quem chama. Se essa thread perdia a CPU depois do segundo, a resposta terminava antes de existir quem a lesse, o Vert.x recusava o leitor com "Response already ended" (`HttpClientResponseImpl.checkEnded`), e a entrega aceita com 200 virava falha, com novo envio ao destino. A leitura passou a ser registrada dentro do passo do envio, na mesma thread que recebe a resposta. O teste `VertxWebhookSenderSlowCallerTest` segura quem chama nesse ponto: com o código antigo, o envio aceito voltava como `Failed[IllegalStateException]`. É defeito que já estava na `main`; entra no #249 porque reprova a esteira.
+6. **Requisitos das 17 fatias**
+   - **Opções**: (a) a sessão escrever as provas; (b) um agente escrever, e a sessão conferir pelo programa que abre cada teste citado.
+   - **Escolhida**: (b), com o pedido e o retorno em `13-levantamento/retornos/friday-pedido-requisitos-etapa-1.md` e `friday-retorno-requisitos-etapa-1.md`.
+   - **Por quê**: são 243 requisitos em seis listas. O programa conferiu 405 citações de arquivo e 526 nomes de teste, sem erro. As decisões de cada requisito estão no retorno.
+7. **09:09-021 e 09:09-028: a marca de lista do objeto de dados e a do item podiam discordar**
+   - **Opções**: (a) registrar os dois como parciais; (b) uma regra nova na publicação, que recusa a divergência; (c) com um item escolhido, a marca do objeto é a do item: o desenho e o leitor de tela a mostram, a caixa "É uma lista" fica só para leitura, e escolher o item tira a marca antiga do objeto.
+   - **Escolhida**: (c), em `model/data-lists.ts`.
+   - **Por quê**: a especificação exige que as duas marcas sejam iguais e que o objeto que aponta uma coleção tenha as três barras (seção 10.3.1). Com (c), a divergência deixa de existir no desenho, sem recusar processo já publicado; com (b), a pessoa teria de acertar duas marcas à mão. O documento antigo com as duas marcas diferentes continua válido, e o painel mostra a do item. O serviço não recusa a divergência que chega por fora do painel: nele a marca não muda a execução.
