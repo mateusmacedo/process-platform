@@ -2411,6 +2411,15 @@ Origem: `13-levantamento/retornos/retorno-ciclo-execucao.md`, com o porquê e a 
 - **Prova**: os testes das bordas, dos relógios, da migração, da simulação e do replay dos históricos passaram na máquina, e nenhum comando novo entrou no workflow.
 - **Fonte**: análise do PR #248 no commit `5eefdf3c`.
 
+### Terceira esteira do PR #248 (26/12/2026, 03:05)
+
+- **Situação**: o e2e, o CodeQL e a formatação passaram. O `Checks` reprovou num teste do recomeço do histórico (`theNextHistoryProjectsNothingBeforeSomethingHappens`), que passava na máquina, e a `Análise` acusou um comentário solto em `BoundaryMeasures`, que sobrou da correção anterior.
+- **Causa do teste**: a consulta da execução também é atendida enquanto o histórico novo carrega as versões, e nesse instante a visão ainda não tem etapas. No servidor da esteira a consulta chegou antes da carga.
+- **O produto foi conferido**: fora dos testes, só o `TemporalExecutionEngine` faz essa consulta, e lê apenas a pausa, que vem restaurada antes da carga. Não há defeito para quem usa.
+- **Opções**: repetir a esteira e torcer; pôr uma espera fixa no teste; esperar, com prazo, a visão sair de "começando".
+- **Escolhida**: a espera com prazo (`WorkflowRig.loadedView`), no mesmo padrão das outras esperas do apoio de teste. O que o teste confere não mudou.
+- **Prova**: a classe inteira passou em três rodadas seguidas na máquina; o comentário solto saiu, e não há outro no projeto.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
