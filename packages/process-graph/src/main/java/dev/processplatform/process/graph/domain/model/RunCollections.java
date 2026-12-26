@@ -35,7 +35,7 @@ final class RunCollections {
   static boolean isItem(RunTarget target) {
     RunCollection collection = target.state().collections()
         .get(target.place().ref());
-    return collection != null
+    return collection != null && collection.repetition() == null
         && collection.indexOf(target.token().id()) != null;
   }
 

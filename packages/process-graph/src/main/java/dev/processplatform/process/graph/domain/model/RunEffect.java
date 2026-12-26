@@ -25,7 +25,8 @@ public sealed interface RunEffect {
     ACTIVITY,
     DEADLINE,
     MESSAGE,
-    SIGNAL
+    SIGNAL,
+    ENGINE
   }
 
   /** A execução começou no Início do processo principal. */
@@ -434,12 +435,71 @@ public sealed interface RunEffect {
   }
 
   /**
-   * Um problema na etapa que não parou a execução, como uma entrada de
-   * subprocesso que não pôde ser calculada.
+   * O ciclo sem Laço passou do máximo de voltas: a ficha {@code token} para na
+   * Convergência em que a volta entra, à espera de uma pessoa.
+   */
+  record CycleStopped(String step, String name, String token, int maxPasses)
+      implements
+        RunEffect {
+  }
+
+  /**
+   * O script falhou e nenhuma borda captura o erro dele: a ficha {@code token}
+   * para na etapa, com o código e o motivo, à espera de uma pessoa.
+   */
+  record ScriptStopped(String step, String name, String token,
+      String errorCode, String reason) implements RunEffect {
+  }
+
+  /**
+   * Um problema na etapa, como uma entrada de subprocesso que não pôde ser
+   * calculada ou o script que falhou.
    */
   record NodeProblem(String step, String name, String code, String message)
       implements
         RunEffect {
+  }
+
+  /** O que acontece com a tarefa humana ou a aprovação que se repete. */
+  sealed interface RepetitionEffect extends RunEffect {
+  }
+
+  /** A repetição começou, com quantas instâncias a origem manda abrir. */
+  record RepetitionStarted(String step, String name, StepRepetition.Mode mode,
+      int instances) implements RepetitionEffect {
+  }
+
+  /**
+   * A repetição acabou: quantas instâncias abriram, quantas responderam e
+   * quantas terminaram sem resposta. {@code withdrawn} são as fichas ainda
+   * abertas, que saem com o fim.
+   */
+  record RepetitionEnded(String step, String name, StepRepetition.Mode mode,
+      int created, int completed, int terminated, RepetitionEnding ending,
+      List<String> withdrawn) implements RepetitionEffect {
+
+    public RepetitionEnded {
+      withdrawn = List.copyOf(withdrawn);
+    }
+  }
+
+  /**
+   * A condição de conclusão não se calculou e valeu falso; sai uma vez por
+   * repetição.
+   */
+  record RepetitionProblem(String step, String name, String expression,
+      String message) implements RepetitionEffect {
+  }
+
+  /**
+   * A origem não deu as instâncias: a ficha {@code token} para na etapa, à
+   * espera de uma pessoa. {@code origin} é {@code null} na repetição que está
+   * incompleta no desenho.
+   */
+  record RepetitionStopped(String step, String name, String token,
+      StepRepetition.Origin origin, String message)
+      implements
+        RepetitionEffect {
   }
 
   /** Uma saída seguida, com a condição que a escolheu, quando houve. */

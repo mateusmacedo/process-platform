@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class NodeTypesTest {
 
   @Test
-  void listsTheTwentyTwoKindsInTheOrderOfTheEditorLibrary() {
+  void listsTheTwentyFourKindsInTheOrderOfTheEditorLibrary() {
     List<String> order = new ArrayList<>();
     for (NodeType type : NodeTypes.all()) {
       order.add(type.kind().value());
@@ -25,9 +25,10 @@ class NodeTypesTest {
 
     assertEquals(List.of("start", "wait-event", "throw-event", "timer",
         "exception", "end", "task", "human-task", "approval",
-        "automated-task", "send-message", "receive-task", "subprocess",
-        "decision", "merge", "inclusive-split", "inclusive-join",
-        "parallel-split", "parallel-join", "loop", "for-each", "annotation"),
+        "automated-task", "script-task", "send-message", "receive-task",
+        "subprocess", "decision", "merge", "inclusive-split",
+        "inclusive-join", "parallel-split", "parallel-join", "loop",
+        "for-each", "annotation", "data-object"),
         order);
   }
 
@@ -43,6 +44,7 @@ class NodeTypesTest {
     assertType(NodeKind.EXCEPTION, InputLimit.NONE, OutputMode.SINGLE);
     assertType(NodeKind.END, InputLimit.MANY, OutputMode.NONE);
     assertType(NodeKind.ANNOTATION, InputLimit.NONE, OutputMode.NONE);
+    assertType(NodeKind.DATA_OBJECT, InputLimit.NONE, OutputMode.NONE);
   }
 
   @Test
@@ -53,7 +55,9 @@ class NodeTypesTest {
         NodeField.ROLE, NodeField.ASSIGNEE, NodeField.INSTRUCTIONS,
         NodeField.DUE_IN, NodeField.ON_EXPIRY, NodeField.EXPIRY_ASSIGNEE,
         NodeField.MILESTONE, NodeField.FIELDS, NodeField.COMPENSATION,
-        NodeField.COMPENSATION_ASSIGNEE), fieldsOf(approval));
+        NodeField.COMPENSATION_ASSIGNEE, NodeField.SUBJECT,
+        NodeField.PRIORITY, NodeField.CANDIDATES, NodeField.REPETITION),
+        fieldsOf(approval));
     assertEquals(Requirement.CONDITIONAL, requirementOf(NodeKind.HUMAN_TASK,
         NodeField.EXPIRY_ASSIGNEE));
     assertEquals(List.of("expired-path", "open-incident", "reassign"),
@@ -63,6 +67,42 @@ class NodeTypesTest {
     assertEquals(Requirement.OPTIONAL, requirementOf(NodeKind.HUMAN_TASK,
         NodeField.ASSIGNEE));
     assertEquals(List.of(), fieldsOf(NodeTypes.of(NodeKind.ANNOTATION)));
+    assertEquals(
+        List.of(NodeField.DESCRIPTION, NodeField.COLLECTION,
+            NodeField.ITEM_REF),
+        fieldsOf(NodeTypes.of(NodeKind.DATA_OBJECT)));
+  }
+
+  @Test
+  void onlyTheAttendedKindsTakeTheSubjectThePriorityAndTheCandidates() {
+    List<NodeKind> kinds = NodeTypes.all().stream()
+        .filter(type -> fieldsOf(type).contains(NodeField.SUBJECT))
+        .map(NodeType::kind).toList();
+    List<NodeField> human = fieldsOf(NodeTypes.of(NodeKind.HUMAN_TASK));
+
+    assertEquals(List.of(NodeKind.HUMAN_TASK, NodeKind.APPROVAL), kinds);
+    assertEquals(kinds, NodeTypes.all().stream()
+        .filter(type -> type.uses(NodeField.CANDIDATES)).map(NodeType::kind)
+        .toList());
+    assertEquals(
+        List.of(NodeField.SUBJECT, NodeField.PRIORITY, NodeField.CANDIDATES,
+            NodeField.REPETITION),
+        human.subList(human.size() - 4, human.size()));
+    assertEquals(Requirement.OPTIONAL, requirementOf(NodeKind.HUMAN_TASK,
+        NodeField.PRIORITY));
+    assertEquals(Requirement.OPTIONAL, requirementOf(NodeKind.HUMAN_TASK,
+        NodeField.CANDIDATES));
+  }
+
+  @Test
+  void onlyTheAttendedKindsRepeat() {
+    List<NodeKind> kinds = NodeTypes.all().stream()
+        .filter(type -> type.uses(NodeField.REPETITION)).map(NodeType::kind)
+        .toList();
+
+    assertEquals(List.of(NodeKind.HUMAN_TASK, NodeKind.APPROVAL), kinds);
+    assertEquals(Requirement.OPTIONAL, requirementOf(NodeKind.APPROVAL,
+        NodeField.REPETITION));
   }
 
   @Test
@@ -94,6 +134,22 @@ class NodeTypesTest {
           requirementOf(kind, NodeField.INPUT_MAPPINGS));
     }
     assertFalse(NodeTypes.of(NodeKind.TASK).uses(NodeField.ACTIVITY_TYPE));
+  }
+
+  @Test
+  void theScriptAsksForTheFormatTheScriptAndTheResults() {
+    NodeType script = NodeTypes.of(NodeKind.SCRIPT_TASK);
+
+    assertEquals(List.of(NodeField.DESCRIPTION, NodeField.KEY,
+        NodeField.SCRIPT_FORMAT, NodeField.SCRIPT, NodeField.FIELDS,
+        NodeField.MILESTONE), fieldsOf(script));
+    assertType(NodeKind.SCRIPT_TASK, InputLimit.ONE, OutputMode.SINGLE);
+    for (NodeField field : List.of(NodeField.SCRIPT_FORMAT,
+        NodeField.SCRIPT, NodeField.FIELDS)) {
+      assertEquals(Requirement.REQUIRED,
+          requirementOf(NodeKind.SCRIPT_TASK, field));
+    }
+    assertTrue(script.acceptsExceptions());
   }
 
   @Test
@@ -225,13 +281,14 @@ class NodeTypesTest {
     assertEquals(3, NodeTypes.of(NodeKind.APPROVAL).outputPorts().size());
     assertEquals(List.of(Ports.NEXT, Ports.EXHAUSTED), NodeTypes
         .of(NodeKind.LOOP).outputPorts().stream().map(PortSpec::id).toList());
-    assertEquals(10, NodeTypes.VERSION);
+    assertEquals(11, NodeTypes.VERSION);
   }
 
   @Test
   void catalogsTheSideOfAMessageFlowOfEachKind() {
     assertEquals(List.of("task", "human-task", "approval", "automated-task",
-        "send-message", "receive-task", "subprocess", "for-each"),
+        "script-task", "send-message", "receive-task", "subprocess",
+        "for-each"),
         kindsOn(MessageFlowSide.BOTH));
     assertEquals(List.of("start", "wait-event", "exception"),
         kindsOn(MessageFlowSide.TARGET));
@@ -239,7 +296,7 @@ class NodeTypesTest {
         kindsOn(MessageFlowSide.SOURCE));
     assertEquals(List.of("timer", "decision", "merge", "inclusive-split",
         "inclusive-join", "parallel-split", "parallel-join", "loop",
-        "annotation"), kindsOn(MessageFlowSide.NONE));
+        "annotation", "data-object"), kindsOn(MessageFlowSide.NONE));
   }
 
   @Test

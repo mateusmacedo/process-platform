@@ -130,11 +130,11 @@ class InterpreterLoopTest {
             link("d", "again", "m"), link("d", "done", "e")));
 
     RunDriver run = RunDriver.started(drawing);
-    assertEquals(Map.of("sp/l", 1), run.state().passes());
+    assertEquals(Map.of("m", 1, "sp/l", 1), run.state().passes());
 
     run.apply(complete("sp/t")).apply(choose("d", "again"));
 
-    assertEquals(Map.of("sp/l", 1), run.state().passes());
+    assertEquals(Map.of("m", 2, "sp/l", 1), run.state().passes());
   }
 
   @Test

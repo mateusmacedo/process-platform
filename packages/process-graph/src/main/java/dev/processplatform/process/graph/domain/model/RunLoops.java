@@ -10,9 +10,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Os Laços que ficam dentro do ciclo de cada Laço de um nível (ADR 0041):
- * quando a ficha passa por um Laço, o contador deles volta a zero, para o
- * laço interno recomeçar a cada volta do externo.
+ * O que conta voltas dentro do ciclo de cada Laço de um nível (ADR 0041), os
+ * Laços e as Convergências que fecham um ciclo sem Laço ({@link RunCycles}):
+ * quando a ficha passa pelo externo, o contador dos internos volta a zero,
+ * para eles recomeçarem a cada volta dele. Com a Convergência que fecha um
+ * ciclo é igual.
  *
  * <p>
  * NOTE: o ciclo de um Laço é o laço natural dele no grafo das etapas. A volta
@@ -26,13 +28,17 @@ final class RunLoops {
   private RunLoops() {
   }
 
-  static List<RunStep> withInnerLoops(String startId, List<RunStep> steps) {
-    Map<String, List<String>> next = nextOf(steps);
+  static List<RunStep> resolved(String startId, List<RunStep> drawn,
+      Semantics semantics) {
+    Map<String, List<String>> next = nextOf(drawn);
+    List<RunStep> steps = semantics.limitsUndeclaredLoops()
+        ? RunCycles.marked(startId, drawn, next)
+        : drawn;
     Map<String, List<String>> previous = previousOf(next);
     Set<String> reached = walk(List.of(startId), next, null);
     List<RunStep> resolved = new ArrayList<>();
     for (RunStep step : steps) {
-      if (step.isLoop() && reached.contains(step.id())) {
+      if (step.countsPasses() && reached.contains(step.id())) {
         Set<String> cycle = cycleOf(step.id(), startId, next, previous,
             reached);
         resolved.add(step.withInnerLoops(loopsIn(steps, cycle, step.id())));
@@ -63,7 +69,7 @@ final class RunLoops {
       String loopId) {
     List<String> loops = new ArrayList<>();
     for (RunStep step : steps) {
-      if (step.isLoop() && cycle.contains(step.id())
+      if (step.countsPasses() && cycle.contains(step.id())
           && !step.id().equals(loopId)) {
         loops.add(step.id());
       }

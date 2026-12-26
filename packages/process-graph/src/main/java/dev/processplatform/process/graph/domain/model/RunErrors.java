@@ -65,18 +65,48 @@ final class RunErrors {
     RunFlow flow = RunFlow.open(target.plan(), target.state(),
         target.expressions());
     announce(flow, place, error, RunEffect.ErrorOrigin.ACTIVITY);
-    RunHandlers.Handler handler = find(flow.plan(), place, error.code());
-    if (handler != null) {
-      capture(flow, handler, error);
-    } else if (flow.plan().called()
-        && flow.plan().caughtByCaller().catches(error.code())) {
-      propagate(flow, error);
+    if (isHandled(flow, place, error)) {
+      handle(flow, place, error);
     } else {
       flow.addEffect(new RunEffect.ErrorUnresolved(place.ref(), step.name(),
           target.token().id(), error.code(), error.name(),
           RunEffect.ErrorOrigin.ACTIVITY));
     }
     return RunSettle.conclude(flow);
+  }
+
+  /**
+   * A falha do script, que segue as regras da falha da atividade: devolve
+   * {@code false}, sem mudar nada, quando ninguém a trata, e quem executa abre
+   * o incidente.
+   */
+  static boolean scriptFailed(RunFlow flow, RunPlace place, RunError error) {
+    if (!isHandled(flow, place, error)) {
+      return false;
+    }
+    announce(flow, place, error, RunEffect.ErrorOrigin.ACTIVITY);
+    handle(flow, place, error);
+    return true;
+  }
+
+  private static boolean isHandled(RunFlow flow, RunPlace place,
+      RunError error) {
+    return find(flow.plan(), place, error.code()) != null
+        || risesToCaller(flow.plan(), error);
+  }
+
+  private static boolean risesToCaller(RunLevel plan, RunError error) {
+    return plan.called() && plan.caughtByCaller().catches(error.code());
+  }
+
+  /** Segue pela borda que captura ou, na filha, sobe para quem a chamou. */
+  private static void handle(RunFlow flow, RunPlace place, RunError error) {
+    RunHandlers.Handler handler = find(flow.plan(), place, error.code());
+    if (handler == null) {
+      propagate(flow, error);
+    } else {
+      capture(flow, handler, error);
+    }
   }
 
   /**
@@ -161,6 +191,7 @@ final class RunErrors {
     flow.removeTokens(token -> scope == null
         || RunRefs.isWithin(token.ref(), scope));
     flow.dropArrivalsWithin(scope);
+    RunRepetitions.endWithin(flow, scope, RepetitionEnding.PATH_ENDED);
     flow.dropCollectionsWithin(scope);
   }
 

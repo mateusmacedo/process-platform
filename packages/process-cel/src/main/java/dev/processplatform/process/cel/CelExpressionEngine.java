@@ -1,6 +1,7 @@
 package dev.processplatform.process.cel;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -12,9 +13,11 @@ import dev.cel.common.CelValidationException;
 import dev.cel.common.types.CelType;
 import dev.cel.common.types.MapType;
 import dev.cel.common.types.SimpleType;
+import dev.cel.common.values.NullValue;
 import dev.cel.compiler.CelCompiler;
 import dev.cel.compiler.CelCompilerBuilder;
 import dev.cel.compiler.CelCompilerFactory;
+import dev.cel.extensions.CelExtensions;
 import dev.cel.parser.CelStandardMacro;
 import dev.cel.runtime.CelRuntime;
 import dev.cel.runtime.CelRuntimeFactory;
@@ -26,7 +29,11 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
  * {@code entrada}, cada inteiro escrito e cada tamanho tratados como decimal,
  * a data como texto e a lista de um campo de lista como lista (ADR 0041). A
  * regra que mostra um campo lê só o grupo {@code formulario}, e a extração do
- * valor de uma chave de correlação, só a {@code mensagem}.
+ * valor de uma chave de correlação, só a {@code mensagem}. A atividade que
+ * repete lê também o grupo {@code repeticao}, e a expressão de um candidato da
+ * tarefa, o grupo {@code execucao} e, na instância de uma etapa que se repete,
+ * os dois. O script de uma etapa lê o que as outras
+ * expressões leem e tem também o {@code cel.bind}.
  *
  * <p>
  * WHY: a versão é a 0.13.1 porque a 0.14 e a 0.15 falham na carga com
@@ -47,10 +54,22 @@ public class CelExpressionEngine implements ExpressionEngine {
   private static final List<String> DATA_ROOTS = List.of(STEPS_ROOT,
       INPUT_ROOT);
   private static final List<String> MESSAGE_ROOTS = List.of(MESSAGE_ROOT);
+  private static final List<String> REPETITION_ROOTS = List.of(STEPS_ROOT,
+      INPUT_ROOT, REPETITION_ROOT);
+  private static final List<String> EXECUTION_ROOTS = List.of(STEPS_ROOT,
+      INPUT_ROOT, EXECUTION_ROOT);
+  private static final List<String> INSTANCE_CANDIDATE_ROOTS = List
+      .of(STEPS_ROOT, INPUT_ROOT, REPETITION_ROOT, EXECUTION_ROOT);
   private static final Dialect UNLIMITED = Dialect.of(
       CelOptions.current().build(), 0, DATA_ROOTS);
   private static final Dialect UNLIMITED_MESSAGE = Dialect.of(
       CelOptions.current().build(), 0, MESSAGE_ROOTS);
+  private static final Dialect UNLIMITED_REPETITION = Dialect.of(
+      CelOptions.current().build(), 0, REPETITION_ROOTS);
+  private static final Dialect UNLIMITED_EXECUTION = Dialect.of(
+      CelOptions.current().build(), 0, EXECUTION_ROOTS);
+  private static final Dialect UNLIMITED_INSTANCE_CANDIDATE = Dialect.of(
+      CelOptions.current().build(), 0, INSTANCE_CANDIDATE_ROOTS);
 
   /**
    * WHY: a regra que mostra um campo tem o próprio dialeto, igual em toda
@@ -66,40 +85,65 @@ public class CelExpressionEngine implements ExpressionEngine {
           .comprehensionMaxIterations(MAX_FORM_RULE_ITERATIONS + 1).build(),
       MAX_FORM_RULE_LENGTH);
 
+  /**
+   * WHY: o script também tem o próprio dialeto, igual em toda instância: ele
+   * roda dentro da tarefa do workflow, e o teto não depende de quem cria o
+   * motor.
+   */
+  private static final Dialect SCRIPT = Dialect.ofScript(CelOptions.current()
+      .comprehensionMaxIterations(MAX_SCRIPT_ITERATIONS + 1).build());
+
   /** Tamanho máximo da expressão no limite opt-in; sem limite, zero. */
   public static final int MAX_EXPRESSION_LENGTH = 500;
 
   private final Dialect data;
   private final Dialect message;
+  private final Dialect repetition;
+  private final Dialect execution;
+  private final Dialect instanceCandidate;
 
   /**
    * O que uma expressão pode ler e até onde ela vai: {@code maxLength} zero
-   * não limita o tamanho, e {@code formRule} é o dialeto da regra que mostra um
-   * campo, com menos funções e as voltas contadas por fora da biblioteca.
+   * não limita o tamanho. A regra que mostra um campo ({@link Kind#FORM_RULE})
+   * tem menos funções e as voltas contadas por fora da biblioteca, e o script
+   * ({@link Kind#SCRIPT}), as voltas e o tamanho de cada valor.
    */
   private record Dialect(CelCompiler compiler, CelRuntime runtime,
-      int maxLength, boolean formRule) {
+      int maxLength, Kind kind) {
+
+    private enum Kind {
+      DATA,
+      FORM_RULE,
+      SCRIPT
+    }
 
     static Dialect of(CelOptions options, int maxLength,
         List<String> roots) {
-      return of(options, maxLength, roots, false);
+      return of(options, maxLength, roots, Kind.DATA);
     }
 
     static Dialect ofFormRule(CelOptions options, int maxLength) {
-      return of(options, maxLength, List.of(FORM_ROOT), true);
+      return of(options, maxLength, List.of(FORM_ROOT), Kind.FORM_RULE);
+    }
+
+    static Dialect ofScript(CelOptions options) {
+      return of(options, MAX_SCRIPT_LENGTH, DATA_ROOTS, Kind.SCRIPT);
     }
 
     private static Dialect of(CelOptions options, int maxLength,
-        List<String> roots, boolean formRule) {
+        List<String> roots, Kind kind) {
       CelCompilerBuilder compiler = CelCompilerFactory
           .standardCelCompilerBuilder().setOptions(options)
           .setStandardMacros(CelStandardMacro.STANDARD_MACROS);
       for (String root : roots) {
         compiler.addVar(root, DATA_GROUP);
       }
+      if (kind == Kind.SCRIPT) {
+        compiler.addLibraries(CelExtensions.bindings());
+      }
       CelRuntime runtime = CelRuntimeFactory.standardCelRuntimeBuilder()
           .setOptions(options).build();
-      return new Dialect(compiler.build(), runtime, maxLength, formRule);
+      return new Dialect(compiler.build(), runtime, maxLength, kind);
     }
 
     boolean refusesLengthOf(String expression) {
@@ -112,7 +156,7 @@ public class CelExpressionEngine implements ExpressionEngine {
     }
 
     Optional<String> refusedIn(CelAbstractSyntaxTree parsed) {
-      return formRule
+      return kind == Kind.FORM_RULE
           ? FormRuleFunctions.refusedIn(parsed)
           : Optional.empty();
     }
@@ -123,14 +167,34 @@ public class CelExpressionEngine implements ExpressionEngine {
           .of(DecimalLiterals.of(parsed));
       CelAbstractSyntaxTree checked = compiler.check(decimal).getAst();
       CelRuntime.Program program = runtime.createProgram(checked);
-      if (!formRule) {
-        return new Evaluated(plain(program.eval(variables)));
-      }
+      return switch (kind) {
+        case DATA -> new Evaluated(plain(program.eval(variables)));
+        case FORM_RULE -> ruled(checked, program, variables);
+        case SCRIPT -> scripted(checked, program, variables);
+      };
+    }
+
+    private static Evaluation ruled(CelAbstractSyntaxTree checked,
+        CelRuntime.Program program, Map<String, Object> variables)
+        throws CelException {
       LoopCount loops = LoopCount.of(checked);
       Object result = program.trace(variables, loops);
       return loops.passed(MAX_FORM_RULE_ITERATIONS)
           ? new NotEvaluated(FailureMessages.ITERATION_LIMIT)
           : new Evaluated(plain(result));
+    }
+
+    private static Evaluation scripted(CelAbstractSyntaxTree checked,
+        CelRuntime.Program program, Map<String, Object> variables) {
+      ScriptLimits limits = ScriptLimits.of(checked);
+      try {
+        Object result = program.trace(variables, limits);
+        return limits.problem().<Evaluation>map(NotEvaluated::new)
+            .orElseGet(() -> new Evaluated(plain(result)));
+      } catch (CelException failure) {
+        return new NotEvaluated(limits.problem()
+            .orElseGet(() -> FailureMessages.notComputed(failure)));
+      }
     }
   }
 
@@ -139,7 +203,8 @@ public class CelExpressionEngine implements ExpressionEngine {
    * já usam. O limite é opt-in pelo construtor com {@code maxIterations}.
    */
   public CelExpressionEngine() {
-    this(UNLIMITED, UNLIMITED_MESSAGE);
+    this(UNLIMITED, UNLIMITED_MESSAGE, UNLIMITED_REPETITION,
+        UNLIMITED_EXECUTION, UNLIMITED_INSTANCE_CANDIDATE);
   }
 
   /**
@@ -158,12 +223,19 @@ public class CelExpressionEngine implements ExpressionEngine {
    */
   public CelExpressionEngine(int maxIterations) {
     this(limited(maxIterations, DATA_ROOTS),
-        limited(maxIterations, MESSAGE_ROOTS));
+        limited(maxIterations, MESSAGE_ROOTS),
+        limited(maxIterations, REPETITION_ROOTS),
+        limited(maxIterations, EXECUTION_ROOTS),
+        limited(maxIterations, INSTANCE_CANDIDATE_ROOTS));
   }
 
-  private CelExpressionEngine(Dialect data, Dialect message) {
+  private CelExpressionEngine(Dialect data, Dialect message,
+      Dialect repetition, Dialect execution, Dialect instanceCandidate) {
     this.data = data;
     this.message = message;
+    this.repetition = repetition;
+    this.execution = execution;
+    this.instanceCandidate = instanceCandidate;
   }
 
   private static Dialect limited(int maxIterations, List<String> roots) {
@@ -174,7 +246,16 @@ public class CelExpressionEngine implements ExpressionEngine {
 
   @Override
   public Evaluation evaluate(String expression, Scope scope) {
-    Dialect dialect = dialectOf(scope);
+    return evaluate(dialectOf(scope), expression, scope);
+  }
+
+  @Override
+  public Evaluation evaluateScript(String script, Scope scope) {
+    return evaluate(SCRIPT, script, scope);
+  }
+
+  private static Evaluation evaluate(Dialect dialect, String expression,
+      Scope scope) {
     if (dialect.refusesLengthOf(expression)) {
       return new NotEvaluated(FailureMessages.tooLong(dialect.maxLength()));
     }
@@ -182,7 +263,7 @@ public class CelExpressionEngine implements ExpressionEngine {
     try {
       parsed = dialect.parse(expression);
     } catch (CelValidationException e) {
-      return new NotEvaluated(FailureMessages.badlyWritten(columnOf(e)));
+      return new NotEvaluated(badlyWritten(dialect, e));
     }
     Optional<String> refused = dialect.refusedIn(parsed);
     if (refused.isPresent()) {
@@ -195,7 +276,13 @@ public class CelExpressionEngine implements ExpressionEngine {
     if (scope.readsForm()) {
       return FORM_RULE;
     }
-    return scope.readsMessage() ? message : data;
+    if (scope.readsMessage()) {
+      return message;
+    }
+    if (scope.readsExecution()) {
+      return scope.readsRepetition() ? instanceCandidate : execution;
+    }
+    return scope.readsRepetition() ? repetition : data;
   }
 
   @Override
@@ -213,6 +300,23 @@ public class CelExpressionEngine implements ExpressionEngine {
     return check(message, messagePath);
   }
 
+  @Override
+  public Check checkScript(String script) {
+    return check(SCRIPT, script);
+  }
+
+  @Override
+  public Optional<List<String>> scriptKeysOf(String script) {
+    if (SCRIPT.refusesLengthOf(script)) {
+      return Optional.empty();
+    }
+    try {
+      return ScriptKeys.of(SCRIPT.parse(script));
+    } catch (CelValidationException badlyWritten) {
+      return Optional.empty();
+    }
+  }
+
   private static Check check(Dialect dialect, String expression) {
     if (dialect.refusesLengthOf(expression)) {
       return new Broken(FailureMessages.tooLong(dialect.maxLength()), 0);
@@ -225,8 +329,7 @@ public class CelExpressionEngine implements ExpressionEngine {
       }
       return new Checked(DataReferences.of(parsed));
     } catch (CelValidationException e) {
-      int column = columnOf(e);
-      return new Broken(FailureMessages.badlyWritten(column), column);
+      return new Broken(badlyWritten(dialect, e), columnOf(e));
     }
   }
 
@@ -246,7 +349,57 @@ public class CelExpressionEngine implements ExpressionEngine {
     if (scope.readsMessage()) {
       return Map.of(MESSAGE_ROOT, scope.message());
     }
-    return Map.of(STEPS_ROOT, scope.steps(), INPUT_ROOT, scope.input());
+    Map<String, Object> variables = new LinkedHashMap<>();
+    variables.put(STEPS_ROOT, stepsOf(scope));
+    variables.put(INPUT_ROOT, scope.input());
+    if (scope.readsRepetition()) {
+      variables.put(REPETITION_ROOT, scope.repetition());
+    }
+    if (scope.readsExecution()) {
+      variables.put(EXECUTION_ROOT, scope.execution());
+    }
+    return variables;
+  }
+
+  private static Map<String, Object> stepsOf(Scope scope) {
+    Map<String, Object> steps = new LinkedHashMap<>();
+    scope.steps().forEach(
+        (step, values) -> steps.put(step, withReadableLists(values)));
+    return steps;
+  }
+
+  private static Map<String, Object> withReadableLists(
+      Map<String, Object> values) {
+    Map<String, Object> readable = new LinkedHashMap<>(values);
+    readable.replaceAll((key, value) -> value instanceof List<?> items
+        ? readable(items)
+        : value);
+    return readable;
+  }
+
+  /**
+   * WHY: a biblioteca recusa o {@code null} do Java ao percorrer uma lista
+   * ({@code filter}, {@code exists}), e a etapa que se repete deixa vazia a
+   * posição de quem não respondeu.
+   */
+  private static List<Object> readable(List<?> items) {
+    List<Object> readable = new ArrayList<>();
+    for (Object item : items) {
+      readable.add(item == null ? NullValue.NULL_VALUE : item);
+    }
+    return readable;
+  }
+
+  private static String badlyWritten(Dialect dialect,
+      CelValidationException failure) {
+    int column = columnOf(failure);
+    return dialect == SCRIPT
+        ? FailureMessages.badlyWritten(lineOf(failure), column)
+        : FailureMessages.badlyWritten(column);
+  }
+
+  private static int lineOf(CelValidationException failure) {
+    return failure.getErrors().get(0).getSourceLocation().getLine();
   }
 
   private static int columnOf(CelValidationException failure) {
@@ -255,7 +408,8 @@ public class CelExpressionEngine implements ExpressionEngine {
 
   /**
    * NOTE: o número sai como {@code double} também dentro de uma lista, como
-   * o tamanho de cada texto em {@code nomes.map(n, size(n))}.
+   * o tamanho de cada texto em {@code nomes.map(n, size(n))}, e de um mapa,
+   * como o que o script devolve.
    */
   private static Object plain(Object result) {
     if (result instanceof Number number) {
@@ -264,10 +418,20 @@ public class CelExpressionEngine implements ExpressionEngine {
     if (result instanceof List<?> items) {
       List<Object> plainItems = new ArrayList<>();
       for (Object item : items) {
-        plainItems.add(plain(item));
+        plainItems.add(plainWithin(item));
       }
       return plainItems;
     }
+    if (result instanceof Map<?, ?> entries) {
+      Map<String, Object> plainEntries = new LinkedHashMap<>();
+      entries.forEach((key, value) -> plainEntries.put(String.valueOf(key),
+          plainWithin(value)));
+      return plainEntries;
+    }
     return result;
+  }
+
+  private static Object plainWithin(Object value) {
+    return value instanceof NullValue ? null : plain(value);
   }
 }

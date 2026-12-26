@@ -17,13 +17,14 @@ import java.util.Objects;
  * repetição, na ordem em que foram percorridas pela primeira vez;
  * {@code data} guarda os dados pelo endereço da etapa. {@code outcome} só
  * existe na execução concluída, e {@code milestone} pode faltar.
- * {@code passes} guarda, pelo endereço do Laço, as passagens contadas desde
- * a última vez que o contador dele voltou a zero; o Laço zerado fica fora
- * (ADR 0041). {@code collections} guarda, pelo endereço do "para cada", os
- * itens dele enquanto há item por terminar. {@code keys} são os valores das
- * chaves de correlação, cada um com o dono (ADR 0057). {@code boundaryTimers}
- * são os relógios das bordas que estão correndo: o que não está na lista não
- * vence, e quem executa a versão desarma o dele.
+ * {@code passes} guarda, pelo endereço do Laço ou da Convergência que fecha um
+ * ciclo sem Laço, as passagens contadas desde a última vez que o contador dela
+ * voltou a zero; a etapa zerada fica fora (ADR 0041). {@code collections}
+ * guarda, pelo endereço do "para cada", os itens dele enquanto há item por
+ * terminar. {@code keys} são os valores das chaves de correlação, cada um com
+ * o dono (ADR 0057). {@code boundaryTimers} são os relógios das bordas que
+ * estão correndo: o que não está na lista não vence, e quem executa a versão
+ * desarma o dele.
  */
 public record RunState(Status status, List<RunToken> tokens, int nextToken,
     List<String> takenExits, Map<String, RunStepData> data,

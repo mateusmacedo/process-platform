@@ -207,14 +207,15 @@ class InterpreterTest {
   }
 
   @Test
-  void refusesALoopWithoutAnyStepThatWaits() {
+  void refusesACycleInWhichNothingWaitsInTheEarlierSemantics() {
     Graph drawing = graph(
         List.of(node("s", NodeKind.START), node("m1", NodeKind.MERGE),
             node("m2", NodeKind.MERGE)),
         List.of(link("s", "m1"), link("m1", "m2"), link("m2", "m1")));
 
     InterpreterResult result = new Interpreter(new ScriptedExpressions())
-        .start(RunGraphs.plan(drawing));
+        .start(RunLevel.of(drawing, PublishedGraphs.none(),
+            new Semantics(3)));
 
     assertEquals(RunRefusal.ENDLESS_LOOP, assertInstanceOf(
         InterpreterResult.Refused.class, result).refusal());

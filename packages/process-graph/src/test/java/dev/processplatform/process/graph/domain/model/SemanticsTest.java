@@ -46,6 +46,18 @@ class SemanticsTest {
   }
 
   @Test
+  void theHumanTasksAreBriefedFromTheFourthSemanticsOn() {
+    assertFalse(new Semantics(3).briefsHumanTasks());
+    assertTrue(Semantics.CURRENT.briefsHumanTasks());
+  }
+
+  @Test
+  void theTasksOpenToCandidatesFromTheFourthSemanticsOn() {
+    assertFalse(new Semantics(3).opensTasksToCandidates());
+    assertTrue(Semantics.CURRENT.opensTasksToCandidates());
+  }
+
+  @Test
   void theBoundariesFireByThemselvesFromTheFifthSemanticsOn() {
     assertEquals(new Semantics(5), Semantics.CURRENT);
     assertFalse(new Semantics(4).boundaryTimersFire());
@@ -69,5 +81,11 @@ class SemanticsTest {
   void theMessagesCorrelateFromTheFourthSemanticsOn() {
     assertFalse(new Semantics(3).correlatesMessages());
     assertTrue(Semantics.CURRENT.correlatesMessages());
+  }
+
+  @Test
+  void theAttendedStepsRepeatFromTheFourthSemanticsOn() {
+    assertFalse(new Semantics(3).repeatsAttendedSteps());
+    assertTrue(Semantics.CURRENT.repeatsAttendedSteps());
   }
 }

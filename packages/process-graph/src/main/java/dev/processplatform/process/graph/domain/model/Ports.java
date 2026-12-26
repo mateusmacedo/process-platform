@@ -33,9 +33,13 @@ public final class Ports {
 
   /**
    * As saídas reais do nó, na ordem da tela: as do modo de saída e, por
-   * último, as do catálogo que só existem com um campo preenchido.
+   * último, as do catálogo que só existem com um campo preenchido. A etapa que
+   * se repete tem uma saída só, porque segue uma vez pelo conjunto.
    */
   public static List<OutputPort> outputsOf(Node node) {
+    if (RepeatedSteps.isRepeated(node)) {
+      return List.of(singleOutput(node));
+    }
     List<OutputPort> ports = new ArrayList<>(modeOutputs(node));
     ports.addAll(presentOutputs(node));
     return ports;
@@ -114,7 +118,7 @@ public final class Ports {
   }
 
   /** A favorável vem primeiro. */
-  private static List<OutputPort> verdictOutputs() {
+  static List<OutputPort> verdictOutputs() {
     return List.of(new OutputPort(APPROVED, PortMeaning.APPROVED, "Aprovado"),
         new OutputPort(REJECTED, PortMeaning.REJECTED, "Rejeitado"));
   }

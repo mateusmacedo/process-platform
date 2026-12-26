@@ -38,6 +38,9 @@ final class RunResume {
     if (kind != null) {
       return kind;
     }
+    if (place.step().repeats()) {
+      return RunRefusal.RESUME_REPETITION;
+    }
     if (place.step().kind() == NodeKind.TIMER && entry.dueAt() == null) {
       return RunRefusal.RESUME_DUE;
     }

@@ -133,6 +133,16 @@ public record NodeData(Map<NodeField, Object> values) {
     return (Assignee) values.get(NodeField.ASSIGNEE);
   }
 
+  /** A repetição escrita, ou {@code null} quando a etapa abre uma vez. */
+  public Repetition repetition() {
+    return (Repetition) values.get(NodeField.REPETITION);
+  }
+
+  /** Os candidatos escritos, ou nenhum quando o campo falta. */
+  public List<Candidate> candidates() {
+    return listOf(NodeField.CANDIDATES, Candidate.class);
+  }
+
   private <T> List<T> listOf(NodeField field, Class<T> type) {
     Object value = values.get(field);
     if (value == null) {

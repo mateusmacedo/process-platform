@@ -25,7 +25,8 @@ final class RunActions {
    */
   static InterpreterResult complete(RunTarget target,
       Map<String, Object> values, String note, RunEffect.ResolvedBy by) {
-    boolean failed = target.token().state() == RunToken.State.FAILED;
+    boolean failed = target.token().state() == RunToken.State.FAILED
+        && !target.step().closesCycle() && !target.step().repeats();
     if (failed && by == RunEffect.ResolvedBy.PERSON) {
       return RunErrors.confirm(target, cleanText(note));
     }
@@ -43,6 +44,9 @@ final class RunActions {
     String cleanNote = cleanText(note);
     if (RunCollections.isItem(target)) {
       return RunCollections.completeItem(target, check, cleanNote, by);
+    }
+    if (RunRepetitions.isInstance(target)) {
+      return RunRepetitions.answer(target, null, check, cleanNote, by);
     }
     RunEffect effect = new RunEffect.StepResolved(target.place().ref(),
         step.name(), by, List.of(), check.entries(), cleanNote);
@@ -108,6 +112,10 @@ final class RunActions {
     if (!check.ok()) {
       return refused(check.refusal());
     }
+    if (RunRepetitions.isInstance(target)) {
+      return RunRepetitions.answer(target, chosen.get(0), check, cleanNote,
+          by);
+    }
     return follow(target, chosen, check.entries(), check.data(), cleanNote,
         by);
   }
@@ -120,6 +128,10 @@ final class RunActions {
   static InterpreterResult expire(RunTarget target) {
     if (target.token().state() != RunToken.State.PENDING) {
       return refused(RunRefusal.NOT_ACTIONABLE);
+    }
+    if (RunRepetitions.isInstance(target)) {
+      return RunRepetitions.terminate(target, null,
+          RunEffect.ResolvedBy.DEADLINE);
     }
     List<RunStep.Exit> expired = new ArrayList<>();
     for (RunStep.Exit exit : target.step().exits()) {
@@ -134,18 +146,33 @@ final class RunActions {
   /**
    * Reabre a etapa de uma pessoa como ativação nova (ADR 0043): a ficha sai e
    * outra para na mesma etapa, com id novo, sem passar de novo pelo marco e
-   * sem mudar os dados.
+   * sem mudar os dados. O script roda de novo, com os dados de agora.
    */
   static InterpreterResult reopen(RunTarget target) {
+    if (target.step().closesCycle()) {
+      return RunTurns.startOver(target);
+    }
+    if (target.step().repeats()
+        && target.token().state() == RunToken.State.FAILED) {
+      return RunRepetitions.startOver(target);
+    }
     RunRefusal refusal = attendedRefusal(target);
     if (refusal != null) {
       return refused(refusal);
+    }
+    if (RunRepetitions.isInstance(target)) {
+      return RunRepetitions.reopen(target);
     }
     RunFlow flow = RunFlow.open(target.plan(), target.state(),
         target.expressions());
     String reopened = target.token().id();
     flow.removeTokens(item -> item.id().equals(reopened));
-    flow.clocks().reopen(reopened, flow.open(target.place()));
+    RunToken after = target.step().isScript()
+        ? RunScripts.run(flow, target.place())
+        : flow.open(target.place());
+    if (after != null) {
+      flow.clocks().reopen(reopened, after);
+    }
     return RunSettle.conclude(flow);
   }
 
@@ -162,6 +189,12 @@ final class RunActions {
     }
     RunStep step = target.step();
     String cleanNote = cleanText(note);
+    if (RunRepetitions.isInstance(target)) {
+      return exitIds.isEmpty()
+          ? RunRepetitions.terminate(target, cleanNote,
+              RunEffect.ResolvedBy.PERSON)
+          : refused(RunRefusal.NOTHING_TO_CHOOSE);
+    }
     if (step.resolution() == RunStep.Resolution.COMPLETE) {
       return skipToFirstExit(target, exitIds, cleanNote);
     }
@@ -189,16 +222,17 @@ final class RunActions {
 
   /**
    * Só a ficha pendente da tarefa humana, da aprovação, da etapa que espera
-   * a execução filha ou da que executa uma atividade do catálogo (incidentes
-   * da atividade, ADR 0044), fora de um "para cada", reabre ou segue sem os
-   * valores.
+   * a execução filha, da que executa uma atividade do catálogo (incidentes
+   * da atividade, ADR 0044) ou da que roda um script, fora de um "para cada",
+   * reabre ou segue sem os valores.
    */
   private static RunRefusal attendedRefusal(RunTarget target) {
     boolean pending = target.token().state() == RunToken.State.PENDING;
     RunStep step = target.step();
     boolean runsActivity = ActivityBlocks.runsActivity(step.node(),
         target.plan().semantics());
-    boolean reopens = step.isAttended() || step.runsAsChild() || runsActivity;
+    boolean reopens = step.isAttended() || step.runsAsChild() || runsActivity
+        || step.isScript();
     if (!pending || !reopens || RunCollections.isItem(target)) {
       return RunRefusal.NOT_ACTIONABLE;
     }
@@ -235,6 +269,9 @@ final class RunActions {
     RunEffect effect = new RunEffect.ExceptionRaised(target.place().ref(),
         step.name(), boundary.id(), boundary.name(), boundary.interrupting(),
         cleanText(note));
+    if (boundary.interrupting() && RunRepetitions.isInstance(target)) {
+      return RunRepetitions.interrupt(target, boundary, effect);
+    }
     List<RunStep.Way> ways = new ArrayList<>();
     ways.add(boundary);
     return moveOn(target, effect, ways, boundary.interrupting(), null);

@@ -48,6 +48,35 @@ class ExpressionScopeTest {
   }
 
   @Test
+  void theRepetitionIsAddedToTheStepsAndTheInputs() {
+    Scope outside = new Scope(Map.of("pedido", Map.of("valor", 10.0)),
+        Map.of("limite", 5.0));
+
+    Scope scope = outside.withRepetition(Map.of("numero", 3.0));
+
+    assertTrue(scope.readsRepetition());
+    assertEquals(Map.of("numero", 3.0), scope.repetition());
+    assertEquals(outside.steps(), scope.steps());
+    assertEquals(outside.input(), scope.input());
+    assertFalse(outside.readsRepetition());
+    assertNull(outside.repetition());
+  }
+
+  @Test
+  void theScopeOfACandidateKeepsTheStepsAndAddsTheExecution() {
+    Scope outside = new Scope(Map.of("pedido", Map.of("valor", 10.0)),
+        Map.of());
+    Scope scope = outside.withExecution(Map.of("iniciadaPor", "p-1"));
+
+    assertTrue(scope.readsExecution());
+    assertEquals(Map.of("iniciadaPor", "p-1"), scope.execution());
+    assertEquals(outside.steps(), scope.steps());
+    assertEquals(scope.execution(),
+        scope.withRepetition(Map.of("item", "a")).execution());
+    assertFalse(outside.readsExecution());
+  }
+
+  @Test
   void theScopeOfAMessageHasOnlyItsPayload() {
     Scope scope = Scope.ofMessage(Map.of("numero", 7.0));
 

@@ -10,10 +10,12 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import dev.processplatform.process.graph.domain.model.CalledProcess;
+import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Lane;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -38,6 +40,9 @@ final class ProcessCases {
         new ConformanceCase("02:02-066",
             "A anotação fica fora do plano e o fluxo segue igual",
             ProcessCases::leavesTheAnnotationOutOfTheFlow),
+        new ConformanceCase("09:09-138",
+            "Nenhuma ficha passa pela ligação de um objeto de dados",
+            ProcessCases::sendsNoTokenThroughADataLink),
         new ConformanceCase("04:04-121",
             "O processo publicado é reusado por mais de uma atividade de "
                 + "chamada",
@@ -65,6 +70,26 @@ final class ProcessCases {
     assertTrue(run.plan().step("n").isEmpty());
 
     run.apply(complete("a"));
+
+    run.assertFinishedWith("Concluído");
+  }
+
+  private static void sendsNoTokenThroughADataLink() {
+    List<Node> steps = List.of(node("s", NodeKind.START), task("a"),
+        task("b"), end("e"));
+    List<Edge> flow = List.of(link("s", "a"), link("a", "b"),
+        link("b", "e"));
+    List<Node> withObject = new ArrayList<>(
+        List.of(node("o", NodeKind.DATA_OBJECT)));
+    withObject.addAll(steps);
+    List<Edge> withLinks = new ArrayList<>(
+        List.of(link("a", "o"), link("o", "b")));
+    withLinks.addAll(flow);
+    RunDriver run = RunDriver.started(graph(withObject, withLinks));
+    assertEquals(RunDriver.started(graph(steps, flow)).plan(), run.plan());
+
+    run.apply(complete("a"));
+    run.apply(complete("b"));
 
     run.assertFinishedWith("Concluído");
   }

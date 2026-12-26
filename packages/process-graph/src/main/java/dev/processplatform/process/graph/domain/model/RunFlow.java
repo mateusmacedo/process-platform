@@ -8,6 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
@@ -128,6 +129,14 @@ final class RunFlow {
     keys.add(value);
   }
 
+  /**
+   * INVARIANT: a ordem é a do endereço, sempre a mesma para o mesmo estado,
+   * porque os efeitos que saem dela entram no histórico do workflow.
+   */
+  Map<String, RunCollection> collections() {
+    return new TreeMap<>(collections);
+  }
+
   RunCollection collection(String forEachRef) {
     return collections.get(forEachRef);
   }
@@ -160,6 +169,13 @@ final class RunFlow {
 
   void resetPasses(String loopRef) {
     passes.remove(loopRef);
+  }
+
+  /** Volta a zero o que conta voltas dentro do ciclo da etapa. */
+  void resetInnerPasses(RunPlace place) {
+    for (String inner : place.step().innerLoops()) {
+      resetPasses(RunRefs.of(place.scope(), inner));
+    }
   }
 
   void removeTokens(Predicate<RunToken> gone) {
@@ -195,6 +211,7 @@ final class RunFlow {
   void interrupt(String ref) {
     removeTokens(token -> token.ref().equals(ref)
         || RunRefs.isWithin(token.ref(), ref));
+    RunRepetitions.endWithin(this, ref, RepetitionEnding.INTERRUPTED);
     dropCollection(ref);
     dropArrivalsWithin(ref);
     dropCollectionsWithin(ref);

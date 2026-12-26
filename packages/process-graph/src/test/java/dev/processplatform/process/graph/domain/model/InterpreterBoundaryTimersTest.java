@@ -433,7 +433,7 @@ class InterpreterBoundaryTimersTest {
     RunState state = origin.state();
     return new ResumeEntry("t", firstToken(origin), state.nextToken(),
         state.takenExits(), state.data(), state.passes(), null, null, null,
-        Map.of(), List.of(), List.of(dues));
+        Map.of(), List.of(), null, List.of(dues));
   }
 
   @Test

@@ -97,12 +97,24 @@ final class RunSettle {
       passLoop(flow, place);
       return;
     }
+    if (step.closesCycle()) {
+      RunTurns.arrive(flow, place);
+      return;
+    }
     if (step.isForEach()) {
       RunCollections.start(flow, place);
       return;
     }
+    if (step.repeats()) {
+      RunRepetitions.start(flow, place);
+      return;
+    }
     if (step.runsAsChild()) {
       awaitChild(flow, place);
+      return;
+    }
+    if (step.isScript()) {
+      RunScripts.run(flow, place);
       return;
     }
     RunStep.Resolution resolution = step.resolution();
@@ -116,16 +128,14 @@ final class RunSettle {
   /**
    * Conta a passagem pelo Laço e segue por "Repetir" até o máximo; na
    * passagem seguinte, segue por "Limite atingido" e o contador volta a zero.
-   * Em qualquer passagem, os Laços dentro do ciclo dele também voltam a zero
-   * (ADR 0041).
+   * Em qualquer passagem, o que conta voltas dentro do ciclo dele também volta
+   * a zero (ADR 0041).
    */
   private static void passLoop(RunFlow flow, RunPlace place) {
     RunStep step = place.step();
     int pass = flow.passes(place.ref()) + 1;
     boolean exhausted = pass > step.maxPasses();
-    for (String inner : step.innerLoops()) {
-      flow.resetPasses(RunRefs.of(place.scope(), inner));
-    }
+    flow.resetInnerPasses(place);
     if (exhausted) {
       flow.resetPasses(place.ref());
     } else {

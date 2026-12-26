@@ -110,10 +110,13 @@ public final class RunMigrationData {
     return found;
   }
 
-  /** Os formulários que a etapa levou: um ou, no "para cada", um por item. */
+  /**
+   * Os formulários que a etapa levou: um ou, no "para cada" e na etapa que se
+   * repete, um por posição.
+   */
   private static List<Map<String, Object>> formsOf(RunStep step,
       Map<String, Object> values) {
-    if (!step.isForEach()) {
+    if (!step.isForEach() && !step.repeats()) {
       return List.of(answersOf(step, values));
     }
     List<Map<String, Object>> items = new ArrayList<>();

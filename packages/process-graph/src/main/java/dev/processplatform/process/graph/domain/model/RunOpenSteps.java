@@ -66,12 +66,12 @@ public final class RunOpenSteps {
       return new RunOpenStep(token.id(), place.ref(), step.kind(),
           step.name(), within, token.state(), null, null, List.of(), false,
           List.of(), List.of(), Map.of(), step.role(), step.assignee(),
-          RunOpenStep.Times.NONE);
+          RunOpenStep.Times.NONE, null, null, candidatesOf(place));
     }
     boolean pending = token.state() == RunToken.State.PENDING;
     RunStep.Resolution resolution = pending ? step.resolution() : null;
     Map<String, Object> initial = pending
-        ? initialValues(place, state, expressions)
+        ? initialValues(place, token, state, expressions)
         : Map.of();
     return new RunOpenStep(token.id(), place.ref(), step.kind(), step.name(),
         within, token.state(), pending ? step.waiting() : null, resolution,
@@ -81,7 +81,30 @@ public final class RunOpenSteps {
         new RunOpenStep.Times(step.dueIn(), step.deadline(), step.duration(),
             step.until()),
         itemOf(state, place.ref(), token.id()), step.eventName(),
+        candidatesOf(place, state, token),
+        StepInstance.of(state.collections().get(place.ref()), token.id()),
         clocksOf(state, step, token));
+  }
+
+  /**
+   * Os candidatos da etapa, ou {@code null} quando ela não os usa; na que se
+   * repete por candidato, só o da instância da ficha.
+   */
+  private static StepCandidates candidatesOf(RunPlace place, RunState state,
+      RunToken token) {
+    RunCollection collection = state.collections().get(place.ref());
+    if (collection != null && collection.isPerCandidate()
+        && collection.indexOf(token.id()) != null) {
+      return new StepCandidates(List.of(place.step().candidates().all()
+          .get(collection.indexOf(token.id()))));
+    }
+    return candidatesOf(place);
+  }
+
+  private static StepCandidates candidatesOf(RunPlace place) {
+    return place.level().semantics().opensTasksToCandidates()
+        ? place.step().candidates()
+        : null;
   }
 
   /**
@@ -120,7 +143,7 @@ public final class RunOpenSteps {
       String tokenId) {
     RunCollection collection = state.collections().get(ref);
     Integer index = collection == null ? null : collection.indexOf(tokenId);
-    if (index == null) {
+    if (index == null || collection.repetition() != null) {
       return null;
     }
     return new RunOpenStep.Item(index, collection.items().get(index));
@@ -144,10 +167,11 @@ public final class RunOpenSteps {
    * ficam de fora: a pessoa preenche.
    */
   private static Map<String, Object> initialValues(RunPlace place,
-      RunState state, ExpressionEngine expressions) {
+      RunToken token, RunState state, ExpressionEngine expressions) {
     Map<String, Object> values = new LinkedHashMap<>();
-    Scope scope = RunExpressions.scopeOf(place.level(), place.scope(),
-        state.data());
+    Scope scope = RepetitionScope.within(
+        RunExpressions.scopeOf(place.level(), place.scope(), state.data()),
+        state.collections().get(place.ref()), token.id());
     for (StepField field : place.step().fields()) {
       if (field.initial() == null) {
         continue;

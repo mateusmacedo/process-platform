@@ -21,6 +21,9 @@ import java.util.Objects;
  * {@code item} é o item do "para cada" que a ficha conclui, e falta nas
  * demais fichas. {@code eventName} é o evento que a espera por evento
  * aguarda, e falta nas demais fichas e quando o desenho não o define.
+ * {@code candidates} são os candidatos da tarefa humana e da aprovação, que
+ * valem no lugar do {@code assignee}: vazio é ninguém, e falta
+ * ({@code null}) quando o desenho não usa candidatos.
  * {@code boundaryTimers} são os relógios armados das bordas da etapa, que
  * vencem sozinhos e por isso ficam fora das {@code exceptions}.
  */
@@ -30,8 +33,8 @@ public record RunOpenStep(String token, String step, NodeKind kind,
     List<Choice> choices, boolean multiple,
     List<RunStep.Boundary> exceptions, List<StepField> fields,
     Map<String, Object> initialValues, String role, StepAssignee assignee,
-    Times times, Item item, String eventName,
-    List<BoundaryTimer> boundaryTimers) {
+    Times times, Item item, String eventName, StepCandidates candidates,
+    StepInstance repetition, List<BoundaryTimer> boundaryTimers) {
 
   /** Uma borda da etapa com o relógio armado e o tempo dele. */
   public record BoundaryTimer(String exception, String name,
@@ -89,10 +92,11 @@ public record RunOpenStep(String token, String step, NodeKind kind,
       RunStep.Resolution resolution, List<Choice> choices, boolean multiple,
       List<RunStep.Boundary> exceptions, List<StepField> fields,
       Map<String, Object> initialValues, String role, StepAssignee assignee,
-      Times times, Item item, String eventName) {
+      Times times, Item item, String eventName, StepCandidates candidates,
+      StepInstance repetition) {
     this(token, step, kind, name, within, state, waiting, resolution, choices,
         multiple, exceptions, fields, initialValues, role, assignee, times,
-        item, eventName, List.of());
+        item, eventName, candidates, repetition, List.of());
   }
 
   /** A etapa sem responsável, na forma de antes do {@code assignee}. */
@@ -127,5 +131,29 @@ public record RunOpenStep(String token, String step, NodeKind kind,
     this(token, step, kind, name, within, state, waiting, resolution, choices,
         multiple, exceptions, fields, initialValues, role, assignee, times,
         null);
+  }
+
+  /** A ficha que não é instância de uma etapa que se repete. */
+  public RunOpenStep(String token, String step, NodeKind kind, String name,
+      List<String> within, RunToken.State state, RunStep.Waiting waiting,
+      RunStep.Resolution resolution, List<Choice> choices, boolean multiple,
+      List<RunStep.Boundary> exceptions, List<StepField> fields,
+      Map<String, Object> initialValues, String role, StepAssignee assignee,
+      Times times, Item item, String eventName, StepCandidates candidates) {
+    this(token, step, kind, name, within, state, waiting, resolution, choices,
+        multiple, exceptions, fields, initialValues, role, assignee, times,
+        item, eventName, candidates, null);
+  }
+
+  /** A etapa que não usa candidatos. */
+  public RunOpenStep(String token, String step, NodeKind kind, String name,
+      List<String> within, RunToken.State state, RunStep.Waiting waiting,
+      RunStep.Resolution resolution, List<Choice> choices, boolean multiple,
+      List<RunStep.Boundary> exceptions, List<StepField> fields,
+      Map<String, Object> initialValues, String role, StepAssignee assignee,
+      Times times, Item item, String eventName) {
+    this(token, step, kind, name, within, state, waiting, resolution, choices,
+        multiple, exceptions, fields, initialValues, role, assignee, times,
+        item, eventName, null);
   }
 }

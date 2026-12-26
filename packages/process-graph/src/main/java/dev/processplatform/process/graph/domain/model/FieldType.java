@@ -36,7 +36,10 @@ public enum FieldType {
   EVENT_DEFINITION_REFERENCES("event-definition-references", List.class,
       String.class),
   EVENT_INPUTS("event-inputs", List.class, EventInput.class),
-  EVENT_OUTPUTS("event-outputs", List.class, EventOutput.class);
+  EVENT_OUTPUTS("event-outputs", List.class, EventOutput.class),
+  CANDIDATES("candidates", List.class, Candidate.class),
+  ITEM_REFERENCE("item-reference", String.class, null),
+  REPETITION("repetition", Repetition.class, null);
 
   private final String value;
   private final Class<?> valueType;

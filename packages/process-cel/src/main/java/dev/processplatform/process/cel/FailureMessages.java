@@ -23,6 +23,8 @@ final class FailureMessages {
   private static final String BADLY_WRITTEN = "A expressão tem um erro de escrita";
   private static final String DIVIDES_BY_ZERO = "A expressão divide por zero.";
   static final String ITERATION_LIMIT = "A expressão excedeu o limite de cálculo.";
+  static final String VALUE_TOO_LARGE = "O script passou do tamanho que um valor"
+      + " pode ter.";
   private static final Pattern MISSING_DATA = Pattern
       .compile("(?:key|Error resolving field) '([^']+)'");
   private static final Pattern NO_OVERLOAD = Pattern.compile(
@@ -50,6 +52,11 @@ final class FailureMessages {
 
   static String badlyWritten(int column) {
     return BADLY_WRITTEN + " perto da posição " + column + ".";
+  }
+
+  static String badlyWritten(int line, int column) {
+    return BADLY_WRITTEN + " perto da linha " + line + ", posição " + column
+        + ".";
   }
 
   static String notComputed(CelException failure) {
