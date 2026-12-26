@@ -176,21 +176,21 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
   - [ ] F9 ([#206](https://github.com/mateusmacedo/process-platform/issues/206), 8 pontos): Event-Based Gateway instanciador paralelo.
   - [ ] F10 ([#207](https://github.com/mateusmacedo/process-platform/issues/207), 13 pontos): Início do Event Sub-Process.
 - [ ] 13.18 Parte 4 (#159): eventos intermediários, em oito fatias (50 pontos); o desenho é [13-partes/04-eventos-intermediarios.md](./13-partes/04-eventos-intermediarios.md):
-  - [ ] I1 ([#208](https://github.com/mateusmacedo/process-platform/issues/208), 5 pontos): Lançamento intermediário: nenhum (marco) e escalação.
-  - [ ] I2 ([#209](https://github.com/mateusmacedo/process-platform/issues/209), 5 pontos): Mensagens no fluxo normal: captura e lançamento.
-  - [ ] I3 ([#210](https://github.com/mateusmacedo/process-platform/issues/210), 3 pontos): Sinais no fluxo normal: captura e lançamento.
-  - [ ] I4 ([#211](https://github.com/mateusmacedo/process-platform/issues/211), 8 pontos): Timer intermediário com TimerEventDefinition: data, duração e ciclo.
+  - [x] I1 ([#208](https://github.com/mateusmacedo/process-platform/issues/208), 5 pontos): Lançamento intermediário: nenhum (marco) e escalação.
+  - [x] I2 ([#209](https://github.com/mateusmacedo/process-platform/issues/209), 5 pontos): Mensagens no fluxo normal: captura e lançamento.
+  - [x] I3 ([#210](https://github.com/mateusmacedo/process-platform/issues/210), 3 pontos): Sinais no fluxo normal: captura e lançamento.
+  - [x] I4 ([#211](https://github.com/mateusmacedo/process-platform/issues/211), 8 pontos): Timer intermediário com TimerEventDefinition: data, duração e ciclo.
   - [ ] I5 ([#212](https://github.com/mateusmacedo/process-platform/issues/212), 5 pontos): Captura condicional no fluxo normal.
   - [ ] I6 ([#213](https://github.com/mateusmacedo/process-platform/issues/213), 13 pontos): Link: lançamento, captura, par pelo nome e salto.
   - [ ] I7 ([#214](https://github.com/mateusmacedo/process-platform/issues/214), 8 pontos): Multiple e Parallel Multiple no fluxo normal.
-  - [ ] I8 ([#215](https://github.com/mateusmacedo/process-platform/issues/215), 3 pontos): Fechamento do evento intermediário e dos requisitos gerais.
+  - [x] I8 ([#215](https://github.com/mateusmacedo/process-platform/issues/215), 3 pontos): Fechamento do evento intermediário e dos requisitos gerais.
 - [ ] 13.19 Parte 5 (#160): eventos de fim, em oito fatias (43 pontos); o desenho é [13-partes/05-eventos-de-fim.md](./13-partes/05-eventos-de-fim.md):
-  - [ ] T1 ([#216](https://github.com/mateusmacedo/process-platform/issues/216), 13 pontos): Terminate End Event.
-  - [ ] T2 ([#217](https://github.com/mateusmacedo/process-platform/issues/217), 8 pontos): Message End Event, com dados.
-  - [ ] T3 ([#218](https://github.com/mateusmacedo/process-platform/issues/218), 5 pontos): Fim de erro, de escalação e de sinal.
+  - [x] T1 ([#216](https://github.com/mateusmacedo/process-platform/issues/216), 13 pontos): Terminate End Event.
+  - [x] T2 ([#217](https://github.com/mateusmacedo/process-platform/issues/217), 8 pontos): Message End Event, com dados.
+  - [x] T3 ([#218](https://github.com/mateusmacedo/process-platform/issues/218), 5 pontos): Fim de erro, de escalação e de sinal.
   - [ ] T4 ([#219](https://github.com/mateusmacedo/process-platform/issues/219), 5 pontos): Multiple End Event e fluxos de mensagem.
   - [ ] T5 ([#220](https://github.com/mateusmacedo/process-platform/issues/220), 5 pontos): Fim sem resultado e fim implícito.
-  - [ ] T6 ([#221](https://github.com/mateusmacedo/process-platform/issues/221), 3 pontos): Conclusão da instância por nível.
+  - [x] T6 ([#221](https://github.com/mateusmacedo/process-platform/issues/221), 3 pontos): Conclusão da instância por nível.
   - [ ] T7 ([#222](https://github.com/mateusmacedo/process-platform/issues/222), 3 pontos): Os nove tipos: Cancel, compensação e Transaction.
   - [ ] T8 ([#223](https://github.com/mateusmacedo/process-platform/issues/223), 1 pontos): Fim de Choreography.
 - [ ] 13.20 Parte 6 (#161): fluxos de sequência, em dez fatias (69 pontos). Desenho: [13-partes/06-fluxos-de-sequencia.md](./13-partes/06-fluxos-de-sequencia.md). A dependência medida no desenho: a parte 1, da fatia 6.3 em diante (a 6.1 e a 6.2 começam sem outra parte); o fecho dos 156 requisitos pede também as partes 7, 11, 13, 14, 15, 16, 18, 19 e 20 (fatia 6.10).
