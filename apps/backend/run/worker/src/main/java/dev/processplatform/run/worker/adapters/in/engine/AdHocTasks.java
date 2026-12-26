@@ -111,9 +111,18 @@ final class AdHocTasks {
 
   /** Retira todas, porque um erro encerrou a execução. */
   List<EffectView> interrupt() {
+    return leave(InterpreterWorkflow.INTERRUPTED);
+  }
+
+  /** Retira todas, porque um Fim de término encerrou a execução. */
+  List<EffectView> terminate() {
+    return leave(InterpreterWorkflow.TERMINATED);
+  }
+
+  private List<EffectView> leave(String reason) {
     List<EffectView> gone = new ArrayList<>();
     open.forEach((activation, name) -> gone
-        .add(withdrawn(activation, name, InterpreterWorkflow.INTERRUPTED)));
+        .add(withdrawn(activation, name, reason)));
     open.clear();
     return gone;
   }

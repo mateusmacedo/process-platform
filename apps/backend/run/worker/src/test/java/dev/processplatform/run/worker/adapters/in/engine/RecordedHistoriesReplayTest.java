@@ -105,7 +105,16 @@ import io.temporal.testing.WorkflowReplayer;
  * {@code theSuggestionOfTheServerRenewsTheHistory} do
  * {@link InterpreterWorkflowRenewalTest}: é o segundo histórico de uma execução
  * que recomeçou, e prova o estado, as esperas e o relógio que vieram do
- * primeiro.
+ * primeiro. Os quatro dos eventos do fluxo (semântica 6) saem dos cenários que
+ * os citam: o {@code intermediate-messages}, do
+ * {@link InterpreterWorkflowFlowEventsTest}, prova a mensagem recebida e a
+ * enviada por eventos dentro de um laço; o {@code intermediate-timers}, do
+ * {@link InterpreterWorkflowIntermediateTimersTest}, prova a duração, a
+ * repetição e a data já passada numa etapa; o {@code terminate}, do
+ * {@link InterpreterWorkflowTerminateTest}, prova o Fim de término que cancela
+ * a atividade em curso e retira as etapas; e o {@code end-results}, do
+ * {@link InterpreterWorkflowEndResultsTest}, prova a mensagem, o sinal, a
+ * escalação e o erro que saem de um Fim.
  */
 class RecordedHistoriesReplayTest {
 
@@ -120,7 +129,8 @@ class RecordedHistoriesReplayTest {
       "task-repetition", "structured-payload",
       "boundaries", "boundary-timers",
       "boundary-errors", "boundary-messages", "boundary-cycles",
-      "history-renewal");
+      "history-renewal", "intermediate-messages", "intermediate-timers",
+      "terminate", "end-results");
 
   /**
    * WHY: os históricos gravados com a forma de hoje da projeção. O
@@ -139,7 +149,8 @@ class RecordedHistoriesReplayTest {
       "script-incident", "task-repetition", "structured-payload",
       "boundaries",
       "boundary-timers", "boundary-errors", "boundary-messages",
-      "boundary-cycles", "history-renewal");
+      "boundary-cycles", "history-renewal", "intermediate-messages",
+      "intermediate-timers", "terminate", "end-results");
   private static final String PROJECT_ACTIVITY = "Project";
   private static final ObjectMapper JSON = new ObjectMapper();
 

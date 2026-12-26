@@ -172,6 +172,28 @@ class SignalBroadcastRoutesTest {
     assertEquals("0", measure.path("subscribed").asText());
   }
 
+  /** NOTE: quem lança não escuta o próprio sinal por aqui. */
+  @Test
+  void theSignalOfTheProcessThatNoOtherRunHearsIsLoggedAndMeasuredAsZero()
+      throws Exception {
+    hearing.remove(new RunId("r-2"));
+    InboxMessage message = message(THROWN, "run", thrown());
+
+    try (CapturedLog log = CapturedLog.of(SignalThrownRoute.class)) {
+      new SignalThrownRoute(useCase, metrics).deliver(message).await()
+          .atMost(WAIT);
+
+      assertEquals(List.of("Sinal difundido: sinal=parada inscritas=0"
+          + " entregues=0 encerradas=[] lançou=r-1 eventId=evt-9"),
+          log.messages());
+    }
+    JsonNode measure = onlyMeasure();
+    assertEquals(List.of(), delivered);
+    assertEquals(0, measure.path("SignalBroadcastReach").asInt(-1));
+    assertEquals("run", measure.path("origin").asText());
+    assertEquals("0", measure.path("subscribed").asText());
+  }
+
   @Test
   void measuresTheReachWithoutTheValuesOfTheSignal() throws Exception {
     closed.add(new RunId("r-2"));

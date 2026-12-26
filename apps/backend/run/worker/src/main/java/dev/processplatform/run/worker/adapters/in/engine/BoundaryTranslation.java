@@ -58,6 +58,6 @@ final class BoundaryTranslation {
     return new InterpreterEffect.ActivityCancelled(
         new ActivationId(view.activation()), view.step(), view.stepName(),
         view.activityTitle(), Optional.ofNullable(view.messageName()),
-        boundary);
+        boundary, EndTranslation.terminationOf(view.termination()));
   }
 }
