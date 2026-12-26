@@ -2318,6 +2318,24 @@ Origem das decisões: `13-levantamento/retornos/retorno-borda-execucao.md`, seç
 - **Contagem de `MessageDeliveries` e `SignalBroadcastReach` pela borda (#193).** O agente pediu um teste nas rotas. Opções: esse teste; a prova de que a borda sozinha cria a inscrição. Escolhida: a segunda, em `MessageListeningTest` e `ProcessRunSignalEventsTest`, porque a rota só conhece a execução e a ativação (`MessageTarget`), e o teste nela repetiria o da etapa.
 - **`BoundaryTriggered` e a exceção registrada por pessoa (#190).** Mantida a D12 do agente: o desenho (seção 4 de `02-eventos-de-borda.md`) deixa `ExceptionRaised` para a pessoa, e a medida conta o fato de evento.
 
+### Telas dos eventos de borda, #189 a #193 (retorno parcial do agente `borda-painel`, lido em 25/12/2026, 22:31)
+
+Origem: `13-levantamento/retornos/retorno-borda-painel.md`, seção "Decisões" (D1 a D13), com o porquê e a fonte de cada uma. Todas foram adotadas:
+
+- **D1, o tipo do gatilho.** Opções: pôr o tempo entre os tipos que têm declaração; criar um tipo de gatilho que o inclui. Escolhida: a segunda, porque o tempo não tem declaração nem código.
+- **D2, campos ou expressão no tempo.** Opções: gravar o modo no documento; tirar o modo do texto. Escolhida: a segunda: o que os campos dizem sem perda abre nos campos, e o resto abre escrito.
+- **D3, o formato antigo (`timeout`).** Opções: converter só ao editar; converter ao abrir, em memória. Escolhida: a segunda, como as outras leituras do formato antigo. Abrir não grava nada.
+- **D4, a borda sem definição.** Opções: nunca mais gravar `exceptionTrigger`; gravá-lo só na borda sem definição. Escolhida: a segunda. O desenho (4.10) e o retorno do núcleo divergiam; vale o que o núcleo aceita, porque a borda sem definição e sem o campo é erro de publicação.
+- **D5, onde se escolhe o gatilho.** Opções: manter o seletor antigo ao lado; só os botões das definições. Escolhida: a segunda, que não deixa gravar o par que o núcleo recusa.
+- **D6, "Interrompe a atividade".** Opções: só avisar; mudar sozinho ao ganhar erro (sempre interrompe) ou escalação (nasce sem interromper). Escolhida: a segunda, sem mexer no valor ao remover a definição.
+- **D7, a definição de tempo reutilizável.** Opções: aba nova nas definições; preservar e deixar usar a que o documento traz, sem criar nem editar. Escolhida: a segunda. Nenhum requisito das cinco issues pede a edição, e o diálogo é comum às duas sessões.
+- **D8, os dados que a expressão do tempo mostra.** Opções: os que chegam à borda; os que chegam à atividade dona. Escolhida: a segunda, porque o núcleo calcula o tempo quando a atividade começa.
+- **D9, quem aceita a borda.** Opções: lista dos oito tipos; a categoria do bloco. Escolhida: a segunda, a mesma regra do núcleo.
+- **D10, o valor com que o tempo nasce.** Opções: vazio, com erro até preencher; uma hora. Escolhida: a segunda.
+- **D11, a borda nos quatro lados.** Opções: só embaixo; um campo novo com o lado; o lado tirado da posição. Escolhida: a terceira, como diz o desenho (4.1).
+- **D12, onde a borda nova nasce.** Opções: sempre embaixo; onde a pessoa soltou, quando foi perto da borda, e no primeiro lugar livre nos outros casos. Escolhida: a segunda.
+- **D13, os nomes na tela.** Opções: trocar toda palavra "exceção"; "evento de borda" no desenho e na execução, e "Acionar exceção" na tarefa. Escolhida: a segunda, porque quem responde a tarefa não conhece o termo do desenho.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
