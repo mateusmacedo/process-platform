@@ -12,11 +12,14 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * execução e a ativação, a chave do efeito da tentativa
  * ({@code <workspace>/<execução>/<ativação>/<n>}), a atividade pelo nome e
  * pela versão, a conexão lida no {@code process}, os valores calculados das
- * expressões da entrada e a pessoa que iniciou a execução.
+ * expressões da entrada, a pessoa que iniciou a execução e, só na atividade
+ * guiada por operação, a operação que a etapa chama; sem ela, o membro sai do
+ * JSON.
  */
 public record ActivityCall(String workspaceId, String runId,
     String activationId, String effectKey, Activity activity,
-    ConnectionView connection, Map<String, Object> input, Origin origin) {
+    ConnectionView connection, Map<String, Object> input, Origin origin,
+    @JsonInclude(JsonInclude.Include.NON_NULL) ActivityOperation operation) {
 
   public ActivityCall {
     input = Collections.unmodifiableMap(new LinkedHashMap<>(input));

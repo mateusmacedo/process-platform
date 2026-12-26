@@ -18,6 +18,7 @@ import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.RunLevel;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunState;
+import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
 import dev.processplatform.run.core.domain.model.Incident;
@@ -273,17 +274,22 @@ final class RunActivityCalls {
   /**
    * Agenda a atividade do bloco pelo nome versionado na fila
    * {@code activity-standard} do worker Go (ADR 0044), com a política do
-   * catálogo, a conexão lida e a chave do efeito da tentativa; o fim chega
-   * pela promessa. Ela roda num escopo próprio, que
+   * catálogo, a conexão lida, a operação da etapa guiada e a chave do efeito da
+   * tentativa; o fim chega pela promessa. Ela roda num escopo próprio, que
    * {@link #cancelActivity} cancela.
    */
-  Promise<ActivityReply> runActivity(Node node, String activation,
+  Promise<ActivityReply> runActivity(RunStep step, String activation,
       int attempt, ConnectionDocument connection, ActivityInput values) {
-    ActivityRef activity = ActivityBlocks.activityOf(node).orElseThrow();
+    ActivityRef activity = ActivityBlocks.activityOf(step.node())
+        .orElseThrow();
     ActivityCatalog.Policy policy = ActivityCatalog.BUILT_IN
         .policyOf(activity).orElseThrow();
-    ActivityCall call = callOf(activation, attempt, activity, connection,
-        values);
+    ActivityCall call = new ActivityCall(input.workspaceId(), input.runId(),
+        activation, effectKey(activation, attempt),
+        new ActivityCall.Activity(activity.name(), activity.version()),
+        viewOf(connection), values.values(),
+        new ActivityCall.Origin(input.startedBy()),
+        ActivityOperation.of(step.call()));
     List<Promise<ActivityReply>> started = new ArrayList<>(1);
     CancellationScope scope = Workflow.newCancellationScope(() -> started
         .add(Workflow.newUntypedActivityStub(optionsOf(policy))
@@ -317,18 +323,12 @@ final class RunActivityCalls {
     return true;
   }
 
-  private ActivityCall callOf(String activation, int attempt,
-      ActivityRef activity, ConnectionDocument connection,
-      ActivityInput values) {
-    ConnectionView sent = new ConnectionView(connection.connectionId(),
+  private static ConnectionView viewOf(ConnectionDocument connection) {
+    return new ConnectionView(connection.connectionId(),
         connection.type(), connection.destination(), connection.capacity(),
         connection.idempotencyHeader(), connection.authHeader(),
         connection.secretConfigured(), connection.ratePerMinute(),
         connection.allowedRecipientDomains());
-    return new ActivityCall(input.workspaceId(), input.runId(), activation,
-        effectKey(activation, attempt),
-        new ActivityCall.Activity(activity.name(), activity.version()), sent,
-        values.values(), new ActivityCall.Origin(input.startedBy()));
   }
 
   /**
