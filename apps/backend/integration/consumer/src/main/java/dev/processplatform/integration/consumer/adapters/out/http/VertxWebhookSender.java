@@ -16,6 +16,7 @@ import io.vertx.core.Vertx;
 import io.vertx.core.buffer.Buffer;
 import io.vertx.core.http.HttpClient;
 import io.vertx.core.http.HttpClientOptions;
+import io.vertx.core.http.HttpClientRequest;
 import io.vertx.core.http.HttpClientResponse;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.RequestOptions;
@@ -83,11 +84,21 @@ public final class VertxWebhookSender implements WebhookSender {
   Uni<SendResult> exchange(OutboundWebhook request,
       DestinationGuard.Pinned pinned) {
     Future<SendResult> outcome = client.request(options(request, pinned))
-        .compose(http -> http.send(Buffer.buffer(request.body())))
-        .compose(VertxWebhookSender::summarize)
+        .compose(http -> answered(http, request.body()))
         .recover(failure -> Future.succeededFuture(
             new SendResult.Failed(failure.getClass().getSimpleName())));
     return Uni.createFrom().completionStage(outcome.toCompletionStage());
+  }
+
+  /**
+   * WHY: a leitura da resposta é pedida na thread do Vert.x que a recebe. Pedida
+   * por quem chama o envio, que pode perder a CPU no meio, ela chegaria depois
+   * do fim da resposta, e a entrega aceita viraria falha e seria repetida.
+   */
+  private static Future<SendResult> answered(HttpClientRequest http,
+      String body) {
+    return http.send(Buffer.buffer(body))
+        .compose(VertxWebhookSender::summarize);
   }
 
   private static Future<SendResult> summarize(HttpClientResponse response) {
