@@ -5,6 +5,7 @@ import static dev.processplatform.run.persistence.RunSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.run.core.domain.model.Actor;
+import dev.processplatform.run.core.domain.model.BoundaryFiring;
+import dev.processplatform.run.core.domain.model.BoundaryRef;
 import dev.processplatform.run.core.domain.model.Change;
 import dev.processplatform.run.core.domain.model.CommandContext;
 import dev.processplatform.run.core.domain.model.Incident;
@@ -35,6 +38,7 @@ class DynamoRunsMetricTest {
       .context(Actor.system(), "evt-close");
 
   private static final String SECRET = "valor-da-carga";
+  private static final Instant DUE_AT = Instant.parse("2026-12-24T12:00:00Z");
 
   private final MockedDynamo dynamo = new MockedDynamo();
   private final List<String> lines = new ArrayList<>();
@@ -74,7 +78,7 @@ class DynamoRunsMetricTest {
             Map.of("errorCode", "E-1", "origin", "activity")),
         Arguments.of("ErrorCaught",
             new RunFact.ErrorCaught(at, "pay", "Pagar", "catch", "Tratar",
-                code),
+                code, false),
             Map.of("errorCode", "E-1")),
         Arguments.of("ErrorPropagated",
             new RunFact.ErrorPropagated(at, code, "Recusado"),
@@ -87,7 +91,7 @@ class DynamoRunsMetricTest {
             Map.of("escalationCode", "E-1", "origin", "event")),
         Arguments.of("EscalationCaught",
             new RunFact.EscalationCaught(at, "pay", "Pagar", "catch",
-                "Tratar", code, false),
+                "Tratar", code, false, false),
             Map.of("escalationCode", "E-1", "interrupting", "false")),
         Arguments.of("EscalationUnresolved",
             new RunFact.EscalationUnresolved(at, "pay", "Pagar", code,
@@ -130,13 +134,106 @@ class DynamoRunsMetricTest {
     await(runs.save(WORKSPACE, Change.of(RunSamples.activeRun(), fact),
         CLOSE));
 
-    assertEquals(1, lines.size());
-    JsonNode line = JSON.readTree(lines.get(0));
-    assertEquals(metric, nameIn(line));
+    List<JsonNode> counted = linesOf(metric);
+    assertEquals(1, counted.size());
+    JsonNode line = counted.get(0);
     assertEquals(1, line.path(metric).asLong());
     properties.forEach((name, value) -> assertEquals(value,
         line.path(name).asText()));
-    assertFalse(lines.get(0).contains(SECRET));
+    assertFalse(lines.toString().contains(SECRET));
+  }
+
+  static Stream<Arguments> caughtFacts() {
+    Occurrence at = RunSamples.occurrence("system", "evt-close");
+    return Stream.of(
+        Arguments.of("error", "true",
+            new RunFact.ErrorCaught(at, "pay", "Pagar", "catch", "Tratar",
+                Optional.of("E-1"), true)),
+        Arguments.of("escalation", "false",
+            new RunFact.EscalationCaught(at, "pay", "Pagar", "catch",
+                "Tratar", Optional.of("E-1"), false, true)),
+        Arguments.of("signal", "true",
+            new RunFact.SignalCaught(at, "pay", "Pagar", "catch", "Tratar",
+                "parada", true)),
+        Arguments.of("message", "false",
+            new RunFact.MessageCaught(at, "pay", "Pagar", "catch", "Tratar",
+                "pagamento", false)),
+        Arguments.of("timer", "true",
+            fired(DUE_AT.minusSeconds(60), DUE_AT.plusMillis(120))));
+  }
+
+  private static RunFact fired(Instant armedAt, Instant firedAt) {
+    return new RunFact.BoundaryTriggered(
+        RunSamples.occurrence("system", "evt-close"), "pay", "Pagar",
+        new BoundaryRef("catch", "Tratar", "timer"), true,
+        new BoundaryFiring(DUE_AT, armedAt, firedAt), 0);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("caughtFacts")
+  void countsEachBoundaryThatFiredOnceByItsTrigger(String trigger,
+      String interrupting, RunFact fact) throws Exception {
+    dynamo.acceptsWrites();
+
+    await(runs.save(WORKSPACE, Change.of(RunSamples.activeRun(), fact),
+        CLOSE));
+
+    List<JsonNode> counted = linesOf("BoundaryTriggered");
+    assertEquals(1, counted.size());
+    JsonNode line = counted.get(0);
+    assertEquals(1, line.path("BoundaryTriggered").asLong());
+    assertEquals(trigger, line.path("trigger").asText());
+    assertEquals(interrupting, line.path("interrupting").asText());
+  }
+
+  @Test
+  void countsNoBoundaryForWhatAnActivityThrows() throws Exception {
+    dynamo.acceptsWrites();
+    RunFact thrown = new RunFact.SignalThrown(
+        RunSamples.occurrence("system", "evt-close"), "pay", "Pagar",
+        "parada", Map.of());
+
+    await(runs.save(WORKSPACE, Change.of(RunSamples.activeRun(), thrown),
+        CLOSE));
+
+    assertEquals(List.of(), linesOf("BoundaryTriggered"));
+  }
+
+  @Test
+  void measuresHowLateTheClockOfTheBoundaryFired() throws Exception {
+    dynamo.acceptsWrites();
+    RunFact late = fired(DUE_AT.minusSeconds(60), DUE_AT.plusMillis(120));
+
+    await(runs.save(WORKSPACE, Change.of(RunSamples.activeRun(), late),
+        CLOSE));
+
+    List<JsonNode> measured = linesOf("TimerFireDelay");
+    assertEquals(1, measured.size());
+    assertEquals(120, measured.get(0).path("TimerFireDelay").asLong());
+    assertEquals("boundary", measured.get(0).path("timerKind").asText());
+  }
+
+  @Test
+  void aDateAlreadyPastWhenItArmedIsNoDelay() throws Exception {
+    dynamo.acceptsWrites();
+    Instant armedAt = DUE_AT.plusSeconds(86_400);
+
+    await(runs.save(WORKSPACE,
+        Change.of(RunSamples.activeRun(), fired(armedAt, armedAt)), CLOSE));
+
+    assertEquals(0,
+        linesOf("TimerFireDelay").get(0).path("TimerFireDelay").asLong());
+  }
+
+  private List<JsonNode> linesOf(String metric) throws Exception {
+    List<JsonNode> found = new ArrayList<>();
+    for (String line : lines) {
+      JsonNode read = JSON.readTree(line);
+      if (metric.equals(nameIn(read))) {
+        found.add(read);
+      }
+    }
+    return found;
   }
 
   @Test

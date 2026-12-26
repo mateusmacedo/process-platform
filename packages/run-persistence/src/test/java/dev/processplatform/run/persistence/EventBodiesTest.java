@@ -17,6 +17,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
+import dev.processplatform.run.core.domain.model.BoundaryFiring;
+import dev.processplatform.run.core.domain.model.BoundaryRef;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.Occurrence;
 import dev.processplatform.run.core.domain.model.Outcome;
@@ -472,9 +474,9 @@ class EventBodiesTest {
             Optional.of("LATE"), "Atraso", "event"));
     assertBody("{'runId':'r-1','step':'sub','stepName':'Separar',"
         + "'exception':'atraso','exceptionName':'Atraso',"
-        + "'interrupting':true,'escalationCode':'LATE'}",
+        + "'interrupting':true,'anyCode':false,'escalationCode':'LATE'}",
         new RunFact.EscalationCaught(BY_SYSTEM, "sub", "Separar", "atraso",
-            "Atraso", Optional.of("LATE"), true));
+            "Atraso", Optional.of("LATE"), true, false));
     assertBody("{'runId':'r-1','step':'sp','stepName':'Pagar',"
         + "'escalationName':'Atraso','origin':'child'}",
         new RunFact.EscalationUnresolved(BY_SYSTEM, "sp", "Pagar",
@@ -550,9 +552,37 @@ class EventBodiesTest {
             "Cancelado", "cancelamento", true));
     assertBody("{'runId':'r-1','activationId':'token-1','step':'pay',"
         + "'stepName':'Cobrar','activityTitle':'Requisição HTTP',"
-        + "'messageName':'cancelamento'}",
+        + "'messageName':'cancelamento','exception':'borda',"
+        + "'exceptionName':'Cancelado','trigger':'message'}",
         new RunFact.ActivityCancelled(BY_SYSTEM, "token-1", "pay", "Cobrar",
-            "Requisição HTTP", "cancelamento"));
+            "Requisição HTTP", Optional.of("cancelamento"),
+            Optional.of(new BoundaryRef("borda", "Cancelado", "message"))));
+  }
+
+  @Test
+  void writesTheActivityCancelledBeforeTheBoundaryWasKnown()
+      throws JsonProcessingException {
+    assertBody("{'runId':'r-1','activationId':'token-1','step':'pay',"
+        + "'stepName':'Cobrar','activityTitle':'Requisição HTTP'}",
+        new RunFact.ActivityCancelled(BY_SYSTEM, "token-1", "pay", "Cobrar",
+            "Requisição HTTP", Optional.empty(), Optional.empty()));
+  }
+
+  @Test
+  void writesTheBoundaryThatFiredByTimeWithTheInstantsOfTheClock()
+      throws JsonProcessingException {
+    Instant dueAt = Instant.parse("2026-12-24T12:00:00Z");
+    BoundaryFiring firing = new BoundaryFiring(dueAt,
+        dueAt.minusSeconds(3600), dueAt.plusMillis(120));
+
+    assertBody("{'runId':'r-1','step':'pay','stepName':'Cobrar',"
+        + "'exception':'prazo','exceptionName':'Prazo esgotado',"
+        + "'trigger':'timer','interrupting':true,"
+        + "'dueAt':'2026-12-24T12:00:00Z',"
+        + "'firedAt':'2026-12-24T12:00:00.120Z','cancelledItems':2}",
+        new RunFact.BoundaryTriggered(BY_SYSTEM, "pay", "Cobrar",
+            new BoundaryRef("prazo", "Prazo esgotado", "timer"), true, firing,
+            2));
   }
 
   @Test
@@ -568,9 +598,9 @@ class EventBodiesTest {
             "Falha", "child"));
     assertBody("{'runId':'r-1','step':'sub','stepName':'Separar',"
         + "'exception':'sem-estoque','exceptionName':'Sem estoque',"
-        + "'errorCode':'NO_STOCK'}",
+        + "'anyCode':true,'errorCode':'NO_STOCK'}",
         new RunFact.ErrorCaught(BY_SYSTEM, "sub", "Separar", "sem-estoque",
-            "Sem estoque", Optional.of("NO_STOCK")));
+            "Sem estoque", Optional.of("NO_STOCK"), true));
     assertBody("{'runId':'r-1','errorCode':'NO_STOCK',"
         + "'errorName':'Sem estoque'}",
         new RunFact.ErrorPropagated(BY_SYSTEM, Optional.of("NO_STOCK"),

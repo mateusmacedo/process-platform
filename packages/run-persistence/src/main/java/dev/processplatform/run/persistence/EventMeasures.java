@@ -51,15 +51,19 @@ final class EventMeasures {
   }
 
   private final MetricLines metrics;
+  private final BoundaryMeasures boundaries;
 
   EventMeasures(MetricLines metrics) {
     this.metrics = metrics;
+    this.boundaries = new BoundaryMeasures(metrics);
   }
 
+  /** NOTE: a captura sai com a medida do evento e com a da borda. */
   void count(List<RunFact> facts) {
     for (RunFact fact : facts) {
       measureOf(fact).ifPresent(measure -> metrics.count(measure.name(), ONE,
           measure.properties()));
+      boundaries.count(fact);
     }
   }
 
