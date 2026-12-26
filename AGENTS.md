@@ -45,7 +45,7 @@ apps/
   backend/          serviços: backoffice-bff e activity-worker (Go); access, board, integration, process, run e task (Java com Quarkus)
   frontend/         painel backoffice (Next.js + CoreUI) e backoffice-e2e (Playwright)
 infra/
-  local/            Floci (ambiente AWS local), projeto Nx `infra-local`
+  local/            Floci (ambiente AWS local), projeto Nx `infra-local`, e o serviço de teste `sample-stock`
 packages/           libs compartilhadas
 tools/
   serverless/       plugin Nx de Serverless Framework, projeto `nx-serverless`

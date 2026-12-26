@@ -29,6 +29,7 @@ Quadro atual dos principais targets:
 | `backoffice`       | `dev`, `build`, `start`, `serve-static`, `lint`, `typecheck`, `test`, `test-ci`                                                                                                                                                                                                    |
 | `backoffice-e2e`   | `e2e`, `e2e-ci`, `lint`, `typecheck`                                                                                                                                                                                                                                               |
 | `infra-local`      | `up`, `down`, `reset`, `logs`, `status`, `validate`                                                                                                                                                                                                                                |
+| `sample-stock`     | `test`, `lint`, `build`, `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove`; só para o Floci, o destino de teste da operação importada                                                                                                                                      |
 | `backoffice-bff`   | `test`, `lint`, `build`, `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove`, `smoke`                                                                                                                                                                                        |
 | `access`           | `test`, `spotlessCheck` e as demais tasks do Gradle (**124 targets** no total; `quarkusDev`, `quarkusRun` e `quarkusRemoteDev` recusam, porque o serviço roda no Floci), mais `build`, `pre-deploy`, `package`, `deploy`, `pre-remove` e `remove` do plugin serverless e o `smoke` |
 | `access-core`      | Tasks do Gradle (`test`, `spotlessCheck`, `build`...); o `build` é o do Gradle e roda o `check`                                                                                                                                                                                    |
@@ -119,6 +120,7 @@ Cada projeto declara tags:
 | ---------------- | ----------------------------------------------------------------- | --------------------------------- |
 | `backoffice`     | `scope:backoffice`, `type:app`                                    | campo `nx.tags` do `package.json` |
 | `infra-local`    | `scope:infra`, `type:tool`                                        | `project.json`                    |
+| `sample-stock`   | `scope:infra`, `type:tool`, `stack:go`                            | `project.json`                    |
 | `backoffice-bff` | `type:app`, `stack:go`, `platform:serverless`, `scope:backoffice` | `project.json`                    |
 | `access`         | `type:app`, `stack:java`, `platform:serverless`, `scope:access`   | `project.json`                    |
 | `access-core`    | `type:lib`, `stack:java`                                          | `project.json`                    |
