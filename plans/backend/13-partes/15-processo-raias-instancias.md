@@ -2,6 +2,26 @@
 
 Primeiro passo da parte: conferência dos requisitos na `main` (commit `8adf06af9`), decisões, desenho e divisão em fatias. Nenhum arquivo do repositório foi alterado.
 
+## Escopo revisto em 25/12/2026
+
+O mantenedor trocou o critério da entrega: em vez da especificação inteira, vale o uso prático em processos internos de empresas. A entrega 13 termina na primeira etapa. A segunda etapa e o que saiu estão na milestone "BPMN: próximas etapas". O desenho abaixo continua valendo como referência; onde ele pede mais do que esta tabela, vale a tabela.
+
+| Fatia | Nome                                                    | Situação       | Pontos | O que fica, ou por que saiu                                                                                                                                        |
+| ----- | ------------------------------------------------------- | -------------- | -----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| F1    | Raia na forma do BPMN (retângulo fechado e rótulo)      | Na `main`      |      - | -                                                                                                                                                                  |
+| F10   | Atividade não modelada (tarefa avulsa)                  | Primeira etapa |      5 | "Faltou um documento": quem conduz abre uma tarefa a mais naquela execução. Fica: a tarefa avulsa, com histórico. Sai: a dependência de processo aberto e fechado. |
+| F4    | Raias horizontais e em matriz                           | Segunda etapa  |      5 | O desenho de outras ferramentas costuma vir na horizontal, e aqui a raia é vertical. Fica: escolher a direção. Sai: matriz.                                        |
+| F2    | Atributos da instância nas expressões (processo.estado) | Fora           |      - | Nenhuma condição real pergunta se o próprio processo está ativo.                                                                                                   |
+| F3    | Conjuntos de raias, sub-raias e raias em subprocesso    | Fora           |      - | A raia de hoje atende. Perdem-se raias dentro de raias (cinco requisitos da Descriptive); a importação as achata, com aviso.                                       |
+| F5    | Elemento de partição da raia                            | Fora           |      - | Sai com a 9.3 e a F3.                                                                                                                                              |
+| F6    | Tipos de processo: processType e isExecutable           | Fora           |      - | Processo que nunca executa: o rascunho já serve de documentação.                                                                                                   |
+| F7    | Processo público                                        | Fora           |      - | Processo público: sem uso fora da troca formal entre empresas.                                                                                                     |
+| F8    | supports: um processo apoia outro                       | Fora           |      - | Idem.                                                                                                                                                              |
+| F9    | isClosed: interações não modeladas                      | Fora           |      - | Idem.                                                                                                                                                              |
+| F11   | Auditing, Monitoring e atributos de FlowElement         | Fora           |      - | Linha do tempo, medidas e trace já existem.                                                                                                                        |
+| F12   | Atividade sem Sequence Flow de entrada                  | Fora           |      - | Quem modela liga ao Início.                                                                                                                                        |
+| F13   | Estado da instância e instâncias de escopo              | Fora           |      - | A tela já mostra a situação da execução.                                                                                                                           |
+
 ## 1. Resumo
 
 - Requisitos da parte: 93. Ausentes: 47. Parciais: 34. Atendidos: 12. Nenhum estado mudou em relação à lista de 24/12.

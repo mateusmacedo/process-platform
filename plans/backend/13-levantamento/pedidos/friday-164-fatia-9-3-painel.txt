@@ -1,0 +1,63 @@
+SEM EFEITO desde 25/12/2026, 16:38: a revisão de escopo do mantenedor tirou a fatia 9.3 da entrega.
+
+Pedido ao agente "fatia-9-3-painel" (fatia 9.3, dentro da issue #164), escrito em 25/12/2026, antes de o agente abrir. Abre depois de o serviço da 9.3 ter commit e de a sessão regerar o OpenAPI do `process`.
+
+OBJETIVO
+Implementar a PARTE DE PAINEL E DE E2E da fatia 9.3 da parte 9 da entrega 13: no editor de processos do painel, quem modela declara, numa aba nova das Definições ("Recursos"), os Resources do processo, com nome, descrição, de onde vêm as pessoas (a origem) e os parâmetros tipados; o painel lê e grava isso no rascunho, mostra os problemas e o aviso que o serviço devolve no item da aba e mostra Recurso e Parâmetro na comparação de versões. Com os testes de unidade e o e2e novo. A parte de serviço já foi escrita por outro agente, nesta mesma branch: o contrato que você usa é o que ELE entregou, onde os dois divergirem do desenho.
+
+ONDE VOCÊ TRABALHA
+Na worktree em que a sessão está: a raiz dela é o diretório atual, e todos os caminhos partem dela. Confira a branch com `git status` e o que já entrou com `git log -12 --oneline`. Outro agente desta sessão pode estar escrevendo a parte de serviço da fatia 9.8, em `packages/**` e `apps/backend/**`: não toque em nada de lá. Em `tmp/friday-13/` grave só o seu retorno.
+
+A OUTRA FRENTE, NOS MESMOS ARQUIVOS DA BASE
+A jarvis escreve, na worktree dela, as abas "Mensagens" e "Correlação" e, na fatia F7, a de "Interfaces". Ela mexe em `processos/definitions/definitions-dialog.tsx`, `processos/model/declarations.ts`, `processos/model/draft.ts`, `processos/properties/**` e nos apoios do e2e do serviço `process`. Para a junção ser mecânica: registro novo em ARQUIVO PRÓPRIO; nos arquivos da base, o MÍNIMO de linhas, em bloco único, DEPOIS do último item (a aba "Recursos" vem depois de "Colaboração", e o membro `resources` depois de `collaboration`); nada reordenado, renomeado nem reformatado; no retorno, as linhas por arquivo da base.
+
+LEIA ANTES, por faixas
+1. O retorno do serviço, INTEIRO: `plans/backend/13-levantamento/retornos/friday-164-fatia-9-3-servico.md` (se ainda não existir, `tmp/friday-13/pacote-164/retorno-9-3-servico.md`), com atenção ao CONTRATO.
+2. Desenho: `plans/backend/13-partes/09-recursos-e-interacao-humana.md`: a seção 1; as decisões D05, D06, D07, D08, D14, D28 e D40, pelo título; as seções 4.1, 4.3 e 4.10 (telas); e a seção "9.3" inteira.
+3. Os 14 requisitos da fatia, pelo id, nas listas de `plans/backend/13-requisitos/`: 01:01-425 a 01:01-427, 03:03-074, 03:03-079 a 03:03-084, 03:03-132, 03:03-133, 07:07-054 e 07:07-166.
+4. Convenções: o `AGENTS.md` da raiz, de `apps/frontend`, do `backoffice` e do `backoffice-e2e`; as rules `typescript`, `testing-conventions`, `file-size-limits` e `file-organization`; as skills `skill-react-best-practices`, `skill-react-component-structure` e `skill-clean-code`; o guia `docs/guides/backoffice-api.md`.
+5. O código-molde: em `processos/definitions/`: `definitions-dialog.tsx`, `collaboration-tab.tsx`, `participants-section.tsx`, `participant-row.tsx`, `partner-checklist.tsx`, `declaration-card.tsx`, `committed-field.tsx`, `documentation-field.tsx`, `items-tab.tsx`, `item-card.tsx` e `property-fields.tsx`, com os specs; em `processos/model/`: `collaboration.ts`, `collaboration-reading.ts`, `collaboration-edits.ts`, `collaboration-issues.ts`, `declarations.ts`, `declaration-edits.ts` e `draft.ts`; `processos/validation-issues.ts` e `processos/comparison-view.ts`; `shared/process/workspace-directory.tsx` e `shared/api/access-contract.ts` (os papéis, os membros e os grupos, cargos e unidades do espaço, que a escolha da origem oferece); no e2e, `process-collaboration.spec.ts`, `process-definitions.spec.ts` e `support/process-service/**`.
+6. O contrato: `apps/backend/process/openapi/openapi.yaml`, já regerado pela sessão.
+
+SUA PARTE (a ordem: modelo; rascunho; aba; problemas e comparação; e2e)
+1. Modelo, em funções puras e testadas: `model/resources.ts`, `model/resources-reading.ts` e `model/resource-edits.ts` (novos, no molde dos da colaboração): os tipos iguais aos do contrato; criar, alterar e remover Resource e parâmetro; o id novo; a conta de vazio.
+2. Rascunho: um processo sem recursos NÃO muda (o documento gravado é o mesmo, com teste); um que só declara recursos não perde o membro.
+3. A aba "Recursos": criar, ver, alterar e remover Resource (nome, descrição, origem) e parâmetro (nome, descrição, tipo, obrigatório, atributo do diretório que ele filtra e o valor fixo que o sobrepõe). A origem oferece os oito tipos, com texto em português, e, nos que apontam algo, a lista do diretório do espaço; o id gravado que não existe mais no diretório aparece como tal, sem sumir. O tipo do parâmetro oferece os quatro simples e os tipos declarados na aba "Itens de dados". Estados com texto próprio: carregando o diretório, erro ao lê-lo, vazio e quem não tem a permissão de lê-lo. A aba diz que o recurso é ligado às atividades numa etapa seguinte (a fatia 9.4), sem prometer data. Tudo por teclado e com nome acessível.
+4. Problemas e comparação: cada código novo com o texto em português e o item a que se refere, levando à aba; o aviso do parâmetro sem atributo mapeado (D40) marcado no item, sem impedir a publicação; Recurso e Parâmetro na comparação de versões.
+5. E2E: `apps/frontend/backoffice-e2e/src/process-resources.spec.ts` (novo): criar, publicar e reabrir um Resource; um recurso não humano; acrescentar e remover parâmetros; a marca do problema e a do aviso no item; a comparação de duas versões; um dos testes só com o teclado. No serviço simulado, `resources` no documento do rascunho e da versão e as respostas de validação com os códigos novos, em arquivo próprio; cada pedido e cada resposta continuam conferidos contra o OpenAPI. O e2e só roda na esteira: prefira papel, nome acessível e teclado a coordenada.
+6. Documentação: escreva NO RETORNO as frases novas, com o lugar exato, para o `README.md` e o `AGENTS.md` do painel, o `AGENTS.md` do e2e e o guia `docs/guides/backoffice-api.md`.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- em `apps/frontend/backoffice/src/app/(painel)/processos/`: os arquivos NOVOS em `definitions/` e `model/` com nome que comece por `resource`; `definitions/definitions-dialog.tsx`, `definitions/definitions-opening.ts`, `definitions/definitions-types.ts`, `definitions/declaration-texts.ts`, `model/declarations.ts`, `model/declaration-edits.ts` e `model/draft.ts` (o mínimo); `comparison-view.ts` e `validation-issues.ts`; os specs ao lado de cada um
+- em `apps/frontend/backoffice-e2e/src/`: `process-resources.spec.ts` (novo), `support/process-service/validation-answers.ts` e os arquivos dali que guardam o documento (só o acréscimo), e apoios NOVOS com nome que comece por `process-resource`
+NÃO edite: `processos/properties/**`, `processos/nodes/**`, `processos/edges/**`, `processos/viewer/**`, `src/scss/**`, `styles.scss`, as cópias do `node-types.json`, `apps/backend/**`, `packages/**`, `docs/**`, README, AGENTS e `plans/`. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Edite SÓ os arquivos da sua lista.
+- NÃO rode validação: nada de gradle, gradlew, nx, pnpm, tsc, vitest, biome, go, playwright, sass nem docker. O ambiente local (Floci) está parado. Quem valida é a sessão que orquestra, pela trava da máquina. Escreva o código e os testes até o fim, com cuidado redobrado na leitura (assinaturas, imports, tipos, nomes, a forma exata do contrato), porque você não vai compilar. Diga no retorno o que não foi testado.
+- Memória da máquina: NÃO use o Serena (nenhuma ferramenta `mcp__serena__*`, em especial `activate_project`). Use Read, Grep, Glob, Edit e Write. Não grave nada grande em `/tmp`.
+- Git: só leitura (`git diff`, `git status`, `git log`), e só nesta worktree. Não faça commit, add, stash, checkout nem push.
+- Não crie issue, PR nem comentário no GitHub. Não abra subagentes nem tarefas em segundo plano; termine no seu turno, com o retorno gravado. Se precisar esperar algo, espere dentro do seu turno, por comando bloqueante com tempo limite. Uma pergunta a quem orquestra só chega no fim do seu turno: não espere resposta; siga pela opção que não sai da sua lista e descreva o resto no retorno.
+- Nunca apague nada com `rm`: use `trash`.
+- Leitura de arquivo grande: leia por faixas (`offset` e `limit`). zsh: padrão com `*` ou `?` como argumento vai entre aspas simples, e o caminho com `(painel)` vai entre aspas.
+
+DEFINIÇÕES DO MANTENEDOR, inegociáveis
+- Nada deduzido, suposto ou pressuposto: confira no código, no contrato e na especificação antes de usar. O que não der para conferir vai dito como "não conferido" no retorno.
+- 100% do funcionamento: nada conceitual e nada podado. Não entregue versão menor de um item; o que não couber na sua lista de arquivos vai dito no retorno.
+- Vale só nesta entrega (seção "Só nesta entrega (25/12/2026)" de `plans/backend/13-catalogo-de-nos-bpmn.md`): não se cria issue. No retorno, nada de "abrir issue"; o que você achar fora da sua lista vai descrito, com arquivo, trecho e motivo, e a sessão faz na hora.
+- Esta fatia sai num PR com as outras da parte 9, com UM envio à esteira: o e2e roda só lá, então cada teste de e2e precisa estar certo pela leitura do código, e o retorno traz os comandos de validação, um por linha.
+- Recurso operado por pessoa nasce com a tela (rule `frontend-delivery`) e com a observabilidade dele (rule `observability-delivery`).
+- Convenções do repositório à risca, e o código vizinho do mesmo tipo como modelo.
+- Biblioteca ou ferramenta nova NÃO entra.
+- Comentários: o padrão é nenhum. Comentário só do porquê, acima da declaração, com `WHY:` ou `NOTE:`, nunca dentro do corpo. Código em inglês; texto de tela, descrição de teste e comentário em português do Brasil, com acentuação correta. Nenhuma menção a ferramenta de geração em código, teste ou documento.
+- Tela: acessível por teclado e por leitor de tela; rótulos em português; os dois temas, com cores das variáveis do CoreUI; arquivo com cerca de 300 linhas e função com cerca de 80 no máximo.
+- Testes: cobertura de linhas e de ramos acima de 90% no código novo. Não altere teste existente só para passar; o que mudar, com a explicação no retorno. Não apague teste que falha.
+- Sonar e Biome sem achado: sem literal repetido três vezes ou mais sem constante, sem `some` para conferir se um valor está numa lista (use `includes`), sem lista usada só para existência (use `Set`), `dataset` em vez de `getAttribute('data-...')`, sem ternário aninhado, sem função com complexidade alta, sem função aninhada além de quatro níveis, e `textContent` em vez de `innerText`; sem blocos duplicados (teto de 3% no código novo).
+
+DECISÕES
+Toda escolha sua que o desenho e o retorno do serviço não fecham entra no retorno com: questão, opções (o que cada uma ganha e perde), escolhida, por quê e fonte (arquivo e linha). Escolha a opção que segue a convenção existente; diante de lacuna ou contradição de convenção, escolha a recomendada, marque "precisa do mantenedor" e siga.
+
+RETORNO
+Grave o retorno completo em `tmp/friday-13/pacote-164/retorno-9-3-painel.md`, com: o que foi feito; arquivos por pasta; as linhas acrescentadas em cada arquivo da base; decisões; a prova de cada um dos 14 requisitos na parte do painel (arquivo e nome do teste; o que ficar "parcial" e a fatia em que fecha); testes que já existiam e mudaram, e por quê; o que não foi testado; o que não foi conferido; mudanças fora da lista (com as frases para README, AGENTS e guia); e os comandos de validação, um por linha. Grave aos poucos: "Situação: PARCIAL" no topo enquanto escreve e "Situação: FINAL" no fim. Na mensagem final, só um resumo de até 40 linhas.
+
+Modelo opus, esforço xhigh. Espere tarefas dentro do seu turno, por comando bloqueante com tempo limite; encerre o turno só com o retorno final gravado.

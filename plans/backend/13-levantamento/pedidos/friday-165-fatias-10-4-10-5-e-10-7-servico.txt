@@ -1,0 +1,64 @@
+Pedido ao agente "fatia-10-4-10-5-10-7-servico" (fatias 10.4, 10.5 e 10.7 reduzidas, issue #165), escrito em 25/12/2026, depois da decisão de escopo do mantenedor. Abre depois de as fatias 10.1, 10.2 e 9.4 terem commit.
+
+OBJETIVO
+A tarefa humana e a aprovação podem se repetir: "três diretores aprovam", "cotar com cada fornecedor", "basta a primeira resposta", "dois de três aprovam". A repetição roda em paralelo ou em sequência, junta as respostas em listas para as etapas seguintes e pode terminar antes, quando uma condição vale. Esta é a PARTE DE SERVIÇO; o painel e o e2e são de outro agente.
+
+DECISÕES JÁ TOMADAS (não reabra; se uma for impossível, diga por quê no retorno)
+- Só tarefa humana e aprovação. Serviço, envio, subprocesso, chamada e a conversão do "Para cada" saíram do escopo. O "Para cada" segue como está e, no código, usa o mesmo mecanismo só onde isso não muda nenhum histórico gravado.
+- O campo do desenho é um objeto só, `repetition`: o modo (`sequential` ou `parallel`), quantas abrem ao mesmo tempo (vazio é todas, até 100), a origem e a condição de conclusão. A origem é UMA destas:
+  a) `list`: expressão que devolve lista de valores simples ou de linhas de um grupo; cada instância recebe um item;
+  b) `count`: expressão que devolve inteiro;
+  c) `candidates`: uma instância por candidato da tarefa (campo da 9.4), cada uma aberta só para aquele candidato. É o caso "três diretores aprovam" sem escrever expressão.
+- Origem que não se calcula, número que não é inteiro, negativo ou acima de 100: incidente na etapa, com o motivo. Lista vazia ou zero: a etapa conclui na hora, com listas vazias (D16).
+- Saídas (D20 opção A): a atividade que repete tem uma saída só. O parecer de cada instância vira dado, em lista, e a decisão vem num gateway depois. A validação recusa a aprovação que repete com as saídas de aprovado e rejeitado ligadas, com texto que diz o que fazer.
+- Dados (10.5): cada campo do formulário vira uma lista por posição, como o "Para cada" já faz (`etapas.<chave>.<campo>`), e também `saida` e `parecer`. Sem coleção com nome, sem tipo formal do item e sem transformação. Instância terminada, pulada ou sem valor deixa a posição vazia. Fora da etapa, as listas só aparecem quando ela conclui.
+- Condição de conclusão (10.7): expressão CEL avaliada a cada instância concluída, DEPOIS de a resposta dela entrar nas listas e nas contagens (D06 opção A). Só nessa expressão, as listas parciais da própria etapa são visíveis; sem isso, "dois de três aprovam" não se escreve. Quando não se calcula, vale falso, com o motivo na linha do tempo uma vez por repetição.
+- Quando a condição vale: as instâncias abertas são retiradas com o motivo `completion_condition` (novo no `reason` do `task.withdrawn.v1`), as que não abriram não abrem, e a ficha segue. O `task` e o esquema precisam aceitar o motivo ANTES de o worker mandá-lo: diga no retorno a ordem de implantação.
+- Raiz `repeticao` (da 10.1, pronta: `RepetitionScope` monta o mapa) com `item`, `numero`, `total`, `ativas`, `concluidas` e, aqui, `terminadas`.
+- Prazo da tarefa, "repetir" e "pular" de um incidente e a migração de versão valem para a instância: siga o que o "Para cada" já faz em cada um e diga no retorno onde divergiu.
+- A borda vale para o CONJUNTO (decidido em 25/12, 22:20; desenho, linha 582): a exceção que interrompe, acionada por uma pessoa numa instância, ou por sinal, erro ou mensagem, retira todas as instâncias, e a ficha sai uma vez pela borda. O "Para cada" continua como está (a exceção acionada por uma pessoa num item encerra só aquele item): não o mude.
+- `candidates` só com candidatos fixos. A 9.5, que resolve candidato por expressão no diretório, está comigo e resolve no worker, depois do interpretador: a validação recusa a repetição por candidato quando algum candidato é calculado. Deixe a conferência num método só, para eu ligar a forma nova; hoje todo candidato é fixo.
+- Só semântica 4 em diante, com marcador do workflow consultado só quando há repetição nova. Versões e históricos anteriores ficam idênticos.
+- Observabilidade: o fato do começo (modo e número de instâncias) e o do fim (concluídas, terminadas e por quê) na linha do tempo; `WARN` "Repetição parou num incidente"; `WARN` "Expressão da repetição não se calculou; a repetição segue", uma vez por expressão; a medida `RepetitionInstances`, com o modo. Nenhum valor de item ou resposta no log.
+
+LIMITE CONHECIDO, para dizer no texto da tela e no retorno: com a origem `count` e um papel como candidato, a mesma pessoa pode assumir mais de uma instância. "Cada diretor uma vez" se faz com `candidates`.
+
+LEIA ANTES, por faixas
+1. Os retornos da 9.4 e da 10.1 com a 10.2, em `plans/backend/13-levantamento/retornos/` (`retorno-10-1-10-2.md` e os que começam por `retorno-9-4`).
+2. O desenho que começa por `10-` em `plans/backend/13-partes/`: a tabela "Escopo revisto em 25/12/2026", as decisões D06, D14, D16, D17, D18, D20 e D24 e as seções "10.4", "10.5" e "10.7". Onde o desenho pedir mais, vale este pedido.
+3. `docs/adr/0041-listas-laco-declarado-e-para-cada.md`.
+4. Convenções: o `AGENTS.md` da raiz, de `apps/backend`, de `process`, de `run` e de `task`; as rules `services-java`, `services-errors`, `testing-conventions`, `file-size-limits`, `file-organization` e `observability-delivery`; as skills `skill-ddd`, `skill-error-handling` e `skill-clean-code`.
+5. O código do "Para cada", de ponta a ponta: `RunCollection.java`, `RunCollections.java`, `RunRepetition.java`, `RunActions.java`, `RunStepStates.java`, `RunMigrationData.java`, `OfferedStep.java`; `RepetitionRules.java`; `EffectViews.java` e `InterpreterWorkflow.java`; `Activation.java` e `Incident.java`; `Dispatches.java`, `WithdrawalReason.java`; a persistência e os contratos.
+
+O QUE ENTREGAR, por camada
+Catálogo e documento (com o texto exato para as duas cópias do `node-types.json`); validação e simulação; interpretador, com casos em `MultiInstanceCases` (três em paralelo, três em sequência, uma por candidato, "basta a primeira", "dois de três", lista vazia, número recusado e versão antiga); worker, com história de replay nova e as antigas intactas; contratos com exemplos válidos e inválidos; `run`, `task` e persistência; testes de cada camada; o texto pronto para o ADR 0041, os guias e os quadros do dashboard.
+
+ONDE TRABALHAR
+Só na worktree `.claude/worktrees/GH-165` (branch local `feat/GH-165-task-repetition`, nascida da ponta da minha). Ela é só sua: eu trago o resultado para a minha worktree por patch. Ao terminar, grave o patch com `git -C <a sua worktree> diff --binary` mais os arquivos novos (`git add -N` nos novos antes do diff) em `.claude/worktrees/GH-234/tmp/friday-13/pacote-165/repeticao-servico.patch`.
+
+O QUE EU MEXO AO MESMO TEMPO, na outra worktree (não edite; se precisar, diga no retorno)
+- `Candidate.java`, `StepCandidate.java`, `StepCandidates.java`, `CandidateRules.java`, `CandidateViews.java` e `DispatchedCandidates.java`
+- `ExpressionEngine.java` e `CelExpressionEngine.java`
+- `RunActivities.java`, `EngineActivities.java` e a configuração do worker (`application.properties`, `UseCases.java`)
+- `packages/process-document`: a leitura e a escrita dos candidatos
+
+SUA LISTA DE ARQUIVOS, na sua worktree
+- `packages/process-graph/src/**`, `packages/process-document/src/**` e `apps/backend/process/core/src/**`: só o que a repetição pede
+- `apps/backend/run/**` e `packages/run-persistence/src/**`, menos os `openapi.yaml` e as histórias que já existem
+- `packages/contracts/**`: só `task.dispatched.v1`, `task.withdrawn.v1` e os fatos da repetição
+- `apps/backend/task/**` e `packages/task-persistence/**`: só o que a repetição pede
+- `packages/outbox/src/main/java/dev/processplatform/outbox/MetricLines.java` (uma linha)
+NÃO edite: os `openapi.yaml`, `apps/frontend/**`, `infra/**`, `docs/**` e `plans/**`. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Use caminhos absolutos em todo comando. Fora da sua worktree, só leitura, menos a pasta `tmp/friday-13/pacote-165/` da GH-234, onde vão o patch e o retorno.
+- NÃO rode validação: nada de gradle, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. Quem valida é a sessão.
+- NÃO faça commit, push, checkout, stash, merge nem mude de branch (o `git add -N` do patch é permitido). NÃO abra subagentes. Nada de rede. NÃO use o Serena. Nunca `rm`: use `trash`.
+- Junção com a outra frente (branch local `feat/GH-185-service-interfaces-and-contracts`, só leitura com `git show`): o que é novo vai em ARQUIVO PRÓPRIO; nos arquivos da base, o mínimo de linhas, em bloco único, no fim da lista; nada reordenado, renomeado ou reformatado. `InterpreterWorkflow.java` já passa de 2.500 linhas: ali, só a chamada; a regra vai em classe própria.
+- Código em inglês; texto para a pessoa, Javadoc e log no idioma dos vizinhos. Comentário só do porquê, acima da declaração, nunca dentro do corpo. Limites de tamanho das rules.
+- Sonar sem achado: padrão de record em Java, `Set` para conferir existência, sem literal repetido, sem teste sem asserção, `includes` no lugar de `some`, `dataset` no lugar de `getAttribute('data-...')`, sem ternário aninhado.
+- Nada suposto: a dúvida vai no retorno, com a sua recomendação. Biblioteca nova não entra.
+- Espere qualquer comando dentro do seu turno, com tempo limite; só encerre com o retorno gravado.
+
+RETORNO
+Em `.claude/worktrees/GH-234/tmp/friday-13/pacote-165/retorno-10-4-servico.md`: PRIMEIRO o "Contrato para o painel", assim que estiver firme (situação PARCIAL); depois a situação, os arquivos por projeto, cada decisão com as opções, a escolhida e o porquê, a ordem de implantação, o que não foi testado, o que quebra fora da lista, os textos prontos e as dúvidas. A última mensagem é um resumo de até 40 linhas com o caminho do arquivo.

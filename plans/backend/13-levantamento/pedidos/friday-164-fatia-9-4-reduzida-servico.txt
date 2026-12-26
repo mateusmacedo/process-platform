@@ -1,0 +1,48 @@
+Pedido ao agente "fatia-9-4-servico" (fatia 9.4 reduzida, issue #164), escrito em 25/12/2026, depois da decisão de escopo do mantenedor. Substitui `friday-164-fatia-9-4-servico.txt`. Abre depois de a 8.2 com a 9.8 ter commit, porque usa os mesmos arquivos.
+
+OBJETIVO
+No desenho, a tarefa humana e a aprovação passam a dizer UM OU MAIS candidatos: pessoa, papel, grupo, cargo, unidade ou o responsável do cartão. A tarefa abre para a união deles, e quem assumir primeiro fica com ela. Quando não sobra ninguém, a tarefa abre assim mesmo, só quem tem `tasks:assign` a vê e indica alguém, e isso aparece na linha do tempo, no log e numa medida. Esta é a PARTE DE SERVIÇO; o editor, o diagrama da execução e o e2e são de outro agente.
+
+O QUE JÁ EXISTE NA `main` (não refaça)
+- O `task` já aceita vários candidatos de todos esses tipos (9.2, #228): `TaskCandidates`, `Callers`, `AssignTask`, `CandidateItem`. O caminho que falta é do desenho até a abertura da tarefa: hoje o campo `assignee` do desenho e o `assignee` do `task.dispatched.v1` levam um só, `person` ou `role`.
+- `EXPIRY_ASSIGNEE` e `COMPENSATION_ASSIGNEE` continuam como estão.
+
+DECISÕES JÁ TOMADAS (não reabra; se uma for impossível, diga por quê no retorno)
+- Campo novo `candidates` no catálogo, no fim dos campos da tarefa humana e da aprovação: lista de `{kind, id}`, sem repetição, com o teto que o `task` já usa. `assignee` continua lido e interpretado como hoje; os dois no mesmo bloco é problema na validação (D15). Nada de `Resource`, `resourceRole`, `performer` nem lista em outras atividades: saíram do escopo.
+- `task.dispatched.v1` ganha `candidates`, opcional. `candidates: []` quer dizer NINGUÉM, e a falta do campo quer dizer o comportamento de hoje. Prove a diferença com teste no contrato, no consumidor e no `task`: é o maior risco da fatia, porque hoje a falta de responsável abre a tarefa para qualquer membro.
+- Responsável do cartão que não existe, como único candidato: lista vazia (D10, opção A). Com outros candidatos, valem os outros.
+- Só versões com a semântica 4 em diante. A versão publicada com `assignee` segue idêntica, inclusive no hash da projeção e no replay dos históricos.
+- Observabilidade: `WARN` "Tarefa sem candidato" com a execução, a etapa e o motivo; a medida `UnassignedTasks` na criação da tarefa, 1 no vazio e 0 nas outras (uma linha em `MetricLines.java`); `task.opened.v1` diz quantos candidatos a tarefa tem. O fato `run.resources-resolved.v1` do desenho saiu do escopo.
+- Referência que não existe mais no espaço (grupo apagado, por exemplo): a validação do desenho confere pelo que o `process` já consulta do diretório (veja como o papel e a pessoa são conferidos hoje); na execução, o `task` trata como candidato que ninguém satisfaz. Diga no retorno o que a pessoa vê nesse caso.
+
+LEIA ANTES, por faixas
+1. O retorno da 8.2 com a 9.8, em `plans/backend/13-levantamento/retornos/` ou `tmp/friday-13/pacote-163/`.
+2. `plans/backend/13-partes/09-recursos-e-interacao-humana.md`: a tabela "Escopo revisto em 25/12/2026", a D10, a D12, a D14, a D15, a D35 e a seção "9.4". Onde o desenho pedir mais do que este pedido, vale este pedido.
+3. Convenções: o `AGENTS.md` da raiz, de `apps/backend`, de `process`, de `run` e de `task`; as rules `services-java`, `services-errors`, `testing-conventions`, `file-size-limits`, `file-organization` e `observability-delivery`; as skills `skill-ddd`, `skill-error-handling` e `skill-clean-code`.
+4. O código: `Assignee.java`, `StepAssignee.java`, `RunStep.java`, `RunCompiler.java`, `RunOpenStep.java`, `RunOpenSteps.java`, `NodeField.java`, `FieldType.java` e `NodeTypes.java`; `EffectView.java` e `EffectViews.java`; no `run/core`, `TaskAssignee.java` e quem o usa; `Dispatches.java`; `TaskDispatch.java`, `HumanTask.java`, `TaskCandidates.java` e `TaskFact.java`; `TaskItem.java` e `CandidateItem.java`; na validação, quem confere `assignee` hoje.
+5. A versão da outra sessão dos mesmos arquivos, só leitura: `git show feat/GH-182-bpmn-messages:<caminho>`.
+
+O QUE ENTREGAR, por camada
+Catálogo e documento (com o texto exato para as duas cópias do `node-types.json`); validação e simulação (a simulação mostra quem receberia); interpretador, com casos em `HumanTaskCases` (dois candidatos, lista vazia, versão antiga); worker; contrato com exemplos válidos, inclusive o da lista vazia, e um inválido; consumidor, núcleo e persistência do `task`; testes de cada camada; o texto pronto para ADR, guia e README, e o quadro da medida no dashboard de tarefas.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `packages/process-graph/src/**` e `packages/process-document/src/**`: só o que os candidatos pedem
+- `apps/backend/process/core/src/**`: a validação e a simulação
+- `apps/backend/run/core/src/**` e `apps/backend/run/worker/src/**`: só o caminho do responsável
+- `packages/contracts/**`: só `task.dispatched.v1` e `task.opened.v1`
+- `apps/backend/task/**` e `packages/task-persistence/**`
+- `packages/outbox/src/main/java/dev/processplatform/outbox/MetricLines.java` (uma linha)
+NÃO edite: os `openapi.yaml`, `apps/frontend/**`, `infra/**`, `docs/**` e `plans/**`; e `InterpreterWorkflow.java` além do estritamente necessário (se precisar, diga antes por mensagem). O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Trabalhe só na worktree GH-234, com caminhos absolutos em todo comando. Outros agentes podem escrever nela: não toque nem reverta o que não é seu.
+- NÃO rode validação: nada de gradle, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. Quem valida é a sessão.
+- NÃO faça commit, push, checkout, stash, merge nem mude de branch. NÃO abra subagentes. Nada de rede. NÃO use o Serena. Nunca `rm`: use `trash`.
+- Junção com a outra frente: o que é novo vai em ARQUIVO PRÓPRIO; nos arquivos da base, o mínimo de linhas, em bloco único, no fim da lista; nada reordenado, renomeado ou reformatado.
+- Código em inglês; texto para a pessoa, Javadoc e log no idioma dos vizinhos. Comentário só do porquê, acima da declaração, nunca dentro do corpo.
+- Sonar sem achado: padrão de record em Java, `Set` para conferir existência, sem literal repetido, sem teste sem asserção.
+- Nada suposto: a dúvida vai no retorno, com a sua recomendação.
+- Espere qualquer comando dentro do seu turno, com tempo limite; só encerre com o retorno gravado.
+
+RETORNO
+Em `tmp/friday-13/pacote-164/retorno-9-4-servico.md`: PRIMEIRO o "Contrato para o painel", assim que estiver firme (situação PARCIAL); depois a situação, os arquivos por projeto, cada decisão com as opções, a escolhida e o porquê, o que não foi testado, o que quebra fora da lista, os textos prontos e as dúvidas. A última mensagem é um resumo de até 40 linhas com o caminho do arquivo.

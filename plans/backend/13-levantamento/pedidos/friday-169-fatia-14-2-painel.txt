@@ -1,0 +1,45 @@
+Pedido ao agente "fatia-14-2-painel" (fatia 14.2 reduzida, issue #169), escrito em 25/12/2026. A parte de serviço é do agente `fatia-14-2-servico`.
+
+OBJETIVO
+Na janela "Definições do processo", aba "Itens de dados", quem modela monta uma estrutura com objeto dentro de objeto e com lista, e pode criar a estrutura a partir de um arquivo JSON Schema que traz do computador. Antes de aplicar, a pessoa vê o que vai entrar e o que o arquivo tem e a plataforma não leva. Tudo pela tela, em português, sem escrever JSON.
+
+O CONTRATO
+`tmp/friday-13/pacote-169/retorno-14-2-servico.md`, seção "Contrato": o formato da `structure` no documento, os limites (30 campos por objeto, 5 níveis, 200 campos na estrutura, nome de até 40 caracteres, 50 opções) e a rota `POST /panel-api/v1/workspaces/{workspaceId}/schema-conversions`. Escreva contra ele. O que não bater com o código do serviço vai no retorno como dúvida.
+
+O QUE JÁ EXISTE (não refaça)
+A aba e os cartões de item (`definitions/items-tab.tsx`, `item-card.tsx`, `item-structure-fields.tsx`, `property-fields.tsx`), só com campos simples em um nível; a leitura do documento em `model/draft-declarations.ts`; os tipos em `model/declarations.ts`; `propertiesOf` e `structureOf` em `model/event-types.ts`; e a troca de id em `model/declaration-edits.ts`.
+
+O QUE ENTREGAR
+1. Modelo: os tipos do objeto e da lista, a leitura estrita do documento e a gravação sem perder nada do que o documento já tinha (ida e volta idêntica), e os limites do contrato na própria tela.
+2. Editor da estrutura: cada campo escolhe entre os tipos simples de hoje, "Grupo de campos" (objeto) e "Lista"; a lista escolhe se cada item é um valor simples ou um grupo; o grupo abre os campos dele no lugar, com o caminho visível para quem usa leitor de tela. Trocar o tipo de um grupo com campos pede confirmação, porque os campos de dentro se perdem. Teclado, foco e desfazer funcionam como nos campos de hoje (leia o WHY de `item-structure-fields.tsx`: a posição, e não o nome, identifica o campo).
+3. Importação: botão "Importar JSON Schema" no item e na aba (cria um item novo). A pessoa escolhe o arquivo; a tela lê o texto no navegador, chama a rota e mostra a prévia: a estrutura resultante, se é coleção, e a lista do que não coube, com o caminho e o motivo que o serviço devolve. "Usar esta estrutura" aplica, num passo só do desfazer; cancelar não muda nada. Quando o item já tem estrutura, a prévia avisa que ela será trocada. Estados: lendo, recusado (com a mensagem do serviço), sem permissão, falha de rede com nova tentativa, e arquivo acima de 512.000 caracteres recusado antes do envio.
+4. Quem usa a estrutura hoje (erro, escalação e sinal) leva só campos simples na carga. Quando a pessoa liga um item com grupo ou lista a um deles, a tela diz quais campos não vão na carga. Não esconda o item nem deixe o campo sumir sem explicação. Confira `model/event-types.ts`, `model/event-data.ts`, `model/data-catalog.ts` e `simulation-event-form.tsx`.
+5. Quem só lê o processo vê a estrutura inteira, sem botões de mudança.
+6. E2E novo, `process-item-structures.spec.ts`: montar um pedido de compra com endereço e itens pela tela; importar um arquivo com `$ref` e uma parte que não cabe, ver a lista do que ficou de fora e aplicar; ver a versão só de leitura. O serviço simulado do e2e ganha a rota de conversão, com a resposta no formato do OpenAPI, que a sessão regera depois.
+7. Testes de unidade ao lado de cada arquivo, no padrão dos vizinhos.
+
+A OUTRA FRENTE
+A sessão jarvis já mudou, sem PR ainda, `model/declarations.ts`, `model/draft-declarations.ts`, `model/event-types.ts`, `definitions/declarations-tab.tsx`, `definitions/declaration-card.tsx`, `definitions/definitions-dialog.tsx` e `definitions-types.ts`, e não mudou nenhum `definitions/item*`. Leia a cópia dela com `git show feat/GH-182-bpmn-messages:<caminho>` (nunca checkout, merge, cherry-pick nem cópia do código). O que é novo vai em ARQUIVO PRÓPRIO; nos arquivos que ela também mudou, o mínimo de linhas, em bloco único, sem reordenar nem renomear.
+
+LEIA ANTES, por faixas
+1. O `AGENTS.md` da raiz, de `apps/frontend`, do `backoffice` e do `backoffice-e2e`; as rules do painel (`nextjs-16` e as demais de `apps/frontend/backoffice/.agents/rules`), `testing-conventions`, `file-size-limits` e `file-organization`; as skills `skill-react-best-practices` e `skill-react-component-structure`.
+2. Os arquivos citados acima, com os testes deles, e uma leitura de arquivo que o painel já faça (procure `file-upload` ou `type="file"`), para repetir o padrão.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `apps/frontend/backoffice/src/app/(painel)/processos/definitions/**`: `item-*.tsx`, `items-tab.tsx`, `property-fields.tsx` e arquivos novos; em `declaration-card.tsx`, só o aviso do item 4
+- `apps/frontend/backoffice/src/app/(painel)/processos/model/**`: arquivos novos; `declarations.ts`, `draft-declarations.ts`, `declaration-edits.ts`, `event-types.ts` e `data-catalog.ts` (o mínimo), com os testes
+- `apps/frontend/backoffice/src/shared/api/`: `process-api.ts`, `process-api-fake.ts` e os arquivos novos do contrato da conversão, com os testes
+- `apps/frontend/backoffice-e2e/src/`: o spec novo e, em `support/process-service/`, a rota de conversão
+NÃO edite: nenhum arquivo de `packages/**`, `apps/backend/**`, `infra/**`, `docs/**` e `plans/**`; nem os da janela da tarefa (`src/shared/process/**`), que são de outra fatia. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Trabalhe só na worktree GH-234, com caminhos absolutos em todo comando. Outros agentes escrevem nela ao mesmo tempo: não toque nem reverta o que não é seu.
+- NÃO rode validação: nada de gradle, nx, pnpm, tsc, vitest, biome, playwright nem docker. Quem valida é a sessão.
+- NÃO faça commit, push, checkout, stash, merge nem mude de branch. NÃO abra subagentes. Nada de rede. NÃO use o Serena. Nunca `rm`: use `trash`.
+- Biblioteca nova não entra; componente do CoreUI PRO também não.
+- Código em inglês, texto da tela em português. Comentário só do porquê, acima da declaração, nunca dentro do corpo. Evite o que o Sonar já apontou: `some` no lugar de `includes`, lista usada só para conferir se um valor existe (use `Set`), `getAttribute('data-...')` no lugar de `dataset` e ternário aninhado.
+- Nada suposto: a dúvida vai no retorno, com a sua recomendação.
+- Espere qualquer comando dentro do seu turno, com tempo limite; só encerre com o retorno gravado.
+
+RETORNO
+Em `tmp/friday-13/pacote-169/retorno-14-2-painel.md`: situação, arquivos por projeto, cada decisão com as opções, a escolhida e o porquê, os textos novos da tela, o que não foi testado, o que quebra fora da lista e as dúvidas. A última mensagem é um resumo de até 40 linhas com o caminho do arquivo.

@@ -1,0 +1,49 @@
+Pedido ao agente "fatia-8-2-9-8-painel" (fatias 8.2, issue #163, e 9.8 reduzida, issue #164), escrito em 25/12/2026. A parte de serviço é do agente `fatia-8-2-9-8-servico`.
+
+OBJETIVO
+1. Quem executa uma tarefa ou uma aprovação vê, na mesma janela em que decide, o assunto, as instruções, o resultado esperado e os dados que o processo já tem, sem abrir o cartão nem a execução.
+2. Quem desenha escreve o assunto e a prioridade da tarefa no editor.
+
+O CONTRATO
+`tmp/friday-13/pacote-163/retorno-8-2-9-8-servico.md`, seção "Contrato para o painel". Escreva contra ele. O que não bater com o código do serviço vai no retorno como dúvida.
+
+DECISÕES JÁ TOMADAS (não reabra; se uma for impossível, diga por quê no retorno)
+- Os dados do processo só vêm no DETALHE da tarefa. A janela de decisão, aberta de qualquer lugar (caixa de tarefas, passos pendentes do quadro, detalhes do cartão), busca o detalhe ao abrir e guarda o `processData` quando um comando devolve a tarefa sem ele.
+- A decisão não espera os dados: o formulário aparece na hora, e a seção "Dados do processo" tem os estados carregando, vazio, falha com nova tentativa e corte. Falha nos dados não impede decidir.
+- Corte: "N campos ficaram de fora porque os dados passaram do limite. Veja todos na execução.", com o link para a execução só para quem pode vê-la.
+- Os dados usam a lista que já existe (`process-data-list.tsx` e o `valueText` de `process-data.ts`), agrupados por etapa, com a mais recente aberta e as demais recolhidas. Linha de grupo e item de lista aparecem legíveis, e não como JSON. Arquivo mostra só o nome.
+- Ordem na janela: assunto como título, instruções, resultado esperado, formulário e dados do processo. Em tela larga os dados podem ficar ao lado; em tela estreita, abaixo do formulário. O rascunho do que a pessoa digita não se perde quando os dados chegam.
+- A lista de tarefas mostra o assunto e, embaixo, o nome da etapa quando for diferente.
+- Editor: "Assunto" e "Prioridade" na tarefa humana e na aprovação. A pessoa que não escreve expressão precisa conseguir usar os dois: a prioridade tem a escolha simples de um nível (os mesmos textos de `priority-options.tsx`, gravada como número em texto) ou "Calcular por expressão"; o assunto aceita texto comum, e a tela o grava como expressão entre aspas, com escape correto, ou "Calcular por expressão". Ao abrir, a tela reconhece qual das duas formas está gravada. Prove a ida e volta com aspas simples, barra invertida e quebra de linha.
+- Os textos de ajuda das instruções e do resultado esperado passam a dizer que quem executa os vê.
+
+LEIA ANTES, por faixas
+1. O `AGENTS.md` da raiz, de `apps/frontend`, do `backoffice` e do `backoffice-e2e`; as rules do painel, `testing-conventions`, `file-size-limits` e `file-organization`; as skills `skill-react-best-practices` e `skill-react-component-structure`.
+2. `src/shared/process/task-decision-dialog.tsx` (313 linhas: o que é novo vai em arquivo próprio), `process-data-list.tsx`, `process-data.ts`, `use-task-decision.ts`, `use-task-commands.ts` e `use-task-to-decide.ts`; `src/shared/api/task-contract.ts`, `task-contract-readers.ts`, `task-api.ts` e `task-api-fake-rules.ts`; `processos/tarefas/task-table.tsx`; `quadro/pending-steps-view.tsx`, `quadro/details/delegated-step-section.tsx` e `process-steps.tsx`, que também abrem a janela.
+3. No editor, `properties/field-controls.tsx`, `expression-input.tsx`, `branch-editor.tsx`, `model/fields.ts` e `model/draft-fields.ts`.
+4. A versão da jarvis dos mesmos arquivos (`git show feat/GH-182-bpmn-messages:<caminho>`).
+
+O QUE ENTREGAR
+Contrato e leitura, com o serviço falso; janela de decisão; lista; editor; o e2e `process-task-context.spec.ts` (aprovação que mostra o pedido, o corte, a falha dos dados sem impedir a decisão, a tarefa antiga sem dados) e, no editor, assunto e prioridade nas duas formas; o serviço simulado do e2e com os campos novos no formato do OpenAPI, que a sessão regera depois; testes de unidade ao lado de cada arquivo.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `apps/frontend/backoffice/src/shared/process/`: `task-*`, `use-task-*`, `process-data*` e arquivos novos
+- `apps/frontend/backoffice/src/shared/api/task-*`
+- `apps/frontend/backoffice/src/app/(painel)/processos/tarefas/**`
+- `apps/frontend/backoffice/src/app/(painel)/quadro/`: só os três arquivos que abrem a janela, se ela pedir
+- `apps/frontend/backoffice/src/app/(painel)/processos/properties/` e `model/`: arquivos novos e, em `field-controls.tsx`, `fields.ts` e `draft-fields.ts`, o mínimo
+- `apps/frontend/backoffice-e2e/src/`: o spec novo e `support/task-service/**`
+NÃO edite: `apps/backend/**`, `packages/**`, `infra/**`, `docs/**`, `plans/**`, as cópias do `node-types.json` e nada de `processos/definitions/**`, que é de outra fatia. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Trabalhe só na worktree GH-234, com caminhos absolutos em todo comando. Outros agentes podem escrever nela: não toque nem reverta o que não é seu.
+- NÃO rode validação: nada de gradle, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. Quem valida é a sessão.
+- NÃO faça commit, push, checkout, stash, merge nem mude de branch. NÃO abra subagentes. Nada de rede. NÃO use o Serena. Nunca `rm`: use `trash`.
+- Junção com a outra frente (branch local `feat/GH-182-bpmn-messages`, só leitura com `git show`): o que é novo vai em ARQUIVO PRÓPRIO; nos arquivos da base, o mínimo de linhas, em bloco único, no fim da lista; nada reordenado, renomeado ou reformatado. `InterpreterWorkflow.java` já passa de 2.500 linhas: ali, só a chamada; a regra vai em classe própria.
+- Código em inglês; texto para a pessoa, Javadoc e log no idioma dos vizinhos. Comentário só do porquê, acima da declaração, nunca dentro do corpo. Limites de tamanho das rules.
+- Sonar sem achado: padrão de record em Java, `Set` para conferir existência, sem literal repetido, sem teste sem asserção, `includes` no lugar de `some`, `dataset` no lugar de `getAttribute('data-...')`, sem ternário aninhado.
+- Nada suposto: a dúvida vai no retorno, com a sua recomendação. Biblioteca nova não entra.
+- Espere qualquer comando dentro do seu turno, com tempo limite; só encerre com o retorno gravado.
+
+RETORNO
+Em `tmp/friday-13/pacote-163/retorno-8-2-9-8-painel.md`: situação, arquivos por projeto, cada decisão com as opções, a escolhida e o porquê, os textos novos da tela, o que não foi testado, o que quebra fora da lista e as dúvidas. A última mensagem é um resumo de até 40 linhas com o caminho do arquivo.

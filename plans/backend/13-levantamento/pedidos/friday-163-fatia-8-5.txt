@@ -1,0 +1,46 @@
+Pedido ao agente "fatia-8-5" (fatia 8.5, Script em CEL, issue #163), escrito em 25/12/2026, depois da decisão de escopo do mantenedor. Abre depois de a 8.2 com a 9.8 ter commit.
+
+OBJETIVO
+Um bloco novo, "Script", calcula um valor entre duas etapas (total do pedido, prazo, alçada) sem chamar serviço. A pessoa declara os resultados, escreve a expressão, vê o erro na hora, simula e publica. Você entrega o serviço, o painel e o e2e.
+
+DECISÕES JÁ TOMADAS (não reabra; se uma for impossível, diga por quê no retorno)
+- D07 opção A: a linguagem é a CEL que o repositório já usa. O script é uma expressão que devolve um mapa com os resultados declarados, com `cel.bind` para nomear valores no meio. Confira no jar em uso que a extensão existe; biblioteca nova não entra.
+- D08 opção A: roda no interpretador puro, como as condições, com teto próprio de 4.000 caracteres e 10.000 iterações. O teto precisa valer de verdade na avaliação: prove com teste.
+- Resultados declarados com nome, rótulo e tipo simples, na mesma forma dos campos de resultado da tarefa automatizada. Tipo diferente do declarado, resultado que falta ou chave a mais é falha do script, com o motivo.
+- Falha: erro `script_error`, que uma borda de erro captura e que, sem captura, abre incidente. "Repetir" roda de novo com os dados atuais.
+- Script vazio: a publicação aponta o problema. O desenho previa concluir sem script; aqui um bloco que não calcula nada não ajuda ninguém. Diga no retorno se um caso da suíte exige o contrário.
+- O script lê `etapas` e `entrada`. Não lê relógio nem gera número aleatório, porque precisa repetir igual no replay.
+- A versão do catálogo é a que esta branch já usa para a entrega (confira em `NodeTypes.VERSION`): não suba de novo.
+- Observabilidade: `WARN` "Script parou num incidente", com a execução, a ativação, o código e o motivo, sem nenhum valor de dado; o código com texto na tela do incidente; o quadro "Scripts que falharam" descrito no retorno.
+
+LEIA ANTES, por faixas
+1. `plans/backend/13-partes/08-tarefas.md`: a tabela "Escopo revisto em 25/12/2026", D07, D08, D22, D23, D25 e a seção "8.5". Onde o desenho pedir mais, vale este pedido.
+2. `docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md`.
+3. Convenções: o `AGENTS.md` da raiz, de `apps/backend`, de `process`, de `run`, de `apps/frontend`, do `backoffice` e do `backoffice-e2e`; as rules de cada escopo, `testing-conventions`, `file-size-limits`, `file-organization` e `observability-delivery`; as skills `skill-ddd`, `skill-error-handling`, `skill-clean-code` e `skill-react-best-practices`.
+4. O código: `ExpressionEngine.java` e `CelExpressionEngine.java` com os casos de conformidade das expressões; `NodeKind.java`, `NodeTypes.java`, `NodeField.java`, `RunSettle.java`, `RunRules.java`, `RunEffect.java` e `RunErrors.java`; `ActivityIssues.java`, `DataRules.java` e `Simulation.java`; no worker, como a falha de atividade vira erro da borda ou incidente; no painel, `model/block-specs.ts`, `block-notation.ts`, `block-catalog.ts`, o editor de expressão que as condições usam e a pasta `properties/`.
+5. A versão da jarvis dos arquivos do catálogo e do editor (`git show feat/GH-185-service-interfaces-and-contracts:<caminho>`): ela também acrescenta tipos.
+
+O QUE ENTREGAR, por camada
+Dialeto e tetos; catálogo e documento (com o texto exato para as duas cópias do `node-types.json`); validação e simulação; interpretador, com casos em `TaskCases`; worker, com história de replay do sucesso e da falha; bloco no editor, com símbolo, propriedades, erro na posição certa e resultado da simulação; o e2e `process-script-task.spec.ts`; o texto pronto para o ADR 0019 e os guias.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `packages/process-graph/src/**`, `packages/process-cel/src/**`, `packages/process-document/src/**` e `apps/backend/process/core/src/**`: só o script
+- `packages/contracts/conformance/**`: só casos novos do script
+- `apps/backend/run/core/src/**`, `apps/backend/run/worker/src/**` e `packages/run-persistence/src/**`: só o caminho do script
+- `apps/frontend/backoffice/src/app/(painel)/processos/**`: arquivos novos e, nos que existem, o registro do bloco
+- `apps/frontend/backoffice/src/shared/process/incident-text.ts` e o teste
+- `apps/frontend/backoffice-e2e/src/`: o spec novo e o apoio dele
+NÃO edite: os `openapi.yaml`, as cópias do `node-types.json`, `infra/**`, `docs/**` e `plans/**`. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Trabalhe só na worktree GH-234, com caminhos absolutos em todo comando. Outros agentes podem escrever nela: não toque nem reverta o que não é seu.
+- NÃO rode validação: nada de gradle, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. Quem valida é a sessão.
+- NÃO faça commit, push, checkout, stash, merge nem mude de branch. NÃO abra subagentes. Nada de rede. NÃO use o Serena. Nunca `rm`: use `trash`.
+- Junção com a outra frente (branch local `feat/GH-185-service-interfaces-and-contracts`, só leitura com `git show`): o que é novo vai em ARQUIVO PRÓPRIO; nos arquivos da base, o mínimo de linhas, em bloco único, no fim da lista; nada reordenado, renomeado ou reformatado. `InterpreterWorkflow.java` já passa de 2.500 linhas: ali, só a chamada; a regra vai em classe própria.
+- Código em inglês; texto para a pessoa, Javadoc e log no idioma dos vizinhos. Comentário só do porquê, acima da declaração, nunca dentro do corpo. Limites de tamanho das rules.
+- Sonar sem achado: padrão de record em Java, `Set` para conferir existência, sem literal repetido, sem teste sem asserção, `includes` no lugar de `some`, `dataset` no lugar de `getAttribute('data-...')`, sem ternário aninhado.
+- Nada suposto: a dúvida vai no retorno, com a sua recomendação. Biblioteca nova não entra.
+- Espere qualquer comando dentro do seu turno, com tempo limite; só encerre com o retorno gravado.
+
+RETORNO
+Em `tmp/friday-13/pacote-163/retorno-8-5.md`: situação, arquivos por projeto, cada decisão com as opções, a escolhida e o porquê, o que não foi testado, o que quebra fora da lista, os textos prontos e as dúvidas. A última mensagem é um resumo de até 40 linhas com o caminho do arquivo.

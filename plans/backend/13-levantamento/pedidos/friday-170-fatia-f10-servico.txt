@@ -1,0 +1,44 @@
+Pedido ao agente "fatia-f10-servico" (fatia F10 reduzida, tarefa avulsa, issue #170), escrito em 25/12/2026, depois da decisão de escopo do mantenedor. Abre depois de a 9.4 ter commit, porque usa os candidatos dela.
+
+OBJETIVO
+"Faltou um documento": quem conduz uma execução em andamento abre uma tarefa a mais, que não está no desenho. Alguém a responde pela caixa de tarefas, e tudo fica no histórico da execução. O caminho do desenho não muda. Esta é a PARTE DE SERVIÇO; as telas e o e2e são de outro agente.
+
+DECISÕES JÁ TOMADAS (não reabra; se uma for impossível, diga por quê no retorno)
+- A tarefa passa pelo motor (D22 opção A): pedido na API do `run`, mensagem na `run-inbox`, aplicação no workflow, projeção e despacho ao `task`, no mesmo caminho de um pedido de intervenção que já exista. Leia pausa, cancelamento e resolução de incidente e siga o mais próximo.
+- Quem abre e quem cancela: `executions:manage`, com `Idempotency-Key`.
+- O que quem conduz escreve: nome (obrigatório), instruções, prazo e candidatos, com os tipos da 9.4. Sem candidato, vale a regra da 9.4 para a lista vazia.
+- O que quem executa responde: formulário fixo, com "Resposta" (texto longo) e "Arquivos", os dois opcionais. Confira no ADR 0053 se o campo de arquivo aceita mais de um; se não aceitar, é um arquivo só. A resposta fica no histórico e NÃO vira dado das etapas.
+- A execução não conclui com avulsa aberta (D23 opção A): o desenho termina, a execução espera, e a pessoa pode cancelar a avulsa. Cancelar a execução retira as avulsas; pausar vale para elas como para as outras tarefas.
+- Só se abre avulsa com a execução ativa. Pausada, concluída ou cancelada: 409, com código próprio.
+- Não depende de o processo ser aberto ou fechado (`isClosed` saiu do escopo). A migração de versão leva a avulsa aberta junto: ela não tem etapa no desenho; se o mecanismo atual não permitir, diga por quê e proponha a recusa com motivo.
+- Marcador novo no workflow, consultado só quando chega um pedido de avulsa. Históricos antigos intactos e um novo gravado.
+- Observabilidade: os fatos do pedido, do cancelamento e da recusa na linha do tempo; `INFO` "Fluxo terminado com atividade avulsa aberta; a execução espera", com quantas; a propriedade `adHoc` na `HumanWaitTime`.
+
+LEIA ANTES, por faixas
+1. O retorno da 9.4.
+2. `plans/backend/13-partes/15-processo-raias-instancias.md`: a tabela "Escopo revisto em 25/12/2026", D22, D23, as partes da F10 nas seções 4.4 a 4.11 e a seção "F10". Onde o desenho pedir mais, vale este pedido.
+3. Convenções: o `AGENTS.md` da raiz, de `apps/backend`, de `run` e de `task`; as rules `services-java`, `services-errors`, `testing-conventions`, `file-size-limits`, `file-organization` e `observability-delivery`; as skills `skill-ddd`, `skill-error-handling` e `skill-clean-code`; o `docs/guides/observabilidade-de-recurso-novo.md`.
+4. O código: `RunEvent.java`, `RunEffect.java`, `Interpreter.java`, `RunState.java` e `RunSettle.java`; `RunInterventionsResource.java`, `InterventionBody.java`, `ForwardIntervention.java` e `RunInterventions.java`; `InterventionRoutes.java` e `InterventionRequestedRoute.java`; `InterpreterWorkflow.java` nos pontos de pausa, cancelamento e conclusão; `Dispatches.java`, `HumanTask.java` e `TaskForm.java`; `message_destinations` em `infra/terraform` (só leitura: o texto vai no retorno).
+
+O QUE ENTREGAR, por camada
+Interpretador, com casos ("a avulsa não muda o caminho", "a execução só conclui depois dela", cancelar, versão antiga); núcleo, API e consumidor do `run`; workflow e replay; contratos com exemplos válidos e inválidos; `task`, com a origem avulsa visível na resposta da API; persistência; testes de cada camada; os trechos exatos do Terraform, do OpenAPI, do BFF, dos guias e do dashboard.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `packages/process-graph/src/**`: só a avulsa
+- `apps/backend/run/**` e `packages/run-persistence/src/**`, menos os `openapi.yaml` e as histórias que já existem
+- `packages/contracts/**`: só os tipos da avulsa e a marca em `task.dispatched.v1`
+- `apps/backend/task/**` e `packages/task-persistence/**`: só a marca e a origem
+NÃO edite: os `openapi.yaml`, `apps/frontend/**`, `apps/backend/backoffice-bff/**`, `infra/**`, `docs/**` e `plans/**`. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Trabalhe só na worktree GH-234, com caminhos absolutos em todo comando. Outros agentes podem escrever nela: não toque nem reverta o que não é seu.
+- NÃO rode validação: nada de gradle, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. Quem valida é a sessão.
+- NÃO faça commit, push, checkout, stash, merge nem mude de branch. NÃO abra subagentes. Nada de rede. NÃO use o Serena. Nunca `rm`: use `trash`.
+- Junção com a outra frente (branch local `feat/GH-185-service-interfaces-and-contracts`, só leitura com `git show`): o que é novo vai em ARQUIVO PRÓPRIO; nos arquivos da base, o mínimo de linhas, em bloco único, no fim da lista; nada reordenado, renomeado ou reformatado. `InterpreterWorkflow.java` já passa de 2.500 linhas: ali, só a chamada; a regra vai em classe própria.
+- Código em inglês; texto para a pessoa, Javadoc e log no idioma dos vizinhos. Comentário só do porquê, acima da declaração, nunca dentro do corpo. Limites de tamanho das rules.
+- Sonar sem achado: padrão de record em Java, `Set` para conferir existência, sem literal repetido, sem teste sem asserção, `includes` no lugar de `some`, `dataset` no lugar de `getAttribute('data-...')`, sem ternário aninhado.
+- Nada suposto: a dúvida vai no retorno, com a sua recomendação. Biblioteca nova não entra.
+- Espere qualquer comando dentro do seu turno, com tempo limite; só encerre com o retorno gravado.
+
+RETORNO
+Em `tmp/friday-13/pacote-170/retorno-f10-servico.md`: PRIMEIRO o "Contrato para o painel", assim que estiver firme (situação PARCIAL); depois a situação, os arquivos por projeto, cada decisão com as opções, a escolhida e o porquê, a ordem de implantação, o que não foi testado, o que quebra fora da lista, os textos prontos e as dúvidas. A última mensagem é um resumo de até 40 linhas com o caminho do arquivo.

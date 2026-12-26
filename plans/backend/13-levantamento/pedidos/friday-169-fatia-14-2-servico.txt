@@ -1,0 +1,80 @@
+Pedido ao agente "fatia-14-2-servico" (fatia 14.2 reduzida, issue #169), escrito em 25/12/2026, depois da decisão de escopo do mantenedor.
+
+OBJETIVO
+A estrutura de um item de dados do processo (`declarations.itemDefinitions[].structure`) passa a aceitar objeto dentro de objeto e lista, e pode ser criada a partir de um arquivo JSON Schema que a pessoa traz. É a base da importação de contratos: a outra sessão vai ler OpenAPI e WSDL e usar o MESMO conversor para transformar os tipos do contrato em estrutura. Esta é a PARTE DE SERVIÇO; a aba "Itens de dados" e o e2e são de outro agente, que escreve contra o contrato que você deixar.
+
+POR QUE ESTA FORMA
+O desenho original (14.2 em `plans/backend/13-partes/14-dados.md`) pedia JSON Schema e XML Schema, dois validadores e duas libs. O mantenedor tirou XML Schema e XPath como linguagem do processo em 25/12/2026. Fica a opção B da D12 (só JSON Schema), no formato do ADR 0035: um RECORTE de JSON Schema 2020-12, que cresce com objeto e lista (o ADR prevê a revisão para "objeto aninhado"). O arquivo que a pessoa traz é JSON Schema livre; o conversor o traduz para o recorte e diz, ponto a ponto, o que não coube.
+
+FORA DESTA FATIA
+XML Schema; `Import` nas declarações; item físico além do que já existe; conferência de VALOR contra a estrutura na execução; busca de `$ref` em outro endereço; leitura de OpenAPI, Swagger ou WSDL; tela; e biblioteca nova.
+
+ONDE VOCÊ TRABALHA
+Na worktree em que a sessão está: a raiz dela é o diretório atual, e os caminhos partem dela. Confira a branch com `git status` e o que já entrou com `git log -8 --oneline`. Em `tmp/friday-13/` grave só o seu retorno.
+
+A OUTRA FRENTE, NOS MESMOS ARQUIVOS DA BASE
+A outra sessão (jarvis) escreve as fatias F4 a F7 da parte 1 e já mudou, sem PR ainda, `DeclarationRules.java`, `CanonicalDeclarations.java`, `RevisionDiff.java`, `GraphValidator.java`, `Declarations.java`, o leitor e o gravador das declarações e o `openapi.yaml` do `process`. Você pode LER a cópia dela com `git show origin/feat/GH-182-bpmn-messages:<caminho>` (nunca checkout, merge, cherry-pick nem cópia do código), e a cópia pode estar atrás. Para a junção ser mecânica: o que é novo vai em ARQUIVO PRÓPRIO; nos arquivos da base, o mínimo de linhas, em bloco único; nada reordenado, renomeado ou reformatado. Procure na cópia dela quem chama `ItemDeclaration.Structure`, `ItemDeclaration.properties()` e `ActivityField`, e escolha a forma do modelo que menos quebra esse código. Diga no retorno, arquivo por arquivo da base, as linhas exatas.
+
+LEIA ANTES, por faixas
+1. `docs/adr/0035-campos-por-tipo-de-cartao-como-recorte-de-json-schema.md` inteiro; em `plans/backend/13-partes/14-dados.md`, a D12, a D30 e a seção "14.2"; em `plans/backend/13-partes/01-mensagens-sinais-erros.md`, a D10, a F7 e a F8 (para saber quem vai usar o conversor).
+2. Convenções: o `AGENTS.md` da raiz, de `apps/backend` e do `process`; as rules `services-java`, `services-errors`, `services-bff`, `testing-conventions`, `file-size-limits` e `file-organization`; as skills `skill-ddd`, `skill-error-handling` e `skill-clean-code`.
+3. O código de hoje: em `packages/process-graph/src/main/java/dev/processplatform/process/graph/domain/model/`: `ItemDeclaration.java`, `ActivityField.java`, `StepField.java`, `OfferedStep.java`, `Declarations.java`; em `packages/process-document/src/main/java/dev/processplatform/process/document/`: `DeclarationReader.java` (o método `structure` e os vizinhos dele), `DeclarationWriter.java` (`structure` e `property`), `DocumentPath.java`; em `apps/backend/process/core/src/main/java/dev/processplatform/process/core/domain/model/`: `DeclarationRules.java` (`itemIssues`), `CanonicalDeclarations.java`, `RevisionDiff.java`; e os testes ao lado de cada um.
+4. Como uma rota do `process` que só calcula e responde é escrita hoje (a validação e a simulação do rascunho são as vizinhas): recurso, caso de uso, permissão, OpenAPI, `serverless.yml`; e como o `backoffice-bff` (Go) descobre o dono de uma rota do painel, com o teste de contrato dele.
+
+SUA PARTE (nesta ordem)
+1. Modelo (`process-graph`): o campo da estrutura ganha dois tipos, objeto (com os campos dele) e lista (com o tipo do item, simples ou objeto). Escolha entre crescer `ActivityField` e criar um registro próprio da estrutura, pelo critério de não quebrar o catálogo de atividades nem o código da outra frente; a escolha vai no retorno com as duas opções. Profundidade máxima e total de campos têm limite, com constante nomeada; siga os limites que já existem e, onde não houver, proponha com o porquê.
+2. Documento (`process-document`): leitura e gravação do recorte com objeto e lista, estrita, com o caminho na recusa; ida e volta sem perda; o documento com estrutura plana fica byte a byte igual.
+3. Forma canônica, hash, comparação e regras (`process-core`): a estrutura aninhada entra na forma canônica; o hash de um documento de hoje não muda (teste com valor fixo); a comparação de versões mostra a mudança num campo de dentro, com o caminho; as regras de nome, rótulo, lista fechada e limite valem em qualquer profundidade, com o caminho no texto do problema.
+4. Expressões: `etapas.<bloco>.<campo>` já lê os campos do dado capturado por um evento (`OfferedStep.java`). Confira o que a conferência da expressão aceita quando o campo é objeto ou lista (`packages/process-cel` e quem a usa), faça valer o acesso ao campo de dentro se a mudança couber em poucas linhas, e, se não couber, descreva no retorno o que falta, com arquivo e linha.
+5. Conversor de JSON Schema (`process-document`, arquivo próprio, sem dependência nova: Jackson já está lá): entra a árvore JSON do esquema e, opcionalmente, o documento em que os `$ref` se resolvem (o esquema de um OpenAPI aponta para `#/components/schemas/...`); saem a estrutura, se é coleção (raiz `array`) e a lista do que não coube (caminho e motivo). Regras:
+   - aceita `$schema` do 2020-12, do 2019-09 e do draft 7, ou ausente; `$defs` e `definitions`;
+   - `$ref` só dentro do próprio documento; o que aponta para fora é recusado com o endereço no motivo, e NADA é buscado; ciclo de `$ref` para no limite de profundidade e vai para a lista;
+   - `integer` vira número; `format: date` vira data; `date-time` e os outros formatos viram texto; `enum` de textos vira lista fechada; `type` com `null` vira campo não obrigatório;
+   - `allOf` de objetos junta os campos; `oneOf`, `anyOf`, `not`, `patternProperties`, `additionalProperties` com esquema e tipo sem declaração vão para a lista, e o resto do esquema entra;
+   - propriedade com nome que a plataforma não aceita vai para a lista, dizendo se ela era obrigatória no esquema;
+   - `title` vira rótulo; sem `title`, vale o nome; `description` não some em silêncio: diga no retorno onde ela cabe, ou por que não cabe;
+   - limites de tamanho do texto, de profundidade e de campos, com recusa clara, porque o arquivo vem de fora.
+   Se a biblioteca `com.networknt:json-schema-validator`, que o repositório já usa, resolver parte disso (resolver `$ref` interno, por exemplo) sem virar dependência nova do `process-document`, diga; na dúvida, fique no Jackson.
+6. Rota: `process` recebe o texto do arquivo e responde a estrutura no formato do documento, se é coleção e a lista do que não coube. Não grava nada: quem grava é o salvamento do rascunho. Nome, método e permissão no padrão das vizinhas que só calculam; entrada inválida (não é JSON, não é objeto nem lista, passa do limite) no formato de erro do serviço. Entram o `serverless.yml`, se a rota precisar dele, e o `backoffice-bff`, para o painel chegar até ela pela própria origem.
+7. ADR: texto pronto da revisão do ADR 0035 (o recorte com objeto e lista, o conversor e o que ele deixa de fora) e das outras páginas que a mudança desatualiza. A sessão aplica.
+8. Testes de cada camada, com casos reais no conversor: um pedido de compra com endereço e itens; um esquema com `$ref` a `$defs`; um com `$ref` a `#/components/schemas`; um com `oneOf`; um com ciclo; um com `$ref` externo; e um acima do limite.
+9. Observabilidade: a rota já tem `request_completed`. A recusa esperada é resposta, sem linha de erro, e nada do conteúdo do arquivo vai para o log. Diga se as medidas de rota pedem o nome da rota nova em alguma lista.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `packages/process-graph/src/**`: os registros novos; `ItemDeclaration.java`, `ActivityField.java` e `OfferedStep.java` (o mínimo), com os testes
+- `packages/process-document/src/**`: os arquivos novos (leitor e gravador da estrutura, conversor); `DeclarationReader.java` e `DeclarationWriter.java` (só a troca da chamada e a saída do que mudou de arquivo), com os testes
+- `packages/process-cel/src/**`: só se o item 4 couber em poucas linhas
+- `apps/backend/process/core/src/**`: arquivos novos; `DeclarationRules.java`, `CanonicalDeclarations.java` e `RevisionDiff.java` (o mínimo), com os testes
+- `apps/backend/process/src/**` e `apps/backend/process/serverless.yml`: a rota nova
+- `apps/backend/backoffice-bff/**`: só a rota nova, com os testes
+NÃO edite: os `openapi.yaml` (são gerados pelo build, e a sessão os regera), `NodeTypes.java` e os `node-types.json`, `apps/frontend/**`, `apps/backend/run/**`, `packages/run-*`, `packages/contracts/**`, `packages/outbox/**`, os outros serviços, `infra/**`, `docs/**` e `plans/**`. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo. Confira TODOS os lugares que chamam o que você mudar, inclusive em `run`, `run-worker` e nos `testFixtures`, e liste os que quebram fora da sua lista.
+
+LIMITES (valem do início ao fim)
+- Edite SÓ os arquivos da sua lista.
+- NÃO rode validação: nada de gradle, gradlew, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. O ambiente local (Floci) está parado e não pode ser religado. Quem valida é a sessão que orquestra, pela trava da máquina. Escreva o código e os testes até o fim, com cuidado redobrado na leitura (assinaturas, imports, pacotes, tipos, nomes, anotações, construtores do registro das declarações e TODOS os lugares que o chamam), porque você não vai compilar. Diga no retorno o que não foi testado.
+- Memória da máquina: NÃO use o Serena (nenhuma ferramenta `mcp__serena__*`, em especial `activate_project`). Use Read, Grep, Glob, Edit e Write. Não grave nada grande em `/tmp`.
+- Git: só leitura (`git diff`, `git status`, `git log`, `git show`), e só nesta worktree e na branch remota citada. Não faça commit, add, stash, checkout, fetch nem push.
+- Não crie issue, PR nem comentário no GitHub. Não abra subagentes nem tarefas em segundo plano; termine no seu turno, com o retorno gravado. Se precisar esperar algo, espere dentro do seu turno, por comando bloqueante com tempo limite.
+- Leitura de arquivo grande: leia por faixas (`offset` e `limit`). zsh: padrão com `*` ou `?` como argumento vai entre aspas simples.
+
+DEFINIÇÕES DO MANTENEDOR, inegociáveis
+- Nada deduzido, suposto ou pressuposto: confira no código e na especificação antes de usar. O que não der para conferir vai dito como "não conferido" no retorno.
+- O escopo é o decidido em 25/12/2026 (uso prático). O que este pedido lista entra inteiro, funcionando; o que ele diz que está fora não entra, nem como gancho para depois. O que não couber na sua lista de arquivos vai dito no retorno.
+- Convenções do repositório à risca, e o código vizinho do mesmo tipo como modelo: núcleo puro (não importa SDK nem Quarkus), um caso de uso por classe, erro no formato do serviço, registros imutáveis.
+- Biblioteca ou ferramenta nova NÃO entra: use o que o repositório já tem; se algo pedir dependência nova, descreva no retorno.
+- Dado que sobrevive: o item novo da tabela não pode quebrar a leitura das versões já publicadas (o documento com estrutura plana de hoje lê, grava e dá o mesmo hash).
+- Comentários: o padrão é nenhum. Comentário só do porquê, acima da declaração, com `WHY:` ou `NOTE:`, nunca dentro do corpo (Javadoc de API pública pode). Código em inglês; texto de problema que a pessoa vê, descrição de teste e comentário em português do Brasil, com acentuação correta. Nenhuma menção a ferramenta de geração em código, teste ou documento.
+- Arquivo com cerca de 300 linhas e função com cerca de 80 no máximo: arquivo da base que já passa disso não cresce além do mínimo, e o que é novo vai em arquivo próprio.
+- Testes: cobertura de linhas e de ramos acima de 90% no código novo. Não altere teste existente só para passar; se um teste existente precisa mudar, mude e explique no retorno. Não apague teste que falha.
+- Sonar sem achado: sem literal repetido três vezes ou mais sem constante, record pattern no lugar de variável de padrão, nenhum teste sem asserção, nenhum campo ou import sem uso, sem função com complexidade alta, sem blocos duplicados (teto de 3% no código novo).
+- Não se cria issue nesta entrega: o que você achar fora da lista vai descrito no retorno.
+
+DECISÕES
+Toda escolha sua que o desenho não fecha entra no retorno com: questão, opções (o que cada uma ganha e perde), escolhida, por quê e fonte (arquivo e linha). Escolha a opção que segue a convenção existente; diante de lacuna ou contradição de convenção, escolha a recomendada, marque "precisa do mantenedor" e siga.
+
+RETORNO
+Grave o retorno completo em `tmp/friday-13/pacote-169/retorno-14-2-servico.md` (crie a pasta), com: o que foi feito; arquivos por projeto; as linhas exatas em cada arquivo da base; o CONTRATO para o agente do painel e para a importação de contratos (a forma da estrutura com objeto e lista, com exemplo; a assinatura do conversor; a rota, com pedido, resposta e erros; cada motivo do que não coube, com o texto em português; cada código de validação novo); decisões; a prova de cada item da sua parte (arquivo e nome do teste); testes que já existiam e mudaram, e por quê; o que não foi testado; o que não foi conferido; mudanças fora da lista (com o texto para ADR, README, AGENTS e guias); e os comandos de validação, um por linha (Java só nos projetos alterados, com `--max-workers=2`). Grave aos poucos: "Situação: PARCIAL" no topo enquanto escreve e "Situação: FINAL" no fim. Na mensagem final, só um resumo de até 40 linhas.
+
+SONAR, para não repetir achados de rodadas anteriores: literal igual a uma constante da mesma classe, mesmo com outro sentido, é `java:S1192`; em Javadoc e comentário, a palavra "todo" é lida como pendência (escreva "cada", "inteiro" ou "tudo"); linha de comentário não termina em ponto e vírgula.
+
+Espere tarefas dentro do seu turno, por comando bloqueante com tempo limite; encerre o turno só com o retorno final gravado.

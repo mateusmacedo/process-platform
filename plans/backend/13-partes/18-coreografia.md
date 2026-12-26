@@ -6,6 +6,12 @@ Primeiro passo, só leitura: conferência dos requisitos, decisões, desenho e d
 
 Os desenhos das partes 16 (`16-colaboracao.md`) e 17 (`17-conversacoes.md`) estão fechados, e este os usa sem os repetir: participantes, Pools, fluxos de mensagem, associações, colaboração do espaço, versões, instância de colaboração e conversa são de lá. A fatia 16.1 (parceiros do espaço), que está num PR aberto, é tratada como feita.
 
+## Escopo revisto em 25/12/2026
+
+O mantenedor trocou o critério da entrega: em vez da especificação inteira, vale o uso prático em processos internos de empresas. A entrega 13 termina na primeira etapa. A segunda etapa e o que saiu estão na milestone "BPMN: próximas etapas". O desenho abaixo continua valendo como referência; onde ele pede mais do que esta tabela, vale a tabela.
+
+Esta parte inteira (coreografia) saiu do escopo. Mensagem com chave resolve a troca entre sistemas.
+
 ## 1. Resumo
 
 - Requisitos da parte: 381. Ausentes: 372. Parciais: 8. Atendidos: 1. A lista dizia 368, 11 e 2. Nenhuma mudança vem do código: é um critério só para os quatro lotes (D01).

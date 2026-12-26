@@ -4,6 +4,12 @@ Primeiro passo, só leitura: conferência dos requisitos, decisões, desenho e d
 
 **O código citado é o do `1504c5ede`, que já tem a base da parte 1.** A conferência dos requisitos leu o `292dd0fd2`; refiz as buscas e as citações no commit novo antes de desenhar (seção 2). O desenho da parte 16 (`16-colaboracao.md`) está fechado, e este o usa sem o repetir: participantes, Pools, fluxos de mensagem, pontas, colaboração do espaço, versões e instância de colaboração são de lá.
 
+## Escopo revisto em 25/12/2026
+
+O mantenedor trocou o critério da entrega: em vez da especificação inteira, vale o uso prático em processos internos de empresas. A entrega 13 termina na primeira etapa. A segunda etapa e o que saiu estão na milestone "BPMN: próximas etapas". O desenho abaixo continua valendo como referência; onde ele pede mais do que esta tabela, vale a tabela.
+
+Esta parte inteira (conversações) saiu do escopo. Mensagem com chave resolve a troca entre sistemas.
+
 ## 1. Resumo
 
 - Requisitos da parte: 90. Ausentes: 89. Parciais: 1 (05:05-010). Atendidos: 0. Nenhum estado mudou com o PR #229.

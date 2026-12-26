@@ -1,3 +1,5 @@
+SEM EFEITO desde 25/12/2026, 16:38: a revisão de escopo do mantenedor tirou a fatia 9.3 da entrega.
+
 Pedido ao agente "fatia-9-3-servico" (fatia 9.3, dentro da issue #164), escrito em 25/12/2026, depois do envio do PR #243 e antes de o agente abrir.
 
 OBJETIVO
@@ -60,3 +62,8 @@ RETORNO
 Grave o retorno completo em `tmp/friday-13/pacote-164/retorno-9-3-servico.md` (crie a pasta), com: o que foi feito; arquivos por projeto; as linhas exatas em cada arquivo da base; o CONTRATO para o agente do painel (a forma de `declarations.resources`, com exemplo; cada código, com o texto, o que ele aponta e se impede a publicação; a forma na comparação de versões); decisões; a prova de cada um dos 14 requisitos (arquivo e nome do teste; o que ficou "parcial" e onde fecha); testes que já existiam e mudaram, e por quê; o que não foi testado; o que não foi conferido; mudanças fora da lista (com as frases para README, AGENTS, guias e ADR); e os comandos de validação, um por linha (Java só nos projetos alterados, com `--max-workers=2`). Grave aos poucos: "Situação: PARCIAL" no topo enquanto escreve e "Situação: FINAL" no fim. Na mensagem final, só um resumo de até 40 linhas.
 
 Modelo opus, esforço xhigh. Espere tarefas dentro do seu turno, por comando bloqueante com tempo limite; encerre o turno só com o retorno final gravado.
+
+ACRÉSCIMO DE 25/12/2026, 16:12 (na abertura do agente; vale por cima do que está acima, onde divergir)
+1. A BASE é a branch local `feat/GH-164-human-interaction-resources`, na ponta `d4e80329`: a árvore do PR #243, que ainda está na esteira, mais documentos. Quando ele entrar na `main`, a sessão troca a base por baixo, sem mudar nenhum arquivo: não estranhe se o `git log` mudar.
+2. A jarvis tem no ar um agente que escreve a fatia F7 (interfaces e operações) em `Declarations.java` na worktree dela: as linhas dela entram antes de `collaboration`, e as suas, depois.
+3. SONAR, para não repetir os achados da rodada de hoje: literal igual a uma constante da mesma classe, mesmo com outro sentido, é `java:S1192` (dê ao campo o nome do que ele é); em Javadoc e comentário, a palavra "todo" é lida como pendência (escreva "cada", "inteiro" ou "tudo"); linha de comentário não termina em ponto e vírgula.

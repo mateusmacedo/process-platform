@@ -2,6 +2,25 @@
 
 Primeiro passo da parte: conferência dos requisitos na `main` (commit `8adf06af9`), decisões, desenho e divisão em fatias. Nenhum arquivo versionado foi alterado. O desenho se apoia na base da parte 1 (declarações do processo no documento e no grafo, definição de evento, catálogo de nós 6 e semântica 4).
 
+## Escopo revisto em 25/12/2026
+
+O mantenedor trocou o critério da entrega: em vez da especificação inteira, vale o uso prático em processos internos de empresas. A entrega 13 termina na primeira etapa. A segunda etapa e o que saiu estão na milestone "BPMN: próximas etapas". O desenho abaixo continua valendo como referência; onde ele pede mais do que esta tabela, vale a tabela.
+
+| Fatia | Nome                                                    | Situação       | Pontos | O que fica, ou por que saiu                                                                                                                                                                                               |
+| ----- | ------------------------------------------------------- | -------------- | -----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 8.2   | Dados do processo na tarefa de usuário                  | Primeira etapa |      8 | Quem aprova vê o pedido inteiro sem abrir outra tela. Hoje a pessoa vê só os campos com os valores iniciais; os dados do processo ficam no cartão e na execução (D16 da parte 8). Pedido de compra, admissão, reclamação. |
+| 8.5   | Script Task em CEL                                      | Primeira etapa |      8 | Calcular total, prazo ou alçada entre etapas sem chamar serviço.                                                                                                                                                          |
+| 8.6   | Implementação, indicadores e canal do envio             | Primeira etapa |      2 | Fica: tirar da tela o canal de envio que nada envia. Sai: `implementation` formal e indicador.                                                                                                                            |
+| 8.7   | Send e Receive Task com Message                         | Primeira etapa |      5 | Enviar e receber mensagem com dados: resposta do fornecedor, retorno do cliente.                                                                                                                                          |
+| 8.8   | Service Task sobre Operation e fault                    | Primeira etapa |      5 | Tarefa de serviço que usa uma operação de contrato importado, com o erro do serviço tratado no desenho. É o que dá uso aos contratos.                                                                                     |
+| 8.1   | Envelope preenchido no Enviar mensagem                  | Segunda etapa  |      1 | Quem lê o desenho distingue enviar de receber.                                                                                                                                                                            |
+| 8.10  | Business Rule Task com motor externo                    | Segunda etapa  |      3 | Fica o bloco Regra de negócio, ligado à tabela da 8.11. Sai o motor externo: uma tarefa de serviço já o chama.                                                                                                            |
+| 8.11  | Motor de regras da plataforma (DMN) e editor de tabelas | Segunda etapa  |     21 | "Até R$ 5 mil o gestor aprova; acima, a diretoria." Regra que a área de negócio muda sem redesenhar o processo.                                                                                                           |
+| 8.3   | Tarefa abstrata                                         | Fora           |      - | A Etapa já cumpre o papel. Na importação, a tarefa sem tipo vira Etapa.                                                                                                                                                   |
+| 8.4   | Tarefa manual                                           | Fora           |      - | A tarefa humana sem campos já é "faça isto e marque como feito". Na importação, vira tarefa humana.                                                                                                                       |
+| 8.9   | Estado da instância da Activity                         | Fora           |      - | A tela da execução já mostra a situação de cada etapa. Perde-se o ciclo de vida formal da Figura 13.2.                                                                                                                    |
+| 8.12  | Fecho com as outras partes                              | Fora           |      - | Fecho dos 100%.                                                                                                                                                                                                           |
+
 ## 1. Resumo
 
 - Requisitos da parte: 103. Ausentes: 32. Parciais: 45. Atendidos: 26. A lista de 24/12 dizia 31, 46 e 26: o 08:08-203 passou de parcial a ausente por releitura, sem mudança de código, porque é o mesmo requisito do 07:07-243.
@@ -955,6 +974,7 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 - **Estimativa:** 5. Conta: regras de Data Input e Data Output (2), marcador do recebimento e painel (1), casos (1), e2e (1), linha da carga descartada com teste (0,5). Dá 5,5; o valor mais próximo da escala é 5.
 - **Toca arquivos do primeiro pacote da parte 1:** sim: NodeTypes.java (receive-task, criado pela F4), as duas cópias de node-types.json, block-notation.ts, properties/ e o openapi do process; pela observabilidade, também InterpreterWorkflow.java.
 - **Projetos:** process-graph, process-core, process, run-worker, backoffice, backoffice-e2e.
+- **Objeto e lista (25/12/2026):** a fatia 14.2 aceita os dois na estrutura e recusa publicar a carga que os leva (`nested-payload-structure`). Esta fatia leva os dois até a execução: plano compilado, ajuste dos valores, expressões, entrada pela API e pela fila, e versão nova dos contratos `run.message-requested`, `run.message-publication-requested` e `run.signal-publication-requested`, com o consumidor antes. A recusa sai por último. O contrato está no [retorno da 14.2](../13-levantamento/retornos/retorno-14-2-servico.md).
 - **Requisitos (16):** 01:01-156, 01:01-157, 01:01-158, 07:07-094, 07:07-104, 07:07-105, 07:07-111, 07:07-235, 08:08-194, 08:08-195, 09:09-095, 09:09-096, 09:09-097, 09:09-098, 09:09-099, 09:09-100.
 - **Casos da suíte de conformidade (6):** 07:07-105, 07:07-235, 08:08-194, 08:08-195, 09:09-097, 09:09-100.
 - **Ordem dentro da fatia:** Regras e testes; casos; painel; e2e.
@@ -995,6 +1015,7 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 - **Estimativa:** 5. Conta: regras de Operation (2), painel (1), casos e e2e (2), linha do erro na borda com teste (0,5). Dá 5,5; o valor mais próximo da escala é 5.
 - **Toca arquivos do primeiro pacote da parte 1:** sim: properties/ e o openapi do process; pela observabilidade, também InterpreterWorkflow.java, se a linha da borda ainda não existir.
 - **Projetos:** process-graph, process-core, process, run-worker, backoffice, backoffice-e2e.
+- **Objeto e lista (25/12/2026):** a entrada e a saída da Operation usam o ajuste de valores da 8.7. O `activity-worker` fica de fora: o conector HTTP lê e devolve o corpo como texto (`internal/httpcall/call.go`, `connector.go`), e levar objeto e lista até ele é da fatia I10 da #186.
 - **Requisitos (14):** 01:01-077, 01:01-078, 01:01-079, 01:01-344, 01:01-345, 01:01-347, 07:07-081, 07:07-083, 07:07-231, 07:07-232, 08:08-192, 08:08-193, 09:09-093, 09:09-094.
 - **Casos da suíte de conformidade (4):** 07:07-231, 07:07-232, 08:08-192, 08:08-193.
 - **Ordem dentro da fatia:** Regras; casos; painel; e2e.
