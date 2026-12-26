@@ -2375,6 +2375,13 @@ Origem: `13-levantamento/retornos/retorno-ciclo-execucao.md`, com o porquê e a 
 - **Outros dois testes do recomeço.** Um esperava a chave `valor`, e a do campo é `campo_valor`; o outro registrava a classe de teste pelo tipo, que o SDK exige pública, e passou a usar a fábrica, como os vizinhos. O código de produção não mudou.
 - **Testes no pacote.** Depois da junção, tipos do painel e do e2e, os testes do painel ligados às telas alteradas e o `run-worker` inteiro. O e2e roda só na esteira, porque o CI sobe o painel e a máquina só o tem pelo Floci.
 
+### Número da semântica do pacote C (25/12/2026, 23:46)
+
+- **Opções**: acrescentar o comportamento novo à semântica 5, porque ela ainda não está na `main`; criar a 6.
+- **Escolhida**: criar a 6.
+- **Por quê**: o pacote B entra na `main` antes e já publica versões na 5. Mudar a 5 depois mudaria o comportamento de uma versão publicada.
+- **Fonte**: `Semantics.java` nesta branch (`FIFTH_NUMBER`) e na da outra sessão (`FOURTH_NUMBER`); a ordem dos pacotes combinada entre as sessões.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
