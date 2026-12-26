@@ -12,7 +12,7 @@ import java.util.Optional;
  *
  * <p>
  * NOTE: cada tipo do BPMN é um subtipo selado; por enquanto, o de erro, o de
- * escalação, o de sinal, o de mensagem e o de tempo.
+ * escalação, o de sinal, o de mensagem, o de tempo e o de término.
  */
 public sealed interface EventDefinition extends BaseElement {
 
@@ -24,7 +24,8 @@ public sealed interface EventDefinition extends BaseElement {
     ESCALATION("escalation"),
     SIGNAL("signal"),
     MESSAGE("message"),
-    TIMER("timer");
+    TIMER("timer"),
+    TERMINATE("terminate");
 
     private final String value;
 
@@ -187,6 +188,29 @@ public sealed interface EventDefinition extends BaseElement {
     @Override
     public Type type() {
       return Type.TIMER;
+    }
+  }
+
+  /**
+   * O {@code TerminateEventDefinition}: o Fim encerra tudo o que está em curso
+   * no nível dele. Não refere nada: o término não tem código nem carga.
+   */
+  record TerminateDefinition(String id, List<Documentation> documentation,
+      Map<String, Object> extensionElements) implements EventDefinition {
+
+    public TerminateDefinition {
+      Objects.requireNonNull(id, "id");
+      documentation = List.copyOf(documentation);
+      extensionElements = Extensions.copy(extensionElements);
+    }
+
+    public static TerminateDefinition of(String id) {
+      return new TerminateDefinition(id, List.of(), Map.of());
+    }
+
+    @Override
+    public Type type() {
+      return Type.TERMINATE;
     }
   }
 }

@@ -187,6 +187,7 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
       case EventDefinition.SignalDefinition signal -> Optional.empty();
       case EventDefinition.MessageDefinition message -> Optional.empty();
       case EventDefinition.TimerDefinition timer -> Optional.empty();
+      case EventDefinition.TerminateDefinition terminate -> Optional.empty();
     };
   }
 
@@ -200,6 +201,7 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
       case EventDefinition.SignalDefinition signal -> Optional.empty();
       case EventDefinition.MessageDefinition message -> Optional.empty();
       case EventDefinition.TimerDefinition timer -> Optional.empty();
+      case EventDefinition.TerminateDefinition terminate -> Optional.empty();
     };
   }
 
@@ -212,6 +214,7 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
         Optional.ofNullable(signal.signalRef()).flatMap(this::signal);
       case EventDefinition.MessageDefinition message -> Optional.empty();
       case EventDefinition.TimerDefinition timer -> Optional.empty();
+      case EventDefinition.TerminateDefinition terminate -> Optional.empty();
     };
   }
 
@@ -242,6 +245,7 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
       case EventDefinition.MessageDefinition message ->
         messageOf(definition).map(MessageDeclaration::itemRef);
       case EventDefinition.TimerDefinition timer -> Optional.empty();
+      case EventDefinition.TerminateDefinition terminate -> Optional.empty();
     };
     return ref.flatMap(this::item);
   }

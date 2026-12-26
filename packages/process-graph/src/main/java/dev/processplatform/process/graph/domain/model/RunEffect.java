@@ -415,6 +415,23 @@ public sealed interface RunEffect {
     }
   }
 
+  /**
+   * O fim de término {@code step} encerrou o nível {@code scope}, o subprocesso
+   * dele ou, na raiz ({@code null}), a execução. Saíram as atividades em curso,
+   * as etapas (o "para cada" uma vez, sem os subprocessos), os itens que não
+   * terminaram e os caminhos que ainda não tinham chegado à etapa seguinte.
+   */
+  record ScopeTerminated(String scope, String step, String name,
+      List<String> cancelledActivities, int cancelledSteps,
+      int cancelledItems, int droppedArrivals) implements RunEffect {
+
+    public ScopeTerminated {
+      Objects.requireNonNull(step, "step");
+      Objects.requireNonNull(name, "name");
+      cancelledActivities = List.copyOf(cancelledActivities);
+    }
+  }
+
   /** Um caminho terminou, num Fim ou sem continuação. */
   record PathEnded(String step, String name, RunStep.Outcome outcome)
       implements

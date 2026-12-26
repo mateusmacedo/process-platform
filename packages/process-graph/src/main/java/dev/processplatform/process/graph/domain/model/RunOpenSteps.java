@@ -74,16 +74,23 @@ public final class RunOpenSteps {
         ? initialValues(place, token, state, expressions)
         : Map.of();
     return new RunOpenStep(token.id(), place.ref(), step.kind(), step.name(),
-        within, token.state(), pending ? step.waiting() : null, resolution,
-        choicesOf(step, resolution), step.allowsManyChoices(),
+        within, token.state(), pending ? waitingOf(step, state, token) : null,
+        resolution, choicesOf(step, resolution), step.allowsManyChoices(),
         raisable(step, token, clocked), step.formFields(), initial,
         step.role(), step.assignee(),
         new RunOpenStep.Times(step.dueIn(), step.deadline(), step.duration(),
-            step.until()),
+            step.until(), RunStepClocks.armed(state, token).orElse(null)),
         itemOf(state, place.ref(), token.id()), step.eventName(),
         candidatesOf(place, state, token),
         StepInstance.of(state.collections().get(place.ref()), token.id()),
         clocksOf(state, step, token));
+  }
+
+  private static RunStep.Waiting waitingOf(RunStep step, RunState state,
+      RunToken token) {
+    return RunStepClocks.leftToPerson(step, state, token)
+        ? RunStep.Waiting.PERSON
+        : step.waiting();
   }
 
   /**

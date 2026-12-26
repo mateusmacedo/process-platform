@@ -69,11 +69,19 @@ public record RunOpenStep(String token, String step, NodeKind kind,
   /**
    * Os prazos da etapa, todos relativos à chegada: o de atendimento, o da
    * espera por evento e a espera do temporizador (duração ou data).
+   * {@code timer} é o relógio armado da etapa que espera o tempo da definição
+   * de evento dela, e falta ({@code null}) nas demais.
    */
   public record Times(Duration dueIn, Duration deadline, Duration duration,
-      String until) {
+      String until, RunTimer timer) {
 
     public static final Times NONE = new Times(null, null, null, null);
+
+    /** Os prazos da etapa sem o tempo de uma definição de evento. */
+    public Times(Duration dueIn, Duration deadline, Duration duration,
+        String until) {
+      this(dueIn, deadline, duration, until, null);
+    }
   }
 
   public RunOpenStep {

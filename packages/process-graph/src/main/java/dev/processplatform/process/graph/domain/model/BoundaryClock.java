@@ -3,9 +3,10 @@ package dev.processplatform.process.graph.domain.model;
 import java.util.Objects;
 
 /**
- * A definição de tempo de uma borda como o desenho a traz: a data, a duração ou
- * o ciclo, em ISO 8601 ou na expressão que o calcula. O tempo só é conhecido
- * quando a atividade começa e o relógio arma ({@link RunTimer}).
+ * Uma definição de tempo como o desenho a traz: a data, a duração ou o ciclo,
+ * em ISO 8601 ou na expressão que o calcula. O tempo só é conhecido quando o
+ * relógio arma ({@link RunTimer}): na borda, quando a atividade começa; no meio
+ * do fluxo ({@link FlowEvent}), quando a ficha chega ao nó.
  *
  * <p>
  * NOTE: no rascunho os três podem faltar; a publicação recusa.
@@ -29,10 +30,14 @@ public record BoundaryClock(String definitionId, String timeDate,
    */
   static BoundaryClock of(Node exception, Declarations declarations,
       Semantics semantics) {
-    if (!semantics.boundaryTimersFire()) {
-      return null;
-    }
-    for (EventDefinition definition : EventDefinitions.of(exception,
+    return semantics.boundaryTimersFire()
+        ? written(exception, declarations)
+        : null;
+  }
+
+  /** A primeira definição de tempo do nó, ou {@code null} sem uma. */
+  static BoundaryClock written(Node node, Declarations declarations) {
+    for (EventDefinition definition : EventDefinitions.of(node,
         declarations)) {
       if (definition instanceof EventDefinition.TimerDefinition timer) {
         return new BoundaryClock(timer.id(), RunStep.filled(timer.timeDate()),

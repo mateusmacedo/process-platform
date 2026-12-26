@@ -32,7 +32,7 @@ final class RunErrors {
       announce(flow, end, error, RunEffect.ErrorOrigin.EVENT);
       errors.add(error);
     }
-    terminateWithin(flow, end.scope());
+    flow.terminate(end.scope());
     RunPlace owner = RunHandlers.ownerOf(flow.plan(), end);
     for (RunError error : errors) {
       RunHandlers.Handler handler = find(flow.plan(), owner, error.code());
@@ -186,15 +186,6 @@ final class RunErrors {
     flow.depart(at, handler.boundary());
   }
 
-  /** Encerra o que está dentro do escopo; sem escopo, tudo. */
-  private static void terminateWithin(RunFlow flow, String scope) {
-    flow.removeTokens(token -> scope == null
-        || RunRefs.isWithin(token.ref(), scope));
-    flow.dropArrivalsWithin(scope);
-    RunRepetitions.endWithin(flow, scope, RepetitionEnding.PATH_ENDED);
-    flow.dropCollectionsWithin(scope);
-  }
-
   private static void unhandled(RunFlow flow, RunPlace place, RunError error,
       RunEffect.ErrorOrigin origin) {
     if (flow.plan().called()) {
@@ -208,7 +199,7 @@ final class RunErrors {
 
   /** Na execução filha, o erro sem captura encerra tudo e sobe. */
   private static void propagate(RunFlow flow, RunError error) {
-    terminateWithin(flow, null);
+    flow.terminate(null);
     flow.addEffect(new RunEffect.ErrorPropagated(error.code(), error.name(),
         error.values()));
     flow.finishWith(

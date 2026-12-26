@@ -62,6 +62,9 @@ public record RunRefusal(String code, String message) {
   public static final RunRefusal TIMER_NOT_ARMED = new RunRefusal(
       "timer-not-armed",
       "O relógio deste evento de borda não está armado nesta ativação.");
+  public static final RunRefusal STEP_TIMER_NOT_ARMED = new RunRefusal(
+      "timer-not-armed",
+      "O tempo desta etapa não foi calculado, e ela espera uma pessoa.");
   public static final RunRefusal RESUME_KIND = new RunRefusal("resume-kind",
       "Só tarefa humana, aprovação, espera por evento, recebimento de "
           + "mensagem e temporizador aceitam receber uma execução migrada.");
@@ -77,7 +80,7 @@ public record RunRefusal(String code, String message) {
   public static final RunRefusal RESUME_TOKEN = new RunRefusal("resume-token",
       "A ficha da execução migrada não tem um número válido.");
   public static final RunRefusal RESUME_DUE = new RunRefusal("resume-due",
-      "O temporizador da execução migrada não tem prazo.");
+      "A espera de tempo da execução migrada não tem prazo.");
   public static final RunRefusal ENDLESS_LOOP = new RunRefusal(
       "endless-loop",
       "O processo entrou num laço sem nenhuma etapa que espere uma ação.");

@@ -59,11 +59,21 @@ class SemanticsTest {
 
   @Test
   void theBoundariesFireByThemselvesFromTheFifthSemanticsOn() {
-    assertEquals(new Semantics(5), Semantics.CURRENT);
     assertFalse(new Semantics(4).boundaryTimersFire());
+    assertTrue(new Semantics(5).boundaryTimersFire());
     assertTrue(Semantics.CURRENT.boundaryTimersFire());
     assertFalse(new Semantics(4).boundaryEndsWholeActivity());
+    assertTrue(new Semantics(5).boundaryEndsWholeActivity());
     assertTrue(Semantics.CURRENT.boundaryEndsWholeActivity());
+  }
+
+  @Test
+  void theFlowEventsRunFromTheSixthSemanticsOn() {
+    assertEquals(new Semantics(6), Semantics.CURRENT);
+    assertFalse(new Semantics(5).runsTerminateEvents());
+    assertTrue(Semantics.CURRENT.runsTerminateEvents());
+    assertFalse(new Semantics(5).runsTimerEvents());
+    assertTrue(Semantics.CURRENT.runsTimerEvents());
   }
 
   @Test

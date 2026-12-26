@@ -121,7 +121,7 @@ A Interface do BPMN 2.0 é um conjunto de operações de um serviço, e a Operat
 
 ## Eventos de borda (semântica 5)
 
-O Boundary Event do BPMN 2.0 fica preso a uma atividade e captura o que acontece enquanto ela está em curso. A partir da semântica 5 (`Semantics.CURRENT`), a borda de tempo dispara sozinha e a borda que interrompe tira a atividade inteira; a versão publicada antes guarda a semântica dela ([ADR 0060](../../docs/adr/0060-eventos-de-borda.md)).
+O Boundary Event do BPMN 2.0 fica preso a uma atividade e captura o que acontece enquanto ela está em curso. A partir da semântica 5, a borda de tempo dispara sozinha e a borda que interrompe tira a atividade inteira; a versão publicada antes guarda a semântica dela ([ADR 0060](../../docs/adr/0060-eventos-de-borda.md)).
 
 - **Catálogo de nós, versão 10**: toda atividade aceita borda (`acceptsExceptions` sai da categoria do tipo), e a borda aceita também a definição de tempo.
 - **Declaração**: `EventDefinition.TimerDefinition`, com um só entre `timeDate`, `timeDuration` e `timeCycle`, literal em ISO 8601 (`IsoTime` e `TimerCycle`) ou expressão que resulta em ISO 8601. O formato antigo (`exceptionTrigger: "timeout"` com quantidade e unidade) é convertido ao compilar.
@@ -130,10 +130,25 @@ O Boundary Event do BPMN 2.0 fica preso a uma atividade e captura o que acontece
 - **O que está armado**: `RunState.boundaryTimers`, que `RunOpenStep.boundaryTimers` mostra por etapa. O relógio que saiu dali está desarmado; não há efeito de desarme.
 - **Vencimento**: `RunEvent.DeadlineReached` com a borda. Aceito, sai `BoundaryTriggered`, com as fichas das atividades em curso que a borda tirou (`cancelledActivities`) e quantos itens ficaram sem terminar (`cancelledItems`). Sem relógio armado, a recusa é `timer-not-armed`.
 - **Interromper ou não**: a borda que interrompe tira a ficha, o que está dentro dela, todos os itens do "para cada" e a etapa que espera a execução filha. A que não interrompe abre um caminho a mais; a data e a duração dela disparam uma vez por ativação, e a repetição, a cada ocorrência.
-- **Repetição**: `TimerCycle` lê o ciclo do ISO 8601 (`R/PT1H`, `R5/P1D`, com início ou fim opcionais), em que o número depois do `R` é o total de ocorrências e o menor intervalo é de 1 minuto. Na borda que não interrompe, cada disparo leva o número da ocorrência (`BoundaryTriggered.occurrence`) e, depois dele, sai o `BoundaryTimerArmed` da seguinte, até o ciclo acabar ou a atividade sair. A borda que interrompe só tem a primeira.
+- **Repetição**: `TimerCycle` lê o ciclo do ISO 8601 (`R/PT1H`, `R5/P1D`, com início ou fim opcionais), em que o número depois do `R` é o total de ocorrências e o menor intervalo é de 1 minuto. `TimerCycle.total` diz quantas ele tem, no ciclo escrito ou a partir de um começo, e fica vazio na repetição sem fim. Na borda que não interrompe, cada disparo leva o número da ocorrência (`BoundaryTriggered.occurrence`) e, depois dele, sai o `BoundaryTimerArmed` da seguinte, até o ciclo acabar ou a atividade sair. A borda que interrompe só tem a primeira.
 - **Atraso**: cada ocorrência conta do começo da contagem, e não do disparo anterior. Quem executa chama `RunState.clocksStartedAt` a cada passo aceito, e o estado passa a dizer sozinho o vencimento de cada relógio. As ocorrências vencidas com o worker parado disparam todas, em ordem.
 - **Pessoa**: registra a borda sem definição e a de erro ou de escalação, com `RunEvent.Raise`; o `ExceptionRaised` diz a origem, e as saídas de dados recebem o código, o nome da declaração e a justificativa. A de tempo só dispara pelo relógio (`by-clock-only`), e a de sinal ou de mensagem, só pelo que chega (`thrown-only`).
 - **Migração**: `ResumeEntry.boundaryDues` leva o vencimento de cada borda da etapa de destino, e o relógio arma nele em vez de recomeçar; na repetição, leva também o relógio que já corria, com a ocorrência e o começo.
+
+## Eventos do fluxo e de fim (semântica 6)
+
+O evento intermediário fica no fluxo normal, e o de fim encerra um caminho (BPMN 10.4.3 e 10.4.4). A partir da semântica 6 (`Semantics.CURRENT`), o tempo escrito numa definição de evento vale também no meio do fluxo, e o fim de término encerra o nível inteiro; a versão publicada antes guarda a semântica dela.
+
+- **Catálogo de nós, versão 12**: o `timer` e o `wait-event` aceitam a definição de tempo, e o `end`, a de término (`EventDefinition.TerminateDefinition`, sem nenhum campo próprio).
+- **Lançamento sem gatilho**: o `throw-event` sem definição só registra o marco do quadro, com `MilestoneReached`, e a ficha segue no mesmo passo. Sem o marco preenchido, ele não gera efeito próprio; a passagem fica em `RunState.takenExits`.
+- **Tempo no meio do fluxo**: `FlowEvent` diz o relógio da etapa. A data, a duração e a repetição são calculadas uma vez, na chegada da ficha, e o `RunStepTimer` fica em `RunState.stepTimers`; `RunOpenStep.times().timer()` o mostra, e quem executa calcula o vencimento com `RunTimer.dueAt`. A repetição dispara uma vez, na próxima ocorrência depois da chegada; a data já passada vence na hora.
+- **Vencimento da etapa**: `RunEvent.DeadlineReached` sem borda; a ficha segue pela saída do bloco (`out` no temporizador, `received` na espera).
+- **Tempo que não se calcula**: sai um `NodeProblem` (`timer-not-evaluated`), e a etapa abre à espera de uma pessoa, que a conclui; o vencimento dela é recusado com `timer-not-armed`.
+- **Formato antigo**: o temporizador com `timerMode` e o prazo embutido da espera (`deadline`, com a saída `expired`) continuam lidos e executados, em qualquer semântica.
+- **Término**: tira na hora as fichas, as chegadas a caminho e os itens dos "para cada" do nível do Fim, sem compensar nem acionar borda. `ScopeTerminated` traz as fichas das atividades em curso (`cancelledActivities`) e quantas etapas, itens e chegadas saíram; `scope` é o subprocesso, ou `null` no processo. No subprocesso, o nível de fora segue pela saída normal dele; na raiz, a execução acaba com o desfecho do Fim.
+- **Ordem num mesmo Fim**: mensagem, sinal, escalação, término e, por último, o erro.
+- **Mais de um Fim**: a execução acaba quando não sobra ficha, com o desfecho do último Fim alcançado na raiz; o término decide na hora.
+- **Recomeço do histórico**: `RunState.stepTimers` pode faltar no estado gravado antes dele, e vale vazio.
 
 ## Colaboração
 
@@ -150,7 +165,7 @@ dependencies {
 }
 ```
 
-Os test fixtures têm os montadores de grafo (`TestGraphs`, `RunGraphs`), o condutor de execução (`RunDriver`), o falso da linguagem de expressão (`ScriptedExpressions`), os erros declarados com o Fim que os lança e a borda que os captura (`ErrorGraphs`), as mensagens declaradas com quem as envia e recebe (`MessageGraphs`), as chaves de correlação e as assinaturas delas (`CorrelationGraphs` e `SubscriptionGraphs`), as interfaces com os blocos que chamam as operações delas (`OperationGraphs`), as bordas de tempo e o vencimento delas (`BoundaryGraphs`) e as duas atividades iniciais do catálogo com os blocos que as executam (`TestActivities`), que os testes do `process-core` e do `run` reaproveitam.
+Os test fixtures têm os montadores de grafo (`TestGraphs`, `RunGraphs`), o condutor de execução (`RunDriver`), o falso da linguagem de expressão (`ScriptedExpressions`), os erros declarados com o Fim que os lança e a borda que os captura (`ErrorGraphs`), as mensagens declaradas com quem as envia e recebe (`MessageGraphs`), as chaves de correlação e as assinaturas delas (`CorrelationGraphs` e `SubscriptionGraphs`), as interfaces com os blocos que chamam as operações delas (`OperationGraphs`), as bordas de tempo e o vencimento delas (`BoundaryGraphs`), o tempo, o marco e o término no próprio fluxo (`FlowEventGraphs`) e as duas atividades iniciais do catálogo com os blocos que as executam (`TestActivities`), que os testes do `process-core` e do `run` reaproveitam.
 
 ## Conformidade BPMN 2.0
 

@@ -7,8 +7,8 @@ import java.util.Map;
  * Os acontecimentos que não vêm de uma pessoa, traduzidos nas ações que o
  * motor do navegador deixava para ela: o resultado da atividade conclui; o
  * prazo vencido conclui o temporizador, expira a espera, a tarefa humana e a
- * aprovação, ou aciona a exceção por tempo; a mensagem segue pelo evento
- * recebido.
+ * aprovação, ou aciona a exceção por tempo; a mensagem e o tempo que a espera
+ * por evento aguarda seguem pelo evento recebido.
  */
 final class RunSignals {
 
@@ -29,8 +29,8 @@ final class RunSignals {
 
   /**
    * Sem a exceção escolhida, vale o prazo da própria etapa (o do
-   * temporizador, o da espera por evento ou o de atendimento) ou, sem ele, a
-   * exceção por tempo que vence primeiro.
+   * temporizador, o tempo ou o prazo da espera por evento, ou o de atendimento)
+   * ou, sem ele, a exceção por tempo que vence primeiro.
    *
    * <p>
    * WHY: quando o relógio da borda dispara sozinho, cada borda armada vence com
@@ -44,9 +44,15 @@ final class RunSignals {
           ? RunBoundaries.expire(target, boundaryId)
           : raiseByTime(target, step.boundary(boundaryId));
     }
+    if (RunStepClocks.leftToPerson(step, target.state(), target.token())) {
+      return refused(RunRefusal.STEP_TIMER_NOT_ARMED);
+    }
     if (step.kind() == NodeKind.TIMER) {
       return RunActions.complete(target, Map.of(), null,
           RunEffect.ResolvedBy.DEADLINE);
+    }
+    if (step.flowEvent().timed()) {
+      return receive(target, RunEffect.ResolvedBy.DEADLINE);
     }
     if (step.expiresByDeadline()) {
       return RunActions.expire(target);
@@ -60,11 +66,18 @@ final class RunSignals {
 
   /** A resolução direta, sem o nome da mensagem, da espera por evento. */
   static InterpreterResult messageReceived(RunTarget target) {
-    if (target.step().kind() != NodeKind.WAIT_EVENT) {
+    RunStep step = target.step();
+    if (step.kind() != NodeKind.WAIT_EVENT || step.flowEvent().timed()) {
       return refused(RunRefusal.NO_MESSAGE);
     }
+    return receive(target, RunEffect.ResolvedBy.MESSAGE);
+  }
+
+  /** O que a espera por evento aguardava aconteceu: a mensagem ou o tempo. */
+  private static InterpreterResult receive(RunTarget target,
+      RunEffect.ResolvedBy by) {
     return RunActions.choose(target, List.of(Ports.RECEIVED), Map.of(), null,
-        RunEffect.ResolvedBy.MESSAGE);
+        by);
   }
 
   private static InterpreterResult raiseByTime(RunTarget target,

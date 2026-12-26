@@ -4,11 +4,16 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
-/** O tempo de uma borda, conhecido quando o relógio dela arma. */
+/**
+ * O tempo de uma borda ou de uma etapa que espera, conhecido quando o relógio
+ * dela arma.
+ */
 final class RunTimers {
 
   private static final String NO_TIME = "A borda não diz a data, a duração nem "
       + "a repetição.";
+  private static final String NO_STEP_TIME = "A etapa não diz a data, a "
+      + "duração nem a repetição.";
   private static final String NOT_A_MOMENT = "A expressão precisa resultar em "
       + "data com horário em ISO 8601.";
   private static final String NOT_A_DURATION = "A expressão precisa resultar "
@@ -36,7 +41,7 @@ final class RunTimers {
   private RunTimers() {
   }
 
-  /** O tempo lido, ou o motivo de a borda não ter um. */
+  /** O tempo lido, ou o motivo de não haver um. */
   record Reading(RunTimer timer, String problem) {
   }
 
@@ -50,6 +55,19 @@ final class RunTimers {
     if (clock == null) {
       return ofTimeout(boundary.timeout());
     }
+    Reading reading = written(flow, place, clock);
+    return reading == null ? new Reading(null, NO_TIME) : reading;
+  }
+
+  /** O tempo que a própria etapa espera, lido pela mesma regra. */
+  static Reading read(RunFlow flow, RunPlace place, BoundaryClock clock) {
+    Reading reading = written(flow, place, clock);
+    return reading == null ? new Reading(null, NO_STEP_TIME) : reading;
+  }
+
+  /** O tempo escrito na definição, ou {@code null} quando ela não diz um. */
+  private static Reading written(RunFlow flow, RunPlace place,
+      BoundaryClock clock) {
     if (clock.timeDate() != null) {
       return calculated(flow, place, clock.timeDate(), DATE);
     }
@@ -59,7 +77,7 @@ final class RunTimers {
     if (clock.timeCycle() != null) {
       return calculated(flow, place, clock.timeCycle(), CYCLE);
     }
-    return new Reading(null, NO_TIME);
+    return null;
   }
 
   /**

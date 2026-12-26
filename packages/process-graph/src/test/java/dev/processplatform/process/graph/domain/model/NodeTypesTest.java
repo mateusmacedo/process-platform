@@ -178,15 +178,39 @@ class NodeTypesTest {
   }
 
   @Test
-  void onlyTheBoundaryEventAcceptsTheTimerDefinition() {
-    assertEquals(List.of(NodeKind.EXCEPTION), NodeTypes.all().stream()
-        .filter(type -> type.eventDefinitionTypes()
-            .contains(EventDefinition.Type.TIMER))
-        .map(NodeType::kind).toList());
+  void onlyWhatWaitsAcceptsTheTimerDefinition() {
+    assertEquals(
+        List.of(NodeKind.WAIT_EVENT, NodeKind.TIMER, NodeKind.EXCEPTION),
+        kindsWith(EventDefinition.Type.TIMER));
     assertEquals(List.of(EventDefinition.Type.ERROR,
         EventDefinition.Type.ESCALATION, EventDefinition.Type.SIGNAL,
         EventDefinition.Type.MESSAGE, EventDefinition.Type.TIMER),
         NodeTypes.of(NodeKind.EXCEPTION).eventDefinitionTypes());
+    assertEquals(List.of(EventDefinition.Type.TIMER),
+        NodeTypes.of(NodeKind.TIMER).eventDefinitionTypes());
+  }
+
+  @Test
+  void onlyTheEndAcceptsTheTerminateDefinition() {
+    assertEquals(List.of(NodeKind.END),
+        kindsWith(EventDefinition.Type.TERMINATE));
+  }
+
+  @Test
+  void theTimeOfTheTimerBlockComesFromItOrFromADefinition() {
+    for (NodeField field : List.of(NodeField.EVENT_DEFINITIONS,
+        NodeField.EVENT_DEFINITION_REFS)) {
+      assertEquals(Requirement.OPTIONAL,
+          requirementOf(NodeKind.TIMER, field));
+    }
+    assertEquals(Requirement.CONDITIONAL,
+        requirementOf(NodeKind.TIMER, NodeField.DURATION));
+  }
+
+  private static List<NodeKind> kindsWith(EventDefinition.Type definition) {
+    return NodeTypes.all().stream().filter(
+        type -> type.eventDefinitionTypes().contains(definition))
+        .map(NodeType::kind).toList();
   }
 
   @Test
@@ -281,7 +305,7 @@ class NodeTypesTest {
     assertEquals(3, NodeTypes.of(NodeKind.APPROVAL).outputPorts().size());
     assertEquals(List.of(Ports.NEXT, Ports.EXHAUSTED), NodeTypes
         .of(NodeKind.LOOP).outputPorts().stream().map(PortSpec::id).toList());
-    assertEquals(11, NodeTypes.VERSION);
+    assertEquals(12, NodeTypes.VERSION);
   }
 
   @Test

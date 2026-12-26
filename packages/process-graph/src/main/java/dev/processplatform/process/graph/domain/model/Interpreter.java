@@ -55,6 +55,7 @@ public final class Interpreter {
         entry.passes(), Map.of(), entry.keys());
     RunFlow flow = RunFlow.open(plan, state, expressions);
     flow.clocks().resume(entry.boundaryDues());
+    flow.stepClocks().resume(entry.dueAt());
     flow.reopen(place, entry.activationId());
     return RunSettle.conclude(flow);
   }
