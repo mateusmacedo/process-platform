@@ -54,3 +54,13 @@ Grave em `plans/backend/13-levantamento/retornos/retorno-inicios-painel.md`, com
 - **O que já mudou desde o pedido**: catálogo de nós 12 e semântica 6 no pacote C; o seu trabalho sobe o catálogo para 13. O bloco pronto "Fim com término" e o marco do "Lançar evento" já existem.
 - **Execução que uma pessoa inicia num processo com vários Inícios sem gatilho**: ela escolhe por qual, na tela que já inicia a execução à mão. Processo só com Inícios por evento não oferece o início manual, e a tela diz por quê.
 - **Ordem**: comece pelo editor e pela simulação, que dependem só do núcleo. O vínculo e a execução dependem dos retornos do quadro e da execução; se um deles ainda estiver parcial quando você chegar lá, leia o OpenAPI na worktree do agente e diga no retorno em que ponto o leu.
+
+## Depois da junção de 26/12/2026, 05:30 (vale sobre o que estiver acima)
+
+- **A base já tem o painel da outra sessão** (script, repetição e instâncias, objeto de dados, candidatos, tarefa avulsa, cargas com objeto e lista) junto com o do pacote C. Leia a tela como ela está, e não como os retornos antigos a descrevem.
+- **O catálogo de nós tem 25 tipos na versão 13** (`apps/backend/process/src/test/resources/node-types.json`). O tipo novo é `event-gateway`. Três coisas no painel e no e2e comparam com esse arquivo ou com `packages/contracts/conformance/message-flow-table.json`, que já traz a linha dele, e reprovam até o tipo existir no painel.
+- **`outputLimit` no catálogo** (0, 1 ou `null`, sem limite) diz quantas ligações uma saída aceita: use-o, em vez de repetir a regra na tela.
+- **O pedido de simulação** aceita `start` com `nodeId`, `definitionId` e `values`, sem `kind`; os valores aceitam objeto e lista, como os das outras mensagens.
+- **O Início do formato antigo com gatilho** (`trigger`, `schedule`, `triggerMessage`) publica sem aviso e nunca começa sozinho: ao abrir o processo, a tela converte para a definição de evento (D06-A do desenho 03) ou diz à pessoa o que falta para começar sozinho.
+- **Os retornos da execução e do quadro** podem ainda estar parciais. Comece pelo editor, pela simulação e pelo e2e deles.
+- **O quadro já está na base**: a seção 6 do `retorno-inicios-quadro.md` traz o corpo do `PUT`, a resposta, as ocorrências e as recusas, com exemplos, e a lista do que a tela de hoje faz errado com o vínculo novo. Corrija os cinco pontos dela. O cartão nasce no tipo padrão: não mostre escolha de tipo no vínculo por evento, nem botão de tentar de novo a ocorrência recusada.
