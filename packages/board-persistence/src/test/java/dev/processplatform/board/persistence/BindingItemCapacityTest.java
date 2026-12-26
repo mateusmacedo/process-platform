@@ -24,7 +24,7 @@ class BindingItemCapacityTest {
 
   private static final BoardBindingVersion WAITING = new BoardBindingVersion(
       BOARD, new BindingKey("contract-review"), 2,
-      new BindingTerms(new BindingTrigger(DOING, CardTypeMatch.any()),
+      new BindingTerms(new BindingTrigger.ByColumn(DOING, CardTypeMatch.any()),
           new ProcessVersionRef("proc-1", 5),
           List.of(new MilestoneColumn("Aprovado", DOING)), List.of(),
           ManualColumnChanges.ALLOWED, AutomatedMoveAtCapacity.WAIT),

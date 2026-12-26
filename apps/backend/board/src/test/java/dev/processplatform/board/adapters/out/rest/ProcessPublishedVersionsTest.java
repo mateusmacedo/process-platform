@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 
 import org.eclipse.microprofile.jwt.JsonWebToken;
@@ -21,6 +22,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.board.core.BoardError;
+import dev.processplatform.board.core.domain.model.ProcessStart;
 import dev.processplatform.board.core.domain.model.ProcessVersionRef;
 import dev.processplatform.board.core.domain.model.PublishedVersion;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
@@ -85,7 +87,8 @@ class ProcessPublishedVersionsTest {
     PublishedVersion found = await(versions.find(LEGAL, CONTRACTS));
 
     assertEquals(new PublishedVersion(CONTRACTS, true,
-        Set.of("Em análise", "Pago")), found);
+        Set.of("Em análise", "Pago"),
+        List.of(ProcessStart.plain("start", ""))), found);
     verify(process).version("Bearer token-ana", "w-legal", "proc-contratos",
         5);
   }
@@ -94,7 +97,7 @@ class ProcessPublishedVersionsTest {
   void describesADeactivatedVersionWithoutDrawing() {
     answer(Uni.createFrom().item(new ProcessClient.Version(5, false, null)));
 
-    assertEquals(new PublishedVersion(CONTRACTS, false, Set.of()),
+    assertEquals(new PublishedVersion(CONTRACTS, false, Set.of(), List.of()),
         await(versions.find(LEGAL, CONTRACTS)));
   }
 

@@ -21,6 +21,7 @@ import dev.processplatform.board.core.domain.model.BoardId;
 import dev.processplatform.board.core.domain.model.CardTypeMatch;
 import dev.processplatform.board.core.domain.model.Change;
 import dev.processplatform.board.core.domain.model.ColumnId;
+import dev.processplatform.board.core.domain.model.EventStartClaim;
 import dev.processplatform.board.core.domain.model.ManualColumnChanges;
 import dev.processplatform.board.core.domain.model.ProcessVersionRef;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
@@ -35,7 +36,7 @@ class DynamoBindingRemovalsTest {
   private static final BindingKey REVIEW = new BindingKey("contract-review");
   private static final Authorship BY = MockedDynamo.by(WORKSPACE);
   private static final BindingTerms PLAIN = new BindingTerms(
-      new BindingTrigger(new ColumnId("c-todo"), CardTypeMatch.any()),
+      new BindingTrigger.ByColumn(new ColumnId("c-todo"), CardTypeMatch.any()),
       new ProcessVersionRef("proc-1", 5), List.of(), List.of(),
       ManualColumnChanges.ALLOWED);
   private static final BoardBindingVersion IN_USE = new BoardBindingVersion(
@@ -82,7 +83,8 @@ class DynamoBindingRemovalsTest {
     dynamo.acceptsWrites();
 
     BoardBindingVersion saved = await(
-        bindings.remove(WORKSPACE, IN_USE.removed(BY), CONTEXT));
+        bindings.remove(WORKSPACE, IN_USE.removed(BY),
+            EventStartClaim.Changes.none(), CONTEXT));
 
     assertEquals(3, saved.version());
     Map<String, AttributeValue> head = action(0).put().item();

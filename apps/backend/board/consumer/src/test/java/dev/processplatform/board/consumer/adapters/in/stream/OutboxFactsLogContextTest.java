@@ -14,7 +14,6 @@ import java.util.logging.Handler;
 import java.util.logging.Logger;
 
 import org.jboss.logging.MDC;
-import org.jboss.logmanager.ExtHandler;
 import org.jboss.logmanager.ExtLogRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,8 +22,11 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.board.consumer.CapturedLines;
+import dev.processplatform.board.consumer.WaitingOccurrencesStub;
 import dev.processplatform.board.core.BoardError;
 import dev.processplatform.board.core.application.service.AdmitCapacityWaits;
+import dev.processplatform.board.core.application.service.AdmitWaitingOccurrences;
 import dev.processplatform.board.core.application.service.Handling;
 import dev.processplatform.board.core.application.service.RunAutomations;
 import dev.processplatform.board.core.domain.model.AutomationExecution;
@@ -42,8 +44,11 @@ class OutboxFactsLogContextTest {
       .getLogger(OutboxFacts.class.getName());
 
   private final AdmitCapacityWaits admit = mock(AdmitCapacityWaits.class);
+  private final AdmitWaitingOccurrences waiting = WaitingOccurrencesStub
+      .none();
   private final RunAutomations runs = mock(RunAutomations.class);
-  private final OutboxFacts facts = new OutboxFacts(admit, runs, JSON);
+  private final OutboxFacts facts = new OutboxFacts(admit,
+      waiting, runs, JSON);
   private final List<ExtLogRecord> lines = new ArrayList<>();
   private final Handler capture = new CapturedLines(lines);
 
@@ -87,6 +92,27 @@ class OutboxFactsLogContextTest {
     assertCorrelated("Capacity admission disputed");
   }
 
+  @Test
+  void writesTheAdmittedOccurrenceWithItsOwnKeys() {
+    when(admit.execute(any())).thenReturn(Uni.createFrom()
+        .item(new Handling(Handling.Kind.IGNORED, "none")));
+    when(waiting.execute(any())).thenReturn(Uni.createFrom()
+        .item(List.of(OccurrenceLinesTest.outcome(
+            new Handling(Handling.Kind.APPLIED,
+                "card created cardId=card-9")))));
+    Logger written = Logger.getLogger(OccurrenceLines.class.getName());
+    written.addHandler(capture);
+
+    openASlot();
+    written.removeHandler(capture);
+
+    ExtLogRecord line = lines.getFirst();
+    assertTrue(line.getFormattedMessage()
+        .startsWith("Waiting occurrence handled "));
+    assertEquals(OccurrenceLinesTest.CORRELATION,
+        line.getMdc(LogContext.OPERATION_ID));
+  }
+
   private void openASlot() {
     apply(OutboxFacts.MOVED, "{\"boardId\":\"b-1\","
         + "\"fromColumnId\":\"c-doing\",\"toColumnId\":\"c-done\"}");
@@ -118,20 +144,5 @@ class OutboxFactsLogContextTest {
     assertEquals("w-1", line.getMdc(LogContext.WORKSPACE_ID));
     assertEquals("correlation-9", line.getMdc(LogContext.OPERATION_ID));
     assertNull(MDC.get(LogContext.OPERATION_ID));
-  }
-
-  private static final class CapturedLines extends ExtHandler {
-
-    private final List<ExtLogRecord> lines;
-
-    CapturedLines(List<ExtLogRecord> lines) {
-      this.lines = lines;
-    }
-
-    @Override
-    protected void doPublish(ExtLogRecord line) {
-      line.copyMdc();
-      lines.add(line);
-    }
   }
 }

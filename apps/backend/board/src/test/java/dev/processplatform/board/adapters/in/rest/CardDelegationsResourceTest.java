@@ -238,7 +238,8 @@ class CardDelegationsResourceTest {
     grantInLegal("boards:update");
     BoardBindingVersion guarding = BindingSamples.version(PURCHASES,
         BindingSamples.REVIEW, 2,
-        new BindingTerms(new BindingTrigger(DOING, CardTypeMatch.any()),
+        new BindingTerms(
+            new BindingTrigger.ByColumn(DOING, CardTypeMatch.any()),
             BindingSamples.PROCESS, List.of(), List.of(TODO),
             ManualColumnChanges.ALLOWED));
     bindings.put(LEGAL, guarding);

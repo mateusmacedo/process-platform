@@ -73,6 +73,8 @@ final class PurchasesBoard {
   final InMemoryTasks tasks = new InMemoryTasks();
   final InMemoryCapacityWaits waits = new InMemoryCapacityWaits(cards,
       columns);
+  final InMemoryStartOccurrences occurrences = new InMemoryStartOccurrences(
+      cards, columns);
 
   PurchasesBoard() {
     boards.put(stored(0));
@@ -82,6 +84,11 @@ final class PurchasesBoard {
     columns.put(WORKSPACE, column(TODO, "A fazer", first));
     columns.put(WORKSPACE, column(DOING, "Fazendo", second));
     columns.put(WORKSPACE, column(DONE, "Feito", third));
+  }
+
+  OccurrencePorts occurrencePorts() {
+    return new OccurrencePorts(boards, columns, cards, bindings, waits,
+        occurrences);
   }
 
   /** A execução que os casos de uso reservam nos testes. */
@@ -205,8 +212,9 @@ final class PurchasesBoard {
     return uni.await().atMost(TIMEOUT);
   }
 
-  static void assertFails(BoardError.Code code, Uni<?> uni) {
+  static BoardError assertFails(BoardError.Code code, Uni<?> uni) {
     BoardError error = assertThrows(BoardError.class, () -> await(uni));
     assertEquals(code, error.code());
+    return error;
   }
 }

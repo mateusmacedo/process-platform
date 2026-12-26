@@ -8,12 +8,14 @@ public sealed interface BindingFact extends DomainFact {
 
   /**
    * Uma versão nova do vínculo passou a valer para os próximos inícios; a
-   * execução que começou numa versão anterior continua nela.
+   * execução que começou numa versão anterior continua nela. O corpo é o do
+   * {@code binding.activated.v1} de {@code packages/contracts}:
+   * {@code trigger} diz ao {@code run} se ele liga os Inícios por evento da
+   * versão ou só esquece os que o vínculo tinha.
    */
   record BindingActivated(Occurrence occurrence, String boardId,
-      String bindingKey, int version, String processId, int processVersion)
-      implements
-        BindingFact {
+      String bindingKey, int bindingVersion, String processId,
+      int processVersion, String trigger) implements BindingFact {
 
     @Override
     public String type() {
@@ -26,7 +28,7 @@ public sealed interface BindingFact extends DomainFact {
    * gravada, e a execução que começou numa versão anterior continua nela.
    */
   record BindingRemoved(Occurrence occurrence, String boardId,
-      String bindingKey, int version) implements BindingFact {
+      String bindingKey, int bindingVersion) implements BindingFact {
 
     @Override
     public String type() {

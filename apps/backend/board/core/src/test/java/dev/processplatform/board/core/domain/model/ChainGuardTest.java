@@ -1,6 +1,8 @@
 package dev.processplatform.board.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -43,5 +45,12 @@ class ChainGuardTest {
   void checksSelfTriggerBeforeTheLimit() {
     assertEquals(Verdict.SELF_TRIGGERED,
         ChainGuard.check(AUTOMATION, ChainGuard.MAX_DEPTH, AUTOMATION.value()));
+  }
+
+  @Test
+  void letsTheChainOfProcessesGoUpToTheLimit() {
+    assertFalse(ChainGuard.isBeyondLimit(0));
+    assertFalse(ChainGuard.isBeyondLimit(ChainGuard.MAX_DEPTH));
+    assertTrue(ChainGuard.isBeyondLimit(ChainGuard.MAX_DEPTH + 1));
   }
 }

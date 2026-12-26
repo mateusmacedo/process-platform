@@ -27,6 +27,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.board.consumer.WaitingOccurrencesStub;
 import dev.processplatform.board.core.application.service.AddColumn;
 import dev.processplatform.board.core.application.service.AdmitCapacityWaits;
 import dev.processplatform.board.core.application.service.AutomationBoardPorts;
@@ -63,6 +64,7 @@ import dev.processplatform.board.core.domain.model.CodePrefix;
 import dev.processplatform.board.core.domain.model.ColumnId;
 import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.CommandRequest;
+import dev.processplatform.board.core.domain.model.EventStartClaim;
 import dev.processplatform.board.core.domain.model.IdempotencyKey;
 import dev.processplatform.board.core.domain.model.ManualColumnChanges;
 import dev.processplatform.board.core.domain.model.PersonId;
@@ -171,8 +173,8 @@ class FlociAutomationsTest {
       executions, clock);
   private final StreamHandler handler = new StreamHandler(JSON,
       new OutboxFacts(
-          new AdmitCapacityWaits(boards, columns, cards, waits, clock), runs,
-          JSON));
+          new AdmitCapacityWaits(boards, columns, cards, waits, clock),
+          WaitingOccurrencesStub.none(), runs, JSON));
 
   /** Apaga os itens do workspace do teste, como o FlociParentFollowsChildrenTest. */
   @AfterEach
@@ -320,7 +322,7 @@ class FlociAutomationsTest {
   /** Publica o vínculo no quadro, gravado como a ativação grava (ADR 0047). */
   private void publishBinding(BoardId board, ColumnId trigger, BindingKey key) {
     BindingTerms terms = new BindingTerms(
-        new BindingTrigger(trigger, CardTypeMatch.any()),
+        new BindingTrigger.ByColumn(trigger, CardTypeMatch.any()),
         new ProcessVersionRef("proc-contratos", 5), List.of(), List.of(),
         ManualColumnChanges.ALLOWED);
     Authorship by = new Authorship(workspace, Actor.of(ANA), clock.instant());
@@ -331,8 +333,8 @@ class FlociAutomationsTest {
         "corr-bind");
     awaited(bindings.activate(workspace, Change.of(version,
         new BindingActivated(by.occurrence(version.aggregateId()),
-            board.value(), key.value(), 1, "proc-contratos", 5)),
-        context));
+            board.value(), key.value(), 1, "proc-contratos", 5, "column")),
+        EventStartClaim.Changes.none(), context));
   }
 
   private CardId card(Board board, ColumnId column, String title) {

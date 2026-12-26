@@ -43,7 +43,8 @@ public class ProcessPublishedVersions implements ProcessVersions {
         .version("Bearer " + token.getRawToken(), workspace.value(),
             ref.processId(), ref.number())
         .map(version -> new PublishedVersion(ref, version.active(),
-            DocumentMilestones.of(version.document())))
+            DocumentMilestones.of(version.document()),
+            DocumentStarts.of(version.document())))
         .onFailure(failure -> hasStatus(failure, NOT_FOUND)).recoverWithNull()
         .onFailure(failure -> hasStatus(failure, FORBIDDEN))
         .transform(failure -> BoardError.forbidden("Você não tem permissão"

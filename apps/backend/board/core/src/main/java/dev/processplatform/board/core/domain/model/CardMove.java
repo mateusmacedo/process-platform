@@ -9,7 +9,6 @@ import java.util.Set;
 import java.util.function.Function;
 
 import dev.processplatform.board.core.BoardError;
-import dev.processplatform.board.core.domain.model.CardFact.WipLimitExceeded;
 
 /**
  * O movimento de um cartão: o cartão no lugar novo com os fatos, as colunas que
@@ -77,18 +76,12 @@ public record CardMove(Change<Card> card, List<Column> columns,
     if (source.occupancy() == 0) {
       throw BoardError.conflict(STALE_SOURCE);
     }
-    Column.Admission entry = admission == WipAdmission.BEYOND_LIMIT
-        ? target.admitBeyondLimit()
-        : target.admit();
-    Column admitted = entry.column();
-    Change<Card> counted = moved;
-    if (entry.overLimit()) {
-      WipLimitExceeded exceeded = new WipLimitExceeded(
-          by.occurrence(card.id().value()), target.id().value(),
-          admitted.occupancy(), admitted.wip().orElseThrow().max());
-      counted = moved.andThen(state -> Change.of(state, exceeded));
-    }
-    return new CardMove(counted, List.of(source.release(), admitted),
+    Column.Admission entry = target.admit(admission);
+    Change<Card> counted = entry.exceededBy(card.id(), by)
+        .map(exceeded -> moved
+            .andThen(state -> Change.of(state, exceeded)))
+        .orElse(moved);
+    return new CardMove(counted, List.of(source.release(), entry.column()),
         slot.shifted());
   }
 

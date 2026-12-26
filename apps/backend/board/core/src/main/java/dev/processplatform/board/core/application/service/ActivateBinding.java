@@ -23,6 +23,7 @@ import dev.processplatform.board.core.domain.model.CardTypeId;
 import dev.processplatform.board.core.domain.model.Change;
 import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.CommandRequest;
+import dev.processplatform.board.core.domain.model.EventStartClaim;
 import dev.processplatform.board.core.domain.model.PublishedVersion;
 import dev.processplatform.board.core.domain.model.Revision;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
@@ -33,6 +34,7 @@ import dev.processplatform.board.core.domain.port.out.CardTypes;
 import dev.processplatform.board.core.domain.port.out.Columns;
 import dev.processplatform.board.core.domain.port.out.Grants;
 import dev.processplatform.board.core.domain.port.out.ProcessVersions;
+import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -41,7 +43,9 @@ import io.smallrye.mutiny.Uni;
  * na versão seguinte à inativa e conta como {@code 0} no {@code If-Match},
  * como o que não existe. NOTE: o {@code process} confirma a versão publicada
  * uma vez por pedido, antes das tentativas, porque ela não entra na
- * transação; a falha dele termina o pedido sem efeito.
+ * transação; a falha dele termina o pedido sem efeito. As reservas do
+ * vínculo por evento são lidas a cada tentativa: quem perde a gravação para
+ * outro vínculo lê o dono novo e recusa com o nome dele.
  */
 public final class ActivateBinding {
 
@@ -112,12 +116,36 @@ public final class ActivateBinding {
             .unis(reads.columns().of(workspace, board.id()),
                 reads.cardTypes().of(workspace, board.id()),
                 reads.bindings().current(workspace, board.id()),
-                removedHead(workspace, board, command.key()))
-            .with((columns, types, current, removed) -> new BindingActivation(
-                board, new BoardColumns(columns), idsOf(types),
-                new BoardBindings(current), published, removed)))
-        .map(activation -> planned(command, activation, context))
-        .flatMap(change -> save(workspace, change, context));
+                removedHead(workspace, board, command.key()),
+                claimed(command, published))
+            .with((columns, types, current, removed,
+                claimed) -> new BindingActivation(board,
+                    new BoardColumns(columns), idsOf(types),
+                    new BoardBindings(current), published, removed, claimed)))
+        .flatMap(activation -> save(activation,
+            planned(command, activation, context), context));
+  }
+
+  /** O que já tem dono do que o vínculo por evento pede no workspace. */
+  private Uni<List<EventStartClaim.Held>> claimed(Command command,
+      Optional<PublishedVersion> published) {
+    List<EventStartClaim> wanted = BindingActivation.claimsOf(command.board(),
+        command.key(), command.terms(), published);
+    if (wanted.isEmpty()) {
+      return Uni.createFrom().item(List.of());
+    }
+    WorkspaceId workspace = command.workspace();
+    return reads.bindings().owners(workspace, wanted)
+        .flatMap(owners -> Multi.createFrom().iterable(owners).onItem()
+            .transformToUniAndConcatenate(owner -> named(workspace, owner))
+            .collect().asList());
+  }
+
+  private Uni<EventStartClaim.Held> named(WorkspaceId workspace,
+      EventStartClaim owner) {
+    return reads.boards().find(workspace, owner.board())
+        .map(board -> new EventStartClaim.Held(owner,
+            board == null ? owner.board().value() : board.name()));
   }
 
   /** A versão inativa da cabeça da chave, quando o vínculo foi removido. */
@@ -141,13 +169,16 @@ public final class ActivateBinding {
     return activation.activate(command.key(), command.terms(), by);
   }
 
-  private Uni<BoardBindingVersion> save(WorkspaceId workspace,
+  private Uni<BoardBindingVersion> save(BindingActivation activation,
       Change<BoardBindingVersion> change, CommandContext context) {
+    BoardBindingVersion next = change.state();
     if (change.isEmpty()) {
-      return Uni.createFrom().item(change.state());
+      return Uni.createFrom().item(next);
     }
-    return WriteAttempts
-        .stale(reads.bindings().activate(workspace, change, context));
+    EventStartClaim.Changes claims = EventStartClaim.Changes
+        .between(activation.bindings().find(next.key()), next);
+    return WriteAttempts.stale(reads.bindings()
+        .activate(activation.board().workspace(), change, claims, context));
   }
 
   private static Set<CardTypeId> idsOf(List<CardType> types) {

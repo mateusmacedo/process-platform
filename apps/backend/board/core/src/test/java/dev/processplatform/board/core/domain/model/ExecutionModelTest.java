@@ -51,7 +51,8 @@ class ExecutionModelTest {
 
   private static BindingTerms terms(ManualColumnChanges manual,
       List<ColumnId> guarded) {
-    return new BindingTerms(new BindingTrigger(TODO, CardTypeMatch.any()),
+    return new BindingTerms(
+        new BindingTrigger.ByColumn(TODO, CardTypeMatch.any()),
         new ProcessVersionRef("proc-1", 1),
         List.of(new MilestoneColumn("Aprovado", DONE)), guarded, manual);
   }

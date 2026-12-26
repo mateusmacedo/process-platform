@@ -16,7 +16,9 @@ import dev.processplatform.board.core.domain.model.CardId;
 import dev.processplatform.board.core.domain.model.CardTypeId;
 import dev.processplatform.board.core.domain.model.ColumnId;
 import dev.processplatform.board.core.domain.model.CommentId;
+import dev.processplatform.board.core.domain.model.EventStartClaim;
 import dev.processplatform.board.core.domain.model.IdempotencyKey;
+import dev.processplatform.board.core.domain.model.OccurrenceWait;
 import dev.processplatform.board.core.domain.model.Position;
 import dev.processplatform.board.core.domain.model.TaskId;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
@@ -50,7 +52,17 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
  * coluna fica na partição do quadro, em
  * {@code WAIT#<columnId>#<chegada>#<cardId>} ({@link WaitItem}), e o índice
  * {@code gsi2} a lista para o reconciliador, sob
- * {@code WS#<ws>#CAPACITYWAITS}, ao lado dos quadros do workspace.
+ * {@code WS#<ws>#CAPACITYWAITS}, ao lado dos quadros do workspace. O que um
+ * vínculo por evento segura no workspace fica em
+ * {@code WS#<ws>#EVENTSTART#<PROCESS ou MESSAGE>#<nome>} / {@code OWNER}
+ * ({@link EventStartItem}). As ocorrências dos vínculos por evento têm a
+ * partição delas, {@code WS#<ws>#BOARD#<id>#OCCURRENCES}, fora da do quadro,
+ * porque a fila não tem teto e a exclusão do quadro apaga a partição dele numa
+ * transação só: a que espera vaga em
+ * {@code WAIT#<columnId>#<chegada>#<resumo da ocorrência>}
+ * ({@link OccurrenceWaitItem}), que o {@code gsi2} lista sob
+ * {@code WS#<ws>#OCCURRENCEWAITS}, e a contagem das recusadas em
+ * {@code REFUSED#<chave do vínculo>#<código>}.
  */
 final class BoardTable {
 
@@ -76,7 +88,10 @@ final class BoardTable {
   static final String BINDING_PREFIX = "BINDING#";
   static final String BINDING_VERSION_PREFIX = "BINDINGVERSION#";
   static final String DELEGATION_SORT_KEY = "DELEGATION";
+  static final String OWNER_SORT_KEY = "OWNER";
   static final String WAIT_PREFIX = "WAIT#";
+  static final String OCCURRENCE_PREFIX = "OCCURRENCE#";
+  static final String REFUSED_PREFIX = "REFUSED#";
   static final String AUTOMATION_PREFIX = "AUTOMATION#";
   static final String EXECUTION_PREFIX = "AUTORUN#";
   static final Expression ABSENT = Expression.builder()
@@ -158,8 +173,42 @@ final class BoardTable {
     return WAIT_PREFIX + sortable(since) + "#" + card.value();
   }
 
+  static String occurrences(WorkspaceId workspace, BoardId board) {
+    return board(workspace, board) + "#OCCURRENCES";
+  }
+
+  static String waiting(OccurrenceWait wait) {
+    return waitsIn(wait.column()) + arrival(wait);
+  }
+
+  static String occurrenceWaits(WorkspaceId workspace) {
+    return "WS#" + workspace.value() + "#OCCURRENCEWAITS";
+  }
+
+  /**
+   * WHY: o prefixo não é o das esperas dos cartões, porque a lista delas lê o
+   * mesmo índice inteiro e filtra por ele.
+   */
+  static String waitingByArrival(OccurrenceWait wait) {
+    return OCCURRENCE_PREFIX + arrival(wait);
+  }
+
+  private static String arrival(OccurrenceWait wait) {
+    return sortable(wait.since()) + "#"
+        + wait.request().occurrence().digest();
+  }
+
+  static String refused(BindingKey key, String code) {
+    return REFUSED_PREFIX + key.value() + "#" + code;
+  }
+
   static String delegation(WorkspaceId workspace, TaskId task) {
     return "WS#" + workspace.value() + "#TASK#" + task.value();
+  }
+
+  static String eventStart(WorkspaceId workspace, EventStartClaim claim) {
+    return "WS#" + workspace.value() + "#EVENTSTART#" + claim.subject().name()
+        + "#" + claim.name();
   }
 
   static String card(WorkspaceId workspace, CardId id) {

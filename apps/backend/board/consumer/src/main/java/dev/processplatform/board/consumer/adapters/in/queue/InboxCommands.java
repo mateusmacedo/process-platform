@@ -5,17 +5,14 @@ import java.util.Optional;
 
 import dev.processplatform.board.core.application.service.ApplyMilestone;
 import dev.processplatform.board.core.application.service.CloseCardRun;
-import dev.processplatform.board.core.application.service.CreateCardFromIntegration;
 import dev.processplatform.board.core.application.service.Delivery;
 import dev.processplatform.board.core.application.service.FinishDelegatedCard;
 import dev.processplatform.board.core.application.service.Handling;
 import dev.processplatform.board.core.application.service.ReleaseDelegatedSteps;
 import dev.processplatform.board.core.application.service.RunAutomations;
 import dev.processplatform.board.core.application.service.SwapCardRun;
-import dev.processplatform.board.core.domain.model.BoardId;
 import dev.processplatform.board.core.domain.model.CardId;
 import dev.processplatform.board.core.domain.model.CardRunning;
-import dev.processplatform.board.core.domain.model.ColumnId;
 import dev.processplatform.board.core.domain.model.IdempotencyKey;
 import dev.processplatform.board.core.domain.model.ProcessVersionRef;
 import dev.processplatform.board.core.domain.model.RunCause;
@@ -29,9 +26,11 @@ import jakarta.inject.Inject;
 
 /**
  * As mensagens que a {@code board-inbox} recebe (ADR 0040), cada uma no caso
- * de uso dela: o pedido de marco, o encerramento da execução (que libera o
- * cartão dono e desfaz o elo dos filhos delegados dela) e a decisão de uma
- * tarefa, que leva para a conclusão o cartão filho de uma etapa delegada.
+ * de uso dela: o pedido de marco, a criação de um cartão, por uma integração
+ * ou pela ocorrência de um Início por evento ({@link CardCreations}), o
+ * encerramento da execução (que libera o cartão dono e desfaz o elo dos filhos
+ * delegados dela), a troca de versão da execução e a decisão de uma tarefa,
+ * que leva para a conclusão o cartão filho de uma etapa delegada.
  * O corpo que falta um campo ou traz um valor fora do esquema falha, e o SQS
  * a leva para a DLQ depois das tentativas.
  */
@@ -40,6 +39,7 @@ public class InboxCommands implements Inbox {
 
   static final String MILESTONE_REQUESTED = "card.milestone-requested.v1";
   static final String CARD_CREATE_REQUESTED = "card.create-requested.v1";
+  static final String CARD_START_REQUESTED = "card.start-requested.v1";
   static final String RUN_CLOSED = "run.closed.v1";
   static final String TASK_DECIDED = "task.decided.v1";
   static final String RUN_SWAP_REQUESTED = "card.run-swap-requested.v1";
@@ -50,12 +50,12 @@ public class InboxCommands implements Inbox {
   private final ReleaseDelegatedSteps releaseDelegatedSteps;
   private final FinishDelegatedCard finishDelegatedCard;
   private final RunAutomations runAutomations;
-  private final CreateCardFromIntegration createCardFromIntegration;
+  private final CardCreations cardCreations;
   private final SwapCardRun swapCardRun;
 
   /**
-   * WHY: os testes de outras mensagens montam o comando sem a criação de cartão
-   * por integração, que fica nula; o construtor injetado recebe a dependência.
+   * WHY: os testes de outras mensagens montam o comando sem a criação de
+   * cartão, que fica nula; o construtor injetado recebe a dependência.
    */
   public InboxCommands(ApplyMilestone applyMilestone,
       CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
@@ -67,18 +67,17 @@ public class InboxCommands implements Inbox {
   public InboxCommands(ApplyMilestone applyMilestone,
       CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
       FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations,
-      CreateCardFromIntegration createCardFromIntegration) {
+      CardCreations cardCreations) {
     this(applyMilestone, closeCardRun, releaseDelegatedSteps,
-        finishDelegatedCard, runAutomations, createCardFromIntegration, null);
+        finishDelegatedCard, runAutomations, cardCreations, null);
   }
 
   @Inject
   public InboxCommands(ApplyMilestone applyMilestone,
       CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
       FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations,
-      CreateCardFromIntegration createCardFromIntegration,
-      SwapCardRun swapCardRun) {
-    this.createCardFromIntegration = createCardFromIntegration;
+      CardCreations cardCreations, SwapCardRun swapCardRun) {
+    this.cardCreations = cardCreations;
     this.swapCardRun = swapCardRun;
     this.runAutomations = Objects.requireNonNull(runAutomations,
         "runAutomations");
@@ -95,7 +94,8 @@ public class InboxCommands implements Inbox {
   public Uni<Handling> apply(InboxMessage message) {
     return switch (message.type()) {
       case MILESTONE_REQUESTED -> milestone(message);
-      case CARD_CREATE_REQUESTED -> createFromIntegration(message);
+      case CARD_CREATE_REQUESTED -> cardCreations.fromIntegration(message);
+      case CARD_START_REQUESTED -> cardCreations.forEventStart(message);
       case RUN_CLOSED -> closed(message);
       case TASK_DECIDED -> decided(message);
       case RUN_SWAP_REQUESTED -> swapRun(message);
@@ -117,7 +117,7 @@ public class InboxCommands implements Inbox {
         .flatMap(swapCardRun::execute);
   }
 
-  private static int version(InboxMessage message, String field) {
+  static int version(InboxMessage message, String field) {
     try {
       return Integer.parseInt(required(message, field));
     } catch (NumberFormatException failure) {
@@ -132,28 +132,6 @@ public class InboxCommands implements Inbox {
             new CardId(message.text(CARD_ID)),
             required(message, "milestone"), message.aggregateVersion()))
         .flatMap(applyMilestone::execute);
-  }
-
-  /**
-   * WHY: o corpo de outro workspace é recusa, e não falha: a mensagem é
-   * reconhecida e não volta para a fila.
-   */
-  private Uni<Handling> createFromIntegration(InboxMessage message) {
-    if (!message.workspaceId().equals(message.text("workspaceId"))) {
-      return Uni.createFrom().item(new Handling(Handling.Kind.REFUSED,
-          "workspace_mismatch"));
-    }
-    return Uni.createFrom()
-        .item(() -> new CreateCardFromIntegration.Command(
-            new WorkspaceId(message.workspaceId()),
-            new BoardId(required(message, "boardId")),
-            new ColumnId(required(message, "columnId")),
-            required(message, "integrationId"),
-            required(message, "senderKey"),
-            required(message, "title"),
-            message.text("description"),
-            message.correlationId()))
-        .flatMap(createCardFromIntegration::execute);
   }
 
   private Uni<Handling> closed(InboxMessage message) {
@@ -226,12 +204,12 @@ public class InboxCommands implements Inbox {
         .replaceWith(handled);
   }
 
-  private static Delivery deliveryOf(InboxMessage message) {
+  static Delivery deliveryOf(InboxMessage message) {
     return new Delivery(new WorkspaceId(message.workspaceId()),
         new IdempotencyKey(message.eventId()), message.correlationId());
   }
 
-  private static String required(InboxMessage message, String field) {
+  static String required(InboxMessage message, String field) {
     String value = message.text(field);
     if (value.isBlank()) {
       throw new MalformedMessage("o corpo não tem " + field);

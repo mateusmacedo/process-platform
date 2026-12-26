@@ -39,7 +39,7 @@ class ChangeEntriesTest {
   void theBindingOfAColumnCountsAsItsBoard() {
     assertEquals(new ChangeLog.Entry("board", IN_BOARD),
         ChangeEntries.of(new BindingActivated(BY.occurrence("k-buy"), "b-1",
-            "k-buy", 3, "p-buy", 2), Optional.empty()));
+            "k-buy", 3, "p-buy", 2, "column"), Optional.empty()));
     assertEquals(new ChangeLog.Entry("board", IN_BOARD),
         ChangeEntries.of(new BindingRemoved(BY.occurrence("k-buy"), "b-1",
             "k-buy", 4), Optional.empty()));

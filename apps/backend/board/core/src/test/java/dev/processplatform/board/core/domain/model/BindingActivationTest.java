@@ -35,7 +35,8 @@ class BindingActivationTest {
   private static final BoardColumns COLUMNS = new BoardColumns(
       List.of(column(TODO, 0), column(DOING, 1), column(DONE, 2)));
   private static final PublishedVersion PUBLISHED = new PublishedVersion(
-      BindingSamples.PROCESS, true, Set.of("Em análise", "Aprovado"));
+      BindingSamples.PROCESS, true, Set.of("Em análise", "Aprovado"),
+      List.of());
   private static final MilestoneColumn REVIEWING = new MilestoneColumn(
       "Em análise", DOING);
 
@@ -64,7 +65,8 @@ class BindingActivationTest {
 
   private static BindingTerms withGuards(List<ColumnId> guarded) {
     return new BindingTerms(
-        new BindingTrigger(TODO, CardTypeMatch.any()), BindingSamples.PROCESS,
+        new BindingTrigger.ByColumn(TODO, CardTypeMatch.any()),
+        BindingSamples.PROCESS,
         List.of(), guarded, ManualColumnChanges.BLOCKED);
   }
 
@@ -79,7 +81,8 @@ class BindingActivationTest {
         terms, "p-ana", AT), change.state());
     assertEquals(List.of(new BindingActivated(
         new Occurrence("w-1", "b-1/contract-review", "p-ana", AT.toString()),
-        "b-1", "contract-review", 1, "proc-contratos", 5)), change.facts());
+        "b-1", "contract-review", 1, "proc-contratos", 5, "column")),
+        change.facts());
     assertEquals("binding.activated.v1", change.facts().get(0).type());
   }
 
@@ -116,7 +119,8 @@ class BindingActivationTest {
 
     Change<BoardBindingVersion> change = new BindingActivation(BOARD_READ,
         COLUMNS, Set.of(ORDER), BoardBindings.none(), Optional.of(PUBLISHED),
-        Optional.of(removed)).activate(BindingSamples.REVIEW, terms, BY);
+        Optional.of(removed), List.of()).activate(BindingSamples.REVIEW,
+            terms, BY);
 
     assertEquals(5, change.state().version());
     assertTrue(change.state().active());
@@ -139,7 +143,7 @@ class BindingActivationTest {
 
   @Test
   void refusesACardTypeOutsideTheCatalog() {
-    BindingTerms terms = BindingSamples.terms(new BindingTrigger(TODO,
+    BindingTerms terms = BindingSamples.terms(new BindingTrigger.ByColumn(TODO,
         CardTypeMatch.of(new CardTypeId("t-outro"))));
 
     assertEquals(
@@ -166,7 +170,7 @@ class BindingActivationTest {
     BoardBindingVersion other = BindingSamples.version(BOARD,
         new BindingKey("outro"), 1, BindingSamples.terms(TODO));
     BindingTerms orders = BindingSamples
-        .terms(new BindingTrigger(TODO, CardTypeMatch.of(ORDER)));
+        .terms(new BindingTrigger.ByColumn(TODO, CardTypeMatch.of(ORDER)));
 
     Change<BoardBindingVersion> change = activation(List.of(other),
         Optional.of(PUBLISHED)).activate(BindingSamples.REVIEW, orders, BY);
@@ -190,7 +194,7 @@ class BindingActivationTest {
   @Test
   void refusesADeactivatedVersionAndAnUnknownMilestone() {
     PublishedVersion deactivated = new PublishedVersion(
-        BindingSamples.PROCESS, false, Set.of("Aprovado"));
+        BindingSamples.PROCESS, false, Set.of("Aprovado"), List.of());
     BindingTerms terms = BindingSamples.terms(TODO,
         new MilestoneColumn("Aprovado", DONE), REVIEWING);
 

@@ -48,9 +48,11 @@ class ChainLinkTest {
   }
 
   @Test
-  void aDepthAboveZeroWithoutAnAutomationIsRefused() {
-    assertThrows(IllegalArgumentException.class,
-        () -> new ChainLink(2, null, null, null));
+  void aChainOfEventsHasDepthAndNoAutomation() {
+    ChainLink link = new ChainLink(2, null, null, "evt-1");
+
+    assertEquals(2, link.depth());
+    assertNull(link.automationId());
   }
 
   @Test

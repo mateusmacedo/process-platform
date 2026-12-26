@@ -1,9 +1,11 @@
 package dev.processplatform.board.core.application.service;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import dev.processplatform.board.core.domain.model.ProcessStart;
 import dev.processplatform.board.core.domain.model.ProcessVersionRef;
 import dev.processplatform.board.core.domain.model.PublishedVersion;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
@@ -22,7 +24,16 @@ class FixedProcessVersions implements ProcessVersions {
 
   FixedProcessVersions publish(ProcessVersionRef ref, boolean active,
       String... milestones) {
-    published.put(ref, new PublishedVersion(ref, active, Set.of(milestones)));
+    published.put(ref, new PublishedVersion(ref, active, Set.of(milestones),
+        List.of()));
+    return this;
+  }
+
+  /** A versão publicada com esses Inícios e sem marcos. */
+  FixedProcessVersions publishStarting(ProcessVersionRef ref,
+      ProcessStart... starts) {
+    published.put(ref,
+        new PublishedVersion(ref, true, Set.of(), List.of(starts)));
     return this;
   }
 

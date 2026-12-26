@@ -44,7 +44,7 @@ class DynamoCardRunsTest {
   private static final ColumnId DOING = new ColumnId("c-doing");
   private static final BoardBindingVersion REVIEW = new BoardBindingVersion(
       BOARD, new BindingKey("contract-review"), 3,
-      new BindingTerms(new BindingTrigger(DOING, CardTypeMatch.any()),
+      new BindingTerms(new BindingTrigger.ByColumn(DOING, CardTypeMatch.any()),
           new ProcessVersionRef("proc-1", 5),
           List.of(new MilestoneColumn("Aprovado", DOING)), List.of(),
           ManualColumnChanges.ALLOWED),

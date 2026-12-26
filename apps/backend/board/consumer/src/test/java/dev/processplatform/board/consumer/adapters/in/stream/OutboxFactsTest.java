@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -16,14 +17,17 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.board.consumer.AutomationRunsStub;
+import dev.processplatform.board.consumer.WaitingOccurrencesStub;
 import dev.processplatform.board.core.BoardError;
 import dev.processplatform.board.core.application.service.AdmitCapacityWaits;
+import dev.processplatform.board.core.application.service.AdmitWaitingOccurrences;
 import dev.processplatform.board.core.application.service.Handling;
 import dev.processplatform.board.core.application.service.RunAutomations;
 import dev.processplatform.board.core.domain.model.BoardId;
@@ -42,7 +46,10 @@ class OutboxFactsTest {
 
   private final AdmitCapacityWaits admit = mock(AdmitCapacityWaits.class);
   private final RunAutomations runs = AutomationRunsStub.none();
-  private final OutboxFacts facts = new OutboxFacts(admit, runs, JSON);
+  private final AdmitWaitingOccurrences waiting = WaitingOccurrencesStub
+      .none();
+  private final OutboxFacts facts = new OutboxFacts(admit, waiting, runs,
+      JSON);
 
   @BeforeEach
   void answerWithNothingToDo() {
@@ -86,9 +93,11 @@ class OutboxFactsTest {
   void requiresTheAdmissionAndTheReader() {
     var noRuns = AutomationRunsStub.none();
     assertThrows(NullPointerException.class,
-        () -> new OutboxFacts(null, noRuns, JSON));
+        () -> new OutboxFacts(null, waiting, noRuns, JSON));
     assertThrows(NullPointerException.class,
-        () -> new OutboxFacts(admit, noRuns, null));
+        () -> new OutboxFacts(admit, null, noRuns, JSON));
+    assertThrows(NullPointerException.class,
+        () -> new OutboxFacts(admit, waiting, noRuns, null));
   }
 
   private AdmitCapacityWaits.Command sentAdmission() {
@@ -147,10 +156,33 @@ class OutboxFactsTest {
   }
 
   @Test
+  void admitsTheWaitingOccurrencesAfterTheCardsThatWaitForAMilestone() {
+    apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
+
+    AdmitCapacityWaits.Command opened = AdmitCapacityWaits.Command.openedBy(
+        new WorkspaceId("w-1"), new CardId("card-c"),
+        new ColumnId("c-doing"));
+    InOrder order = inOrder(admit, waiting);
+    order.verify(admit).execute(opened);
+    order.verify(waiting).execute(opened);
+  }
+
+  @Test
+  void leavesToTheReconcilerTheOccurrencesUnderDispute() {
+    when(waiting.execute(any())).thenReturn(
+        Uni.createFrom().failure(BoardError.conflict("ocupado")));
+
+    apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
+
+    verify(runs).execute(any());
+  }
+
+  @Test
   void admitsNothingForTheMoveInsideTheSameColumn() {
     apply(inserted(outbox(OutboxFacts.MOVED, moved("c-done", "c-done"))));
 
     verify(admit, never()).execute(any());
+    verify(waiting, never()).execute(any());
   }
 
   @Test

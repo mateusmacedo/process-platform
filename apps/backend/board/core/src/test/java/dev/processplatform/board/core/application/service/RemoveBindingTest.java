@@ -45,7 +45,7 @@ class RemoveBindingTest {
           purchases.cardTypes, purchases.bindings, processes),
       CLOCK);
   private final ListBindings listBindings = new ListBindings(purchases.grants,
-      purchases.boards, purchases.bindings);
+      purchases.boards, purchases.bindings, purchases.occurrences);
 
   private RemoveBinding.Command command(BindingKey key,
       Optional<Revision> expected) {
@@ -94,6 +94,21 @@ class RemoveBindingTest {
   }
 
   @Test
+  void releasesTheProcessTheEventBindingHeld() {
+    purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
+    BoardBindingVersion byEvent = BindingSamples.byEvent(ID,
+        BindingSamples.REVIEW, 1, BindingSamples.byEvent(TODO),
+        BindingSamples.timer("start-month"));
+    purchases.bindings.put(WORKSPACE, byEvent);
+
+    BoardBindingVersion removed = remove(Optional.empty());
+
+    assertEquals(byEvent.eventStarts(), removed.eventStarts());
+    assertTrue(await(purchases.bindings.owners(WORKSPACE, byEvent.claims()))
+        .isEmpty());
+  }
+
+  @Test
   void leavesTheRemovedBindingOutOfTheBindingsInUse() {
     purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE,
         BoardPermission.READ);
@@ -102,7 +117,7 @@ class RemoveBindingTest {
     remove(Optional.of(new Revision(1)));
 
     assertTrue(await(listBindings
-        .execute(new ListBindings.Command(WORKSPACE, ID))).current()
+        .execute(new ListBindings.Command(WORKSPACE, ID))).bindings().current()
         .isEmpty());
   }
 

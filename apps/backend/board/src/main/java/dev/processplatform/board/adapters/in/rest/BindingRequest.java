@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import dev.processplatform.board.core.BoardError;
 import dev.processplatform.board.core.domain.model.AutomatedMoveAtCapacity;
 import dev.processplatform.board.core.domain.model.BindingTerms;
 import dev.processplatform.board.core.domain.model.BindingTrigger;
@@ -21,14 +22,25 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * A versão nova do vínculo. Sem {@code cardTypeMatch}, vale para qualquer
- * tipo de cartão ({@code any}); {@code catalog} pede o {@code cardTypeId}.
- * Sem {@code manualColumnChangesDuringRun}, a pessoa muda a coluna durante a
- * execução ({@code allowed}); sem {@code onAutomatedMoveAtCapacity}, o marco
- * passa do limite rígido da coluna cheia ({@code exceed}); marcos e colunas
- * protegidas ausentes são vazios.
+ * A versão nova do vínculo. Sem {@code trigger}, ele inicia quando uma pessoa
+ * põe o cartão na coluna ({@code column}), e {@code startNodeId} diz por qual
+ * Início sem gatilho, quando o processo tem mais de um. Com {@code event},
+ * quem inicia são os Inícios por evento da versão, o cartão nasce em
+ * {@code triggerColumnId} no tipo padrão, e o pedido não leva
+ * {@code startNodeId} nem outro tipo de cartão.
+ *
+ * <p>
+ * Sem {@code cardTypeMatch}, vale para qualquer tipo de cartão
+ * ({@code any}); {@code catalog} pede o {@code cardTypeId}. Sem
+ * {@code manualColumnChangesDuringRun}, a pessoa muda a coluna durante a
+ * execução ({@code allowed}); sem {@code onAutomatedMoveAtCapacity}, o marco e
+ * o cartão que nasce de um evento passam do limite rígido da coluna cheia
+ * ({@code exceed}); marcos e colunas protegidas ausentes são vazios.
  */
-public record BindingRequest(@NotBlank String triggerColumnId,
+public record BindingRequest(
+    @Pattern(regexp = "column|event") String trigger,
+    @NotBlank String triggerColumnId,
+    @Pattern(regexp = "\\S+") @Size(max = MAX_ID) String startNodeId,
     @Pattern(regexp = "any|default|catalog") String cardTypeMatch,
     @Pattern(regexp = "\\S+") String cardTypeId,
     @NotBlank @Size(max = MAX_ID) String processId,
@@ -47,12 +59,7 @@ public record BindingRequest(@NotBlank String triggerColumnId,
   }
 
   BindingTerms toTerms() {
-    CardTypeMatch match = new CardTypeMatch(
-        CardTypeMatch.Kind
-            .of(Optional.ofNullable(cardTypeMatch).orElse("any")),
-        Optional.ofNullable(cardTypeId).map(CardTypeId::new));
-    return new BindingTerms(
-        new BindingTrigger(new ColumnId(triggerColumnId), match),
+    return new BindingTerms(starter(),
         new ProcessVersionRef(processId, processVersion), milestoneColumns(),
         guarded(),
         ManualColumnChanges.of(Optional.ofNullable(manualColumnChangesDuringRun)
@@ -60,6 +67,33 @@ public record BindingRequest(@NotBlank String triggerColumnId,
         AutomatedMoveAtCapacity
             .of(Optional.ofNullable(onAutomatedMoveAtCapacity)
                 .orElse(AutomatedMoveAtCapacity.EXCEED.value())));
+  }
+
+  private BindingTrigger starter() {
+    ColumnId column = new ColumnId(triggerColumnId);
+    if (BindingTrigger.ByEvent.VALUE.equals(trigger)) {
+      requireNothingOfAColumn();
+      return new BindingTrigger.ByEvent(column);
+    }
+    CardTypeMatch match = new CardTypeMatch(
+        CardTypeMatch.Kind
+            .of(Optional.ofNullable(cardTypeMatch).orElse("any")),
+        Optional.ofNullable(cardTypeId).map(CardTypeId::new));
+    return new BindingTrigger.ByColumn(column, match,
+        Optional.ofNullable(startNodeId));
+  }
+
+  private void requireNothingOfAColumn() {
+    if (startNodeId != null) {
+      throw BoardError.invalidInput("O vínculo por evento começa pelos"
+          + " inícios por evento da versão, sem escolher um");
+    }
+    boolean standardType = cardTypeMatch == null
+        || CardTypeMatch.Kind.DEFAULT.value().equals(cardTypeMatch);
+    if (cardTypeId != null || !standardType) {
+      throw BoardError.invalidInput(
+          "O cartão do vínculo por evento nasce no tipo padrão");
+    }
   }
 
   private List<MilestoneColumn> milestoneColumns() {

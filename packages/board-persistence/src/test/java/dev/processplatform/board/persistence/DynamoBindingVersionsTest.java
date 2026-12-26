@@ -32,7 +32,7 @@ class DynamoBindingVersionsTest {
   private static final BindingKey REVIEW = new BindingKey("contract-review");
   private static final BoardBindingVersion PINNED = new BoardBindingVersion(
       BOARD, REVIEW, 3,
-      new BindingTerms(new BindingTrigger(new ColumnId("c-todo"),
+      new BindingTerms(new BindingTrigger.ByColumn(new ColumnId("c-todo"),
           CardTypeMatch.any()), new ProcessVersionRef("proc-1", 5),
           List.of(new MilestoneColumn("Aprovado", new ColumnId("c-done"))),
           List.of(new ColumnId("c-done")), ManualColumnChanges.BLOCKED),

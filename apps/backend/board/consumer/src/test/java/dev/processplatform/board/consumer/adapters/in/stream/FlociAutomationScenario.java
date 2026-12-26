@@ -24,6 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.board.consumer.WaitingOccurrencesStub;
 import dev.processplatform.board.core.application.service.AddBoardLabel;
 import dev.processplatform.board.core.application.service.AddCardLabel;
 import dev.processplatform.board.core.application.service.AddColumn;
@@ -175,8 +176,8 @@ public abstract class FlociAutomationScenario {
       executions, clock);
   private final StreamHandler handler = new StreamHandler(JSON,
       new OutboxFacts(
-          new AdmitCapacityWaits(boards, columns, cards, waits, clock), runs,
-          JSON));
+          new AdmitCapacityWaits(boards, columns, cards, waits, clock),
+          WaitingOccurrencesStub.none(), runs, JSON));
   private BoardId boardId;
 
   /** Apaga os itens do workspace do teste, como o FlociAutomationsTest. */
