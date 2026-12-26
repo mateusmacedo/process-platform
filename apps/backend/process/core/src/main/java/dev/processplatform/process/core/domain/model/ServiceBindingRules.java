@@ -68,10 +68,9 @@ record ServiceBindingRules(OperationDeclaration operation,
     issueOf("binding-repeated-fault",
         "liga a mesma falha a mais de um erro", transport.repeatedFaults())
         .ifPresent(issues::add);
-    issueOf("binding-structure-not-carried",
-        "tem campos com objeto ou lista, que a chamada ainda não leva",
-        both(structured(input), structured(output)))
-        .map(ValidationIssue::warning).ifPresent(issues::add);
+    issueOf("binding-structure-misplaced",
+        "põe objetos ou listas onde a chamada não os leva",
+        misplaced(transport, input, output)).ifPresent(issues::add);
     return issues;
   }
 
@@ -168,9 +167,30 @@ record ServiceBindingRules(OperationDeclaration operation,
     };
   }
 
-  private static List<String> structured(List<ItemField> fields) {
-    return fields.stream().filter(field -> !(field instanceof ActivityField))
-        .map(ItemField::name).toList();
+  /** O campo que a mensagem não tem já é outro problema. */
+  private static List<String> misplaced(ServiceBinding.Transport transport,
+      List<ItemField> input, List<ItemField> output) {
+    return switch (transport) {
+      case HttpBinding http -> http.input().stream()
+          .filter(place -> StructurePath.of(input, List.of(place.field()))
+              .field().filter(field -> !http.carries(place.place(), field))
+              .isPresent())
+          .map(InputField::field).toList();
+      case SoapBinding soap -> both(whole(input, soap.inputPaths()),
+          whole(output, soap.outputPaths()));
+    };
+  }
+
+  /**
+   * Os caminhos que param num objeto ou numa lista: cada elemento do envelope
+   * leva um valor simples, e o objeto entra pelos campos de dentro.
+   */
+  private static List<String> whole(List<ItemField> fields,
+      List<List<String>> paths) {
+    return paths.stream()
+        .filter(path -> StructurePath.of(fields, path).field()
+            .filter(field -> !(field instanceof ActivityField)).isPresent())
+        .map(path -> String.join(".", path)).toList();
   }
 
   private static List<String> namesOf(List<InputField> fields) {

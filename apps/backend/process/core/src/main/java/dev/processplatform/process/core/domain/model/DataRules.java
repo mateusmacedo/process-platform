@@ -10,7 +10,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.ActivityInForce;
 import dev.processplatform.process.graph.domain.model.ActivityType;
 import dev.processplatform.process.graph.domain.model.Branch;
@@ -22,6 +21,7 @@ import dev.processplatform.process.graph.domain.model.EventDefinitions;
 import dev.processplatform.process.graph.domain.model.EventInput;
 import dev.processplatform.process.graph.domain.model.EventOutput;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.ItemField;
 import dev.processplatform.process.graph.domain.model.MessageTasks;
 import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -117,7 +117,7 @@ final class DataRules {
    * A fonte do "para cada" é {@code etapas.<bloco>.<dado>}, com um campo de
    * lista de um bloco por onde o fluxo passa antes dele (ADR 0041).
    */
-  private static List<ValidationIssue> sourceIssues(Graph graph, Node node,
+  private List<ValidationIssue> sourceIssues(Graph graph, Node node,
       DataContext context) {
     if (node.kind() != NodeKind.FOR_EACH) {
       return List.of();
@@ -135,7 +135,7 @@ final class DataRules {
             + " anterior, como etapas.<bloco>.<campo>"));
   }
 
-  private static boolean isListBefore(Graph graph, String source,
+  private boolean isListBefore(Graph graph, String source,
       DataContext context) {
     String[] parts = source.split("\\.", -1);
     boolean shaped = parts.length == SOURCE_PARTS
@@ -147,8 +147,8 @@ final class DataRules {
       return false;
     }
     return graph.node(step.get().nodeId())
-        .map(owner -> OfferedStep.listKeys(owner, Semantics.CURRENT)
-            .contains(parts[2]))
+        .map(owner -> OfferedStep.listKeys(owner, Semantics.CURRENT,
+            graph.declarations(), activities).contains(parts[2]))
         .orElse(false);
   }
 
@@ -348,7 +348,7 @@ final class DataRules {
     Set<String> seen = new HashSet<>();
     for (DataMapping mapping : node.data().inputMappings()) {
       String expression = Names.trim(mapping.expression());
-      Optional<ActivityField> field = activity.get()
+      Optional<ItemField> field = activity.get()
           .inputField(mapping.key());
       if (expression.isEmpty() || field.isEmpty()
           || !seen.add(mapping.key())) {
@@ -364,7 +364,7 @@ final class DataRules {
     return issues;
   }
 
-  private static String titleOf(ActivityField field) {
+  private static String titleOf(ItemField field) {
     return field.title().isBlank() ? field.name() : field.title();
   }
 

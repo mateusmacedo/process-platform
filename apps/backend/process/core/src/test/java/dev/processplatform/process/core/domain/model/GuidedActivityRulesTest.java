@@ -24,11 +24,13 @@ import org.junit.jupiter.api.Test;
 import dev.processplatform.process.graph.domain.model.ContractGraphs;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.HttpBinding;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.ObjectField;
 import dev.processplatform.process.graph.domain.model.PublishedGraphs;
+import dev.processplatform.process.graph.domain.model.StructureGraphs;
 import dev.processplatform.process.graph.domain.model.TestActivities;
 
 /** O bloco cuja atividade tira os campos da operação importada. */
@@ -117,21 +119,69 @@ class GuidedActivityRulesTest {
   }
 
   @Test
-  void refusesAnOperationThatRequiresAnObject() {
-    ObjectField required = new ObjectField("cliente", "Cliente", true,
-        List.of(ContractGraphs.text("nome", true)));
-    ObjectField optional = new ObjectField("cliente", "Cliente", false,
-        List.of(ContractGraphs.text("nome", true)));
+  void theObjectThatTheOperationRequiresAsksForAnExpression() {
+    Declarations structured = ContractGraphs.withReserveInput(
+        ContractGraphs.declaring(inTheBody()),
+        ContractGraphs.text("codigo", true),
+        new ObjectField("deposito", "Depósito", true,
+            List.of(ContractGraphs.text("nome", true))),
+        ContractGraphs.number("quantidade", true));
 
-    List<ValidationIssue> issues = of(reserving("a"),
-        ContractGraphs.withReserveInput(DECLARED, required));
+    assertEquals(List.of("activity-input-missing:a:deposito"),
+        keys(validate(around(complete("a")), structured)));
+  }
 
-    assertEquals(List.of("operation-structure-required:a"), keys(issues));
-    assertTrue(issues.getFirst().isError());
-    assertEquals("a: a operação exige campos com objeto ou lista, que a "
-        + "chamada ainda não leva: cliente.", issues.getFirst().message());
-    assertEquals(List.of(), of(reserving("a"),
-        ContractGraphs.withReserveInput(DECLARED, optional)));
+  /** A reserva com o depósito no corpo, onde um objeto cabe. */
+  private static HttpBinding inTheBody() {
+    HttpBinding binding = ContractGraphs.reserving();
+    return ContractGraphs.http(binding.path(),
+        binding.input().stream()
+            .map(field -> field.place() == HttpBinding.Place.QUERY
+                ? ContractGraphs.in(field.field(), HttpBinding.Place.BODY,
+                    field.name())
+                : field)
+            .toList(),
+        binding.output(), binding.faults());
+  }
+
+  @Test
+  void theNextBlocksReadTheObjectsAndTheListsOfTheAnswer() {
+    Declarations structured = ContractGraphs.withReserveOutput(DECLARED,
+        ContractGraphs.text("reserva", true), ContractGraphs.text("validade",
+            false),
+        StructureGraphs.customer());
+    Node next = reserving("b", "codigo", "etapas.a.cliente.nome", "deposito",
+        "etapas.a.cliente.apelido", "quantidade", "2");
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), complete("a"), next, end("e")),
+        List.of(link("s", "a"), link("a", "b"), link("b", "e")));
+
+    List<String> found = keys(validate(drawing, structured));
+
+    assertEquals(List.of("activity-input-expression:b:deposito"),
+        found.stream().filter(key -> key.startsWith("activity-")).toList());
+  }
+
+  @Test
+  void theForEachGoesOverASimpleListOfTheAnswer() {
+    Declarations structured = ContractGraphs.withReserveOutput(DECLARED,
+        StructureGraphs.texts("etiquetas", "Etiquetas"),
+        StructureGraphs.items());
+
+    assertEquals(List.of(), sourceProblems("etiquetas", structured));
+    assertEquals(List.of("for-each-source-not-list:fe"),
+        sourceProblems("itens", structured));
+  }
+
+  private List<String> sourceProblems(String list, Declarations declared) {
+    Node each = node("fe", NodeKind.FOR_EACH)
+        .with(NodeField.MAX_CONCURRENCY, 2.0)
+        .with(NodeField.SOURCE, "etapas.a." + list);
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START), complete("a"), each, end("e")),
+        List.of(link("s", "a"), link("a", "fe"), link("fe", "e")));
+    return keys(validate(drawing, declared)).stream()
+        .filter(key -> key.startsWith("for-each-source")).toList();
   }
 
   @Test
