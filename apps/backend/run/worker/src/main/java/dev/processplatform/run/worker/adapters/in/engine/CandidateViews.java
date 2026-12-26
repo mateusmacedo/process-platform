@@ -50,8 +50,9 @@ final class CandidateViews {
     if (opened.candidates() == null || !opened.candidates().isEmpty()) {
       return;
     }
+    String reason = reasonOf(step);
     log.warn("Tarefa sem candidato run={} ativação={} etapa={} motivo={}",
-        runId, opened.activation(), opened.step(), reasonOf(step));
+        runId, opened.activation(), opened.step(), reason);
   }
 
   /**

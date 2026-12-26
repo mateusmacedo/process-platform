@@ -40,7 +40,8 @@ import io.temporal.workflow.Workflow;
  * saem do id da execução, da causa e de contadores, nunca do relógio; e a
  * atividade do bloco que o worker Go executa (ADR 0044), com a chave do
  * efeito, que sai da ativação e da tentativa. Guarda também os campos que
- * passaram sem conferência ({@link UncheckedMarks}), que só a projeção leva.
+ * passaram sem conferência ({@link UncheckedMarks}), que só a projeção leva, e
+ * a procura dos candidatos de cada tarefa ({@link CandidateDirectory}).
  *
  * <p>
  * INVARIANT: roda na thread do workflow; cada método que chama uma atividade
@@ -81,10 +82,12 @@ final class RunActivityCalls {
   private final UncheckedMarks unchecked = new UncheckedMarks();
   private final Map<String, CancellationScope> scheduled = new HashMap<>();
   private final RunInput input;
+  private final CandidateDirectory candidates;
   private int interventions;
 
   RunActivityCalls(RunInput input) {
     this.input = input;
+    this.candidates = new CandidateDirectory(input, this);
     if (input.resume() != null) {
       unchecked.resumed(input.resume());
     }
@@ -98,6 +101,11 @@ final class RunActivityCalls {
   /** Quantas vezes o estado do motor foi informado, para o id da próxima. */
   int interventions() {
     return interventions;
+  }
+
+  /** Quem recebe cada tarefa que abre, procurado no diretório. */
+  CandidateDirectory candidates() {
+    return candidates;
   }
 
   /** Os campos sem conferência, para o histórico seguinte. */

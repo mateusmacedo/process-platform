@@ -325,10 +325,6 @@ public class TemporalExecutionEngine
   }
 
   /**
-   * A recusa do validador do update do sinal como veredito; recusa de outro
-   * tipo é falha, e a mensagem fica na fila.
-   */
-  /**
    * NOTE: o motivo que não é do {@link AdHocVerdict} segue como falha: é o da
    * execução que ainda não começou, e a mensagem chega de novo.
    */
@@ -376,6 +372,10 @@ public class TemporalExecutionEngine
         .toList();
   }
 
+  /**
+   * A recusa do validador do update do sinal como veredito; recusa de outro
+   * tipo é falha, e a mensagem fica na fila.
+   */
   private static SignalVerdict signalVerdictOf(
       WorkflowUpdateException refused) {
     if (!(refused.getCause() instanceof ApplicationFailure failure)) {

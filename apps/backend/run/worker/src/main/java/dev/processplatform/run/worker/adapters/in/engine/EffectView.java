@@ -245,13 +245,17 @@ public sealed interface EffectView {
     }
   }
 
+  /** O que o passo fez com os erros do processo. */
+  sealed interface ErrorView extends EffectView {
+  }
+
   /**
    * A etapa lançou o erro do processo ou o recebeu da filha, com a origem
    * ({@code event}, {@code activity} ou {@code child}).
    */
   record ErrorThrown(String step, String stepName,
       @JsonInclude(JsonInclude.Include.NON_NULL) String errorCode,
-      String errorName, String origin) implements EffectView {
+      String errorName, String origin) implements ErrorView {
   }
 
   /**
@@ -263,13 +267,17 @@ public sealed interface EffectView {
       @JsonInclude(JsonInclude.Include.NON_NULL) String errorCode,
       @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean anyCode)
       implements
-        EffectView {
+        ErrorView {
   }
 
   /** O erro sem captura na filha, que sobe para quem a chamou. */
   record ErrorPropagated(
       @JsonInclude(JsonInclude.Include.NON_NULL) String errorCode,
-      String errorName) implements EffectView {
+      String errorName) implements ErrorView {
+  }
+
+  /** O que o passo fez com as escalações do processo. */
+  sealed interface EscalationView extends EffectView {
   }
 
   /**
@@ -278,7 +286,7 @@ public sealed interface EffectView {
    */
   record EscalationThrown(String step, String stepName,
       @JsonInclude(JsonInclude.Include.NON_NULL) String escalationCode,
-      String escalationName, String origin) implements EffectView {
+      String escalationName, String origin) implements EscalationView {
   }
 
   /**
@@ -292,19 +300,19 @@ public sealed interface EffectView {
       boolean interrupting,
       @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean anyCode)
       implements
-        EffectView {
+        EscalationView {
   }
 
   /** A escalação que ninguém capturou; o caminho que a lançou segue. */
   record EscalationUnresolved(String step, String stepName,
       @JsonInclude(JsonInclude.Include.NON_NULL) String escalationCode,
-      String escalationName, String origin) implements EffectView {
+      String escalationName, String origin) implements EscalationView {
   }
 
   /** A escalação sem captura na filha, entregue a quem a chamou. */
   record EscalationPropagated(
       @JsonInclude(JsonInclude.Include.NON_NULL) String escalationCode,
-      String escalationName) implements EffectView {
+      String escalationName) implements EscalationView {
   }
 
   /**
