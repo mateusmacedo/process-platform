@@ -26,9 +26,11 @@ import dev.processplatform.run.core.domain.model.InterpreterEffect.CompensationS
 import dev.processplatform.run.core.domain.model.InterpreterEffect.CorrelationKeys;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.DecisionTaken;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ErrorCaught;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.ErrorEffect;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ErrorPropagated;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ErrorThrown;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.EscalationCaught;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.EscalationEffect;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.EscalationPropagated;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.EscalationThrown;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.EscalationUnresolved;
@@ -421,13 +423,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case CompensationStarted started -> startCompensation(started, by);
       case CompensationCompleted completed -> completeCompensation(completed,
           by);
-      case ErrorThrown thrown -> recordError(thrown, by);
-      case ErrorCaught caught -> recordError(caught, by);
-      case ErrorPropagated propagated -> recordError(propagated, by);
-      case EscalationThrown thrown -> recordEscalation(thrown, by);
-      case EscalationCaught caught -> recordEscalation(caught, by);
-      case EscalationUnresolved unresolved -> recordEscalation(unresolved, by);
-      case EscalationPropagated propagated -> recordEscalation(propagated, by);
+      case ErrorEffect about -> recordError(about, by);
+      case EscalationEffect about -> recordEscalation(about, by);
       case SignalListeners listeners -> listen(listeners);
       case SignalThrown thrown -> recordSignal(thrown, by);
       case SignalCaught caught -> recordSignal(caught, by);
@@ -1228,15 +1225,14 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
    * O erro lançado, capturado ou entregue a quem chamou entra na linha do
    * tempo, sem mudar o que a execução espera.
    */
-  private Change<ProcessRun> recordError(InterpreterEffect effect,
-      Authorship by) {
+  private Change<ProcessRun> recordError(ErrorEffect effect, Authorship by) {
     if (isClosed()) {
       return Change.none(this);
     }
     return Change.of(this, errorFact(effect, by));
   }
 
-  private RunFact errorFact(InterpreterEffect effect, Authorship by) {
+  private RunFact errorFact(ErrorEffect effect, Authorship by) {
     return switch (effect) {
       case ErrorThrown(var step, var stepName, var errorCode, var errorName, var origin) ->
         new RunFact.ErrorThrown(occurrence(by), step, stepName,
@@ -1247,12 +1243,10 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
             errorCode, anyCode);
       case ErrorPropagated(var errorCode, var errorName) ->
         new RunFact.ErrorPropagated(occurrence(by), errorCode, errorName);
-      default -> throw new IllegalArgumentException(
-          "o efeito não é de erro: " + effect);
     };
   }
 
-  private Change<ProcessRun> recordEscalation(InterpreterEffect effect,
+  private Change<ProcessRun> recordEscalation(EscalationEffect effect,
       Authorship by) {
     if (isClosed()) {
       return Change.none(this);
@@ -1260,7 +1254,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     return Change.of(this, escalationFact(effect, by));
   }
 
-  private RunFact escalationFact(InterpreterEffect effect, Authorship by) {
+  private RunFact escalationFact(EscalationEffect effect, Authorship by) {
     return switch (effect) {
       case EscalationThrown(var step, var stepName, var escalationCode, var escalationName, var origin) ->
         new RunFact.EscalationThrown(
@@ -1276,8 +1270,6 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case EscalationPropagated(var escalationCode, var escalationName) ->
         new RunFact.EscalationPropagated(occurrence(by), escalationCode,
             escalationName);
-      default -> throw new IllegalArgumentException(
-          "o efeito não é de escalação: " + effect);
     };
   }
 

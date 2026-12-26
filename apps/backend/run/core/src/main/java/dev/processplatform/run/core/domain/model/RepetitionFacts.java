@@ -16,16 +16,15 @@ final class RepetitionFacts {
 
   static RunFact of(RepetitionEffect effect, Occurrence occurrence) {
     return switch (effect) {
-      case RepetitionStarted started -> new RunFact.RepetitionStarted(
-          occurrence, started.step(), started.stepName(),
-          started.mode().value(), started.instancesToGenerate());
-      case RepetitionEnded ended -> new RunFact.RepetitionEnded(occurrence,
-          ended.step(), ended.stepName(), ended.mode().value(),
-          ended.created(), ended.completed(), ended.terminated(),
-          ended.ending().value());
-      case RepetitionProblem problem -> new RunFact.RepetitionProblem(
-          occurrence, problem.step(), problem.stepName(),
-          problem.expression(), problem.message());
+      case RepetitionStarted(var step, var stepName, var mode, var instancesToGenerate) ->
+        new RunFact.RepetitionStarted(occurrence, step, stepName, mode.value(),
+            instancesToGenerate);
+      case RepetitionEnded(var step, var stepName, var mode, var created, var completed, var terminated, var ending) ->
+        new RunFact.RepetitionEnded(occurrence, step, stepName, mode.value(),
+            created, completed, terminated, ending.value());
+      case RepetitionProblem(var step, var stepName, var expression, var message) ->
+        new RunFact.RepetitionProblem(occurrence, step, stepName, expression,
+            message);
     };
   }
 }

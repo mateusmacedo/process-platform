@@ -40,6 +40,17 @@ public sealed interface RunFact {
     String incidentId();
   }
 
+  /** O fato da execução filha de uma etapa, do começo à saída dela. */
+  sealed interface AboutChild extends RunFact {
+  }
+
+  /**
+   * O fato da atividade que o worker executa por uma etapa. O cancelamento dela
+   * pela borda é um fato da borda ({@link AboutBoundary}).
+   */
+  sealed interface AboutActivity extends RunFact {
+  }
+
   /** O fato da migração da execução para outra versão (ADR 0049). */
   sealed interface AboutMigration extends RunFact {
   }
@@ -424,7 +435,7 @@ public sealed interface RunFact {
    */
   record ChildStarted(Occurrence occurrence, String activationId, String step,
       String stepName, String childRunId, String processId,
-      int processVersion) implements RunFact {
+      int processVersion) implements AboutChild {
 
     @Override
     public String type() {
@@ -438,7 +449,7 @@ public sealed interface RunFact {
    * ({@code failed}).
    */
   record ChildClosed(Occurrence occurrence, String activationId,
-      String childRunId, String cause) implements RunFact {
+      String childRunId, String cause) implements AboutChild {
 
     @Override
     public String type() {
@@ -453,7 +464,7 @@ public sealed interface RunFact {
    * subprocesso.
    */
   record ChildWithdrawn(Occurrence occurrence, String activationId,
-      String childRunId, String reason) implements RunFact {
+      String childRunId, String reason) implements AboutChild {
 
     @Override
     public String type() {
@@ -470,7 +481,7 @@ public sealed interface RunFact {
       String step, String stepName, String activityType,
       String activityTitle, String connectionName, String effectKey)
       implements
-        RunFact {
+        AboutActivity {
 
     @Override
     public String type() {
@@ -485,7 +496,7 @@ public sealed interface RunFact {
   record ActivityCompleted(Occurrence occurrence, String activationId,
       String step, String stepName, String activityTitle, String summary)
       implements
-        RunFact {
+        AboutActivity {
 
     @Override
     public String type() {
@@ -501,7 +512,7 @@ public sealed interface RunFact {
    * tempo da execução.
    */
   record ActivityWithdrawn(Occurrence occurrence, String activationId,
-      String reason) implements RunFact {
+      String reason) implements AboutActivity {
 
     @Override
     public String type() {
