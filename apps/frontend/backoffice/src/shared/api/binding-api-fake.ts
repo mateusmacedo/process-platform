@@ -74,9 +74,13 @@ function versionOf({ activation, version }: VersionParams): BindingData {
     bindingKey: activation.bindingKey,
     version,
     trigger: {
+      kind: activation.trigger,
       columnId: activation.triggerColumnId,
-      cardTypeMatch: activation.cardTypeMatch,
+      cardTypeMatch: activation.cardTypeMatch ?? 'default',
       cardTypeId: activation.cardTypeId ?? null,
+      ...(activation.startNodeId !== undefined && {
+        startNodeId: activation.startNodeId,
+      }),
     },
     processId: activation.processId,
     processVersion: activation.processVersion,

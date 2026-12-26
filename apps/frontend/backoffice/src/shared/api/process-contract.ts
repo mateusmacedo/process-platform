@@ -72,6 +72,8 @@ export interface NodeType {
   /** Quantas ligações a entrada aceita; `null` sem limite. */
   readonly inputLimit: number | null;
   readonly outputMode: string;
+  /** Quantas ligações cada ponto de saída aceita; `null` sem limite. O serviço de antes desse campo não o traz. */
+  readonly outputLimit?: number | null;
   readonly ports: readonly NodePort[];
   readonly fields: readonly NodeField[];
   /** Os tipos de definição de evento que o nó aceita; vazio no que não lança nem captura definição. */

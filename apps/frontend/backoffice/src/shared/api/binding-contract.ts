@@ -7,15 +7,12 @@ import {
 } from '@/shared/process/stored-values';
 
 import { listOf } from './access-contract';
-
-/** Que cartões o gatilho aceita: qualquer um, só os sem tipo do catálogo ou só os de um tipo do catálogo. */
-export type CardTypeMatch = 'any' | 'default' | 'catalog';
-
-export const CARD_TYPE_MATCHES: readonly CardTypeMatch[] = [
-  'any',
-  'default',
-  'catalog',
-];
+import {
+  type BindingOccurrences,
+  type BindingTrigger,
+  toOccurrences,
+  toTrigger,
+} from './binding-trigger-contract';
 
 /** Se uma pessoa pode mudar o cartão de coluna enquanto o processo dele corre. */
 export type ManualColumnChanges = 'allowed' | 'blocked';
@@ -39,14 +36,6 @@ export const AUTOMATED_MOVES_AT_CAPACITY: readonly AutomatedMoveAtCapacity[] = [
 /** WHY: o vínculo gravado antes da opção existir não a traz, e o `board` o lê como `exceed`, o comportamento de antes. */
 const UNSET_MOVE_AT_CAPACITY: AutomatedMoveAtCapacity = 'exceed';
 
-/** O gatilho do vínculo: o cartão que uma pessoa põe na coluna, com o filtro de tipo. */
-export interface BindingTrigger {
-  readonly columnId: string;
-  readonly cardTypeMatch: CardTypeMatch;
-  /** O tipo do catálogo; `null` quando o filtro não é `catalog`. */
-  readonly cardTypeId: string | null;
-}
-
 /** A coluna para onde o processo leva o cartão quando chega ao marco. */
 export interface MilestoneColumn {
   readonly milestone: string;
@@ -68,21 +57,8 @@ export interface BindingData {
   readonly activatedBy: string;
   /** Quando a versão em uso foi ativada (ISO 8601). */
   readonly activatedAt: string;
-}
-
-function toTrigger(value: unknown): BindingTrigger | null {
-  if (!isRecord(value) || !isFilledText(value.columnId)) {
-    return null;
-  }
-  const cardTypeMatch = knownOption({
-    value: value.cardTypeMatch,
-    options: CARD_TYPE_MATCHES,
-  });
-  if (cardTypeMatch === undefined) {
-    return null;
-  }
-  const cardTypeId = isFilledText(value.cardTypeId) ? value.cardTypeId : null;
-  return { columnId: value.columnId, cardTypeMatch, cardTypeId };
+  /** Os eventos que não viraram cartão; ausente quando não há nenhum. */
+  readonly occurrences?: BindingOccurrences;
 }
 
 function toMilestone(value: unknown): MilestoneColumn | null {
@@ -164,6 +140,7 @@ export function toBinding(value: unknown): BindingData | null {
   ) {
     return null;
   }
+  const occurrences = toOccurrences(value.occurrences);
   return {
     ...identity,
     trigger,
@@ -172,6 +149,7 @@ export function toBinding(value: unknown): BindingData | null {
     onAutomatedMoveAtCapacity: atCapacity,
     activatedBy: isFilledText(value.activatedBy) ? value.activatedBy : '',
     activatedAt: isFilledText(value.activatedAt) ? value.activatedAt : '',
+    ...(occurrences !== undefined && { occurrences }),
   };
 }
 

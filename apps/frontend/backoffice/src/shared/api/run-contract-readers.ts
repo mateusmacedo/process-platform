@@ -42,6 +42,7 @@ import {
   type RunSignalSubscription,
   toSignalSubscription,
 } from './run-signals-contract';
+import { toRunStart } from './run-start-contract';
 import { toRunStepStates } from './run-steps-contract';
 import { toStepInstance } from './step-instance-contract';
 
@@ -56,7 +57,12 @@ const WAITINGS: readonly ActivationWaiting[] = [
   'activity',
 ];
 
-const TRIGGERS: readonly RunTrigger[] = ['column', 'manual', 'automation'];
+const TRIGGERS: readonly RunTrigger[] = [
+  'column',
+  'manual',
+  'automation',
+  'event',
+];
 
 const PENDING_KINDS: readonly PendingKind[] = ['cancel', 'pause', 'resume'];
 
@@ -261,12 +267,14 @@ export function toRun(value: unknown): RunData | null {
   }
   const identity = identityOf(value);
   const state = stateOf(value);
+  const start = toRunStart(value.start);
   if (identity === null || state === null) {
     return null;
   }
   return {
     ...identity,
     ...state,
+    ...(start !== undefined && { start }),
     processName: textOrNull(value.processName),
     bindingKey: textOrEmpty(value.bindingKey),
     bindingVersion: isPositiveInteger(value.bindingVersion)

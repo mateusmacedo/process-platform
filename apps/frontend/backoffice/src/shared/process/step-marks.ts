@@ -96,7 +96,9 @@ export type RunEventKind =
   | 'activity-cancelled'
   | 'terminated'
   | 'withdrawn'
-  | 'repetition';
+  | 'repetition'
+  | 'race-won'
+  | 'race-lost';
 
 /** Um registro do que aconteceu numa etapa, como o painel do diagrama o mostra. */
 export interface RunEvent {
