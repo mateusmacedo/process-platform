@@ -26,6 +26,7 @@ import dev.processplatform.board.consumer.adapters.in.stream.ReconcilerHandler;
 import dev.processplatform.board.consumer.adapters.in.stream.ScheduleSweepHandler;
 import dev.processplatform.board.consumer.adapters.in.stream.StreamHandler;
 import dev.processplatform.board.core.application.service.ReconcileCapacityWaits;
+import dev.processplatform.board.core.application.service.ReconcileWaitingOccurrences;
 import dev.processplatform.board.core.application.service.RunScheduledAutomations;
 import dev.processplatform.outbox.StreamChanges;
 import dev.processplatform.outbox.StreamRecord;
@@ -68,6 +69,8 @@ class StreamTracingTest {
 
   private final ReconcileCapacityWaits reconcile = mock(
       ReconcileCapacityWaits.class);
+  private final ReconcileWaitingOccurrences reconcileOccurrences = mock(
+      ReconcileWaitingOccurrences.class);
   private final RunScheduledAutomations sweep = mock(
       RunScheduledAutomations.class);
 
@@ -178,9 +181,11 @@ class StreamTracingTest {
   void tracesEachRunOfTheReconciler() throws IOException {
     when(reconcile.execute()).thenReturn(Uni.createFrom()
         .item(new ReconcileCapacityWaits.Report(0, 0, 0, 0, 0, 0)));
+    when(reconcileOccurrences.execute()).thenReturn(Uni.createFrom().item(
+        new ReconcileWaitingOccurrences.Report(0, List.of(), 0, 0)));
 
-    SpanData span = only(spansOf(new ReconcilerHandler(JSON, reconcile),
-        "{}"));
+    SpanData span = only(spansOf(
+        new ReconcilerHandler(JSON, reconcile, reconcileOccurrences), "{}"));
 
     assertRun("process reconciler", StatusCode.UNSET, span);
   }
@@ -190,8 +195,8 @@ class StreamTracingTest {
     when(reconcile.execute()).thenReturn(
         Uni.createFrom().failure(new IllegalStateException("tabela fora")));
 
-    SpanData span = only(spansOf(new ReconcilerHandler(JSON, reconcile),
-        "{}"));
+    SpanData span = only(spansOf(
+        new ReconcilerHandler(JSON, reconcile, reconcileOccurrences), "{}"));
 
     assertRun("process reconciler", StatusCode.ERROR, span);
     assertEquals(IllegalStateException.class.getName(),

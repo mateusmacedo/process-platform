@@ -160,7 +160,7 @@ class FlociPublisherTest {
       .item(new WorkspaceGrants(requested, ANA, Set.of(BoardPermission.CREATE,
           BoardPermission.UPDATE, BoardPermission.READ)));
   private final ProcessVersions published = (requested, ref) -> Uni
-      .createFrom().item(new PublishedVersion(ref, true, Set.of()));
+      .createFrom().item(new PublishedVersion(ref, true, Set.of(), List.of()));
   private final OutboxSettings settings = new OutboxSettings(TABLE,
       awaited(events.describeEventBus(request -> request.name(BUS))).arn());
   private final PublisherHandler handler = new PublisherHandler(JSON,
@@ -256,7 +256,7 @@ class FlociPublisherTest {
     ColumnId review = awaited(addColumn.execute(new AddColumn.Command(
         workspace, board.id(), "Em revisão", request()))).id();
     BindingTerms terms = new BindingTerms(
-        new BindingTrigger(review, CardTypeMatch.any()),
+        new BindingTrigger.ByColumn(review, CardTypeMatch.any()),
         new ProcessVersionRef("proc-floci", 1), List.of(), List.of(),
         ManualColumnChanges.ALLOWED);
     awaited(new ActivateBinding(grants, new ActivateBinding.Reads(boards,

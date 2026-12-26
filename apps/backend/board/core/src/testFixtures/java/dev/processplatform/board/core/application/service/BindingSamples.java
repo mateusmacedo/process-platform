@@ -2,6 +2,7 @@ package dev.processplatform.board.core.application.service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import dev.processplatform.board.core.domain.model.AutomatedMoveAtCapacity;
 import dev.processplatform.board.core.domain.model.BindingKey;
@@ -13,6 +14,7 @@ import dev.processplatform.board.core.domain.model.CardTypeMatch;
 import dev.processplatform.board.core.domain.model.ColumnId;
 import dev.processplatform.board.core.domain.model.ManualColumnChanges;
 import dev.processplatform.board.core.domain.model.MilestoneColumn;
+import dev.processplatform.board.core.domain.model.ProcessStart;
 import dev.processplatform.board.core.domain.model.ProcessVersionRef;
 
 /** Vínculos prontos para os testes do núcleo e da aplicação. */
@@ -31,7 +33,7 @@ public final class BindingSamples {
   /** O vínculo de qualquer tipo de cartão, sem colunas protegidas. */
   public static BindingTerms terms(ColumnId trigger,
       MilestoneColumn... milestones) {
-    return terms(new BindingTrigger(trigger, CardTypeMatch.any()),
+    return terms(new BindingTrigger.ByColumn(trigger, CardTypeMatch.any()),
         milestones);
   }
 
@@ -44,7 +46,8 @@ public final class BindingSamples {
   /** O vínculo cujo marco espera a vaga da coluna cheia (ADR 0042). */
   public static BindingTerms waiting(ColumnId trigger,
       MilestoneColumn... milestones) {
-    return new BindingTerms(new BindingTrigger(trigger, CardTypeMatch.any()),
+    return new BindingTerms(
+        new BindingTrigger.ByColumn(trigger, CardTypeMatch.any()),
         PROCESS, List.of(milestones), List.of(), ManualColumnChanges.ALLOWED,
         AutomatedMoveAtCapacity.WAIT);
   }
@@ -53,6 +56,35 @@ public final class BindingSamples {
       int version, BindingTerms terms) {
     return new BoardBindingVersion(board, key, version, terms, AUTHOR,
         ACTIVATED_AT);
+  }
+
+  /** O vínculo por evento, cujo cartão nasce em {@code birth}. */
+  public static BindingTerms byEvent(ColumnId birth,
+      MilestoneColumn... milestones) {
+    return terms(new BindingTrigger.ByEvent(birth), milestones);
+  }
+
+  /** A versão em uso de um vínculo por evento, com os Inícios que ela ouve. */
+  public static BoardBindingVersion byEvent(BoardId board, BindingKey key,
+      int version, BindingTerms terms, ProcessStart... starts) {
+    return new BoardBindingVersion(board, key, version, terms, AUTHOR,
+        ACTIVATED_AT, true, List.of(starts));
+  }
+
+  public static ProcessStart timer(String nodeId) {
+    return new ProcessStart(nodeId, "Todo mês", ProcessStart.Kind.TIMER,
+        Optional.of("def-" + nodeId), Optional.empty());
+  }
+
+  public static ProcessStart signal(String nodeId, String signal) {
+    return new ProcessStart(nodeId, "Mercado abriu", ProcessStart.Kind.SIGNAL,
+        Optional.of("def-" + nodeId), Optional.of(signal));
+  }
+
+  public static ProcessStart message(String nodeId, String message) {
+    return new ProcessStart(nodeId, "Pedido chegou",
+        ProcessStart.Kind.MESSAGE, Optional.of("def-" + nodeId),
+        Optional.of(message));
   }
 
   /** A versão inativa que a remoção gravou. */

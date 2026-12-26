@@ -10,8 +10,9 @@ import java.util.Objects;
  * do efeito.
  *
  * <p>
- * WHY: a invariante é a mesma do {@code OutboxEvent}: profundidade 0 só sem
- * automação, e o contrário também.
+ * WHY: a invariante é a mesma do {@code OutboxEvent}: automação só com
+ * profundidade. A profundidade pode vir sem automação, na cadeia de processos
+ * que se iniciam por evento, e o limite a corta do mesmo jeito.
  */
 public record ChainLink(int depth, String automationId, String automationName,
     String eventId) {
@@ -21,9 +22,9 @@ public record ChainLink(int depth, String automationId, String automationName,
       throw new IllegalArgumentException(
           "A profundidade não pode ser negativa");
     }
-    if ((automationId == null) != (depth == 0)) {
+    if (automationId != null && depth == 0) {
       throw new IllegalArgumentException(
-          "Profundidade 0 só sem automação, e o contrário também");
+          "A automação pede profundidade maior que 0");
     }
   }
 

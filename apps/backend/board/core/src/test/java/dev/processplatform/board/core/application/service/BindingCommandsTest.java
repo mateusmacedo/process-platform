@@ -13,6 +13,7 @@ import static dev.processplatform.board.core.application.service.PurchasesBoard.
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -21,25 +22,34 @@ import org.junit.jupiter.api.Test;
 
 import dev.processplatform.board.core.BoardError;
 import dev.processplatform.board.core.BoardError.Code;
+import dev.processplatform.board.core.BoardError.FieldRefusal;
+import dev.processplatform.board.core.domain.model.AutomatedMoveAtCapacity;
 import dev.processplatform.board.core.domain.model.BindingFact.BindingActivated;
 import dev.processplatform.board.core.domain.model.BindingKey;
+import dev.processplatform.board.core.domain.model.BindingOccurrences;
 import dev.processplatform.board.core.domain.model.BindingTerms;
 import dev.processplatform.board.core.domain.model.BoardBindingVersion;
 import dev.processplatform.board.core.domain.model.BoardId;
 import dev.processplatform.board.core.domain.model.BoardPermission;
 import dev.processplatform.board.core.domain.model.MilestoneColumn;
+import dev.processplatform.board.core.domain.model.OccurrenceRefusal;
+import dev.processplatform.board.core.domain.model.ProcessStart;
 import dev.processplatform.board.core.domain.model.Revision;
+import dev.processplatform.board.core.domain.port.out.StartOccurrences;
 
 class BindingCommandsTest {
 
   private static final BindingTerms FIRST_TERMS = BindingSamples.terms(TODO);
   private static final BindingTerms REVIEWING = BindingSamples.terms(TODO,
       new MilestoneColumn("Em análise", DOING));
+  private static final BindingTerms BY_EVENT = BindingSamples.byEvent(TODO);
+  private static final ProcessStart MONTHLY = BindingSamples
+      .timer("start-month");
 
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final FixedProcessVersions processes = new FixedProcessVersions();
   private final ListBindings listBindings = new ListBindings(purchases.grants,
-      purchases.boards, purchases.bindings);
+      purchases.boards, purchases.bindings, purchases.occurrences);
   private final ActivateBinding activateBinding = new ActivateBinding(
       purchases.grants,
       new ActivateBinding.Reads(purchases.boards, purchases.columns,
@@ -81,7 +91,37 @@ class BindingCommandsTest {
         new BoardId("b-outro"), BindingSamples.REVIEW, 1, FIRST_TERMS));
 
     assertEquals(List.of(other, second), await(listBindings
-        .execute(new ListBindings.Command(WORKSPACE, ID))).current());
+        .execute(new ListBindings.Command(WORKSPACE, ID))).bindings()
+        .current());
+  }
+
+  @Test
+  void listsWhatHappenedToTheOccurrencesThatDidNotBecomeACard() {
+    purchases.grants.allow(WORKSPACE, BoardPermission.READ);
+    BoardBindingVersion byEvent = OccurrenceSamples.binding(2,
+        AutomatedMoveAtCapacity.WAIT);
+    BoardBindingVersion byColumn = BindingSamples.version(ID,
+        new BindingKey("other"),
+        1, REVIEWING);
+    purchases.bindings.put(WORKSPACE, byEvent);
+    purchases.bindings.put(WORKSPACE, byColumn);
+    OccurrenceSamples.waiting(purchases, "order:1", NOW);
+    refuse(NOW.minusSeconds(60));
+    refuse(NOW);
+
+    BindingsOverview overview = await(
+        listBindings.execute(new ListBindings.Command(WORKSPACE, ID)));
+
+    assertEquals(new BindingOccurrences(1,
+        List.of(new BindingOccurrences.Refused("column_locked", 2, NOW))),
+        overview.occurrencesOf(byEvent));
+    assertTrue(overview.occurrencesOf(byColumn).isEmpty());
+  }
+
+  private void refuse(Instant at) {
+    purchases.occurrences.put(WORKSPACE,
+        new StartOccurrences.Refused(ID, BindingSamples.REVIEW,
+            OccurrenceRefusal.COLUMN_LOCKED, at, Optional.empty()));
   }
 
   @Test
@@ -191,6 +231,75 @@ class BindingCommandsTest {
 
     assertEquals(2, activated.version());
     assertEquals(1, processes.lookups());
+  }
+
+  @Test
+  void activatesByEventHoldingTheProcessInTheWorkspace() {
+    purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
+    processes.publishStarting(BindingSamples.PROCESS, MONTHLY);
+
+    BoardBindingVersion activated = activate(BY_EVENT, Optional.empty());
+
+    assertEquals(List.of(MONTHLY), activated.eventStarts());
+    BoardError refused = assertFails(Code.BINDING_INVALID,
+        activateBinding.execute(another("fechamento")));
+    assertEquals(
+        List.of(new FieldRefusal("processId", "O processo já inicia por"
+            + " evento: o vínculo contract-review do quadro Compras está"
+            + " ativo.")),
+        refused.fields());
+  }
+
+  @Test
+  void namesTheOwnerByItsIdWhenTheBoardIsGone() {
+    purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
+    processes.publishStarting(BindingSamples.PROCESS, MONTHLY);
+    purchases.bindings.put(WORKSPACE, BindingSamples.byEvent(
+        new BoardId("b-gone"), new BindingKey("antigo"), 1, BY_EVENT,
+        MONTHLY));
+
+    BoardError refused = assertFails(Code.BINDING_INVALID,
+        activateBinding.execute(command(BY_EVENT, Optional.empty())));
+
+    assertTrue(refused.fields().get(0).message().contains("quadro b-gone"));
+  }
+
+  @Test
+  void refusesWithTheOwnerThatReservedBetweenTheReadAndTheWrite() {
+    purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
+    processes.publishStarting(BindingSamples.PROCESS, MONTHLY);
+    AtomicBoolean crossed = new AtomicBoolean();
+    purchases.bindings.interfere(() -> {
+      if (!crossed.getAndSet(true)) {
+        purchases.bindings.put(WORKSPACE, BindingSamples.byEvent(ID,
+            new BindingKey("rapido"), 1, BY_EVENT, MONTHLY));
+      }
+    });
+
+    BoardError refused = assertFails(Code.BINDING_INVALID,
+        activateBinding.execute(command(BY_EVENT, Optional.empty())));
+
+    assertTrue(refused.fields().get(0).message().contains("rapido"));
+    assertEquals(1, purchases.bindings.versions().size());
+  }
+
+  @Test
+  void letsAnotherBindingHoldTheProcessAfterTheOwnerStartsByColumn() {
+    purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
+    processes.publishStarting(BindingSamples.PROCESS, MONTHLY,
+        ProcessStart.plain("start-hand", "Pedido"));
+    activate(BY_EVENT, Optional.empty());
+    activate(FIRST_TERMS, Optional.empty());
+
+    BoardBindingVersion other = await(
+        activateBinding.execute(another("fechamento")));
+
+    assertEquals(new BindingKey("fechamento"), other.key());
+  }
+
+  private static ActivateBinding.Command another(String key) {
+    return new ActivateBinding.Command(WORKSPACE, ID, new BindingKey(key),
+        BY_EVENT, Optional.empty(), REQUEST);
   }
 
   @Test

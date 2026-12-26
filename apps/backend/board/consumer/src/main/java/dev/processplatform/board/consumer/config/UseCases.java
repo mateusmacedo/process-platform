@@ -4,14 +4,18 @@ import java.time.Clock;
 import java.util.UUID;
 
 import dev.processplatform.board.core.application.service.AdmitCapacityWaits;
+import dev.processplatform.board.core.application.service.AdmitWaitingOccurrences;
 import dev.processplatform.board.core.application.service.ApplyMilestone;
 import dev.processplatform.board.core.application.service.AutomationBoardPorts;
 import dev.processplatform.board.core.application.service.AutomationRulePorts;
 import dev.processplatform.board.core.application.service.CloseCardRun;
 import dev.processplatform.board.core.application.service.CreateCard;
+import dev.processplatform.board.core.application.service.CreateCardForEventStart;
 import dev.processplatform.board.core.application.service.CreateCardFromIntegration;
 import dev.processplatform.board.core.application.service.FinishDelegatedCard;
+import dev.processplatform.board.core.application.service.OccurrencePorts;
 import dev.processplatform.board.core.application.service.ReconcileCapacityWaits;
+import dev.processplatform.board.core.application.service.ReconcileWaitingOccurrences;
 import dev.processplatform.board.core.application.service.ReleaseDelegatedSteps;
 import dev.processplatform.board.core.application.service.RunAutomations;
 import dev.processplatform.board.core.application.service.RunScheduledAutomations;
@@ -30,6 +34,7 @@ import dev.processplatform.board.core.domain.port.out.Cards;
 import dev.processplatform.board.core.domain.port.out.Columns;
 import dev.processplatform.board.core.domain.port.out.Grants;
 import dev.processplatform.board.core.domain.port.out.RunSwapAnswers;
+import dev.processplatform.board.core.domain.port.out.StartOccurrences;
 import dev.processplatform.board.persistence.TableName;
 import dev.processplatform.outbox.OutboxSettings;
 import dev.processplatform.process.cel.CelExpressionEngine;
@@ -131,7 +136,40 @@ public class UseCases {
         () -> new RunId(UUID.randomUUID().toString()));
     return new CreateCardFromIntegration(new CreateCard(noPersonGrants(),
         boards, columns, cards, starts,
-        () -> new CardId(UUID.randomUUID().toString()), clock));
+        UseCases::newCard, clock));
+  }
+
+  /** NOTE: sem escopo próprio, porque um record não aceita proxy. */
+  @Produces
+  OccurrencePorts occurrencePorts(Boards boards, Columns columns, Cards cards,
+      Bindings bindings, CapacityWaits waits, StartOccurrences occurrences) {
+    return new OccurrencePorts(boards, columns, cards, bindings, waits,
+        occurrences);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CreateCardForEventStart createCardForEventStart(OccurrencePorts ports,
+      Clock clock) {
+    return new CreateCardForEventStart(ports, UseCases::newCard, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AdmitWaitingOccurrences admitWaitingOccurrences(OccurrencePorts ports,
+      Clock clock) {
+    return new AdmitWaitingOccurrences(ports, UseCases::newCard, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ReconcileWaitingOccurrences reconcileWaitingOccurrences(
+      OccurrencePorts ports, Clock clock) {
+    return new ReconcileWaitingOccurrences(ports, UseCases::newCard, clock);
+  }
+
+  private static CardId newCard() {
+    return new CardId(UUID.randomUUID().toString());
   }
 
   /**

@@ -7,6 +7,7 @@ import dev.processplatform.board.core.domain.model.BoardBindingVersion;
 import dev.processplatform.board.core.domain.model.BoardId;
 import dev.processplatform.board.core.domain.model.Change;
 import dev.processplatform.board.core.domain.model.CommandContext;
+import dev.processplatform.board.core.domain.model.EventStartClaim;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 
@@ -19,6 +20,9 @@ import io.smallrye.mutiny.Uni;
  * (que ainda não pode existir), a versão de cabeça do vínculo, um item de
  * outbox por fato e a chave de idempotência do contexto, e falham com
  * {@code precondition_failed} quando outra gravação do vínculo veio antes.
+ * As reservas do vínculo por evento ({@code claims}) entram na mesma
+ * transação: a nova só é gravada livre ou já do próprio vínculo, com a mesma
+ * falha quando outro vínculo a segura.
  */
 public interface Bindings {
 
@@ -35,9 +39,18 @@ public interface Bindings {
   Uni<BoardBindingVersion> head(WorkspaceId workspace, BoardId board,
       BindingKey key);
 
+  /**
+   * As reservas do workspace que têm dono entre as pedidas, com leitura
+   * forte; a que está livre não sai.
+   */
+  Uni<List<EventStartClaim>> owners(WorkspaceId workspace,
+      List<EventStartClaim> wanted);
+
   Uni<BoardBindingVersion> activate(WorkspaceId workspace,
-      Change<BoardBindingVersion> activation, CommandContext context);
+      Change<BoardBindingVersion> activation, EventStartClaim.Changes claims,
+      CommandContext context);
 
   Uni<BoardBindingVersion> remove(WorkspaceId workspace,
-      Change<BoardBindingVersion> removal, CommandContext context);
+      Change<BoardBindingVersion> removal, EventStartClaim.Changes claims,
+      CommandContext context);
 }

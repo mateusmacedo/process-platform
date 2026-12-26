@@ -28,6 +28,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.board.consumer.AutomationRunsStub;
+import dev.processplatform.board.consumer.WaitingOccurrencesStub;
 import dev.processplatform.board.consumer.adapters.in.queue.CommandsHandler;
 import dev.processplatform.board.consumer.adapters.in.queue.InboxCommands;
 import dev.processplatform.board.core.application.service.ActivateBinding;
@@ -156,7 +157,8 @@ class FlociCapacityTest {
       .item(new WorkspaceGrants(requested, ANA, Set.of(BoardPermission.CREATE,
           BoardPermission.UPDATE, BoardPermission.READ)));
   private final ProcessVersions published = (requested, ref) -> Uni
-      .createFrom().item(new PublishedVersion(ref, true, Set.of(REVIEWING)));
+      .createFrom()
+      .item(new PublishedVersion(ref, true, Set.of(REVIEWING), List.of()));
   private final CommandsHandler commands = new CommandsHandler(JSON,
       new InboxCommands(
           new ApplyMilestone(boards, columns, cards, bindings, waits,
@@ -167,7 +169,7 @@ class FlociCapacityTest {
           AutomationRunsStub.none()));
   private final OutboxFacts stream = new OutboxFacts(
       new AdmitCapacityWaits(boards, columns, cards, waits, clock),
-      AutomationRunsStub.none(), JSON);
+      WaitingOccurrencesStub.none(), AutomationRunsStub.none(), JSON);
 
   /**
    * O quadro com "A fazer", "Em revisão" (o gatilho), "Em análise" (o marco,
@@ -298,7 +300,7 @@ class FlociCapacityTest {
             board.id(), analysis, Optional.empty(), request()),
             new WipLimit(LIMIT, true))));
     BindingTerms terms = new BindingTerms(
-        new BindingTrigger(review, CardTypeMatch.any()),
+        new BindingTrigger.ByColumn(review, CardTypeMatch.any()),
         new ProcessVersionRef("proc-floci", 1),
         List.of(new MilestoneColumn(REVIEWING, analysis)), List.of(),
         ManualColumnChanges.ALLOWED, AutomatedMoveAtCapacity.WAIT);

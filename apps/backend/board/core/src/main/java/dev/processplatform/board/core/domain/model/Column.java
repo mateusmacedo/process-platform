@@ -38,6 +38,16 @@ public record Column(ColumnId id, BoardId board, String name,
 
   /** A coluna com o cartão que entrou, e se ela passou do limite flexível. */
   public record Admission(Column column, boolean overLimit) {
+
+    /** O fato do cartão que passou do limite; vazio quando ele coube. */
+    public Optional<CardFact> exceededBy(CardId card, Authorship by) {
+      if (!overLimit) {
+        return Optional.empty();
+      }
+      return Optional.of(new CardFact.WipLimitExceeded(
+          by.occurrence(card.value()), column.id().value(),
+          column.occupancy(), column.wip().orElseThrow().max()));
+    }
   }
 
   /** A coluna com o fim novo, e a posição do cartão que entra nele. */
@@ -194,6 +204,13 @@ public record Column(ColumnId id, BoardId board, String name,
   public Admission admitBeyondLimit() {
     requireUnlocked();
     return admitted(wip.isPresent() && wip.get().isFull(occupancy));
+  }
+
+  /** Recebe o cartão, com o limite conferido como o {@code admission} pede. */
+  public Admission admit(WipAdmission admission) {
+    return admission == WipAdmission.BEYOND_LIMIT
+        ? admitBeyondLimit()
+        : admit();
   }
 
   private Admission admitted(boolean full) {

@@ -1,9 +1,5 @@
 package dev.processplatform.board.core.application.service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Set;
 
@@ -15,6 +11,7 @@ import dev.processplatform.board.core.domain.model.ColumnId;
 import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.CommandRequest;
 import dev.processplatform.board.core.domain.model.IdempotencyKey;
+import dev.processplatform.board.core.domain.model.Sha256;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 
@@ -91,13 +88,7 @@ public final class CreateCardFromIntegration {
     String canonical = String.join(FIELD_SEPARATOR, command.board().value(),
         command.column().value(), command.title(),
         command.description() == null ? "" : command.description());
-    try {
-      byte[] digest = MessageDigest.getInstance("SHA-256")
-          .digest(canonical.getBytes(StandardCharsets.UTF_8));
-      return HexFormat.of().formatHex(digest);
-    } catch (NoSuchAlgorithmException unavailable) {
-      throw new IllegalStateException("SHA-256 indisponível", unavailable);
-    }
+    return Sha256.of(canonical);
   }
 
   private static boolean isRefusal(Throwable failure) {

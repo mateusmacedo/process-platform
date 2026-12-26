@@ -14,6 +14,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreType;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -22,6 +23,7 @@ import dev.processplatform.board.core.BoardError;
 import dev.processplatform.board.core.domain.model.BoardId;
 import dev.processplatform.board.core.domain.model.CardActivity;
 import dev.processplatform.board.core.domain.model.CardFact;
+import dev.processplatform.board.core.domain.model.CardFact.RunStartRequested;
 import dev.processplatform.board.core.domain.model.CardId;
 import dev.processplatform.board.core.domain.model.Causation;
 import dev.processplatform.board.core.domain.model.ChainLink;
@@ -29,6 +31,7 @@ import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.DomainFact;
 import dev.processplatform.board.core.domain.model.Occurrence;
 import dev.processplatform.board.core.domain.model.Revision;
+import dev.processplatform.board.core.domain.model.RunStartPoint;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.outbox.Messages;
 import dev.processplatform.outbox.OutboxEvent;
@@ -75,7 +78,8 @@ public class CommandRecords {
   private static final String DISPUTED = "Outro pedido mudava os mesmos dados"
       + " ao mesmo tempo. Recarregue e tente de novo.";
   private static final ObjectMapper JSON = new ObjectMapper()
-      .addMixIn(Occurrence.class, OutsideTheBody.class);
+      .addMixIn(Occurrence.class, OutsideTheBody.class)
+      .addMixIn(RunStartPoint.class, WithoutTheAbsent.class);
   private static final TableSchema<ActivityItem> ACTIVITY_SCHEMA = TableSchema
       .fromBean(ActivityItem.class);
 
@@ -262,7 +266,10 @@ public class CommandRecords {
     CardActivity entry = new CardActivity(eventId, fact.type(),
         occurrence.actor(), Instant.parse(occurrence.occurredAt()),
         causation.correlationId(), Optional.of(causation.causationId()),
-        body(fact), chain.depth() == 0 ? Optional.empty() : Optional.of(chain));
+        history(fact),
+        chain.automationId() == null
+            ? Optional.empty()
+            : Optional.of(chain));
     return ACTIVITY_SCHEMA.itemToMap(ActivityItem.of(written.workspace(),
         new CardId(occurrence.aggregateId()), entry), true);
   }
@@ -275,6 +282,18 @@ public class CommandRecords {
     CommandContext context = written.context();
     return fact.occurrence().causation().orElseGet(
         () -> new Causation(context.causationId(), context.correlationId()));
+  }
+
+  /**
+   * O corpo do fato no histórico do cartão. WHY: os dados que o evento trouxe
+   * são do processo e vão só na mensagem ao {@code run}; o histórico, que o
+   * quadro mostra, fica com o Início e a ocorrência.
+   */
+  static String history(DomainFact fact) {
+    if (fact instanceof RunStartRequested requested) {
+      return body(requested.withoutEventData());
+    }
+    return body(fact);
   }
 
   /** Os campos do fato sem os opcionais vazios, que o esquema não aceita. */
@@ -297,6 +316,14 @@ public class CommandRecords {
    */
   @JsonIgnoreType
   private abstract static class OutsideTheBody {
+  }
+
+  /**
+   * WHY: o {@link #body} só tira os nulos do primeiro nível, e o esquema do
+   * {@code run.start-requested.v1} não aceita nulo no Início sem gatilho.
+   */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  private abstract static class WithoutTheAbsent {
   }
 
 }

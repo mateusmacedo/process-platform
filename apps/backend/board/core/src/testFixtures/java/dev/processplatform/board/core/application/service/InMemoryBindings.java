@@ -12,6 +12,7 @@ import dev.processplatform.board.core.domain.model.BoardBindingVersion;
 import dev.processplatform.board.core.domain.model.BoardId;
 import dev.processplatform.board.core.domain.model.Change;
 import dev.processplatform.board.core.domain.model.CommandContext;
+import dev.processplatform.board.core.domain.model.EventStartClaim;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.board.core.domain.port.out.Bindings;
 import io.smallrye.mutiny.Uni;
@@ -88,19 +89,45 @@ public class InMemoryBindings implements Bindings {
   }
 
   @Override
+  public Uni<List<EventStartClaim>> owners(WorkspaceId workspace,
+      List<EventStartClaim> wanted) {
+    return Uni.createFrom().item(() -> ownersOf(workspace, wanted));
+  }
+
+  @Override
   public Uni<BoardBindingVersion> activate(WorkspaceId workspace,
-      Change<BoardBindingVersion> activation, CommandContext context) {
-    return written(workspace, activation, context);
+      Change<BoardBindingVersion> activation, EventStartClaim.Changes claims,
+      CommandContext context) {
+    return written(workspace, activation, claims, context);
   }
 
   @Override
   public Uni<BoardBindingVersion> remove(WorkspaceId workspace,
-      Change<BoardBindingVersion> removal, CommandContext context) {
-    return written(workspace, removal, context);
+      Change<BoardBindingVersion> removal, EventStartClaim.Changes claims,
+      CommandContext context) {
+    return written(workspace, removal, claims, context);
+  }
+
+  /** As reservas saem dos vínculos em uso, como a gravação as mantém. */
+  private List<EventStartClaim> ownersOf(WorkspaceId workspace,
+      List<EventStartClaim> wanted) {
+    List<EventStartClaim> owners = new ArrayList<>();
+    for (Map.Entry<String, BoardBindingVersion> entry : current.entrySet()) {
+      if (!entry.getKey().startsWith(workspace.value() + "/")) {
+        continue;
+      }
+      for (EventStartClaim held : entry.getValue().claims()) {
+        if (wanted.stream().anyMatch(held::isAbout)) {
+          owners.add(held);
+        }
+      }
+    }
+    return owners;
   }
 
   private Uni<BoardBindingVersion> written(WorkspaceId workspace,
-      Change<BoardBindingVersion> activation, CommandContext context) {
+      Change<BoardBindingVersion> activation, EventStartClaim.Changes claims,
+      CommandContext context) {
     return Uni.createFrom().item(() -> {
       interference.run();
       BoardBindingVersion binding = activation.state();
@@ -108,6 +135,10 @@ public class InMemoryBindings implements Bindings {
       int inUse = stored == null ? 0 : stored.version();
       if (inUse != binding.version() - 1) {
         throw BoardError.preconditionFailed("O vínculo mudou desde a leitura");
+      }
+      if (!claims.held()
+          .containsAll(ownersOf(workspace, claims.held()))) {
+        throw BoardError.preconditionFailed("Outro vínculo reservou antes");
       }
       put(workspace, binding);
       recorder.commit(workspace, context, Effect.CHANGED, binding,

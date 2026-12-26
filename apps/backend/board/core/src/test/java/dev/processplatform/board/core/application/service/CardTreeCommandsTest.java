@@ -330,7 +330,7 @@ class CardTreeCommandsTest {
   private void guard(CardTypeMatch type, ColumnId column) {
     purchases.bindings.put(WORKSPACE,
         BindingSamples.version(ID, BindingSamples.REVIEW, 2,
-            new BindingTerms(new BindingTrigger(TODO, type),
+            new BindingTerms(new BindingTrigger.ByColumn(TODO, type),
                 BindingSamples.PROCESS, List.of(), List.of(column),
                 ManualColumnChanges.ALLOWED)));
   }

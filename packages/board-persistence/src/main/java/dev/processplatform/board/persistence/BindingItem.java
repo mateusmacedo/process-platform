@@ -20,6 +20,7 @@ import dev.processplatform.board.core.domain.model.CardTypeMatch;
 import dev.processplatform.board.core.domain.model.ColumnId;
 import dev.processplatform.board.core.domain.model.ManualColumnChanges;
 import dev.processplatform.board.core.domain.model.MilestoneColumn;
+import dev.processplatform.board.core.domain.model.ProcessStart;
 import dev.processplatform.board.core.domain.model.ProcessVersionRef;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
@@ -34,6 +35,10 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
  * {@code inactive} só existe, verdadeiro, na versão que a remoção gravou; o
  * item sem ele é de uma versão em uso. {@code onAutomatedMoveAtCapacity}
  * ausente, nas versões gravadas antes da opção, vale {@code exceed}.
+ * {@code trigger} só existe no vínculo por evento, com os Inícios da versão
+ * do processo em {@code eventStarts}, e {@code startNodeId}, no vínculo por
+ * coluna que escolheu o Início; o item sem eles é o de um vínculo por coluna
+ * que começa pelo único Início sem gatilho.
  */
 @DynamoDbBean
 public class BindingItem {
@@ -42,7 +47,26 @@ public class BindingItem {
   private static final TypeReference<List<Milestone>> MILESTONE_ENTRIES = new TypeReference<>() {
   };
 
+  private static final TypeReference<List<Start>> START_ENTRIES = new TypeReference<>() {
+  };
+
   record Milestone(String milestone, String columnId) {
+  }
+
+  /** Um Início por evento; no tempo, {@code eventName} é nulo. */
+  record Start(String nodeId, String name, String kind, String definitionId,
+      String eventName) {
+
+    static Start of(ProcessStart start) {
+      return new Start(start.nodeId(), start.name(), start.kind().value(),
+          start.definitionId().orElse(null), start.eventName().orElse(null));
+    }
+
+    ProcessStart toStart() {
+      return new ProcessStart(nodeId, name,
+          ProcessStart.Kind.of(kind).orElseThrow(),
+          Optional.ofNullable(definitionId), Optional.ofNullable(eventName));
+    }
   }
 
   private String pk;
@@ -62,6 +86,9 @@ public class BindingItem {
   private String activatedBy;
   private String activatedAt;
   private Boolean inactive;
+  private String trigger;
+  private String startNodeId;
+  private String eventStarts;
 
   /** A versão em uso do vínculo, a que a leitura dos vínculos do quadro lê. */
   static BindingItem inUse(WorkspaceId workspace, BoardBindingVersion binding) {
@@ -80,16 +107,22 @@ public class BindingItem {
   private static BindingItem of(WorkspaceId workspace,
       BoardBindingVersion binding) {
     BindingTerms terms = binding.terms();
-    BindingTrigger trigger = terms.trigger();
+    BindingTrigger starter = terms.trigger();
     BindingItem item = new BindingItem();
     item.pk = BoardTable.board(workspace, binding.board());
     item.boardId = binding.board().value();
     item.bindingKey = binding.key().value();
     item.revision = binding.version();
-    item.triggerColumnId = trigger.column().value();
-    item.cardTypeMatch = trigger.cardType().kind().value();
-    item.cardTypeId = trigger.cardType().type().map(CardTypeId::value)
+    item.triggerColumnId = starter.column().value();
+    item.cardTypeMatch = starter.cardType().kind().value();
+    item.cardTypeId = starter.cardType().type().map(CardTypeId::value)
         .orElse(null);
+    if (starter instanceof BindingTrigger.ByColumn byColumn) {
+      item.startNodeId = byColumn.start().orElse(null);
+    } else {
+      item.trigger = starter.value();
+      item.eventStarts = writeStarts(binding.eventStarts());
+    }
     item.processId = terms.process().processId();
     item.processVersion = terms.process().number();
     item.milestones = writeMilestones(terms.milestones());
@@ -105,17 +138,13 @@ public class BindingItem {
   }
 
   BoardBindingVersion toBinding() {
-    CardTypeMatch match = new CardTypeMatch(
-        CardTypeMatch.Kind.of(cardTypeMatch),
-        Optional.ofNullable(cardTypeId).map(CardTypeId::new));
     List<ColumnId> guarded = new ArrayList<>();
     if (guardedColumnIds != null) {
       for (String column : guardedColumnIds) {
         guarded.add(new ColumnId(column));
       }
     }
-    BindingTerms terms = new BindingTerms(
-        new BindingTrigger(new ColumnId(triggerColumnId), match),
+    BindingTerms terms = new BindingTerms(starter(),
         new ProcessVersionRef(processId, processVersion),
         readMilestones(milestones), guarded,
         ManualColumnChanges.of(manualColumnChanges),
@@ -125,7 +154,41 @@ public class BindingItem {
     return new BoardBindingVersion(new BoardId(boardId),
         new BindingKey(bindingKey), Math.toIntExact(revision), terms,
         activatedBy, Instant.parse(activatedAt),
-        !Boolean.TRUE.equals(inactive));
+        !Boolean.TRUE.equals(inactive), readStarts(eventStarts));
+  }
+
+  private BindingTrigger starter() {
+    ColumnId column = new ColumnId(triggerColumnId);
+    if (BindingTrigger.ByEvent.VALUE.equals(trigger)) {
+      return new BindingTrigger.ByEvent(column);
+    }
+    CardTypeMatch match = new CardTypeMatch(
+        CardTypeMatch.Kind.of(cardTypeMatch),
+        Optional.ofNullable(cardTypeId).map(CardTypeId::new));
+    return new BindingTrigger.ByColumn(column, match,
+        Optional.ofNullable(startNodeId));
+  }
+
+  private static String writeStarts(List<ProcessStart> starts) {
+    try {
+      return JSON
+          .writeValueAsString(starts.stream().map(Start::of).toList());
+    } catch (JsonProcessingException unexpected) {
+      throw new IllegalStateException("inícios sem forma de JSON", unexpected);
+    }
+  }
+
+  private static List<ProcessStart> readStarts(String json) {
+    if (json == null) {
+      return List.of();
+    }
+    try {
+      return JSON.readValue(json, START_ENTRIES).stream().map(Start::toStart)
+          .toList();
+    } catch (JsonProcessingException unexpected) {
+      throw new IllegalStateException("inícios gravados fora do JSON",
+          unexpected);
+    }
   }
 
   private static String writeMilestones(List<MilestoneColumn> targets) {
@@ -292,5 +355,29 @@ public class BindingItem {
 
   public void setInactive(Boolean inactive) {
     this.inactive = inactive;
+  }
+
+  public String getTrigger() {
+    return trigger;
+  }
+
+  public void setTrigger(String trigger) {
+    this.trigger = trigger;
+  }
+
+  public String getStartNodeId() {
+    return startNodeId;
+  }
+
+  public void setStartNodeId(String startNodeId) {
+    this.startNodeId = startNodeId;
+  }
+
+  public String getEventStarts() {
+    return eventStarts;
+  }
+
+  public void setEventStarts(String eventStarts) {
+    this.eventStarts = eventStarts;
   }
 }

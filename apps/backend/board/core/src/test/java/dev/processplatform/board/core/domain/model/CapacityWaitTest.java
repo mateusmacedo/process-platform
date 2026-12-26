@@ -352,7 +352,7 @@ class CapacityWaitTest {
 
   @Test
   void passesTheLimitByDefaultAndWaitsOnlyWhenTheBindingSays() {
-    BindingTrigger trigger = new BindingTrigger(new ColumnId("c-todo"),
+    BindingTrigger trigger = new BindingTrigger.ByColumn(new ColumnId("c-todo"),
         CardTypeMatch.any());
     ProcessVersionRef process = new ProcessVersionRef("proc-1", 1);
     BindingTerms exceeding = new BindingTerms(trigger, process, List.of(),

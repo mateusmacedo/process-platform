@@ -73,7 +73,8 @@ class RunProtectionsTest {
   private static BoardBindingVersion citing(ColumnId trigger,
       List<MilestoneColumn> milestones, List<ColumnId> guarded) {
     return BindingSamples.version(ID, BindingSamples.REVIEW, 1,
-        new BindingTerms(new BindingTrigger(trigger, CardTypeMatch.any()),
+        new BindingTerms(
+            new BindingTrigger.ByColumn(trigger, CardTypeMatch.any()),
             BindingSamples.PROCESS, milestones, guarded,
             ManualColumnChanges.ALLOWED));
   }

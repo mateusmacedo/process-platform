@@ -12,6 +12,7 @@ import dev.processplatform.board.core.domain.model.CardNesting;
 import dev.processplatform.board.core.domain.model.Change;
 import dev.processplatform.board.core.domain.model.Column;
 import dev.processplatform.board.core.domain.model.ColumnId;
+import dev.processplatform.board.core.domain.model.WipAdmission;
 import dev.processplatform.board.core.domain.port.out.Cards;
 
 /**
@@ -22,9 +23,17 @@ import dev.processplatform.board.core.domain.port.out.Cards;
  */
 final class CardBirth {
 
-  /** O cartão a criar: onde, com que texto e, quando é filho, sob qual pai. */
+  /**
+   * O cartão a criar: onde, com que texto e, quando é filho, sob qual pai. O
+   * de uma ocorrência pode passar do limite da coluna, como o vínculo pede.
+   */
   record Request(CardId id, ColumnId column, String title, String description,
-      Optional<Change<Card>> parent) {
+      Optional<Change<Card>> parent, WipAdmission admission) {
+
+    Request(CardId id, ColumnId column, String title, String description,
+        Optional<Change<Card>> parent) {
+      this(id, column, title, description, parent, WipAdmission.WITHIN_LIMIT);
+    }
   }
 
   private CardBirth() {
@@ -40,9 +49,11 @@ final class CardBirth {
     Change<Card> card = Card.create(request.id(), board.id(), column.id(),
         numbered.number(), appended.position(), request.title(),
         request.description(), by);
-    Column admitted = appended.column().admit().column();
+    Column.Admission entry = appended.column().admit(request.admission());
+    Column admitted = entry.column();
     if (request.parent().isEmpty()) {
-      return new Cards.NewCard(numbered.board(), admitted, card);
+      return new Cards.NewCard(numbered.board(), admitted,
+          warned(card, request, entry, by));
     }
     Change<Card> parent = request.parent().get();
     Card parentState = parent.state();
@@ -54,5 +65,20 @@ final class CardBirth {
         parent.facts());
     return new Cards.NewCard(numbered.board(), admitted, child,
         Optional.of(counted));
+  }
+
+  /**
+   * WHY: só a criação que pede para passar do limite avisa que passou; a do
+   * limite flexível nunca avisou, e o quadro mostra a coluna acima dele.
+   */
+  private static Change<Card> warned(Change<Card> card, Request request,
+      Column.Admission entry, Authorship by) {
+    if (request.admission() == WipAdmission.WITHIN_LIMIT) {
+      return card;
+    }
+    return entry.exceededBy(request.id(), by)
+        .map(exceeded -> card
+            .andThen(state -> Change.of(state, exceeded)))
+        .orElse(card);
   }
 }

@@ -63,7 +63,7 @@ class FlociProcessEndAutomationTest extends FlociAutomationScenario {
       .build();
   private final ProcessVersions published = (requested, ref) -> Uni
       .createFrom()
-      .item(new PublishedVersion(ref, true, Set.of("Em análise")));
+      .item(new PublishedVersion(ref, true, Set.of("Em análise"), List.of()));
   private final CommandsHandler handler = new CommandsHandler(JSON,
       new InboxCommands(
           new ApplyMilestone(boards, columns, cards, bindings, waits,
@@ -134,7 +134,7 @@ class FlociProcessEndAutomationTest extends FlociAutomationScenario {
     ColumnId analysis = column(board, "Em análise");
     ColumnId done = doneColumn(board, "Feito");
     BindingTerms terms = new BindingTerms(
-        new BindingTrigger(review, CardTypeMatch.any()),
+        new BindingTrigger.ByColumn(review, CardTypeMatch.any()),
         new ProcessVersionRef("proc-floci", 1),
         List.of(new MilestoneColumn("Em análise", analysis)), List.of(),
         ManualColumnChanges.ALLOWED);

@@ -173,8 +173,9 @@ public class BoardsResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
-      description = "O quadro ainda tem cartões (board_has_cards), ou a chave"
-          + " de idempotência já foi usada em outro pedido",
+      description = "O quadro ainda tem cartões (board_has_cards) ou um"
+          + " vínculo por evento em uso (conflict), ou a chave de idempotência"
+          + " já foi usada em outro pedido",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "412",

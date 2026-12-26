@@ -34,12 +34,17 @@ public record BoardBindings(List<BoardBindingVersion> current) {
 
   /**
    * O vínculo do início manual do cartão: o da chave, que precisa existir no
-   * quadro e valer para o tipo do cartão; a recusa é {@code binding_invalid}.
+   * quadro, iniciar por coluna e valer para o tipo do cartão; a recusa é
+   * {@code binding_invalid}.
    */
   public BoardBindingVersion requireFor(BindingKey key, Card card) {
     Optional<BoardBindingVersion> found = find(key);
     if (found.isEmpty()) {
       throw refused("O quadro não tem o vínculo " + key.value() + ".");
+    }
+    if (found.get().startsByEvent()) {
+      throw refused("O vínculo " + key.value()
+          + " só inicia por evento: escolha um vínculo por coluna.");
     }
     if (!found.get().trigger().cardType().accepts(card.type())) {
       throw refused("O vínculo " + key.value()
@@ -125,6 +130,17 @@ public record BoardBindings(List<BoardBindingVersion> current) {
         throw BoardError.columnInUse("A coluna " + column.name()
             + " é usada pelo vínculo " + binding.key().value()
             + ": ative uma versão do vínculo sem ela antes de removê-la.");
+      }
+    }
+  }
+
+  /** Recusa a exclusão do quadro com um vínculo por evento em uso. */
+  public void requireNoEventStart() {
+    for (BoardBindingVersion binding : current) {
+      if (binding.startsByEvent()) {
+        throw BoardError.conflict("O vínculo " + binding.key().value()
+            + " inicia o processo por evento: remova-o antes de excluir o"
+            + " quadro.");
       }
     }
   }

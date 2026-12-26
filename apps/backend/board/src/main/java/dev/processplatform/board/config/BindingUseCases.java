@@ -14,6 +14,7 @@ import dev.processplatform.board.core.domain.port.out.Cards;
 import dev.processplatform.board.core.domain.port.out.Columns;
 import dev.processplatform.board.core.domain.port.out.Grants;
 import dev.processplatform.board.core.domain.port.out.ProcessVersions;
+import dev.processplatform.board.core.domain.port.out.StartOccurrences;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 
@@ -26,8 +27,9 @@ public class BindingUseCases {
 
   @Produces
   @ApplicationScoped
-  ListBindings listBindings(Grants grants, Boards boards, Bindings bindings) {
-    return new ListBindings(grants, boards, bindings);
+  ListBindings listBindings(Grants grants, Boards boards, Bindings bindings,
+      StartOccurrences occurrences) {
+    return new ListBindings(grants, boards, bindings, occurrences);
   }
 
   @Produces
