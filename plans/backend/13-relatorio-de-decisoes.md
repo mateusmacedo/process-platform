@@ -2394,6 +2394,23 @@ Origem: `13-levantamento/retornos/retorno-ciclo-execucao.md`, com o porquê e a 
 - **Falhas que não são do código**: o Maven Central respondeu 429 na primeira análise, e o `nx sync:check` passou de 10 minutos montando o grafo do Gradle. A análise foi repetida, e o `Checks` roda de novo com o envio das correções.
 - **Fonte**: execuções 51886336298 e 51886336352 da esteira.
 
+### Achados do Sonar no PR #248 (26/12/2026, 01:05)
+
+- **Situação**: a segunda esteira passou no e2e, no `Checks` e no CodeQL. O Sonar deu o gate como OK, com as quatro notas em A, 98,3% de cobertura e 0,04% de duplicação no código novo, e deixou 19 achados de manutenção abertos. A meta do projeto é zero.
+- **Opções**: marcar os achados como aceitos; corrigir cada um na causa.
+- **Escolhida**: corrigir (rules `local-ci-first` e `github-tracking`), sem supressão nenhuma.
+- **O que mudou**:
+  - `SimulationEffectResponse`: nove casos do `switch` passaram a abrir o registro no próprio padrão, como os vizinhos do arquivo.
+  - `BoundaryMeasures`: o gatilho do fato vira um valor opcional, e o caso vazio do `switch` deixou de existir. A medida e as dimensões são as mesmas.
+  - `BoundaryCycle` e `MigrationVerdicts`: ternário dentro de ternário virou retorno antecipado e função com nome.
+  - `BoundaryClocks`: a pergunta "este relógio corre?" ganhou nome próprio (`running`), no lugar da expressão solta.
+  - `InterpreterWorkflow`: a variável local que escondia o campo `held` passou a se chamar `limitIncident`.
+  - `TimerCycle`: conversão de tipo sem uso retirada.
+  - `BoundaryCycle` e `RunTimer`: a palavra "todo" do comentário era lida como pendência; virou "inteiro".
+  - `client_event_routes_test.go`: as duas conferências de campo viraram funções com nome.
+- **Prova**: os testes das bordas, dos relógios, da migração, da simulação e do replay dos históricos passaram na máquina, e nenhum comando novo entrou no workflow.
+- **Fonte**: análise do PR #248 no commit `5eefdf3c`.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
