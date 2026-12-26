@@ -22,6 +22,7 @@ import {
 } from './support/process-editor-screen';
 import type { JsonObject } from './support/process-service/records';
 import type { ProcessWorld } from './support/process-service/world';
+import { saveDraft } from './support/process-workspace-screen';
 import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -148,6 +149,7 @@ test.describe('processos: Script', () => {
     await expect(panel).toContainText('{"total": …}');
     await panel.getByRole('textbox', { name: 'Script' }).fill(SCRIPT);
 
+    await saveDraft(page);
     await expect
       .poll(() => savedScript(processes))
       .toMatchObject({

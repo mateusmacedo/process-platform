@@ -18,8 +18,8 @@ import {
   openEditor,
   port,
   properties,
-  selectNode,
 } from './support/process-editor-screen';
+import { nodeIn } from './support/process-element-shapes';
 import { saveDraft } from './support/process-workspace-screen';
 import { expectCurrentStep, runDiagram } from './support/run-diagram-screen';
 import { test } from './support/session-test';
@@ -91,8 +91,10 @@ interface DrawnLink {
 }
 
 function savedLinks(text: string): string[] {
-  const { edges } = JSON.parse(text) as { readonly edges: DrawnLink[] };
-  return edges.map(({ source, target }) => `${source} > ${target}`);
+  const { graph } = JSON.parse(text) as {
+    readonly graph: { readonly edges: DrawnLink[] };
+  };
+  return graph.edges.map(({ source, target }) => `${source} > ${target}`);
 }
 
 test.describe('editor de processos: objeto de dados', () => {
@@ -146,7 +148,7 @@ test.describe('editor de processos: objeto de dados', () => {
       }),
     );
     await openEditor(page, { address: EDITOR_ADDRESS, block: PAY });
-    await selectNode(page, ORDER);
+    await nodeIn(canvas(page), ORDER_ID).click();
 
     const readers = linkedSteps(page, 'Etapas que leem');
     await expect(readers.getByRole('listitem')).toHaveText([PAY]);

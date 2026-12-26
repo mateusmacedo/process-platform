@@ -13,6 +13,7 @@ import {
 } from './support/process-editor-screen';
 import type { JsonObject } from './support/process-service/records';
 import type { ProcessWorld } from './support/process-service/world';
+import { saveDraft } from './support/process-workspace-screen';
 import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -94,6 +95,7 @@ test.describe('Assunto e prioridade no editor', () => {
         .getByLabel('Prioridade', { exact: true })
         .selectOption({ label: '1' });
 
+      await saveDraft(page);
       await expect
         .poll(() => savedBrief(processes))
         .toEqual([TEXT_EXPRESSION, '1']);
@@ -122,6 +124,7 @@ test.describe('Assunto e prioridade no editor', () => {
       .selectOption({ label: CALCULATE });
     await panel.getByLabel('Expressão da prioridade').fill(CALCULATED_PRIORITY);
 
+    await saveDraft(page);
     await expect
       .poll(() => savedBrief(processes))
       .toEqual([CALCULATED_SUBJECT, CALCULATED_PRIORITY]);

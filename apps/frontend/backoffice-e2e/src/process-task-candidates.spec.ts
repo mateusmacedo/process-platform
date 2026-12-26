@@ -23,6 +23,7 @@ import {
 } from './support/process-editor-screen';
 import type { JsonObject } from './support/process-service/records';
 import type { ProcessWorld } from './support/process-service/world';
+import { saveDraft } from './support/process-workspace-screen';
 import { SIGNED_IN_OTHER_PERSON, test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -131,6 +132,7 @@ test.describe('Candidatos da tarefa no editor', () => {
     await candidate(panel, CARD_ASSIGNEE).check();
 
     await expect(panel.getByText('4 candidatos escolhidos.')).toBeVisible();
+    await saveDraft(page);
     await expect
       .poll(() => savedResponsibles(processes))
       .toEqual([
@@ -190,6 +192,7 @@ test.describe('Candidatos da tarefa no editor', () => {
       .fill('execucao.iniciadaPor');
 
     await expect(panel.getByText('3 candidatos escolhidos.')).toBeVisible();
+    await saveDraft(page);
     await expect
       .poll(() => savedResponsibles(processes))
       .toEqual([
@@ -222,6 +225,7 @@ test.describe('Candidatos da tarefa no editor', () => {
     const responsible = panel.getByLabel('Responsável', { exact: true });
 
     await responsible.selectOption({ label: CHOSEN });
+    await saveDraft(page);
     await expect
       .poll(() => savedResponsibles(processes))
       .toEqual([undefined, [{ kind: 'role', id: BUYERS_ROLE.id }]]);
@@ -229,6 +233,7 @@ test.describe('Candidatos da tarefa no editor', () => {
       label: 'Qualquer membro com a permissão',
     });
 
+    await saveDraft(page);
     await expect
       .poll(() => savedResponsibles(processes))
       .toEqual([undefined, undefined]);
