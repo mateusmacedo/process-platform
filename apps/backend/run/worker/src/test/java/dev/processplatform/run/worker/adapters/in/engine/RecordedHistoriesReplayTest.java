@@ -77,9 +77,24 @@ import io.temporal.testing.WorkflowReplayer;
  * decisão que fica na fila quando outro passo encerra a execução; o
  * {@code decision-left-queued} é o mesmo cenário gravado antes da recusa e
  * prova a execução aberta que segue sem responder a essa decisão, porque o
- * marcador falta no histórico dela. Os quatro das bordas (semântica 5) saem dos
- * cenários que os citam: {@code boundaries}, {@code boundary-errors} e
- * {@code boundary-messages}, do {@link InterpreterWorkflowBoundariesTest}, e
+ * marcador falta no histórico dela. O {@code ad-hoc-activity} sai do cenário
+ * {@code theRunEndsOnlyAfterTheAdHocActivityIsAnswered} do
+ * {@link InterpreterWorkflowAdHocTest} e prova a tarefa avulsa que segura o fim
+ * da execução; o {@code projection-batches} sai do cenário
+ * {@code openingAndCancellingAHundredItemsLeaveInBatchesWithALineEach} do
+ * {@link InterpreterWorkflowBatchesTest} e prova a projeção de muitos itens em
+ * lotes (ADR 0041); o {@code candidate-directory} sai do cenário
+ * {@code oneQuestionGoesForTheCalculatedOnesAndTheUnionKeepsTheOrder} do
+ * {@link InterpreterWorkflowDirectoryTest} e prova a tarefa oferecida a quem o
+ * diretório do espaço diz (ADR 0058); o {@code script} e o
+ * {@code script-incident} saem dos dois primeiros cenários do
+ * {@link InterpreterWorkflowScriptsTest} e provam o script que conclui a etapa e
+ * o que para num incidente (ADR 0019); o {@code task-repetition} é o cenário
+ * {@code theConditionDismissesTheTasksThatNobodyAnswered} do
+ * {@link InterpreterWorkflowRepetitionTest} e prova a etapa que se repete e
+ * termina pela condição de conclusão (ADR 0041). Os quatro das bordas (semântica
+ * 5) saem dos cenários que os citam: {@code boundaries}, {@code boundary-errors}
+ * e {@code boundary-messages}, do {@link InterpreterWorkflowBoundariesTest}, e
  * {@code boundary-timers}, do {@link InterpreterWorkflowBoundaryTimersTest};
  * eles provam as bordas armadas na projeção, a atividade em curso que cada
  * gatilho cancela e o relógio que dispara sem interromper e interrompendo. O
@@ -100,7 +115,10 @@ class RecordedHistoriesReplayTest {
       "pause-gates", "incidents", "child-runs", "compensation",
       "activities", "decision-left-queued", "decision-rejections", "errors",
       "escalations", "signal-broadcast", "messages", "correlation",
-      "correlation-context", "boundaries", "boundary-timers",
+      "correlation-context", "ad-hoc-activity", "projection-batches",
+      "candidate-directory", "script", "script-incident",
+      "task-repetition", "structured-payload",
+      "boundaries", "boundary-timers",
       "boundary-errors", "boundary-messages", "boundary-cycles",
       "history-renewal");
 
@@ -116,7 +134,10 @@ class RecordedHistoriesReplayTest {
       "real-timers", "signals", "pause-gates", "incidents", "child-runs",
       "compensation", "activities", "decision-left-queued",
       "decision-rejections", "errors", "escalations", "signal-broadcast",
-      "messages", "correlation", "correlation-context", "boundaries",
+      "messages", "correlation", "correlation-context", "ad-hoc-activity",
+      "projection-batches", "candidate-directory", "script",
+      "script-incident", "task-repetition", "structured-payload",
+      "boundaries",
       "boundary-timers", "boundary-errors", "boundary-messages",
       "boundary-cycles", "history-renewal");
   private static final String PROJECT_ACTIVITY = "Project";

@@ -27,7 +27,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * A análise da execução pausada contra o plano, com os níveis da versão dela e
- * da de destino, e o responsável da tarefa aberta lido da linha do tempo.
+ * da de destino, e o responsável e os candidatos da tarefa aberta lidos da
+ * linha do tempo.
  *
  * <p>
  * NOTE: a tarefa de pessoa aberta é a do despacho mais recente da linha do
@@ -64,17 +65,19 @@ public class ProcessMigrationReanalysis implements MigrationReanalysis {
         .flatMap(from -> levels
             .levelOf(workspace, plan.to(), correlationId).flatMap(to -> versions
                 .find(workspace, plan.to(), correlationId)
-                .flatMap(published -> assigneeOf(
-                    workspace, run.id(), null, 0).map(
-                        assignee -> analyzer.analyze(
-                            new RunMigrationAnalyzer.Input(run, from, to,
-                                published != null && published.active(), plan,
-                                assignee),
-                            phase)))));
+                .flatMap(published -> dispatchOf(workspace, run.id(), null, 0)
+                    .map(dispatch -> analyzer.analyze(
+                        new RunMigrationAnalyzer.Input(run, from, to,
+                            published != null && published.active(), plan,
+                            dispatch.flatMap(
+                                ProcessMigrationReanalysis::assigneeIn),
+                            dispatch.flatMap(DispatchedCandidates::in)),
+                        phase)))));
   }
 
-  private Uni<Optional<StepAssignee>> assigneeOf(WorkspaceId workspace,
-      RunId run, String cursor, int page) {
+  /** O corpo do despacho mais recente, quando há um. */
+  private Uni<Optional<String>> dispatchOf(WorkspaceId workspace, RunId run,
+      String cursor, int page) {
     return timeline.list(workspace,
         new RunTimeline.Listing(run, cursor, TIMELINE_PAGE))
         .flatMap(results -> {
@@ -82,12 +85,12 @@ public class ProcessMigrationReanalysis implements MigrationReanalysis {
               .filter(entry -> TASK_DISPATCHED.equals(entry.type()))
               .findFirst();
           if (dispatched.isPresent()) {
-            return Uni.createFrom().item(assigneeIn(dispatched.get().body()));
+            return Uni.createFrom().item(dispatched.map(TimelineEntry::body));
           }
           if (results.nextCursor() == null || page + 1 >= TIMELINE_PAGES) {
-            return Uni.createFrom().item(Optional.<StepAssignee>empty());
+            return Uni.createFrom().item(Optional.<String>empty());
           }
-          return assigneeOf(workspace, run, results.nextCursor(), page + 1);
+          return dispatchOf(workspace, run, results.nextCursor(), page + 1);
         });
   }
 

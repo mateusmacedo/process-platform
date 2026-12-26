@@ -31,6 +31,8 @@ import dev.processplatform.process.graph.domain.model.Ports;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;
+import dev.processplatform.run.core.domain.model.AdHocCommand;
+import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.Authorship;
 import dev.processplatform.run.core.domain.model.BindingRef;
 import dev.processplatform.run.core.domain.model.BoardId;
@@ -57,6 +59,8 @@ import dev.processplatform.run.core.domain.model.Signal;
 import dev.processplatform.run.core.domain.model.SignalVerdict;
 import dev.processplatform.run.core.domain.model.StartRequest;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
+import dev.processplatform.run.core.domain.model.TaskCandidate;
+import dev.processplatform.run.core.domain.model.TaskCandidates;
 import dev.processplatform.run.core.domain.model.TaskId;
 import dev.processplatform.run.core.domain.model.Trigger;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
@@ -69,6 +73,7 @@ import dev.processplatform.run.worker.adapters.in.engine.VersionDocuments;
 import dev.processplatform.run.worker.adapters.in.engine.WorkflowRig;
 import io.temporal.client.WorkflowFailedException;
 import io.temporal.client.WorkflowStub;
+import io.temporal.client.WorkflowUpdateException;
 
 class TemporalExecutionEngineTest {
 
@@ -311,6 +316,81 @@ class TemporalExecutionEngineTest {
       assertEquals(new SignalVerdict.Accepted(), repeated);
       assertEquals("e-1", delivered.cause());
       assertTrue(rig.activities().noSignalRejectionWaiting());
+    }
+  }
+
+  private static AdHocVerdict adHoc(TemporalExecutionEngine engine,
+      ProcessRun run, AdHocCommand asked, String delivery) {
+    return engine.adHoc(run, asked, new IdempotencyKey(delivery)).await()
+        .atMost(WAIT);
+  }
+
+  private static AdHocCommand.Open asked(String request) {
+    return new AdHocCommand.Open(new IdempotencyKey(request),
+        "Ligar para o cliente", Optional.of("Confirme o endereço."),
+        Optional.of(Instant.parse("2026-12-28T12:00:00Z")),
+        new TaskCandidates(List.of(
+            new TaskCandidate(TaskCandidate.Kind.GROUP, "g-vendas"))));
+  }
+
+  private static AdHocCommand.Cancel cancelled(String request,
+      String activation) {
+    return new AdHocCommand.Cancel(new IdempotencyKey(request),
+        new ActivationId(activation));
+  }
+
+  @Test
+  void opensAndCancelsTheAdHocActivityOnceAndTranslatesTheRefusals() {
+    try (WorkflowRig rig = WorkflowRig.of(around(task("t")))) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      ProcessRun run = run("r-1", List.of());
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      StepOpened step = startedStep(rig);
+
+      AdHocVerdict accepted = adHoc(engine, run, asked("k-1"), "e-1");
+      Projection opened = rig.activities().nextProjection();
+      AdHocVerdict repeated = adHoc(engine, run, asked("k-1"), "e-1");
+      AdHocVerdict unknown = adHoc(engine, run,
+          cancelled("k-2", "ad-hoc-9"), "e-2");
+      AdHocVerdict gone = adHoc(engine, run, cancelled("k-3", "ad-hoc-1"),
+          "e-3");
+      Projection withdrawn = rig.activities().nextProjection();
+      deliver(engine, run, complete(step.activation(), "t"), "e-4");
+      rig.stub("r-1").getResult(Object.class);
+      AdHocVerdict late = adHoc(engine, run, asked("k-4"), "e-5");
+
+      assertEquals(new AdHocVerdict.Accepted(), accepted);
+      assertEquals(new AdHocVerdict.Accepted(), repeated);
+      assertEquals(new AdHocVerdict.Accepted(), gone);
+      assertEquals(new AdHocVerdict.Rejected(
+          AdHocVerdict.Rejected.Reason.ACTIVATION_NOT_WAITING), unknown);
+      assertEquals(new AdHocVerdict.Rejected(
+          AdHocVerdict.Rejected.Reason.RUN_CLOSED), late);
+      StepOpened adHoc = assertInstanceOf(StepOpened.class,
+          opened.effects().get(0));
+      assertEquals("e-1", opened.cause());
+      assertEquals("2026-12-28T12:00:00Z", adHoc.dueAt());
+      assertEquals(
+          List.of(new EffectView.AssigneeView("group", "g-vendas")),
+          adHoc.candidates());
+      assertEquals("e-3", withdrawn.cause());
+    }
+  }
+
+  @Test
+  void aRequestBeforeTheRunStartsIsAFailureSoThatTheMessageReturns() {
+    try (WorkflowRig rig = WorkflowRig.of(around(task("t")))) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      ProcessRun run = run("r-1", List.of());
+      rig.activities().holdLoads();
+      engine.start(run, CAUSE).await().atMost(WAIT);
+
+      Object early = outcomeOf(
+          () -> adHoc(engine, run, asked("k-1"), "e-1"));
+      rig.activities().releaseLoads();
+      startedStep(rig);
+
+      assertInstanceOf(WorkflowUpdateException.class, early);
     }
   }
 

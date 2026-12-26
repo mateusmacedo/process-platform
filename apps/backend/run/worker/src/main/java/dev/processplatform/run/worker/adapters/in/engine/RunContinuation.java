@@ -29,13 +29,14 @@ import dev.processplatform.run.core.domain.model.MessageVerdict;
 public record RunContinuation(int number, RunState state, Pause pause,
     boolean parking, Counters counters, Applied applied, List<Waiting> waiting,
     List<String> compensable, List<ArmedClock> clocks, Incidents incidents,
-    Unchecked unchecked, List<RunView.EscalationView> thrown) {
+    Unchecked unchecked, List<RunView.EscalationView> thrown, AdHoc adHoc) {
 
   public RunContinuation {
     waiting = List.copyOf(waiting);
     compensable = List.copyOf(compensable);
     clocks = List.copyOf(clocks);
     thrown = List.copyOf(thrown);
+    adHoc = adHoc == null ? AdHoc.NONE : adHoc;
   }
 
   /** A pausa pedida, e se ela já chegou ao ponto seguro e foi informada. */
@@ -107,5 +108,22 @@ public record RunContinuation(int number, RunState state, Pause pause,
    */
   public record Unchecked(Map<String, List<String>> marked,
       Map<String, List<String>> collecting) {
+  }
+
+  /**
+   * Quantas tarefas avulsas a execução já abriu e as abertas, na ordem; falta
+   * no histórico gravado antes delas.
+   */
+  public record AdHoc(int opened, List<OpenAdHoc> open) {
+
+    static final AdHoc NONE = new AdHoc(0, List.of());
+
+    public AdHoc {
+      open = List.copyOf(open);
+    }
+  }
+
+  /** A tarefa avulsa aberta, pela ativação e pelo nome do pedido. */
+  public record OpenAdHoc(String activation, String name) {
   }
 }

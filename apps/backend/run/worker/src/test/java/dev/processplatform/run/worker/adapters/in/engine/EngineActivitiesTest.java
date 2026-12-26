@@ -37,6 +37,7 @@ import dev.processplatform.run.core.application.service.InMemoryRetainedMessages
 import dev.processplatform.run.core.application.service.InMemoryRuns;
 import dev.processplatform.run.core.application.service.ProjectRunEffects;
 import dev.processplatform.run.core.application.service.RecordChildRun;
+import dev.processplatform.run.core.application.service.RejectAdHocActivity;
 import dev.processplatform.run.core.application.service.RejectDecision;
 import dev.processplatform.run.core.application.service.RejectMessage;
 import dev.processplatform.run.core.application.service.RejectResolution;
@@ -47,6 +48,7 @@ import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.Authorship;
 import dev.processplatform.run.core.domain.model.BindingRef;
 import dev.processplatform.run.core.domain.model.BoardId;
+import dev.processplatform.run.core.domain.model.CandidateGap;
 import dev.processplatform.run.core.domain.model.CardId;
 import dev.processplatform.run.core.domain.model.IdempotencyKey;
 import dev.processplatform.run.core.domain.model.Lifecycle;
@@ -64,6 +66,7 @@ import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.StartRequest;
 import dev.processplatform.run.core.domain.model.StepStates;
+import dev.processplatform.run.core.domain.model.TaskCandidate;
 import dev.processplatform.run.core.domain.model.TaskForm;
 import dev.processplatform.run.core.domain.model.Trigger;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
@@ -72,7 +75,13 @@ import dev.processplatform.run.worker.adapters.in.engine.EffectView.FieldView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.FormView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.OptionView;
 import dev.processplatform.run.worker.adapters.in.engine.RetainedLookup.RetainedWait;
+import dev.processplatform.run.worker.adapters.out.rest.AccessApi;
 import dev.processplatform.run.worker.adapters.out.rest.ConnectionDocument;
+import dev.processplatform.run.worker.adapters.out.rest.DirectoryReferences;
+import dev.processplatform.run.worker.adapters.out.rest.DirectoryReferences.Reference;
+import dev.processplatform.run.worker.adapters.out.rest.DirectoryResolutions;
+import dev.processplatform.run.worker.adapters.out.rest.DirectoryResolutions.Resolution;
+import dev.processplatform.run.worker.adapters.out.rest.FakeAccess;
 import dev.processplatform.run.worker.adapters.out.rest.FakeProcess;
 import dev.processplatform.run.worker.adapters.out.rest.ProcessApi;
 import io.smallrye.mutiny.Uni;
@@ -89,6 +98,7 @@ class EngineActivitiesTest {
       Instant.parse("2026-12-10T12:00:00Z"), ZoneOffset.UTC);
 
   private final FakeProcess process = new FakeProcess();
+  private final FakeAccess access = new FakeAccess();
   private final InMemoryRuns runs = new InMemoryRuns();
   private final InMemoryRetainedMessages retained = new InMemoryRetainedMessages();
   private final EngineActivities activities = new EngineActivities(
@@ -96,14 +106,16 @@ class EngineActivitiesTest {
       new ApplyEngineResult(runs, CLOCK),
       new EngineRejections(new RejectDecision(runs, CLOCK),
           new RejectSignal(runs, CLOCK), new RejectMessage(runs, CLOCK),
-          new RejectResolution(runs, CLOCK)),
+          new RejectResolution(runs, CLOCK),
+          new RejectAdHocActivity(runs, CLOCK)),
       new RecordChildRun(runs, new ProcessApi(process, UNTRACED), CLOCK),
       new RetainedDeliveries(
           new DeliverRetainedMessages(retained,
               new InMemoryMessageDestinations(),
               (run, message) -> Uni.createFrom()
                   .item(new MessageVerdict.Accepted(List.of())),
-              new CelExpressionEngine(), CLOCK)));
+              new CelExpressionEngine(), CLOCK)),
+      new AccessApi(access, UNTRACED));
 
   private void publish(String processId, int number, Graph graph) {
     process.publish("w-1", processId, FakeProcess.version(number, true,
@@ -209,6 +221,38 @@ class EngineActivitiesTest {
     assertNull(activities.loadConnection(new ConnectionRequest("w-1",
         "c-gone", null, null)));
     assertEquals(Arrays.asList("corr-1", null), process.requestIds());
+  }
+
+  @Test
+  void asksTheDirectoryWhoTheCandidatesAre() {
+    Reference manager = new Reference("position", List.of("Gestor"), "p-1");
+    Resolution boss = new Resolution("person", List.of("p-boss"), null);
+    access.answer(boss);
+
+    DirectoryResolutions found = activities.resolveCandidates(
+        new DirectoryLookup("w-1", "r-1", "corr-1", List.of(manager)));
+
+    assertEquals(List.of(boss), found.resolutions());
+    assertEquals(
+        List.of(new FakeAccess.Asked("w-1",
+            new DirectoryReferences(List.of(manager)), "corr-1")),
+        access.asked());
+  }
+
+  @Test
+  void projectsWhatTheCandidatesLacked() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1", List.of(
+        new EffectView.CandidatesUnresolved("token-1", "h", "Conferir",
+            List.of(new EffectView.CandidateGapView(2, "position",
+                "no_member")))),
+        "evt-1", "corr-1", null));
+
+    RunFact.CandidatesUnresolved fact = assertInstanceOf(
+        RunFact.CandidatesUnresolved.class, runs.facts().get(0));
+    assertEquals(List.of(new CandidateGap(2, TaskCandidate.Kind.POSITION,
+        CandidateGap.Reason.NO_MEMBER)), fact.gaps());
   }
 
   @Test
@@ -514,6 +558,31 @@ class EngineActivitiesTest {
         "pago", "k-signal", "lost", "evt-12", "corr-1");
     assertThrows(IllegalArgumentException.class,
         () -> activities.rejectSignal(lost));
+  }
+
+  @Test
+  void recordsTheAdHocRequestThatTheWorkflowRefusedSignedByTheSystem() {
+    started();
+
+    activities.rejectAdHoc(new AdHocRejection("w-1", "r-1", "k-open",
+        "Ligar para o cliente", null, "run_closed", "evt-13", "corr-1"));
+    activities.rejectAdHoc(new AdHocRejection("w-1", "r-1", "k-cancel", null,
+        "ad-hoc-1", "activation_not_waiting", "evt-14", "corr-1"));
+
+    RunFact.AdHocActivityRejected opening = assertInstanceOf(
+        RunFact.AdHocActivityRejected.class, runs.facts().get(0));
+    RunFact.AdHocActivityRejected cancellation = assertInstanceOf(
+        RunFact.AdHocActivityRejected.class, runs.facts().get(1));
+    assertEquals("k-open", opening.requestId());
+    assertEquals("run_closed", opening.reason());
+    assertEquals("system", opening.occurrence().actor());
+    assertEquals("evt-13", opening.occurrence().cause());
+    assertEquals("k-cancel", cancellation.requestId());
+    assertEquals("activation_not_waiting", cancellation.reason());
+    AdHocRejection lost = new AdHocRejection("w-1", "r-1", "k-open", "Ligar",
+        null, "lost", "evt-15", "corr-1");
+    assertThrows(IllegalArgumentException.class,
+        () -> activities.rejectAdHoc(lost));
   }
 
   @Test

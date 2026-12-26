@@ -49,7 +49,7 @@ public class SignalThrownRoute implements InboxRoute {
     return broadcastSignal
         .execute(new BroadcastSignal.Command(
             new WorkspaceId(message.workspaceId()),
-            Optional.of(new RunId(runId)), signalName, body.values("values"),
+            Optional.of(new RunId(runId)), signalName, body.payload("values"),
             message.eventId()))
         .invoke(reach -> register(message, runId, signalName, reach))
         .replaceWith(OWN_LINE);

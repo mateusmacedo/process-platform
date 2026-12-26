@@ -10,6 +10,7 @@ import dev.processplatform.run.core.application.service.ApplyEngineResult;
 import dev.processplatform.run.core.application.service.BroadcastSignal;
 import dev.processplatform.run.core.application.service.CancelWorkspaceRuns;
 import dev.processplatform.run.core.application.service.ConfirmMilestone;
+import dev.processplatform.run.core.application.service.DeliverAdHocActivity;
 import dev.processplatform.run.core.application.service.DeliverDecision;
 import dev.processplatform.run.core.application.service.DeliverExternalSignal;
 import dev.processplatform.run.core.application.service.DeliverMessage;
@@ -25,6 +26,7 @@ import dev.processplatform.run.core.application.service.ReconcileMigrations;
 import dev.processplatform.run.core.application.service.ReconcileRun;
 import dev.processplatform.run.core.application.service.RecordChildRun;
 import dev.processplatform.run.core.application.service.RecordRunStart;
+import dev.processplatform.run.core.application.service.RejectAdHocActivity;
 import dev.processplatform.run.core.application.service.RejectDecision;
 import dev.processplatform.run.core.application.service.RejectMessage;
 import dev.processplatform.run.core.application.service.RejectResolution;
@@ -101,6 +103,13 @@ public class UseCases {
   DeliverSignal deliverSignal(Runs runs, RunTimeline timeline,
       ExecutionEngine engine, Clock clock) {
     return new DeliverSignal(runs, timeline, engine, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DeliverAdHocActivity deliverAdHocActivity(Runs runs, RunTimeline timeline,
+      ExecutionEngine engine, Clock clock) {
+    return new DeliverAdHocActivity(runs, timeline, engine, clock);
   }
 
   @Produces
@@ -210,6 +219,12 @@ public class UseCases {
   @ApplicationScoped
   RejectSignal rejectSignal(Runs runs, Clock clock) {
     return new RejectSignal(runs, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RejectAdHocActivity rejectAdHocActivity(Runs runs, Clock clock) {
+    return new RejectAdHocActivity(runs, clock);
   }
 
   @Produces

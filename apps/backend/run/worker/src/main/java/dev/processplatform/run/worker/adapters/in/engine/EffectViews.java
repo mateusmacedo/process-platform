@@ -14,6 +14,7 @@ import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
 import dev.processplatform.process.graph.domain.model.StepField;
+import dev.processplatform.process.graph.domain.model.TaskBrief;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
 import dev.processplatform.run.core.domain.model.TaskForm;
@@ -48,14 +49,13 @@ final class EffectViews {
   /**
    * A etapa aberta, com o responsável resolvido pelo responsável do cartão
    * ({@code cardAssignee}, que pode faltar) e o vencimento, que falta na
-   * etapa sem prazo.
+   * etapa sem prazo; os candidatos do desenho vão no lugar do responsável.
    */
   static EffectView.StepOpened opened(RunOpenStep open, String cardAssignee,
       Instant dueAt) {
-    return new EffectView.StepOpened(open.token(), open.step(),
-        nameOr(open.name(), open.step()), formOf(open),
-        assigneeOf(open.assignee(), cardAssignee),
-        dueAt == null ? null : dueAt.toString());
+    return CandidateViews.offered(
+        reopened(open, assigneeOf(open.assignee(), cardAssignee), dueAt),
+        open.candidates(), cardAssignee);
   }
 
   /**
@@ -68,6 +68,21 @@ final class EffectViews {
     return new EffectView.StepOpened(open.token(), open.step(),
         nameOr(open.name(), open.step()), formOf(open), assignee,
         dueAt == null ? null : dueAt.toString());
+  }
+
+  /**
+   * A tarefa aberta com o que a pessoa lê para fazê-la; a que não tem nada a
+   * ler além do formulário fica como estava.
+   */
+  static EffectView.StepOpened briefed(EffectView.StepOpened opened,
+      TaskBrief brief) {
+    TaskBriefView view = TaskBriefViews.viewOf(brief, opened.form());
+    if (TaskBriefView.NONE.equals(view)) {
+      return opened;
+    }
+    return new EffectView.StepOpened(opened.activation(), opened.step(),
+        opened.stepName(), opened.form().withBrief(view), opened.assignee(),
+        opened.dueAt(), opened.candidates());
   }
 
   /**
@@ -133,6 +148,27 @@ final class EffectViews {
         failed.step(), nameOr(failed.name(), failed.step()),
         Incident.Cause.UNHANDLED_ERROR.value(), null, null,
         new EffectView.DetailView(error.errorCode(), message));
+  }
+
+  /**
+   * O incidente do ciclo que passou do máximo de voltas, na Convergência em
+   * que a volta entra: não há etapa para preencher, só mandar repetir.
+   */
+  static EffectView.IncidentOpened cycleIncident(RunOpenStep stopped,
+      String incident, int maxPasses) {
+    String name = nameOr(stopped.name(), stopped.step());
+    String message = "O ciclo passou " + maxPasses + " vezes por \"" + name
+        + "\" sem seguir adiante.";
+    return new EffectView.IncidentOpened(stopped.token(), incident,
+        stopped.step(), name, Incident.Cause.CYCLE_LIMIT.value(), null, null,
+        new EffectView.DetailView(null, message));
+  }
+
+  /** A etapa que o próprio motor concluiu, sem ativação, como a decisão. */
+  static EffectView.DecisionTaken resolvedByEngine(
+      RunEffect.StepResolved resolved) {
+    return new EffectView.DecisionTaken(null, resolved.step(),
+        nameOr(resolved.name(), resolved.step()), List.of());
   }
 
   static EffectView.ErrorThrown errorThrown(RunEffect.ErrorThrown thrown) {
@@ -298,7 +334,8 @@ final class EffectViews {
     return new FormView(open.kind().value(),
         open.resolution().name().toLowerCase(Locale.ROOT), choices,
         exceptions, fieldsOf(open.fields()), open.initialValues(),
-        item == null ? null : new ItemView(item.index(), item.value()), null);
+        item == null ? null : new ItemView(item.index(), item.value()), null,
+        null, RepetitionViews.instanceOf(open.repetition()));
   }
 
   /**

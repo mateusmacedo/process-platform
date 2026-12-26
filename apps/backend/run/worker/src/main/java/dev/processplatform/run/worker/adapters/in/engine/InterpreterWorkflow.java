@@ -40,7 +40,9 @@ import dev.processplatform.process.graph.domain.model.RunSubscriptions;
 import dev.processplatform.process.graph.domain.model.RunToken;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
 import dev.processplatform.process.graph.domain.model.SubprocessCalls;
+import dev.processplatform.process.graph.domain.model.TaskBrief;
 import dev.processplatform.run.core.domain.model.ActivationId;
+import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.MessageVerdict;
@@ -357,7 +359,20 @@ public class InterpreterWorkflow implements RunWorkflow {
   // (sem o marcador) segue sem eles no replay.
   static final String BPMN_CORRELATION = "bpmn-correlation";
   private static final int WITH_BPMN_CORRELATION = 1;
+
+  // WHY: projetar o começo e o fim da etapa que se repete muda os comandos do
+  // workflow; o histórico gravado antes (sem o marcador) segue sem eles no
+  // replay.
+  static final String BPMN_MULTI_INSTANCE = "bpmn-multi-instance";
+  private static final int WITH_BPMN_MULTI_INSTANCE = 1;
   private static final String NOT_AWAITED = "A etapa não espera essa mensagem.";
+  private static final String NOW_PAUSED = "A execução está pausada.";
+
+  /**
+   * WHY: este motivo não é recusa de pedido nenhum, e quem entrega falha: a
+   * mensagem volta à fila e chega de novo com a execução já começada.
+   */
+  static final String STARTING = "run_starting";
 
   // WHY: projetar as bordas armadas e cancelar a atividade em curso que
   // qualquer uma interrompe mudam os comandos do workflow; o histórico gravado
@@ -400,10 +415,12 @@ public class InterpreterWorkflow implements RunWorkflow {
   private final Set<String> broadcasts = new LinkedHashSet<>();
   private final Set<String> requests = new LinkedHashSet<>();
   private final ExchangedEvents events = new ExchangedEvents(log);
+  private final AdHocTasks adHoc = new AdHocTasks();
 
   private RunInput input;
   private String operation;
   private RunActivityCalls calls;
+  private CandidateDirectory directory;
   private RunLevel plan;
   private RunState state;
   private boolean paused;
@@ -466,6 +483,12 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   private record Addressed(AddressedMessage message) implements Pending {
+  }
+
+  private record AdHocAsked(AdHocOpening asked) implements Pending {
+  }
+
+  private record AdHocGivenUp(AdHocCancellation asked) implements Pending {
   }
 
   /**
@@ -542,6 +565,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     events.identify(input);
     openIncidents.identify(input);
     this.calls = new RunActivityCalls(input);
+    this.directory = new CandidateDirectory(input, calls);
     restoreApplied();
     try {
       if (!started()) {
@@ -560,6 +584,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       rejectPendingSignals();
       rejectPendingResolutions();
       rejectPendingDecisions();
+      rejectPendingAdHoc();
       discardPendingEvents();
       Workflow.await(Workflow::isEveryHandlerFinished);
       return view();
@@ -578,6 +603,7 @@ public class InterpreterWorkflow implements RunWorkflow {
         rejectPendingSignals();
         rejectPendingResolutions();
         rejectPendingDecisions();
+        rejectPendingAdHoc();
         discardPendingEvents();
       }).run();
       throw interrupted;
@@ -643,6 +669,10 @@ public class InterpreterWorkflow implements RunWorkflow {
       validateDuringCancellation(decision);
       return;
     }
+    if (adHoc.owns(decision.activationId())) {
+      validateAdHocDecision(decision);
+      return;
+    }
     if (state == null) {
       throw refusal(Decisions.STEP_ALREADY_RESOLVED, NOT_STARTED);
     }
@@ -650,13 +680,20 @@ public class InterpreterWorkflow implements RunWorkflow {
       throw refusal(Decisions.RUN_CLOSED, ALREADY_CLOSED);
     }
     if (paused) {
-      throw refusal(Decisions.RUN_PAUSED, "A execução está pausada.");
+      throw refusal(Decisions.RUN_PAUSED, NOW_PAUSED);
     }
     InterpreterResult result = interpreter.apply(plan, state,
         Decisions.eventOf(decision));
     if (result instanceof InterpreterResult.Refused(var refused)) {
       throw refusal(Decisions.reasonOf(refused), refused.message());
     }
+  }
+
+  private void validateAdHocDecision(DecisionInput decision) {
+    if (paused) {
+      throw refusal(Decisions.RUN_PAUSED, NOW_PAUSED);
+    }
+    adHoc.requireDecidable(decision);
   }
 
   @Override
@@ -792,7 +829,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       throw refusal(ResolutionInput.RUN_CLOSED, ALREADY_CLOSED);
     }
     if (paused) {
-      throw refusal(ResolutionInput.RUN_PAUSED, "A execução está pausada.");
+      throw refusal(ResolutionInput.RUN_PAUSED, NOW_PAUSED);
     }
     String id = resolution.incidentId();
     if (!openIncidents.awaitsResolution(id)) {
@@ -820,6 +857,56 @@ public class InterpreterWorkflow implements RunWorkflow {
         () -> validateResolveIncident(resolution))) {
       openIncidents.resolutionQueued(resolution.incidentId());
       queue.addLast(new Resolving(resolution));
+    }
+  }
+
+  /** Recusa o pedido de tarefa avulsa da execução que não está ativa. */
+  @Override
+  public void validateOpenAdHocActivity(AdHocOpening asked) {
+    if (awaitsCarriedState() || receivedBefore(asked.requestId())) {
+      return;
+    }
+    requireActive();
+  }
+
+  @Override
+  public void openAdHocActivity(AdHocOpening asked) {
+    if (admits(asked.requestId(), () -> validateOpenAdHocActivity(asked))) {
+      queue.addLast(new AdHocAsked(asked));
+    }
+  }
+
+  /**
+   * Recusa o cancelamento na execução que não está ativa e o da tarefa avulsa
+   * que já não está aberta.
+   */
+  @Override
+  public void validateCancelAdHocActivity(AdHocCancellation asked) {
+    if (awaitsCarriedState() || receivedBefore(asked.requestId())) {
+      return;
+    }
+    requireActive();
+    adHoc.requireOpen(asked.activationId());
+  }
+
+  @Override
+  public void cancelAdHocActivity(AdHocCancellation asked) {
+    if (admits(asked.requestId(), () -> validateCancelAdHocActivity(asked))) {
+      queue.addLast(new AdHocGivenUp(asked));
+    }
+  }
+
+  private void requireActive() {
+    if (state == null && failure == null) {
+      throw refusal(STARTING, NOT_STARTED);
+    }
+    if (cancelling || !isRunning() && !closingParked()) {
+      throw refusal(AdHocVerdict.Rejected.Reason.RUN_CLOSED.value(),
+          ALREADY_CLOSED);
+    }
+    if (paused) {
+      throw refusal(AdHocVerdict.Rejected.Reason.RUN_PAUSED.value(),
+          NOW_PAUSED);
     }
   }
 
@@ -855,7 +942,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public void pause() {
     awaitCarriedState();
-    if ((isRunning() || childAwaitingStart()) && !paused) {
+    if ((isActive() || childAwaitingStart()) && !paused) {
       paused = true;
       queue.addLast(new Paused());
     }
@@ -868,7 +955,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public void resume() {
     awaitCarriedState();
-    if (paused && (isRunning() || childAwaitingStart() || !gate.isEmpty())) {
+    if (paused && (isActive() || childAwaitingStart() || !gate.isEmpty())) {
       paused = false;
       queue.addLast(new Resumed());
       for (SignalInput signal : held) {
@@ -908,8 +995,9 @@ public class InterpreterWorkflow implements RunWorkflow {
       return new RunView(RunView.STARTING, paused, null, null, null, Map.of(),
           List.of(), null, null, List.of());
     }
-    boolean completed = state.status() == RunState.Status.COMPLETED;
-    RunStep.Outcome outcome = state.outcome();
+    boolean completed = state.status() == RunState.Status.COMPLETED
+        && !adHoc.holdsTheEnd();
+    RunStep.Outcome outcome = adHoc.holdsTheEnd() ? null : state.outcome();
     return new RunView(completed ? RunView.COMPLETED : RunView.RUNNING,
         paused, outcome == null ? null : outcome.kind(),
         outcome == null ? null : outcome.label(), null, dataOf(state),
@@ -980,6 +1068,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       expiries.addAll(carried.applied().expiries());
       broadcasts.addAll(carried.applied().broadcasts());
       requests.addAll(carried.applied().requests());
+      adHoc.restore(carried.adHoc());
     });
   }
 
@@ -1108,7 +1197,7 @@ public class InterpreterWorkflow implements RunWorkflow {
           .counted(milestones, releases, receptions, boundaryExpiries, calls,
               state)
           .applied(answered, expiries, broadcasts).received(requests)
-          .stopped(openIncidents);
+          .stopped(openIncidents).asked(adHoc);
       dispatched.values().forEach(sent -> draft.waits(sent.step().token(),
           sent.kind().name(), sent.dueAt()));
       compensable.forEach(done -> draft.undoes(done.step()));
@@ -1183,6 +1272,17 @@ public class InterpreterWorkflow implements RunWorkflow {
     return plan.semantics().correlatesMessages()
         && Workflow.getVersion(BPMN_CORRELATION, Workflow.DEFAULT_VERSION,
             WITH_BPMN_CORRELATION) >= WITH_BPMN_CORRELATION;
+  }
+
+  /**
+   * Se a execução projeta a repetição da tarefa humana e da aprovação; o
+   * marcador só é consultado quando há uma, para os demais históricos não o
+   * ganharem.
+   */
+  private boolean repetitionsOn() {
+    return plan.semantics().repeatsAttendedSteps()
+        && Workflow.getVersion(BPMN_MULTI_INSTANCE, Workflow.DEFAULT_VERSION,
+            WITH_BPMN_MULTI_INSTANCE) >= WITH_BPMN_MULTI_INSTANCE;
   }
 
   /**
@@ -1497,7 +1597,8 @@ public class InterpreterWorkflow implements RunWorkflow {
     }
     boolean completesStep = ResolutionInput.CONFIRM.equals(resolution.kind())
         && openIncidents.causeOf(id) != Incident.Cause.UNHANDLED_ERROR;
-    if (ResolutionInput.RETRY.equals(resolution.kind())) {
+    if (ResolutionInput.RETRY.equals(resolution.kind())
+        && openIncidents.countsAttempts(id)) {
       openIncidents.retried(id, reopenedToken(accepted));
     }
     openIncidents.close(id);
@@ -1602,6 +1703,23 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
+   * O pedido de tarefa avulsa aceito que esperava na fila quando a execução
+   * foi encerrada sai como recusa da execução encerrada, como a decisão.
+   */
+  private void rejectPendingAdHoc() {
+    List<Pending> pending = new ArrayList<>(queue);
+    queue.removeIf(AdHocAsked.class::isInstance);
+    queue.removeIf(AdHocGivenUp.class::isInstance);
+    for (Pending waiting : pending) {
+      if (waiting instanceof AdHocAsked(var asked)) {
+        calls.rejectAdHoc(asked, AdHocVerdict.Rejected.Reason.RUN_CLOSED);
+      } else if (waiting instanceof AdHocGivenUp(var asked)) {
+        calls.rejectAdHoc(asked, AdHocVerdict.Rejected.Reason.RUN_CLOSED);
+      }
+    }
+  }
+
+  /**
    * O sinal difundido, a escalação da filha e a mensagem que esperavam na fila
    * quando a execução foi encerrada não têm quem os receba; a mensagem, que
    * tinha sido aceita, sai como recusa.
@@ -1649,6 +1767,9 @@ public class InterpreterWorkflow implements RunWorkflow {
       case ChildThrew(var escalation) -> childThrew(escalation);
       case Broadcasted(var broadcast) -> receive(broadcast);
       case Addressed(var message) -> receive(message);
+      case AdHocAsked(var asked) ->
+        project(List.of(adHoc.open(asked)), asked.deliveryId());
+      case AdHocGivenUp(var asked) -> cancelAdHoc(asked);
       case ChildEnded(var activation, var view, var fault) ->
         childEnded(activation, view, fault);
       case ChildPaused(var childRunId) -> childPausedAtSafePoint(childRunId);
@@ -1889,6 +2010,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       return;
     }
     events.messages().warnMismatch(message, accepted);
+    events.messages().tellPayloadLeftOut(message, accepted, plan);
     List<EffectView> start = cancelledActivities(message, accepted);
     adopt(accepted);
     start.addAll(closedSteps(accepted, null));
@@ -1944,6 +2066,10 @@ public class InterpreterWorkflow implements RunWorkflow {
    * decisão a resolveu antes, sai como recusa.
    */
   private void apply(DecisionInput decision) {
+    if (adHoc.owns(decision.activationId())) {
+      concludeAdHoc(decision);
+      return;
+    }
     InterpreterResult result = interpreter.apply(plan, state,
         Decisions.eventOf(decision));
     if (result instanceof InterpreterResult.Refused(var refused)) {
@@ -1960,6 +2086,30 @@ public class InterpreterWorkflow implements RunWorkflow {
     markUnchecked(decision, ((InterpreterResult.Accepted) result).state());
     advance((InterpreterResult.Accepted) result, decision.eventId(),
         decision);
+  }
+
+  private void concludeAdHoc(DecisionInput decision) {
+    EffectView concluded = adHoc.conclude(decision.activationId());
+    if (concluded == null) {
+      calls.rejectDecision(decision, Decisions.STEP_ALREADY_RESOLVED, null);
+      return;
+    }
+    leaveAdHoc(concluded, decision.eventId());
+  }
+
+  private void cancelAdHoc(AdHocCancellation asked) {
+    EffectView cancelled = adHoc.cancel(asked.activationId());
+    if (cancelled == null) {
+      calls.rejectAdHoc(asked,
+          AdHocVerdict.Rejected.Reason.ACTIVATION_NOT_WAITING);
+      return;
+    }
+    leaveAdHoc(cancelled, asked.deliveryId());
+  }
+
+  /** Projeta a saída da avulsa e, com a última, o fim que ela segurava. */
+  private void leaveAdHoc(EffectView gone, String cause) {
+    projectEffects(new ArrayList<>(List.of(gone)), cause, adHoc.takeEnd());
   }
 
   private void markUnchecked(DecisionInput decision, RunState decided) {
@@ -1991,7 +2141,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    * e só esperava os handlers, não compensa.
    */
   private void compensate() {
-    if (!isRunning() || compensable.isEmpty() || !compensationOn()) {
+    if (!isActive() || compensable.isEmpty() || !compensationOn()) {
       return;
     }
     List<EffectView> views = new ArrayList<>();
@@ -2052,6 +2202,8 @@ public class InterpreterWorkflow implements RunWorkflow {
    * de novo depois.
    */
   private void adopt(InterpreterResult.Accepted accepted) {
+    new CaughtErrors(log, input.runId(), operation).warn(accepted.effects(),
+        plan, this::openBefore);
     state = events.clocks().follow(accepted, plan,
         InterpreterWorkflow::boundaryTimersOn);
     for (RunEffect effect : accepted.effects()) {
@@ -2061,6 +2213,11 @@ public class InterpreterWorkflow implements RunWorkflow {
             raised.escalationName(), raised.values()));
       }
     }
+  }
+
+  /** As etapas abertas antes do passo; no primeiro, ainda não há estado. */
+  private List<RunOpenStep> openBefore() {
+    return state == null ? List.of() : interpreter.openSteps(plan, state);
   }
 
   /**
@@ -2152,7 +2309,8 @@ public class InterpreterWorkflow implements RunWorkflow {
    * Projeta os efeitos na ordem, com o estado de cada etapa de agora: no
    * marco ligado, até ele, estacionando o resto ({@link #settle}; o histórico
    * anterior espera ali mesmo); com o portão fechado, só as etapas fechadas,
-   * retendo os efeitos até a retomada ({@link #releaseGate}).
+   * retendo os efeitos até a retomada ({@link #releaseGate}); e, com tarefa
+   * avulsa aberta, até o fim do processo ({@link #heldByAdHoc}).
    */
   private void projectSegments(List<EffectView> start, String cause,
       List<RunEffect> effects) {
@@ -2167,6 +2325,10 @@ public class InterpreterWorkflow implements RunWorkflow {
     String segmentCause = cause;
     for (int index = 0; index < effects.size(); index++) {
       RunEffect effect = effects.get(index);
+      if (heldByAdHoc(effects.subList(index, effects.size()))) {
+        project(segment, segmentCause);
+        return;
+      }
       if (effect instanceof RunEffect.MilestoneReached(var step, var name, var milestone)
           && input.milestones().contains(milestone)) {
         String activation = MILESTONE_PREFIX + (++milestones);
@@ -2189,6 +2351,21 @@ public class InterpreterWorkflow implements RunWorkflow {
       }
     }
     project(segment, segmentCause);
+  }
+
+  /**
+   * Se o fim do processo, o primeiro de {@code rest}, espera as tarefas
+   * avulsas abertas (ADR 0043).
+   */
+  private boolean heldByAdHoc(List<RunEffect> rest) {
+    if (!(rest.getFirst() instanceof RunEffect.ProcessFinished)
+        || !adHoc.hold(rest)) {
+      return false;
+    }
+    log.info("Fluxo terminado com atividade avulsa aberta; a execução espera"
+        + " run={} avulsas={} operação={}", input.runId(),
+        adHoc.activations().size(), operation);
+    return true;
   }
 
   /** Guarda o erro que a filha sem captura entrega à mãe no resultado. */
@@ -2245,10 +2422,14 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * Se o encerramento da execução está no resto estacionado (o marco no
-   * Fim) ou no portão (o prazo que levou ao Fim na pausa): o laço segue até
-   * a resposta ou a retomada, para projetá-lo.
+   * Fim), no portão (o prazo que levou ao Fim na pausa) ou à espera das
+   * tarefas avulsas: o laço segue até a resposta, a retomada ou a saída da
+   * última, para projetá-lo.
    */
   private boolean closingParked() {
+    if (adHoc.holdsTheEnd()) {
+      return true;
+    }
     for (Parked waiting : parked) {
       if (finishes(waiting.rest())) {
         return true;
@@ -2337,12 +2518,15 @@ public class InterpreterWorkflow implements RunWorkflow {
       case RunEffect.ErrorCaught caught ->
         List.of(EffectViews.errorCaught(caught,
             CaughtCode.isAny(plan, caught)));
-      case RunEffect.ErrorPropagated raised -> List.of(
-          new EffectView.ErrorPropagated(raised.errorCode(),
-              raised.errorName()));
+      case RunEffect.ErrorPropagated raised -> endedByError(raised);
       case RunEffect.ErrorUnresolved unresolved when unresolved
           .origin() != RunEffect.ErrorOrigin.ACTIVITY ->
         unhandled(unresolved);
+      case RunEffect.CycleStopped stopped -> cycleStopped(stopped);
+      case RunEffect.ScriptStopped stopped -> scriptStopped(stopped);
+      case RunEffect.StepResolved resolved when resolved
+          .by() == RunEffect.ResolvedBy.ENGINE ->
+        List.of(EffectViews.resolvedByEngine(resolved));
       case RunEffect.SignalThrown thrown when signalEventsOn() ->
         List.of(EffectViews.signalThrown(thrown));
       case RunEffect.SignalCaught caught when signalEventsOn() ->
@@ -2365,8 +2549,18 @@ public class InterpreterWorkflow implements RunWorkflow {
       case RunEffect.EscalationPropagated raised when escalationsOn() ->
         List.of(new EffectView.EscalationPropagated(raised.escalationCode(),
             raised.escalationName()));
+      case RunEffect.RepetitionEffect about when repetitionsOn() ->
+        repeated(about);
       default -> List.of();
     };
+  }
+
+  /** O erro que encerra a filha interrompe também as tarefas avulsas dela. */
+  private List<EffectView> endedByError(RunEffect.ErrorPropagated raised) {
+    List<EffectView> views = adHoc.interrupt();
+    views.add(new EffectView.ErrorPropagated(raised.errorCode(),
+        raised.errorName()));
+    return views;
   }
 
   /**
@@ -2393,6 +2587,43 @@ public class InterpreterWorkflow implements RunWorkflow {
     return List.of();
   }
 
+  /**
+   * O ciclo que passou do máximo de voltas para a ficha num incidente; a ficha
+   * que o mesmo passo já tirou, por uma borda interruptiva, não abre nada.
+   */
+  private List<EffectView> cycleStopped(RunEffect.CycleStopped cycle) {
+    for (RunOpenStep stopped : interpreter.openSteps(plan, state)) {
+      if (stopped.token().equals(cycle.token())) {
+        String id = openIncidents.openOnStep(Incident.Cause.CYCLE_LIMIT,
+            stopped);
+        String origin = Incident.Cause.CYCLE_LIMIT.value();
+        log.warn("Ciclo passou do máximo de voltas; a execução para num"
+            + " incidente run={} ativação={} origem={} etapa={} máximo={}"
+            + " operação={}", input.runId(), stopped.token(), origin,
+            cycle.step(), cycle.maxPasses(), operation);
+        return List.of(EffectViews.cycleIncident(stopped, id,
+            cycle.maxPasses()));
+      }
+    }
+    return List.of();
+  }
+
+  /** O script que falhou para a ficha num incidente, como o ciclo. */
+  private List<EffectView> scriptStopped(RunEffect.ScriptStopped script) {
+    for (RunOpenStep stopped : interpreter.openSteps(plan, state)) {
+      if (stopped.token().equals(script.token())) {
+        return List.of(openIncidents.openOnStoppedScript(stopped, script));
+      }
+    }
+    return List.of();
+  }
+
+  private List<EffectView> repeated(RunEffect.RepetitionEffect effect) {
+    RepetitionViews.report(log, input.runId(), operation, effect);
+    return RepetitionViews.of(effect, interpreter.openSteps(plan, state),
+        openIncidents);
+  }
+
   private List<EffectView> dispatch(RunOpenStep step) {
     if (step.waiting() == RunStep.Waiting.CHILD) {
       return List.of(startChild(step));
@@ -2400,7 +2631,27 @@ public class InterpreterWorkflow implements RunWorkflow {
     if (runsActivity(step)) {
       return startActivity(step);
     }
-    return List.of(waitFor(step));
+    List<EffectView> views = new ArrayList<>();
+    views.add(briefed(step, waitFor(step)));
+    directory.takeUnresolved(step).ifPresent(views::add);
+    return views;
+  }
+
+  /**
+   * A tarefa aberta com o que a pessoa lê para fazê-la; a expressão da
+   * apresentação que não serviu deixa a tarefa no padrão e uma linha no log.
+   */
+  private EffectView briefed(RunOpenStep step, EffectView view) {
+    if (!(view instanceof EffectView.StepOpened opened)) {
+      return view;
+    }
+    CandidateViews.report(log, input.runId(), step, opened);
+    Optional<TaskBrief> brief = TaskBriefViews.briefOf(plan, state, step);
+    if (brief.isEmpty()) {
+      return opened;
+    }
+    TaskBriefViews.report(log, input.runId(), step.step(), brief.get());
+    return EffectViews.briefed(opened, brief.get());
   }
 
   /**
@@ -2424,16 +2675,16 @@ public class InterpreterWorkflow implements RunWorkflow {
         : EffectViews.dueAt(now(), step.times().dueIn());
     dispatched.put(step.token(), new Dispatched(step, dueAt, Wait.TASK));
     if (resumed != null) {
-      return EffectViews.reopened(step,
+      return CandidateViews.offered(EffectViews.reopened(step,
           EffectViews.assigneeOf(resumed.assignee(), input.cardAssignee()),
-          dueAt);
+          dueAt), resumed.candidates(), input.cardAssignee());
     }
     if (openIncidents.isReassigned(step.token())) {
       return EffectViews.reopened(step,
           openIncidents.takeAssignee(step.token()),
           dueAt);
     }
-    return EffectViews.opened(step, input.cardAssignee(), dueAt);
+    return directory.open(plan, state, step, dueAt);
   }
 
   /**
@@ -2906,16 +3157,24 @@ public class InterpreterWorkflow implements RunWorkflow {
         gone.add(sent.step().token());
         closed.addAll(events.interrupted().cancel(calls, sent.step(), plan,
             accepted.effects(), this::boundariesOn));
-        closed.add(closedView(sent, accepted.effects(), decision, ending));
+        closed.add(isDismissed(sent.step(), accepted.effects())
+            ? RepetitionViews.dismissed(sent.step())
+            : closedView(sent, accepted.effects(), decision, ending));
       }
     }
     for (String token : gone) {
       dispatched.remove(token);
     }
     closed.addAll(openIncidents.withdrawn(accepted.state(), ending,
-        withdrawalOf(accepted.effects())));
+        step -> isDismissed(step, accepted.effects())
+            ? RepetitionViews.COMPLETION_CONDITION
+            : withdrawalOf(accepted.effects())));
     closed.addAll(withdrawnChildren(alive, ending, accepted.effects()));
     return closed;
+  }
+
+  private boolean isDismissed(RunOpenStep step, List<RunEffect> effects) {
+    return RepetitionViews.dismisses(effects, step) && repetitionsOn();
   }
 
   private static Set<String> aliveTokens(RunState state) {
@@ -3052,6 +3311,7 @@ public class InterpreterWorkflow implements RunWorkflow {
         steps.add(step.step());
       }
     }
+    steps.addAll(adHoc.activations());
     return steps;
   }
 
@@ -3132,6 +3392,11 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   private boolean isRunning() {
     return state != null && state.status() == RunState.Status.RUNNING;
+  }
+
+  /** Se a execução segue: o fluxo ou só as tarefas avulsas que o seguram. */
+  private boolean isActive() {
+    return isRunning() || adHoc.holdsTheEnd();
   }
 
   private static ApplicationFailure refusal(String reason, String message) {

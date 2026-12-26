@@ -244,6 +244,35 @@ class MessageRoutesTest {
     assertMeasured(SENT, "delivered", 1);
   }
 
+  /** A mensagem com um objeto e uma lista de objetos na carga. */
+  private static InboxMessage structured(InboxMessage message) {
+    ObjectNode values = (ObjectNode) message.body().path("values");
+    values.removeAll();
+    values.putObject("cliente").put("nome", "Ana").putObject("endereco")
+        .put("numero", 7);
+    values.putArray("itens").addObject().put("sku", "caixa-c");
+    return message;
+  }
+
+  @Test
+  void everyRouteCarriesTheObjectAndTheListOfTheLoad() {
+    Map<String, Object> loaded = Map.of("cliente",
+        Map.of("nome", "Ana", "endereco", Map.of("numero", 7.0)), "itens",
+        List.of(Map.of("sku", "caixa-c")));
+    awaits(SECOND);
+    storeTheRun();
+
+    consume(new MessageSentRoute(publishMessage, metrics),
+        structured(sent()));
+    consume(new MessagePublicationRequestedRoute(publishMessage, metrics),
+        structured(published("ws-1")));
+    consume(new MessageRequestedRoute(deliverMessage, metrics),
+        structured(requested()));
+
+    assertEquals(List.of(loaded, loaded, loaded),
+        messages.stream().map(AddressedMessage::values).toList());
+  }
+
   @Test
   void theMessageNobodyAwaitsIsLoggedAndMeasuredAsZero() throws Exception {
     try (CapturedLog log = CapturedLog.of(MessageReport.class)) {

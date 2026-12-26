@@ -11,10 +11,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import org.jboss.logging.Logger;
 
 import dev.processplatform.run.worker.adapters.out.rest.ConnectionDocument;
+import dev.processplatform.run.worker.adapters.out.rest.DirectoryResolutions;
+import dev.processplatform.run.worker.adapters.out.rest.DirectoryResolutions.Resolution;
 import io.temporal.activity.Activity;
 import io.temporal.activity.ActivityExecutionContext;
 import io.temporal.activity.ActivityInfo;
@@ -41,6 +44,7 @@ public final class FakeActivities implements RunActivities {
   private final BlockingQueue<SignalRejection> signalRejections = new LinkedBlockingQueue<>();
   private final BlockingQueue<MessageRejection> messageRejections = new LinkedBlockingQueue<>();
   private final BlockingQueue<ResolutionRejection> resolutionRejections = new LinkedBlockingQueue<>();
+  private final BlockingQueue<AdHocRejection> adHocRejections = new LinkedBlockingQueue<>();
   private final List<Object> calls = new CopyOnWriteArrayList<>();
   private final Map<String, VersionDocuments> versions = new ConcurrentHashMap<>();
   private final List<ChildRecord> children = new CopyOnWriteArrayList<>();
@@ -52,6 +56,10 @@ public final class FakeActivities implements RunActivities {
   private final BlockingQueue<RetainedLookup> lookups = new LinkedBlockingQueue<>();
   private volatile Consumer<RetainedLookup> retained = lookup -> {
   };
+  private final List<DirectoryLookup> directoryLookups = new CopyOnWriteArrayList<>();
+  private final CountDownLatch directoryAsked = new CountDownLatch(1);
+  private volatile Function<DirectoryLookup, DirectoryResolutions> directory = lookup -> new DirectoryResolutions(
+      List.of());
   private volatile CountDownLatch loadGate = new CountDownLatch(0);
   private volatile CountDownLatch resultGate = new CountDownLatch(0);
   private volatile CountDownLatch projectionGate = new CountDownLatch(0);
@@ -121,6 +129,43 @@ public final class FakeActivities implements RunActivities {
 
   public List<ConnectionRequest> connectionReads() {
     return List.copyOf(connectionReads);
+  }
+
+  /** O diretório do espaço, com uma resposta por referência, na ordem. */
+  public void directory(Resolution... answers) {
+    directory = lookup -> new DirectoryResolutions(List.of(answers));
+  }
+
+  /** O diretório fora do ar: toda consulta falha. */
+  public void directoryFailing() {
+    directory = lookup -> {
+      throw new IllegalStateException("sem diretório");
+    };
+  }
+
+  /** Segura a consulta ao diretório até o portão abrir. */
+  public void directoryHeldBy(CountDownLatch gate) {
+    directory = lookup -> {
+      awaitGate(gate);
+      return new DirectoryResolutions(List.of());
+    };
+  }
+
+  /** Espera o workflow perguntar ao diretório. */
+  public void awaitDirectoryAsked() {
+    awaitGate(directoryAsked);
+  }
+
+  /** Cada tentativa de consulta ao diretório, na ordem. */
+  public List<DirectoryLookup> directoryLookups() {
+    return List.copyOf(directoryLookups);
+  }
+
+  @Override
+  public DirectoryResolutions resolveCandidates(DirectoryLookup lookup) {
+    directoryLookups.add(lookup);
+    directoryAsked.countDown();
+    return directory.apply(lookup);
   }
 
   /** Faz o papel de quem guarda as mensagens, a cada espera que abre. */
@@ -288,6 +333,16 @@ public final class FakeActivities implements RunActivities {
 
   public ResolutionRejection nextResolutionRejection() {
     return next(resolutionRejections);
+  }
+
+  @Override
+  public void rejectAdHoc(AdHocRejection rejection) {
+    concludeBeforeTheTestSees();
+    adHocRejections.add(rejection);
+  }
+
+  public AdHocRejection nextAdHocRejection() {
+    return next(adHocRejections);
   }
 
   public List<VersionRequest> loads() {

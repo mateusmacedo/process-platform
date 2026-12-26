@@ -221,6 +221,44 @@ class InterpreterWorkflowErrorsTest {
     }
   }
 
+  /** As linhas da falha da requisição, com a borda do erro dado. */
+  private static List<ExtLogRecord> linesOfTheFailure(String code,
+      String errorId) {
+    FakeActivityWorker worker = new FakeActivityWorker();
+    worker.failPermanently(code, NOT_FOUND);
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        WorkflowRig rig = rigOf(requesting(
+            TestActivities.request("registrar"), caughtBy(errorId)),
+            worker)) {
+      rig.start(RUN, List.of());
+      rig.activities().nextProjection();
+      rig.activities().nextProjection();
+      return log.warnings();
+    }
+  }
+
+  @Test
+  void theFailureTheBoundaryCatchesLeavesAWarningWithoutTheAnswer() {
+    List<ExtLogRecord> lines = linesOfTheFailure("http_client_error",
+        "recusa");
+
+    assertEquals(
+        List.of("Erro da etapa seguiu pela borda run=" + RUN
+            + " etapa=registrar ativação=token-1 origem=activity"
+            + " código=http_client_error borda=recusada operação="
+            + WorkflowRig.CORRELATION),
+        lines.stream().map(ExtLogRecord::getFormattedMessage).toList());
+  }
+
+  @Test
+  void theFailureNobodyCatchesLeavesOnlyTheLineOfTheIncident() {
+    List<ExtLogRecord> lines = linesOfTheFailure("secret_missing", "recusa");
+
+    assertEquals(1, lines.size());
+    assertTrue(lines.getFirst().getFormattedMessage()
+        .startsWith("Atividade parou num incidente"));
+  }
+
   @Test
   void anUncertainEffectRegisteredAsFailureReachesTheBoundary() {
     FakeActivityWorker worker = new FakeActivityWorker();
@@ -356,6 +394,46 @@ class InterpreterWorkflowErrorsTest {
           + " origem=unhandled-error código=" + ErrorGraphs.STOCK_CODE
           + " erro=SemEstoque operação=" + WorkflowRig.CORRELATION,
           line.getFormattedMessage());
+    }
+  }
+
+  /** O ciclo em que nada espera: chega ao limite no próprio início. */
+  private static Graph endlessCycle() {
+    return graph(
+        List.of(node("s", NodeKind.START), node("m1", NodeKind.MERGE),
+            node("m2", NodeKind.MERGE)),
+        List.of(link("s", "m1"), link("m1", "m2"), link("m2", "m1")));
+  }
+
+  @Test
+  void theCycleThatPassesTheLimitStopsInAnIncidentThatCanBeRetried() {
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        WorkflowRig rig = WorkflowRig.of(endlessCycle(),
+            Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      IncidentOpened incident = effectOf(IncidentOpened.class,
+          rig.activities().nextProjection());
+      workflow.resolveIncident(resolution("d-retry", incident.incident(),
+          incident.activation(), ResolutionInput.RETRY));
+      Projection retried = rig.activities().nextProjection();
+
+      assertEquals("cycle-limit", incident.cause());
+      assertEquals("m1", incident.step());
+      assertNull(incident.form());
+      assertEquals(new DetailView(null,
+          "O ciclo passou 100 vezes por \"m1\" sem seguir adiante."),
+          incident.detail());
+      assertEquals(new IncidentResolved(incident.activation(), "incident-1",
+          "retry"), retried.effects().get(0));
+      assertEquals("incident-2",
+          effectOf(IncidentOpened.class, retried).incident());
+
+      ExtLogRecord line = log.lineStartingWith("Ciclo passou do máximo");
+      assertEquals(Level.WARN, line.getLevel());
+      assertEquals("Ciclo passou do máximo de voltas; a execução para num"
+          + " incidente run=" + RUN + " ativação=" + incident.activation()
+          + " origem=cycle-limit etapa=m1 máximo=100 operação="
+          + WorkflowRig.CORRELATION, line.getFormattedMessage());
     }
   }
 

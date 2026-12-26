@@ -50,7 +50,7 @@ public class MessageRequestedRoute implements InboxRoute {
         new ActivationId(body.text("activationId")));
     AddressedMessage addressed = new AddressedMessage(body.text("messageId"),
         message.eventId(), target.activation().value(),
-        body.text("messageName"), body.values("values"));
+        body.text("messageName"), body.payload("values"));
     return deliverMessage
         .execute(new DeliverMessage.Command(
             new WorkspaceId(message.workspaceId()), target.run(), addressed,

@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+
 import dev.processplatform.process.graph.domain.model.ActivityBlocks;
 import dev.processplatform.process.graph.domain.model.ActivityInput;
 import dev.processplatform.process.graph.domain.model.ActivityRef;
@@ -16,13 +18,18 @@ import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.RunLevel;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunState;
+import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.MessageVerdict;
 import dev.processplatform.run.worker.adapters.in.engine.RetainedLookup.RetainedWait;
 import dev.processplatform.run.worker.adapters.out.rest.ConnectionDocument;
+import dev.processplatform.run.worker.adapters.out.rest.DirectoryReferences.Reference;
+import dev.processplatform.run.worker.adapters.out.rest.DirectoryResolutions.Resolution;
 import io.temporal.activity.ActivityOptions;
 import io.temporal.common.RetryOptions;
+import io.temporal.failure.ActivityFailure;
+import io.temporal.failure.CanceledFailure;
 import io.temporal.workflow.CancellationScope;
 import io.temporal.workflow.Promise;
 import io.temporal.workflow.Workflow;
@@ -37,8 +44,9 @@ import io.temporal.workflow.Workflow;
  *
  * <p>
  * INVARIANT: roda na thread do workflow; cada método que chama uma atividade
- * faz uma chamada só (a projeção vazia, nenhuma), na ordem em que o workflow
- * chama.
+ * faz uma chamada só, na ordem em que o workflow chama, menos o da projeção:
+ * sem efeitos, nenhuma; no passo grande, uma por lote
+ * ({@link ProjectionBatches}).
  */
 final class RunActivityCalls {
 
@@ -55,8 +63,21 @@ final class RunActivityCalls {
           .setMaximumInterval(Duration.ofMinutes(1)).build())
       .build();
 
+  // WHY: a consulta ao diretório desiste, porque a tarefa abre mesmo sem ela:
+  // com o access fora do ar, a execução ficaria parada antes de a etapa
+  // aparecer para alguém, e quem distribui as tarefas pode indicar a pessoa.
+  private static final ActivityOptions DIRECTORY_OPTIONS = ActivityOptions
+      .newBuilder(ACTIVITY_OPTIONS)
+      .setRetryOptions(
+          RetryOptions.newBuilder(ACTIVITY_OPTIONS.getRetryOptions())
+              .setMaximumAttempts(5).build())
+      .build();
+
+  private final Logger log = Workflow.getLogger(RunActivityCalls.class);
   private final RunActivities activities = Workflow
       .newActivityStub(RunActivities.class, ACTIVITY_OPTIONS);
+  private final RunActivities directory = Workflow
+      .newActivityStub(RunActivities.class, DIRECTORY_OPTIONS);
   private final UncheckedMarks unchecked = new UncheckedMarks();
   private final Map<String, CancellationScope> scheduled = new HashMap<>();
   private final RunInput input;
@@ -103,16 +124,27 @@ final class RunActivityCalls {
   /**
    * Grava o passo na projeção, com o estado de cada etapa em {@code state} e
    * quem escuta cada sinal ({@link SignalOrigins}); sem efeitos, não há o
-   * que gravar.
+   * que gravar. O passo que não cabe numa gravação sai em lotes, um depois do
+   * outro.
    */
   void project(List<EffectView> effects, String cause, RunLevel plan,
       RunState state) {
     if (effects.isEmpty()) {
       return;
     }
-    activities.project(new Projection(input.workspaceId(), input.runId(),
+    Projection step = new Projection(input.workspaceId(), input.runId(),
         SignalOrigins.describedIn(plan, effects), cause,
-        input.correlationId(), StepStatesView.of(plan, state, unchecked)));
+        input.correlationId(), StepStatesView.of(plan, state, unchecked));
+    List<Projection> batches = ProjectionBatches.of(step,
+        ProjectionBatches::onInThisRun);
+    if (batches.size() > 1) {
+      log.info("Passo projetado em lotes run={} causa={} fatos={} lotes={}"
+          + " operação={}", step.runId(), cause, step.effects().size(),
+          batches.size(), step.correlationId());
+    }
+    for (Projection batch : batches) {
+      activities.project(batch);
+    }
   }
 
   /**
@@ -168,6 +200,19 @@ final class RunActivityCalls {
         resolution.deliveryId(), input.correlationId()));
   }
 
+  void rejectAdHoc(AdHocOpening asked, AdHocVerdict.Rejected.Reason reason) {
+    activities.rejectAdHoc(new AdHocRejection(input.workspaceId(),
+        input.runId(), asked.requestId(), asked.name(), null, reason.value(),
+        asked.deliveryId(), input.correlationId()));
+  }
+
+  void rejectAdHoc(AdHocCancellation asked,
+      AdHocVerdict.Rejected.Reason reason) {
+    activities.rejectAdHoc(new AdHocRejection(input.workspaceId(),
+        input.runId(), asked.requestId(), null, asked.activationId(),
+        reason.value(), asked.deliveryId(), input.correlationId()));
+  }
+
   /**
    * A chave do efeito da tentativa da ativação (ADR 0044):
    * {@code <workspace>/<execução>/<ativação>/<n>}.
@@ -190,6 +235,24 @@ final class RunActivityCalls {
       return Optional.of(ActivityFailures.invalidInput(values.problems()));
     }
     return Optional.empty();
+  }
+
+  /**
+   * Quem as referências são no diretório, na ordem delas; vazia quando as
+   * tentativas se esgotaram.
+   */
+  List<Resolution> resolveCandidates(List<Reference> references) {
+    try {
+      return directory
+          .resolveCandidates(new DirectoryLookup(input.workspaceId(),
+              input.runId(), input.correlationId(), references))
+          .resolutions();
+    } catch (ActivityFailure failure) {
+      if (failure.getCause() instanceof CanceledFailure) {
+        throw failure;
+      }
+      return List.of();
+    }
   }
 
   /** A conexão do bloco, lida no {@code process}; {@code null} sem ela. */

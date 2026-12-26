@@ -245,6 +245,42 @@ class InterpreterWorkflowMessagesTest {
     }
   }
 
+  /** O pedido chega a uma tarefa que guarda, ou não, o que ele traz. */
+  private static List<String> payloadLinesOf(Graph graph,
+      Map<String, Object> values) {
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        WorkflowRig rig = WorkflowRig.of(graph, Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      rig.activities().nextProjection();
+      workflow.message(
+          new AddressedMessage("m-1", "evt-m-1", TOKEN, ORDER, values));
+      openedAt("next", rig.activities().nextProjection());
+
+      assertTrue(
+          log.messages().stream().noneMatch(line -> line.contains(SECRET)));
+      return log.messagesStartingWith("Carga da mensagem");
+    }
+  }
+
+  @Test
+  void theLoadThatTheTaskDoesNotKeepLeavesALineWithoutTheValues() {
+    Graph loose = sequence(receiving("r", "pedido"), task("next"));
+
+    assertEquals(
+        List.of("Carga da mensagem fora do processo: a tarefa não tem Data"
+            + " Output run=" + RUN + " ativação=" + TOKEN + " mensagem="
+            + ORDER + " messageId=m-1 operação=" + WorkflowRig.CORRELATION),
+        payloadLinesOf(loose, CARGO));
+  }
+
+  @Test
+  void theLoadTheTaskKeepsAndTheEmptyOneLeaveNoLine() {
+    Graph loose = sequence(receiving("r", "pedido"), task("next"));
+
+    assertEquals(List.of(), payloadLinesOf(receiveFlow(), CARGO));
+    assertEquals(List.of(), payloadLinesOf(loose, Map.of()));
+  }
+
   @Test
   void theRepeatedMessageIsAnsweredTheSameAndAppliedOnce() {
     try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);

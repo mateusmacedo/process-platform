@@ -71,7 +71,10 @@ class WorkflowTracingReplayTest {
       "pause-gates", "incidents", "child-runs", "compensation",
       "activities", "errors", "escalations", "signal-broadcast", "messages",
       "correlation", "correlation-context", "decision-left-queued",
-      "decision-rejections", "boundaries", "boundary-timers",
+      "decision-rejections", "ad-hoc-activity", "projection-batches",
+      "candidate-directory", "script", "script-incident",
+      "task-repetition",
+      "boundaries", "boundary-timers",
       "boundary-errors", "boundary-messages", "boundary-cycles",
       "history-renewal");
 
