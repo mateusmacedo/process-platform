@@ -275,6 +275,22 @@ run "grafana_provisions_the_run_dashboard" {
   assert {
     condition = anytrue([
       for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      strcontains(panel.targets[0].expr, "BoundaryTriggered") && strcontains(panel.targets[0].expr, "sum by (gatilho)") && strcontains(panel.targets[0].expr, "gatilho=\"trigger\"")
+    ])
+    error_message = "O painel da execução precisa mostrar as bordas disparadas por gatilho."
+  }
+
+  assert {
+    condition = anytrue([
+      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      strcontains(panel.targets[0].expr, "atraso=\"TimerFireDelay\"") && strcontains(panel.targets[0].expr, "unwrap atraso")
+    ])
+    error_message = "O painel da execução precisa mostrar o atraso do disparo por tempo."
+  }
+
+  assert {
+    condition = anytrue([
+      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
       strcontains(panel.targets[0].expr, "MessageExpired")
     ])
     error_message = "O painel da execução precisa mostrar as mensagens guardadas que venceram."
