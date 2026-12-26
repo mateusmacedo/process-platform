@@ -16,6 +16,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.graph.domain.model.Collaboration;
+import dev.processplatform.process.graph.domain.model.ContractGraphs;
 import dev.processplatform.process.graph.domain.model.CorrelationGraphs;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.SignalDeclaration;
@@ -201,6 +202,22 @@ class RevisionDiffTest {
                 RevisionChange.CHANGED),
             new DeclarationChange("supportedInterfaceRefs",
                 "Interfaces oferecidas", "Processo", RevisionChange.CHANGED)),
+        RevisionDiff.between(before, after).declarations());
+  }
+
+  @Test
+  void namesTheImportedContractAndItsEndPointAmongTheDeclarations() {
+    Declarations declared = ContractGraphs.declarations();
+    Graph before = BEFORE.withDeclarations(declared);
+    Graph after = BEFORE.withDeclarations(ContractGraphs.withContracts(
+        declared, List.of(ContractGraphs.endPoint("outra")), List.of()));
+
+    assertEquals(
+        List.of(
+            new DeclarationChange(ContractGraphs.END_POINT, "Estoque",
+                "Ponto de acesso", RevisionChange.CHANGED),
+            new DeclarationChange(ContractGraphs.CONTRACT, "API de estoque",
+                "Contrato de serviço", RevisionChange.REMOVED)),
         RevisionDiff.between(before, after).declarations());
   }
 

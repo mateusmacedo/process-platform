@@ -10,8 +10,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-import dev.processplatform.process.graph.domain.model.ActivityBlocks;
 import dev.processplatform.process.graph.domain.model.ActivityField;
+import dev.processplatform.process.graph.domain.model.ActivityInForce;
 import dev.processplatform.process.graph.domain.model.ActivityType;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.DataKeys;
@@ -100,7 +100,7 @@ final class DataRules {
       Set<String> upstream = GraphPaths.upstream(graph, node.id());
       DataContext context = new DataContext(steps, inputs, upstream);
       issues.addAll(drawnFieldIssues(node, context));
-      issues.addAll(activityInputIssues(node, context));
+      issues.addAll(activityInputIssues(graph, node, context));
       issues.addAll(sentMessageIssues(node, context));
       issues.addAll(ruleIssues(node, context));
       issues.addAll(subprocessIssues(graph, node, context));
@@ -336,10 +336,10 @@ final class DataRules {
    * enxerga. O campo que a atividade não tem e a segunda expressão do mesmo
    * campo já são problemas do bloco ({@code ActivityRules}) e ficam de fora.
    */
-  private List<ValidationIssue> activityInputIssues(Node node,
+  private List<ValidationIssue> activityInputIssues(Graph graph, Node node,
       DataContext context) {
     Optional<ActivityType> activity = ActivityIssues.runsActivity(node)
-        ? ActivityBlocks.activityOf(node).flatMap(activities::find)
+        ? ActivityInForce.of(node, graph.declarations(), activities)
         : Optional.empty();
     if (activity.isEmpty()) {
       return List.of();

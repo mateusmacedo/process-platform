@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -25,8 +26,9 @@ class ActivityTypesResourceTest extends ResourceTestBase {
   @Test
   void answersEachVersionOfTheCatalogWithItsFields() {
     given().get(ACTIVITY_TYPES).then().statusCode(200)
-        .body("items", hasSize(2))
-        .body("items.name", equalTo(List.of("email.send", "http.request")))
+        .body("items", hasSize(3))
+        .body("items.name",
+            equalTo(List.of("email.send", "http.operation", "http.request")))
         .body("items.find { it.name == 'http.request' }.version", equalTo(1))
         .body("items.find { it.name == 'http.request' }.category",
             equalTo("request"))
@@ -42,6 +44,14 @@ class ActivityTypesResourceTest extends ResourceTestBase {
             equalTo("message"))
         .body("items.find { it.name == 'email.send' }.output.properties"
             + ".messageId.type", equalTo("string"));
+  }
+
+  @Test
+  void saysWhichActivityTakesItsFieldsFromTheOperationOfTheBlock() {
+    given().get(ACTIVITY_TYPES).then().statusCode(200)
+        .body("items.contract", equalTo(Arrays.asList(null, "operation", null)))
+        .body("items[1].input.required", hasSize(0))
+        .body("items[1].output.required", hasSize(0));
   }
 
   @Test

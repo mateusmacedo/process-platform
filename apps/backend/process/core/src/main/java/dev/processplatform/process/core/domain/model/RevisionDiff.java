@@ -15,6 +15,7 @@ import dev.processplatform.process.graph.domain.model.CorrelationProperty;
 import dev.processplatform.process.graph.domain.model.CorrelationSubscription;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Edge;
+import dev.processplatform.process.graph.domain.model.EndPointDeclaration;
 import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
 import dev.processplatform.process.graph.domain.model.EscalationDeclaration;
 import dev.processplatform.process.graph.domain.model.Graph;
@@ -28,6 +29,7 @@ import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.Participant;
+import dev.processplatform.process.graph.domain.model.ServiceContract;
 
 /**
  * O que mudou entre duas revisões do desenho, pelo id estável de cada nó,
@@ -218,6 +220,8 @@ public record RevisionDiff(List<NodeChange> nodes, List<EdgeChange> edges,
     elements.addAll(declarations.signals());
     elements.addAll(declarations.messages());
     elements.addAll(declarations.interfaces());
+    elements.addAll(declarations.endPoints());
+    elements.addAll(declarations.serviceContracts());
     elements.addAll(declarations.correlationProperties());
     elements.addAll(declarations.correlationKeys());
     elements.addAll(declarations.correlationSubscriptions());
@@ -263,6 +267,10 @@ public record RevisionDiff(List<NodeChange> nodes, List<EdgeChange> edges,
           message.name(), "Mensagem", change);
       case InterfaceDeclaration declared -> new DeclarationChange(
           declared.id(), declared.name(), "Interface", change);
+      case EndPointDeclaration endPoint -> named(endPoint.id(),
+          endPoint.name(), "Ponto de acesso", change);
+      case ServiceContract contract -> new DeclarationChange(contract.id(),
+          contract.name(), "Contrato de serviço", change);
       case CorrelationProperty property -> new DeclarationChange(property.id(),
           property.displayName(), "Propriedade de correlação", change);
       case CorrelationKey key -> new DeclarationChange(key.id(),

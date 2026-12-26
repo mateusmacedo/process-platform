@@ -108,7 +108,9 @@ final class OperationRules {
 
   /**
    * A operação declarada é o contrato, e a atividade do bloco a chama: a
-   * mensagem enviada é a de entrada, e os dados e os erros dos dois combinam.
+   * mensagem enviada é a de entrada, e os dados e os erros dos dois combinam. A
+   * atividade guiada tira os dados e os erros da própria operação, e não há o
+   * que comparar.
    */
   private static List<ValidationIssue> contractIssues(Node node,
       OperationDeclaration operation, Declarations declarations,
@@ -120,6 +122,7 @@ final class OperationRules {
       issues.add(nodeIssue(node, NOT_SENT));
     }
     ActivityBlocks.activityOf(node).flatMap(activities::find)
+        .filter(activity -> !activity.guidedByOperation())
         .ifPresent(activity -> issues.addAll(OperationContractRules.of(node,
             operation, declarations, activity)));
     return issues;

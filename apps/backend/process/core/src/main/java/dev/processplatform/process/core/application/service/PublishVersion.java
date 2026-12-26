@@ -18,6 +18,7 @@ import dev.processplatform.process.core.domain.model.ProcessSummary;
 import dev.processplatform.process.core.domain.model.Severity;
 import dev.processplatform.process.core.domain.model.StoredVersion;
 import dev.processplatform.process.core.domain.model.ValidationIssue;
+import dev.processplatform.process.core.domain.model.VersionConnections;
 import dev.processplatform.process.core.domain.model.VersionPartners;
 import dev.processplatform.process.core.domain.model.VersionSummary;
 import dev.processplatform.process.core.domain.model.VersionUses;
@@ -140,7 +141,7 @@ public final class PublishVersion {
     return Uni.combine().all()
         .unis(CalledVersions.of(versions, command.workspace(), graph),
             UsedConnections.of(check.connections(), command.workspace(),
-                uses.connections()),
+                VersionConnections.withEndPoints(graph, uses.connections())),
             CollaborationReads.of(check.partners(), versions,
                 command.workspace(), graph))
         .asTuple()

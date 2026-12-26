@@ -32,6 +32,7 @@ import dev.processplatform.process.core.domain.model.ProcessSummary;
 import dev.processplatform.process.core.domain.model.ValidationIssue;
 import dev.processplatform.process.core.domain.model.VersionConnections;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
+import dev.processplatform.process.graph.domain.model.ContractGraphs;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
@@ -171,6 +172,32 @@ class ConnectionUsageTest {
     assertTrue(scenario.connections.isUsed(WS, billing.id()));
     assertEquals(1, scenario.definitions.get(WS, created.id()).definition()
         .latestVersion());
+  }
+
+  @Test
+  void readsTheConnectionOfAnEndPointWithoutMarkingItAsUsed() {
+    Connection erp = connection("c-erp", "ERP");
+    Connection stock = connection(ContractGraphs.CONNECTION, "Estoque");
+    Graph drawing = chain(request("a"))
+        .withDeclarations(ContractGraphs.declarations());
+    ProcessSummary created = scenario.create("Reserva", drawing);
+    ValidateProcess.Command validation = new ValidateProcess.Command(WS,
+        created.id(), Scenario.document(drawing));
+
+    assertEquals(List.of(), keysOf(
+        await(scenario.validateProcess().execute(validation)).issues()));
+    await(scenario.publishVersion().execute(publication(created)));
+    assertEquals(List.of(Set.of(erp.id())),
+        scenario.versions.publishedConnections());
+
+    await(new RemoveConnection(scenario.grants, scenario.connections,
+        scenario.secrets)
+        .execute(new RemoveConnection.Command(WS, stock.id(),
+            stock.revision())));
+    assertEquals(
+        List.of("endpoint-connection-unknown:" + ContractGraphs.END_POINT),
+        keysOf(await(scenario.validateProcess().execute(validation))
+            .issues()));
   }
 
   @Test

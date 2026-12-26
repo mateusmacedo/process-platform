@@ -1,7 +1,11 @@
 package dev.processplatform.process.adapters.in.rest;
 
+import static dev.processplatform.process.graph.domain.model.ActivityType.OPERATION_CONTRACT;
+
 import java.util.List;
 import java.util.Map;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -16,7 +20,9 @@ import dev.processplatform.process.core.domain.model.EmbeddedInterface;
  * <p>
  * NOTE: {@code input} e {@code output} são os esquemas do recorte do ADR 0035,
  * como estão no catálogo. A interface das mensagens vem sem operações: as dela
- * são do processo, uma por mensagem declarada.
+ * são do processo, uma por mensagem declarada. {@code contract} é
+ * {@code operation} na atividade cujos campos vêm da operação do bloco, que não
+ * é operação embutida, e nulo nas demais.
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record ActivityTypesResponse(List<Item> items,
@@ -26,7 +32,7 @@ public record ActivityTypesResponse(List<Item> items,
       String description, String category, String connectionType,
       String profile, boolean safeToRepeat, int timeoutSeconds,
       int heartbeatSeconds, Retry retry, Map<String, Object> input,
-      Map<String, Object> output) {
+      Map<String, Object> output, @Schema(nullable = true) String contract) {
   }
 
   public record Retry(int initialIntervalSeconds, double backoffCoefficient,
@@ -72,6 +78,10 @@ public record ActivityTypesResponse(List<Item> items,
         type.timeoutSeconds(), type.heartbeatSeconds(),
         new Retry(retry.initialIntervalSeconds(), retry.backoffCoefficient(),
             retry.maximumIntervalSeconds(), retry.maximumAttempts()),
-        type.input(), type.output());
+        type.input(), type.output(), contractOf(type));
+  }
+
+  private static String contractOf(ActivityType type) {
+    return type.guidedByOperation() ? OPERATION_CONTRACT : null;
   }
 }

@@ -18,6 +18,8 @@ import dev.processplatform.process.graph.domain.model.OperationDeclaration;
  */
 final class CanonicalInterfaces {
 
+  private static final String IMPLEMENTATION_REF = "implementationRef";
+
   private CanonicalInterfaces() {
   }
 
@@ -41,6 +43,7 @@ final class CanonicalInterfaces {
 
   private static String declaration(InterfaceDeclaration declared) {
     Map<String, String> members = CanonicalDeclarations.base(declared);
+    putText(members, IMPLEMENTATION_REF, declared.implementationRef());
     members.put("name", string(declared.name()));
     List<String> operations = new ArrayList<>();
     for (OperationDeclaration operation : declared.operations()) {
@@ -53,6 +56,7 @@ final class CanonicalInterfaces {
   private static String operation(OperationDeclaration operation) {
     Map<String, String> members = CanonicalDeclarations.base(operation);
     members.put("errorRefs", texts(operation.errorRefs()));
+    putText(members, IMPLEMENTATION_REF, operation.implementationRef());
     members.put("inMessageRef", string(operation.inMessageRef()));
     members.put("name", string(operation.name()));
     putText(members, "outMessageRef", operation.outMessageRef());

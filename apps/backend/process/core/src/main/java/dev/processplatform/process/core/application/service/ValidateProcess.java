@@ -9,6 +9,7 @@ import dev.processplatform.process.core.domain.model.ProcessDocument;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.ProcessPermission;
 import dev.processplatform.process.core.domain.model.ValidationIssue;
+import dev.processplatform.process.core.domain.model.VersionConnections;
 import dev.processplatform.process.core.domain.model.WorkspaceConnections;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.process.core.domain.port.out.Definitions;
@@ -88,7 +89,8 @@ public final class ValidateProcess {
         .flatMap(found -> Uni.combine().all()
             .unis(CalledVersions.of(versions, command.workspace(), graph),
                 UsedConnections.of(check.connections(), command.workspace(),
-                    check.connectionsOf().apply(graph)),
+                    VersionConnections.withEndPoints(graph,
+                        check.connectionsOf().apply(graph))),
                 CollaborationReads.of(check.partners(), versions,
                     command.workspace(), graph))
             .asTuple())

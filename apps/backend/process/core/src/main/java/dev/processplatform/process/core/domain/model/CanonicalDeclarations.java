@@ -54,6 +54,7 @@ final class CanonicalDeclarations {
     CanonicalMessages.put(members, declarations.messages());
     CanonicalCorrelations.put(members, declarations);
     CanonicalInterfaces.put(members, declarations);
+    CanonicalContracts.put(members, declarations);
     CanonicalCollaboration.put(members, declarations.collaboration());
     return object(members);
   }

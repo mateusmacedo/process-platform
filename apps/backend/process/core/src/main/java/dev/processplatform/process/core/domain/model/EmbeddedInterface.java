@@ -45,12 +45,17 @@ public record EmbeddedInterface(String id, String name,
     operations = List.copyOf(operations);
   }
 
-  /** As interfaces embutidas, com as atividades na ordem do catálogo. */
+  /**
+   * As interfaces embutidas, com as atividades na ordem do catálogo. A guiada
+   * fica de fora: ela não é operação, e sim o meio de chamar a do processo.
+   */
   public static List<EmbeddedInterface> of(List<ActivityType> activities) {
     return List.of(
         new EmbeddedInterface(OperationRefs.CATALOG_INTERFACE,
             "Atividades do catálogo",
-            activities.stream().map(Operation::of).toList()),
+            activities.stream()
+                .filter(activity -> !activity.guidedByOperation())
+                .map(Operation::of).toList()),
         new EmbeddedInterface(OperationRefs.PLATFORM_INTERFACE,
             "Mensagens da plataforma", List.of()));
   }

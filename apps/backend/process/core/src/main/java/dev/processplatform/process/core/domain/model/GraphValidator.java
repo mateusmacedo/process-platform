@@ -79,6 +79,7 @@ public final class GraphValidator {
     List<ValidationIssue> issues = new ArrayList<>(
         LaneRules.of(graph.lanes()));
     issues.addAll(DeclarationRules.of(graph));
+    issues.addAll(ServiceContractRules.of(graph.declarations(), connections));
     issues.addAll(correlationRules.of(graph));
     issues.addAll(CollaborationRules.of(graph, references));
     issues.addAll(MessageFlowRules.of(graph, references));
@@ -114,6 +115,7 @@ public final class GraphValidator {
       }
       issues.addAll(MessageRules.ofTask(level, node));
       issues.addAll(OperationRules.of(level, node, activities));
+      issues.addAll(GuidedActivityRules.of(level, node, activities));
       issues.addAll(EventGatewayRules.of(level, node));
     }
     issues.addAll(ActivityIssues.of(level, activities, connections));

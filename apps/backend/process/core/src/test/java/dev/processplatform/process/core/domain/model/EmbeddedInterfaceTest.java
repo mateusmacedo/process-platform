@@ -33,6 +33,22 @@ class EmbeddedInterfaceTest {
   }
 
   @Test
+  void theActivityGuidedByAnOperationIsNotAnOperationItself() {
+    ActivityType guided = new ActivityType("http.operation", 1,
+        "Chamar operação HTTP", "Chama a operação de um contrato.",
+        ActivityCategory.REQUEST, ConnectionType.HTTP, "standard", false, 30,
+        10, new ActivityType.Retry(1, 2.0, 60, 5), INPUT, INPUT,
+        List.of("invalid_input"), true);
+
+    List<EmbeddedInterface> embedded = EmbeddedInterface
+        .of(List.of(guided, request(List.of())));
+
+    assertEquals(List.of("http.request.v1"),
+        embedded.get(0).operations().stream()
+            .map(EmbeddedInterface.Operation::id).toList());
+  }
+
+  @Test
   void theOperationsOfTheMessagesStayWithTheProcess() {
     List<EmbeddedInterface> embedded = EmbeddedInterface.of(List.of());
 
