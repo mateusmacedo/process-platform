@@ -92,10 +92,11 @@ describe('checkActivities: catálogo do projeto', () => {
     const report = checkActivities({ files: PROJECT_FILES, ajv: createAjv() });
 
     expect(report.problems).toEqual([]);
-    expect(report.entries).toBe(2);
+    expect(report.entries).toBe(3);
     expect(PROJECT_FILES.map((found) => found.path)).toEqual([
       'activities/activity-type.schema.json',
       'activities/email.send.v1.json',
+      'activities/http.operation.v1.json',
       'activities/http.request.v1.json',
     ]);
   });

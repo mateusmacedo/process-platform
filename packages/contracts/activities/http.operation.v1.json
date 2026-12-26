@@ -1,0 +1,60 @@
+{
+  "name": "http.operation",
+  "version": 1,
+  "title": "Chamar operação HTTP",
+  "description": "Chama a operação de um contrato importado pela conexão HTTP do espaço; os campos e os erros são os da operação.",
+  "category": "request",
+  "connectionType": "http",
+  "contract": "operation",
+  "profile": "standard",
+  "safeToRepeat": false,
+  "timeoutSeconds": 30,
+  "heartbeatSeconds": 10,
+  "retry": {
+    "initialIntervalSeconds": 1,
+    "backoffCoefficient": 2,
+    "maximumIntervalSeconds": 60,
+    "maximumAttempts": 5
+  },
+  "failureCodes": [
+    "invalid_input",
+    "invalid_destination",
+    "invalid_connection",
+    "destination_blocked",
+    "destination_unreachable",
+    "http_client_error",
+    "http_throttled",
+    "http_server_error",
+    "no_response",
+    "secret_missing",
+    "secret_unavailable",
+    "invalid_request",
+    "unknown_activity",
+    "unsupported_activity",
+    "connection_mismatch",
+    "connection_not_found",
+    "invalid_output",
+    "store_unavailable",
+    "no_slot",
+    "rate_limited",
+    "deadline_exhausted",
+    "effect_uncertain",
+    "response_invalid",
+    "response_too_large",
+    "operation_invalid"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {},
+    "required": []
+  },
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {},
+    "required": []
+  }
+}

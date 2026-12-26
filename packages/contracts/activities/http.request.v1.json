@@ -23,6 +23,8 @@
     "destination_unreachable",
     "http_client_error",
     "http_throttled",
+    "http_server_error",
+    "no_response",
     "secret_missing",
     "secret_unavailable",
     "invalid_request",
