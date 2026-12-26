@@ -2,7 +2,7 @@
 
 Descrição: modelo do vínculo entre a operação e o transporte, e atividade guiada por operação (fatias I1 e I2 da issue #186, importação de contratos).
 
-Escrito em: 26/12/2026 06:08. Abre quando houver vaga entre os três agentes da máquina.
+Escrito em: 26/12/2026 06:04. Abre quando houver vaga entre os três agentes da máquina.
 
 Projeto process-platform. Você trabalha SÓ na worktree isolada em que abriu. Sua camada é o NÚCLEO: o grafo, o documento, as regras de validação e o catálogo de atividades. A execução (`run-worker`), o conector (`activity-worker`), os leitores de arquivo, a rota de importação, o BFF e o painel são de outros agentes, depois de você.
 
