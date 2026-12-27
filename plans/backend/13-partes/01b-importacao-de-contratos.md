@@ -31,7 +31,7 @@ As linhas citadas são as do commit `04fb05ae`. O que só existe na branch da #1
 - Formatos, em ordem: OpenAPI 3 e Swagger 2; exemplo de JSON, para o webhook; WSDL 1.1, com o envio SOAP e o `EndPoint` ligado à conexão; coleção do Postman.
 - O vínculo com o transporte (método, caminho, parâmetros, autenticação) mora em lugar próprio, neutro de formato, fora da `Operation` do BPMN.
 - Fora: WSDL 2.0, XML Schema como linguagem de estrutura do processo, AsyncAPI, GraphQL e gRPC.
-- Biblioteca nova é escolha do mantenedor. OpenAPI 3.0 e 3.1 usa o `smallrye-open-api-core`, que o `process` já traz (`apps/backend/process/gradle.lockfile:341`). Exemplo de JSON e Postman usam o Jackson. Swagger 2 e WSDL 1.1 esperam a escolha.
+- Biblioteca nova é escolha do mantenedor. OpenAPI 3.0 e 3.1 usa o `smallrye-open-api-core`, que o `process` já traz (`apps/backend/process/gradle.lockfile:341`). Exemplo de JSON e Postman usam o Jackson. As de WSDL 1.1 (DC-16) e de Swagger 2 (DC-15) o mantenedor escolheu em 27/12/2026.
 - O servidor não busca nenhum endereço citado no arquivo.
 - Estrutura com objeto ou lista (`nested-payload-structure`) é erro na mensagem que a plataforma envia ou recebe, e aviso na mensagem que só descreve a operação de um serviço (25/12/2026, 17:44).
 - Levar objeto e lista na execução é das fatias 8.7 e 8.8 da [parte 8](./08-tarefas.md) (25/12/2026, 17:01).
@@ -835,7 +835,7 @@ Marcadas com **[mantenedor]** as que mudam escopo ou dependem dele. As demais s�
 
 #### DC-15. Biblioteca do Swagger 2 **[mantenedor]**
 
-Nada é escolhido aqui. Versões e dependências lidas no Maven Central em 25/12/2026.
+**Respondida pelo mantenedor em 27/12/2026, às 11:52: opção 1, só com as partes necessárias** ([relatório de decisões](../13-relatorio-de-decisoes.md)). Versões e dependências lidas no Maven Central em 25/12/2026.
 
 | Opção                                                                      | Ganha                                             | Perde                                                                                                                                                                                             | O que muda na I13                                                  |
 | -------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -848,7 +848,7 @@ Compilação nativa das bibliotecas: não conferida.
 
 #### DC-16. Biblioteca do WSDL 1.1 **[mantenedor]**
 
-A pergunta já está aberta no [relatório de decisões](../13-relatorio-de-decisoes.md) e segue sem resposta.
+**Respondida pelo mantenedor em 27/12/2026, às 10:03: a recomendada, opção 1** ([relatório de decisões](../13-relatorio-de-decisoes.md)).
 
 | Opção                                                                    | Ganha                                                                                                                  | Perde                                                             | O que muda na I12                                                |
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -917,8 +917,8 @@ O resto da parte não depende da resposta: o vínculo SOAP, o conector e a tela 
 
 ## 11. O que vai ao mantenedor
 
-1. DC-16: a biblioteca do WSDL (pergunta já aberta).
-2. DC-15: a biblioteca do Swagger 2.
+1. DC-16: a biblioteca do WSDL (respondida em 27/12/2026).
+2. DC-15: a biblioteca do Swagger 2 (respondida em 27/12/2026).
 3. DC-13: webhook com objeto no exemplo e o corpo do próprio remetente.
 4. DC-14: autenticação que a conexão não cobre.
 5. DC-18: a estimativa, de 32 para 47.
