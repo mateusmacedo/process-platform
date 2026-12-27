@@ -82,6 +82,7 @@ class CorrelatedLinesTest {
       workflow.milestoneAnswered(applied("evt-m2"));
       workflow.signalBroadcast(
           new SignalBroadcast("evt-b1", "nenhum", Map.of()));
+      WorkflowRig.settleSignals(workflow);
       workflow.decide(InterpreterWorkflowTest.complete("e-1",
           opened.activation(), "t"));
       rig.stub(RUN).getResult(Object.class);
