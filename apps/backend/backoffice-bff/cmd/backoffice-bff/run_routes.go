@@ -5,9 +5,10 @@ import "apps/backend/backoffice-bff/internal/core"
 // NOTE: as operações do run (apps/backend/run/openapi/openapi.yaml), com os
 // mesmos nomes de parâmetro; o teste do contrato confere as duas listas. O
 // `GET .../cards/{cardId}/runs` é do run, e o `POST` do mesmo caminho é do
-// board: o ServeMux separa os dois pelo método. O registro de mudanças
-// (`GET .../changes`) fica fora: o caminho é o mesmo no board e no task, e só o
-// canal de tempo real o lê, direto do run.
+// board: o ServeMux separa os dois pelo método. As outras rotas de
+// `.../boards/{boardId}` são do board, e o ServeMux fica com a mais específica.
+// O registro de mudanças (`GET .../changes`) fica fora: o caminho é o mesmo no
+// board e no task, e só o canal de tempo real o lê, direto do run.
 var runRoutePatterns = []string{
 	"GET /panel-api/v1/workspaces/{workspaceId}/runs",
 	"GET /panel-api/v1/workspaces/{workspaceId}/runs/{runId}",
@@ -22,6 +23,7 @@ var runRoutePatterns = []string{
 	"POST /panel-api/v1/workspaces/{workspaceId}/runs/{runId}/ad-hoc-activities/{activationId}/cancellations",
 	"POST /panel-api/v1/workspaces/{workspaceId}/runs/{runId}/incidents/{incidentId}/resolutions",
 	"GET /panel-api/v1/workspaces/{workspaceId}/incidents",
+	"GET /panel-api/v1/workspaces/{workspaceId}/boards/{boardId}/start-subscriptions",
 	"GET /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/runs",
 	"POST /panel-api/v1/workspaces/{workspaceId}/migration-plans",
 	"GET /panel-api/v1/workspaces/{workspaceId}/migration-plans/{planId}",
