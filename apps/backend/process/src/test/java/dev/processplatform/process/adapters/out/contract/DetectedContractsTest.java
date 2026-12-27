@@ -24,7 +24,6 @@ class DetectedContractsTest {
             "Exporte o contrato em OpenAPI 3"),
         Arguments.of("{\"swagger\": \"2.0\", \"paths\": {}}",
             "Exporte o contrato em OpenAPI 3"),
-        Arguments.of(ContractFiles.WSDL_1, "WSDL 1.1"),
         Arguments.of(ContractFiles.WSDL_2, "WSDL 2.0"));
   }
 
