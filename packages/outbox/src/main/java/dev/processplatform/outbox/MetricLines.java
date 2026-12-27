@@ -83,6 +83,10 @@ public final class MetricLines {
   public static final String TIMER_FIRE_DELAY = "TimerFireDelay";
   /** Nível que um Fim de término encerrou: o processo ou um subprocesso. */
   public static final String SCOPE_TERMINATED = "ScopeTerminated";
+  /** Corrida de um gateway de eventos, com o tipo do primeiro a ocorrer. */
+  public static final String EVENT_RACE_DECIDED = "EventRaceDecided";
+  /** Ocorrência do evento de um Início, com o gatilho e o resultado. */
+  public static final String START_OCCURRENCES = "StartOccurrences";
   /** Esperas que receberam a mensagem do processo, com o resultado. */
   public static final String MESSAGE_DELIVERIES = "MessageDeliveries";
   /** Mensagem do processo que a execução não aplicou, com o motivo. */
