@@ -11,10 +11,10 @@ import dev.processplatform.run.core.domain.model.RunFact;
 import dev.processplatform.run.core.domain.model.TimerFiring;
 
 /**
- * As medidas (EMF) dos fatos de erro, de escalação, de sinal, de mensagem e de
- * término (ADR 0057): uma linha por fato gravado, de valor 1, com um nome por
- * acontecimento, para a soma de cada nome dizer quantos houve. O evento de
- * tempo sai com o atraso do disparo.
+ * As medidas (EMF) dos fatos de erro, de escalação, de sinal, de mensagem, de
+ * término e da corrida de um gateway de eventos (ADR 0057): uma linha por fato
+ * gravado, de valor 1, com um nome por acontecimento, para a soma de cada nome
+ * dizer quantos houve. O evento de tempo sai com o atraso do disparo.
  *
  * <p>
  * NOTE: a linha leva o código, o nome do sinal ou da mensagem e a origem; os
@@ -125,6 +125,9 @@ final class EventMeasures {
       case RunFact.ScopeTerminated terminated -> Optional.of(
           Measure.of(MetricLines.SCOPE_TERMINATED)
               .with("level", terminated.scope().level()));
+      case RunFact.EventRaceDecided decided -> Optional.of(
+          Measure.of(MetricLines.EVENT_RACE_DECIDED)
+              .with("winnerTrigger", decided.race().winnerTrigger()));
       default -> Optional.empty();
     };
   }

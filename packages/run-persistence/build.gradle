@@ -18,6 +18,7 @@ dependencies {
   api 'io.quarkus:quarkus-arc'
   implementation 'com.fasterxml.jackson.core:jackson-databind'
 
+  testImplementation testFixtures(project(':run-core'))
   testImplementation 'org.mockito:mockito-core'
 }
 
