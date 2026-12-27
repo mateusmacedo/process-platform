@@ -2,7 +2,19 @@
 
 Descrição: a tela de importação de contrato, o contrato na aba de interfaces, a reimportação e o bloco guiado pela operação, com o e2e (fatias I6, I7 e a parte de e2e da I14 da issue #186).
 
-Escrito em: 26/12/2026 06:13. Abre depois que os leitores e a rota (`importacao-leitores`) e o painel dos inícios (`inicios-painel`) estiverem com commit.
+Escrito em: 26/12/2026 06:13. Revisto em 26/12/2026 09:20: abre com o painel dos inícios já na base e com os leitores ainda em andamento, porque a seção 6.1 do desenho fixa a rota inteira.
+
+## O que mudou desde a primeira versão deste pedido (vale sobre o resto)
+
+- **A base já tem** o painel dos inícios, o núcleo da importação, objeto e lista na operação (I10), o conector SOAP (I11) e a operação na chamada (I3). Leia também `plans/backend/13-levantamento/retornos/retorno-importacao-objeto-e-lista.md` e `retorno-importacao-conector-soap.md`.
+- **A fatia I10c é sua**: o bloco guiado pela operação aceita objeto e lista na entrada (`properties/activity-inputs-editor.tsx`), com uma expressão por campo do topo, e oferece os campos de dentro da resposta aos blocos seguintes, no formato que o catálogo de dados do painel já usa para dado estruturado. A lista simples da resposta serve de fonte do "para cada".
+- **Códigos de validação**: `binding-structure-not-carried` e `operation-structure-required` não existem mais. Entram `binding-structure-misplaced` e, nos dois transportes, `binding-field-without-place`. A lista que vale é a do código (`ServiceContractRules.java`, `ServiceBindingRules.java` e `OperationContractRules.java`, em `apps/backend/process/core`).
+- **O catálogo de atividades** tem agora quatro entradas (`packages/contracts/activities`): `http.operation.v1` e `soap.call.v1` vêm com `contract: "operation"`. O contrato e o leitor do painel leem esse membro, e o falso do e2e já serve as entradas direto dessa pasta. A atividade guiada só aparece com uma operação escolhida.
+- **A rota de importação ainda não está na sua base.** O agente `importacao-leitores` a escreve na worktree dele, em `.claude/worktrees/agent-a23fd74ae3046c69f/` (só leitura para você): o núcleo da proposta está em `apps/backend/process/core/src/main/java/dev/processplatform/process/core/domain/model/` (`ContractProposal`, `ContractIndex`, `ContractOperation`, `ContractNotice`), e a rota entra em `apps/backend/process/openapi/openapi.yaml`. Siga a seção 6.1 do desenho e confira com o que estiver escrito lá antes de cada item que usa a rota e de novo no fim; onde divergirem, vale o código dele. Não copie arquivos dele para a sua worktree: a junção é de quem orquestra. O e2e da importação só passa depois dela; escreva-o assim mesmo e diga isso no retorno.
+- **WSDL e Swagger 2** dependem de uma escolha do mantenedor sobre biblioteca. A tela não os oferece no passo 1, e o arquivo desses formatos mostra a recusa que a rota devolve, com texto que diz o que aceitamos hoje. Nada na tela pode supor que eles existam, nem dificultar que entrem depois.
+- **Ordem de entrega**: 1, 4 (com a I10c), 5, 2, 3 e 6. O que não usa a rota vem primeiro.
+- **Testes vizinhos**: antes do retorno final, rode também os arquivos de teste antigos que importam os módulos que você alterou, um por vez. No painel dos inícios, cinco testes antigos quebraram e só apareceram na junção.
+- **Teste e tipo**: confira à mão os tipos contra os contratos de `src/shared/api`; o `tsc` roda na junção.
 
 Projeto process-platform. Você trabalha SÓ na worktree isolada em que abriu. Sua camada é o PAINEL: `apps/frontend/backoffice` e `apps/frontend/backoffice-e2e`. A API, o BFF, a execução e os conectores são de outros agentes e já estão prontos.
 
