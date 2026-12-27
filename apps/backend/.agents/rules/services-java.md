@@ -40,7 +40,7 @@ access  (dev.processplatform.access, a aplicação Quarkus: a infraestrutura)
   adapters/in/stream/       handler de lote do DynamoDB Streams e tradução do registro no caso de uso (na aplicação de gatilhos não HTTP)
   adapters/in/queue/        consumidor de fila SQS: lote na Lambda ou long-polling no container, traduzindo a mensagem no caso de uso
   adapters/in/engine/       workflow e atividades do motor de execução, chamados pelo Temporal (no worker do `run`)
-  adapters/out/contract/    leitores do contrato de um serviço externo (OpenAPI, Postman e exemplo de JSON), atrás de uma porta do núcleo
+  adapters/out/contract/    leitores do contrato de um serviço externo (OpenAPI, WSDL 1.1, Postman e exemplo de JSON), atrás de uma porta do núcleo
   adapters/out/engine/      cliente do motor de execução, atrás da porta `ExecutionEngine`
   adapters/out/events/      publicação no barramento de domínio (o `PutEvents` do publicador da outbox)
   adapters/out/identity/    administração de pessoas e grupos no provedor de identidade (o SDK do Cognito), atrás de uma porta do núcleo
