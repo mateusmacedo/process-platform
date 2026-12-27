@@ -5892,3 +5892,12 @@ Fonte: retorno do agente da tela (`13-levantamento/retornos/friday-186-importaca
 11. **O diálogo.** Opções: dentro do diálogo das definições; ao lado dele. **Escolhida**: ao lado. **Por quê**: o Escape fecha só o de cima.
 12. **O envio do arquivo.** Opções: um botão "Enviar"; ao escolher o arquivo. **Escolhida**: ao escolher. **Por quê**: é como a importação de JSON Schema já funciona no painel.
 13. **O que voltou ao agente depois da minha leitura.** Opções: aceitar como estava; corrigir antes do commit. **Escolhida**: corrigir. **Por quê**: faltavam, do desenho, quantas operações o contrato tem, cada contrato acima das interfaces dele e o botão de copiar o envelope; o texto da recusa ainda era só o do serviço; e havia desvios da rule `typescript` (variável de fora alterada em callback, tipo escrito na assinatura, duas entradas soltas).
+
+#### Friday (27/12 10:03): o fecho da tela de importação (I6, I7 e I10c)
+
+Fonte: a seção "Rodada de correções" do retorno do agente da tela (`13-levantamento/retornos/friday-186-importacao-painel.md`); o `tsc` do painel e dos testes dele (saída 0) e 77 arquivos de teste, com 794 testes, rodados às 10:01.
+
+1. **O texto que acompanha o código da recusa.** Opções: repetir a função das conexões em `process-errors.ts`; extraí-la para `api-result.ts` e usá-la nos dois. **Escolhida**: a segunda. **Por quê**: é a mesma regra, e o painel não ganha uma cópia.
+2. **O "Tentar de novo" da comparação.** Opções: deixar sem teste, porque a cobertura já passava da meta; escrever o teste. **Escolhida**: escrever. **Por quê**: era um estado da tela sem prova. O teste achou um defeito: depois da nova tentativa, as operações mudadas voltavam desmarcadas. Foi corrigido na mesma rodada.
+3. **Os hooks do diálogo.** Opções: deixar com mais de 80 linhas; dividir por papel (leituras, arquivo, escolhas e aplicação). **Escolhida**: dividir. **Por quê**: rule `file-size-limits`, sem mudar o comportamento.
+4. **O que rodar na máquina antes do envio.** Opções: a suíte inteira do painel; os testes alterados e os vizinhos diretos dos módulos que mudaram. **Escolhida**: a segunda. **Por quê**: a suíte inteira é da esteira (rule `local-ci-first`). O e2e não rodou: roda na esteira do PR.
