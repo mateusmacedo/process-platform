@@ -3029,6 +3029,16 @@ Veio do agente `inicios-execucao` ([retorno](./13-levantamento/retornos/retorno-
 
 **Também nesta junção.** O envelope com `occurredAt` ilegível passou a recusar a mensagem de qualquer rota, e o `InboxPollerObservabilityTest` acusou. Opções: mudar o teste; exigir o instante só na rota que o usa. **Escolhida:** a segunda, que é o que a classe já dizia: só a ativação do vínculo recusa. O consumidor deixou de ler o mesmo campo duas vezes.
 
+### Pacote D: envio em rascunho e listas de requisitos em paralelo (27/12, 09:52)
+
+**Questão.** As listas `inicio-por-evento.md`, `gateways.md` e `chamada-e-globais.md` ainda tinham a situação de antes do código, e o primeiro critério das seis issues pede cada requisito em "atendido".
+
+**Opções.** (a) Reclassificar antes de abrir o PR; (b) abrir o PR em rascunho e reclassificar enquanto a esteira roda; (c) fechar as issues sem as listas. **Escolhida: (b).** **Por quê:** a esteira leva mais que a leitura, e as listas são só documentação; o que a leitura achar em falta entra na mesma rodada de correções. A (c) descumpre a rule `scope-confirmation`. As issues só recebem as caixas marcadas depois do retorno conferido.
+
+**Quem faz.** Opções: a sessão ou um agente. **Escolhida:** um agente, `requisitos-inicios`, com o pedido no formato do pacote anterior, porque é leitura longa de código em arquivos só dele (`13-requisitos`).
+
+**Validação antes do envio.** `sync:check`, `lint` e `typecheck` dos afetados (09:50), `format:check`, as três checagens de texto e a suíte do painel de `quadro`, `shared/api` e `shared/process` (3.434 testes) passaram. O e2e, a cobertura e o Sonar ficam com a esteira (rule `local-ci-first`).
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
