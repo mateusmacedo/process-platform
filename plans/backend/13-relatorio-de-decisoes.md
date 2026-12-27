@@ -3082,6 +3082,13 @@ O que o mantenedor respondeu e o que segue pela meta que ele repetiu às 10:03 (
 - **Os códigos novos sem texto próprio na tela** (#198): `start-by-event` e `start-not-chosen` chegam com a mensagem escrita pelo serviço; `by-column`, `version-not-found` e `workspace_deleted` só vão ao log; `binding_not_found` não tem vínculo em que aparecer. Nenhum texto a acrescentar.
 - **Caso de conformidade 10:10-091** (a chamada de um processo com vários Inícios): era o único requisito de execução atendido do pacote sem caso na suíte. Caso acrescentado em `CallCases`.
 
+### Segunda esteira do PR #251 (27/12, 10:50)
+
+- **Fato**: `E2E` com 613 aprovados e 2 reprovados, os dois do Início por tempo (`process-start-timer.spec.ts`). A tela escreveu "próxima vez em 10/01/2099 às 08:00", e o teste esperava "próxima vez prevista em", a redação de quando a tela calculava a data. A data passou a vir do `run` em 27/12, e o texto mudou com ela.
+- **Opções**: (1) o teste segue o texto da tela; (2) a tela volta a dizer "prevista". **Escolhida**: 1. **Por quê**: o texto da tela tem teste próprio (`subscribed-start-text.spec.ts`), e "prevista" fazia sentido só para o cálculo do navegador.
+- **Por que custou uma rodada**: na primeira rodada, o teste parava antes, sem a próxima vez, e a redação não foi conferida contra a tela.
+- **O teste instável** (`access-directory.spec.ts:212`) passou de primeira.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
