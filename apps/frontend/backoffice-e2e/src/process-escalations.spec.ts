@@ -3,8 +3,10 @@ import { expect } from '@playwright/test';
 import { openBoard } from './support/board-screen';
 import { openCardProcess } from './support/card-process-screen';
 import { seedActivityRun, startActivityRun } from './support/process-activity';
+import { savedBlock } from './support/process-assembly-screen';
 import { MAIN_PROCESS_ID } from './support/process-documents';
 import {
+  openBlock,
   openEditor,
   properties,
   selectNode,
@@ -22,6 +24,7 @@ import { test } from './support/session-test';
 test.use({ viewport: { width: 1600, height: 1000 } });
 
 const CODE = 'ATRASO';
+const THROW_BLOCK = 'Avisar o atraso';
 const DECLARATIONS = {
   escalations: [{ id: 'x-atraso', name: 'Atraso', escalationCode: CODE }],
 };
@@ -80,6 +83,32 @@ test.describe('processos: escalações no editor', () => {
     await expect
       .poll(() => processes.versionNumbers(MAIN_PROCESS_ID))
       .toEqual([1]);
+  });
+
+  test('o Lançar evento lança a escalação escolhida no meio do fluxo', async ({
+    page,
+    processes,
+  }) => {
+    processes.seed(
+      processWithEvents(DECLARATIONS, [
+        {
+          id: 'throw',
+          type: 'throw-event',
+          position: { x: 320, y: 200 },
+          data: { label: THROW_BLOCK },
+        },
+      ]),
+    );
+    const panel = await openBlock({ page, label: THROW_BLOCK });
+    await panel.getByRole('button', { name: 'Adicionar escalação' }).click();
+    await panel
+      .getByRole('combobox', { name: 'Escalação 1' })
+      .selectOption({ label: `Atraso (${CODE})` });
+    await saveDraft(page);
+
+    expect(savedBlock(processes, THROW_BLOCK).data).toMatchObject({
+      eventDefinitions: [{ type: 'escalation', escalationRef: 'x-atraso' }],
+    });
   });
 
   test('a simulação informa a escalação do processo chamado', async ({

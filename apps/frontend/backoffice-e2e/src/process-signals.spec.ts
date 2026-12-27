@@ -6,6 +6,7 @@ import { openCardProcess } from './support/card-process-screen';
 import { seedActivityRun, startActivityRun } from './support/process-activity';
 import { MAIN_PROCESS_ID } from './support/process-documents';
 import {
+  openBlock,
   openEditor,
   properties,
   selectNode,
@@ -15,6 +16,7 @@ import {
   EVENT_STEP,
   openStepSimulation,
   processWithEvents,
+  withStepKind,
 } from './support/process-events';
 import {
   CLOSE_ID,
@@ -30,7 +32,7 @@ import {
   STOP_BOUNDARY,
   STOP_SIGNAL,
 } from './support/process-listening';
-import { dialog, saveDraft } from './support/process-workspace-screen';
+import { dialog, publish, saveDraft } from './support/process-workspace-screen';
 import { openCurrentStep } from './support/run-diagram-screen';
 import { test } from './support/session-test';
 
@@ -84,6 +86,29 @@ test.describe('processos: sinais no editor', () => {
         return draft.split('"signalRef"').length - 1;
       })
       .toBe(2);
+  });
+
+  test('o sinal na borda da tarefa de uma pessoa abre um caminho a mais, e a versão publica', async ({
+    page,
+    processes,
+  }) => {
+    const seed = processWithEvents(DECLARATIONS);
+    processes.seed(withStepKind({ seed, kind: 'human-task' }));
+    const panel = await openBlock({ page, label: EVENT_STEP.name });
+    await panel
+      .getByRole('button', { name: 'Adicionar evento de borda' })
+      .click();
+    await panel.getByRole('button', { name: 'Adicionar sinal' }).click();
+    await panel
+      .getByRole('combobox', { name: 'Sinal 1' })
+      .selectOption({ label: SIGNAL });
+    await panel.getByLabel(/^Interrompe a atividade/).uncheck();
+    await saveDraft(page);
+
+    const draft = processes.draftText(MAIN_PROCESS_ID);
+    expect(draft).toContain('"signalRef":"s-pago"');
+    expect(draft).toContain('"interrupting":false');
+    await publish(page, 1);
   });
 
   test('a simulação entrega o sinal à etapa que o escuta', async ({
