@@ -299,6 +299,14 @@ run "grafana_provisions_the_run_dashboard" {
   assert {
     condition = anytrue([
       for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      strcontains(panel.targets[0].expr, "StartOccurrences") && strcontains(panel.targets[0].expr, "sum by (gatilho, resultado)") && strcontains(panel.targets[0].expr, "gatilho=\"trigger\", resultado=\"result\"")
+    ])
+    error_message = "O painel da execução precisa mostrar as ocorrências dos Inícios por evento."
+  }
+
+  assert {
+    condition = anytrue([
+      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
       strcontains(panel.targets[0].expr, "MessageExpired")
     ])
     error_message = "O painel da execução precisa mostrar as mensagens guardadas que venceram."
