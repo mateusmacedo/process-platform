@@ -1,10 +1,14 @@
 /** A proposta de definições de um contrato, com os ids provisórios que o serviço dá. */
-import type { SampleField, SampleOperation } from './contract-samples';
+import type {
+  SampleField,
+  SampleHttpCall,
+  SampleOperation,
+} from './contract-samples';
 import type { JsonObject } from './records';
 
 /** De onde veio a proposta: o formato, o título e a versão do arquivo. */
 export interface ContractSource {
-  readonly format: 'openapi' | 'postman' | 'json-example';
+  readonly format: 'openapi' | 'postman' | 'wsdl' | 'json-example';
   readonly title: string;
   readonly version: string | null;
 }
@@ -56,7 +60,7 @@ function messagesOf({ operation, number }: NumberedOperation): JsonObject[] {
 
 function errorIdOf({ operation, number }: NumberedOperation): string | null {
   const { failure } = operation;
-  return failure === undefined ? null : `error-${number}-${failure.status}`;
+  return failure === undefined ? null : `error-${number}-${failure.key}`;
 }
 
 function errorsOf(numbered: NumberedOperation): JsonObject[] {
@@ -83,7 +87,31 @@ function operationOf(numbered: NumberedOperation): JsonObject {
 
 function bindingOf(numbered: NumberedOperation): JsonObject {
   const { operation, number } = numbered;
-  const { sourceKey, method, path, contentType, failure } = operation;
+  const { sourceKey, call, failure } = operation;
+  const faults =
+    failure === undefined
+      ? []
+      : [{ errorRef: errorIdOf(numbered), ...failure.place }];
+  const transport =
+    call.transport === 'http'
+      ? { http: httpOf({ operation, call, faults }) }
+      : { soap: { ...call.binding, faults } };
+  return {
+    id: `binding-${number}`,
+    sourceKey,
+    transport: call.transport,
+    ...transport,
+  };
+}
+
+interface HttpParts {
+  readonly operation: SampleOperation;
+  readonly call: SampleHttpCall;
+  readonly faults: readonly JsonObject[];
+}
+
+function httpOf({ operation, call, faults }: HttpParts): JsonObject {
+  const { method, path, contentType } = call;
   const input = Object.entries(operation.request).map(([field, place]) => ({
     field,
     in: place.in,
@@ -93,22 +121,13 @@ function bindingOf(numbered: NumberedOperation): JsonObject {
     field,
     name: field,
   }));
-  const faults =
-    failure === undefined
-      ? []
-      : [{ errorRef: errorIdOf(numbered), status: failure.status }];
   return {
-    id: `binding-${number}`,
-    sourceKey,
-    transport: 'http',
-    http: {
-      method,
-      path,
-      ...(contentType === undefined ? {} : { contentType }),
-      input,
-      output,
-      faults,
-    },
+    method,
+    path,
+    ...(contentType === undefined ? {} : { contentType }),
+    input,
+    output,
+    faults,
   };
 }
 
