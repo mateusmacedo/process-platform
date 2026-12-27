@@ -45,6 +45,9 @@ dependencies {
   implementation 'io.quarkus:quarkus-smallrye-openapi'
   implementation 'io.quarkus:quarkus-smallrye-health'
   implementation 'io.quarkus:quarkus-logging-json'
+  implementation 'io.smallrye:smallrye-open-api-core'
+  implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml'
+  implementation 'org.yaml:snakeyaml'
   if (runtime == 'lambda') {
     implementation 'io.quarkus:quarkus-amazon-lambda-http'
   }

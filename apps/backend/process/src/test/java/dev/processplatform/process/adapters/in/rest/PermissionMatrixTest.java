@@ -96,6 +96,10 @@ class PermissionMatrixTest {
       Route.post(PROCESS + "/restore").allOf(UPDATE),
       Route.post(PROCESS + "/duplicates").allOf(CREATE),
       Route.get(PROCESS + "/comparisons").allOf(READ),
+      Route.post(PROCESS + "/contract-readings")
+          .body("{\"fileName\":\"pedido.json\",\"content\":\"{}\","
+              + "\"kind\":\"json-example\"}")
+          .allOf(READ),
       Route.get(PROCESS + "/draft").allOf(READ),
       Route.put(PROCESS + "/draft").body(DOCUMENT).allOf(UPDATE),
       Route.get(PROCESS + "/draft/revisions").allOf(READ),

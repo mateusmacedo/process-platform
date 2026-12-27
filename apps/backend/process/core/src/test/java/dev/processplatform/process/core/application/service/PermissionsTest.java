@@ -7,11 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.core.ProcessError;
+import dev.processplatform.process.core.domain.model.ContractFile;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
 import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ProcessId;
@@ -69,6 +71,10 @@ class PermissionsTest {
         schema -> new SchemaConversion(
             new ItemDeclaration.Structure(List.of()), false, null, List.of()))
         .execute(new ConvertSchema.Command(WS, "{}")));
+    commands.put("readContract", () -> new ReadContract(grants,
+        scenario.definitions, new FakeContracts())
+        .execute(new ReadContract.Command(WS, ID, new ContractFile("c.json",
+            "{}", ContractFile.Kind.CONTRACT), Set.of())));
     commands.put("validate", () -> new ValidateProcess(grants,
         scenario.definitions, scenario.versions, scenario.check())
         .execute(new ValidateProcess.Command(WS, ID,

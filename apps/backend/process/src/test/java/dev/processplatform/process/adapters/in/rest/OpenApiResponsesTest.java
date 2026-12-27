@@ -20,7 +20,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 
+import dev.processplatform.process.adapters.out.contract.ContractFiles;
 import dev.processplatform.process.adapters.out.persistence.InMemoryPartners;
+import dev.processplatform.process.core.domain.model.ContractFile;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
@@ -31,7 +33,7 @@ import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
 
 /**
- * Cada resposta de sucesso (27 com corpo, 3 de 204) e uma amostra por status
+ * Cada resposta de sucesso (28 com corpo, 3 de 204) e uma amostra por status
  * de erro, conferidas contra o contrato versionado fechado em memória
  * ({@link OpenApiContract}). O {@link Covers} diz a operação de cada teste de
  * sucesso, e o {@code OpenApiContractTest} confere que nenhuma ficou de fora.
@@ -332,6 +334,28 @@ class OpenApiResponsesTest extends ResourceTestBase {
     succeeds(given().contentType(ContentType.JSON)
         .body(draftBody(Documents.INVALID))
         .post(process(id) + "/validations"));
+  }
+
+  @Test
+  @Covers("POST /v1/workspaces/{workspaceId}/processes/{processId}/contract-readings")
+  void answersTheContractAsTheContractDeclares() throws IOException {
+    String id = createdId("Admissão");
+
+    succeeds(ContractReadingsResourceTest.read(id, "contract",
+        ContractFiles.YAML_30, List.of()));
+    succeeds(ContractReadingsResourceTest.read(id, "contract",
+        ContractFiles.YAML_30, List.of(ContractFiles.RESERVE)));
+  }
+
+  @Test
+  void answersTheFileThatIsTooLargeAsTheContractDeclares()
+      throws IOException {
+    String content = "a".repeat(ContractFile.MAX_BYTES + 1);
+
+    conforms(
+        "POST /v1/workspaces/{workspaceId}/processes/{processId}/contract-readings",
+        413, ContractReadingsResourceTest.read(createdId("Admissão"),
+            "contract", content, List.of()));
   }
 
   @Test

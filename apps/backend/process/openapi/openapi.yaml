@@ -299,6 +299,60 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ConnectionResponse"
+    ContractReadingRequest:
+      type: object
+      required:
+      - fileName
+      - content
+      - kind
+      properties:
+        fileName:
+          type: string
+          pattern: \S
+        content:
+          type: string
+          pattern: \S
+        kind:
+          type: string
+          enum:
+          - contract
+          - json-example
+          pattern: contract|json-example
+        operations:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+            pattern: \S
+    ContractReadingResponse:
+      type: object
+      properties:
+        source:
+          $ref: "#/components/schemas/ContractSource"
+        operations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ListedOperation"
+        declarations:
+          anyOf:
+          - $ref: "#/components/schemas/JsonObject"
+          - type: "null"
+        notices:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notice"
+    ContractSource:
+      type: object
+      properties:
+        format:
+          type: string
+        title:
+          type: string
+        version:
+          type:
+          - string
+          - "null"
     CorrelationMismatched:
       required:
       - type
@@ -1094,6 +1148,21 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/IssueResponse"
+    ListedOperation:
+      type: object
+      properties:
+        sourceKey:
+          type: string
+        name:
+          type: string
+        transport:
+          type: string
+        summary:
+          type: string
+        refusal:
+          type:
+          - string
+          - "null"
     LoopPassed:
       required:
       - type
@@ -1270,6 +1339,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Item1"
+    Notice:
+      type: object
+      properties:
+        code:
+          type: string
+        path:
+          type: string
+        message:
+          type: string
     Omission:
       type: object
       properties:
@@ -3163,6 +3241,74 @@ paths:
       summary: Compare
       tags:
       - Analysis Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/contract-readings:
+    post:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContractReadingRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida, ou arquivo que não pode ser importado: contract_format_unknown,\
+            \ contract_format_not_supported, contract_not_readable, contract_without_operations,\
+            \ contract_too_many_operations ou contract_selection_invalid"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: "Arquivo maior que o limite: contract_too_large"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "As operações do arquivo ou, com as escolhidas no pedido, a\
+            \ proposta pronta para o documento; nos dois casos, com o que não entrou"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractReadingResponse"
+        "401":
+          description: Not Authorized
+      summary: Read
+      tags:
+      - Contract Readings Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/processes/{processId}/draft:
