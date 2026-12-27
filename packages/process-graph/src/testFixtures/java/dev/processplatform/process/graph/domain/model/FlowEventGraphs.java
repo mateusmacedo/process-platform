@@ -69,6 +69,15 @@ public final class FlowEventGraphs {
     return node(id, NodeKind.THROW_EVENT).with(NodeField.MILESTONE, name);
   }
 
+  /** O lançamento de uma mensagem, um sinal e duas escalações, nesta ordem. */
+  public static Node throwingSeveral(String id) {
+    return defining(node(id, NodeKind.THROW_EVENT),
+        EventDefinition.MessageDefinition.of("def-m", "cancelado"),
+        EventDefinition.SignalDefinition.of("def-s", "fechado"),
+        EventDefinition.EscalationDefinition.of("def-late", "atraso"),
+        EventDefinition.EscalationDefinition.of("def-limit", "limite"));
+  }
+
   /**
    * Um processo com cada evento do fluxo. Ele para na espera da mensagem "wm",
    * depois no tempo "wt" e, com o sinal já lançado e recebido, nas tarefas
@@ -107,7 +116,8 @@ public final class FlowEventGraphs {
             List.of(link("is", "ix"), link("ix", "ie"))));
   }
 
-  private static Declarations eachDeclaration() {
+  /** As mensagens, os sinais, os erros e as escalações dos testes. */
+  public static Declarations eachDeclaration() {
     Declarations messages = MessageGraphs.declarations();
     Declarations escalations = EscalationGraphs.declarations();
     List<ItemDeclaration> items = new ArrayList<>(messages.itemDefinitions());

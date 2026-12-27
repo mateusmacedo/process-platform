@@ -10,6 +10,8 @@ final class ConformanceCases {
       + "da tarefa são do serviço task, fora do interpretador.";
   private static final String COMPENSATION = "Quem registra o que desfazer "
       + "e compensa é o workflow do serviço run, fora do interpretador.";
+  private static final String AD_HOC = "A atividade avulsa é aberta e "
+      + "respondida no workflow do serviço run, fora do interpretador.";
 
   private ConformanceCases() {
   }
@@ -51,6 +53,7 @@ final class ConformanceCases {
   // motivo, para não passar por requisito esquecido.
   static Map<String, String> withoutCase() {
     return Map.of(
+        "04:04-182", AD_HOC,
         "07:07-146", TASK_LIFECYCLE,
         "07:07-163", TASK_LIFECYCLE,
         "07:07-229", COMPENSATION,
