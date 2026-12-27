@@ -5,6 +5,7 @@
 
 import { type Collaboration, isEmptyCollaboration } from './collaboration';
 import type { InterfaceDeclaration } from './interfaces';
+import type { EndPointDeclaration, ServiceContract } from './service-contracts';
 
 export const TYPE_LANGUAGE = 'https://json-schema.org/draft/2020-12/schema';
 
@@ -227,6 +228,10 @@ export interface Declarations {
   readonly interfaces: readonly InterfaceDeclaration[];
   /** As interfaces que o próprio processo oferece, pelo id. */
   readonly supportedInterfaceRefs: readonly string[];
+  /** As conexões do workspace que servem os serviços importados. */
+  readonly endPoints: readonly EndPointDeclaration[];
+  /** Os contratos de serviço importados, com o vínculo de cada operação. */
+  readonly serviceContracts: readonly ServiceContract[];
 }
 
 export const EMPTY_DECLARATIONS: Declarations = {
@@ -241,6 +246,8 @@ export const EMPTY_DECLARATIONS: Declarations = {
   eventDefinitions: [],
   interfaces: [],
   supportedInterfaceRefs: [],
+  endPoints: [],
+  serviceContracts: [],
 };
 
 export function isEmptyDeclarations(declarations: Declarations): boolean {
@@ -256,6 +263,8 @@ export function isEmptyDeclarations(declarations: Declarations): boolean {
     declarations.eventDefinitions.length === 0 &&
     declarations.interfaces.length === 0 &&
     declarations.supportedInterfaceRefs.length === 0 &&
+    declarations.endPoints.length === 0 &&
+    declarations.serviceContracts.length === 0 &&
     isEmptyCollaboration(declarations.collaboration)
   );
 }

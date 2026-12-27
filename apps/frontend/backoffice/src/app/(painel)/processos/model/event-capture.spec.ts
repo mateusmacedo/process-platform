@@ -182,6 +182,8 @@ describe('rascunho com definições', () => {
         eventDefinitions: [],
         interfaces: [],
         supportedInterfaceRefs: [],
+        endPoints: [],
+        serviceContracts: [],
       },
     });
 

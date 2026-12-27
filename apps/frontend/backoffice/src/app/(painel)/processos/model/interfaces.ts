@@ -16,11 +16,15 @@ export interface OperationDeclaration extends BaseElement {
   /** Ausente na operação que não responde. */
   readonly outMessageRef?: string;
   readonly errorRefs: readonly string[];
+  /** O vínculo do contrato importado; ausente na operação escrita à mão. */
+  readonly implementationRef?: string;
 }
 
 export interface InterfaceDeclaration extends BaseElement {
   readonly name: string;
   readonly operations: readonly OperationDeclaration[];
+  /** O contrato importado que a descreve; ausente na interface escrita à mão. */
+  readonly implementationRef?: string;
 }
 
 /** O nome da interface ou da operação; sem nome, o id. */
