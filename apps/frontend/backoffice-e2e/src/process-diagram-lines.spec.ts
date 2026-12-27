@@ -12,6 +12,7 @@ import {
   expectThinEvenBorder,
   lineOf,
   noteOf,
+  ringContrastOf,
   strayLines,
   styleOf,
 } from './support/process-diagram-lines';
@@ -59,6 +60,8 @@ const CARD_ID = 'item-4';
 const PROBLEM_TAG = `Problema: ${FLOW_PROBLEM}`;
 /** O contraste mínimo do WCAG 2 (AA) para texto pequeno. */
 const MIN_TEXT_CONTRAST = 4.5;
+/** O contraste mínimo do WCAG 2 (AA) para a linha que mostra o estado de um componente. */
+const MIN_STATE_CONTRAST = 3;
 /** Movimentos do mouse até o ponto de chegada, para o React Flow registrar a ligação em andamento. */
 const DRAG_STEPS = 10;
 
@@ -308,6 +311,51 @@ test.describe('processos: linhas do diagrama da execução', () => {
     }
     expect(await strayLines(diagram)).toEqual([]);
   });
+});
+
+test.describe('processos: realces dos blocos em cada tema', () => {
+  for (const theme of [LIGHT, DARK]) {
+    test(`no tema ${theme.label.toLowerCase()}, o bloco selecionado mostra o anel, o aviso e o nome`, async ({
+      page,
+      processes,
+    }) => {
+      await openEditorWithProblems({ page, processes });
+      await chooseTheme(page, theme);
+      const block = blockOf(canvas(page), CHECK_ID);
+
+      await block.click();
+
+      await expect
+        .poll(() => ringContrastOf(block))
+        .toBeGreaterThanOrEqual(MIN_STATE_CONTRAST);
+      await expect(block).toHaveCSS('outline-style', 'solid');
+      const marker = block.locator('.process-block__issue');
+      await expect(marker.locator('svg')).toBeVisible();
+      await expect(marker).toContainText('Problemas: ');
+      await expect(block).toContainText(CHECK_STEP);
+    });
+
+    test(`no tema ${theme.label.toLowerCase()}, o bloco selecionado no diagrama da execução mostra o anel e o selo`, async ({
+      page,
+      processes,
+    }) => {
+      processes.answerSimulation(everyMarkSimulation);
+      await openLinesEditor({ page, processes });
+      await chooseTheme(page, theme);
+      await openSimulation(page);
+      const diagram = runDiagram(page);
+      const join = diamondOf(nodeIn(diagram, WAITING_JOIN_ID));
+
+      await join.click();
+
+      await expect
+        .poll(() => ringContrastOf(join))
+        .toBeGreaterThanOrEqual(MIN_STATE_CONTRAST);
+      const badge = diagram.getByText('Em espera', { exact: true });
+      await expect(badge.locator('svg')).toBeVisible();
+      expect(await contrastOf(badge)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    });
+  }
 });
 
 test.describe('processos: legendas das linhas', () => {

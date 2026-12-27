@@ -136,8 +136,15 @@ export async function expectSolidFlow(line: Locator): Promise<void> {
 /** O que `channelsOf` lê de uma cor calculada: vermelho, verde e azul de 0 a 255 e a opacidade de 0 a 1. */
 type Channels = readonly [number, number, number, number];
 
+/** O que não é pintado, como a sombra `none`. */
+const NO_COLOR: Channels = [0, 0, 0, 0];
+
 function channelsOf(color: string): Channels {
-  const numbers = (color.match(/[\d.]+/g) ?? []).map(Number);
+  const [channels] = color.match(/\([^)]*\)/) ?? [];
+  if (channels === undefined) {
+    return NO_COLOR;
+  }
+  const numbers = (channels.match(/[\d.]+/g) ?? []).map(Number);
   const [red = 0, green = 0, blue = 0, alpha = 1] = numbers;
   return [red, green, blue, alpha];
 }
@@ -160,25 +167,47 @@ function painted(front: Channels, back: Channels): Channels {
   return [mix(red, back[0]), mix(green, back[1]), mix(blue, back[2]), 1];
 }
 
-/** O contraste entre o texto do elemento e o primeiro fundo atrás dele, de 1 a 21. */
-export async function contrastOf(element: Locator): Promise<number> {
-  const colors = await element.evaluate((node: ElementLike) => {
-    const browser = globalThis as unknown as BrowserLike;
-    const clear = 'rgba(0, 0, 0, 0)';
-    let background = clear;
-    let behind: ElementLike | null = node;
-    while (behind !== null && background === clear) {
-      const style = browser.getComputedStyle(behind);
-      background = style.getPropertyValue('background-color');
-      behind = behind.parentElement;
-    }
-    const text = browser.getComputedStyle(node).getPropertyValue('color');
-    return { text, background };
-  });
+interface PaintedPart {
+  readonly property: 'color' | 'box-shadow';
+  /** Se a parte é pintada fora do elemento, sobre o fundo de quem o contém. */
+  readonly outside: boolean;
+}
+
+/** O contraste entre uma parte do elemento e o primeiro fundo atrás dela, de 1 a 21. */
+async function contrastOfPart(
+  element: Locator,
+  part: PaintedPart,
+): Promise<number> {
+  const colors = await element.evaluate(
+    (node: ElementLike, { property, outside }: PaintedPart) => {
+      const browser = globalThis as unknown as BrowserLike;
+      const clear = 'rgba(0, 0, 0, 0)';
+      let background = clear;
+      let behind: ElementLike | null = outside ? node.parentElement : node;
+      while (behind !== null && background === clear) {
+        const style = browser.getComputedStyle(behind);
+        background = style.getPropertyValue('background-color');
+        behind = behind.parentElement;
+      }
+      const front = browser.getComputedStyle(node).getPropertyValue(property);
+      return { front, background };
+    },
+    part,
+  );
   const background = channelsOf(colors.background);
-  const text = painted(channelsOf(colors.text), background);
-  const [darker, lighter] = [luminance(text), luminance(background)].sort(
+  const front = painted(channelsOf(colors.front), background);
+  const [darker, lighter] = [luminance(front), luminance(background)].sort(
     (left, right) => left - right,
   );
   return (lighter + 0.05) / (darker + 0.05);
+}
+
+/** O contraste entre o texto do elemento e o primeiro fundo atrás dele, de 1 a 21. */
+export async function contrastOf(element: Locator): Promise<number> {
+  return contrastOfPart(element, { property: 'color', outside: false });
+}
+
+/** O contraste entre o anel em volta do elemento e o fundo do diagrama, de 1 a 21; sem anel, 1. */
+export async function ringContrastOf(element: Locator): Promise<number> {
+  return contrastOfPart(element, { property: 'box-shadow', outside: true });
 }
