@@ -36,7 +36,7 @@ export const PROCESS_ERROR_MESSAGES: Readonly<
   Record<ProcessErrorCode, string>
 > = {
   contract_format_unknown:
-    'Não foi possível reconhecer o formato do arquivo. Envie um OpenAPI 3, uma coleção do Postman ou, no exemplo, um objeto JSON com campos.',
+    'Não foi possível reconhecer o formato do arquivo. Envie um OpenAPI 3, um WSDL 1.1, uma coleção do Postman ou, no exemplo, um objeto JSON com campos.',
   contract_format_not_supported: 'Este formato ainda não é importado.',
   contract_not_readable: 'O arquivo não pôde ser lido.',
   contract_without_operations:
