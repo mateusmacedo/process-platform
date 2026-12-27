@@ -3122,6 +3122,14 @@ O que o mantenedor respondeu e o que segue pela meta que ele repetiu às 10:03 (
 - **Fato**: 10:10-226 e 11:11-057 estavam em "atendido" sem caso, e só a #214, adiada, os citava. **Escolhida**: um caso para cada um em `FlowEventCases`, com um evento que lança uma mensagem, um sinal e duas escalações. Outra opção: remeter à #214, o que deixaria sem prova o que já roda.
 - **04:04-182** (atividade avulsa): entra em `ConformanceCases.withoutCase()`, porque quem a prova é o workflow do `run` (`InterpreterWorkflowAdHocTest`), e não o interpretador. Pedido da sessão friday.
 
+### PR #251 na `main` e o último PR da entrega (27/12, 11:35)
+
+- **Fato**: o PR #251 entrou na `main` às 11:28 por rebase (`df4ecf222`), com a esteira verde no último commit, o quality gate `OK` e nenhum achado aberto. Fechou #162, #167, #198, #199, #200 e #201, cada uma com a prova por critério num comentário; as caixas que pedem o Floci ficam para a conferência final.
+- **Questão**: em quantos PRs sai o que falta (a #186, as cinco mães, a #220, a #151 e os documentos da branch GH-165, da sessão friday).
+- **Opções**: (1) um PR só, com o código da #186 e os documentos da GH-165; (2) o código agora e os documentos num PR depois da conferência. **Escolhida**: 1. **Por quê**: o segundo PR teria uma issue ou nenhuma, contra a definição de pelo menos cinco por PR, e custaria outra esteira só para texto.
+- **O que este PR fecha**: #186, #156, #157, #158, #159 e #160, e a #220 se o mantenedor confirmar o destino dos dois requisitos dela. **A #151 fica aberta** até a conferência no Floci. Outra opção: fechar também a #151 no merge, o que daria a entrega por concluída sem a conferência, contra a rule `scope-confirmation`.
+- **Se a conferência achar defeito**: a correção sai num PR ligado à #151, sem issue nova.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
