@@ -1,5 +1,6 @@
 import type { OperationInUse } from '@/shared/api/process-contract';
 
+import { GUIDED_DECLARATIONS } from '../model/contracts-test-kit';
 import { SERVICE_DECLARATIONS } from '../model/declarations-test-kit';
 import { type SelectedStep, stepOperations } from './step-operations';
 
@@ -125,5 +126,24 @@ describe('stepOperations', () => {
     });
 
     expect(found?.message).toBe('aviso');
+  });
+});
+
+describe('stepOperations com contrato importado', () => {
+  it('leva a linha do transporte da operação', () => {
+    const [found] = stepOperations({
+      operations: [{ ...RESERVE, operationRef: 'Operation_reservar' }],
+      declarations: GUIDED_DECLARATIONS,
+      path: [],
+      step: STEP,
+    });
+
+    expect(found?.transport).toBe('POST /produtos/{codigo}/reservas');
+  });
+
+  it('não põe linha na operação escrita à mão', () => {
+    const [found] = operationsOf({ operations: [RESERVE] });
+
+    expect(found?.transport).toBeUndefined();
   });
 });

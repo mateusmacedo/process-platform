@@ -21,13 +21,18 @@ export function RunStepOperations({
         Operação do serviço
       </h4>
       <ul className="list-unstyled small mb-0">
-        {operations.map(({ key, label, message, chosen }) => (
+        {operations.map(({ key, label, message, chosen, transport }) => (
           <li key={key}>
             {message === undefined ? null : `Mensagem "${message}": `}
             {label}
             <span className="text-body-secondary">
               {chosen ? ' (escolhida no desenho)' : ' (sem escolha no desenho)'}
             </span>
+            {transport === undefined ? null : (
+              <span className="d-block text-body-secondary text-break">
+                {`Transporte: ${transport}`}
+              </span>
+            )}
           </li>
         ))}
       </ul>

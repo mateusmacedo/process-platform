@@ -14,6 +14,8 @@ export const MISSING_SEND =
   'Escolha a mensagem que o bloco envia ou a atividade que ele executa.';
 export const MISSING_OPERATION_ACTIVITY =
   'Escolha a atividade que chama a operação do serviço.';
+export const UNBOUND_ACTIVITY =
+  'Esta atividade chama a operação de um contrato importado. Escolha a operação do serviço.';
 export const UNKNOWN_ACTIVITY =
   'Esta atividade não está no catálogo. Escolha outra.';
 export const MESSAGE_ONLY =
@@ -77,6 +79,9 @@ function readActivity(params: ActivityReadingParams): ActivityReading {
   const activity = findActivity({ activities: choices.activities.value, id });
   if (activity === undefined) {
     return { activity: undefined, problem: UNKNOWN_ACTIVITY };
+  }
+  if (activity.unbound) {
+    return { activity: undefined, problem: UNBOUND_ACTIVITY };
   }
   const accepted = acceptsActivity({ kind, activity, callsOperation });
   return { activity, problem: accepted ? null : MESSAGE_ONLY };
