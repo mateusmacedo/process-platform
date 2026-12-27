@@ -5859,3 +5859,36 @@ Fonte: a cobrança do mantenedor de 27/12 sobre o modelo dos agentes; a configur
 1. **O erro.** O agente `importacao-painel` foi aberto com o modelo e o esforço escritos na chamada, que valem sobre a configuração da conta. A origem foi uma linha de 25/12 da nota de continuidade, seguida sem conferir a configuração e sem levar a contradição ao mantenedor.
 2. **A correção.** Opções: deixar o agente terminar; encerrá-lo e reabrir sem modelo nem esforço na chamada. **Escolhida**: a segunda. **Por quê**: vale a palavra mais recente do mantenedor, e o agente ainda não tinha gravado nenhum arquivo. O novo, `painel-importacao`, tem o mesmo pedido e roda com o modelo da configuração, conferido no registro dele.
 3. **Daqui em diante.** Nenhum agente da friday leva modelo nem esforço na chamada. A linha da nota foi trocada.
+
+#### Friday (27/12 09:25): o `process` simulado da importação e o P7 em SOAP (I14)
+
+Fonte: o contrato da rota no retorno dos leitores (seção 3) e o código deles (`ContractDeclarations`, `DetectedContracts`, `JsonExampleContracts`); o WSDL e o `soap.go` do `sample-stock`; o retorno do conector SOAP (I11).
+
+1. **Como o simulado lê o arquivo.** Opções: repetir a leitura do OpenAPI no simulado; uma resposta fixa para qualquer arquivo, como a da conversão de JSON Schema; reconhecer o formato pelo cabeçalho e montar a proposta das operações escolhidas a partir de uma lista fixa. **Escolhida**: a terceira. **Por quê**: a regra da leitura é do serviço e tem teste lá, mas a tela depende da escolha (a proposta muda com ela), da versão (a reimportação) e da recusa. A resposta fixa não provaria nenhuma das três. O que não é simulado: o limite de tamanho, o de operações e os avisos de cada operação.
+2. **Os campos do resultado na execução simulada.** Opções: os da entrada do catálogo, que na atividade guiada são vazios; os da mensagem de resposta da operação escolhida. **Escolhida**: a segunda. **Por quê**: é o que o `run` faz, e sem isso o "Confirmar o resultado" não teria campo nenhum para testar.
+3. **O alcance do cenário SOAP.** Opções: só o `Fault` não declarado, como combinado com a jarvis; ele e o caminho feliz, com objeto e lista. **Escolhida**: a segunda. **Por quê**: os dois usam o mesmo contrato escrito à mão, e o caminho feliz prova na rede o que só tem teste local.
+4. **O que prova a ausência do texto do `Fault`.** Opções: procurar o texto só no log do worker; em todos os grupos e na trilha da execução, depois de achar a linha `activity_failed` da mesma execução. **Escolhida**: a segunda. **Por quê**: o texto é do serviço de fora e pode trazer dado de alguém, e a trilha é lida por quem opera.
+
+#### Friday (27/12 09:27): a recusa do arquivo mostra o texto do painel e o motivo do serviço
+
+Fonte: `AGENTS.md` do painel (o texto de cada `code` é do painel); `CODES_WITH_SERVICE_DETAIL` em `src/shared/api/connection-errors.ts`; as mensagens dos leitores do `process`; o aviso da jarvis de que a linha do arquivo vem na mensagem.
+
+1. **O texto da recusa.** Opções: só o texto do painel por código, que perde a linha do arquivo e o formato recusado; só a mensagem do serviço, que contraria a regra do painel; os dois, como nas conexões, para os códigos em que o motivo não cabe no código. **Escolhida**: a terceira, em `contract_not_readable`, `contract_format_not_supported` e `contract_selection_invalid`. **Por quê**: segue o padrão que o painel já tem, e a pessoa vê o que corrigir. A primeira instrução que dei ao agente pedia a segunda opção, sem eu ter lido a regra; foi corrigida às 09:27, antes do retorno dele.
+
+#### Friday (27/12 09:51): as decisões da tela de importação e da reimportação (I6)
+
+Fonte: retorno do agente da tela (`13-levantamento/retornos/friday-186-importacao-painel.md`), lido e conferido com o código; seções 5.6, 6.3 e 6.4 do desenho 01b; `InboundPayload.java` do `integration` para o envelope.
+
+1. **`endPoints` e `serviceContracts` no modelo do painel.** Opções: membros opcionais; obrigatórios, gravados só quando não vazios. **Escolhida**: a segunda. **Por quê**: o código não repete o valor padrão a cada leitura, e o documento de um processo sem contrato não muda.
+2. **Leitura do vínculo no rascunho.** Opções: remontar campo a campo; validar e devolver o objeto lido. **Escolhida**: a segunda. **Por quê**: remontar perderia, ao salvar, o membro que o painel ainda não conhece.
+3. **O editor da atividade guiada.** Opções: um editor próprio; montar os campos da operação no formato do catálogo e usar os editores que existem. **Escolhida**: a segunda. **Por quê**: é o que o desenho pede (6.4), e nada muda nos editores.
+4. **Ao sair da atividade guiada, a conexão.** Opções: limpar; manter. **Escolhida**: manter. **Por quê**: a pessoa não perde a escolha que serve à próxima atividade.
+5. **Ids da proposta.** Opções: usar os que o serviço mandou; trocar todos. **Escolhida**: trocar todos, com as referências. **Por quê**: duas importações trazem os mesmos ids. Na reimportação, os da operação, do vínculo, das mensagens, dos itens e dos erros que já existiam ficam (5.6, item 3).
+6. **Nome na reimportação.** Opções: manter o que a pessoa escreveu; usar o do arquivo. **Escolhida**: o do arquivo, sem repetir o de outro elemento; o que só tinha o número do desempate fica com ele. **Por quê**: o desenho manda o conteúdo passar a ser o do arquivo.
+7. **A marca "não está mais no contrato".** Opções: um membro novo no documento; `extensionElements.missingFromContract` da operação. **Escolhida**: a segunda. **Por quê**: o documento já aceita e devolve `extensionElements` na operação (`InterfaceDeclarationReader.java:92`), e a marca é só da tela, sem efeito na publicação nem na execução.
+8. **A operação que o processo tem e o arquivo novo recusa.** Opções: entre as que sumiram; num quinto grupo, "Não podem ser importadas", com o motivo. **Escolhida**: a segunda. **Por quê**: ela continua no arquivo, e a pessoa precisa do motivo. Vai além dos quatro grupos do desenho.
+9. **Nada marcado na reimportação.** Opções: impedir; aplicar. **Escolhida**: aplicar, sem chamar a rota. **Por quê**: a origem, a versão e a marca das que sumiram não dependem de escolher operação.
+10. **Remover o contrato.** Opções: deixar as mensagens e os erros dele; tirar os que só ele usava. **Escolhida**: a segunda, com recusa quando um bloco usa uma operação. **Por quê**: não deixa sobra nem quebra o desenho.
+11. **O diálogo.** Opções: dentro do diálogo das definições; ao lado dele. **Escolhida**: ao lado. **Por quê**: o Escape fecha só o de cima.
+12. **O envio do arquivo.** Opções: um botão "Enviar"; ao escolher o arquivo. **Escolhida**: ao escolher. **Por quê**: é como a importação de JSON Schema já funciona no painel.
+13. **O que voltou ao agente depois da minha leitura.** Opções: aceitar como estava; corrigir antes do commit. **Escolhida**: corrigir. **Por quê**: faltavam, do desenho, quantas operações o contrato tem, cada contrato acima das interfaces dele e o botão de copiar o envelope; o texto da recusa ainda era só o do serviço; e havia desvios da rule `typescript` (variável de fora alterada em callback, tipo escrito na assinatura, duas entradas soltas).
