@@ -62,6 +62,10 @@ class FlociRunStartTest {
   }
 
   private static InboxMessage start(String runId, int version) {
+    return start(runId, version, Actor.of(new PersonId("prove")));
+  }
+
+  private static InboxMessage start(String runId, int version, Actor by) {
     ObjectNode body = JSON.createObjectNode().put("runId", runId)
         .put("cardId", "prove-card").put("boardId", "prove-board")
         .put("bindingKey", "prove").put("bindingVersion", 1)
@@ -71,8 +75,8 @@ class FlociRunStartTest {
     String eventId = UUID.randomUUID().toString();
     return new InboxMessage(eventId, "run.start-requested.v1",
         workspace().value(),
-        body, new CommandContext(Actor.of(new PersonId("prove")),
-            new IdempotencyKey(eventId), "prove-hash", "prove-" + runId));
+        body, new CommandContext(by, new IdempotencyKey(eventId),
+            "prove-hash", "prove-" + runId));
   }
 
   private long workflowsWithId(String runId) {
@@ -97,6 +101,26 @@ class FlociRunStartTest {
       assertEquals(List.of("task-1"),
           run.activations().stream().map(Activation::step).toList());
       assertEquals(1, workflowsWithId(runId));
+    } finally {
+      client.newUntypedWorkflowStub(runId).terminate("fim do flociTest");
+    }
+  }
+
+  /**
+   * NOTE: no início por evento o autor do pedido é o sistema, o mesmo das
+   * gravações do motor, e o recibo da tabela é por autor e chave.
+   */
+  @Test
+  void aStartAskedByTheSystemAlsoProjectsTheFirstStep() {
+    String runId = UUID.randomUUID().toString();
+    try {
+      route.deliver(start(runId, 1, Actor.system())).await().atMost(WAIT);
+
+      ProcessRun run = FlociRuns.waitFor(runs, new RunId(runId),
+          found -> !found.activations().isEmpty());
+
+      assertEquals(List.of("task-1"),
+          run.activations().stream().map(Activation::step).toList());
     } finally {
       client.newUntypedWorkflowStub(runId).terminate("fim do flociTest");
     }

@@ -136,7 +136,8 @@ class InboxRoutesForRunTest {
     assertEquals(Lifecycle.ACTIVE, run.lifecycle());
     assertEquals(List.of("Em análise"), run.milestones());
     assertEquals(Optional.empty(), run.cardAssignee());
-    assertEquals(List.of("start r-1 evt-1", "start r-1 evt-1"),
+    assertEquals(
+        List.of("start r-1 evt-1/opening", "start r-1 evt-1/opening"),
         engine.calls());
   }
 
