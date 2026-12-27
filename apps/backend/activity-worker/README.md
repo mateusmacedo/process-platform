@@ -27,7 +27,7 @@ O worker atende a fila `activity-standard` do Temporal, sem Worker Versioning: c
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `observability/otlp/endpoint` (opcional) | Collector dos traces; sem ele, o worker sobe sem tracing                                                                                                        |
 | `AWS_ENDPOINT_URL`            | só no local                              | O Floci; o SDK da AWS a lê sozinho                                                                                                                              |
 
-A atividade continua o trace que veio no cabeçalho do Temporal e nunca começa um. Os spans saem sem id nem mensagem de erro, o conector HTTP não manda contexto de trace ao destino, e o log ganha `traceId` e `spanId` quando o trace é amostrado ([ADR 0056](../../../docs/adr/0056-traces-no-temporal.md)).
+A atividade continua o trace que veio no cabeçalho do Temporal e nunca começa um. Cada chamada à AWS aparece dentro dela, com o nome da operação, como `DynamoDB.GetItem`. Os spans saem sem id nem mensagem de erro, o conector HTTP não manda contexto de trace ao destino, e o log ganha `traceId` e `spanId` quando o trace é amostrado ([ADR 0056](../../../docs/adr/0056-traces-no-temporal.md)).
 
 ## Conferência de campo (Lambda)
 

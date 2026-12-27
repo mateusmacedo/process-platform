@@ -75,6 +75,7 @@ func buildCheckRouter(ctx context.Context, cfg checkConfig, observers checkObser
 	if err != nil {
 		return nil, fmt.Errorf("carregar a configuração da AWS: %w", err)
 	}
+	observers.traces.traceAWSCalls(&awsCfg)
 	secretsClient := secretsmanager.NewFromConfig(awsCfg)
 	clientSecret, err := loadClientSecret(ctx, secretsClient, cfg.clientSecretARN)
 	if err != nil {
