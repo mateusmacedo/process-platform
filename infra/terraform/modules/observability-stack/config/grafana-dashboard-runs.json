@@ -641,7 +641,7 @@
       "id": 17,
       "type": "timeseries",
       "title": "Atraso do disparo por tempo",
-      "description": "Do instante previsto até a borda ou a etapa de tempo disparar, o maior do intervalo. A data que já tinha passado ao armar não conta como atraso.",
+      "description": "Do instante previsto até a borda, a etapa de tempo ou o Início disparar, o maior do intervalo. A data que já tinha passado ao armar não conta como atraso.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -944,6 +944,45 @@
           },
           "queryType": "range",
           "legendFormat": "{{nivel}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Ocorrências dos Inícios por evento",
+      "description": "Cada vez que o tempo, um sinal ou uma mensagem inicia um processo: pedida ao quadro, repetida ou recusada.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 87,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (gatilho, resultado) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`StartOccurrences` | json gatilho=\"trigger\", resultado=\"result\" [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "legendFormat": "{{gatilho}} {{resultado}}"
         }
       ],
       "fieldConfig": {
