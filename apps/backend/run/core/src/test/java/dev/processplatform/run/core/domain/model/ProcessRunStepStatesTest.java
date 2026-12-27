@@ -144,7 +144,6 @@ class ProcessRunStepStatesTest {
             List.of("a", 2.0), "conferidos", Arrays.asList(true, null)),
         Optional.of("Sim"), Optional.empty(), Map.of("pedido", 1));
     Map<String, Object> nestedList = Map.of("lista", List.of(List.of("a")));
-    Map<String, Object> group = Map.of("grupo", Map.of("a", 1));
     Map<String, Object> blankInput = Map.of(" ", "a");
     Map<String, Object> none = Map.of();
     Optional<String> absent = Optional.empty();
@@ -154,8 +153,6 @@ class ProcessRunStepStatesTest {
         data.values());
     assertThrows(IllegalArgumentException.class,
         () -> new StepStates.StepData(nestedList, absent, absent, none));
-    assertThrows(IllegalArgumentException.class,
-        () -> new StepStates.StepData(group, absent, absent, none));
     assertThrows(IllegalArgumentException.class,
         () -> new StepStates.StepData(none, absent, absent, blankInput));
   }
@@ -182,7 +179,33 @@ class ProcessRunStepStatesTest {
   }
 
   @Test
-  void refusesTheRowThatIsNotOfNamedPlainValues() {
+  void theDataOfAnEventKeepsTheObjectsAndTheListsOfItsPayload() {
+    Map<String, Object> address = new LinkedHashMap<>(
+        Map.of("cidade", "Recife"));
+    Map<String, Object> customer = new LinkedHashMap<>(Map.of("nome", "Ana",
+        "endereco", address, "fones", new ArrayList<>(List.of("81", "11"))));
+    List<Object> items = new ArrayList<>(
+        List.of(Map.of("sku", "a", "lotes", List.of(Map.of("n", 1)))));
+
+    Map<String, Object> values = new StepStates.StepData(
+        Map.of("pagamento.cliente", customer, "pagamento.itens", items),
+        Optional.empty(), Optional.empty(), Map.of("pedido", customer))
+        .values();
+    address.put("cidade", "Outra");
+    customer.clear();
+    items.clear();
+
+    assertEquals(
+        Map.of("pagamento.cliente",
+            Map.of("nome", "Ana", "endereco", Map.of("cidade", "Recife"),
+                "fones", List.of("81", "11")),
+            "pagamento.itens",
+            List.of(Map.of("sku", "a", "lotes", List.of(Map.of("n", 1))))),
+        values);
+  }
+
+  @Test
+  void refusesTheObjectWithoutNamedValuesAndTheMixedList() {
     Map<Object, Object> unnamed = Map.of(1, "Ana");
     Map<String, Object> withoutValue = new LinkedHashMap<>();
     withoutValue.put("nome", null);
@@ -192,9 +215,9 @@ class ProcessRunStepStatesTest {
     for (List<Object> refused : List.<List<Object>>of(
         List.of(Map.of("nome", "Ana"), "Beto"),
         List.of("Beto", Map.of("nome", "Ana")),
-        List.of(Map.of("nomes", List.of("Ana"))),
-        List.of(Map.of("socio", Map.of("nome", "Ana"))),
         List.of(Map.of(" ", "Ana")), List.of(unnamed),
+        List.of(Map.of("notas", List.of(List.of(1)))),
+        List.of(Map.of("socio", Map.of(" ", "Ana"))),
         List.of(withoutValue))) {
       Map<String, Object> values = Map.of("socios", refused);
       assertThrows(IllegalArgumentException.class,
