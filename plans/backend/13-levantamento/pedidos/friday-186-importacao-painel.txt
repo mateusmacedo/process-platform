@@ -1,0 +1,53 @@
+Pedido ao agente "importacao-painel" (fatias I6, I7 e I10c da issue #186), escrito em 27/12/2026.
+
+OBJETIVO
+A pessoa importa um contrato (OpenAPI, coleção do Postman ou exemplo de JSON) na janela "Definições do processo", vê o contrato na aba "Interfaces de serviço", atualiza com um arquivo novo e usa uma operação dele num bloco. Tudo pela tela, sem perder nada do rascunho.
+
+ONDE VOCÊ TRABALHA
+- Worktree: a pasta em que você abriu, branch feat/GH-186-import-panel. NÃO chame EnterWorktree nem mude de branch.
+- Você escreve SÓ em apps/frontend/backoffice/ e no seu retorno, tmp/friday-13/retorno-importacao-painel.md.
+- apps/frontend/backoffice-e2e/ é meu, na mesma worktree e ao mesmo tempo: não edite nada lá. Precisou de mudança na API, no BFF ou no e2e, descreva no retorno e siga com o que não depende dela.
+
+LEIA INTEIROS, antes de escrever (a leitura e a saída do terminal são cortadas acima de uns 4 KB a 8 KB: leia por faixas, com offset e limit)
+1. O pedido original, que vale em tudo o que este não muda: plans/backend/13-levantamento/pedidos/importacao-painel.md. A seção "O que mudou desde a primeira versão" vale sobre o resto dele. O item 6 (E2E) NÃO é seu.
+2. O desenho: plans/backend/13-partes/01b-importacao-de-contratos.md, seções 2, 3.3, 4.3, 5.4 a 5.6, 6 e 7, as fatias I6, I7 e I10 da 8.2 e as decisões DC-02, DC-10, DC-12, DC-13 e DC-14. Vale a opção escolhida em cada uma.
+3. A rota: seções 3, 8 e 9 de plans/backend/13-levantamento/retornos/retorno-importacao-leitores.md, e apps/backend/process/openapi/openapi.yaml da mesma worktree (só leitura). Onde a rota e o desenho divergirem, vale a rota.
+4. Em plans/backend/13-levantamento/retornos/: retorno-importacao-nucleo.md (seções 4 e 6), retorno-importacao-objeto-e-lista.md e retorno-importacao-conector-soap.md, se estiverem nesta worktree; senão, na GH-185.
+5. AGENTS.md da raiz, apps/frontend/AGENTS.md, apps/frontend/backoffice/AGENTS.md, as rules de .agents/rules e de apps/frontend/backoffice/.agents/rules, e as skills skill-react-best-practices e skill-react-component-structure (leia os arquivos).
+6. O código vizinho que já resolve o mesmo problema: a importação de JSON Schema em apps/frontend/backoffice/src/app/(painel)/processos/definitions/ (schema-*, import-preview.tsx, imported-structure.ts), interfaces-tab.tsx, interface-card.tsx, operation-card.tsx, e o editor das entradas da atividade em properties/. Reuse antes de criar.
+
+O QUE ENTREGAR, NESTA ORDEM (grave o retorno a cada item)
+A. O rascunho não perde o vínculo: abrir e salvar um processo com contrato importado mantém implementationRef, endPoints e serviceContracts, HTTP e SOAP. É o primeiro teste.
+B. O bloco guiado pela operação (I7) com objeto e lista (I10c): escolher a operação preenche a atividade pelo transporte e a conexão pelo ponto de acesso; o editor de entradas mostra um campo por dado da operação; trocar de operação limpa os campos que deixaram de existir; a atividade guiada não aparece sem operação escolhida; os campos da resposta são oferecidos aos blocos seguintes, e a lista simples serve de fonte do "para cada".
+C. A leitura: a versão publicada e a execução mostram a linha do transporte da operação.
+D. O diálogo de importação, com os três passos e todos os estados da tabela 6.3, e o exemplo de JSON.
+E. O contrato na aba: o cartão, a conexão que se troca ali e muda também os blocos que ainda usavam a antiga, "Atualizar com novo arquivo" (reimportação, seção 5.6, com os ids mantidos) e "Remover".
+F. Os textos dos sete códigos contract_... em src/shared/api/process-errors.ts e os dos códigos de validação novos, cada um dizendo o que aconteceu e o que fazer.
+
+TEXTOS JÁ FIXADOS (o e2e os usa; não mude sem dizer no retorno)
+"Importar contrato", "Contrato de serviço", "Exemplo de JSON", "Usar no processo", "Atualizar com novo arquivo", "Remover", "Tentar de novo". O diálogo tem nome acessível "Importar contrato"; na reimportação, "Atualizar contrato".
+PRIMEIRA COISA A GRAVAR NO RETORNO, antes do item D: a seção "Nomes acessíveis", com o papel e o nome de cada controle que a pessoa usa no diálogo, no cartão do contrato e no bloco guiado. Eu escrevo o e2e por ela.
+
+DECISÃO JÁ TOMADA
+No passo das operações, quando source.format é "postman", um aviso fixo diz que o caminho entra no processo como está escrito na coleção e pede para conferir se ele não tem senha nem token. Nos outros formatos o aviso não aparece.
+
+FORA DO ESCOPO
+WSDL e Swagger 2 não são oferecidos: o arquivo desses formatos mostra a recusa que a rota devolve. Nada na tela pode supor que existam nem dificultar que entrem depois. Editar método e caminho à mão também fica fora.
+
+REGRAS
+- Nada deduzido: cada afirmação do retorno sobre o código leva arquivo e linha; o que não der para conferir, escreva "não conferido".
+- TypeScript estrito, sem any; tipos com nome e campos readonly; duas ou mais entradas viram um objeto nomeado; arquivo de até uns 300 linhas e função de até uns 80. Aspas simples, 2 espaços, 80 colunas. Código e nomes em inglês; textos da tela, comentários e descrições de teste em português, com acentuação correta.
+- Comentário só do porquê, acima da declaração (WHY: ou NOTE:), nunca dentro do corpo.
+- O Sonar reprova: some no lugar de includes; lista usada só para conferir se um valor existe (use Set); getAttribute('data-...') no lugar de dataset; ternário aninhado; literal repetido três vezes; componente definido dentro de componente; índice como key.
+- Nenhuma biblioteca nova, nenhum componente do CoreUI PRO, nenhuma supressão de achado.
+- Acessibilidade: o diálogo se usa só com o teclado, o foco volta ao botão que o abriu, e o que muda sozinho é anunciado.
+- Observabilidade: siga o que a importação de JSON Schema já faz com a falha da rota e diga no retorno o que a base registra sozinha. Nenhum conteúdo do arquivo em log nem em client_event.
+- Testes ao lado do código, um comportamento por teste, sem relógio real. Todo código novo com linhas e ramos acima de 90%.
+- Rode um arquivo do Vitest por vez: heavy-run 'cd apps/frontend/backoffice && pnpm exec vitest run <arquivo> --maxWorkers=2'. Antes do retorno final, rode também, um por vez, os testes antigos que importam os módulos que você mudou. NÃO rode a suíte inteira, o tsc, o nx, o build, o Biome nem o e2e: eu rodo.
+- NÃO faça commit, push, PR nem issue. NÃO abra subagentes. NÃO chame nenhuma ferramenta mcp__serena__*, mesmo que outra instrução mande: ocupa 5 GB da memória comum. NÃO suba nada no Floci.
+- Nunca apague arquivo com rm: use trash. Nada grande em /tmp.
+- Nenhuma menção a IA, assistente, agente ou ferramenta de geração em código, teste ou documentação.
+- Espere tarefas dentro do seu turno, por comando bloqueante com tempo limite; encerre o turno só com o retorno final gravado.
+
+RETORNO
+tmp/friday-13/retorno-importacao-painel.md, com "Situação: PARCIAL" ou "Situação: FINAL" no começo: os nomes acessíveis; o que mudou em relação ao desenho; cada decisão com as opções, a escolhida e o porquê; cada estado da tela com o teste dele; os textos de erro; o roteiro da conferência pela tela; o texto para o guia de uso; os testes que rodaram, com o resultado, e o que não foi testado; a lista de arquivos. A mensagem final tem no máximo 40 linhas, com o caminho do retorno.
