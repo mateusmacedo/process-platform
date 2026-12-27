@@ -134,6 +134,8 @@ func TestProcessRoutesRecusamComNotFoundOQueNaoEstaNaLista(t *testing.T) {
 		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/processes/p-1/draft"},
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/processes/p-1/draft/revisions/3"},
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/processes/p-1/validations"},
+		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/processes/p-1/contract-readings"},
+		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/processes/p-1/contract-readings/1"},
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/processes/p-1/simulations"},
 		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/processes/p-1/comparisons"},
 		{http.MethodPut, "/panel-api/v1/workspaces/ws-1/processes/p-1/versions/1"},
@@ -322,6 +324,10 @@ func TestProcessRoutesRepassamOErroDoProcessComoVeio(t *testing.T) {
 			`{"error":{"code":"not_found","message":"Parceiro não encontrado","requestId":"r-18"}}`},
 		{"arquivo que não é JSON Schema", http.MethodPost, "/panel-api/v1/workspaces/ws-1/schema-conversions", http.StatusBadRequest,
 			`{"error":{"code":"invalid_input","message":"O arquivo não é um JSON válido.","requestId":"r-19"}}`},
+		{"contrato de formato desconhecido", http.MethodPost, "/panel-api/v1/workspaces/ws-1/processes/p-1/contract-readings", http.StatusBadRequest,
+			`{"error":{"code":"contract_format_unknown","message":"O formato do arquivo não foi reconhecido.","requestId":"r-20"}}`},
+		{"contrato maior que o limite", http.MethodPost, "/panel-api/v1/workspaces/ws-1/processes/p-1/contract-readings", http.StatusRequestEntityTooLarge,
+			`{"error":{"code":"contract_too_large","message":"O arquivo tem mais de 2 MB.","requestId":"r-21"}}`},
 	}
 	for _, test := range cases {
 		t.Run(test.label, func(t *testing.T) {
