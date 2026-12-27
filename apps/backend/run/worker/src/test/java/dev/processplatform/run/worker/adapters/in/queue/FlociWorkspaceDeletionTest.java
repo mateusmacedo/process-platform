@@ -82,6 +82,18 @@ class FlociWorkspaceDeletionTest {
         .atMost(WAIT);
   }
 
+  /**
+   * WHY: o workflow grava o encerramento antes de terminar, e por isso o motor
+   * ainda pode dizer que ele roda quando a execução já aparece encerrada.
+   */
+  private WorkflowExecutionStatus statusOf(RunId run) {
+    return polled(
+        () -> client.newUntypedWorkflowStub(run.value()).describe()
+            .getStatus(),
+        status -> status != WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING,
+        WAIT);
+  }
+
   @Test
   void cancelsTheOpenRunsOfTheDeletedWorkspace() {
     RunId run = new RunId(UUID.randomUUID().toString());
@@ -101,7 +113,7 @@ class FlociWorkspaceDeletionTest {
     assertEquals(Closing.Cause.CANCELLED,
         closed.closing().orElseThrow().cause());
     assertEquals(WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_CANCELED,
-        client.newUntypedWorkflowStub(run.value()).describe().getStatus());
+        statusOf(run));
     List<String> types = timelineOf(timeline, run);
     assertTrue(types.contains("run.cancel-requested.v1"), types::toString);
   }

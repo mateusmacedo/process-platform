@@ -22,6 +22,14 @@ public class FlociProfile implements QuarkusTestProfile {
   private static final String ENDPOINT = "http://localhost:4566";
 
   /**
+   * WHY: a agenda do reconciliador de migrações é uma só no Temporal local, e
+   * o worker a regrava na partida; com ela no teste, a agenda do ambiente
+   * ficava apontada para a fila do teste depois que ele acabava. As outras duas
+   * agendas saem pela chave do perfil {@code test}.
+   */
+  private static final String ENGINE = "dev.processplatform.run.worker.adapters.out.engine.";
+
+  /**
    * WHY: o Quarkus lê o perfil ao descobrir os testes, também no {@code test},
    * que exclui a tag; sem a variável, o valor diz de onde ela vem, e o teste
    * de integração falha na primeira chamada.
@@ -35,7 +43,7 @@ public class FlociProfile implements QuarkusTestProfile {
   public Map<String, String> getConfigOverrides() {
     Map<String, String> config = new HashMap<>();
     config.put("quarkus.arc.exclude-types",
-        "dev.processplatform.run.worker.adapters.out.engine.TestTemporal");
+        ENGINE + "TestTemporal," + ENGINE + "MigrationReconcileSchedule");
     config.put("run-worker.temporal.address", required("TEMPORAL_ADDRESS"));
     config.put("run-worker.temporal.namespace",
         required("TEMPORAL_NAMESPACE"));
