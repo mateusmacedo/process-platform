@@ -13,6 +13,7 @@ import dev.processplatform.board.core.domain.model.AutomatedMoveAtCapacity;
 import dev.processplatform.board.core.domain.model.BindingKey;
 import dev.processplatform.board.core.domain.model.BindingTerms;
 import dev.processplatform.board.core.domain.model.BindingTrigger;
+import dev.processplatform.board.core.domain.model.BindingTriggerKind;
 import dev.processplatform.board.core.domain.model.BoardBindingVersion;
 import dev.processplatform.board.core.domain.model.BoardId;
 import dev.processplatform.board.core.domain.model.CardTypeId;
@@ -159,7 +160,7 @@ public class BindingItem {
 
   private BindingTrigger starter() {
     ColumnId column = new ColumnId(triggerColumnId);
-    if (BindingTrigger.ByEvent.VALUE.equals(trigger)) {
+    if (BindingTriggerKind.EVENT.value().equals(trigger)) {
       return new BindingTrigger.ByEvent(column);
     }
     CardTypeMatch match = new CardTypeMatch(

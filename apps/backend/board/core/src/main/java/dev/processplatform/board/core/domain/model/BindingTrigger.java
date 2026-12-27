@@ -33,7 +33,6 @@ public sealed interface BindingTrigger {
   record ByColumn(ColumnId column, CardTypeMatch cardType,
       Optional<String> start) implements BindingTrigger {
 
-    public static final String VALUE = "column";
     public static final String EVENT = "card.enteredColumn";
     public static final String ORIGIN = "human";
 
@@ -50,7 +49,7 @@ public sealed interface BindingTrigger {
 
     @Override
     public String value() {
-      return VALUE;
+      return BindingTriggerKind.COLUMN.value();
     }
 
     @Override
@@ -71,7 +70,6 @@ public sealed interface BindingTrigger {
    */
   record ByEvent(ColumnId column) implements BindingTrigger {
 
-    public static final String VALUE = "event";
     public static final String EVENT = "process.startOccurred";
     public static final String ORIGIN = "system";
 
@@ -86,7 +84,7 @@ public sealed interface BindingTrigger {
 
     @Override
     public String value() {
-      return VALUE;
+      return BindingTriggerKind.EVENT.value();
     }
 
     @Override

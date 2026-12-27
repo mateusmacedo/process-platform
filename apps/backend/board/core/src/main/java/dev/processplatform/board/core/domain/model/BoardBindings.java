@@ -43,11 +43,11 @@ public record BoardBindings(List<BoardBindingVersion> current) {
       throw refused("O quadro não tem o vínculo " + key.value() + ".");
     }
     if (found.get().startsByEvent()) {
-      throw refused("O vínculo " + key.value()
+      throw refused(named(key)
           + " só inicia por evento: escolha um vínculo por coluna.");
     }
     if (!found.get().trigger().cardType().accepts(card.type())) {
-      throw refused("O vínculo " + key.value()
+      throw refused(named(key)
           + " não vale para cartões deste tipo.");
     }
     return found.get();
@@ -138,7 +138,7 @@ public record BoardBindings(List<BoardBindingVersion> current) {
   public void requireNoEventStart() {
     for (BoardBindingVersion binding : current) {
       if (binding.startsByEvent()) {
-        throw BoardError.conflict("O vínculo " + binding.key().value()
+        throw BoardError.conflict(named(binding.key())
             + " inicia o processo por evento: remova-o antes de excluir o"
             + " quadro.");
       }
@@ -148,5 +148,9 @@ public record BoardBindings(List<BoardBindingVersion> current) {
   private static BoardError refused(String message) {
     return BoardError.bindingInvalid(message,
         List.of(new FieldRefusal("bindingKey", message)));
+  }
+
+  private static String named(BindingKey key) {
+    return "O vínculo " + key.value();
   }
 }
