@@ -51,9 +51,9 @@ public record MessageArrival<T>(Destination destination, List<T> receivers,
    * isso a execução vem antes do Início. Quando mais de uma serve, também: abrir
    * outra só aumentaria a dúvida.
    */
-  public static <T> MessageArrival<T> of(
-      MessageCorrelation.Recipients<T> recipients, boolean startsProcess) {
-    List<T> receivers = recipients.all();
+  public static <R> MessageArrival<R> of(
+      MessageCorrelation.Recipients<R> recipients, boolean startsProcess) {
+    List<R> receivers = recipients.all();
     CorrelationResult correlation = recipients.result();
     if (!receivers.isEmpty()) {
       return new MessageArrival<>(Destination.DELIVERED, receivers,

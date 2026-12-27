@@ -29,6 +29,7 @@ final class SimulationReader {
   private static final String INPUT = "input";
   private static final String ANSWERS = "answers";
   private static final String START = "start";
+  private static final String VALUES = "values";
 
   private SimulationReader() {
   }
@@ -78,7 +79,7 @@ final class SimulationReader {
       return new StartPoint.Triggered(nodeId, definitionId,
           payload(start, START));
     }
-    if (!isAbsent(start.get("values"))) {
+    if (!isAbsent(start.get(VALUES))) {
       throw refusal(START + ".definitionId");
     }
     return new StartPoint.Plain(nodeId);
@@ -129,7 +130,7 @@ final class SimulationReader {
    * declarada é do interpretador, que confere cada campo.
    */
   private static Map<String, Object> payload(JsonNode answer, String path) {
-    JsonNode values = answer.get("values");
+    JsonNode values = answer.get(VALUES);
     return isAbsent(values) ? Map.of() : members(values, path + ".values");
   }
 
@@ -159,7 +160,7 @@ final class SimulationReader {
 
   private static Map<String, Object> optionalValues(JsonNode answer,
       String path) {
-    JsonNode values = answer.get("values");
+    JsonNode values = answer.get(VALUES);
     return isAbsent(values) ? Map.of() : values(values, path + ".values");
   }
 
