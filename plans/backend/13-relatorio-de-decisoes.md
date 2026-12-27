@@ -3089,6 +3089,39 @@ O que o mantenedor respondeu e o que segue pela meta que ele repetiu às 10:03 (
 - **Por que custou uma rodada**: na primeira rodada, o teste parava antes, sem a próxima vez, e a redação não foi conferida contra a tela.
 - **O teste instável** (`access-directory.spec.ts:212`) passou de primeira.
 
+### Pontos em que a especificação pede decisão, partes 1, 2, 4 e 5 (27/12, 11:20)
+
+- **Fato**: as mães #156, #157, #159 e #160 pedem que cada ponto esteja decidido e registrado neste relatório. A adoção da opção recomendada em cada um está na entrada de 24/12, 12:50, e as opções completas, no desenho de cada parte; faltava citar os requisitos. A sessão friday achou a falta. Em cada um a escolhida foi a **opção A** do desenho, e o código foi conferido hoje contra ela.
+
+| Requisito            | Desenho | Questão                                               | Escolhida                                                                                               | Opções deixadas                                  |
+| -------------------- | ------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| 02:02-101            | 01, D01 | Chave de correlação sem propriedade                   | Vale no rascunho e é recusada na publicação quando algo a usa (`correlation-key-without-property`)      | Publicar e nunca casar; recusar já na leitura    |
+| 02:02-110            | 01, D02 | O tipo da propriedade é texto ou QName                | Texto, com o id de um item declarado ou um tipo simples                                                 | Exigir QName                                     |
+| 02:02-126            | 01, D03 | Valor inicial na criação e pelo primeiro envio        | A chave com vínculo é calculada na criação; a sem vínculo é coringa até o primeiro envio ou recebimento | Chave vazia nunca casa; coringa sem preferência  |
+| 02:02-127            | 01, D04 | O que é `SubscriptionProperty`                        | O valor, por instância, do vínculo da propriedade                                                       | Um elemento novo, sem tabela nem XSD             |
+| 02:02-128            | 01, D05 | O dado que muda altera uma espera aberta              | Recalcula e regrava a inscrição                                                                         | Congelar quando a espera abre                    |
+| 03:03-149            | 01, D06 | `outMessageRef` diz "input Message"                   | Segue o XSD: uma mensagem de saída, no máximo                                                           | A frase ao pé da letra                           |
+| 02:02-146            | 02, E02 | Como o erro casa com a borda                          | Pelo `errorCode`; sem código, qualquer erro                                                             | Pelo nome                                        |
+| 02:02-157            | 02, E03 | Como a escalação casa com a borda                     | Pelo `escalationCode`; sem código, qualquer escalação                                                   | Pelo nome                                        |
+| 10:10-323            | 02, E07 | A seção 13.4.3 não cita a escalação sem cancelamento  | Segue a Table 10.92, que a admite                                                                       | A lista da 13.4.3                                |
+| 11:11-101            | 02, E08 | A seção 10.4.6 lista só quatro tipos sem cancelamento | Segue a Table 10.92: só o erro e o cancelamento obrigam a interromper                                   | A lista da 10.4.6                                |
+| 02:02-143            | 04, D01 | Evento de erro no fluxo normal                        | Recusado (`event-definition-not-allowed`): quem lança o erro é o Fim                                    | Permitir no evento de lançamento                 |
+| 02:02-154            | 04, D02 | Código da escalação e a executabilidade               | Obrigatório em toda publicação                                                                          | Só com `isExecutable`; seguir `processType`      |
+| 11:11-059, 11:11-062 | 04, D05 | O evento intermediário sem gatilho                    | É lançamento e registra o marco; a captura sem definição é recusada (`missing-event-definition`)        | Captura liberada à mão; captura que segue direto |
+| 02:02-142, 02:02-153 | 05, D01 | Código do erro e da escalação no Fim                  | Obrigatório: todo processo publicado executa                                                            | Criar o atributo `isExecutable`                  |
+
+- **O porquê e a fonte** de cada um estão na seção 3 dos desenhos `13-partes/01`, `02`, `04` e `05`. De 10:10-323 e 11:11-101 falta só o evento condicional, que saiu do escopo em 25/12.
+
+#### O critério de requisitos das cinco mães (#156 a #160)
+
+- **Questão**: o texto ainda diz "Todo requisito está em atendido", de antes do corte de 25/12.
+- **Opções**: (1) o texto das filhas e da #151, com "o que ficou no escopo" e o destino do que saiu; (2) deixar sem marcar e explicar no comentário. **Escolhida**: 1. **Por quê**: o corte é decisão do mantenedor, já escrita na #151 e nas filhas, e o critério antigo contradiz as duas.
+
+#### Lançamento de várias definições e atividade avulsa na suíte
+
+- **Fato**: 10:10-226 e 11:11-057 estavam em "atendido" sem caso, e só a #214, adiada, os citava. **Escolhida**: um caso para cada um em `FlowEventCases`, com um evento que lança uma mensagem, um sinal e duas escalações. Outra opção: remeter à #214, o que deixaria sem prova o que já roda.
+- **04:04-182** (atividade avulsa): entra em `ConformanceCases.withoutCase()`, porque quem a prova é o workflow do `run` (`InterpreterWorkflowAdHocTest`), e não o interpretador. Pedido da sessão friday.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
