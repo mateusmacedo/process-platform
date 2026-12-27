@@ -55,7 +55,7 @@ class RepetitionDataTest {
     assertEquals("fe: o valor inicial do campo Campo 1: leia um dado da"
         + " repetição como repeticao.<dado>.", issues.get(0).message());
     assertEquals("fe: o valor inicial do campo Campo 2: a repetição não tem"
-        + " o dado \"indice\"; use item, numero, total, ativas, concluidas.",
+        + " o dado \"indice\"; use item, numero, total, criadas, ativas, concluidas.",
         issues.get(1).message());
   }
 

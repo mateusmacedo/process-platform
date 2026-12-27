@@ -154,7 +154,7 @@ class RepetitionDataRulesTest {
         after()));
     assertProblem("repetition-condition-expression",
         "a condição de conclusão: a repetição não tem o dado \"item\"; use"
-            + " numero, total, ativas, concluidas, terminadas.",
+            + " numero, total, criadas, ativas, concluidas, terminadas.",
         approval(until(times(PARALLEL, THREE), "repeticao.item")));
   }
 

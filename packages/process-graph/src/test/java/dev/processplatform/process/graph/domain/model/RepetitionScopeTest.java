@@ -34,8 +34,8 @@ class RepetitionScopeTest {
 
     Scope scope = RepetitionScope.within(STEPS, collection, "token-3");
 
-    assertEquals(Map.of("item", "c", "numero", 3.0, "total", 3.0, "ativas",
-        2.0, "concluidas", 1.0), scope.repetition());
+    assertEquals(Map.of("item", "c", "numero", 3.0, "total", 3.0, "criadas",
+        3.0, "ativas", 2.0, "concluidas", 1.0), scope.repetition());
     assertEquals(STEPS.steps(), scope.steps());
   }
 
@@ -51,7 +51,7 @@ class RepetitionScopeTest {
   @Test
   void theAttributesAreTheOnesThatAnItemReads() {
     assertEquals(RepetitionScope.ATTRIBUTES,
-        new RepetitionScope("a", 1, 1, 1, 0).values().keySet());
+        new RepetitionScope("a", 1, 1, 1, 1, 0).values().keySet());
   }
 
   @Test
@@ -65,6 +65,19 @@ class RepetitionScopeTest {
     assertEquals(List.of("0"), initialValues(counting));
     counting.apply(complete("fe")).apply(complete("fe"));
     assertEquals(List.of("2"), initialValues(counting));
+  }
+
+  @Test
+  void theCreatedOnesGrowAsTheItemsOpenAndTheTotalStays() {
+    RunDriver created = reading("repeticao.criadas", 1);
+    assertEquals(List.of("1"), initialValues(created));
+    created.apply(complete("fe"));
+    assertEquals(List.of("2"), initialValues(created));
+
+    RunDriver total = reading("repeticao.total", 1);
+    assertEquals(List.of("3"), initialValues(total));
+    total.apply(complete("fe"));
+    assertEquals(List.of("3"), initialValues(total));
   }
 
   @Test
