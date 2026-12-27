@@ -14,6 +14,17 @@ Estado depois da fatia 19.3 ([#244](https://github.com/mateusmacedo/process-plat
 
 Estado depois da fatia 6.8 ([#161](https://github.com/mateusmacedo/process-platform/issues/161)): 30 ausentes, 56 parciais e 70 atendidos. Na fatia, o requisito 01:01-667 passou de parcial a atendido.
 
+## Destino do que segue aberto
+
+O que segue aberto está na milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32), sem issue própria, pelo escopo de 25/12/2026 ([proposta](../13-levantamento/proposta-de-escopo.md)). A fatia é a que fecharia o requisito, no desenho da parte.
+
+- **6.4, Várias entradas e várias saídas sem gateway**: fora do escopo até um cliente pedir. Requisitos: 01:01-412, 01:01-413, 01:01-487, 01:01-632, 01:01-651, 01:01-663, 03:03-020, 03:03-033, 03:03-121, 07:07-029, 07:07-031, 07:07-033, 07:07-034, 07:07-036, 07:07-197, 07:07-199, 07:07-202, 07:07-210, 07:07-225, 10:10-132, 10:10-284, 10:10-288, 10:10-289, 10:10-291.
+- **6.5, Ligação condicional e caminho padrão em atividade**: fora do escopo até um cliente pedir. Requisitos: 01:01-033, 01:01-634, 03:03-091, 03:03-092, 03:03-093, 03:03-094, 03:03-096, 03:03-099, 03:03-109, 07:07-010, 07:07-011, 07:07-012, 07:07-013, 07:07-203.
+- **6.6, Quantidade de fichas para começar e ao concluir**: fora do escopo até um cliente pedir. Requisitos: 07:07-019, 07:07-020, 07:07-021, 07:07-022, 07:07-023, 07:07-024, 07:07-025, 07:07-026, 07:07-224.
+- **6.7, Atividade sem ligação de saída encerra o caminho**: fora do escopo até um cliente pedir. Requisitos: 07:07-035, 07:07-204.
+- **6.9, Ligação imediata ou não (isImmediate)**: fora do escopo até um cliente pedir. Requisitos: 03:03-111, 03:03-112, 03:03-113, 04:04-183, 04:04-185, 04:04-186, 04:04-187, 04:04-188, 04:04-189, 07:07-206.
+- **6.10, Fecho com as outras partes**: fora do escopo até um cliente pedir. Requisitos: 01:01-141, 01:01-146, 01:01-147, 01:01-152, 01:01-294, 01:01-299, 01:01-300, 01:01-305, 01:01-484, 01:01-485, 01:01-563, 01:01-630, 01:01-635, 01:01-638, 01:01-639, 01:01-712, 01:01-713, 01:01-722, 03:03-097, 03:03-098, 03:03-100, 03:03-110, 03:03-119, 03:03-120, 03:03-126, 03:03-134, 10:10-302.
+
 ## Ausentes (30)
 
 - **01:01-651** (semantica) `Fork: fluxo não controlado (forma preferida)`: Pode-se usar vários Sequence Flows de saída (fluxo não controlado), método preferido na maioria das situações. Seção 7.2.2 Extended BPMN Modeling Elements, linha 2946. Falta: A saída de uma atividade aceita uma só conexão: não há bifurcação sem gateway. Camadas: catalogo, validacao, interpretador, painel, e2e.

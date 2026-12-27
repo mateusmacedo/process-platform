@@ -6,6 +6,10 @@ Levantamento de 24/12/2026: 90 requisitos, 89 ausentes, 1 parciais e 0 atendidos
 
 Estado depois do primeiro passo da parte: 89 ausentes, 1 parciais e 0 atendidos. Nenhum requisito mudou de estado na conferência.
 
+## Destino do que segue aberto
+
+- **A parte inteira**, pelo escopo de 25/12/2026 ([proposta](../13-levantamento/proposta-de-escopo.md)): [#172](https://github.com/mateusmacedo/process-platform/issues/172), na milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32). Vale para todo requisito ausente ou parcial desta lista.
+
 ## Ausentes (89)
 
 - **01:01-014** (regra) `Process Modeling: Conversation diagrams`: Deve suportar Conversation diagrams, que incluem Pools, Conversations e Conversation Links (capítulo 9). Seção 2.1.1 BPMN Process Types, linha 1241. Falta: Não há diagrama de conversa: nem conversação, nem conversation link. Camadas: catalogo, validacao, interpretador, worker, servicos, contratos, painel, e2e.

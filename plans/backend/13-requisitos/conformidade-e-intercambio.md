@@ -6,6 +6,24 @@ Levantamento de 24/12/2026: 82 requisitos, 28 ausentes, 35 parciais e 19 atendid
 
 Estado depois do primeiro passo da parte: 28 ausentes, 51 parciais e 3 atendidos. Os requisitos 01:01-002, 01:01-004, 01:01-005, 01:01-045, 01:01-486, 01:01-490, 01:01-491, 01:01-498, 01:01-499, 01:01-500, 01:01-506, 01:01-508, 01:01-509, 01:01-513, 01:01-540 e 01:01-698 passaram de atendidos a parciais, na conferência, sem mudança de código.
 
+## Destino do que segue aberto
+
+O que segue aberto está na issue [#175](https://github.com/mateusmacedo/process-platform/issues/175), da milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32), pelo escopo de 25/12/2026 ([proposta](../13-levantamento/proposta-de-escopo.md)). A fatia é a que fecharia o requisito, no desenho da parte.
+
+- **20.1, A matriz de conformidade, a tela dela e a frase que a plataforma declara**: segunda etapa. Requisitos: 01:01-002, 01:01-004, 01:01-005, 01:01-045, 01:01-486, 01:01-490, 01:01-491, 01:01-498, 01:01-499, 01:01-500, 01:01-506, 01:01-508, 01:01-509, 01:01-513, 01:01-540, 01:01-698.
+- **20.2, Exportar o processo em BPMN: a lib, o Definitions e os tipos de hoje**: segunda etapa. Requisitos: 04:04-120.
+- **20.11, Artefatos: associação, grupo, categoria e anotação**: segunda etapa. Requisitos: 02:02-013, 02:02-030, 02:02-031, 02:02-047, 02:02-056, 02:02-061, 02:02-071, 02:02-072.
+- **20.13, Correlação: chave, propriedade, extração, vínculo e assinatura**: fora do escopo até um cliente pedir. Requisitos: 02:02-130, 02:02-131, 02:02-132, 02:02-133, 02:02-134.
+- **20.14, Dados e expressões: itens, objetos, depósitos, associações e linguagem**: fora do escopo até um cliente pedir. Requisitos: 03:03-015, 03:03-016.
+- **20.15, Recursos, papéis, rendering, auditoria e monitoramento**: segunda etapa. Requisitos: 07:07-157, 07:07-165.
+- **20.18, Chamada, tarefas globais e processo usado em outras definições**: segunda etapa. Requisitos: 04:04-123.
+- **20.19, Colaboração: participantes, Pools e fluxos de mensagem**: segunda etapa. Requisitos: 04:04-005.
+- **20.26, WS-BPEL: os cinco padrões estendidos da 14.2**: fora do escopo até um cliente pedir. Requisitos: 01:01-511.
+- **20.28, As três sub-classes: Descriptive, Analytic e Common Executable**: fora do escopo até um cliente pedir. Requisitos: 01:01-015, 01:01-016, 01:01-017, 01:01-018, 01:01-019, 01:01-020, 01:01-021, 01:01-043, 01:01-044, 01:01-140, 01:01-285.
+- **20.29, Conformidade de modelagem de processo**: fora do escopo até um cliente pedir. Requisitos: 01:01-006, 01:01-011, 01:01-012, 01:01-488, 01:01-489, 01:01-492, 01:01-501, 01:01-534, 01:01-535, 01:01-686, 01:01-687, 01:01-732, 04:04-116, 07:07-004.
+- **20.30, Conformidade de execução e de WS-BPEL**: fora do escopo até um cliente pedir. Requisitos: 01:01-007, 01:01-008, 01:01-505, 01:01-507, 01:01-510, 01:01-512, 01:01-539, 01:01-688.
+- **20.31, Conformidade de coreografia, a completa e a declaração final**: fora do escopo até um cliente pedir. Requisitos: 01:01-001, 01:01-003, 01:01-010, 01:01-503, 01:01-504, 01:01-537, 01:01-538, 04:04-001, 05:05-095.
+
 ## Ausentes (28)
 
 - **01:01-001** (regra) `Conformidade BPMN 2.0 (qualquer tipo)`: Um software só pode declarar conformidade (compliance ou conformance) com a BPMN 2.0 se, e somente se, atender integralmente os pontos de conformidade aplicáveis descritos na especificação. Seção 2 Conformance, linha 1213. Falta: A plataforma não atende integralmente os pontos das seções 2.1 e 2.2, e por isso não pode declarar conformidade: faltam elementos, atributos, semântica e intercâmbio. Camadas: catalogo, validacao, interpretador, worker, servicos, contratos, painel, e2e.
