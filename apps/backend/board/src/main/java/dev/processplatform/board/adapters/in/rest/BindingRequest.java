@@ -8,6 +8,7 @@ import dev.processplatform.board.core.BoardError;
 import dev.processplatform.board.core.domain.model.AutomatedMoveAtCapacity;
 import dev.processplatform.board.core.domain.model.BindingTerms;
 import dev.processplatform.board.core.domain.model.BindingTrigger;
+import dev.processplatform.board.core.domain.model.BindingTriggerKind;
 import dev.processplatform.board.core.domain.model.CardTypeId;
 import dev.processplatform.board.core.domain.model.CardTypeMatch;
 import dev.processplatform.board.core.domain.model.ColumnId;
@@ -71,7 +72,7 @@ public record BindingRequest(
 
   private BindingTrigger starter() {
     ColumnId column = new ColumnId(triggerColumnId);
-    if (BindingTrigger.ByEvent.VALUE.equals(trigger)) {
+    if (BindingTriggerKind.EVENT.value().equals(trigger)) {
       requireNothingOfAColumn();
       return new BindingTrigger.ByEvent(column);
     }
