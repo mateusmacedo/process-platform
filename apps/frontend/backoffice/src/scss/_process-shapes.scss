@@ -171,7 +171,7 @@
 }
 
 .react-flow__node.selected > .process-block {
-  --process-ring: 0 0 0 2px var(--cui-primary);
+  --process-ring: 0 0 0 2px var(--process-selection);
 }
 
 // O foco do evento e do desvio também acompanha a forma. WHY: em volta da caixa, ele mostraria um retângulo que o desenho

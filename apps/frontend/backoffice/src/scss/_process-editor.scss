@@ -1,13 +1,16 @@
 // Editor de processos: o canvas do React Flow com as cores do tema, a biblioteca, as raias, as conexões e o que há em
 // comum entre os blocos. A forma de cada elemento do BPMN está em `_process-shapes.scss`.
 
+@use '@coreui/coreui/scss/mixins/color-mode' as *;
+
 // WHY: o Next compila o `light-dark()` do CSS do React Flow de modo que ele segue a preferência do sistema, e não o tema
 // escolhido no painel. Presas às variáveis do CoreUI, as cores do canvas trocam junto com `data-coreui-theme`.
 .react-flow {
+  --process-selection: var(--cui-primary);
   --xy-background-color: var(--cui-body-bg);
   --xy-background-pattern-color: var(--cui-border-color);
   --xy-edge-stroke: var(--cui-secondary-color);
-  --xy-edge-stroke-selected: var(--cui-primary);
+  --xy-edge-stroke-selected: var(--process-selection);
   --xy-edge-label-color: var(--cui-body-color);
   --xy-edge-label-background-color: var(--cui-body-bg);
   --xy-connectionline-stroke: var(--cui-secondary-color);
@@ -26,6 +29,14 @@
   --xy-controls-button-color-hover: var(--cui-emphasis-color);
   --xy-controls-button-border-color: var(--cui-border-color);
   --xy-attribution-background-color: var(--cui-body-bg);
+}
+
+// WHY: no tema escuro, a cor primária tem contraste de 2,83 com o fundo do canvas, abaixo dos 3 que o WCAG 2 pede para o
+// estado de um componente.
+@include color-mode(dark) {
+  .react-flow {
+    --process-selection: var(--cui-primary-border-subtle);
+  }
 }
 
 .process-editor__body {
@@ -358,7 +369,7 @@ $process-kind-colors: (
 }
 
 .process-edge-label--selected {
-  box-shadow: 0 0 0 1px var(--cui-primary);
+  box-shadow: 0 0 0 1px var(--process-selection);
 }
 
 .process-edge-facts {
@@ -418,7 +429,7 @@ $process-kind-colors: (
 
 // WHY: o React Flow só desenha seleção e foco nos blocos padrão; os blocos do processo precisam dos próprios.
 .react-flow__node.selected > .process-annotation {
-  box-shadow: 0 0 0 2px var(--cui-primary);
+  box-shadow: 0 0 0 2px var(--process-selection);
 }
 
 .react-flow__node:focus-visible {
