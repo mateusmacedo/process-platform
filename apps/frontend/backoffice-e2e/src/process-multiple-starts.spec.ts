@@ -4,6 +4,7 @@ import { dragBetween } from './flow-drag';
 import {
   insertBlock,
   makeRoom,
+  openLinkedPicker,
   openSimulation,
   savedBlock,
   savedTargets,
@@ -28,6 +29,7 @@ import { test } from './support/session-test';
 test.use({ viewport: { width: 1600, height: 1000 } });
 
 const FIRST_STEP = 'Primeira etapa';
+const SECOND_STEP = 'Reservar o estoque';
 const SITE_START = 'Site';
 /** A Convergência que reúne os dois Inícios: a etapa aceita uma entrada só. */
 const GATHERING = 'Pedido recebido';
@@ -116,5 +118,28 @@ test.describe('processos: mais de um Início', () => {
       .click();
 
     await publish(page, 1);
+  });
+
+  test('o Início leva a duas etapas ao mesmo tempo, e o rascunho guarda as duas saídas', async ({
+    page,
+    processes,
+  }) => {
+    processes.seed(unpublishedInitialProcess());
+    await openEditor(page);
+
+    const picker = await openLinkedPicker({ page, output: 'Saída de Início' });
+    await picker.getByRole('button', { name: /^Tarefa humana/ }).click();
+    await properties(page)
+      .getByLabel('Título', { exact: true })
+      .fill(SECOND_STEP);
+
+    await expect(
+      edge(page, `Conexão de Início para ${SECOND_STEP}`),
+    ).toHaveCount(1);
+    await saveDraft(page);
+    expect(savedTargets(processes, 'Início')).toEqual([
+      FIRST_STEP,
+      SECOND_STEP,
+    ]);
   });
 });
