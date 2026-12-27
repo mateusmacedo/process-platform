@@ -6135,3 +6135,22 @@ A maior parte desses pontos é de fatia que saiu do escopo em 25/12/2026: ali na
 - **O que a biblioteca ignora calada.** Parâmetro sem `in`, ou `parameters` em texto, some da operação, e ela só o anota numa lista de mensagens. Opções: (a) não dizer nada; (b) recusar o arquivo; (c) aviso na prévia com a quantidade. **Escolhida: (c)**, com o código `out-of-format`. **Por quê:** recusar barraria contratos usáveis, e calar contraria a regra de observabilidade. O texto das mensagens não vai para a tela, porque traz partes do arquivo.
 - **Nativo.** Opções: (a) registrar para reflexão só os 43 tipos vistos num rastreio; (b) registrar todas as classes que o Jackson lê, 176, com um teste que compara a lista com os jars. **Escolhida: (b)**, no molde do WSDL, porque o rastreio veio de um contrato só. **Não conferido:** o executável nativo do `process` não foi montado com esta mudança.
 - **Achados do Sonar.** O quality gate do PR passou, mas havia 25 achados abertos, todos na importação e no conector SOAP, e a meta é zero. Corrigidos na causa: nove eram a palavra "todo" em comentário, lida como tarefa pendente (a frase mudou), e os demais, nomes que só diferiam em maiúsculas, texto repetido, laço com dois `continue`, ternário aninhado e detalhes de TypeScript e Go. O comportamento é o mesmo.
+
+#### Friday (27/12 12:53): o executável nativo do `process` parou por falta de memória; medir antes de mudar o teto
+
+- **Fato.** Montado às 12:39 com o código da `7b39be0e0` e os tetos do projeto (3 GB de heap, 4 GB no container): `OutOfMemoryError` na análise, depois de 13 minutos. O teto vinha de 09/12, quando o pico medido foi de 4,14 GB, antes das bibliotecas de contrato.
+- **Opções.** (a) Deixar como não conferido, porque o Floci usa a JVM e nenhum ambiente usa o nativo hoje; (b) medir com 4 GB de heap, só na linha de comando, e mudar o `application.properties` se passar; (c) montar também a `main` com 3 GB, para saber se a causa é anterior.
+- **Escolhida: (b).** **Por quê:** a rule `services-java` só deixa subir o teto com medida, e quem corrige é a medida que passa. A (c) custa mais uma montagem de cerca de 10 minutos e não muda a correção.
+
+#### Friday (27/12 12:56): o leitor do OpenAPI impedia a montagem do executável nativo do `process`
+
+- **Medida.** Com 4 GB de heap a análise terminou em 86 segundos (com 3 GB, parou por memória aos 13 minutos), e apareceu o erro que a falta de memória escondia: `KotlinMetadataScanner`, da `smallrye-open-api-core`, cita `kotlinx.metadata.KmClass`, que não está no serviço.
+- **Causa.** É deste PR, e não do Swagger: o leitor do OpenAPI 3 usa `SmallRyeOpenAPI.builder()`, que leva para o executável o varredor de anotações da biblioteca, mesmo desligado.
+- **Opções.** (a) Acrescentar a biblioteca do Kotlin; (b) substituir a classe na montagem do nativo (`@Substitute`); (c) ler com `OpenApiParser`, que é da biblioteca e só lê; (d) usar as peças públicas que o `OpenApiParser` usa (`JsonIO`, `IOContext` e `OpenAPIDefinitionIO`).
+- **Escolhida: (d).** **Por quê:** (a) é biblioteca nova para um código que nunca roda; (b) prende o serviço ao interior da biblioteca e só é provada no nativo; (c) está marcada como obsoleta, e o Sonar acusa. A (d) é a mesma leitura, com menos trabalho: o construtor completo também escrevia o documento de volta, sem uso aqui. Risco aceito: são classes do pacote `runtime.io`, que podem mudar numa versão nova; os testes do leitor acusam na compilação.
+
+#### Friday (27/12 13:03): o executável nativo do `process` monta, com teto de memória novo
+
+- **Medida.** Com a leitura do OpenAPI corrigida e 4 GB de heap: montado em 4min57s, 40 MB no pacote, pico de 5,06 GB de memória. A heap chegou a 3,49 GB, então 3 GB não bastam. A menor memória livre da máquina na montagem foi de 4,4 GB, com os containers do ambiente parados.
+- **Teto.** Opções: (a) manter 3 GB e não montar; (b) 4 GB de heap e 5,5 GB no container. **Escolhida: (b)**, só no `process`, no `application.properties` e no guia de serviço serverless. **Por quê:** é o menor valor redondo que passou, com 10% de folga sobre o pico.
+- **Não conferido.** O executável montado não atendeu nenhum pedido: no ambiente local o `process` roda na JVM. Falta provar nele a leitura de um Swagger 2.0 e de um WSDL, que dependem das classes declaradas para reflexão.
