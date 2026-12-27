@@ -3149,6 +3149,25 @@ O que o mantenedor respondeu e o que segue pela meta que ele repetiu às 10:03 (
 - **Opções:** (a) o teste de tela esperar a janela mudar de lugar; (b) guardar a escolha na janela, acima do `CModal`. **Escolhida: (b).** **Por quê:** a perda é do painel, e o teste estava certo. Um teste do painel reproduz a falha e passa com a correção.
 - **Divergência aceita.** Outras janelas do painel usam o `CModal` da mesma forma e ficam como estão: o intervalo é de milissegundos, e uma pessoa não o alcança. O foco perdido em `access-directory.spec.ts:212`, instável na primeira rodada do PR #251 e verde nas seguintes, cabe na mesma causa, mas não foi provado. A correção geral seria uma janela comum do painel que monta o conteúdo uma vez só, em 16 arquivos: fica apontada ao mantenedor, fora desta entrega.
 
+### Segundo envio do PR #252 e preparo da conferência (27/12, 12:26 a 12:45)
+
+**Um envio só, com as três pontas.** Foram juntados, nesta ordem, os commits de código da friday (a I13, o alerta do CodeQL, a amostra do WSDL e os 25 achados do Sonar), os três da jarvis e os três de documento da worktree GH-165. **Opções:** (a) enviar cada correção quando ficasse pronta; (b) esperar todas. **Escolhida: (b).** **Por quê:** a rule `local-ci-first` pede uma rodada só de correções, e a esteira leva perto de 25 minutos.
+
+**A `main` voltou a ficar verde na terceira tentativa da análise**, sem mudança de código. A correção do teste que depende da carga entra pelo #252.
+
+**A pergunta da #220 foi refeita ao mantenedor às 12:41**, com o que a conferência das fontes mostrou: a proposta de escopo de 25/12 tirou "o processo sem Início nenhum" da #198 e manteve a #220 inteira, e a especificação só dispensa o Fim no nível que também não tem Início. São dois requisitos (10:10-148 e 10:10-149); o 10:10-151 e o 10:10-152 estão atendidos na lista da parte. A tabela do desenho `05-eventos-de-fim.md` ainda os mostra como ausentes, porque é o retrato de antes do código.
+
+**Dois roteiros novos para a conferência final.** A comparação dos roteiros prontos com o P1 ao P6 mostrou o que ninguém conferia: a chave que a primeira mensagem preenche, a borda por data e por duração, a data no meio do fluxo, o tempo que não se calcula, o término com o "para cada" e a tarefa avulsa abertos, os Fins de sinal e de escalação, os vários caminhos e o processo inteiro da #215, com as filas de falha e a busca do valor nos logs.
+
+- **Opções:** (a) conferir esses pontos à mão, na tela; (b) escrever o roteiro. **Escolhida: (b).** **Por quê:** o roteiro repete depois de uma correção, e a conferência manual teria de recomeçar.
+- **Não conferido:** os desenhos dos roteiros novos só passaram pelo compilador. A validação da publicação os confere quando o ambiente subir.
+
+**O ambiente sobe com os dados guardados** (`infra-local:up`) e recebe a implantação inteira por cima. **Opções:** (a) `infra-local:reset`, do zero; (b) subir com os dados. **Escolhida: (b).** **Por quê:** o `reset` apaga volumes, o que pede a confirmação do mantenedor, e as versões de processo publicadas antes são justamente o que prova o critério "continuam rodando como estão".
+
+### Resultado da segunda rodada do PR #252 (27/12, 12:39 a 13:05)
+
+Na ponta `7b39be0e0`, tudo passou, menos a `Análise`: o quality gate deu `OK`, com 96,5% de cobertura nova, e ficou um achado (`java:S1612`, uma lambda no teste novo dos tipos do Swagger). Corrigido na causa, com o conserto do executável nativo do `process` que a friday fez no mesmo intervalo. As duas correções saem num envio só.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
