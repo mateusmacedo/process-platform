@@ -1,4 +1,5 @@
 import { CONTRACT_FILE_LIMIT } from '@/shared/api/contract-reading-contract';
+import { decodedText } from './contract-text';
 
 export interface ContractText {
   readonly ok: true;
@@ -24,7 +25,7 @@ export async function readContractFile(
   }
   let content: string;
   try {
-    content = await file.text();
+    content = decodedText(new Uint8Array(await file.arrayBuffer()));
   } catch {
     return refused(`Não foi possível ler o arquivo ${file.name}.`);
   }

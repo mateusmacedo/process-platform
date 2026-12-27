@@ -101,9 +101,19 @@ describe('OperationTransport', () => {
 });
 
 describe('readContractFile', () => {
+  it('lê o WSDL na codificação que ele declara', async () => {
+    const content = `<?xml version="1.0" encoding="ISO-8859-1"?><a n="ação"/>`;
+    const bytes = Uint8Array.from(content, (letter) => letter.charCodeAt(0));
+
+    expect(await readContractFile(new File([bytes], 'a.wsdl'))).toEqual({
+      ok: true,
+      content,
+    });
+  });
+
   it('diz quando o navegador não lê o arquivo', async () => {
     const file = new File(['x'], 'estoque.yaml');
-    Object.defineProperty(file, 'text', {
+    Object.defineProperty(file, 'arrayBuffer', {
       value: () => Promise.reject(new Error('negado')),
     });
 
