@@ -44,6 +44,7 @@ final class CoverageReport {
     StringBuilder report = new StringBuilder(HEADER);
     appendTotals(report, byPart, byRequirement);
     appendCovered(report, byPart, byRequirement);
+    appendUncovered(report, byPart, byRequirement);
     appendWithoutCase(report, requirements, withoutCase);
     return report.toString();
   }
@@ -89,6 +90,23 @@ final class CoverageReport {
           appendItem(report, requirement.id(), one.title());
         }
       }
+    }
+  }
+
+  private static void appendUncovered(StringBuilder report,
+      Map<String, List<SpecRequirement>> byPart,
+      Map<String, List<ConformanceCase>> byRequirement) {
+    report.append("\n## Requisitos sem caso\n");
+    for (Map.Entry<String, List<SpecRequirement>> part : byPart.entrySet()) {
+      List<String> uncovered = part.getValue().stream()
+          .map(SpecRequirement::id)
+          .filter(id -> !byRequirement.containsKey(id))
+          .toList();
+      if (uncovered.isEmpty()) {
+        continue;
+      }
+      report.append("\n### ").append(part.getKey()).append("\n\n`")
+          .append(String.join("`, `", uncovered)).append("`\n");
     }
   }
 
