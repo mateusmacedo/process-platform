@@ -156,7 +156,7 @@ public final class ActivateStartSubscriptions {
     return close(open, command)
         .flatMap(closed -> subscriptions.retire(command.workspace(),
             command.board(), command.binding()))
-        .map(retired -> retired
+        .map(retired -> Boolean.TRUE.equals(retired)
             ? new Activation(effect, List.of(), open.size())
             : Activation.outdated());
   }
@@ -171,7 +171,7 @@ public final class ActivateStartSubscriptions {
         .orElse(List.of());
     return close(gone, command)
         .flatMap(closed -> subscriptions.activate(binding))
-        .flatMap(activated -> activated
+        .flatMap(activated -> Boolean.TRUE.equals(activated)
             ? arm(binding, command).replaceWith(new Activation(
                 Effect.SUBSCRIBED, binding.starts(), gone.size()))
             : Uni.createFrom().item(Activation.outdated()));

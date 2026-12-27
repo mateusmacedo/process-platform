@@ -1,6 +1,7 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
@@ -60,6 +61,16 @@ final class WorkflowMeasures {
     count(MetricLines.ESCALATION_DISCARDED, "escalationCode", code, reason);
   }
 
+  /** A ocorrência de um Início por tempo e o quanto ela atrasou. */
+  void startOccurred(String workspaceId, String trigger, String result,
+      Duration delay) {
+    MetricLines metrics = metrics();
+    metrics.count(MetricLines.START_OCCURRENCES, ONE, Map.of("trigger",
+        trigger, "result", result, "workspaceId", workspaceId));
+    metrics.milliseconds(MetricLines.TIMER_FIRE_DELAY, delay,
+        Map.of("timerKind", "start"));
+  }
+
   private void count(String metric, String subject, String value,
       String reason) {
     Map<String, String> properties = new LinkedHashMap<>();
@@ -67,8 +78,11 @@ final class WorkflowMeasures {
       properties.put(subject, value);
     }
     properties.put("reason", reason);
-    new MetricLines(APPLICATION, workflowClock(), lines::info).count(metric,
-        ONE, properties);
+    metrics().count(metric, ONE, properties);
+  }
+
+  private MetricLines metrics() {
+    return new MetricLines(APPLICATION, workflowClock(), lines::info);
   }
 
   private static Clock workflowClock() {
