@@ -5974,9 +5974,64 @@ O critério de aceite da #151 pede que o que saiu esteja "marcado na lista com o
 
 #### Friday (27/12 11:28): o destino das partes 3, 7 e 12, os textos velhos e a linha das citações
 
-Preparado sobre a junção simulada do #251 com a branch da #186 e a desta conferência. Entra nas listas só depois de os dois PRs estarem na `main`, porque o #251 altera as três primeiras.
+Preparado sobre a junção simulada do #251 com a branch da #186 e a desta conferência, para entrar depois dos dois PRs. Às 11:30 a jarvis juntou a #186 e estes documentos num PR só (um PR só de documentos teria menos de cinco issues), e as listas foram aplicadas logo, sobre a branch dela já rebaseada.
 
 - **Destino das partes 3, 7 e 12.** Essas partes não têm a tabela "Escopo revisto em 25/12/2026" no desenho. Opções: (a) escrever o destino à mão; (b) tirar da coluna "Fatia" do anexo (parte 3) e do "Escopo reduzido" gravado nas issues #162 e #167, com a seção 4 do desenho das duas. **Escolhida: (b).** As fatias F5 a F10 da parte 3 são as issues #202 a #207. O gateway de eventos que inicia o processo, tirado da #162, vai para as mesmas #205 e #206.
 - **Exclusivo, inclusivo e paralelo, com requisitos parciais.** Opções: (a) tratar como pendência da #162; (b) fora do escopo. **Escolhida: (b).** **Por quê:** o corte de 25/12/2026 diz "o exclusivo, o inclusivo e o paralelo já existem" e deixa na #162 só o baseado em eventos. **O que perco:** as diferenças conhecidas para a especificação continuam lá, e as duas que mudam a execução são a junção inclusiva, que espera qualquer ficha que ainda a alcance (12:12-057), e a junção paralela, que apaga as fichas excedentes ao disparar (12:12-072). As duas seguem escritas na lista.
-- **Textos velhos das partes 1, 4 e 5.** Trinta e três requisitos tinham texto velho: 32 diziam faltar o que esta entrega fez (o Início por mensagem, sinal e tempo, a operação, os vários Inícios e o Terminate), e o 10:10-040 citava a #169, já fechada, por um dado que saiu do escopo. Opções: (a) só trocar o número da issue; (b) ler cada um contra o código e mudar o estado de quem fechou. **Escolhida: (b).** Quem ainda depende de Conditional, Link, Cancel, Compensation, vários gatilhos ou subprocesso de evento fica parcial, com a issue que o fecha. O 10:10-148 e o 10:10-149 ficam como estão: dependem da resposta do mantenedor à #220.
-- **Citações `arquivo:linha`.** O código andou, e 766 citações apontavam a linha errada; 32, um trecho que mudou. Opções: (a) deixar, porque o trecho ainda se acha pela busca; (b) acertar a linha por programa e citar de novo o trecho que mudou. **Escolhida: (b)**, com `tmp/friday-13/roteiros/recita.py`. **O que perco:** quando o trecho aparece mais de uma vez no arquivo, vale a ocorrência mais próxima da linha antiga, sem leitura caso a caso.
+- **Textos velhos das partes 1, 4 e 5.** Trinta e quatro requisitos tinham texto velho: 32 diziam faltar o que esta entrega fez (o Início por mensagem, sinal e tempo, a operação, os vários Inícios e o Terminate), e o 10:10-040 citava a #169, já fechada, por um dado que saiu do escopo. O 08:08-122 dizia faltar a `loopCardinality`, que existe desde a fatia 10.4: falta só o número descrito em texto. Opções: (a) só trocar o número da issue; (b) ler cada um contra o código e mudar o estado de quem fechou. **Escolhida: (b).** Quem ainda depende de Conditional, Link, Cancel, Compensation, vários gatilhos ou subprocesso de evento fica parcial, com a issue que o fecha. O 10:10-148 e o 10:10-149 ficam como estão: dependem da resposta do mantenedor à #220.
+- **Citações `arquivo:linha`.** O código andou, e 773 citações apontavam a linha errada; outras 32, um trecho que mudou. Opções: (a) deixar, porque o trecho ainda se acha pela busca; (b) acertar a linha por programa e citar de novo o trecho que mudou. **Escolhida: (b)**, com `tmp/friday-13/roteiros/recita.py`. **O que perco:** quando o trecho aparece mais de uma vez no arquivo, vale a ocorrência mais próxima da linha antiga, sem leitura caso a caso.
+
+#### Friday (27/12 11:33): os 70 pontos da especificação nas partes 6, 8, 9, 10, 14 e 15, pelo id
+
+As issues #161, #163, #164, #165, #169 e #170 pedem que as decisões estejam no relatório. As dos desenhos estavam citadas em bloco (entradas de 24/12), sem o id do ponto. Opções: (a) dar por provado, porque o desenho está versionado e o relatório o cita; (b) listar aqui cada ponto, com a decisão do desenho. **Escolhida: (b).** **Por quê:** é o que as partes 1 a 5 fizeram, e o `fecha-maes.py` confere pelo id. A lista sai do desenho por programa (`tmp/friday-13/roteiros/pontos-decididos.py`): nenhuma escolha nova. As opções descartadas, o porquê e a fonte estão na decisão citada.
+
+A maior parte desses pontos é de fatia que saiu do escopo em 25/12/2026: ali nada foi construído, e a opção vale para quando a fatia for aberta. A que o desenho marca como do mantenedor vale pela recomendada enquanto ele não responder, como dizem as entradas de 24/12, e a pergunta volta a ele quando a fatia for aberta.
+
+**Parte 6 (#161)**, desenho `13-partes/06-fluxos-de-sequencia.md`:
+
+- **D01** (01:01-282, 01:01-414). Opção A: A nota diz o mínimo que a subclasse exige; a plataforma implementa o elemento inteiro, com condição e padrão também na atividade.
+- **D02** (01:01-412, 01:01-413). Opção A: Ler como erro de redação: várias saídas em gateway divergente, várias entradas em convergente.
+- **D03** (03:03-119). Opção A: Seguir o XSD e a figura: o nó tem id, nome, documentação, extensões, categoria, auditoria e monitoramento. Marcada no desenho como do mantenedor.
+- **D04** (07:07-206). Opção A: O atributo existe em toda ligação. Marcada no desenho como do mantenedor.
+- **D05** (10:10-283). Opção A: Manter a regra atual (borda sem saída é erro) e registrar a exceção para a parte 13 aplicar, com o caso na 6.10.
+
+**Parte 8 (#163)**, desenho `13-partes/08-tarefas.md`:
+
+- **D01** (07:07-088, 07:07-103, 07:07-122). Opção A: Gravar ##WebService, como o XSD, e aceitar ##webService na leitura.
+- **D02** (07:07-143, 07:07-240, 08:08-200). Opção C: Os dois, escolhidos no bloco ("Acompanhar a conclusão", ligado por padrão): ligado é a opção A, desligado é a B. Marcada no desenho como do mantenedor.
+- **D03** (07:07-144). Opção A: Tratar como erro de redação: a Manual Task não ganha atributos BPMN além dos de Activity; o "Acompanhar a conclusão" da D02 é extensão da plataforma.
+
+**Parte 9 (#164)**, desenho `13-partes/09-recursos-e-interacao-humana.md`:
+
+- **D01** (03:03-082). Opção A: Seguir o XSD: ResourceParameter é BaseElement e só existe dentro de um Resource. Marcada no desenho como do mantenedor.
+
+**Parte 10 (#165)**, desenho `13-partes/10-lacos-e-multi-instancia.md`:
+
+- **D01** (08:08-109, 08:08-122). Opção B: Aceitar e executar com uma pessoa: a cada volta, uma tarefa mostra a condição documentada e pergunta se repete; na multi-instância, a tarefa pede o número de instâncias. Marcada no desenho como do mantenedor.
+- **D02** (08:08-139, 08:08-143, 08:08-144, 08:08-252, 08:08-253). Opção A: A referência substitui o sinal padrão; sem ela, sai o sinal padrão, sem nome, que só a borda da própria atividade captura.
+- **D04** (08:08-155, 08:08-156). Opção C: As duas, por definição: `endsActivity`, falso por padrão. Marcada no desenho como do mantenedor.
+
+**Parte 14 (#169)**, desenho `13-partes/14-dados.md`:
+
+- **D01** (09:09-004, 09:09-187, 09:09-188, 09:09-189, 09:09-190, 09:09-191, 09:09-192, 09:09-193, 09:09-194, 09:09-195, 09:09-196, 09:09-197, 09:09-198, 09:09-199, 09:09-200, 09:09-201, 09:09-202, 09:09-203, 09:09-204, 09:09-205, 09:09-206, 09:09-207). Opção A: Implementar o XPath 1.0 como segunda linguagem, atrás da porta de expressões que já existe, com as nove funções da especificação, e manter a CEL como a linguagem do editor. Marcada no desenho como do mantenedor.
+- **D02** (09:09-017, 09:09-024). Opção A: Quem modela escolhe o estado na referência (cada aparição no desenho).
+- **D03** (09:09-025). Opção A: O Data Object, o Data Input e o Data Output declaram a lista de estados possíveis (nome e descrição). Marcada no desenho como do mantenedor.
+- **D04** (09:09-037). Opção A: Cilindro, a forma usual de depósito nas ferramentas BPMN, conferido na figura do documento antes da fatia 14.8.
+- **D05** (09:09-045, 09:09-046). Opção A: Processo, subprocesso, atividade e evento têm Properties; os demais elementos são recusados.
+- **D06** (09:09-067, 09:09-083). Opção A: A proibição vale para as associações das atividades e dos eventos intermediários; a associação de saída do Start Event pode gravar nos Data Inputs do processo, e a de entrada do End Event pode ler os Data Outputs.
+- **D07** (09:09-071). Opção A: Opcional não segura a partida; o não opcional segura.
+- **D08** (09:09-084). Opção A: Ler "target" como origem (source): só Data Outputs de atividades e eventos podem ser origem, com a exceção do End Event (D06).
+- **D09** (09:09-123, 09:09-128). Opção A: O evento tem no máximo um conjunto, sem nome nem escolha, com todos os Data Inputs ou Data Outputs dele; ele é gravado e lido, e nunca faz o evento esperar.
+- **D10** (09:09-174). Opção A: A cada acontecimento que grava dado no alcance da atividade, no fim do mesmo passo do interpretador, na ordem das fichas; para o Data Store, quando chega o aviso de mudança do depósito.
+- **D11** (09:09-177). Opção A: O evento de lançamento nunca espera: a origem unavailable deixa o Data Input vazio, a mensagem ou o sinal sai sem esse dado, e a linha do tempo registra a falta.
+
+**Parte 15 (#170)**, desenho `13-partes/15-processo-raias-instancias.md`:
+
+- **D01** (01:01-569). Opção A: A Lane pertence ao Process (ou SubProcess) por um LaneSet e é desenhada dentro do Pool quando houver um (parte 16).
+- **D02** (03:03-022, 03:03-023). Opção A: No Process e em todo FlowElement (nós e ligações). Marcada no desenho como do mantenedor.
+- **D03** (04:04-128). Opção A: Ausente vale verdadeiro no processo None ou Private, e falso no Public.
+- **D04** (04:04-132). Opção A: Proibir: publicação recusa Public com isExecutable verdadeiro.
+- **D05** (04:04-173). Opção A: Por LaneSet: ou nenhuma raia tem partition element, ou todas têm, do mesmo tipo.
+- **D06** (04:04-176, 04:04-177). Opção A: Os dois: um elemento contido na raia (por valor) e uma referência por id a um elemento do documento; a publicação aceita só um dos dois por raia.
+- **D07** (04:04-203). Opção B: A mais dois atributos da plataforma: recordData (a linha do tempo guarda os valores de entrada e de saída da etapa) e requireReason (decidir a tarefa exige justificativa). Marcada no desenho como do mantenedor.
+- **D08** (04:04-206). Opção B: A mais expectedDuration (ISO 8601) no processo e no elemento: a execução marca e lista o que passou do esperado. Marcada no desenho como do mantenedor.
