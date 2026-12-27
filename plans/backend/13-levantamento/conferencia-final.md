@@ -79,6 +79,7 @@ Decisão entre uma mensagem e um tempo; subprocesso chamado que recebe duas entr
 O roteiro da seção 8.3 do [desenho](../13-partes/01b-importacao-de-contratos.md), com o serviço de teste.
 
 - [ ] OpenAPI, exemplo de JSON e coleção do Postman, pela tela.
+- [ ] WSDL 1.1 e Swagger 2.0, pela tela.
 - [ ] Caminho feliz, 409 na borda e reimportação com um campo novo.
 - [ ] O corpo do arquivo, a credencial e o texto do `Fault` não aparecem em log.
 
