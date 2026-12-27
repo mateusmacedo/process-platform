@@ -13,7 +13,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.process.core.domain.model.InvalidContract;
-import io.smallrye.openapi.api.SmallRyeOpenAPI;
+import io.smallrye.openapi.api.OpenApiConfig;
+import io.smallrye.openapi.runtime.io.Format;
+import io.smallrye.openapi.runtime.io.IOContext;
+import io.smallrye.openapi.runtime.io.JsonIO;
+import io.smallrye.openapi.runtime.io.OpenAPIDefinitionIO;
 
 /** Lê o resumo de um documento com a biblioteca de OpenAPI. */
 final class OpenApiModel {
@@ -41,13 +45,19 @@ final class OpenApiModel {
     }
   }
 
-  private static OpenAPI parsed(byte[] outline) {
-    return SmallRyeOpenAPI.builder().withConfig(noSettings())
-        .enableModelReader(false).enableStandardStaticFiles(false)
-        .enableAnnotationScan(false).enableStandardFilter(false)
-        .defaultRequiredProperties(false)
-        .withCustomStaticFile(() -> new ByteArrayInputStream(outline)).build()
-        .model();
+  /**
+   * WHY: a entrada comum da biblioteca ({@code SmallRyeOpenAPI}) leva junto o
+   * varredor de anotações, que cita uma classe do Kotlin ausente aqui e impede a
+   * montagem do executável nativo.
+   */
+  private static <V, A extends V, O extends V, B, C> OpenAPI parsed(
+      byte[] outline) {
+    JsonIO<V, A, O, B, C> json = JsonIO
+        .newInstance(OpenApiConfig.fromConfig(noSettings()));
+    V document = json.fromStream(new ByteArrayInputStream(outline),
+        Format.YAML);
+    return new OpenAPIDefinitionIO<>(IOContext.forJson(json))
+        .readValue(document);
   }
 
   /**
