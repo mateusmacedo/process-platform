@@ -3383,6 +3383,51 @@ Dois casos falharam na rodada das 17:25, e a causa era o roteiro:
 - **Escolhida:** (c).
 - **Por quê:** a (a) fecharia a entrega com duas issues abertas. Na (b), a resposta muda duas linhas da lista de requisitos e pede outra rodada inteira da esteira. A primeira rodada já provou o código, e o que falta enviar é só texto.
 
+**O mantenedor decidiu a #220 (27/12 19:45).** A pergunta foi feita na tela, com as duas opções e a recomendação.
+
+- **Opções:** (1) tirar do escopo o Fim opcional e o Fim implícito (10:10-148 e 10:10-149), com o processo sem Início; (2) devolver o processo sem Início ao escopo e construir os dois.
+- **Escolhida pelo mantenedor:** a (1), "Tirar os dois do escopo".
+- **Efeito:** os dois requisitos vão para a milestone "BPMN: próximas etapas", sem issue própria, como os do processo sem Início. A #220 fica com 17 requisitos, todos atendidos, e fecha com a #160 e a #151 no PR #253.
+
+**O mantenedor decidiu a DC-23 (27/12 19:46).** A pergunta foi feita na tela, com as duas opções e a recomendação.
+
+- **Opções:** (1) ajustar o critério de log da #186 para o que o importador faz: a linha `INFO` "Contrato de serviço lido", com as contagens e a quantidade de referências externas, sem o `WARN` de documento externo; (2) manter o critério e construir a busca de documento externo na rede.
+- **Escolhida pelo mantenedor:** a (1), "Ajustar o critério".
+- **Efeito:** só o texto do critério muda, e a caixa é marcada com a prova depois do merge. Nenhum código muda.
+
+**O mantenedor aprovou a biblioteca `otelaws` no `activity-worker` (27/12 19:46), a lacuna 13 da observabilidade.** A pergunta foi feita na tela, com as três opções, a evidência e a recomendação.
+
+- **Opções:** (1) `otelaws` v0.73.0, do projeto OpenTelemetry; (2) `smithyoteltracing` v1.0.50, da AWS; (3) não adotar e deixar a lacuna escrita no guia.
+- **Escolhida pelo mantenedor:** a (1), "Adotar agora".
+- **Efeito:** entra no PR #253, com teste, documentação e conferência no Floci. O segundo envio espera por ela, para a esteira rodar uma vez só.
+
+**Como o `otelaws` entra no `activity-worker` (27/12 19:49).** Lido no código da v0.73.0: ele grava no span o id do pedido à AWS e, na falha, a mensagem inteira do erro, que pode citar o ARN de um segredo ou a tabela. A regra do worker é o span sair sem id e sem mensagem (`apps/backend/activity-worker/AGENTS.md`, "Traces").
+
+- **O que fica no span.** Opções: (a) ligar a biblioteca como vem e deixar a limpeza com o Collector; (b) entregar a ela o span anônimo que o worker já usa no interceptor do Temporal. **Escolhida: (b).** **Por quê:** reaproveita código testado e nada sai do processo. **Perde:** o código HTTP da AWS e o tipo do erro não ficam no span; o motivo da falha continua na linha de log da atividade. Ficam só o nome da operação, o resultado e três atributos fixos (sistema, método e região), que o Collector descarta.
+- **Onde ligar.** Opções: (a) em cada cliente; (b) na configuração do SDK, nos dois pontos que a carregam (o worker e a conferência de campo). **Escolhida: (b)**: cliente novo já nasce no trace.
+- **Trace no pedido à AWS.** Nenhum: o propagador global do processo não é definido, e o teste confere que o cabeçalho `traceparent` não vai.
+- **Teste que mudou de expectativa.** `TestConferenciaContinuaOTraceDoTaskSoAteOProcess` exigia exatamente dois spans, a rota e a leitura no `process`. Esse número descrevia a lacuna: agora as chamadas ao DynamoDB também aparecem. As outras afirmações dele ficam (mesmo trace, nada para fora, sem o valor conferido).
+- **Custo do módulo.** O `otelaws` traz os pacotes do SQS, do SNS e do S3 da AWS como indiretos, porque lê os pedidos deles.
+
+**O `otelaws` visto na pilha local (27/12, 19:51 a 20:12).** Pela tela, sem token e sem dado fora do lugar.
+
+- **Na atividade.** O roteiro do contrato em Swagger 2.0 (`friday/7`, linha 116) deixa um trace com 42 spans e nenhum erro: 8 são do `activity-worker`, a atividade e sete chamadas à AWS dentro dela (`DynamoDB.GetItem`, `PutItem`, `UpdateItem`, `DeleteItem` e `Secrets Manager.GetSecretValue`). Nenhum dos sete tem atributo, evento ou mensagem.
+- **Na conferência de campo, em Lambda.** Não havia roteiro. **Opções.** (a) ficar só com o teste unitário; (b) escrever um roteiro curto com as peças que já existem. **Escolhida: (b)**, porque é o segundo ponto em que a biblioteca foi ligada. A pessoa informa um código que o estoque não conhece e outro que ele conhece, e a tela mostra a recusa e o aceite. O trace vai da tela ao DynamoDB, passando pelo BFF, `task`, `process` e `activity-worker`.
+- **O que não apareceu:** uma chamada ao SES. Ela passa pela mesma configuração do SDK e fica só com o teste unitário.
+- **Tamanho.** O executável vai de 37,4 para 38,0 MB (0,55 MB, ou 1,5%).
+- **Duas rodadas falharam por causa do ambiente, e não do código.** Na primeira (19:54), o `docker:run activity-worker` trocou também a imagem do `run-worker`, e faltava o `pnpm nx promote run-worker`, passo que o README dele já descreve: a execução era criada e não andava. Na outra (20:09), logo depois de religar, o `task` esperou 8,3 s, acima do prazo de 8 s, com a carga em 7, e tratou a API como indisponível, que é o comportamento previsto. Repetida com a carga abaixo de 3, passou em 16 s.
+
+**A rota da conferência de campo não tinha nome no trace (27/12 20:06).** O span saía só como `POST`, e a rota não tinha linha própria nas medidas. O `WithRouteTracking` do `otelhttp` só grava o `http.route` quando o roteador está dentro do `RouteMiddleware`, e o do `activity-worker` não estava. **Opções.** (a) deixar para depois, porque a função tem uma rota só; (b) pôr o `RouteMiddleware`, como o BFF já faz. **Escolhida: (b)**: é uma linha, e a definição do mantenedor é corrigir na hora o que se descobre. O teste do trace passou a exigir o nome e o atributo: vermelho antes, verde depois. Na pilha, às 20:12, o span sai como `POST /v1/workspaces/{workspaceId}/field-checks`.
+
+**O guia de observabilidade contra a pilha (27/12 20:03).** Ele dizia que nada tinha sido visto rodando. **Opções.** (a) acertar só a linha do SDK da AWS; (b) aproveitar o ambiente de pé e conferir a lista inteira. **Escolhida: (b).** O que mudou:
+
+- **Visto e agora escrito:** os spans do SDK da AWS por serviço, as agendas, a execução inteira, o `traceparent` que a atividade grava (a mensagem tem link para `RunActivity:Project`), o span do cliente REST, as chaves do Temporal no log, os 67 gráficos, as 12 regras de alerta e as consultas da seção de conferência.
+- **Estava desatualizado:** os dois guias diziam que só o `run` e o `integration` mostravam as chamadas à AWS. Todas as aplicações Java já ligam a propriedade, e o S3 também aparece.
+- **Consulta que misturava duas coisas:** `status = error` no `run-worker` traz 63 resultados em nove horas, e 23 são escritas condicionais recusadas pelo DynamoDB, um desfecho que o código espera. O guia diz como ficar só com as 40 falhas. Elas são do `flociTest` das 18h, que responde a marcos de execuções que não existem; a causa e as mensagens na fila de falhas já estão registradas acima.
+- **Citações:** 29 das 367 citações com número de linha não batiam mais, porque os arquivos mudaram durante a entrega. Todas foram acertadas e conferidas por programa.
+
+**A prova das issues mães (27/12, 19:55, pela friday).** O critério "aparece no diagrama da execução" não estava na lista da conferência. **Opções.** (a) marcar pela conferência no Floci, que não o cita; (b) refazer os roteiros olhando o diagrama de cada elemento; (c) usar o e2e que abre no diagrama da execução a amostra com um bloco de cada tipo do catálogo. **Escolhida: (c)**, com o programa conferindo que os 25 tipos do catálogo estão na amostra. O desenho do gatilho vem de outro teste: o diagrama da execução usa o mesmo bloco do editor (`viewer/run-node-types.tsx`), e o marcador é testado em `nodes/event-node.spec.tsx` (Início e os cinco gatilhos da borda) e em `model/event-notation.spec.ts`. O marcador do Fim que lança escalação ou sinal, que ela não tinha achado, está nesse último: a tabela das linhas 181 e 182 confere `escalation-throw` e `signal-throw` no Fim.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
