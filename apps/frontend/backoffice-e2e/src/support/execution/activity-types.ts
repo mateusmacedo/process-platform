@@ -1,7 +1,11 @@
 import { activityCatalog } from '../process-service/activity-catalog';
+import { operationOutputOf } from './operation-output';
 import type { FieldRecord, FieldType, JsonObject } from './records';
 import type { StepFormParams } from './step-graph';
-import { activityOf } from './step-settings';
+import { activityOf, operationRefOf } from './step-settings';
+
+/** O valor de `contract` da atividade cujos campos são os da operação escolhida, e não os do catálogo. */
+const GUIDED_BY_OPERATION = 'operation';
 
 /** Uma entrada do catálogo de atividades, só com o que o `run` simulado lê. */
 export interface ActivityTypeEntry {
@@ -10,6 +14,8 @@ export interface ActivityTypeEntry {
   readonly title: string;
   /** O esquema da saída da atividade (JSON Schema), de onde vêm os campos do resultado. */
   readonly output: JsonObject;
+  /** Os campos da atividade são os da operação que o bloco escolhe. */
+  readonly guided: boolean;
 }
 
 /** A atividade do bloco, já achada no catálogo, e a conexão que ela usa. */
@@ -47,7 +53,12 @@ export function activityTypeOf(ref: string): ActivityTypeEntry {
       `O catálogo de atividades não tem ${ref}: o roteiro do e2e só agenda atividade do catálogo.`,
     );
   }
-  return { ref, title: textOf(entry.title), output: objectOf(entry.output) };
+  return {
+    ref,
+    title: textOf(entry.title),
+    output: objectOf(entry.output),
+    guided: entry.contract === GUIDED_BY_OPERATION,
+  };
 }
 
 /** A atividade do bloco da etapa; o bloco sem atividade e sem conexão não vai ao worker. */
@@ -58,10 +69,15 @@ export function activityOfBlock(params: StepFormParams): ActivityOfBlock {
       `O bloco ${params.step} não diz a atividade e a conexão: o roteiro do e2e só agenda o bloco que as tem.`,
     );
   }
-  return {
-    type: activityTypeOf(block.activityType),
-    connectionId: block.connectionId,
-  };
+  const type = activityTypeOf(block.activityType);
+  if (!type.guided) {
+    return { type, connectionId: block.connectionId };
+  }
+  const output = operationOutputOf({
+    document: params.document,
+    operationRef: operationRefOf(params),
+  });
+  return { type: { ...type, output }, connectionId: block.connectionId };
 }
 
 /** O tipo do campo pelo da propriedade, como o `run` lê o esquema: lista fechada, data, número, marca ou texto. */
@@ -78,9 +94,13 @@ function fieldTypeOf(property: JsonObject): FieldType {
   return property.format === 'date' ? 'date' : 'text';
 }
 
+/** Os tipos que não cabem num campo do formulário: o `run` os deixa fora dele. */
+const STRUCTURED_TYPES: ReadonlySet<unknown> = new Set(['object', 'array']);
+
 /**
- * Um campo por propriedade da saída, na ordem do esquema, como o `run` monta o formulário da etapa da atividade: o id
- * e a chave são o nome da propriedade, o rótulo é o título (ou o nome) e a obrigatoriedade vem da lista `required`.
+ * Um campo por propriedade simples da saída, na ordem do esquema, como o `run` monta o formulário da etapa da
+ * atividade: o id e a chave são o nome da propriedade, o rótulo é o título (ou o nome) e a obrigatoriedade vem da lista
+ * `required`.
  */
 export function resultFieldsOf(
   type: ActivityTypeEntry,
@@ -90,6 +110,9 @@ export function resultFieldsOf(
   const fields: FieldRecord[] = [];
   for (const [name, value] of Object.entries(properties)) {
     const property = objectOf(value);
+    if (STRUCTURED_TYPES.has(property.type)) {
+      continue;
+    }
     const title = textOf(property.title);
     const fieldType = fieldTypeOf(property);
     fields.push({
