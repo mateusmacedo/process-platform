@@ -5,7 +5,7 @@
 
 ## Contexto
 
-O processo já declara interfaces, operações e mensagens ([ADR 0057](./0057-eventos-mensagens-sinais-erros-e-escalacoes.md)), e o bloco escolhe a operação. Mas a chamada era montada à mão na requisição HTTP: a pessoa repetia método, caminho e corpo em cada bloco, a resposta voltava como texto, e nada ligava os campos da mensagem ao serviço. Quem já tem o contrato do serviço (OpenAPI, coleção do Postman ou um exemplo da mensagem) precisava digitar tudo de novo.
+O processo já declara interfaces, operações e mensagens ([ADR 0057](./0057-eventos-mensagens-sinais-erros-e-escalacoes.md)), e o bloco escolhe a operação. Mas a chamada era montada à mão na requisição HTTP: a pessoa repetia método, caminho e corpo em cada bloco, a resposta voltava como texto, e nada ligava os campos da mensagem ao serviço. Quem já tem o contrato do serviço (OpenAPI, WSDL, coleção do Postman ou um exemplo da mensagem) precisava digitar tudo de novo.
 
 ## Decisão
 
@@ -17,6 +17,7 @@ O processo já declara interfaces, operações e mensagens ([ADR 0057](./0057-ev
 6. **O `process` lê o arquivo e propõe; ele não guarda o arquivo, não busca nenhum endereço citado nele e não grava nada.** Quem grava é o rascunho, depois da escolha da pessoa.
    - O texto é lido uma vez, com limite de tamanho (2 MB), de profundidade (100 níveis) e de itens (400.000, com as repetições do YAML já abertas).
    - A biblioteca de OpenAPI (`smallrye-open-api-core`, que o Quarkus já traz) recebe um resumo do documento, só com o que a importação usa, porque ela reescreve o esquema do 3.0 e registra em log trechos do arquivo.
+   - O WSDL 1.1 é lido por duas bibliotecas, sobre a mesma árvore XML, aberta uma vez, sem `DOCTYPE` e sem acesso externo: a `wsdl4j` lê as mensagens e os vínculos, e a `xmlschema-core` (Apache), os tipos. A `wsdl4j` cria as classes dela pelo nome, e por isso elas são declaradas para o executável nativo. A exceção de uma biblioteca nunca segue como causa, porque cita o arquivo.
    - O que o arquivo tem e a chamada não leva vira aviso. O que é obrigatório e não cabe impede a escolha da operação, com o motivo.
    - O YAML que repete um trecho com outra repetição dentro é recusado, com a linha: a biblioteca perderia o conteúdo sem avisar.
 7. **O processo sem contrato importado tem o mesmo documento e o mesmo hash.** Não há semântica nova.
@@ -31,4 +32,5 @@ O processo já declara interfaces, operações e mensagens ([ADR 0057](./0057-ev
 
 - **Montar a chamada por expressão na `http.request.v1`**: não pede código no conector, mas a resposta volta como texto que nenhuma expressão lê, o erro declarado vira só `http_client_error`, e uma aspa num dado quebra o JSON montado à mão. Não serve ao SOAP.
 - **Estender a `http.request`**: obrigaria a uma `v2`, porque a versão da atividade faz parte do documento publicado, e continuaria sem estrutura na saída.
+- **Ler o WSDL com o Apache CXF ou com o Axis2**: trazem o cliente e o gerador de código, que a plataforma não usa, porque quem chama o serviço é o conector em Go.
 - **Guardar o arquivo importado**: levaria exemplos e segredos de terceiros para o armazenamento da plataforma, sem uso depois da importação.
