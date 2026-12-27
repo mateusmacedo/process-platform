@@ -120,6 +120,22 @@ class RunItemTest {
   }
 
   @Test
+  void readsBackTheObjectAndTheListThatAnEventBrought() {
+    StepStates.StepData payment = new StepStates.StepData(
+        Map.of("pagamento.cliente",
+            Map.of("nome", "Ana", "endereco", Map.of("cidade", "Recife")),
+            "pagamento.itens", List.of(Map.of("notas", List.of("n")))),
+        Optional.empty(), Optional.empty(), Map.of());
+    ProcessRun run = RunSamples.activeRun()
+        .markSteps(new StepStates(Map.of("payment", StepStates.State.DONE),
+            List.of(), Map.of("payment", payment)));
+
+    ProcessRun read = RunItem.toRun(RunItem.of(WORKSPACE, run, STORED));
+
+    assertEquals(run.steps(), read.steps());
+  }
+
+  @Test
   void readsBackTheItemOfTheTaskOfAForEach() {
     ProcessRun active = RunSamples.activeRun();
     Activation quoting = new Activation(new ActivationId("token-9"), "quote",
