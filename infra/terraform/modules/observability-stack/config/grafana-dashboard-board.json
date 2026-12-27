@@ -149,6 +149,41 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Inícios por evento no quadro",
+      "description": "O que o quadro fez com cada ocorrência que pediu um cartão: criou, deixou esperando vaga, reconheceu a repetição ou recusou, com o código.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (resultado, desfecho) (count_over_time({service_name=\"board-consumer\"} |~ `type=card.start-requested.v1 result=|Waiting occurrence handled` | regexp `result=(?P<resultado>[A-Z]+) detail=(?P<desfecho>card created|[a-z_ ]+)` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{resultado}} {{desfecho}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
     }
   ]
 }
