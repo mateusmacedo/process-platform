@@ -73,8 +73,10 @@ function keptIds({
   for (const side of ['inMessageRef', 'outMessageRef'] as const) {
     const before = current.operation[side];
     const after = proposed.operation[side];
-    pairs.push([after, before]);
-    pairs.push([itemOf(proposal, after), itemOf(declarations, before)]);
+    pairs.push(
+      [after, before],
+      [itemOf(proposal, after), itemOf(declarations, before)],
+    );
   }
   const known = new Map(
     faultsOf(current.binding).map((f) => [faultKey(f), f.errorRef]),
@@ -83,11 +85,13 @@ function keptIds({
     from.errors.find(({ id }) => id === errorId)?.structureRef;
   for (const fault of faultsOf(proposed.binding)) {
     const before = known.get(faultKey(fault));
-    pairs.push([fault.errorRef, before]);
-    pairs.push([
-      structureOf(proposal, fault.errorRef),
-      structureOf(declarations, before),
-    ]);
+    pairs.push(
+      [fault.errorRef, before],
+      [
+        structureOf(proposal, fault.errorRef),
+        structureOf(declarations, before),
+      ],
+    );
   }
   return pairs.filter(
     (pair): pair is [string, string] => Boolean(pair[0]) && Boolean(pair[1]),

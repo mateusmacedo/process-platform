@@ -35,7 +35,7 @@ export function fakeReader({
   operations = [RESERVE_OPERATION, LIST_OPERATION],
   refused = false,
 }: FakeParams = {}) {
-  return vi.fn(async (query: ContractReadingQuery) => {
+  return vi.fn((query: ContractReadingQuery) => {
     const source = { format, title: 'Estoque', version: '1' };
     const chosen = operations.filter(({ sourceKey }) =>
       query.operations?.includes(sourceKey),
@@ -79,7 +79,7 @@ export function fakeReader({
           declarations: null,
           notices: [],
         };
-    return succeeded(answer);
+    return Promise.resolve(succeeded(answer));
   });
 }
 
@@ -103,7 +103,9 @@ export function chooseFile(
   size?: number,
 ) {
   const file = new File([content], 'estoque.yaml');
-  Object.defineProperty(file, 'text', { value: async () => content });
+  Object.defineProperty(file, 'text', {
+    value: () => Promise.resolve(content),
+  });
   if (size !== undefined) {
     Object.defineProperty(file, 'size', { value: size });
   }
