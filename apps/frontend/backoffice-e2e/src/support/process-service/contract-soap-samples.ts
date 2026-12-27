@@ -26,7 +26,7 @@ function element(name: string): JsonObject {
 }
 
 function part(path: string, name: string): JsonObject {
-  return { path, element: element(name) };
+  return { ...element(name), path };
 }
 
 export const CONFIRM_ORDER: SampleOperation = {
