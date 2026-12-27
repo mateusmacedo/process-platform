@@ -27,6 +27,7 @@ const (
 	testIssuer   = "https://issuer.example.com/pool"
 	checkedValue = "11122233344"
 	apiSecret    = "segredo-da-api-externa"
+	awsPath      = "/"
 )
 
 // checkWorld é um servidor só com o que a função alcança: o provedor, o
@@ -272,7 +273,7 @@ func TestConferenciaContinuaOTraceDoTaskSoAteOProcess(t *testing.T) {
 	if sent, _ := world.traceSent.Load("/v1/workspaces/w1/connections/c1"); !strings.Contains(sent.(string), javaTraceID) {
 		t.Errorf("o process recebeu o trace %q", sent)
 	}
-	for _, outside := range []string{"/.well-known/jwks.json", "/oauth2/token", "/api/cpf/" + checkedValue} {
+	for _, outside := range []string{"/.well-known/jwks.json", "/oauth2/token", "/api/cpf/" + checkedValue, awsPath} {
 		if sent, called := world.traceSent.Load(outside); !called || sent != "" {
 			t.Errorf("%s: chamado %v, trace %q", outside, called, sent)
 		}
@@ -282,10 +283,11 @@ func TestConferenciaContinuaOTraceDoTaskSoAteOProcess(t *testing.T) {
 
 func assertTracedWithoutTheValue(t *testing.T, spans tracetest.SpanStubs) {
 	t.Helper()
-	if len(spans) != 2 {
-		t.Fatalf("esperava a rota e a leitura no process, vieram %d spans", len(spans))
-	}
+	awsCalls := 0
 	for _, span := range spans {
+		if strings.HasPrefix(span.Name, "DynamoDB.") {
+			awsCalls++
+		}
 		if span.SpanContext.TraceID().String() != javaTraceID {
 			t.Errorf("span %s fora do trace do task", span.Name)
 		}
@@ -295,4 +297,15 @@ func assertTracedWithoutTheValue(t *testing.T, spans tracetest.SpanStubs) {
 			}
 		}
 	}
+	if awsCalls == 0 || len(spans)-awsCalls != 2 {
+		t.Fatalf("esperava a rota, a leitura no process e as chamadas ao DynamoDB: %v", spanNames(spans))
+	}
+}
+
+func spanNames(spans tracetest.SpanStubs) []string {
+	names := make([]string, 0, len(spans))
+	for _, span := range spans {
+		names = append(names, span.Name)
+	}
+	return names
 }

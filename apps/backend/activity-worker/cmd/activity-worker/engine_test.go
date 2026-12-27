@@ -162,7 +162,7 @@ func TestConnectorsCobremTodasAsVersoesDoCatalogoEmbutido(t *testing.T) {
 func TestNewAWSClientsCriaOsClientesSemRetentativaNoSES(t *testing.T) {
 	t.Setenv("AWS_REGION", "us-east-1")
 
-	clients, err := newAWSClients(context.Background())
+	clients, err := newAWSClients(context.Background(), nil)
 
 	if err != nil || clients.dynamo == nil || clients.secrets == nil || clients.ses == nil {
 		t.Fatalf("newAWSClients = %+v, %v", clients, err)

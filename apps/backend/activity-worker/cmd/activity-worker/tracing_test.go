@@ -4,17 +4,24 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	commonpb "go.temporal.io/api/common/v1"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
@@ -110,6 +117,88 @@ func TestAtividadeSemContextoNaoAbreTrace(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "traceId") {
 		t.Fatalf("a linha cita um trace que não existe: %s", out.String())
+	}
+}
+
+const hiddenTable = "process-platform-local-activity-worker"
+
+// refusingAWS responde como o DynamoDB que não achou a tabela, com o nome dela
+// na mensagem, e guarda o contexto de trace que recebeu.
+func refusingAWS(t *testing.T) *[]string {
+	t.Helper()
+	var received []string
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, r *http.Request) {
+		received = append(received, r.Header.Get("Traceparent"))
+		response.Header().Set("Content-Type", "application/x-amz-json-1.0")
+		response.Header().Set("X-Amzn-RequestId", "pedido-1")
+		response.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(response, `{"__type":"ResourceNotFoundException","message":"`+hiddenTable+`"}`)
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("AWS_ENDPOINT_URL", server.URL)
+	t.Setenv("AWS_REGION", "us-east-1")
+	t.Setenv("AWS_ACCESS_KEY_ID", "test")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "test")
+	return &received
+}
+
+func tableReading(t *testing.T, traces *tracing) func(context.Context) error {
+	t.Helper()
+	clients, err := newAWSClients(context.Background(), traces)
+	if err != nil {
+		t.Fatalf("montar os clientes: %v", err)
+	}
+	key := map[string]types.AttributeValue{"PK": &types.AttributeValueMemberS{Value: "efeito-1"}}
+	return func(ctx context.Context) error {
+		_, err := clients.dynamo.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String(hiddenTable), Key: key})
+		return err
+	}
+}
+
+func TestChamadaAAWSApareceDentroDaAtividadeSemIdNemMensagemDeErro(t *testing.T) {
+	received := refusingAWS(t)
+	traces, exporter := inMemoryTracing(t)
+
+	err := runTracedActivity(t, traces, javaHeader, tableReading(t, traces))
+
+	if err == nil || !strings.Contains(err.Error(), hiddenTable) {
+		t.Fatalf("a leitura devia falhar com a mensagem da AWS: %v", err)
+	}
+	spans := exporter.GetSpans()
+	if len(spans) != 2 {
+		t.Fatalf("esperava a chamada e a atividade, vieram %v", spanNames(spans))
+	}
+	call, running := spans[0], spans[1]
+	if call.Name != "DynamoDB.GetItem" || call.SpanKind != trace.SpanKindClient {
+		t.Fatalf("span %q, tipo %s", call.Name, call.SpanKind)
+	}
+	if call.SpanContext.TraceID().String() != javaTraceID || call.Parent.SpanID() != running.SpanContext.SpanID() {
+		t.Fatalf("a chamada ficou fora da atividade: %s, pai %s", call.SpanContext.TraceID(), call.Parent.SpanID())
+	}
+	if call.Status.Code != codes.Error || call.Status.Description != "" || len(call.Events) != 0 {
+		t.Fatalf("resultado %v, eventos %v", call.Status, call.Events)
+	}
+	for _, sent := range call.Attributes {
+		if !slices.Contains([]string{"rpc.system.name", "rpc.method", "aws.region"}, string(sent.Key)) {
+			t.Errorf("o span levou %s=%s", sent.Key, sent.Value.Emit())
+		}
+	}
+	if len(*received) != 1 || (*received)[0] != "" {
+		t.Errorf("a AWS recebeu o trace %q", *received)
+	}
+}
+
+func TestChamadaAAWSForaDeTraceNaoAbreUm(t *testing.T) {
+	received := refusingAWS(t)
+	traces, exporter := inMemoryTracing(t)
+
+	err := tableReading(t, traces)(context.Background())
+
+	if err == nil || len(*received) != 1 {
+		t.Fatalf("a chamada não chegou à AWS: %v", err)
+	}
+	if spans := exporter.GetSpans(); len(spans) != 0 {
+		t.Fatalf("a chamada abriu um trace: %v", spanNames(spans))
 	}
 }
 

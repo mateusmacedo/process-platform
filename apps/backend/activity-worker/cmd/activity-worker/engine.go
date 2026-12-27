@@ -66,11 +66,12 @@ type awsClients struct {
 	ses     *sesv2.Client
 }
 
-func newAWSClients(ctx context.Context) (awsClients, error) {
+func newAWSClients(ctx context.Context, traces *tracing) (awsClients, error) {
 	awsConfig, err := awsconfig.LoadDefaultConfig(ctx)
 	if err != nil {
 		return awsClients{}, fmt.Errorf("carregar a configuração da AWS: %w", err)
 	}
+	traces.traceAWSCalls(&awsConfig)
 	return awsClients{
 		dynamo:  dynamodb.NewFromConfig(awsConfig),
 		secrets: secretsmanager.NewFromConfig(awsConfig),
@@ -144,7 +145,7 @@ func newEngine(ctx context.Context, cfg config, observers engineObservers) (engi
 	if err != nil {
 		return nil, nil, err
 	}
-	clients, err := newAWSClients(ctx)
+	clients, err := newAWSClients(ctx, observers.traces)
 	if err != nil {
 		return nil, nil, err
 	}

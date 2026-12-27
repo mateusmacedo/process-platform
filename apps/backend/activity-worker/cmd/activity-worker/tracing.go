@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"go.opentelemetry.io/contrib/instrumentation/github.com/aws/aws-sdk-go-v2/otelaws"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -83,13 +85,36 @@ func (t *tracing) interceptors() ([]interceptor.WorkerInterceptor, error) {
 	return []interceptor.WorkerInterceptor{tracingInterceptor}, nil
 }
 
+// traceAWSCalls põe no trace da atividade cada chamada feita com esta
+// configuração, com o nome do serviço e da operação.
+func (t *tracing) traceAWSCalls(awsConfig *aws.Config) {
+	if t == nil {
+		return
+	}
+	otelaws.AppendMiddlewares(&awsConfig.APIOptions, otelaws.WithTracerProvider(anonymousProvider{t.provider}))
+}
+
+type anonymousProvider struct{ trace.TracerProvider }
+
+func (p anonymousProvider) Tracer(name string, options ...trace.TracerOption) trace.Tracer {
+	return anonymousTracer{p.TracerProvider.Tracer(name, options...)}
+}
+
+type anonymousTracer struct{ trace.Tracer }
+
+func (t anonymousTracer) Start(ctx context.Context, name string, options ...trace.SpanStartOption) (context.Context, trace.Span) {
+	span := startAnonymousSpan(ctx, t.Tracer, name, options...)
+	return trace.ContextWithSpan(ctx, span), span
+}
+
 func startAnonymousSpan(ctx context.Context, tracer trace.Tracer, name string, options ...trace.SpanStartOption) trace.Span {
 	_, span := tracer.Start(ctx, name, options...)
 	return anonymousSpan{Span: span, discarded: noop.Span{}}
 }
 
 // WHY: o interceptor grava ids de workflow e de atividade nos atributos e a
-// mensagem do erro no status e num evento. Nada disso pode sair do processo.
+// mensagem do erro no status e num evento; o otelaws, o id do pedido à AWS e a
+// mensagem, que cita o segredo ou a tabela. Nada disso pode sair do processo.
 type anonymousSpan struct {
 	trace.Span
 	discarded noop.Span
