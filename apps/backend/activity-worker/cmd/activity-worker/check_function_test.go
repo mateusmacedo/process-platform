@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -18,7 +19,9 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/go-jose/go-jose/v4"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 
 	"apps/backend/activity-worker/internal/machineauth"
 )
@@ -279,6 +282,20 @@ func TestConferenciaContinuaOTraceDoTaskSoAteOProcess(t *testing.T) {
 		}
 	}
 	assertTracedWithoutTheValue(t, exporter.GetSpans())
+	assertNamedAfterTheRoute(t, exporter.GetSpans())
+}
+
+func assertNamedAfterTheRoute(t *testing.T, spans tracetest.SpanStubs) {
+	t.Helper()
+	const route = "/v1/workspaces/{workspaceId}/field-checks"
+	for _, span := range spans {
+		if span.SpanKind != trace.SpanKindServer {
+			continue
+		}
+		if span.Name != "POST "+route || !slices.Contains(span.Attributes, attribute.String("http.route", route)) {
+			t.Errorf("span da rota %q com os atributos %v", span.Name, span.Attributes)
+		}
+	}
 }
 
 func assertTracedWithoutTheValue(t *testing.T, spans tracetest.SpanStubs) {
