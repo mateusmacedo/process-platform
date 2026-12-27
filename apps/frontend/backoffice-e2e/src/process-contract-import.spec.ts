@@ -18,14 +18,15 @@ import { processWithEvents } from './support/process-events';
 import {
   BROKEN_CONTRACT,
   LOOKUP,
-  OLD_CONTRACT,
   ORDER_EXAMPLE,
   RESERVE,
   SEND_PHOTO,
   STOCK_COLLECTION,
   STOCK_TITLE,
   STOCK_VERSION,
+  SWAGGER_CONTRACT,
   stockContract,
+  UNREAD_VERSION_CONTRACT,
 } from './support/process-service/contract-samples';
 import {
   CONFIRM_ORDER,
@@ -94,6 +95,34 @@ test.describe('processos: importar o contrato de um serviço', () => {
     expect(names).toEqual([LOOKUP.name, RESERVE.name]);
   });
 
+  test('o contrato em Swagger 2.0 entra no processo e diz de onde veio', async ({
+    page,
+    processes,
+  }) => {
+    processes.connections.seed(ERP_CONNECTION);
+    processes.seed(processWithEvents({}));
+    const window = await openImport(page);
+    await chooseContract({ window, file: SWAGGER_CONTRACT });
+
+    await window.getByRole('checkbox', { name: RESERVE.name }).check();
+    await window.getByRole('button', { name: PREVIEW_BUTTON }).click();
+    await window.getByRole('button', { name: USE_BUTTON }).click();
+    await closeDefinitions(
+      page.getByRole('dialog', { name: 'Definições do processo' }),
+    );
+    await saveDraft(page);
+
+    const contracts = () =>
+      JSON.parse(processes.draftText(MAIN_PROCESS_ID)).declarations
+        .serviceContracts;
+    await expect.poll(contracts).toMatchObject([
+      {
+        source: { format: 'swagger', title: STOCK_TITLE },
+        bindings: [{ sourceKey: RESERVE.sourceKey }],
+      },
+    ]);
+  });
+
   test('a operação de um WSDL entra no processo com a chamada SOAP', async ({
     page,
     processes,
@@ -158,12 +187,12 @@ test.describe('processos: importar o contrato de um serviço', () => {
     processes.seed(processWithEvents({}));
     const window = await openImport(page);
 
-    await chooseContract({ window, file: OLD_CONTRACT });
+    await chooseContract({ window, file: UNREAD_VERSION_CONTRACT });
     await expect(window.getByRole('alert')).toContainText(
-      'O arquivo é um Swagger 2.0. Exporte o contrato em OpenAPI 3.',
+      'O arquivo usa outra versão do OpenAPI. Exporte o contrato em OpenAPI 3.0 ou 3.1.',
     );
     await chooseContract({ window, file: BROKEN_CONTRACT });
-    await expect(window.getByRole('alert')).not.toContainText('Swagger');
+    await expect(window.getByRole('alert')).not.toContainText('outra versão');
     await chooseContract({ window, file: stockContract() });
 
     await expect(

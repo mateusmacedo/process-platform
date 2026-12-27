@@ -21,7 +21,7 @@ const KIND_CHOICES: Readonly<Record<ContractKind, KindChoice>> = {
     accept:
       '.json,.yaml,.yml,.wsdl,.xml,application/json,application/yaml,application/xml,text/xml',
     formats:
-      'Formatos aceitos: OpenAPI 3.0 e 3.1 (JSON ou YAML), WSDL 1.1 (XML) e coleção do Postman 2.x (JSON). Até 2 MiB.',
+      'Formatos aceitos: OpenAPI 3.0 e 3.1 (JSON ou YAML), Swagger 2.0 (JSON ou YAML), WSDL 1.1 (XML) e coleção do Postman 2.x (JSON). Até 2 MiB.',
   },
   'json-example': {
     kind: 'json-example',
