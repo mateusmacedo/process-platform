@@ -1,7 +1,8 @@
 /** O vínculo por evento e a escolha do Início na configuração do quadro. */
 import { fireEvent, screen, within } from '@testing-library/react';
-
+import { failed } from '@/shared/api/api-result';
 import { bindingInvalid } from '@/shared/api/binding-api-fake';
+import type { SubscribedStart } from '@/shared/api/board-starts-contract';
 import type { FakeProcessSeed } from '@/shared/api/process-api-fake';
 
 import { inUse, renderField } from './process-bindings-test-kit';
@@ -48,6 +49,13 @@ function processWith(nodes: readonly object[]): FakeProcessSeed {
   };
 }
 
+const COLUMN_TRIGGER = {
+  kind: 'column',
+  columnId: 'todo',
+  cardTypeMatch: 'any',
+  cardTypeId: null,
+} as const;
+
 const EVENT_TRIGGER = {
   kind: 'event',
   columnId: 'doing',
@@ -63,6 +71,23 @@ const EVENT_TRIGGER = {
     },
   ],
 } as const;
+
+const NEXT_ROUTINE: SubscribedStart = {
+  nodeId: 'rotina',
+  name: 'Todo dia',
+  kind: 'timer',
+  timeZone: 'America/Sao_Paulo',
+  nextAt: '2099-01-05T11:00:00Z',
+};
+
+/** O que o serviço tem inscrito para o vínculo do teste, na versão dada. */
+function subscribed(bindingVersion: number) {
+  return {
+    bindingKey: 'revisao-de-contrato',
+    bindingVersion,
+    starts: [NEXT_ROUTINE],
+  };
+}
 
 async function startNewBinding(): Promise<void> {
   fireEvent.click(
@@ -170,6 +195,7 @@ describe('vínculo por evento', () => {
           },
         }),
       ],
+      starts: [subscribed(1)],
     });
 
     const [item] = await screen.findAllByRole('listitem');
@@ -181,7 +207,7 @@ describe('vínculo por evento', () => {
     ).toBeTruthy();
     expect(
       await binding.findByText(
-        'Todo dia: próxima vez prevista em 05/01/2099 às 08:00 (America/Sao_Paulo).',
+        'Todo dia: próxima vez em 05/01/2099 às 08:00 (America/Sao_Paulo).',
       ),
     ).toBeTruthy();
     expect(binding.getByText(/além de 5 vezes seguidas/)).toBeTruthy();
@@ -226,15 +252,77 @@ describe('vínculo por evento', () => {
     expect(await screen.findByText(message)).toBeTruthy();
   });
 
-  it('diz quando não conseguiu ler os Inícios da versão', async () => {
-    const { processes } = renderField({
-      processes: [processWith([ROUTINE])],
-      bindings: [inUse({ processVersion: 9, trigger: EVENT_TRIGGER })],
+  it('diz por qual Início escolhido o vínculo começa', async () => {
+    renderField({
+      processes: [processWith([STORE, SITE])],
+      bindings: [
+        inUse({ trigger: { ...COLUMN_TRIGGER, startNodeId: 'site' } }),
+      ],
+    });
+
+    expect(await screen.findByText('Começa pelo Início "Site".')).toBeTruthy();
+  });
+
+  it('diz quando não conseguiu ler o Início escolhido', async () => {
+    renderField({
+      processes: [processWith([STORE, SITE])],
+      bindings: [
+        inUse({
+          processVersion: 9,
+          trigger: { ...COLUMN_TRIGGER, startNodeId: 'site' },
+        }),
+      ],
     });
 
     expect(
       await screen.findByText(/Não foi possível ler os Inícios da versão/),
     ).toBeTruthy();
-    expect(processes).toBeDefined();
+  });
+
+  it('enquanto o serviço não recebe a versão do vínculo, diz isso e lê de novo quando a pessoa pede', async () => {
+    const { runs } = renderField({
+      processes: [processWith([ROUTINE])],
+      bindings: [inUse({ version: 2, trigger: EVENT_TRIGGER })],
+      starts: [subscribed(1)],
+    });
+
+    expect(
+      await screen.findByText(/ainda não recebeu esta versão do vínculo/),
+    ).toBeTruthy();
+    runs.setBoardStarts([subscribed(2)]);
+    fireEvent.click(screen.getByRole('button', { name: 'Ler de novo' }));
+
+    expect(await screen.findByText(/^Todo dia: próxima vez em/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ler de novo' })).toBeNull();
+  });
+
+  it('diz por que não conseguiu ler os Inícios do vínculo e lê de novo quando a pessoa pede', async () => {
+    renderField({
+      processes: [processWith([ROUTINE])],
+      bindings: [inUse({ trigger: EVENT_TRIGGER })],
+      starts: [subscribed(1)],
+      prepareRuns: (runs) =>
+        runs.failNext('listBoardStarts', failed({ kind: 'network' })),
+    });
+
+    expect(
+      await screen.findByText(/Não foi possível ler os Inícios do vínculo/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ler de novo' }));
+
+    expect(await screen.findByText(/^Todo dia: próxima vez em/)).toBeTruthy();
+  });
+
+  it('sem a permissão de ver execuções, não pede os Inícios ao serviço', async () => {
+    const listBoardStarts = vi.fn();
+    renderField({
+      processes: [processWith([ROUTINE])],
+      bindings: [inUse({ trigger: EVENT_TRIGGER })],
+      permissions: ['processes:read'],
+      prepareRuns: (runs) => Object.assign(runs, { listBoardStarts }),
+    });
+
+    expect(await screen.findByText(/Começa sozinho por/)).toBeTruthy();
+    expect(listBoardStarts).not.toHaveBeenCalled();
   });
 });

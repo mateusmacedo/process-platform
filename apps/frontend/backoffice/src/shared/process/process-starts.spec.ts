@@ -57,11 +57,7 @@ describe('Inícios do desenho', () => {
         nodeId: 's-3',
         name: 'Início sem título',
         events: [
-          {
-            definitionId: 'd-2',
-            kind: 'timer',
-            timer: { timeCycle: 'R/P1D' },
-          },
+          { definitionId: 'd-2', kind: 'timer' },
           { definitionId: 'r-1', kind: 'signal', eventName: 'pedido-pago' },
         ],
       },

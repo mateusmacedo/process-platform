@@ -1,5 +1,6 @@
 import { type ApiFailure, type ApiResult, succeeded } from './api-result';
 import type { Page } from './board-contract';
+import type { BindingStarts } from './board-starts-contract';
 import { type FakeAdHoc, fakeAdHoc } from './run-ad-hoc-fake';
 import type {
   CardRunsListing,
@@ -66,6 +67,8 @@ export interface FakeRunApi extends RunApi {
   /** A próxima chamada da operação falha com `failure`; as seguintes voltam ao normal. */
   readonly failNext: (operation: RunOperation, failure: ApiFailure) => void;
   readonly setPageSize: (size: number) => void;
+  /** O que o serviço tem inscrito para os vínculos do quadro. */
+  readonly setBoardStarts: (items: readonly BindingStarts[]) => void;
   /** Põe uma execução nova, ou troca a de mesmo `runId`, como se o motor tivesse andado. */
   readonly put: (run: RunData) => void;
   /** A linha do tempo da execução, do fato mais recente ao mais antigo. */
@@ -220,6 +223,7 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
   const acceptedSignals = new Map<string, AcceptedSignal>();
   const listings: RunsListing[] = [];
   let pageSize = DEFAULT_PAGE_SIZE;
+  let boardStarts: readonly BindingStarts[] = [];
   const findRun = (runId: string) => store.find((run) => run.runId === runId);
   const adHoc = fakeAdHoc(findRun);
   const incidents = fakeIncidents({
@@ -326,6 +330,9 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
     setPageSize: (size) => {
       pageSize = size;
     },
+    setBoardStarts: (items) => {
+      boardStarts = items;
+    },
     put,
     setTimeline: (runId, entries) => timelines.set(runId, entries),
     listRuns: async (listing) => {
@@ -345,6 +352,8 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
       const page = pageOf({ items, cursor: listing.cursor, size: pageSize });
       return failure('listTimeline') ?? succeeded(page);
     },
+    listBoardStarts: async () =>
+      failure('listBoardStarts') ?? succeeded(boardStarts),
     cancelRun: async (intervention) =>
       failure('cancelRun') ?? intervene(intervention, 'cancel'),
     pauseRun: async (intervention) =>

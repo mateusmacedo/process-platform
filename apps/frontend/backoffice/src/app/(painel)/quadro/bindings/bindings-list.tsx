@@ -16,14 +16,15 @@ import {
 import { BindingForm } from './binding-form';
 import { BindingItem } from './binding-item';
 import { BindingRemoval } from './binding-removal';
-import { needsVersionStarts } from './binding-start-lines';
 import { BindingStartsNote } from './binding-starts-note';
 import type { BoardNames } from './binding-text';
+import { EventStartsNote } from './event-starts-note';
 import {
   bindableProcesses,
   latestActiveVersion,
   type PublishedProcess,
 } from './published-processes';
+import { useBoardStarts } from './use-board-starts';
 
 const PROCESS_EDITOR_HREF = '/processos';
 
@@ -97,6 +98,7 @@ export function BindingsList({
   const [removing, setRemoving] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [stale, setStale] = useState(false);
+  const boardStarts = useBoardStarts({ on, bindings });
   const bindable = bindableProcesses(processes);
   const first = bindable.at(0);
   const idle = editing === null && removing === null;
@@ -154,12 +156,16 @@ export function BindingsList({
               }
               onRemove={idle ? () => askRemoval(binding.bindingKey) : undefined}
             >
-              {needsVersionStarts(binding) ? (
+              {binding.trigger.startNodeId === undefined ? null : (
                 <BindingStartsNote
                   key={binding.version}
                   workspaceId={on.workspaceId}
                   binding={binding}
+                  startNodeId={binding.trigger.startNodeId}
                 />
+              )}
+              {binding.trigger.kind === 'event' ? (
+                <EventStartsNote binding={binding} starts={boardStarts} />
               ) : null}
               {isDeactivated({ binding, processes }) ? (
                 <p className="mb-0 text-warning-emphasis">

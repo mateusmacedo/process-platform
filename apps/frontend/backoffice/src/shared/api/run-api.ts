@@ -3,12 +3,15 @@ import type { UnknownRecord } from '@/shared/process/stored-values';
 import type { ApiResult } from './api-result';
 import type { Page } from './board-contract';
 import {
+  boardPath,
   call,
   type InWorkspace,
+  type OnBoard,
   segment,
   withQuery,
   workspacePath,
 } from './board-routes';
+import { type BindingStarts, toBoardStarts } from './board-starts-contract';
 import type { HttpClient } from './http-client';
 import { createRunAdHocApi, type RunAdHocApi } from './run-ad-hoc-api';
 import type {
@@ -127,6 +130,10 @@ export interface RunApi extends RunAdHocApi {
   readonly resumeRun: (
     intervention: RunIntervention,
   ) => Promise<ApiResult<RunData>>;
+  /** Os Inícios por evento que os vínculos do quadro inscreveram, com o próximo disparo e a última ocorrência. */
+  readonly listBoardStarts: (
+    board: OnBoard,
+  ) => Promise<ApiResult<readonly BindingStarts[]>>;
   /** Registra o sinal: o serviço o aceita (`202`) e o processo o aplica depois, ou recusa com `activation_not_waiting`. */
   readonly sendSignal: (signal: RunSignal) => Promise<ApiResult<SignalReceipt>>;
   /** Registra a mensagem: o serviço a aceita (`202`) e o processo a aplica depois, ou recusa com o `code` do motivo. */
@@ -268,6 +275,15 @@ export function createRunApi(client: HttpClient): RunApi {
         client,
         request: { method: 'GET', path: timelinePath(listing) },
         read: toTimelinePage,
+      }),
+    listBoardStarts: (board) =>
+      call({
+        client,
+        request: {
+          method: 'GET',
+          path: `${boardPath(board)}/start-subscriptions`,
+        },
+        read: toBoardStarts,
       }),
     cancelRun: (intervention) =>
       intervene({ client, intervention, resource: 'cancellations' }),
