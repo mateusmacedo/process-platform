@@ -61,7 +61,7 @@ O painel usa as definições de processo chamando o [`process`](../process/READM
 
 - `GET` e `POST /processes`; `GET` e `PATCH /processes/{processId}`; `POST /processes/{processId}/archive`, `/restore` e `/duplicates`.
 - `GET` e `PUT /processes/{processId}/draft`; `GET /processes/{processId}/draft/revisions`.
-- `GET /node-types`; `POST /processes/{processId}/validations` e `/simulations`; `GET /processes/{processId}/comparisons?from=&to=`.
+- `GET /node-types`; `POST /processes/{processId}/validations` e `/simulations`; `POST /processes/{processId}/contract-readings` (a leitura do contrato de um serviço externo, que devolve as operações ou a proposta de definições, sem gravar nada); `GET /processes/{processId}/comparisons?from=&to=`.
 - `GET` e `POST /processes/{processId}/versions`; `GET /processes/{processId}/versions/{number}`; `POST /processes/{processId}/versions/{number}/deactivation`.
 - `GET /activity-types` (o catálogo das atividades automáticas); `POST /schema-conversions` (a conversão de um arquivo JSON Schema na estrutura de um item de dados, sem gravar nada); `GET` e `POST /connections`; `GET`, `PATCH` e `DELETE /connections/{connectionId}` (as conexões do workspace; o segredo só vai no corpo da ida e nunca volta); `GET` e `POST /partners`; `GET`, `PATCH` e `DELETE /partners/{partnerId}` (os parceiros do workspace).
 
