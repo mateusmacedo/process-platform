@@ -35,6 +35,23 @@ const RUN_BODY = {
 };
 
 describe('createRunApi', () => {
+  it('lê os Inícios que os vínculos do quadro inscreveram', async () => {
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({ body: { items: [] } }),
+    );
+
+    const result = await createRunApi(client).listBoardStarts({
+      workspaceId: 'w-1',
+      boardId: 'b/1',
+    });
+
+    expect(lastSent()).toMatchObject({
+      method: 'GET',
+      url: '/panel-api/v1/workspaces/w-1/boards/b%2F1/start-subscriptions',
+    });
+    expect(result).toMatchObject({ ok: true, value: [] });
+  });
+
   it('lê uma página das execuções do workspace pelo ciclo de vida, com o cursor', async () => {
     const { client, lastSent } = clientAnswering(() =>
       apiResponse({ body: { items: [RUN_BODY], nextCursor: 'abc' } }),

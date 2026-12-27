@@ -1,13 +1,7 @@
 /** Por onde um processo começa, lido do desenho gravado: os Inícios do canvas principal e os eventos de cada um. */
 import type { ProcessDocumentPayload } from '@/shared/api/process-contract';
-import type { StartTimer } from './next-start';
 import { isStartEventKind, type StartEventKind } from './start-text';
-import {
-  isFilledText,
-  isRecord,
-  optionalText,
-  type UnknownRecord,
-} from './stored-values';
+import { isFilledText, isRecord, type UnknownRecord } from './stored-values';
 
 /** Um evento que começa o processo sozinho. */
 export interface StartEvent {
@@ -15,8 +9,6 @@ export interface StartEvent {
   readonly kind: StartEventKind;
   /** O nome da mensagem ou do sinal; ausente no tempo e quando o desenho ainda não o escolheu. */
   readonly eventName?: string;
-  /** Só no tempo. */
-  readonly timer?: StartTimer;
 }
 
 export interface ProcessStart {
@@ -50,21 +42,13 @@ function eventNameOf({
   return isFilledText(declared?.name) ? declared.name : undefined;
 }
 
-function timerOf(definition: UnknownRecord): StartTimer {
-  return {
-    timeDate: optionalText(definition.timeDate),
-    timeCycle: optionalText(definition.timeCycle),
-    timeZone: optionalText(definition.timeZone),
-  };
-}
-
 function eventOf(params: EventParams): StartEvent | null {
   const { id, type } = params.definition;
   if (!isFilledText(id) || !isStartEventKind(type)) {
     return null;
   }
   if (type === 'timer') {
-    return { definitionId: id, kind: type, timer: timerOf(params.definition) };
+    return { definitionId: id, kind: type };
   }
   const eventName = eventNameOf(params);
   return {

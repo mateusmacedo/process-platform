@@ -5,7 +5,6 @@ import { useId, useState } from 'react';
 
 import type { BindingData } from '@/shared/api/binding-contract';
 import { useProcessCatalog } from '@/shared/process/use-process-catalog';
-import { needsVersionStarts } from '../bindings/binding-start-lines';
 import { BindingStartsNote } from '../bindings/binding-starts-note';
 import { startsText } from '../bindings/binding-text';
 import { useBoardBindings } from '../bindings/use-board-bindings';
@@ -171,15 +170,16 @@ export function ProcessStart({
           Iniciar processo
         </CButton>
       </div>
-      {selected && needsVersionStarts(selected) ? (
+      {selected?.trigger.startNodeId === undefined ? null : (
         <div className="small text-body-secondary">
           <BindingStartsNote
             key={selected.bindingKey}
             workspaceId={workspaceId}
             binding={selected}
+            startNodeId={selected.trigger.startNodeId}
           />
         </div>
-      ) : null}
+      )}
       <EventOnlyNotes bindings={byEvent} names={names} />
     </div>
   );

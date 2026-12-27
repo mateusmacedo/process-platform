@@ -7,6 +7,7 @@ import {
 } from '@/shared/api/binding-api-fake';
 import type { BindingData } from '@/shared/api/binding-contract';
 import type { BoardApi } from '@/shared/api/board-api';
+import type { BindingStarts } from '@/shared/api/board-starts-contract';
 import type { CardApi } from '@/shared/api/card-api';
 import type { ConnectionApi } from '@/shared/api/connection-api';
 import type { PanelApi } from '@/shared/api/panel-api';
@@ -16,9 +17,13 @@ import {
   type FakeProcessSeed,
   fakeProcessApi,
 } from '@/shared/api/process-api-fake';
-import type { RunApi } from '@/shared/api/run-api';
+import { type FakeRunApi, fakeRunApi } from '@/shared/api/run-api-fake';
 import type { TaskApi } from '@/shared/api/task-api';
-import { testSession } from '@/shared/process/process-providers-test-kit';
+import {
+  PROCESS_PERMISSION_NAMES,
+  TEST_WORKSPACE_ID,
+  testSession,
+} from '@/shared/process/process-providers-test-kit';
 
 import type { BoardNames } from './binding-text';
 import { ProcessBindingsField } from './process-bindings-field';
@@ -43,27 +48,39 @@ export const CONTRACTS: FakeProcessSeed = {
   versions: [{ document: WITH_MILESTONE }, { document: WITH_MILESTONE }],
 };
 
+const PERMISSIONS = [...PROCESS_PERMISSION_NAMES, 'executions:read'];
+
 export interface RenderParams {
   readonly processes?: readonly FakeProcessSeed[];
   readonly bindings?: readonly BindingData[];
+  /** O que o serviço de execuções tem inscrito para os vínculos por evento. */
+  readonly starts?: readonly BindingStarts[];
+  /** Prepara o falso das execuções antes de a tela ler. */
+  readonly prepareRuns?: (runs: FakeRunApi) => void;
+  /** As permissões da pessoa; por padrão, as de processo e a de ver execuções. */
+  readonly permissions?: readonly string[];
 }
 
 export interface Rendered {
   readonly processes: FakeProcessApi;
   readonly bindings: FakeBindingApi;
+  readonly runs: FakeRunApi;
 }
 
 /** Monta a seção "Processos vinculados" com os falsos do `process` e dos vínculos, na sessão de teste. */
 export function renderField(params: RenderParams = {}): Rendered {
   const processes = fakeProcessApi(params.processes ?? [CONTRACTS]);
   const bindings = fakeBindingApi(params.bindings);
+  const runs = fakeRunApi();
+  runs.setBoardStarts(params.starts ?? []);
+  params.prepareRuns?.(runs);
   const api: PanelApi = {
     board: {} as BoardApi,
     cards: {} as CardApi,
     processes,
     bindings,
     tasks: {} as TaskApi,
-    runs: {} as RunApi,
+    runs,
     connections: {} as ConnectionApi,
     automations: {} as AutomationApi,
     webhooks: {} as PanelApi['webhooks'],
@@ -71,13 +88,15 @@ export function renderField(params: RenderParams = {}): Rendered {
     migrations: {} as PanelApi['migrations'],
   };
   render(
-    <SessionProvider value={testSession()}>
+    <SessionProvider
+      value={testSession(TEST_WORKSPACE_ID, params.permissions ?? PERMISSIONS)}
+    >
       <PanelApiProvider value={api}>
         <ProcessBindingsField boardId="b-1" names={NAMES} doneLaneId="done" />
       </PanelApiProvider>
     </SessionProvider>,
   );
-  return { processes, bindings };
+  return { processes, bindings, runs };
 }
 
 export function inUse(overrides: Partial<BindingData> = {}): BindingData {

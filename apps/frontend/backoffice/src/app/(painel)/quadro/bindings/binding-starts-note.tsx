@@ -1,17 +1,20 @@
 import type { BindingData } from '@/shared/api/binding-contract';
 
-import { startLines } from './binding-start-lines';
+import { chosenStartText } from './binding-start-lines';
 import { useVersionMilestones } from './use-version-milestones';
 
 export interface BindingStartsNoteProps {
   readonly workspaceId: string;
   readonly binding: BindingData;
+  /** O endereço do Início escolhido no vínculo. */
+  readonly startNodeId: string;
 }
 
-/** O que o desenho da versão vinculada diz do começo: o Início escolhido ou a próxima vez dos Inícios por tempo. */
+/** O nome do Início escolhido, lido do desenho da versão vinculada. */
 export function BindingStartsNote({
   workspaceId,
   binding,
+  startNodeId,
 }: Readonly<BindingStartsNoteProps>) {
   const { reading } = useVersionMilestones({
     workspaceId,
@@ -28,14 +31,6 @@ export function BindingStartsNote({
       </p>
     );
   }
-  const lines = startLines({
-    binding,
-    starts: reading.starts,
-    now: new Date(),
-  });
-  return lines.map((line) => (
-    <p key={line} className="mb-0">
-      {line}
-    </p>
-  ));
+  const text = chosenStartText({ startNodeId, starts: reading.starts });
+  return text === '' ? null : <p className="mb-0">{text}</p>;
 }
