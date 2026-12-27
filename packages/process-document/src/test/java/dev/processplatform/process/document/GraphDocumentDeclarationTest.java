@@ -107,6 +107,19 @@ class GraphDocumentDeclarationTest {
   }
 
   @Test
+  void theItemThatSaysNothingIsOneOfInformationAndNotACollection()
+      throws Exception {
+    ItemDeclaration item = GraphDocument.read(JSON.readTree("""
+        {"version":2,"lanes":[],
+         "declarations":{"itemDefinitions":[{"id":"calado"}]},
+         "graph":{"nodes":[],"edges":[]}}
+        """)).graph().declarations().item("calado").orElseThrow();
+
+    assertEquals(ItemDeclaration.Kind.INFORMATION, item.kind());
+    assertFalse(item.collection());
+  }
+
+  @Test
   void readsTheEventDefinitionsAndTheDataOfTheNodes() throws Exception {
     Graph graph = GraphDocument.read(JSON.readTree(DOCUMENT)).graph();
 
