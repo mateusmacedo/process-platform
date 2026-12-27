@@ -21,6 +21,10 @@ const REPETITION_DATA: readonly NamedReference[] = [
     meaning: 'quantos itens a lista tem',
   },
   {
+    reference: `${REPETITION_ROOT}.criadas`,
+    meaning: 'quantos itens já abriram, até agora',
+  },
+  {
     reference: `${REPETITION_ROOT}.ativas`,
     meaning: 'quantos itens estão abertos',
   },
