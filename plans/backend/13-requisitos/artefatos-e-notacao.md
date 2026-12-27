@@ -12,6 +12,21 @@ Estado depois da fatia 19.1 ([#238](https://github.com/mateusmacedo/process-plat
 
 Estado depois da fatia 19.3 ([#244](https://github.com/mateusmacedo/process-platform/issues/244)): 146 ausentes, 35 parciais e 82 atendidos. Na fatia, os requisitos 01:01-483, 01:01-558, 01:01-612, 01:01-620, 07:07-080, 07:07-082, 07:07-124, 07:07-174, 08:08-060, 12:12-003, 10:10-050, 10:10-051, 10:10-052, 10:10-140, 10:10-141, 10:10-142, 10:10-187 e 10:10-188 passaram de parciais a atendidos.
 
+## Destino do que segue aberto
+
+O que segue aberto está na issue [#174](https://github.com/mateusmacedo/process-platform/issues/174), da milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32), pelo escopo de 25/12/2026 ([proposta](../13-levantamento/proposta-de-escopo.md)). A fatia é a que fecharia o requisito, no desenho da parte.
+
+- **19.4, Notação completa: marcadores, preenchimento e bordas**: segunda etapa. Requisitos: 01:01-495, 01:01-497, 01:01-669, 01:01-670, 07:07-093, 08:08-116.
+- **19.5, Documentação em todo elemento, extensões e formato do texto**: segunda etapa. Requisitos: 01:01-130, 01:01-131, 01:01-139, 02:02-068, 02:02-070.
+- **19.6, Association**: segunda etapa. Requisitos: 01:01-098, 01:01-099, 01:01-100, 01:01-101, 01:01-102, 01:01-103, 01:01-551, 01:01-565, 01:01-566, 01:01-575, 01:01-682, 01:01-683, 02:02-007, 02:02-014, 02:02-015, 02:02-017, 02:02-018, 02:02-019, 02:02-020, 02:02-023, 02:02-024, 02:02-025, 02:02-026, 02:02-027, 02:02-028, 02:02-029, 02:02-065.
+- **19.7, Category, CategoryValue e categoria nos elementos**: fora do escopo até um cliente pedir. Requisitos: 02:02-034, 02:02-048, 02:02-053, 02:02-054, 02:02-055, 02:02-057, 02:02-058, 02:02-059, 03:03-021.
+- **19.8, Group**: segunda etapa. Requisitos: 01:01-031, 01:01-132, 01:01-133, 01:01-134, 01:01-554, 01:01-572, 01:01-573, 01:01-574, 01:01-679, 01:01-720, 02:02-002, 02:02-003, 02:02-032, 02:02-033, 02:02-035, 02:02-036, 02:02-037, 02:02-040, 02:02-042, 02:02-043, 02:02-044, 02:02-045, 02:02-046, 02:02-050, 02:02-051, 02:02-052, 02:02-060, 04:04-135, 07:07-186.
+- **19.9, Artefatos criados por quem modela e Process Break**: fora do escopo até um cliente pedir. Requisitos: 01:01-673, 02:02-005.
+- **19.10, Análise de tempo e custo por categoria**: segunda etapa. Requisitos: 02:02-041, 02:02-049.
+- **19.11, Fecho dos eventos**: fora do escopo até um cliente pedir. Requisitos: 01:01-596, 01:01-602, 01:01-703, 10:10-081, 10:10-084, 10:10-086, 10:10-088, 10:10-095, 10:10-096, 10:10-099, 10:10-100, 10:10-103, 10:10-104, 10:10-105, 10:10-107, 10:10-111, 10:10-114, 10:10-115, 10:10-117, 10:10-118, 10:10-120, 10:10-121, 10:10-123, 10:10-124, 10:10-173, 10:10-199, 10:10-201, 10:10-218, 10:10-223, 10:10-227, 10:10-230, 10:10-232, 10:10-233, 10:10-240, 10:10-241, 10:10-252, 10:10-253, 10:10-256, 10:10-257, 10:10-259, 10:10-260, 10:10-262, 10:10-263, 11:11-006, 11:11-041, 11:11-097.
+- **19.12, Fecho das atividades e dos subprocessos**: fora do escopo até um cliente pedir. Requisitos: 01:01-037, 01:01-666, 01:01-675, 07:07-068, 07:07-076, 07:07-109, 07:07-126, 07:07-129, 07:07-134, 07:07-142, 07:07-172, 07:07-182, 07:07-194, 07:07-195, 08:08-006, 08:08-007, 08:08-008, 08:08-009, 08:08-010, 08:08-031, 08:08-032, 08:08-033, 08:08-034, 08:08-057, 08:08-058, 08:08-059, 08:08-061, 08:08-103, 08:08-104, 08:08-114, 08:08-117, 08:08-170, 08:08-171, 08:08-173.
+- **19.13, Fecho dos gateways, fluxos, dados, mensagens e outros diagramas**: fora do escopo até um cliente pedir. Requisitos: 01:01-476, 01:01-493, 01:01-502, 01:01-541, 01:01-548, 01:01-636, 01:01-640, 01:01-648, 02:02-006, 02:02-008, 02:02-038, 03:03-063, 03:03-064, 05:05-135, 08:08-260, 12:12-007, 12:12-079, 12:12-111, 12:12-112, 12:12-125, 12:12-128.
+
 ## Ausentes (146)
 
 - **01:01-031** (elemento) `Group`: Faz parte do conjunto exigido pela Process Modeling Conformance (cujo cumprimento integral é obrigatório, linhas 1224-1225): Group. Seção 2.1.2 BPMN Process Elements, linha 1273. Falta: Não há Group. Camadas: catalogo, validacao, contratos, painel, e2e.

@@ -10,6 +10,22 @@ Estado depois da fatia 16.1 ([#241](https://github.com/mateusmacedo/process-plat
 
 Estado depois da fatia 16.2 ([#242](https://github.com/mateusmacedo/process-platform/issues/242)): 124 ausentes, 11 parciais e 33 atendidos. Na fatia, os requisitos 01:01-047, 01:01-061, 01:01-723, 01:01-724, 01:01-725, 01:01-726, 01:01-727, 01:01-731, 04:04-035, 04:04-056, 04:04-059, 04:04-060, 04:04-092, 04:04-098, 04:04-104, 04:04-105, 07:07-037, 07:07-038, 10:10-135, 10:10-136, 10:10-138, 10:10-179, 10:10-180 e 10:10-298 passaram de ausentes a atendidos; os requisitos 02:02-011, 02:02-012, 01:01-730, 04:04-064 e 04:04-068 passaram de parciais a atendidos.
 
+## Destino do que segue aberto
+
+O que segue aberto está na issue [#171](https://github.com/mateusmacedo/process-platform/issues/171), da milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32), pelo escopo de 25/12/2026 ([proposta](../13-levantamento/proposta-de-escopo.md)). A fatia é a que fecharia o requisito, no desenho da parte.
+
+- **16.3, Pool e fluxo de mensagem nos três desenhos: editor, execução e impressão**: segunda etapa. Requisitos: 01:01-046, 01:01-048, 01:01-062, 01:01-711, 01:01-716, 01:01-717, 04:04-037, 04:04-038, 04:04-039, 04:04-040, 04:04-041, 04:04-042, 04:04-043, 04:04-049, 04:04-057, 04:04-093, 04:04-094, 04:04-099.
+- **16.4, Atividades que trocam mensagens pelos fluxos**: fora do escopo até um cliente pedir. Requisitos: 01:01-034, 01:01-060, 01:01-063, 01:01-064, 01:01-550, 01:01-564, 01:01-643, 01:01-692, 03:03-068, 04:04-030, 04:04-046, 04:04-047, 04:04-090, 04:04-091, 04:04-095, 04:04-100, 04:04-101, 04:04-145, 07:07-039, 07:07-040, 07:07-092, 07:07-100, 07:07-101, 07:07-106, 07:07-117, 07:07-118, 10:10-054.
+- **16.5, Eventos de mensagem nos fluxos**: fora do escopo até um cliente pedir. Requisitos: 10:10-075, 10:10-137, 10:10-157, 10:10-181, 10:10-182, 10:10-203, 10:10-234, 10:10-299, 10:10-300, 10:10-301.
+- **16.6, Colaboração do espaço: rascunho e diagrama com vários Pools**: fora do escopo até um cliente pedir. Requisitos: 01:01-567, 01:01-568, 01:01-684, 04:04-006, 04:04-007, 04:04-031, 04:04-034, 04:04-036, 04:04-045.
+- **16.7, Publicação da colaboração e vínculo com as versões dos processos**: fora do escopo até um cliente pedir. Requisitos: 01:01-049, 04:04-058, 04:04-114.
+- **16.8, Colaboração em execução: a instância e as execuções dela**: fora do escopo até um cliente pedir. Requisitos: 01:01-013, 01:01-028, 01:01-693, 04:04-002, 04:04-018, 04:04-021, 04:04-029, 04:04-044, 04:04-048, 04:04-053, 04:04-153.
+- **16.9, Colaboração aberta e fechada (isClosed)**: fora do escopo até um cliente pedir. Requisitos: 04:04-024, 04:04-025, 04:04-026, 05:05-082, 05:05-083, 05:05-084, 05:05-086.
+- **16.10, Participante multi-instância**: fora do escopo até um cliente pedir. Requisitos: 04:04-050, 04:04-051, 04:04-052, 04:04-062, 04:04-072, 04:04-073, 04:04-074, 04:04-075, 04:04-076, 04:04-077, 04:04-078.
+- **16.11, Interface, EndPoint e serviço do participante**: fora do escopo até um cliente pedir. Requisitos: 03:03-144, 04:04-061, 04:04-063, 07:07-087.
+- **16.12, Associações de participantes e de fluxos na chamada de processo**: fora do escopo até um cliente pedir. Requisitos: 04:04-079, 04:04-084, 04:04-085, 04:04-086, 04:04-087, 04:04-088, 04:04-111, 08:08-062.
+- **16.13, Fecho com as outras partes**: fora do escopo até um cliente pedir. Requisitos: 01:01-695, 01:01-728, 01:01-729, 02:02-001, 02:02-039, 04:04-003, 04:04-017, 04:04-019, 04:04-020, 04:04-022, 04:04-023, 04:04-033, 04:04-054, 04:04-067, 04:04-071, 04:04-080, 04:04-097, 04:04-103, 04:04-106, 04:04-107, 04:04-112, 04:04-113, 04:04-119, 04:04-155, 06:06-192, 06:06-194, 10:10-097.
+
 ## Ausentes (124)
 
 - **01:01-013** (regra) `Process Modeling: Collaboration diagrams`: Deve suportar Collaboration diagrams, que incluem Pools e Message Flow (capítulo 9). Seção 2.1.1 BPMN Process Types, linha 1241. Falta: Não há diagrama de colaboração: nem pool, nem fluxo de mensagem. Camadas: catalogo, validacao, interpretador, worker, servicos, contratos, painel, e2e.

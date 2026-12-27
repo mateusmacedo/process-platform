@@ -12,6 +12,18 @@ Estado depois da fatia 9.5 ([#164](https://github.com/mateusmacedo/process-platf
 
 Estado depois da fatia 9.8 ([#164](https://github.com/mateusmacedo/process-platform/issues/164)): 24 ausentes, 31 parciais e 17 atendidos. Na fatia, o requisito 07:07-154 passou de ausente a atendido; o requisito 07:07-148 passou de ausente a parcial.
 
+## Destino do que segue aberto
+
+O que segue aberto está na milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32), sem issue própria, pelo escopo de 25/12/2026 ([proposta](../13-levantamento/proposta-de-escopo.md)). A fatia é a que fecharia o requisito, no desenho da parte.
+
+- **9.3, Resource e ResourceParameter declarados no processo**: fora do escopo até um cliente pedir. Requisitos: 01:01-425, 01:01-426, 01:01-427, 03:03-074, 03:03-079, 03:03-080, 03:03-081, 03:03-082, 03:03-083, 03:03-084, 03:03-132, 03:03-133, 07:07-166.
+- **9.4, ResourceRole, Performer, HumanPerformer e PotentialOwner executados**: entregue; o que a linha ainda pede ficou fora, pelo recorte de 25/12/2026 ou por decisão do relatório. Requisitos: 01:01-428, 01:01-429, 01:01-430, 03:03-073, 03:03-075, 07:07-009, 07:07-042, 07:07-060, 07:07-061, 07:07-160.
+- **9.5, Atribuição por expressão e atributos de instância nas expressões**: entregue; o que a linha ainda pede ficou fora, pelo recorte de 25/12/2026 ou por decisão do relatório. Requisitos: 07:07-050, 07:07-152, 07:07-153.
+- **9.6, Consulta parametrizada do Resource e ResourceParameterBinding**: fora do escopo até um cliente pedir. Requisitos: 03:03-076, 03:03-077, 03:03-078, 03:03-085, 07:07-041, 07:07-046, 07:07-047, 07:07-052, 07:07-053, 07:07-055, 07:07-056, 07:07-057, 07:07-058, 07:07-059, 07:07-161, 07:07-167.
+- **9.7, Recursos do Process**: fora do escopo até um cliente pedir. Requisitos: 04:04-142, 04:04-143.
+- **9.8, implementation, renderings e prioridade da User Task**: entregue; o que a linha ainda pede ficou fora, pelo recorte de 25/12/2026 ou por decisão do relatório. Requisitos: 01:01-424, 07:07-147, 07:07-148, 07:07-149, 07:07-150, 07:07-151, 07:07-155, 07:07-156, 07:07-158, 07:07-159.
+- **9.9, Manual Task com recursos**: fora do escopo até um cliente pedir. Requisitos: 07:07-139.
+
 ## Ausentes (24)
 
 - **01:01-429** (atributo) `ResourceRole [sub-classe Common Executable, classes de apoio]`: Atributo ou associação `id` de `ResourceRole`: deve ser suportado na sub-classe Common Executable, classes de apoio. A tabela não informa tipo, multiplicidade nem valor padrão. Seção 2.1.2 BPMN Process Elements (Table 2.4, Common Executable Supporting Classes), linha 1541. Falta: O responsável é um valor do bloco, sem identificador próprio de ResourceRole. Camadas: catalogo, validacao, interpretador, worker, servicos, contratos, painel, e2e.

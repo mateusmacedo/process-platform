@@ -8,6 +8,22 @@ Estado depois da fatia F1 ([#225](https://github.com/mateusmacedo/process-platfo
 
 Estado depois da fatia F10 ([#170](https://github.com/mateusmacedo/process-platform/issues/170)): 46 ausentes, 32 parciais e 15 atendidos. Na fatia, o requisito 04:04-182 passou de ausente a atendido.
 
+## Destino do que segue aberto
+
+O que segue aberto está na milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32), sem issue própria, pelo escopo de 25/12/2026 ([proposta](../13-levantamento/proposta-de-escopo.md)). A fatia é a que fecharia o requisito, no desenho da parte.
+
+- **F2, Atributos da instância nas expressões (processo.estado)**: fora do escopo até um cliente pedir. Requisitos: 04:04-147.
+- **F3, Conjuntos de raias, sub-raias e raias em subprocesso**: fora do escopo até um cliente pedir. Requisitos: 01:01-050, 01:01-051, 01:01-053, 03:03-030, 04:04-161, 04:04-163, 04:04-164, 04:04-165, 04:04-166, 04:04-167, 04:04-169, 04:04-170, 04:04-171, 04:04-174, 04:04-178, 04:04-179.
+- **F4, Raias horizontais e em matriz**: segunda etapa. Requisitos: 01:01-553, 01:01-569, 01:01-685, 04:04-089, 04:04-156, 04:04-162.
+- **F5, Elemento de partição da raia**: fora do escopo até um cliente pedir. Requisitos: 04:04-172, 04:04-173, 04:04-176, 04:04-177.
+- **F6, Tipos de processo: processType e isExecutable**: fora do escopo até um cliente pedir. Requisitos: 03:03-026, 03:03-114, 04:04-124, 04:04-125, 04:04-127, 04:04-128, 04:04-129, 04:04-130, 04:04-149, 04:04-151, 04:04-152.
+- **F7, Processo público**: fora do escopo até um cliente pedir. Requisitos: 04:04-126, 04:04-131, 04:04-132, 04:04-154, 04:04-199, 04:04-200.
+- **F8, supports: um processo apoia outro**: fora do escopo até um cliente pedir. Requisitos: 04:04-139, 04:04-193, 04:04-194, 04:04-195, 04:04-196, 04:04-197, 04:04-198.
+- **F9, isClosed: interações não modeladas**: fora do escopo até um cliente pedir. Requisitos: 04:04-136, 04:04-137, 04:04-138, 04:04-184, 04:04-192.
+- **F11, Auditing, Monitoring e atributos de FlowElement**: fora do escopo até um cliente pedir. Requisitos: 03:03-001, 03:03-019, 03:03-022, 03:03-023, 03:03-125, 04:04-133, 04:04-134, 04:04-201, 04:04-202, 04:04-203, 04:04-204, 04:04-205, 04:04-206, 10:10-028.
+- **F12, Atividade sem Sequence Flow de entrada**: fora do escopo até um cliente pedir. Requisitos: 07:07-030, 07:07-201.
+- **F13, Estado da instância e instâncias de escopo**: fora do escopo até um cliente pedir. Requisitos: 04:04-148, 11:11-130, 11:11-132, 11:11-133, 11:11-134, 11:11-138.
+
 ## Ausentes (46)
 
 - **01:01-051** (atributo) `laneSet [sub-classe Descriptive]`: Atributo ou associação `id` de `laneSet`: deve ser suportado na sub-classe Descriptive. A tabela não informa tipo, multiplicidade nem valor padrão. Seção 2.1.2 BPMN Process Elements (Table 2.1, Descriptive Conformance Sub-Class), linha 1300. Falta: O conjunto de raias não tem identificador próprio: o grafo guarda a lista de raias direto. Camadas: catalogo, validacao, interpretador, worker, servicos, contratos, painel, e2e.
