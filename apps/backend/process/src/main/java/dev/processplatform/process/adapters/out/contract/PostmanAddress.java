@@ -33,9 +33,10 @@ record PostmanAddress(String path, Set<String> query) {
     String path = segments.isEmpty() && !segments.isTextual()
         ? afterServer(halves[0])
         : joined(segments);
+    String written = halves.length > 1 ? halves[1] : "";
     JsonNode query = url.path("query").isArray()
         ? url.path("query")
-        : TextNode.valueOf(halves.length > 1 ? halves[1] : "");
+        : TextNode.valueOf(written);
     return new PostmanAddress(withBraces(path), PostmanNames.ofForm(query));
   }
 

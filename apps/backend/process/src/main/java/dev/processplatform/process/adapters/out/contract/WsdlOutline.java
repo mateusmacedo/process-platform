@@ -18,6 +18,7 @@ final class WsdlOutline {
   private static final String ANY = "*";
   private static final String NAME = "name";
   private static final String IMPORT = "import";
+  private static final String SCHEMA_LOCATION = "schemaLocation";
   private static final Set<String> SOAP = Set.of(
       "http://schemas.xmlsoap.org/wsdl/soap/",
       "http://schemas.xmlsoap.org/wsdl/soap12/");
@@ -54,9 +55,9 @@ final class WsdlOutline {
   /** Quantos arquivos ele cita, sem que nenhum seja buscado. */
   int externalReferences() {
     return located(WsdlContracts.NAMESPACE, IMPORT, "location")
-        + located(XsdSchemas.NAMESPACE, IMPORT, "schemaLocation")
-        + located(XsdSchemas.NAMESPACE, "include", "schemaLocation")
-        + located(XsdSchemas.NAMESPACE, "redefine", "schemaLocation");
+        + located(XsdSchemas.NAMESPACE, IMPORT, SCHEMA_LOCATION)
+        + located(XsdSchemas.NAMESPACE, "include", SCHEMA_LOCATION)
+        + located(XsdSchemas.NAMESPACE, "redefine", SCHEMA_LOCATION);
   }
 
   private int located(String namespace, String name, String attribute) {

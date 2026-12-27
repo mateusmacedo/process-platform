@@ -165,7 +165,7 @@ final class OperationConversion {
    */
   private List<ItemField> fieldsOf(JsonNode schema) {
     try {
-      return SchemaParts.of(schema, document).properties().isEmpty()
+      return SchemaParts.of(schema, document).declaredFields().isEmpty()
           ? List.of()
           : convertedBody(schema);
     } catch (OperationRefused | InvalidSchema unreadable) {

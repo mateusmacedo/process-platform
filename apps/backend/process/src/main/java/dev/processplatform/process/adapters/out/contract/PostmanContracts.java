@@ -25,7 +25,7 @@ final class PostmanContracts {
   private static final String INFO = "info";
   private static final String ITEMS = "item";
   private static final String AUTH = "auth";
-  private static final Pattern COLLECTION = Pattern.compile("/collection/v");
+  private static final Pattern ANY_VERSION = Pattern.compile("/collection/v");
   private static final Pattern ACCEPTED = Pattern
       .compile("/collection/v2\\.[01]\\b");
 
@@ -39,7 +39,7 @@ final class PostmanContracts {
 
   /** Verdadeiro na coleção do Postman, de qualquer versão. */
   static boolean describes(JsonNode document) {
-    return COLLECTION.matcher(schemaOf(document)).find();
+    return ANY_VERSION.matcher(schemaOf(document)).find();
   }
 
   private static String schemaOf(JsonNode document) {

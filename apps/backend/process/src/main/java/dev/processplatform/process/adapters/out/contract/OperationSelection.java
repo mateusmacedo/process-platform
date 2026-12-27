@@ -14,7 +14,7 @@ import dev.processplatform.process.core.domain.model.InvalidContract;
 
 /**
  * As operações de um contrato lido: a lista para a pessoa escolher e a proposta
- * com as escolhidas. É igual para todo formato.
+ * com as escolhidas. É igual em qualquer formato.
  */
 final class OperationSelection {
 

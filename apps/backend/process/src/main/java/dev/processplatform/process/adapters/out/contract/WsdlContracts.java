@@ -32,7 +32,7 @@ final class WsdlContracts {
 
   private static final String VERBOSE = "javax.wsdl.verbose";
   private static final String IMPORTS = "javax.wsdl.importDocuments";
-  private static final String SCHEMAS = "com.ibm.wsdl.parseXMLSchemas";
+  private static final String PARSE_SCHEMAS = "com.ibm.wsdl.parseXMLSchemas";
 
   /** Uma operação de um {@code binding}, antes de ser lida. */
   private record Found(Binding binding, SoapExtensions.Envelope envelope,
@@ -95,7 +95,7 @@ final class WsdlContracts {
     WSDLReader reader = WSDLFactory.newInstance().newWSDLReader();
     reader.setFeature(VERBOSE, false);
     reader.setFeature(IMPORTS, false);
-    reader.setFeature(SCHEMAS, false);
+    reader.setFeature(PARSE_SCHEMAS, false);
     return reader.readWSDL(null, document);
   }
 

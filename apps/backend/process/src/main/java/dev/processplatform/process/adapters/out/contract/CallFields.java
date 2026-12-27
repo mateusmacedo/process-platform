@@ -60,14 +60,14 @@ final class CallFields {
    */
   void addBody(ServiceOperation.Payload body, String wholeName) {
     SchemaParts parts = SchemaParts.of(body.schema(), document);
-    Map<String, JsonNode> properties = parts.properties();
+    Map<String, JsonNode> properties = parts.declaredFields();
     if (properties.isEmpty()) {
       requireNoForm(body);
       slots.add(new Slot(names.field(wholeName), HttpBinding.Place.BODY,
           WHOLE_BODY, body.required(), body.schema(), false));
       return;
     }
-    Set<String> required = parts.required();
+    Set<String> required = parts.requiredFields();
     properties.forEach((name, schema) -> slots
         .add(new Slot(names.field(name), HttpBinding.Place.BODY, name,
             required.contains(name), schema,
@@ -77,7 +77,7 @@ final class CallFields {
     otherKeywords.addAll(parts.otherKeywords());
   }
 
-  /** WHY: no formulário todo valor tem nome; não há corpo de um campo só. */
+  /** WHY: no formulário cada valor tem nome; não há corpo de um campo só. */
   private static void requireNoForm(ServiceOperation.Payload body) {
     if (body.isForm()) {
       throw new OperationRefused(

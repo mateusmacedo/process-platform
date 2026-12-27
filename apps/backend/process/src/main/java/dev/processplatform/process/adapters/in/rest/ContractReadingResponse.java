@@ -28,7 +28,7 @@ public record ContractReadingResponse(ContractSource source,
     List<ListedOperation> operations,
     @Schema(nullable = true) JsonNode declarations, List<Notice> notices) {
 
-  private static final String DECLARATIONS = "declarations";
+  private static final String DOCUMENT_MEMBER = "declarations";
 
   /** O formato, o título e a versão do arquivo. */
   public record ContractSource(String format, String title,
@@ -90,6 +90,6 @@ public record ContractReadingResponse(ContractSource source,
    */
   private static JsonNode written(Declarations declarations) {
     Graph graph = new Graph(List.of(), List.of(), List.of(), declarations);
-    return GraphDocument.newDocument(graph).get(DECLARATIONS);
+    return GraphDocument.newDocument(graph).get(DOCUMENT_MEMBER);
   }
 }

@@ -78,7 +78,7 @@ public class ContractReadingsResource {
         .map(ContractReadingResponse::of);
   }
 
-  /** NOTE: a chamada que só lista fica com a linha que todo pedido já tem. */
+  /** NOTE: a chamada que só lista fica com a linha que cada pedido já tem. */
   private static void register(ReadContract.Command command,
       ContractReading reading) {
     if (reading instanceof ContractProposal proposal) {

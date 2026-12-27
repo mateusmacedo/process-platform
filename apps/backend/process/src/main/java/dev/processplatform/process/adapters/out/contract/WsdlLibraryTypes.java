@@ -32,7 +32,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
  *
  * <p>
  * WHY: o executável nativo só leva o que é usado direto ou declarado. Sem elas,
- * a leitura de todo WSDL falha, e só no nativo.
+ * a leitura de qualquer WSDL falha, e só no nativo.
  */
 @RegisterForReflection(targets = {HTTPAddressImpl.class, HTTPBindingImpl.class,
     HTTPOperationImpl.class, HTTPUrlEncodedImpl.class,
