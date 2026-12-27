@@ -101,25 +101,31 @@ public final class ActivityBlocks {
       if (mapping.expression().isBlank()) {
         continue;
       }
-      Optional<ItemField> structured = structuredInput(place.step(),
-          mapping.key());
-      RunExpressions.Computed result = structured
-          .map(field -> RunExpressions.ofField(expressions, field,
-              mapping.expression(), scope))
-          .orElseGet(() -> RunExpressions.value(expressions,
-              mapping.expression(), scope));
-      if (!result.ok()) {
-        problems.add(mapping.key() + ": " + result.problem());
-        continue;
-      }
-      Object value = structured.isEmpty()
-          ? result.value()
-          : fitted(structured.get(), result.value(), problems);
+      Object value = mapped(place.step(), mapping, expressions, scope,
+          problems);
       if (value != null) {
         values.put(mapping.key(), value);
       }
     }
     return new ActivityInput(values, problems);
+  }
+
+  /** O valor da entrada; nulo, com o problema anotado, se não se calcula. */
+  private static Object mapped(RunStep step, DataMapping mapping,
+      ExpressionEngine expressions, Scope scope, List<String> problems) {
+    Optional<ItemField> structured = structuredInput(step, mapping.key());
+    RunExpressions.Computed result = structured
+        .map(field -> RunExpressions.ofField(expressions, field,
+            mapping.expression(), scope))
+        .orElseGet(() -> RunExpressions.value(expressions,
+            mapping.expression(), scope));
+    if (!result.ok()) {
+      problems.add(mapping.key() + ": " + result.problem());
+      return null;
+    }
+    return structured.isEmpty()
+        ? result.value()
+        : fitted(structured.get(), result.value(), problems);
   }
 
   /** O valor ajustado à estrutura; o que não serve nela vai aos problemas. */

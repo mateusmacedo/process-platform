@@ -75,7 +75,7 @@ public record SoapBinding(Version version, String action, Message input,
   public record Message(ElementName element, List<Part> parts) {
 
     public Message {
-      Objects.requireNonNull(element, "element");
+      requireElement(element);
       parts = List.copyOf(parts);
     }
 
@@ -119,7 +119,7 @@ public record SoapBinding(Version version, String action, Message input,
 
     public Part {
       Objects.requireNonNull(path, "path");
-      Objects.requireNonNull(element, "element");
+      requireElement(element);
     }
 
     /** Os nomes do caminho, do campo da mensagem até o de dentro. */
@@ -139,7 +139,7 @@ public record SoapBinding(Version version, String action, Message input,
 
     public Fault {
       Objects.requireNonNull(errorRef, "errorRef");
-      Objects.requireNonNull(element, "element");
+      requireElement(element);
     }
   }
 
@@ -191,6 +191,10 @@ public record SoapBinding(Version version, String action, Message input,
       List<ItemField> fieldsOut) {
     return new SoapBinding(version, action, input.onlyWith(placesOf(fieldsIn)),
         output == null ? null : output.onlyWith(placesOf(fieldsOut)), faults);
+  }
+
+  private static void requireElement(ElementName element) {
+    Objects.requireNonNull(element, "element");
   }
 
   private static List<ItemField> insideOf(ItemField field) {
