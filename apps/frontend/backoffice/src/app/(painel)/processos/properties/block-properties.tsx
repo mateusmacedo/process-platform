@@ -78,8 +78,9 @@ export function BlockProperties({
   const labelId = useId();
   const updateLabel = (label: string) =>
     commands.updateBlock({ nodeId: node.id, patch: { label } });
-  const activityResult = activityResultOf(useActivityChoicesContext());
+  const choices = useActivityChoicesContext();
   const declarations = useDeclarations();
+  const activityResult = activityResultOf(choices, declarations);
   const boundary = kind === 'exception';
   const upstream = upstreamIds({
     graph,

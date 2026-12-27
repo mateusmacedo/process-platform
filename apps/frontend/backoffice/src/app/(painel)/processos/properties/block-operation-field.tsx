@@ -12,12 +12,14 @@ import type { BlockKind } from '../model/blocks';
 import { FIELD_LABEL } from '../model/conversion';
 import type { ProcessIssue } from '../model/issues';
 import type { OfferedOperation } from '../model/offered-operations';
+import { boundOperation, guidedChange } from '../model/operation-activity';
 import {
   catalogOperationChange,
   operationChange,
 } from '../model/operation-choice';
 import { hasOperationOf, operationInForce } from '../model/operation-in-force';
 import { operationOrigin } from '../model/operation-refs';
+import { transportLine } from '../model/service-contracts';
 import type { ProcessNode } from '../process-graph';
 import { blockIssue } from './expression-input';
 import { OPERATION_CODES, OperationSelect } from './operation-select';
@@ -53,7 +55,9 @@ function catalogOperations({
     return [];
   }
   return offeredActivities({
-    activities: choices.activities.value,
+    activities: choices.activities.value.filter(
+      (activity) => activity.contract === undefined,
+    ),
     kind,
     current: node.data.operationRef,
   }).map((activity) => ({
@@ -88,23 +92,51 @@ export function BlockOperationField({
       : undefined;
     const patch =
       activityPatch === undefined
-        ? operationChange({ node, operationRef, declarations })
+        ? declaredPatch(operationRef)
         : catalogOperationChange(activityPatch);
     commands.updateBlock({ nodeId: node.id, patch, typing: null });
   }
 
+  /** A operação de uma interface ou nenhuma; no bloco que executa atividade, o contrato importado a preenche. */
+  function declaredPatch(operationRef: string | undefined) {
+    const patch = operationChange({ node, operationRef, declarations });
+    if (!usesActivity(kind) || choices.activities.kind !== 'ready') {
+      return patch;
+    }
+    const activities = choices.activities.value;
+    const guided = guidedChange({
+      data,
+      operationRef,
+      declarations,
+      activities,
+    });
+    return { ...patch, ...guided };
+  }
+
+  const bound = boundOperation({
+    declarations,
+    operationRef: data.operationRef,
+  });
+
   return (
-    <OperationSelect
-      label={FIELD_LABEL.operationRef}
-      declarations={declarations}
-      catalog={catalogOperations({ node, choices })}
-      activityName={activityNameOf(choices)}
-      messageRef={kind === 'automated-task' ? undefined : data.messageRef}
-      inForce={operationInForce(node)}
-      emptyHint={EMPTY_HINT[kind] ?? MESSAGE_EMPTY_HINT}
-      chosenHint={isDeclared ? DECLARED_HINT[kind] : undefined}
-      issue={blockIssue({ issues, codes: OPERATION_CODES, nodeId: node.id })}
-      onChoose={choose}
-    />
+    <>
+      <OperationSelect
+        label={FIELD_LABEL.operationRef}
+        declarations={declarations}
+        catalog={catalogOperations({ node, choices })}
+        activityName={activityNameOf(choices)}
+        messageRef={kind === 'automated-task' ? undefined : data.messageRef}
+        inForce={operationInForce(node)}
+        emptyHint={EMPTY_HINT[kind] ?? MESSAGE_EMPTY_HINT}
+        chosenHint={isDeclared ? DECLARED_HINT[kind] : undefined}
+        issue={blockIssue({ issues, codes: OPERATION_CODES, nodeId: node.id })}
+        onChoose={choose}
+      />
+      {bound === undefined ? null : (
+        <p className="small text-body-secondary text-break">
+          {`Transporte: ${transportLine(bound.binding)}`}
+        </p>
+      )}
+    </>
   );
 }

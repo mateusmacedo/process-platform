@@ -128,6 +128,7 @@ export function toActivityType(value: unknown): ActivityType | null {
     connectionType,
     input,
     output,
+    ...(value.contract === 'operation' ? { contract: 'operation' } : {}),
   };
 }
 

@@ -113,11 +113,11 @@ describe('activityResultOf', () => {
   it('dá os campos do resultado da atividade, com o tipo de campo de cada um', () => {
     const result = activityResultOf(readyChoices());
 
-    expect(result('http.request.v1')).toEqual([
+    expect(result({ activityType: 'http.request.v1' })).toEqual([
       { key: 'status', label: 'Situação HTTP', type: 'number' },
       { key: 'body', label: 'Corpo da resposta', type: 'text' },
     ]);
-    expect(result('http.request.v9')).toEqual([]);
+    expect(result({ activityType: 'http.request.v9' })).toEqual([]);
   });
 
   it('não dá nenhum campo enquanto o catálogo não chegou', () => {
@@ -126,7 +126,7 @@ describe('activityResultOf', () => {
       activities: { kind: 'loading' },
     });
 
-    expect(result('http.request.v1')).toEqual([]);
+    expect(result({ activityType: 'http.request.v1' })).toEqual([]);
   });
 });
 

@@ -7,6 +7,8 @@ import type { FieldType } from '@/shared/process/fields';
 
 import type { BlockKind } from './model/blocks';
 import type { ActivityResult, OfferedData } from './model/data-catalog';
+import { type Declarations, EMPTY_DECLARATIONS } from './model/declarations';
+import { shapedActivity } from './model/operation-activity';
 
 /** Uma leitura do serviço para o editor: em andamento, com falha (e a nova tentativa) ou pronta. */
 export type ChoiceReading<T> =
@@ -156,29 +158,50 @@ const PROPERTY_TYPE_LABEL: Readonly<Record<FieldType, string>> = {
 
 /** O tipo da propriedade como a tela o descreve ao lado do nome. */
 export function propertyTypeLabel(property: ActivityProperty): string {
+  if (property.structure !== undefined) {
+    return property.structure === 'list' ? 'lista' : 'objeto';
+  }
   return PROPERTY_TYPE_LABEL[propertyFieldType(property)];
+}
+
+function offeredResult(property: ActivityProperty): OfferedData {
+  const { name: key, title: label, list } = property;
+  if (list === undefined) {
+    return { key, label, type: propertyFieldType(property) };
+  }
+  const payloadList = list.source ? undefined : { repeatable: list.repeatable };
+  return { key, label, type: 'list', ...(payloadList && { payloadList }) };
 }
 
 /** Os campos do resultado da atividade como os blocos seguintes os leem: `etapas.<bloco>.<campo>`. */
 export function activityResultData(
   activity: ActivityType,
 ): readonly OfferedData[] {
-  return activity.output.map((property) => ({
-    key: property.name,
-    label: property.title,
-    type: propertyFieldType(property),
-  }));
+  return activity.output.map(offeredResult);
 }
 
-/** Os campos do resultado de cada atividade, para as sugestões de expressão; nenhum enquanto o catálogo não chega. */
-export function activityResultOf(choices: ActivityChoices): ActivityResult {
+/**
+ * Os campos do resultado de cada atividade, para as sugestões de expressão; nenhum enquanto o catálogo não chega. Sem as
+ * definições do processo, a atividade guiada não tem resultado.
+ */
+export function activityResultOf(
+  choices: ActivityChoices,
+  declarations: Declarations = EMPTY_DECLARATIONS,
+): ActivityResult {
   const { activities } = choices;
   if (activities.kind !== 'ready') {
     return () => [];
   }
-  return (id) => {
-    const activity = findActivity({ activities: activities.value, id });
-    return activity === undefined ? [] : activityResultData(activity);
+  return ({ activityType, operationRef }) => {
+    const activity = findActivity({
+      activities: activities.value,
+      id: activityType,
+    });
+    if (activity === undefined) {
+      return [];
+    }
+    const shaped = shapedActivity({ activity, declarations, operationRef });
+    return shaped === undefined ? [] : activityResultData(shaped);
   };
 }
 
