@@ -4,9 +4,11 @@ import static dev.processplatform.run.core.RunSamples.BRUNO;
 import static dev.processplatform.run.core.RunSamples.CLOCK;
 import static dev.processplatform.run.core.RunSamples.RUN;
 import static dev.processplatform.run.core.RunSamples.START_EVENT;
+import static dev.processplatform.run.core.RunSamples.TOKEN_1;
 import static dev.processplatform.run.core.RunSamples.VERSION;
 import static dev.processplatform.run.core.RunSamples.WORKSPACE;
 import static dev.processplatform.run.core.RunSamples.activeRun;
+import static dev.processplatform.run.core.RunSamples.approvalForm;
 import static dev.processplatform.run.core.RunSamples.await;
 import static dev.processplatform.run.core.RunSamples.byAna;
 import static dev.processplatform.run.core.RunSamples.context;
@@ -21,7 +23,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.graph.domain.model.StartPoint;
+import dev.processplatform.run.core.domain.model.Activation;
 import dev.processplatform.run.core.domain.model.Actor;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.StepOpened;
 import dev.processplatform.run.core.domain.model.Lifecycle;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.Revision;
@@ -30,6 +34,8 @@ import dev.processplatform.run.core.domain.model.StartRequest;
 import dev.processplatform.run.core.domain.model.Trigger;
 
 class RecordRunStartTest {
+
+  private static final String OPENING = START_EVENT + "/opening";
 
   private final InMemoryRuns runs = new InMemoryRuns();
   private final InMemoryProcessVersions versions = new InMemoryProcessVersions();
@@ -49,7 +55,7 @@ class RecordRunStartTest {
     assertEquals(new Revision(1), run.revision());
     assertEquals(List.of("run.started.v1"),
         runs.facts().stream().map(RunFact::type).toList());
-    assertEquals(List.of("start r-1 " + START_EVENT), engine.calls());
+    assertEquals(List.of("start r-1 " + OPENING), engine.calls());
     assertEquals(List.of(start.context().correlationId()),
         versions.operations());
   }
@@ -70,8 +76,30 @@ class RecordRunStartTest {
     await(recordRunStart.execute(byEvent));
 
     assertEquals(Trigger.EVENT, run.trigger());
-    assertEquals(List.of("start r-1 " + START_EVENT + " at pedido",
-        "start r-1 " + START_EVENT + " at pedido"), engine.calls());
+    assertEquals(List.of("start r-1 " + OPENING + " at pedido",
+        "start r-1 " + OPENING + " at pedido"), engine.calls());
+  }
+
+  /**
+   * NOTE: o motor grava sempre em nome do sistema, que também é o autor do
+   * início por evento.
+   */
+  @Test
+  void theFirstWriteOfTheEngineIsNotTakenForTheStartAskedByTheSystem() {
+    versions.publish(WORKSPACE, VERSION);
+    await(recordRunStart.execute(new RecordRunStart.Command(startRequest(),
+        context(Actor.system(), START_EVENT))));
+
+    ProcessRun opened = await(new ProjectRunEffects(runs, CLOCK)
+        .execute(new ProjectRunEffects.Command(WORKSPACE, RUN,
+            List.of(new StepOpened(TOKEN_1, "n-approve", "Aprovar compra",
+                approvalForm(), Optional.empty(), Optional.empty())),
+            Optional.empty(),
+            context(Actor.system(), engine.openingKey().value()))));
+
+    assertEquals(List.of("n-approve"),
+        opened.activations().stream().map(Activation::step).toList());
+    assertEquals(2, runs.writes());
   }
 
   private static StartRequest requestAt(StartPoint start) {
@@ -101,7 +129,7 @@ class RecordRunStartTest {
 
     assertEquals(1, runs.writes());
     assertEquals(
-        List.of("start r-1 " + START_EVENT, "start r-1 " + START_EVENT),
+        List.of("start r-1 " + OPENING, "start r-1 " + OPENING),
         engine.calls());
   }
 
@@ -159,6 +187,6 @@ class RecordRunStartTest {
     assertEquals(RUN, run.id());
     assertEquals(Revision.unsaved(), run.revision());
     assertTrue(runs.facts().isEmpty());
-    assertEquals(List.of("start r-1 " + START_EVENT), engine.calls());
+    assertEquals(List.of("start r-1 " + OPENING), engine.calls());
   }
 }
