@@ -23,6 +23,8 @@ import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.graph.domain.model.RunKeyCriterion;
 import dev.processplatform.run.core.application.service.DeliverRetainedMessages.Delivered;
+import dev.processplatform.run.core.application.service.DeliverRetainedMessages.Late;
+import dev.processplatform.run.core.application.service.DeliverRetainedMessages.Outcome;
 import dev.processplatform.run.core.application.service.DeliverRetainedMessages.Wait;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
@@ -85,6 +87,10 @@ class DeliverRetainedMessagesTest {
   }
 
   private List<Delivered> whenOpened(Wait... waits) {
+    return outcomeOf(waits).delivered();
+  }
+
+  private Outcome outcomeOf(Wait... waits) {
     return await(useCase.execute(new DeliverRetainedMessages.Command(
         WORKSPACE, RUN, List.of(waits))));
   }
@@ -214,6 +220,47 @@ class DeliverRetainedMessagesTest {
   }
 
   @Test
+  void theWaitLeftOnlyWithMessagesOutOfItsTimeIsReported() {
+    RetainedMessage early = held("m-1", 10, 7, Optional.empty());
+    RetainedMessage later = held("m-2", 8, 7, Optional.empty());
+    Wait undeclared = new Wait(new ActivationId("token-1"), NAME, List.of(),
+        null, false);
+
+    assertEquals(List.of(new Late(undeclared, List.of(early, later))),
+        outcomeOf(undeclared).late());
+  }
+
+  @Test
+  void theMessageOfAnotherKeyIsNotReportedAsLate() {
+    held("m-1", 10, 8, Optional.empty());
+    Wait undeclared = new Wait(new ActivationId("token-1"), NAME,
+        List.of(filled(ORDER, 7)), null, false);
+
+    assertEquals(List.of(), outcomeOf(undeclared).late());
+  }
+
+  @Test
+  void theWaitThatReceivedOneInTimeReportsNoLateMessage() {
+    held("m-1", 10, 7, Optional.empty());
+    held("m-2", 2, 7, Optional.empty());
+    Wait fiveMinutes = new Wait(new ActivationId("token-1"), NAME, List.of(),
+        "PT5M", false);
+
+    Outcome outcome = outcomeOf(fiveMinutes);
+
+    assertEquals(1, outcome.delivered().size());
+    assertEquals(List.of(), outcome.late());
+  }
+
+  @Test
+  void theExpiredMessageOfARunIsNotReportedAsLate() {
+    retained.put(new RetainedMessage(WORKSPACE, NAME, "m-1", "evt-m-1",
+        Optional.of(SENDER), Map.of(), NOW.minusSeconds(60), NOW));
+
+    assertEquals(List.of(), outcomeOf(step("token-1")).late());
+  }
+
+  @Test
   void theExpiredMessageThatWasNotSweptYetIsNotDelivered() {
     retained.put(new RetainedMessage(WORKSPACE, NAME, "m-1", "evt-m-1",
         Optional.of(SENDER), Map.of(), NOW.minusSeconds(60), NOW));
@@ -270,6 +317,6 @@ class DeliverRetainedMessagesTest {
 
     assertEquals(List.of(),
         await(raced.execute(new DeliverRetainedMessages.Command(WORKSPACE, RUN,
-            List.of(step("token-1"))))));
+            List.of(step("token-1"))))).delivered());
   }
 }
