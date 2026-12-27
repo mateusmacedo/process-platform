@@ -41,6 +41,7 @@ import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.SignalListener;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
+import dev.processplatform.run.core.domain.model.StartTaken;
 import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.TaskForm;
 import dev.processplatform.run.core.domain.model.Termination;
@@ -121,6 +122,34 @@ class RunsResourceTest extends ResourceTestBase {
         .body("closing.outcome.label", is("Recusado"))
         .body("closing.termination.step", is("n-stop"))
         .body("closing.termination.name", is("Encerrar tudo"));
+  }
+
+  private void startedAt(String run, StartTaken start) {
+    ProcessRun begun = store(run, "c-1", 0)
+        .project(new InterpreterEffect.RunStartTaken(start),
+            bySystem("evt-start"))
+        .state();
+    runs.put(WORKSPACE, begun);
+  }
+
+  @Test
+  void showsTheStartByWhichTheRunBegan() {
+    startedAt("r-1", new StartTaken("n-order", "Pedido recebido",
+        Optional.of("message"), Optional.of("pedido.recebido")));
+    startedAt("r-2", new StartTaken("n-manual", "Compra avulsa",
+        Optional.empty(), Optional.empty()));
+    store("r-3", "c-1", 0);
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("start.step", is("n-order"))
+        .body("start.stepName", is("Pedido recebido"))
+        .body("start.kind", is("message"))
+        .body("start.eventName", is("pedido.recebido"));
+    given().when().get(RUNS + "/r-2").then().statusCode(200)
+        .body("start.kind", is("none"))
+        .body("start.eventName", nullValue());
+    given().when().get(RUNS + "/r-3").then().statusCode(200)
+        .body("start", nullValue());
   }
 
   @Test

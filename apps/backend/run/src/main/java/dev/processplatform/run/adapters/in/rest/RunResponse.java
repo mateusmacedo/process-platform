@@ -21,6 +21,7 @@ import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.SignalListener;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
+import dev.processplatform.run.core.domain.model.StartTaken;
 import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.TaskForm;
 import dev.processplatform.run.core.domain.model.TaskId;
@@ -46,14 +47,16 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * processo aparece desde o início, sem valor enquanto o dado não existe.
  * {@code blockBoundaries} são as bordas armadas dos subprocessos desenhados por
  * dentro, que não são etapa em curso da leitura; as das outras atividades vêm
- * na ativação.
+ * na ativação. {@code start} é o Início por onde a execução começou, e é
+ * {@code null} quando ela começou no único sem gatilho, que ninguém escolheu, e
+ * nas gravadas antes dele.
  */
 public record RunResponse(String runId, String cardId, String boardId,
     String processId, int processVersion,
     @Schema(nullable = true) String processName, String bindingKey,
     int bindingVersion, List<String> milestones,
     @Schema(enumeration = {
-        "column", "manual", "automation"}) String trigger,
+        "column", "manual", "automation", "event"}) String trigger,
     String startedBy, String startedAt,
     @Schema(enumeration = {"active", "paused", "cancelling",
         "closed"}) String lifecycle,
@@ -69,7 +72,19 @@ public record RunResponse(String runId, String cardId, String boardId,
     @Schema(nullable = true) String parentRunId,
     @Schema(nullable = true) String parentActivationId,
     @Schema(nullable = true) String migratedFrom,
-    @Schema(nullable = true) String migratedTo) {
+    @Schema(nullable = true) String migratedTo,
+    @Schema(nullable = true) RunStart start) {
+
+  /**
+   * O Início por onde a execução começou: o endereço e o nome no desenho, o que
+   * o disparou ({@code none} no sem gatilho) e, na mensagem e no sinal, o nome
+   * do evento. NOTE: os valores que o evento trouxe estão em {@code data}.
+   */
+  public record RunStart(String step, String stepName,
+      @Schema(enumeration = {
+          "none", "timer", "signal", "message"}) String kind,
+      @Schema(nullable = true) String eventName) {
+  }
 
   /**
    * O estado de cada etapa alcançada, pelo endereço dela no desenho
@@ -264,7 +279,13 @@ public record RunResponse(String runId, String cardId, String boardId,
         run.parent().map(parent -> parent.activation().value())
             .orElse(null),
         run.migratedFrom().map(RunId::value).orElse(null),
-        run.migratedTo().map(RunId::value).orElse(null));
+        run.migratedTo().map(RunId::value).orElse(null),
+        run.start().map(RunResponse::startOf).orElse(null));
+  }
+
+  private static RunStart startOf(StartTaken start) {
+    return new RunStart(start.step(), start.stepName(),
+        start.trigger().orElse("none"), start.eventName().orElse(null));
   }
 
   private static List<RunActivation> activationsOf(ProcessRun run) {
