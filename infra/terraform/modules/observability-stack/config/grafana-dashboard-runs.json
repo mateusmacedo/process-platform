@@ -31,10 +31,6 @@
         {
           "refId": "A",
           "expr": "sum by (medida) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`(Error|Escalation|Signal|Message)(Thrown|Sent|Caught|Propagated|Unresolved|Unhandled|Discarded)` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "instant",
           "legendFormat": "{{medida}}"
         }
@@ -50,6 +46,7 @@
         "textMode": "value_and_name",
         "colorMode": "none",
         "reduceOptions": {
+          "values": true,
           "calcs": ["lastNotNull"]
         }
       }
@@ -73,10 +70,6 @@
         {
           "refId": "A",
           "expr": "sum by (medida) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`Error.+` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{medida}}"
         }
@@ -112,10 +105,6 @@
         {
           "refId": "A",
           "expr": "sum by (medida) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`Escalation(Thrown|Caught|Propagated|Unresolved)` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{medida}}"
         }
@@ -151,10 +140,6 @@
         {
           "refId": "A",
           "expr": "sum by (medida) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`Signal(Thrown|Caught)` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{medida}}"
         }
@@ -190,10 +175,6 @@
         {
           "refId": "A",
           "expr": "sum by (sinal) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`SignalBroadcastReach` | json sinal=\"signalName\" [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{sinal}}"
         }
@@ -229,10 +210,6 @@
         {
           "refId": "A",
           "expr": "sum by (sinal) (sum_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`SignalBroadcastReach` | json sinal=\"signalName\", alcance=\"SignalBroadcastReach\" | unwrap alcance | __error__=`` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{sinal}}"
         }
@@ -268,10 +245,6 @@
         {
           "refId": "A",
           "expr": "sum by (medida, motivo) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`(Signal|Message|Escalation|MilestoneAnswer|CapacityExpiry)Discarded` | json motivo=\"reason\" [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{medida}} {{motivo}}"
         }
@@ -307,10 +280,6 @@
         {
           "refId": "A",
           "expr": "sum by (resultado) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`MessageDeliveries` | json resultado=\"result\" [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{resultado}}"
         }
@@ -346,10 +315,6 @@
         {
           "refId": "A",
           "expr": "sum by (medida) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`Message(Sent|Caught)` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{medida}}"
         }
@@ -385,10 +350,6 @@
         {
           "refId": "A",
           "expr": "max by (mensagem) (max_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`MessageRetentionTime` | json mensagem=\"messageName\", guardada=\"MessageRetentionTime\" | unwrap guardada | __error__=`` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{mensagem}}"
         }
@@ -423,10 +384,6 @@
         {
           "refId": "A",
           "expr": "sum by (mensagem) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`MessageExpired` | json mensagem=\"messageName\" [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{mensagem}}"
         }
@@ -462,10 +419,6 @@
         {
           "refId": "A",
           "expr": "sum by (origem) (count_over_time({service_name=\"run-worker\", level=\"WARN\"} |= `\"incidentId\"` |= `num incidente` | regexp `origem=(?P<origem>\\w+)` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{origem}}"
         }
@@ -501,10 +454,6 @@
         {
           "refId": "A",
           "expr": "sum by (causa) (count_over_time({service_name=~\"run.*\"} |= `\"Name\":\"RunTransitions\"` | json causa=\"cause\" [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{causa}}"
         }
@@ -540,10 +489,6 @@
         {
           "refId": "A",
           "expr": "quantile_over_time(0.95, {service_name=~\"run.*\"} |= `\"Name\":\"RunTransitions\"` | json causa=\"cause\", revisoes=\"RunTransitions\" | unwrap revisoes | __error__=`` [$__auto]) by (causa)",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{causa}}"
         }
@@ -578,10 +523,6 @@
         {
           "refId": "A",
           "expr": "sum by (codigo) (count_over_time({service_name=\"run\"} |= `\"Name\":\"RequestRefusals\"` | json codigo=\"code\" [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{codigo}}"
         }
@@ -617,10 +558,6 @@
         {
           "refId": "A",
           "expr": "sum by (gatilho) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`BoundaryTriggered` | json gatilho=\"trigger\" [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{gatilho}}"
         }
@@ -656,10 +593,6 @@
         {
           "refId": "A",
           "expr": "max by (tipo) (max_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`TimerFireDelay` | json tipo=\"timerKind\", atraso=\"TimerFireDelay\" | unwrap atraso | __error__=`` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{tipo}}"
         }
@@ -694,10 +627,6 @@
         {
           "refId": "A",
           "expr": "sum by (etapa) (sum_over_time({service_name=\"task-consumer\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`UnassignedTasks` | json etapa=\"stepKind\", tarefas=\"UnassignedTasks\" | unwrap tarefas | __error__=`` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{etapa}}"
         }
@@ -733,10 +662,6 @@
         {
           "refId": "A",
           "expr": "sum(count_over_time({service_name=\"run-worker\"} |= `Apresentação incompleta` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "Apresentações"
         }
@@ -772,10 +697,6 @@
         {
           "refId": "A",
           "expr": "sum(count_over_time({service_name=\"task-consumer\"} |= `Task opened with process data cut` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "Tarefas"
         }
@@ -811,10 +732,6 @@
         {
           "refId": "A",
           "expr": "sum(count_over_time({service_name=\"run-worker\"} |= `Script parou num incidente` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "Etapas"
         }
@@ -850,10 +767,6 @@
         {
           "refId": "A",
           "expr": "sum by (modo) (sum_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`RepetitionInstances` | json modo=\"mode\", instancias=\"RepetitionInstances\" | unwrap instancias | __error__=`` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{modo}}"
         }
@@ -889,20 +802,12 @@
         {
           "refId": "A",
           "expr": "sum(count_over_time({service_name=\"run-worker\"} |= `Repetição parou num incidente` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "Paradas"
         },
         {
           "refId": "B",
           "expr": "sum(count_over_time({service_name=\"run-worker\"} |= `Expressão da repetição não se calculou` [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "Condições sem cálculo"
         }
@@ -938,10 +843,6 @@
         {
           "refId": "A",
           "expr": "sum by (nivel) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`ScopeTerminated` | json nivel=\"level\" [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{nivel}}"
         }
@@ -977,10 +878,6 @@
         {
           "refId": "A",
           "expr": "sum by (gatilho, resultado) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`StartOccurrences` | json gatilho=\"trigger\", resultado=\"result\" [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
           "queryType": "range",
           "legendFormat": "{{gatilho}} {{resultado}}"
         }

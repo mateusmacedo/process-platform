@@ -305,6 +305,14 @@ run "grafana_provisions_the_run_dashboard" {
   }
 
   assert {
+    condition = alltrue([
+      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      try(panel.options.reduceOptions.values, false) if panel.type == "stat"
+    ])
+    error_message = "O total do período mostra um número por medida, e não só o da última linha."
+  }
+
+  assert {
     condition = anytrue([
       for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
       strcontains(panel.targets[0].expr, "MessageExpired")
@@ -336,7 +344,7 @@ run "grafana_provisions_a_dashboard_per_domain" {
   assert {
     condition = alltrue([
       for name, measures in {
-        BOARD        = ["CardMoveLatency", "MilestoneToCardDelay", "RequestRefusals"]
+        BOARD        = ["CardMoveLatency", "MilestoneToCardDelay", "RequestRefusals", "card.start-requested.v1", "Waiting occurrence handled"]
         TASKS        = ["HumanWaitTime", "RequestRefusals"]
         INTEGRATIONS = ["Delivery attempt finished", "RequestRefusals", "ConnectorCallDuration", "ConnectorFailures"]
         ACCESS       = ["RequestRefusals", "mdc.code", "directory_"]
