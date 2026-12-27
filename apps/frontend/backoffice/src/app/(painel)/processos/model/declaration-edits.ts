@@ -27,6 +27,7 @@ import {
   structureRefOf,
 } from './event-types';
 import { interfaceIds, operationsUsing } from './interfaces';
+import { contractIds } from './service-contracts';
 
 interface NumberedParams {
   readonly base: string;
@@ -93,6 +94,9 @@ export function declarationIds({ graph, declarations }: UsageParams) {
     ids.add(id);
   }
   for (const id of interfaceIds(declarations)) {
+    ids.add(id);
+  }
+  for (const id of contractIds(declarations)) {
     ids.add(id);
   }
   return ids;

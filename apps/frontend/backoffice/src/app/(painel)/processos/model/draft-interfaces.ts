@@ -38,6 +38,12 @@ function readOperation(
       tally,
     }),
     errorRefs: readList({ value: value.errorRefs, read: readRef, tally }),
+    implementationRef: optional({
+      record: value,
+      member: 'implementationRef',
+      isValid: isText,
+      tally,
+    }),
   });
 }
 
@@ -50,9 +56,15 @@ export function readInterface(
     return null;
   }
   const { operations } = value;
-  return {
+  return compact({
     ...base,
     name: value.name,
     operations: readList({ value: operations, read: readOperation, tally }),
-  };
+    implementationRef: optional({
+      record: value,
+      member: 'implementationRef',
+      isValid: isText,
+      tally,
+    }),
+  });
 }

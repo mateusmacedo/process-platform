@@ -100,6 +100,7 @@ function savedDeclarations(declarations: Declarations | undefined) {
   const { correlationProperties, correlationKeys } = declarations;
   const { correlationSubscriptions } = declarations;
   const { interfaces, supportedInterfaceRefs } = declarations;
+  const { endPoints, serviceContracts } = declarations;
   return {
     declarations: {
       typeLanguage: TYPE_LANGUAGE,
@@ -119,6 +120,8 @@ function savedDeclarations(declarations: Declarations | undefined) {
       ...(supportedInterfaceRefs.length === 0
         ? {}
         : { supportedInterfaceRefs }),
+      ...(endPoints.length === 0 ? {} : { endPoints }),
+      ...(serviceContracts.length === 0 ? {} : { serviceContracts }),
     },
   };
 }

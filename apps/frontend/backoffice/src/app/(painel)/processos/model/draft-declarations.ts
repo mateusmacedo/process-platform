@@ -1,6 +1,7 @@
 import { isRecord } from '@/shared/process/stored-values';
 
 import type { Declarations } from './declarations';
+import { readContract, readEndPoint } from './draft-contracts';
 import {
   readCorrelationKey,
   readCorrelationProperty,
@@ -69,6 +70,16 @@ export function readDeclarations(
     supportedInterfaceRefs: readList({
       value: value.supportedInterfaceRefs,
       read: readRef,
+      tally,
+    }),
+    endPoints: readList({
+      value: value.endPoints,
+      read: readEndPoint,
+      tally,
+    }),
+    serviceContracts: readList({
+      value: value.serviceContracts,
+      read: readContract,
       tally,
     }),
   };

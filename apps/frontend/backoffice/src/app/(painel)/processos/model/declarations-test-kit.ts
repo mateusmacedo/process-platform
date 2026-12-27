@@ -37,6 +37,8 @@ export const SAMPLE_DECLARATIONS: Declarations = {
   eventDefinitions: [{ id: 'r-1', type: 'error', errorRef: 'e-pedido' }],
   interfaces: [],
   supportedInterfaceRefs: [],
+  endPoints: [],
+  serviceContracts: [],
 };
 
 /** Os erros do exemplo, mais uma escalação, um sinal e uma mensagem com estrutura e uma reutilizável de cada. */
@@ -142,6 +144,8 @@ export const SERVICE_DECLARATIONS: Declarations = {
     },
   ],
   supportedInterfaceRefs: ['i-estoque'],
+  endPoints: [],
+  serviceContracts: [],
 };
 
 /** As mesmas mensagens, com duas chaves: a do pedido, que o processo calcula pelos dados, e a do cliente, da mensagem. */
