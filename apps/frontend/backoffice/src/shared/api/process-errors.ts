@@ -1,6 +1,7 @@
 import {
   type ApiError,
   SESSION_EXPIRED_MESSAGE,
+  serviceDetail,
   supportedText,
 } from './api-result';
 import type { ProblemField } from './problem';
@@ -8,6 +9,13 @@ import type { ProblemField } from './problem';
 /** Os `code` que o serviço `process` e o BFF devolvem nas rotas de processo. */
 export type ProcessErrorCode =
   | 'invalid_input'
+  | 'contract_format_unknown'
+  | 'contract_format_not_supported'
+  | 'contract_not_readable'
+  | 'contract_without_operations'
+  | 'contract_too_many_operations'
+  | 'contract_selection_invalid'
+  | 'contract_too_large'
   | 'forbidden'
   | 'not_found'
   | 'conflict'
@@ -27,6 +35,17 @@ const UNAUTHORIZED = 401;
 export const PROCESS_ERROR_MESSAGES: Readonly<
   Record<ProcessErrorCode, string>
 > = {
+  contract_format_unknown:
+    'Não foi possível reconhecer o formato do arquivo. Envie um OpenAPI 3, uma coleção do Postman ou, no exemplo, um objeto JSON com campos.',
+  contract_format_not_supported: 'Este formato ainda não é importado.',
+  contract_not_readable: 'O arquivo não pôde ser lido.',
+  contract_without_operations:
+    'O arquivo não tem nenhuma operação. Envie um contrato com ao menos uma.',
+  contract_too_many_operations:
+    'O arquivo tem mais de 1.000 operações. Divida o contrato e envie uma parte.',
+  contract_selection_invalid:
+    'A escolha de operações não vale para este arquivo.',
+  contract_too_large: 'O arquivo passa de 2 MiB. Envie um arquivo menor.',
   invalid_input:
     'O serviço de processos recusou os dados enviados. Confira e tente de novo.',
   forbidden: 'Você não tem permissão para fazer isso neste espaço.',
@@ -59,6 +78,16 @@ export function processErrorCode(error: ApiError): string | undefined {
   return error.problem?.type;
 }
 
+/**
+ * WHY: nestes, só a mensagem do serviço diz a linha do arquivo, o formato recebido e o que fazer, ou a operação
+ * recusada.
+ */
+const CODES_WITH_SERVICE_DETAIL: ReadonlySet<ProcessErrorCode> = new Set([
+  'contract_not_readable',
+  'contract_format_not_supported',
+  'contract_selection_invalid',
+]);
+
 function describeFields(fields: readonly ProblemField[]): string {
   const parts: string[] = [];
   for (const field of fields) {
@@ -80,7 +109,12 @@ export function processErrorMessage(error: ApiError): string {
   if (code === undefined || !isProcessErrorCode(code)) {
     return error.message;
   }
-  const message = supportedText({ text: PROCESS_ERROR_MESSAGES[code], error });
+  const detail = CODES_WITH_SERVICE_DETAIL.has(code)
+    ? serviceDetail(error)
+    : '';
+  const own = PROCESS_ERROR_MESSAGES[code];
+  const text = detail === '' ? own : `${own} ${detail}`;
+  const message = supportedText({ text, error });
   const fields = error.problem?.fields ?? [];
   if (fields.length === 0) {
     return message;

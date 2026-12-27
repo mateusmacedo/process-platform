@@ -3,6 +3,11 @@ import { toActivityTypes } from './activity-type-contract-readers';
 import type { ApiResult } from './api-result';
 import type { Page } from './board-contract';
 import { call, type InWorkspace, nothing, workspacePath } from './board-routes';
+import type {
+  ContractReading,
+  ContractReadingRequest,
+} from './contract-reading-contract';
+import { toContractReading } from './contract-reading-readers';
 import type { HttpClient } from './http-client';
 import type {
   NodeType,
@@ -97,6 +102,10 @@ export interface ProcessApi {
   readonly convertSchema: (
     converting: SchemaConverting,
   ) => Promise<ApiResult<SchemaConversion>>;
+  /** Lê o arquivo de um contrato e lista as operações ou propõe as definições; não grava nada. */
+  readonly readContract: (
+    reading: ContractReadingRequest,
+  ) => Promise<ApiResult<ContractReading>>;
   readonly validateDocument: (
     check: DocumentCheck,
   ) => Promise<ApiResult<ValidationResult>>;
@@ -210,6 +219,21 @@ export function createProcessApi(client: HttpClient): ProcessApi {
           body: { schema: converting.schema },
         },
         read: toSchemaConversion,
+      }),
+    readContract: ({ fileName, content, kind, operations, ...on }) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: `${processPath(on)}/contract-readings`,
+          body: {
+            fileName,
+            content,
+            kind,
+            ...(operations && { operations }),
+          },
+        },
+        read: toContractReading,
       }),
     validateDocument: (check) =>
       call({

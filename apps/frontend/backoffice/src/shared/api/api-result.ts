@@ -125,3 +125,16 @@ export function failed(params: FailureParams): ApiFailure {
     },
   };
 }
+
+/**
+ * A mensagem do serviço que acompanha o texto do painel quando o `code` sozinho não diz o motivo; vazia quando há
+ * `fields` ou quando o `title` só repete o `code`.
+ *
+ * NOTE: quem chama decide os codes que a mostram.
+ */
+export function serviceDetail({ problem }: ApiError): string {
+  const hasFields = (problem?.fields ?? []).length > 0;
+  const title = problem?.title.trim() ?? '';
+  const isOwnCode = title === problem?.type;
+  return hasFields || isOwnCode ? '' : title;
+}

@@ -1,6 +1,7 @@
 import {
   type ApiError,
   SESSION_EXPIRED_MESSAGE,
+  serviceDetail,
   supportedText,
 } from './api-result';
 import type { ProblemField } from './problem';
@@ -88,23 +89,15 @@ function describeFields(fields: readonly ProblemField[]): string {
   return `${parts.join('; ')}.`;
 }
 
-const CODES_WITH_SERVICE_DETAIL: ReadonlySet<ConnectionErrorCode> = new Set([
-  'invalid_input',
-  'invalid_destination',
-]);
-
 /**
  * WHY: o `400 invalid_input` do domínio vem só com `code` e `message` em PT-BR, sem `fields`, e o `422
  * invalid_destination` tem motivos que o texto do `code` não distingue (porta fora de 80 e 443, segredo com `http://`);
  * sem a mensagem, a pessoa não saberia qual regra falhou.
  */
-function serviceDetail(error: ApiError): string {
-  const { problem } = error;
-  const hasFields = (problem?.fields ?? []).length > 0;
-  const title = problem?.title.trim() ?? '';
-  const isOwnCode = title === problem?.type;
-  return hasFields || isOwnCode ? '' : title;
-}
+const CODES_WITH_SERVICE_DETAIL: ReadonlySet<ConnectionErrorCode> = new Set([
+  'invalid_input',
+  'invalid_destination',
+]);
 
 function baseMessage(error: ApiError): string {
   if (error.status === UNAUTHORIZED) {
