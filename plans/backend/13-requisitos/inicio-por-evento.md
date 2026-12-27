@@ -4,6 +4,19 @@ Parte da [entrega 13](../13-catalogo-de-nos-bpmn.md), issue [#158](https://githu
 
 Levantamento de 24/12/2026: 105 requisitos, 69 ausentes, 21 parciais e 15 atendidos. Atualizado em 27/12/2026 com o que as issues #198, #199, #200 e #201 entregaram: 54 ausentes, 5 parciais e 46 atendidos.
 
+## Destino do que segue aberto
+
+Pelo escopo de 25/12/2026 ([proposta](../13-levantamento/proposta-de-escopo.md)), na milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32).
+
+- **Processo sem Início**: fora do escopo até um cliente pedir, na milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32), sem issue própria. Requisitos: 10:10-055, 10:10-058, 10:10-060, 10:10-134.
+- **Coreografia**: [#173](https://github.com/mateusmacedo/process-platform/issues/173). Requisitos: 01:01-578.
+- **Receive Task que inicia o processo**: [#202](https://github.com/mateusmacedo/process-platform/issues/202). Requisitos: 07:07-107, 07:07-108, 07:07-110, 07:07-119, 07:07-120, 07:07-238, 08:08-198.
+- **Início condicional**: [#203](https://github.com/mateusmacedo/process-platform/issues/203). Requisitos: 01:01-261, 01:01-262, 01:01-263, 01:01-264, 10:10-078, 10:10-079, 10:10-080.
+- **Início com vários gatilhos**: [#204](https://github.com/mateusmacedo/process-platform/issues/204). Requisitos: 01:01-597, 10:10-038, 10:10-039, 10:10-069, 10:10-085, 10:10-087, 10:10-309, 11:11-054, 11:11-065, 11:11-066, 11:11-090, 11:11-096, 11:11-098.
+- **Gateway de eventos que inicia o processo, exclusivo**: [#205](https://github.com/mateusmacedo/process-platform/issues/205). Requisitos: 10:10-306, 11:11-091, 11:11-092, 11:11-093, 11:11-094, 11:11-095, 12:12-123, 12:12-124, 12:12-126, 12:12-133, 12:12-135.
+- **Gateway de eventos que inicia o processo, paralelo**: [#206](https://github.com/mateusmacedo/process-platform/issues/206). Requisitos: 01:01-625, 12:12-127, 12:12-129, 12:12-130, 12:12-131, 12:12-134, 12:12-138, 12:12-139, 12:12-140.
+- **Início do subprocesso de evento**: [#207](https://github.com/mateusmacedo/process-platform/issues/207). Requisitos: 07:07-190, 07:07-191, 07:07-192, 07:07-193, 07:07-196, 10:10-068, 10:10-125.
+
 ## Ausentes (54)
 
 - **01:01-261** (elemento) `conditionalStartEvent [sub-classe Analytic]`: Elemento ou variante exigido na sub-classe Analytic. Atributos listados: id, name, conditionalEventDefinition. Seção 2.1.2 BPMN Process Elements (Table 2.2, Analytic Conformance Sub-Class), linha 1436. Falta: Não há início condicional. Camadas: catalogo, validacao, interpretador, worker, servicos, contratos, painel, e2e.

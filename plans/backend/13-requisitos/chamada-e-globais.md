@@ -4,6 +4,14 @@ Parte da [entrega 13](../13-catalogo-de-nos-bpmn.md), issue [#167](https://githu
 
 Levantamento de 24/12/2026: 63 requisitos, 29 ausentes, 23 parciais e 11 atendidos. Atualizado em 27/12/2026 com o que as issues #167 e #198 entregaram: 25 ausentes, 22 parciais e 16 atendidos.
 
+## Destino do que segue aberto
+
+O escopo de 25/12/2026 deixou nesta parte só a passagem de dados na chamada ([proposta](../13-levantamento/proposta-de-escopo.md)). O destino é a milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32), sem issue própria onde não há número.
+
+- **Tarefas globais**: fora do escopo até um cliente pedir. Requisitos: 08:08-085, 08:08-086, 08:08-087, 08:08-088, 08:08-089, 08:08-090, 08:08-091, 08:08-092, 08:08-093, 08:08-094.
+- **Processo exposto como serviço**: fora do escopo até um cliente pedir. Requisitos: 03:03-128, 08:08-079, 08:08-080, 08:08-081, 08:08-082, 08:08-083, 08:08-084.
+- **Os demais atributos da chamada e do processo chamado**: fora do escopo até um cliente pedir. Requisitos: 01:01-024, 01:01-091, 01:01-353, 01:01-356, 01:01-357, 01:01-360, 07:07-002, 08:08-054, 08:08-055, 08:08-063, 08:08-064, 08:08-065, 08:08-066, 08:08-068, 08:08-069, 08:08-071, 08:08-073, 08:08-074, 08:08-075, 08:08-078, 08:08-214, 08:08-215, 09:09-054, 09:09-069, 09:09-085, 09:09-102, 09:09-179, 10:10-065, 10:10-070, 10:10-305.
+
 ## Ausentes (25)
 
 - **01:01-360** (atributo) `callActivity [sub-classe Common Executable]`: Atributo ou associação `loopCharacteristics` de `callActivity`: deve ser suportado na sub-classe Common Executable. A tabela não informa tipo, multiplicidade nem valor padrão. Seção 2.1.2 BPMN Process Elements (Table 2.3, Common Executable Conformance Sub-Class), linha 1493. Falta: A atividade de chamada não aceita laço nem multi-instância. Camadas: catalogo, validacao, interpretador, worker, servicos, contratos, painel, e2e.
