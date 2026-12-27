@@ -26,11 +26,14 @@ class ActivityCatalogTest {
   private static final ActivityRef HTTP = new ActivityRef("http.request", 1);
   private static final ActivityRef HTTP_OPERATION = new ActivityRef(
       "http.operation", 1);
+  private static final ActivityRef SOAP_CALL = new ActivityRef("soap.call",
+      1);
 
   @Test
   void readsTheEntriesOfTheContractsAsTheLibraryDescribesThem() {
     assertEquals(
-        Set.of("http.request.v1", "http.operation.v1", "email.send.v1"),
+        Set.of("http.request.v1", "http.operation.v1", "soap.call.v1",
+            "email.send.v1"),
         ActivityCatalog.BUILT_IN.names());
     assertEquals(Optional.of(TestActivities.HTTP_REQUEST),
         ActivityCatalog.BUILT_IN.find(HTTP));
@@ -43,6 +46,8 @@ class ActivityCatalogTest {
   @Test
   void onlyTheEntryWithTheContractIsGuidedByTheOperation() {
     assertTrue(ActivityCatalog.BUILT_IN.find(HTTP_OPERATION).orElseThrow()
+        .guidedByOperation());
+    assertTrue(ActivityCatalog.BUILT_IN.find(SOAP_CALL).orElseThrow()
         .guidedByOperation());
     assertFalse(ActivityCatalog.BUILT_IN.find(HTTP).orElseThrow()
         .guidedByOperation());

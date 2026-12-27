@@ -25,7 +25,8 @@ class ClasspathActivityCatalogTest {
     List<ActivityType> entries = new ClasspathActivityCatalog().all();
 
     assertEquals(
-        List.of("email.send.v1", "http.operation.v1", "http.request.v1"),
+        List.of("email.send.v1", "http.operation.v1", "http.request.v1",
+            "soap.call.v1"),
         entries.stream().map(ActivityType::key).toList());
     ActivityType request = entries.get(2);
     assertEquals(ActivityCategory.REQUEST, request.category());
@@ -86,7 +87,7 @@ class ClasspathActivityCatalogTest {
     dev.processplatform.process.graph.domain.model.ActivityType guided = catalog
         .find(new ActivityRef("http.operation", 1)).orElseThrow();
 
-    assertEquals(List.of(false, true, false), catalog.all().stream()
+    assertEquals(List.of(false, true, false, true), catalog.all().stream()
         .map(ActivityType::guidedByOperation).toList());
     assertTrue(guided.guidedByOperation());
     assertEquals("http", guided.connectionType());
