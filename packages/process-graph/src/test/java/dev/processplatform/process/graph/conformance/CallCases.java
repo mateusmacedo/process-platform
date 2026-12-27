@@ -1,8 +1,13 @@
 package dev.processplatform.process.graph.conformance;
 
 import static dev.processplatform.process.graph.domain.model.RunDriver.complete;
+import static dev.processplatform.process.graph.domain.model.RunDriver.startedAt;
 import static dev.processplatform.process.graph.domain.model.RunGraphs.subprocess;
 import static dev.processplatform.process.graph.domain.model.RunGraphs.task;
+import static dev.processplatform.process.graph.domain.model.StartGraphs.alternatives;
+import static dev.processplatform.process.graph.domain.model.StartGraphs.by;
+import static dev.processplatform.process.graph.domain.model.StartGraphs.byMessage;
+import static dev.processplatform.process.graph.domain.model.StartGraphs.plain;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.around;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -33,7 +38,11 @@ final class CallCases {
             CallCases::theCalledProcessReadsTheInputsOfTheCall),
         new ConformanceCase("08:08-055",
             "O controle volta à chamada, que mantém as entradas mandadas",
-            CallCases::theControlReturnsToTheCall));
+            CallCases::theControlReturnsToTheCall),
+        new ConformanceCase("10:10-091",
+            "O processo chamado começa pelo Início sem gatilho, e o Início com "
+                + "evento só inicia o processo no nível superior",
+            CallCases::theCallIgnoresTheStartsWithEvent));
   }
 
   private static RunDriver calling() {
@@ -77,5 +86,15 @@ final class CallCases {
     assertEquals(Map.of("valor", 150.0),
         caller.state().data().get("pay").inputs());
     caller.assertFinishedWith("Concluído");
+  }
+
+  private static void theCallIgnoresTheStartsWithEvent() {
+    Graph process = alternatives(plain("s"), byMessage("sm", "pedido"));
+
+    RunDriver called = RunDriver.started(RunGraphs.plan(process).asCalled());
+    RunDriver topLevel = startedAt(process, by("sm", Map.of("numero", 42.0)));
+
+    assertEquals(List.of("t-s"), called.refs());
+    assertEquals(List.of("t-sm"), topLevel.refs());
   }
 }
