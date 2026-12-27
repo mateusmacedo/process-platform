@@ -31,7 +31,7 @@ import io.smallrye.mutiny.Uni;
 /**
  * Entrega às esperas que a execução acabou de abrir, ou cuja chave de
  * correlação mudou, a mensagem que chegou antes delas (ADR 0057). Emite as que
- * foram entregues.
+ * foram entregues e as esperas que ficaram sem nenhuma por causa do prazo.
  *
  * <p>
  * NOTE: a espera recebe primeiro a que tem o mesmo valor das chaves dela e,
@@ -88,7 +88,18 @@ public final class DeliverRetainedMessages {
       Duration heldFor) {
   }
 
-  /** Uma guardada que serve à espera, com o casamento. */
+  /**
+   * A espera que ficou sem nenhuma guardada, embora {@code messages}, de fora,
+   * casassem com ela: o prazo que o processo declara já passou, ou falta.
+   */
+  public record Late(Wait opened, List<RetainedMessage> messages) {
+  }
+
+  /** O que uma rodada entregou e o que o prazo a impediu de entregar. */
+  public record Outcome(List<Delivered> delivered, List<Late> late) {
+  }
+
+  /** Uma guardada que casa com a espera, com o casamento. */
   private record Fit(RetainedMessage message, CorrelationResult match) {
   }
 
@@ -108,12 +119,12 @@ public final class DeliverRetainedMessages {
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
-  public Uni<List<Delivered>> execute(Command command) {
+  public Uni<Outcome> execute(Command command) {
     Objects.requireNonNull(command, "command");
     Round round = new Round(command);
     return Multi.createFrom().iterable(command.waits()).onItem()
         .transformToUniAndConcatenate(round::serve).collect().asList()
-        .map(served -> List.copyOf(round.delivered));
+        .map(served -> round.outcome());
   }
 
   /**
@@ -130,9 +141,14 @@ public final class DeliverRetainedMessages {
     private final Command command;
     private final Set<String> filledKeys = new HashSet<>();
     private final List<Delivered> delivered = new ArrayList<>();
+    private final List<Late> late = new ArrayList<>();
 
     private Round(Command command) {
       this.command = command;
+    }
+
+    private Outcome outcome() {
+      return new Outcome(List.copyOf(delivered), List.copyOf(late));
     }
 
     private Uni<Void> serve(Wait wait) {
@@ -140,17 +156,17 @@ public final class DeliverRetainedMessages {
         return Uni.createFrom().voidItem();
       }
       return retained.named(command.workspace(), wait.messageName())
-          .flatMap(held -> offer(wait, fitting(wait, held)));
+          .map(held -> fitting(wait, held))
+          .flatMap(fits -> offer(wait, inTime(wait, fits))
+              .invoke(() -> reportLate(wait, fits)));
     }
 
-    /** As que servem à espera: a que casa pela chave antes das livres. */
-    private Deque<Fit> fitting(Wait wait, List<RetainedMessage> held) {
-      Instant now = clock.instant();
-      Deque<Fit> matched = new ArrayDeque<>();
-      Deque<Fit> loose = new ArrayDeque<>();
+    /** As que casam com a espera: a que casa pela chave antes das livres. */
+    private List<Fit> fitting(Wait wait, List<RetainedMessage> held) {
+      List<Fit> matched = new ArrayList<>();
+      List<Fit> loose = new ArrayList<>();
       for (RetainedMessage message : held) {
-        if (message.isSentBy(command.run())
-            || !message.isInTimeFor(wait.retention(), now)) {
+        if (message.isSentBy(command.run())) {
           continue;
         }
         CorrelationResult match = MessageCorrelation
@@ -163,6 +179,38 @@ public final class DeliverRetainedMessages {
       }
       matched.addAll(loose);
       return matched;
+    }
+
+    private Deque<Fit> inTime(Wait wait, List<Fit> fits) {
+      Instant now = clock.instant();
+      Deque<Fit> serving = new ArrayDeque<>();
+      for (Fit fit : fits) {
+        if (fit.message().isInTimeFor(wait.retention(), now)) {
+          serving.add(fit);
+        }
+      }
+      return serving;
+    }
+
+    /**
+     * NOTE: a enviada por uma execução fica de fora: quem registra que ela
+     * venceu é a rodada que a apaga ({@link ExpireRetainedMessages}).
+     */
+    private void reportLate(Wait wait, List<Fit> fits) {
+      boolean served = delivered.stream()
+          .anyMatch(received -> received.activation()
+              .equals(wait.activation()));
+      if (served) {
+        return;
+      }
+      Instant now = clock.instant();
+      List<RetainedMessage> outOfTime = fits.stream().map(Fit::message)
+          .filter(message -> message.source().isEmpty()
+              && !message.isInTimeFor(wait.retention(), now))
+          .toList();
+      if (!outOfTime.isEmpty()) {
+        late.add(new Late(wait, outOfTime));
+      }
     }
 
     private Uni<Void> offer(Wait wait, Deque<Fit> fits) {
