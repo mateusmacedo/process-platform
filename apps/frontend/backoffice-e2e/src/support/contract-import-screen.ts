@@ -1,7 +1,7 @@
 /** A tela que importa o contrato de um serviço para as definições do processo. */
 import type { Locator, Page } from '@playwright/test';
 
-import { openEditor } from './process-editor-screen';
+import { type OpenEditorOptions, openEditor } from './process-editor-screen';
 import type { SampleFile } from './process-service/contract-samples';
 import { dialog } from './process-workspace-screen';
 
@@ -9,8 +9,11 @@ export const IMPORT_DIALOG = 'Importar contrato';
 export const REFRESH_DIALOG = 'Atualizar contrato';
 
 /** Abre o editor na aba "Serviços" das definições. */
-export async function openServices(page: Page): Promise<Locator> {
-  await openEditor(page);
+export async function openServices(
+  page: Page,
+  options: OpenEditorOptions = {},
+): Promise<Locator> {
+  await openEditor(page, options);
   await page.getByRole('button', { name: /^Definições/ }).click();
   const window = dialog(page, 'Definições do processo');
   await window.getByRole('tab', { name: 'Serviços' }).click();
@@ -18,8 +21,11 @@ export async function openServices(page: Page): Promise<Locator> {
 }
 
 /** Abre a importação de um contrato novo, no passo do arquivo. */
-export async function openImport(page: Page): Promise<Locator> {
-  const window = await openServices(page);
+export async function openImport(
+  page: Page,
+  options: OpenEditorOptions = {},
+): Promise<Locator> {
+  const window = await openServices(page, options);
   await window.getByRole('button', { name: IMPORT_DIALOG }).click();
   return dialog(page, IMPORT_DIALOG);
 }
