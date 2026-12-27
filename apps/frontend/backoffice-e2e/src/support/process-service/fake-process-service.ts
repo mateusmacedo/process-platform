@@ -8,6 +8,7 @@ import { installServiceFake, type ServiceFake } from '../openapi-service';
 import { isProcessCall } from '../panel-api-routes';
 import { ANALYSIS_HANDLERS } from './analysis-handlers';
 import { CONNECTION_HANDLERS } from './connection-handlers';
+import { CONTRACT_READING_HANDLERS } from './contract-reading-handlers';
 import { DRAFT_HANDLERS } from './draft-handlers';
 import { PARTNER_HANDLERS } from './partner-handlers';
 import { PROCESS_HANDLERS } from './process-handlers';
@@ -37,6 +38,7 @@ const HANDLERS: ProcessHandlers = {
   ...CONNECTION_HANDLERS,
   ...PARTNER_HANDLERS,
   ...SCHEMA_CONVERSION_HANDLERS,
+  ...CONTRACT_READING_HANDLERS,
 };
 
 let sharedContract: OpenApiContract | null = null;

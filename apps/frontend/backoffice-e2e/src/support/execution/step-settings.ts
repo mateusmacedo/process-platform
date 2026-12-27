@@ -94,6 +94,11 @@ export function activityOf(params: StepFormParams): ActivityOfStep | null {
   return { activityType, connectionId };
 }
 
+/** A operação de serviço escolhida no bloco; vazia no bloco sem escolha. */
+export function operationRefOf(params: StepFormParams): string {
+  return textOf(nodeAt(params).node.data.operationRef);
+}
+
 export type CancelPropagation = (typeof CANCEL_PROPAGATIONS)[number];
 
 /** O que acontece com a filha quando a mãe é cancelada, pelo bloco (`cancelPropagation`); ausente vale `cancel`. */

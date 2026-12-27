@@ -1,0 +1,152 @@
+/** A proposta de definições de um contrato, com os ids provisórios que o serviço dá. */
+import type { SampleField, SampleOperation } from './contract-samples';
+import type { JsonObject } from './records';
+
+/** De onde veio a proposta: o formato, o título e a versão do arquivo. */
+export interface ContractSource {
+  readonly format: 'openapi' | 'postman' | 'json-example';
+  readonly title: string;
+  readonly version: string | null;
+}
+
+interface NumberedOperation {
+  readonly operation: SampleOperation;
+  readonly number: number;
+}
+
+function structureOf(properties: JsonObject): JsonObject {
+  return { type: 'object', properties };
+}
+
+function schemasOf(request: Readonly<Record<string, SampleField>>): JsonObject {
+  const schemas: Record<string, unknown> = {};
+  for (const [name, field] of Object.entries(request)) {
+    schemas[name] = field.schema;
+  }
+  return schemas;
+}
+
+function itemsOf({ operation, number }: NumberedOperation): JsonObject[] {
+  return [
+    {
+      id: `item-in-${number}`,
+      structure: structureOf(schemasOf(operation.request)),
+    },
+    {
+      id: `item-out-${number}`,
+      structure: structureOf(operation.response),
+    },
+  ];
+}
+
+function messagesOf({ operation, number }: NumberedOperation): JsonObject[] {
+  return [
+    {
+      id: `message-in-${number}`,
+      name: `${operation.name}: pedido`,
+      itemRef: `item-in-${number}`,
+    },
+    {
+      id: `message-out-${number}`,
+      name: `${operation.name}: resposta`,
+      itemRef: `item-out-${number}`,
+    },
+  ];
+}
+
+function errorIdOf({ operation, number }: NumberedOperation): string | null {
+  const { failure } = operation;
+  return failure === undefined ? null : `error-${number}-${failure.status}`;
+}
+
+function errorsOf(numbered: NumberedOperation): JsonObject[] {
+  const { failure } = numbered.operation;
+  if (failure === undefined) {
+    return [];
+  }
+  const { name, errorCode } = failure;
+  return [{ id: errorIdOf(numbered), name, errorCode }];
+}
+
+function operationOf(numbered: NumberedOperation): JsonObject {
+  const { operation, number } = numbered;
+  const errorId = errorIdOf(numbered);
+  return {
+    id: `operation-${number}`,
+    name: operation.name,
+    inMessageRef: `message-in-${number}`,
+    outMessageRef: `message-out-${number}`,
+    errorRefs: errorId === null ? [] : [errorId],
+    implementationRef: `binding-${number}`,
+  };
+}
+
+function bindingOf(numbered: NumberedOperation): JsonObject {
+  const { operation, number } = numbered;
+  const { sourceKey, method, path, contentType, failure } = operation;
+  const input = Object.entries(operation.request).map(([field, place]) => ({
+    field,
+    in: place.in,
+    name: field,
+  }));
+  const output = Object.keys(operation.response).map((field) => ({
+    field,
+    name: field,
+  }));
+  const faults =
+    failure === undefined
+      ? []
+      : [{ errorRef: errorIdOf(numbered), status: failure.status }];
+  return {
+    id: `binding-${number}`,
+    sourceKey,
+    transport: 'http',
+    http: {
+      method,
+      path,
+      ...(contentType === undefined ? {} : { contentType }),
+      input,
+      output,
+      faults,
+    },
+  };
+}
+
+export interface ChosenOperations {
+  readonly source: ContractSource;
+  readonly operations: readonly SampleOperation[];
+}
+
+/** As definições das operações escolhidas, com o ponto de acesso ainda sem conexão, que se escolhe na tela. */
+export function proposalOf({
+  source,
+  operations,
+}: ChosenOperations): JsonObject {
+  const numbered = operations.map((operation, index) => ({
+    operation,
+    number: index + 1,
+  }));
+  return {
+    itemDefinitions: numbered.flatMap(itemsOf),
+    messages: numbered.flatMap(messagesOf),
+    errors: numbered.flatMap(errorsOf),
+    interfaces: [
+      {
+        id: 'interface',
+        name: source.title,
+        implementationRef: 'contract',
+        operations: numbered.map(operationOf),
+      },
+    ],
+    endPoints: [{ id: 'endpoint', name: source.title }],
+    serviceContracts: [
+      {
+        id: 'contract',
+        name: source.title,
+        source,
+        endPointRef: 'endpoint',
+        bindings: numbered.map(bindingOf),
+      },
+    ],
+  };
+}
