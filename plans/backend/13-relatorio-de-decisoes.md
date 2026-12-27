@@ -3155,7 +3155,7 @@ O que o mantenedor respondeu e o que segue pela meta que ele repetiu às 10:03 (
 
 **A `main` voltou a ficar verde na terceira tentativa da análise**, sem mudança de código. A correção do teste que depende da carga entra pelo #252.
 
-**A pergunta da #220 foi refeita ao mantenedor às 12:41**, com o que a conferência das fontes mostrou: a proposta de escopo de 25/12 tirou "o processo sem Início nenhum" da #198 e manteve a #220 inteira, e a especificação só dispensa o Fim no nível que também não tem Início. São dois requisitos (10:10-148 e 10:10-149); o 10:10-151 e o 10:10-152 estão atendidos na lista da parte. A tabela do desenho `05-eventos-de-fim.md` ainda os mostra como ausentes, porque é o retrato de antes do código.
+**A pergunta da #220, feita às 11:38, foi reapresentada ao mantenedor às 13:08**, com o que a conferência das fontes, às 12:41, mostrou: a proposta de escopo de 25/12 tirou "o processo sem Início nenhum" da #198 e manteve a #220 inteira, e a especificação só dispensa o Fim no nível que também não tem Início. São dois requisitos (10:10-148 e 10:10-149); o 10:10-151 e o 10:10-152 estão atendidos na lista da parte. A tabela do desenho `05-eventos-de-fim.md` ainda os mostra como ausentes, porque é o retrato de antes do código.
 
 **Dois roteiros novos para a conferência final.** A comparação dos roteiros prontos com o P1 ao P6 mostrou o que ninguém conferia: a chave que a primeira mensagem preenche, a borda por data e por duração, a data no meio do fluxo, o tempo que não se calcula, o término com o "para cada" e a tarefa avulsa abertos, os Fins de sinal e de escalação, os vários caminhos e o processo inteiro da #215, com as filas de falha e a busca do valor nos logs.
 
