@@ -82,6 +82,8 @@ O roteiro da seção 8.3 do [desenho](../13-partes/01b-importacao-de-contratos.m
 - [ ] WSDL 1.1 e Swagger 2.0, pela tela.
 - [ ] Caminho feliz, 409 na borda e reimportação com um campo novo.
 - [ ] O corpo do arquivo, a credencial e o texto do `Fault` não aparecem em log.
+- [ ] WSDL 1.1 e Swagger 2.0, pela tela.
+- [ ] Por último, o executável nativo: trocar o código e o runtime (`provided.al2023`) da função `process` no Floci pelo pacote montado, repetir a importação do OpenAPI, do Swagger 2.0 e do WSDL pela tela e voltar para a JVM com `pnpm nx deploy process`. O pacote e a medida da montagem estão no [relatório](../13-relatorio-de-decisoes.md).
 
 ## 3. O que se vê na observabilidade
 
