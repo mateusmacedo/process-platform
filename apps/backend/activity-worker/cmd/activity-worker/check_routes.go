@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-lambda-go/lambdacontext"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
 	"apps/backend/activity-worker/internal/core"
 	"apps/backend/activity-worker/internal/machineauth"
@@ -43,7 +44,7 @@ func newCheckRouter(handler checkHandler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+healthPath, health)
 	mux.Handle("POST /v1/workspaces/{workspaceId}/field-checks", handler)
-	return mux
+	return otelhttp.RouteMiddleware(mux)
 }
 
 type checkBody struct {
