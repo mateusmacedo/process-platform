@@ -13,7 +13,7 @@ import dev.processplatform.process.graph.domain.model.ServiceContract;
  * {@code document} é a árvore em que as referências dos esquemas se resolvem.
  */
 record ServiceDescription(ServiceContract.Source source, JsonNode document,
-    List<ServiceOperation> operations, int externalReferences,
+    List<? extends DescribedOperation> operations, int externalReferences,
     List<ContractNotice> notices) {
 
   ServiceDescription {

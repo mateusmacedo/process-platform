@@ -11,7 +11,6 @@ import dev.processplatform.process.core.domain.model.ContractNotice;
 import dev.processplatform.process.core.domain.model.ContractOperation;
 import dev.processplatform.process.core.domain.model.ContractProposal;
 import dev.processplatform.process.core.domain.model.InvalidContract;
-import dev.processplatform.process.graph.domain.model.HttpBinding;
 
 /**
  * As operações de um contrato lido: a lista para a pessoa escolher e a proposta
@@ -32,16 +31,15 @@ final class OperationSelection {
         described.notices());
   }
 
-  private ContractOperation listed(ServiceOperation operation) {
-    String refusal = OperationConversion
-        .refusalOf(operation, described.document()).orElse(null);
+  private ContractOperation listed(DescribedOperation operation) {
     return new ContractOperation(operation.sourceKey(), operation.name(),
-        HttpBinding.TRANSPORT, operation.method() + " " + operation.path(),
-        refusal);
+        operation.transport(), operation.summary(),
+        operation.refusalIn(described.document()).orElse(null));
   }
 
   ContractProposal propose(Set<String> sourceKeys) {
-    List<ServiceOperation> chosen = described.operations().stream()
+    List<? extends DescribedOperation> chosen = described.operations()
+        .stream()
         .filter(operation -> sourceKeys.contains(operation.sourceKey()))
         .toList();
     if (chosen.isEmpty() || chosen.size() != sourceKeys.size()) {
@@ -50,10 +48,10 @@ final class OperationSelection {
     }
     ContractDeclarations declarations = new ContractDeclarations();
     List<ContractNotice> notices = new ArrayList<>(described.notices());
-    for (ServiceOperation operation : chosen) {
-      OperationConversion.Converted converted = converted(operation);
-      declarations.add(operation, converted);
-      notices.addAll(converted.notices());
+    for (DescribedOperation operation : chosen) {
+      ProposedCall call = callOf(operation);
+      declarations.add(operation, call);
+      notices.addAll(call.notices());
     }
     return new ContractProposal(described.source(),
         declarations.ofContract(described.source()), notices,
@@ -61,9 +59,9 @@ final class OperationSelection {
             chosen.size(), described.externalReferences()));
   }
 
-  private OperationConversion.Converted converted(ServiceOperation operation) {
+  private ProposedCall callOf(DescribedOperation operation) {
     try {
-      return OperationConversion.convert(operation, described.document());
+      return operation.callIn(described.document());
     } catch (OperationRefused refused) {
       throw invalid("A operação " + quoted(operation.name())
           + " não pode ser importada. " + refused.getMessage());

@@ -59,10 +59,14 @@ final class ContractNames {
     return name.isEmpty() ? "campo" : name;
   }
 
-  /** O código de um erro: a operação em minúsculas e o estado da resposta. */
-  static String errorCode(String operation, int status) {
+  /**
+   * O código de um erro: a operação e o que o serviço usa para dizer qual é
+   * (o estado da resposta ou o nome do {@code Fault}), em minúsculas.
+   */
+  static String errorCode(String operation, String failure) {
     String name = word(operation).toLowerCase(Locale.ROOT);
-    return (name.isEmpty() ? "operacao" : name) + JOINT + status;
+    return (name.isEmpty() ? "operacao" : name) + JOINT
+        + word(failure).toLowerCase(Locale.ROOT);
   }
 
   static String oneLine(String text) {

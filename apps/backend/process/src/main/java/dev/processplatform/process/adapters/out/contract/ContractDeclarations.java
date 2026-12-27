@@ -8,7 +8,6 @@ import java.util.Optional;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.EndPointDeclaration;
 import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
-import dev.processplatform.process.graph.domain.model.HttpBinding;
 import dev.processplatform.process.graph.domain.model.InterfaceDeclaration;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
 import dev.processplatform.process.graph.domain.model.ItemField;
@@ -39,26 +38,22 @@ final class ContractDeclarations {
   private final List<OperationDeclaration> operations = new ArrayList<>();
   private final List<ServiceBinding> bindings = new ArrayList<>();
 
-  void add(ServiceOperation operation,
-      OperationConversion.Converted converted) {
+  void add(DescribedOperation operation, ProposedCall call) {
     int number = operations.size() + 1;
     String input = addMessage("in-" + number, operation.name() + ": pedido",
-        converted.input());
-    String output = converted.output().isEmpty()
+        call.input());
+    String output = call.output().isEmpty()
         ? null
         : addMessage("out-" + number, operation.name() + ": resposta",
-            converted.output());
-    List<HttpBinding.Fault> faults = converted.failures().stream()
-        .map(failure -> addError(number, operation, failure)).toList();
+            call.output());
+    List<String> errorRefs = call.errors().stream()
+        .map(error -> addError(number, operation, error)).toList();
     String binding = "binding-" + number;
     bindings.add(new ServiceBinding(binding, operation.sourceKey(),
-        new HttpBinding(operation.method(), operation.path(),
-            contentTypeOf(operation, converted), converted.places(),
-            converted.answers(), faults)));
+        call.transport(errorRefs)));
     operations.add(new OperationDeclaration("operation-" + number,
-        operation.name(), input, output,
-        faults.stream().map(HttpBinding.Fault::errorRef).toList(), List.of(),
-        Map.of(), binding));
+        operation.name(), input, output, errorRefs, List.of(), Map.of(),
+        binding));
   }
 
   /** A mensagem solta, sem operação: a do exemplo de JSON. */
@@ -74,16 +69,14 @@ final class ContractDeclarations {
     return id;
   }
 
-  private HttpBinding.Fault addError(int number, ServiceOperation operation,
-      OperationConversion.ConvertedFailure failure) {
-    String key = "error-" + number + "-" + failure.status();
-    String status = Integer.toString(failure.status());
-    String reason = ContractNames.firstFilled(status, failure.description());
-    errors.add(new ErrorDeclaration(key,
-        errorNames.readable(operation.name() + ": " + reason),
-        ContractNames.errorCode(operation.name(), failure.status()),
-        addItem("item-" + key, failure.fields()), List.of(), Map.of()));
-    return new HttpBinding.Fault(key, failure.status());
+  private String addError(int number, DescribedOperation operation,
+      ProposedCall.DeclaredError error) {
+    String id = "error-" + number + "-" + error.key();
+    errors.add(new ErrorDeclaration(id,
+        errorNames.readable(operation.name() + ": " + error.reason()),
+        error.code(), addItem("item-" + id, error.fields()), List.of(),
+        Map.of()));
+    return id;
   }
 
   private String addItem(String id, List<ItemField> fields) {
@@ -93,13 +86,6 @@ final class ContractDeclarations {
     items.add(new ItemDeclaration(id, ItemDeclaration.Kind.INFORMATION, false,
         new ItemDeclaration.Structure(fields), List.of(), Map.of()));
     return id;
-  }
-
-  private static String contentTypeOf(ServiceOperation operation,
-      OperationConversion.Converted converted) {
-    boolean hasBody = converted.places().stream()
-        .anyMatch(place -> place.place() == HttpBinding.Place.BODY);
-    return hasBody ? operation.request().contentType() : null;
   }
 
   /** As definições do contrato, com o ponto de acesso ainda sem conexão. */
