@@ -18,8 +18,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 @ApplicationScoped
 public class DetectedContracts implements ServiceContracts {
 
-  private static final String SWAGGER = "swagger";
-
   @Override
   public ContractIndex list(ContractFile file) {
     return new OperationSelection(described(file)).list();
@@ -42,9 +40,8 @@ public class DetectedContracts implements ServiceContracts {
       return XmlContracts.read(file, text);
     }
     JsonNode document = ContractText.parse(text);
-    if (document.has(SWAGGER)) {
-      throw new InvalidContract(InvalidContract.Code.FORMAT_NOT_SUPPORTED,
-          "O arquivo é um Swagger 2.0. Exporte o contrato em OpenAPI 3.");
+    if (document.has(SwaggerContracts.VERSION)) {
+      return SwaggerContracts.read(file, document);
     }
     if (document.has(OpenApiContracts.VERSION)) {
       return OpenApiContracts.read(file, document);
@@ -57,8 +54,8 @@ public class DetectedContracts implements ServiceContracts {
 
   static InvalidContract unknownFormat() {
     return new InvalidContract(InvalidContract.Code.FORMAT_UNKNOWN,
-        "O formato do arquivo não foi reconhecido. Traga um OpenAPI 3, um WSDL"
-            + " 1.1 ou uma coleção do Postman 2.0 ou 2.1. Para um JSON de"
-            + " exemplo, escolha \"Exemplo de JSON\".");
+        "O formato do arquivo não foi reconhecido. Traga um OpenAPI 3, um"
+            + " Swagger 2.0, um WSDL 1.1 ou uma coleção do Postman 2.0 ou 2.1."
+            + " Para um JSON de exemplo, escolha \"Exemplo de JSON\".");
   }
 }

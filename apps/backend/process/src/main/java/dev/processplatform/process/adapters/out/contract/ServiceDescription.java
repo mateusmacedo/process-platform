@@ -9,7 +9,7 @@ import dev.processplatform.process.core.domain.model.ContractNotice;
 import dev.processplatform.process.graph.domain.model.ServiceContract;
 
 /**
- * O que um arquivo de contrato descreve, igual para todo formato.
+ * O que um arquivo de contrato descreve, igual em qualquer formato.
  * {@code document} é a árvore em que as referências dos esquemas se resolvem.
  */
 record ServiceDescription(ServiceContract.Source source, JsonNode document,

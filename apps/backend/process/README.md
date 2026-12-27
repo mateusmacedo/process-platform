@@ -116,11 +116,12 @@ Os formatos aceitos:
 | `kind`         | Formato                            | O que vira proposta                                                                                                 |
 | -------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `contract`     | OpenAPI 3.0 e 3.1, em YAML ou JSON | Cada operação com `GET`, `HEAD`, `POST`, `PUT`, `PATCH` ou `DELETE`                                                 |
+| `contract`     | Swagger 2.0, em YAML ou JSON       | O mesmo do OpenAPI, depois de convertido para ele                                                                   |
 | `contract`     | WSDL 1.1                           | Cada operação de cada `binding` SOAP 1.1 ou 1.2, no estilo `document/literal`                                       |
 | `contract`     | Coleção do Postman 2.0 e 2.1       | Cada requisição, com os campos tirados da consulta, do corpo e dos exemplos de resposta                             |
 | `json-example` | Um objeto JSON de exemplo          | Uma mensagem com os nomes e os tipos dos campos, sem interface nem contrato; não há lista, e a proposta vem na hora |
 
-Swagger 2.0 e WSDL 2.0 são reconhecidos e recusados com `contract_format_not_supported`, e a mensagem diz o que fazer.
+O WSDL 2.0 e as outras versões do Swagger são reconhecidos e recusados com `contract_format_not_supported`, e a mensagem diz o que fazer. O que um Swagger 2.0 tem fora do formato pode não ser lido, e a prévia avisa quantas partes são (`out-of-format`).
 
 No WSDL, a chave da operação é `<binding>.<operação>`, e cada elemento do XML Schema vira um campo, na ordem do esquema:
 

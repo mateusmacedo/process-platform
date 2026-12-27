@@ -20,10 +20,7 @@ class DetectedContractsTest {
 
   static Stream<Arguments> otherFormats() {
     return Stream.of(
-        Arguments.of(ContractFiles.SWAGGER_2,
-            "Exporte o contrato em OpenAPI 3"),
-        Arguments.of("{\"swagger\": \"2.0\", \"paths\": {}}",
-            "Exporte o contrato em OpenAPI 3"),
+        Arguments.of("swagger: '1.2'", "Exporte o contrato em Swagger 2.0"),
         Arguments.of(ContractFiles.WSDL_2, "WSDL 2.0"));
   }
 

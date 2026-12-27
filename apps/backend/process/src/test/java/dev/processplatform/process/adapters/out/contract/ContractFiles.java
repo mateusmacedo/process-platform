@@ -3,7 +3,7 @@ package dev.processplatform.process.adapters.out.contract;
 import dev.processplatform.process.core.domain.model.ContractFile;
 
 /**
- * Contratos de exemplo. {@link #SECRET} está em todo lugar de um arquivo que
+ * Contratos de exemplo. {@link #SECRET} está em cada lugar de um arquivo que
  * costuma guardar um segredo: não pode aparecer em resposta nem em log.
  */
 public final class ContractFiles {
@@ -222,12 +222,6 @@ public final class ContractFiles {
       {"numero": 7391, "cliente": "s3gr3d0", "urgente": true,
        "itens": [{"sku": "s3gr3d0", "preco": 10.5}, {"sku": "B"}],
        "etiquetas": ["a", "b"]}
-      """;
-
-  public static final String SWAGGER_2 = """
-      swagger: "2.0"
-      info: {title: Estoque, version: "1"}
-      paths: {/produtos: {get: {responses: {'200': {description: ok}}}}}
       """;
 
   public static final String WSDL_1 = """
