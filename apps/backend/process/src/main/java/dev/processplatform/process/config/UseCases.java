@@ -27,6 +27,7 @@ import dev.processplatform.process.core.application.service.ListProcesses;
 import dev.processplatform.process.core.application.service.ListRevisions;
 import dev.processplatform.process.core.application.service.ListVersions;
 import dev.processplatform.process.core.application.service.PublishVersion;
+import dev.processplatform.process.core.application.service.ReadContract;
 import dev.processplatform.process.core.application.service.ReadDraft;
 import dev.processplatform.process.core.application.service.ReadVersion;
 import dev.processplatform.process.core.application.service.RemoveConnection;
@@ -55,6 +56,7 @@ import dev.processplatform.process.core.domain.port.out.Grants;
 import dev.processplatform.process.core.domain.port.out.Partners;
 import dev.processplatform.process.core.domain.port.out.Receipts;
 import dev.processplatform.process.core.domain.port.out.SchemaConverter;
+import dev.processplatform.process.core.domain.port.out.ServiceContracts;
 import dev.processplatform.process.core.domain.port.out.Versions;
 import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
@@ -279,6 +281,13 @@ public class UseCases {
   @ApplicationScoped
   ConvertSchema convertSchema(Grants grants, SchemaConverter converter) {
     return new ConvertSchema(grants, converter);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ReadContract readContract(Grants grants, Definitions definitions,
+      ServiceContracts contracts) {
+    return new ReadContract(grants, definitions, contracts);
   }
 
   @Produces

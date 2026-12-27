@@ -11,9 +11,11 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import dev.processplatform.process.core.ProcessError;
+import dev.processplatform.process.core.domain.model.InvalidContract;
 import dev.processplatform.process.core.domain.model.ValidationIssue;
 import dev.processplatform.rest.errors.ErrorResponse;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -108,6 +110,26 @@ class ErrorMapperTest {
     assertEquals(ErrorResponse.of("invalid_input", "Informe o segredo.",
         "req-1", List.of(new ErrorResponse.Field("secret",
             "Informe o segredo."))),
+        response.getEntity());
+  }
+
+  @ParameterizedTest(name = "{0} vira {1}")
+  @CsvSource({"FORMAT_UNKNOWN,400,contract_format_unknown",
+      "FORMAT_NOT_SUPPORTED,400,contract_format_not_supported",
+      "NOT_READABLE,400,contract_not_readable",
+      "WITHOUT_OPERATIONS,400,contract_without_operations",
+      "TOO_MANY_OPERATIONS,400,contract_too_many_operations",
+      "SELECTION_INVALID,400,contract_selection_invalid",
+      "TOO_LARGE,413,contract_too_large"})
+  void translatesEachRefusalOfAContract(InvalidContract.Code refusal,
+      int status, String code) {
+    when(headers.getHeaderString("X-Request-Id")).thenReturn("req-1");
+
+    Response response = mapper
+        .contract(new InvalidContract(refusal, "Motivo"), headers);
+
+    assertEquals(status, response.getStatus());
+    assertEquals(ErrorResponse.of(code, "Motivo", "req-1"),
         response.getEntity());
   }
 }
