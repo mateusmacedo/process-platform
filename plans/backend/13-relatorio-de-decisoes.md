@@ -5944,3 +5944,16 @@ Medição do pior caso, na JVM da máquina de desenvolvimento: arquivo de 202 KB
 5. **A chave da operação no desenho (5.3).** O desenho dizia `porta.operação`; o código usa `vínculo.operação` (o `binding`), porque duas portas podem usar o mesmo vínculo e a operação sairia repetida. O desenho foi corrigido, com a biblioteca escolhida.
 
 Conferido: Vitest dos seis arquivos da importação (55 testes passaram), Biome sem erro, `tsc` do painel, dos testes do painel, do e2e e do roteiro da conferência com saída 0. **Não conferido**: os specs do Playwright (rodam na esteira), a suíte inteira do painel e o roteiro no Floci, que roda na conferência final.
+
+#### Friday (27/12 11:02): evidência que faltava para a escolha da biblioteca do Swagger 2 (DC-15)
+
+A DC-15 foi perguntada ao mantenedor às 10:05, na sessão da jarvis, e segue sem resposta: nada foi escrito no `process`. O desenho dizia "compilação nativa: não conferida" e não contava as dependências. Sonda fora do repositório, com um contrato de três operações (corpo com `definitions`, `formData`, lista na consulta, referência a um endereço e a um arquivo):
+
+- **Como publicada**, a opção (1), `swagger-parser-v2-converter` 2.1.49, traz 46 jars além dela (13 MB no total), entre eles `rhino` (motor de JavaScript), `httpclient` 4.5, `joda-time`, `libphonenumber` e o validador antigo de JSON Schema. Quase todos vêm do `swagger-compat-spec-parser`, que lê o Swagger 1.
+- **Enxuta**, sem o que só serve ao Swagger 1 e à busca de referências, funciona com 19 jars (4,6 MB); sete deles (Jackson, `snakeyaml` e `slf4j`) o `process` já usa. São 12 novos: nove do próprio Swagger, `commons-lang3` e dois `jakarta`.
+- **Rede**: nenhum acesso, contado num servidor da própria sonda. A referência a outro endereço passa como texto, e o leitor de OpenAPI que já existe a recusa ou avisa.
+- **Saída**: OpenAPI 3.0.1 em texto, que o leitor atual lê. `x-nullable`, `formData` e `collectionFormat` saem convertidos.
+- **Nativo**: sem declaração de reflexão, falha. Com a do agente de rastreio (64 tipos para este contrato), dá a mesma saída da JVM. A lista completa teria de ser fechada por teste, como na `wsdl4j`.
+- **Manutenção**: o projeto `swagger-api/swagger-parser` publicou a 2.1.49 em 17/11/2026 e recebeu commit em 17/12/2026 (Apache-2.0).
+
+**Recomendação**: a opção (1), na forma enxuta. A decisão continua do mantenedor.
