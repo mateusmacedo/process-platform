@@ -111,7 +111,7 @@ final class DeclarationReader {
         ServiceContractReader.endPoints(
             declarations.get(ServiceContractReader.END_POINTS),
             path.member(ServiceContractReader.END_POINTS)),
-        ServiceContractReader.contracts(
+        ServiceContractReader.read(
             declarations.get(ServiceContractReader.CONTRACTS),
             path.member(ServiceContractReader.CONTRACTS)));
   }
