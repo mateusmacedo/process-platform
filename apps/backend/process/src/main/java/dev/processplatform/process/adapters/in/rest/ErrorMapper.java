@@ -6,6 +6,7 @@ import java.util.List;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 import dev.processplatform.process.core.ProcessError;
+import dev.processplatform.process.core.domain.model.InvalidContract;
 import dev.processplatform.rest.errors.ErrorReplies;
 import dev.processplatform.rest.errors.ErrorResponse;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -23,6 +24,7 @@ public class ErrorMapper {
   private static final int NOT_FOUND = 404;
   private static final int CONFLICT = 409;
   private static final int PRECONDITION_FAILED = 412;
+  private static final int CONTENT_TOO_LARGE = 413;
   private static final int UNPROCESSABLE = 422;
   private static final int PRECONDITION_REQUIRED = 428;
 
@@ -41,6 +43,15 @@ public class ErrorMapper {
     }
     return ErrorReplies.reply(status, error.code().value(),
         error.getMessage(), headers);
+  }
+
+  @ServerExceptionMapper
+  public Response contract(InvalidContract refused, HttpHeaders headers) {
+    int status = refused.code() == InvalidContract.Code.TOO_LARGE
+        ? CONTENT_TOO_LARGE
+        : BAD_REQUEST;
+    return ErrorReplies.reply(status, refused.code().value(),
+        refused.getMessage(), headers);
   }
 
   private static List<ErrorResponse.Field> fieldsOf(ProcessError error) {
