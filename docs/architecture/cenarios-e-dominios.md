@@ -28,7 +28,7 @@ Contagem de 27/12/2026. As rotas são as do OpenAPI de cada serviço. Os casos s
 | Painel (`backoffice`)                                                             | todas as telas                                                                                       | sem API    | 6.313          |
 | Painel no navegador (`backoffice-e2e`)                                            | os fluxos das telas, com os serviços simulados                                                       | sem API    | 585            |
 
-As libs comuns, os contratos, o plugin `nx-serverless` e o Terraform somam mais 616 casos. O total é de cerca de 16.500 casos em 2.100 arquivos, dos quais 245 são casos de conformidade com a BPMN 2.0 ([`process-graph`](../../packages/process-graph/src/test/resources/conformance/requirements.tsv)).
+As libs comuns, os contratos, o plugin `nx-serverless` e o Terraform somam mais 616 casos. O total é de cerca de 16.500 casos em 2.100 arquivos, dos quais 247 são casos de conformidade com a BPMN 2.0 ([`process-graph`](../../packages/process-graph/src/test/resources/conformance/requirements.tsv)).
 
 ## Operações que cruzam contextos
 

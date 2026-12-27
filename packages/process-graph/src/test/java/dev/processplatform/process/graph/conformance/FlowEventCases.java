@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 
 import dev.processplatform.process.graph.domain.model.EscalationGraphs;
+import dev.processplatform.process.graph.domain.model.FlowEventGraphs;
 import dev.processplatform.process.graph.domain.model.MessageGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeKind;
@@ -74,9 +75,16 @@ final class FlowEventCases {
         new ConformanceCase("10:10-195",
             "A ficha fica na captura de sinal até o sinal chegar",
             FlowEventCases::holdsTheTokenUntilTheSignal),
+        new ConformanceCase("10:10-226",
+            "O lançamento múltiplo lança cada gatilho atribuído, e a ficha "
+                + "segue",
+            FlowEventCases::throwsEveryTrigger),
         new ConformanceCase("10:10-320",
             "O tempo só começa a contar quando a ficha chega ao evento",
             FlowEventCases::startsCountingOnArrival),
+        new ConformanceCase("11:11-057",
+            "Cada definição do lançamento tem o resultado do tipo dela",
+            FlowEventCases::eachDefinitionHasTheResultOfItsType),
         new ConformanceCase("11:11-099",
             "O evento é consumido ao ocorrer, e o fluxo que sai dele é seguido",
             FlowEventCases::consumesTheEventAndGoesOn));
@@ -194,6 +202,40 @@ final class FlowEventCases {
     for (RunDriver run : List.of(message, signal, escalation)) {
       assertEquals(List.of("t"), run.refs());
     }
+  }
+
+  private static RunDriver throwingSeveral() {
+    return RunDriver.started(
+        chain(FlowEventGraphs.throwingSeveral("x"), task("t"))
+            .withDeclarations(FlowEventGraphs.eachDeclaration()));
+  }
+
+  private static <T extends RunEffect> List<T> effectsOf(RunDriver run,
+      Class<T> type) {
+    return run.effects().stream().filter(type::isInstance).map(type::cast)
+        .toList();
+  }
+
+  private static void throwsEveryTrigger() {
+    RunDriver run = throwingSeveral();
+
+    assertEquals(1, effectsOf(run, RunEffect.MessageSent.class).size());
+    assertEquals(1, effectsOf(run, RunEffect.SignalThrown.class).size());
+    assertEquals(2, effectsOf(run, RunEffect.EscalationThrown.class).size());
+    assertEquals(List.of("t"), run.refs());
+  }
+
+  private static void eachDefinitionHasTheResultOfItsType() {
+    RunDriver run = throwingSeveral();
+
+    assertEquals(MessageGraphs.CANCELLED,
+        run.effect(RunEffect.MessageSent.class).messageName());
+    assertEquals(SignalGraphs.CLOSED,
+        run.effect(RunEffect.SignalThrown.class).signalName());
+    assertEquals(
+        List.of(EscalationGraphs.LATE_CODE, EscalationGraphs.LIMIT_CODE),
+        effectsOf(run, RunEffect.EscalationThrown.class).stream()
+            .map(RunEffect.EscalationThrown::escalationCode).toList());
   }
 
   private static void holdsTheTokenUntilTheTime() {
