@@ -311,6 +311,7 @@ class InterpreterWorkflowBoundariesTest {
           complete(openedAt("a", rig.activities().nextProjection())));
       Projection finished = rig.activities().nextProjection();
       workflow.signalBroadcast(STOP);
+      WorkflowRig.settleSignals(workflow);
       workflow.decide(complete(openedAt("after", finished)));
       Projection last = rig.activities().nextProjection();
 

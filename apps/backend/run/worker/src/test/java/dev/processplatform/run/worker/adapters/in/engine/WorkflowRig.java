@@ -156,6 +156,19 @@ public final class WorkflowRig implements AutoCloseable {
         CORRELATION, cardAssignee, null);
   }
 
+  /**
+   * Espera o workflow tratar os sinais já mandados.
+   *
+   * <p>
+   * WHY: o servidor em memória numera o update pelo agendamento da rodada do
+   * workflow. Se a máquina demora a pegar a rodada, o sinal que chegou nesse
+   * meio tempo fica com número maior, e o SDK trata antes dele o update mandado
+   * depois. A consulta só responde com a rodada que leva o sinal concluída.
+   */
+  public static void settleSignals(RunWorkflow workflow) {
+    workflow.view();
+  }
+
   /** Começa o workflow e devolve o stub tipado, para update, sinal e consulta. */
   public RunWorkflow start(String runId, List<String> milestones) {
     return start(runId, milestones, null);
