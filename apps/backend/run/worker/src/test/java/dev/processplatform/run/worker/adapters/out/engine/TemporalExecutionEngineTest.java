@@ -24,11 +24,14 @@ import org.junit.jupiter.api.Test;
 import dev.processplatform.outbox.LogContext;
 import dev.processplatform.process.graph.domain.model.Assignee;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.MessageGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.Ports;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.process.graph.domain.model.SignalGraphs;
+import dev.processplatform.process.graph.domain.model.StartGraphs;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.AdHocCommand;
@@ -161,6 +164,28 @@ class TemporalExecutionEngineTest {
 
       assertEquals(new EffectView.AssigneeView("person", "p-bia"),
           startedStep(rig).assignee());
+    }
+  }
+
+  @Test
+  void startsTheWorkflowAtTheStartOfTheEventWithItsValues() {
+    Graph drawing = StartGraphs.alternatives(StartGraphs.plain("s"),
+        SignalGraphs.capturing(StartGraphs.byMessage("sm", "pedido"),
+            "pedido"));
+    try (WorkflowRig rig = WorkflowRig.of(drawing, Semantics.CURRENT)) {
+      TemporalExecutionEngine engine = engineOn(rig);
+
+      engine.startAt(run("r-1", List.of()), CAUSE,
+          StartGraphs.by("sm", Map.of("numero", 7.0, "cliente", "Ana")))
+          .await().atMost(WAIT);
+      Projection started = rig.activities().nextProjection();
+
+      assertEquals(
+          new EffectView.StartTaken("sm", "sm", "message",
+              MessageGraphs.ORDER),
+          started.effects().get(0));
+      assertEquals(Map.of("pedido.numero", 7.0, "pedido.cliente", "Ana"),
+          started.steps().data().get("sm").values());
     }
   }
 

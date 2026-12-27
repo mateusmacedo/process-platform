@@ -3,6 +3,9 @@ package dev.processplatform.run.worker.adapters.in.engine;
 import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.after;
 import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.at;
 import static dev.processplatform.process.graph.domain.model.EscalationGraphs.nonInterrupting;
+import static dev.processplatform.process.graph.domain.model.EventGatewayGraphs.order;
+import static dev.processplatform.process.graph.domain.model.EventGatewayGraphs.racing;
+import static dev.processplatform.process.graph.domain.model.EventGatewayGraphs.stop;
 import static dev.processplatform.process.graph.domain.model.FlowEventGraphs.chain;
 import static dev.processplatform.process.graph.domain.model.FlowEventGraphs.cycling;
 import static dev.processplatform.process.graph.domain.model.FlowEventGraphs.dated;
@@ -42,10 +45,12 @@ import dev.processplatform.process.core.domain.model.SimulationResult;
 import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.BoundaryGraphs;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
+import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.ErrorGraphs;
 import dev.processplatform.process.graph.domain.model.EscalationGraphs;
 import dev.processplatform.process.graph.domain.model.EventDefinition;
+import dev.processplatform.process.graph.domain.model.EventGatewayGraphs;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.MessageGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -59,6 +64,8 @@ import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.ScriptGraphs;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.process.graph.domain.model.SignalGraphs;
+import dev.processplatform.process.graph.domain.model.StartGraphs;
+import dev.processplatform.process.graph.domain.model.StartPoint;
 import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.process.graph.domain.model.VersionRef;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
@@ -72,7 +79,8 @@ import dev.processplatform.run.core.domain.model.SignalBroadcast;
  * Laços. Os cenários cobrem todos os tipos de nó, a decisão que a regra toma
  * e a que cai para uma pessoa (ADR 0019), os Laços (ADR 0041), as bordas que o
  * relógio, o erro, a escalação, a mensagem e o sinal acionam, com os mesmos
- * relógios armados, o tempo numa etapa do fluxo e o Fim de término (ADR 0043).
+ * relógios armados, o tempo numa etapa do fluxo, o Fim de término (ADR 0043), o
+ * Início por evento, o gateway baseado em eventos e os dados da chamada.
  *
  * <p>
  * NOTE: com a variável {@code RECORD_HISTORIES} apontando para uma pasta, o
@@ -164,7 +172,7 @@ class SimulationEquivalenceTest {
     Set<NodeKind> covered = EnumSet.noneOf(NodeKind.class);
     for (Graph drawing : List.of(personSteps(), gateways(),
         exceptionAndSubprocesses(), loops(), forEach(), passingThrow(),
-        receivingOrder(), calculating())) {
+        receivingOrder(), calculating(), racingEvents())) {
       covered.addAll(kindsIn(drawing));
     }
 
@@ -309,6 +317,153 @@ class SimulationEquivalenceTest {
   private static Graph receivingOrder() {
     return MessageGraphs.sequence(
         MessageGraphs.receiving("r", "pedido", "origem"), task("conferir"));
+  }
+
+  /** O pedido, a parada geral ou o prazo de uma hora, o que vier primeiro. */
+  private static Graph racingEvents() {
+    return racing(order("m"), stop("p"), EventGatewayGraphs.clock("t"));
+  }
+
+  @Test
+  void theTimeOrTheSignalThatDecidesTheEventGateway() {
+    assertEquivalentToday(racingEvents(), Answer.expire("t", null),
+        Answer.complete("t-t"));
+    assertEquivalentToday(racingEvents(),
+        Answer.broadcast("p", SignalGraphs.STOP, Map.of("motivo", "chuva")),
+        Answer.complete("t-p"));
+  }
+
+  @Test
+  void theMessageThatDecidesTheEventGateway() {
+    Map<String, Object> cargo = Map.of("numero", 7, "cliente", "Ana");
+    Answer next = Answer.complete("t-m");
+    SimulationResult simulated = SIMULATION.run(racingEvents(), Map.of(),
+        List.of(new RunEvent.MessageReceived("m", null, MessageGraphs.ORDER,
+            cargo), next.event()),
+        PublishedGraphs.none(), Semantics.CURRENT);
+
+    try (WorkflowRig rig = WorkflowRig.of(racingEvents(),
+        Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      EffectView.MessageWaitStarted wait = Projected.effectOf(
+          EffectView.MessageWaitStarted.class,
+          rig.activities().nextProjection());
+      workflow.message(new AddressedMessage("m-1", "evt-m", wait.activation(),
+          MessageGraphs.ORDER, cargo));
+      EffectView.StepOpened opened = Projected.openedAt("t-m",
+          rig.activities().nextProjection());
+      workflow.decide(next.decision("e-1", opened.activation()));
+      RunView view = rig.stub(RUN).getResult(RunView.class);
+
+      assertEquals(2, simulated.applied());
+      assertSameEnd(simulated, view);
+    }
+  }
+
+  @Test
+  void theEventsThatStartTheProcess() {
+    assertEquivalentStart(
+        SignalGraphs.capturing(StartGraphs.byMessage("i", "pedido"),
+            "pedido"),
+        StartGraphs.by("i", Map.of("numero", 7.0, "cliente", "Ana")));
+    assertEquivalentStart(
+        SignalGraphs.capturing(StartGraphs.bySignal("i", "parada"), "aviso"),
+        StartGraphs.by("i", Map.of("motivo", "chuva")));
+    assertEquivalentStart(StartGraphs.byCycle("i", "R/PT1H"),
+        StartGraphs.by("i", Map.of()));
+    assertEquivalentStart(StartGraphs.plain("i"), StartGraphs.at("i"));
+  }
+
+  /** O Início dado, ao lado de outro sem gatilho, até o fim da execução. */
+  private static void assertEquivalentStart(Node start, StartPoint point) {
+    Graph drawing = StartGraphs.alternatives(start, StartGraphs.plain("s"));
+    Answer next = Answer.complete("t-i");
+    SimulationResult simulated = SIMULATION.run(drawing, point, Map.of(),
+        List.of(next.event()), PublishedGraphs.none(), Semantics.CURRENT,
+        null);
+
+    try (WorkflowRig rig = WorkflowRig.of(drawing, Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(WorkflowRig.input(RUN, List.of())
+          .startingAt(StartInput.of(point)));
+      EffectView.StepOpened opened = Projected.openedAt("t-i",
+          rig.activities().nextProjection());
+      workflow.decide(next.decision("e-1", opened.activation()));
+      RunView view = rig.stub(RUN).getResult(RunView.class);
+
+      assertEquals(1, simulated.applied());
+      assertSameEnd(simulated, view);
+    }
+  }
+
+  /**
+   * A chamada manda o valor do pedido, e a versão chamada decide por ele e
+   * devolve o que foi pago. NOTE: a simulação anda dentro da versão chamada, e o
+   * workflow a executa numa filha; a mãe termina igual nos dois.
+   */
+  @Test
+  void theDataThatGoesIntoTheCallAndComesBack() {
+    Map<String, Object> amount = Map.of("valor", 1500.0);
+    Map<String, Object> paid = Map.of("pago", 1400.0);
+    SimulationResult simulated = SIMULATION.run(callingWithTheAmount(),
+        Map.of(),
+        List.of(Answer.complete("pedido", amount).event(),
+            Answer.complete("sc/alto", paid).event()),
+        PublishedGraphs.of(Map.of(new VersionRef(CALLED, 1), paying())),
+        Semantics.CURRENT);
+
+    try (WorkflowRig rig = WorkflowRig.of(callingWithTheAmount(),
+        Semantics.CURRENT)) {
+      rig.activities().version(CALLED, 1,
+          new VersionDocuments(WorkflowRig.document(paying()), List.of(),
+              Semantics.CURRENT.number()));
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      EffectView.StepOpened order = Projected.openedAt("pedido",
+          rig.activities().nextProjectionOf(RUN));
+      workflow.decide(Answer.complete("pedido", amount).decision("e-1",
+          order.activation()));
+      String child = Projected.effectOf(EffectView.ChildStarted.class,
+          rig.activities().nextProjectionOf(RUN)).childRunId();
+      EffectView.StepOpened high = Projected.openedAt("alto",
+          rig.activities().nextProjectionOf(child));
+      rig.current(child).decide(new DecisionInput("e-2",
+          child + "." + high.activation(), high.activation(), "alto",
+          DecisionInput.COMPLETE, List.of(), paid, null, null));
+      RunView view = rig.stub(RUN).getResult(RunView.class);
+
+      assertEquals(2, simulated.applied());
+      assertEquals(statusOf(simulated), view.status());
+      assertEquals(Map.of("total", 1400.0), view.data().get("sc"));
+      assertEquals(dataOf(simulated).get("sc"), view.data().get("sc"));
+    }
+  }
+
+  /** O pedido, com o valor, e a chamada que o manda e lê o total pago. */
+  private static Graph callingWithTheAmount() {
+    Node order = withFields(task("pedido"),
+        RunGraphs.field("valor", "number").withKey("valor"));
+    Node calling = node("sc", NodeKind.SUBPROCESS)
+        .with(NodeField.CALLED, new CalledProcess(CALLED, "Sub", 1))
+        .with(NodeField.DATA_INPUTS,
+            List.of(
+                new DataMapping("i1", "valor", "etapas.pedido.valor")))
+        .with(NodeField.DATA_OUTPUTS,
+            List.of(new DataMapping("o1", "total", "etapas.alto.pago")));
+    return chain(order, calling);
+  }
+
+  /** A versão chamada decide o caminho pelo valor que recebeu. */
+  private static Graph paying() {
+    Node decision = automatic(gateway("d", NodeKind.DECISION,
+        branch("acima", "entrada.valor > 1000"),
+        branch("abaixo", "entrada.valor <= 1000")));
+    Node high = withFields(task("alto"),
+        RunGraphs.field("pago", "number").withKey("pago"));
+    return graph(
+        List.of(node("s", NodeKind.START), decision, high, task("baixo"),
+            end("e")),
+        List.of(link("s", "d"), link("d", "acima", "alto"),
+            link("d", "abaixo", "baixo"), link("alto", "e"),
+            link("baixo", "e")));
   }
 
   /** A tarefa antes e a depois do evento de lançamento sem definição. */

@@ -4,6 +4,7 @@ import java.time.Clock;
 
 import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
+import dev.processplatform.run.core.application.service.ActivateStartSubscriptions;
 import dev.processplatform.run.core.application.service.AdvanceMigrationBatch;
 import dev.processplatform.run.core.application.service.AnalyzeMigrationPlan;
 import dev.processplatform.run.core.application.service.ApplyEngineResult;
@@ -17,7 +18,10 @@ import dev.processplatform.run.core.application.service.DeliverMessage;
 import dev.processplatform.run.core.application.service.DeliverResolution;
 import dev.processplatform.run.core.application.service.DeliverRetainedMessages;
 import dev.processplatform.run.core.application.service.DeliverSignal;
+import dev.processplatform.run.core.application.service.EventStarts;
 import dev.processplatform.run.core.application.service.ExpireRetainedMessages;
+import dev.processplatform.run.core.application.service.FireStartOccurrence;
+import dev.processplatform.run.core.application.service.FireTimerStart;
 import dev.processplatform.run.core.application.service.ForwardIntervention;
 import dev.processplatform.run.core.application.service.MigrationConductor;
 import dev.processplatform.run.core.application.service.ProjectRunEffects;
@@ -31,6 +35,7 @@ import dev.processplatform.run.core.application.service.RejectDecision;
 import dev.processplatform.run.core.application.service.RejectMessage;
 import dev.processplatform.run.core.application.service.RejectResolution;
 import dev.processplatform.run.core.application.service.RejectSignal;
+import dev.processplatform.run.core.application.service.RemoveStartSubscriptions;
 import dev.processplatform.run.core.application.service.ReportCapacityExpiry;
 import dev.processplatform.run.core.domain.port.out.ExecutionEngine;
 import dev.processplatform.run.core.domain.port.out.MessageDelivery;
@@ -49,6 +54,11 @@ import dev.processplatform.run.core.domain.port.out.MigrationTargets;
 import dev.processplatform.run.core.domain.port.out.ProcessVersions;
 import dev.processplatform.run.core.domain.port.out.RunTimeline;
 import dev.processplatform.run.core.domain.port.out.Runs;
+import dev.processplatform.run.core.domain.port.out.StartOccurrences;
+import dev.processplatform.run.core.domain.port.out.StartSubscriptions;
+import dev.processplatform.run.core.domain.port.out.StartTimers;
+import dev.processplatform.run.core.domain.port.out.StartableProcesses;
+import dev.processplatform.run.persistence.DynamoStartOccurrences;
 import dev.processplatform.run.persistence.TableName;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
@@ -115,8 +125,51 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   BroadcastSignal broadcastSignal(SignalSubscribers subscribers,
-      SignalDelivery delivery) {
-    return new BroadcastSignal(subscribers, delivery);
+      SignalDelivery delivery, EventStarts starts) {
+    return new BroadcastSignal(subscribers, delivery, starts);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ActivateStartSubscriptions activateStartSubscriptions(
+      StartSubscriptions subscriptions, StartableProcesses processes,
+      StartTimers timers, ExpressionEngine expressions) {
+    return new ActivateStartSubscriptions(subscriptions, processes, timers,
+        expressions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveStartSubscriptions removeStartSubscriptions(
+      StartSubscriptions subscriptions, StartTimers timers) {
+    return new RemoveStartSubscriptions(subscriptions, timers);
+  }
+
+  /**
+   * WHY: a reserva de uma execução que não nasceu dura o mesmo que a ocorrência
+   * gravada: até lá o pedido dela ainda pode voltar da DLQ do quadro.
+   */
+  @Produces
+  @ApplicationScoped
+  FireStartOccurrence fireStartOccurrence(StartOccurrences occurrences,
+      StartSubscriptions subscriptions, StartableProcesses processes,
+      Runs runs, ExpressionEngine expressions, Clock clock) {
+    return new FireStartOccurrence(occurrences, subscriptions, processes, runs,
+        expressions, clock, DynamoStartOccurrences.REMEMBERED_FOR);
+  }
+
+  @Produces
+  @ApplicationScoped
+  FireTimerStart fireTimerStart(StartSubscriptions subscriptions,
+      FireStartOccurrence fire) {
+    return new FireTimerStart(subscriptions, fire);
+  }
+
+  @Produces
+  @ApplicationScoped
+  EventStarts eventStarts(StartSubscriptions subscriptions,
+      StartOccurrences occurrences, FireStartOccurrence fire, Clock clock) {
+    return new EventStarts(subscriptions, occurrences, fire, clock);
   }
 
   @Produces
@@ -137,8 +190,9 @@ public class UseCases {
   @ApplicationScoped
   PublishMessage publishMessage(MessageWaits waits,
       MessageDestinations destinations, MessageDelivery delivery,
-      RetainedMessages retained, ExpressionEngine expressions, Clock clock) {
-    return new PublishMessage(waits, destinations, delivery, retained,
+      RetainedMessages retained, EventStarts starts,
+      ExpressionEngine expressions, Clock clock) {
+    return new PublishMessage(waits, destinations, delivery, retained, starts,
         expressions, clock);
   }
 

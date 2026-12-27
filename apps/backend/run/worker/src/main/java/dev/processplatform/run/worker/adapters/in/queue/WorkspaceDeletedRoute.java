@@ -4,6 +4,8 @@ import org.jboss.logging.Logger;
 
 import dev.processplatform.outbox.LogContext;
 import dev.processplatform.run.core.application.service.CancelWorkspaceRuns;
+import dev.processplatform.run.core.application.service.RemoveStartSubscriptions;
+import dev.processplatform.run.core.application.service.RemoveStartSubscriptions.Removal;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -12,7 +14,9 @@ import jakarta.enterprise.context.ApplicationScoped;
  * A exclusão do workspace que o {@code access} publicou
  * ({@code workspace.deleted.v1}, ADR 0046): as execuções abertas dele são
  * canceladas em nome do sistema pelo {@code CancelWorkspaceRuns} do
- * {@code run-core}. Workspace sem execução aberta é sucesso sem efeito.
+ * {@code run-core}, e os Inícios que os vínculos dele inscreveram saem antes,
+ * para nenhum abrir outra. Workspace sem execução nem Início é sucesso sem
+ * efeito.
  */
 @ApplicationScoped
 public class WorkspaceDeletedRoute implements InboxRoute {
@@ -21,9 +25,12 @@ public class WorkspaceDeletedRoute implements InboxRoute {
       .getLogger(WorkspaceDeletedRoute.class);
 
   private final CancelWorkspaceRuns cancelWorkspaceRuns;
+  private final RemoveStartSubscriptions removeStarts;
 
-  public WorkspaceDeletedRoute(CancelWorkspaceRuns cancelWorkspaceRuns) {
+  public WorkspaceDeletedRoute(CancelWorkspaceRuns cancelWorkspaceRuns,
+      RemoveStartSubscriptions removeStarts) {
     this.cancelWorkspaceRuns = cancelWorkspaceRuns;
+    this.removeStarts = removeStarts;
   }
 
   @Override
@@ -38,13 +45,22 @@ public class WorkspaceDeletedRoute implements InboxRoute {
       throw new MalformedMessage("O workspace do corpo (" + deleted
           + ") não é o do envelope (" + message.workspaceId() + ")");
     }
-    return cancelWorkspaceRuns
-        .execute(new CancelWorkspaceRuns.Command(
-            new WorkspaceId(message.workspaceId()), message.context()))
-        .invoke(requested -> LogContext.during(message.logFields(),
-            () -> LOG.infof("Execuções do workspace excluído canceladas:"
-                + " workspaceId=%s eventId=%s pedidos=%d",
-                message.workspaceId(), message.eventId(), requested)))
+    WorkspaceId workspace = new WorkspaceId(message.workspaceId());
+    return removeStarts.ofWorkspace(workspace)
+        .flatMap(removed -> cancelWorkspaceRuns
+            .execute(
+                new CancelWorkspaceRuns.Command(workspace, message.context()))
+            .invoke(requested -> register(message, removed, requested)))
         .replaceWith(OWN_LINE);
+  }
+
+  private static void register(InboxMessage message, Removal removed,
+      int requested) {
+    LogContext.during(message.logFields(),
+        () -> LOG.infof("Execuções do workspace excluído canceladas:"
+            + " workspaceId=%s eventId=%s pedidos=%d vínculos=%d inícios=%d"
+            + " agendamentosEncerrados=%d", message.workspaceId(),
+            message.eventId(), requested, removed.bindings(), removed.starts(),
+            removed.closedTimers()));
   }
 }

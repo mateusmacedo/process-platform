@@ -105,6 +105,12 @@ import dev.processplatform.run.core.domain.model.SignalSubscription;
         name = "boundary-triggered"),
     @JsonSubTypes.Type(value = EffectView.ScopeTerminated.class,
         name = "scope-terminated"),
+    @JsonSubTypes.Type(value = EffectView.StartTaken.class,
+        name = "start-taken"),
+    @JsonSubTypes.Type(value = EffectView.InputsReceived.class,
+        name = "inputs-received"),
+    @JsonSubTypes.Type(value = EffectView.EventRaceDecided.class,
+        name = "event-race-decided"),
     @JsonSubTypes.Type(value = EffectView.Finished.class, name = "finished")})
 public sealed interface EffectView {
 
@@ -645,6 +651,43 @@ public sealed interface EffectView {
   record CompensationCompleted(String activation, String compensationOf)
       implements
         EffectView {
+  }
+
+  /**
+   * Como a execução começou e que caminho um evento abriu: o Início usado, as
+   * entradas da chamada e a corrida decidida.
+   */
+  sealed interface RouteView extends EffectView {
+  }
+
+  /**
+   * O Início por onde a execução começou, quando alguém o escolheu ou um evento
+   * a iniciou: {@code trigger} falta no Início simples, e {@code eventName}, o
+   * nome do sinal ou da mensagem, também no tempo.
+   */
+  record StartTaken(String step, String stepName,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String trigger,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String eventName)
+      implements
+        RouteView {
+  }
+
+  /** A filha começou com as entradas da chamada, só pelo nome delas. */
+  record InputsReceived(List<String> names) implements RouteView {
+  }
+
+  /** Um caminho do gateway: o endereço e o nome da etapa que espera. */
+  record BranchView(String step, String name) {
+  }
+
+  /**
+   * O gateway baseado em eventos {@code step} seguiu por {@code winner}, cujo
+   * evento, do tipo {@code trigger}, foi o primeiro; as demais esperas
+   * fecharam.
+   */
+  record EventRaceDecided(String step, String stepName, BranchView winner,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String trigger,
+      List<BranchView> lost) implements RouteView {
   }
 
   /** O que o passo encerrou: um nível, por um Fim de término, ou a execução. */

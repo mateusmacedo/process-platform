@@ -286,11 +286,17 @@ public final class WorkflowRig implements AutoCloseable {
    * sem a variável, não grava nada.
    */
   public void recordHistory(String runId, String scenario) {
+    recordHistory(client(), runId, scenario);
+  }
+
+  /** O mesmo, para o workflow de outro tipo. */
+  static void recordHistory(WorkflowClient client, String workflowId,
+      String scenario) {
     String folder = System.getenv("RECORD_HISTORIES");
     if (folder == null || folder.isBlank()) {
       return;
     }
-    String history = client().fetchHistory(runId).toJson(true);
+    String history = client.fetchHistory(workflowId).toJson(true);
     try {
       Files.writeString(Path.of(folder, scenario + ".json"), history,
           StandardCharsets.UTF_8);

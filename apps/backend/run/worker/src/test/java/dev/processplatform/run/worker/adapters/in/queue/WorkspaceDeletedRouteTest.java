@@ -16,7 +16,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.run.core.application.service.CancelWorkspaceRuns;
+import dev.processplatform.run.core.application.service.FakeStartTimers;
 import dev.processplatform.run.core.application.service.InMemoryRuns;
+import dev.processplatform.run.core.application.service.InMemoryStartSubscriptions;
+import dev.processplatform.run.core.application.service.RemoveStartSubscriptions;
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.Authorship;
 import dev.processplatform.run.core.domain.model.BindingRef;
@@ -29,13 +32,15 @@ import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.PublishedVersion;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.StartRequest;
+import dev.processplatform.run.core.domain.model.StartSamples;
 import dev.processplatform.run.core.domain.model.Trigger;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import dev.processplatform.run.worker.CapturedLog;
 
 /**
  * A rota do {@code workspace.deleted.v1}: lê o corpo do esquema e entrega ao
- * {@code CancelWorkspaceRuns} do {@code run-core}, com o contexto da mensagem.
+ * {@code RemoveStartSubscriptions} e ao {@code CancelWorkspaceRuns} do
+ * {@code run-core}, com o contexto da mensagem.
  */
 class WorkspaceDeletedRouteTest {
 
@@ -47,8 +52,11 @@ class WorkspaceDeletedRouteTest {
       Instant.parse("2026-12-17T12:00:00Z"), ZoneOffset.UTC);
 
   private final InMemoryRuns runs = new InMemoryRuns();
+  private final InMemoryStartSubscriptions subscriptions = new InMemoryStartSubscriptions();
+  private final FakeStartTimers timers = new FakeStartTimers();
   private final WorkspaceDeletedRoute route = new WorkspaceDeletedRoute(
-      new CancelWorkspaceRuns(runs, CLOCK));
+      new CancelWorkspaceRuns(runs, CLOCK),
+      new RemoveStartSubscriptions(subscriptions, timers));
 
   private static InboxMessage deleted(String eventId, String envelope,
       String body) {
@@ -103,6 +111,26 @@ class WorkspaceDeletedRouteTest {
       log.assertCorrelated("Execuções do workspace excluído canceladas",
           "ws-1", message.context().correlationId());
     }
+  }
+
+  @Test
+  void theStartsOfTheWorkspaceLeaveAndTheirTimersClose() {
+    storeActiveRun("r-1");
+    subscriptions.put(StartSamples.bindingIn(WORKSPACE,
+        StartSamples.byCycle("s-1", "R/PT1H"),
+        StartSamples.bySignal("s-2", "parada")));
+
+    try (CapturedLog log = CapturedLog.of(WorkspaceDeletedRoute.class)) {
+      route.deliver(deleted("evt-del", "ws-1", "ws-1")).await().atMost(WAIT);
+
+      assertEquals(List.of("Execuções do workspace excluído canceladas:"
+          + " workspaceId=ws-1 eventId=evt-del pedidos=1 vínculos=1 inícios=2"
+          + " agendamentosEncerrados=1"), log.messages());
+    }
+    assertEquals(List.of("close k-buy@3 s-1 workspace_deleted"),
+        timers.taken());
+    assertEquals(List.of(),
+        subscriptions.activeIn(WORKSPACE).await().atMost(WAIT));
   }
 
   @Test

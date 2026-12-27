@@ -11,7 +11,9 @@ import dev.processplatform.process.graph.domain.model.CorrelationResult;
 import dev.processplatform.process.graph.domain.model.MessageCorrelation.Choice;
 import dev.processplatform.process.graph.domain.model.MessageCorrelation.Recipients;
 import dev.processplatform.run.core.application.service.PublishMessage.Outcome;
+import dev.processplatform.run.core.domain.model.MessageStart;
 import dev.processplatform.run.core.domain.model.MessageTarget;
+import dev.processplatform.run.core.domain.model.RunId;
 
 /**
  * No que deu cada mensagem do processo que o worker consumiu: a linha, com as
@@ -30,6 +32,10 @@ import dev.processplatform.run.core.domain.model.MessageTarget;
  * destinaram diz por quais chaves, em {@code predicados}. Se ela também servia
  * a mais de uma espera pela mesma chave, a linha é o aviso, com o motivo e as
  * candidatas que ficaram sem ela.
+ *
+ * <p>
+ * NOTE: a mensagem que um Início recebeu diz a execução que ela abre, e o que
+ * deu o Início sai na linha do {@link StartReport}.
  *
  * <p>
  * NOTE: a linha e a medida levam nomes, ids e contagens; os valores da carga e
@@ -64,15 +70,16 @@ final class MessageReport {
   }
 
   private final MetricLines metrics;
+  private final StartReport starts;
 
   MessageReport(MetricLines metrics) {
     this.metrics = metrics;
+    this.starts = new StartReport(metrics);
   }
 
   void register(InboxMessage message, Entry entry) {
     Outcome outcome = entry.outcome();
-    String run = outcome.target().map(target -> target.run().value())
-        .orElse(null);
+    String run = runOf(outcome);
     String activation = outcome.target()
         .map(target -> target.activation().value()).orElse(null);
     LogContext.during(message.logFields(),
@@ -88,6 +95,15 @@ final class MessageReport {
         Map.of("workspaceId", message.workspaceId(), "messageType",
             message.type(), "messageName", entry.messageName(), "result",
             outcome.result().value()));
+    outcome.start().ifPresent(
+        start -> starts.register(message, entry.messageName(), start));
+  }
+
+  /** A execução que recebeu a mensagem ou a que ela abriu. */
+  private static String runOf(Outcome outcome) {
+    return outcome.target().map(MessageTarget::run)
+        .or(() -> outcome.start().flatMap(MessageStart::run))
+        .map(RunId::value).orElse(null);
   }
 
   private static Logger.Level levelOf(Outcome outcome) {

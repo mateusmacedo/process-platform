@@ -16,6 +16,7 @@ import dev.processplatform.process.graph.domain.model.RunOpenSteps;
 import dev.processplatform.process.graph.domain.model.RunOutputs;
 import dev.processplatform.process.graph.domain.model.RunSignal;
 import dev.processplatform.process.graph.domain.model.RunState;
+import dev.processplatform.process.graph.domain.model.StartPoint;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
 /**
@@ -36,6 +37,10 @@ final class RunInterpreter {
 
   InterpreterResult start(RunLevel plan) {
     return interpreter.start(plan);
+  }
+
+  InterpreterResult start(RunLevel plan, StartPoint point) {
+    return interpreter.start(plan, point);
   }
 
   InterpreterResult resume(RunLevel plan, ResumeEntry entry) {

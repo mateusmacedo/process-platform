@@ -33,10 +33,6 @@ import io.temporal.worker.WorkerOptions;
 
 class EngineWorkerTest {
 
-  private static final MigrationReconcileActivities MIGRATION_RECONCILER = () -> new MigrationRound(
-      0, 0, 0);
-  private static final MessageExpiryActivities MESSAGE_EXPIRY = () -> new MessageExpiryRound(
-      3);
   private static final String TASK_QUEUE = "run-worker";
 
   private record Settings(String address, String namespace, String taskQueue,
@@ -56,7 +52,9 @@ class EngineWorkerTest {
 
   private static final RunActivities ACTIVITIES = new FakeActivities(
       VersionDocuments.missing(), mock(ActivityCompletionClient.class));
-  private static final ReconcilerActivities RECONCILER = new FakeReconciler();
+  private static final ScheduledActivities SCHEDULED = new ScheduledActivities(
+      new FakeReconciler(), () -> new MigrationRound(0, 0, 0),
+      () -> new MessageExpiryRound(3), new FakeTimerStarts());
 
   private TestWorkflowEnvironment environment;
 
@@ -73,8 +71,7 @@ class EngineWorkerTest {
   @Test
   void runsTheVerificationWorkflowFromTheTaskQueue() {
     EngineWorker worker = new EngineWorker(environment.getWorkerFactory(),
-        SETTINGS, UNVERSIONED, ACTIVITIES, RECONCILER, MIGRATION_RECONCILER,
-        MESSAGE_EXPIRY);
+        SETTINGS, UNVERSIONED, ACTIVITIES, SCHEDULED);
 
     worker.start(new StartupEvent());
     VerificationWorkflow workflow = environment.getWorkflowClient()
@@ -88,8 +85,7 @@ class EngineWorkerTest {
   @Test
   void runsARoundOfTheExpiryOfTheRetainedMessages() {
     EngineWorker worker = new EngineWorker(environment.getWorkerFactory(),
-        SETTINGS, UNVERSIONED, ACTIVITIES, RECONCILER, MIGRATION_RECONCILER,
-        MESSAGE_EXPIRY);
+        SETTINGS, UNVERSIONED, ACTIVITIES, SCHEDULED);
 
     worker.start(new StartupEvent());
     MessageExpiryWorkflow workflow = environment.getWorkflowClient()
@@ -125,7 +121,7 @@ class EngineWorkerTest {
   void drainsTheTasksInProgressOnShutdown() {
     WorkerFactory factory = environment.getWorkerFactory();
     EngineWorker worker = new EngineWorker(factory, SETTINGS, UNVERSIONED,
-        ACTIVITIES, RECONCILER, MIGRATION_RECONCILER, MESSAGE_EXPIRY);
+        ACTIVITIES, SCHEDULED);
     worker.start(new StartupEvent());
 
     worker.drain(new ShutdownEvent());
@@ -137,7 +133,7 @@ class EngineWorkerTest {
   void skipsTheDrainWhenTheWorkerNeverStarted() {
     WorkerFactory factory = mock(WorkerFactory.class);
     EngineWorker worker = new EngineWorker(factory, SETTINGS, UNVERSIONED,
-        ACTIVITIES, RECONCILER, MIGRATION_RECONCILER, MESSAGE_EXPIRY);
+        ACTIVITIES, SCHEDULED);
 
     worker.drain(new ShutdownEvent());
 
@@ -150,7 +146,7 @@ class EngineWorkerTest {
     when(factory.isStarted()).thenReturn(true);
     when(factory.isTerminated()).thenReturn(false);
     EngineWorker worker = new EngineWorker(factory, SETTINGS, UNVERSIONED,
-        ACTIVITIES, RECONCILER, MIGRATION_RECONCILER, MESSAGE_EXPIRY);
+        ACTIVITIES, SCHEDULED);
 
     worker.drain(new ShutdownEvent());
 

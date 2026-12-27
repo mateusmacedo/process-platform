@@ -54,7 +54,8 @@ public class MessagePublicationRequestedRoute implements InboxRoute {
         .execute(new PublishMessage.Command(
             new WorkspaceId(message.workspaceId()), Optional.empty(),
             messageName, body.payload("values"), messageId,
-            message.eventId(), Optional.empty()))
+            message.eventId(), Optional.empty(), message.context().chain(),
+            message.context().correlationId()))
         .invoke(outcome -> report.register(message,
             new MessageReport.Entry(MessageReport.Origin.INTEGRATION,
                 integrationId, messageId, messageName, outcome)))

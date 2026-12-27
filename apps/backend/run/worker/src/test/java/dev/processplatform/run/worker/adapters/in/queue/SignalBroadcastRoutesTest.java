@@ -21,7 +21,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.process.graph.domain.model.ScriptedExpressions;
 import dev.processplatform.run.core.application.service.BroadcastSignal;
+import dev.processplatform.run.core.application.service.StartRig;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import dev.processplatform.run.worker.CapturedLog;
@@ -43,13 +45,14 @@ class SignalBroadcastRoutesTest {
   private final List<String> measures = new ArrayList<>();
   private final MetricLines metrics = new MetricLines("run-worker",
       Clock.systemUTC(), measures::add);
+  private final StartRig rig = new StartRig(new ScriptedExpressions());
   private final BroadcastSignal useCase = new BroadcastSignal(
       (workspace, signal) -> Uni.createFrom().item(List.copyOf(hearing)),
       (run, broadcast) -> Uni.createFrom().item(() -> {
         delivered.add(run);
         broadcasts.add(broadcast);
         return !closed.contains(run);
-      }));
+      }), rig.events());
 
   private JsonNode onlyMeasure() throws JsonProcessingException {
     assertEquals(1, measures.size());
@@ -143,7 +146,8 @@ class SignalBroadcastRoutesTest {
       log.assertCorrelated("Sinal difundido", "ws-1",
           message.context().correlationId());
       assertEquals(List.of("Sinal difundido: sinal=parada inscritas=2"
-          + " entregues=1 encerradas=[r-2] lançou=r-1 eventId=evt-9"),
+          + " entregues=1 inícios=0 encerradas=[r-2] lançou=r-1"
+          + " eventId=evt-9"),
           log.messages());
     }
     assertEquals("run", onlyMeasure().path("origin").asText());
@@ -163,7 +167,8 @@ class SignalBroadcastRoutesTest {
       log.assertCorrelated("Sinal externo difundido", "ws-1",
           message.context().correlationId());
       assertEquals(List.of("Sinal externo difundido: sinal=parada inscritas=0"
-          + " entregues=0 encerradas=[] integração=int-01 eventId=evt-9"),
+          + " entregues=0 inícios=0 encerradas=[] integração=int-01"
+          + " eventId=evt-9"),
           log.messages());
     }
     JsonNode measure = onlyMeasure();
@@ -184,7 +189,8 @@ class SignalBroadcastRoutesTest {
           .atMost(WAIT);
 
       assertEquals(List.of("Sinal difundido: sinal=parada inscritas=0"
-          + " entregues=0 encerradas=[] lançou=r-1 eventId=evt-9"),
+          + " entregues=0 inícios=0 encerradas=[] lançou=r-1"
+          + " eventId=evt-9"),
           log.messages());
     }
     JsonNode measure = onlyMeasure();

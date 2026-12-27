@@ -77,7 +77,8 @@ class WorkflowTracingReplayTest {
       "boundaries", "boundary-timers",
       "boundary-errors", "boundary-messages", "boundary-cycles",
       "history-renewal", "intermediate-messages", "intermediate-timers",
-      "terminate", "end-results");
+      "terminate", "end-results", "start-points", "event-gateway",
+      "call-inputs", "start-timer");
 
   private static final String EVENT = "pago";
 
@@ -185,6 +186,7 @@ class WorkflowTracingReplayTest {
   void replaysTheRecordedHistoriesWithTheInterceptorsAndOpensNoSpan() {
     try (TestWorkflowEnvironment environment = traced()) {
       Worker worker = interpreter(environment);
+      worker.registerWorkflowImplementationTypes(StartTimer.class);
       for (String history : HISTORIES) {
         assertDoesNotThrow(() -> WorkflowReplayer
             .replayWorkflowExecutionFromResource(

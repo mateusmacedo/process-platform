@@ -200,6 +200,19 @@ class RunContinuationTest {
         sample()), next);
   }
 
+  @Test
+  void theNextInputKeepsTheInputsOfTheCallAndLeavesTheStartBehind() {
+    RunInput called = WorkflowRig.input("r-1", List.of())
+        .calledWith(new RunStepData(Map.of(), null, null,
+            Map.of("pedido", 7.0)))
+        .startingAt(new StartInput("avulso", null, Map.of()));
+
+    RunInput next = called.continuedWith(sample());
+
+    assertEquals(Map.of("pedido", 7.0), next.inputs());
+    assertNull(next.start());
+  }
+
   private static List<String> ids(String prefix, int count) {
     return IntStream.range(0, count).mapToObj(
         number -> prefix + "-0f8fad5b-d9cb-469f-a165-" + (100_000 + number))
