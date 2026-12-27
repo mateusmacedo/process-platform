@@ -77,18 +77,9 @@ final class OperationCallCompiler {
           .map(code -> new OperationCall.SoapFault(fault.element(), code))
           .ifPresent(faults::add);
     }
-    return new OperationCall.Soap(soap.version(), soap.action(),
-        carried(soap.input(), soap.placesOf(input)),
-        carried(soap.output(), soap.placesOf(output)), faults);
-  }
-
-  private static SoapBinding.Message carried(SoapBinding.Message message,
-      List<List<String>> places) {
-    if (message == null) {
-      return null;
-    }
-    return new SoapBinding.Message(message.element(), message.parts().stream()
-        .filter(part -> places.contains(part.names())).toList());
+    SoapBinding carried = soap.carrying(input, output);
+    return new OperationCall.Soap(carried.version(), carried.action(),
+        carried.input(), carried.output(), faults);
   }
 
   private static boolean declares(List<ItemField> fields, String name) {

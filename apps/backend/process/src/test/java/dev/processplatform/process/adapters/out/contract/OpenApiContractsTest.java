@@ -137,7 +137,7 @@ class OpenApiContractsTest {
         .at("/requestBody/content/application~1json/schema");
     String asWritten = sent.toString();
 
-    ServiceOperation read = OpenApiContracts
+    ServiceOperation read = (ServiceOperation) OpenApiContracts
         .read(ContractFiles.contract(""), document).operations().getFirst();
 
     assertSame(sent, read.request().schema());
