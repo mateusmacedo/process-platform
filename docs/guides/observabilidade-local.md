@@ -145,6 +145,8 @@ AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test aws --endpoint-url http://loca
   logs filter-log-events --log-group-name /ecs/otel-collector --filter-pattern '"disk_guard_stopped_the_collector"'
 ```
 
+O Floci guarda poucos eventos de log, e a linha da parada some depois de um tempo. Se ela não aparecer, procure `"disk_guard_waiting_for_space"`, que se repete a cada 15 s enquanto falta espaço.
+
 Libere espaço no disco: o Floci recria a tarefa, e o Collector volta sozinho quando o uso fica abaixo do limite. Até lá, o `apply` da pilha não conclui, e o Floci pode demorar mais para partir tarefas de outros serviços, porque cada tentativa espera a guarda por até um minuto. Os traces e as medidas do intervalo se perdem; os logs são relidos do CloudWatch, se ainda estiverem lá.
 
 O Loki tem o mesmo limite para ele (`disk_full_threshold` em `config/loki.yaml`). A versão fixada confere o uso a cada 10 s e deve voltar a gravar sozinha. Se os logs não voltarem, pare a tarefa dele como em [Mudar o prazo com a pilha no ar](#mudar-o-prazo-com-a-pilha-no-ar), só para o `loki`, e rode o `apply`.
@@ -205,7 +207,7 @@ A lista traz só os volumes que nenhum container usa. Com a pilha no ar, os trê
 
 - Os traces, os logs e as medidas somem depois de 7 dias (`TF_VAR_data_retention_days`) e com o `destroy`: a pilha aplicada de novo começa vazia. Eles sobrevivem à tarefa recriada, mas a parada abrupta pode perder o que ainda estava na memória. As medidas mais velhas saem antes do prazo se passarem de 1 GB.
 - A limpeza do log reconhece formatos conhecidos de credencial (`infra/terraform/modules/observability-stack/config/collector.yaml`); não escreva segredo em log.
-- Ao reiniciar, o Collector relê os grupos desde o início.
+- Ao reiniciar, o Collector relê os grupos desde o início: as linhas que o Floci ainda guarda entram de novo, e as contagens daquele trecho ficam maiores.
 - Na linha do log, o valor de `code` ou `state` só aparece quando tem apenas minúsculas e sublinhado, o formato dos códigos de erro; qualquer outro sai como `[redacted]`, e o registro completo está no CloudWatch.
 - Só os atributos da lista do Collector chegam ao Tempo (`infra/terraform/modules/observability-stack/config/collector.yaml`).
 - Atributos de link de span passam sem filtro.
