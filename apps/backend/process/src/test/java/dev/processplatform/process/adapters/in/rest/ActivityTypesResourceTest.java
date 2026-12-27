@@ -26,9 +26,10 @@ class ActivityTypesResourceTest extends ResourceTestBase {
   @Test
   void answersEachVersionOfTheCatalogWithItsFields() {
     given().get(ACTIVITY_TYPES).then().statusCode(200)
-        .body("items", hasSize(3))
+        .body("items", hasSize(4))
         .body("items.name",
-            equalTo(List.of("email.send", "http.operation", "http.request")))
+            equalTo(List.of("email.send", "http.operation", "http.request",
+                "soap.call")))
         .body("items.find { it.name == 'http.request' }.version", equalTo(1))
         .body("items.find { it.name == 'http.request' }.category",
             equalTo("request"))
@@ -49,7 +50,8 @@ class ActivityTypesResourceTest extends ResourceTestBase {
   @Test
   void saysWhichActivityTakesItsFieldsFromTheOperationOfTheBlock() {
     given().get(ACTIVITY_TYPES).then().statusCode(200)
-        .body("items.contract", equalTo(Arrays.asList(null, "operation", null)))
+        .body("items.contract",
+            equalTo(Arrays.asList(null, "operation", null, "operation")))
         .body("items[1].input.required", hasSize(0))
         .body("items[1].output.required", hasSize(0));
   }
