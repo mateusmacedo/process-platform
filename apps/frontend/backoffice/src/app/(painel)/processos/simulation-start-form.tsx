@@ -1,5 +1,5 @@
 import { CButton, CFormSelect } from '@coreui/react';
-import { type FormEvent, useId, useState } from 'react';
+import { type SubmitEvent, useId, useState } from 'react';
 
 import type { SimulationStart } from '@/shared/api/process-simulation-start-contract';
 import type { StartEvent } from '@/shared/process/process-starts';
@@ -66,7 +66,7 @@ export function SimulationStartForm({
     setTyped({});
   }
 
-  function submit(event: FormEvent) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (chosen === undefined) {
       return;

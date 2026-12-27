@@ -114,7 +114,7 @@ function guardedLine({ binding, names }: BindingTextParams): string {
   return `Colunas protegidas: ${columns.join(', ')}.`;
 }
 
-/** Cada Início por evento com o que o dispara: "Todo mês (Tempo); Pedido (Mensagem pedido.recebido)". */
+/** Cada Início por evento com o que o dispara: "Rotina (Tempo); Pedido (Mensagem pedido.recebido)". */
 export function startsText(
   starts: readonly Omit<BoundStart, 'nodeId'>[],
 ): string {
