@@ -7,6 +7,7 @@ import {
   STOCK_OPERATIONS,
   STOCK_VERSION,
 } from './contract-samples';
+import { CONFIRM_ORDER } from './contract-soap-samples';
 import type { JsonObject } from './records';
 import {
   bodyOf,
@@ -20,6 +21,7 @@ const OK = 200;
 const BAD_REQUEST = 400;
 const JSON_EXAMPLE = 'json-example';
 const EXTENSION = /\.json$/;
+const WSDL_ROOT = /^<definitions name="([^"]+)"/;
 
 const SERVER_IGNORED = {
   code: 'server-ignored',
@@ -45,7 +47,7 @@ const OLD_FORMAT: Refusal = {
 const UNKNOWN_FORMAT: Refusal = {
   code: 'contract_format_unknown',
   message:
-    'O formato do arquivo não foi reconhecido. Traga um OpenAPI 3 ou uma coleção do Postman 2.0 ou 2.1. Para um JSON de exemplo, escolha "Exemplo de JSON".',
+    'O formato do arquivo não foi reconhecido. Traga um OpenAPI 3, um WSDL 1.1 ou uma coleção do Postman 2.0 ou 2.1. Para um JSON de exemplo, escolha "Exemplo de JSON".',
 };
 const MISSING_CHOICE: Refusal = {
   code: 'contract_selection_invalid',
@@ -71,7 +73,14 @@ function parsedFile(content: string): JsonObject {
   }
 }
 
-function sourceOf(file: JsonObject): ContractSource {
+function sourceOf(content: string): ContractSource {
+  const title = WSDL_ROOT.exec(content)?.[1];
+  return title === undefined
+    ? sourceOfJson(parsedFile(content))
+    : { format: 'wsdl', title, version: null };
+}
+
+function sourceOfJson(file: JsonObject): ContractSource {
   const info = recordOf(file.info);
   if (file.swagger !== undefined) {
     return refuse(OLD_FORMAT);
@@ -90,16 +99,19 @@ function sourceOf(file: JsonObject): ContractSource {
 }
 
 function operationsOf(source: ContractSource): readonly SampleOperation[] {
+  if (source.format === 'wsdl') {
+    return [CONFIRM_ORDER];
+  }
   return STOCK_OPERATIONS.get(source.version ?? STOCK_VERSION) ?? [];
 }
 
 function listedOperation(operation: SampleOperation): JsonObject {
-  const { sourceKey, name, refusal } = operation;
+  const { sourceKey, name, call, refusal } = operation;
   return {
     sourceKey,
     name,
-    transport: 'http',
-    summary: sourceKey,
+    transport: call.transport,
+    summary: call.transport === 'soap' ? call.summary : sourceKey,
     refusal: refusal ?? null,
   };
 }
@@ -149,7 +161,7 @@ interface ContractFile {
 }
 
 function readContractFile({ content, chosen }: ContractFile): JsonObject {
-  const source = sourceOf(parsedFile(content));
+  const source = sourceOf(content);
   if (chosen.length === 0) {
     const operations = operationsOf(source).map(listedOperation);
     return { source, operations, declarations: null, notices: [] };
