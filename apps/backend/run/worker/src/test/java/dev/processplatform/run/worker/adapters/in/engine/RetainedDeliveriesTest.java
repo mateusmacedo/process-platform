@@ -2,6 +2,7 @@ package dev.processplatform.run.worker.adapters.in.engine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -66,11 +67,15 @@ class RetainedDeliveriesTest {
   }
 
   private static RetainedLookup lookup() {
+    return lookup(null);
+  }
+
+  private static RetainedLookup lookup(String retention) {
     return new RetainedLookup("w-1", "r-1", "corr-1",
         List.of(new RetainedWait("token-1", "pagamento",
             List.of(CorrelationSamples.filled(CorrelationSamples.ORDER,
                 SECRET)),
-            null, false)));
+            retention, false)));
   }
 
   @Test
@@ -95,6 +100,41 @@ class RetainedDeliveriesTest {
     assertEquals("pagamento", measure.path("messageName").asText());
     assertEquals("w-1", measure.path("workspaceId").asText());
     assertFalse(measures.getFirst().contains(SECRET));
+  }
+
+  private void holdFromOutside(String number) {
+    retained.put(new RetainedMessage(new WorkspaceId("w-1"), "pagamento",
+        "m-1", "evt-m-1", Optional.empty(), Map.of("numero", number),
+        CLOCK.instant().minusSeconds(90), CLOCK.instant().plusSeconds(60)));
+  }
+
+  private String warnedFor(String retention) {
+    try (CapturedLog log = CapturedLog.of(RetainedDeliveries.class)) {
+      deliveries.deliver(lookup(retention)).await().atMost(WAIT);
+
+      log.assertCorrelated("Mensagem guardada fora do prazo", "w-1", "corr-1");
+      assertEquals(1, log.messages().size());
+      return log.messages().getFirst();
+    }
+  }
+
+  @Test
+  void theWaitWithoutADeclaredTimeWarnsAboutTheMessageItLeft() {
+    holdFromOutside(SECRET);
+
+    assertEquals("Mensagem guardada fora do prazo que o processo declara; a"
+        + " espera segue aberta: run=r-1 ativação=token-1 mensagem=pagamento"
+        + " prazo=nenhum guardadas=1 messageId=m-1 operação=corr-1",
+        warnedFor(null));
+    assertEquals(List.of(), delivered);
+    assertEquals(List.of(), measures);
+  }
+
+  @Test
+  void theWaitWhoseTimeIsOverWarnsWithTheDeclaredTime() {
+    holdFromOutside(SECRET);
+
+    assertTrue(warnedFor("PT1M").contains(" prazo=PT1M "));
   }
 
   @Test
