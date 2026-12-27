@@ -17,7 +17,7 @@ import dev.processplatform.process.graph.domain.model.ObjectField;
 import dev.processplatform.process.graph.domain.model.SchemaOmission;
 
 /**
- * Confere que todo campo obrigatório do serviço coube na estrutura. Sem um
+ * Confere que cada campo obrigatório do serviço coube na estrutura. Sem um
  * deles a chamada nunca daria certo, e a operação não é importada.
  */
 final class RequiredFields {
@@ -72,8 +72,8 @@ final class RequiredFields {
       List<ItemField> carried, String prefix) {
     Map<String, ItemField> found = carried.stream()
         .collect(Collectors.toMap(ItemField::name, Function.identity()));
-    Map<String, JsonNode> declared = parts.properties();
-    return parts.required().stream().filter(declared::containsKey)
+    Map<String, JsonNode> declared = parts.declaredFields();
+    return parts.requiredFields().stream().filter(declared::containsKey)
         .map(name -> found.containsKey(name)
             ? missingIn(declared.get(name), found.get(name), prefix + name)
             : Optional.of(prefix + name))

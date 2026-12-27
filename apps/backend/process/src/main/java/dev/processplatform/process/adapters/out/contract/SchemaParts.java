@@ -97,7 +97,7 @@ final class SchemaParts {
   }
 
   /** As propriedades na ordem do arquivo; a primeira de cada nome vale. */
-  Map<String, JsonNode> properties() {
+  Map<String, JsonNode> declaredFields() {
     Map<String, JsonNode> found = new LinkedHashMap<>();
     for (JsonNode part : parts) {
       part.path(PROPERTIES).properties().forEach(property -> found
@@ -106,7 +106,7 @@ final class SchemaParts {
     return found;
   }
 
-  Set<String> required() {
+  Set<String> requiredFields() {
     Set<String> found = new LinkedHashSet<>();
     for (JsonNode part : parts) {
       part.path(REQUIRED).forEach(name -> found.add(name.asText()));

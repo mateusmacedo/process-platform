@@ -15,7 +15,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.processplatform.process.graph.domain.model.HttpBinding;
 
 /**
- * As respostas de uma operação, iguais para todo formato: a de sucesso, que
+ * As respostas de uma operação, iguais em qualquer formato: a de sucesso, que
  * vira a mensagem de saída, e as recusas do serviço, que viram erros do
  * processo.
  */
