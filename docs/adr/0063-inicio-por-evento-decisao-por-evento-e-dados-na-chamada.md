@@ -13,14 +13,14 @@ Uma execução só começava por um cartão: a pessoa o punha na coluna do vínc
 
 - Cada ocorrência cria **um cartão e uma execução**. O cartão continua sendo onde a pessoa vê e acompanha o trabalho, e as tarefas, os marcos e o responsável seguem como são.
 - Um processo tem no máximo um vínculo por evento ativo no workspace, e uma mensagem inicia um processo só. Quem garante é a gravação, por uma reserva com condição, e a recusa diz qual vínculo e qual quadro já usam o nome. O sinal não tem dono: inicia todos que o escutam.
-- A ocorrência recusada (versão que não vale mais, coluna removida ou bloqueada, cadeia longa demais) fica contada no vínculo, com o motivo e o instante da última. Ela não volta: corrigido o vínculo, vale a próxima.
+- A ocorrência recusada aparece no vínculo, com o motivo e o instante da última. O quadro conta as que ele recusa (versão que não vale mais, coluna removida ou bloqueada); o `run` guarda, na inscrição de cada Início, a que ele não chega a pedir (versão do processo desativada, cadeia longa demais). Ela não volta: corrigido o vínculo, vale a próxima.
 - Na coluna cheia vale a política que o vínculo já tinha para os marcos: criar acima do limite ou esperar vaga. Os marcos, que têm um cartão parado, passam na frente da ocorrência.
 - O cartão nasce no tipo padrão do quadro, porque o evento não traz os campos obrigatórios de um tipo do catálogo.
 - O quadro com vínculo por evento em uso não é excluído: a pessoa remove o vínculo antes.
 
 **O `run` detecta, e o `board` cria.** O `run-worker` consome os fatos do vínculo (`binding.activated.v1` e `binding.removed.v1`), guarda as inscrições e, na ocorrência, pede o cartão com `card.start-requested.v1`. O `board` cria o cartão, reserva a execução e a pede pelo `run.start-requested.v1`, com o Início e os dados. O identificador da execução é derivado da ocorrência: a repetição não cria outro cartão nem outra execução.
 
-**O limite da cadeia vale entre processos.** Dois processos que se iniciam por sinal ou mensagem podem formar um laço. A execução iniciada pelo evento de outra leva a profundidade da origem mais 1, e o quadro recusa a ocorrência acima do máximo de 5, o mesmo das automações ([ADR 0047](./0047-automacoes-configuraveis-no-quadro.md)). O envelope passa a aceitar a profundidade sem uma automação; a automação continua pedindo profundidade.
+**O limite da cadeia vale entre processos.** Dois processos que se iniciam por sinal ou mensagem podem formar um laço. A execução iniciada pelo evento de outra leva a profundidade da origem mais 1, e o `run` recusa a ocorrência acima do máximo de 5, o mesmo das automações ([ADR 0047](./0047-automacoes-configuraveis-no-quadro.md)). O quadro confere de novo, para o pedido que chegar a ele acima do máximo. O envelope passa a aceitar a profundidade sem uma automação; a automação continua pedindo profundidade.
 
 **A tela lê, e não calcula.** O próximo disparo, a última ocorrência e o motivo de um Início que não dispara vêm do `run`, em `GET /v1/workspaces/{workspaceId}/boards/{boardId}/start-subscriptions` (permissão `executions:read`), e aparecem no vínculo, em "Configurar quadro". Quem dispara é o serviço, e uma conta igual no navegador poderia dizer outra hora. Logo depois de ativar, a inscrição pode ainda não ter chegado, e a tela diz isso, com o botão de ler de novo.
 

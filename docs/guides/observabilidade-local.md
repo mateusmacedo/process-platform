@@ -156,7 +156,7 @@ Os serviços escrevem as medidas de negócio como linhas no log, e o Loki as gua
 | Dashboard            | O que mostra                                                                                                                                                         |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Execução**         | Erros, escalações, sinais e mensagens do BPMN, descartes por motivo, incidentes por origem, execuções encerradas por causa, transições até encerrar e recusas da API |
-| **Quadro**           | Tempo e resultado do movimento de cartão, demora do marco ao cartão atualizado e recusas nas rotas do quadro                                                         |
+| **Quadro**           | Tempo e resultado do movimento de cartão, demora do marco ao cartão atualizado, recusas nas rotas do quadro e o que o quadro fez com cada início por evento          |
 | **Tarefas**          | Espera por uma pessoa, tarefas decididas e recusas nas rotas de tarefa                                                                                               |
 | **Integrações**      | Tentativas de entrega de webhook por resultado, eventos de entrada por status, recusas por código e chamadas, falhas e duração dos conectores do `activity-worker`   |
 | **Autorização**      | Pedidos sem sessão ou sem permissão por rota, recusas da API de autorização por código e mudanças no diretório                                                       |
