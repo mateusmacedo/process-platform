@@ -7,7 +7,9 @@ import java.util.HashSet;
 import java.util.OptionalInt;
 import java.util.Set;
 
+import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
 import org.yaml.snakeyaml.error.YAMLException;
 import org.yaml.snakeyaml.events.AliasEvent;
 import org.yaml.snakeyaml.events.CollectionEndEvent;
@@ -49,12 +51,18 @@ final class NestedAnchors {
   }
 
   private OptionalInt scan(String yaml) {
-    for (Event event : new Yaml().parse(new StringReader(yaml))) {
+    for (Event event : eventsOf(yaml)) {
       if (losesContent(event)) {
         return OptionalInt.of(event.getStartMark().getLine() + 1);
       }
     }
     return OptionalInt.empty();
+  }
+
+  /** WHY: só os eventos interessam, e este construtor não cria classe alguma. */
+  private static Iterable<Event> eventsOf(String yaml) {
+    SafeConstructor onlyPlainValues = new SafeConstructor(new LoaderOptions());
+    return new Yaml(onlyPlainValues).parse(new StringReader(yaml));
   }
 
   private boolean losesContent(Event event) {
