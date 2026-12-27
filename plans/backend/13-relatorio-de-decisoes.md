@@ -6154,3 +6154,9 @@ A maior parte desses pontos é de fatia que saiu do escopo em 25/12/2026: ali na
 - **Medida.** Com a leitura do OpenAPI corrigida e 4 GB de heap: montado em 4min57s, 40 MB no pacote, pico de 5,06 GB de memória. A heap chegou a 3,49 GB, então 3 GB não bastam. A menor memória livre da máquina na montagem foi de 4,4 GB, com os containers do ambiente parados.
 - **Teto.** Opções: (a) manter 3 GB e não montar; (b) 4 GB de heap e 5,5 GB no container. **Escolhida: (b)**, só no `process`, no `application.properties` e no guia de serviço serverless. **Por quê:** é o menor valor redondo que passou, com 10% de folga sobre o pico.
 - **Não conferido.** O executável montado não atendeu nenhum pedido: no ambiente local o `process` roda na JVM. Falta provar nele a leitura de um Swagger 2.0 e de um WSDL, que dependem das classes declaradas para reflexão.
+
+#### Friday (27/12 13:07): segunda rodada da esteira do PR #252 e a prova do executável nativo
+
+- **Resultado da rodada na `7b39be0e0`.** Tudo verde, menos a `Análise`: quality gate `OK`, 96,5% de cobertura nova, nenhum hotspot e um achado (`java:S1612`, uma lambda que era só a chamada de um método, em `SwaggerLibraryTypesTest`). Corrigido com a referência ao método; o teste passou.
+- **Quando enviar.** Opções: (a) enviar já, só com essa correção; (b) um envio só, com ela, o leitor do OpenAPI, o teto do nativo e os documentos. **Escolhida: (b)**, pela rule `local-ci-first`. O envio é da jarvis.
+- **Como provar o nativo em execução.** Opções: (a) deixar para o primeiro deploy fora do Floci; (b) rodar o executável num container à parte; (c) trocar, no fim da conferência, o código da função `process` no Floci, repetir a importação pela tela e voltar para a JVM. **Escolhida: (c)**, combinada com a jarvis e escrita no P7 do roteiro. **Por quê:** é o mesmo caminho do deploy (API, Lambda e S3), a rule `floci-only` não deixa subir serviço fora do Floci, e a volta é um deploy.
