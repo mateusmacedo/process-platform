@@ -21,6 +21,7 @@ const OK = 200;
 const BAD_REQUEST = 400;
 const JSON_EXAMPLE = 'json-example';
 const EXTENSION = /\.json$/;
+const READ_OPENAPI = /^3\.[01](\.|$)/;
 const WSDL_ROOT = /^<definitions name="([^"]+)"/;
 
 const SERVER_IGNORED = {
@@ -40,14 +41,15 @@ const NOT_READABLE: Refusal = {
   message:
     'O arquivo não é um JSON nem um YAML válido: confira a linha 1, coluna 13.',
 };
-const OLD_FORMAT: Refusal = {
+const UNREAD_VERSION: Refusal = {
   code: 'contract_format_not_supported',
-  message: 'O arquivo é um Swagger 2.0. Exporte o contrato em OpenAPI 3.',
+  message:
+    'O arquivo usa outra versão do OpenAPI. Exporte o contrato em OpenAPI 3.0 ou 3.1.',
 };
 const UNKNOWN_FORMAT: Refusal = {
   code: 'contract_format_unknown',
   message:
-    'O formato do arquivo não foi reconhecido. Traga um OpenAPI 3, um WSDL 1.1 ou uma coleção do Postman 2.0 ou 2.1. Para um JSON de exemplo, escolha "Exemplo de JSON".',
+    'O formato do arquivo não foi reconhecido. Traga um OpenAPI 3, um Swagger 2.0, um WSDL 1.1 ou uma coleção do Postman 2.0 ou 2.1. Para um JSON de exemplo, escolha "Exemplo de JSON".',
 };
 const MISSING_CHOICE: Refusal = {
   code: 'contract_selection_invalid',
@@ -82,15 +84,15 @@ function sourceOf(content: string): ContractSource {
 
 function sourceOfJson(file: JsonObject): ContractSource {
   const info = recordOf(file.info);
+  const title = String(info.title);
+  const version = String(info.version);
   if (file.swagger !== undefined) {
-    return refuse(OLD_FORMAT);
+    return { format: 'swagger', title, version };
   }
   if (file.openapi !== undefined) {
-    return {
-      format: 'openapi',
-      title: String(info.title),
-      version: String(info.version),
-    };
+    return READ_OPENAPI.test(String(file.openapi))
+      ? { format: 'openapi', title, version }
+      : refuse(UNREAD_VERSION);
   }
   if (file.item !== undefined) {
     return { format: 'postman', title: String(info.name), version: null };

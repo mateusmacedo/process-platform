@@ -8,7 +8,7 @@ import type { JsonObject } from './records';
 
 /** De onde veio a proposta: o formato, o título e a versão do arquivo. */
 export interface ContractSource {
-  readonly format: 'openapi' | 'postman' | 'wsdl' | 'json-example';
+  readonly format: 'openapi' | 'swagger' | 'postman' | 'wsdl' | 'json-example';
   readonly title: string;
   readonly version: string | null;
 }

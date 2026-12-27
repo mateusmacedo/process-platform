@@ -180,10 +180,17 @@ export const STOCK_COLLECTION = jsonFile('estoque.postman_collection.json', {
   item: [],
 });
 
-/** Um contrato no formato antigo, que o serviço reconhece e recusa. */
-export const OLD_CONTRACT = jsonFile('estoque-antigo.json', {
+/** O contrato em Swagger 2.0, com as mesmas operações de `stockContract`. */
+export const SWAGGER_CONTRACT = jsonFile('estoque-swagger.json', {
   swagger: '2.0',
-  info: { title: STOCK_TITLE, version: '1.0' },
+  info: { title: STOCK_TITLE, version: STOCK_VERSION },
+  paths: {},
+});
+
+/** Um contrato numa versão que o serviço reconhece e recusa. */
+export const UNREAD_VERSION_CONTRACT = jsonFile('estoque-novo.json', {
+  openapi: '3.2.0',
+  info: { title: STOCK_TITLE, version: STOCK_VERSION },
 });
 
 export const BROKEN_CONTRACT: SampleFile = {
