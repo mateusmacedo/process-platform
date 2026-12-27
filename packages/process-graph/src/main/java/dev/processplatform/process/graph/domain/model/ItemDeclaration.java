@@ -9,7 +9,8 @@ import java.util.Optional;
 /**
  * A estrutura de um dado do processo, o {@code ItemDefinition} do BPMN: se é
  * de informação ou físico, se é uma coleção e os campos dela, no recorte de
- * JSON Schema do ADR 0035.
+ * JSON Schema do ADR 0035. A estrutura é a de cada valor, e {@code collection}
+ * diz que há vários: a marca nunca contradiz o tipo do dado.
  *
  * <p>
  * NOTE: {@code structure} é {@code null} no item sem estrutura declarada
