@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { ContractReader } from '@/shared/api/contract-reading-contract';
 import type { ProcessCatalogAccess } from '@/shared/process/use-process-catalog';
 import type { DocumentValidator } from './use-document-validation';
 import type { ProcessSimulator } from './use-simulation';
@@ -6,6 +7,7 @@ import type { ProcessSimulator } from './use-simulation';
 export interface EditorServices {
   readonly validator?: DocumentValidator;
   readonly simulator?: ProcessSimulator;
+  readonly contractReader?: ContractReader;
 }
 
 export interface UseEditorServicesParams {
@@ -29,6 +31,8 @@ export function useEditorServices({
         api.validateDocument({ workspaceId, processId, document }),
       simulator: (body) =>
         api.simulateProcess({ workspaceId, processId, ...body }),
+      contractReader: (query) =>
+        api.readContract({ workspaceId, processId, ...query }),
     };
   }, [source, processId]);
 }

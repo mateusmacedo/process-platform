@@ -76,7 +76,7 @@ function ReadyEditor({
 }: Readonly<ReadyEditorProps>) {
   const { active, generation, catalog } = workspace;
   const { source, refresh } = catalog;
-  const { validator, simulator } = useEditorServices({
+  const { validator, simulator, contractReader } = useEditorServices({
     source,
     processId: active?.id,
   });
@@ -118,6 +118,7 @@ function ReadyEditor({
       guardRef={workspace.guardRef}
       validator={validator}
       simulator={simulator}
+      contractReader={contractReader}
       canSave={permissions.update}
       catalog={blocks}
       processName={active.name}
