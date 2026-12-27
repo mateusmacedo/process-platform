@@ -3168,6 +3168,221 @@ O que o mantenedor respondeu e o que segue pela meta que ele repetiu às 10:03 (
 
 Na ponta `7b39be0e0`, tudo passou, menos a `Análise`: o quality gate deu `OK`, com 96,5% de cobertura nova, e ficou um achado (`java:S1612`, uma lambda no teste novo dos tipos do Swagger). Corrigido na causa, com o conserto do executável nativo do `process` que a friday fez no mesmo intervalo. As duas correções saem num envio só.
 
+### Merge do PR #252 sem esperar a resposta da #220 (27/12, 13:11)
+
+- **Questão:** a pergunta da #220 (os requisitos 10:10-148 e 10:10-149) segurava o merge do PR inteiro, porque o texto dele fecha a #220 e a #160, a mãe dela.
+- **Opções:** (a) deixar o PR pronto e parado até a resposta; (b) fazer o merge com o texto fechando a #186, a #156, a #157, a #158 e a #159, e deixar a #160 e a #220 abertas até a resposta; (c) adotar a recomendação e fechar tudo.
+- **Escolhida: (b), se a resposta não vier antes de a esteira passar.**
+- **Por quê:** o código é o mesmo nos dois casos, e a conferência final depende dele na `main`. A (c) mudaria o texto de uma issue confirmada sem a confirmação do mantenedor (rule `scope-confirmation`). A (b) ainda cumpre o mínimo de cinco issues por PR.
+- **Terceira rodada:** enviada às 13:10, na ponta `e0432a824`, com o conserto do executável nativo do `process`, o achado do Sonar e os documentos das duas sessões.
+
+### O relatório passou do tamanho que o Biome aceita (27/12, 13:11)
+
+- **Fato medido:** o arquivo chegou a 1.048.544 bytes na ponta enviada, 32 abaixo do limite padrão do Biome (1 MiB). Com a entrada seguinte, a ferramenta passou a ignorá-lo, com um aviso.
+- **Opções:** (a) `files.maxSize` de 2 MiB no `biome.json`; (b) um segundo arquivo de relatório; (c) trocar as tabelas largas por listas, o que libera perto de 13 KB; (d) deixar o arquivo sem formatação.
+- **Escolhida: (a).** **Por quê:** a rule `decision-report` pede um relatório por entrega, o que descarta a (b). A (c) mexe em registro antigo e só adia o problema. A (d) deixa o arquivo fora da checagem.
+
+### Merge do PR #252 e subida do ambiente da conferência (27/12, 13:47 a 13:55)
+
+- **Merge:** feito às 13:47 por rebase, na ponta `e0432a824`, com os 13 checks verdes, o quality gate `OK`, nenhum achado e 96,5% de cobertura nova. Fechou a #186 e as #156 a #159. A #160 e a #220 seguem abertas, à espera do mantenedor. Na #186, o critério da linha `INFO` ficou desmarcado, com um comentário dizendo o que ele espera (DC-23).
+- **Estado do Terraform.** Os arquivos ficam fora do git, na pasta de quem aplicou por último: cinco no checkout principal e o do `backoffice` na GH-234. **Opções:** (a) aplicar sem estado, o que tentaria criar tudo de novo; (b) copiar os seis para a GH-185, com cópia de segurança, e devolvê-los no fim; (c) `reset`. **Escolhida: (b).** **Por quê:** é o procedimento já usado nas GH-39, GH-53 e GH-100, e a (c) apagaria os dados.
+- **O que os planos mostraram antes de aplicar:** nenhum dado destruído. O `platform` altera 2 recursos; o `data` cria 21 (as regras do barramento desta entrega) e altera 3; o `temporal` não muda; o `observability` cria o disco e troca 5 definições de tarefa; o `services` e o `backoffice` trocam 2 cada um.
+- **Hora de subir.** **Opções:** (a) esperar os checks da `main`; (b) subir logo depois do merge. **Escolhida: (b).** **Por quê:** os checks rodam no GitHub, e o código é o mesmo que passou no PR. Se a `main` reprovar, a conferência para até a correção.
+- **Divisão com a friday:** a jarvis roda os roteiros `jarvis/` e o `flociTest`; a friday, os `friday/`, os painéis do Grafana e a troca pelo executável nativo. Um por vez, nesta ordem, porque os dois usam o mesmo ambiente e os primeiros enchem os painéis.
+- **Correções nos roteiros antes de rodar.** A friday achou dois erros pela leitura: o `AWS_PROFILE` vazio, que a AWS CLI recusa, e o caso do tempo sem cálculo, que esperava um incidente. No meio do fluxo, essa etapa abre para uma pessoa; o incidente é só da repetição na borda.
+
+#### Conferência no Floci (27/12 14:33): o que fez os primeiros roteiros falharem, e o fluxo de tempo real desligado neles
+
+- **O que aconteceu.** O roteiro `jarvis/1` rodou duas vezes (14:21 e 14:28). Na primeira, passou 1 de 4; na segunda, 2 de 4. As telas das falhas mostram "O serviço do quadro não respondeu a tempo".
+- **Erros do próprio roteiro, corrigidos.** (a) O login esperava 5 s, e a primeira chamada ao `access` parte a frio e levou 7 s: agora espera 60 s. (b) O desfecho da execução é um objeto (`kind` e `label`), e três comparações o tratavam como texto. (c) O nome do processo se repetia entre rodadas no mesmo espaço (409): agora leva a hora.
+- **A causa das demoras, medida.** Às 14:29 a carga da máquina era de 40, para 8 CPUs. As Lambdas do `board` que partem em 2 a 5 s com folga levaram de 22 a 43 s; o Floci mata a que não parte em 10 s (45 vezes na janela), e o pedido parte outra.
+- **De onde vem a carga.** O balanceador do Floci não avisa o destino quando o navegador fecha a conexão. Prova: o mesmo fluxo de tempo real, aberto e fechado em 5 s, terminou na hora direto no BFF (`client_gone`, 5.020 ms) e, pelo balanceador, seguia aberto 65 s depois. Três fluxos da primeira rodada ficaram abertos por cerca de 7 min. Cada recarga de página deixa um fluxo órfão, que consulta os donos a cada 2 s por até 10 min, e a espera dos roteiros recarrega a página. O código do BFF está certo.
+- **Opções**: 1) aumentar o prazo de partida das Lambdas no Floci (`FLOCI_SERVICES_LAMBDA_INIT_TIMEOUT_SECONDS`), que recria o container do Floci e deixa os órfãos; 2) reiniciar o BFF entre os roteiros, que corta os órfãos só no intervalo; 3) recusar o fluxo de tempo real no navegador dos roteiros; 4) não mudar nada e repetir com a máquina folgada, como a friday sugeriu.
+- **Escolhida**: 3. **Por quê**: tira a causa, não toca no produto nem no ambiente, e nenhum item da conferência depende do tempo real, porque as esperas recarregam a página. Sem o canal, a tela mostra "Reconectando…" e não faz outra consulta.
+- **O que ela não prova**: a tela que se atualiza sozinha. Isso é da entrega do tempo real, tem teste próprio e não mudou nesta.
+
+#### Conferência no Floci (27/12 14:45): a mensagem adiantada, o aviso que faltava e a rede que muda
+
+- **A mensagem que chega antes da espera não era entregue no roteiro.** O histórico do workflow mostra a procura (`DeliverRetained`) chamada sem `retention`, e o ADR 0057 diz que a espera só aceita a mensagem de fora dentro do prazo que o processo declara. O documento do roteiro não declarava prazo: agora declara `PT1H`, e o caso passa.
+- **O que a busca pela causa mostrou.** A espera abriu, havia uma guardada com a mesma chave, e ela foi pulada sem nenhuma linha de log. A rule `observability-delivery` proíbe descartar em silêncio. **Opções**: 1) deixar como está, porque o README do `run` descreve a regra; 2) uma linha em `WARN` por espera, com o prazo declarado e quantas guardadas ficaram de fora; 3) recusar a publicação do processo sem `retention`. **Escolhida**: 2. **Por quê**: a falta de prazo é uma escolha válida de quem desenha, então a 3 mudaria o produto; a 1 deixa quem opera sem saber por que a execução espera. A linha não traz valores da mensagem nem das chaves. Quem vence depois de enviada por outra execução fica de fora, porque a rodada que a apaga já a registra.
+- **A rede da máquina muda a cada Lambda.** O Chrome cancela os pedidos em curso quando o Docker cria ou tira um container (`net::ERR_NETWORK_CHANGED`). Às 14:34 caíram arquivos do painel, e a tela ficou no esqueleto; às 14:42 caiu o envio da decisão, e a janela mostrou "Não foi possível falar com o servidor", com o valor mantido. A tela está certa. **Opções**: 1) repetir a carga da página; 2) buscar pelo Node tudo o que não é documento, com os cabeçalhos do navegador. **Escolhida**: a 1 primeiro, pela friday, que preserva o caminho do navegador; com a prova de que um comando também cai, a 2 entrou junto.
+- **Memória.** Um daemon do Gradle de 1,7 GB, aberto por um daemon do Nx da GH-234, estava ocioso desde 13:48. Parados os dois e o daemon do Nx da GH-185; ninguém roda `nx` durante a conferência.
+
+#### Conferência no Floci (27/12 15:02): a mensagem com objeto parava a execução, e a tempestade de Lambdas
+
+- **Defeito do produto: a mensagem que traz um objeto parava a execução.** O caso 1 do `jarvis/1` mandou `cliente` (objeto) e `itens` (lista). O workflow aceitou a mensagem às 14:54:27 e seguiu, mas a atividade `Project`, que grava a leitura da execução, falhou nove vezes e continuaria falhando: `StepStates.StepData` só aceitava valor simples, lista de simples e linha de grupo. A tela ficava para sempre em "Esperar o pagamento". A resposta de operação SOAP ou HTTP com objeto cai na mesma recusa (lido pela friday em `StructuredResults`). **Por que os testes não viram**: a fatia que levou objeto e lista à execução (8.7) testou o interpretador e o workflow, e nenhum teste passava um objeto pela projeção.
+- **O que a leitura passa a aceitar.** **Opções**: 1) qualquer JSON, inclusive `null` em objeto e lista de listas; 2) só as formas que a execução produz: objeto com campos nomeados e lista de objetos, em qualquer nível, além do que já valia; 3) achatar o objeto em campos simples. **Escolhida**: 2, num arquivo próprio (`StepDataValues`). **Por quê**: `PayloadValues` não deixa `null` por dentro e a publicação barra lista de listas (ADR 0041), então a 1 aceitaria o que nunca chega; a 3 mudaria o que as expressões leem. O contrato da API e o painel já aceitavam objeto. **Dois testes mudaram**: os que exigiam a recusa do objeto e da linha com lista ou objeto dentro, porque essa regra é anterior à 8.7. **Provas novas**: núcleo, ida e volta na tabela, projeção do worker e resposta da API.
+- **Reimplantação.** O `run-core` é usado pela API `run`, pelo `run-worker` e pelo `run-consumer`; os três vão juntos, porque a leitura da tabela monta o mesmo tipo.
+- **A tempestade de Lambdas voltou às 14:47**, com carga 40, 62 partidas em 6 minutos e 21 mortes em 10 s, mesmo sem o fluxo de tempo real. **Causa medida**: uma abertura do cartão faz 20 chamadas ao mesmo tempo (cada consulta sai 4 vezes; 2 são do `next dev`), e a recarga do roteiro abandonava as anteriores. **Opções**: 1) subir o prazo de partida do Floci (`FLOCI_SERVICES_LAMBDA_INIT_TIMEOUT_SECONDS`), o que recria o container dele no meio da conferência; 2) aquecer mais instâncias, sem folga de memória; 3) uma fila no roteiro, com 4 chamadas à API por vez, e esperar os pedidos terminarem antes de recarregar. **Escolhida**: 3. **Resultado**: 11 partidas em 6 minutos, nenhuma morte, carga de 1,2.
+- **O caso 3 do `jarvis/1` dizia mais do que provava.** A mensagem sem chave tinha duas execuções à espera e, pela regra, não ia a nenhuma; o teste só conferia o sinal. Agora uma execução espera a mensagem, numa borda que não interrompe, e duas esperam o sinal.
+
+#### Conferência no Floci (27/12 15:50): o que já passou, os erros dos roteiros e a segunda reimplantação
+
+- **Provado até aqui.** `jarvis/2` inteiro (8 de 8: erro na borda do código dele e na geral, escalação que não interrompe, erro sem captura, borda por tempo repetido, temporizador, término na raiz e dentro do subprocesso); `jarvis/5` inteiro (6 de 6: chave preenchida pela primeira mensagem, borda por data e por duração, data passada e futura, repetição e tempo que não se calcula); os casos 2, 3 e 4 do `jarvis/1`; a decisão por evento nas duas ordens e a recusa da mensagem que já tem dono, do `jarvis/3`; e o marco do `jarvis/4`.
+- **Defeito do produto no início por evento**, achado na cadeia de sinais: a primeira gravação do motor usava a chave do pedido. Causa, opções e escolha estão na entrada da friday das 15:18. Confirmei a escolha antes de juntar: o recibo do pedido repetido não muda, e o workflow não ganha nem perde comando.
+- **Três erros dos meus roteiros, e não do produto.** O nome do quadro era cortado em 80 letras e se repetia; as colunas de um quadro se leem no próprio quadro, e não numa rota delas; e o processo chamado ia só com a referência. No terceiro, a publicação recusou com `data-output-expression`, e quase o tratei como defeito, porque o ADR 0043 diz que a saída lê o que a filha oferece. O `SubprocessCall` explica: o bloco guarda a referência e a **cópia** do desenho chamado, a tela grava as duas, e é na cópia que a publicação confere a expressão.
+- **Quando reimplantar.** **Opções**: 1) uma vez por defeito; 2) só no fim de todos os roteiros; 3) quando os defeitos conhecidos estiverem corrigidos e os roteiros que faltam dependerem deles. **Escolhida**: 3, com os dois defeitos e o aviso da mensagem guardada fora do prazo juntos. **Por quê**: os roteiros que faltam (inícios por evento, mensagem com objeto e operação SOAP) falhariam com o código antigo. **Antes**: suíte inteira do `run` (núcleo, tabela, worker, consumidor e API) verde às 15:49. **O que vai**: `run-worker`, `activity-worker` (só porque o env usa uma tag para os dois), `run` e `run-consumer`.
+
+**27/12, 16:32. Conferência no Floci: painéis, execuções travadas e o limite da cadeia**
+
+- **O que passou com o código das 15:58**: o `jarvis/1` inteiro (4 de 4; o caso 1 leva objeto e lista na mensagem de fora), o processo chamado do `jarvis/3`, o `friday/3` (4 de 5, com a falha no roteiro dela) e o `friday/5` (2 de 2, a operação de um contrato importado).
+- **Painéis aplicados às 16:06.** O plano do Terraform trocava só a tarefa e o serviço do Grafana, e por isso os dados do Loki, do Tempo e do Prometheus ficaram onde estavam.
+- **As duas execuções travadas do código antigo.** Elas ficam presas à versão do worker em que começaram (`PINNED`), e a versão antiga saiu do ar com a troca do container.
+  - **Opções**: (a) apagar as duas; (b) mover de versão a que o código novo resolve (`temporal workflow update-options`, como o README do `run-worker` descreve) e encerrar a outra; (c) deixar as duas repetindo.
+  - **Escolhida**: (b).
+  - **Por quê**: a que parou no objeto da mensagem andou sozinha depois de mudar de versão, e isso prova que a correção vale também para execução já aberta. A que começou por evento guarda a chave antiga na própria entrada, e nenhum código novo a destrava: foi encerrada, por ser dado de teste local. Em produção não há nenhuma: a entrega ainda não foi implantada fora do Floci.
+- **O limite da cadeia de processos está certo, e o roteiro procurava no lugar errado.** A cadeia parou com 6 cartões, 3 em cada quadro, na profundidade 5. Quem recusa a ocorrência seguinte é o `run`, que nem chega a pedir o cartão; o motivo fica na inscrição do Início, e a tela do vínculo o mostra ("um processo disparou o outro além de 5 vezes seguidas"). O roteiro esperava a contagem do quadro.
+  - **Opções**: (a) o `run` deixar o pedido passar para o quadro recusar e contar; (b) manter as duas guardas, corrigir o roteiro e dizer no ADR 0063 e no item da conferência quem recusa o quê.
+  - **Escolhida**: (b).
+  - **Por quê**: a pessoa vê o motivo e o instante nas duas formas, e a guarda no `run` evita um pedido que nasceria recusado. A quantidade de recusas aparece na medida `StartOccurrences`, com `result` `refused`.
+- **Dois outros erros de roteiro**: a lista de cartões do quadro pede a coluna (`columnId`), e o espaço aceita um número limitado de integrações de entrada. O roteiro agora lê pela coluna e fecha a integração do teste anterior antes de abrir outra.
+- **As 4 mensagens paradas na fila de mortas do `run`** são de 22/12, de um `flociTest` antigo, com execuções de nome inventado. Não têm relação com esta conferência.
+
+**Prova dos critérios das issues de apoio (27/12 16:56).** As 20 issues de apoio da entrega (#152 a #155, #186 e #224 a #245) estavam fechadas com os critérios sem marcar. Um agente de leitura procurou a prova de cada um na `main` (`plans/backend/13-levantamento/retornos/retorno-prova-dos-criterios.md`). Sobraram cinco sem prova, além da seleção nos dois temas (entrada seguinte).
+
+- **Opções**: (1) marcar os três pela leitura do código; (2) escrever a prova que falta no PR de fechamento; (3) deixar os cinco abertos, com o motivo.
+- **Escolhida**: a (2). Ficam feitos: o teste `TestCredencialDaConexaoSOAPNaoSaiNoLogNemNaMedida`, com o serviço devolvendo a credencial nos três desfechos (critério 9 da #186); a lista dos requisitos sem caso, por parte, no relatório de cobertura da conformidade (critério 2 da #153); e a citação do código e dos testes na linha 04:04-157 da lista de requisitos (critério 4 da #225), com as linhas da 158 e da 159 em dia; e o teste `theSignalRefusedByTheSignalLimitClosesTheRunAsAFailure`, em que a recusa do sinal por outra causa encerra a execução como falha (critério 3 da #235). O critério 2 da #186 (caso na suíte de conformidade) é marcado sem código novo: nenhum dos seis requisitos da fatia está na lista da suíte (`requirements.tsv`), e o único com efeito na execução, 01:01-287, tem os testes do leitor de WSDL e do conector SOAP. Quatro nomes de teste citados em `artefatos-e-notacao.md` também foram postos em dia.
+- **Por quê**: a rule `scope-confirmation` só aceita o item com prova, e os cinco são pequenos. Os critérios que mudaram de forma (#153, #155 e #186) já têm a decisão neste relatório e são marcados com a citação dela, menos o de log da #186, que espera a confirmação do mantenedor (DC-23).
+
+**Seleção no tema escuro (27/12 16:58).** A leitura da prova do critério 6 da #244 ("a seleção, o marcador de problema e o selo continuam visíveis, com ícone e nome, nos dois temas") achou teste por tema para o marcador e para os selos (`process-diagram-lines.spec.ts`), e nenhum para a seleção. Medida a cor: o anel do bloco selecionado usa `--cui-primary`, com contraste de 5,65 no tema claro e de 2,83 no escuro, abaixo dos 3 que o WCAG 2 (critério 1.4.11) pede para o estado de um componente.
+
+- **Opções**: (1) só fotografar as duas telas e marcar o critério; (2) clarear a cor primária do tema escuro no painel inteiro; (3) dar à seleção do canvas uma cor própria por tema.
+- **Escolhida**: a (3). A variável `--process-selection` vale `--cui-primary` no claro e `--cui-primary-border-subtle` no escuro (contraste de 5,55), e é usada no anel do bloco, na Anotação, na ligação e na etiqueta da ligação. O e2e ganhou quatro testes, dois por tema: no editor (anel, contorno do aviso, ícone e nome) e no diagrama da execução (anel e selo).
+- **Por quê**: a foto não impede a volta do defeito, e mudar a primária mexeria em todas as telas, fora do que a entrega pediu. A cor escolhida já existe no CoreUI. O que fica fora: os outros usos da primária no tema escuro (botões e links) têm o mesmo contraste e não são desta entrega.
+
+**Mãe que espera a filha e mensagem fora do prazo, no Floci (27/12 17:22).** A primeira rodada da mãe com a filha caiu em 20 min, com 0 recomeços. O histórico da filha (`temporal workflow show`) mostrou o motivo: ela fez as 600 voltas em 2 min 20 s e parou na tarefa de pessoa com 3.681 eventos, abaixo dos 4.096 em que o Temporal sugere o recomeço. O histórico tem só cinco cronômetros porque a agenda do interpretador junta os prazos vencidos num só.
+
+- **Opções**: (1) baixar o limite do Temporal local para forçar o recomeço; (2) aumentar o desenho do roteiro; (3) dar a prova por feita com os testes de replay.
+- **Escolhida**: a (2), de seis para oito caminhos em paralelo.
+- **Por quê**: mudar o servidor provaria uma configuração que não é a do ambiente, e o item do roteiro pede o recomeço no Temporal real.
+- **Resultado**: passou. A filha recomeçou o histórico, a tarefa dela foi concluída pela caixa de tarefas, e a mãe seguiu até o fim. Na mesma rodada passou o caso novo da mensagem guardada fora do prazo que o processo declara: a espera continua aberta e a linha "Mensagem guardada fora do prazo que o processo declara" sai no log do `run-worker`, com a execução dela.
+
+**Testes que faltavam para "montado pela tela, validado, simulado, publicado e executado" (27/12 17:33).** A leitura item a item das 27 fatias da jarvis (`13-levantamento/retornos/retorno-prova-das-fatias.md`) achou 14 partes sem teste que as prove: em nove, a simulação do elemento; nas outras cinco, a montagem pela tela.
+
+- **Opções**: (1) marcar as caixas com a prova do vizinho mais próximo; (2) escrever os testes que faltam; (3) deixar as caixas sem marcar, com a lacuna descrita.
+- **Escolhida**: a (2), com duas exceções descritas abaixo.
+- **Por quê**: a rule `scope-confirmation` pede a prova de cada item, e o vizinho não prova o item: a simulação da escalação do processo chamado, por exemplo, não passa pela borda que captura.
+- **O que entrou**: `SimulationEventsTest` no `process-core`, com nove casos (borda de escalação, de mensagem e de sinal, espera de sinal, Fim de mensagem, de sinal, de erro e de escalação, e Início com várias saídas, que só termina no último Fim); no e2e, o sinal na borda de uma tarefa, a escalação no "Lançar evento" e o Início ligado a duas etapas. Nenhum código de produção mudou.
+- **Prova por teste de componente**: o Fim de mensagem e o Fim de sinal são montados em `event-definitions.spec.tsx`, que abre as propriedades de um Fim, e não num e2e. Vale como prova de tela: o painel de propriedades é o mesmo, e o e2e já cobre o Fim de erro e o de escalação.
+- **Não se aplica**: a #221 (conclusão com vários caminhos) é regra de execução, sem bloco a montar nem problema de publicação próprio. As partes "tela" e "validação" dela dizem isso, em vez de citar um teste que não as prova.
+- **Casos da outra sessão**: os blocos de envio e de recebimento (#182) e a operação declarada e escolhida (#185) foram executados no ambiente local pelos roteiros da friday (8.6 e 8.7, e os dois casos de P7). A prova cita esses casos, em vez de repeti-los num roteiro da jarvis.
+
+**Roteiros que faltavam e duas falhas do próprio roteiro (27/12 17:33).** Entraram dois casos nos roteiros da jarvis: o ciclo cuja última ocorrência já passou, que faltava para o aviso "Ciclo da etapa sem ocorrência futura" da linha 4.11, e o Início com duas saídas da #198.
+
+Dois casos falharam na rodada das 17:25, e a causa era o roteiro:
+
+- "a coluna cheia guarda a ocorrência": o roteiro arquivava o cartão assim que o `run` dava a execução por encerrada, e o quadro respondia 409 (`card_has_active_run`), porque sabe do fim por evento, instantes depois. O 409 é o comportamento descrito no contrato do `board`. O roteiro passou a repetir o pedido até o quadro aceitar.
+- "o término retira os itens do para cada": o roteiro esperava o nome do Fim no selo da execução, que mostra o desfecho ("Encerrada por término: Concluído"). O nome do Fim está na frase da última mudança e na linha do tempo, e é ali que o roteiro passou a conferir.
+
+- **Opções**: (1) mudar o produto para o texto e a ordem que o roteiro esperava; (2) corrigir o roteiro.
+- **Escolhida**: a (2).
+- **Por quê**: os dois comportamentos têm teste próprio no repositório (`CardRunsResourceTest` e `run-texts.spec.ts`), e a tela mostra o nome do Fim em dois lugares.
+
+**Fim dos roteiros no navegador (27/12 18:05).** Passaram todos os casos dos roteiros da jarvis e da friday no ambiente local. As quatro escolhas desta parte:
+
+1. **O caso que esperava a tela se atualizar sozinha.** O roteiro novo do vínculo feito pela tela falhou uma vez, à espera da etapa no cartão.
+   - **Opções:** (a) clicar em "Ler de novo", como a tela pede a quem está sem o tempo real; (b) ligar o fluxo de tempo real no roteiro; (c) tratar como defeito da tela.
+   - **Escolhida:** (a).
+   - **Por quê:** os roteiros recusam o fluxo de tempo real, porque o balanceador do Floci não avisa que o navegador saiu e a Lambda fica presa. Sem ele, o texto da tela diz o que fazer, e o clique traz a etapa. O tempo real continua provado só pelos testes da esteira.
+2. **As quatro mensagens antigas na fila de falhas da `run-inbox`.** São de 22/12, de um teste de integração.
+   - **Opções:** (a) deixar como estão e dizer isso na prova da #215; (b) esvaziar a fila.
+   - **Escolhida:** (a).
+   - **Por quê:** a conferência não as criou, e apagar mensagem não tem volta. O roteiro compara as filas antes e depois da rodada e não achou nenhuma nova.
+3. **A caixa do log da importação, na #186.** O critério pede um `WARN` para o documento externo que falhou, e o importador não busca documento externo (DC-23).
+   - **Opções:** (a) deixar a caixa aberta até a resposta do mantenedor; (b) marcar, com a diferença escrita na prova.
+   - **Escolhida:** (a).
+   - **Por quê:** mudar a redação de um critério de aceite é decisão dele.
+4. **A linha do roteiro 4.11 da #215 sobre condição, Link e vários gatilhos.**
+   - **Opções:** (a) anotar na issue que saíram do escopo em 25/12, com as issues de destino (#212, #213 e #214); (b) deixar a caixa aberta.
+   - **Escolhida:** (a).
+   - **Por quê:** o corpo da própria #215 já os tira, na seção "Escopo reduzido".
+
+**Fonte:** registros das rodadas de 27/12/2026 e o log do `run-worker` no Loki (15:32:20 e 17:45:18).
+
+**O `flociTest` do `run-worker`: uma corrida no teste e uma agenda fora do lugar (27/12 18:16).** Passaram 27 dos 28 casos. A leitura da falha mostrou dois problemas, os dois no código de teste e anteriores à entrega.
+
+1. **A falha.** O `FlociWorkspaceDeletionTest` leu o estado do workflow no Temporal logo depois de a execução aparecer encerrada na projeção, e o motor ainda dizia que ele rodava. O workflow grava o encerramento e só então termina; o Temporal o mostra como cancelado às 18:05:25.
+   - **Opções:** (a) o teste esperar o estado do motor, como o `FlociInterventionsTest` e o `FlociRecoveryTest` já fazem; (b) rodar de novo e aceitar o resultado verde.
+   - **Escolhida:** (a).
+   - **Por quê:** o teste estava errado ao supor que a projeção e o motor mudam no mesmo instante. Ele continua cobrando o cancelamento, e rodar de novo deixaria a corrida lá.
+2. **A agenda do ambiente.** O teste sobe o worker numa fila só dele, e a agenda do reconciliador de migrações, que é uma só no Temporal local, era regravada com essa fila. Depois do teste, cada rodada estourava o prazo, e nenhuma migração parada seria retomada até o worker reiniciar.
+   - **Opções:** (a) tirar a agenda da descoberta de beans no `FlociProfile`; (b) criar uma chave para desligá-la, como as outras duas agendas têm; (c) só devolver a agenda depois de cada rodada.
+   - **Escolhida:** (a), e a agenda foi devolvida à fila `run-worker` às 18:14 pelo `temporal schedule update`, com o mesmo intervalo, prazo e política.
+   - **Por quê:** a (b) criaria uma configuração de produção que só o teste usaria, e a (c) depende de alguém lembrar. A volta foi conferida: as quatro rodadas seguintes terminaram.
+
+**Fonte:** `ft-run-worker.log`, o relatório do JUnit e a lista de workflows do Temporal.
+
+**Dois itens da lista da conferência com o texto trocado (27/12 18:16).** A friday apontou que eles não batiam com o que existe, e eu conferi no repositório.
+
+- **Opções:** (1) manter o texto e marcar com uma ressalva; (2) escrever o que existe.
+- **Escolhida:** a (2). "O painel Pilha mostra o disco" virou "o vigia do disco está de pé na tarefa do Collector", porque o painel não tem esse quadro e a decisão de 25/12 foi o vigia (`disk-guard.sh`). A volta do executável nativo passou a usar o pacote guardado antes da troca, porque o `pnpm nx deploy process` não reimplanta sem mudança no pacote local.
+- **Por quê:** a lista é um roteiro da conferência, e não um critério de aceite de issue; marcar um item que descreve algo inexistente seria uma prova falsa.
+
+**O `flociTest` do `board-consumer`: três falhas do teste, nenhuma do produto (27/12 18:44).** Passaram 19 dos 22 casos que rodam. As três falhas foram lidas juntas, na tabela, no stream e no log da Lambda, antes de qualquer correção. A friday chegou às mesmas causas em separado.
+
+1. **O efeito procurado só na primeira página.** Dois casos do `FlociAutomationsTest` contaram zero efeitos onde havia um. O teste lia a tabela com um `scan` de uma página só, e o DynamoDB aplica o filtro à página lida: a tabela tem 3.897 itens em três páginas, e os efeitos estavam na segunda e na terceira. A limpeza no fim do teste tinha a mesma falha e deixou 301 itens de 16 workspaces de teste para trás.
+   - **Opções:** (a) ler todas as páginas, como o `FlociWaitingOccurrencesTest` já faz; (b) esvaziar a tabela antes de cada rodada.
+   - **Escolhida:** (a), no `FlociAutomationScenario`, no `FlociAutomationsTest` e no `FlociScheduleTest`.
+   - **Por quê:** a (b) apagaria os quadros da conferência e esconderia a falha até a tabela crescer de novo. Os itens que sobraram ficam: são só do ambiente local, e nenhuma leitura depende deles.
+   - **Também no `integration`:** o `FlociDeliveryScenario` e o `FlociInboundEventsTest` liam uma página só. Passaram, porque a tabela deles tem 317 itens e cabe numa página, mas o `FlociSecrecyFlowTest` procura o segredo nesses itens e, com a tabela maior, passaria sem olhar todos. Os dois foram corrigidos agora.
+2. **O pai movido por outro filho.** O teste do pai que segue os filhos esperava que o evento do último filho o movesse. Quem o moveu foi o evento do primeiro: o consumidor implantado lê o mesmo stream e só o avaliou quando os dois filhos já estavam prontos. O pai mudou de coluna uma vez, e o evento do último recebeu "O cartão já está assim.".
+   - **Opções:** (a) o teste tratar o evento do primeiro filho antes de mover o último; (b) desligar os gatilhos do consumidor implantado durante a rodada; (c) aceitar os dois resultados na asserção.
+   - **Escolhida:** (a).
+   - **Por quê:** o teste passa a valer com e sem o consumidor implantado, e continua cobrando que o último filho mova o pai. A (b) depende de quem roda lembrar, e a (c) enfraquece o teste.
+   - **O que sobra:** se a Lambda já estiver no meio da avaliação do primeiro filho quando o último se mover, o caso ainda pode falhar. A janela é de milissegundos.
+
+**Troca de abordagem (27/12 18:49).** A opção (a) do item 2 falhou na repetição, às 18:47, e o `FlociChildInheritsTest`, que tinha passado, caiu pela mesma causa. O diagnóstico estava pela metade: além do evento do primeiro filho, o próprio evento do teste é avaliado pelos dois consumidores ao mesmo tempo. Um aplica a ação, o outro acha "já está assim", e fica gravado o registro de quem escreveu primeiro.
+
+- **Opções:** (a) desligar o gatilho `stream` do consumidor implantado durante a rodada; (b) aceitar na asserção os dois resultados; (c) mudar o produto para o registro de quem aplicou vencer.
+- **Escolhida:** (a), como a friday tinha sugerido. O ajuste no teste do pai foi desfeito, e o aviso entrou no README do `board-consumer` e na nota do `FlociAutomationScenario`, como o `integration-consumer` já faz com as filas.
+- **Por quê:** o gatilho tem `ParallelizationFactor` 1, e por isso a Lambda não avalia o mesmo evento duas vezes ao mesmo tempo. A corrida só existe com um segundo consumidor no stream, que é o teste. A (c) mudaria o produto por um caso que não acontece, e a (b) enfraquece o teste.
+
+**Fonte:** `ft-board-consumer.log`, a tabela `process-platform-local-board` e o log do `board-consumer` no Loki (18:36 a 18:39).
+
+**Fim dos testes de integração no ambiente local (27/12 19:06).** O `flociTest` dos nove projetos com ele está verde: `run-worker`, `process`, `board`, `board-consumer`, `integration`, `integration-consumer`, `task`, `access` e `access-consumer`. O caso que depende do consumidor implantado também passou. As quatro falhas do caminho eram dos testes, e nenhuma mudança de produção foi feita: a implantação das 15:58 continua sendo a do código que vai para a `main`.
+
+- **Oito mensagens novas na fila de falhas da `run-inbox`.** O `FlociCapacityTest` responde a marcos de execuções inexistentes, e o `run-worker` implantado as recusa cinco vezes, com "Execução não encontrada". São da mesma origem das quatro de 22/12, e a fila tem 12.
+  - **Opções:** (a) deixá-las e corrigir a prova da #215, que falava em quatro; (b) apagá-las.
+  - **Escolhida:** (a).
+  - **Por quê:** a recusa é o comportamento certo, elas não atrapalham, e apagar mensagem não tem volta.
+- **Repetir a suíte inteira do `run-worker` depois do acerto do teste.**
+  - **Opções:** (a) repetir só a classe corrigida; (b) repetir os 28 casos.
+  - **Escolhida:** (a).
+  - **Por quê:** os outros 27 já tinham passado, e o acerto do perfil só tira uma agenda da partida. A classe subiu o mesmo perfil e passou, e a agenda do ambiente ficou no lugar.
+
+**Fonte:** os registros `ft-*.log`, os relatórios do JUnit e o log do `run-worker` no Loki (18:55 a 18:57).
+
+**O PR do fechamento abre antes do commit dos planos (27/12 19:14).** O código está completo e gravado em 21 commits. Falta só o registro (este relatório e o roteiro da conferência), que espera a prova da pilha reiniciada e a do executável nativo.
+
+- **Opções:** (a) abrir o PR em rascunho agora e enviar os planos depois, num envio só com o que a esteira reprovar; (b) esperar o registro e abrir com tudo, com uma rodada só da esteira se nada falhar.
+- **Escolhida:** (a).
+- **Por quê:** quatro arquivos de teste de ponta a ponta mudaram e só rodam na esteira. Se um deles falhar, a segunda rodada existe de qualquer jeito, e a falha aparece enquanto a conferência ainda anda. Ganha tempo; perde uma rodada da esteira, se tudo passar de primeira.
+
+**Conferência dos requisitos antes de fechar a #151 (27/12 19:17).** O critério da entrega pede que cada requisito atendido cite o código e que cada um que saiu diga o destino. Conferi as 20 listas por programa.
+
+- **Destino:** nenhum requisito ausente ou parcial ficou sem ele. Está na linha, na tabela do começo do arquivo ou na seção "Destino do que segue aberto". O 10:10-148 e o 10:10-149 dizem que esperam a resposta da #220.
+- **Citação:** 269 dos 873 atendidos não citam arquivo na linha. São requisitos que já estavam atendidos em 24/12, e todos têm a citação no material do levantamento. Em 262, ao menos um trecho citado ainda está no código. Dos outros 7, quatro são permissões da especificação, que não pedem código, e três citavam código que mudou de lugar.
+  - **Opções:** (a) atualizar as três linhas e explicar no README da lista onde mora a citação; (b) copiar a citação do levantamento para as 269 linhas; (c) deixar como estava.
+  - **Escolhida:** (a).
+  - **Por quê:** a (b) repetiria o mesmo dado em dois lugares, e um deles envelheceria. A (c) deixaria quem lê achar que falta a prova.
+
+**Fonte:** `plans/backend/13-requisitos/*.md`, `plans/backend/13-levantamento/matriz/` e `conferencias/`, lidos por programa; `StartRules.java:39` e `NodeTypes.java:92`.
+
+**Parada do ambiente (27/12, 19:37, pela friday).** Só `docker stop`, nos 35 containers do projeto. O Floci 2.7.0, ao encerrar, remove os containers que criou e os volumes temporários de tarefa; os de dados ficam.
+
+- **Opções:** (a) aceitar pelo `infra/local/README.md`, que descreve o mesmo efeito no `infra-local:down`; (b) religar e conferir.
+- **Escolhida:** (b). Voltou em 37 s, com o banco do Temporal, a pilha, as tabelas e as funções iguais, e foi parado de novo.
+- **Por quê:** a regra diz "sem remover container". O comando a cumpre, e o Floci não. Religar prova que nada se perdeu. Fica para o mantenedor saber.
+- **Conferido pela jarvis às 19:41:** o container do Floci e o do registro de imagens parados, 81 volumes, entre eles os do Floci, do banco do Temporal e da pilha.
+
+**Primeira rodada da esteira do PR #253 (27/12 19:40).** Os 13 checks passaram de primeira, com as quatro specs do e2e que ainda não tinham rodado. Sonar: gate `OK`, as notas em A, cobertura de 99,3% no código novo, duplicação de 0% e nenhum achado. Este registro e o guia vão no segundo envio.
+
+**O segundo envio do PR #253 espera a resposta da #220 (27/12 19:45).** O PR fecha a #151, e ela só pode fechar com a #160 e a #220 resolvidas.
+
+- **Opções:** (a) enviar agora e mesclar, com a #160 e a #220 abertas; (b) enviar agora e esperar a resposta para mesclar; (c) gravar os commits, perguntar e enviar tudo depois da resposta.
+- **Escolhida:** (c).
+- **Por quê:** a (a) fecharia a entrega com duas issues abertas. Na (b), a resposta muda duas linhas da lista de requisitos e pede outra rodada inteira da esteira. A primeira rodada já provou o código, e o que falta enviar é só texto.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
@@ -6160,3 +6375,169 @@ A maior parte desses pontos é de fatia que saiu do escopo em 25/12/2026: ali na
 - **Resultado da rodada na `7b39be0e0`.** Tudo verde, menos a `Análise`: quality gate `OK`, 96,5% de cobertura nova, nenhum hotspot e um achado (`java:S1612`, uma lambda que era só a chamada de um método, em `SwaggerLibraryTypesTest`). Corrigido com a referência ao método; o teste passou.
 - **Quando enviar.** Opções: (a) enviar já, só com essa correção; (b) um envio só, com ela, o leitor do OpenAPI, o teto do nativo e os documentos. **Escolhida: (b)**, pela rule `local-ci-first`. O envio é da jarvis.
 - **Como provar o nativo em execução.** Opções: (a) deixar para o primeiro deploy fora do Floci; (b) rodar o executável num container à parte; (c) trocar, no fim da conferência, o código da função `process` no Floci, repetir a importação pela tela e voltar para a JVM. **Escolhida: (c)**, combinada com a jarvis e escrita no P7 do roteiro. **Por quê:** é o mesmo caminho do deploy (API, Lambda e S3), a rule `floci-only` não deixa subir serviço fora do Floci, e a volta é um deploy.
+
+#### Friday (27/12 13:52): preparo da conferência no Floci, com o PR #252 na `main`
+
+- **Merge.** O PR #252 entrou às 13:47 (`f3888b023`), com os 13 checks verdes, zero achados no Sonar e 96,5% de cobertura nova. Fechou #186 e #156 a #159. A #160 e a #220 seguem abertas à espera do mantenedor, e o critério da linha `INFO` da #186 fica desmarcado (DC-23).
+- **Quem roda o quê.** Opções: (a) uma sessão roda tudo; (b) cada uma roda os roteiros que escreveu, um de cada vez. **Escolhida: (b)**, proposta pela jarvis: ela sobe o ambiente e roda os dela e o `flociTest`; eu rodo os meus, os painéis do Grafana e o executável nativo. **Por quê:** quem escreveu lê a falha mais rápido, e os dois usam o mesmo ambiente.
+- **Apoio comum corrigido antes de rodar.** A AWS CLI recusa `AWS_PROFILE` vazio, e o `base/floci.ts` passava assim. A variável agora é retirada do ambiente, provado com o Floci no ar.
+- **Painéis.** Opções: (a) olhar cada um na tela; (b) rodar a consulta de cada painel pela API do Grafana e olhar na tela só os da entrega. **Escolhida: (b).** **Por quê:** são 66 painéis, e a consulta acusa também o que está com erro. Na primeira passada, com os dados antigos: nenhum erro, 60 vazios.
+- **Volta do executável nativo.** Opções: (a) `pnpm nx deploy process`, como está no roteiro; (b) regravar na função o pacote e o runtime que ela tinha. **Escolhida: (b).** **Por quê:** o `serverless` pode pular o deploy quando o pacote local não mudou, e a função ficaria com o código trocado.
+
+#### Friday (27/12 14:40): o que as primeiras rodadas da conferência ensinaram ao roteiro
+
+- **Mensagem adiantada que não chegava.** Não é defeito: a que vem de fora só vai à espera que abre depois se o processo declara `retention` (ADR 0057). O documento do roteiro não declarava; a jarvis pôs `PT1H`.
+- **Tela parada no esqueleto.** O Chrome cancela pedidos quando uma interface de rede da máquina muda (`net::ERR_NETWORK_CHANGED`). Provado num servidor de teste local, com um container criado no meio do carregamento: sem proteção, a página não monta.
+- **Como contornar.** Opções: (a) repetir a navegação quando um pedido cai assim no carregamento; (b) passar pelo Node todo pedido que não é documento, sugestão da jarvis; (c) repetir o teste à mão. **Escolhida: (a)**, no `base/steady-page.ts`, com até 5 carregamentos e aviso no log. **Por quê:** no trace caíram 4 arquivos do painel e nenhuma chamada à API. A (b) cobre também o pedido depois da carga, mas tira da conferência o caminho real do navegador, inclusive a proteção de origem do BFF. Se um comando cair assim, a (b) volta à mesa.
+- **Diagnóstico meu corrigido.** Às 14:30 atribuí à carga as falhas 1 e 2. A carga existia, mas na rodada seguinte, com ela baixa, as duas falharam pelas causas acima.
+
+#### Friday (27/12 14:45): os pedidos do navegador passam pelo Node na conferência
+
+- **Troca de abordagem.** Na rodada das 14:42, o `POST .../decisions` de "Concluir etapa" caiu em 28 ms com a mudança de rede, o caso que a opção (a) da entrada anterior não cobria. A jarvis tinha previsto isso. **Escolhida agora: (b)**, somada à (a): todo pedido que não é documento sai pelo Node, com a resposta real do serviço, e a navegação continua se repetindo.
+- **Prova.** Com um container criado no meio do pedido: sem a proteção, a tela para no esqueleto e o POST falha no navegador, embora o serviço o tenha recebido; com ela, os dois respondem, com um POST só. No painel, o quadro abriu em 1,9 s e só o fluxo de tempo real foi recusado, como a jarvis configurou.
+- **O que a conferência deixa de provar.** O `Sec-Fetch-Site` não chega ao BFF por esse caminho (o `Origin` chega), e o tempo real fica recusado nos roteiros, porque o balanceador do Floci não avisa o BFF quando a página fecha. Nenhum critério da entrega pede tempo real no Floci.
+
+#### Friday (27/12 14:51): a recarga da tela nos roteiros espera os pedidos em curso
+
+- **O que falhou.** Na rodada das 14:45, a etapa "Pedido" não aparecia no cartão. O trace do segundo teste mostra 7 cargas do quadro em 90 s, com 372 pedidos; 107 passaram de 5 s, 86 voltaram com 500 ou 502, e a carga da máquina chegou a 35.
+- **Causa.** O roteiro recarregava a cada 5 s sem esperar as respostas. Os pedidos abandonados seguiam ocupando as Lambdas, cada um a mais partia outra a frio, e o BFF desiste em 10 s. É do roteiro no ambiente local, em que as Lambdas são da JVM e dividem 8 CPUs.
+- **Opções.** (a) só aumentar os prazos; (b) partir mais Lambdas a quente antes; (c) a recarga esperar a página ficar sem pedidos. **Escolhida: (c)**, com prazo total de 150 s, e a (b) sugerida à jarvis dentro da memória livre. **Por quê:** a (a) mantém a tempestade, e a (b) sozinha só a adia.
+- **Prova.** Três recargas seguidas no painel, sem pedido abandonado nem em curso na hora de conferir.
+
+#### Friday (27/12 15:00): o roteiro da operação SOAP confere também o objeto e a lista da resposta
+
+- **O que levou a isso.** O `jarvis/1` achou um defeito do produto: a gravação da execução recusa objeto como valor de um dado (`StepStates.StepData.copyOf`). A resposta `PedidoConfirmado` do `estoque.wsdl` traz `Cliente` (objeto) e `Item` (lista de objetos) e passa pela mesma conferência, mas o `friday/6` só conferia `Numero` e `Total`.
+- **Opções.** (a) deixar o roteiro como estava, porque com o defeito ele já falharia ao abrir a etapa seguinte; (b) conferir também `Cliente` e `Item`. **Escolhida: (b).** **Por quê:** o critério do P7 fala em objeto e lista, e sem isso um campo perdido na gravação passaria.
+- **Estado.** Os tipos passam; o roteiro roda depois da correção do `run`, que é da jarvis.
+
+#### Friday (27/12 15:18): a primeira gravação do motor tem chave própria no início por evento
+
+- **O defeito.** A execução que um tempo, um sinal ou uma mensagem inicia travava na primeira gravação do motor, com "A chave de idempotência já foi usada em outro pedido", repetida sem fim. Achado na conferência no Floci, na cadeia de dois processos que se iniciam por sinal: a primeira execução nunca chegou ao Fim.
+- **Causa.** O `RecordRunStart` grava o início com a chave da mensagem (`eventId`) e passa a mesma chave ao motor, que a usa na primeira projeção, sempre com o autor `system`. O recibo é por autor e chave. Com uma pessoa no pedido os autores diferem; no início por evento o `board` manda `system` nos dois, e o segundo pedido parece outro com a chave repetida.
+- **Por que os testes não viram.** O teste do núcleo usava um motor falso, que não grava, e o `FlociRunStartTest` só começava a execução em nome de uma pessoa.
+- **Opções.** (a) trocar o autor de uma das gravações: esconde o choque, porque as duas operações seguem com a mesma chave; (b) prefixar toda gravação do motor em `ActivityContexts`: resolve de uma vez, mas muda a causa (`causationId`) de todos os fatos, que `HandledDeliveries` compara com a entrega; (c) dar uma chave própria só à abertura, no `RecordRunStart`. **Escolhida: (c)**, com o sufixo `/opening`. **Por quê:** é o que o núcleo já faz no cancelamento da execução que não começou (`Cancellations`) e na migração (`CREATE` e `START`, no `MigrationConductor`), e o recibo da mensagem continua o mesmo.
+- **O que muda e o que não muda.** Os fatos da abertura passam a ter como causa `<eventId>/opening`; o `run.started.v1` continua com o `eventId`. Nenhum comando do workflow muda, e a execução em andamento guarda a entrada que já tinha: a que travou antes da correção continua travada e precisa ser cancelada. Só existe no ambiente local.
+
+#### Friday (27/12 15:28): dois erros do roteiro `friday/2`, e não do produto
+
+- **Resultado da primeira rodada (15:16 a 15:27).** As quatro provas de pessoas e caixa falharam. Três delas (candidatos, gestor da unidade e tarefa avulsa) procuravam a tarefa na primeira página de "Minhas tarefas"; a quarta esperava o aviso "Indique quem a faz" numa tarefa cujo candidato era um grupo sem membros.
+- **Causa das três.** A caixa mostra 20 tarefas por página, da que espera há mais tempo para a mais nova, e as tarefas abertas pelos outros roteiros, que são de qualquer membro do espaço, ocupavam a primeira página inteira (lido no rastro da rodada: 20 itens, com `nextCursor`, nenhum da execução do teste).
+- **Causa da quarta.** Pela decisão em vigor, a tarefa sem ninguém é a que abre com a lista de candidatos vazia; o grupo sem membros continua sendo candidato, porque alguém pode entrar nele depois.
+- **Opções para a caixa.** (a) apagar ou cancelar as execuções que sobraram, antes de cada roteiro; (b) um espaço de trabalho novo por roteiro; (c) ler a caixa até a última página, como a pessoa faria com "Carregar mais tarefas", e usar a tarefa mais nova com o nome da etapa. **Escolhida: (c)**. **Por quê:** exercita a paginação de verdade, não altera o que os outros roteiros ainda usam e não depende da ordem deles.
+- **Opção para o aviso.** O candidato passou a ser o responsável do cartão, num cartão sem responsável: é o caso que a decisão descreve.
+- **Visto de passagem.** No painel em modo de desenvolvimento o React lê a caixa duas vezes ao abrir, e a segunda leitura às vezes recebe `500`, porque o `access` não responde ao `task` em 4 s no ambiente local. O erro fica registrado uma vez, com o motivo.
+
+#### Friday (27/12 15:47): o roteiro `friday/3` preenche a lista linha a linha, e a rodada foi interrompida
+
+- **O que falhou.** A prova dos doze volumes (10.1 e 10.2) esperava 12 tarefas e achou uma. A execução recebeu um item só, com os doze nomes juntos: o roteiro escrevia tudo no primeiro campo, separado por quebra de linha, supondo que o painel dividisse o texto colado.
+- **Conferido no código.** O campo de lista (`list-field-input.tsx`) tem uma linha por item e o botão "Acrescentar item", até 100, e nenhum tratamento de colagem. Não é regressão: nenhum requisito nem documento da entrega promete colar a lista.
+- **Opções.** (a) criar a colagem de várias linhas no painel: recurso novo, fora do escopo confirmado; (b) mandar a decisão pela API: não prova a tela; (c) preencher uma linha por item, como a pessoa faz. **Escolhida: (c)**.
+- **Opções para a rodada em curso.** (a) deixar terminar, sabendo que mais duas provas cairiam no mesmo ponto; (b) parar. **Escolhida: (b)**, porque a suíte do `run`, que a reimplantação espera, estava na mesma trava. As cinco provas do arquivo rodam juntas depois da reimplantação.
+- **Para o relato.** Preencher muitos itens à mão é trabalhoso, e colar a lista seria uma melhoria; fica como achado, sem mudança nesta entrega.
+
+#### Friday (27/12 15:52): dois acertos nos painéis achados na conferência da observabilidade
+
+- **O que a tela mostrou.** Abertos no Grafana local com os dados das rodadas de hoje: em "Execução", o "Total no período" trazia um número só, "Value #A 6", em vez de um por medida; em "Quadro", nenhum gráfico mostra os inícios por evento, que o roteiro da conferência manda ver ali.
+- **Causa do primeiro.** O Loki devolve as nove medidas (conferido pela API de consulta do Grafana: `ErrorCaught` 2, `ErrorThrown` 3, `SignalCaught` 12 e as demais). Na consulta instantânea, o Grafana junta tudo numa tabela, e o painel, com `reduceOptions.calcs: lastNotNull`, reduz a coluna à última linha. O teste do módulo só confere a consulta, e não a leitura.
+- **Opções para o primeiro.** (a) trocar a consulta para `range` e somar: muda o número, porque a soma depende do passo; (b) mandar o painel mostrar cada linha da tabela (`reduceOptions.values: true`): a consulta fica como está; (c) trocar por uma tabela: muda a leitura do painel sem necessidade. **Escolhida: (b)**.
+- **O que existe para o segundo.** O `run-worker` conta as ocorrências pedidas, repetidas e recusadas (`StartOccurrences`, painel "Execução"). O que o quadro fez com cada uma (cartão criado, espera por vaga, repetição ou recusa) só aparece na linha de log do `board-consumer`.
+- **Opções para o segundo.** (a) medida nova no `board-consumer`: muda código do serviço e repete o que a linha já diz; (b) gráfico que conta a linha de log existente, como já fazem "Apresentações incompletas" e "Scripts que falharam"; (c) riscar o item do roteiro: deixaria sem gráfico a ocorrência que o quadro recusou. **Escolhida: (b)**, com um rótulo por desfecho e sem o id do cartão, que faria uma série por cartão.
+- **Prova.** O teste do módulo passa a conferir os dois, e as telas são abertas de novo depois do `apply` da pilha.
+
+#### Friday (27/12 15:53): o gráfico novo passou do teto da tarefa do Grafana, e saiu a repetição de "Execução"
+
+- **O que falhou.** O teste do módulo (`prometheus_receives_otlp_and_keeps_exemplars`) recusou a definição da tarefa do Grafana com 65.939 caracteres; o ECS aceita até 65.536. Os onze painéis vão em variáveis de ambiente e somam 57 mil caracteres, dos quais 20 mil são do "Execução".
+- **Opções.** (a) encurtar o texto do gráfico novo: não chega aos 403 caracteres que faltam sem perder a explicação; (b) compactar os painéis (`base64gzip`) e abrir na partida: resolve por muito tempo, mas muda a partida do Grafana e as conferências do teste, que leem os painéis em claro; (c) tirar do "Execução" a fonte de dados repetida em cada um dos 26 alvos, igual à do próprio painel. **Escolhida: (c)**: seis dos onze painéis já não a repetem e mostram dado, e a consulta não muda.
+- **Para o relato.** O teto continua perto: a próxima leva de gráficos vai pedir a opção (b).
+
+#### Friday (27/12 16:11): `friday/3` e `friday/4` depois da reimplantação, sem defeito de produto e com três erros de roteiro
+
+- **Resultado.** `friday/3`: 4 de 5 (doze volumes ao mesmo tempo, um fornecedor por tarefa, a sequência e o "dois de três" passam). `friday/4`: 2 de 3 (JSON Schema virando a estrutura do item e o objeto de dados no desenho passam).
+- **A dos cem itens.** A tela mostrou "100 ativos" e a API devolveu os cem textos (415 KB). O roteiro procurava os dados pela chave das expressões (`pedido`), e o `run` os guarda pelo id da etapa no desenho (`request`). O mesmo engano estava nos roteiros `1`, `5`, `6` e `7`, corrigidos antes de rodarem.
+- **A do ciclo (6.8).** O documento do roteiro não dizia `automatic: true` no desvio, e a plataforma pediu a decisão a uma pessoa, como deve. O caminho de volta não chegou a ser exercitado: a prova repete.
+- **A lista de intervenções** também começa pela mais antiga e vem em páginas; o roteiro `1` passou a carregá-la inteira, como a caixa de tarefas.
+- **Opções para repetir.** (a) os dois arquivos inteiros: mais seis provas que já passaram, uns oito minutos da trava; (b) só as duas provas, pelo número da linha. **Escolhida: (b)**.
+- **Visto nos logs, sem mudança.** (1) Em 25 minutos, 30 respostas `500` do `board`, `task`, `run` e `process`, todas por esperar 5 s pelo `access` no gateway do Floci, enquanto o `access` respondeu em no máximo 89 ms: é a fila de invocação do ambiente local, e o painel repete a leitura. (2) A primeira execução depois de o `run-worker` subir passou de 1 s carregando classes, e o detector do Temporal acusou `PotentialDeadlock` uma vez; o motor repetiu a tarefa, e a execução seguiu.
+
+#### Friday (27/12 16:32): `friday/5` e `friday/1` passam inteiros, e os painéis corrigidos foram vistos na tela
+
+- **`friday/5` (P7), 2 de 2.** A operação do contrato importado consulta e reserva no serviço de exemplo pelo `activity-worker`, a resposta vira dado do processo, e o `409` segue pela borda do erro da operação. Nem a marca posta nos dados nem o segredo da conexão aparecem em log.
+- **`friday/1` (8.2, 9.8, 8.5, 8.6 e 8.7), 4 de 4.** Assunto, prioridade, instruções e dados chegam a quem aprova; o script calcula; a divisão por zero vira intervenção, e a pessoa informa o resultado; a mensagem com cliente e itens chega e segue remontada.
+- **Token de máquina contra o `access` de verdade.** O `run-worker` chamou `POST /workspaces/{id}/directory-resolutions` às 15:22 e às 15:37, com `200`, durante o `friday/2` (o cargo recortado pela unidade).
+- **Painéis.** Aplicados pela jarvis às 16:06; o plano mudou só o Grafana. "Total no período" mostra um número para cada uma das nove medidas, e "Inícios por evento no quadro" mostra os cartões criados. A espera por vaga e a recusa ainda não apareceram no gráfico, porque nenhuma rodada até aqui as provocou.
+
+#### Friday (27/12 16:49): `friday/6` passa 2 de 3; a terceira caiu por o roteiro não esperar a tarefa
+
+- **Resultado.** A operação SOAP leva objeto e lista, e a resposta vira dado do processo; o `Fault` declarado chega com o código da importação. A do `Fault` que o contrato não declara caiu antes da chamada, na primeira etapa.
+- **Causa, vista no rastro.** A etapa aparece quando o `run` a grava, e a tarefa, quando o `task` a grava. A tela leu a tarefa no meio (16:41:46), recebeu `404` e mostrou "Esta etapa é de outra pessoa", porque o `task` responde o mesmo a quem não pode vê-la. O roteiro só esperava a etapa.
+- **É defeito do produto?** Conferi antes de decidir. Abrir a tarefa grava `task.opened`; pedi ao canal de tempo real os avisos daquele cartão, e ele entregou o da tarefa, com o cartão no recorte. A tela aberta relê a execução e as tarefas a cada aviso, e também quando a janela recebe o foco. Só os roteiros recusam o canal (registrado antes), e por isso só neles o texto fica.
+- **Opções.** (a) mudar a tela para distinguir "ainda não chegou" de "não é sua": pede ao `task` dizer que a tarefa não existe, o que revelaria a existência das outras, ou uma espera a mais em toda etapa alheia; (b) o roteiro esperar o botão, recarregando. **Escolhida: (b)**. **O que fica:** por um instante, até o aviso chegar, a pessoa pode ler que a etapa é de outra; vai para o relato.
+- **Provas pela simulação.** As fatias 8.2, 9.8, 14.2 e 14.3 não tinham teste próprio de simulação. Opções: (a) dizer "não se aplica"; (b) um roteiro que valida e simula, no serviço real, os desenhos que a tela montou. **Escolhida: (b)**, no `friday/8-simulacao.spec.ts`: a (a) deixaria o critério sem prova.
+
+#### Friday (27/12 17:05): três itens da seção de observabilidade conferidos com dado real
+
+- **Questão.** Como provar "nenhum valor em log ou medida", "um trace por processo" e "o erro do navegador chega ao log" sem esperar o fim das rodadas.
+- **Opções para a marca.** (a) cada roteiro procurar só a marca dele, no intervalo dele, como já faz; (b) uma busca única, em todos os serviços e em todas as rodadas, com um controle que tem de achar. **Escolhida: (b)**, somada à (a): a (a) não vê o que vaza depois do teste, e zero sem controle não prova que a busca funciona. Fica em `tmp/conferencia/marcas.py` e roda de novo no fim.
+- **Marcas (3 horas de log).** Zero linhas com os dados das mensagens, dos sinais e dos eventos do meio, o cliente das operações HTTP e SOAP, o texto do `Fault`, o segredo da conexão ou token. Controle: 45.367 linhas de pedido atendido, em oito serviços. Nos 791 valores de rótulo do Prometheus, nenhuma marca.
+- **Trace.** O da operação SOAP das 16:37 (`38185b7d1b8a67ae6cfeb572b44d95d3`, 47 spans, sem erro) passa por `run-worker`, `process` e `activity-worker`, e o link da mensagem leva ao do cartão movido no painel (`2d33cdf8e03594004c5a73fd970b304d`: `backoffice-bff`, `board` e `access`).
+- **Erro do navegador.** Onze linhas `client_event` com `request_failed`, entre elas a decisão que a mudança de rede derrubou às 14:42, com rota, motivo, duração, `requestId` e `traceId`.
+- **Falta na seção.** A pilha reiniciada com os dados do EFS, depois das rodadas das duas sessões.
+
+#### Friday (27/12 17:17): os cem itens, o `Fault` não declarado e a simulação passam
+
+- **10.2** (`friday/3`, linha 265): a lista de cem itens com textos longos roda inteira, 51,6 s, às 17:07. Com ela, o `friday/3` passa os 5.
+- **`Fault` que o contrato não declara** (`friday/6`, linha 174): a execução para numa intervenção com `soap_fault`, e nem o texto do `Fault` nem o dado do cliente aparecem na trilha ou em log. Com ela, o `friday/6` passa os 3. A espera pelo botão, e não só pela etapa, resolveu a falha das 16:41.
+- **Simulação no serviço real** (`friday/8`, novo): os três testes passam de primeira. Os desenhos montados pela tela para 8.2 e 9.8, 14.2 e 14.3 voltam sem problema na validação e vão até o fim na simulação, e o objeto de dados não vira etapa.
+- **Falta.** 6.8 (`friday/4`, linha 156) e a importação pela tela (`friday/7`, com a 8.8), na fila.
+
+#### Friday (27/12 17:20): Postman e exemplo de JSON ganham roteiro próprio na conferência
+
+- **Achado.** Ao conferir a lista do P7, a coleção do Postman e o exemplo de JSON não tinham nenhum roteiro no ambiente local: `friday/7` importa OpenAPI e Swagger 2.0, e `friday/6`, o WSDL.
+- **Opções.** (a) dar o item por provado com o e2e e os testes do serviço: o e2e usa um falso que não lê o arquivo, e o teste do serviço não passa pela tela; (b) um roteiro com os dois, pela tela e no serviço real. **Escolhida: (b)**, no `friday/9-postman-e-exemplo.spec.ts`.
+- **O que ele prova.** A coleção guia o bloco, é publicada e a reserva chama o serviço de estoque; o exemplo vira a mensagem com os nomes dos campos, e o processo é publicado. Nos dois, os valores do arquivo, com uma marca, não ficam no rascunho nem em log.
+
+#### Friday (27/12 17:39): 6.8, Postman e exemplo de JSON passam; a operação na versão publicada entra no roteiro
+
+- **6.8** (`friday/4`, linha 156): reprovar devolve à etapa anterior pelo gateway de junção, sem o bloco Laço, 39,8 s, às 17:22. O `friday/4` passa os 3.
+- **Postman e exemplo de JSON** (`friday/9`): os dois passam às 17:38. A coleção, com uma marca nos valores, vira a operação sem a marca, e a reserva chama o serviço; o exemplo vira a mensagem só com os nomes.
+- **Pedido da jarvis.** "A versão publicada mostra a operação do bloco" (P1 da lista) não tinha roteiro. **Opções.** (a) roteiro novo; (b) mais uma conferência no `friday/9`, que já tem uma execução com a operação concluída. **Escolhida: (b)**, por não gastar outra vez na trava com a mesma preparação.
+
+#### Friday (27/12 17:41): a importação pela tela passa inteira na JVM
+
+- **`friday/7`, 3 de 3**, às 17:40: o contrato em OpenAPI 3 e em Swagger 2.0 guia o bloco, é publicado e a reserva chama o serviço de estoque; o arquivo novo, com um campo a mais, atualiza o contrato e mantém a operação que o bloco usa.
+- **Com isso** a fatia 8.8 está provada de ponta a ponta, e as 17 fatias das seis issues têm a prova no ambiente local, em `tmp/friday-13/prova-dos-criterios.md` da GH-165 (gerado, com cada teste conferido na `main`).
+- **Falta.** A operação na tela da versão publicada (na fila), o reinício da pilha de observabilidade e a mesma importação no executável nativo.
+
+#### Friday (27/12 17:48): a operação na versão publicada e a leitura do contrato medida na Lambda
+
+- **Operação na tela** (`friday/9`, linha 110, 17:47): a execução aberta em `/processos/execucao` mostra, no bloco já concluído, "Reservar produto", de "Estoque da coleção", "(escolhida no desenho)".
+- **Leitura do contrato**, tirada das linhas `request_completed` de 22 leituras reais, das 16:36 às 17:46, todas com `200`, na função JVM de 256 MB: de 28 a 225 ms com a função aquecida, e 573 e 839 ms nas duas mais lentas, cada uma a primeira leitura depois de um intervalo. O número não inclui a partida da função, que a linha não mede. O limite da rota é 29 s. Os cinco formatos aparecem nas linhas "Contrato de serviço lido", com o número de operações e de avisos, e sem o conteúdo.
+- **Falta.** Reinício da pilha e nativo, depois dos `flociTest` da jarvis.
+
+#### Friday (27/12 18:04): como provar o reinício da pilha e o executável nativo
+
+1. **Subir a pilha de volta.** **Opções.** (a) parar as três tarefas e rodar o `apply`, como no guia, que serve para mudar a definição delas; (b) parar e subir com `update-service --desired-count`, sem mudar definição. **Escolhida: (b)**, porque nada muda na definição e o `apply` a partir desta worktree poderia trocar os painéis que a outra sessão acabou de publicar. A parada antes da subida, que é o que protege o volume, é a do guia. Se o roteiro falhar no meio, ele mesmo devolve as três tarefas.
+2. **O que comparar.** **Opções.** (a) contar séries de pé e até cinco traces por dia; (b) uma janela de três horas que termina cinco minutos antes da parada: linhas do Loki, amostras de `up` do Prometheus e o número de spans de dois traces conhecidos. **Escolhida: (b)**: a (a) volta ao mesmo número com o banco vazio, segundos depois de subir. Duas leituras seguidas da mesma janela deram o mesmo resultado (70.875 linhas, 2.160 amostras, 47 e 15 spans).
+3. **"O painel \"Pilha\" mostra o disco"**, da lista da conferência. O painel não mostra, e nenhuma issue pede: a decisão de 25/12 foi o vigia na tarefa do Collector, que a para com 93% de uso. **Opções.** (a) quadro novo no painel; (b) corrigir o texto da lista e provar o vigia. **Escolhida: (b)**, porque o recurso decidido existe: o container está de pé e saudável, com 66% de uso e limite de 93%.
+4. **A linha do vigia some do CloudWatch do Floci.** Às 18:03, a linha mais antiga de quatro grupos era das 17:26, e o grupo do Collector, com a última linha das 13:56, voltava vazio. O motivo do corte não foi conferido. O comando do guia acha a parada só enquanto ela é recente. **Escolhida:** dizer isso no guia e apontar a linha `disk_guard_waiting_for_space`, que se repete a cada 15 s enquanto falta espaço, depois de provar o filtro com o Collector recriado.
+5. **Nativo.** Três ajustes no que estava planejado: a rodada inclui o WSDL (`friday/6`, primeiro teste), que a lista pede e o `friday/7` não tem; antes de rodar, os containers da JVM precisam ter saído, e a linha de partida do Quarkus na janela tem de dizer `native`; e a volta é pelo pacote guardado antes da troca, com o `CodeSha256` comparado, em vez do `pnpm nx deploy process` da lista, que não reimplanta quando o pacote local não mudou. A função roda sem `DISABLE_SIGNAL_HANDLERS`, que o modelo do Quarkus traz e o nosso `serverless.yml` não: é assim que ela seria implantada.
+
+#### Friday (27/12 18:18): o defeito 2 está provado no Floci, e a falha do `flociTest` era do teste
+
+- **`FlociRunStartTest`, 3 de 3** (18:05): o início pedido pela pessoa e pelo sistema projeta a primeira etapa, e a mesma entrega repetida começa um workflow só. É a prova, no ambiente, da correção do `RecordRunStart`.
+- **`FlociWorkspaceDeletionTest`** falhou por ler o estado no Temporal logo depois de a projeção fechar: o workflow encerra depois dessa atividade. No Temporal, a execução do teste (`94fce805…`) terminou `Canceled`. **Opções.** (a) repetir o teste até passar; (b) esperar o estado, como o `FlociRecoveryTest` já faz. **Escolhida: (b)**, proposta à jarvis, que corrigiu na worktree dela; o teste continua cobrando `CANCELED`.
+
+#### Friday (27/12 19:08): a pilha recriada guarda os dados, e o vigia do disco está provado
+
+- **EFS.** Tempo, Loki e Prometheus parados às 19:05 e de volta às 19:07, com tarefas novas. A janela das 16:00:40 às 19:00:40 é igual antes e depois: 58.534 linhas, 2.160 amostras de `up` e dois traces conhecidos com 47 e 15 spans.
+- **Vigia.** O Collector recriado às 19:07 sobe com o vigia saudável, 68% de uso e limite de 93%. O filtro do guia acha a linha recente `disk_guard_started`; a da tarefa anterior, de cinco horas antes, o CloudWatch do Floci já não devolvia. A parada a 93% não foi provocada: encheria o disco da máquina.
+- **Guia.** Entra uma frase no `observabilidade-local.md`: a linha de parada só aparece por algum tempo, e a de espera, `disk_guard_waiting_for_space`, se repete a cada 15 s enquanto falta espaço (`disk-guard.sh`).
+
+#### Friday (27/12 19:25): o executável nativo do `process` lê os cinco formatos no Floci
+
+- **Troca às 19:08**, pelo pacote montado em 27/12 (41,5 MB, `provided.al2023`, x86_64, 256 MB), sem container da JVM de pé. As quatro partidas da janela dizem `native`, de 0,074 a 0,121 s; na JVM eram cerca de 3 s.
+- **Importação pela tela, com a publicação do processo:** OpenAPI 3, Swagger 2.0 e reimportação (`friday/7`, 3 de 3), WSDL com a operação SOAP (`friday/6`, primeiro teste), Postman e exemplo de JSON (`friday/9`, 2 de 2, além do que a lista pede). Nos quatro contratos com operação, a execução chama o serviço de estoque. Leituras de 23 a 72 ms, todas `200`, sem linha `WARN` nem `ERROR`. Os `401` em `GET /processes` são dois por arquivo de roteiro e aparecem igual na JVM.
+- **`DISABLE_SIGNAL_HANDLERS`** não fez falta: a função subiu sem ela. O que não foi provado: o desligamento da função por sinal, a arquitetura `arm64` e a AWS de verdade.
+- **A volta falhou na primeira vez** (19:19): o pacote da JVM tem 54 MB, e o envio direto aceita 50 MB. A função ficou menos de um minuto com o runtime de um e o código do outro. **Opções.** (a) `pnpm nx deploy process`; (b) apontar para o pacote da última implantação, que o `serverless` já guarda no bucket. **Escolhida: (b)**, porque é o mesmo arquivo, e o roteiro agora confere o `CodeSha256` contra o de antes da troca: igual. Às 19:21 a reimportação passou de novo, com as partidas dizendo `on JVM`.
+- **Marcas**, depois de tudo (4 h, 19:21): zero, com 56.715 pedidos no controle. **Painéis**: 67, com 61 com dado, 6 vazios e nenhum erro. Os vazios contam o que não aconteceu na janela: descartes, mensagens vencidas, apresentações incompletas, dados cortados, repetições com problema e tentativas de webhook nas últimas seis horas.
+- **Collector recriado dobra linhas.** As que o Floci ainda guardava entraram de novo no Loki (no `run-consumer`, 257 de 353), e as contagens daquele trecho ficam maiores. O guia já dizia que ele relê os grupos; ganha a consequência. Guardar a posição da leitura entre reinícios fica para o relato, porque muda a pilha.

@@ -9,7 +9,9 @@ Listas fechadas do que a especificação BPMN 2.0 exige e do que a plataforma te
 - **Identificador**: a faixa do texto da especificação (01 a 12) e o número do requisito nela.
 - **Tipo**: `elemento` (o elemento ou a variante existe na especificação), `atributo` (atributo ou associação de modelo), `regra` (o que pode ser modelado e ligado), `semantica` (comportamento de execução) e `notacao` (marcador ou forma exigida).
 - **Seção e linha**: a seção da especificação e a linha do texto extraído do documento formal/2011-01-03.
-- **Estado**: `ausente`, `parcial` ou `atendido`, pelo código da `main` de 24/12/2026 (`b1bde5205`). O estado é o título da seção em que a linha está.
+- **Estado**: `ausente`, `parcial` ou `atendido`. O levantamento leu o código da `main` de 24/12/2026 (`b1bde5205`), e cada parte entregue atualizou a lista dela. O estado é o título da seção em que a linha está.
+- **Citação do código**: na própria linha, quando a entrega mudou o estado. O requisito que já estava atendido em 24/12/2026 e não mudou diz só "Falta: nada", e as citações dele estão no [material do levantamento](../13-levantamento/README.md). A linha que diz "Permissão dada pela especificação" não pede código.
+- **Destino**: na própria linha, numa tabela no começo do arquivo ou na seção "Destino do que segue aberto", que vale para todos os ausentes e parciais da lista.
 - **Falta**: o que precisa existir para o requisito ficar atendido de ponta a ponta.
 - **Camadas**: catálogo, validação, interpretador, worker, serviços, contratos, painel e e2e.
 
