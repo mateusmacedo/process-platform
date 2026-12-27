@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import dev.processplatform.run.core.domain.model.Authorship;
 import dev.processplatform.run.core.domain.model.CommandContext;
+import dev.processplatform.run.core.domain.model.IdempotencyKey;
 import dev.processplatform.run.core.domain.model.Intervention;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.StartRequest;
@@ -25,12 +26,15 @@ import io.smallrye.mutiny.Uni;
  * antes do motor se completa. Sem a versão publicada, a execução nasce
  * encerrada com falha e não vai ao motor. O motor recebe o Início do pedido em
  * cada entrega, porque a execução gravada não o guarda. A chave do contexto é o
- * {@code eventId} do pedido, e o autor é quem moveu o cartão ou iniciou à mão.
+ * {@code eventId} do pedido, e o autor é quem moveu o cartão ou iniciou à mão,
+ * ou o sistema, no início por evento.
  * A execução que espera o cancelamento não começa: o pedido de cancelamento
  * segue para o motor ou, se o motor não a conhece, a fecha
  * ({@link Cancellations}).
  */
 public final class RecordRunStart {
+
+  static final String OPENING_SUFFIX = "/opening";
 
   public record Command(StartRequest request, CommandContext context) {
 
@@ -86,6 +90,21 @@ public final class RecordRunStart {
     if (run.awaits(Intervention.Kind.CANCEL)) {
       return Cancellations.forward(runs, engine, clock, run, cause);
     }
-    return engine.startAt(run, cause, command.request().start());
+    return engine.startAt(run, opening(cause), command.request().start());
+  }
+
+  /**
+   * A causa do que o motor grava ao abrir a execução.
+   *
+   * <p>
+   * WHY: a chave da mensagem já tem o recibo da criação. No início por evento o
+   * autor dela também é o sistema, e com a mesma chave a primeira gravação do
+   * motor seria recusada como outro pedido.
+   */
+  private static CommandContext opening(CommandContext request) {
+    IdempotencyKey key = new IdempotencyKey(
+        request.key().value() + OPENING_SUFFIX);
+    return new CommandContext(request.actor(), key, request.requestHash(),
+        request.correlationId(), request.chain());
   }
 }

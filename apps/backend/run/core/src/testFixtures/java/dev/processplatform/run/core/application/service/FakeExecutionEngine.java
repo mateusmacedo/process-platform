@@ -32,6 +32,7 @@ import io.smallrye.mutiny.Uni;
 public class FakeExecutionEngine implements ExecutionEngine {
 
   private final List<String> calls = new ArrayList<>();
+  private IdempotencyKey openingKey;
   private DecisionVerdict verdict = new DecisionVerdict.Accepted();
   private SignalVerdict signalVerdict = new SignalVerdict.Accepted();
   private AdHocVerdict adHocVerdict = new AdHocVerdict.Accepted();
@@ -59,6 +60,11 @@ public class FakeExecutionEngine implements ExecutionEngine {
     resolutionVerdict = Objects.requireNonNull(next, "next");
   }
 
+  /** A chave com que o motor grava a abertura da última execução começada. */
+  public IdempotencyKey openingKey() {
+    return openingKey;
+  }
+
   public void describeAs(EngineState next) {
     state = Objects.requireNonNull(next, "next");
   }
@@ -71,6 +77,7 @@ public class FakeExecutionEngine implements ExecutionEngine {
   @Override
   public Uni<Void> startAt(ProcessRun run, CommandContext cause,
       StartPoint start) {
+    openingKey = cause.key();
     String at = start.node() == null ? "" : " at " + start.node();
     return called("start " + run.id().value() + " " + cause.key().value() + at);
   }
