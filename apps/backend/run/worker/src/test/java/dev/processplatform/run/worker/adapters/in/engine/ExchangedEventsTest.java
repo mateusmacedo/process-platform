@@ -2,6 +2,7 @@ package dev.processplatform.run.worker.adapters.in.engine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,6 +21,7 @@ import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import dev.processplatform.run.worker.CapturedLog;
 import io.temporal.api.enums.v1.SignalExternalWorkflowExecutionFailedCause;
+import io.temporal.client.WorkflowFailedException;
 import io.temporal.client.WorkflowOptions;
 import io.temporal.failure.ApplicationFailure;
 import io.temporal.testing.TestWorkflowEnvironment;
@@ -39,6 +41,7 @@ class ExchangedEventsTest {
   private static final RunView.EscalationView LATE = new RunView.EscalationView(
       "LATE", "Atraso", Map.of());
   private static final String NOT_FOUND = "SIGNAL_EXTERNAL_WORKFLOW_EXECUTION_FAILED_CAUSE_EXTERNAL_WORKFLOW_EXECUTION_NOT_FOUND";
+  private static final String SIGNAL_LIMIT = "SIGNAL_EXTERNAL_WORKFLOW_EXECUTION_FAILED_CAUSE_SIGNAL_COUNT_LIMIT_EXCEEDED";
 
   @WorkflowInterface
   public interface Exchange {
@@ -111,6 +114,20 @@ class ExchangedEventsTest {
   @Test
   void anotherApplicationFailureIsThrownAgain() {
     assertThrownAgain(ApplicationFailure.newFailure("falhou", "outra-falha"));
+  }
+
+  @Test
+  void theSignalRefusedByTheSignalLimitClosesTheRunAsAFailure() {
+    Runnable signal = failingWith(
+        ApplicationFailure.newFailure("recusado", SIGNAL_LIMIT));
+
+    WorkflowFailedException closed = assertThrows(
+        WorkflowFailedException.class,
+        () -> inWorkflow(events -> ExchangedEvents.delivered(signal)));
+
+    assertEquals(SIGNAL_LIMIT,
+        assertInstanceOf(ApplicationFailure.class, closed.getCause())
+            .getType());
   }
 
   @Test
