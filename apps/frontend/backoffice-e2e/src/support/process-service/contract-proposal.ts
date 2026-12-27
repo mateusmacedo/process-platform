@@ -117,6 +117,11 @@ export interface ChosenOperations {
   readonly operations: readonly SampleOperation[];
 }
 
+/** A origem como o documento a guarda: o serviço omite a versão que o arquivo não diz. */
+function storedSource({ version, ...source }: ContractSource): JsonObject {
+  return version === null ? source : { ...source, version };
+}
+
 /** As definições das operações escolhidas, com o ponto de acesso ainda sem conexão, que se escolhe na tela. */
 export function proposalOf({
   source,
@@ -143,7 +148,7 @@ export function proposalOf({
       {
         id: 'contract',
         name: source.title,
-        source,
+        source: storedSource(source),
         endPointRef: 'endpoint',
         bindings: numbered.map(bindingOf),
       },
