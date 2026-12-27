@@ -6,6 +6,7 @@ import { ActivityChoicesProvider } from '../activity-choices-context';
 import { readyChoices } from '../activity-choices-test-kit';
 import { DeclarationsProvider } from '../declarations-context';
 import type { BlockData } from '../model/blocks';
+import type { Declarations } from '../model/declarations';
 import { SERVICE_DECLARATIONS } from '../model/declarations-test-kit';
 import type { ProcessIssue } from '../model/issues';
 import { block } from '../model/test-graph';
@@ -26,6 +27,7 @@ interface HarnessProps {
   readonly issues: readonly ProcessIssue[];
   readonly choices: ActivityChoices;
   readonly commands: PanelCommandsMock;
+  readonly declarations: Declarations;
 }
 
 function Harness({
@@ -34,6 +36,7 @@ function Harness({
   issues,
   choices,
   commands,
+  declarations,
 }: Readonly<HarnessProps>) {
   const [node, setNode] = useState(initial);
   commands.updateBlock.mockImplementation(({ patch }) =>
@@ -43,7 +46,7 @@ function Harness({
     })),
   );
   return (
-    <DeclarationsProvider value={SERVICE_DECLARATIONS}>
+    <DeclarationsProvider value={declarations}>
       <ActivityChoicesProvider value={choices}>
         <BlockFields
           node={node}
@@ -62,6 +65,7 @@ export interface OpenBlockFieldsParams {
   readonly data?: Partial<BlockData>;
   readonly issues?: readonly ProcessIssue[];
   readonly choices?: ActivityChoices;
+  readonly declarations?: Declarations;
 }
 
 /** Os campos de um bloco `n`, num processo com interfaces de serviço; cada mudança volta para a tela, como no editor. */
@@ -69,6 +73,7 @@ export function openBlockFields(
   params: OpenBlockFieldsParams,
 ): PanelCommandsMock {
   const { type, data, issues = [], choices = readyChoices() } = params;
+  const { declarations = SERVICE_DECLARATIONS } = params;
   const commands = panelCommandsMock();
   const graph = toProcessGraph({
     nodes: [block({ id: 'n', type, data: { label: 'Pedido', ...data } })],
@@ -82,6 +87,7 @@ export function openBlockFields(
       issues={issues}
       choices={choices}
       commands={commands}
+      declarations={declarations}
     />,
   );
   return commands;

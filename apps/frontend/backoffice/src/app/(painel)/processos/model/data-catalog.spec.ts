@@ -2,6 +2,7 @@ import type { StepField } from '@/shared/process/fields';
 
 import type { Graph } from './blocks';
 import {
+  type ActivityCall,
   hasDataKey,
   offeredSteps,
   stepKeys,
@@ -132,7 +133,7 @@ describe('offeredSteps', () => {
       ],
       edges: [],
     };
-    const activityResult = (activityType: string) =>
+    const activityResult = ({ activityType }: ActivityCall) =>
       activityType === 'http.request.v1'
         ? [{ key: 'status', label: 'Situação HTTP', type: 'number' as const }]
         : [];

@@ -12,7 +12,8 @@ import {
 } from '../activity-choices';
 import { useActivityChoicesContext } from '../activity-choices-context';
 import { type ActivityProblems, activityProblems } from '../activity-problems';
-import { activitySwitch } from '../activity-switch';
+import { activitySwitch, blockChoices } from '../activity-switch';
+import { useDeclarations } from '../declarations-context';
 import { kindOf } from '../model/block-specs';
 import { FIELD_LABEL } from '../model/conversion';
 import type { ProcessIssue } from '../model/issues';
@@ -150,7 +151,11 @@ export function ActivityFields({
   issues,
   commands,
 }: Readonly<ActivityFieldsProps>) {
-  const choices = useActivityChoicesContext();
+  const choices = blockChoices({
+    choices: useActivityChoicesContext(),
+    declarations: useDeclarations(),
+    data: node.data,
+  });
   const problems = activityProblems({
     kind: kindOf(node),
     data: node.data,

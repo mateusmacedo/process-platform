@@ -169,7 +169,13 @@ function outputData(node: GraphNode): OfferedData[] {
 }
 
 /** Os campos do resultado da atividade de `activityType`, lidos do catálogo; nenhum quando ela não está nele. */
-export type ActivityResult = (activityType: string) => readonly OfferedData[];
+export type ActivityResult = (call: ActivityCall) => readonly OfferedData[];
+
+/** A atividade que o bloco executa e a operação escolhida nele, que dá os campos da guiada. */
+export interface ActivityCall {
+  readonly activityType: string;
+  readonly operationRef?: string;
+}
 
 const NO_ACTIVITY_RESULT: ActivityResult = () => [];
 
@@ -191,7 +197,8 @@ function offeredData({
   const { activityType } = node.data;
   const runsActivity = usesActivity(kind) && !sentByPlatform(node);
   if (runsActivity && activityType !== undefined) {
-    data.push(...activityResult(activityType));
+    const { operationRef } = node.data;
+    data.push(...activityResult({ activityType, operationRef }));
   }
   if (kind === 'subprocess') {
     data.push(...outputData(node));

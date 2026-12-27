@@ -5,6 +5,8 @@ import { stepRefOf } from '@/shared/process/step-marks';
 import type { BlockData } from '../model/blocks';
 import type { Declarations } from '../model/declarations';
 import { operationLabel } from '../model/offered-operations';
+import { boundOperation } from '../model/operation-activity';
+import { transportLine } from '../model/service-contracts';
 import type { ProcessPath } from '../model/subprocess';
 import { levelScope } from './run-marks';
 
@@ -15,6 +17,8 @@ export interface StepOperation {
   /** A mensagem da definição de evento que tem a operação; ausente na operação do próprio bloco. */
   readonly message?: string;
   readonly chosen: boolean;
+  /** O método e o caminho ou a ação do SOAP, na operação de um contrato importado. */
+  readonly transport?: string;
 }
 
 export interface SelectedStep {
@@ -50,6 +54,14 @@ function definitionMessage(params: DefinitionMessageParams): string {
   return message?.name || definitionId;
 }
 
+function transportOfOperation(params: {
+  readonly declarations: Declarations;
+  readonly operationRef: string;
+}): string | undefined {
+  const bound = boundOperation(params);
+  return bound && transportLine(bound.binding);
+}
+
 /**
  * As operações do bloco selecionado, na ordem do serviço.
  *
@@ -78,5 +90,6 @@ export function stepOperations(
           ? undefined
           : definitionMessage({ definitionId, declarations, data }),
       chosen,
+      transport: transportOfOperation({ declarations, operationRef }),
     }));
 }

@@ -6,6 +6,8 @@ import {
 } from './activity-choices';
 import { activityChange } from './model/activity-inputs';
 import type { BlockData } from './model/blocks';
+import type { Declarations } from './model/declarations';
+import { blockActivities } from './model/operation-activity';
 
 export interface ActivitySwitchParams {
   readonly data: BlockData;
@@ -41,6 +43,31 @@ export function activitySwitch(
 }
 
 /** O nome de cada atividade pelo id dela; nenhum enquanto o catálogo não chega. */
+export interface BlockChoicesParams {
+  readonly choices: ActivityChoices;
+  readonly declarations: Declarations;
+  readonly data: BlockData;
+}
+
+/** As escolhas do bloco: o catálogo com a atividade guiada moldada pela operação escolhida nele. */
+export function blockChoices({
+  choices,
+  declarations,
+  data,
+}: BlockChoicesParams): ActivityChoices {
+  const { activities } = choices;
+  if (activities.kind !== 'ready') {
+    return choices;
+  }
+  const value = blockActivities({
+    activities: activities.value,
+    current: data.activityType,
+    declarations,
+    operationRef: data.operationRef,
+  });
+  return { ...choices, activities: { kind: 'ready', value } };
+}
+
 export function activityNameOf({
   activities,
 }: ActivityChoices): (id: string) => string | undefined {

@@ -28,6 +28,16 @@ export interface ActivityProperty {
   /** Só em `string`: os valores aceitos, quando a lista é fechada. */
   readonly options: readonly string[];
   readonly required: boolean;
+  /** Só no campo de operação importada: o dado não é um valor simples. */
+  readonly structure?: 'object' | 'list';
+  /** Só na lista da resposta: se cada item abre uma instância e se o "para cada" a percorre. */
+  readonly list?: ActivityList;
+}
+
+export interface ActivityList {
+  readonly repeatable: boolean;
+  /** Lista de texto, número ou data, que o "para cada" pode percorrer. */
+  readonly source: boolean;
 }
 
 /**
@@ -44,4 +54,8 @@ export interface ActivityType {
   readonly connectionType: ConnectionType;
   readonly input: readonly ActivityProperty[];
   readonly output: readonly ActivityProperty[];
+  /** `operation` na atividade guiada: a entrada e a saída vêm da operação escolhida no bloco. */
+  readonly contract?: 'operation';
+  /** A atividade guiada do bloco sem operação que ela possa chamar. */
+  readonly unbound?: true;
 }
