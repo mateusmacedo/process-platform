@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.TreeSet;
+import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.regex.Pattern;
 
@@ -46,7 +47,7 @@ class SwaggerLibraryTypesTest {
     Path jar = Path.of(type.getProtectionDomain().getCodeSource().getLocation()
         .toURI());
     try (JarFile file = new JarFile(jar.toFile())) {
-      return file.stream().map(entry -> entry.getName())
+      return file.stream().map(JarEntry::getName)
           .filter(name -> READ_BY_REFLECTION.matcher(name).matches())
           .filter(name -> !ANONYMOUS.matcher(name).matches())
           .map(name -> name.replace(".class", "").replace('/', '.')).toList();
