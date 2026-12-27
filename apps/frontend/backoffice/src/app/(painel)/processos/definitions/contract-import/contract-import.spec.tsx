@@ -68,6 +68,16 @@ describe('importar um contrato', () => {
     expect(screen.queryByRole('checkbox', { name: 'Enviar foto' })).toBeNull();
   });
 
+  it('aceita o arquivo do WSDL', () => {
+    openImport();
+
+    fireEvent.click(button('Importar contrato'));
+
+    const field = screen.getByLabelText('Arquivo do contrato');
+    expect(field.getAttribute('accept')).toContain('.wsdl');
+    expect(screen.getByText(/WSDL 1\.1/)).toBeDefined();
+  });
+
   it('avisa sobre o caminho só na coleção do Postman', async () => {
     openImport({ contractReader: fakeReader({ format: 'postman' }) });
     await importOperations();
