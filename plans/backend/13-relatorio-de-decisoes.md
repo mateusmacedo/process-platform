@@ -6063,3 +6063,39 @@ A maior parte desses pontos é de fatia que saiu do escopo em 25/12/2026: ali na
 - **Correção.** Às 11:35 a friday registrou a opção (a) e avisou a jarvis de que começaria pela biblioteca. A jarvis apontou o texto da issue e a rule, e a friday conferiu os dois. Nenhum código, dependência ou trava tinha sido escrito. Esta entrada substitui a das 11:35, que não chegou a ter commit.
 - **Proposta em aberto.** (1) `swagger-parser-v2-converter` 2.1.49 na montagem enxuta, a recomendada; (2) `swagger-parser` 1.0.77; (3) conversor próprio sobre o Jackson. Se o mantenedor preferir cortar o Swagger 2, é mudança de escopo e também depende dele.
 - **O que perco.** O merge do PR com `Closes #186` espera a resposta.
+
+#### Friday (27/12 11:40): a evidência da DC-15 tinha uma falha; a montagem enxuta leva mais uma biblioteca
+
+- **O que estava errado.** A entrada das 11:02 media a montagem enxuta do `swagger-parser-v2-converter` com 12 bibliotecas novas. O contrato daquela sonda não tinha parâmetro nem cabeçalho com tipo próprio. Com um deles, a conversão falha por falta da classe `SchemaTypeUtil`, que está no `swagger-parser-v3`.
+- **Medido de novo**, fora do repositório, com as classes já compiladas do `process` e o `SwaggerContractsTest` da branch local: sem o `swagger-parser-v3`, 7 de 18 casos passam; com ele (e com os dois ajustes abaixo), os 18. Um dos casos compara a proposta com a do mesmo contrato em OpenAPI 3: as estruturas, as mensagens, os erros e os vínculos saem iguais.
+- **Conta corrigida.** São 13 bibliotecas novas no `process`: dez do Swagger, `commons-lang3` e duas `jakarta`. O `swagger-parser-v3` tem 218 KiB.
+- **O que ainda fica de fora.** A análise das classes alcançadas a partir do leitor e do conversor (465) acha 9 ausentes, todas usadas só por quem busca endereço ou arquivo: `commons-io` e os dois `safe-url-resolver`. Sem elas não há código para seguir uma referência externa.
+- **O que o adaptador precisa fazer, se esta for a escolha.** (1) Contar as referências externas no arquivo original, porque o conversor troca `file:///...` por uma referência local; (2) tirar o `servers` que o conversor inventa quando o arquivo não tem `host` nem `basePath`; (3) dizer a origem como `swagger`.
+- **Nome do formato.** Opções: `swagger`; `swagger-2`; `openapi`, como o convertido. **Escolhida:** `swagger`, no padrão de `openapi`, `wsdl` e `postman`. O contrato da API aceita texto livre no campo, e a pessoa vê de onde o contrato veio.
+- **Não conferido.** O executável nativo com o `swagger-parser-v3`, e a leitura na Lambda.
+- **A recomendação não muda.** A escolha continua do mantenedor.
+
+#### Friday (27/12 11:46): o alerta crítico do CodeQL no PR #252 é corrigido na causa
+
+- **Questão.** O CodeQL reprovou o PR com um alerta crítico, `java/unsafe-deserialization`, em `NestedAnchors.java:52`: o texto do arquivo importado chega a um `new Yaml()`. A classe só pede os eventos do YAML, para achar âncora dentro de âncora, e nunca monta objeto.
+- **Opções.** (a) Marcar como falso positivo; (b) `Yaml` com o `SafeConstructor`; (c) usar o leitor de eventos interno do SnakeYAML (`ParserImpl`), sem a classe `Yaml`. **Escolhida: (b).** **Por quê:** a rule `security` proíbe a (a); a (b) é a forma pública da biblioteca e a que a regra do CodeQL reconhece (`SnakeYaml.qll` do repositório `github/codeql`); a (c) usa classe interna para o mesmo efeito.
+- **Prova.** `ContractTextTest`, `OpenApiContractsTest` e `DetectedContractsTest` passaram (84 testes). O alerta só some na próxima análise do PR.
+- **Fora desta correção.** O alerta nº 1 (`go/bad-redirect-check`, no `relay.go` do BFF) é de 07/12 na `main` e não vem deste PR.
+- **Onde ficam as correções.** Numa branch local própria, `feat/GH-186-fixes`, sobre a ponta do PR. Opção descartada: a branch do Swagger 2, que não pode entrar antes da resposta à DC-15.
+
+#### Friday (27/12 11:47): como os dez critérios da #186 são provados
+
+- **Questão.** A #186 é uma fatia, e não uma parte: o roteiro que fecha as issues só conhecia os critérios das partes.
+- **Opções.** (a) Marcar à mão, lendo cada teste; (b) ensinar os critérios ao roteiro, com o nome de cada teste que prova e a esteira verde como condição. **Escolhida: (b).** **Por quê:** o que foi conferido fica repetível até o merge, e um teste renomeado ou apagado reprova a conferência.
+- **O que cada um exige.** Os da fatia: os 6 requisitos do corpo da issue, atendidos com a citação de pé ou com destino. Os de log, medida e trace: o teste citado existe na ponta, e o PR está mesclado com os checks verdes. O das recusas: os 7 códigos do serviço têm texto no painel.
+- **Dois ficam sem marcar até o mantenedor responder.** O primeiro, enquanto o Swagger 2 for recusado (DC-15). E o da linha `INFO`, cuja redação nova (DC-23, sem o `WARN` de documento externo) foi adotada pela meta às 10:04, mas é marcada no desenho como decisão dele.
+- **Estado agora:** 1 provado; 1 espera o Floci; os outros esperam a esteira e o merge, além das duas respostas.
+
+#### Friday (27/12 11:50): a falha do e2e na importação do WSDL e a resposta que não houve
+
+- **A falha.** Na primeira rodada da esteira do PR #252, o e2e passou em 626 testes, falhou em 1 e teve 1 instável. A falha é da importação: `process-contract-import.spec.ts:97`, a prévia do WSDL não abre.
+- **A causa.** A amostra do e2e aninhava o elemento da parte (`{path, element: {name, namespace}}`). O serviço grava a parte plana (`{path, name, namespace}`, em `SoapBindingJson.java`), e o painel a lê assim; por isso ele recusava a proposta inteira. O OpenAPI declara `declarations` como objeto livre, e a conferência de contrato do falso não acusa a diferença.
+- **Opções.** (a) Corrigir a amostra; (b) o painel aceitar as duas formas. **Escolhida: (a).** **Por quê:** o código de produção está certo nos dois lados. Aceitar uma forma que nenhum serviço grava seria mudar o produto para o teste passar.
+- **Conferido.** Com a amostra corrigida, o leitor do painel aceita a proposta sem descartar nada (antes, descartava o vínculo). O teste no navegador só roda de novo na esteira.
+- **O instável** (`process-multiple-starts.spec.ts:61`) fica com a jarvis, que é dona da parte.
+- **DC-15, DC-23 e #220 seguem sem resposta do mantenedor.** Às 11:48 a jarvis avisou que ele tinha respondido às 11:47. Conferi o registro da conversa dela: o texto era a meta das 10:02, reposta pelo programa no fim do turno. Ela confirmou e retirou a liberação. Nada foi feito com base nela.
