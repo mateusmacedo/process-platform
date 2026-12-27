@@ -135,6 +135,7 @@ Caminhos relativos a `/v1/workspaces/{workspaceId}`. O client de máquina do `ru
 | GET    | `/processes/{processId}/draft/revisions`                | `processes:read`                       | 403 `forbidden` | -                                                                    |
 | POST   | `/processes/{processId}/simulations`                    | `processes:read`                       | 403 `forbidden` | O `document` é lido antes da permissão                               |
 | POST   | `/processes/{processId}/validations`                    | `processes:read`                       | 403 `forbidden` | Idem                                                                 |
+| POST   | `/processes/{processId}/contract-readings`              | `processes:read`                       | 403 `forbidden` | Idem                                                                 |
 | GET    | `/processes/{processId}/versions`                       | `processes:read`                       | 403 `forbidden` | Aberta também ao client de máquina do `run`                          |
 | POST   | `/processes/{processId}/versions`                       | `processes:publish`                    | 403 `forbidden` | `If-Match` obrigatório (428 sem ele, antes da permissão)             |
 | GET    | `/processes/{processId}/versions/{number}`              | `processes:read`                       | 403 `forbidden` | Aberta também ao client de máquina do `run`                          |
