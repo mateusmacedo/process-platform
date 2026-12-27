@@ -13,6 +13,7 @@ import type {
   TimelineRecord,
 } from './records';
 import type { RunScript } from './run-scripts';
+import { StartStates } from './start-states';
 import type { TaskCaller } from './task-rules';
 
 export interface ExecutionWorldParams {
@@ -69,6 +70,9 @@ export class ExecutionWorld {
 
   /** A API que o workspace ligou aos campos com conferência. */
   readonly fieldApi = new FieldApi();
+
+  /** O próximo disparo, o problema e a última ocorrência de cada Início inscrito por um vínculo. */
+  readonly startStates = new StartStates();
 
   constructor({ workspaceId, board, processes, caller }: ExecutionWorldParams) {
     this.workspaceId = workspaceId;

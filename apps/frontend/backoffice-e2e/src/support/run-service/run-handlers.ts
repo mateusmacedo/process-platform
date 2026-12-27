@@ -36,6 +36,7 @@ import type {
 import { AD_HOC_HANDLERS } from './ad-hoc-handlers';
 import { INCIDENT_HANDLERS } from './incident-handlers';
 import { MIGRATION_HANDLERS } from './migration-service';
+import { START_SUBSCRIPTION_HANDLERS } from './start-subscription-handlers';
 
 const OK = 200;
 const ACCEPTED = 202;
@@ -295,4 +296,5 @@ export const RUN_HANDLERS: ServiceHandlers<ExecutionWorld> = {
   ...AD_HOC_HANDLERS,
   ...INCIDENT_HANDLERS,
   ...MIGRATION_HANDLERS,
+  ...START_SUBSCRIPTION_HANDLERS,
 };
