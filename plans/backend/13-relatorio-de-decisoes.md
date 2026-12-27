@@ -2969,6 +2969,56 @@ O painel e o e2e dos inícios vieram do agente `inicios-painel` ([retorno](./13-
 
 **Prova**: 7 testes do JSON (HTTP, SOAP, sem corpo, sem ação, tipos simples, objeto e as duas listas), 4 de workflow (sucesso, erro declarado que vai à borda, erro não declarado que abre `activity-failed` e resposta fora do contrato que abre `uncertain-effect` com os campos a preencher). Os testes antigos do pedido, que comparam o JSON inteiro, passaram sem mudança, e o replay dos históricos gravados também.
 
+### Retomada depois do reinício da máquina e divisão do que falta (27/12/2026, 09:16)
+
+A máquina reiniciou às 08:12 de 27/12. Dois agentes tinham parado no meio, com o trabalho escrito e sem commit: `inicios-execucao` (156 arquivos) e `importacao-leitores` (32 arquivos). Os dois retornos dizem "Situação: PARCIAL", e nada do que escreveram foi formatado, compilado nem testado.
+
+1. **O que fazer com o trabalho parado.** Opções: (a) abrir de novo os dois agentes, para terminarem; (b) juntar, compilar e testar o que já existe, e só então decidir se o resto pede um agente. **Escolhida: (b).** **Por quê:** o código das seis issues e o dos seis itens dos leitores estão escritos; o agente não pode compilar, e mais uma rodada sem compilação só aumentaria o que ninguém provou. Fonte: seções 4 e 5 do [retorno da execução](./13-levantamento/retornos/retorno-inicios-execucao.md) e seções 1 e 10 do [retorno dos leitores](./13-levantamento/retornos/retorno-importacao-leitores.md).
+2. **Quem faz a tela da importação (I6, I7, I10c e o e2e da I14).** Opções: (a) um agente desta sessão; (b) a friday, que ofereceu; (c) a friday fica com o resto da execução dos inícios, e a tela com esta sessão. **Escolhida: (b).** **Por quê:** `apps/frontend/` não cruza com as duas junções desta sessão (`run`, `process` e o Go do BFF), e o resto da execução depende de compilar pela mesma trava que as junções usam. O pedido é o `importacao-painel`, já escrito.
+3. **Ordem das junções.** Opções: (a) a execução dos inícios primeiro, porque o pacote D é o próximo PR; (b) os leitores primeiro. **Escolhida: (b).** **Por quê:** são 32 arquivos, a branch deles já está aberta na worktree, e a tela precisa da rota na base. A execução vem logo em seguida.
+
+### Importação de contratos (#186): a leitura do arquivo (I5, I8 e I9), 27/12/2026, 09:17
+
+A leitura de OpenAPI 3, de coleção do Postman e de exemplo de JSON veio do agente `importacao-leitores` ([retorno](./13-levantamento/retornos/retorno-importacao-leitores.md), decisões 1 a 30, cada uma com as opções). As que mudam o que a pessoa vê ou o que o serviço garante:
+
+1. **O texto é lido uma vez só (decisões 1, 2 e 11).** Opções: (a) a biblioteca lê o arquivo e o Jackson lê de novo; (b) o Jackson lê, com os limites, e a biblioteca recebe um resumo só com o que a importação usa. **Escolhida: (b).** **Por quê:** a biblioteca reescreve o esquema do 3.0 e registra em log trechos do arquivo; com o resumo, exemplo, valor padrão e endereço nem chegam a ela.
+2. **A lista já diz o motivo de cada operação que não pode ser escolhida (9).** Opções: (a) só os motivos que não dependem da estrutura; (b) converter a estrutura e descartar. **Escolhida: (b).** **Por quê:** sem isso a pessoa escolheria a operação e só saberia do motivo depois.
+3. **Parâmetro em formato que a chamada não leva (12).** Opções: (a) recusar a operação sempre; (b) recusar só quando ele é obrigatório e, no opcional, deixá-lo de fora com aviso. **Escolhida: (b).** **Por quê:** é a regra do desenho, e a operação sem um filtro opcional continua útil.
+4. **`cookie` obrigatório (18).** Opções: (a) recusar a operação; (b) deixar entrar com aviso. **Escolhida: (b)**, porque a tabela 5.4 do desenho o põe entre os avisos. **Risco declarado:** a chamada pode falhar em execução.
+5. **Objeto e lista entram sem aviso** no corpo e na resposta, porque a I10 os leva. O exemplo de JSON com objeto também entra: a entrada externa já aceita objeto e lista em `values` (`InboundPayload.java`, linhas 196 a 232). **Isso responde a DC-13** pela opção 2 do desenho, que era a recomendada "junto da I10"; a opção 3, a entrada que recebe o corpo do próprio remetente, continua fora.
+6. **Âncora do YAML (5).** Opções: (a) recusar o arquivo com âncora; (b) expandir, com teto de 400.000 itens. **Escolhida: (b).** **Por quê:** âncora é comum em YAML, e o teto responde ao arquivo feito para crescer.
+7. **Pasta `adapters/out/contract/` (6).** O desenho a pede, e a rule `services-java` não a lista. Opções: (a) a pasta do desenho, com a linha nova na rule; (b) `adapters/out/validation/`, a do vizinho. **Escolhida: (a).** **Por quê:** o desenho aprovado manda, e a leitura do contrato não é validação.
+
+**Bibliotecas:** nenhuma nova. `smallrye-open-api-core` 4.3.5 e `jackson-dataformat-yaml` 2.21.8 passam de transitivas a declaradas, na mesma versão das duas travas do Gradle (`apps/backend/process/gradle.lockfile` e `gradle-container.lockfile`).
+
+**Desvio do agente, aceito:** uma troca em `OperationConversion.java` feita com `sed`, e não com a ferramenta de edição. O trecho entra na compilação e nos testes como o resto.
+
+### Importação de contratos (#186): âncora do YAML dentro de outra âncora, 27/12/2026, 09:21
+
+O teste `refusesTheAnchorsThatMultiplyTheFile` reprovou na junção. A medição, com a biblioteca da trava (`jackson-dataformat-yaml` 2.21.8), mostrou dois fatos: o teto de 400.000 itens vale na repetição simples (500 repetições de uma lista de 1.000 são recusadas em 76 ms); e, quando o trecho repetido já traz outra repetição, a biblioteca **perde o conteúdo de dentro sem avisar** (a lista de listas volta com listas vazias), porque `YAMLAnchorReplayingParser` não grava os itens que ele mesmo abriu. Um contrato assim seria lido errado, em silêncio.
+
+- **Opções:** (a) trocar só o teste, e aceitar a perda; (b) recusar o arquivo que repete um trecho com outra repetição dentro, com a linha e o que fazer; (c) abrir as âncoras com código próprio, sobre os nós do SnakeYAML.
+- **Escolhida: (b).** **Por quê:** (a) entrega um contrato errado sem dizer; (c) reescreve a leitura de tipos e de `<<` do YAML, que é onde mora o erro. A recusa é pequena, usa os eventos do SnakeYAML, que a biblioteca já traz, e não atinge a âncora comum. **Perde:** quem tem um contrato assim precisa exportá-lo em JSON.
+
+### Pacote D: a execução dos inícios por evento, da corrida e dos dados da chamada (#162, #167, #198 a #201), 27/12/2026, 09:17
+
+Veio do agente `inicios-execucao` ([retorno](./13-levantamento/retornos/retorno-inicios-execucao.md), decisões E1 a E11, cada uma com as opções). As que mudam o que a pessoa vê ou o que o serviço garante:
+
+1. **Os valores do gatilho não ficam na execução gravada (E2, E7).** Opções: (a) gravar os valores na execução; (b) levá-los só na entrada do workflow, por uma operação própria da porta do motor (`startAt`). **Escolhida: (b).** **Por quê:** são dados do processo; a reentrega do comando os traz de novo. Na execução ficam o nó, o tipo do gatilho e a ocorrência.
+2. **Mensagem repetida depois de abrir a execução (E3).** Opções: (a) escolher o destino de novo; (b) olhar antes a ocorrência gravada. **Escolhida: (b).** **Por quê:** a execução aberta por ela já pode estar esperando a mesma mensagem, e a escolha nova a entregaria duas vezes.
+3. **Duas mensagens iguais em corrida (E4).** Opções: (a) uma leitura antes de abrir; (b) uma reserva por processo, chave e valor em hash, gravada com condição junto da ocorrência. **Escolhida: (b).** **Por quê:** só a gravação condicional decide a corrida, e o hash evita gravar o valor da chave.
+4. **Pedido por evento sem `definitionId` (E5).** Opções: (a) voltar à fila até a DLQ; (b) uma linha `WARN` e a mensagem reconhecida. **Escolhida: (b).** **Por quê:** repetir não conserta o pedido.
+5. **O que a execução filha mostra das entradas (E6).** Opções: (a) os valores; (b) só os nomes, com os valores na etapa que chama. **Escolhida: (b).** **Por quê:** o desenho pede o nome e a quantidade, e os valores já estão na mãe.
+6. **Marcadores de versão (E8).** Opções: (a) nenhum; (b) `bpmn-start-points` e `bpmn-event-gateways`, consultados só quando o caso existe. **Escolhida: (b).** **Por quê:** o fato novo muda os comandos do workflow, e o histórico gravado antes tem de repetir o que fez.
+7. **A espera que perdeu a corrida (E9).** Opções: (a) o motivo `interrupted`, da borda; (b) um motivo próprio, `event_race_lost`. **Escolhida: (b).** **Por quê:** corrida não é interrupção, e a tela diz outra coisa.
+8. **Execução sem o fato do Início (E11).** Opções: (a) gravar também o Início implícito; (b) a ausência do fato diz que ele é implícito. **Escolhida: (b).** **Por quê:** gravar mudaria a projeção das execuções abertas antes.
+
+**O desenho que o código contradiz:** cinco pontos, na seção 2 do retorno. O que mais pesa: o quadro não responde ao `run` se o cartão nasceu, e a tela lê as recusas no `board`.
+
+**A reserva cuja execução nunca nasceu (E4, em aberto no retorno).** O quadro pode recusar o cartão, e o `run` não recebe a recusa. Opções: (a) soltar logo, ou depois de um prazo curto; (b) esperar o mesmo tempo em que a ocorrência gravada ainda é lembrada; (c) nunca soltar. **Escolhida: (b)**, já escrita pelo agente depois do retorno (`FireStartOccurrence`, `abandonedAfter`, igual a `DynamoStartOccurrences.REMEMBERED_FOR`) e conferida na junção. **Por quê:** até lá o pedido ainda pode voltar da DLQ do quadro, e soltar antes abriria duas execuções para a mesma chave; (c) prenderia a chave para sempre. **Perde:** depois de uma recusa do quadro, a mesma chave espera 30 dias para abrir outra execução por mensagem; até lá, a pessoa abre a execução pelo cartão.
+
+**Prova da junção (27/12, 09:26 a 09:30):** 155 arquivos sem conflito; compilou na primeira vez; `outbox`, `run-persistence`, `run-core`, `run` e o BFF verdes; os históricos `start-points`, `event-gateway`, `call-inputs` e `start-timer` gravados pelos cenários do README do worker, e nenhum dos já gravados mudou.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
