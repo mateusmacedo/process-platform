@@ -3039,6 +3039,40 @@ Veio do agente `inicios-execucao` ([retorno](./13-levantamento/retornos/retorno-
 
 **Validação antes do envio.** `sync:check`, `lint` e `typecheck` dos afetados (09:50), `format:check`, as três checagens de texto e a suíte do painel de `quadro`, `shared/api` e `shared/process` (3.434 testes) passaram. O e2e, a cobertura e o Sonar ficam com a esteira (rule `local-ci-first`).
 
+### Importação de contratos (#186): bibliotecas e perguntas em aberto (27/12, 10:04)
+
+O que o mantenedor respondeu e o que segue pela meta que ele repetiu às 10:03 ("seguir ate finalizar a entrega todas issues na main adotando os caminhos recomendados registrando tudo como manda a regra do projeto; não deve interromper mais a entrega").
+
+- **DC-16, biblioteca do WSDL 1.1**: respondida por ele na sessão friday, às 10:03, com as palavras "usar lib wsdl recomendada". Opções: WSDL4J com XmlSchema; Quarkus CXF; EasyWSDL; leitor próprio. **Escolhida:** `wsdl4j` 1.6.3 e `xmlschema-core` 2.3.3. A I12 é da sessão friday.
+- **DC-15, biblioteca do Swagger 2**: o formato está confirmado na issue, e a biblioteca não. Opções: `swagger-parser-v2-converter` 2.1.49; `swagger-parser` 1.0.77; conversor próprio sobre o Jackson. **Recomendada:** a primeira, porque converte para o modelo que o leitor de OpenAPI 3 já lê e é mantida (Maven Central, 17/11/2026); pesa mais, e a busca na rede precisa ficar desligada e provada. **Perguntada às 10:05**: biblioteca nova espera a escolha dele (rule `process-enforcement`), e a meta geral não a substitui.
+- **DC-14, autenticação que a conexão não cobre**: escolha de caminho, com recomendação no desenho. **Escolhida:** importar com aviso. OAuth 2 com credencial de cliente é recurso da conexão, e não da importação.
+- **DC-18, estimativa da #186**: **Escolhida:** passar de 32 para 47 no Project, porque o escopo confirmado não muda e a conta por fatia é a real.
+- **DC-23, critérios de log**: **Escolhida:** "contrato lido" na linha `INFO`, com a quantidade de referências externas, e nenhum `WARN` de busca, porque nada é buscado. O critério da issue recebe a redação nova ao fechar, com este motivo.
+- **#220, fim implícito (10:10-148 e 10:10-149)**: continua à espera da confirmação dele. Muda o texto de uma issue confirmada, e a rule `scope-confirmation` não deixa a meta geral valer como confirmação de escopo.
+
+### Primeira esteira do PR #251: o que reprovou e como foi corrigido (27/12, 10:40)
+
+- **Fato**: `Checks` passou; `E2E` reprovou com 6 falhas e 1 instável em 615; `Análise` reprovou só pelos 19 achados do Sonar (cobertura nova de 99,2% das linhas e 97,3% dos ramos, duplicação de 0,3%).
+- **E2E**: as 6 falhas eram do teste, e não do painel. O serviço simulado descartava o Início escolhido (`start`) na simulação; a busca "gateway" passou a ter 7 blocos com o gateway por evento; a chave dos dados do Início por mensagem fica em `eventOutputs`; e a próxima vez do Início por tempo vem do serviço `run`, que o teste precisa informar.
+- **Contagem do teste de catálogo**. **Opções**: (1) trocar 6 por 7; (2) trocar a busca. **Escolhida**: 1. **Por quê**: o bloco novo é parte da entrega, e o teste existe para acusar a mudança do catálogo.
+- **O registro do Início por tempo (dois registradores na mesma classe)**. **Opções**: (1) o relatório usa `WorkflowMeasures` para as medidas e o registrador com o próprio nome; (2) juntar log e medida num registrador só. **Escolhida**: 1. **Por quê**: a classe das medidas do workflow já existe com o mesmo cuidado de calar na repetição do histórico; a categoria das linhas de log passa de `StartTimer` para `TimerStartReport`, e nenhum painel nem alerta filtra por ela (busca em `infra` e `docs`).
+- **O nome do gatilho do vínculo**. **Opções**: (1) um enum `BindingTriggerKind`; (2) renomear as constantes. **Escolhida**: 1. **Por quê**: é o padrão do próprio núcleo (`CardTypeMatch.Kind`) e tira a comparação com uma constante dentro de cada gatilho.
+- **Teste instável** (`access-directory.spec.ts:212`, o foco na linha nova do atributo): falhou uma vez e passou na repetição. O arquivo não muda nesta entrega, a esteira não guardou o contexto da falha, e a causa não foi encontrada. Fica em observação na próxima rodada.
+
+### Listas de requisitos do Início, do gateway e da chamada (27/12, 10:40)
+
+- **Origem**: agente `requisitos-inicios`, retorno em `13-levantamento/retornos/retorno-requisitos-inicios.md`, com as nove decisões de critério, as opções e o porquê de cada uma. Adotadas como estão.
+- **O critério da #201 sobre `startOccurred`**: o agente o deu como sem prova, porque o nome não existe no código. Conferido: está atendido com outro nome, em `StartReport.java`, com a repetição em `INFO` (`EventStartRoutesTest.java:355`) e a recusa em `WARN` (`:377`).
+- **Cinco linhas da chamada que diziam que a borda não funciona** (01:01-024, 353 e 361, 08:08-067 e 214). **Opções**: (1) deixar para uma conferência própria; (2) corrigir agora. **Escolhida**: 2. **Por quê**: os testes do worker provam o erro, a escalação e o tempo na borda da chamada; 01:01-361 e 08:08-067 passam a atendidos, e as outras três ficam parciais com o que falta de verdade.
+- **Casos de conformidade para 01:01-658, 12:12-107 e 12:12-110**. **Opções**: (1) escrever os casos; (2) ficar com o teste unitário citado. **Escolhida**: 2. **Por quê**: os três não estão no índice da suíte, que só tem requisito de execução; os casos chegaram a ser escritos e foram desfeitos.
+
+### Inventário de cenários em documento (27/12, 10:20)
+
+- **Pedido do mantenedor** (27/12, 10:20): transformar em documento, em `docs/`, o inventário de cenários de teste, contextos e domínios respondido na conversa.
+- **Onde fica**. **Opções**: (1) `docs/architecture/`; (2) `docs/guides/`. **Escolhida**: 1, `docs/architecture/cenarios-e-dominios.md`. **Por quê**: o documento descreve o que o sistema cobre, e os guias dizem como fazer algo. O índice da documentação o cita.
+- **Números**: refeitos com os comandos que o próprio documento traz (cerca de 16.500 casos em 2.100 arquivos).
+- **Em qual PR**. **Opções**: (1) no #251; (2) no da #186. **Escolhida**: 1. **Por quê**: é o próximo envio, e a contagem já inclui o código dele.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
