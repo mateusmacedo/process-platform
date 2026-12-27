@@ -15,15 +15,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.StartPoint;
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.Lifecycle;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.Revision;
 import dev.processplatform.run.core.domain.model.RunFact;
+import dev.processplatform.run.core.domain.model.StartRequest;
+import dev.processplatform.run.core.domain.model.Trigger;
 
 class RecordRunStartTest {
 
@@ -48,6 +52,34 @@ class RecordRunStartTest {
     assertEquals(List.of("start r-1 " + START_EVENT), engine.calls());
     assertEquals(List.of(start.context().correlationId()),
         versions.operations());
+  }
+
+  /**
+   * NOTE: a execução gravada não guarda o Início do pedido, e por isso a
+   * reentrega o leva de novo ao motor.
+   */
+  @Test
+  void theEngineReceivesTheStartOfTheEventInEachDelivery() {
+    versions.publish(WORKSPACE, VERSION);
+    RecordRunStart.Command byEvent = new RecordRunStart.Command(
+        requestAt(new StartPoint.Triggered("pedido", "def-pedido",
+            Map.of("numero", 7.0))),
+        context(Actor.system(), START_EVENT));
+
+    ProcessRun run = await(recordRunStart.execute(byEvent));
+    await(recordRunStart.execute(byEvent));
+
+    assertEquals(Trigger.EVENT, run.trigger());
+    assertEquals(List.of("start r-1 " + START_EVENT + " at pedido",
+        "start r-1 " + START_EVENT + " at pedido"), engine.calls());
+  }
+
+  private static StartRequest requestAt(StartPoint start) {
+    StartRequest request = startRequest();
+    return new StartRequest(request.workspace(), request.run(), request.card(),
+        request.board(), request.binding(), request.process(),
+        request.milestones(), Trigger.EVENT, request.cardAssignee(),
+        request.chain(), start);
   }
 
   @Test

@@ -5,8 +5,9 @@ import dev.processplatform.process.graph.domain.model.CorrelationResult;
 /**
  * No que deu uma mensagem consumida pelo worker: entregue a uma ou a várias
  * esperas, com a carga inteira ({@code delivered}) ou com campo que não bate
- * com a estrutura declarada de alguma ({@code mismatched}); de volta da fila
- * depois de todas as escolhidas já a terem recebido ({@code repeated});
+ * com a estrutura declarada de alguma ({@code mismatched}); recebida por um
+ * Início, que abre uma execução com ela ({@code started}); de volta da fila
+ * depois de as escolhidas ou o Início já a terem recebido ({@code repeated});
  * guardada até alguém a esperar ({@code retained}); com mais de uma espera que
  * serve, e ninguém a recebe ({@code ambiguous}); com outro valor numa chave de
  * correlação que a execução já tem ({@code correlation_mismatch}); sem o valor
@@ -16,6 +17,7 @@ import dev.processplatform.process.graph.domain.model.CorrelationResult;
 public enum MessageResult {
   DELIVERED("delivered"),
   MISMATCHED("mismatched"),
+  STARTED("started"),
   REPEATED("repeated"),
   RETAINED("retained"),
   AMBIGUOUS("ambiguous"),
@@ -61,9 +63,9 @@ public enum MessageResult {
     return value;
   }
 
-  /** Se uma espera recebeu a mensagem. */
+  /** Se uma espera ou um Início recebeu a mensagem. */
   public boolean received() {
-    return this == DELIVERED || this == MISMATCHED;
+    return this == DELIVERED || this == MISMATCHED || this == STARTED;
   }
 
   /** A mensagem não achou o destino certo, e alguém precisa olhar. */

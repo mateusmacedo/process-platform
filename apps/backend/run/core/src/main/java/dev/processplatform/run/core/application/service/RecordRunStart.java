@@ -23,7 +23,8 @@ import io.smallrye.mutiny.Uni;
  * NOTE: a reentrega encontra a execução gravada e só chama o início do motor
  * de novo, que não cria outro workflow; assim, a entrega que gravou e falhou
  * antes do motor se completa. Sem a versão publicada, a execução nasce
- * encerrada com falha e não vai ao motor. A chave do contexto é o
+ * encerrada com falha e não vai ao motor. O motor recebe o Início do pedido em
+ * cada entrega, porque a execução gravada não o guarda. A chave do contexto é o
  * {@code eventId} do pedido, e o autor é quem moveu o cartão ou iniciou à mão.
  * A execução que espera o cancelamento não começa: o pedido de cancelamento
  * segue para o motor ou, se o motor não a conhece, a fecha
@@ -57,7 +58,7 @@ public final class RecordRunStart {
     StartRequest request = command.request();
     return runs.find(request.workspace(), request.run())
         .flatMap(found -> foundOrRecorded(found, command))
-        .call(run -> started(run, command.context()));
+        .call(run -> started(run, command));
   }
 
   private Uni<ProcessRun> foundOrRecorded(ProcessRun found, Command command) {
@@ -77,13 +78,14 @@ public final class RecordRunStart {
             () -> RunLookup.require(runs, request.workspace(), request.run()));
   }
 
-  private Uni<Void> started(ProcessRun run, CommandContext cause) {
+  private Uni<Void> started(ProcessRun run, Command command) {
+    CommandContext cause = command.context();
     if (run.isClosed()) {
       return Uni.createFrom().voidItem();
     }
     if (run.awaits(Intervention.Kind.CANCEL)) {
       return Cancellations.forward(runs, engine, clock, run, cause);
     }
-    return engine.start(run, cause);
+    return engine.startAt(run, cause, command.request().start());
   }
 }

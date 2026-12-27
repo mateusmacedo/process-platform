@@ -1,8 +1,10 @@
 package dev.processplatform.run.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -51,5 +53,20 @@ class CommandContextChainTest {
 
     assertEquals(2, chain.depth());
     assertNull(chain.automationId());
+  }
+
+  @Test
+  void theNextOfTheChainIsOneDeeperAndKeepsTheAutomation() {
+    assertEquals(CausalChain.of(1, null), CausalChain.person().next());
+    assertEquals(CausalChain.of(4, "auto-1"),
+        CausalChain.of(3, "auto-1").next());
+  }
+
+  @Test
+  void onlyTheChainPastTheMaximumIsTooDeep() {
+    CausalChain deepest = CausalChain.of(CausalChain.MAX_DEPTH, null);
+
+    assertFalse(deepest.isTooDeep());
+    assertTrue(deepest.next().isTooDeep());
   }
 }
