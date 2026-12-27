@@ -176,7 +176,7 @@ func TestReadAnswerRecusaODocumentoQueNaoLe(t *testing.T) {
 			requireCallError(t, err, core.CallUnanswered, outbound.CodeResponseInvalid)
 		})
 	}
-	if body := soapBody([]byte(nested(32)), textXML); body == nil {
+	if soapBody([]byte(nested(32)), textXML) == nil {
 		t.Error("32 níveis foram recusados")
 	}
 }
