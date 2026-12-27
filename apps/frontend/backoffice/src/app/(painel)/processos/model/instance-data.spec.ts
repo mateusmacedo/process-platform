@@ -7,6 +7,7 @@ function names(source: 'list' | 'count' | 'candidates'): string[] {
 const COUNTS = [
   'repeticao.numero',
   'repeticao.total',
+  'repeticao.criadas',
   'repeticao.ativas',
   'repeticao.concluidas',
   'repeticao.terminadas',

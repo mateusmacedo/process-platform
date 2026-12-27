@@ -16,6 +16,7 @@ const ITEM = reference('item', 'o item da lista de que a instância trata');
 const COUNTS: readonly NamedReference[] = [
   reference('numero', 'o número da instância, a partir de 1'),
   reference('total', 'quantas instâncias a etapa tem'),
+  reference('criadas', 'quantas já abriram, até agora'),
   reference('ativas', 'quantas estão abertas'),
   reference('concluidas', 'quantas já foram respondidas'),
   reference('terminadas', 'quantas foram encerradas sem resposta'),
