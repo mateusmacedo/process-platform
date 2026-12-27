@@ -33,6 +33,7 @@ describe('dados da repetição no valor inicial', () => {
       'repeticao.item: o valor do item na lista de origem',
       'repeticao.numero: o número do item, a partir de 1',
       'repeticao.total: quantos itens a lista tem',
+      'repeticao.criadas: quantos itens já abriram, até agora',
       'repeticao.ativas: quantos itens estão abertos',
       'repeticao.concluidas: quantos itens já terminaram',
     ]);
