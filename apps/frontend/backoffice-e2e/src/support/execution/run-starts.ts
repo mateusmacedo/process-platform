@@ -2,6 +2,7 @@ import { currentBindings } from '../board-service/bindings';
 import { admit, placeNewCard } from '../board-service/card-placement';
 import { startReservedRun, withReservedRun } from '../board-service/card-runs';
 import type { BindingRecord, BoardRecord } from '../board-service/records';
+import type { StartStateReport } from './start-states';
 import type { ExecutionWorld } from './world';
 
 const SYSTEM_ACTOR = 'system';
@@ -34,6 +35,11 @@ export class RunStarts {
 
   constructor(world: ExecutionWorld) {
     this.world = world;
+  }
+
+  /** O que o motor calcularia de um Início inscrito: o próximo disparo, o problema ou a última ocorrência. */
+  report(state: StartStateReport): void {
+    this.world.startStates.report(state);
   }
 
   occur({ bindingKey, startName, cardTitle }: StartOccurrence): OccurredStart {
@@ -70,7 +76,13 @@ export class RunStarts {
       trigger: 'event',
       start,
     });
-    return { cardId: saved.id, runId: saved.run?.runId ?? '' };
+    const runId = saved.run?.runId ?? '';
+    this.report({
+      bindingKey,
+      startName,
+      lastOccurrence: { occurredAt: new Date().toISOString(), runId },
+    });
+    return { cardId: saved.id, runId };
   }
 
   private eventBinding(bindingKey: string): EventBinding {

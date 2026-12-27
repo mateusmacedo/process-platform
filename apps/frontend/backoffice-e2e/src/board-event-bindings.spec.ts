@@ -38,8 +38,23 @@ test.describe('configurar quadro: vínculos por evento', () => {
     page,
     board,
     processes,
+    runs,
   }) => {
     processes.seed(processWithEventStarts({ active: false }));
+    runs.starts.report({
+      bindingKey: MAIN_PROCESS_ID,
+      startName: ROUTINE_START,
+      nextAt: '2099-01-05T11:00:00Z',
+    });
+    runs.starts.report({
+      bindingKey: MAIN_PROCESS_ID,
+      startName: ORDER_START,
+      lastOccurrence: {
+        occurredAt: '2026-12-20T12:00:00Z',
+        runId: null,
+        refusal: 'version-inactive',
+      },
+    });
     seedBinding({
       board,
       binding: {
@@ -69,7 +84,10 @@ test.describe('configurar quadro: vínculos por evento', () => {
       `Começa sozinho por ${STARTS_BY}, e o cartão nasce em ${BIRTH_LANE}.`,
     );
     await expect(item).toContainText(
-      `${ROUTINE_START}: próxima vez prevista em 05/01/2099 às 08:00 (America/Sao_Paulo).`,
+      `${ROUTINE_START}: próxima vez em 05/01/2099 às 08:00 (America/Sao_Paulo).`,
+    );
+    await expect(item).toContainText(
+      /Pedido[^:]*: a última vez, em 20\/12\/2026 às \d\d:\d\d, não começou o processo: a versão do processo está desativada\./,
     );
     await expect(item).toContainText(
       '1 evento espera uma vaga na coluna para virar cartão.',

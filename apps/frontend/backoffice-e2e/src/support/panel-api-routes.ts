@@ -6,6 +6,7 @@ const PROCESS_AREA =
 const RUN_AREA =
   /^(runs(\/|$)|incidents$|migration-plans(\/|$)|migration-batches(\/|$))/;
 const CARD_RUNS = /^cards\/[^/]+\/runs$/;
+const START_SUBSCRIPTIONS = /^boards\/[^/]+\/start-subscriptions$/;
 const TASK_AREA = /^(tasks(\/|$)|me\/tasks$)/;
 const INTEGRATION_AREA = /^(webhooks|inbound-integrations)(\/|$)/;
 const READ_METHOD = 'GET';
@@ -34,7 +35,7 @@ export function isProcessCall({ url }: PanelCall): boolean {
 
 /**
  * As chamadas do painel ao serviço `run`: as execuções do workspace, os incidentes abertos dele (`incidents`) e a
- * leitura das execuções de um card. O `POST` do mesmo caminho do card é o início à mão, do `board`, como no BFF.
+ * leitura das execuções de um card e dos Inícios inscritos de um quadro (`start-subscriptions`). O `POST` do mesmo caminho do card é o início à mão, do `board`, como no BFF.
  */
 export function isRunCall({ url, method }: PanelCall): boolean {
   const area = workspaceAreaOf(url);
@@ -42,7 +43,9 @@ export function isRunCall({ url, method }: PanelCall): boolean {
     return false;
   }
   return (
-    RUN_AREA.test(area) || (CARD_RUNS.test(area) && method === READ_METHOD)
+    RUN_AREA.test(area) ||
+    ((CARD_RUNS.test(area) || START_SUBSCRIPTIONS.test(area)) &&
+      method === READ_METHOD)
   );
 }
 

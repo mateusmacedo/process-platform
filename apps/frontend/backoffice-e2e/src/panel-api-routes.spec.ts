@@ -24,6 +24,7 @@ const RUN_CALLS: readonly CallRow[] = [
   ['GET', '/incidents?state=open'],
   ['POST', '/runs/run-1/incidents/incident-1/resolutions'],
   ['GET', '/cards/card-1/runs'],
+  ['GET', '/boards/board-1/start-subscriptions'],
 ];
 
 const PROCESS_CALLS: readonly CallRow[] = [
