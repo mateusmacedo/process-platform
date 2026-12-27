@@ -37,8 +37,8 @@ describe('o que começa o processo no vínculo', () => {
       /^Esta versão não tem Início por evento/,
     );
     expect(isTriggerReady({ draft: byEvent, starts: [STORE] })).toBe(false);
-    expect(triggerProblem({ draft: byEvent, starts: [ORDER] })).toBe(undefined);
-    expect(triggerProblem({ draft: byColumn, starts: [] })).toBe(undefined);
+    expect(triggerProblem({ draft: byEvent, starts: [ORDER] })).toBeUndefined();
+    expect(triggerProblem({ draft: byColumn, starts: [] })).toBeUndefined();
   });
 
   it('pede o Início só com mais de um sem gatilho, e só no vínculo por coluna', () => {
@@ -58,7 +58,7 @@ describe('o que começa o processo no vínculo', () => {
   it('o Início que a versão não tem conta como falta', () => {
     const draft = { startNodeId: 'sumiu' };
 
-    expect(chosenStart({ draft, starts: [STORE, SITE] })).toBe(undefined);
+    expect(chosenStart({ draft, starts: [STORE, SITE] })).toBeUndefined();
     expect(isTriggerReady({ draft, starts: [STORE, SITE] })).toBe(false);
   });
 });
