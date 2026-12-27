@@ -376,12 +376,19 @@ public abstract class FlociDeliveryScenario {
     return collected;
   }
 
+  /**
+   * WHY: o filtro só vale para a página lida; sem ler todas, o teste do segredo
+   * passaria sem ter olhado todos os itens do workspace.
+   */
   protected final List<Map<String, AttributeValue>> workspaceItems() {
-    return dynamo.scan(ScanRequest.builder().tableName(TABLE)
+    ScanRequest request = ScanRequest.builder().tableName(TABLE)
         .consistentRead(true).filterExpression("begins_with(pk, :workspace)")
         .expressionAttributeValues(Map.of(":workspace",
             AttributeValue.fromS("WS#" + workspace.value())))
-        .build()).join()
-        .items();
+        .build();
+    List<Map<String, AttributeValue>> items = new ArrayList<>();
+    dynamo.scanPaginator(request)
+        .subscribe(page -> items.addAll(page.items())).join();
+    return items;
   }
 }

@@ -226,13 +226,20 @@ class FlociInboundEventsTest {
     return matcher.group(1);
   }
 
+  /**
+   * WHY: o filtro só vale para a página lida; sem ler todas, sobrariam itens do
+   * workspace do teste.
+   */
   private void deleteWorkspaceItems() {
     Map<String, AttributeValue> prefix = Map.of(":prefix",
         AttributeValue.builder().s("WS#" + workspace.value()).build());
-    for (Map<String, AttributeValue> item : dynamo.scan(ScanRequest.builder()
-        .tableName(TABLE).consistentRead(true)
-        .filterExpression("begins_with(pk, :prefix)")
-        .expressionAttributeValues(prefix).build()).join().items()) {
+    ScanRequest request = ScanRequest.builder().tableName(TABLE)
+        .consistentRead(true).filterExpression("begins_with(pk, :prefix)")
+        .expressionAttributeValues(prefix).build();
+    List<Map<String, AttributeValue>> items = new ArrayList<>();
+    dynamo.scanPaginator(request)
+        .subscribe(page -> items.addAll(page.items())).join();
+    for (Map<String, AttributeValue> item : items) {
       dynamo.deleteItem(DeleteItemRequest.builder().tableName(TABLE)
           .key(Map.of("pk", item.get("pk"), "sk", item.get("sk"))).build())
           .join();
