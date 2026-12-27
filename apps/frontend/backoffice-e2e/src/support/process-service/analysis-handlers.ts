@@ -35,7 +35,7 @@ function validateDocument(request: ProcessRequest): ServiceAnswer {
 function simulateProcess(request: ProcessRequest): ServiceAnswer {
   processOfPath(request);
   const body = bodyOf(request);
-  const { input, answers } = body;
+  const { input, answers, start } = body;
   const optional = (value: unknown): JsonObject | undefined =>
     typeof value === 'object' && value !== null
       ? (value as JsonObject)
@@ -44,6 +44,7 @@ function simulateProcess(request: ProcessRequest): ServiceAnswer {
     document: documentOf(body),
     input: optional(input),
     answers: optional(answers),
+    start: optional(start),
   });
   return { status: OK, body: result };
 }
