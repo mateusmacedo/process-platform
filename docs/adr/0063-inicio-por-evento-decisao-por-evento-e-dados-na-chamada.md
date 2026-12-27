@@ -26,6 +26,8 @@ Uma execução só começava por um cartão: a pessoa o punha na coluna do vínc
 
 **Mensagem que serve a uma execução aberta e também a um Início.** Recebe a execução cuja correlação casa. Sem ela, o Início cria uma. Quando mais de uma execução serve, a mensagem não abre outra, porque isso só aumentaria a dúvida. Sem Início, a mensagem fica guardada pelo prazo do [ADR 0057](./0057-eventos-mensagens-sinais-erros-e-escalacoes.md).
 
+**Duas mensagens iguais ao mesmo tempo.** Quando a mensagem do Início traz as chaves de correlação que o processo declara, a ocorrência reserva cada chave, com o resumo do valor e nunca o valor. Quem grava primeiro abre a execução; a outra mensagem fica guardada para ela. A reserva vale enquanto a execução está aberta. Se o quadro recusou o cartão, e a execução nunca nasceu, a reserva dura 30 dias, o mesmo tempo em que a ocorrência é lembrada: até lá, o pedido ainda pode voltar da fila de mensagens mortas do quadro.
+
 **Vários Inícios.** Cada um é uma porta de entrada, e a execução passa por um só. Quem inicia sem evento (a pessoa, o vínculo de coluna) escolhe entre os Inícios sem gatilho quando há mais de um. O subprocesso desenhado no próprio bloco continua com um Início só, sem gatilho. O processo chamado por outro começa pelo Início sem gatilho dele, que precisa ser um só; os Inícios por evento que ele tiver são ignorados na chamada. O Início do formato antigo, com "Por mensagem" ou "Por agendamento" e sem definição de evento, conta como Início sem gatilho: a versão já publicada não muda de comportamento.
 
 **Decisão por evento.** Um bloco próprio, ligado a duas ou mais esperas, cada uma por um evento diferente: "Aguardar evento", "Temporizador" ou "Receber mensagem". As mensagens da decisão vêm todas por "Aguardar evento" ou todas por "Receber mensagem". A primeira que ocorre leva o caminho, e as outras são retiradas, com o motivo. O prazo é um Temporizador ligado ao bloco, e não o campo de prazo de uma das esperas, para não haver dois relógios na mesma corrida. A espera resolvida por uma pessoa também conta como ocorrida.
@@ -47,4 +49,5 @@ Alternativas que ficaram de fora:
 - São dois saltos no barramento entre a ocorrência e a execução. O log de cada um leva a ocorrência, o vínculo e a execução.
 - O vínculo com a ativação parada na fila de mensagens mortas não inicia nada: o runbook da fila diz como reprocessar.
 - O valor `event` no `run.start-requested.v1` obriga a implantar quem consome antes de quem produz.
+- A chave cuja execução o quadro recusou fica presa por até 30 dias para novas mensagens. A saída, nesse caso, é a pessoa abrir a execução pelo cartão.
 - Ficam para as próximas etapas: Início condicional, vários gatilhos no mesmo Início, processo sem Início, gateway que inicia o processo e conversa entre execuções.
