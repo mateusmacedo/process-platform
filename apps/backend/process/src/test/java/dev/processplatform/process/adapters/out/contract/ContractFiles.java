@@ -92,6 +92,81 @@ public final class ContractFiles {
       x-interno: s3gr3d0
       """;
 
+  /** O contrato de {@link #YAML_30} escrito em Swagger 2.0. */
+  public static final String SWAGGER_STOCK = """
+      swagger: "2.0"
+      info:
+        title: Estoque
+        version: "1.4"
+        description: Fale com s3gr3d0@exemplo.com
+      host: ana:s3gr3d0@estoque.exemplo.com
+      basePath: /v1
+      schemes: [https]
+      consumes: [application/json]
+      produces: [application/json]
+      securityDefinitions:
+        chave: {type: apiKey, name: X-Api-Key, in: header}
+      paths:
+        /produtos/{produtoId}/reservas:
+          parameters:
+            - $ref: '#/parameters/Produto'
+          post:
+            summary: Reservar produto
+            operationId: reservarProduto
+            security:
+              - chave: []
+            parameters:
+              - name: X-Pedido
+                in: header
+                type: string
+                x-example: s3gr3d0
+              - name: canal
+                in: query
+                type: string
+                enum: [site, loja]
+              - name: corpo
+                in: body
+                required: true
+                schema: {$ref: '#/definitions/Reserva'}
+            responses:
+              '201':
+                $ref: '#/responses/Reservado'
+              '409':
+                description: Produto sem saldo
+                schema: {$ref: '#/definitions/Falha'}
+              '503': {description: Fora do ar}
+              default: {description: Outra falha}
+      parameters:
+        Produto:
+          name: produtoId
+          in: path
+          required: true
+          type: string
+      responses:
+        Reservado:
+          description: Reservado
+          headers:
+            X-Limite: {type: integer, x-example: s3gr3d0}
+          schema:
+            type: object
+            properties:
+              reserva: {type: string, example: s3gr3d0}
+          examples:
+            application/json: {reserva: s3gr3d0}
+      definitions:
+        Reserva:
+          type: object
+          required: [quantidade, observacao]
+          properties:
+            quantidade: {type: integer, example: 7391}
+            observacao: {type: string, x-nullable: true, default: s3gr3d0}
+        Falha:
+          type: object
+          properties:
+            motivo: {type: string}
+      x-interno: s3gr3d0
+      """;
+
   /** OpenAPI 3.1 em JSON, com o tipo nulo escrito como lista. */
   public static final String JSON_31 = """
       {"openapi": "3.1.0", "info": {"title": "Estoque", "version": "2.0.0"},
@@ -204,5 +279,17 @@ public final class ContractFiles {
   /** Um OpenAPI 3.0 com um {@code GET /x} que tem os membros dados. */
   static ContractFile withGet(String members) {
     return withPath("/x", "{get: {" + members + "}}");
+  }
+
+  /** Um Swagger 2.0 com um {@code POST} só, em YAML numa linha. */
+  static ContractFile withSwaggerPost(String members) {
+    return contract("""
+        swagger: "2.0"
+        info: {title: Loja, version: "1"}
+        consumes: [application/json]
+        produces: [application/json]
+        paths:
+          /x: {post: {%s}}
+        """.formatted(members));
   }
 }
