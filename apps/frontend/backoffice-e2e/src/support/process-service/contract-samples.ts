@@ -11,9 +11,7 @@ export const NEW_FIELD = 'canal';
 export interface SampleOperation {
   readonly sourceKey: string;
   readonly name: string;
-  readonly method: string;
-  readonly path: string;
-  readonly contentType?: string;
+  readonly call: SampleHttpCall | SampleSoapCall;
   /** Os campos do pedido, com a estrutura de cada um e o lugar dele na chamada. */
   readonly request: Readonly<Record<string, SampleField>>;
   readonly response: Readonly<Record<string, JsonObject>>;
@@ -22,13 +20,31 @@ export interface SampleOperation {
   readonly refusal?: string;
 }
 
+export interface SampleHttpCall {
+  readonly transport: 'http';
+  readonly method: string;
+  readonly path: string;
+  readonly contentType?: string;
+}
+
+/** A chamada SOAP, com os elementos do vínculo prontos, menos os erros. */
+export interface SampleSoapCall {
+  readonly transport: 'soap';
+  readonly summary: string;
+  readonly binding: JsonObject;
+}
+
 export interface SampleField {
   readonly schema: JsonObject;
-  readonly in: 'path' | 'query' | 'header' | 'body';
+  /** Falta na chamada SOAP, em que o lugar vem nos elementos do vínculo. */
+  readonly in?: 'path' | 'query' | 'header' | 'body';
 }
 
 export interface SampleFailure {
-  readonly status: number;
+  /** O que distingue o erro: o estado da resposta ou o nome do `Fault`. */
+  readonly key: string;
+  /** Onde o vínculo diz que é este erro. */
+  readonly place: JsonObject;
   readonly name: string;
   readonly errorCode: string;
 }
@@ -40,8 +56,7 @@ const JSON_BODY = 'application/json';
 export const LOOKUP: SampleOperation = {
   sourceKey: 'GET /produtos/{produtoId}',
   name: 'Consultar produto',
-  method: 'GET',
-  path: '/produtos/{produtoId}',
+  call: { transport: 'http', method: 'GET', path: '/produtos/{produtoId}' },
   request: { produtoId: { schema: TEXT, in: 'path' } },
   response: { nome: TEXT, disponivel: NUMBER },
 };
@@ -49,16 +64,20 @@ export const LOOKUP: SampleOperation = {
 export const RESERVE: SampleOperation = {
   sourceKey: 'POST /produtos/{produtoId}/reservas',
   name: 'Reservar produto',
-  method: 'POST',
-  path: '/produtos/{produtoId}/reservas',
-  contentType: JSON_BODY,
+  call: {
+    transport: 'http',
+    method: 'POST',
+    path: '/produtos/{produtoId}/reservas',
+    contentType: JSON_BODY,
+  },
   request: {
     produtoId: { schema: TEXT, in: 'path' },
     quantidade: { schema: NUMBER, in: 'body' },
   },
   response: { reserva: TEXT },
   failure: {
-    status: 409,
+    key: '409',
+    place: { status: 409 },
     name: 'Reservar produto: Sem estoque',
     errorCode: 'reservar_produto_409',
   },
@@ -68,9 +87,12 @@ export const RESERVE: SampleOperation = {
 export const SEND_ORDER: SampleOperation = {
   sourceKey: 'POST /pedidos',
   name: 'Enviar pedido',
-  method: 'POST',
-  path: '/pedidos',
-  contentType: JSON_BODY,
+  call: {
+    transport: 'http',
+    method: 'POST',
+    path: '/pedidos',
+    contentType: JSON_BODY,
+  },
   request: {
     cliente: {
       schema: { type: 'object', properties: { nome: TEXT } },
@@ -93,8 +115,11 @@ export const SEND_ORDER: SampleOperation = {
 export const SEND_PHOTO: SampleOperation = {
   sourceKey: 'POST /produtos/{produtoId}/fotos',
   name: 'Enviar foto',
-  method: 'POST',
-  path: '/produtos/{produtoId}/fotos',
+  call: {
+    transport: 'http',
+    method: 'POST',
+    path: '/produtos/{produtoId}/fotos',
+  },
   request: {},
   response: {},
   refusal:

@@ -27,6 +27,10 @@ import {
   STOCK_VERSION,
   stockContract,
 } from './support/process-service/contract-samples';
+import {
+  CONFIRM_ORDER,
+  STOCK_WSDL,
+} from './support/process-service/contract-soap-samples';
 import type { JsonObject } from './support/process-service/records';
 import { saveDraft } from './support/process-workspace-screen';
 import { test } from './support/session-test';
@@ -88,6 +92,46 @@ test.describe('processos: importar o contrato de um serviço', () => {
     const [service] = declarations().interfaces;
     const names = service.operations.map(({ name }: JsonObject) => name);
     expect(names).toEqual([LOOKUP.name, RESERVE.name]);
+  });
+
+  test('a operação de um WSDL entra no processo com a chamada SOAP', async ({
+    page,
+    processes,
+  }) => {
+    processes.connections.seed(ERP_CONNECTION);
+    processes.seed(processWithEvents({}));
+    const window = await openImport(page);
+    await chooseContract({ window, file: STOCK_WSDL });
+
+    await window.getByRole('checkbox', { name: CONFIRM_ORDER.name }).check();
+    await window.getByRole('button', { name: PREVIEW_BUTTON }).click();
+    await expect(
+      window.getByRole('region', { name: 'Prévia do contrato' }),
+    ).toContainText('ConfirmarPedido: ProdutoSemEstoque');
+    await window.getByRole('button', { name: USE_BUTTON }).click();
+    await closeDefinitions(
+      page.getByRole('dialog', { name: 'Definições do processo' }),
+    );
+    await saveDraft(page);
+
+    const contracts = () =>
+      JSON.parse(processes.draftText(MAIN_PROCESS_ID)).declarations
+        .serviceContracts;
+    await expect.poll(contracts).toMatchObject([
+      {
+        source: { format: 'wsdl', title: STOCK_TITLE },
+        bindings: [
+          {
+            sourceKey: CONFIRM_ORDER.sourceKey,
+            transport: 'soap',
+            soap: {
+              version: '1.1',
+              input: { element: { name: 'ConfirmarPedido' } },
+            },
+          },
+        ],
+      },
+    ]);
   });
 
   test('a operação que a plataforma não chama aparece com o motivo, sem caixa de escolha', async ({
