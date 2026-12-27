@@ -9,6 +9,7 @@ import {
   isOfferedInterfacesIssue,
   type ProcessIssue,
 } from '../model/issues';
+import { contractIds } from '../model/service-contracts';
 
 export const ITEMS_TAB = 'items';
 export const COLLABORATION_TAB = 'collaboration';
@@ -45,6 +46,7 @@ function tabOfIssue({ declarations, issue }: TabOfIssueParams): string {
   const services = [
     ...interfaceIds(declarations),
     ...declarations.supportedInterfaceRefs,
+    ...contractIds(declarations),
   ];
   if (services.includes(itemId)) {
     return INTERFACES_TAB;

@@ -16,7 +16,10 @@ import type { DefinitionsTabProps } from './definitions-types';
  */
 export function CorrelationSubscriptions(props: Readonly<DefinitionsTabProps>) {
   const { declarations, graph, editor, readOnly } = props;
-  const activityResult = activityResultOf(useActivityChoicesContext());
+  const activityResult = activityResultOf(
+    useActivityChoicesContext(),
+    declarations,
+  );
   const steps = offeredSteps({ graph, activityResult, declarations });
   const hasFreeKey = freeKeys(declarations).length > 0;
   const firstStep =
