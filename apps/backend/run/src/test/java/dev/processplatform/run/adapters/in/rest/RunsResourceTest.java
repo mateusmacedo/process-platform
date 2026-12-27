@@ -605,6 +605,24 @@ class RunsResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void showsTheObjectAndTheListAnEventBrought() {
+    StepStates.StepData payment = new StepStates.StepData(
+        Map.of("pagamento.cliente",
+            Map.of("nome", "Ana", "endereco", Map.of("cidade", "Recife")),
+            "pagamento.itens", List.of(Map.of("sku", "a"))),
+        Optional.empty(), Optional.empty(), Map.of());
+    runs.put(WORKSPACE, waitingForAna(store("r-1", "c-1", 0)).markSteps(
+        new StepStates(Map.of("payment", StepStates.State.DONE), List.of(),
+            Map.of("payment", payment))));
+
+    String values = "data.payment.values.";
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body(values + "'pagamento.cliente'.nome", is("Ana"))
+        .body(values + "'pagamento.cliente'.endereco.cidade", is("Recife"))
+        .body(values + "'pagamento.itens'.sku", contains("a"));
+  }
+
+  @Test
   void showsTheDataEachStepLeftForTheNextOnes() {
     Map<String, StepStates.StepData> data = new LinkedHashMap<>();
     data.put("n-order", new StepStates.StepData(
