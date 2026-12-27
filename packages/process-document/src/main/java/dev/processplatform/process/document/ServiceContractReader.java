@@ -55,7 +55,7 @@ final class ServiceContractReader {
   }
 
   /** Os contratos, ou nenhum quando o documento não traz o membro. */
-  static List<ServiceContract> contracts(JsonNode json, DocumentPath path) {
+  static List<ServiceContract> read(JsonNode json, DocumentPath path) {
     return each(json, path, ServiceContractReader::contract);
   }
 
