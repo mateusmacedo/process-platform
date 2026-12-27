@@ -11,6 +11,15 @@ import dev.processplatform.run.core.RunError;
  */
 public record CausalChain(int depth, String automationId) {
 
+  /**
+   * A maior profundidade que ainda inicia uma execução por evento.
+   *
+   * <p>
+   * NOTE: é a mesma da guarda de cadeia do {@code board}, que recusa o que passa
+   * dela; as duas mudam juntas.
+   */
+  public static final int MAX_DEPTH = 5;
+
   public CausalChain {
     if (depth < 0) {
       throw RunError.invalidInput(
@@ -29,5 +38,14 @@ public record CausalChain(int depth, String automationId) {
 
   public static CausalChain of(int depth, String automationId) {
     return new CausalChain(depth, automationId);
+  }
+
+  /** A cadeia da execução que o evento desta inicia. */
+  public CausalChain next() {
+    return new CausalChain(depth + 1, automationId);
+  }
+
+  public boolean isTooDeep() {
+    return depth > MAX_DEPTH;
   }
 }

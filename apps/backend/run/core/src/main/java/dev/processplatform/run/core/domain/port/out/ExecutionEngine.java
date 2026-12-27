@@ -3,6 +3,7 @@ package dev.processplatform.run.core.domain.port.out;
 import java.util.Optional;
 
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
+import dev.processplatform.process.graph.domain.model.StartPoint;
 import dev.processplatform.run.core.domain.model.AdHocCommand;
 import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.CapacityExpiry;
@@ -24,8 +25,9 @@ import io.smallrye.mutiny.Uni;
  * Temporal fica só no adaptador do worker.
  *
  * <p>
- * NOTE: {@code start} é idempotente pelo id da execução: o segundo início não
- * cria outro workflow e não falha; {@code cause} é o contexto do pedido de
+ * NOTE: {@code start} e {@code startAt} são idempotentes pelo id da execução: o
+ * segundo início não cria outro workflow e não falha; {@code cause} é o
+ * contexto do pedido de
  * início, cuja chave vira a causa das primeiras mensagens da execução.
  * {@code cancel}, {@code pause} e
  * {@code resume} entregam o pedido, com {@code cause}, o contexto de quem o
@@ -50,14 +52,17 @@ import io.smallrye.mutiny.Uni;
  */
 public interface ExecutionEngine {
 
-  /** Começa a execução no Início, sem entrada de retomada. */
+  /** Começa a execução no único Início sem gatilho, que ninguém escolheu. */
   default Uni<Void> start(ProcessRun run, CommandContext cause) {
-    return start(run, cause, Optional.empty());
+    return startAt(run, cause, StartPoint.unchosen());
   }
 
+  /** Começa a execução no Início escolhido ou no do evento que ocorreu. */
+  Uni<Void> startAt(ProcessRun run, CommandContext cause, StartPoint start);
+
   /**
-   * Começa a execução; com a entrada de retomada, ela começa na etapa de
-   * destino da migração, e não no Início.
+   * Começa a execução da migração; com a entrada de retomada, ela começa na
+   * etapa de destino, e não no Início.
    */
   Uni<Void> start(ProcessRun run, CommandContext cause,
       Optional<ResumeEntry> resume);

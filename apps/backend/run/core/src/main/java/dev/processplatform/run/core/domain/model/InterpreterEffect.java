@@ -144,8 +144,9 @@ public sealed interface InterpreterEffect {
    * decisão dela: uma exceção interruptiva ou o prazo de uma exceção a
    * interrompeu, o caminho dela terminou, o prazo da própria tarefa venceu, um
    * Fim de término encerrou o nível dela, na tarefa avulsa, quem conduz a
-   * execução a cancelou ou, na etapa que se repete, a condição de conclusão
-   * valeu com esta instância aberta.
+   * execução a cancelou, na etapa que se repete, a condição de conclusão valeu
+   * com esta instância aberta ou, na espera depois de um gateway de eventos,
+   * outro evento aconteceu primeiro.
    */
   record StepWithdrawn(ActivationId activation, String step, String stepName,
       Reason reason) implements InterpreterEffect {
@@ -156,7 +157,8 @@ public sealed interface InterpreterEffect {
       EXPIRED("expired"),
       TERMINATED("terminated"),
       CANCELLED("cancelled"),
-      COMPLETION_CONDITION("completion_condition");
+      COMPLETION_CONDITION("completion_condition"),
+      EVENT_RACE_LOST("event_race_lost");
 
       private final String value;
 
@@ -670,6 +672,37 @@ public sealed interface InterpreterEffect {
         Optional<BoundaryRef> boundary) {
       this(activation, step, stepName, activityTitle, messageName, boundary,
           Optional.empty());
+    }
+  }
+
+  /**
+   * Como a execução começou e que caminho um evento abriu: o Início usado, as
+   * entradas da chamada e a corrida decidida.
+   */
+  sealed interface RouteEffect extends InterpreterEffect {
+  }
+
+  /** A execução começou num Início escolhido ou no de um evento. */
+  record RunStartTaken(StartTaken start) implements RouteEffect {
+
+    public RunStartTaken {
+      Objects.requireNonNull(start, "start");
+    }
+  }
+
+  /** A filha começou com as entradas da chamada, pelo nome de cada uma. */
+  record InputsReceived(List<String> names) implements RouteEffect {
+
+    public InputsReceived {
+      names = List.copyOf(names);
+    }
+  }
+
+  /** O primeiro evento de um gateway decidiu o caminho e fechou os outros. */
+  record EventRaceDecided(EventRace race) implements RouteEffect {
+
+    public EventRaceDecided {
+      Objects.requireNonNull(race, "race");
     }
   }
 

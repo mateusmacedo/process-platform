@@ -28,22 +28,31 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.CorrelationGraphs;
 import dev.processplatform.process.graph.domain.model.CorrelationResult;
 import dev.processplatform.process.graph.domain.model.MessageCorrelation.Candidate;
 import dev.processplatform.process.graph.domain.model.MessageCorrelation.Choice;
 import dev.processplatform.process.graph.domain.model.RunKeyCriterion;
+import dev.processplatform.process.graph.domain.model.StartGraphs;
 import dev.processplatform.run.core.application.service.PublishMessage.Outcome;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
+import dev.processplatform.run.core.domain.model.CausalChain;
+import dev.processplatform.run.core.domain.model.CorrelationSamples;
 import dev.processplatform.run.core.domain.model.FakeExpressionEngine;
 import dev.processplatform.run.core.domain.model.MessageDestination;
 import dev.processplatform.run.core.domain.model.MessageResult;
+import dev.processplatform.run.core.domain.model.MessageStart;
 import dev.processplatform.run.core.domain.model.MessageTarget;
 import dev.processplatform.run.core.domain.model.MessageVerdict;
 import dev.processplatform.run.core.domain.model.MessageVerdict.Accepted;
 import dev.processplatform.run.core.domain.model.MessageVerdict.Rejected;
 import dev.processplatform.run.core.domain.model.RetainedMessage;
 import dev.processplatform.run.core.domain.model.RunId;
+import dev.processplatform.run.core.domain.model.StartFiring;
+import dev.processplatform.run.core.domain.model.StartRefusal;
+import dev.processplatform.run.core.domain.model.StartResult;
+import dev.processplatform.run.core.domain.model.StartSamples;
 import dev.processplatform.run.core.domain.port.out.MessageDelivery;
 import dev.processplatform.run.core.domain.port.out.MessageWaits;
 import io.smallrye.mutiny.Uni;
@@ -69,6 +78,7 @@ class PublishMessageTest {
   private final List<String> delivered = new ArrayList<>();
   private final Map<MessageTarget, MessageVerdict> refusals = new HashMap<>();
   private final Set<MessageTarget> outOfReach = new HashSet<>();
+  private final StartRig rig = new StartRig(new FakeExpressionEngine());
   private MessageVerdict answer = new Accepted(List.of());
 
   private static MessageTarget target(String run, String activation) {
@@ -82,7 +92,7 @@ class PublishMessageTest {
   private PublishMessage publishThrough(MessageWaits found,
       MessageDelivery delivery) {
     return new PublishMessage(found, destinations, delivery, retained,
-        new FakeExpressionEngine(), CLOCK);
+        rig.events(), new FakeExpressionEngine(), CLOCK);
   }
 
   private PublishMessage publishThrough(MessageDelivery delivery) {
@@ -110,13 +120,36 @@ class PublishMessageTest {
 
   private static PublishMessage.Command external() {
     return new PublishMessage.Command(WORKSPACE, Optional.empty(), NAME,
-        VALUES, "m-1", "evt-1", Optional.empty());
+        VALUES, "m-1", "evt-1", Optional.empty(), CausalChain.person(),
+        "corr-1");
   }
 
   private static PublishMessage.Command sent(Map<String, Object> values,
       String retention) {
     return new PublishMessage.Command(WORKSPACE, Optional.of(SENDER), NAME,
-        values, "m-1", "evt-1", Optional.ofNullable(retention));
+        values, "m-1", "evt-1", Optional.ofNullable(retention),
+        CausalChain.person(), "corr-1");
+  }
+
+  /** A mensagem de fora com o id e o número dados. */
+  private static PublishMessage.Command ordered(String messageId,
+      int number) {
+    return new PublishMessage.Command(WORKSPACE, Optional.empty(), NAME,
+        Map.of("numero", number), messageId, "evt-" + messageId,
+        Optional.empty(), CausalChain.person(), "corr-1");
+  }
+
+  /** O processo com um Início à espera da mensagem, com a chave do pedido. */
+  private void subscribeTheStart() {
+    rig.processes().publish(StartSamples.PROCESS, StartSamples.PROCESS_NAME,
+        StartGraphs.alternatives(StartGraphs.byMessage("s-1", "pedido"))
+            .withDeclarations(CorrelationGraphs.orderOnly()));
+    rig.subscriptions()
+        .put(StartSamples.binding(StartSamples.byMessage("s-1", NAME)));
+  }
+
+  private static StartFiring firingOf(Outcome outcome) {
+    return outcome.start().flatMap(MessageStart::firing).orElseThrow();
   }
 
   private static PublishMessage.Command sent() {
@@ -654,7 +687,149 @@ class PublishMessageTest {
   }
 
   @Test
+  void theMessageThatNobodyAwaitsStartsARunWithItsValues() {
+    subscribeTheStart();
+
+    Outcome outcome = publish(external());
+
+    assertEquals(MessageResult.STARTED, outcome.result());
+    assertEquals(0, outcome.waits());
+    StartFiring firing = firingOf(outcome);
+    assertEquals(VALUES, firing.occurrence().values());
+    assertEquals(List.of("b-1/k-buy/s-1/m-1"), rig.requested());
+    assertEquals(firing.run(),
+        outcome.start().flatMap(MessageStart::run));
+    assertEquals(List.of(), retained.all());
+  }
+
+  @Test
+  void theOpenRunWithTheSameKeyReceivesTheMessageInsteadOfTheStart() {
+    subscribeTheStart();
+    awaits(SECOND, filled(ORDER, 7.0));
+
+    Outcome outcome = publish(external());
+
+    assertEquals(MessageResult.DELIVERED, outcome.result());
+    assertEquals(Optional.of(SECOND), outcome.target());
+    assertEquals(Optional.empty(), outcome.start());
+    assertEquals(List.of(), rig.requested());
+  }
+
+  @Test
+  void theOpenRunWithAnotherKeyDoesNotKeepTheMessageFromTheStart() {
+    subscribeTheStart();
+    awaits(SECOND, filled(ORDER, 8.0));
+
+    Outcome outcome = publish(external());
+
+    assertEquals(MessageResult.STARTED, outcome.result());
+    assertEquals(1, outcome.waits());
+    assertEquals(List.of(), delivered);
+  }
+
+  @Test
+  void theAmbiguousMessageDoesNotStartARun() {
+    subscribeTheStart();
+    awaits(SECOND, open(ORDER));
+    awaits(THIRD, open(ORDER));
+
+    assertEquals(MessageResult.AMBIGUOUS, publish(external()).result());
+    assertEquals(List.of(), rig.requested());
+  }
+
+  @Test
+  void theMessageThatStartedARunIsNotDeliveredWhenItComesAgain() {
+    subscribeTheStart();
+    publish(external());
+    awaits(SECOND);
+
+    Outcome again = publish(external());
+
+    assertEquals(MessageResult.REPEATED, again.result());
+    assertEquals(Optional.of(rig.occurrences().requested().getFirst()
+        .occurrence().run()), again.start().flatMap(MessageStart::run));
+    assertEquals(Optional.empty(),
+        again.start().flatMap(MessageStart::firing));
+    assertEquals(List.of(), delivered);
+    assertEquals(1, rig.requested().size());
+  }
+
+  @Test
+  void theSecondMessageWithTheSameKeyIsRetainedForTheRunOfTheFirst() {
+    subscribeTheStart();
+    publish(ordered("m-1", 7));
+
+    Outcome second = publish(ordered("m-2", 7));
+
+    assertEquals(MessageResult.RETAINED, second.result());
+    assertEquals(StartResult.HELD, firingOf(second).result());
+    assertEquals(CorrelationSamples.ORDER_NAME,
+        firingOf(second).holder().orElseThrow().key().name());
+    assertEquals(List.of("m-2"),
+        retained.all().stream().map(RetainedMessage::messageId).toList());
+    assertEquals(List.of("b-1/k-buy/s-1/m-1"), rig.requested());
+  }
+
+  @Test
+  void theHeldMessageWithoutARetentionReachesNobody() {
+    subscribeTheStart();
+    publish(ordered("m-0", 7));
+
+    Outcome outcome = publish(sent());
+
+    assertEquals(MessageResult.NOT_WAITING, outcome.result());
+    assertEquals(StartResult.HELD, firingOf(outcome).result());
+    assertEquals(List.of(), retained.all());
+  }
+
+  @Test
+  void theMessageThatStartsARunIsNoLongerRetained() {
+    subscribeTheStart();
+    retained.put(new RetainedMessage(WORKSPACE, NAME, "m-1", "evt-1",
+        Optional.empty(), VALUES, NOW, NOW.plusSeconds(3600)));
+
+    assertEquals(MessageResult.STARTED, publish(external()).result());
+    assertEquals(List.of(), retained.all());
+  }
+
+  @Test
+  void theRefusedStartLeavesTheMessageRetainedAndTellsWhy() {
+    subscribeTheStart();
+    rig.processes().deactivate(StartSamples.PROCESS);
+
+    Outcome outcome = publish(external());
+
+    assertEquals(MessageResult.RETAINED, outcome.result());
+    assertEquals(Optional.of(StartRefusal.VERSION_INACTIVE),
+        firingOf(outcome).refusal());
+    assertEquals(1, retained.all().size());
+  }
+
+  @Test
+  void theStartThatAnotherDeliveryMadeInTheMeantimeIsRepeated() {
+    subscribeTheStart();
+    MessageWaits startedMeanwhile = (workspace, name) -> Uni.createFrom()
+        .item(() -> {
+          await(rig.fire()
+              .execute(new FireStartOccurrence.Command(
+                  StartSamples.occurrence(StartSamples.byMessage("s-1", NAME),
+                      "m-1"),
+                  "corr-1", Optional.empty())));
+          return List.of();
+        });
+
+    Outcome outcome = await(publishThrough(startedMeanwhile, this::engine)
+        .execute(external()));
+
+    assertEquals(MessageResult.REPEATED, outcome.result());
+    assertEquals(StartResult.REPEATED, firingOf(outcome).result());
+    assertEquals(1, rig.requested().size());
+  }
+
+  @Test
   void onlyTheResultsWithoutACertainDestinationNeedAttention() {
+    assertTrue(MessageResult.STARTED.received());
+    assertFalse(MessageResult.STARTED.needsAttention());
     assertTrue(MessageResult.AMBIGUOUS.needsAttention());
     assertTrue(MessageResult.CORRELATION_MISMATCH.needsAttention());
     assertTrue(MessageResult.KEY_NOT_EXTRACTED.needsAttention());

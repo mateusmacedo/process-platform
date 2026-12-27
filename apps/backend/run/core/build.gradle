@@ -12,4 +12,5 @@ dependencies {
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
   api 'io.smallrye.reactive:mutiny'
   api project(':process-graph')
+  testImplementation testFixtures(project(':process-graph'))
 }

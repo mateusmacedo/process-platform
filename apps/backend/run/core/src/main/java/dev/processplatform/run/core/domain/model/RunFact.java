@@ -71,6 +71,57 @@ public sealed interface RunFact {
   }
 
   /**
+   * O fato de como a execução começou ou do caminho que um evento abriu: o
+   * Início usado, as entradas da chamada e a corrida.
+   */
+  sealed interface AboutRoute extends AboutProcessEvent {
+  }
+
+  /**
+   * A execução começou no Início escolhido no vínculo ou no do evento que
+   * ocorreu. NOTE: sem este fato, ela começou no único Início simples, que
+   * ninguém escolheu.
+   */
+  record RunStartTaken(Occurrence occurrence, StartTaken start)
+      implements
+        AboutRoute {
+
+    @Override
+    public String type() {
+      return "run.start-taken.v1";
+    }
+  }
+
+  /**
+   * A execução filha começou com as entradas da chamada. NOTE: leva só os
+   * nomes; os valores ficam nos dados da etapa que chama, na execução mãe.
+   */
+  record InputsReceived(Occurrence occurrence, List<String> names)
+      implements
+        AboutRoute {
+
+    public InputsReceived {
+      names = List.copyOf(names);
+    }
+
+    @Override
+    public String type() {
+      return "run.inputs-received.v1";
+    }
+  }
+
+  /** O primeiro evento de um gateway decidiu o caminho e fechou os outros. */
+  record EventRaceDecided(Occurrence occurrence, EventRace race)
+      implements
+        AboutRoute {
+
+    @Override
+    public String type() {
+      return "run.event-race-decided.v1";
+    }
+  }
+
+  /**
    * A etapa parou e espera uma pessoa resolver (ADR 0043): a tarefa vencida
    * com a política de abrir incidente ({@code task-expired}), a espera por
    * vaga vencida ({@code capacity-expired}, com o marco), a execução filha

@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
+import dev.processplatform.process.graph.domain.model.StartPoint;
 import dev.processplatform.run.core.domain.model.AdHocCommand;
 import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.CapacityExpiry;
@@ -65,6 +66,13 @@ public class FakeExecutionEngine implements ExecutionEngine {
   /** O motor passa a não conhecer a execução, como se o início não chegasse. */
   public void forgetTheRun() {
     knowsTheRun = false;
+  }
+
+  @Override
+  public Uni<Void> startAt(ProcessRun run, CommandContext cause,
+      StartPoint start) {
+    String at = start.node() == null ? "" : " at " + start.node();
+    return called("start " + run.id().value() + " " + cause.key().value() + at);
   }
 
   @Override

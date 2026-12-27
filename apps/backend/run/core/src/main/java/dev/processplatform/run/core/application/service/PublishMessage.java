@@ -8,6 +8,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import dev.processplatform.process.graph.domain.model.EventDefinition;
+import dev.processplatform.process.graph.domain.model.MessageArrival;
 import dev.processplatform.process.graph.domain.model.MessageCorrelation;
 import dev.processplatform.process.graph.domain.model.MessageCorrelation.Candidate;
 import dev.processplatform.process.graph.domain.model.MessageCorrelation.Choice;
@@ -16,12 +18,16 @@ import dev.processplatform.process.graph.domain.model.MessageRetention;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.run.core.application.service.MessageAnswers.Call;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
+import dev.processplatform.run.core.domain.model.CausalChain;
 import dev.processplatform.run.core.domain.model.MessageDestination;
 import dev.processplatform.run.core.domain.model.MessageResult;
+import dev.processplatform.run.core.domain.model.MessageStart;
 import dev.processplatform.run.core.domain.model.MessageTarget;
 import dev.processplatform.run.core.domain.model.MessageVerdict.Rejected.Reason;
+import dev.processplatform.run.core.domain.model.RecordedStart;
 import dev.processplatform.run.core.domain.model.RetainedMessage;
 import dev.processplatform.run.core.domain.model.RunId;
+import dev.processplatform.run.core.domain.model.StartFiring;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import dev.processplatform.run.core.domain.port.out.MessageDelivery;
 import dev.processplatform.run.core.domain.port.out.MessageDestinations;
@@ -34,8 +40,9 @@ import io.smallrye.mutiny.Uni;
  * enviou ({@code run.message-sent.v1}) ou que um sistema de fora publicou
  * ({@code run.message-publication-requested.v1}): às esperas do workspace que
  * {@link MessageCorrelation} escolhe (ADR 0057), que são todas as que casam
- * pelos dados do processo delas e, entre as demais, uma no máximo. A que
- * ninguém recebe fica guardada pelo prazo dela, para a espera que abrir depois
+ * pelos dados do processo delas e, entre as demais, uma no máximo; sem nenhuma,
+ * ao Início inscrito no nome, que abre uma execução com ela. A que ninguém
+ * recebe fica guardada pelo prazo dela, para a espera que abrir depois
  * ({@link DeliverRetainedMessages}).
  *
  * <p>
@@ -52,6 +59,12 @@ import io.smallrye.mutiny.Uni;
  * WHY: a falha ao chamar uma espera só derruba a entrega depois de as outras
  * responderem e de as respostas ficarem gravadas; a mensagem volta à fila e vai
  * só a quem falta, sem uma espera com defeito segurar as demais.
+ *
+ * <p>
+ * WHY: duas mensagens com a mesma chave podem achar o Início juntas. A primeira
+ * a gravar reserva a chave e abre a execução; a outra não abre uma segunda e
+ * fica guardada para a espera que essa execução ainda vai abrir. A de um
+ * remetente que não declara prazo não se guarda, como a que chega sem espera.
  */
 public final class PublishMessage {
 
@@ -62,7 +75,8 @@ public final class PublishMessage {
    */
   public record Command(WorkspaceId workspace, Optional<RunId> source,
       String messageName, Map<String, Object> values, String messageId,
-      String deliveryId, Optional<String> retention) {
+      String deliveryId, Optional<String> retention, CausalChain chain,
+      String correlationId) {
 
     public Command {
       Objects.requireNonNull(workspace, "workspace");
@@ -72,6 +86,14 @@ public final class PublishMessage {
       Objects.requireNonNull(messageId, "messageId");
       Objects.requireNonNull(deliveryId, "deliveryId");
       Objects.requireNonNull(retention, "retention");
+      Objects.requireNonNull(chain, "chain");
+      Objects.requireNonNull(correlationId, "correlationId");
+    }
+
+    private EventStarts.Event event() {
+      return new EventStarts.Event(workspace, EventDefinition.Type.MESSAGE,
+          messageName, messageId, values, source.isPresent(), chain,
+          correlationId);
     }
 
     private AddressedMessage to(MessageTarget target) {
@@ -93,18 +115,34 @@ public final class PublishMessage {
    * No que deu a mensagem: o resultado, quantas esperas havia pelo nome,
    * quantas a receberam, contadas as de uma entrega anterior que parou no meio,
    * quais foram ({@code targets}; sem nenhuma, as escolhidas que não a
-   * receberam), até quando ela fica guardada e a escolha, que explica com nomes
-   * e falta na que voltou da fila.
+   * receberam), até quando ela fica guardada, a escolha, que explica com nomes
+   * e falta na que voltou da fila, e o Início que ela fez ocorrer.
    */
   public record Outcome(MessageResult result, int waits, int received,
       List<MessageTarget> targets, Optional<Instant> retainedUntil,
-      Optional<Recipients<MessageTarget>> recipients) {
+      Optional<Recipients<MessageTarget>> recipients,
+      Optional<MessageStart> start) {
 
     public Outcome {
       Objects.requireNonNull(result, "result");
       targets = List.copyOf(targets);
       Objects.requireNonNull(retainedUntil, "retainedUntil");
       Objects.requireNonNull(recipients, "recipients");
+      Objects.requireNonNull(start, "start");
+    }
+
+    /** A mensagem que não chegou a nenhum Início. */
+    public Outcome(MessageResult result, int waits, int received,
+        List<MessageTarget> targets, Optional<Instant> retainedUntil,
+        Optional<Recipients<MessageTarget>> recipients) {
+      this(result, waits, received, targets, retainedUntil, recipients,
+          Optional.empty());
+    }
+
+    private static Outcome repeated(RecordedStart earlier) {
+      return new Outcome(MessageResult.REPEATED, 0, 0, List.of(),
+          Optional.empty(), Optional.empty(),
+          Optional.of(MessageStart.before(earlier)));
     }
 
     /** O destino da mensagem, quando ele é um só. */
@@ -121,7 +159,7 @@ public final class PublishMessage {
 
     private Outcome retained(Instant until) {
       return new Outcome(MessageResult.RETAINED, waits, 0, List.of(),
-          Optional.of(until), recipients);
+          Optional.of(until), recipients, start);
     }
   }
 
@@ -141,6 +179,35 @@ public final class PublishMessage {
           new Outcome(result, waits, 0, List.of(), Optional.empty(),
               Optional.of(recipients)),
           result == MessageResult.NOT_WAITING);
+    }
+
+    /** A escolha abre espaço para um Início receber a mensagem. */
+    private boolean admitsStart() {
+      return MessageArrival.of(recipients, true)
+          .destination() == MessageArrival.Destination.STARTED;
+    }
+
+    /**
+     * No que deu a mensagem que um Início recebeu. NOTE: a recusada segue como
+     * se o Início não estivesse ativo, e a que outra execução já tem pela chave
+     * espera por ela, mesmo que a correlação tenha dito outra coisa.
+     */
+    private Attempt with(StartFiring firing) {
+      return switch (firing.result()) {
+        case FIRED -> new Attempt(of(MessageResult.STARTED, firing), false);
+        case REPEATED -> new Attempt(of(MessageResult.REPEATED, firing), false);
+        case HELD -> new Attempt(of(MessageResult.NOT_WAITING, firing), true);
+        case REFUSED -> {
+          Attempt missed = withoutTaker();
+          yield new Attempt(of(missed.outcome().result(), firing),
+              missed.unclaimed());
+        }
+      };
+    }
+
+    private Outcome of(MessageResult result, StartFiring firing) {
+      return new Outcome(result, waits, 0, List.of(), Optional.empty(),
+          Optional.of(recipients), Optional.of(MessageStart.now(firing)));
     }
   }
 
@@ -214,16 +281,18 @@ public final class PublishMessage {
   private final MessageDestinations destinations;
   private final MessageDelivery delivery;
   private final RetainedMessages retained;
+  private final EventStarts starts;
   private final ExpressionEngine expressions;
   private final Clock clock;
 
   public PublishMessage(MessageWaits waits, MessageDestinations destinations,
-      MessageDelivery delivery, RetainedMessages retained,
+      MessageDelivery delivery, RetainedMessages retained, EventStarts starts,
       ExpressionEngine expressions, Clock clock) {
     this.waits = Objects.requireNonNull(waits, "waits");
     this.destinations = Objects.requireNonNull(destinations, "destinations");
     this.delivery = Objects.requireNonNull(delivery, "delivery");
     this.retained = Objects.requireNonNull(retained, "retained");
+    this.starts = Objects.requireNonNull(starts, "starts");
     this.expressions = Objects.requireNonNull(expressions, "expressions");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
@@ -233,15 +302,27 @@ public final class PublishMessage {
     return destinations.of(command.workspace(), command.messageId())
         .flatMap(settled -> settled.isPresent()
             ? handOver(new Handover(settled.get(), Optional.empty()), command)
-            : choose(command))
+            : chooseOnce(command))
         .flatMap(attempt -> attempt.unclaimed()
             ? retain(attempt.outcome(), command)
             : Uni.createFrom().item(attempt.outcome()));
   }
 
   /**
+   * WHY: a mensagem que já abriu uma execução não procura espera de novo: a
+   * própria execução que ela abriu pode esperar outra do mesmo nome.
+   */
+  private Uni<Attempt> chooseOnce(Command command) {
+    return starts.firedBefore(command.workspace(), command.messageId())
+        .flatMap(earlier -> earlier.isEmpty()
+            ? choose(command)
+            : forget(command).replaceWith(new Attempt(
+                Outcome.repeated(earlier.getFirst()), false)));
+  }
+
+  /**
    * Entrega às esperas que a correlação escolhe entre todas as inscritas no
-   * nome agora, ou diz por que ninguém recebe.
+   * nome agora ou, sem nenhuma, ao Início dele, ou diz por que ninguém recebe.
    */
   private Uni<Attempt> choose(Command command) {
     return waits.awaiting(command.workspace(), command.messageName())
@@ -249,8 +330,25 @@ public final class PublishMessage {
         .map(found -> new Look(found.size(), MessageCorrelation
             .recipients(command.values(), found, expressions)))
         .flatMap(look -> look.recipients().all().isEmpty()
-            ? Uni.createFrom().item(look.withoutTaker())
+            ? start(look, command)
             : settle(look, command));
+  }
+
+  private Uni<Attempt> start(Look look, Command command) {
+    if (!look.admitsStart()) {
+      return Uni.createFrom().item(look.withoutTaker());
+    }
+    return starts.fireOne(command.event())
+        .flatMap(firing -> firing.isPresent()
+            ? taken(look.with(firing.get()), command)
+            : Uni.createFrom().item(look.withoutTaker()));
+  }
+
+  /** NOTE: a que segue sem dono continua guardada, se já estava. */
+  private Uni<Attempt> taken(Attempt attempt, Command command) {
+    return attempt.unclaimed()
+        ? Uni.createFrom().item(attempt)
+        : forget(command).replaceWith(attempt);
   }
 
   private static List<Candidate<MessageTarget>> outside(
