@@ -72,3 +72,33 @@ describe('processErrorCode', () => {
     expect(processErrorCode(errorOf({ status: 412 }))).toBeUndefined();
   });
 });
+
+describe('processErrorMessage nas recusas do contrato', () => {
+  function refusal(code: string, title: string) {
+    return failed({
+      kind: 'invalid',
+      status: 400,
+      problem: { type: code, title, status: 400 },
+    }).error;
+  }
+
+  it('junta o motivo do serviço ao texto do painel', () => {
+    expect(
+      processErrorMessage(refusal('contract_not_readable', 'Linha 3.')),
+    ).toBe('O arquivo não pôde ser lido. Linha 3.');
+  });
+
+  it('não repete o título que é o próprio code', () => {
+    expect(
+      processErrorMessage(
+        refusal('contract_not_readable', 'contract_not_readable'),
+      ),
+    ).toBe('O arquivo não pôde ser lido.');
+  });
+
+  it('fica no texto do painel quando o code diz tudo', () => {
+    expect(
+      processErrorMessage(refusal('contract_without_operations', 'Outro.')),
+    ).not.toContain('Outro.');
+  });
+});

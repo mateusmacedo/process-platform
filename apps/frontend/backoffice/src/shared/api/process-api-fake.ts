@@ -1,5 +1,9 @@
 import type { ActivityType } from './activity-type-contract';
 import { type ApiFailure, failed, succeeded } from './api-result';
+import type {
+  ContractReading,
+  ContractReadingRequest,
+} from './contract-reading-contract';
 import type { ProcessApi } from './process-api';
 import type {
   NodeType,
@@ -74,9 +78,21 @@ export type SimulationResponder = (run: SimulationRun) => SimulationResult;
 /** O que a conversão responde para o texto de um arquivo JSON Schema. */
 export type ConversionAnswer = (schema: string) => SchemaConversion;
 
+/** O que a leitura de um contrato responde. */
+export type ContractAnswer = (
+  reading: ContractReadingRequest,
+) => ContractReading;
+
 const NO_ISSUES: ValidationResult = { issues: [], levels: [] };
 
 /** O que a conversão responde quando o teste não dá a resposta dela. */
+const EMPTY_READING: ContractReading = {
+  source: { format: 'openapi', title: 'Contrato', version: null },
+  operations: [],
+  declarations: null,
+  notices: [],
+};
+
 const EMPTY_CONVERSION: SchemaConversion = {
   structure: { type: 'object', properties: {} },
   collection: false,
@@ -116,6 +132,7 @@ export interface FakeProcessApi extends ProcessApi {
   readonly respondSimulation: (answer: SimulationResponder) => void;
   /** A partir daqui, a conversão responde com o que `answer` calcular do texto; por padrão, uma estrutura vazia. */
   readonly respondConversion: (answer: ConversionAnswer) => void;
+  readonly respondContract: (answer: ContractAnswer) => void;
   /** A próxima publicação é recusada com `422 invalid_graph` e estes problemas; as seguintes voltam ao normal. */
   readonly rejectNextPublication: (issues: readonly ValidationIssue[]) => void;
   /** O catálogo de nós que o serviço passa a devolver; por padrão, vazio. */
@@ -221,6 +238,7 @@ export function fakeProcessApi(
   });
   let simulation: SimulationResponder = () => NOT_STARTED;
   let conversion: ConversionAnswer = () => EMPTY_CONVERSION;
+  let contractReading: ContractAnswer = () => EMPTY_READING;
   let rejection: readonly ValidationIssue[] | null = null;
   let nodeTypes: readonly NodeType[] = [];
   let activityTypes: readonly ActivityType[] = [];
@@ -317,6 +335,9 @@ export function fakeProcessApi(
     },
     respondConversion: (answer) => {
       conversion = answer;
+    },
+    respondContract: (answer) => {
+      contractReading = answer;
     },
     rejectNextPublication: (issues) => {
       rejection = issues;
@@ -437,6 +458,9 @@ export function fakeProcessApi(
       begin('listActivityTypes') ?? succeeded(activityTypes),
     convertSchema: async ({ schema }) =>
       begin('convertSchema') ?? succeeded(conversion(schema)),
+    readContract: async (reading) =>
+      begin('readContract', reading.processId) ??
+      succeeded(contractReading(reading)),
     validateDocument: async ({ document }) =>
       begin('validateDocument') ?? succeeded(validation(document)),
     compareRevisions: async ({ from, to }) =>
