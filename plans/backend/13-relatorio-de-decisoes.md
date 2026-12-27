@@ -3073,6 +3073,15 @@ O que o mantenedor respondeu e o que segue pela meta que ele repetiu às 10:03 (
 - **Números**: refeitos com os comandos que o próprio documento traz (cerca de 16.500 casos em 2.100 arquivos).
 - **Em qual PR**. **Opções**: (1) no #251; (2) no da #186. **Escolhida**: 1. **Por quê**: é o próximo envio, e a contagem já inclui o código dele.
 
+### Observabilidade dos Inícios por evento: pontos 2, 3 e 4 da seção 4.12 (#199 e #201; 27/12, 10:55)
+
+- **Fato**: os três pontos em aberto do desenho da parte 3 já estavam resolvidos no código e nos testes, sem registro. A conferência dos critérios das issues os achou.
+- **Ponto 2, o trace do Início por tempo**. **Opções**: (1) tudo no trace da ativação do vínculo; (2) cada ocorrência no trace dela, como as agendas. **Escolhida**: o agendamento fica no da ativação, e cada disparo abre o dele. **Por quê**: o vínculo vive meses, e um trace só juntaria todas as execuções. Fonte: `StartTimerTracingTest.eachFiringHasItsOwnTraceAlsoAfterTheHistoryIsRenewed`. Registrado no ADR 0056, que o teste já citava.
+- **Ponto 3, a correlação da ocorrência de tempo**. **Opções**: a proposta do desenho era o próprio `occurrenceId`; outras opções não registradas na fonte. **Escolhida**: a proposta. Fonte: `FireTimerStartTest.theOccurrenceIsTheMarkedInstantAndCountsForTheNextOne`.
+- **Ponto 4, a mensagem que chega antes de a execução existir**. **Opções**: (1) contar com a reentrega da fila, com um `WARN` por volta; (2) guardar a mensagem para a execução que a primeira abriu. **Escolhida**: 2, já no ADR 0063. Fonte: `EventStartRoutesTest.theSecondMessageOfTheKeyWaitsForTheRunTheFirstOneStarted`.
+- **Os códigos novos sem texto próprio na tela** (#198): `start-by-event` e `start-not-chosen` chegam com a mensagem escrita pelo serviço; `by-column`, `version-not-found` e `workspace_deleted` só vão ao log; `binding_not_found` não tem vínculo em que aparecer. Nenhum texto a acrescentar.
+- **Caso de conformidade 10:10-091** (a chamada de um processo com vários Inícios): era o único requisito de execução atendido do pacote sem caso na suíte. Caso acrescentado em `CallCases`.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
