@@ -1,5 +1,5 @@
 import { CButton, CFormSelect } from '@coreui/react';
-import { type SubmitEvent, useId, useState } from 'react';
+import { type SubmitEvent, useId } from 'react';
 
 import type { SimulationStart } from '@/shared/api/process-simulation-start-contract';
 import type { StartEvent } from '@/shared/process/process-starts';
@@ -7,8 +7,9 @@ import { payloadFields } from './event-payload';
 import type { Declarations } from './model/declarations';
 import type { SimulationChoice } from './model/simulation-choices';
 import type { StructureField } from './model/structure-fields';
-import { payloadValues, type TypedPayload } from './model/typed-payload';
+import { payloadValues } from './model/typed-payload';
 import { PayloadInputs } from './payload-inputs';
+import type { StartChoice } from './use-start-choice';
 
 const PLAIN_HELP = 'Começa como quando uma pessoa ou a coluna inicia.';
 const TIMER_HELP =
@@ -45,6 +46,7 @@ function eventFields({
 export interface SimulationStartFormProps {
   /** Ao menos uma. */
   readonly choices: readonly SimulationChoice[];
+  readonly choice: StartChoice;
   readonly declarations: Declarations;
   readonly onStart: (start: SimulationStart) => void;
 }
@@ -52,19 +54,13 @@ export interface SimulationStartFormProps {
 /** Por qual Início a simulação começa e, quando um evento o dispara, os dados que chegam com ele. */
 export function SimulationStartForm({
   choices,
+  choice,
   declarations,
   onStart,
 }: Readonly<SimulationStartFormProps>) {
   const id = useId();
-  const [chosenKey, setChosenKey] = useState(choices[0]?.key);
-  const [typed, setTyped] = useState<TypedPayload>({});
-  const chosen = choices.find(({ key }) => key === chosenKey);
+  const { chosen, typed } = choice;
   const fields = eventFields({ event: chosen?.event, declarations });
-
-  function choose(key: string) {
-    setChosenKey(key);
-    setTyped({});
-  }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -81,8 +77,8 @@ export function SimulationStartForm({
         id={id}
         label="Por onde começar"
         text={helpOf(chosen?.event)}
-        value={chosenKey}
-        onChange={(event) => choose(event.target.value)}
+        value={chosen?.key}
+        onChange={(event) => choice.choose(event.target.value)}
       >
         {choices.map(({ key, label }) => (
           <option key={key} value={key}>
@@ -90,7 +86,7 @@ export function SimulationStartForm({
           </option>
         ))}
       </CFormSelect>
-      <PayloadInputs fields={fields} typed={typed} onType={setTyped} />
+      <PayloadInputs fields={fields} typed={typed} onType={choice.type} />
       <div>
         <CButton color="primary" type="submit">
           Começar a simulação
