@@ -59,6 +59,7 @@ Um processo com quatro Inícios: sem gatilho, por tempo (repetição de um minut
 - [ ] A pessoa escolhe o Início sem gatilho ao iniciar pelo cartão.
 - [ ] O tempo, o sinal e a mensagem criam o cartão e a execução, uma vez por ocorrência.
 - [ ] Os dados da mensagem chegam à execução.
+- [ ] O vínculo, em "Configurar quadro", mostra a próxima vez do tempo e a última vez de cada Início, lidas do `run`; logo depois de ativar, diz que o serviço ainda não recebeu a versão, e "Ler de novo" a traz.
 - [ ] Com a coluna cheia: a política "criar acima do limite" cria; a "esperar vaga" guarda, e o cartão nasce quando abre vaga.
 - [ ] Um segundo vínculo com a mesma mensagem é recusado, com o nome do quadro que já a usa.
 - [ ] Remover o vínculo para o relógio e os avisos.
