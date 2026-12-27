@@ -407,6 +407,12 @@ public class InterpreterWorkflow implements RunWorkflow {
   static final String BPMN_TERMINATE = "bpmn-terminate";
   private static final int WITH_BPMN_TERMINATE = 1;
 
+  // WHY: projetar a corrida de um gateway de eventos e o motivo de quem a
+  // perdeu muda os comandos do workflow; o marcador só é consultado no passo
+  // que decide uma, e o histórico gravado sem ele não o ganha.
+  static final String BPMN_EVENT_GATEWAYS = "bpmn-event-gateways";
+  private static final int WITH_BPMN_EVENT_GATEWAYS = 1;
+
   // WHY: recomeçar o histórico, ou parar as bordas que se repetem quando não
   // dá, muda os comandos do workflow; o marcador só é consultado depois que o
   // Temporal sugere o recomeço, e o histórico gravado sem a sugestão não o
@@ -1066,14 +1072,21 @@ public class InterpreterWorkflow implements RunWorkflow {
     if (!loadedPlan()) {
       return false;
     }
-    InterpreterResult first = input.resume() == null
-        ? interpreter.start(plan)
-        : interpreter.resume(plan, input.resume());
+    InterpreterResult first = RunBeginning.firstStep(interpreter, plan, input);
     if (first instanceof InterpreterResult.Refused(var refused)) {
       return fail(refused.message());
     }
-    advance((InterpreterResult.Accepted) first, input.cause(), null);
+    begin((InterpreterResult.Accepted) first);
     return true;
+  }
+
+  /** Projeta o primeiro passo, depois do que a filha recebeu da chamada. */
+  private void begin(InterpreterResult.Accepted accepted) {
+    adopt(accepted);
+    List<EffectView> opening = new ArrayList<>(
+        RunBeginning.tellInputs(log, input));
+    opening.addAll(closedSteps(accepted, null));
+    projectEffects(opening, input.cause(), accepted.effects());
   }
 
   private boolean loadedPlan() {
@@ -1086,6 +1099,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     if (isChild() && errorsOn()) {
       plan = plan.asCalled(input.caughtByCaller());
     }
+    plan = RunBeginning.received(plan, input);
     return true;
   }
 
@@ -1361,6 +1375,12 @@ public class InterpreterWorkflow implements RunWorkflow {
     return plan.semantics().runsTerminateEvents()
         && Workflow.getVersion(BPMN_TERMINATE, Workflow.DEFAULT_VERSION,
             WITH_BPMN_TERMINATE) >= WITH_BPMN_TERMINATE;
+  }
+
+  /** Se a corrida de um gateway de eventos vai para a projeção. */
+  private static boolean eventGatewaysOn() {
+    return Workflow.getVersion(BPMN_EVENT_GATEWAYS, Workflow.DEFAULT_VERSION,
+        WITH_BPMN_EVENT_GATEWAYS) >= WITH_BPMN_EVENT_GATEWAYS;
   }
 
   private boolean fail(String reason) {
@@ -2460,7 +2480,7 @@ public class InterpreterWorkflow implements RunWorkflow {
         segment = new ArrayList<>(List.of(settled(activation, answer)));
         segmentCause = answer.eventId();
       } else {
-        segment.addAll(viewsOf(effect, open));
+        segment.addAll(viewsOf(effect, open, effects));
       }
     }
     project(segment, segmentCause);
@@ -2615,7 +2635,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    * aparecem nela.
    */
   private List<EffectView> viewsOf(RunEffect effect,
-      Map<String, RunOpenStep> open) {
+      Map<String, RunOpenStep> open, List<RunEffect> effects) {
     return switch (effect) {
       case RunEffect.StepOpened opened when open
           .containsKey(opened.token()) ->
@@ -2666,6 +2686,9 @@ public class InterpreterWorkflow implements RunWorkflow {
             raised.escalationName()));
       case RunEffect.RepetitionEffect about when repetitionsOn() ->
         repeated(about);
+      case RunEffect.ProcessStarted start -> RouteViews.started(start);
+      case RunEffect.EventRaceDecided race when eventGatewaysOn() ->
+        RouteViews.decided(race, effects);
       default -> List.of();
     };
   }
@@ -2845,7 +2868,8 @@ public class InterpreterWorkflow implements RunWorkflow {
         called.definitionId(), called.version(), List.of(),
         childRunId + CHILD_STARTED, input.correlationId(),
         input.cardAssignee(), input.levels() + 1, input.startedBy(), null,
-        CaughtByCaller.around(plan, step.step()));
+        CaughtByCaller.around(plan, step.step()))
+        .calledWith(state.data().get(step.step()));
     List<Promise<RunView>> started = new ArrayList<>(1);
     CancellationScope scope = Workflow.newCancellationScope(
         () -> started.add(Async.function(stub::run, childInput)));
@@ -3329,8 +3353,8 @@ public class InterpreterWorkflow implements RunWorkflow {
    * por evento resolvida e o temporizador vencido, como a decisão da própria
    * ativação; a etapa da decisão (ou a que nenhuma borda interrompeu e nenhum
    * Fim de término tirou, no passo que encerra a execução), como a decisão
-   * tomada; a atividade do worker Go, que ninguém decide, e as demais, como
-   * retiradas.
+   * tomada; a atividade do worker Go, que ninguém decide, a espera que perdeu a
+   * corrida de um gateway e as demais, como retiradas.
    */
   private EffectView closedView(Dispatched sent, List<RunEffect> effects,
       DecisionInput decision, boolean ending) {
@@ -3356,6 +3380,7 @@ public class InterpreterWorkflow implements RunWorkflow {
           List.of(), events.stepClocks().fired(step.token(), sent.dueAt()));
     }
     boolean closedByTheEnd = ending && !TERMINATED.equals(withdrawal)
+        && !RouteViews.EVENT_RACE_LOST.equals(withdrawal)
         && Interruption.of(step.step(), effects).isEmpty();
     if (!expired && (decided || closedByTheEnd)) {
       return new EffectView.DecisionTaken(step.token(), step.step(), name,
@@ -3399,11 +3424,14 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
-   * Por que o passo tirou a etapa: um Fim de término encerrou o nível em que
-   * ela estava, ou o que o passo fez com as demais
-   * ({@link #withdrawalOf(List)}).
+   * Por que o passo tirou a etapa: o evento de outro caminho do gateway
+   * aconteceu primeiro, um Fim de término encerrou o nível em que ela estava,
+   * ou o que o passo fez com as demais ({@link #withdrawalOf(List)}).
    */
   private static String endingOf(RunOpenStep step, List<RunEffect> effects) {
+    if (RouteViews.isLost(step, effects) && eventGatewaysOn()) {
+      return RouteViews.EVENT_RACE_LOST;
+    }
     return Terminations.of(step.step(), effects).isPresent()
         ? TERMINATED
         : withdrawalOf(effects);

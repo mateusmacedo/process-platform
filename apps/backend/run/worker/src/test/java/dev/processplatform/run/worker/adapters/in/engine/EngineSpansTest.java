@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.run.core.application.service.FireTimerStart;
 import dev.processplatform.run.core.application.service.ReconcileMigrations;
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.Authorship;
@@ -33,6 +35,8 @@ import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.PublishedVersion;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.StartRequest;
+import dev.processplatform.run.core.domain.model.StartSamples;
+import dev.processplatform.run.core.domain.model.StartSubscription;
 import dev.processplatform.run.core.domain.model.Trigger;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import dev.processplatform.tracing.fixtures.RecordedSpans;
@@ -168,6 +172,29 @@ class EngineSpansTest {
     assertFalse(round.getParentSpanContext().isValid());
     assertEquals(List.of(), round.getLinks());
     assertEquals(round.getTraceId(), call.getTraceId());
+    assertEquals(round.getSpanId(), call.getParentSpanId());
+  }
+
+  @Test
+  void theFiringOfAStartIsARoundOfItsOwn() {
+    StartSubscription timer = StartSamples.byCycle("t", "R/PT1H");
+    FireTimerStart fire = mock(FireTimerStart.class);
+    when(fire.execute(any())).thenReturn(Uni.createFrom().item(() -> {
+      telemetry.getTracer("test").spanBuilder("GetItem").startSpan().end();
+      return Optional.empty();
+    }));
+    Span activity = activity();
+
+    try (Scope ignored = activity.makeCurrent()) {
+      new TimerStartFirings(fire).fireStart(TimerStartInput
+          .of(StartSamples.binding(timer), timer, 0, "evt-activated"));
+    }
+
+    SpanData call = recorded.all().get(0);
+    SpanData round = recorded.all().get(1);
+    assertEquals("process run-start-timer", round.getName());
+    assertEquals(SpanKind.CONSUMER, round.getKind());
+    assertFalse(round.getParentSpanContext().isValid());
     assertEquals(round.getSpanId(), call.getParentSpanId());
   }
 

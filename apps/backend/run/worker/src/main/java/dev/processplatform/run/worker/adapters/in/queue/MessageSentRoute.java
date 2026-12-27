@@ -48,7 +48,8 @@ public class MessageSentRoute implements InboxRoute {
             new WorkspaceId(message.workspaceId()),
             Optional.of(new RunId(sender)), messageName,
             body.payload("values"), message.eventId(), message.eventId(),
-            body.optionalText("retention")))
+            body.optionalText("retention"), message.context().chain(),
+            message.context().correlationId()))
         .invoke(outcome -> report.register(message,
             new MessageReport.Entry(MessageReport.Origin.RUN, sender,
                 message.eventId(), messageName, outcome)))

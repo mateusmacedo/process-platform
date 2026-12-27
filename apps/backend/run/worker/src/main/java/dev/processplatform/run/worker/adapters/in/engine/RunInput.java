@@ -1,11 +1,13 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
 import java.util.List;
+import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import dev.processplatform.process.graph.domain.model.CaughtByCaller;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
+import dev.processplatform.process.graph.domain.model.RunStepData;
 
 /**
  * A entrada do workflow interpretador (ADR 0029 e ADR 0040): a execução, a
@@ -29,18 +31,34 @@ import dev.processplatform.process.graph.domain.model.ResumeEntry;
  * alguém acima a trata; falta ({@code null}) nas execuções que não são filhas e
  * no histórico anterior a ele. {@code continuation} é o que veio do histórico
  * que a execução fechou para recomeçar ({@link HistoryRenewal}); falta no
- * primeiro histórico e no gravado antes dele.
+ * primeiro histórico e no gravado antes dele. {@code start} é o Início que o
+ * pedido traz, e falta quando ninguém escolheu um. {@code inputs} são as
+ * entradas que a chamada mandou à filha, e faltam fora de uma filha e no
+ * histórico anterior a elas.
  */
 public record RunInput(String workspaceId, String runId, String processId,
     int processVersion, List<String> milestones, String cause,
     String correlationId, String cardAssignee, Integer depth,
     String startedBy, ResumeEntry resume, CaughtByCaller caught,
-    @JsonInclude(JsonInclude.Include.NON_NULL) RunContinuation continuation)
+    @JsonInclude(JsonInclude.Include.NON_NULL) RunContinuation continuation,
+    @JsonInclude(JsonInclude.Include.NON_NULL) StartInput start,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Map<String, Object> inputs)
     implements
       CorrelatedInput {
 
   public RunInput {
     milestones = List.copyOf(milestones);
+  }
+
+  /** A entrada sem o Início escolhido e sem as entradas de uma chamada. */
+  public RunInput(String workspaceId, String runId, String processId,
+      int processVersion, List<String> milestones, String cause,
+      String correlationId, String cardAssignee, Integer depth,
+      String startedBy, ResumeEntry resume, CaughtByCaller caught,
+      RunContinuation continuation) {
+    this(workspaceId, runId, processId, processVersion, milestones, cause,
+        correlationId, cardAssignee, depth, startedBy, resume, caught,
+        continuation, null, null);
   }
 
   /** A entrada do primeiro histórico da execução. */
@@ -78,14 +96,30 @@ public record RunInput(String workspaceId, String runId, String processId,
         correlationId, cardAssignee, depth, null);
   }
 
+  /** A mesma entrada, com o Início que o pedido traz. */
+  public RunInput startingAt(StartInput point) {
+    return new RunInput(workspaceId, runId, processId, processVersion,
+        milestones, cause, correlationId, cardAssignee, depth, startedBy,
+        resume, caught, continuation, point, inputs);
+  }
+
+  /** A mesma entrada, com o que a etapa que chama a filha calculou para ela. */
+  RunInput calledWith(RunStepData step) {
+    return new RunInput(workspaceId, runId, processId, processVersion,
+        milestones, cause, correlationId, cardAssignee, depth, startedBy,
+        resume, caught, continuation, start,
+        step == null ? Map.of() : step.inputs());
+  }
+
   /**
    * A entrada do histórico seguinte da mesma execução. NOTE: a retomada da
-   * migração não vai, porque só vale para o primeiro despacho da etapa.
+   * migração e o Início não vão, porque só valem para o primeiro passo; as
+   * entradas da chamada vão, porque o plano é carregado de novo com elas.
    */
   RunInput continuedWith(RunContinuation carried) {
     return new RunInput(workspaceId, runId, processId, processVersion,
         milestones, cause, correlationId, cardAssignee, depth, startedBy, null,
-        caught, carried);
+        caught, carried, null, inputs);
   }
 
   /** O que captura quem chamou; fora de uma filha, nada. */

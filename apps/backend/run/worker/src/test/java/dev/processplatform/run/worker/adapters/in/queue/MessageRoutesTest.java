@@ -37,6 +37,7 @@ import dev.processplatform.run.core.application.service.InMemoryRetainedMessages
 import dev.processplatform.run.core.application.service.InMemoryRunTimeline;
 import dev.processplatform.run.core.application.service.InMemoryRuns;
 import dev.processplatform.run.core.application.service.PublishMessage;
+import dev.processplatform.run.core.application.service.StartRig;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
@@ -90,10 +91,11 @@ class MessageRoutesTest {
   private final List<String> measures = new ArrayList<>();
   private final MetricLines metrics = new MetricLines("run-worker", CLOCK,
       measures::add);
+  private final StartRig rig = new StartRig(new CelExpressionEngine());
   private final PublishMessage publishMessage = new PublishMessage(
       (workspace, name) -> Uni.createFrom().item(() -> List.copyOf(waits)),
       new InMemoryMessageDestinations(), this::deliver, retained,
-      new CelExpressionEngine(), CLOCK);
+      rig.events(), new CelExpressionEngine(), CLOCK);
   private final InMemoryRuns runs = new InMemoryRuns();
   private final DeliverMessage deliverMessage = new DeliverMessage(runs,
       new InMemoryRunTimeline(), this::deliver, CLOCK);

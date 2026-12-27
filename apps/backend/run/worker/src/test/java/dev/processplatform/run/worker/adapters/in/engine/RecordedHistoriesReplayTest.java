@@ -114,7 +114,20 @@ import io.temporal.testing.WorkflowReplayer;
  * {@link InterpreterWorkflowTerminateTest}, prova o Fim de término que cancela
  * a atividade em curso e retira as etapas; e o {@code end-results}, do
  * {@link InterpreterWorkflowEndResultsTest}, prova a mensagem, o sinal, a
- * escalação e o erro que saem de um Fim.
+ * escalação e o erro que saem de um Fim. O {@code start-points} sai do cenário
+ * {@code theMessageThatStartsTheRunIsToldFirstAndLeavesItsData} do
+ * {@link InterpreterWorkflowStartsTest} e prova a execução que começa pelo
+ * Início da mensagem; o {@code event-gateway}, do cenário
+ * {@code theMessageThatComesFirstClosesTheOtherWaits} do
+ * {@link InterpreterWorkflowEventGatewayTest}, prova a corrida entre a mensagem,
+ * o sinal e o prazo; e o {@code call-inputs}, do cenário
+ * {@code theChildReadsTheInputsAndTheMotherReadsTheOutput} do
+ * {@link InterpreterWorkflowCallInputsTest}, é o da filha que lê o que a mãe
+ * mandou. O {@code start-timer} não é do interpretador, e sim do
+ * {@link StartTimer}: sai do cenário
+ * {@code theNewVersionOfTheBindingGoesOnWithTheSameCount} do
+ * {@link StartTimerTest} e prova o agendamento de um Início por tempo, com a
+ * troca da versão do vínculo, o disparo e o fim.
  */
 class RecordedHistoriesReplayTest {
 
@@ -130,7 +143,8 @@ class RecordedHistoriesReplayTest {
       "boundaries", "boundary-timers",
       "boundary-errors", "boundary-messages", "boundary-cycles",
       "history-renewal", "intermediate-messages", "intermediate-timers",
-      "terminate", "end-results");
+      "terminate", "end-results", "start-points", "event-gateway",
+      "call-inputs", "start-timer");
 
   /**
    * WHY: os históricos gravados com a forma de hoje da projeção. O
@@ -150,7 +164,8 @@ class RecordedHistoriesReplayTest {
       "boundaries",
       "boundary-timers", "boundary-errors", "boundary-messages",
       "boundary-cycles", "history-renewal", "intermediate-messages",
-      "intermediate-timers", "terminate", "end-results");
+      "intermediate-timers", "terminate", "end-results", "start-points",
+      "event-gateway", "call-inputs");
   private static final String PROJECT_ACTIVITY = "Project";
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -160,7 +175,7 @@ class RecordedHistoriesReplayTest {
       String resource = "histories/" + history + ".json";
       assertDoesNotThrow(() -> WorkflowReplayer
           .replayWorkflowExecutionFromResource(resource,
-              InterpreterWorkflow.class),
+              InterpreterWorkflow.class, StartTimer.class),
           history);
     }
   }

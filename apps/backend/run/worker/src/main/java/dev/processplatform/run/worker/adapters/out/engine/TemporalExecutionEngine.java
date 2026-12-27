@@ -13,6 +13,7 @@ import org.jboss.logging.Logger;
 
 import dev.processplatform.outbox.LogContext;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
+import dev.processplatform.process.graph.domain.model.StartPoint;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.AdHocCommand;
 import dev.processplatform.run.core.domain.model.AdHocVerdict;
@@ -52,6 +53,7 @@ import dev.processplatform.run.worker.adapters.in.engine.RunInput;
 import dev.processplatform.run.worker.adapters.in.engine.RunView;
 import dev.processplatform.run.worker.adapters.in.engine.RunWorkflow;
 import dev.processplatform.run.worker.adapters.in.engine.SignalInput;
+import dev.processplatform.run.worker.adapters.in.engine.StartInput;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
 import io.temporal.api.enums.v1.WorkflowExecutionStatus;
@@ -118,10 +120,20 @@ public class TemporalExecutionEngine
   }
 
   @Override
+  public Uni<Void> startAt(ProcessRun run, CommandContext cause,
+      StartPoint start) {
+    return blocking(() -> {
+      startWorkflow(run, cause,
+          inputOf(run, cause, null).startingAt(StartInput.of(start)));
+      return null;
+    });
+  }
+
+  @Override
   public Uni<Void> start(ProcessRun run, CommandContext cause,
       Optional<ResumeEntry> resume) {
     return blocking(() -> {
-      startWorkflow(run, cause, resume.orElse(null));
+      startWorkflow(run, cause, inputOf(run, cause, resume.orElse(null)));
       return null;
     });
   }
@@ -217,8 +229,17 @@ public class TemporalExecutionEngine
     return blocking(() -> stateOf(stubOf(run)));
   }
 
-  private void startWorkflow(ProcessRun run, CommandContext cause,
+  private static RunInput inputOf(ProcessRun run, CommandContext cause,
       ResumeEntry resume) {
+    return new RunInput(run.workspace().value(), run.id().value(),
+        run.process().processId(), run.process().version(), run.milestones(),
+        cause.key().value(), cause.correlationId(),
+        run.cardAssignee().map(PersonId::value).orElse(null), null,
+        run.startedBy().person().map(PersonId::value).orElse(null), resume);
+  }
+
+  private void startWorkflow(ProcessRun run, CommandContext cause,
+      RunInput input) {
     WorkflowOptions options = WorkflowOptions.newBuilder()
         .setWorkflowId(run.id().value()).setTaskQueue(settings.taskQueue())
         .setWorkflowIdReusePolicy(
@@ -229,11 +250,6 @@ public class TemporalExecutionEngine
             .set(WORKSPACE, run.workspace().value()).build())
         .build();
     RunWorkflow workflow = client.newWorkflowStub(RunWorkflow.class, options);
-    RunInput input = new RunInput(run.workspace().value(), run.id().value(),
-        run.process().processId(), run.process().version(), run.milestones(),
-        cause.key().value(), cause.correlationId(),
-        run.cardAssignee().map(PersonId::value).orElse(null), null,
-        run.startedBy().person().map(PersonId::value).orElse(null), resume);
     LogContext.during(logFieldsOf(run, cause),
         () -> launch(run, workflow, input));
   }

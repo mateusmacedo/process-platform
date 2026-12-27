@@ -10,18 +10,21 @@ import dev.processplatform.outbox.Messages;
 /**
  * Uma rodada de agenda do Temporal dentro do span dela,
  * {@code process <agenda>}, sem link, porque nenhum fato a causa (ADR 0055): o
- * que ela chama por HTTP, grava e sinaliza fica no trace da rodada.
+ * que ela chama por HTTP, grava e sinaliza fica no trace da rodada. O disparo de
+ * um Início por tempo é uma rodada destas.
  *
  * <p>
  * WHY: o span nasce na atividade, e não no workflow da agenda, porque o replay o
- * repetiria, e o Temporal inicia esse workflow sem contexto de trace.
+ * repetiria, e o Temporal inicia esse workflow sem contexto de trace. O do
+ * Início por tempo carrega o da ativação do vínculo a cada histórico, e a rodada
+ * sem pai o deixa: um trace não junta as ocorrências de meses.
  */
 final class ScheduledRound {
 
   private static final Messages SCHEDULES = Messages
       .withSchemasAndCommands(Set.of(ReconcilerWorkflow.SCHEDULE_ID,
           MigrationReconcileWorkflow.SCHEDULE_ID,
-          MessageExpiryWorkflow.SCHEDULE_ID));
+          MessageExpiryWorkflow.SCHEDULE_ID, TimerStartWorkflow.ROUND));
 
   private ScheduledRound() {
   }

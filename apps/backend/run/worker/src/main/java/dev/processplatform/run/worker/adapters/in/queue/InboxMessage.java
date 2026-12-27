@@ -3,9 +3,12 @@ package dev.processplatform.run.worker.adapters.in.queue;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -28,10 +31,12 @@ import dev.processplatform.run.core.domain.model.PersonId;
  * NOTE: a chave do contexto é o {@code eventId}, que a lib
  * {@code run-persistence} grava na mesma transação do efeito: é ela que
  * descarta a repetição (ADR 0040). O resumo do pedido é o do {@code detail},
- * igual em toda reentrega do mesmo evento.
+ * igual em toda reentrega do mesmo evento. O instante do fato
+ * ({@code occurredAt}) só é exigido por quem o usa: ausente ou ilegível, ele
+ * fica vazio, e a mensagem segue para a rota dela.
  */
 public record InboxMessage(String eventId, String type, String workspaceId,
-    JsonNode body, CommandContext context) {
+    JsonNode body, CommandContext context, Optional<Instant> occurredAt) {
 
   private static final String SYSTEM_ACTOR = "system";
 
@@ -41,6 +46,13 @@ public record InboxMessage(String eventId, String type, String workspaceId,
     Objects.requireNonNull(workspaceId, "workspaceId");
     Objects.requireNonNull(body, "body");
     Objects.requireNonNull(context, "context");
+    Objects.requireNonNull(occurredAt, "occurredAt");
+  }
+
+  /** A mensagem sem o instante do fato, que a maior parte das rotas não usa. */
+  public InboxMessage(String eventId, String type, String workspaceId,
+      JsonNode body, CommandContext context) {
+    this(eventId, type, workspaceId, body, context, Optional.empty());
   }
 
   /** As chaves de correlação que as linhas de log da mensagem levam. */
@@ -65,9 +77,19 @@ public record InboxMessage(String eventId, String type, String workspaceId,
           digest(mapper, detail), text(detail, "correlationId"),
           CausalChain.of(chainDepthOf(detail), automationOf(detail)));
       return new InboxMessage(eventId, type, text(detail, "workspaceId"),
-          object(detail, "body"), context);
+          object(detail, "body"), context,
+          occurredAtOf(detail));
     } catch (RunError invalid) {
       throw new MalformedMessage(invalid.getMessage());
+    }
+  }
+
+  private static Optional<Instant> occurredAtOf(JsonNode detail) {
+    try {
+      return Optional
+          .of(Instant.parse(detail.path("occurredAt").asText("")));
+    } catch (DateTimeParseException unreadable) {
+      return Optional.empty();
     }
   }
 

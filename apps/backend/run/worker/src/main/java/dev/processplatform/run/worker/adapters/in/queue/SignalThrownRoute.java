@@ -16,7 +16,8 @@ import jakarta.inject.Inject;
 
 /**
  * O sinal que uma execução lançou ({@code run.signal-thrown.v1}) às outras
- * execuções do workspace que o escutam, pelo {@code BroadcastSignal}.
+ * execuções do workspace que o escutam e aos Inícios inscritos nele, pelo
+ * {@code BroadcastSignal}.
  */
 @ApplicationScoped
 public class SignalThrownRoute implements InboxRoute {
@@ -50,7 +51,8 @@ public class SignalThrownRoute implements InboxRoute {
         .execute(new BroadcastSignal.Command(
             new WorkspaceId(message.workspaceId()),
             Optional.of(new RunId(runId)), signalName, body.payload("values"),
-            message.eventId()))
+            message.eventId(), message.context().chain(),
+            message.context().correlationId()))
         .invoke(reach -> register(message, runId, signalName, reach))
         .replaceWith(OWN_LINE);
   }
@@ -60,9 +62,9 @@ public class SignalThrownRoute implements InboxRoute {
     List<String> closed = reach.closed().stream().map(RunId::value).toList();
     LogContext.during(message.logFields(),
         () -> LOG.infof("Sinal difundido: sinal=%s inscritas=%d entregues=%d"
-            + " encerradas=%s lançou=%s eventId=%s", signalName,
-            reach.subscribed(), reach.received().size(), closed, runId,
-            message.eventId()));
+            + " inícios=%d encerradas=%s lançou=%s eventId=%s", signalName,
+            reach.subscribed(), reach.received().size(), reach.started(),
+            closed, runId, message.eventId()));
     reached.measure(message, SignalReach.FROM_RUN, signalName, reach);
   }
 }

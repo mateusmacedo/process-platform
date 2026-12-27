@@ -2,8 +2,6 @@ package dev.processplatform.run.worker.adapters.in.queue;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -233,7 +231,7 @@ public class InboxPoller implements HealthCheck {
     }
     Map<String, String> logFields = parsed.logFields();
     try (LogContext scope = LogContext.open(logFields)) {
-      measureAge(parsed, message);
+      measureAge(parsed);
       Optional<InboxRoute> route = routes.find(parsed.type());
       if (route.isEmpty()) {
         LOG.warnf("Mensagem sem rota na run-inbox, deixada para a reentrega"
@@ -291,19 +289,10 @@ public class InboxPoller implements HealthCheck {
   }
 
   /** A idade do fato quando a mensagem chega, pelo {@code occurredAt}. */
-  private void measureAge(InboxMessage parsed, Message message) {
-    occurredAtOf(message).ifPresent(occurredAt -> metrics.milliseconds(
+  private void measureAge(InboxMessage parsed) {
+    parsed.occurredAt().ifPresent(occurredAt -> metrics.milliseconds(
         MetricLines.MESSAGE_AGE, Duration.between(occurredAt, clock.instant()),
         Map.of("messageType", parsed.type())));
-  }
-
-  private Optional<Instant> occurredAtOf(Message message) {
-    try {
-      return Optional.of(
-          Instant.parse(detailOf(message).path("occurredAt").asText("")));
-    } catch (DateTimeParseException unreadable) {
-      return Optional.empty();
-    }
   }
 
   private JsonNode detailOf(Message message) {

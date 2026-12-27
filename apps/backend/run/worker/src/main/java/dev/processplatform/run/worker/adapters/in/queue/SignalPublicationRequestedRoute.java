@@ -17,7 +17,7 @@ import jakarta.inject.Inject;
 /**
  * O sinal publicado de fora pela integração
  * ({@code run.signal-publication-requested.v1}) a todas as execuções do
- * workspace que o escutam.
+ * workspace que o escutam e aos Inícios inscritos nele.
  *
  * <p>
  * NOTE: a entrega é identificada pela integração e pela chave do remetente,
@@ -60,7 +60,8 @@ public class SignalPublicationRequestedRoute implements InboxRoute {
         .execute(new BroadcastSignal.Command(
             new WorkspaceId(message.workspaceId()), Optional.empty(),
             signalName, body.payload("values"),
-            integrationId + ":" + body.text("senderKey")))
+            integrationId + ":" + body.text("senderKey"),
+            message.context().chain(), message.context().correlationId()))
         .invoke(reach -> register(message, integrationId, signalName, reach))
         .replaceWith(OWN_LINE);
   }
@@ -70,9 +71,10 @@ public class SignalPublicationRequestedRoute implements InboxRoute {
     List<String> closed = reach.closed().stream().map(RunId::value).toList();
     LogContext.during(message.logFields(),
         () -> LOG.infof("Sinal externo difundido: sinal=%s inscritas=%d"
-            + " entregues=%d encerradas=%s integração=%s eventId=%s",
-            signalName, reach.subscribed(), reach.received().size(), closed,
-            integrationId, message.eventId()));
+            + " entregues=%d inícios=%d encerradas=%s integração=%s"
+            + " eventId=%s", signalName, reach.subscribed(),
+            reach.received().size(), reach.started(), closed, integrationId,
+            message.eventId()));
     reached.measure(message, SignalReach.FROM_INTEGRATION, signalName, reach);
   }
 }

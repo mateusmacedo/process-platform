@@ -183,6 +183,7 @@ final class EffectTranslation {
         RepetitionTranslation.effectOf(about);
       case EffectView.BoundaryView about -> BoundaryTranslation.effectOf(about);
       case EffectView.EndView about -> EndTranslation.effectOf(about);
+      case EffectView.RouteView about -> RouteTranslation.effectOf(about);
     };
   }
 
