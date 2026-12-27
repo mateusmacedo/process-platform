@@ -2,6 +2,7 @@ package dev.processplatform.process.adapters.out.contract;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -21,7 +22,9 @@ import dev.processplatform.process.graph.domain.model.HttpBinding;
 record ServiceOperation(String sourceKey, String name,
     HttpBinding.Method method, String path, List<Parameter> parameters,
     Payload request, Payload response, List<Failure> failures,
-    List<ContractNotice> notices, String refusal) {
+    List<ContractNotice> notices, String refusal)
+    implements
+      DescribedOperation {
 
   /** O tipo de conteúdo do corpo em JSON. */
   static final String JSON = "application/json";
@@ -76,5 +79,25 @@ record ServiceOperation(String sourceKey, String name,
       HttpBinding.Method method, String path, String reason) {
     return new ServiceOperation(sourceKey, name, method, path, List.of(),
         null, null, List.of(), List.of(), reason);
+  }
+
+  @Override
+  public String transport() {
+    return HttpBinding.TRANSPORT;
+  }
+
+  @Override
+  public String summary() {
+    return method + " " + path;
+  }
+
+  @Override
+  public Optional<String> refusalIn(JsonNode document) {
+    return OperationConversion.refusalOf(this, document);
+  }
+
+  @Override
+  public ProposedCall callIn(JsonNode document) {
+    return new HttpCall(this, OperationConversion.convert(this, document));
   }
 }

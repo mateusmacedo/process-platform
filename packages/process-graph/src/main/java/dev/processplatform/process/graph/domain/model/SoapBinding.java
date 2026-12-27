@@ -79,6 +79,11 @@ public record SoapBinding(Version version, String action, Message input,
       parts = List.copyOf(parts);
     }
 
+    private Message onlyWith(List<List<String>> places) {
+      return new Message(element, parts.stream()
+          .filter(part -> places.contains(part.names())).toList());
+    }
+
     private List<List<String>> paths() {
       return parts.stream().map(Part::names).toList();
     }
@@ -179,6 +184,13 @@ public record SoapBinding(Version version, String action, Message input,
       }
     }
     return places;
+  }
+
+  /** O mesmo vínculo, só com as partes dos campos dados. */
+  public SoapBinding carrying(List<ItemField> fieldsIn,
+      List<ItemField> fieldsOut) {
+    return new SoapBinding(version, action, input.onlyWith(placesOf(fieldsIn)),
+        output == null ? null : output.onlyWith(placesOf(fieldsOut)), faults);
   }
 
   private static List<ItemField> insideOf(ItemField field) {
