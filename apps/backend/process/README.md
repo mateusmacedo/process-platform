@@ -116,10 +116,18 @@ Os formatos aceitos:
 | `kind`         | Formato                            | O que vira proposta                                                                                                 |
 | -------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `contract`     | OpenAPI 3.0 e 3.1, em YAML ou JSON | Cada operação com `GET`, `HEAD`, `POST`, `PUT`, `PATCH` ou `DELETE`                                                 |
+| `contract`     | WSDL 1.1                           | Cada operação de cada `binding` SOAP 1.1 ou 1.2, no estilo `document/literal`                                       |
 | `contract`     | Coleção do Postman 2.0 e 2.1       | Cada requisição, com os campos tirados da consulta, do corpo e dos exemplos de resposta                             |
 | `json-example` | Um objeto JSON de exemplo          | Uma mensagem com os nomes e os tipos dos campos, sem interface nem contrato; não há lista, e a proposta vem na hora |
 
-Swagger 2.0, WSDL 1.1 e WSDL 2.0 são reconhecidos e recusados com `contract_format_not_supported`, e a mensagem diz o que fazer.
+Swagger 2.0 e WSDL 2.0 são reconhecidos e recusados com `contract_format_not_supported`, e a mensagem diz o que fazer.
+
+No WSDL, a chave da operação é `<binding>.<operação>`, e cada elemento do XML Schema vira um campo, na ordem do esquema:
+
+- **grupos**: cada elemento de um `choice` vira campo opcional, com o aviso de que só um deve ser preenchido; o grupo que se repete vira uma lista por elemento na resposta e vai uma vez só no pedido;
+- **obrigatório**: o elemento com `nillable` é obrigatório no pedido e opcional na resposta;
+- **não pode ser escolhida**: a operação em `rpc` ou `encoded`, com anexo, fora do HTTP, com mais de uma parte no corpo, sem pedido, ou cujo pedido exige um atributo, um conteúdo livre (`any`), um tipo abstrato, um tipo que contém a si mesmo ou algo descrito em outro arquivo;
+- **erros**: cada `fault` com um elemento só dele, com o código `<operação>_<fault>`.
 
 O que o arquivo tem e a proposta não leva vira um aviso em `notices` (`code`, `path` com a operação e `message`). Ficam de fora:
 
@@ -128,7 +136,8 @@ O que o arquivo tem e a proposta não leva vira um aviso em `notices` (`code`, `
 - cookie, cabeçalho que a plataforma escreve, cabeçalho da resposta e tipo de conteúdo que a chamada não usa;
 - a resposta de erro fora de 400 a 499, a 408 e a 429, que são falhas técnicas, a resposta `default` e o corpo do erro: o processo recebe o código;
 - na consulta e no formulário, o objeto e a lista que não vai com o nome repetido; fora deles e do corpo em JSON, qualquer objeto ou lista;
-- a referência a outro arquivo ou endereço.
+- a referência a outro arquivo ou endereço;
+- do WSDL, os atributos, os cabeçalhos do envelope, a política do serviço (WS-Policy) e os vínculos que não são SOAP.
 
 Quando o que não cabe é obrigatório para a chamada, a operação inteira não pode ser escolhida, e o motivo aparece na lista.
 

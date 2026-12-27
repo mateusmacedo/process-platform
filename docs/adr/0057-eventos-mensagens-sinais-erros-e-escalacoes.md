@@ -123,11 +123,9 @@ Quem lança preenche cada campo da carga com uma expressão. Quem captura guarda
 - **No workflow**: a linha e a medida saem pelo logger do Temporal, que cala no replay, e não mudam o histórico.
 - **Painel**: o "Execução", na pilha local ([ADR 0051](./0051-pilha-local-de-observabilidade.md)), soma as medidas. Não há alarme, que espera o gatilho do [ADR 0011](./0011-estrutura-profissional-do-terraform.md).
 
-### Decidido e ainda não implementado
+### O que está em outros ADRs
 
-O que segue está decidido e não existe no código.
-
-**Interfaces e colaboração.** Importação de WSDL 1.1 e conector SOAP; e a colaboração definicional, com participantes, fluxos de mensagem e chaves.
+A importação do contrato de um serviço e a chamada por HTTP ou SOAP estão no [ADR 0064](./0064-importacao-de-contratos-e-operacao-guiada.md), e a colaboração, com participantes e fluxos de mensagem, no [ADR 0059](./0059-colaboracao-participantes-fluxos-de-mensagem-e-parceiros.md).
 
 Alternativas que ficaram de fora:
 
