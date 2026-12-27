@@ -144,7 +144,7 @@ public final class FireStartOccurrence {
   private Uni<StartFiring> heldBy(StartKeyHolder holder, Command command,
       List<StartKey> keys) {
     return isStillHeld(command.workspace(), holder, holder.run())
-        .flatMap(held -> held
+        .flatMap(held -> Boolean.TRUE.equals(held)
             ? Uni.createFrom()
                 .item(StartFiring.held(command.occurrence(), holder))
             : occurrences.release(command.workspace(), holder)

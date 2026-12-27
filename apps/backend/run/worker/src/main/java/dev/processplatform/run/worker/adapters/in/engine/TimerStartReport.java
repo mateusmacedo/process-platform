@@ -1,14 +1,10 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.Map;
 
 import org.slf4j.Logger;
 
-import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.run.core.domain.model.StartClock;
 import dev.processplatform.run.core.domain.model.StartResult;
@@ -27,10 +23,9 @@ import io.temporal.workflow.Workflow;
 final class TimerStartReport {
 
   private static final String TRIGGER = EventDefinition.Type.TIMER.value();
-  private static final long ONE = 1;
 
-  private final Logger log = Workflow.getLogger(StartTimer.class);
-  private final Logger lines = Workflow.getLogger(MetricLines.CATEGORY);
+  private final Logger log = Workflow.getLogger(TimerStartReport.class);
+  private final WorkflowMeasures measures = new WorkflowMeasures();
 
   /**
    * A ocorrência e no que ela deu. NOTE: a recusa é um aviso, porque ninguém
@@ -53,18 +48,8 @@ final class TimerStartReport {
           timer.bindingKey(), timer.bindingVersion(), timer.nodeId(), TRIGGER,
           occurrence, outcome.result(), outcome.startedRun(), late);
     }
-    measure(timer, outcome, delay);
-  }
-
-  private void measure(TimerStartInput timer, TimerStartOutcome outcome,
-      Duration delay) {
-    MetricLines metrics = new MetricLines(WorkflowMeasures.APPLICATION,
-        workflowClock(), lines::info);
-    metrics.count(MetricLines.START_OCCURRENCES, ONE, Map.of("trigger",
-        TRIGGER, "result", outcome.result(), "workspaceId",
-        timer.workspaceId()));
-    metrics.milliseconds(MetricLines.TIMER_FIRE_DELAY, delay,
-        Map.of("timerKind", "start"));
+    measures.startOccurred(timer.workspaceId(), TRIGGER, outcome.result(),
+        delay);
   }
 
   /** Os disparos que venceram com o agendamento parado, numa linha só. */
@@ -79,10 +64,5 @@ final class TimerStartReport {
     log.info("Agendamento de Início encerrado vínculo={} versão={} nó={}"
         + " motivo={} ocorrências={}", timer.bindingKey(),
         timer.bindingVersion(), timer.nodeId(), reason, timer.occurrences());
-  }
-
-  private static Clock workflowClock() {
-    return Clock.fixed(Instant.ofEpochMilli(Workflow.currentTimeMillis()),
-        ZoneOffset.UTC);
   }
 }

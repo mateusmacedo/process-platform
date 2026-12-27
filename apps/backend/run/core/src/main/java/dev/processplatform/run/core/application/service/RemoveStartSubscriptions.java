@@ -34,7 +34,7 @@ public final class RemoveStartSubscriptions {
       int closedTimers) {
 
     private static final Removal NOTHING = new Removal(false, 0, 0, 0);
-    private static final Removal OUTDATED = new Removal(true, 0, 0, 0);
+    private static final Removal SUPERSEDED = new Removal(true, 0, 0, 0);
 
     private static Removal of(StartBinding binding) {
       return new Removal(false, 1, binding.starts().size(),
@@ -61,7 +61,7 @@ public final class RemoveStartSubscriptions {
       BindingRef binding) {
     return subscriptions.of(workspace, board, binding.key())
         .flatMap(stored -> stored.version() > binding.version()
-            ? Uni.createFrom().item(Removal.OUTDATED)
+            ? Uni.createFrom().item(Removal.SUPERSEDED)
             : remove(workspace, board, binding, stored.active()));
   }
 
@@ -71,9 +71,9 @@ public final class RemoveStartSubscriptions {
         .orElse(List.of());
     return close(workspace, board, binding, open, TimerEnd.REMOVED)
         .flatMap(closed -> subscriptions.retire(workspace, board, binding))
-        .map(retired -> retired
+        .map(retired -> Boolean.TRUE.equals(retired)
             ? active.map(Removal::of).orElse(Removal.NOTHING)
-            : Removal.OUTDATED);
+            : Removal.SUPERSEDED);
   }
 
   /** Tira as inscrições de cada vínculo do workspace excluído. */

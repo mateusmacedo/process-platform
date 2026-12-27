@@ -18,7 +18,6 @@ import dev.processplatform.run.core.domain.model.StartSamples;
 import dev.processplatform.run.core.domain.model.StartSubscription;
 import dev.processplatform.run.core.domain.model.TimerEnd;
 import dev.processplatform.run.worker.CapturedLog;
-import dev.processplatform.run.worker.adapters.in.engine.StartTimer;
 import dev.processplatform.run.worker.adapters.in.engine.TimerStartRig;
 import dev.processplatform.run.worker.adapters.in.engine.WorkflowRig;
 import io.smallrye.mutiny.groups.UniAwait;
@@ -28,6 +27,7 @@ import io.temporal.client.WorkflowStub;
 /** Os agendamentos dos Inícios por tempo armados e encerrados no Temporal. */
 class TemporalStartTimersTest {
 
+  private static final String REPORT = "dev.processplatform.run.worker.adapters.in.engine.TimerStartReport";
   private static final Duration WAIT = Duration.ofSeconds(10);
   private static final BindingRef BINDING = StartSamples.BINDING;
   private static final BindingRef NEWER = new BindingRef(BINDING.key(),
@@ -104,7 +104,7 @@ class TemporalStartTimersTest {
 
   @Test
   void theClosingEndsTheTimerWithTheReasonGiven() {
-    try (CapturedLog log = CapturedLog.of(StartTimer.class);
+    try (CapturedLog log = CapturedLog.of(REPORT);
         TimerStartRig rig = new TimerStartRig()) {
       arm(rig, BINDING, HOURLY, 0);
       closing(rig.client(), TimerEnd.WORKSPACE_DELETED).atMost(WAIT);

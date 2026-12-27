@@ -136,7 +136,7 @@ class StartTimerTest {
 
   @Test
   void eachOccurrenceFiresAtItsInstantUntilTheCycleEnds() {
-    try (CapturedLog log = CapturedLog.of(StartTimer.class);
+    try (CapturedLog log = CapturedLog.of(TimerStartReport.class);
         CapturedMeasures measures = new CapturedMeasures();
         TimerStartRig rig = new TimerStartRig()) {
       rig.schedule(every(VERSION, THREE_TIMES));
@@ -192,7 +192,7 @@ class StartTimerTest {
 
   @Test
   void theDateAlreadyPastFiresOnceAndIsLateOnlySinceTheActivation() {
-    try (CapturedLog log = CapturedLog.of(StartTimer.class);
+    try (CapturedLog log = CapturedLog.of(TimerStartReport.class);
         CapturedMeasures measures = new CapturedMeasures();
         TimerStartRig rig = new TimerStartRig()) {
       rig.schedule(input(VERSION,
@@ -211,7 +211,7 @@ class StartTimerTest {
   /** O worker volta três horas e meia depois da ativação. */
   @Test
   void theOverdueOnesAreToldInOneLineAndFireInOrder() {
-    try (CapturedLog log = CapturedLog.of(StartTimer.class);
+    try (CapturedLog log = CapturedLog.of(TimerStartReport.class);
         TimerStartRig rig = new TimerStartRig(
             ACTIVATED.plus(Duration.ofMinutes(210)))) {
       rig.schedule(every(VERSION, "R5/PT1H"));
@@ -242,7 +242,7 @@ class StartTimerTest {
    */
   @Test
   void theNewVersionOfTheBindingGoesOnWithTheSameCount() {
-    try (CapturedLog log = CapturedLog.of(StartTimer.class);
+    try (CapturedLog log = CapturedLog.of(TimerStartReport.class);
         TimerStartRig rig = new TimerStartRig()) {
       rig.schedule(every(VERSION, TWICE));
       String first = rig.history();
@@ -266,7 +266,7 @@ class StartTimerTest {
 
   @Test
   void anotherScheduleStartsItsOwnCount() {
-    try (CapturedLog log = CapturedLog.of(StartTimer.class);
+    try (CapturedLog log = CapturedLog.of(TimerStartReport.class);
         TimerStartRig rig = new TimerStartRig()) {
       rig.schedule(every(VERSION, HOURLY));
       rig.sleep(PAST_THE_FIRST);
@@ -299,7 +299,7 @@ class StartTimerTest {
 
   @Test
   void theClosingEndsTheTimerWithItsReason() {
-    try (CapturedLog log = CapturedLog.of(StartTimer.class);
+    try (CapturedLog log = CapturedLog.of(TimerStartReport.class);
         TimerStartRig rig = new TimerStartRig()) {
       rig.schedule(every(VERSION, HOURLY));
       rig.sleep(PAST_THE_FIRST);
@@ -314,7 +314,7 @@ class StartTimerTest {
 
   @Test
   void theClosingOfAnOlderVersionChangesNothing() {
-    try (CapturedLog log = CapturedLog.of(StartTimer.class);
+    try (CapturedLog log = CapturedLog.of(TimerStartReport.class);
         TimerStartRig rig = new TimerStartRig()) {
       rig.schedule(every(VERSION, TWICE));
       rig.current().close(new TimerStartClosing(VERSION - 1, "replaced"));
@@ -328,7 +328,7 @@ class StartTimerTest {
   @Test
   void theNewerVersionThatComesWithTheClosingKeepsTheTimer() {
     CountDownLatch requested = new CountDownLatch(1);
-    try (CapturedLog log = CapturedLog.of(StartTimer.class);
+    try (CapturedLog log = CapturedLog.of(TimerStartReport.class);
         TimerStartRig rig = new TimerStartRig(
             ACTIVATED.plus(Duration.ofHours(1)))) {
       rig.starts().answering(input -> after(requested,
@@ -348,7 +348,7 @@ class StartTimerTest {
 
   @Test
   void theStartThatLeftTheBindingEndsTheTimerWithoutAnOccurrence() {
-    try (CapturedLog log = CapturedLog.of(StartTimer.class);
+    try (CapturedLog log = CapturedLog.of(TimerStartReport.class);
         CapturedMeasures measures = new CapturedMeasures();
         TimerStartRig rig = new TimerStartRig()) {
       rig.starts().answering(input -> TimerStartOutcome.unsubscribed());
@@ -365,7 +365,7 @@ class StartTimerTest {
   @Test
   void theVersionThatArmedTheStartMeanwhileFiresTheSameOccurrence() {
     CountDownLatch requested = new CountDownLatch(1);
-    try (CapturedLog log = CapturedLog.of(StartTimer.class);
+    try (CapturedLog log = CapturedLog.of(TimerStartReport.class);
         TimerStartRig rig = new TimerStartRig(
             ACTIVATED.plus(Duration.ofHours(1)))) {
       rig.starts().answering(input -> input.bindingVersion() == VERSION
@@ -391,7 +391,7 @@ class StartTimerTest {
         new TimerStartOutcome("fired", "r-1", null), 1,
         new TimerStartOutcome("repeated", "r-2", null), 2,
         new TimerStartOutcome("refused", null, "version-inactive"));
-    try (CapturedLog log = CapturedLog.of(StartTimer.class);
+    try (CapturedLog log = CapturedLog.of(TimerStartReport.class);
         CapturedMeasures measures = new CapturedMeasures();
         TimerStartRig rig = new TimerStartRig()) {
       rig.starts().answering(input -> outcomes.get(input.occurrences()));
@@ -417,7 +417,7 @@ class StartTimerTest {
 
   @Test
   void theFiringThatFailedIsTriedAgainAndToldOnce() {
-    try (CapturedLog log = CapturedLog.of(StartTimer.class);
+    try (CapturedLog log = CapturedLog.of(TimerStartReport.class);
         TimerStartRig rig = new TimerStartRig()) {
       rig.starts().answering(input -> {
         if (rig.fired().size() == 1) {
