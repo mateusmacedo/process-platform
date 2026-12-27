@@ -19,8 +19,10 @@ interface FreeNameParams {
 /** O nome do arquivo ou, se já houver um igual, ele com um número no fim; o escolhido passa a estar em uso. */
 export function claimName({ name, taken }: FreeNameParams): string {
   let candidate = name;
-  for (let count = 2; taken.has(candidate); count += 1) {
+  let count = 2;
+  while (taken.has(candidate)) {
     candidate = `${name} ${count}`;
+    count += 1;
   }
   taken.add(candidate);
   return candidate;
