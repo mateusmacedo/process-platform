@@ -6054,3 +6054,12 @@ A maior parte desses pontos é de fatia que saiu do escopo em 25/12/2026: ali na
 - **D06** (04:04-176, 04:04-177). Opção A: Os dois: um elemento contido na raia (por valor) e uma referência por id a um elemento do documento; a publicação aceita só um dos dois por raia.
 - **D07** (04:04-203). Opção B: A mais dois atributos da plataforma: recordData (a linha do tempo guarda os valores de entrada e de saída da etapa) e requireReason (decidir a tarefa exige justificativa). Marcada no desenho como do mantenedor.
 - **D08** (04:04-206). Opção B: A mais expectedDuration (ISO 8601) no processo e no elemento: a execução marca e lista o que passou do esperado. Marcada no desenho como do mantenedor.
+
+#### Friday (27/12 11:37): a biblioteca do Swagger 2 (DC-15) segue proposta, sem resposta do mantenedor; a I13 anda só no que não depende dela
+
+- **Questão.** O texto confirmado da #186 pede OpenAPI 3 e Swagger 2, e sem a I13 o PR não pode fechar a issue. A DC-15 foi apresentada ao mantenedor às 10:05 e às 11:36, com a evidência da entrada das 11:02, e não teve resposta.
+- **Opções.** (a) Adotar a biblioteca recomendada pela meta de 27/12, 10:02 ("adotando os caminhos recomendados"); (b) parar a I13 inteira até a resposta; (c) fazer agora o que não depende da biblioteca e deixar o leitor, o `build.gradle`, as travas e a verificação de dependências para depois da resposta. **Escolhida: (c).**
+- **Por quê.** O corpo da #186 diz "A biblioteca nova de cada leitor é decisão do mantenedor", e a rule `process-enforcement` manda apresentar as opções "e espere a escolha". A meta vale para as escolhas do caminho, e esta foi reservada a ele. Na DC-16, a do WSDL, ele escolheu com as próprias palavras (10:03).
+- **Correção.** Às 11:35 a friday registrou a opção (a) e avisou a jarvis de que começaria pela biblioteca. A jarvis apontou o texto da issue e a rule, e a friday conferiu os dois. Nenhum código, dependência ou trava tinha sido escrito. Esta entrada substitui a das 11:35, que não chegou a ter commit.
+- **Proposta em aberto.** (1) `swagger-parser-v2-converter` 2.1.49 na montagem enxuta, a recomendada; (2) `swagger-parser` 1.0.77; (3) conversor próprio sobre o Jackson. Se o mantenedor preferir cortar o Swagger 2, é mudança de escopo e também depende dele.
+- **O que perco.** O merge do PR com `Closes #186` espera a resposta.
