@@ -1,5 +1,5 @@
 import { type EditorDocument, updateLevel } from './editor-document';
-import type { BlockData } from './model/blocks';
+import type { BlockData, Graph, GraphEdge, GraphNode } from './model/blocks';
 import { type ItemRenaming, renameItemRefs } from './model/declaration-edits';
 import {
   type Declarations,
@@ -16,12 +16,18 @@ import type { DocumentChange } from './use-document-history';
 
 export type DeclarationsUpdate = (declarations: Declarations) => Declarations;
 
+export type GraphUpdate = <N extends GraphNode, E extends GraphEdge>(
+  graph: Graph<N, E>,
+) => Graph<N, E>;
+
 export interface DeclarationChange {
   readonly update: DeclarationsUpdate;
   /** Junta a digitação seguida no mesmo campo num passo só do desfazer. */
   readonly key?: string;
   /** O item de dados que mudou de id: os objetos de dados do desenho passam a apontar para o novo, no mesmo passo. */
   readonly renamedItem?: ItemRenaming;
+  /** O que muda no desenho no mesmo passo, como a conexão dos blocos que usavam a do contrato. */
+  readonly updateGraph?: GraphUpdate;
 }
 
 export interface NewDeclarationChange {
@@ -62,11 +68,15 @@ export function createDeclarationCommands({
   path,
 }: Readonly<DeclarationCommandsParams>) {
   function changeDeclarations(change: DeclarationChange) {
-    const { update, key, renamedItem } = change;
+    const { update, key, renamedItem, updateGraph } = change;
     changeDocument({
       key,
       update: (document) => {
-        const declared = withDeclarations(document, update);
+        const changed = withDeclarations(document, update);
+        const declared =
+          updateGraph === undefined
+            ? changed
+            : { ...changed, graph: updateGraph(changed.graph) };
         if (renamedItem === undefined) {
           return declared;
         }

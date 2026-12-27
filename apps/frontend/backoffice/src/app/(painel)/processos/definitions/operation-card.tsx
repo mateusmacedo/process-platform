@@ -21,6 +21,7 @@ import {
   SERVICE_NAME_LIMIT,
 } from './definitions-types';
 import { DocumentationField } from './documentation-field';
+import { OperationTransport } from './operation-transport';
 import { ReferenceChecks } from './reference-checks';
 import { RemoveAction } from './remove-action';
 
@@ -122,6 +123,7 @@ export function OperationCard({
   return (
     <section aria-labelledby={headingId} className="border rounded p-3 mb-2">
       <h5 id={headingId} className="h6">{`Operação ${shownName}`}</h5>
+      <OperationTransport declarations={declarations} operation={operation} />
       <CFormInput
         id={nameId}
         label="Nome da operação"

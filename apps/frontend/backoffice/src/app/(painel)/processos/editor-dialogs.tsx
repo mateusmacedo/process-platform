@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import type { ContractReader } from '@/shared/api/contract-reading-contract';
 
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
@@ -82,6 +83,7 @@ export interface EditorDialogsProps {
   readonly canSave: boolean;
   /** O nome do processo aberto, para o participante que é ele mesmo. */
   readonly processName?: string;
+  readonly contractReader?: ContractReader;
 }
 
 export function EditorDialogs({
@@ -89,6 +91,7 @@ export function EditorDialogs({
   dialogs,
   canSave,
   processName,
+  contractReader,
 }: Readonly<EditorDialogsProps>) {
   const { formNode } = dialogs;
   return (
@@ -136,6 +139,7 @@ export function EditorDialogs({
           onClose={dialogs.closeDefinitions}
           issue={dialogs.definitionsIssue}
           processName={processName}
+          contractReader={contractReader}
         />
       ) : null}
     </>

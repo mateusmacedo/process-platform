@@ -5,9 +5,8 @@ import '@xyflow/react/dist/style.css';
 import { CAlert } from '@coreui/react';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { type Ref, useImperativeHandle, useRef, useState } from 'react';
-
+import type { ContractReader } from '@/shared/api/contract-reading-contract';
 import { useIsClient } from '@/shared/hooks/use-is-client';
-
 import { type BlockCatalog, LOCAL_BLOCK_CATALOG } from './block-catalog';
 import { BlockCatalogProvider } from './block-catalog-context';
 import { BlockPalette } from './block-palette';
@@ -65,6 +64,8 @@ export interface ProcessEditorProps {
   readonly catalog?: BlockCatalog;
   /** Simula o desenho pelo serviço; sem ele, o editor não oferece a simulação. */
   readonly simulator?: ProcessSimulator;
+  /** Lê o arquivo de um contrato; sem ele, o editor não oferece a importação. */
+  readonly contractReader?: ContractReader;
   /**
    * A pessoa pode gravar o rascunho (`processes:update`). Sem isso o editor não oferece "Salvar rascunho" e avisa que
    * o que se muda na tela não é gravado. Por padrão, pode.
@@ -122,7 +123,12 @@ function EditorSidebar({
 interface EditorLayoutProps
   extends Pick<
     ProcessEditorProps,
-    'publication' | 'guardRef' | 'validator' | 'simulator' | 'canSave'
+    | 'publication'
+    | 'guardRef'
+    | 'validator'
+    | 'simulator'
+    | 'contractReader'
+    | 'canSave'
   > {
   readonly opening: EditorOpening;
   readonly store: DraftStore;
@@ -138,6 +144,7 @@ function EditorLayout({
   guardRef,
   validator,
   simulator,
+  contractReader,
   canSave = true,
   processName,
 }: Readonly<EditorLayoutProps>) {
@@ -267,6 +274,7 @@ function EditorLayout({
         dialogs={dialogs}
         canSave={canSave}
         processName={processName}
+        contractReader={contractReader}
       />
     </div>
   );
@@ -285,6 +293,7 @@ function OpenedEditor({
   validator,
   catalog,
   simulator,
+  contractReader,
   canSave,
   processName,
 }: Readonly<ProcessEditorProps>) {
@@ -302,6 +311,7 @@ function OpenedEditor({
             guardRef={guardRef}
             validator={validator}
             simulator={simulator}
+            contractReader={contractReader}
             canSave={canSave}
             processName={processName}
           />

@@ -11,6 +11,7 @@ import type { StepField } from '@/shared/process/fields';
 import type { Graph } from './model/blocks';
 import { LANE_WIDTH, type Lane } from './model/document';
 import { sampleProcess } from './model/sample-process';
+import { block } from './model/test-graph';
 import type { ProcessEdge, ProcessNode } from './process-graph';
 import { useProcessEditor } from './use-process-editor';
 
@@ -1022,5 +1023,43 @@ describe('useProcessEditor nos campos a preencher', () => {
     });
     act(() => result.current.undo());
     expect(fieldsOfTask(result)?.[0]?.label).toBe('Campo 1');
+  });
+});
+
+describe('useProcessEditor e a conexão do contrato', () => {
+  it('desfaz num passo só o ponto de acesso e os blocos', () => {
+    const graph: Graph = {
+      nodes: [
+        block({
+          id: 'n',
+          type: 'automated-task',
+          data: { label: 'Chamar', connectionId: 'con-1' },
+        }),
+      ],
+      edges: [],
+    };
+    const { result } = renderHook(() =>
+      useProcessEditor({ initial: graph, createId: sequentialIds() }),
+    );
+
+    act(() =>
+      result.current.changeDeclarations({
+        update: (current) => ({
+          ...current,
+          endPoints: [{ id: 'e', connectionId: 'con-2' }],
+        }),
+        updateGraph: (current) => ({
+          ...current,
+          nodes: current.nodes.map((node) => ({
+            ...node,
+            data: { ...node.data, connectionId: 'con-2' },
+          })),
+        }),
+      }),
+    );
+    act(() => result.current.undo());
+
+    expect(result.current.declarations.endPoints).toEqual([]);
+    expect(result.current.graph.nodes[0]?.data.connectionId).toBe('con-1');
   });
 });
