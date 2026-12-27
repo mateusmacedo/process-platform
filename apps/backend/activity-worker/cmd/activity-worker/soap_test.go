@@ -27,6 +27,13 @@ func soapReservationRequest(destination string) core.Request {
 	return request
 }
 
+func withCredential(destination string) core.Request {
+	request := soapReservationRequest(destination)
+	request.Connection.AuthHeader = "Authorization"
+	request.Connection.SecretConfigured = true
+	return request
+}
+
 func soapAnswer(body string) string {
 	return `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" xmlns:e="` + stockNamespace + `"><s:Body>` + body + `</s:Body></s:Envelope>`
 }
@@ -89,6 +96,32 @@ func TestFaultNaoDeclaradoSaiComoSoapFaultSemOTexto(t *testing.T) {
 			requireInLog(t, outcome.log, `"message":"activity_failed"`, `"code":"soap_fault"`)
 			requireInLog(t, outcome.metrics, `"Connector":"soap"`, `"outcome":"`+tc.outcome+`"`)
 			requireHidden(t, outcome, operationMarker, "E-1042")
+		})
+	}
+}
+
+func TestCredencialDaConexaoSOAPNaoSaiNoLogNemNaMedida(t *testing.T) {
+	fault := func(detail string) string {
+		return soapAnswer(`<s:Fault><faultcode>s:Client</faultcode><faultstring>` + operationCredential + `</faultstring>` + detail + `</s:Fault>`)
+	}
+	cases := map[string]struct {
+		status int
+		answer string
+		logged string
+	}{
+		"chamada concluída":   {200, soapAnswer(`<e:Reservado><e:Reserva>` + operationCredential + `</e:Reserva></e:Reservado>`), "activity_completed"},
+		"Fault declarado":     {500, fault(`<detail><e:SemSaldo>` + operationCredential + `</e:SemSaldo></detail>`), "activity_failed"},
+		"Fault não declarado": {500, fault(""), "activity_failed"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			outcome := runAgainst(t, withCredential, tc.status, tc.answer)
+
+			if outcome.authorization != operationCredential {
+				t.Fatalf("o serviço recebeu %q", outcome.authorization)
+			}
+			requireInLog(t, outcome.log, `"message":"`+tc.logged+`"`)
+			requireHidden(t, outcome, operationCredential, operationMarker)
 		})
 	}
 }

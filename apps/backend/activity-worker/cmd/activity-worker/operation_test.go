@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -35,9 +36,16 @@ const soapEntry = `{
 }`
 
 const (
-	operationMarker = "marca-que-nao-pode-sair"
-	declaredError   = "produto_reservado_por_outro"
+	operationMarker     = "marca-que-nao-pode-sair"
+	operationCredential = "Bearer credencial-que-nao-pode-sair"
+	declaredError       = "produto_reservado_por_outro"
 )
+
+type oneCredential struct{}
+
+func (oneCredential) ConnectionSecret(context.Context, string, string) (string, bool, error) {
+	return operationCredential, true, nil
+}
 
 // operationOutcome é o que a etapa e quem opera veem de uma chamada da operação.
 type operationOutcome struct {
@@ -45,6 +53,8 @@ type operationOutcome struct {
 	err     error
 	log     string
 	metrics string
+	// authorization é o cabeçalho que o serviço chamado recebeu.
+	authorization string
 }
 
 func runOperation(t *testing.T, status int, body string) operationOutcome {
@@ -55,7 +65,9 @@ func runOperation(t *testing.T, status int, body string) operationOutcome {
 // runAgainst executa o pedido contra um serviço que responde sempre o mesmo.
 func runAgainst(t *testing.T, requestTo func(destination string) core.Request, status int, body string) operationOutcome {
 	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	var authorization string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		authorization = r.Header.Get("Authorization")
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	}))
@@ -69,7 +81,7 @@ func runAgainst(t *testing.T, requestTo func(destination string) core.Request, s
 	request := requestTo(server.URL)
 	value, err := env.ExecuteActivity(request.Activity.TaskName(), request)
 
-	outcome := operationOutcome{err: err, log: logs.String(), metrics: metrics.String()}
+	outcome := operationOutcome{err: err, log: logs.String(), metrics: metrics.String(), authorization: authorization}
 	if err == nil {
 		if err := value.Get(&outcome.result); err != nil {
 			t.Fatalf("resultado: %v", err)
@@ -87,7 +99,7 @@ func operationActivities(t *testing.T, server *httptest.Server, logger *slog.Log
 	if err != nil {
 		t.Fatalf("catalog.Parse: %v", err)
 	}
-	client := outbound.New(noSecrets{}, outbound.Options{PrivateAllowlist: []string{server.Listener.Addr().String()}})
+	client := outbound.New(oneCredential{}, outbound.Options{PrivateAllowlist: []string{server.Listener.Addr().String()}})
 	runner, err := core.NewRunner(core.RunnerDeps{
 		Catalog: activityCatalog,
 		Handlers: map[core.ActivityRef]core.ActivityHandler{
