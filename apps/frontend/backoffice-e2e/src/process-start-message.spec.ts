@@ -88,7 +88,7 @@ test.describe('processos: Início por mensagem', () => {
     const start = savedBlock(processes, START);
     expect(start.data).toMatchObject({
       eventDefinitions: [{ type: 'message', messageRef: 'm-order' }],
-      outputKey: 'pedido',
+      eventOutputs: [{ key: 'pedido' }],
     });
 
     const simulation = await openSimulation(page);

@@ -79,6 +79,11 @@ test.describe('processos: Início por tempo', () => {
       .click();
 
     await publish(page, 1);
+    runs.starts.report({
+      bindingKey: EXAMPLE_BINDING_KEY,
+      startName: START,
+      nextAt: '2099-01-10T11:00:00Z',
+    });
 
     const binding = await linkExampleByEvent(page);
     await expect(binding).toContainText(
@@ -110,6 +115,7 @@ test.describe('processos: Início por tempo', () => {
   test('uma data só começa o processo uma vez, e o vínculo mostra quando', async ({
     page,
     processes,
+    runs,
   }) => {
     processes.seed(unpublishedInitialProcess());
     const panel = await chooseStartTrigger({
@@ -135,6 +141,11 @@ test.describe('processos: Início por tempo', () => {
       },
     ]);
     await publish(page, 1);
+    runs.starts.report({
+      bindingKey: EXAMPLE_BINDING_KEY,
+      startName: START,
+      nextAt: '2099-01-31T21:00:00Z',
+    });
     await expect(await linkExampleByEvent(page)).toContainText(
       `${START}: próxima vez prevista em 31/01/2099 às 18:00 (America/Sao_Paulo).`,
     );

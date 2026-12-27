@@ -63,7 +63,7 @@ test.describe('editor de processos: catálogo de blocos', () => {
     const notice = library(page).getByRole('status');
 
     await search.fill('gateway');
-    await expect(insertButtons(page)).toHaveCount(6);
+    await expect(insertButtons(page)).toHaveCount(7);
     await expect(insertStep).toHaveCount(0);
 
     await search.fill('decisao');
