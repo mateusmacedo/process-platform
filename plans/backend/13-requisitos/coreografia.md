@@ -6,6 +6,10 @@ Levantamento de 24/12/2026: 381 requisitos, 368 ausentes, 11 parciais e 2 atendi
 
 Estado depois do primeiro passo da parte: 372 ausentes, 8 parciais e 1 atendidos. O requisito 03:03-028 passou de atendido a ausente; os requisitos 01:01-514, 06:06-109 e 06:06-132 passaram de ausentes a parciais; os requisitos 05:05-119, 05:05-121, 05:05-124, 05:05-125, 05:05-138 e 05:05-208 passaram de parciais a ausentes, na conferência, sem mudança de código.
 
+## Destino do que segue aberto
+
+- **A parte inteira**, pelo escopo de 25/12/2026 ([proposta](../13-levantamento/proposta-de-escopo.md)): [#173](https://github.com/mateusmacedo/process-platform/issues/173), na milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32). Vale para todo requisito ausente ou parcial desta lista.
+
 ## Ausentes (372)
 
 - **01:01-009** (regra) `Choreography Conformance`: Quem declara Choreography Conformance deve cumprir todos os requisitos da seção 2.4. Seção 2 Conformance, linha 1228. Falta: Não há coreografia: nem diagrama, nem elementos, nem semântica. Camadas: catalogo, validacao, interpretador, worker, servicos, contratos, painel, e2e.

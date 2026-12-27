@@ -16,6 +16,20 @@ Estado depois da fatia 8.7 ([#163](https://github.com/mateusmacedo/process-platf
 
 Estado depois da fatia 8.8 ([#163](https://github.com/mateusmacedo/process-platform/issues/163)): 20 ausentes, 34 parciais e 49 atendidos. Na fatia, os requisitos 01:01-347, 08:08-192 e 08:08-193 passaram de parciais a atendidos.
 
+## Destino do que segue aberto
+
+O que segue aberto está na milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32), sem issue própria, pelo escopo de 25/12/2026 ([proposta](../13-levantamento/proposta-de-escopo.md)). A fatia é a que fecharia o requisito, no desenho da parte.
+
+- **8.3, Tarefa abstrata**: fora do escopo até um cliente pedir. Requisitos: 07:07-243, 08:08-203.
+- **8.4, Tarefa manual**: fora do escopo até um cliente pedir. Requisitos: 07:07-125, 07:07-141, 07:07-143, 07:07-144, 07:07-240, 08:08-200.
+- **8.5, Script Task em CEL**: entregue; o que a linha ainda pede ficou fora, pelo recorte de 25/12/2026 ou por decisão do relatório. Requisitos: 07:07-135, 07:07-138.
+- **8.6, Implementação, indicadores e canal do envio**: entregue; o que a linha ainda pede ficou fora, pelo recorte de 25/12/2026 ou por decisão do relatório. Requisitos: 01:01-153, 01:01-336, 01:01-346, 07:07-078, 07:07-088, 07:07-103, 07:07-122.
+- **8.7, Send e Receive Task com Message**: entregue; o que a linha ainda pede ficou fora, pelo recorte de 25/12/2026 ou por decisão do relatório. Requisitos: 07:07-094, 07:07-111.
+- **8.8, Service Task sobre Operation e fault**: entregue; o que a linha ainda pede ficou fora, pelo recorte de 25/12/2026 ou por decisão do relatório. Requisitos: 07:07-083, 09:09-093, 09:09-094.
+- **8.9, Estado da instância da Activity**: fora do escopo até um cliente pedir. Requisitos: 07:07-027, 07:07-028, 07:07-208, 07:07-217, 07:07-218.
+- **8.11, Motor de regras da plataforma (DMN) e editor de tabelas**: segunda etapa. Requisitos: 07:07-127, 07:07-130, 07:07-131, 07:07-241, 08:08-201.
+- **8.12, Fecho com as outras partes**: fora do escopo até um cliente pedir. Requisitos: 01:01-022, 01:01-332, 01:01-335, 01:01-337, 01:01-338, 01:01-339, 01:01-340, 01:01-341, 01:01-342, 01:01-343, 01:01-348, 01:01-349, 01:01-350, 01:01-351, 01:01-352, 01:01-560, 01:01-605, 07:07-003, 07:07-077, 07:07-209, 09:09-101, 09:09-103.
+
 ## Ausentes (20)
 
 - **01:01-336** (atributo) `userTask [sub-classe Common Executable]`: Atributo ou associação `implementation` de `userTask`: deve ser suportado na sub-classe Common Executable. A tabela não informa tipo, multiplicidade nem valor padrão. Seção 2.1.2 BPMN Process Elements (Table 2.3, Common Executable Conformance Sub-Class), linha 1485. Falta: O atributo não existe no catálogo nem no documento. Camadas: catalogo, validacao, interpretador, worker, servicos, contratos, painel, e2e.

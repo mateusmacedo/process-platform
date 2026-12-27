@@ -4,6 +4,10 @@ Parte da [entrega 13](../13-catalogo-de-nos-bpmn.md), issue [#168](https://githu
 
 Levantamento de 24/12/2026: 159 requisitos, 124 ausentes, 31 parciais e 4 atendidos.
 
+## Destino do que segue aberto
+
+- **A parte inteira**, pelo escopo de 25/12/2026 ([proposta](../13-levantamento/proposta-de-escopo.md)): [#168](https://github.com/mateusmacedo/process-platform/issues/168), na milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32). Vale para todo requisito ausente ou parcial desta lista.
+
 ## Ausentes (124)
 
 - **01:01-040** (elemento) `Marcador Transaction em Task e Sub-Process embutido`: Faz parte do conjunto exigido pela Process Modeling Conformance (cujo cumprimento integral é obrigatório, linhas 1224-1225): Marcador Transaction em Task e Sub-Process embutido. Seção 2.1.2 BPMN Process Elements, linha 1276. Falta: Não há transação nem o marcador dela. Camadas: catalogo, validacao, interpretador, worker, servicos, contratos, painel, e2e.

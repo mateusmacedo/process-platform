@@ -4,6 +4,10 @@ Parte da [entrega 13](../13-catalogo-de-nos-bpmn.md), issue [#166](https://githu
 
 Levantamento de 24/12/2026: 144 requisitos, 101 ausentes, 23 parciais e 20 atendidos.
 
+## Destino do que segue aberto
+
+- **A parte inteira**, pelo escopo de 25/12/2026 ([proposta](../13-levantamento/proposta-de-escopo.md)): [#166](https://github.com/mateusmacedo/process-platform/issues/166), na milestone ["BPMN: próximas etapas"](https://github.com/mateusmacedo/process-platform/milestone/32). Vale para todo requisito ausente ou parcial desta lista.
+
 ## Ausentes (101)
 
 - **01:01-310** (atributo) `subProcess (expanded) [sub-classe Common Executable]`: Atributo ou associação `loopCharacteristics` de `subProcess (expanded)`: deve ser suportado na sub-classe Common Executable. A tabela não informa tipo, multiplicidade nem valor padrão. Seção 2.1.2 BPMN Process Elements (Table 2.3, Common Executable Conformance Sub-Class), linha 1473. Falta: O subprocesso não aceita laço nem multi-instância como marcador; o "Para cada" não tem canvas interno. Camadas: catalogo, validacao, interpretador, worker, servicos, contratos, painel, e2e.
