@@ -3130,6 +3130,25 @@ O que o mantenedor respondeu e o que segue pela meta que ele repetiu às 10:03 (
 - **O que este PR fecha**: #186, #156, #157, #158, #159 e #160, e a #220 se o mantenedor confirmar o destino dos dois requisitos dela. **A #151 fica aberta** até a conferência no Floci. Outra opção: fechar também a #151 no merge, o que daria a entrega por concluída sem a conferência, contra a rule `scope-confirmation`.
 - **Se a conferência achar defeito**: a correção sai num PR ligado à #151, sem issue nova.
 
+### Primeira rodada do PR #252 (27/12, 11:36 a 12:20)
+
+**O PR sai em rascunho antes das duas respostas do mantenedor.** **Opções:** (a) esperar a DC-15 e a #220 para abrir; (b) abrir em rascunho, com o corpo dizendo que ele não sai do rascunho sem elas. **Escolhida: (b).** **Por quê:** os testes de tela da importação e da operação na execução nunca tinham rodado, e as falhas deles entram na mesma rodada de correções da fatia do Swagger 2. A primeira rodada confirmou: E2E, CodeQL e a análise do Sonar reprovaram.
+
+**A meta repetida pelo programa foi lida, por engano, como resposta do mantenedor.** Às 11:47 a jarvis leu uma mensagem com o texto da meta como a resposta às duas perguntas e avisou a friday de que a biblioteca do Swagger 2, a saída dos dois requisitos da #220 e a redação da DC-23 estavam escolhidas. O registro da conversa mostra que o texto é de 10:01, anterior às perguntas, e que nenhuma mensagem do mantenedor chegou depois delas. **Correção:** o aviso foi retirado em seguida. Nenhum arquivo, issue ou milestone tinha mudado por causa dele. A DC-15 foi respondida depois, na sessão da friday, às 11:52 ("1", a biblioteca recomendada).
+
+**A análise da `main` reprovou duas vezes no mesmo teste** (`InterpreterWorkflowBoundariesTest.theSignalOfTheBoundaryOfAFinishedActivityChangesNothing`), com o mesmo código que passou no PR #251.
+
+- **Causa.** O teste manda um sinal e, logo depois, uma decisão, e afirma o motivo do descarte do sinal. O servidor em memória do Temporal numera a decisão pelo agendamento da rodada do workflow (`StateMachines.java:1875` do `temporal-test-server` 1.42.0), e o SDK trata a mensagem antes dos eventos de número maior (`WorkflowStateMachines.java:361`). Se a máquina demora a pegar a rodada, a decisão passa à frente, a execução acaba e o motivo muda.
+- **Prova.** O teste sozinho passou 550 vezes, e o log da esteira não traz o texto recebido. Um teste à parte, com o worker ligado só depois das mensagens, mostrou a ordem `[decisão, sinal]` sem espera e `[sinal, decisão]` com uma consulta entre as duas. Que foi essa a troca na esteira é a explicação que cabe no que se viu, e não uma leitura direta.
+- **Opções:** (a) repetir a análise até passar; (b) pôr a espera no `WorkflowRig`, para todo sinal mandado por um teste; (c) pôr a espera só nos testes que afirmam algo que muda com a ordem. **Escolhida: (c), depois de a (b) falhar.** **Por quê:** a (a) esconde a corrida. A (b) travou a suíte em `InterpreterWorkflowIntermediateTimersTest.theRenewedHistoryKeepsTheInstantInWhichTheClockWasArmed`, que salta o relógio do servidor de teste, e foi desfeita. Dos testes que mandam um sinal e um pedido em seguida, só dois dependem da ordem, porque neles a decisão encerra a execução: este e o `CorrelatedLinesTest`. Os dois chamam `WorkflowRig.settleSignals`. O código de produção não muda: ele trata as duas ordens.
+- **Onde entra.** **Opções:** (a) um PR só para a `main`; (b) no #252. **Escolhida: (b).** **Por quê:** o mantenedor pediu que cada PR feche ao menos cinco issues, o quality gate da `main` segue `OK`, e o #252 é o próximo a entrar.
+
+**A escolha do Início na simulação podia se perder** (`process-multiple-starts.spec.ts:61`, que passou só na segunda tentativa).
+
+- **Causa.** O `CModal` do CoreUI monta o conteúdo no lugar e, num efeito logo depois, de novo no `body` (`CConditionalPortal.js`). O estado que mora dentro dele nasce duas vezes, e o que se escolheu no intervalo some.
+- **Opções:** (a) o teste de tela esperar a janela mudar de lugar; (b) guardar a escolha na janela, acima do `CModal`. **Escolhida: (b).** **Por quê:** a perda é do painel, e o teste estava certo. Um teste do painel reproduz a falha e passa com a correção.
+- **Divergência aceita.** Outras janelas do painel usam o `CModal` da mesma forma e ficam como estão: o intervalo é de milissegundos, e uma pessoa não o alcança. O foco perdido em `access-directory.spec.ts:212`, instável na primeira rodada do PR #251 e verde nas seguintes, cabe na mesma causa, mas não foi provado. A correção geral seria uma janela comum do painel que monta o conteúdo uma vez só, em 16 arquivos: fica apontada ao mantenedor, fora desta entrega.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
