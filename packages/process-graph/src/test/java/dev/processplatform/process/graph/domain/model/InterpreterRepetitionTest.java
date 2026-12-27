@@ -269,8 +269,24 @@ class InterpreterRepetitionTest {
 
     run.apply(skip(run, 0)).apply(answer(run, 0, "b"));
 
-    assertEquals(List.of(Map.of("numero", 2.0, "total", 3.0, "ativas", 1.0,
-        "concluidas", 1.0, "terminadas", 1.0)), seen);
+    assertEquals(List.of(Map.of("numero", 2.0, "total", 3.0, "criadas", 3.0,
+        "ativas", 1.0, "concluidas", 1.0, "terminadas", 1.0)), seen);
+  }
+
+  @Test
+  void inSequenceTheCreatedOnesAreTheActivePlusCompletedPlusTerminated() {
+    List<Map<String, Object>> seen = new ArrayList<>();
+    ScriptedExpressions rules = rules().computing(CONDITION, scope -> {
+      seen.add(scope.repetition());
+      return new Evaluated(false);
+    });
+    RunDriver run = started(
+        repeated(form(), until(times(SEQUENTIAL, THREE), CONDITION)), rules);
+
+    run.apply(skip(run, 0)).apply(answer(run, 0, "b"));
+
+    assertEquals(List.of(Map.of("numero", 2.0, "total", 3.0, "criadas", 2.0,
+        "ativas", 0.0, "concluidas", 1.0, "terminadas", 1.0)), seen);
   }
 
   @Test

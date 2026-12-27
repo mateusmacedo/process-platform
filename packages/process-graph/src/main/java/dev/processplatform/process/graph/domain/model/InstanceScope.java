@@ -37,6 +37,8 @@ public final class InstanceScope {
     values.put(RepetitionScope.NUMBER_ATTRIBUTE, (double) (index + 1));
     values.put(RepetitionScope.TOTAL_ATTRIBUTE,
         (double) collection.items().size());
+    values.put(RepetitionScope.CREATED_ATTRIBUTE,
+        (double) collection.nextIndex());
     values.put(RepetitionScope.ACTIVE_ATTRIBUTE,
         (double) collection.openItems().size());
     values.put(RepetitionScope.COMPLETED_ATTRIBUTE,
