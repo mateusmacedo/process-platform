@@ -110,6 +110,28 @@ components:
             $ref: "#/components/schemas/ItemResponse"
         report:
           $ref: "#/components/schemas/ReportResponse"
+    BindingStarts:
+      type: object
+      properties:
+        bindingKey:
+          type: string
+        bindingVersion:
+          type: integer
+          format: int32
+        processId:
+          type: string
+        processVersion:
+          type: integer
+          format: int32
+        processName:
+          type: string
+        activatedAt:
+          type: string
+          format: date-time
+        starts:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubscribedStart"
     ChangeEntryResponse:
       type: object
       properties:
@@ -344,6 +366,21 @@ components:
     JsonObject:
       type: object
       additionalProperties: true
+    LastOccurrence:
+      type: object
+      properties:
+        occurredAt:
+          type: string
+          format: date-time
+        runId:
+          type:
+          - string
+          - "null"
+        refusal:
+          type: string
+          enum:
+          - version-inactive
+          - chain-too-deep
     MessageBody:
       type: object
       required:
@@ -757,6 +794,7 @@ components:
           - column
           - manual
           - automation
+          - event
         startedBy:
           type: string
         startedAt:
@@ -822,6 +860,10 @@ components:
           type:
           - string
           - "null"
+        start:
+          anyOf:
+          - $ref: "#/components/schemas/RunStart"
+          - type: "null"
     RunSignalSubscription:
       type: object
       properties:
@@ -840,6 +882,24 @@ components:
           anyOf:
           - $ref: "#/components/schemas/RunStepException"
           - type: "null"
+    RunStart:
+      type: object
+      properties:
+        step:
+          type: string
+        stepName:
+          type: string
+        kind:
+          type: string
+          enum:
+          - none
+          - timer
+          - signal
+          - message
+        eventName:
+          type:
+          - string
+          - "null"
     RunStepData:
       type: object
       properties:
@@ -938,6 +998,13 @@ components:
         receivedAt:
           type: string
           format: date-time
+    StartSubscriptionsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BindingStarts"
     StepField:
       type: object
       properties:
@@ -988,6 +1055,48 @@ components:
           type: string
         name:
           type: string
+    SubscribedStart:
+      type: object
+      properties:
+        nodeId:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - timer
+          - signal
+          - message
+        eventName:
+          type:
+          - string
+          - "null"
+        timeDate:
+          type:
+          - string
+          - "null"
+        timeCycle:
+          type:
+          - string
+          - "null"
+        timeZone:
+          type:
+          - string
+          - "null"
+        nextAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        problem:
+          type:
+          - string
+          - "null"
+        lastOccurrence:
+          anyOf:
+          - $ref: "#/components/schemas/LastOccurrence"
+          - type: "null"
     TimelineEntryResponse:
       type: object
       properties:
@@ -1016,6 +1125,47 @@ tags:
 - name: Changes Resource
 - name: Runs Resource
 paths:
+  /v1/workspaces/{workspaceId}/boards/{boardId}/start-subscriptions:
+    get:
+      tags:
+      - Runs Resource
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "200":
+          description: Os Inícios inscritos pelos vínculos por evento do quadro
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartSubscriptionsResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      security:
+      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/cards/{cardId}/runs:
     get:
       tags:

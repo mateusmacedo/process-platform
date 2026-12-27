@@ -14,6 +14,7 @@ import dev.processplatform.run.core.application.service.ListChildRuns;
 import dev.processplatform.run.core.application.service.ListIncidents;
 import dev.processplatform.run.core.application.service.ListRunTimeline;
 import dev.processplatform.run.core.application.service.ListRuns;
+import dev.processplatform.run.core.application.service.ListStartSubscriptions;
 import dev.processplatform.run.core.application.service.RequestAdHocActivity;
 import dev.processplatform.run.core.application.service.RequestCancellation;
 import dev.processplatform.run.core.application.service.RequestMessage;
@@ -36,6 +37,7 @@ import dev.processplatform.run.core.domain.port.out.MigrationRequests;
 import dev.processplatform.run.core.domain.port.out.ProcessGraphs;
 import dev.processplatform.run.core.domain.port.out.RunTimeline;
 import dev.processplatform.run.core.domain.port.out.Runs;
+import dev.processplatform.run.core.domain.port.out.StartSubscriptions;
 import dev.processplatform.run.persistence.TableName;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
@@ -96,6 +98,13 @@ public class UseCases {
   @ApplicationScoped
   ListChildRuns listChildRuns(Grants grants, Runs runs) {
     return new ListChildRuns(grants, runs);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListStartSubscriptions listStartSubscriptions(Grants grants,
+      StartSubscriptions subscriptions) {
+    return new ListStartSubscriptions(grants, subscriptions);
   }
 
   @Produces

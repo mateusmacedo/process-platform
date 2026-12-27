@@ -65,6 +65,7 @@ class PermissionMatrixTest {
       "tasks:complete");
 
   static final List<Route> MATRIX = List.of(
+      Route.get(W + "/boards/{boardId}/start-subscriptions").allOf(READ),
       Route.get(W + "/changes").allOf(READ),
       Route.get(W + "/cards/{cardId}/runs").allOf(READ),
       Route.get(W + "/incidents").allOf(READ),
