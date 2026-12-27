@@ -9,6 +9,7 @@ import java.util.UUID;
 import dev.processplatform.outbox.ChangeLog;
 import dev.processplatform.outbox.Messages;
 import dev.processplatform.outbox.OutboxEvent;
+import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.CausalChain;
 import dev.processplatform.run.core.domain.model.CommandContext;
 import dev.processplatform.run.core.domain.model.InternalCommands;
@@ -16,6 +17,7 @@ import dev.processplatform.run.core.domain.model.Occurrence;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.Revision;
 import dev.processplatform.run.core.domain.model.RunFact;
+import dev.processplatform.run.core.domain.model.StartOccurrence;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
@@ -87,9 +89,7 @@ final class OutboxItem {
   static Map<String, AttributeValue> command(WorkspaceId workspace, String type,
       String aggregateId, String body, CommandContext context, Instant now,
       ChangeLog.Entry change) {
-    String eventId = UUID.nameUUIDFromBytes(String.join(RunTable.SEPARATOR,
-        ORIGIN, workspace.value(), type, aggregateId)
-        .getBytes(StandardCharsets.UTF_8)).toString();
+    String eventId = commandId(workspace, type, aggregateId);
     OutboxEvent event = new OutboxEvent(eventId, type, workspace.value(),
         aggregateId, 0, context.actor().value(), context.correlationId(),
         context.key().value(),
@@ -98,6 +98,39 @@ final class OutboxItem {
     return dev.processplatform.outbox.OutboxItem.of(workspace.value(), event,
         now,
         now.plus(LIFETIME), MESSAGES, change);
+  }
+
+  /**
+   * O pedido do cartão da ocorrência de um Início por evento, um por execução
+   * pedida. O autor é o sistema, a causa é a ocorrência e o instante é o que
+   * ela marcou.
+   *
+   * <p>
+   * NOTE: a revisão é 1 porque a execução ainda não existe. O registro de
+   * mudanças cita só o quadro, porque uma leitura da execução não a acharia.
+   */
+  static Map<String, AttributeValue> cardRequest(StartOccurrence occurrence,
+      String body, String correlationId, Instant now) {
+    WorkspaceId workspace = occurrence.binding().workspace();
+    String run = occurrence.run().value();
+    OutboxEvent event = new OutboxEvent(
+        commandId(workspace, DynamoStartOccurrences.CARD_REQUESTED, run),
+        DynamoStartOccurrences.CARD_REQUESTED, workspace.value(), run,
+        Revision.unsaved().next().value(), Actor.system().value(),
+        correlationId,
+        occurrence.id(), ORIGIN, occurrence.at().toString(), body,
+        occurrence.chain().depth(), occurrence.chain().automationId());
+    return dev.processplatform.outbox.OutboxItem.of(workspace.value(), event,
+        now, now.plus(LIFETIME), MESSAGES, new ChangeLog.Entry(RESOURCE_TYPE,
+            ChangeLog.Scope.NONE
+                .withBoard(occurrence.binding().board().value())));
+  }
+
+  private static String commandId(WorkspaceId workspace, String type,
+      String aggregateId) {
+    return UUID.nameUUIDFromBytes(String.join(RunTable.SEPARATOR, ORIGIN,
+        workspace.value(), type, aggregateId).getBytes(StandardCharsets.UTF_8))
+        .toString();
   }
 
   /** O que cada fato da execução muda no registro de mudanças. */

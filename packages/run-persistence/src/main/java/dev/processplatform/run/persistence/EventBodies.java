@@ -19,6 +19,7 @@ import dev.processplatform.run.core.domain.model.RunFact.AboutMessage;
 import dev.processplatform.run.core.domain.model.RunFact.AboutMigration;
 import dev.processplatform.run.core.domain.model.RunFact.AboutProcessEvent;
 import dev.processplatform.run.core.domain.model.RunFact.AboutRepetition;
+import dev.processplatform.run.core.domain.model.RunFact.AboutRoute;
 import dev.processplatform.run.core.domain.model.RunFact.ActivityCompleted;
 import dev.processplatform.run.core.domain.model.RunFact.ActivityStarted;
 import dev.processplatform.run.core.domain.model.RunFact.ActivityWithdrawn;
@@ -227,6 +228,7 @@ final class EventBodies {
       case SignalCaught caught -> caughtSignal(caught);
       case AboutMessage about -> MessageBodies.fill(run(about), about);
       case AboutBoundary about -> BoundaryBodies.fill(run(about), about);
+      case AboutRoute about -> RouteBodies.fill(run(about), about);
       case ScopeTerminated terminated -> TerminationBodies
           .fill(run(terminated), terminated);
       case EscalationPropagated propagated -> escalationIdentity(

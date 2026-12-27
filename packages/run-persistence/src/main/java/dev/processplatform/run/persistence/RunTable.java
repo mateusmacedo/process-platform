@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 import dev.processplatform.run.core.domain.model.Actor;
+import dev.processplatform.run.core.domain.model.BoardId;
 import dev.processplatform.run.core.domain.model.CardId;
 import dev.processplatform.run.core.domain.model.IdempotencyKey;
 import dev.processplatform.run.core.domain.model.PersonId;
@@ -38,7 +39,10 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  * única, sem o prefixo do workspace, porque a varredura é global (decisão
  * registrada no relatório da entrega 11). Pelo mesmo motivo, a partição
  * {@code MESSAGES#RETAINED} dele lista, pelo vencimento, as mensagens guardadas
- * sem quem as espere ({@link DynamoRetainedMessages}, ADR 0057).
+ * sem quem as espere ({@link DynamoRetainedMessages}, ADR 0057). As inscrições
+ * dos Inícios por evento têm uma partição por workspace, e cada ocorrência deles
+ * e cada chave de correlação que ela reserva, uma própria
+ * ({@link DynamoStartSubscriptions} e {@link DynamoStartOccurrences}).
  */
 final class RunTable {
 
@@ -85,6 +89,26 @@ final class RunTable {
   /** A partição das mensagens desse nome guardadas sem quem as espere. */
   static String retained(WorkspaceId workspace, String messageName) {
     return "WS#" + workspace.value() + "#RETAINED#" + messageName;
+  }
+
+  /** A partição dos vínculos por evento do workspace. */
+  static String startBindings(WorkspaceId workspace) {
+    return "WS#" + workspace.value() + "#STARTS";
+  }
+
+  /** A partição da última ocorrência de cada Início dos vínculos do quadro. */
+  static String lastStarts(WorkspaceId workspace, BoardId board) {
+    return "WS#" + workspace.value() + "#STARTS#BOARD#" + board.value();
+  }
+
+  /** A partição do que o mesmo instante, sinal ou mensagem iniciou. */
+  static String startOccurrences(WorkspaceId workspace, String cause) {
+    return "WS#" + workspace.value() + "#OCCURRENCE#" + cause;
+  }
+
+  /** A partição das chaves de correlação reservadas do processo. */
+  static String startKeys(WorkspaceId workspace, String processId) {
+    return "WS#" + workspace.value() + "#CORRELATION#" + processId;
   }
 
   /** A partição da espera escolhida para a mensagem. */
