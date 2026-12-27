@@ -3019,6 +3019,16 @@ Veio do agente `inicios-execucao` ([retorno](./13-levantamento/retornos/retorno-
 
 **Prova da junção (27/12, 09:26 a 09:30):** 155 arquivos sem conflito; compilou na primeira vez; `outbox`, `run-persistence`, `run-core`, `run` e o BFF verdes; os históricos `start-points`, `event-gateway`, `call-inputs` e `start-timer` gravados pelos cenários do README do worker, e nenhum dos já gravados mudou.
 
+### Pacote D: a tela do vínculo lê os Inícios inscritos do serviço (27/12, 09:40)
+
+**Questão.** A execução dos inícios trouxe a rota `GET .../boards/{boardId}/start-subscriptions` (próximo disparo, última ocorrência e o motivo de um Início que não dispara), e nenhuma tela a usava. A D14 do painel calculava a próxima vez no navegador e dizia: "se uma rota passar a devolvê-la, a conta sai da tela".
+
+**Opções.** (a) Deixar a conta no painel e a rota sem tela; (b) mostrar os dois; (c) ler tudo da rota e apagar a conta. **Escolhida: (c).** **Por quê:** a rota que uma pessoa usa nasce com a tela (rule `frontend-delivery`); quem dispara é o serviço, e a conta repetida em TypeScript (263 linhas) poderia dizer outra hora; e a tela passa a mostrar a última ocorrência e o problema, que ela não tinha como saber. **Perde:** logo depois de ativar, a inscrição ainda não chegou ao serviço, e a tela diz isso, com um botão para ler de novo.
+
+**Quem escreve.** Opções: um agente ou a própria sessão. **Escolhida:** a sessão, porque os arquivos já estavam lidos. Os arquivos (`quadro/bindings`, `shared/api` e o `run` simulado do e2e) não cruzam com os da importação, da sessão friday.
+
+**Também nesta junção.** O envelope com `occurredAt` ilegível passou a recusar a mensagem de qualquer rota, e o `InboxPollerObservabilityTest` acusou. Opções: mudar o teste; exigir o instante só na rota que o usa. **Escolhida:** a segunda, que é o que a classe já dizia: só a ativação do vínculo recusa. O consumidor deixou de ler o mesmo campo duas vezes.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
