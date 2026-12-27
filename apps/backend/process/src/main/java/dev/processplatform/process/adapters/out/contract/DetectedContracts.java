@@ -39,7 +39,7 @@ public class DetectedContracts implements ServiceContracts {
   private static ServiceDescription described(ContractFile file) {
     String text = ContractText.trimmed(file.content());
     if (text.startsWith("<")) {
-      throw XmlContracts.refusalOf(text);
+      return XmlContracts.read(file, text);
     }
     JsonNode document = ContractText.parse(text);
     if (document.has(SWAGGER)) {
@@ -57,8 +57,8 @@ public class DetectedContracts implements ServiceContracts {
 
   static InvalidContract unknownFormat() {
     return new InvalidContract(InvalidContract.Code.FORMAT_UNKNOWN,
-        "O formato do arquivo não foi reconhecido. Traga um OpenAPI 3 ou uma"
-            + " coleção do Postman 2.0 ou 2.1. Para um JSON de exemplo, escolha"
-            + " \"Exemplo de JSON\".");
+        "O formato do arquivo não foi reconhecido. Traga um OpenAPI 3, um WSDL"
+            + " 1.1 ou uma coleção do Postman 2.0 ou 2.1. Para um JSON de"
+            + " exemplo, escolha \"Exemplo de JSON\".");
   }
 }

@@ -168,6 +168,19 @@ public final class ContractFiles {
   private ContractFiles() {
   }
 
+  /** O WSDL do serviço de teste, com um segredo no endereço dele. */
+  public static String wsdl() {
+    return Wsdls.sampleStock().content().replaceFirst("location=\"[^\"]*\"",
+        "location=\"https://conta:" + SECRET + "@estoque.exemplo.com\"");
+  }
+
+  /** Um WSDL que só as bibliotecas percebem que está quebrado. */
+  public static String brokenWsdl() {
+    return Wsdls.document(
+        "<binding name=\"" + SECRET + "\" type=\"" + SECRET + ":P\"/>")
+        .content();
+  }
+
   static ContractFile contract(String content) {
     return new ContractFile("estoque.yaml", content,
         ContractFile.Kind.CONTRACT);
