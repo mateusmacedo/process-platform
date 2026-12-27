@@ -48,6 +48,8 @@ dependencies {
   implementation 'io.smallrye:smallrye-open-api-core'
   implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml'
   implementation 'org.yaml:snakeyaml'
+  implementation 'wsdl4j:wsdl4j:1.6.3'
+  implementation 'org.apache.ws.xmlschema:xmlschema-core:2.3.3'
   if (runtime == 'lambda') {
     implementation 'io.quarkus:quarkus-amazon-lambda-http'
   }
@@ -93,10 +95,15 @@ tasks.named('processResources') {
 
 // WHY: a lista da Table 7.4 do BPMN mora em packages/contracts, a fonte única
 // que o Vitest do painel também lê; a cópia para o classpath de teste faz o
-// Gradle tratar o JSON como entrada do teste.
+// Gradle tratar o JSON como entrada do teste. O WSDL é o do serviço SOAP de
+// teste do ambiente local, para a leitura ser provada com o contrato que a
+// chamada de verdade usa.
 tasks.named('processTestResources') {
   from(rootProject.file('packages/contracts/conformance/message-flow-table.json')) {
     into 'conformance'
+  }
+  from(rootProject.file('infra/local/sample-stock/wsdl/estoque.wsdl')) {
+    into 'sample-stock'
   }
 }
 

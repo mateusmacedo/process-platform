@@ -84,6 +84,7 @@ class ContractReadingsResourceTest extends ResourceTestBase {
     return Stream.of(Arguments.of(CONTRACT, ContractFiles.YAML_30),
         Arguments.of(CONTRACT, ContractFiles.JSON_31),
         Arguments.of(CONTRACT, ContractFiles.POSTMAN_21),
+        Arguments.of(CONTRACT, ContractFiles.wsdl()),
         Arguments.of(JSON_EXAMPLE, ContractFiles.JSON_EXAMPLE));
   }
 
@@ -180,7 +181,7 @@ class ContractReadingsResourceTest extends ResourceTestBase {
         Arguments.of(ContractFiles.SWAGGER_2, 400,
             "contract_format_not_supported"),
         Arguments.of(ContractFiles.WSDL_1, 400,
-            "contract_format_not_supported"),
+            "contract_without_operations"),
         Arguments.of(ContractFiles.WSDL_2, 400,
             "contract_format_not_supported"),
         Arguments.of("openapi: [", 400, "contract_not_readable"),
@@ -297,6 +298,22 @@ class ContractReadingsResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void logsTheFormatOfTheWsdlAndTheFilesItCites() {
+    String id = createdId("Pedidos");
+    String citing = ContractFiles.wsdl().replaceFirst("<wsdl:types>",
+        "<wsdl:import namespace=\"urn:x\" location=\"http://interno/x.wsdl\"/>"
+            + "<wsdl:types>");
+
+    List<ExtLogRecord> lines = linesDuring(
+        () -> read(id, CONTRACT, citing, operationsOf(id, citing)).then()
+            .statusCode(200));
+
+    String line = lines.getFirst().getFormattedMessage();
+    assertTrue(line.contains(" format=wsdl operations=1 chosen=1 "), line);
+    assertTrue(line.endsWith(" externalReferences=1"), line);
+  }
+
+  @Test
   void leavesTheListingAndTheRefusalToTheLineOfTheRequest() {
     String id = createdId("Pedidos");
 
@@ -319,12 +336,13 @@ class ContractReadingsResourceTest extends ResourceTestBase {
           read(id, (String) file[0], (String) file[1], List.of())
               .asString()));
       for (String content : List.of(ContractFiles.YAML_30,
-          ContractFiles.JSON_31, ContractFiles.POSTMAN_21, WRONG_TYPE)) {
+          ContractFiles.JSON_31, ContractFiles.POSTMAN_21,
+          ContractFiles.wsdl(), WRONG_TYPE)) {
         answers.append(read(id, CONTRACT, content, operationsOf(id, content))
             .asString());
       }
       for (String broken : List.of("{\"s3gr3d0\":", "s3gr3d0: [",
-          "<s3gr3d0 a=>", "nome: s3gr3d0")) {
+          "<s3gr3d0 a=>", ContractFiles.brokenWsdl(), "nome: s3gr3d0")) {
         answers.append(
             read(id, CONTRACT, broken, List.of()).asString());
       }
