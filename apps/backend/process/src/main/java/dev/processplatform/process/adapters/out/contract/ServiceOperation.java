@@ -11,7 +11,7 @@ import dev.processplatform.process.core.domain.model.ContractNotice;
 import dev.processplatform.process.graph.domain.model.HttpBinding;
 
 /**
- * Uma operação HTTP como o arquivo a descreve, igual para todo formato, com as
+ * Uma operação HTTP como o arquivo a descreve, igual em qualquer formato, com as
  * estruturas ainda em JSON Schema.
  *
  * <p>

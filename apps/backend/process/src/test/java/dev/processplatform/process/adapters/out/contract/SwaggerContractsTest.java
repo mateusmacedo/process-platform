@@ -4,6 +4,7 @@ import static dev.processplatform.process.adapters.out.contract.Proposals.assert
 import static dev.processplatform.process.adapters.out.contract.Proposals.bindingOf;
 import static dev.processplatform.process.adapters.out.contract.Proposals.codesOf;
 import static dev.processplatform.process.adapters.out.contract.Proposals.list;
+import static dev.processplatform.process.adapters.out.contract.Proposals.only;
 import static dev.processplatform.process.adapters.out.contract.Proposals.placesOf;
 import static dev.processplatform.process.adapters.out.contract.Proposals.propose;
 import static dev.processplatform.process.adapters.out.contract.Proposals.proposeAll;
@@ -26,6 +27,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.sun.net.httpserver.HttpServer;
 
 import dev.processplatform.process.core.domain.model.ContractFile;
+import dev.processplatform.process.core.domain.model.ContractOperation;
 import dev.processplatform.process.core.domain.model.ContractProposal;
 import dev.processplatform.process.core.domain.model.InvalidContract;
 import dev.processplatform.process.graph.domain.model.Declarations;
@@ -37,6 +39,8 @@ class SwaggerContractsTest {
       .contract(ContractFiles.SWAGGER_STOCK);
   private static final ContractFile OPEN_API = ContractFiles
       .contract(ContractFiles.YAML_30);
+
+  private static final String OK = "responses: {'200': {description: ok}}";
 
   @Test
   void saysThatTheContractCameFromASwagger() {
@@ -171,6 +175,59 @@ class SwaggerContractsTest {
   }
 
   @ParameterizedTest
+  @ValueSource(strings = {
+      "parameters: [{$ref: 'http://interno/p.json#/f'}], " + OK,
+      "parameters: [{$ref: 'partes.json#/f'}], " + OK,
+      "responses: {'200': {$ref: 'http://interno/r.json'}}",
+      "responses: {'200': {$ref: './r.json'}}"})
+  void listsWithTheReasonTheOperationThatDependsOnAnotherFile(String members) {
+    ContractOperation operation = only(ContractFiles.withSwaggerPost(members));
+
+    assertEquals("A operação depende de outro arquivo, que não é buscado.",
+        operation.refusal());
+  }
+
+  @Test
+  void leavesOutThePathThatIsInAnotherFile() {
+    ContractFile file = ContractFiles.contract("""
+        swagger: "2.0"
+        info: {title: Loja, version: "1"}
+        paths:
+          /x: {get: {responses: {'200': {description: ok}}}}
+          /y: {$ref: './y.json'}
+        """);
+
+    assertEquals(List.of("GET /x"),
+        list(file).operations().stream().map(ContractOperation::sourceKey)
+            .toList());
+    assertEquals(List.of("path-dropped"), codesOf(list(file).notices()));
+  }
+
+  /** O parâmetro sem lugar some na leitura; a pessoa precisa saber. */
+  @ParameterizedTest
+  @ValueSource(strings = {"parameters: [{name: cor, type: string}], " + OK,
+      "parameters: cor, " + OK, "summary: sem resposta"})
+  void tellsWhatIsOutOfTheFormat(String members) {
+    ContractFile file = ContractFiles.withSwaggerPost(members);
+
+    assertEquals(List.of("out-of-format"), codesOf(list(file).notices()));
+  }
+
+  /** Nestes a biblioteca cai com uma exceção dela, e não com uma recusa. */
+  @ParameterizedTest
+  @ValueSource(strings = {"responses: {$ref: '#/responses/r'}",
+      "responses: {'200': {description: ok, headers: {X-A: null}}}",
+      "parameters: [{in: body, name: b, schema: {$ref: 7}}], " + OK})
+  void refusesTheFileThatTheLibraryCannotRead(String members) {
+    InvalidContract refused = refusalOf(
+        ContractFiles.withSwaggerPost(members));
+
+    assertEquals(InvalidContract.Code.NOT_READABLE, refused.code());
+    assertTrue(refused.getMessage().contains("Swagger 2.0"),
+        refused::getMessage);
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = {"1.2", "3.0", "''"})
   void refusesOtherVersions(String version) {
     ContractFile file = ContractFiles.contract("swagger: " + version);
@@ -190,6 +247,6 @@ class SwaggerContractsTest {
 
   private static String listInTheQuery(String collectionFormat) {
     return "parameters: [{name: cor, in: query, type: array, "
-        + collectionFormat + "items: {type: string}}]";
+        + collectionFormat + "items: {type: string}}], " + OK;
   }
 }
