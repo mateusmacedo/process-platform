@@ -22,6 +22,7 @@ import {
   ORDER_EXAMPLE,
   RESERVE,
   SEND_PHOTO,
+  STOCK_COLLECTION,
   STOCK_TITLE,
   STOCK_VERSION,
   stockContract,
@@ -125,6 +126,20 @@ test.describe('processos: importar o contrato de um serviço', () => {
       window.getByRole('checkbox', { name: RESERVE.name }),
     ).toBeVisible();
     await expect(window.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('a coleção do Postman pede para conferir se o caminho tem segredo', async ({
+    page,
+    processes,
+  }) => {
+    processes.seed(processWithEvents({}));
+    const window = await openImport(page);
+
+    await chooseContract({ window, file: STOCK_COLLECTION });
+
+    await expect(window.getByRole('alert')).toContainText(
+      'Confira se ele não tem senha nem token.',
+    );
   });
 
   test('o exemplo de JSON vira a mensagem com o nome que a pessoa dá', async ({
