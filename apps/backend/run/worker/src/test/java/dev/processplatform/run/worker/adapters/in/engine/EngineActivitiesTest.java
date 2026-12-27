@@ -340,6 +340,29 @@ class EngineActivitiesTest {
   }
 
   @Test
+  void keepsTheObjectAndTheListAnEventBroughtToTheRun() {
+    started();
+    Map<String, Object> payment = Map.of("pagamento.numero", 8.0,
+        "pagamento.cliente",
+        Map.of("nome", "Ana", "endereco", Map.of("cidade", "Recife")),
+        "pagamento.itens", List.of(Map.of("sku", "a", "notas", List.of("n"))));
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.StepOpened("token-2", "ok", "Aprovar", form(),
+            null, null)),
+        "evt-1",
+        "corr-1",
+        new StepStatesView(Map.of("payment", "done"), List.of(),
+            Map.of("payment",
+                new StepStatesView.StepDataView(payment, null, null,
+                    Map.of())),
+            Map.of())));
+
+    StepStates kept = runs.get(WORKSPACE, RUN).steps().orElseThrow();
+    assertEquals(payment, kept.data().get("payment").values());
+  }
+
+  @Test
   void projectsTheChildThatStartsAndThatCloses() {
     started();
 
