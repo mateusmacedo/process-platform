@@ -83,7 +83,7 @@ A execução que termina deixa um span `run completed`, `run failed` ou `run can
 
 ### Ver as chamadas à AWS
 
-No `run`, no `integration` e nas outras aplicações dos dois, cada chamada ao DynamoDB, ao EventBridge, ao Secrets Manager, ao Cognito e ao SQS aparece dentro do trace com o nome da operação, como `DynamoDb.Query`. O `run-worker` não mostra as do SQS, e os serviços em Go não mostram nenhuma.
+Nas aplicações Java, cada chamada ao DynamoDB, ao S3, ao EventBridge, ao Secrets Manager, ao Cognito e ao SQS aparece dentro do trace com o nome da operação, como `DynamoDb.Query`. O `run-worker` não mostra as do SQS, e o `activity-worker` mostra as dele com o nome que o SDK de Go usa, como `DynamoDB.GetItem`. O BFF só chama a AWS na partida, fora de qualquer pedido.
 
 ## Consultar os logs
 
