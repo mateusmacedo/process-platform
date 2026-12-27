@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -136,16 +137,24 @@ class FlociScheduleTest {
           BoardPermission.UPDATE, BoardPermission.READ,
           BoardPermission.START_EXECUTIONS)));
 
-  /** Apaga só os itens do workspace deste teste. */
+  /**
+   * Apaga só os itens do workspace deste teste.
+   *
+   * <p>
+   * WHY: o filtro só vale para a página lida, e a tabela do Floci, com os
+   * quadros de outros testes, passa de uma página.
+   */
   @AfterEach
   void removeTheWorkspace() {
     ScanRequest scan = ScanRequest.builder().tableName(TABLE)
         .filterExpression("begins_with(pk, :workspace)")
         .expressionAttributeValues(Map.of(":workspace",
             AttributeValue.fromS("WS#" + workspace.value() + "#")))
-        .build();
-    for (Map<String, AttributeValue> item : awaited(dynamo.scan(scan))
-        .items()) {
+        .consistentRead(true).build();
+    List<Map<String, AttributeValue>> items = new ArrayList<>();
+    awaited(dynamo.scanPaginator(scan)
+        .subscribe(page -> items.addAll(page.items())));
+    for (Map<String, AttributeValue> item : items) {
       awaited(dynamo.deleteItem(DeleteItemRequest.builder().tableName(TABLE)
           .key(Map.of("pk", item.get("pk"), "sk", item.get("sk"))).build()));
     }

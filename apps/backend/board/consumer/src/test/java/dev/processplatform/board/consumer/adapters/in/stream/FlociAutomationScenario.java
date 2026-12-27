@@ -108,8 +108,10 @@ import software.amazon.awssdk.services.dynamodb.streams.DynamoDbStreamsAsyncClie
  * <p>
  * NOTE: o consumidor não precisa estar implantado para estes testes; o caminho
  * do stream é o handler chamado com os registros lidos do stream real. Os
- * testes
- * que dependem da Lambda implantada ficam atrás de {@code -Pdeployed=true}.
+ * testes que dependem da Lambda implantada ficam atrás de
+ * {@code -Pdeployed=true}. Se ela estiver implantada, o gatilho {@code stream}
+ * dela fica desligado durante os outros: ela avaliaria os mesmos eventos ao
+ * mesmo tempo, e o registro que fica poderia ser o de quem chegou depois.
  */
 public abstract class FlociAutomationScenario {
 
@@ -425,11 +427,19 @@ public abstract class FlociAutomationScenario {
     return uni.await().atMost(PATIENCE);
   }
 
+  /**
+   * WHY: o filtro só vale para a página lida, e a tabela do Floci, com os
+   * quadros de outros testes, passa de uma página.
+   */
   protected final List<Map<String, AttributeValue>> scan(String filter,
       Map<String, AttributeValue> values) {
-    return awaited(dynamo.scan(ScanRequest.builder().tableName(TABLE)
-        .filterExpression(filter).expressionAttributeValues(values).build()))
-        .items();
+    ScanRequest request = ScanRequest.builder().tableName(TABLE)
+        .filterExpression(filter).expressionAttributeValues(values)
+        .consistentRead(true).build();
+    List<Map<String, AttributeValue>> items = new ArrayList<>();
+    awaited(dynamo.scanPaginator(request)
+        .subscribe(page -> items.addAll(page.items())));
+    return items;
   }
 
   private CardTarget cardTarget(CardId card) {

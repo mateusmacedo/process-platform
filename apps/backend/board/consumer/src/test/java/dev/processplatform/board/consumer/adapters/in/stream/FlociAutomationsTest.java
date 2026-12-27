@@ -490,11 +490,19 @@ class FlociAutomationsTest {
         .size();
   }
 
+  /**
+   * WHY: o filtro só vale para a página lida, e a tabela do Floci, com os
+   * quadros de outros testes, passa de uma página.
+   */
   private List<Map<String, AttributeValue>> scan(String filter,
       Map<String, AttributeValue> values) {
-    return awaited(dynamo.scan(ScanRequest.builder().tableName(TABLE)
-        .filterExpression(filter).expressionAttributeValues(values).build()))
-        .items();
+    ScanRequest request = ScanRequest.builder().tableName(TABLE)
+        .filterExpression(filter).expressionAttributeValues(values)
+        .consistentRead(true).build();
+    List<Map<String, AttributeValue>> items = new ArrayList<>();
+    awaited(dynamo.scanPaginator(request)
+        .subscribe(page -> items.addAll(page.items())));
+    return items;
   }
 
   /** O valor do DynamoDB no JSON do evento do stream. */
