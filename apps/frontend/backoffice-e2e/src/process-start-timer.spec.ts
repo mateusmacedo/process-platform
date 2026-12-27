@@ -90,7 +90,7 @@ test.describe('processos: Início por tempo', () => {
       `Começa sozinho por ${START} (Tempo), e o cartão nasce em ${BIRTH_LANE}.`,
     );
     await expect(binding).toContainText(
-      `${START}: próxima vez prevista em 10/01/2099 às 08:00 (America/Sao_Paulo).`,
+      `${START}: próxima vez em 10/01/2099 às 08:00 (America/Sao_Paulo).`,
     );
 
     const { runId } = runs.starts.occur({
@@ -147,7 +147,7 @@ test.describe('processos: Início por tempo', () => {
       nextAt: '2099-01-31T21:00:00Z',
     });
     await expect(await linkExampleByEvent(page)).toContainText(
-      `${START}: próxima vez prevista em 31/01/2099 às 18:00 (America/Sao_Paulo).`,
+      `${START}: próxima vez em 31/01/2099 às 18:00 (America/Sao_Paulo).`,
     );
   });
 });
