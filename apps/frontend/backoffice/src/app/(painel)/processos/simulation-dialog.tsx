@@ -25,6 +25,7 @@ import {
   type SimulationState,
   useSimulation,
 } from './use-simulation';
+import { useStartChoice } from './use-start-choice';
 
 /** O ensaio ainda não tem tela para dados de exemplo: o que a pessoa preenche em cada etapa vai na resposta dela. */
 const NO_EXAMPLE_DATA: SimulationInput = {};
@@ -130,12 +131,19 @@ export function SimulationDialog({
     () => simulationChoices(processStarts(payload)),
     [payload],
   );
+  const startChoice = useStartChoice(choices);
   const simulation = useSimulation({
     simulator,
     document: payload,
     input: NO_EXAMPLE_DATA,
     choosesStart: choices.length > 0,
   });
+
+  function restart() {
+    startChoice.reset();
+    simulation.restart();
+  }
+
   return (
     <CModal
       visible
@@ -156,6 +164,7 @@ export function SimulationDialog({
         {simulation.choosing ? (
           <SimulationStartForm
             choices={choices}
+            choice={startChoice}
             declarations={document.declarations ?? EMPTY_DECLARATIONS}
             onStart={simulation.begin}
           />
@@ -173,7 +182,7 @@ export function SimulationDialog({
             color="secondary"
             variant="outline"
             type="button"
-            onClick={simulation.restart}
+            onClick={restart}
           >
             Recomeçar
           </CButton>

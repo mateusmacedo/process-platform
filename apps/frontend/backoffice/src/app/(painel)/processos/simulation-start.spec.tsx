@@ -1,5 +1,13 @@
 /** A simulação de um processo que uma pessoa pode começar por mais de um Início, ou que um evento começa. */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 
 import type { SimulationResult } from '@/shared/api/process-simulation-contract';
 import type { GraphNode } from './model/blocks';
@@ -51,9 +59,8 @@ const RUNNING: SimulationResult = resultOf({
   open: [openStep()],
 });
 
-function open(nodes: readonly GraphNode[], kit: SimulatorKit) {
-  const asked = vi.spyOn(kit.api, 'simulateProcess');
-  render(
+function dialogOf(nodes: readonly GraphNode[], kit: SimulatorKit) {
+  return (
     <SimulationDialog
       document={{
         version: DOCUMENT_VERSION,
@@ -63,9 +70,26 @@ function open(nodes: readonly GraphNode[], kit: SimulatorKit) {
       }}
       simulator={kit.simulator}
       onClose={vi.fn()}
-    />,
+    />
   );
+}
+
+function open(nodes: readonly GraphNode[], kit: SimulatorKit) {
+  const asked = vi.spyOn(kit.api, 'simulateProcess');
+  render(dialogOf(nodes, kit));
   return asked;
+}
+
+/** Desenha a janela e para antes de o CoreUI a mover para o `body`, o que o `render` da biblioteca de testes não mostra. */
+function openInPlace(nodes: readonly GraphNode[], kit: SimulatorKit) {
+  const place = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(place);
+  onTestFinished(() => {
+    root.unmount();
+    place.remove();
+  });
+  flushSync(() => root.render(dialogOf(nodes, kit)));
+  return place;
 }
 
 const chooser = () =>
@@ -147,6 +171,20 @@ describe('escolha do Início na simulação', () => {
     expect(trail.textContent).toContain(
       'Processo iniciado pela mensagem pedido.recebido, no Início "Pedido chegou".',
     );
+  });
+
+  it('guarda o que a pessoa escolheu enquanto a janela ainda abria', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+    const place = openInPlace(
+      [STORE, ORDER],
+      simulatorAnswering(() => RUNNING),
+    );
+    expect(place.contains(chooser())).toBe(true);
+
+    choose('pedido:d-pedido');
+    await waitFor(() => expect(place.contains(chooser())).toBe(false));
+
+    expect(chooser().value).toBe('pedido:d-pedido');
   });
 
   it('recomeçar volta à escolha do Início', async () => {
