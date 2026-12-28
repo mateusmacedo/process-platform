@@ -21,6 +21,7 @@ usage() {
   cat >&2 <<'EOF'
 uso:
   image.sh build <projeto> <dockerfile> [opções do docker build]
+  image.sh ref <projeto>
   image.sh push-floci <projeto>
   image.sh mirror-floci <projeto> <imagem>:<tag>@sha256:<digest>
 EOF
@@ -33,7 +34,7 @@ EOF
 resolve_image() {
   local project="$1"
   [[ "${project}" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "nome de projeto inválido: '${project}'"
-  TAG="$("${SCRIPT_DIR}/image-tag.sh")"
+  TAG="$("${SCRIPT_DIR}/image-tag.sh" "${project}")"
   LOCAL_REF="${IMAGE_NAMESPACE}/${project}:${TAG}"
 }
 
@@ -179,6 +180,11 @@ main() {
   build)
     [[ $# -ge 2 ]] || usage
     cmd_build "$@"
+    ;;
+  ref)
+    [[ $# -eq 1 ]] || usage
+    resolve_image "$1"
+    echo "${LOCAL_REF}"
     ;;
   push-floci)
     [[ $# -eq 1 ]] || usage

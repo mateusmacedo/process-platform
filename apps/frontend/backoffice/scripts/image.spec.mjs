@@ -1,0 +1,338 @@
+/**
+ * Prova a imagem de produção do painel: sobe containers descartáveis, sem rede e sem porta publicada, confere cada
+ * promessa da imagem e os remove. Roda por `pnpm nx docker:test backoffice`, que a constrói antes.
+ */
+import assert from 'node:assert/strict';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { afterEach, describe, it } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+
+const IMAGE = execFileSync(
+  'bash',
+  ['tools/container/image.sh', 'ref', 'backoffice'],
+  { encoding: 'utf8' },
+).trim();
+const NONROOT_UID = '65532';
+const START_LIMIT_MS = 30_000;
+const CONCURRENT_REQUESTS = 100;
+const FAKE_TOKEN = 'eyJhbGciOiJub25lIn0.token-falso';
+/** O tempo que o servidor espera antes de escrever um erro que não é de um pedido, com folga. */
+const LOG_SETTLE_MS = 2_000;
+const SECURITY_HEADERS = [
+  'strict-transport-security',
+  'x-content-type-options',
+  'referrer-policy',
+  'permissions-policy',
+  'content-security-policy',
+];
+/** Node encerrado pelo Next depois de um SIGTERM atendido: 128 mais o número do sinal. */
+const SIGTERM_EXIT_CODE = 143;
+
+/** WHY: o container roda travado como em produção: sem escrita em disco, sem privilégio extra e sem rede. */
+const HARDENED = [
+  '--rm',
+  '--network=none',
+  '--read-only',
+  '--cap-drop=ALL',
+  '--security-opt=no-new-privileges',
+];
+
+const running = new Set();
+
+afterEach(async () => {
+  for (const container of running) {
+    await run('docker', ['stop', '--time=1', container]).catch(() => undefined);
+  }
+  running.clear();
+});
+
+function environmentArgs(environment) {
+  return Object.entries(environment).flatMap(([name, value]) => [
+    '--env',
+    `${name}=${value}`,
+  ]);
+}
+
+async function docker(...args) {
+  const { stdout } = await run('docker', args, { maxBuffer: 16 * 1024 * 1024 });
+  return stdout.trim();
+}
+
+/** Roda um script de Node num container à parte, dentro da rede do painel, que não tem saída nem porta no host. */
+function clientOf(container, script) {
+  return spawn('docker', [
+    'run',
+    '--rm',
+    `--network=container:${container}`,
+    IMAGE,
+    '--input-type=module',
+    '--eval',
+    script,
+  ]);
+}
+
+async function outputOf(child) {
+  let output = '';
+  child.stdout.on('data', (chunk) => {
+    output += chunk;
+  });
+  child.stderr.on('data', (chunk) => {
+    output += chunk;
+  });
+  await new Promise((resolve) => child.on('close', resolve));
+  return output;
+}
+
+/** O status, os cabeçalhos e o corpo da resposta do painel a um pedido. */
+async function request(container, path, headers = {}) {
+  const script = `
+    const response = await fetch('http://127.0.0.1:3000${path}', {
+      headers: ${JSON.stringify(headers)}, redirect: 'manual',
+    });
+    console.log(JSON.stringify({
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: await response.text(),
+    }));`;
+  return JSON.parse(await outputOf(clientOf(container, script)));
+}
+
+async function answersHealth(container) {
+  try {
+    const { status } = await request(container, '/health');
+    return status === 200;
+  } catch {
+    return false;
+  }
+}
+
+async function startPanel(environment = {}) {
+  const container = await docker(
+    'run',
+    '--detach',
+    ...HARDENED,
+    ...environmentArgs(environment),
+    IMAGE,
+  );
+  running.add(container);
+  const deadline = Date.now() + START_LIMIT_MS;
+  while (!(await answersHealth(container))) {
+    assert.ok(Date.now() < deadline, 'o painel não respondeu em /health');
+    await sleep(200);
+  }
+  return container;
+}
+
+function visibleText(html) {
+  return html
+    .replaceAll(/<script[\s\S]*?<\/script>/g, '')
+    .replaceAll(/<!--[\s\S]*?-->/g, '')
+    .replaceAll(/<[^>]+>/g, ' ')
+    .replaceAll(/\s+/g, ' ');
+}
+
+/** WHY: a barreira do servidor confere só a presença do cookie; com um qualquer, o painel entrega a tela. */
+async function footerOf(container) {
+  const { body } = await request(container, '/', {
+    cookie: 'bo_access=qualquer',
+  });
+  return visibleText(body);
+}
+
+/**
+ * Faz o servidor falhar ao desenhar uma tela, com um token falso em todo lugar que o pedido permite.
+ *
+ * WHY: o cabeçalho com que o navegador diz ao Next em que tela está, mal formado, é um erro que o servidor não trata, e
+ * dispensa uma rota de teste dentro da imagem.
+ */
+async function provokeServerError(container, requestId) {
+  const headers = {
+    authorization: `Bearer ${FAKE_TOKEN}`,
+    cookie: `bo_access=${FAKE_TOKEN}`,
+    'next-router-state-tree': `{${FAKE_TOKEN}`,
+    rsc: '1',
+    'x-request-id': requestId,
+  };
+  const script = `
+    const response = await fetch('http://127.0.0.1:3000/quadro?token=${FAKE_TOKEN}', {
+      headers: ${JSON.stringify(headers)},
+    });
+    console.log(response.status);`;
+  return Number(await outputOf(clientOf(container, script)));
+}
+
+function errorLinesOf(log) {
+  return log
+    .split('\n')
+    .filter((line) => line.startsWith('{'))
+    .map((line) => JSON.parse(line))
+    .filter((line) => line.level === 'error');
+}
+
+describe('imagem do painel', () => {
+  it('sobe com usuário sem privilégio, disco só de leitura e sem repositório montado', async () => {
+    const container = await startPanel();
+
+    const [user, mounts] = await Promise.all([
+      docker('inspect', '--format={{.Config.User}}', container),
+      docker('inspect', '--format={{len .Mounts}}', container),
+    ]);
+
+    assert.equal(user, `${NONROOT_UID}:${NONROOT_UID}`);
+    assert.equal(mounts, '0');
+  });
+
+  it('responde em /health sem sessão e sem deixar a resposta em cache', async () => {
+    const container = await startPanel();
+
+    const health = await request(container, '/health');
+
+    assert.equal(health.status, 200);
+    assert.deepEqual(JSON.parse(health.body), { status: 'ok' });
+    assert.equal(health.headers['cache-control'], 'no-store');
+  });
+
+  it('manda para a página de entrar quem chega sem sessão', async () => {
+    const container = await startPanel();
+
+    const home = await request(container, '/quadro');
+
+    assert.equal(home.status, 307);
+    assert.match(home.headers.location, /\/entrar\?returnTo=%2Fquadro$/);
+  });
+
+  it('entrega os estáticos do build e o favicon', async () => {
+    const container = await startPanel();
+    const { body } = await request(container, '/entrar');
+    const [script] = body.match(/\/_next\/static\/[^"]+\.js/);
+
+    const [asset, icon] = [
+      await request(container, script),
+      await request(container, '/favicon.ico'),
+    ];
+
+    assert.equal(asset.status, 200);
+    assert.match(asset.headers['cache-control'], /immutable/);
+    assert.equal(icon.status, 200);
+  });
+
+  it('manda os cabeçalhos de segurança nas telas, nos estáticos e no redirecionamento', async () => {
+    const container = await startPanel();
+    const screen = await request(container, '/entrar');
+    const [script] = screen.body.match(/\/_next\/static\/[^"]+\.js/);
+
+    const responses = [
+      screen,
+      await request(container, script),
+      await request(container, '/favicon.ico'),
+      await request(container, '/quadro'),
+    ];
+
+    for (const { headers } of responses) {
+      const missing = SECURITY_HEADERS.filter((name) => !headers[name]);
+      assert.deepEqual(missing, []);
+    }
+  });
+
+  it('registra uma vez, em JSON e sem o token, o pedido que o servidor não atendeu', async () => {
+    const container = await startPanel();
+
+    const status = await provokeServerError(container, 'req-provocado');
+    await sleep(LOG_SETTLE_MS);
+    const { stdout, stderr } = await run('docker', ['logs', container]);
+
+    assert.equal(status, 500);
+    const [line, ...repeated] = errorLinesOf(stdout);
+    assert.deepEqual(repeated, []);
+    assert.equal(line.requestId, 'req-provocado');
+    assert.equal(line.route, '/quadro');
+    assert.ok(!`${stdout}${stderr}`.includes(FAKE_TOKEN));
+  });
+
+  it('mostra o ambiente de cada container, com a mesma imagem', async () => {
+    const homolog = await startPanel({
+      APP_NAME: 'Painel <A> & B',
+      APP_STAGE: 'homolog',
+    });
+    const production = await startPanel({ APP_STAGE: 'prod' });
+
+    assert.match(await footerOf(homolog), /Painel &lt;A&gt; &amp; B/);
+    assert.match(await footerOf(homolog), /ambiente homolog/);
+    assert.match(await footerOf(production), /ambiente prod/);
+  });
+
+  it('não sobe com o ambiente inválido, e diz o motivo no log', async () => {
+    const container = await docker(
+      'create',
+      ...HARDENED,
+      ...environmentArgs({ APP_STAGE: 'producao' }),
+      IMAGE,
+    );
+    running.add(container);
+
+    const start = run('docker', ['start', '--attach', container], {
+      timeout: START_LIMIT_MS,
+    });
+
+    await assert.rejects(start, (failure) => {
+      assert.equal(failure.code, 1);
+      assert.match(failure.stdout, /"level":"error"/);
+      assert.match(failure.stdout, /APP_STAGE inválido: \\"producao\\"/);
+      return true;
+    });
+  });
+
+  it('não traz arquivo de ambiente nem código-fonte do repositório', async () => {
+    const files = JSON.parse(
+      await docker(
+        'run',
+        ...HARDENED,
+        IMAGE,
+        '--eval',
+        "console.log(JSON.stringify(require('node:fs').readdirSync('/app', { recursive: true })))",
+      ),
+    );
+
+    const unwanted = files.filter(
+      (file) =>
+        /(^|\/)\.env/.test(file) ||
+        /^apps\/frontend\/backoffice\/(src|scripts)(\/|$)/.test(file),
+    );
+
+    assert.deepEqual(unwanted, []);
+  });
+
+  it('no SIGTERM, termina os pedidos em andamento antes de sair', async () => {
+    const container = await startPanel();
+    const exitCode = docker('wait', container);
+    const client = clientOf(
+      container,
+      `
+      const load = async () => {
+        try {
+          const response = await fetch('http://127.0.0.1:3000/entrar');
+          const complete = (await response.text()).endsWith('</html>');
+          console.log(complete ? 'completo' : 'cortado');
+        } catch (error) {
+          console.log('caiu ' + (error.cause?.code ?? error.message));
+        }
+      };
+      await Promise.all(Array.from({ length: ${CONCURRENT_REQUESTS} }, load));`,
+    );
+    const answered = outputOf(client);
+    await new Promise((resolve) => client.stdout.once('data', resolve));
+
+    await docker('kill', '--signal=SIGTERM', container);
+    const results = (await answered).trim().split('\n');
+
+    assert.deepEqual(
+      results.filter((result) => result !== 'completo'),
+      [],
+    );
+    assert.equal(results.length, CONCURRENT_REQUESTS);
+    assert.equal(await exitCode, String(SIGTERM_EXIT_CODE));
+  });
+});
