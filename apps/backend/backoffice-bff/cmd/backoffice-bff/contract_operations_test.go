@@ -15,13 +15,16 @@ var (
 	routeParameter     = regexp.MustCompile(`\{([^}]+)\}`)
 )
 
+const contractPathServersLine = "    servers:"
+
 func samplePath(pattern string) (method, path string) {
 	method, path, _ = strings.Cut(pattern, " ")
 	return method, routeParameter.ReplaceAllString(path, "$1-1")
 }
 
 // contractOperations lê as operações de um OpenAPI no formato de uma rota do
-// BFF: o método e o caminho do serviço sob o prefixo do painel.
+// BFF: o método e o caminho do serviço sob o prefixo do painel. O caminho com
+// `servers` próprio é o da origem do painel, sem o prefixo.
 func contractOperations(t *testing.T, contractPath string) []string {
 	t.Helper()
 	file, err := os.Open(contractPath)
@@ -34,6 +37,7 @@ func contractOperations(t *testing.T, contractPath string) []string {
 	scanner.Buffer(make([]byte, 0, 64<<10), 1<<20)
 	var operations []string
 	inPaths, path := false, ""
+	prefix := panelAPIPrefix
 	for scanner.Scan() {
 		line := scanner.Text()
 		if line == "paths:" {
@@ -47,10 +51,13 @@ func contractOperations(t *testing.T, contractPath string) []string {
 			break
 		}
 		if match := contractPathLine.FindStringSubmatch(line); match != nil {
-			path = match[1]
+			path, prefix = match[1], panelAPIPrefix
+		}
+		if line == contractPathServersLine {
+			prefix = ""
 		}
 		if match := contractMethodLine.FindStringSubmatch(line); match != nil {
-			operations = append(operations, strings.ToUpper(match[1])+" "+panelAPIPrefix+path)
+			operations = append(operations, strings.ToUpper(match[1])+" "+prefix+path)
 		}
 	}
 	if err := scanner.Err(); err != nil {

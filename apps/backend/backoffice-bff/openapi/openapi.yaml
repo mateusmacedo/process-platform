@@ -66,7 +66,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "401":
           description: "Usuário ou senha incorretos (invalid_credentials)."
           headers:
@@ -75,7 +75,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "403":
           description: "Pedido vindo de outra origem (forbidden), conta desativada (account_inactive), senha temporária vencida (temporary_password_expired) ou senha que precisa ser recuperada antes de entrar (password_reset_required)."
           headers:
@@ -84,7 +84,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "404":
           description: "O login configurado é o da página do provedor (not_found)."
           headers:
@@ -93,7 +93,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "413":
           description: "O corpo passa de 8 KiB (payload_too_large)."
           headers:
@@ -102,7 +102,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "429":
           description: "O provedor recusou por excesso de tentativas ou de pedidos (too_many_attempts)."
           headers:
@@ -111,7 +111,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "502":
           description: "O provedor de identidade não respondeu (identity_unavailable)."
           headers:
@@ -120,7 +120,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
   /auth/sign-in/new-password:
     servers:
     - url: /
@@ -158,7 +158,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "401":
           description: "O passo venceu, já foi usado ou não existe (password_step_expired)."
           headers:
@@ -167,7 +167,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "403":
           description: "Pedido vindo de outra origem (forbidden) ou conta desativada (account_inactive)."
           headers:
@@ -176,7 +176,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "404":
           description: "O login configurado é o da página do provedor (not_found)."
           headers:
@@ -185,7 +185,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "413":
           description: "O corpo passa de 8 KiB (payload_too_large)."
           headers:
@@ -194,7 +194,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "422":
           description: "Senha fora da regra (password_rule_not_met); a mensagem diz o que falta."
           headers:
@@ -203,7 +203,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "429":
           description: "O provedor recusou por excesso de tentativas ou de pedidos (too_many_attempts)."
           headers:
@@ -212,7 +212,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "502":
           description: "O provedor de identidade não respondeu (identity_unavailable)."
           headers:
@@ -221,7 +221,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
   /auth/password-reset/code:
     servers:
     - url: /
@@ -251,7 +251,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "403":
           description: "Pedido vindo de outra origem (forbidden)."
           headers:
@@ -260,7 +260,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "404":
           description: "O login configurado é o da página do provedor (not_found)."
           headers:
@@ -269,7 +269,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "413":
           description: "O corpo passa de 8 KiB (payload_too_large)."
           headers:
@@ -278,7 +278,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "429":
           description: "O provedor recusou por excesso de tentativas ou de pedidos (too_many_attempts)."
           headers:
@@ -287,7 +287,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "502":
           description: "O provedor de identidade não respondeu (identity_unavailable)."
           headers:
@@ -296,7 +296,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
   /auth/password-reset:
     servers:
     - url: /
@@ -313,7 +313,7 @@ paths:
             schema:
               $ref: "#/components/schemas/PasswordResetRequest"
       responses:
-        "204":
+        "200":
           description: "Senha trocada."
           headers:
             X-Request-Id:
@@ -322,6 +322,10 @@ paths:
               description: "Apaga os cookies da sessão deste navegador."
               schema:
                 type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordResetResult"
         "400":
           description: "Corpo fora do esquema (invalid_input)."
           headers:
@@ -330,7 +334,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "403":
           description: "Pedido vindo de outra origem (forbidden) ou conta desativada (account_inactive)."
           headers:
@@ -339,7 +343,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "404":
           description: "O login configurado é o da página do provedor (not_found)."
           headers:
@@ -348,7 +352,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "413":
           description: "O corpo passa de 8 KiB (payload_too_large)."
           headers:
@@ -357,7 +361,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "422":
           description: "Código errado (invalid_reset_code), código vencido (reset_code_expired) ou senha fora da regra (password_rule_not_met); a mensagem diz o que falta."
           headers:
@@ -366,7 +370,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "429":
           description: "O provedor recusou por excesso de tentativas ou de pedidos (too_many_attempts)."
           headers:
@@ -375,7 +379,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
         "502":
           description: "O provedor de identidade não respondeu (identity_unavailable)."
           headers:
@@ -384,7 +388,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/AuthErrorResponse"
   /v1/realtime/stream:
     get:
       operationId: streamRealtimeChanges
@@ -615,6 +619,52 @@ components:
               type: string
             requestId:
               type: string
+    AuthErrorResponse:
+      description: "O erro das rotas de entrar e de senha. A lista de códigos é fechada."
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          - requestId
+          properties:
+            code:
+              $ref: "#/components/schemas/AuthErrorCode"
+            message:
+              type: string
+            requestId:
+              type: string
+    AuthErrorCode:
+      type: string
+      enum:
+      - account_inactive
+      - forbidden
+      - identity_unavailable
+      - invalid_credentials
+      - invalid_input
+      - invalid_reset_code
+      - not_found
+      - password_reset_required
+      - password_rule_not_met
+      - password_step_expired
+      - payload_too_large
+      - reset_code_expired
+      - temporary_password_expired
+      - too_many_attempts
+    PasswordResetResult:
+      description: "A senha já está trocada nas duas situações."
+      type: object
+      additionalProperties: false
+      required:
+      - otherSessionsEnded
+      properties:
+        otherSessionsEnded:
+          description: "false quando a senha foi trocada, mas o provedor não confirmou o fim das sessões abertas em outros navegadores."
+          type: boolean
     SignInAccount:
       description: "O nome da conta ou o e-mail. Sem @, é completado com o domínio do ambiente."
       type: string

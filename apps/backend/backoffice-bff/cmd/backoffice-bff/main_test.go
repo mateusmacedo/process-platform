@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-func secretsFrom(reader secretReader, err error) func(context.Context) (secretReader, error) {
-	return func(context.Context) (secretReader, error) { return reader, err }
+func secretsFrom(reader secretReader, err error) func(context.Context, *tracing) (awsServices, error) {
+	return func(context.Context, *tracing) (awsServices, error) { return awsServices{secrets: reader}, err }
 }
 
 func TestBuildRouterMontaOServicoComAConfiguracaoEOSegredo(t *testing.T) {
@@ -72,7 +72,7 @@ func TestBuildRouterNaoRegistraMaisAsRotasAntigasDasDefinicoes(t *testing.T) {
 func TestBuildRouterFalhaNaPartida(t *testing.T) {
 	cases := map[string]struct {
 		values  map[string]string
-		secrets func(context.Context) (secretReader, error)
+		secrets func(context.Context, *tracing) (awsServices, error)
 		want    string
 	}{
 		"configuração incompleta": {
@@ -96,14 +96,14 @@ func TestBuildRouterFalhaNaPartida(t *testing.T) {
 	}
 }
 
-func TestSecretsManagerMontaOClienteSemChamarAAWS(t *testing.T) {
+func TestAWSClientsMontaOsClientesSemChamarAAWS(t *testing.T) {
 	t.Setenv("AWS_REGION", "us-east-1")
 	t.Setenv("AWS_ACCESS_KEY_ID", "test")
 	t.Setenv("AWS_SECRET_ACCESS_KEY", "test")
 
-	reader, err := secretsManager(context.Background())
+	services, err := awsClients(context.Background(), nil)
 
-	if err != nil || reader == nil {
-		t.Fatalf("cliente inesperado: %v, erro %v", reader, err)
+	if err != nil || services.secrets == nil || services.identity == nil {
+		t.Fatalf("clientes inesperados: %+v, erro %v", services, err)
 	}
 }

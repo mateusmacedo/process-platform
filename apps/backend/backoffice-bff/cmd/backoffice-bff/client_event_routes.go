@@ -1,9 +1,7 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 
@@ -86,14 +84,8 @@ func (h clientEventRoutes) person(w http.ResponseWriter, r *http.Request) (strin
 // a pilha e o endereço com ids nunca chegarem aqui por engano do painel.
 func readClientEventReport(w http.ResponseWriter, r *http.Request) (clientEventReport, bool) {
 	var report clientEventReport
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxClientEventsBytes))
-	decoder.DisallowUnknownFields()
-	err := decoder.Decode(&report)
-	if err == nil {
-		err = requireEndOfBody(decoder)
-	}
-	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
+	err := readClosedJSON(w, r, maxClientEventsBytes, &report)
+	if errors.Is(err, errBodyTooLarge) {
 		writeError(w, r, http.StatusRequestEntityTooLarge, "payload_too_large", "O relato é grande demais")
 		return clientEventReport{}, false
 	}
@@ -102,19 +94,6 @@ func readClientEventReport(w http.ResponseWriter, r *http.Request) (clientEventR
 		return clientEventReport{}, false
 	}
 	return report, true
-}
-
-var errTrailingContent = errors.New("conteúdo depois do relato")
-
-func requireEndOfBody(decoder *json.Decoder) error {
-	_, err := decoder.Token()
-	if errors.Is(err, io.EOF) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return errTrailingContent
 }
 
 // Nomes das métricas do relato do navegador.
