@@ -53,7 +53,6 @@ interface ResetBody {
 
 /** O que o BFF simulado sabe de quem entra: a conta, a senha, o passo pendente e o código pedido. */
 export class AuthWorld {
-  mode: 'panel' | 'provider' = 'panel';
   /** A senha ainda é a temporária: entrar com ela pede a nova. */
   temporary = false;
   password = E2E_PASSWORD;
@@ -137,9 +136,9 @@ export class AuthWorld {
 }
 
 const HANDLERS: ServiceHandlers<AuthWorld> = {
-  'get /auth/sign-in': ({ world }) => ({
+  'get /auth/sign-in': () => ({
     status: 200,
-    body: { mode: world.mode, passwordRule: PASSWORD_RULE },
+    body: { passwordRule: PASSWORD_RULE },
   }),
   'post /auth/sign-in': ({ world, body }) => {
     world.takeRefusal();

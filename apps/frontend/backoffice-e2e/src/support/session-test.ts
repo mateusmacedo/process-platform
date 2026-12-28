@@ -139,6 +139,7 @@ export const SIGNED_IN_OTHER_PERSON: BffSessionBody = memberSession({
 });
 
 const SESSION_ROUTE = '**/auth/session';
+const SIGN_OUT_ROUTE = '**/auth/logout';
 /** WHY: sem sessão o BFF responde 401 antes do serviço; no fake, quem não está logado não tem permissão nenhuma. */
 const SIGNED_OUT_PERSON = 'person-signed-out';
 
@@ -314,6 +315,11 @@ export const test = base.extend<SessionFixtures & HiddenFixtures>({
     async ({ page, baseURL }, use) => {
       const session = new SignedInSession(SIGNED_IN_ADMIN);
       await answerSession({ page, baseURL, body: session.body });
+      await page.route(SIGN_OUT_ROUTE, async (route) => {
+        session.body = null;
+        await answerSession({ page, baseURL, body: null });
+        await route.fulfill({ status: 204 });
+      });
       await use(session);
     },
     { auto: true },
