@@ -128,3 +128,109 @@ run "registered_in_cloud_map" {
     error_message = "O endereço é <name>.<namespace>:<porta>."
   }
 }
+
+run "keeps_what_the_other_services_had" {
+  command = plan
+
+  assert {
+    condition     = length(jsondecode(aws_ecs_task_definition.this.container_definitions)) == 1 && length(aws_ecs_task_definition.this.volume) == 0
+    error_message = "Sem pedir os estáticos, a task tem um container só e nenhum volume."
+  }
+
+  assert {
+    condition     = aws_lb_target_group.this[0].health_check[0].matcher == "200-299" && length(aws_lb_target_group.this[0].stickiness) == 0
+    error_message = "Sem pedir, o target group aceita 200 a 299 e não guarda a cópia de cada navegador."
+  }
+
+  assert {
+    condition     = aws_ecs_service.this.wait_for_steady_state == false
+    error_message = "Sem pedir, o apply não espera a troca terminar."
+  }
+}
+
+run "replaced_without_a_drop" {
+  command = plan
+
+  variables {
+    desired_count         = 2
+    health_check_matcher  = "200"
+    stickiness_seconds    = 3600
+    wait_for_steady_state = true
+    static_assets = {
+      copy_command   = ["copy-static.mjs"]
+      serve_path     = "/app/static"
+      previous_image = "registry/panel:sha-previous"
+    }
+  }
+
+  assert {
+    condition     = aws_lb_target_group.this[0].stickiness[0].type == "lb_cookie" && aws_lb_target_group.this[0].stickiness[0].cookie_duration == 3600
+    error_message = "A afinidade é a do cookie do ALB, com a duração pedida."
+  }
+
+  assert {
+    condition     = aws_lb_target_group.this[0].health_check[0].matcher == "200" && aws_ecs_service.this.wait_for_steady_state
+    error_message = "O matcher e a espera seguem o que foi pedido."
+  }
+
+  assert {
+    condition = [
+      for container in jsondecode(aws_ecs_task_definition.this.container_definitions) : [container.name, container.image, container.essential]
+      ] == [
+      ["backoffice-bff", var.image, true],
+      ["previous-assets", "registry/panel:sha-previous", false],
+      ["own-assets", var.image, false],
+    ]
+    error_message = "Só o serviço é essencial; cada versão copia os próprios arquivos, com a própria imagem."
+  }
+
+  assert {
+    condition = {
+      for container in jsondecode(aws_ecs_task_definition.this.container_definitions) :
+      container.name => [for dependency in try(container.dependsOn, []) : "${dependency.containerName}:${dependency.condition}"]
+      } == {
+      "backoffice-bff"  = ["previous-assets:SUCCESS", "own-assets:SUCCESS"]
+      "previous-assets" = []
+      "own-assets"      = ["previous-assets:SUCCESS"]
+    }
+    error_message = "A versão atual copia depois da anterior, e o serviço só sobe depois das duas."
+  }
+
+  assert {
+    condition = {
+      for container in jsondecode(aws_ecs_task_definition.this.container_definitions) :
+      container.name => "${container.mountPoints[0].containerPath}:${container.mountPoints[0].readOnly}"
+      } == {
+      "backoffice-bff"  = "/app/static:true"
+      "previous-assets" = "/assets:false"
+      "own-assets"      = "/assets:false"
+    }
+    error_message = "O serviço só lê os arquivos que as cópias gravaram."
+  }
+}
+
+run "first_version_has_no_previous_assets" {
+  command = plan
+
+  variables {
+    static_assets = {
+      copy_command = ["copy-static.mjs"]
+      serve_path   = "/app/static"
+    }
+  }
+
+  assert {
+    condition     = [for container in jsondecode(aws_ecs_task_definition.this.container_definitions) : container.name] == ["backoffice-bff", "own-assets"]
+    error_message = "Sem versão anterior, só a atual copia os arquivos."
+  }
+}
+
+run "refuses_a_stickiness_the_alb_does_not_accept" {
+  command = plan
+
+  variables {
+    stickiness_seconds = 604801
+  }
+
+  expect_failures = [var.stickiness_seconds]
+}
