@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { cardSection, openCard } from './board-screen';
+import { dialog } from './process-workspace-screen';
 
 /** A seção "Processo" do painel do card, lida do `run`. */
 export function processSection(details: Locator): Locator {
@@ -35,7 +36,7 @@ export function decisionDialog({
   page,
   stepName,
 }: DecisionDialogParams): Locator {
-  return page.getByRole('dialog', { name: `Decidir: ${stepName}` });
+  return dialog(page, `Decidir: ${stepName}`);
 }
 
 export interface OpenDecisionParams {
