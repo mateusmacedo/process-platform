@@ -177,8 +177,10 @@ resource "aws_iam_role_policy" "bff_task" {
 # NOTE: o painel em `next dev` (ADR 0050), com o repositório do host montado e o
 # hot reload; o Next roda direto, sem o nx, porque o nx montaria o grafo pelo
 # @nx/gradle, que pede o JDK que a imagem do Node não tem.
-# WHY: o health check pede um path de /_next/ que não existe e aceita o 404: a
-# resposta prova o servidor de pé sem compilar uma tela a cada sonda.
+# WHY: o health check pede um arquivo que só o painel tem, e só aceita 200. O
+# Floci deixa no target group o IP da tarefa que caiu, outro serviço ganha o
+# mesmo IP na mesma porta, e o 404 dele passava por painel saudável: metade das
+# telas voltava "not found". O arquivo é estático e não compila tela.
 module "panel" {
   source = "../../../modules/dev-server-ecs"
 
@@ -193,8 +195,8 @@ module "panel" {
   working_directory    = "apps/frontend/backoffice"
   user                 = var.host_user
   command              = ["node_modules/.bin/next", "dev", "--hostname", "0.0.0.0", "--port", "8080"]
-  health_check_path    = "/_next/health"
-  health_check_matcher = "200-499"
+  health_check_path    = "/favicon.ico"
+  health_check_matcher = "200"
 
   environment = {
     BFF_URL                 = "http://${module.bff.service_discovery_address}"

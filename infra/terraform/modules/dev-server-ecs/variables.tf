@@ -76,7 +76,7 @@ variable "container_port" {
 }
 
 variable "health_check_path" {
-  description = "Path do health check do target group; num servidor que compila sob demanda, um path que responde sem compilar página (o 404 de /_next/ no Next)."
+  description = "Path do health check do target group; num servidor que compila sob demanda, um arquivo estático que só ele tem, para não compilar página nem aceitar a resposta de outro serviço."
   type        = string
   default     = "/"
 }
