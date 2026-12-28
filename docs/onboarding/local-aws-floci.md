@@ -165,7 +165,7 @@ O bootstrap executa, em ordem, todo script `infra/local/init/floci/NN-nome.sh` (
 
 ## O que já foi exercitado
 
-Só o caminho **Lambda** (serviços Serverless implantados no Floci) foi usado neste repositório. A emulação de EC2 (containers Docker), ECS (tasks como containers reais), EKS (clusters k3s), ALB, NLB e CloudFront vem da documentação do Floci e **não foi testada na versão 2.4.0** fixada aqui. A PoC do [ADR 0008](../adr/0008-adapters-de-runtime.md) vai verificar essa rota.
+Só o caminho **Lambda** (serviços Serverless implantados no Floci) foi usado neste repositório. A emulação de EC2 (containers Docker), ECS (tasks como containers reais), EKS (clusters k3s), ALB e NLB vem da documentação do Floci e **não foi testada na versão 2.4.0** fixada aqui. A PoC do [ADR 0008](../adr/0008-adapters-de-runtime.md) vai verificar essa rota. O CloudFront foi provado na 2.7.0, com o que passa e o que falha no [ADR 0002](../adr/0002-floci-ambiente-aws-local.md).
 
 ## Limitações conhecidas
 

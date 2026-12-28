@@ -559,7 +559,7 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Por quê**: prova o disparo sem tocar no segredo. O que fica sem ver é a tela do alerta.
 - **Fonte**: `grafana_alerting_alerts` e a linha `rule_uid=erro-servidor-painel ... Sending alerts` do log.
 
-### O marcador no layout raiz não cala o aviso do Next (#255, 28/12/2026, 19:32 a 19:45)
+### O marcador no layout raiz não cala o aviso do Next (#255, 28/12/2026, 19:32 a 19:39)
 
 - **Questão**: a correção escolhida às 16:07 (o componente marcador no layout raiz) foi posta à prova no painel de desenvolvimento do Floci, e o aviso continuou em todas as rotas visitadas.
 - **O que foi tentado, sem efeito**: o marcador na página `/perfil`; o marcador num `template.tsx` do grupo; `instant = false` no layout raiz, com a prova de que o servidor lia o arquivo alterado.
@@ -568,7 +568,7 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Por quê**: o aviso é só de desenvolvimento e nenhum critério da #256 à #258 depende dele, então a investigação fica limitada a essas três conferências.
 - **Fonte**: log do `next dev` no Floci; `dynamic-rendering-validation.js` do Next 16.4.6.
 
-### O marcador sai da entrega, e o aviso do Next fica como pendência (#255, 28/12/2026, 20:05)
+### O marcador sai da entrega, e o aviso do Next fica como pendência (#255, 28/12/2026, 19:43)
 
 - **Questão**: o que fazer com o aviso "uncached data in generateMetadata()", que aparece só no modo de desenvolvimento.
 - **O que as conferências mostraram**: nas 16 telas do painel, a página não está no HTML que o servidor monta, porque a barreira de sessão só a desenha no navegador; um marcador dentro dela nunca é visto. Fora do grupo, uma rota de teste com o marcador na própria página não gerou o aviso (faltou a mesma rota sem o marcador, para comparar). O marcador ao lado da barreira, no layout do grupo, e num `template.tsx` das telas de entrada também não teve efeito. `instant = false` numa página cala o aviso daquela página.
@@ -577,10 +577,35 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Por quê**: código sem efeito provado não entra. O painel compilado não é afetado, e a correção de verdade (a opção 4) é uma decisão de arquitetura, do mantenedor.
 - **Fonte**: log do `next dev` no Floci, com a mensagem inteira de cada rota; `instant.md` e `generate-metadata.md` do Next 16.4.6; `src/app/providers.tsx`.
 
-### A prova do CloudFront entra no mesmo pacote da #256 (#256 e #259, 28/12/2026, 20:25)
+### A prova do CloudFront entra no mesmo pacote da #256 (#256 e #259, 28/12/2026, 19:46)
 
 - **Questão**: a branch já tem as correções da #256, provadas no Floci, e falta a prova da #259.
 - **Opções**: 1) fazer a prova agora e enviar um PR só, com `Closes #256` e `Closes #259`; 2) enviar a #256 já e a #259 depois; perde: duas esteiras completas para um pacote pequeno.
 - **Escolhida**: 1.
 - **Por quê**: a rule `local-ci-first` pede um PR por pacote, e a prova usa o mesmo ambiente que está no ar.
 - **Fonte**: `.agents/rules/local-ci-first.md`, "Código primeiro, verificação uma vez no fim".
+
+### Como o navegador chega por HTTPS à distribuição de prova (#259, 28/12/2026, 19:47)
+
+- **Questão**: os cookies `__Host-` só valem em HTTPS. O HTTPS da distribuição pede `FLOCI_TLS_ENABLED=true`, e essa opção troca o endereço base do Floci para `https`. Com ele muda o emissor do Cognito, e o BFF recusa a entrada (502 em `/auth/session`).
+- **Opções**: 1) duas rodadas: a jornada com um terminador TLS dentro do próprio roteiro de teste, que abre e fecha com ele e entrega à distribuição em HTTP; e, à parte, uma rodada curta com o TLS do Floci ligado, só para o certificado, o nome e as telas sem sessão; 2) TLS do Floci ligado e o emissor trocado no BFF e em todos os serviços; perde: muda a configuração de oito projetos por causa de uma prova; 3) opção do navegador que trata HTTP como seguro; perde: não passa por HTTPS em momento nenhum.
+- **Escolhida**: 1.
+- **Por quê**: cobre a jornada inteira atrás do CloudFront sem mexer na entrada, e o HTTPS da própria distribuição ainda é provado. O terminador é parte do teste, o que a rule `floci-only` permite.
+- **O que a prova não vai mostrar**: a jornada com sessão e o HTTPS do Floci ao mesmo tempo.
+- **Fonte**: `effectiveBaseUrl()` em `EmulatorConfig.java` e `tls.md` do Floci 2.7.0; `.agents/rules/floci-only.md`, "Servidor e cliente".
+
+### O teto de instâncias quentes disputa memória com as validações (#256 e #259, 28/12/2026, 19:50 a 20:20)
+
+- **Questão**: com as 40 instâncias quentes, sobraram de 1,6 a 2,6 GB na máquina de 14 GB, e o `heavy-run` só começa com 3,5 GB livres. Duas rodadas ficaram paradas na espera.
+- **Opções**: 1) manter o teto e, quando faltar memória, parar as instâncias ociosas além de duas por função, que o Floci descarta e repõe sozinho; 2) baixar o teto; perde: com 32 no total, o Floci já descartava instâncias em uso o tempo todo; 3) baixar o limite do `heavy-run`; perde: tira a proteção da máquina, o que a rule `agent-orchestration` proíbe.
+- **Escolhida**: 1.
+- **Por quê**: o teto vale só enquanto o ambiente está em uso. Nas validações ele fica parado, como a rule `local-ci-first` já manda.
+- **Fonte**: `free -m` e log do `heavy-run`; `WarmPool.java` do Floci 2.7.0 (a instância morta é descartada na retirada).
+
+### A recomendação para a etapa 2 (#259, 28/12/2026, 20:28)
+
+- **Questão**: seguir com a #260 (arquivos estáticos no S3) e a #261 (CloudFront na frente do painel) ou parar aqui. A decisão é do mantenedor.
+- **Opções**: 1) seguir, com os limites escritos nos critérios das duas issues; 2) parar e deixar as duas para quando existir conta na AWS; perde: o painel chega à AWS sem a borda definida nem ensaiada.
+- **Recomendada**: 1.
+- **Por quê**: a condição do plano era a prova passar, e a jornada inteira passou. O custo é conhecido: o endereço e o emissor mudam num parâmetro, e os serviços são implantados de novo. O ganho aqui é ter a borda em código e ensaiada; velocidade e cache só aparecem na AWS.
+- **Fonte**: `GH-254-levantamento/prova-do-cloudfront-local.md`.
