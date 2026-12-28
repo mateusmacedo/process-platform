@@ -58,7 +58,9 @@ Detalhes, variáveis e problemas comuns em [Ambiente AWS local com o Floci](./lo
 
 O `up` libera ao Floci a montagem da raiz do repositório pelas tarefas do ECS (`FLOCI_SERVICES_ECS_HOST_VOLUME_ROOTS`, preenchida com a raiz que o `git rev-parse --git-common-dir` acha, o que cobre as worktrees em `.claude/worktrees`): é assim que a tarefa do painel enxerga o código. Depois dele, aplique a plataforma e implante as APIs na ordem do [guia de ordem de implantação](../guides/ordem-de-implantacao.md#ambiente-local-floci): o painel só sobe depois delas.
 
-Para entrar no painel com o Floci, a pessoa precisa existir no Cognito local. A página de login do Floci só tem o formulário de entrar, sem criar conta nem recuperar senha: a primeira pessoa que administra a plataforma nasce sozinha, no `pnpm nx dev backoffice` ([Usuário local](../../apps/backend/backoffice-bff/README.md#usuário-local)), e as demais pela tela "Pessoas" da administração ou pelo convite do espaço. O e-mail com a senha temporária cai na caixa local do SES (`GET http://localhost:4566/_aws/ses`), mas a página do Floci também não tem o passo de trocar a senha temporária e recusa o login de quem ainda está com ela: defina uma senha definitiva pelo administrador do provedor (`aws cognito-idp admin-set-user-password ... --permanent`, como no comando do README do BFF) antes do primeiro login.
+Para entrar no painel com o Floci, a pessoa precisa existir no Cognito local. A primeira pessoa que administra a plataforma nasce sozinha, no `pnpm nx dev backoffice` ([Usuário local](../../apps/backend/backoffice-bff/README.md#usuário-local)), e as demais, pela tela "Pessoas" da administração ou pelo convite do espaço.
+
+O Floci não entrega e-mail: a senha temporária do convite e o código de "Esqueci a senha" ficam na caixa local do SES, em `http://localhost:4566/_aws/ses`. No primeiro acesso, a pessoa entra em `/entrar` com a senha temporária, e o painel pede a senha nova.
 
 ## 4. Rodar o painel
 
@@ -133,7 +135,7 @@ Se um hook falhar, corrija a causa. Não use `--no-verify`.
 | `nx sync:check` falha                                                 | `tsconfig` fora de sincronia com as dependências.                       | `pnpm nx sync` e inclua o resultado no commit.                                                                                                                  |
 | Hook `commit-msg` rejeita a mensagem                                  | Fora do padrão (idioma, tempo verbal, scope).                           | Leia o erro do commitlint; ajuste e recomite.                                                                                                                   |
 | `playwright` pede o navegador                                         | Navegadores não instalados.                                             | `pnpm exec playwright install chromium`.                                                                                                                        |
-| A pessoa convidada ou criada pelo painel não entra no Floci           | Ela ainda está com a senha temporária, e a página do Floci não a troca. | `aws cognito-idp admin-set-user-password --permanent` no Floci (seção 3).                                                                                       |
+| O e-mail da senha temporária ou do código não chega                   | O Floci não entrega e-mail.                                             | Leia-o em `http://localhost:4566/_aws/ses` (seção 3).                                                                                                           |
 
 ## Próximos passos
 
