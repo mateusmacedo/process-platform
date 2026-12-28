@@ -10,6 +10,12 @@
       "type:app"
     ],
     "targets": {
+      "test": {
+        "inputs": [
+          "...",
+          "{workspaceRoot}/apps/backend/backoffice-bff/openapi/openapi.yaml"
+        ]
+      },
       "dev": {
         "continuous": false,
         "cache": false,

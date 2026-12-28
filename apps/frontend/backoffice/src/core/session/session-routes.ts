@@ -7,6 +7,10 @@ export const NO_ACCESS_PAGE = '/sem-acesso';
 /** Rota do BFF que inicia o login no provedor de identidade. */
 export const SIGN_IN_ROUTE = '/auth/login';
 
+/** Telas do painel para quem ainda não entrou; o `proxy.ts` as libera sem cookie de sessão. */
+export const NEW_PASSWORD_PAGE = `${SIGN_IN_PAGE}/nova-senha`;
+export const RECOVER_PASSWORD_PAGE = `${SIGN_IN_PAGE}/recuperar-senha`;
+
 const PANEL_HOME = '/';
 
 /**
@@ -29,6 +33,12 @@ export function signInRouteUrl(returnTo: string | null | undefined): string {
 
 export function signInPageUrl(returnTo: string | null | undefined): string {
   return withReturnTo(SIGN_IN_PAGE, returnTo);
+}
+
+export function newPasswordPageUrl(
+  returnTo: string | null | undefined,
+): string {
+  return withReturnTo(NEW_PASSWORD_PAGE, returnTo);
 }
 
 function withReturnTo(

@@ -128,18 +128,17 @@ describe('ProfileScreen', () => {
     );
   });
 
-  it('leva à página do provedor pela rota de entrada do BFF', async () => {
+  it('leva à tela do painel que troca a senha', async () => {
     render(
       <AdminProviders>
         <ProfileScreen api={apiAnswering(ME)} />
       </AdminProviders>,
     );
 
-    const link = await screen.findByRole('link', {
-      name: 'Abrir a página do provedor de identidade',
-    });
+    const link = await screen.findByRole('link', { name: 'Trocar a senha' });
 
-    expect(link.getAttribute('href')).toBe('/auth/login');
+    expect(link.getAttribute('href')).toBe('/entrar/recuperar-senha');
+    expect(screen.queryByText(/provedor de identidade/)).toBeNull();
   });
 });
 

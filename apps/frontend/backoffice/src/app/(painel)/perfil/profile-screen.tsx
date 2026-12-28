@@ -2,7 +2,7 @@
 
 import { useCallback } from 'react';
 
-import { SIGN_IN_ROUTE } from '@/core/session/session-routes';
+import { RECOVER_PASSWORD_PAGE } from '@/core/session/session-routes';
 import type { AccessApi } from '@/shared/api/access-api';
 import { displayNameOf, type Me } from '@/shared/api/access-contract';
 import { permissionLabel } from '@/shared/api/permission-labels';
@@ -56,10 +56,11 @@ function ProfileDetails({ me }: Readonly<ProfileDetailsProps>) {
       <WorkspaceAccessList workspaces={me.workspaces} />
       <h2 className="h5 mt-4">Senha</h2>
       <p className="text-body-secondary">
-        A senha é guardada pelo provedor de identidade, e não pelo painel.
+        Para trocar a senha, peça um código por e-mail. Depois da troca, as
+        sessões abertas são encerradas.
       </p>
-      <a className="btn btn-outline-primary" href={SIGN_IN_ROUTE}>
-        Abrir a página do provedor de identidade
+      <a className="btn btn-outline-primary" href={RECOVER_PASSWORD_PAGE}>
+        Trocar a senha
       </a>
     </>
   );
