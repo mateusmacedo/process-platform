@@ -194,6 +194,23 @@ wait_for_parent_in_done() {
   done
 }
 
+# NOTE: o board grava a execução depois de aplicar as ações, e por isso o pai já
+# pode estar na conclusão sem o registro.
+wait_for_applied_execution() {
+  local deadline=$((SECONDS + parent_wait_seconds))
+  execution_applied=false
+  while ((SECONDS < deadline)); do
+    executions_status="$(call_board GET "${board_path}/automations/${automation_id}/executions")"
+    if [[ "${executions_status}" == 200 ]]; then
+      execution_applied="$(jq -r '[.items[] | select(.status == "RAN" and (.actions | map(.outcome) | index("APPLIED") != null))] | length >= 1' "${body}")"
+    fi
+    if [[ "${execution_applied}" == true ]]; then
+      return 0
+    fi
+    sleep 1
+  done
+}
+
 aws_local cognito-idp admin-create-user --user-pool-id "${pool_id}" --username "${email}" --message-action SUPPRESS \
   --user-attributes Name=email,Value="${email}" Name=email_verified,Value=true Name=name,Value="Smoke ${service}" >/dev/null
 aws_local cognito-idp admin-set-user-password --user-pool-id "${pool_id}" --username "${email}" \
@@ -298,10 +315,9 @@ moved_at="$(millis)"
 wait_for_parent_in_done
 parent_wait_ms=$(($(millis) - moved_at))
 expect "a automação do pai leva o pai para a conclusão (em ${parent_wait_ms} ms)" "${parent_column}" "${done_column}"
-expect "a execução da automação responde 200" \
-  "$(call_board GET "${board_path}/automations/${automation_id}/executions")" 200
-expect "a automação registra a execução com a ação aplicada" \
-  "$(jq -r '[.items[] | select(.status == "RAN" and (.actions | map(.outcome) | index("APPLIED") != null))] | length >= 1' "${body}")" true
+wait_for_applied_execution
+expect "a execução da automação responde 200" "${executions_status}" 200
+expect "a automação registra a execução com a ação aplicada" "${execution_applied}" true
 expect "o histórico do pai responde 200" "$(call_board GET "${cards_path}/${parent_id}/activity")" 200
 expect "o último registro do pai é o movimento" "$(jq -r '.items[0].type' "${body}")" card.moved.v1
 expect "quem moveu o pai foi o sistema, pela automação" "$(jq -r '.items[0].actor' "${body}")" system
