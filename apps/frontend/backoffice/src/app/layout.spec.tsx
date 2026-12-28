@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { appConfig } from '@/core/config/app-config';
 import { THEME_STORAGE_KEY } from '@/layout/color-mode';
 
-import RootLayout, { metadata } from './layout';
+import RootLayout, { generateMetadata } from './layout';
+
+vi.mock('next/server', () => ({ connection: async () => undefined }));
 
 describe('RootLayout', () => {
   it('renderiza o documento em pt-BR com os filhos dentro do body', () => {
@@ -32,15 +33,25 @@ describe('RootLayout', () => {
   });
 });
 
-describe('metadata', () => {
-  it('usa o nome do painel no título, com o título da página antes dele', () => {
+describe('generateMetadata', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('usa o nome do painel no título, com o título da página antes dele', async () => {
+    vi.stubEnv('APP_NAME', 'Painel do Cliente');
+
+    const metadata = await generateMetadata();
+
     expect(metadata.title).toEqual({
-      default: appConfig.appName,
-      template: `%s · ${appConfig.appName}`,
+      default: 'Painel do Cliente',
+      template: '%s · Painel do Cliente',
     });
   });
 
-  it('pede aos buscadores que não indexem o painel', () => {
+  it('pede aos buscadores que não indexem o painel', async () => {
+    const metadata = await generateMetadata();
+
     expect(metadata.robots).toEqual({ index: false, follow: false });
   });
 });

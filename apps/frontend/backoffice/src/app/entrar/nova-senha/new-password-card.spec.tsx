@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+import { FakeAppConfigProvider } from '@/core/config/app-config-fake';
 import { reportRequestFailure } from '@/shared/api/client-events';
 
 import {
@@ -21,10 +22,6 @@ vi.mock('@/shared/api/client-events', () => ({
   reportRequestFailure: vi.fn(),
 }));
 
-vi.mock('@/core/config/app-config', () => ({
-  appConfig: { appName: 'Backoffice' },
-}));
-
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('returnTo=%2Fquadro'),
 }));
@@ -33,7 +30,9 @@ const ROUTE = 'POST /auth/sign-in/new-password';
 
 function renderCard(bff: FakeBff = fakeBff({})) {
   const navigate = vi.fn();
-  render(<NewPasswordCard api={bff.api} navigate={navigate} />);
+  render(<NewPasswordCard api={bff.api} navigate={navigate} />, {
+    wrapper: FakeAppConfigProvider,
+  });
   return { navigate, sent: bff.sent };
 }
 
@@ -192,7 +191,7 @@ describe('NewPasswordCard', () => {
   });
 
   it('a página tem título e uma só h1', () => {
-    render(<NewPasswordPage />);
+    render(<NewPasswordPage />, { wrapper: FakeAppConfigProvider });
 
     expect(metadata.title).toBe('Definir a senha nova');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);

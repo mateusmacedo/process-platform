@@ -1,5 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+import {
+  FakeAppConfigProvider,
+  fakeAppConfig,
+} from '@/core/config/app-config-fake';
 import { reportRequestFailure } from '@/shared/api/client-events';
 
 import { SignInCard } from './sign-in-card';
@@ -7,10 +11,6 @@ import { type FakeBff, fakeBff, RULE, refusal } from './sign-in-test-kit';
 
 vi.mock('@/shared/api/client-events', () => ({
   reportRequestFailure: vi.fn(),
-}));
-
-vi.mock('@/core/config/app-config', () => ({
-  appConfig: { appName: 'Backoffice' },
 }));
 
 vi.mock('next/navigation', () => ({
@@ -23,7 +23,9 @@ const PROVIDER = { mode: 'provider', passwordRule: RULE };
 function renderAt(address: string, bff: FakeBff = fakeBff({})) {
   window.history.replaceState({}, '', address);
   const navigate = vi.fn();
-  render(<SignInCard api={bff.api} navigate={navigate} />);
+  render(<SignInCard api={bff.api} navigate={navigate} />, {
+    wrapper: FakeAppConfigProvider,
+  });
   return { navigate, sent: bff.sent };
 }
 
@@ -229,7 +231,9 @@ describe('SignInCard ao ler como se entra', () => {
 
     const link = await screen.findByRole('link', { name: 'Entrar' });
 
-    expect(screen.getByRole('heading', { name: 'Backoffice' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: fakeAppConfig.appName }),
+    ).toBeTruthy();
     expect(link.getAttribute('href')).toBe('/auth/login');
     expect(screen.queryByRole('alert')).toBeNull();
   });

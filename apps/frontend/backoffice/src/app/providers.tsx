@@ -1,7 +1,12 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 
+import type { AppConfig } from '@/core/config/app-config';
+import {
+  AppConfigProvider,
+  useAppConfig,
+} from '@/core/config/app-config-context';
 import { useSession } from '@/core/session/session-context';
 import { ToastProvider } from '@/shared/ui/toast';
 
@@ -9,16 +14,23 @@ import { BffSessionProvider } from './bff-session-provider';
 import { ClientEventsListener } from './client-events-listener';
 
 export interface AppProvidersProps {
+  readonly config: Promise<AppConfig>;
   readonly children: ReactNode;
 }
 
 // WHY: o BFF só aceita o relato de quem está logado; sem sessão, como na tela de entrar, não há a quem contar.
 function SignedInClientEvents() {
+  const { appVersion } = useAppConfig();
   const { user, activeWorkspace } = useSession();
   if (user === null) {
     return null;
   }
-  return <ClientEventsListener workspaceId={activeWorkspace?.id} />;
+  return (
+    <ClientEventsListener
+      appVersion={appVersion}
+      workspaceId={activeWorkspace?.id}
+    />
+  );
 }
 
 /**
@@ -26,11 +38,18 @@ function SignedInClientEvents() {
  *
  * NOTE: a sessão vem sempre do BFF; não há acesso ao painel sem login (rule `login-required`).
  */
-export function AppProviders({ children }: Readonly<AppProvidersProps>) {
+export function AppProviders({
+  config,
+  children,
+}: Readonly<AppProvidersProps>) {
   return (
-    <BffSessionProvider>
-      <SignedInClientEvents />
-      <ToastProvider>{children}</ToastProvider>
-    </BffSessionProvider>
+    <AppConfigProvider config={config}>
+      <BffSessionProvider>
+        <Suspense fallback={null}>
+          <SignedInClientEvents />
+        </Suspense>
+        <ToastProvider>{children}</ToastProvider>
+      </BffSessionProvider>
+    </AppConfigProvider>
   );
 }

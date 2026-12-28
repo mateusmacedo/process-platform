@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from 'react';
 
-import { appConfig } from '@/core/config/app-config';
 import { routeTitles } from '@/layout/routes';
 import { screenRouteOf } from '@/shared/api/client-event-routes';
 import {
@@ -12,6 +11,15 @@ import {
 } from '@/shared/api/client-events';
 
 const PANEL_ROUTES = Object.keys(routeTitles);
+
+/** A versão que vai no relato quando a tela inteira caiu antes de a configuração chegar. */
+const UNKNOWN_VERSION = 'unknown';
+
+/**
+ * WHY: a tela de falha do layout raiz sai do provedor da configuração junto com o resto; ela relata com a versão que
+ * esta aba já conhecia.
+ */
+let lastKnownVersion = UNKNOWN_VERSION;
 
 function currentScreenRoute(): string {
   return screenRouteOf(window.location.pathname, PANEL_ROUTES);
@@ -32,9 +40,12 @@ function onUnhandledRejection(event: PromiseRejectionEvent): void {
 }
 
 /** Liga o relato e a escuta da aba; a função devolvida desfaz os dois. */
-function listen(workspaceId: () => string | undefined): () => void {
+function listen(
+  appVersion: string,
+  workspaceId: () => string | undefined,
+): () => void {
   const reporter = createClientEventReporter({
-    appVersion: appConfig.appVersion,
+    appVersion,
     screenRoute: currentScreenRoute,
     workspaceId,
   });
@@ -51,12 +62,15 @@ function listen(workspaceId: () => string | undefined): () => void {
 }
 
 export interface ClientEventsListenerProps {
+  /** A versão do painel; sem ela, vale a última que esta aba conheceu. */
+  readonly appVersion?: string;
   /** O workspace em uso, para a linha do log dizer de quem é a tela. */
   readonly workspaceId?: string;
 }
 
 /** Relata ao BFF os erros que só o navegador vê, enquanto estiver montado. Não desenha nada. */
 export function ClientEventsListener({
+  appVersion,
   workspaceId,
 }: Readonly<ClientEventsListenerProps>) {
   const current = useRef(workspaceId);
@@ -65,7 +79,10 @@ export function ClientEventsListener({
     current.current = workspaceId;
   }, [workspaceId]);
 
-  useEffect(() => listen(() => current.current), []);
+  useEffect(() => {
+    lastKnownVersion = appVersion ?? lastKnownVersion;
+    return listen(lastKnownVersion, () => current.current);
+  }, [appVersion]);
 
   return null;
 }

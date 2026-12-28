@@ -221,8 +221,8 @@ module "panel" {
 
   environment = {
     BFF_URL                 = "http://${module.bff.service_discovery_address}"
-    NEXT_PUBLIC_APP_NAME    = "Backoffice"
-    NEXT_PUBLIC_STAGE       = "local"
+    APP_NAME                = "Backoffice"
+    APP_STAGE               = "local"
     NEXT_TELEMETRY_DISABLED = "1"
   }
 

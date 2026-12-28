@@ -136,6 +136,34 @@ describe('aba Entradas da tela de integrações', () => {
     expect(screen.queryByText(/inbound-secret-inbound-1/)).toBeNull();
   });
 
+  it('mostra o endereço de envio completo quando o ambiente informa a origem', async () => {
+    renderIntegrations({
+      board: boardStub(),
+      integrationEventsOrigin: 'https://eventos.exemplo.com/',
+    });
+    openInbound();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Nova integração' }),
+    );
+    fireEvent.change(screen.getByLabelText('Nome'), {
+      target: { value: 'Aprovação' },
+    });
+    fireEvent.change(screen.getByLabelText('Tipo'), {
+      target: { value: 'SIGNAL_RUN' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Criar integração' }));
+
+    const credential = await screen.findByRole('region', {
+      name: 'Credencial de "Aprovação"',
+    });
+
+    expect(
+      within(credential).getAllByText(/https:\/\/eventos\.exemplo\.com\/[^/]/)
+        .length,
+    ).toBeGreaterThan(0);
+    expect(within(credential).queryByText(/Caminho relativo/)).toBeNull();
+  });
+
   it('pede nome e alvo antes de mandar a criação de cartão', async () => {
     const inbound = createFakeInboundApi();
     const createSpy = vi.spyOn(inbound, 'createIntegration');

@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
 
+import { FakeAppConfigProvider } from '@/core/config/app-config-fake';
+
 import SignInPage, { metadata } from './page';
 
 vi.mock('@/app/entrar/sign-in-api-default', async () => {
@@ -7,19 +9,21 @@ vi.mock('@/app/entrar/sign-in-api-default', async () => {
   return { defaultSignInApi: fakeBff({}).api };
 });
 
-vi.mock('@/core/config/app-config', () => ({
-  appConfig: { appName: 'Backoffice' },
-}));
-
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 describe('página Entrar', () => {
   it('mostra o cartão de entrar, fora do shell do painel', () => {
-    render(<SignInPage />);
+    render(
+      <FakeAppConfigProvider config={{ appName: 'Painel do Cliente' }}>
+        <SignInPage />
+      </FakeAppConfigProvider>,
+    );
 
-    expect(screen.getByRole('heading', { name: 'Backoffice' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Painel do Cliente' }),
+    ).toBeTruthy();
     expect(screen.queryByRole('navigation')).toBeNull();
   });
 

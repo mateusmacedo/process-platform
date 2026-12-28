@@ -1,6 +1,5 @@
 'use client';
 
-import CIcon from '@coreui/icons-react';
 import {
   CCloseButton,
   CSidebar,
@@ -10,13 +9,13 @@ import {
   CSidebarToggler,
 } from '@coreui/react';
 import Link from 'next/link';
-import { type FocusEvent, useMemo, useState } from 'react';
+import { type FocusEvent, Suspense, useMemo, useState } from 'react';
 
-import { appConfig } from '@/core/config/app-config';
+import { useAppConfig } from '@/core/config/app-config-context';
 import { lacksWorkspace } from '@/core/session/no-workspace';
 import type { Session } from '@/core/session/session';
 import { useSession } from '@/core/session/session-context';
-import { logo, signet } from '@/icons/brand';
+import { BrandLogo, BrandSignet } from '@/icons/brand';
 
 import { AppSidebarNav } from './app-sidebar-nav';
 import { buildNav, type NavItem, navItems } from './nav';
@@ -74,6 +73,25 @@ function useKeyboardFocusWithin(): KeyboardFocusWithin {
   return { keyboardInside, handleFocus, handleBlur };
 }
 
+interface HomeLinkProps {
+  readonly label: string;
+  readonly name: string;
+}
+
+function HomeLink({ label, name }: Readonly<HomeLinkProps>) {
+  return (
+    <CSidebarBrand aria-label={label} as={Link} href="/">
+      <BrandLogo name={name} />
+      <BrandSignet />
+    </CSidebarBrand>
+  );
+}
+
+function PanelHomeLink() {
+  const { appName } = useAppConfig();
+  return <HomeLink label={appName} name={appName} />;
+}
+
 /**
  * Menu lateral escuro e fixo, com a marca, os itens que a sessão libera e o botão que estreita o menu no desktop.
  *
@@ -106,14 +124,9 @@ export function AppSidebar() {
       visible={sidebarVisible}
     >
       <CSidebarHeader className="border-bottom">
-        <CSidebarBrand aria-label={appConfig.appName} as={Link} href="/">
-          <CIcon customClassName="sidebar-brand-full" height={32} icon={logo} />
-          <CIcon
-            customClassName="sidebar-brand-narrow"
-            height={32}
-            icon={signet}
-          />
-        </CSidebarBrand>
+        <Suspense fallback={<HomeLink label="Início" name="" />}>
+          <PanelHomeLink />
+        </Suspense>
         <CCloseButton
           aria-label="Fechar o menu lateral"
           className="d-lg-none"

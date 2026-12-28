@@ -1,9 +1,9 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 
-import { appConfig } from '@/core/config/app-config';
+import { useAppConfig } from '@/core/config/app-config-context';
 import { signInRouteUrl } from '@/core/session/session-routes';
 import type { SignInApi } from '@/shared/api/sign-in-api';
 
@@ -19,6 +19,9 @@ const FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   invalido: 'O login não pôde ser concluído. Tente de novo.',
   negado: 'O acesso foi negado pelo provedor de login.',
 };
+
+/** Guarda a altura do título enquanto o nome do painel não chega. */
+const BLANK_LINE = '\u00a0';
 
 function failureMessage(reason: string | null): string | null {
   if (reason === null) {
@@ -82,6 +85,11 @@ export function ProviderSignInLink({
   );
 }
 
+function PanelName() {
+  const { appName } = useAppConfig();
+  return appName;
+}
+
 export interface SignInFrameProps {
   readonly children: ReactNode;
   /** O nome do passo, abaixo do nome do painel. */
@@ -93,7 +101,11 @@ export function SignInFrame({ children, step }: Readonly<SignInFrameProps>) {
     <main className="min-vh-100 d-flex align-items-center justify-content-center bg-body-tertiary">
       <div className="card" style={{ maxWidth: '24rem', width: '100%' }}>
         <div className="card-body text-center p-4">
-          <h1 className="h4">{appConfig.appName}</h1>
+          <h1 className="h4">
+            <Suspense fallback={BLANK_LINE}>
+              <PanelName />
+            </Suspense>
+          </h1>
           {step !== undefined && <h2 className="h5 mb-3">{step}</h2>}
           {children}
         </div>

@@ -3,16 +3,19 @@ import type { ReactNode } from 'react';
 import 'simplebar-react/dist/simplebar.min.css';
 import '../scss/styles.scss';
 
-import { appConfig } from '@/core/config/app-config';
+import { requestAppConfig } from '@/core/config/server-app-config';
 import { themeBootstrapScript } from '@/layout/color-mode';
 
 import { AppProviders } from './providers';
 
-export const metadata: Metadata = {
-  title: { default: appConfig.appName, template: `%s · ${appConfig.appName}` },
-  description: `Painel ${appConfig.appName}`,
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { appName } = await requestAppConfig();
+  return {
+    title: { default: appName, template: `%s · ${appName}` },
+    description: `Painel ${appName}`,
+    robots: { index: false, follow: false },
+  };
+}
 
 interface RootLayoutProps {
   readonly children: ReactNode;
@@ -27,7 +30,7 @@ export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
         <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
       </head>
       <body>
-        <AppProviders>{children}</AppProviders>
+        <AppProviders config={requestAppConfig()}>{children}</AppProviders>
       </body>
     </html>
   );
