@@ -13,7 +13,7 @@ import org.jboss.logmanager.ExtLogRecord;
 import dev.processplatform.outbox.LogContext;
 
 /** As linhas que uma classe loga durante o teste, com as chaves de cada uma. */
-final class CapturedLog implements AutoCloseable {
+public final class CapturedLog implements AutoCloseable {
 
   private final List<ExtLogRecord> lines = new CopyOnWriteArrayList<>();
   private final Handler handler = new InMemory(lines);
@@ -24,8 +24,12 @@ final class CapturedLog implements AutoCloseable {
     logger.addHandler(handler);
   }
 
-  static CapturedLog of(Class<?> source) {
+  public static CapturedLog of(Class<?> source) {
     return new CapturedLog(source);
+  }
+
+  public List<ExtLogRecord> lines() {
+    return List.copyOf(lines);
   }
 
   /** As linhas desta operação, que levam também o workspace dela. */

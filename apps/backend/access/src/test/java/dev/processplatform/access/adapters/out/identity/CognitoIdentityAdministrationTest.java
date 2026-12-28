@@ -1,9 +1,5 @@
 package dev.processplatform.access.adapters.out.identity;
 
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.logging.Handler;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminGetUserRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminGetUserResponse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import dev.processplatform.access.config.AccessConfig;
+import dev.processplatform.access.adapters.in.rest.CapturedLog;
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.ExternalIdentity;
 import dev.processplatform.access.core.domain.model.Profile;
@@ -112,35 +109,12 @@ class CognitoIdentityAdministrationTest {
             AdminGetUserResponse.builder().userAttributes(attributes).build()));
   }
 
-  private static List<LogRecord> logged(Runnable action) {
-    List<LogRecord> lines = new CopyOnWriteArrayList<>();
-    Handler handler = new Handler() {
-      @Override
-      public void publish(LogRecord line) {
-        lines.add(line);
-      }
-
-      @Override
-      public void flush() {
-      }
-
-      @Override
-      public void close() {
-      }
-    };
-    Logger logger = Logger
-        .getLogger(CognitoIdentityAdministration.class.getName());
-    logger.addHandler(handler);
-    try {
+  private static List<ExtLogRecord> logged(Runnable action) {
+    try (CapturedLog log = CapturedLog
+        .of(CognitoIdentityAdministration.class)) {
       action.run();
-    } finally {
-      logger.removeHandler(handler);
+      return log.lines();
     }
-    return lines;
-  }
-
-  private static String message(LogRecord line) {
-    return ExtLogRecord.wrap(line).getFormattedMessage();
   }
 
   private void failEveryCall(Throwable failure) {
@@ -204,14 +178,15 @@ class CognitoIdentityAdministrationTest {
         attribute("email", "someone.else@example.test"),
         attribute("email_verified", "false"));
 
-    List<LogRecord> lines = logged(
+    List<ExtLogRecord> lines = logged(
         () -> assertEquals(new Profile("Ana Souza", ""),
             await(provider.profileOf(ANA))));
 
     assertEquals(1, lines.size());
-    assertTrue(message(lines.get(0))
+    assertTrue(lines.get(0).getFormattedMessage()
         .contains("operation=profileOf subject=" + ANA.subject()));
-    assertFalse(message(lines.get(0)).contains("someone.else@example.test"));
+    assertFalse(lines.get(0).getFormattedMessage()
+        .contains("someone.else@example.test"));
   }
 
   @Test
@@ -233,14 +208,15 @@ class CognitoIdentityAdministrationTest {
     failEveryCall(UserNotFoundException.builder().message("ana@example.test")
         .build());
 
-    List<LogRecord> lines = logged(() -> assertEquals(
+    List<ExtLogRecord> lines = logged(() -> assertEquals(
         AccessError.Code.IDENTITY_NOT_FOUND,
         failureOf(provider.profileOf(ANA))));
 
     assertEquals(1, lines.size());
-    assertTrue(message(lines.get(0))
+    assertTrue(lines.get(0).getFormattedMessage()
         .contains("operation=profileOf subject=" + ANA.subject()));
-    assertFalse(message(lines.get(0)).contains("ana@example.test"));
+    assertFalse(
+        lines.get(0).getFormattedMessage().contains("ana@example.test"));
     assertNull(lines.get(0).getThrown());
   }
 
@@ -248,7 +224,7 @@ class CognitoIdentityAdministrationTest {
   void logsOnceThatTheProfileCouldNotBeRead() {
     failEveryCall(new IllegalStateException("boom"));
 
-    List<LogRecord> lines = logged(() -> assertEquals(
+    List<ExtLogRecord> lines = logged(() -> assertEquals(
         AccessError.Code.IDENTITY_UNAVAILABLE,
         failureOf(provider.profileOf(ANA))));
 

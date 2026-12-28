@@ -35,11 +35,6 @@ class WorkspaceMemberAttributesTest {
   @Inject
   AccessSeeds seeds;
 
-  @BeforeEach
-  void knowTheSignedInPersonAtTheProvider() {
-    seeds.atTheProvider("sub-root", "Root", "");
-  }
-
   private WorkspaceId workspace;
   private PersonId ana;
   private CapturedLog log;
@@ -47,6 +42,7 @@ class WorkspaceMemberAttributesTest {
 
   @BeforeEach
   void openAWorkspace() {
+    seeds.atTheProvider("sub-root", "Root", "");
     workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     ana = seeds.person("Ana");
     seeds.member(workspace, ana, Permission.BOARDS_READ);
