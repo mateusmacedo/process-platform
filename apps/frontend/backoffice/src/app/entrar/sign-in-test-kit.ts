@@ -1,3 +1,5 @@
+import { type SentRequest, sentRequest } from '@/shared/api/api-test-kit';
+import { createHttpClient } from '@/shared/api/http-client';
 import { createSignInApi, type SignInApi } from '@/shared/api/sign-in-api';
 
 export const RULE = {
@@ -8,19 +10,14 @@ export const RULE = {
   symbol: true,
 } as const;
 
-export const GOOD_PASSWORD = 'Nova-senha1';
+/** Uma senha que cumpre a regra, nova a cada rodada. */
+export const GOOD_PASSWORD = `Aa1-${crypto.randomUUID()}`;
 
 export const PANEL_OPTIONS = { mode: 'panel', passwordRule: RULE } as const;
 
 export interface FakeAnswer {
   readonly status: number;
   readonly body?: unknown;
-}
-
-export interface SentRequest {
-  readonly method: string;
-  readonly url: string;
-  readonly body: unknown;
 }
 
 export interface FakeBff {
@@ -47,12 +44,10 @@ export function fakeBff(
 ): FakeBff {
   const sent: SentRequest[] = [];
   const answered = new Map<string, number>();
-  const send: typeof fetch = async (input, init) => {
-    const url = String(input);
-    const method = init?.method ?? 'GET';
-    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    sent.push({ method, url, body });
-    const key = `${method} ${url}`;
+  const send: typeof fetch = async (...call) => {
+    const request = sentRequest(call);
+    sent.push(request);
+    const key = `${request.method ?? 'GET'} ${request.url}`;
     const answers =
       routes[key] ??
       (key === 'GET /auth/sign-in'
@@ -67,5 +62,6 @@ export function fakeBff(
     const text = answer.body === undefined ? null : JSON.stringify(answer.body);
     return new Response(text, { status: answer.status });
   };
-  return { api: createSignInApi({ baseUrl: '', fetch: send }), sent };
+  const client = createHttpClient({ baseUrl: '', fetch: send });
+  return { api: createSignInApi(client), sent };
 }

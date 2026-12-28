@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, useState } from 'react';
+import { type SyntheticEvent, useState } from 'react';
 
 import type { ApiError, ApiResult } from '@/shared/api/api-result';
 import { signInErrorMessage } from '@/shared/api/sign-in-errors';
@@ -9,7 +9,7 @@ import type { FormFailure } from './form-error';
 
 export interface Submission<T> {
   /** O evento do formulário ou do botão que enviou. */
-  readonly event: FormEvent;
+  readonly event: SyntheticEvent;
   /** Por que o que foi digitado não pode ser enviado, ou `null`. */
   readonly problem?: () => string | null;
   readonly send: () => Promise<ApiResult<T>>;

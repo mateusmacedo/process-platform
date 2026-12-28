@@ -1,7 +1,7 @@
 import { type ApiResult, failed, succeeded } from './api-result';
 import {
   createHttpClient,
-  type HttpClientConfig,
+  type HttpClient,
   type HttpRequest,
 } from './http-client';
 import {
@@ -13,6 +13,8 @@ import {
   type SignInResult,
 } from './sign-in-contract';
 
+// WHY: caminho a partir da origem do painel, porque as rotas de entrar não têm o prefixo `/panel-api`.
+const SAME_ORIGIN = '';
 const SIGN_IN_PATH = '/auth/sign-in';
 const NEW_PASSWORD_PATH = '/auth/sign-in/new-password';
 const RESET_CODE_PATH = '/auth/password-reset/code';
@@ -55,12 +57,9 @@ interface Reading<T> {
   readonly reader: (body: unknown) => T | null;
 }
 
-// WHY: caminho a partir da origem do painel, porque as rotas de entrar não têm o prefixo `/panel-api`.
 export function createSignInApi(
-  config: HttpClientConfig = { baseUrl: '' },
+  http: HttpClient = createHttpClient({ baseUrl: SAME_ORIGIN }),
 ): SignInApi {
-  const http = createHttpClient(config);
-
   async function read<T>({
     request,
     reader,
