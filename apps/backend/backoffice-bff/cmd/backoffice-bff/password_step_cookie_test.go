@@ -10,21 +10,44 @@ import (
 	"apps/backend/backoffice-bff/internal/core"
 )
 
-// NOTE: o máximo que a API do provedor documenta para a sessão do desafio, e o
-// maior nome de usuário do pool.
+// NOTE: o máximo que a API do provedor documenta para a sessão do desafio, o
+// maior nome de usuário do pool e o maior cookie, nome e valor, que o navegador
+// aceita.
 const (
 	longestChallengeSession = 4096
 	longestPoolUsername     = 128
+	longestBrowserCookie    = 4096
 )
 
 func requestWithCookiesOf(response *http.Response) *http.Request {
 	request := httptest.NewRequest(http.MethodPost, newPasswordPath, nil)
-	for _, cookie := range response.Cookies() {
-		if cookie.MaxAge > 0 {
-			request.AddCookie(cookie)
-		}
+	for _, cookie := range writtenCookies(response) {
+		request.AddCookie(cookie)
 	}
 	return request
+}
+
+func writtenCookies(response *http.Response) []*http.Cookie {
+	var written []*http.Cookie
+	for _, cookie := range response.Cookies() {
+		if cookie.MaxAge > 0 {
+			written = append(written, cookie)
+		}
+	}
+	return written
+}
+
+func requireProtectedStepCookie(t *testing.T, cookie *http.Cookie) {
+	t.Helper()
+	if size := len(cookie.Name) + len(cookie.Value); size > longestBrowserCookie {
+		t.Fatalf("o navegador recusa o cookie de %d bytes", size)
+	}
+	if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteStrictMode {
+		t.Fatalf("cookie sem proteção: %+v", cookie)
+	}
+	if cookie.MaxAge != 600 || cookie.Path != "/" || !strings.HasPrefix(cookie.Name, hostPrefix) {
+		t.Fatalf("atributos inesperados: %+v", cookie)
+	}
 }
 
 func TestPasswordStepVoltaInteiroDosCookies(t *testing.T) {
@@ -45,24 +68,14 @@ func TestPasswordStepVoltaInteiroDosCookies(t *testing.T) {
 				t.Fatalf("erro inesperado: %v", err)
 			}
 
-			written := 0
-			for _, cookie := range recorder.Result().Cookies() {
-				if len(cookie.Name)+len(cookie.Value) > 4096 {
-					t.Fatalf("o navegador recusa o cookie de %d bytes", len(cookie.Name)+len(cookie.Value))
-				}
-				if cookie.MaxAge <= 0 {
-					continue
-				}
-				written++
-				if cookie.MaxAge != 600 || !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteStrictMode ||
-					cookie.Path != "/" || !strings.HasPrefix(cookie.Name, hostPrefix) {
-					t.Fatalf("atributos inesperados: %+v", cookie)
-				}
+			written := writtenCookies(recorder.Result())
+			if len(written) != test.parts {
+				t.Fatalf("esperava %d cookies, recebido %d", test.parts, len(written))
 			}
-			if written != test.parts {
-				t.Fatalf("esperava %d cookies, recebido %d", test.parts, written)
+			for _, cookie := range written {
+				requireProtectedStepCookie(t, cookie)
 			}
-			if got := sessionCookies.passwordStep(requestWithCookiesOf(recorder.Result())); got != test.step {
+			if sessionCookies.passwordStep(requestWithCookiesOf(recorder.Result())) != test.step {
 				t.Fatal("o passo deveria voltar igual")
 			}
 		})
