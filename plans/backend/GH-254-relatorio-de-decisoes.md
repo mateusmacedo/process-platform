@@ -486,7 +486,7 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 ### O tempo real multiplica as partidas a frio e derruba o próprio canal (#256, 28/12/2026, 17:30 a 18:25)
 
 - **Questão**: a jornada pelo painel compilado não terminava. Com a máquina calma (carga 3), o passo da execução levava a carga a 75 e a 107, e a tela recebia `502` e `500`. O critério da #256 pede o tempo real "sem atraso nem corte".
-- **O que foi medido**: em 45 minutos, o Floci criou 223 containers de função e só 118 terminaram a partida. A partida mais rápida foi de 4,6 s (`run`) a 7 s (`board`). O BFF consulta `/changes` a cada 2 s e desiste em 1,5 s; a consulta abandonada não para a função, e a seguinte abre outra instância. Cinco falhas, 10 s, encerram o canal; o navegador reconecta em 3 s (12 conexões num minuto) e o ciclo recomeça. Os `500` são o prazo de 5 s da consulta de permissões ao `access`, estourado pela mesma carga. O Floci guarda até 8 instâncias ociosas por função (o número de processadores) e destrói a que passa de 10 s para partir.
+- **O que foi medido**: em 45 minutos, o Floci criou 223 containers de função e só 118 terminaram a partida. A partida mais rápida foi de 4,6 s (`run`) a 7 s (`board`). O BFF consulta `/changes` a cada 2 s e desiste em 1,5 s; a consulta abandonada não para a função, e a seguinte abre outra instância. Cinco falhas, 10 s, encerram o canal; o navegador reconecta em 3 s (12 conexões num minuto) e o ciclo recomeça. Os `500` são o prazo de 5 s da consulta de permissões ao `access`, estourado pela mesma carga. O Floci guarda 4 instâncias ociosas por função, destrói as outras e também a que passa de 10 s para partir.
 - **É regressão do #271?** Não: o prazo e o ciclo são da entrega do tempo real (ADR 0045). A tela compilada só expõe mais, porque pede tudo de uma vez.
 - **Opções**: 1) espera crescente no núcleo do BFF para o dono que falhou, sem mudar o prazo da consulta nem o ciclo dos outros donos; perde: um dono que volta é percebido até 16 s depois, e um dono fora do ar encerra o canal em cerca de 40 s, e não em 10 s; 2) aumentar o prazo da consulta para cobrir a partida; perde: um dono lento atrasa os avisos de todos, o que o ADR 0045 evitou de propósito; 3) subir o teto de instâncias quentes e o prazo de partida no Floci; perde: memória (perto de 200 MB por instância, numa máquina com 3,5 GB livres) e deixa o defeito para a AWS; 4) só relatar, por ser anterior; perde: o critério "sem corte" fica sem prova.
 - **Escolhida**: 1. A #256 reabre com este defeito e os dois da aplicação (endpoint do ECR e lista nula de imagens).
@@ -505,9 +505,40 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 
 - **Decisão do mantenedor**: "meu deus quantos containers no ar, configurar o floci para manter as lambdas no ar mais tempo para evitar isso".
 - **O que foi medido**: 40 containers de função no ar, 4,4 GB, de 22 funções. Na rodada das 18:05, já com o BFF corrigido, `access` e `board` abriram 36 instâncias cada em cerca de 4 minutos, e 26 partidas passaram de 10 s. O tempo ocioso sozinho não evitaria isso: o Floci destrói a instância que não termina a partida no prazo (`warmPool.destroyHandle`), e o pedido seguinte parte do zero.
-- **Opções**: 1) tempo ocioso de 3600 s, prazo de partida de 60 s e teto de 40 instâncias ociosas no total; perde: até uns 4,4 GB ocupados enquanto o ambiente está no ar; 2) só o tempo ocioso; perde: a multiplicação das partidas continua com a máquina ocupada; 3) nunca parar as ociosas (tempo 0); perde: sem limite de tempo, a memória só volta ao parar o ambiente; 4) teto maior por função; perde: memória que a máquina não tem (a validação pesada pede 3,5 GB livres).
+- **Opções**: 1) tempo ocioso de 3600 s, prazo de partida de 60 s e teto de 40 instâncias ociosas no total; perde: até uns 4,4 GB ocupados enquanto o ambiente está no ar; 2) só o tempo ocioso; perde: a multiplicação das partidas continua com a máquina ocupada; 3) nunca parar as ociosas (tempo 0); perde: sem limite de tempo, a memória só volta ao parar o ambiente; 4) sem o teto total; perde: memória que a máquina não tem (a validação pesada pede 3,5 GB livres).
 - **Escolhida**: 1.
 - **Por quê**: cumpre o pedido e ataca a causa da multiplicação; o teto dá um limite conhecido à memória. As três variáveis têm nome curto para mudar por máquina, como as vizinhas do compose.
 - **Fonte**: `docker stats` às 18:13; `EmulatorConfig.java`, `WarmPool.java` e `LambdaExecutorService.java` do Floci 2.7.0; logs da rodada das 18:05.
 - **Resultado medido (18:21, tudo já aquecido)**: 16 partidas e nenhuma perdida, contra 82 e 26 na rodada das 18:05. A jornada ainda para na execução: os 7 erros que os serviços registraram são o mesmo, "o access não respondeu com as permissões da pessoa", com o prazo de 5 s estourado. A configuração reduziu a multiplicação e não resolveu a dependência do `access`.
+- **Completada às 18:35 com o teto de 8 por função**: a rodada das 18:21 abriu 8 cópias do `access` e 8 do `board` e terminou com 4 de cada. O Floci só devolve a instância ao grupo enquanto há menos de 4 ociosas (`WarmPool.release`), e a rajada seguinte partia do zero. O limite total de 40 continua.
+- **Teto total de 40 para 32 (18:43)**: com 42 funções no ar (5,7 GB) sobraram 3,0 GB, e o `heavy-run` só começa com 3,5. A validação esperou seis minutos sem começar. Opções: manter 40 e parar o Floci antes de cada validação, o que impede a conferência pelo navegador; baixar o mínimo do `heavy-run`, proibido pela rule `agent-orchestration`; ou baixar o teto. Escolhido o teto de 32.
+- **Configuração final (19:06): 8 por função e 40 no total**, depois de medir as três combinações:
+
+| Por função | Total | Rodada        | Partidas      | Descartes pelo teto | Memória das funções | Jornada                                       |
+| ---------- | ----- | ------------- | ------------- | ------------------- | ------------------- | --------------------------------------------- |
+| 4          | 40    | 18:21 e 19:03 | 16 em 2 min   | 0                   | 3,7 GB              | todo quinto pedido simultâneo falha           |
+| 8          | 40    | 18:33         | 24 em 3 min   | 16                  | 5,7 GB              | passou até a execução, a tarefa e o anexo     |
+| 8          | 32    | 18:44         | 126 em 10 min | 69                  | não medida          | passou, com o editor sujeito a partida a frio |
+
+- **Por quê**: com 4 por função, o Floci destrói a quinta instância ao fim de cada pedido. Às 19:03, com a máquina calma, o `access` partiu uma vez a cada 11 s, e um de cinco pedidos falhou em oito rodadas seguidas. Com 32 no total, o conjunto em uso não cabe, e até as varreduras de cada minuto partem do zero. O preço da escolha é a memória: com o ambiente cheio, a validação pesada pode esperar até ele ser parado, como a rule `local-ci-first` já pede.
+- **O que nenhuma configuração resolve**: uma instância de Lambda atende um pedido por vez, e toda tela multiplica o `access`. A saída definitiva é o `access` no ECS, em entrega própria.
+- **Jornada da #256 provada pelo painel compilado (28/12/2026, das 18:33 às 19:05)**: sem sessão vai a `/entrar`; entrada; quadro com tempo real entre abas (de 0,4 a 1,3 s); execução, tarefa e anexo com envio e download do mesmo arquivo (duas rodadas); editor com os blocos; oito telas e a gestão de acesso; saída sem cookie de sessão. As três últimas em um roteiro separado, sobre o espaço criado na rodada anterior.
 - **Ligar o TLS do Floci para a prova da #259 quebra a entrada**: o emissor do Cognito passa a se anunciar em `https`, o BFF recusa a diferença e `/auth/session` responde 502. O TLS foi desligado às 18:18; a prova da #259 precisa de outro caminho.
+
+### A jornada aquece também a simultaneidade (#256, 28/12/2026, 18:35)
+
+- **Questão**: a jornada aquecia uma cópia por função, em série. A tela do card pede até 8 ao mesmo tempo, e a conferência media a partida das outras 7.
+- **Opções**: 1) depois do aquecimento em série, uma rajada de 8 leituras simultâneas por serviço, com as falhas dela contadas no log; 2) repetir a jornada até passar; perde: esconde a falha; 3) aumentar o prazo de 5 s da consulta ao `access`; perde: muda o produto por causa do ambiente local.
+- **Escolhida**: 1.
+- **Por quê**: o critério da #256 é o uso pelo painel compilado. A partida a frio é um limite conhecido do ambiente local, registrado aqui, e a falha fora do aquecimento continua reprovando.
+- **Fonte**: `WarmPool.java` do Floci 2.7.0; log da rodada das 18:21.
+- **Troca de abordagem (18:33)**: a rajada de 8 de uma vez provocou 15 partidas do `run` e 15 do `task`, levou a carga a 55 e reprovou a própria jornada. O aquecimento passou a subir em degraus (2, 4 e 8 no `access` e no `board`; 2 e 4 no `run` e no `task`), e o degrau seguinte só começa quando o anterior responde sem falha.
+
+### O `access` vai para o ECS depois desta entrega (28/12/2026, 18:30)
+
+- **Decisão do mantenedor**: "Depois desta entrega", em resposta à pergunta dele mesmo ("acredito que o access deve se tornar um task ecs e não lambda, faz sentido?").
+- **Complemento do mantenedor (18:36)**: "com milestone e issues proprias". A milestone e as issues são abertas quando a 33 não tiver mais issue aberta (rule `github-tracking`), com o escopo confirmado antes (rule `scope-confirmation`).
+- **Opções**: 1) agora, só o `access`, com issue e ADR nesta milestone (era a recomendação); 2) agora, `access` e `board`; 3) depois desta entrega.
+- **Escolhida**: 3.
+- **O que fica valendo**: a mudança faz sentido e não entra na milestone 33. A prova da #256 segue com o `access` na Lambda e com o prazo de 5 s da consulta. O que a mudança pede quando for feita: a API no módulo `service-ecs`, com o Terraform como dono (ADR 0004); o endereço no mesmo parâmetro do SSM; novo deploy de quem o consulta; o `access-consumer` continua na Lambda.
+- **Fonte**: resposta do mantenedor; ADR 0033 (consulta a cada comando); `apps/backend/access/build.gradle` (`-Pruntime=container`).
