@@ -21,8 +21,6 @@ locals {
     "platform/backoffice-bff-security-group/id",
     "platform/ecs-cluster/arn",
     "platform/alb/panel-listener-arn",
-    "platform/service-discovery-namespace/id",
-    "platform/service-discovery-namespace/name",
     "platform/cognito-user-pool/id",
     "platform/cognito-user-pool/arn",
     "platform/cognito-user-pool/issuer",
@@ -34,6 +32,8 @@ locals {
     "backoffice/cognito-client/secret-arn",
     "backoffice-bff/ecr-repository/url",
     "backoffice-bff/ecr-repository/arn",
+    "backoffice/ecr-repository/url",
+    "backoffice/ecr-repository/arn",
     "backoffice-dev/ecr-repository/url",
     "backoffice-dev/ecr-repository/arn",
     "access/api/base-url",
@@ -101,15 +101,6 @@ locals {
 
   image_tag = coalesce(var.image_tag, try(data.external.image_tag[0].result.tag, null))
 
-  # NOTE: a tag do espelho é a de origem com os 12 primeiros caracteres do
-  # digest, a mesma regra do tools/container/image.sh mirror-floci.
-  panel_image_tag = join("-", regex("^[^@]+:([^:@]+)@sha256:([a-f0-9]{12})", var.panel_image))
-
-  namespace = {
-    id   = local.contract["platform/service-discovery-namespace/id"]
-    name = local.contract["platform/service-discovery-namespace/name"]
-  }
-
   subnet_ids = split(",", local.contract["platform/public-subnets/ids"])
 
   bff_environment = merge(
@@ -145,23 +136,26 @@ locals {
 }
 
 # NOTE: o BFF em modo HTTP (ADR 0050), o mesmo binário da Lambda, porque a
-# Lambda não serve /access/* nem o canal de tempo real (ADR 0045). Sem ALB: só o
-# painel o chama, pelo nome no Cloud Map.
+# Lambda não serve /access/* nem o canal de tempo real (ADR 0045).
+# WHY: a saúde é pedida pelo caminho com o nome do serviço. O painel e os
+# workers também respondem em /health na 8080, e o Floci deixa no target group o
+# IP da tarefa que caiu: com o caminho comum, outro serviço passaria por BFF.
 module "bff" {
   source = "../../../modules/service-ecs"
 
-  name                        = "backoffice-bff"
-  cluster_arn                 = local.contract["platform/ecs-cluster/arn"]
-  vpc_id                      = local.contract["platform/vpc/id"]
-  subnet_ids                  = local.subnet_ids
-  security_group_ids          = [local.contract["platform/backoffice-bff-security-group/id"]]
-  assign_public_ip            = true
-  image                       = "${local.contract["backoffice-bff/ecr-repository/url"]}:${local.image_tag}"
-  ecr_repository_arn          = local.contract["backoffice-bff/ecr-repository/arn"]
-  load_balancer_enabled       = false
-  service_discovery_namespace = local.namespace
-  environment                 = local.bff_environment
-  log_retention_days          = 7
+  name               = "backoffice-bff"
+  cluster_arn        = local.contract["platform/ecs-cluster/arn"]
+  vpc_id             = local.contract["platform/vpc/id"]
+  subnet_ids         = local.subnet_ids
+  security_group_ids = [local.contract["platform/backoffice-bff-security-group/id"]]
+  assign_public_ip   = true
+  image              = "${local.contract["backoffice-bff/ecr-repository/url"]}:${local.image_tag}"
+  ecr_repository_arn = local.contract["backoffice-bff/ecr-repository/arn"]
+  health_check_path  = "/health/backoffice-bff"
+  environment        = local.bff_environment
+  log_retention_days = 7
+
+  wait_for_steady_state = true
 
   tags = local.tags
 }
@@ -190,63 +184,16 @@ resource "aws_iam_role_policy" "bff_task" {
   policy = data.aws_iam_policy_document.bff_task.json
 }
 
-# NOTE: o painel em `next dev` (ADR 0050), com o repositório do host montado e o
-# hot reload; o Next roda direto, sem o nx, porque o nx montaria o grafo pelo
-# @nx/gradle, que pede o JDK que a imagem do Node não tem.
-# WHY: o health check pede um arquivo que só o painel tem, e só aceita 200. O
-# Floci deixa no target group o IP da tarefa que caiu, outro serviço ganha o
-# mesmo IP na mesma porta, e o 404 dele passava por painel saudável: metade das
-# telas voltava "not found". O arquivo é estático e não compila tela.
-module "panel" {
-  source = "../../../modules/dev-server-ecs"
-
-  name                 = "backoffice"
-  cluster_arn          = local.contract["platform/ecs-cluster/arn"]
-  vpc_id               = local.contract["platform/vpc/id"]
-  subnet_ids           = local.subnet_ids
-  security_group_ids   = [local.contract["platform/services-security-group/id"]]
-  image                = "${local.contract["backoffice-dev/ecr-repository/url"]}:${local.panel_image_tag}"
-  ecr_repository_arn   = local.contract["backoffice-dev/ecr-repository/arn"]
-  host_path            = var.workspace_root
-  working_directory    = "apps/frontend/backoffice"
-  user                 = var.host_user
-  command              = ["node_modules/.bin/next", "dev", "--hostname", "0.0.0.0", "--port", "8080"]
-  health_check_path    = "/favicon.ico"
-  health_check_matcher = "200"
-
-  environment = {
-    BFF_URL                 = "http://${module.bff.service_discovery_address}"
-    APP_NAME                = "Backoffice"
-    APP_STAGE               = "local"
-    NEXT_TELEMETRY_DISABLED = "1"
-  }
-
-  tags = local.tags
-}
-
-# NOTE: o listener HTTPS do painel (L1) é só dele: a regra leva todo path ao
-# target group, e a origem do navegador é o backoffice/panel/base-url.
-module "panel_route" {
+# NOTE: as rotas do BFF saem direto do listener do painel, na mesma origem, nos
+# dois modos do painel (ADR 0023). A prioridade vem antes da regra do painel, que
+# pega todo o resto.
+module "bff_route" {
   source = "../../../modules/service-route"
 
   listener_arn  = local.contract["platform/alb/panel-listener-arn"]
-  priority      = 100
-  path_patterns = ["/*"]
-  target_groups = { ecs = { arn = module.panel.target_group_arn, weight = 100 } }
+  priority      = 10
+  path_patterns = ["/auth/*", "/access/*", "/panel-api/*"]
+  target_groups = { ecs = { arn = module.bff.target_group_arn, weight = 100 } }
 
   tags = local.tags
-}
-
-# NOTE: o contrato do BFF em modo HTTP (L4), para quem precisar do endereço dele
-# na rede dos containers.
-module "contract" {
-  source = "../../../modules/ssm-contract"
-
-  stage  = "local"
-  region = var.region
-  layer  = "L4"
-
-  parameters = {
-    "backoffice-bff/http/address" = module.bff.service_discovery_address
-  }
 }

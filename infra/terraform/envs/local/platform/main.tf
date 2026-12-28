@@ -108,8 +108,10 @@ resource "aws_vpc_security_group_egress_rule" "temporal_all" {
   cidr_ipv4         = "0.0.0.0/0"
 }
 
-# NOTE: o BFF em modo HTTP no ECS (ADR 0050) aceita só o painel, que roda como
-# serviço de container; a porta é a padrão dos serviços (PORT do service-ecs).
+# NOTE: o BFF em modo HTTP no ECS (ADR 0050) aceita só o balanceador, que leva a
+# ele as rotas /auth, /access e /panel-api; a porta é a padrão dos serviços (PORT
+# do service-ecs). A descrição ainda cita os serviços de container porque a AWS
+# não deixa mudá-la: seria preciso recriar o grupo, que está em uso.
 resource "aws_security_group" "backoffice_bff" {
   name        = "${local.name}-backoffice-bff"
   description = "Backoffice BFF in HTTP mode: only from the container services (the panel)"
@@ -120,13 +122,13 @@ resource "aws_security_group" "backoffice_bff" {
 
 # WORKAROUND(floci-2.6.0): a mesma referência "<conta>/sg-..." da regra do
 # Temporal acima.
-resource "aws_vpc_security_group_ingress_rule" "backoffice_bff_from_services" {
+resource "aws_vpc_security_group_ingress_rule" "backoffice_bff_from_alb" {
   security_group_id            = aws_security_group.backoffice_bff.id
-  description                  = "BFF HTTP from the container services"
+  description                  = "BFF HTTP from the load balancer"
   ip_protocol                  = "tcp"
   from_port                    = 8080
   to_port                      = 8080
-  referenced_security_group_id = "000000000000/${module.network.services_security_group_id}"
+  referenced_security_group_id = "000000000000/${module.network.alb_security_group_id}"
 }
 
 resource "aws_vpc_security_group_egress_rule" "backoffice_bff_all" {

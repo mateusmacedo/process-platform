@@ -22,7 +22,7 @@
         "executor": "nx:run-commands",
         "options": {
           "cwd": "{workspaceRoot}",
-          "command": "pnpm nx run infra-local-backoffice:apply && pnpm nx run infra-local-backoffice:smoke"
+          "command": "TF_VAR_panel_mode=development pnpm nx run infra-local-backoffice:apply && pnpm nx run infra-local-backoffice:smoke"
         }
       },
       "typecheck": {
@@ -53,6 +53,25 @@
         "options": {
           "cwd": "{workspaceRoot}",
           "command": "bash tools/container/image.sh push-floci {projectName}"
+        }
+      },
+      "docker:run": {
+        "executor": "nx:run-commands",
+        "cache": false,
+        "dependsOn": [
+          "docker:push-floci"
+        ],
+        "options": {
+          "cwd": "{workspaceRoot}",
+          "command": "TF_VAR_panel_mode=production TF_VAR_panel_image_tag=\"$(bash tools/container/image-tag.sh {projectName})\" pnpm nx run infra-local-backoffice:apply && pnpm nx run infra-local-backoffice:smoke"
+        }
+      },
+      "docker:rollback": {
+        "executor": "nx:run-commands",
+        "cache": false,
+        "options": {
+          "cwd": "{workspaceRoot}",
+          "command": "pnpm nx run infra-local-backoffice:panel:rollback"
         }
       },
       "docker:test": {

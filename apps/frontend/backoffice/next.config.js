@@ -2,43 +2,6 @@
 const { join } = require('node:path');
 
 /**
- * O endereço sem as barras do fim, para o destino do rewrite não sair com `//`.
- *
- * @param {string} url
- * @returns {string}
- */
-function withoutTrailingSlashes(url) {
-  let end = url.length;
-  while (end > 0 && url[end - 1] === '/') {
-    end -= 1;
-  }
-  return url.slice(0, end);
-}
-
-/**
- * WHY: o painel alcança o BFF pela própria origem, para o cookie de sessão ser de primeira parte e não haver CORS.
- * No ambiente local quem faz isso é este rewrite, com o endereço em `BFF_URL`; fora dele, a borda roteia `/auth/*`,
- * `/access/*` e `/panel-api/*` (a API do painel, que o BFF repassa com o token de quem está logado) para o BFF e a
- * variável fica sem valor.
- *
- * @returns {import('next/dist/lib/load-custom-routes').Rewrite[]}
- */
-function bffRewrites() {
-  const bffUrl = withoutTrailingSlashes(process.env.BFF_URL ?? '');
-  if (!bffUrl) {
-    return [];
-  }
-  return [
-    { source: '/auth/:path*', destination: `${bffUrl}/auth/:path*` },
-    { source: '/access/:path*', destination: `${bffUrl}/access/:path*` },
-    {
-      source: '/panel-api/:path*',
-      destination: `${bffUrl}/panel-api/:path*`,
-    },
-  ];
-}
-
-/**
  * Os cabeçalhos de segurança de toda resposta do painel: telas, estáticos e `public/`.
  *
  * WHY: a política de conteúdo só diz quem pode embutir o painel (ninguém). Restringir scripts pede um código por pedido
@@ -107,7 +70,6 @@ const nextConfig = {
     { source: '/:path*', headers: securityHeaders },
     httpsOnly,
   ],
-  rewrites: async () => bffRewrites(),
 };
 
 module.exports = nextConfig;
