@@ -402,3 +402,20 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Escolhida**: 1. O teste deixa de proibir a pasta inteira e passa a exigir que o único arquivo dela na imagem seja esse; o código-fonte e o `.env` continuam proibidos.
 - **Por quê**: a promessa do teste era a imagem não levar arquivo do repositório por descuido, e a lista exata a mantém. O `VOLUME` é o que dá à pasta o dono sem privilégio.
 - **Fonte**: `apps/frontend/backoffice/Dockerfile`; `scripts/image.spec.mjs`; teste da imagem com 15 de 16 casos verdes antes do ajuste.
+
+### O plano sobre o state do ambiente no ar, antes do push (#256, 28/12/2026, 14:20)
+
+- **Questão**: a prova do módulo partiu de um state vazio, e o ambiente no ar já tem o serviço e o grupo de log `backoffice`, nomes que passam a ser do painel compilado.
+- **Opções**: 1) `terraform plan` sobre uma cópia do state, fora do repositório, com o repositório ECR novo simulado, porque só o env `platform` novo o cria; 2) descobrir na aplicação, com o código já na `main`; perde: uma colisão de nome pararia o ambiente no meio e pediria outro PR.
+- **Escolhida**: 1. A cópia foi descartada depois da leitura e nada foi aplicado.
+- **Resultado**: no modo de desenvolvimento, 8 a criar, 2 a alterar e 6 a destruir, sem nenhum recurso novo chamado `backoffice`; a role e o target group mudam de endereço pelo `moved`, sem recriar; e o parâmetro `backoffice-bff/http/address` sai sem trava e sem outro consumidor. Pedir produção direto sobre o state atual criaria o serviço `backoffice` na mesma aplicação que remove o antigo: confirma a decisão de aplicar antes o modo de desenvolvimento.
+- **Por quê**: a transição acontece uma vez só, neste ambiente, e a ordem a resolve. Amarrar um módulo ao outro no código deixaria um custo permanente para um caso que não volta.
+- **Fonte**: saída do `terraform plan` nos dois modos; `envs/local/backoffice/panel.tf` (bloco `moved` e `count` do `panel_production`).
+
+### O script de cópia ganha teste no Vitest, além do da imagem (#257, 28/12/2026, 14:20)
+
+- **Questão**: o Sonar mede `scripts/copy-static.mjs`, e o teste da imagem, que o roda dentro do container, não gera cobertura.
+- **Opções**: 1) teste no Vitest com o `node:fs` simulado, e os scripts do painel no conjunto medido; 2) excluir a pasta da medição; perde: esconde código de produção da meta de cobertura.
+- **Escolhida**: 1.
+- **Por quê**: o teste da imagem prova o resultado, e o do Vitest prova o que o script pede e que uma cópia que falha não aparece no log como feita.
+- **Fonte**: `sonar-project.properties` (`sonar.sources` e `sonar.coverage.exclusions`); `vitest.config.mts`; 2 testes verdes.

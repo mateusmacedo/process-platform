@@ -50,6 +50,8 @@ Um PR por pacote, com um `Closes` por issue.
 
 ### Pacote 2: no Floci
 
+Os itens 2.1 a 2.6 estão escritos e esperam a esteira do PR; a prova no Floci é a da conferência da etapa 1.
+
 - [ ] 2.1 #256: o painel compilado pelo módulo `service-ecs`; o BFF com target group próprio; `/auth/*`, `/access/*` e `/panel-api/*` direto ao BFF no balanceador.
 - [ ] 2.2 #256: cada teste de saúde só passa com o próprio serviço, mesmo com IP reaproveitado.
 - [ ] 2.3 #256: `docker:run backoffice` sobe produção, `dev backoffice` sobe desenvolvimento, um por vez no mesmo endereço, sem apagar dado.
