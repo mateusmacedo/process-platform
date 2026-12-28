@@ -12,14 +12,16 @@ if [[ -z "${previous}" ]]; then
   exit 1
 fi
 
-TF_VAR_panel_mode=production
-TF_VAR_panel_image_tag="${previous}"
-TF_VAR_image_tag="$(terraform output -raw bff_image_tag)"
-TF_VAR_workspace_root="$(git rev-parse --show-toplevel)"
-TF_VAR_host_user="$(id -u):$(id -g)"
-export TF_VAR_panel_mode TF_VAR_panel_image_tag TF_VAR_image_tag TF_VAR_workspace_root TF_VAR_host_user
+bff_image_tag="$(terraform output -raw bff_image_tag)"
+workspace_root="$(git rev-parse --show-toplevel)"
+host_user="$(id -u):$(id -g)"
 
 started="$(date +%s)"
-terraform apply -input=false -auto-approve
+terraform apply -input=false -auto-approve \
+  -var="panel_mode=production" \
+  -var="panel_image_tag=${previous}" \
+  -var="image_tag=${bff_image_tag}" \
+  -var="workspace_root=${workspace_root}" \
+  -var="host_user=${host_user}"
 echo "painel: a versão ${previous} voltou ao ar em $(($(date +%s) - started)) s"
 bash scripts/smoke.sh
