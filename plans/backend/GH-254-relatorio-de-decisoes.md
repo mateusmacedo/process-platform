@@ -463,3 +463,11 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Escolhida**: 1, no próximo PR da milestone, e não no #271.
 - **Por quê**: o painel compilado não é afetado. O painel já tem pontos dinâmicos dentro de `<Suspense>` e o aviso apareceu assim mesmo, então a correção só entra provada: o painel de desenvolvimento do Floci sobe montando a worktree, e a tela tem de ficar sem aviso.
 - **Fonte**: mensagem da sessão friday às 16:06; `generate-metadata.md` ("With Cache Components") e `dynamic-rendering-validation.js` do Next 16.4.6; `src/app/layout.tsx`.
+
+### De onde sai a conferência final (#256, #257 e #258, 28/12/2026, 17:01)
+
+- **Questão**: o state dos envs mora só no checkout principal, que precisa ir para a `main` nova, e a sessão que conduz a entrega é isolada na worktree dela.
+- **Opções**: 1) sair da worktree, atualizar o checkout principal só com avanço direto, aplicar e conferir de lá, e voltar; 2) o mantenedor atualiza a pasta; perde: a entrega espera por ele; 3) aplicar da worktree apontando para o state do checkout principal; perde: a pasta principal fica com código antigo e state novo, e um `apply` feito de lá desfaria a troca.
+- **Escolhida**: 1, pelo mantenedor. Alteração local encontrada lá é avisada antes de qualquer mudança.
+- **Por quê**: um state só, com o código exato da `main`.
+- **Fonte**: resposta do mantenedor em 28/12/2026; entrada "Nenhum `apply` de Terraform desta worktree", acima.
