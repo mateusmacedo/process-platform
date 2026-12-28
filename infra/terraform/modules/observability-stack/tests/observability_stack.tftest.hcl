@@ -189,7 +189,7 @@ run "collector_reads_only_the_service_log_groups" {
   assert {
     condition = toset(data.aws_iam_policy_document.collector_logs.statement[1].resources) == toset([
       "arn:aws:logs:us-east-1:111122223333:log-group:/aws/lambda/*",
-      "arn:aws:logs:us-east-1:111122223333:log-group:/ecs/backoffice-bff*",
+      "arn:aws:logs:us-east-1:111122223333:log-group:/ecs/backoffice*",
       "arn:aws:logs:us-east-1:111122223333:log-group:/ecs/run-worker*",
       "arn:aws:logs:us-east-1:111122223333:log-group:/ecs/activity-worker*",
     ])
@@ -203,7 +203,7 @@ run "collector_reads_only_the_service_log_groups" {
 
   assert {
     condition = alltrue([
-      for prefix in ["/aws/lambda/", "/ecs/backoffice-bff", "/ecs/run-worker", "/ecs/activity-worker"] :
+      for prefix in ["/aws/lambda/", "/ecs/backoffice", "/ecs/run-worker", "/ecs/activity-worker"] :
       strcontains({ for variable in jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[0].environment : variable.name => variable.value }["LOG_SOURCES_CONFIG"], "prefix: ${prefix}")
     ])
     error_message = "Falta um receiver para um dos prefixos."
