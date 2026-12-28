@@ -22,7 +22,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
-import io.quarkus.test.security.oidc.UserInfo;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
@@ -30,12 +29,16 @@ import jakarta.inject.Inject;
 @QuarkusTest
 @TestSecurity(user = "sub-root", roles = "platform-admins")
 @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-    @Claim(key = "sub", value = "sub-root")},
-    userinfo = @UserInfo(key = "name", value = "Root"))
+    @Claim(key = "sub", value = "sub-root")})
 class WorkspaceMemberAttributesTest {
 
   @Inject
   AccessSeeds seeds;
+
+  @BeforeEach
+  void knowTheSignedInPersonAtTheProvider() {
+    seeds.atTheProvider("sub-root", "Root", "");
+  }
 
   private WorkspaceId workspace;
   private PersonId ana;
@@ -123,9 +126,9 @@ class WorkspaceMemberAttributesTest {
   @Test
   @TestSecurity(user = "sub-attributes-manager")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-attributes-manager")},
-      userinfo = @UserInfo(key = "name", value = "Gestora"))
+      @Claim(key = "sub", value = "sub-attributes-manager")})
   void refusesWhoManagesOnlyTheMembers() {
+    seeds.atTheProvider("sub-attributes-manager", "Gestora", "");
     PersonId me = new PersonId(given().when().get("/me").then()
         .statusCode(200).extract().path("id"));
     seeds.member(workspace, me, Permission.MEMBERS_MANAGE);

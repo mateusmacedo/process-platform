@@ -421,8 +421,8 @@ expect "desativar de novo responde 409" "$(authorized POST "/people/${created_id
 expect "o 409 da segunda desativação é already_inactive" "$(error_code)" already_inactive
 expect "a busca mostra a pessoa inativa" "$(authorized GET "/people?query=${created_email}" >/dev/null
 jq -r '.items[0].active' "${body}")" false
-expect "o access token de antes é recusado: o provedor encerrou as sessões (401)" \
-  "$(authorized_as "${created_token}" GET /me)" 401
+expect "o access token de antes segue válido, e a pessoa desativada é recusada (403)" \
+  "$(authorized_as "${created_token}" GET /me)" 403
 expect "a renovação da sessão é recusada depois de desativar" \
   "$(renew_status "$(jq -r .refresh_token "${work_dir}/created-tokens.json")")" 400
 expect "a pessoa desativada não entra de novo" "$(login "${created_email}" >/dev/null 2>&1 && echo entrou || echo recusada)" \

@@ -19,7 +19,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
-import io.quarkus.test.security.oidc.UserInfo;
 import jakarta.inject.Inject;
 
 @QuarkusTest
@@ -49,9 +48,9 @@ class PersonDeactivationResourceTest {
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+      @Claim(key = "sub", value = "sub-root")})
   void deactivatesThePersonEndsTheSessionsAndKeepsThemListed() {
+    seeds.atTheProvider("sub-root", "Root", "");
     PersonId caio = seeds.person("Caio Desativavel", "caio@d.test");
 
     given().when().post("/people/{id}/deactivation", caio.value()).then()
@@ -67,9 +66,9 @@ class PersonDeactivationResourceTest {
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+      @Claim(key = "sub", value = "sub-root")})
   void reactivatesAPersonWhoWasDeactivated() {
+    seeds.atTheProvider("sub-root", "Root", "");
     PersonId caio = seeds.person("Caio Reativavel", "caio@r.test");
     given().when().post("/people/{id}/deactivation", caio.value()).then()
         .statusCode(204);
@@ -84,9 +83,9 @@ class PersonDeactivationResourceTest {
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+      @Claim(key = "sub", value = "sub-root")})
   void answersNotFoundForAnUnknownPerson() {
+    seeds.atTheProvider("sub-root", "Root", "");
     given().when().post("/people/p-ghost/deactivation").then()
         .statusCode(404).body("error.code", equalTo("not_found"));
     given().when().post("/people/p-ghost/reactivation").then()
@@ -96,9 +95,9 @@ class PersonDeactivationResourceTest {
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+      @Claim(key = "sub", value = "sub-root")})
   void answersConflictWhenThePersonIsAlreadyInTheRequestedState() {
+    seeds.atTheProvider("sub-root", "Root", "");
     PersonId caio = seeds.person("Caio Repetido", "caio@x.test");
 
     given().when().post("/people/{id}/reactivation", caio.value()).then()
@@ -112,9 +111,9 @@ class PersonDeactivationResourceTest {
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+      @Claim(key = "sub", value = "sub-root")})
   void refusesToDeactivateTheLastPlatformAdministrator() {
+    seeds.atTheProvider("sub-root", "Root", "");
     PersonId ana = seeds.person("Ana Unica", "ana@u.test");
     seeds.platformAdmin(ana);
 
@@ -127,9 +126,9 @@ class PersonDeactivationResourceTest {
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+      @Claim(key = "sub", value = "sub-root")})
   void answersServiceUnavailableWhenTheProviderDoesNotRespond() {
+    seeds.atTheProvider("sub-root", "Root", "");
     PersonId caio = seeds.person("Caio Fora", "caio@f.test");
     identities.failing(true);
 
@@ -142,9 +141,9 @@ class PersonDeactivationResourceTest {
   @Test
   @TestSecurity(user = "sub-plain")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-plain")},
-      userinfo = @UserInfo(key = "name", value = "Plain"))
+      @Claim(key = "sub", value = "sub-plain")})
   void refusesWhoDoesNotAdministerThePlatform() {
+    seeds.atTheProvider("sub-plain", "Plain", "");
     PersonId caio = seeds.person("Caio Protegido", "caio@p.test");
 
     given().when().post("/people/{id}/deactivation", caio.value()).then()
@@ -156,9 +155,9 @@ class PersonDeactivationResourceTest {
   @Test
   @TestSecurity(user = "sub-doomed", roles = "platform-admins")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-doomed")},
-      userinfo = @UserInfo(key = "name", value = "Doomed"))
+      @Claim(key = "sub", value = "sub-doomed")})
   void refusesTheDeactivatedCallerOnEveryRouteEvenWithAValidToken() {
+    seeds.atTheProvider("sub-doomed", "Doomed", "");
     given().when().get("/me").then().statusCode(200);
     seeds.markInactive(seeds.registered(DOOMED_LOGIN));
 
@@ -175,9 +174,9 @@ class PersonDeactivationResourceTest {
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+      @Claim(key = "sub", value = "sub-root")})
   void reportsADeactivatedMemberAsNotParticipating() {
+    seeds.atTheProvider("sub-root", "Root", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     PersonId caio = seeds.person("Caio Membro", "caio@m.test");
     seeds.member(workspace, caio, Permission.BOARDS_READ);

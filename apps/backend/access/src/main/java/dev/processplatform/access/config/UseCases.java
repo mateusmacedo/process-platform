@@ -15,6 +15,7 @@ import dev.processplatform.access.core.application.service.DeleteRole;
 import dev.processplatform.access.core.application.service.DeleteWorkspace;
 import dev.processplatform.access.core.application.service.GrantPlatformAdmin;
 import dev.processplatform.access.core.application.service.IdentifyPerson;
+import dev.processplatform.access.core.application.service.RefreshProfile;
 import dev.processplatform.access.core.application.service.InvitePerson;
 import dev.processplatform.access.core.application.service.ListJoinedWorkspaces;
 import dev.processplatform.access.core.application.service.ListMyWorkspaces;
@@ -37,6 +38,7 @@ import dev.processplatform.access.core.domain.model.RoleId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Groups;
 import dev.processplatform.access.core.domain.port.out.IdentityAdministration;
+import dev.processplatform.access.core.domain.port.out.IdentityProfiles;
 import dev.processplatform.access.core.domain.port.out.Memberships;
 import dev.processplatform.access.core.domain.port.out.People;
 import dev.processplatform.access.core.domain.port.out.Roles;
@@ -65,9 +67,17 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  IdentifyPerson identifyPerson(People people, Memberships memberships) {
-    return new IdentifyPerson(people, memberships,
+  IdentifyPerson identifyPerson(People people, Memberships memberships,
+      IdentityProfiles profiles) {
+    return new IdentifyPerson(people, memberships, profiles,
         () -> new PersonId(newId()));
+  }
+
+  @Produces
+  @ApplicationScoped
+  RefreshProfile refreshProfile(IdentifyPerson identifyPerson, People people,
+      IdentityProfiles profiles) {
+    return new RefreshProfile(identifyPerson, people, profiles);
   }
 
   @Produces

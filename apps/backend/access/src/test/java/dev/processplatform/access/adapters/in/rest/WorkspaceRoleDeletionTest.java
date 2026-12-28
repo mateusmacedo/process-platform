@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.access.adapters.out.persistence.InMemoryRoles;
@@ -23,7 +24,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
-import io.quarkus.test.security.oidc.UserInfo;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
@@ -31,12 +31,16 @@ import jakarta.inject.Inject;
 @QuarkusTest
 @TestSecurity(user = "sub-root", roles = "platform-admins")
 @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-    @Claim(key = "sub", value = "sub-root")},
-    userinfo = @UserInfo(key = "name", value = "Root"))
+    @Claim(key = "sub", value = "sub-root")})
 class WorkspaceRoleDeletionTest {
 
   @Inject
   AccessSeeds seeds;
+
+  @BeforeEach
+  void knowTheSignedInPersonAtTheProvider() {
+    seeds.atTheProvider("sub-root", "Root", "");
+  }
 
   @Inject
   InMemoryRoles roles;
@@ -101,9 +105,9 @@ class WorkspaceRoleDeletionTest {
   @Test
   @TestSecurity(user = "sub-role-delete-reader")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-role-delete-reader")},
-      userinfo = @UserInfo(key = "name", value = "Leitora"))
+      @Claim(key = "sub", value = "sub-role-delete-reader")})
   void refusesAMemberWithoutRolesManage() {
+    seeds.atTheProvider("sub-role-delete-reader", "Leitora", "");
     WorkspaceId workspace = newWorkspace();
     String role = createRoleAsPlatformAdmin(workspace, "Leitura");
     seeds.member(workspace, me(), Permission.BOARDS_READ);
@@ -120,9 +124,9 @@ class WorkspaceRoleDeletionTest {
   @Test
   @TestSecurity(user = "sub-role-delete-manager")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-role-delete-manager")},
-      userinfo = @UserInfo(key = "name", value = "Gestora"))
+      @Claim(key = "sub", value = "sub-role-delete-manager")})
   void letsAMemberWithRolesManageDeleteARoleWithPermissionsItLacks() {
+    seeds.atTheProvider("sub-role-delete-manager", "Gestora", "");
     WorkspaceId workspace = newWorkspace();
     seeds.member(workspace, me(), Permission.ROLES_MANAGE);
     RoleId spare = new RoleId(UUID.randomUUID().toString());

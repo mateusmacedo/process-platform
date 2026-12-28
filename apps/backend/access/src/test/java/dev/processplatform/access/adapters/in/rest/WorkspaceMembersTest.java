@@ -20,7 +20,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
-import io.quarkus.test.security.oidc.UserInfo;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 
@@ -38,9 +37,9 @@ class WorkspaceMembersTest {
   @Test
   @TestSecurity(user = "sub-bia")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-bia")},
-      userinfo = @UserInfo(key = "name", value = "Bia"))
+      @Claim(key = "sub", value = "sub-bia")})
   void forbidsCreatingAWorkspaceToWhoDoesNotAdministerThePlatform() {
+    seeds.atTheProvider("sub-bia", "Bia", "");
     given().contentType(ContentType.JSON).body(Map.of("name", "Jurídico"))
         .when().post("/workspaces").then().statusCode(403)
         .body("error.code", is("forbidden")).body("error.message",
@@ -50,9 +49,9 @@ class WorkspaceMembersTest {
   @Test
   @TestSecurity(user = "sub-caio")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-caio")},
-      userinfo = @UserInfo(key = "name", value = "Caio"))
+      @Claim(key = "sub", value = "sub-caio")})
   void forbidsViewingAWorkspaceToANonMember() {
+    seeds.atTheProvider("sub-caio", "Caio", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Alheio"));
 
     given().when().get("/workspaces/" + workspace.value()).then()
@@ -63,9 +62,9 @@ class WorkspaceMembersTest {
   @Test
   @TestSecurity(user = "sub-caio")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-caio")},
-      userinfo = @UserInfo(key = "name", value = "Caio"))
+      @Claim(key = "sub", value = "sub-caio")})
   void forbidsAnUnknownWorkspaceAsItForbidsOneThePersonDoesNotJoin() {
+    seeds.atTheProvider("sub-caio", "Caio", "");
     given().when().get("/workspaces/" + UUID.randomUUID()).then()
         .statusCode(403).body("error.code", is("forbidden"))
         .body("error.message", is("Você não participa deste espaço"));
@@ -74,9 +73,9 @@ class WorkspaceMembersTest {
   @Test
   @TestSecurity(user = "sub-duda")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-duda")},
-      userinfo = @UserInfo(key = "name", value = "Duda"))
+      @Claim(key = "sub", value = "sub-duda")})
   void listsOnlyTheWorkspacesWhereThePersonIsAMember() {
+    seeds.atTheProvider("sub-duda", "Duda", "");
     String mine = AccessSeeds.uniqueName("Meu");
     String other = AccessSeeds.uniqueName("Alheio");
     seeds.member(seeds.workspace(mine), me(), Permission.BOARDS_READ);
@@ -93,9 +92,9 @@ class WorkspaceMembersTest {
   @Test
   @TestSecurity(user = "sub-duda")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-duda")},
-      userinfo = @UserInfo(key = "name", value = "Duda"))
+      @Claim(key = "sub", value = "sub-duda")})
   void refusesACursorFromWhoDoesNotAdministerThePlatform() {
+    seeds.atTheProvider("sub-duda", "Duda", "");
     given().queryParam("cursor", "MjA").when().get("/workspaces").then()
         .statusCode(400).body("error.code", is("invalid_input"))
         .body("error.message", is("Cursor da lista de espaços inválido"));
@@ -104,9 +103,9 @@ class WorkspaceMembersTest {
   @Test
   @TestSecurity(user = "sub-edu")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-edu")},
-      userinfo = @UserInfo(key = "name", value = "Edu"))
+      @Claim(key = "sub", value = "sub-edu")})
   void showsTheWorkspaceToAMemberWithTheirPermissions() {
+    seeds.atTheProvider("sub-edu", "Edu", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     seeds.member(workspace, me(), Permission.BOARDS_READ);
 
@@ -117,9 +116,9 @@ class WorkspaceMembersTest {
   @Test
   @TestSecurity(user = "sub-fabi")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-fabi")},
-      userinfo = @UserInfo(key = "name", value = "Fabi"))
+      @Claim(key = "sub", value = "sub-fabi")})
   void forbidsManagingRolesWithoutThePermission() {
+    seeds.atTheProvider("sub-fabi", "Fabi", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     seeds.member(workspace, me(), Permission.BOARDS_READ);
 
@@ -133,9 +132,9 @@ class WorkspaceMembersTest {
   @Test
   @TestSecurity(user = "sub-gabi")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-gabi")},
-      userinfo = @UserInfo(key = "name", value = "Gabi"))
+      @Claim(key = "sub", value = "sub-gabi")})
   void forbidsRenamingAWorkspaceWithoutThePermission() {
+    seeds.atTheProvider("sub-gabi", "Gabi", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     seeds.member(workspace, me(), Permission.ROLES_MANAGE);
 
@@ -149,9 +148,9 @@ class WorkspaceMembersTest {
   @Test
   @TestSecurity(user = "sub-hugo")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-hugo")},
-      userinfo = @UserInfo(key = "name", value = "Hugo"))
+      @Claim(key = "sub", value = "sub-hugo")})
   void letsTheMemberWithWorkspaceManageRenameTheWorkspace() {
+    seeds.atTheProvider("sub-hugo", "Hugo", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     seeds.member(workspace, me(), Permission.WORKSPACE_MANAGE);
     String name = AccessSeeds.uniqueName("Novo nome");
@@ -165,9 +164,9 @@ class WorkspaceMembersTest {
   @Test
   @TestSecurity(user = "sub-iara")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-iara")},
-      userinfo = @UserInfo(key = "name", value = "Iara"))
+      @Claim(key = "sub", value = "sub-iara")})
   void forbidsRenamingAnUnknownWorkspaceAsItForbidsOneThePersonDoesNotJoin() {
+    seeds.atTheProvider("sub-iara", "Iara", "");
     given().contentType(ContentType.JSON).body(Map.of("name", "Outro nome"))
         .when().patch("/workspaces/" + UUID.randomUUID()).then()
         .statusCode(403).body("error.message",

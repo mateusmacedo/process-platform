@@ -28,11 +28,13 @@ class IdentifyPersonTest {
   private final InMemoryPeople people = new InMemoryPeople();
   private final Queue<PersonId> ids = new ArrayDeque<>(
       List.of(new PersonId("person-1"), new PersonId("person-2")));
+  private final InMemoryIdentityProfiles provider = new InMemoryIdentityProfiles();
   private final IdentifyPerson identifyPerson = new IdentifyPerson(people,
-      new InMemoryMemberships(), ids::remove);
+      new InMemoryMemberships(), provider, ids::remove);
 
   private Person identify(ExternalIdentity identity, Profile profile) {
-    return identifyPerson.execute(identity, profile).await().atMost(TIMEOUT);
+    provider.profiles.put(identity, profile);
+    return identifyPerson.execute(identity).await().atMost(TIMEOUT);
   }
 
   @Test
@@ -67,24 +69,26 @@ class IdentifyPersonTest {
   }
 
   @Test
-  void updatesTheStoredProfileWhenTheProviderChangesIt() {
+  void doesNotAskTheProviderAboutAKnownPerson() {
     identify(COGNITO_ANA, ANA);
-    Profile renamed = new Profile("Ana Maria", "ana@example.com");
 
-    Person person = identify(COGNITO_ANA, renamed);
+    Person person = identify(COGNITO_ANA,
+        new Profile("Ana Maria", "ana@example.com"));
 
-    assertEquals(renamed, person.profile());
-    assertEquals(renamed, people.people.get(person.id()).profile());
+    assertEquals(ANA, person.profile());
+    assertEquals(1, provider.reads);
+    assertEquals(0, people.profileUpdates);
   }
 
   @Test
-  void keepsTheStoredProfileWhenTheProviderSendsNone() {
-    identify(COGNITO_ANA, ANA);
+  void registersNobodyWhenTheProviderIsUnavailableOnFirstAccess() {
+    provider.failure = AccessError.identityUnavailable("fora do ar");
 
-    Person person = identify(COGNITO_ANA, new Profile(null, " "));
+    AccessError refused = assertThrows(AccessError.class,
+        () -> identifyPerson.execute(COGNITO_ANA).await().atMost(TIMEOUT));
 
-    assertEquals(ANA, person.profile());
-    assertEquals(0, people.profileUpdates);
+    assertEquals(AccessError.Code.IDENTITY_UNAVAILABLE, refused.code());
+    assertTrue(people.people.isEmpty());
   }
 
   @Test
@@ -99,9 +103,11 @@ class IdentifyPersonTest {
       }
     };
 
+    provider.profiles.put(COGNITO_ANA, ANA);
+
     Person person = new IdentifyPerson(racing, new InMemoryMemberships(),
-        ids::remove)
-        .execute(COGNITO_ANA, ANA).await().atMost(TIMEOUT);
+        provider, ids::remove)
+        .execute(COGNITO_ANA).await().atMost(TIMEOUT);
 
     assertEquals(winner, person);
   }
@@ -110,15 +116,15 @@ class IdentifyPersonTest {
   void rejectsMissingArguments() {
     InMemoryMemberships memberships = new InMemoryMemberships();
     assertThrows(NullPointerException.class,
-        () -> identifyPerson.execute(null, ANA));
+        () -> identifyPerson.execute(null));
     assertThrows(NullPointerException.class,
-        () -> identifyPerson.execute(COGNITO_ANA, null));
+        () -> new IdentifyPerson(null, memberships, provider, ids::remove));
     assertThrows(NullPointerException.class,
-        () -> new IdentifyPerson(null, memberships, ids::remove));
+        () -> new IdentifyPerson(people, null, provider, ids::remove));
     assertThrows(NullPointerException.class,
-        () -> new IdentifyPerson(people, null, ids::remove));
+        () -> new IdentifyPerson(people, memberships, null, ids::remove));
     assertThrows(NullPointerException.class,
-        () -> new IdentifyPerson(people, memberships, null));
+        () -> new IdentifyPerson(people, memberships, provider, null));
   }
 
   @Test
@@ -133,34 +139,11 @@ class IdentifyPersonTest {
   }
 
   @Test
-  void doesNotSyncTheProfileOfADeactivatedPerson() {
-    Person person = identify(COGNITO_ANA, ANA);
-    people.changeActive(person.id(), false).await().atMost(TIMEOUT);
-
-    assertThrows(AccessError.class, () -> identify(COGNITO_ANA,
-        new Profile("Ana Maria", "ana@example.com")));
-
-    assertEquals(0, people.profileUpdates);
-    assertEquals(ANA, people.people.get(person.id()).profile());
-  }
-
-  @Test
   void letsAReactivatedPersonInAgain() {
     Person person = identify(COGNITO_ANA, ANA);
     people.changeActive(person.id(), false).await().atMost(TIMEOUT);
     people.changeActive(person.id(), true).await().atMost(TIMEOUT);
 
     assertEquals(person.id(), identify(COGNITO_ANA, ANA).id());
-  }
-
-  @Test
-  void keepsThePersonActiveStateWhenTheProfileIsSynced() {
-    Person person = identify(COGNITO_ANA, ANA);
-
-    Person renamed = identify(COGNITO_ANA,
-        new Profile("Ana Maria", "ana@example.com"));
-
-    assertTrue(renamed.active());
-    assertTrue(people.people.get(person.id()).active());
   }
 }

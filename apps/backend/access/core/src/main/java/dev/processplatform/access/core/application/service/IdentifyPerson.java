@@ -2,6 +2,7 @@ package dev.processplatform.access.core.application.service;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import dev.processplatform.access.core.AccessError;
@@ -9,21 +10,23 @@ import dev.processplatform.access.core.domain.model.ExternalIdentity;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.Person;
 import dev.processplatform.access.core.domain.model.PersonId;
-import dev.processplatform.access.core.domain.model.Profile;
+import dev.processplatform.access.core.domain.port.out.IdentityProfiles;
 import dev.processplatform.access.core.domain.port.out.Memberships;
 import dev.processplatform.access.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
 
 /**
- * NOTE: registra a pessoa no primeiro acesso; nos seguintes, só atualiza o
- * perfil quando o provedor de identidade informa algo diferente. A pessoa
- * convidada que entra pela primeira vez tem os vínculos pendentes ativados.
+ * NOTE: registra a pessoa no primeiro acesso, com o perfil lido do provedor de
+ * identidade; nos seguintes, o provedor não é chamado e vale o que está
+ * gravado. A pessoa convidada que entra pela primeira vez tem os vínculos
+ * pendentes ativados.
  *
  * <p>
  * WHY: a pessoa desativada é recusada aqui, a cada requisição, e não só no
  * login: o access token dela continua válido até vencer, e a autorização é
- * conferida a cada uso (ADR 0033). A recusa vem antes da sincronização do
- * perfil, para a pessoa desativada não ser regravada.
+ * conferida a cada uso (ADR 0033). A recusa vem antes de qualquer chamada ao
+ * provedor e de qualquer gravação, para a pessoa desativada não ser
+ * regravada.
  */
 public final class IdentifyPerson {
 
@@ -31,37 +34,36 @@ public final class IdentifyPerson {
 
   private final People people;
   private final Memberships memberships;
+  private final IdentityProfiles profiles;
   private final Supplier<PersonId> newPersonId;
 
   public IdentifyPerson(People people, Memberships memberships,
-      Supplier<PersonId> newPersonId) {
+      IdentityProfiles profiles, Supplier<PersonId> newPersonId) {
     this.people = Objects.requireNonNull(people, "people");
     this.memberships = Objects.requireNonNull(memberships, "memberships");
+    this.profiles = Objects.requireNonNull(profiles, "profiles");
     this.newPersonId = Objects.requireNonNull(newPersonId, "newPersonId");
   }
 
-  public Uni<Person> execute(ExternalIdentity identity, Profile profile) {
+  public Uni<Person> execute(ExternalIdentity identity) {
+    return identify(identity, person -> Uni.createFrom().item(person));
+  }
+
+  // NOTE: {@code update} só vale para a pessoa que já existe e está ativa; a
+  // que acaba de ser registrada já nasce com o perfil do provedor.
+  Uni<Person> identify(ExternalIdentity identity,
+      Function<Person, Uni<Person>> update) {
     Objects.requireNonNull(identity, "identity");
-    Objects.requireNonNull(profile, "profile");
     return people.findByIdentity(identity)
         .onItem().ifNotNull().invoke(Person::requireActive)
-        .onItem().ifNotNull()
-        .transformToUni(person -> keepInSync(person, profile))
+        .onItem().ifNotNull().transformToUni(update::apply)
         .onItem().ifNotNull().transformToUni(this::activateInvitations)
-        .onItem().ifNull().switchTo(() -> register(identity, profile));
+        .onItem().ifNull().switchTo(() -> register(identity));
   }
 
-  private Uni<Person> register(ExternalIdentity identity, Profile profile) {
-    Person person = new Person(newPersonId.get(), profile);
-    return people.register(person, identity);
-  }
-
-  private Uni<Person> keepInSync(Person person, Profile profile) {
-    Person synced = person.syncedWith(profile);
-    if (synced.equals(person)) {
-      return Uni.createFrom().item(person);
-    }
-    return people.updateProfile(synced);
+  private Uni<Person> register(ExternalIdentity identity) {
+    return profiles.profileOf(identity).flatMap(profile -> people
+        .register(new Person(newPersonId.get(), profile), identity));
   }
 
   // WHY: a ativação de cada vínculo é uma gravação condicional à versão lida,

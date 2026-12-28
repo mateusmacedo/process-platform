@@ -4,8 +4,8 @@ frameworkVersion: '4'
 
 # WHY: no Floci o zip é o build JVM, rápido e leve para o ciclo de dev; nos
 # stages da AWS é o executável nativo, com cold start curto.
-# NOTE: `oidcUrl` e `userInfoUrl` são os endereços pelos quais o serviço alcança
-# o provedor de identidade. Dentro da Lambda do Floci, `localhost` é o próprio
+# NOTE: `oidcUrl` é o endereço pelo qual o serviço alcança o provedor de
+# identidade. Dentro da Lambda do Floci, `localhost` é o próprio
 # container, então o stage local usa o nome que o DNS do Floci resolve; o emissor
 # que os tokens trazem em `iss` continua sendo o do SSM.
 # NOTE: `apiUrlPrefix` e `apiUrlSuffix` cercam o id da API no endereço que o
@@ -14,13 +14,11 @@ params:
   default:
     lambdaRuntime: provided.al2023
     oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
-    userInfoUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}/oauth2/userInfo
     apiUrlPrefix: https://
     apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
   local:
     lambdaRuntime: java21
     oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
-    userInfoUrl: http://localhost.floci.io:4566/cognito-idp/oauth2/userInfo
     apiUrlPrefix: http://localhost:4566/_aws/execute-api/
     apiUrlSuffix: /$default
 
@@ -62,7 +60,6 @@ provider:
     ACCESS_JWT_TOKEN_USE_CLAIM: token_use
     ACCESS_JWT_TOKEN_USE: access
     ACCESS_OIDC_URL: ${param:oidcUrl}
-    ACCESS_OIDC_USERINFO_URL: ${param:userInfoUrl}
     OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
   iam:
     role:
@@ -79,6 +76,7 @@ provider:
         - Effect: Allow
           Action:
             - cognito-idp:AdminCreateUser
+            - cognito-idp:AdminGetUser
             - cognito-idp:AdminDisableUser
             - cognito-idp:AdminEnableUser
             - cognito-idp:AdminUserGlobalSignOut

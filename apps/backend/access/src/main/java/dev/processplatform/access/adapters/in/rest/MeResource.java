@@ -14,7 +14,13 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
+@APIResponse(responseCode = "404",
+    description = "Primeiro acesso de uma identidade que o provedor não conhece",
+    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 @APIResponse(responseCode = "500", description = "Erro interno",
+    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+@APIResponse(responseCode = "503",
+    description = "O provedor de identidade não respondeu no primeiro acesso",
     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 @Path("/me")
 @Authenticated
@@ -36,7 +42,7 @@ public class MeResource {
   @Produces(MediaType.APPLICATION_JSON)
   public Uni<MeResponse> me() {
     boolean platformAdmin = caller.platformAdmin();
-    return caller.person()
+    return caller.refreshedPerson()
         .flatMap(person -> listJoinedWorkspaces
             .execute(new Actor(person.id(), platformAdmin))
             .map(workspaces -> MeResponse.of(person, platformAdmin,

@@ -46,11 +46,13 @@ class IdentifyPersonInvitationTest {
       return super.of(person);
     }
   };
+  private final InMemoryIdentityProfiles provider = new InMemoryIdentityProfiles();
   private final IdentifyPerson identifyPerson = new IdentifyPerson(people,
-      memberships, () -> new PersonId("p-unused"));
+      memberships, provider, () -> new PersonId("p-unused"));
 
   private Person identify() {
-    return identifyPerson.execute(IDENTITY, PROFILE).await().atMost(TIMEOUT);
+    provider.profiles.put(IDENTITY, PROFILE);
+    return identifyPerson.execute(IDENTITY).await().atMost(TIMEOUT);
   }
 
   private void invite(WorkspaceId workspace) {
@@ -156,14 +158,14 @@ class IdentifyPersonInvitationTest {
     racing.save(Membership.invite(LEGAL, NOVA, READER, INVITED_AT)).await()
         .atMost(TIMEOUT);
     IdentifyPerson racingIdentify = new IdentifyPerson(people, racing,
-        () -> new PersonId("p-unused"));
+        provider, () -> new PersonId("p-unused"));
 
-    racingIdentify.execute(IDENTITY, PROFILE).await().atMost(TIMEOUT);
+    racingIdentify.execute(IDENTITY).await().atMost(TIMEOUT);
     assertTrue(people.people.get(NOVA).awaitingFirstLogin());
     assertEquals(MembershipStatus.PENDING,
         racing.find(LEGAL, NOVA).await().atMost(TIMEOUT).status());
 
-    racingIdentify.execute(IDENTITY, PROFILE).await().atMost(TIMEOUT);
+    racingIdentify.execute(IDENTITY).await().atMost(TIMEOUT);
     assertFalse(people.people.get(NOVA).awaitingFirstLogin());
     assertEquals(MembershipStatus.ACTIVE,
         racing.find(LEGAL, NOVA).await().atMost(TIMEOUT).status());

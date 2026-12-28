@@ -179,10 +179,9 @@ class FlociInvitationTest {
         .code());
 
     IdentifyPerson identifyPerson = new IdentifyPerson(people, memberships,
-        () -> new PersonId("p-unused"));
+        floci.provider, () -> new PersonId("p-unused"));
     Person identified = await(identifyPerson.execute(
-        new ExternalIdentity(FlociCognito.ISSUER, subjectOf(token)),
-        new Profile("Convidada Floci", email)));
+        new ExternalIdentity(FlociCognito.ISSUER, subjectOf(token))));
 
     assertEquals(invitedId, identified.id());
     Membership activated = await(memberships.find(workspace, invitedId));
