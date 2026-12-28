@@ -256,9 +256,8 @@ class FlociInvitationTest {
     return Optional.empty();
   }
 
-  // WHY: os clientes do pool local só aceitam o fluxo do navegador (código com
-  // PKCE); o teste cria o próprio cliente, que aceita a senha pelo
-  // administrador, e o apaga no fim, sem tocar nos clientes do Terraform.
+  // WHY: o cliente do painel é do Terraform e pede o segredo dele; o teste cria o
+  // próprio, sem segredo, e o apaga no fim.
   private String firstLogin(Mail mail) {
     testClientId = floci.cognito.createUserPoolClient(request -> request
         .userPoolId(floci.poolId)

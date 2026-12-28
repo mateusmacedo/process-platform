@@ -209,7 +209,7 @@ person_token() {
     Name=name,Value="${name}" >/dev/null
   aws_local cognito-idp admin-set-user-password --user-pool-id "${pool_id}" --username "${person_email}" \
     --password "${password}" --permanent
-  bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh" "${person_email}" "${password}" |
+  bash "${repo_root}/infra/terraform/scripts/cognito-password-login.sh" "${person_email}" "${password}" |
     jq -r .access_token
 }
 
@@ -270,7 +270,7 @@ aws_local cognito-idp admin-set-user-password --user-pool-id "${pool_id}" --user
   --password "${password}" --permanent
 aws_local cognito-idp admin-add-user-to-group --user-pool-id "${pool_id}" --username "${email}" \
   --group-name platform-admins
-access_token="$(bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh" "${email}" "${password}" |
+access_token="$(bash "${repo_root}/infra/terraform/scripts/cognito-password-login.sh" "${email}" "${password}" |
   jq -r .access_token)"
 
 call 200 GET "${access_url}/me"

@@ -200,7 +200,7 @@ aws_local cognito-idp admin-set-user-password --user-pool-id "${pool_id}" --user
   --password "${password}" --permanent
 aws_local cognito-idp admin-add-user-to-group --user-pool-id "${pool_id}" --username "${email}" \
   --group-name platform-admins
-access_token="$(bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh" "${email}" "${password}" | jq -r .access_token)"
+access_token="$(bash "${repo_root}/infra/terraform/scripts/cognito-password-login.sh" "${email}" "${password}" | jq -r .access_token)"
 
 expect "o health responde 200 sem token" "$(request GET "${api_url}/health")" 200
 expect "sem token, a lista responde 401" "$(request GET "${api_url}/v1/workspaces/smoke/boards")" 401

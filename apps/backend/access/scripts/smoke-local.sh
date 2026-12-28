@@ -26,8 +26,6 @@ ssm_value() {
 
 pool_id="$(ssm_value platform/cognito-user-pool/id)"
 readonly pool_id
-oauth_base_url="$(ssm_value platform/cognito-user-pool/oauth-base-url)"
-readonly oauth_base_url
 client_id="$(ssm_value backoffice/cognito-client/id)"
 readonly client_id
 api_id="$(curl -fsS "${endpoint}/v2/apis" | jq -r '.items[] | select(.name == "local-access") | .apiId')"
@@ -137,19 +135,21 @@ send_json() {
 
 login() {
   local username="$1"
-  bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh" "${username}" "${password}"
+  bash "${repo_root}/infra/terraform/scripts/cognito-password-login.sh" "${username}" "${password}"
 }
 
-# WHY: o segredo do client vai ao curl pela entrada padrão (-K -), e não pela
-# linha de comando, para não aparecer na lista de processos nem no log.
+# WHY: o segredo do client e o refresh token vão ao curl pela entrada padrão, e
+# não pela linha de comando, para não aparecer na lista de processos nem no log.
 renew_status() {
   local refresh_token="$1" secret
   secret="$(aws_local secretsmanager get-secret-value \
     --secret-id "$(ssm_value backoffice/cognito-client/secret-arn)" \
     --query SecretString --output text | jq -r .client_secret)"
-  printf 'user = "%s:%s"\n' "${client_id}" "${secret}" |
-    curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -K - -d grant_type=refresh_token \
-      --data-urlencode "refresh_token=${refresh_token}" "${oauth_base_url}/oauth2/token"
+  CLIENT_ID="${client_id}" CLIENT_SECRET="${secret}" REFRESH_TOKEN="${refresh_token}" \
+    jq -nc '{ClientId: env.CLIENT_ID, ClientSecret: env.CLIENT_SECRET, RefreshToken: env.REFRESH_TOKEN}' |
+    curl -sS -o /dev/null -w '%{http_code}' --max-time 30 --data-binary @- \
+      -H 'Content-Type: application/x-amz-json-1.1' \
+      -H 'X-Amz-Target: AWSCognitoIdentityProviderService.GetTokensFromRefreshToken' "${endpoint}/"
 }
 
 with_permanent_password() {
