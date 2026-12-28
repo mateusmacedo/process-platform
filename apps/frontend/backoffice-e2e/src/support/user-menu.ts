@@ -7,7 +7,10 @@ import { expect, type Page } from '@playwright/test';
  * do item impede que uma repetição feche o menu que o clique anterior já abriu.
  */
 export async function openUserMenuItem(page: Page, item: string) {
-  const entry = page.getByRole('link', { name: item, exact: true });
+  const named = { name: item, exact: true };
+  const entry = page
+    .getByRole('link', named)
+    .or(page.getByRole('button', named));
   await expect(async () => {
     if (!(await entry.isVisible())) {
       await page

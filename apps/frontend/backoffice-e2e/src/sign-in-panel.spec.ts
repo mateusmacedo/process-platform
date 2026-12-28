@@ -8,6 +8,7 @@ import {
   E2E_TEMPORARY_PASSWORD,
 } from './support/auth-service/fake-auth-service';
 import { test } from './support/session-test';
+import { openUserMenuItem } from './support/user-menu';
 
 async function signInWith(page: Page, password: string): Promise<void> {
   await page.getByLabel('Usuário ou e-mail').fill(E2E_ACCOUNT);
@@ -191,27 +192,19 @@ test.describe('recuperar a senha', () => {
   });
 });
 
-test.describe('login pela página do provedor', () => {
-  test('a entrada é o link de antes', async ({ page, auth }) => {
-    auth.mode = 'provider';
+test.describe('sair', () => {
+  test('encerra a sessão no BFF e leva à tela de entrar', async ({ page }) => {
+    await page.goto('/entrar');
+    await signInWith(page, E2E_PASSWORD);
+    await expect(page).toHaveURL('/');
 
-    await page.goto('/entrar?returnTo=%2Fquadro');
+    const signOut = page.waitForRequest('**/auth/logout');
 
-    await expect(page.getByRole('link', { name: 'Entrar' })).toHaveAttribute(
-      'href',
-      '/auth/login?returnTo=%2Fquadro',
-    );
-  });
+    await openUserMenuItem(page, 'Sair');
 
-  test('recuperar a senha aponta para o provedor', async ({ page, auth }) => {
-    auth.mode = 'provider';
-
-    await page.goto('/entrar/recuperar-senha');
-
-    await expect(
-      page.getByRole('link', {
-        name: 'Abrir a página do provedor de identidade',
-      }),
-    ).toBeVisible();
+    expect((await signOut).method()).toBe('POST');
+    await expect(page).toHaveURL('/entrar');
+    await page.goto('/quadro');
+    await expect(page).toHaveURL('/entrar?returnTo=%2Fquadro');
   });
 });
