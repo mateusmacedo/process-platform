@@ -436,3 +436,21 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Escolhida**: 1. A milestone não fecha sem a causa.
 - **Por quê**: o defeito, se for do standalone, já está na `main` desde o #268, e o #271 não o muda.
 - **Fonte**: esteiras 52349036332, 51931836242, 52341678055 e 52332732337; `use-contract-import.ts` e `use-contract-reading.ts`.
+
+### Causa dos testes instáveis de importar contrato (#256, 28/12/2026, 15:37)
+
+- **Questão**: a entrada "Testes do e2e que só passam na repetição" deixou a causa para a conferência no Floci. Deu para achá-la antes, com a janela real empacotada numa página local e o Playwright clicando e escolhendo o arquivo na sequência.
+- **O que foi medido**: o `CModal` do CoreUI 5.13.1 monta o conteúdo no lugar em que foi escrito e, no passo seguinte, o recria dentro do `body` (`CConditionalPortal`, que guarda o destino num efeito). O arquivo posto no `<input>` da primeira cópia se perde: 17 perdas em 100 aberturas, todas com o arquivo preso num `<input>` já fora da página. A falha não vem do servidor standalone nem do painel compilado.
+- **Opções**: 1) o localizador da janela, no apoio do e2e, só aceita a cópia definitiva, que é filha direta do `body`; 2) alterar o CoreUI com um patch do pnpm; ganha: cada janela monta uma vez só; perde: um patch de terceiro para manter, em 19 janelas do painel, fora do escopo da milestone; 3) uma espera fixa no teste; perde: esconde a corrida e volta em máquina lenta.
+- **Escolhida**: 1. A montagem em dobro das janelas é relatada ao mantenedor como melhoria.
+- **Por quê**: a janela dura milissegundos e uma pessoa não a alcança; quem a alcança é o teste. Com o localizador novo foram 0 perdas em 200.
+- **Fonte**: `CConditionalPortal.tsx` e `CModal.tsx` do `@coreui/react` 5.13.1; medição de 15:37 com Chromium 1254.
+
+### A troca da definição da tarefa de desenvolvimento trava no Floci (#256, 28/12/2026, 15:37)
+
+- **Questão**: a outra sessão aplicou a `main` às 15:24 e a tarefa nova do painel de desenvolvimento não subiu: a velha seguia no ar, e o `next dev` recusa abrir a mesma pasta duas vezes. O comando terminou como certo, porque a velha respondia.
+- **Causa**: o serviço pede mínimo de 0% e máximo de 100%, e o Floci 2.7.0 só para a tarefa velha antes quando as duas publicam a mesma porta do host (`reconcileService`, em `EcsService.java`), o que não acontece aqui.
+- **Opções**: 1) recriar o serviço quando a definição muda (`replace_triggered_by`), já que apagar o serviço para as tarefas dele (`deleteService`); 2) parar a tarefa por `aws ecs stop-task` no alvo `dev`; perde: fica fora do Terraform, e quem roda só o `apply` cai no mesmo laço; 3) publicar uma porta fixa no host só para o Floci parar a velha; perde: ocupa porta e depende de um detalhe do emulador.
+- **Escolhida**: 1, no módulo `dev-server-ecs`, que só existe no ambiente local.
+- **Por quê**: vale para todo caminho que aplica o env e também corrige o falso "deu certo": sem a tarefa velha, o smoke só passa com a nova.
+- **Fonte**: mensagem da sessão friday às 15:36; `EcsService.java` do Floci na tag 2.7.0; `infra/terraform/modules/dev-server-ecs/main.tf`.
