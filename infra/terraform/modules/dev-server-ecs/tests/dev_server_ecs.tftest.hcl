@@ -21,7 +21,7 @@ variables {
   working_directory  = "apps/frontend/backoffice"
   user               = "1000:1000"
   command            = ["node_modules/.bin/next", "dev", "-H", "0.0.0.0"]
-  environment        = { BFF_URL = "http://backoffice-bff.local.process-platform.internal:8080" }
+  environment        = { APP_STAGE = "local" }
 }
 
 run "mounts_the_host_workspace" {
@@ -69,6 +69,36 @@ run "one_server_at_a_time_behind_the_alb" {
   assert {
     condition     = aws_lb_target_group.this.target_type == "ip" && aws_lb_target_group.this.port == 8080
     error_message = "O target group aponta para o IP da tarefa, na porta do servidor."
+  }
+}
+
+run "does_not_take_the_name_of_the_production_service" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for name in [aws_ecs_service.this.name, aws_ecs_task_definition.this.family, trimprefix(aws_cloudwatch_log_group.this.name, "/ecs/")] :
+      name == "backoffice-dev"
+    ])
+    error_message = "O serviço, a família da tarefa e o log levam o sufixo -dev: o nome sem ele é do serviço compilado."
+  }
+
+  assert {
+    condition     = aws_ecs_service.this.desired_count == 1
+    error_message = "Sem pedir, o servidor fica no ar."
+  }
+}
+
+run "stopped_without_losing_the_service" {
+  command = plan
+
+  variables {
+    running = false
+  }
+
+  assert {
+    condition     = aws_ecs_service.this.desired_count == 0
+    error_message = "Parado, o serviço continua existindo com zero cópias."
   }
 }
 
