@@ -267,6 +267,8 @@ export interface ServiceFakeParams<World> {
   readonly prefix?: string;
   /** Quais endereços da página este fake escuta; o padrão é a API do painel (`/panel-api/*`). */
   readonly listensTo?: (url: URL) => boolean;
+  /** O efeito fora do corpo que a resposta tem no navegador, como o cookie de sessão, feito antes de entregá-la. */
+  readonly settle?: () => Promise<void>;
   /**
    * O schema nomeado do contrato que vale para o corpo de erro de um status que o contrato declara sem corpo JSON
    * (`content: {}`); sem ele, esse corpo é desvio.
@@ -297,6 +299,7 @@ export async function installServiceFake<World>({
   prefix = BFF_PREFIX,
   listensTo = isPanelApiCall,
   undeclaredErrorSchema,
+  settle,
 }: ServiceFakeParams<World>): Promise<ServiceFake> {
   const state: ServiceState<World> = {
     contract,
@@ -320,6 +323,7 @@ export async function installServiceFake<World>({
     if (slow && delivery.status < 300) {
       await delay(SLOW_ANSWER_MS);
     }
+    await settle?.();
     await route.fulfill(delivery);
   });
   return { violations: state.violations };

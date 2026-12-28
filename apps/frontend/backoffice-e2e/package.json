@@ -10,6 +10,7 @@
     "implicitDependencies": [
       "access",
       "backoffice",
+      "backoffice-bff",
       "board",
       "contracts",
       "process",

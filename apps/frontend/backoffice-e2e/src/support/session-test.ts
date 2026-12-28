@@ -2,6 +2,10 @@ import { test as base, type Page } from '@playwright/test';
 import { AccessWorld } from './access-service/access-world';
 import { installAccessService } from './access-service/fake-access-service';
 import {
+  AuthWorld,
+  installAuthService,
+} from './auth-service/fake-auth-service';
+import {
   baselineBoard,
   E2E_PERSON,
   OTHER_PERSON,
@@ -193,6 +197,12 @@ export interface SessionFixtures {
    */
   readonly access: AccessWorld;
   readonly integration: WebhookWorld;
+  /**
+   * As rotas de entrar e de recuperar a senha do BFF (`/auth/sign-in*` e `/auth/password-reset*`). Liga sozinho em
+   * todo teste, e o teste falha se a tela pedir ou o fake responder algo fora do OpenAPI do BFF. Quem entra por ela
+   * passa a ser a pessoa de `SIGNED_IN_ADMIN`.
+   */
+  readonly auth: AuthWorld;
 }
 
 /** A sessão de teste em curso: quem o `/auth/session` simulado devolve agora. */
@@ -314,6 +324,15 @@ export const test = base.extend<SessionFixtures & HiddenFixtures>({
       await answerSession({ page, baseURL, body });
     });
   },
+  auth: [
+    async ({ page, signIn }, use) => {
+      const world = new AuthWorld(() => signIn(SIGNED_IN_ADMIN));
+      const service = await installAuthService({ page, world });
+      await use(world);
+      requireContract({ service: 'backoffice-bff', fake: service });
+    },
+    { auto: true },
+  ],
   mockScenario: async ({ page }, use) => {
     await use(createScenarioSwitch(page));
   },

@@ -202,6 +202,6 @@ test.describe('administração de acesso', () => {
     await page.goto('/administracao/espacos');
 
     await expect(page).toHaveURL(/\/entrar\?returnTo=/);
-    await expect(page.getByRole('link', { name: 'Entrar' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();
   });
 });

@@ -63,19 +63,16 @@ test.describe('perfil', () => {
     await expect(page.getByText('Ver quadros')).toBeVisible();
   });
 
-  test('leva ao provedor de identidade para trocar a senha', async ({
-    page,
-    access,
-  }) => {
+  test('leva à tela do painel que troca a senha', async ({ page, access }) => {
     access.seedWorkspace(legalWorkspace());
 
     await page.goto('/perfil');
+    await page.getByRole('link', { name: 'Trocar a senha' }).click();
 
+    await expect(page).toHaveURL('/entrar/recuperar-senha');
     await expect(
-      page.getByRole('link', {
-        name: 'Abrir a página do provedor de identidade',
-      }),
-    ).toHaveAttribute('href', '/auth/login');
+      page.getByRole('button', { name: 'Enviar o código' }),
+    ).toBeVisible();
   });
 
   test('mostra o erro de GET /access/me e carrega ao tentar de novo', async ({

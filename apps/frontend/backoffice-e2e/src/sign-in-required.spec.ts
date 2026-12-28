@@ -20,7 +20,7 @@ test.describe('login obrigatório no servidor', () => {
     expect(redirect?.status()).toBe(TEMPORARY_REDIRECT);
     expect(redirect?.headers().location).toContain(SIGN_IN_PATH);
     await expect(page).toHaveURL(SIGN_IN_PATH);
-    await expect(page.getByRole('link', { name: 'Entrar' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();
   });
 
   test('sem cookie de sessão, a página de entrar abre sem redirecionar', async ({
