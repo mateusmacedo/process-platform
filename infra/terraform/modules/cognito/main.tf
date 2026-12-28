@@ -76,12 +76,12 @@ resource "aws_cognito_user_pool_client" "this" {
   )
   auth_session_validity = each.value.password_sign_in_enabled ? var.password_step_validity_minutes : null
 
-  allowed_oauth_flows_user_pool_client = true
-  allowed_oauth_flows                  = ["code"]
-  allowed_oauth_scopes                 = ["openid", "email", "profile"]
-  supported_identity_providers         = ["COGNITO"]
-  callback_urls                        = each.value.callback_urls
-  logout_urls                          = each.value.logout_urls
+  allowed_oauth_flows_user_pool_client = false
+  allowed_oauth_flows                  = []
+  allowed_oauth_scopes                 = []
+  supported_identity_providers         = []
+  callback_urls                        = []
+  logout_urls                          = []
 
   prevent_user_existence_errors = "ENABLED"
   enable_token_revocation       = true
@@ -154,20 +154,12 @@ resource "aws_cognito_user_group" "this" {
   precedence   = each.value.precedence
 }
 
-# NOTE: o domínio usa o prefixo do Cognito, sem domínio próprio nem DNS. A
-# página de login do provedor responde nele; criar conta, confirmar o e-mail e
-# recuperar senha são telas do provedor (ADR 0021).
+# NOTE: o domínio usa o prefixo do Cognito, sem domínio próprio nem DNS. Só os
+# clients de máquina o usam, para pegar o token em `/oauth2/token` (ADR 0033);
+# pessoa entra pela tela do painel (ADR 0021).
 resource "aws_cognito_user_pool_domain" "this" {
   count = local.has_domain ? 1 : 0
 
   domain       = var.domain_prefix
   user_pool_id = aws_cognito_user_pool.this.id
-}
-
-# NOTE: sem `client_id`, o tema vale para todos os app clients do pool.
-resource "aws_cognito_user_pool_ui_customization" "this" {
-  count = local.has_domain && var.hosted_ui_theme_enabled ? 1 : 0
-
-  user_pool_id = aws_cognito_user_pool_domain.this[0].user_pool_id
-  css          = file("${path.module}/theme/hosted-ui.css")
 }

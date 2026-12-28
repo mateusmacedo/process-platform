@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Smoke test do Cognito da plataforma (L1) no Floci, pelo contrato do SSM:
-# cadastro, código de confirmação, login pelo fluxo de código com PKCE, grupos,
-# assinatura do JWT pelo JWKS, renovação e revogação. Cria um usuário
-# descartável e o apaga no fim.
+# cadastro, código de confirmação, login com usuário e senha, grupos,
+# assinatura do JWT pelo JWKS, renovação e revogação, e os fluxos que o client do
+# painel aceita. Cria um usuário descartável e o apaga no fim.
 set -euo pipefail
 
 readonly endpoint="${AWS_ENDPOINT_URL:-http://localhost:4566}"
@@ -32,7 +32,6 @@ issuer="$(ssm_value platform/cognito-user-pool/issuer)"
 jwks_uri="$(ssm_value platform/cognito-user-pool/jwks-uri)"
 client_id="$(ssm_value backoffice/cognito-client/id)"
 secret_arn="$(ssm_value backoffice/cognito-client/secret-arn)"
-oauth_base_url="$(ssm_value platform/cognito-user-pool/oauth-base-url)"
 client_secret="$(aws_local secretsmanager get-secret-value --secret-id "${secret_arn}" \
   --query SecretString --output text | jq -r .client_secret)"
 
@@ -57,11 +56,10 @@ latest_code() {
     grep -oE '[0-9]{6}' | tail -1
 }
 
-
-# WHY: o login é o do BFF (ADR 0021): código de autorização com PKCE pela
-# página do provedor. Devolve os tokens, ou falha se o provedor recusar.
-code_login() {
-  bash "$(dirname "$0")/cognito-code-login.sh" "${email}" "${password}"
+# WHY: o login é o do BFF (ADR 0021): usuário e senha pela API de administração.
+# Devolve os tokens, ou falha se o provedor recusar.
+password_login() {
+  bash "$(dirname "$0")/cognito-password-login.sh" "${email}" "${password}"
 }
 
 claim() {
@@ -76,10 +74,10 @@ claim() {
 
 aws_local cognito-idp sign-up --client-id "${client_id}" --secret-hash "$(secret_hash)" \
   --username "${email}" --password "${password}" \
-  --user-attributes Name=email,Value="${email}" Name=name,Value='Smoke Test' >/dev/null
+  --user-attributes Name=name,Value='Smoke Test' >/dev/null
 ok "cadastro de ${email}"
 
-if code_login >/dev/null 2>&1; then
+if password_login >/dev/null 2>&1; then
   fail "login antes da confirmação deveria ser recusado"
 else
   ok "login recusado antes da confirmação"
@@ -96,10 +94,10 @@ ok "confirmação com o código do e-mail"
 
 aws_local cognito-idp admin-add-user-to-group --user-pool-id "${pool_id}" --username "${email}" \
   --group-name platform-admins
-auth="$(code_login)"
+auth="$(password_login)"
 access_token="$(jq -r .access_token <<<"${auth}")"
 refresh_token="$(jq -r .refresh_token <<<"${auth}")"
-ok "login pelo fluxo de código com PKCE"
+ok "login com usuário e senha"
 
 expect_claim() {
   local name="$1"
@@ -134,12 +132,13 @@ else
   fail "assinatura não confere com o JWKS"
 fi
 
-renewed="$(curl -fsS -u "${client_id}:${client_secret}" -d grant_type=refresh_token \
-  -d "refresh_token=${refresh_token}" "${oauth_base_url}/oauth2/token" | jq -r '.access_token // empty')"
+renewed="$(aws_local cognito-idp get-tokens-from-refresh-token --client-id "${client_id}" \
+  --client-secret "${client_secret}" --refresh-token "${refresh_token}" |
+  jq -r '.AuthenticationResult.AccessToken // empty')"
 if [[ -n "${renewed}" ]]; then
-  ok "renovação pelo /oauth2/token"
+  ok "renovação com o refresh token"
 else
-  fail "renovação pelo /oauth2/token"
+  fail "renovação com o refresh token"
 fi
 
 aws_local cognito-idp revoke-token --client-id "${client_id}" --client-secret "${client_secret}" \
@@ -148,6 +147,15 @@ if aws_local cognito-idp get-user --access-token "${access_token}" >/dev/null 2>
   fail "access token deveria cair com a revogação do refresh"
 else
   ok "revogação derruba a sessão"
+fi
+
+client_flows="$(aws_local cognito-idp describe-user-pool-client --user-pool-id "${pool_id}" \
+  --client-id "${client_id}" |
+  jq -c '.UserPoolClient | [(.ExplicitAuthFlows // [] | sort), (.AllowedOAuthFlows // [])]')"
+if [[ "${client_flows}" == '[["ALLOW_ADMIN_USER_PASSWORD_AUTH","ALLOW_REFRESH_TOKEN_AUTH"],[]]' ]]; then
+  ok "o client do painel só aceita senha pelo servidor e renovação"
+else
+  fail "fluxos do client do painel: ${client_flows}"
 fi
 
 exit "${failed}"

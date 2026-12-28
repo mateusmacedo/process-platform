@@ -16,10 +16,7 @@ mock_provider "aws" {
 variables {
   name = "process-platform-test"
   clients = {
-    backoffice = {
-      callback_urls = ["https://painel.example.com/auth/callback"]
-      logout_urls   = ["https://painel.example.com/entrar"]
-    }
+    backoffice = {}
   }
   groups = {
     platform-admins = { description = "Administradores", precedence = 1 }
@@ -130,14 +127,9 @@ run "password_sign_in_only_for_the_client_that_asks" {
   variables {
     clients = {
       backoffice = {
-        callback_urls            = ["https://painel.example.com/auth/callback"]
-        logout_urls              = ["https://painel.example.com/entrar"]
         password_sign_in_enabled = true
       }
-      outro = {
-        callback_urls = ["https://outro.example.com/auth/callback"]
-        logout_urls   = ["https://outro.example.com/entrar"]
-      }
+      outro = {}
     }
   }
 
@@ -154,6 +146,27 @@ run "password_sign_in_only_for_the_client_that_asks" {
   assert {
     condition     = aws_cognito_user_pool_client.this["outro"].explicit_auth_flows == toset(["ALLOW_REFRESH_TOKEN_AUTH"])
     error_message = "O client que não pede continua sem fluxo de senha."
+  }
+}
+
+run "person_client_has_no_oauth_flow" {
+  command = plan
+
+  assert {
+    condition     = !aws_cognito_user_pool_client.this["backoffice"].allowed_oauth_flows_user_pool_client
+    error_message = "O client de quem entra como pessoa não usa os endereços OAuth do provedor."
+  }
+
+  assert {
+    condition = alltrue([
+      for urls_or_flows in [
+        aws_cognito_user_pool_client.this["backoffice"].allowed_oauth_flows,
+        aws_cognito_user_pool_client.this["backoffice"].allowed_oauth_scopes,
+        aws_cognito_user_pool_client.this["backoffice"].callback_urls,
+        aws_cognito_user_pool_client.this["backoffice"].logout_urls,
+      ] : length(urls_or_flows) == 0
+    ])
+    error_message = "Sem a página do provedor, o client não declara fluxo, escopo nem endereço de volta."
   }
 }
 
@@ -222,8 +235,8 @@ run "machine_client_uses_client_credentials_only" {
   }
 
   assert {
-    condition     = aws_cognito_user_pool_client.this["backoffice"].allowed_oauth_flows == toset(["code"])
-    error_message = "O client de pessoa continua só com o fluxo de código."
+    condition     = length(aws_cognito_user_pool_client.this["backoffice"].allowed_oauth_flows) == 0
+    error_message = "O client de pessoa continua sem fluxo OAuth."
   }
 }
 
@@ -243,17 +256,17 @@ run "no_domain_by_default" {
   command = apply
 
   assert {
-    condition     = length(aws_cognito_user_pool_domain.this) == 0 && length(aws_cognito_user_pool_ui_customization.this) == 0
-    error_message = "Sem prefixo, o pool não tem domínio nem tema."
+    condition     = length(aws_cognito_user_pool_domain.this) == 0
+    error_message = "Sem prefixo, o pool não tem domínio."
   }
 
   assert {
-    condition     = output.domain == null && output.hosted_ui_base_url == null
+    condition     = output.domain == null && output.oauth_base_url == null
     error_message = "Sem domínio, as saídas do domínio são nulas."
   }
 }
 
-run "domain_and_theme_on_aws" {
+run "domain_on_aws" {
   command = apply
 
   variables {
@@ -266,42 +279,22 @@ run "domain_and_theme_on_aws" {
   }
 
   assert {
-    condition     = length(aws_cognito_user_pool_ui_customization.this) == 1 && strcontains(aws_cognito_user_pool_ui_customization.this[0].css, ".submitButton-customizable")
-    error_message = "Com domínio, o tema da página de login é aplicado."
-  }
-
-  assert {
-    condition     = output.hosted_ui_base_url == "https://process-platform-test.auth.us-east-1.amazoncognito.com"
-    error_message = "Na AWS, a base da página de login vem do domínio."
+    condition     = output.oauth_base_url == "https://process-platform-test.auth.us-east-1.amazoncognito.com"
+    error_message = "Na AWS, o endereço em que os clients de máquina pegam o token vem do domínio."
   }
 }
 
-run "theme_can_be_turned_off" {
+run "floci_keeps_its_own_oauth_address" {
   command = apply
 
   variables {
-    domain_prefix           = "process-platform-test"
-    hosted_ui_theme_enabled = false
+    domain_prefix   = "process-platform-test"
+    issuer_base_url = "http://localhost:4566"
   }
 
   assert {
-    condition     = length(aws_cognito_user_pool_domain.this) == 1 && length(aws_cognito_user_pool_ui_customization.this) == 0
-    error_message = "Com o tema desligado, só o domínio existe."
-  }
-}
-
-run "floci_keeps_its_own_hosted_ui_address" {
-  command = apply
-
-  variables {
-    domain_prefix           = "process-platform-test"
-    hosted_ui_theme_enabled = false
-    issuer_base_url         = "http://localhost:4566"
-  }
-
-  assert {
-    condition     = output.hosted_ui_base_url == null && output.domain == "process-platform-test"
-    error_message = "Com o emissor do Floci, a base da página de login não é publicada pelo domínio."
+    condition     = output.oauth_base_url == null && output.domain == "process-platform-test"
+    error_message = "Com o emissor do Floci, o endereço do token não é publicado pelo domínio."
   }
 }
 
