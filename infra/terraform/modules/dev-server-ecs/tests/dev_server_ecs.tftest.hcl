@@ -7,6 +7,14 @@ mock_provider "aws" {
   mock_data "aws_iam_policy_document" {
     defaults = { json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}" }
   }
+
+  mock_resource "aws_iam_role" {
+    defaults = { arn = "arn:aws:iam::000000000000:role/backoffice-dev" }
+  }
+
+  mock_resource "aws_lb_target_group" {
+    defaults = { arn = "arn:aws:elasticloadbalancing:us-east-1:000000000000:targetgroup/backoffice-dev/0123456789abcdef" }
+  }
 }
 
 variables {
@@ -99,6 +107,34 @@ run "stopped_without_losing_the_service" {
   assert {
     condition     = aws_ecs_service.this.desired_count == 0
     error_message = "Parado, o serviço continua existindo com zero cópias."
+  }
+}
+
+run "starts_the_first_server" {
+  override_resource {
+    target = aws_ecs_service.this
+    values = { id = "first-service" }
+  }
+
+  assert {
+    condition     = aws_ecs_service.this.id == "first-service"
+    error_message = "O primeiro serviço é criado."
+  }
+}
+
+run "stops_the_old_server_before_a_new_definition" {
+  variables {
+    environment = { APP_STAGE = "local", APP_NAME = "Process Platform" }
+  }
+
+  override_resource {
+    target = aws_ecs_service.this
+    values = { id = "second-service" }
+  }
+
+  assert {
+    condition     = aws_ecs_service.this.id == "second-service"
+    error_message = "Com a definição da tarefa nova, o serviço é recriado, para a tarefa velha sair antes."
   }
 }
 

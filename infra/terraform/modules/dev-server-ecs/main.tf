@@ -137,6 +137,10 @@ resource "aws_lb_target_group" "this" {
 # WHY: 0/100 na troca: o servidor velho para antes de o novo partir, porque os
 # dois gravariam o mesmo cache na pasta montada. A carência cobre a primeira
 # compilação, que demora.
+# WORKAROUND(floci-2.7.0): com mínimo de 0%, o Floci só para a tarefa velha antes da
+# nova quando as duas publicam a mesma porta do host. Aqui não publicam, e o next dev
+# recusa abrir a mesma pasta duas vezes: a nova nunca sobe e a velha segue no ar.
+# Apagar o serviço para as tarefas dele, então ele é recriado a cada definição nova.
 resource "aws_ecs_service" "this" {
   name                               = local.resource_name
   cluster                            = var.cluster_arn
@@ -161,4 +165,8 @@ resource "aws_ecs_service" "this" {
   }
 
   tags = var.tags
+
+  lifecycle {
+    replace_triggered_by = [aws_ecs_task_definition.this]
+  }
 }
