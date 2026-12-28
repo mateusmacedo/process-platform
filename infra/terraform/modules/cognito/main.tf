@@ -61,6 +61,8 @@ resource "aws_cognito_user_pool" "this" {
 # único fluxo de senha é o administrativo, e só no client que o pede: além do
 # segredo, ele exige a permissão IAM no pool, que só a role do BFF tem. O
 # USER_PASSWORD_AUTH fica desligado, porque aceitaria senha só com o segredo.
+# O e-mail fica fora do que a pessoa escreve: o token do login por senha deixa
+# mudar os próprios atributos, e é pelo e-mail que um convite acha a pessoa.
 resource "aws_cognito_user_pool_client" "this" {
   for_each = var.clients
 
@@ -85,7 +87,7 @@ resource "aws_cognito_user_pool_client" "this" {
   enable_token_revocation       = true
 
   read_attributes  = ["email", "email_verified", "name"]
-  write_attributes = ["email", "name"]
+  write_attributes = ["name"]
 
   access_token_validity  = var.access_token_validity_minutes
   id_token_validity      = var.access_token_validity_minutes
