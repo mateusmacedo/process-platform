@@ -270,7 +270,8 @@ As horas de 09:05 e 09:28 vêm da nota de continuidade da sessão `jarvis`.
 - **Opções**: exigir a confirmação do e-mail novo no provedor; tirar o e-mail dos atributos que o app client escreve; aceitar no `access` só e-mail confirmado; as duas últimas juntas.
 - **Escolhida**: as duas últimas juntas. Sem e-mail confirmado, o cadastro mantém o último confirmado, e o log avisa.
 - **Por quê**: a AWS manda tirar da escrita o atributo que decide acesso, e nenhuma tela troca o e-mail hoje. A conferência no `access` protege também se outro app client ou outro provedor deixar o e-mail aberto.
-- **Fonte**: guia do Cognito, "Attribute permissions and scopes", e `UserAttributeUpdateSettings` (documentação da AWS); `InvitePerson.include`; `DynamoPeople.findByEmail`; `infra/terraform/modules/cognito/main.tf`.
+- **Prova**: num pool descartável do Floci, a pessoa trocou o próprio e-mail na hora, mesmo com a restrição, e ele ficou sem a marca de confirmado. No ambiente local, quem segura é o `access`, com teste. A restrição do provedor não foi provada na AWS: o guia diz que todo app client escreve os atributos obrigatórios do pool, e o nosso usa o e-mail para entrar sem marcá-lo como obrigatório.
+- **Fonte**: guia do Cognito, "Attribute permissions and scopes", e `UserAttributeUpdateSettings` (documentação da AWS); sonda de 28/12/2026; `InvitePerson.include`; `DynamoPeople.findByEmail`; `infra/terraform/modules/cognito/main.tf`.
 
 ### 37. `GET /me` é o único lugar que relê o perfil
 
@@ -301,3 +302,11 @@ As horas de 09:05 e 09:28 vêm da nota de continuidade da sessão `jarvis`.
 - **Escolhida**: só no `GET /me`.
 - **Por quê**: é a primeira chamada de quem entra pelo painel, e as outras rotas só chegam a esse caso sem passar por ela.
 - **Fonte**: retorno do agente `acesso`, "Consequências para quem orquestra"; `MeResource`.
+
+### 41. Identidade apagada no provedor encerra a sessão
+
+- **Achado**: o `access` passou a responder `404` a quem o provedor não conhece mais, onde antes era `401`. O BFF tratava o `404` como falha, e a sessão ficaria aberta, com erro, até o token vencer.
+- **Opções**: deixar como falha; tratar como sessão que acabou.
+- **Escolhida**: sessão que acabou, só para esse código. Outro `404` continua sendo falha, e o `503` mantém a sessão com a autorização indisponível.
+- **Por quê**: é o comportamento de antes. O BFF tenta renovar uma vez, o provedor recusa, e a pessoa volta para `/entrar`, sem laço.
+- **Fonte**: `internal/access/client.go` e `internal/core/session.go`; revisão antes do envio.
