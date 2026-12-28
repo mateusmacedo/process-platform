@@ -4,14 +4,387 @@ info:
   title: backoffice-bff
   version: 0.1.0
   description: "Rotas próprias do BFF do painel, que não são repasse a um serviço\
-    \ de domínio: o canal de tempo real (ADR 0045) e o relato de erro do navegador.\
-    \ As rotas repassadas seguem o OpenAPI do serviço dono, e as de sessão (/auth/*)\
-    \ ficam fora deste contrato."
+    \ de domínio: entrar e recuperar a senha (ADR 0021), o canal de tempo real (ADR\
+    \ 0045) e o relato de erro do navegador. As rotas repassadas seguem o OpenAPI\
+    \ do serviço dono. Ficam fora deste contrato a leitura da sessão, o sair e os\
+    \ redirecionamentos do login pela página do provedor (/auth/session, /auth/logout,\
+    \ /auth/login e /auth/callback)."
 servers:
 - url: /panel-api
   description: "A origem do painel. O BFF atende sob o prefixo /panel-api, como\
     \ as rotas repassadas aos serviços."
 paths:
+  /auth/sign-in:
+    servers:
+    - url: /
+      description: "A origem do painel, sem o prefixo /panel-api."
+    get:
+      operationId: readSignInOptions
+      summary: Como se entra neste ambiente
+      description: "Diz se a pessoa entra pela tela do painel ou pela página do provedor, e qual é a regra da senha. A regra sai da mesma configuração que o provedor cobra."
+      security: []
+      responses:
+        "200":
+          description: "Como entrar."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInOptions"
+    post:
+      operationId: signIn
+      summary: Entrar com usuário e senha
+      description: "O usuário sem @ é completado com o domínio configurado no ambiente. Usuário inexistente e senha errada têm a mesma resposta. Com a senha temporária, nenhuma sessão é aberta: a resposta pede a senha nova, e o passo fica num cookie HttpOnly de 10 minutos."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignInRequest"
+      responses:
+        "200":
+          description: "Entrou, ou precisa definir a senha nova."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Set-Cookie:
+              description: "Os cookies da sessão ou, com a senha temporária, o do passo de definir a senha nova."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInResult"
+        "400":
+          description: "Corpo fora do esquema (invalid_input)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Usuário ou senha incorretos (invalid_credentials)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pedido vindo de outra origem (forbidden), conta desativada (account_inactive), senha temporária vencida (temporary_password_expired) ou senha que precisa ser recuperada antes de entrar (password_reset_required)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "O login configurado é o da página do provedor (not_found)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: "O corpo passa de 8 KiB (payload_too_large)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "O provedor recusou por excesso de tentativas ou de pedidos (too_many_attempts)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: "O provedor de identidade não respondeu (identity_unavailable)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/sign-in/new-password:
+    servers:
+    - url: /
+      description: "A origem do painel, sem o prefixo /panel-api."
+    post:
+      operationId: replaceTemporaryPassword
+      summary: Trocar a senha temporária e entrar
+      description: "Conclui a entrada de quem usou a senha temporária. A senha fora da regra mantém o passo de pé, para a pessoa tentar outra."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewPasswordRequest"
+      responses:
+        "200":
+          description: "Senha trocada e sessão aberta."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Set-Cookie:
+              description: "Os cookies da sessão; o do passo é apagado."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignedIn"
+        "400":
+          description: "Corpo fora do esquema (invalid_input)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: "O passo venceu, já foi usado ou não existe (password_step_expired)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pedido vindo de outra origem (forbidden) ou conta desativada (account_inactive)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "O login configurado é o da página do provedor (not_found)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: "O corpo passa de 8 KiB (payload_too_large)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Senha fora da regra (password_rule_not_met); a mensagem diz o que falta."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "O provedor recusou por excesso de tentativas ou de pedidos (too_many_attempts)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: "O provedor de identidade não respondeu (identity_unavailable)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/password-reset/code:
+    servers:
+    - url: /
+      description: "A origem do painel, sem o prefixo /panel-api."
+    post:
+      operationId: requestPasswordResetCode
+      summary: Pedir o código para recuperar a senha
+      description: "A resposta é a mesma exista ou não a conta. O código vai para o e-mail dela."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetCodeRequest"
+      responses:
+        "204":
+          description: "Pedido recebido."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+        "400":
+          description: "Corpo fora do esquema (invalid_input)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pedido vindo de outra origem (forbidden)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "O login configurado é o da página do provedor (not_found)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: "O corpo passa de 8 KiB (payload_too_large)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "O provedor recusou por excesso de tentativas ou de pedidos (too_many_attempts)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: "O provedor de identidade não respondeu (identity_unavailable)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/password-reset:
+    servers:
+    - url: /
+      description: "A origem do painel, sem o prefixo /panel-api."
+    post:
+      operationId: resetPassword
+      summary: Definir a senha nova com o código
+      description: "Troca a senha e encerra as sessões abertas da pessoa em todos os navegadores. Não abre sessão: a pessoa entra em seguida com a senha nova."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetRequest"
+      responses:
+        "204":
+          description: "Senha trocada."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Set-Cookie:
+              description: "Apaga os cookies da sessão deste navegador."
+              schema:
+                type: string
+        "400":
+          description: "Corpo fora do esquema (invalid_input)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pedido vindo de outra origem (forbidden) ou conta desativada (account_inactive)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "O login configurado é o da página do provedor (not_found)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: "O corpo passa de 8 KiB (payload_too_large)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Código errado (invalid_reset_code), código vencido (reset_code_expired) ou senha fora da regra (password_rule_not_met); a mensagem diz o que falta."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "O provedor recusou por excesso de tentativas ou de pedidos (too_many_attempts)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: "O provedor de identidade não respondeu (identity_unavailable)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /v1/realtime/stream:
     get:
       operationId: streamRealtimeChanges
@@ -242,6 +615,131 @@ components:
               type: string
             requestId:
               type: string
+    SignInAccount:
+      description: "O nome da conta ou o e-mail. Sem @, é completado com o domínio do ambiente."
+      type: string
+      minLength: 1
+      maxLength: 254
+    AccountPassword:
+      type: string
+      minLength: 1
+      maxLength: 256
+      writeOnly: true
+    PanelPath:
+      description: "O caminho do painel para onde a pessoa vai. Endereço de outro site vira /."
+      type: string
+      maxLength: 2048
+    PasswordRule:
+      description: "O que o provedor cobra de uma senha nova."
+      type: object
+      additionalProperties: false
+      required:
+      - minLength
+      - lowercase
+      - uppercase
+      - number
+      - symbol
+      properties:
+        minLength:
+          type: integer
+          minimum: 6
+          maximum: 99
+        lowercase:
+          type: boolean
+        uppercase:
+          type: boolean
+        number:
+          type: boolean
+        symbol:
+          type: boolean
+    SignInOptions:
+      type: object
+      additionalProperties: false
+      required:
+      - mode
+      - passwordRule
+      properties:
+        mode:
+          description: "panel, pela tela do painel; provider, pela página do provedor, em /auth/login."
+          type: string
+          enum:
+          - panel
+          - provider
+        passwordRule:
+          $ref: "#/components/schemas/PasswordRule"
+    SignInRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - account
+      - password
+      properties:
+        account:
+          $ref: "#/components/schemas/SignInAccount"
+        password:
+          $ref: "#/components/schemas/AccountPassword"
+        returnTo:
+          $ref: "#/components/schemas/PanelPath"
+    SignInResult:
+      oneOf:
+      - $ref: "#/components/schemas/SignedIn"
+      - $ref: "#/components/schemas/NewPasswordRequired"
+    SignedIn:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      - returnTo
+      properties:
+        status:
+          type: string
+          const: signed_in
+        returnTo:
+          $ref: "#/components/schemas/PanelPath"
+    NewPasswordRequired:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          const: new_password_required
+    NewPasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - password
+      properties:
+        password:
+          $ref: "#/components/schemas/AccountPassword"
+        returnTo:
+          $ref: "#/components/schemas/PanelPath"
+    PasswordResetCodeRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - account
+      properties:
+        account:
+          $ref: "#/components/schemas/SignInAccount"
+    PasswordResetRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - account
+      - code
+      - password
+      properties:
+        account:
+          $ref: "#/components/schemas/SignInAccount"
+        code:
+          description: "O código recebido por e-mail."
+          type: string
+          minLength: 1
+          maxLength: 32
+        password:
+          $ref: "#/components/schemas/AccountPassword"
     ClientEventReport:
       description: "Os eventos de um envio, com a versão do painel e o workspace ativo,\
         \ que valem para todos."
