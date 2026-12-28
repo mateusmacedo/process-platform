@@ -25,12 +25,10 @@ const (
 	traceFlushTimeout = 3 * time.Second
 )
 
-// WHY: o health check chega a cada poucos segundos, o canal de tempo real dura
-// minutos, e a query do retorno do login leva o código do OAuth, que o otelhttp
-// gravaria no span.
+// WHY: o health check chega a cada poucos segundos, e o canal de tempo real
+// dura minutos.
 var untracedPaths = map[string]bool{
 	"/health":          true,
-	callbackPath:       true,
 	realtimeStreamPath: true,
 }
 

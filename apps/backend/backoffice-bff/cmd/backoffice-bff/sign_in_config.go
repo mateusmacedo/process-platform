@@ -10,7 +10,6 @@ import (
 )
 
 const (
-	envSignInMode         = "SIGN_IN_MODE"
 	envUserPoolID         = "COGNITO_USER_POOL_ID"
 	envAccountEmailDomain = "ACCOUNT_EMAIL_DOMAIN"
 	envPasswordMinLength  = "PASSWORD_MIN_LENGTH"
@@ -23,10 +22,9 @@ const (
 	longestPasswordMinLength  = 99
 )
 
-// signInConfig é o login por senha: por onde se entra, em que user pool, o
-// domínio que completa o nome da conta e a regra da senha.
+// signInConfig é o login por senha: em que user pool, o domínio que completa o
+// nome da conta e a regra da senha.
 type signInConfig struct {
-	mode         signInMode
 	userPoolID   string
 	emailDomain  string
 	passwordRule core.PasswordRule
@@ -34,24 +32,9 @@ type signInConfig struct {
 
 func (e *environmentReader) signIn() signInConfig {
 	return signInConfig{
-		mode:         e.signInMode(),
 		userPoolID:   e.required(envUserPoolID),
 		emailDomain:  e.emailDomain(),
 		passwordRule: e.passwordRule(),
-	}
-}
-
-// WHY: sem a variável, vale a tela do painel; a página do provedor é a volta
-// atrás, ligada de propósito.
-func (e *environmentReader) signInMode() signInMode {
-	switch mode := signInMode(e.value(envSignInMode)); mode {
-	case "":
-		return signInByPanel
-	case signInByPanel, signInByProvider:
-		return mode
-	default:
-		e.problems = append(e.problems, fmt.Errorf("%s precisa ser %s ou %s", envSignInMode, signInByPanel, signInByProvider))
-		return signInByPanel
 	}
 }
 

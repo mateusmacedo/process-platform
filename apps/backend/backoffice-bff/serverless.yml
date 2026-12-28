@@ -59,10 +59,7 @@ provider:
     OIDC_ISSUER: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     OIDC_CLIENT_ID: ${ssm:${self:custom.ssm}/backoffice/cognito-client/id}
     OIDC_CLIENT_SECRET_ARN: ${ssm:${self:custom.ssm}/backoffice/cognito-client/secret-arn}
-    OIDC_LOGOUT_URL: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}/logout
-    OIDC_REVOCATION_URL: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}/oauth2/revoke
     OIDC_BACKCHANNEL_BASE_URL: ${param:oidcBackchannelBaseUrl}
-    SIGN_IN_MODE: ${ssm:${self:custom.ssm}/backoffice-bff/config/sign-in-mode, 'panel'}
     COGNITO_USER_POOL_ID: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
     ACCOUNT_EMAIL_DOMAIN: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/account-email-domain}
     PASSWORD_MIN_LENGTH: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/password-min-length}
@@ -101,12 +98,6 @@ functions:
     package:
       artifact: .bin/bootstrap.zip
     events:
-      - httpApi:
-          path: /auth/login
-          method: get
-      - httpApi:
-          path: /auth/callback
-          method: get
       - httpApi:
           path: /auth/session
           method: get

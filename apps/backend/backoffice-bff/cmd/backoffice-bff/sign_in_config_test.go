@@ -14,7 +14,6 @@ func TestLoadConfigMontaOLoginPorSenha(t *testing.T) {
 		t.Fatalf("erro inesperado: %v", err)
 	}
 	want := signInConfig{
-		mode:         signInByPanel,
 		userPoolID:   "us-east-1_pool",
 		emailDomain:  "process-platform.local",
 		passwordRule: core.PasswordRule{MinLength: 8, Lowercase: true, Uppercase: true, Number: true},
@@ -24,15 +23,14 @@ func TestLoadConfigMontaOLoginPorSenha(t *testing.T) {
 	}
 }
 
-func TestLoadConfigAceitaAPaginaDoProvedorEOSimbolo(t *testing.T) {
+func TestLoadConfigAceitaOSimbolo(t *testing.T) {
 	values := localEnvironment()
-	values[envSignInMode] = "provider"
 	values[envPasswordCharacters] = " number , symbol "
 
 	settings, err := loadConfig(environment(values))
 
-	if err != nil || settings.signIn.mode != signInByProvider {
-		t.Fatalf("modo inesperado: %+v, erro %v", settings.signIn, err)
+	if err != nil {
+		t.Fatalf("erro inesperado: %v", err)
 	}
 	if settings.signIn.passwordRule != (core.PasswordRule{MinLength: 8, Number: true, Symbol: true}) {
 		t.Fatalf("regra inesperada: %+v", settings.signIn.passwordRule)
@@ -41,7 +39,6 @@ func TestLoadConfigAceitaAPaginaDoProvedorEOSimbolo(t *testing.T) {
 
 func TestLoadConfigRecusaOLoginPorSenhaMalConfigurado(t *testing.T) {
 	cases := map[string]struct{ name, value string }{
-		"modo desconhecido":        {envSignInMode, "outro"},
 		"sem user pool":            {envUserPoolID, ""},
 		"sem domínio":              {envAccountEmailDomain, ""},
 		"domínio com arroba":       {envAccountEmailDomain, "@process-platform.local"},

@@ -31,8 +31,6 @@ func localEnvironment() map[string]string {
 
 func TestLoadConfigMontaAConfiguracaoLocal(t *testing.T) {
 	values := localEnvironment()
-	values[envLogoutURL] = "http://localhost:4566/cognito-idp/logout"
-	values[envRevokeURL] = "http://localhost:4566/cognito-idp/oauth2/revoke"
 	values[envBackchannel] = "http://localhost.floci.io:4566"
 
 	settings, err := loadConfig(environment(values))
@@ -43,17 +41,10 @@ func TestLoadConfigMontaAConfiguracaoLocal(t *testing.T) {
 	if settings.publicBaseURL != "http://localhost:3000" || settings.secureCookies {
 		t.Fatalf("em http://localhost os cookies não levam Secure: %+v", settings)
 	}
-	if settings.oidc.RedirectURL != "http://localhost:3000/auth/callback" ||
-		settings.oidc.PostLogoutURL != "http://localhost:3000/entrar" {
-		t.Fatalf("endereços de retorno inesperados: %+v", settings.oidc)
+	if settings.oidc.BackchannelBaseURL == "" {
+		t.Fatalf("o endereço opcional deveria ser lido: %+v", settings.oidc)
 	}
-	if strings.Join(settings.oidc.Scopes, " ") != defaultScopes {
-		t.Fatalf("escopos padrão inesperados: %v", settings.oidc.Scopes)
-	}
-	if settings.oidc.LogoutURL == "" || settings.oidc.RevocationURL == "" || settings.oidc.BackchannelBaseURL == "" {
-		t.Fatalf("endereços opcionais deveriam ser lidos: %+v", settings.oidc)
-	}
-	if settings.oidc.ClientSecret != "" {
+	if settings.clientSecret != "" {
 		t.Fatal("o segredo não vem do ambiente")
 	}
 	if settings.accessBaseURL != "http://localhost:4566/_aws/execute-api/api-1/$default" {
@@ -80,25 +71,21 @@ func TestLoadConfigLigaCookiesSegurosEmHTTPS(t *testing.T) {
 	values := localEnvironment()
 	values[envPublicBase] = "https://painel.example.com"
 	values[envIssuer] = "https://cognito-idp.us-east-1.amazonaws.com/pool"
-	values[envScopes] = "openid  email"
 
 	settings, err := loadConfig(environment(values))
 
 	if err != nil || !settings.secureCookies {
 		t.Fatalf("em https os cookies levam Secure: %+v, erro %v", settings, err)
 	}
-	if len(settings.oidc.Scopes) != 2 {
-		t.Fatalf("escopos inesperados: %v", settings.oidc.Scopes)
-	}
 }
 
 func TestLoadConfigListaTodosOsProblemasDeUmaVez(t *testing.T) {
-	_, err := loadConfig(environment(map[string]string{envLogoutURL: "sem-esquema"}))
+	_, err := loadConfig(environment(map[string]string{envBackchannel: "sem-esquema"}))
 
 	if err == nil {
 		t.Fatal("esperava erro")
 	}
-	for _, name := range []string{envPublicBase, envIssuer, envClientID, envSecretARN, envAccessBase, envBoardBase, envProcessBase, envRunBase, envTaskBase, envIntegrationBase, envLogoutURL} {
+	for _, name := range []string{envPublicBase, envIssuer, envClientID, envSecretARN, envAccessBase, envBoardBase, envProcessBase, envRunBase, envTaskBase, envIntegrationBase, envBackchannel} {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("o erro deveria citar %s: %v", name, err)
 		}

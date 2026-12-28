@@ -25,10 +25,9 @@ func (s *Sessions) WithAccessToken(ctx context.Context, tokens SessionTokens, ca
 		return nil, ErrUnauthenticated
 	}
 
-	renewed, err := s.provider.Refresh(ctx, tokens.RefreshToken)
+	renewed, err := s.renew(ctx, tokens.RefreshToken)
 	if err != nil {
 		return nil, fmt.Errorf("renovar o access token: %w", err)
 	}
-	renewed = keepingRefreshToken(renewed, tokens.RefreshToken)
 	return &renewed, call(renewed.AccessToken)
 }

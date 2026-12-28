@@ -63,8 +63,7 @@ func (h clientEventRoutes) receive(w http.ResponseWriter, r *http.Request) {
 func (h clientEventRoutes) person(w http.ResponseWriter, r *http.Request) (string, bool) {
 	session, err := h.sessions.Identified(r.Context(), h.cookies.sessionTokens(r))
 	if errors.Is(err, core.ErrUnauthenticated) {
-		h.cookies.clearSession(w)
-		writeError(w, r, http.StatusUnauthorized, "unauthenticated", "Sessão ausente ou expirada")
+		refuseEndedSession(w, r, h.cookies, err)
 		return "", false
 	}
 	if err != nil {

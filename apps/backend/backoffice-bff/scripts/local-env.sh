@@ -11,14 +11,10 @@ contract_value() {
   aws ssm get-parameter --name "/process-platform/local/${AWS_REGION}/${path}" --query Parameter.Value --output text
 }
 
-oauth_base_url="$(contract_value platform/cognito-user-pool/oauth-base-url)"
-
 export PUBLIC_BASE_URL="$(contract_value backoffice/panel/base-url)"
 export OIDC_ISSUER="$(contract_value platform/cognito-user-pool/issuer)"
 export OIDC_CLIENT_ID="$(contract_value backoffice/cognito-client/id)"
 export OIDC_CLIENT_SECRET_ARN="$(contract_value backoffice/cognito-client/secret-arn)"
-export OIDC_LOGOUT_URL="${oauth_base_url}/logout"
-export OIDC_REVOCATION_URL="${oauth_base_url}/oauth2/revoke"
 export ACCESS_BASE_URL="$(contract_value access/api/base-url)"
 export BOARD_BASE_URL="$(contract_value board/api/base-url)"
 export PROCESS_BASE_URL="$(contract_value process/api/base-url)"

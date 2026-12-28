@@ -44,9 +44,10 @@ Mais limites:
 
 **OBRIGATÓRIO.** O provedor de hoje é o Cognito, e o código precisa aceitar outro (Keycloak) sem ser reescrito.
 
-- **No BFF**, tudo o que fala com o provedor fica atrás de duas portas do núcleo, na língua do domínio:
-  - `IdentityProvider`: o login pela página do provedor (código de autorização com PKCE), renovar e sair, com os endereços lidos do `/.well-known/openid-configuration` do emissor;
-  - `PasswordProvider`: conferir a senha, trocar a temporária, mandar o código, definir a senha nova e encerrar as sessões. As chamadas próprias do Cognito (`AdminInitiateAuth`, `ForgotPassword` e as demais) ficam **só** em `internal/cognito`, e o núcleo recebe os erros já traduzidos.
+- **No BFF**, tudo o que fala com o provedor fica atrás de três portas do núcleo, na língua do domínio:
+  - `IdentityVerifier`: conferir o ID token, com as chaves lidas do `/.well-known/openid-configuration` do emissor;
+  - `SessionRenewer`: renovar e revogar a sessão;
+  - `PasswordProvider`: conferir a senha, trocar a temporária, mandar o código, definir a senha nova e encerrar as sessões. As chamadas próprias do Cognito (`AdminInitiateAuth`, `GetTokensFromRefreshToken`, `ForgotPassword` e as demais) ficam **só** em `internal/cognito`, e o núcleo recebe os erros já traduzidos.
 - **Senha e código não são guardados nem registrados**: passam pelo corpo do pedido, nunca pelo endereço, e não entram em log, medida, trace, cookie nem mensagem de erro. Rota nova que os receba entra no teste que procura por eles (`sign_in_routes_test.go`).
 - **A recusa não diz se a conta existe**: usuário desconhecido e senha errada respondem igual, e o pedido de código responde sempre `204`, com o motivo só no log e na medida.
 - **Na API**, o emissor, o endereço do JWKS, o caminho do claim de grupos e o claim do cliente vêm de configuração. Nenhum nome de claim de provedor (`cognito:groups`, `realm_access`) escrito no código.

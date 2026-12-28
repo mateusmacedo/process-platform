@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -22,12 +22,6 @@ var (
 )
 
 type stubProvider struct {
-	beginError error
-
-	exchanged     core.Tokens
-	exchangeError error
-	exchangedCode string
-
 	profile       core.Profile
 	identifyError error
 
@@ -36,21 +30,12 @@ type stubProvider struct {
 
 	revoked     string
 	revokeError error
-	logoutError error
 }
 
-func (s *stubProvider) BeginLogin(context.Context) (core.LoginRedirect, error) {
-	redirect := core.LoginRedirect{
-		State:        "state-1",
-		CodeVerifier: "verifier-1",
-		URL:          "https://idp.example/authorize?state=state-1",
-	}
-	return redirect, s.beginError
-}
-
-func (s *stubProvider) Exchange(_ context.Context, code, _ string) (core.Tokens, error) {
-	s.exchangedCode = code
-	return s.exchanged, s.exchangeError
+// sessionStub cumpre as duas portas da sessão.
+type sessionStub interface {
+	core.SessionRenewer
+	core.IdentityVerifier
 }
 
 func (s *stubProvider) Refresh(context.Context, string) (core.Tokens, error) {
@@ -66,10 +51,6 @@ func (s *stubProvider) Revoke(_ context.Context, refreshToken string) error {
 	return s.revokeError
 }
 
-func (s *stubProvider) LogoutURL(context.Context) (string, error) {
-	return "https://idp.example/logout", s.logoutError
-}
-
 type stubAuthorizations struct {
 	authorization core.Authorization
 	err           error
@@ -81,25 +62,21 @@ func (s *stubAuthorizations) Of(_ context.Context, accessToken string) (core.Aut
 	return s.authorization, s.err
 }
 
-func newTestRouter(provider core.IdentityProvider) http.Handler {
+func newTestRouter(provider sessionStub) http.Handler {
 	return newAuthorizedRouter(provider, &stubAuthorizations{})
 }
 
-func newAuthorizedRouter(provider core.IdentityProvider, authorizations core.Authorizations) http.Handler {
+func newAuthorizedRouter(provider sessionStub, authorizations core.Authorizations) http.Handler {
 	protection, err := crossOriginProtection(panelURL)
 	if err != nil {
 		panic(err)
 	}
-	sessions := core.NewSessions(provider, authorizations)
-	handlers := authHandlers{
-		sessions:      sessions,
-		cookies:       cookies{secure: false},
-		publicBaseURL: panelURL,
-	}
+	sessions := core.NewSessions(provider, provider, authorizations)
+	handlers := authHandlers{sessions: sessions, cookies: cookies{secure: false}}
 	return newRouter(handlers, protection, accessRelay(sessions, cookies{}, &stubRelay{}))
 }
 
-func respond(t *testing.T, provider core.IdentityProvider, request *http.Request) *http.Response {
+func respond(t *testing.T, provider sessionStub, request *http.Request) *http.Response {
 	t.Helper()
 	recorder := httptest.NewRecorder()
 	newTestRouter(provider).ServeHTTP(recorder, request)
@@ -122,128 +99,6 @@ func errorCode(t *testing.T, response *http.Response) string {
 		t.Fatalf("corpo de erro não é JSON válido: %v", err)
 	}
 	return body.Error.Code
-}
-
-func TestLoginGravaATentativaERedirecionaParaOProvedor(t *testing.T) {
-	response := respond(t, &stubProvider{}, httptest.NewRequest(http.MethodGet, "/auth/login?returnTo=/quadro", nil))
-
-	if response.StatusCode != http.StatusFound {
-		t.Fatalf("status esperado 302, recebido %d", response.StatusCode)
-	}
-	attemptCookie := cookieNamed(response, loginCookie)
-	if attemptCookie == nil || !attemptCookie.HttpOnly || attemptCookie.SameSite != http.SameSiteLaxMode {
-		t.Fatalf("cookie da tentativa deveria ser HttpOnly e Lax: %+v", attemptCookie)
-	}
-	request := httptest.NewRequest(http.MethodGet, "/", nil)
-	request.AddCookie(attemptCookie)
-	attempt := cookies{}.loginAttempt(request)
-	if attempt != loginAttempt {
-		t.Fatalf("tentativa inesperada: %+v", attempt)
-	}
-	if location := response.Header.Get("location"); location != "https://idp.example/authorize?state=state-1" {
-		t.Fatalf("destino inesperado: %s", location)
-	}
-	if response.Header.Get("cache-control") != "no-store" {
-		t.Fatal("resposta de sessão não pode ser guardada")
-	}
-}
-
-func TestLoginVoltaParaOPainelQuandoOProvedorEstaForaDoAr(t *testing.T) {
-	response := respond(t, &stubProvider{beginError: errProviderDown},
-		httptest.NewRequest(http.MethodGet, "/auth/login", nil))
-
-	if location := response.Header.Get("location"); location != panelURL+"/entrar?erro=indisponivel" {
-		t.Fatalf("destino inesperado: %s", location)
-	}
-}
-
-func callbackRequest(attempt core.LoginAttempt, query string) *http.Request {
-	recorder := httptest.NewRecorder()
-	_ = cookies{}.setLoginAttempt(recorder, attempt)
-	request := httptest.NewRequest(http.MethodGet, "/auth/callback?"+query, nil)
-	for _, cookie := range recorder.Result().Cookies() {
-		request.AddCookie(cookie)
-	}
-	return request
-}
-
-var loginAttempt = core.LoginAttempt{State: "state-1", CodeVerifier: "verifier-1", ReturnTo: "/quadro"}
-
-func TestCallbackGravaASessaoEVoltaParaODestino(t *testing.T) {
-	provider := &stubProvider{exchanged: core.Tokens{
-		AccessToken: "access", RefreshToken: "refresh", IDToken: "id", ExpiresIn: time.Hour,
-	}}
-
-	response := respond(t, provider, callbackRequest(loginAttempt, "code=code-1&state=state-1"))
-
-	if location := response.Header.Get("location"); location != panelURL+"/quadro" {
-		t.Fatalf("destino inesperado: %s", location)
-	}
-	access := cookieNamed(response, accessCookie)
-	refresh := cookieNamed(response, refreshCookie)
-	identity := cookieNamed(response, idCookie)
-	if identity == nil || identity.Value != "id" || identity.MaxAge != 3600 || !identity.HttpOnly {
-		t.Fatalf("cookie do ID token inesperado: %+v", identity)
-	}
-	if access == nil || access.Value != "access" || access.MaxAge != 3600 || !access.HttpOnly {
-		t.Fatalf("cookie de acesso inesperado: %+v", access)
-	}
-	if refresh == nil || refresh.Value != "refresh" || !refresh.HttpOnly {
-		t.Fatalf("cookie de renovação inesperado: %+v", refresh)
-	}
-	if consumed := cookieNamed(response, loginCookie); consumed == nil || consumed.MaxAge >= 0 {
-		t.Fatalf("a tentativa deveria ser apagada: %+v", consumed)
-	}
-	if provider.exchangedCode != "code-1" {
-		t.Fatalf("código trocado inesperado: %q", provider.exchangedCode)
-	}
-}
-
-func TestCallbackVoltaParaEntrarQuandoOLoginFalha(t *testing.T) {
-	cases := map[string]struct {
-		request  *http.Request
-		provider *stubProvider
-		reason   string
-	}{
-		"provedor devolveu erro": {
-			callbackRequest(loginAttempt, "error=access_denied&state=state-1"), &stubProvider{}, "negado",
-		},
-		"state não bate": {
-			callbackRequest(loginAttempt, "code=code-1&state=outro"), &stubProvider{}, "invalido",
-		},
-		"sem cookie da tentativa": {
-			httptest.NewRequest(http.MethodGet, "/auth/callback?code=code-1&state=state-1", nil),
-			&stubProvider{}, "invalido",
-		},
-		"cookie da tentativa ilegível": {
-			withCookie(httptest.NewRequest(http.MethodGet, "/auth/callback?code=c&state=s", nil), loginCookie, "%%%"),
-			&stubProvider{}, "invalido",
-		},
-		"cookie da tentativa sem JSON": {
-			withCookie(httptest.NewRequest(http.MethodGet, "/auth/callback?code=c&state=s", nil), loginCookie, "bnVsbG8"),
-			&stubProvider{}, "invalido",
-		},
-		"código recusado pelo provedor": {
-			callbackRequest(loginAttempt, "code=code-1&state=state-1"),
-			&stubProvider{exchangeError: core.ErrInvalidLogin}, "invalido",
-		},
-		"provedor fora do ar": {
-			callbackRequest(loginAttempt, "code=code-1&state=state-1"),
-			&stubProvider{exchangeError: errProviderDown}, "indisponivel",
-		},
-	}
-	for name, test := range cases {
-		t.Run(name, func(t *testing.T) {
-			response := respond(t, test.provider, test.request)
-
-			if location := response.Header.Get("location"); location != panelURL+"/entrar?erro="+test.reason {
-				t.Fatalf("destino inesperado: %s", location)
-			}
-			if cookieNamed(response, accessCookie) != nil {
-				t.Fatal("login que falhou não pode gravar sessão")
-			}
-		})
-	}
 }
 
 func withCookie(request *http.Request, name, value string) *http.Request {
@@ -479,26 +334,26 @@ func logoutRequest(headers map[string]string) *http.Request {
 
 var fromPanel = map[string]string{"sec-fetch-site": "same-origin"}
 
-func logoutURLOf(t *testing.T, response *http.Response) string {
-	t.Helper()
-	var body logoutResponse
-	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
-		t.Fatalf("corpo não é JSON válido: %v", err)
-	}
-	return body.LogoutURL
-}
-
-func TestLogoutRevogaLimpaOsCookiesEDevolveOEnderecoDoProvedor(t *testing.T) {
+func TestLogoutRevogaELimpaOsCookiesSemCorpo(t *testing.T) {
 	provider := &stubProvider{}
 
 	response := respond(t, provider, logoutRequest(fromPanel))
 
-	if response.StatusCode != http.StatusOK || logoutURLOf(t, response) != "https://idp.example/logout" {
-		t.Fatalf("resposta inesperada: %d", response.StatusCode)
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("status esperado 204, recebido %d", response.StatusCode)
+	}
+	body, _ := io.ReadAll(response.Body)
+	if len(body) != 0 {
+		t.Fatalf("o sair não tem corpo: %s", body)
 	}
 	if provider.revoked != "refresh" {
 		t.Fatalf("deveria revogar o refresh token, revogou %q", provider.revoked)
 	}
+	assertSessionCleared(t, response)
+}
+
+func assertSessionCleared(t *testing.T, response *http.Response) {
+	t.Helper()
 	for _, name := range []string{accessCookie, idCookie, refreshCookie} {
 		if cleared := cookieNamed(response, name); cleared == nil || cleared.MaxAge >= 0 {
 			t.Fatalf("o cookie %s deveria ser apagado: %+v", name, cleared)
@@ -536,7 +391,7 @@ func TestLogoutAceitaAOrigemDoPainelAtrasDoRewrite(t *testing.T) {
 
 	response := respond(t, provider, logoutRequest(map[string]string{"origin": panelURL}))
 
-	if response.StatusCode != http.StatusOK || provider.revoked != "refresh" {
+	if response.StatusCode != http.StatusNoContent || provider.revoked != "refresh" {
 		t.Fatalf("a origem do painel deveria ser aceita: %d", response.StatusCode)
 	}
 }
@@ -548,16 +403,57 @@ func TestCrossOriginProtectionRecusaOrigemDoPainelInvalida(t *testing.T) {
 }
 
 func TestLogoutEncerraASessaoLocalMesmoComOProvedorForaDoAr(t *testing.T) {
-	captureLogs(t, "info")
-	provider := &stubProvider{revokeError: errProviderDown, logoutError: errProviderDown}
+	logs := captureLogs(t, "info")
+	provider := &stubProvider{revokeError: errProviderDown}
 
 	response := respond(t, provider, logoutRequest(fromPanel))
 
-	if response.StatusCode != http.StatusOK || logoutURLOf(t, response) != panelURL+"/entrar" {
-		t.Fatalf("o sair deveria voltar para a tela de entrar: %d", response.StatusCode)
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("status esperado 204, recebido %d", response.StatusCode)
 	}
-	if cleared := cookieNamed(response, refreshCookie); cleared == nil || cleared.MaxAge >= 0 {
-		t.Fatalf("o cookie de renovação deveria ser apagado: %+v", cleared)
+	assertSessionCleared(t, response)
+	if !strings.Contains(logs.String(), "refresh_token_revoke_failed") {
+		t.Fatalf("a falha deveria ir para o log: %s", logs.String())
+	}
+}
+
+// rejectingOwners recusa o access token, para o canal tentar renovar a sessão.
+func rejectingOwners() realtimeOwners {
+	owners := newRealtimeOwners()
+	owners.board.failWith(failingAlways(core.ErrUnauthenticated))
+	return owners
+}
+
+func TestRenovacaoRecusadaGeraUmaLinhaInfoEQuemChegaSemCookieNao(t *testing.T) {
+	refused := &stubProvider{refreshError: core.ErrUnauthenticated}
+	withRefresh := func(request *http.Request) *http.Request { return withCookie(request, refreshCookie, "refresh") }
+	cases := map[string]struct {
+		router  http.Handler
+		request *http.Request
+		lines   int
+	}{
+		"sessão":     {newTestRouter(refused), withRefresh(httptest.NewRequest(http.MethodGet, "/auth/session", nil)), 1},
+		"repasse":    {newTestRouter(refused), withRefresh(httptest.NewRequest(http.MethodGet, "/access/workspaces", nil)), 1},
+		"tempo real": {realtimeRouter(refused, rejectingOwners()), streamRequest(boardStream), 1},
+		"sem cookie": {newTestRouter(refused), httptest.NewRequest(http.MethodGet, "/auth/session", nil), 0},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			logs := captureLogs(t, "info")
+			recorder := httptest.NewRecorder()
+
+			test.router.ServeHTTP(recorder, test.request)
+
+			if recorder.Code != http.StatusUnauthorized {
+				t.Fatalf("status esperado 401, recebido %d: %s", recorder.Code, recorder.Body)
+			}
+			if got := strings.Count(logs.String(), `"session_renewal_refused"`); got != test.lines {
+				t.Fatalf("esperava %d linha, vieram %d: %s", test.lines, got, logs)
+			}
+			if test.lines > 0 && !strings.Contains(logs.String(), `"level":"info","message":"session_renewal_refused"`) {
+				t.Fatalf("a recusa da renovação é INFO: %s", logs)
+			}
+		})
 	}
 }
 
@@ -575,17 +471,5 @@ func TestCookiesSegurosUsamOPrefixoHost(t *testing.T) {
 	request.AddCookie(issued[1])
 	if secure.sessionTokens(request).IDToken != "id" {
 		t.Fatal("o cookie seguro deveria ser lido pelo mesmo nome")
-	}
-}
-
-func TestRedirectToSignInEscapaOMotivo(t *testing.T) {
-	recorder := httptest.NewRecorder()
-	handlers := authHandlers{publicBaseURL: panelURL}
-
-	handlers.redirectToSignIn(recorder, httptest.NewRequest(http.MethodGet, "/", nil), "a&b=c")
-
-	location, _ := url.Parse(recorder.Header().Get("location"))
-	if location.Query().Get("erro") != "a&b=c" || len(location.Query()) != 1 {
-		t.Fatalf("o motivo deveria ir como um único parâmetro: %s", location)
 	}
 }

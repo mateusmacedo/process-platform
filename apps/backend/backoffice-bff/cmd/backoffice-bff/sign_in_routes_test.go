@@ -49,14 +49,14 @@ func (s *stubPasswords) ResetPassword(context.Context, string, string, string) e
 
 func (s *stubPasswords) EndAllSessions(context.Context, string) error { return s.endSessionsErr }
 
-func signInRouter(t *testing.T, passwords core.PasswordProvider, mode signInMode, metrics *bytes.Buffer) http.Handler {
+func signInRouter(t *testing.T, passwords core.PasswordProvider, metrics *bytes.Buffer) http.Handler {
 	t.Helper()
 	protection, err := crossOriginProtection("http://localhost:3000")
 	if err != nil {
 		t.Fatalf("barreira de origem: %v", err)
 	}
 	rule := core.PasswordRule{MinLength: 8, Lowercase: true, Uppercase: true, Number: true}
-	routes := signInRoutes{access: core.NewAccountAccess(passwords, "process-platform.local", rule), mode: mode}
+	routes := signInRoutes{access: core.NewAccountAccess(passwords, "process-platform.local", rule)}
 	return measureRefusals(newRouter(authHandlers{}, protection, routes), newMetricsWriter(metrics, metricsService))
 }
 
@@ -132,23 +132,19 @@ func assertLogged(t *testing.T, output *bytes.Buffer, level, message, reason str
 	t.Fatalf("faltou a linha %s: %s", message, output.String())
 }
 
-func TestSignInOptionsDizComoSeEntraEARegraDaSenha(t *testing.T) {
-	for _, mode := range []signInMode{signInByPanel, signInByProvider} {
-		t.Run(string(mode), func(t *testing.T) {
-			captureLogs(t, "error")
-			router := signInRouter(t, &stubPasswords{}, mode, &bytes.Buffer{})
+func TestSignInOptionsDizARegraDaSenha(t *testing.T) {
+	captureLogs(t, "error")
+	router := signInRouter(t, &stubPasswords{}, &bytes.Buffer{})
 
-			response := serveRequest(router, httptest.NewRequest(http.MethodGet, signInPath, nil)).Result()
+	response := serveRequest(router, httptest.NewRequest(http.MethodGet, signInPath, nil)).Result()
 
-			assertBody(t, response, http.StatusOK,
-				`{"mode":"`+string(mode)+`","passwordRule":{"minLength":8,"lowercase":true,"uppercase":true,"number":true,"symbol":false}}`)
-		})
-	}
+	assertBody(t, response, http.StatusOK,
+		`{"passwordRule":{"minLength":8,"lowercase":true,"uppercase":true,"number":true,"symbol":false}}`)
 }
 
 func TestSignInAbreASessao(t *testing.T) {
 	output := captureLogs(t, "info")
-	router := signInRouter(t, &stubPasswords{signIn: core.PasswordSignIn{Tokens: newTokens()}}, signInByPanel, &bytes.Buffer{})
+	router := signInRouter(t, &stubPasswords{signIn: core.PasswordSignIn{Tokens: newTokens()}}, &bytes.Buffer{})
 
 	response := serveRequest(router, signInRequest()).Result()
 
@@ -163,7 +159,7 @@ func TestSignInAbreASessao(t *testing.T) {
 func TestSignInComSenhaTemporariaGuardaOPassoSemAbrirASessao(t *testing.T) {
 	output := captureLogs(t, "info")
 	step := pendingStep()
-	router := signInRouter(t, &stubPasswords{signIn: core.PasswordSignIn{PasswordStep: &step}}, signInByPanel, &bytes.Buffer{})
+	router := signInRouter(t, &stubPasswords{signIn: core.PasswordSignIn{PasswordStep: &step}}, &bytes.Buffer{})
 
 	response := serveRequest(router, signInRequest()).Result()
 
@@ -180,7 +176,7 @@ func TestSignInComSenhaTemporariaGuardaOPassoSemAbrirASessao(t *testing.T) {
 func TestSignInComPassoQueNaoCabeRespondeFalha(t *testing.T) {
 	output := captureLogs(t, "info")
 	step := core.PasswordStep{Username: "sub-1", Session: strings.Repeat("s", 6000)}
-	router := signInRouter(t, &stubPasswords{signIn: core.PasswordSignIn{PasswordStep: &step}}, signInByPanel, &bytes.Buffer{})
+	router := signInRouter(t, &stubPasswords{signIn: core.PasswordSignIn{PasswordStep: &step}}, &bytes.Buffer{})
 
 	response := serveRequest(router, signInRequest()).Result()
 
@@ -193,7 +189,7 @@ func TestSignInComPassoQueNaoCabeRespondeFalha(t *testing.T) {
 func TestReplaceTemporaryPasswordAbreASessaoEApagaOPasso(t *testing.T) {
 	output := captureLogs(t, "info")
 	passwords := &stubPasswords{tokens: newTokens()}
-	router := signInRouter(t, passwords, signInByPanel, &bytes.Buffer{})
+	router := signInRouter(t, passwords, &bytes.Buffer{})
 
 	response := serveRequest(router, newPasswordRequest(pendingStep())).Result()
 
@@ -218,7 +214,7 @@ func TestReplaceTemporaryPasswordSoApagaOPassoVencido(t *testing.T) {
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
 			captureLogs(t, "error")
-			router := signInRouter(t, &stubPasswords{err: test.err}, signInByPanel, &bytes.Buffer{})
+			router := signInRouter(t, &stubPasswords{err: test.err}, &bytes.Buffer{})
 
 			response := serveRequest(router, newPasswordRequest(pendingStep())).Result()
 
@@ -244,7 +240,7 @@ func TestRequestResetCodeRespondeIgualExistaOuNaoAConta(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			output := captureLogs(t, "info")
 			var metrics bytes.Buffer
-			router := signInRouter(t, &stubPasswords{err: test.err}, signInByPanel, &metrics)
+			router := signInRouter(t, &stubPasswords{err: test.err}, &metrics)
 
 			response := serveRequest(router, resetCodeRequest()).Result()
 
@@ -273,7 +269,7 @@ func TestResetPasswordEncerraASessaoDesteNavegador(t *testing.T) {
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
 			output := captureLogs(t, "info")
-			router := signInRouter(t, &stubPasswords{endSessionsErr: test.endSessionsErr}, signInByPanel, &bytes.Buffer{})
+			router := signInRouter(t, &stubPasswords{endSessionsErr: test.endSessionsErr}, &bytes.Buffer{})
 
 			response := serveRequest(router, passwordResetRequest()).Result()
 
@@ -315,7 +311,7 @@ func TestRecusaDeAcessoTemStatusCodigoLinhaDeLogEMedida(t *testing.T) {
 		t.Run(test.label, func(t *testing.T) {
 			output := captureLogs(t, "info")
 			var metrics bytes.Buffer
-			router := signInRouter(t, &stubPasswords{err: test.err}, signInByPanel, &metrics)
+			router := signInRouter(t, &stubPasswords{err: test.err}, &metrics)
 
 			response := serveRequest(router, test.request).Result()
 
@@ -341,7 +337,7 @@ func TestFalhaDoProvedorResponde502SemODetalhe(t *testing.T) {
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
 			output := captureLogs(t, "info")
-			recorder := serveRequest(signInRouter(t, &stubPasswords{err: errIdentityDown}, signInByPanel, &bytes.Buffer{}), test.request)
+			recorder := serveRequest(signInRouter(t, &stubPasswords{err: errIdentityDown}, &bytes.Buffer{}), test.request)
 
 			if recorder.Code != http.StatusBadGateway || strings.Contains(recorder.Body.String(), errIdentityDown.Error()) {
 				t.Fatalf("resposta inesperada: %d %s", recorder.Code, recorder.Body)
@@ -377,7 +373,7 @@ func TestCorpoForaDoContratoERecusado(t *testing.T) {
 	for _, test := range cases {
 		t.Run(test.label, func(t *testing.T) {
 			captureLogs(t, "error")
-			router := signInRouter(t, &stubPasswords{}, signInByPanel, &bytes.Buffer{})
+			router := signInRouter(t, &stubPasswords{}, &bytes.Buffer{})
 
 			if response := serveRequest(router, postJSON(test.path, test.body)); response.Code != test.status {
 				t.Fatalf("esperava %d, recebido %d", test.status, response.Code)
@@ -388,7 +384,7 @@ func TestCorpoForaDoContratoERecusado(t *testing.T) {
 
 func TestSenhaForaDaRegraDizOQueFalta(t *testing.T) {
 	captureLogs(t, "error")
-	router := signInRouter(t, &stubPasswords{}, signInByPanel, &bytes.Buffer{})
+	router := signInRouter(t, &stubPasswords{}, &bytes.Buffer{})
 
 	response := serveRequest(router, postJSON(passwordResetPath, `{"account":"a","code":"1","password":" abc"}`))
 
@@ -411,25 +407,9 @@ func TestRequirementTextCobreCadaItemDaRegra(t *testing.T) {
 	}
 }
 
-func TestLoginPelaPaginaDoProvedorNaoTemAsRotasDeSenha(t *testing.T) {
-	requests := []*http.Request{signInRequest(), newPasswordRequest(pendingStep()), resetCodeRequest(), passwordResetRequest()}
-	for _, request := range requests {
-		t.Run(request.URL.Path, func(t *testing.T) {
-			captureLogs(t, "error")
-			router := signInRouter(t, &stubPasswords{}, signInByProvider, &bytes.Buffer{})
-
-			response := serveRequest(router, request).Result()
-
-			if response.StatusCode != http.StatusNotFound || errorCode(t, response) != "not_found" {
-				t.Fatalf("esperava 404 not_found, recebido %d", response.StatusCode)
-			}
-		})
-	}
-}
-
 func TestEntrarRecusaPedidoDeOutraOrigem(t *testing.T) {
 	captureLogs(t, "error")
-	router := signInRouter(t, &stubPasswords{signIn: core.PasswordSignIn{Tokens: newTokens()}}, signInByPanel, &bytes.Buffer{})
+	router := signInRouter(t, &stubPasswords{signIn: core.PasswordSignIn{Tokens: newTokens()}}, &bytes.Buffer{})
 	request := signInRequest()
 	request.Header.Set("Origin", "https://fora.com")
 	request.Header.Set("Sec-Fetch-Site", "cross-site")
@@ -455,7 +435,7 @@ func TestSenhaCodigoEContaNaoVazamNoLogNemNaMedida(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			output := captureLogs(t, "debug")
 			var metrics bytes.Buffer
-			router := signInRouter(t, passwords, signInByPanel, &metrics)
+			router := signInRouter(t, passwords, &metrics)
 
 			for _, request := range []*http.Request{signInRequest(), newPasswordRequest(step), resetCodeRequest(), passwordResetRequest()} {
 				serveRequest(router, request)
@@ -482,7 +462,7 @@ func TestCodigosDeAcessoSaoOsDoContrato(t *testing.T) {
 		t.Fatal("o contrato deveria listar os códigos de AuthErrorCode")
 	}
 	listed := strings.Fields(strings.ReplaceAll(string(match[1]), "- ", ""))
-	emitted := []string{"forbidden", "not_found", codeIdentityUnavailable, codePasswordRuleNotMet}
+	emitted := []string{"forbidden", codeIdentityUnavailable, codePasswordRuleNotMet}
 	for _, refusal := range accessRefusals {
 		if !slices.Contains(emitted, refusal.code) {
 			emitted = append(emitted, refusal.code)

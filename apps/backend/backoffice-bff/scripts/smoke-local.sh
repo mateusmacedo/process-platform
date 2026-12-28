@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# Smoke test do BFF no Floci contra o Cognito do Floci: entrar pelo fluxo de
-# código com PKCE, ler a sessão com a autorização do access, chegar ao board
-# pelo repasse (no modo HTTP, pela origem do painel, e na Lambda implantada),
-# renovar e sair. Pede o painel e o BFF do env backoffice no ar (pnpm nx dev
-# backoffice) e a Lambda implantada depois da última troca do
-# backoffice/panel/base-url (pnpm nx deploy backoffice-bff), ADR 0050.
+# Smoke test do BFF no Floci contra o Cognito do Floci: entrar com usuário e
+# senha, ler a sessão com a autorização do access, chegar ao board pelo repasse
+# (no modo HTTP, pela origem do painel, e na Lambda implantada), renovar e sair.
+# Pede o painel e o BFF do env backoffice no ar (pnpm nx dev backoffice) e a
+# Lambda implantada depois da última troca do backoffice/panel/base-url (pnpm nx
+# deploy backoffice-bff), ADR 0050.
 #
 # NOTE: o script faz o papel do navegador com um pote de cookies, na origem do
-# painel, que leva /auth, /access e /panel-api ao BFF; o retorno do login volta
-# para ela, e a chamada ao /auth/callback é feita aqui, com o código que o
-# provedor devolveu.
+# painel, que leva /auth, /access e /panel-api ao BFF.
 # Cria um usuário e um workspace descartáveis; na saída, apaga o usuário e,
 # direto nas tabelas e no bucket, o que o workspace e a pessoa deixaram, porque
 # nem o board nem o access excluem o que o teste criou.
@@ -191,10 +189,6 @@ expect_download_headers() {
   expect "${where}: o anexo volta sem cache" "$(header_value cache-control)" no-store
 }
 
-redirect_of() {
-  curl -ksS -o /dev/null -D - -b "${jar}" -c "${jar}" "$@" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p'
-}
-
 # NOTE: sem sessão, /auth/session responde 401 quando o painel e o BFF estão de
 # pé; a primeira compilação do painel pode levar meio minuto.
 wait_until_ready() {
@@ -206,26 +200,6 @@ wait_until_ready() {
     sleep 2
   done
   return 1
-}
-
-form_field() {
-  local name="$1"
-  grep -o -E "<input type=\"hidden\" name=\"${name}\" value=\"[^\"]*\"" "${work_dir}/login.html" | sed -E 's/.*value="([^"]*)"/\1/'
-}
-
-sign_in_at_provider() {
-  local authorize_url="$1"
-  local login_url
-  login_url="$(redirect_of "${authorize_url}")"
-  curl -sS -b "${jar}" -c "${jar}" -o "${work_dir}/login.html" "${AWS_ENDPOINT_URL}${login_url}"
-
-  local field
-  local -a form=()
-  for field in _csrf response_type client_id redirect_uri scope state code_challenge code_challenge_method; do
-    form+=(--data-urlencode "${field}=$(form_field "${field}")")
-  done
-  redirect_of "${form[@]}" --data-urlencode "username=${email}" --data-urlencode "password=${password}" \
-    "${AWS_ENDPOINT_URL}/cognito-idp/login"
 }
 
 [[ -n "${BOARD_BASE_URL}" ]] || { fail "o board não está implantado no Floci (pnpm nx deploy board)"; exit 1; }
@@ -251,14 +225,14 @@ expect "sem sessão, /auth/session responde 401" "$(status_of "${bff}/auth/sessi
 expect "sem sessão, as entradas externas respondem 401" \
   "$(status_of "${bff}/panel-api/v1/workspaces/sem-sessao/inbound-integrations")" 401
 
-authorize_url="$(redirect_of "${bff}/auth/login?returnTo=/quadro")"
-expect "/auth/login manda para o provedor" "${authorize_url%%\?*}" "${AWS_ENDPOINT_URL}/cognito-idp/oauth2/authorize"
-
-panel_callback="$(sign_in_at_provider "${authorize_url}")"
-expect "o provedor volta para o painel" "${panel_callback%%\?*}" "${PUBLIC_BASE_URL}/auth/callback"
-
-after_login="$(redirect_of "${bff}/auth/callback?${panel_callback#*\?}")"
-expect "/auth/callback volta para o destino pedido" "${after_login}" "${PUBLIC_BASE_URL}/quadro"
+sign_in_body="$(jq -nc --arg account "${email}" --arg password "${password}" \
+  '{account: $account, password: $password, returnTo: "/quadro"}')"
+readonly sign_in_body
+expect "entrar pelo BFF com usuário e senha responde 200" \
+  "$(call_panel POST "${bff}/auth/sign-in" -H "Origin: ${PUBLIC_BASE_URL}" -H "${json_content_type}" \
+    --data "${sign_in_body}")" 200
+expect "a entrada abre a sessão e devolve o destino pedido" \
+  "$(jq -r '"\(.status) \(.returnTo)"' "${work_dir}/body")" "signed_in /quadro"
 
 expect "com sessão, /auth/session responde 200" "$(status_of "${bff}/auth/session")" 200
 person_id="$(jq -r .user.personId "${work_dir}/body")"
@@ -266,9 +240,6 @@ expect "a sessão é da pessoa que entrou" "$(jq -r .user.email "${work_dir}/bod
 expect "o nome exibido vem do provedor" "$(jq -r .user.displayName "${work_dir}/body")" "BFF Smoke"
 expect "a administração da plataforma vem do access" "$(jq -r .platformAdmin "${work_dir}/body")" true
 expect "a sessão traz a lista de workspaces" "$(jq -r '.workspaces | type' "${work_dir}/body")" array
-
-replay="$(redirect_of "${bff}/auth/callback?${panel_callback#*\?}")"
-expect "o mesmo retorno não vale duas vezes" "${replay}" "${PUBLIC_BASE_URL}/entrar?erro=invalido"
 
 expect "o access cria o workspace do teste pelo BFF" \
   "$(call_panel POST "${bff}/access/workspaces" -H "Origin: ${PUBLIC_BASE_URL}" -H "${json_content_type}" \
@@ -376,9 +347,7 @@ expect "sem o ID token, a sessão é renovada" "$(status_of "${bff}/auth/session
 expect "a renovação regrava o cookie do ID token" "$(grep -c $'\t'"${id_cookie}"$'\t' "${jar}")" 1
 
 expect "sair pedido por outro site é recusado" "$(status_of -X POST -H 'Sec-Fetch-Site: cross-site' "${bff}/auth/logout")" 403
-expect "sair pelo painel responde 200" "$(status_of -X POST -H "Origin: ${PUBLIC_BASE_URL}" "${bff}/auth/logout")" 200
-logout_url="$(jq -r .logoutUrl "${work_dir}/body")"
-expect "o sair devolve o endereço do provedor" "${logout_url%%\?*}" "${OIDC_LOGOUT_URL}"
+expect "sair pelo painel responde 204" "$(status_of -X POST -H "Origin: ${PUBLIC_BASE_URL}" "${bff}/auth/logout")" 204
 expect "depois de sair, /auth/session responde 401" "$(status_of "${bff}/auth/session")" 401
 
 cp "${work_dir}/before-logout.txt" "${jar}"

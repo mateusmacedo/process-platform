@@ -94,8 +94,7 @@ func (h realtimeRoutes) open(ctx context.Context, w http.ResponseWriter, r *http
 	})
 	switch {
 	case errors.Is(err, core.ErrUnauthenticated):
-		h.cookies.clearSession(w)
-		writeError(w, r, http.StatusUnauthorized, "unauthenticated", "Sessão ausente ou expirada")
+		refuseEndedSession(w, r, h.cookies, err)
 		return streamStart{}, false
 	case ctx.Err() != nil:
 		return streamStart{}, false
