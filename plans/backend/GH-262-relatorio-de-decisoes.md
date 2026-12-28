@@ -310,3 +310,11 @@ As horas de 09:05 e 09:28 vêm da nota de continuidade da sessão `jarvis`.
 - **Escolhida**: sessão que acabou, só para esse código. Outro `404` continua sendo falha, e o `503` mantém a sessão com a autorização indisponível.
 - **Por quê**: é o comportamento de antes. O BFF tenta renovar uma vez, o provedor recusa, e a pessoa volta para `/entrar`, sem laço.
 - **Fonte**: `internal/access/client.go` e `internal/core/session.go`; revisão antes do envio.
+
+### 42. Senha de teste gerada a cada rodada
+
+- **Achado**: na primeira esteira do PR #269, tudo passou menos a análise do Sonar, com 17 achados, 13 deles em código de teste. O que derrubava a nota de segurança era uma senha escrita no kit de teste das telas de entrar.
+- **Opções**: trocar o nome da constante; gerar a senha a cada rodada.
+- **Escolhida**: gerar. A senha cumpre a regra e nasce de um identificador aleatório.
+- **Por quê**: trocar o nome só calaria a ferramenta, o que a rule `ci-quality` proíbe. Os outros 16 foram corrigidos na causa: captura de log e leitura de pedido que os testes já tinham, uma preparação só por classe, testes longos divididos e o evento atual do React.
+- **Fonte**: análise do Sonar no PR #269, em 28/12/2026; rule `ci-quality`.

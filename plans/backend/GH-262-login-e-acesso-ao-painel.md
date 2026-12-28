@@ -73,7 +73,7 @@ Usuário digitado, senha e código nunca vão para log, medida, trace nem endere
 - [x] 2.4 BFF: porta, adaptador, rota, configuração, OpenAPI, sinais e testes.
 - [x] 2.5 Painel: tela `/entrar` com os estados, os temas e o acesso por teclado e leitor de tela.
 - [x] 2.6 E2E: entrada, erros e o caminho antigo por configuração.
-- [ ] 2.7 `access`: nome e e-mail da pessoa pela administração do provedor, porque o token do login por senha não abre o `userInfo`.
+- [x] 2.7 `access`: nome e e-mail da pessoa pela administração do provedor, porque o token do login por senha não abre o `userInfo`.
 
 ### Parte 3: recuperar a senha (#264)
 
@@ -126,4 +126,6 @@ A sessão `jarvis` trabalha nela ao mesmo tempo. Combinado em 28/12/2026:
 - 28/12/2026: passo 2.7 acrescentado. A sonda mostrou que o token do login por senha não tem o escopo que o `userInfo` pede, e o `access` dependia dele para o nome da pessoa (decisão 19).
 - 28/12/2026: 2.5, 3.3 e 4.2 concluídos no painel, com 98,2% das linhas e 94,7% dos ramos cobertos. O contrato do BFF passou a contar no cache do teste do painel (decisão 34).
 - 28/12/2026: 2.6, 3.4 e 4.3 escritos. Os testes de ponta a ponta rodam na esteira do PR, e a prova deles é a do passo 5.1.
-- 28/12/2026: achado de segurança na revisão do 2.7. O token do login por senha deixava a pessoa trocar o próprio e-mail e receber o convite de outra. Fechado no provedor e no `access` (decisão 36).
+- 28/12/2026: achado de segurança na revisão do 2.7. O token do login por senha deixava a pessoa trocar o próprio e-mail e receber o convite de outra. Fechado no `access`, com teste, e no provedor, ainda sem prova na AWS (decisão 36).
+- 28/12/2026: 2.7 concluído, com 339 testes no núcleo do `access` e 375 na aplicação. A identidade apagada no provedor volta a encerrar a sessão (decisão 41).
+- 28/12/2026: primeira esteira do PR #269: os testes de ponta a ponta passaram de primeira, e só a análise do Sonar reprovou, com 17 achados de estilo, corrigidos numa rodada (decisão 42).
