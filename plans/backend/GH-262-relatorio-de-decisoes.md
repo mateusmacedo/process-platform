@@ -463,3 +463,25 @@ As horas de 09:05 e 09:28 vêm da nota de continuidade da sessão `jarvis`.
 - **Escolhida**: 1.
 - **Por quê**: a rule `scope-confirmation` só dá a entrega por concluída com cada item provado.
 - **Fonte**: `.agents/rules/scope-confirmation.md`; `.agents/rules/github-tracking.md`.
+
+### 57. A lista de tarefas pelo BFF estourou o tempo uma vez e foi repetida
+
+- **Passo**: 6.2, primeira volta do roteiro do BFF.
+- **Questão**: às 15:37, `GET /panel-api/v1/workspaces/{workspaceId}/tasks` respondeu 502 em 10.000 ms, o limite do BFF para chamar um serviço. Era a primeira chamada ao `task` depois de um tempo parado, e a carga da máquina, medida quatro minutos antes, era de 8,29. Partida fria da função com a máquina ocupada é a leitura mais provável, e não foi medida no `task`.
+- **Opções**:
+  1. Repetir o roteiro inteiro uma vez, com a máquina calma, e registrar as duas voltas. Ganha: separa disputa de máquina de defeito. Perde: não muda o que acontece numa próxima partida fria.
+  2. Aquecer as funções antes do roteiro. Fora: esconderia o que uma pessoa pode ver no ambiente local.
+  3. Aumentar o limite de 10 s do BFF. Fora do escopo: muda a espera de todas as rotas, e pede medição própria.
+- **Escolhida**: 1. Às 15:59, com a carga perto de 3, a mesma rota respondeu 200 em 80 ms, e os 66 pontos do roteiro passaram em 131 s.
+- **Fica para o mantenedor**: o limite de 10 s contra a partida fria das funções Java, visto também no `access` às 15:29 (decisão 54). No painel, a pessoa vê a mensagem de erro com o botão de tentar de novo.
+- **Fonte**: registro do BFF, `task_relay_failed` e `request_completed`; saída do `uptime`.
+
+### 58. O roteiro de prova do worker entra na conferência
+
+- **Passo**: 6.2.
+- **Questão**: a lista de roteiros saiu dos arquivos `smoke*.sh`. O `prove-start.sh` do `run-worker` tem outro nome, entra com a mesma senha e também mudou no PR #270.
+- **Opções**:
+  1. Rodá-lo antes de fechar a #266. Ganha: o critério fala dos roteiros de todos os serviços, e todos os que mudaram ficam provados. Perde: mais uma volta no Floci depois de liberá-lo para a sessão `jarvis`.
+  2. Deixá-lo de fora, porque é teste de integração, e não roteiro. Fora: a mudança do PR #270 nele ficaria sem prova.
+- **Escolhida**: 1, pela trava e com aviso à outra sessão. Os 28 testes passaram.
+- **Fonte**: `git grep` do `cognito-password-login.sh`; `apps/backend/run/worker/README.md`.
