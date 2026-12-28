@@ -127,6 +127,17 @@ Além das portas 443, 80 e 3000, listener em outra porta não é publicado: acre
 
 `FLOCI_LAMBDA_HOT_RELOAD=true` habilita criar funções com `S3Bucket=hot-reload` e `S3Key=<caminho absoluto no host>`, para o Floci montar o código direto do disco sem empacotar um zip.
 
+As funções ficam quentes para o painel não esperar uma partida a frio a cada tela. Quatro variáveis, com o padrão no `docker-compose.yml`, controlam isso:
+
+| Variável                                  | Padrão | O que faz                                        |
+| ----------------------------------------- | ------ | ------------------------------------------------ |
+| `FLOCI_LAMBDA_IDLE_TIMEOUT`               | `3600` | Segundos que uma instância parada continua no ar |
+| `FLOCI_LAMBDA_INIT_TIMEOUT`               | `60`   | Segundos que uma instância tem para subir        |
+| `FLOCI_LAMBDA_WARM_POOL_MAX_PER_FUNCTION` | `8`    | Instâncias paradas guardadas por função          |
+| `FLOCI_LAMBDA_WARM_POOL_MAX_TOTAL`        | `40`   | Instâncias paradas guardadas no total            |
+
+Com o ambiente cheio, as funções chegam perto de 6 GB de memória. Numa máquina com menos memória livre, reduza o total ou o tempo parado.
+
 ## Serviço de teste
 
 O [`sample-stock`](./sample-stock/README.md) é um serviço HTTP pequeno, implantado como Lambda no próprio Floci, com um contrato OpenAPI e um WSDL para importar num processo. Ele é o destino das conferências da operação importada (`http.operation` e `soap.call`), porque responde com sucesso, com erro declarado, com falha temporária e com resposta grande. Não sobe no bootstrap: implante-o com `pnpm nx run sample-stock:deploy`.
