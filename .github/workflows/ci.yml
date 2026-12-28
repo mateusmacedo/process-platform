@@ -156,3 +156,9 @@ jobs:
       - name: E2E
         if: steps.affected.outputs.run == 'true'
         run: pnpm exec nx affected -t e2e
+
+      # WHY: o e2e abre o servidor do build, e não a imagem; aqui ela é
+      # construída e conferida como roda em produção (usuário, disco só de
+      # leitura, /health, cabeçalhos, log de erro e SIGTERM).
+      - name: Imagem do painel
+        run: pnpm exec nx affected -t docker:test

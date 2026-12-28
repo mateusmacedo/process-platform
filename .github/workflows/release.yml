@@ -105,6 +105,9 @@ jobs:
       - name: E2E
         run: pnpm exec nx run-many -t e2e
 
+      - name: Imagem do painel
+        run: pnpm exec nx run-many -t docker:test
+
   # WHY: nenhuma versão sai sem as metas do ADR 0015, analisadas no próprio
   # commit que vira versão.
   quality:
