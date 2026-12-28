@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 
 import {
   FakeAppConfigProvider,
@@ -39,6 +40,19 @@ async function typeCredentials() {
 
 afterEach(() => {
   window.history.replaceState({}, '', '/');
+});
+
+describe('SignInCard no HTML do servidor', () => {
+  it('ainda não tem os campos, que o React não ouviria', () => {
+    const html = renderToString(
+      <FakeAppConfigProvider>
+        <SignInCard api={fakeBff({}).api} />
+      </FakeAppConfigProvider>,
+    );
+
+    expect(html).toContain('Carregando…');
+    expect(html).not.toContain('<input');
+  });
 });
 
 describe('SignInCard pela tela do painel', () => {
