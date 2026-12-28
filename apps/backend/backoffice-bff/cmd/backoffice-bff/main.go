@@ -10,11 +10,13 @@ import (
 
 	"github.com/aws/aws-lambda-go/lambda"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
 
 	"apps/backend/backoffice-bff/internal/access"
 	"apps/backend/backoffice-bff/internal/changes"
+	"apps/backend/backoffice-bff/internal/cognito"
 	"apps/backend/backoffice-bff/internal/core"
 	"apps/backend/backoffice-bff/internal/oidc"
 	"apps/backend/backoffice-bff/internal/relay"
@@ -24,7 +26,7 @@ import (
 // o payload 2.0 do HTTP API em requisição net/http.
 func main() {
 	setupLogger()
-	router, stopTracing, err := buildRouter(context.Background(), os.Getenv, secretsManager)
+	router, stopTracing, err := buildRouter(context.Background(), os.Getenv, awsClients)
 	if err != nil {
 		slog.Error("startup_failed", "error", err)
 		os.Exit(1)
@@ -36,14 +38,24 @@ func main() {
 	serve(router, stopTracing)
 }
 
+// awsServices são os serviços da AWS que o BFF chama.
+type awsServices struct {
+	secrets  secretReader
+	identity *cognitoidentityprovider.Client
+}
+
 // NOTE: a configuração padrão do SDK respeita AWS_ENDPOINT_URL, que aponta
 // para o Floci no ambiente local.
-func secretsManager(ctx context.Context) (secretReader, error) {
+func awsClients(ctx context.Context, traces *tracing) (awsServices, error) {
 	awsConfig, err := awsconfig.LoadDefaultConfig(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("carregar a configuração da AWS: %w", err)
+		return awsServices{}, fmt.Errorf("carregar a configuração da AWS: %w", err)
 	}
-	return secretsmanager.NewFromConfig(awsConfig), nil
+	traces.traceAWSCalls(&awsConfig)
+	return awsServices{
+		secrets:  secretsmanager.NewFromConfig(awsConfig),
+		identity: cognitoidentityprovider.NewFromConfig(awsConfig),
+	}, nil
 }
 
 // WHY: o provedor responde em milissegundos; o prazo curto mantém a requisição
@@ -86,17 +98,21 @@ const changesQueryTimeout = 1500 * time.Millisecond
 func buildRouter(
 	ctx context.Context,
 	getenv func(string) string,
-	newSecretReader func(context.Context) (secretReader, error),
+	newAWSServices func(context.Context, *tracing) (awsServices, error),
 ) (http.Handler, func(context.Context) error, error) {
 	settings, err := loadConfig(getenv)
 	if err != nil {
 		return nil, nil, fmt.Errorf("configuração inválida: %w", err)
 	}
-	reader, err := newSecretReader(ctx)
+	traces, err := startTracing(ctx, settings.tracesEndpoint)
 	if err != nil {
 		return nil, nil, err
 	}
-	clientSecret, err := loadClientSecret(ctx, reader, settings.clientSecretARN)
+	services, err := newAWSServices(ctx, traces)
+	if err != nil {
+		return nil, nil, err
+	}
+	clientSecret, err := loadClientSecret(ctx, services.secrets, settings.clientSecretARN)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -104,10 +120,6 @@ func buildRouter(
 	settings.oidc.ClientSecret = clientSecret
 	provider := oidc.NewProvider(settings.oidc, &http.Client{Timeout: providerTimeout})
 	protection, err := crossOriginProtection(settings.publicBaseURL)
-	if err != nil {
-		return nil, nil, err
-	}
-	traces, err := startTracing(ctx, settings.tracesEndpoint)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -130,6 +142,7 @@ func buildRouter(
 	changesHTTP := serviceClient(changesQueryTimeout)
 	metrics := newMetricsWriter(os.Stdout, metricsService)
 	groups := []routeGroup{
+		signInRoutes{access: accountAccess(settings, services.identity), cookies: sessionCookies, mode: settings.signIn.mode},
 		accessRelay(sessions, sessionCookies, relay.NewClient(settings.accessBaseURL, accessHTTP, accessMaxReplyBytes)),
 		boardRelay(sessions, sessionCookies, relay.NewClient(settings.boardBaseURL, boardHTTP, boardMaxReplyBytes)),
 		processRelay(sessions, sessionCookies, relay.NewClient(settings.processBaseURL, processHTTP, processMaxReplyBytes)),
@@ -141,6 +154,18 @@ func buildRouter(
 	}
 	router := measureRefusals(newRouter(handlers, protection, groups...), metrics)
 	return traces.handler(router), traces.shutdown, nil
+}
+
+// accountAccess monta o login por senha com o app client do painel, já com o
+// segredo dele.
+func accountAccess(settings config, identity *cognitoidentityprovider.Client) *core.AccountAccess {
+	passwords := cognito.NewProvider(identity, cognito.Config{
+		UserPoolID:   settings.signIn.userPoolID,
+		ClientID:     settings.oidc.ClientID,
+		ClientSecret: settings.oidc.ClientSecret,
+		Timeout:      providerTimeout,
+	})
+	return core.NewAccountAccess(passwords, settings.signIn.emailDomain, settings.signIn.passwordRule)
 }
 
 // changeLogs liga cada dono do registro de mudanças ao endereço do serviço

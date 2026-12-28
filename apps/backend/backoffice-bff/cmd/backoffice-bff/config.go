@@ -17,7 +17,7 @@ import (
 // de quadros; processBaseURL, o do serviço de processos; runBaseURL, o do
 // serviço de execuções; taskBaseURL, o do serviço de tarefas; integrationBaseURL,
 // o do serviço de integrações; tracesEndpoint, o do Collector, que é opcional e,
-// vazio, desliga o tracing.
+// vazio, desliga o tracing; signIn, o login por senha.
 type config struct {
 	publicBaseURL      string
 	secureCookies      bool
@@ -30,6 +30,7 @@ type config struct {
 	integrationBaseURL string
 	tracesEndpoint     string
 	oidc               oidc.Config
+	signIn             signInConfig
 }
 
 const (
@@ -93,6 +94,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 			RevocationURL:      environment.optionalURL(envRevokeURL),
 			BackchannelBaseURL: environment.optionalURL(envBackchannel),
 		},
+		signIn: environment.signIn(),
 	}
 	if len(environment.problems) > 0 {
 		return config{}, errors.Join(environment.problems...)

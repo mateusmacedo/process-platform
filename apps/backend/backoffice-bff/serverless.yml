@@ -62,6 +62,11 @@ provider:
     OIDC_LOGOUT_URL: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}/logout
     OIDC_REVOCATION_URL: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}/oauth2/revoke
     OIDC_BACKCHANNEL_BASE_URL: ${param:oidcBackchannelBaseUrl}
+    SIGN_IN_MODE: ${ssm:${self:custom.ssm}/backoffice-bff/config/sign-in-mode, 'panel'}
+    COGNITO_USER_POOL_ID: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
+    ACCOUNT_EMAIL_DOMAIN: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/account-email-domain}
+    PASSWORD_MIN_LENGTH: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/password-min-length}
+    PASSWORD_REQUIRED_CHARACTERS: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/password-required-characters}
     ACCESS_BASE_URL: ${param:accessBaseUrl}
     BOARD_BASE_URL: ${param:boardBaseUrl}
     PROCESS_BASE_URL: ${param:processBaseUrl}
@@ -75,6 +80,12 @@ provider:
         - Effect: Allow
           Action: secretsmanager:GetSecretValue
           Resource: ${ssm:${self:custom.ssm}/backoffice/cognito-client/secret-arn}
+        - Effect: Allow
+          Action:
+            - cognito-idp:AdminInitiateAuth
+            - cognito-idp:AdminRespondToAuthChallenge
+            - cognito-idp:AdminUserGlobalSignOut
+          Resource: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/arn}
 
 package:
   individually: true

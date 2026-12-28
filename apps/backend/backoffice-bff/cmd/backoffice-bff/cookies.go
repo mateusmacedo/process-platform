@@ -43,25 +43,22 @@ func (c cookies) name(base string) string {
 // WHY: SameSite=Lax, e não Strict, porque o retorno do login é uma navegação
 // vinda do provedor e precisa levar o cookie da tentativa.
 func (c cookies) set(w http.ResponseWriter, base, value string, maxAge time.Duration) {
+	c.write(w, base, value, int(maxAge.Seconds()), http.SameSiteLaxMode)
+}
+
+func (c cookies) clear(w http.ResponseWriter, base string) {
+	c.write(w, base, "", -1, http.SameSiteLaxMode)
+}
+
+func (c cookies) write(w http.ResponseWriter, base, value string, maxAgeSeconds int, sameSite http.SameSite) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     c.name(base),
 		Value:    value,
 		Path:     "/",
-		MaxAge:   int(maxAge.Seconds()),
+		MaxAge:   maxAgeSeconds,
 		HttpOnly: true,
 		Secure:   c.secure,
-		SameSite: http.SameSiteLaxMode,
-	})
-}
-
-func (c cookies) clear(w http.ResponseWriter, base string) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     c.name(base),
-		Path:     "/",
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   c.secure,
-		SameSite: http.SameSiteLaxMode,
+		SameSite: sameSite,
 	})
 }
 

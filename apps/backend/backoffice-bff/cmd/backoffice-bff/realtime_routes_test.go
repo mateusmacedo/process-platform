@@ -24,7 +24,8 @@ func TestRotasPropriasSeguemOContratoDoBFF(t *testing.T) {
 	if len(contract) == 0 {
 		t.Fatal("nenhuma operação lida do contrato do BFF: o formato do arquivo mudou")
 	}
-	ownPatterns := slices.Concat(realtimeRoutePatterns, clientEventRoutePatterns)
+	signInPatterns := slices.Collect(maps.Keys(signInRoutes{mode: signInByPanel}.handlers()))
+	ownPatterns := slices.Concat(realtimeRoutePatterns, clientEventRoutePatterns, signInPatterns)
 
 	for _, operation := range contract {
 		if !slices.Contains(ownPatterns, operation) {

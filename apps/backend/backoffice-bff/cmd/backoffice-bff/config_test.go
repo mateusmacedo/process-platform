@@ -21,6 +21,11 @@ func localEnvironment() map[string]string {
 		envRunBase:         "http://localhost:4566/_aws/execute-api/api-4/$default",
 		envTaskBase:        "http://localhost:4566/_aws/execute-api/api-5/$default",
 		envIntegrationBase: "http://localhost:4566/_aws/execute-api/api-6/$default",
+
+		envUserPoolID:         "us-east-1_pool",
+		envAccountEmailDomain: "process-platform.local",
+		envPasswordMinLength:  "8",
+		envPasswordCharacters: "lowercase,uppercase,number",
 	}
 }
 
