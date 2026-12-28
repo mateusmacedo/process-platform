@@ -49,6 +49,6 @@ export function proxy(request: NextRequest): NextResponse {
  */
 export const config: ProxyConfig = {
   matcher: [
-    '/((?!entrar(?:/|$)|health$|auth(?:/|$)|access(?:/|$)|panel-api(?:/|$)|_next/|favicon\\.ico$).*)',
+    '/((?!entrar(?:/|$)|health$|auth(?:/|$)|access(?:/|$)|panel-api(?:/|$)|_next/|favicon[.]ico$).*)',
   ],
 };

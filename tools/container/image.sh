@@ -137,6 +137,12 @@ publish_image() {
   echo "publicada: ${REPOSITORY_URI}:${TAG}"
 }
 
+cmd_ref() {
+  local project="$1"
+  resolve_image "${project}"
+  echo "${LOCAL_REF}"
+}
+
 cmd_push_floci() {
   local project="$1" repository
   resolve_image "${project}"
@@ -183,8 +189,7 @@ main() {
     ;;
   ref)
     [[ $# -eq 1 ]] || usage
-    resolve_image "$1"
-    echo "${LOCAL_REF}"
+    cmd_ref "$@"
     ;;
   push-floci)
     [[ $# -eq 1 ]] || usage
