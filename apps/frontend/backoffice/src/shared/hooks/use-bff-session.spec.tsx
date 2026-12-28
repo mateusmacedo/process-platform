@@ -311,6 +311,33 @@ describe('useBffSession', () => {
     expect(options.navigate).toHaveBeenCalledWith('/auth/login');
   });
 
+  it.each(['/entrar/nova-senha?returnTo=%2Fquadro', '/entrar/recuperar-senha'])(
+    'sem sessão, deixa a pessoa em %s',
+    async (path) => {
+      const options = harness({ check: { kind: 'signed-out' }, path });
+
+      const { result } = renderHook(() => useBffSession(options));
+
+      await waitFor(() => expect(result.current.status).toBe('expired'));
+      expect(options.navigate).not.toHaveBeenCalled();
+    },
+  );
+
+  it('sem sessão, uma rota que só começa como a de entrar não conta', async () => {
+    const options = harness({
+      check: { kind: 'signed-out' },
+      path: '/entrarx',
+    });
+
+    renderHook(() => useBffSession(options));
+
+    await waitFor(() =>
+      expect(options.navigate).toHaveBeenCalledWith(
+        '/entrar?returnTo=%2Fentrarx',
+      ),
+    );
+  });
+
   it('recarregar navega para o endereço atual', async () => {
     const options = harness({ check: SIGNED_IN, path: '/quadro?card=1' });
     const { result } = renderHook(() => useBffSession(options));

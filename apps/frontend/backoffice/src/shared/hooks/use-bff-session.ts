@@ -79,7 +79,8 @@ function permissionsOf(
 }
 
 function isSignInPage(path: string): boolean {
-  return path === SIGN_IN_PAGE || path.startsWith(`${SIGN_IN_PAGE}?`);
+  const [pathname] = path.split('?');
+  return pathname === SIGN_IN_PAGE || pathname.startsWith(`${SIGN_IN_PAGE}/`);
 }
 
 function stateOf(check: SessionCheck): SessionState {
