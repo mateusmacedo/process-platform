@@ -12,11 +12,7 @@ import type {
   SessionUser,
   WorkspaceAccess,
 } from '@/core/session/session';
-import {
-  SIGN_IN_PAGE,
-  signInPageUrl,
-  signInRouteUrl,
-} from '@/core/session/session-routes';
+import { SIGN_IN_PAGE, signInPageUrl } from '@/core/session/session-routes';
 import type { SessionApi, SessionCheck } from '@/shared/api/session-api';
 
 /** `navigate` troca o endereço do navegador; `currentPath` devolve o caminho com a query, como `/quadro?x=1`. */
@@ -159,11 +155,11 @@ export function useBffSession({
 
   const signIn = useCallback(() => {
     const path = currentPath();
-    navigate(signInRouteUrl(isSignInPage(path) ? null : path));
+    navigate(signInPageUrl(isSignInPage(path) ? null : path));
   }, [navigate, currentPath]);
 
   const signOut = useCallback(() => {
-    void api.end().then((logoutUrl) => navigate(logoutUrl ?? SIGN_IN_PAGE));
+    void api.end().then(() => navigate(SIGN_IN_PAGE));
   }, [api, navigate]);
 
   const selectWorkspace = useCallback((workspaceId: string) => {

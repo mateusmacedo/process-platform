@@ -16,10 +16,10 @@ export type SessionCheck =
   | { readonly kind: 'signed-out' }
   | { readonly kind: 'unavailable' };
 
-/** `end` encerra a sessão e devolve o endereço de sair do provedor, ou `null` quando o BFF não respondeu. */
+/** `end` encerra a sessão no BFF e termina mesmo quando ele não responde. */
 export interface SessionApi {
   readonly current: () => Promise<SessionCheck>;
-  readonly end: () => Promise<string | null>;
+  readonly end: () => Promise<void>;
 }
 
 const SESSION_ROUTE = '/auth/session';
@@ -86,13 +86,6 @@ function sessionOf(body: unknown): SessionCheck {
   return { kind: 'signed-in', user, access: accessOf(body) };
 }
 
-function logoutUrlOf(body: unknown): string | null {
-  if (!isRecord(body) || typeof body.logoutUrl !== 'string') {
-    return null;
-  }
-  return body.logoutUrl;
-}
-
 /** NOTE: falha de rede, tempo esgotado e resposta fora do formato chegam como valor, pelo cliente HTTP do painel. */
 export function createSessionApi(
   client: HttpClient = createHttpClient({ baseUrl: SAME_ORIGIN }),
@@ -110,11 +103,7 @@ export function createSessionApi(
       return sessionOf(result.value.body);
     },
     async end() {
-      const result = await client.request({
-        method: 'POST',
-        path: SIGN_OUT_ROUTE,
-      });
-      return result.ok ? logoutUrlOf(result.value.body) : null;
+      await client.request({ method: 'POST', path: SIGN_OUT_ROUTE });
     },
   };
 }

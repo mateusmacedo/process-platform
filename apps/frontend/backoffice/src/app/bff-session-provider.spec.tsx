@@ -6,7 +6,7 @@ import type { SessionApi } from '@/shared/api/session-api';
 import { BffSessionProvider } from './bff-session-provider';
 
 function Probe() {
-  const { status, user, signOut } = useSession();
+  const { status, user, signOut, reload } = useSession();
   return (
     <>
       <p>
@@ -15,24 +15,25 @@ function Probe() {
       <button onClick={signOut} type="button">
         Sair
       </button>
+      <button onClick={reload} type="button">
+        Recarregar
+      </button>
     </>
   );
 }
 
-function signedInApi(logoutUrl: string): SessionApi {
-  return {
-    current: async () => ({
-      kind: 'signed-in',
-      user: { displayName: 'Ana' },
-      access: { platformAdmin: false, workspaces: [] },
-    }),
-    end: async () => logoutUrl,
-  };
-}
+const signedInApi: SessionApi = {
+  current: async () => ({
+    kind: 'signed-in',
+    user: { displayName: 'Ana' },
+    access: { platformAdmin: false, workspaces: [] },
+  }),
+  end: async () => undefined,
+};
 
 const signedOutApi: SessionApi = {
   current: async () => ({ kind: 'signed-out' }),
-  end: async () => null,
+  end: async () => undefined,
 };
 
 describe('BffSessionProvider', () => {
@@ -43,7 +44,7 @@ describe('BffSessionProvider', () => {
 
   it('entrega aos filhos a sessão lida do BFF', async () => {
     render(
-      <BffSessionProvider api={signedInApi('#saiu')} navigate={vi.fn()}>
+      <BffSessionProvider api={signedInApi} navigate={vi.fn()}>
         <Probe />
       </BffSessionProvider>,
     );
@@ -71,15 +72,15 @@ describe('BffSessionProvider', () => {
 
   it('por padrão, navega trocando o endereço do navegador', async () => {
     render(
-      <BffSessionProvider api={signedInApi('#saiu')}>
+      <BffSessionProvider api={signedInApi} currentPath={() => '#recarregou'}>
         <Probe />
       </BffSessionProvider>,
     );
     await screen.findByText('ready · Ana');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recarregar' }));
 
-    await waitFor(() => expect(window.location.hash).toBe('#saiu'));
+    await waitFor(() => expect(window.location.hash).toBe('#recarregou'));
   });
 
   it('por padrão, lê a sessão do BFF pela própria origem', async () => {

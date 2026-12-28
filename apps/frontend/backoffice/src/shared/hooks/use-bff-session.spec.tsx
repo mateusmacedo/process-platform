@@ -25,18 +25,13 @@ interface Harness {
 interface HarnessOptions {
   readonly check: SessionCheck;
   readonly path?: string;
-  readonly logoutUrl?: string | null;
 }
 
-function harness({
-  check,
-  path = '/quadro',
-  logoutUrl = 'https://idp.example/logout',
-}: HarnessOptions): Harness {
+function harness({ check, path = '/quadro' }: HarnessOptions): Harness {
   return {
     api: {
       current: vi.fn(async () => check),
-      end: vi.fn(async () => logoutUrl),
+      end: vi.fn(async () => undefined),
     },
     navigate: vi.fn<(url: string) => void>(),
     currentPath: () => path,
@@ -252,7 +247,7 @@ describe('useBffSession', () => {
     expect(result.current.status).toBe('loading');
   });
 
-  it.each(['/entrar', '/entrar?erro=invalido'])(
+  it.each(['/entrar', '/entrar?returnTo=%2Fquadro'])(
     'em %s, sem sessão, não navega e a sessão fica expirada',
     async (path) => {
       const options = harness({ check: { kind: 'signed-out' }, path });
@@ -286,29 +281,27 @@ describe('useBffSession', () => {
     expect(options.navigate).not.toHaveBeenCalled();
   });
 
-  it('entrar leva ao BFF com o caminho atual', async () => {
+  it('entrar leva à página de entrar com o caminho atual', async () => {
     const options = harness({ check: SIGNED_IN, path: '/quadro' });
     const { result } = renderHook(() => useBffSession(options));
     await waitFor(() => expect(result.current.status).toBe('ready'));
 
     act(() => result.current.signIn?.());
 
-    expect(options.navigate).toHaveBeenCalledWith(
-      '/auth/login?returnTo=%2Fquadro',
-    );
+    expect(options.navigate).toHaveBeenCalledWith('/entrar?returnTo=%2Fquadro');
   });
 
   it('entrar, na própria página de entrar, não manda a página como destino', async () => {
     const options = harness({
       check: { kind: 'signed-out' },
-      path: '/entrar?erro=negado',
+      path: '/entrar?returnTo=%2Fquadro',
     });
     const { result } = renderHook(() => useBffSession(options));
     await waitFor(() => expect(result.current.status).toBe('expired'));
 
     act(() => result.current.signIn?.());
 
-    expect(options.navigate).toHaveBeenCalledWith('/auth/login');
+    expect(options.navigate).toHaveBeenCalledWith('/entrar');
   });
 
   it.each(['/entrar/nova-senha?returnTo=%2Fquadro', '/entrar/recuperar-senha'])(
@@ -403,7 +396,7 @@ describe('useBffSession', () => {
     expect(result.current.workspaces).toEqual([LEGAL, SALES]);
   });
 
-  it('sair encerra a sessão no BFF e navega para o endereço de sair do provedor', async () => {
+  it('sair encerra a sessão no BFF e navega para a página de entrar', async () => {
     const options = harness({ check: SIGNED_IN });
     const { result } = renderHook(() => useBffSession(options));
     await waitFor(() => expect(result.current.status).toBe('ready'));
@@ -411,15 +404,25 @@ describe('useBffSession', () => {
     act(() => result.current.signOut?.());
 
     await waitFor(() =>
-      expect(options.navigate).toHaveBeenCalledWith(
-        'https://idp.example/logout',
-      ),
+      expect(options.navigate).toHaveBeenCalledWith('/entrar'),
     );
     expect(options.api.end).toHaveBeenCalledOnce();
   });
 
   it('sair, sem resposta do BFF, volta para a página de entrar', async () => {
-    const options = harness({ check: SIGNED_IN, logoutUrl: null });
+    const unreachable = createSessionApi(
+      createHttpClient({
+        baseUrl: '',
+        fetch: vi.fn(async () => {
+          throw new TypeError('Failed to fetch');
+        }),
+      }),
+    );
+    const signedIn = harness({ check: SIGNED_IN });
+    const options = {
+      ...signedIn,
+      api: { current: signedIn.api.current, end: unreachable.end },
+    };
     const { result } = renderHook(() => useBffSession(options));
     await waitFor(() => expect(result.current.status).toBe('ready'));
 

@@ -180,15 +180,11 @@ describe('createSessionApi: current', () => {
 });
 
 describe('createSessionApi: end', () => {
-  it('encerra a sessão e devolve o endereço de sair do provedor', async () => {
-    const send = respondWith({
-      status: 200,
-      body: { logoutUrl: 'https://idp.example/logout' },
-    });
+  it('encerra a sessão no BFF', async () => {
+    const send = respondWith({ status: 204 });
 
-    const logoutUrl = await sessionApiOver(send).end();
+    await sessionApiOver(send).end();
 
-    expect(logoutUrl).toBe('https://idp.example/logout');
     expect(send).toHaveBeenCalledWith(
       '/auth/logout',
       expect.objectContaining({ method: 'POST' }),
@@ -197,11 +193,10 @@ describe('createSessionApi: end', () => {
 
   it.each<[string, FakeResponse]>([
     ['o BFF recusa', { status: 403, body: { error: {} } }],
-    ['a resposta não traz o endereço', { status: 200, body: {} }],
-    ['o endereço não é texto', { status: 200, body: { logoutUrl: 1 } }],
-  ])('quando %s, não há endereço de sair', async (_, response) => {
+    ['o BFF está fora do ar', { status: 502, body: { error: {} } }],
+  ])('quando %s, termina sem exceção', async (_, response) => {
     const api = sessionApiOver(respondWith(response));
 
-    expect(await api.end()).toBeNull();
+    await expect(api.end()).resolves.toBeUndefined();
   });
 });
