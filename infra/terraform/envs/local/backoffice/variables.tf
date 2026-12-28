@@ -50,3 +50,14 @@ variable "admin_password" {
   default     = "Admin*321!"
   sensitive   = true
 }
+
+variable "sign_in_mode" {
+  description = "Como se entra no painel: `panel`, pela tela dele, ou `provider`, pela página do provedor de identidade."
+  type        = string
+  default     = "panel"
+
+  validation {
+    condition     = contains(["panel", "provider"], var.sign_in_mode)
+    error_message = "sign_in_mode é `panel` ou `provider`."
+  }
+}

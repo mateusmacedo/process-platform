@@ -51,7 +51,17 @@ run "secure_defaults" {
 
   assert {
     condition     = aws_cognito_user_pool_client.this["backoffice"].explicit_auth_flows == toset(["ALLOW_REFRESH_TOKEN_AUTH"])
-    error_message = "Nenhum fluxo de senha por API: o login é o de código com PKCE."
+    error_message = "Sem pedido explícito, nenhum fluxo de senha por API fica ligado."
+  }
+
+  assert {
+    condition     = strcontains(aws_cognito_user_pool.this.verification_message_template[0].email_message, "Seu código é {####}")
+    error_message = "O e-mail do código sai em português, com o código."
+  }
+
+  assert {
+    condition     = output.password_min_length == 8 && output.password_required_characters == tolist(["lowercase", "uppercase", "number"])
+    error_message = "A regra da senha publicada é a que o pool cobra."
   }
 
   assert {
@@ -107,6 +117,49 @@ run "local_issuer" {
     condition     = aws_cognito_user_pool.this.deletion_protection == "INACTIVE"
     error_message = "O ambiente descartável pode apagar o pool."
   }
+}
+
+run "password_sign_in_only_for_the_client_that_asks" {
+  command = plan
+
+  variables {
+    clients = {
+      backoffice = {
+        callback_urls            = ["https://painel.example.com/auth/callback"]
+        logout_urls              = ["https://painel.example.com/entrar"]
+        password_sign_in_enabled = true
+      }
+      outro = {
+        callback_urls = ["https://outro.example.com/auth/callback"]
+        logout_urls   = ["https://outro.example.com/entrar"]
+      }
+    }
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool_client.this["backoffice"].explicit_auth_flows == toset(["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_ADMIN_USER_PASSWORD_AUTH"])
+    error_message = "O client que pede ganha só o fluxo administrativo, que exige a permissão IAM no pool."
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool_client.this["backoffice"].auth_session_validity == 10
+    error_message = "Quem entra com a senha temporária tem 10 minutos para trocá-la."
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool_client.this["outro"].explicit_auth_flows == toset(["ALLOW_REFRESH_TOKEN_AUTH"])
+    error_message = "O client que não pede continua sem fluxo de senha."
+  }
+}
+
+run "password_step_validity_out_of_range_rejected" {
+  command = plan
+
+  variables {
+    password_step_validity_minutes = 16
+  }
+
+  expect_failures = [var.password_step_validity_minutes]
 }
 
 run "short_password_rejected" {

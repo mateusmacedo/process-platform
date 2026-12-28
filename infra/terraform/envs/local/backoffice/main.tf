@@ -24,8 +24,12 @@ locals {
     "platform/service-discovery-namespace/id",
     "platform/service-discovery-namespace/name",
     "platform/cognito-user-pool/id",
+    "platform/cognito-user-pool/arn",
     "platform/cognito-user-pool/issuer",
     "platform/cognito-user-pool/oauth-base-url",
+    "platform/cognito-user-pool/account-email-domain",
+    "platform/cognito-user-pool/password-min-length",
+    "platform/cognito-user-pool/password-required-characters",
     "backoffice/panel/base-url",
     "backoffice/cognito-client/id",
     "backoffice/cognito-client/secret-arn",
@@ -124,6 +128,12 @@ locals {
       OIDC_LOGOUT_URL           = "${local.oauth_base_url}/logout"
       OIDC_REVOCATION_URL       = "${replace(local.oauth_base_url, local.floci_from_host, local.floci_from_containers)}/oauth2/revoke"
       OIDC_BACKCHANNEL_BASE_URL = local.floci_from_containers
+
+      SIGN_IN_MODE                 = var.sign_in_mode
+      COGNITO_USER_POOL_ID         = local.contract["platform/cognito-user-pool/id"]
+      ACCOUNT_EMAIL_DOMAIN         = local.contract["platform/cognito-user-pool/account-email-domain"]
+      PASSWORD_MIN_LENGTH          = local.contract["platform/cognito-user-pool/password-min-length"]
+      PASSWORD_REQUIRED_CHARACTERS = local.contract["platform/cognito-user-pool/password-required-characters"]
     },
     {
       for variable, service in {
@@ -166,6 +176,16 @@ data "aws_iam_policy_document" "bff_task" {
     sid       = "ReadOidcClientSecret"
     actions   = ["secretsmanager:GetSecretValue"]
     resources = [local.contract["backoffice/cognito-client/secret-arn"]]
+  }
+
+  statement {
+    sid = "SignInWithPassword"
+    actions = [
+      "cognito-idp:AdminInitiateAuth",
+      "cognito-idp:AdminRespondToAuthChallenge",
+      "cognito-idp:AdminUserGlobalSignOut",
+    ]
+    resources = [local.contract["platform/cognito-user-pool/arn"]]
   }
 }
 

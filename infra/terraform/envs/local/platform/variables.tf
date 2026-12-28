@@ -70,3 +70,14 @@ variable "eks_version" {
   type        = string
   default     = "1.31"
 }
+
+variable "account_email_domain" {
+  description = "Domínio que completa o nome da conta digitado sem `@` na tela de entrar (`admin` vira `admin@<domínio>`)."
+  type        = string
+  default     = "process-platform.local"
+
+  validation {
+    condition     = can(regex("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$", var.account_email_domain))
+    error_message = "account_email_domain é só o domínio, em minúsculas e sem `@`."
+  }
+}
