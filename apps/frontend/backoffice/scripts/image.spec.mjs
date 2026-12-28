@@ -7,6 +7,7 @@ import { execFile, execFileSync, spawn } from 'node:child_process';
 import { afterEach, describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { JSDOM } from 'jsdom';
 
 const run = promisify(execFile);
 
@@ -21,8 +22,8 @@ const CONCURRENT_REQUESTS = 100;
 const FAKE_TOKEN = 'eyJhbGciOiJub25lIn0.token-falso';
 /** O tempo que o servidor espera antes de escrever um erro que não é de um pedido, com folga. */
 const LOG_SETTLE_MS = 2_000;
+const HTTPS_ONLY_HEADER = 'strict-transport-security';
 const SECURITY_HEADERS = [
-  'strict-transport-security',
   'x-content-type-options',
   'referrer-policy',
   'permissions-policy',
@@ -87,15 +88,19 @@ async function outputOf(child) {
 }
 
 /** O status, os cabeçalhos e o corpo da resposta do painel a um pedido. */
+/** WHY: pelo `node:http`, e não pelo `fetch`, que troca o `Host` pedido pelo do endereço. */
 async function request(container, path, headers = {}) {
   const script = `
-    const response = await fetch('http://127.0.0.1:3000${path}', {
-      headers: ${JSON.stringify(headers)}, redirect: 'manual',
+    import { get } from 'node:http';
+    import { text } from 'node:stream/consumers';
+    const options = { host: '127.0.0.1', port: 3000, path: '${path}', headers: ${JSON.stringify(headers)} };
+    const response = await new Promise((resolve, reject) => {
+      get(options, resolve).on('error', reject);
     });
     console.log(JSON.stringify({
-      status: response.status,
-      headers: Object.fromEntries(response.headers),
-      body: await response.text(),
+      status: response.statusCode,
+      headers: response.headers,
+      body: await text(response),
     }));`;
   return JSON.parse(await outputOf(clientOf(container, script)));
 }
@@ -127,11 +132,11 @@ async function startPanel(environment = {}) {
 }
 
 function visibleText(html) {
-  return html
-    .replaceAll(/<script[\s\S]*?<\/script>/g, '')
-    .replaceAll(/<!--[\s\S]*?-->/g, '')
-    .replaceAll(/<[^>]+>/g, ' ')
-    .replaceAll(/\s+/g, ' ');
+  const { document } = new JSDOM(html).window;
+  for (const script of document.querySelectorAll('script')) {
+    script.remove();
+  }
+  return document.body.textContent.replaceAll(/\s+/g, ' ');
 }
 
 /** WHY: a barreira do servidor confere só a presença do cookie; com um qualquer, o painel entrega a tela. */
@@ -201,7 +206,19 @@ describe('imagem do painel', () => {
     const home = await request(container, '/quadro');
 
     assert.equal(home.status, 307);
-    assert.match(home.headers.location, /\/entrar\?returnTo=%2Fquadro$/);
+    assert.equal(home.headers.location, '/entrar?returnTo=%2Fquadro');
+  });
+
+  it('atrás do balanceador, o endereço de entrar não leva o do container nem o de um cabeçalho forjado', async () => {
+    const container = await startPanel();
+
+    const home = await request(container, '/quadro', {
+      host: 'painel.exemplo.com',
+      'x-forwarded-proto': 'https',
+      'x-forwarded-host': 'outro.exemplo.net',
+    });
+
+    assert.equal(home.headers.location, '/entrar?returnTo=%2Fquadro');
   });
 
   it('entrega os estáticos do build e o favicon', async () => {
@@ -234,7 +251,20 @@ describe('imagem do painel', () => {
     for (const { headers } of responses) {
       const missing = SECURITY_HEADERS.filter((name) => !headers[name]);
       assert.deepEqual(missing, []);
+      assert.ok(headers[HTTPS_ONLY_HEADER]);
     }
+  });
+
+  it('não exige HTTPS do localhost, que outros serviços da máquina usam sem ele', async () => {
+    const container = await startPanel();
+
+    const { headers } = await request(container, '/entrar', {
+      host: 'localhost:3000',
+    });
+
+    const missing = SECURITY_HEADERS.filter((name) => !headers[name]);
+    assert.deepEqual(missing, []);
+    assert.equal(headers[HTTPS_ONLY_HEADER], undefined);
   });
 
   it('registra uma vez, em JSON e sem o token, o pedido que o servidor não atendeu', async () => {
@@ -259,7 +289,7 @@ describe('imagem do painel', () => {
     });
     const production = await startPanel({ APP_STAGE: 'prod' });
 
-    assert.match(await footerOf(homolog), /Painel &lt;A&gt; &amp; B/);
+    assert.match(await footerOf(homolog), /Painel <A> & B/);
     assert.match(await footerOf(homolog), /ambiente homolog/);
     assert.match(await footerOf(production), /ambiente prod/);
   });
