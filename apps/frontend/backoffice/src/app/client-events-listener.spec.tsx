@@ -41,6 +41,11 @@ function reportsSentTo(fetchMock: ReturnType<typeof stubFetch>) {
 }
 
 describe('ClientEventsListener', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+    vi.unstubAllGlobals();
+  });
+
   it('sem ter conhecido a versão nesta aba, relata como desconhecida', () => {
     const fetchMock = stubFetch();
     render(<ClientEventsListener />);
@@ -65,11 +70,6 @@ describe('ClientEventsListener', () => {
     expect(reportsSentTo(fetchMock)).toEqual([
       expect.objectContaining({ appVersion: '1.4.0' }),
     ]);
-  });
-
-  afterEach(() => {
-    window.history.replaceState(null, '', '/');
-    vi.unstubAllGlobals();
   });
 
   it('relata o erro de script e a promessa rejeitada, com a rota e o workspace de agora', () => {

@@ -6,7 +6,7 @@
 # quem os serve por uma borda; aqui, como na imagem, o servidor os entrega.
 set -euo pipefail
 
-if [ -z "${CI:-}" ]; then
+if [[ -z "${CI:-}" ]]; then
   echo 'este servidor é do CI; na máquina, suba o painel no Floci: pnpm nx dev backoffice' >&2
   exit 1
 fi

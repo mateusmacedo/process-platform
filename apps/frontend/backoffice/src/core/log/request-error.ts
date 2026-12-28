@@ -4,8 +4,9 @@ import { summaryOf } from './error-summary';
 import { markAsLogged } from './next-console';
 import { type ServerLogLine, writeServerLog } from './server-log';
 
-type FailedRequest = Parameters<Instrumentation.onRequestError>[1];
-type FailureContext = Parameters<Instrumentation.onRequestError>[2];
+/** O que o Next entrega de um pedido que falhou: o erro, o pedido e onde ele parou. */
+type RequestFailure = Parameters<Instrumentation.onRequestError>;
+type FailedRequest = RequestFailure[1];
 
 const REQUEST_ID_HEADER = 'x-request-id';
 /** O mesmo formato que o BFF e os serviços aceitam; fora dele o id é trocado por um novo. */
@@ -32,9 +33,7 @@ export function routeOf(routePath: string): string {
 
 /** A linha de log de um pedido que o servidor do painel não conseguiu atender. */
 export function requestErrorLine(
-  error: unknown,
-  request: FailedRequest,
-  context: FailureContext,
+  ...[error, request, context]: RequestFailure
 ): ServerLogLine {
   return {
     message: 'Falha ao atender um pedido do painel',
@@ -46,11 +45,8 @@ export function requestErrorLine(
   };
 }
 
-export const logRequestError: Instrumentation.onRequestError = (
-  error,
-  request,
-  context,
-) => {
+export function logRequestError(...failure: RequestFailure): void {
+  const [error] = failure;
   markAsLogged(error);
-  writeServerLog('error', requestErrorLine(error, request, context));
-};
+  writeServerLog('error', requestErrorLine(...failure));
+}
