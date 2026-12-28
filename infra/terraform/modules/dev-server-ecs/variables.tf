@@ -3,6 +3,12 @@ variable "name" {
   type        = string
 }
 
+variable "running" {
+  description = "Mantém o servidor no ar. Falso para o servidor e preserva o serviço, o target group e o log."
+  type        = bool
+  default     = true
+}
+
 variable "cluster_arn" {
   description = "ARN do cluster ECS da plataforma."
   type        = string

@@ -57,7 +57,7 @@ resource "aws_iam_role_policy" "execution" {
 }
 
 resource "aws_cloudwatch_log_group" "this" {
-  name              = "/ecs/${var.name}"
+  name              = "/ecs/${local.resource_name}"
   retention_in_days = var.log_retention_days
 
   tags = var.tags
@@ -68,7 +68,7 @@ resource "aws_cloudwatch_log_group" "this" {
 # host volume sourcePath"), e roda a tarefa EC2 em awsvpc sem instância
 # registrada. HOME em /tmp, porque o UID do host não tem casa na imagem.
 resource "aws_ecs_task_definition" "this" {
-  family                   = var.name
+  family                   = local.resource_name
   requires_compatibilities = ["EC2"]
   network_mode             = "awsvpc"
   cpu                      = var.cpu
@@ -81,7 +81,7 @@ resource "aws_ecs_task_definition" "this" {
   }
 
   container_definitions = jsonencode([{
-    name             = var.name
+    name             = local.resource_name
     image            = var.image
     essential        = true
     user             = var.user
@@ -138,10 +138,10 @@ resource "aws_lb_target_group" "this" {
 # dois gravariam o mesmo cache na pasta montada. A carência cobre a primeira
 # compilação, que demora.
 resource "aws_ecs_service" "this" {
-  name                               = var.name
+  name                               = local.resource_name
   cluster                            = var.cluster_arn
   task_definition                    = aws_ecs_task_definition.this.arn
-  desired_count                      = 1
+  desired_count                      = var.running ? 1 : 0
   launch_type                        = "EC2"
   deployment_minimum_healthy_percent = 0
   deployment_maximum_percent         = 100
@@ -156,7 +156,7 @@ resource "aws_ecs_service" "this" {
 
   load_balancer {
     target_group_arn = aws_lb_target_group.this.arn
-    container_name   = var.name
+    container_name   = local.resource_name
     container_port   = var.container_port
   }
 
