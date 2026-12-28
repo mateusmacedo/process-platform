@@ -38,12 +38,22 @@ resolve_image() {
   LOCAL_REF="${IMAGE_NAMESPACE}/${project}:${TAG}"
 }
 
+# WHY: só a imagem do painel grava a própria identificação; nas outras, o Docker
+# avisaria a cada build que o argumento não foi usado.
+takes_deployment_id() {
+  local dockerfile="$1"
+  grep -q '^ARG NEXT_DEPLOYMENT_ID$' "${dockerfile}"
+}
+
 cmd_build() {
   local project="$1" dockerfile="$2" revision
   shift 2
   resolve_image "${project}"
   [[ -f "${dockerfile}" ]] || die "Dockerfile não encontrado: ${dockerfile}"
   revision="$(git rev-parse HEAD)"
+  if takes_deployment_id "${dockerfile}"; then
+    set -- --build-arg "NEXT_DEPLOYMENT_ID=${TAG}" "$@"
+  fi
   docker build \
     --file "${dockerfile}" \
     --tag "${LOCAL_REF}" \

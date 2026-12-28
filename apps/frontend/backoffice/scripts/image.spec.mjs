@@ -16,6 +16,7 @@ const IMAGE = execFileSync(
   ['tools/container/image.sh', 'ref', 'backoffice'],
   { encoding: 'utf8' },
 ).trim();
+const VERSION = IMAGE.slice(IMAGE.lastIndexOf(':') + 1);
 const NONROOT_UID = '65532';
 const START_LIMIT_MS = 30_000;
 const OPEN_REQUESTS = 20;
@@ -88,8 +89,11 @@ async function outputOf(child) {
   return output;
 }
 
-/** O status, os cabeçalhos e o corpo da resposta do painel a um pedido. */
-/** WHY: pelo `node:http`, e não pelo `fetch`, que troca o `Host` pedido pelo do endereço. */
+/**
+ * O status, os cabeçalhos e o corpo da resposta do painel a um pedido.
+ *
+ * WHY: pelo `node:http`, e não pelo `fetch`, que troca o `Host` pedido pelo do endereço.
+ */
 async function request(container, path, headers = {}) {
   const script = `
     import { get } from 'node:http';
@@ -206,12 +210,37 @@ async function provokeServerError(container, requestId) {
   return Number(await outputOf(clientOf(container, script)));
 }
 
-function errorLinesOf(log) {
+function linesOf(log) {
   return log
     .split('\n')
     .filter((line) => line.startsWith('{'))
-    .map((line) => JSON.parse(line))
-    .filter((line) => line.level === 'error');
+    .map((line) => JSON.parse(line));
+}
+
+function errorLinesOf(log) {
+  return linesOf(log).filter((line) => line.level === 'error');
+}
+
+async function firstScriptOf(container) {
+  const { body } = await request(container, '/entrar');
+  return body.match(/\/_next\/static\/[^"?]+\.js/)[0];
+}
+
+/** Os estáticos que o script de cópia deixou na pasta que as versões dividem na tarefa. */
+async function copiedFiles(copier) {
+  const script = `
+    import { readdirSync } from 'node:fs';
+    console.log(JSON.stringify(readdirSync('/assets', { recursive: true })));`;
+  const files = await docker(
+    'run',
+    ...HARDENED,
+    `--volumes-from=${copier}`,
+    IMAGE,
+    '--input-type=module',
+    '--eval',
+    script,
+  );
+  return JSON.parse(files);
 }
 
 describe('imagem do painel', () => {
@@ -220,11 +249,15 @@ describe('imagem do painel', () => {
 
     const [user, mounts] = await Promise.all([
       docker('inspect', '--format={{.Config.User}}', container),
-      docker('inspect', '--format={{len .Mounts}}', container),
+      docker(
+        'inspect',
+        '--format={{range .Mounts}}{{.Type}}:{{.Destination}}{{end}}',
+        container,
+      ),
     ]);
 
     assert.equal(user, `${NONROOT_UID}:${NONROOT_UID}`);
-    assert.equal(mounts, '0');
+    assert.equal(mounts, 'volume:/assets');
   });
 
   it('responde em /health sem sessão e sem deixar a resposta em cache', async () => {
@@ -235,6 +268,65 @@ describe('imagem do painel', () => {
     assert.equal(health.status, 200);
     assert.deepEqual(JSON.parse(health.body), { status: 'ok' });
     assert.equal(health.headers['cache-control'], 'no-store');
+  });
+
+  it('responde à saúde do balanceador só no caminho com o nome do painel', async () => {
+    const container = await startPanel();
+
+    const [own, other] = [
+      await request(container, '/health/backoffice'),
+      await request(container, '/health/backoffice-bff'),
+    ];
+
+    assert.equal(own.status, 200);
+    assert.notEqual(other.status, 200);
+  });
+
+  it('diz nas telas qual versão as montou, a mesma da imagem', async () => {
+    const container = await startPanel();
+
+    const { body } = await request(container, '/entrar');
+
+    const page = new JSDOM(body).window.document.documentElement;
+    assert.equal(page.getAttribute('data-dpl-id'), VERSION);
+  });
+
+  it('registra cada pedido com a versão que atendeu, menos a saúde e os arquivos que existem', async () => {
+    const container = await startPanel({ APP_VERSION: VERSION });
+    const script = await firstScriptOf(container);
+
+    await request(container, script);
+    await request(container, '/_next/static/chunks/de-outra-versao.js');
+    const { stdout } = await run('docker', ['logs', container]);
+
+    const requests = linesOf(stdout)
+      .filter((line) => line.message === 'Pedido atendido')
+      .map(({ route, status, version }) => ({ route, status, version }));
+    assert.deepEqual(requests, [
+      { route: '/entrar', status: 200, version: VERSION },
+      { route: '/_next/static', status: 404, version: VERSION },
+    ]);
+  });
+
+  it('copia os próprios estáticos para a pasta que as versões dividem', async () => {
+    const container = await startPanel();
+    const script = await firstScriptOf(container);
+    const copier = await docker(
+      'create',
+      ...HARDENED.filter((option) => option !== '--rm'),
+      IMAGE,
+      'apps/frontend/backoffice/scripts/copy-static.mjs',
+    );
+
+    try {
+      const log = await docker('start', '--attach', copier);
+      const files = await copiedFiles(copier);
+
+      assert.ok(files.includes(script.replace('/_next/static/', '')));
+      assert.ok(JSON.parse(log).files > 0);
+    } finally {
+      await docker('rm', '--volumes', copier);
+    }
   });
 
   it('manda para a página de entrar quem chega sem sessão', async () => {
@@ -352,7 +444,7 @@ describe('imagem do painel', () => {
     });
   });
 
-  it('não traz arquivo de ambiente nem código-fonte do repositório', async () => {
+  it('não traz arquivo de ambiente nem código-fonte, e dos scripts só o que copia os estáticos', async () => {
     const files = JSON.parse(
       await docker(
         'run',
@@ -366,10 +458,16 @@ describe('imagem do painel', () => {
     const unwanted = files.filter(
       (file) =>
         /(^|\/)\.env/.test(file) ||
-        /^apps\/frontend\/backoffice\/(src|scripts)(\/|$)/.test(file),
+        /^apps\/frontend\/backoffice\/src(\/|$)/.test(file),
+    );
+    const scripts = files.filter((file) =>
+      file.startsWith('apps/frontend/backoffice/scripts/'),
     );
 
     assert.deepEqual(unwanted, []);
+    assert.deepEqual(scripts, [
+      'apps/frontend/backoffice/scripts/copy-static.mjs',
+    ]);
   });
 
   it('no SIGTERM, termina os pedidos em andamento antes de sair', async () => {

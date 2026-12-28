@@ -1,6 +1,7 @@
 # Imagem de produção do painel (container no ECS, EKS ou EC2, ADR 0008), sobre a
 # saída standalone do Next. A mesma imagem serve a todo ambiente: a configuração
-# é lida das variáveis APP_* na partida, e nenhuma entra no build.
+# é lida das variáveis APP_* na partida, e nenhuma entra no build (só a
+# identificação da imagem entra).
 # O contexto é a raiz do workspace.
 # NOTE: sem `# syntax=`: o frontend do BuildKit do Docker 29 já cobre
 # `--mount=type=cache`, e a diretiva puxaria uma imagem sem digest a cada build.
@@ -33,8 +34,14 @@ COPY tsconfig.base.json ./
 COPY packages/contracts/tsconfig*.json ./packages/contracts/
 COPY apps/frontend/backoffice ./apps/frontend/backoffice
 
+# WHY: a identificação da imagem entra no build, e só aqui, porque o Next a grava
+# nas telas pré-montadas: é por ela que a aba aberta percebe que a versão mudou e
+# recarrega. É a mesma da tag, e não muda com o ambiente.
+ARG NEXT_DEPLOYMENT_ID
 RUN --mount=type=cache,id=backoffice-next,target=/src/apps/frontend/backoffice/.next/cache \
+    : "${NEXT_DEPLOYMENT_ID:?informe a identificação da imagem (tools/container/image.sh)}" && \
     pnpm --filter @org/backoffice exec next build
+RUN mkdir /assets
 
 FROM gcr.io/distroless/nodejs24-debian12:nonroot@sha256:14d42e2511532589a7c7e01a753667a74fcc96266e137e8125006b87b0c32d0a
 
@@ -48,6 +55,13 @@ WORKDIR /app
 COPY --from=build /src/apps/frontend/backoffice/.next/standalone ./
 COPY --from=build /src/apps/frontend/backoffice/.next/static ./apps/frontend/backoffice/.next/static
 COPY --from=build /src/apps/frontend/backoffice/public ./apps/frontend/backoffice/public
+COPY --from=build /src/apps/frontend/backoffice/scripts/copy-static.mjs ./apps/frontend/backoffice/scripts/copy-static.mjs
+
+# WHY: na troca de versão, o copy-static.mjs grava aqui os estáticos que as duas
+# versões dividem na tarefa. O ECS só entrega o volume com este dono, em vez do
+# root, quando a pasta já existe na imagem e é declarada VOLUME.
+COPY --from=build --chown=65532:65532 /assets /assets
+VOLUME ["/assets"]
 
 # WHY: HOSTNAME fixo, porque o Docker põe nele o id do container, e o servidor
 # escutaria só nesse nome. KEEP_ALIVE_TIMEOUT acima dos 60 s do ALB: se o painel
