@@ -428,3 +428,38 @@ As horas de 09:05 e 09:28 vêm da nota de continuidade da sessão `jarvis`.
 - **Por quê**: é a única que cobre digitar e enviar cedo demais, com o recurso que o painel já tem. As telas de senha nova não têm o problema, porque esperam a regra da senha.
 - **Teste**: no painel, o HTML do servidor não traz campo; no navegador, entrar com os scripts atrasados.
 - **Fonte**: esteira do PR #270 em `788c1cc2f`; `apps/frontend/backoffice/src/shared/hooks/use-is-client.ts`.
+
+### 54. A tarefa antiga do painel é parada à mão na conferência final
+
+- **Passo**: 6.2, implantação da `main` com o PR #270 no Floci.
+- **Questão**: quatro dos 18 pontos falharam na primeira volta. O painel que respondia era o de antes, com a definição de tarefa 10. A tarefa nova, com a definição 11, caía e voltava, porque o `next dev` recusa abrir a mesma pasta duas vezes, e o Floci sobe a nova antes de parar a antiga, mesmo com 0 e 100 por cento no serviço. Além disso, com a carga da máquina em 15, a consulta ao `access` passou dos 10 s de limite do BFF.
+- **Opções**:
+  1. Parar a tarefa antiga com `ecs stop-task` e repetir a conferência inteira com a carga abaixo de 8. Ganha: prova o código final, no painel certo. Perde: o defeito continua para a próxima troca de definição, até a correção.
+  2. Corrigir o módulo `dev-server-ecs` aqui. Ganha: fecha a causa. Perde: a sessão `jarvis` já muda o mesmo módulo no PR #271, e as duas mudanças se cruzariam.
+  3. Aceitar os 14 pontos que passaram. Fora: a tela conferida não era a do código final.
+- **Escolhida**: 1, com a causa entregue à sessão `jarvis`, que a corrige no PR #271.
+- **Por quê**: cada arquivo tem um dono só, e a conferência não espera a correção.
+- **Resultado**: um painel no ar, com a definição 11, e os 18 pontos passaram.
+- **Fonte**: registro do Floci de 28/12/2026, das 15:24 às 15:33; registro do BFF, `authorization_lookup_failed` às 15:29; mensagens das sessões às 15:36 e às 15:43.
+
+### 55. Dois roteiros de conferência corrigidos no fechamento
+
+- **Passo**: 6.2.
+- **Questão**: com o código final no ar, o roteiro do BFF esperava 20 tipos de nó no catálogo, e hoje são 25; o do quadro leu o registro da automação antes de o serviço gravá-lo.
+- **Opções**:
+  1. Corrigir os dois no PR de fechamento. Ganha: o critério de aceite da #266 pede os roteiros de todos os serviços passando. Perde: mais dois arquivos no PR.
+  2. Repetir o do quadro até passar e deixar o do BFF para outra issue. Fora: o critério ficaria sem prova, e a corrida voltaria.
+- **Escolhida**: 1. O do quadro espera o registro com o mesmo limite de 30 s da espera que ele já tinha.
+- **Por quê**: o serviço aplica as ações e só depois grava a execução, de propósito, porque o registro leva o resultado delas. A espera é do roteiro, e não do serviço.
+- **Fonte**: `RunAutomations.java` (`actionsOf` e `recordExecution`); `smoke-local.sh` do `board` e do `backoffice-bff`.
+
+### 56. A #266 fica aberta até a conferência final
+
+- **Passo**: 6.4.
+- **Questão**: o PR #270 levava `Closes #266`, que a regra do repositório exige, e o merge fechou a issue antes da conferência final.
+- **Opções**:
+  1. Reabrir a #266 e fechá-la com o PR de fechamento. Ganha: a issue só fecha com cada critério provado. Perde: um fechamento e uma reabertura no histórico dela.
+  2. Abrir outra issue para o fechamento. Fora: seria a mesma entrega em duas issues.
+- **Escolhida**: 1.
+- **Por quê**: a rule `scope-confirmation` só dá a entrega por concluída com cada item provado.
+- **Fonte**: `.agents/rules/scope-confirmation.md`; `.agents/rules/github-tracking.md`.
