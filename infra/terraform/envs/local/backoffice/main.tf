@@ -23,6 +23,7 @@ locals {
     "platform/alb/panel-listener-arn",
     "platform/service-discovery-namespace/id",
     "platform/service-discovery-namespace/name",
+    "platform/cognito-user-pool/id",
     "platform/cognito-user-pool/issuer",
     "platform/cognito-user-pool/oauth-base-url",
     "backoffice/panel/base-url",

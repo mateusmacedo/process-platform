@@ -35,3 +35,18 @@ variable "host_user" {
   description = "UID:GID de quem desenvolve, para os arquivos que o painel grava na pasta montada; o alvo apply do Nx passa o do host (id -u e id -g)."
   type        = string
 }
+
+variable "admin_email" {
+  description = "E-mail da conta que administra a plataforma no ambiente local, criada a cada subida quando não existe."
+  type        = string
+  default     = "admin@process-platform.local"
+}
+
+# NOTE: senha fictícia do ambiente local, definida pelo mantenedor (28/12/2026);
+# o endpoint deste env só aceita loopback, e ela não vale em outro lugar.
+variable "admin_password" {
+  description = "Senha da conta que administra a plataforma no ambiente local."
+  type        = string
+  default     = "Admin*321!"
+  sensitive   = true
+}

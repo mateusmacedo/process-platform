@@ -10,6 +10,7 @@ provider "aws" {
   skip_requesting_account_id  = true
 
   endpoints {
+    cognitoidp       = var.endpoint
     ecs              = var.endpoint
     elbv2            = var.endpoint
     iam              = var.endpoint

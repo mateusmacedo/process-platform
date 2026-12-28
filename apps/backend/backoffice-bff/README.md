@@ -200,7 +200,16 @@ O `smoke` fala com o BFF do Floci (modo HTTP) pela origem do painel, `https://lo
 
 ## Usuário local
 
-A página de login do Floci só tem o formulário de entrar, sem criar conta nem recuperar senha. No ambiente local, crie a pessoa pela administração:
+O `pnpm nx dev backoffice` cria a conta que administra a plataforma quando ela não existe, e a refaz se alguém a apagar, desativar ou tirar do grupo (`infra/terraform/envs/local/backoffice/admin.tf`). Ela só existe no Floci:
+
+| Campo   | Valor                          |
+| ------- | ------------------------------ |
+| Usuário | `admin@process-platform.local` |
+| Senha   | `Admin*321!`                   |
+
+O pool identifica a pessoa pelo e-mail, então a página de login do Floci recusa só `admin`. Se você trocar a senha, a subida seguinte não a desfaz.
+
+A página de login do Floci só tem o formulário de entrar, sem criar conta nem recuperar senha. Para outra pessoa, sem passar pela tela, crie-a pela administração:
 
 ```bash
 export AWS_ENDPOINT_URL=http://localhost:4566 AWS_REGION=us-east-1 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test
