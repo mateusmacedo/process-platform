@@ -6,7 +6,7 @@ A pessoa entra no painel, recupera a senha e troca a senha temporária por telas
 
 ## Onde
 
-Worktree `/home/mateus/work/Projects/estudos/playground/.claude/worktrees/GH-263`, branch `feat/GH-263-panel-sign-in`. Use caminhos absolutos. Não faça commit, push nem `git stash`.
+Worktree `.claude/worktrees/GH-263`, branch `feat/GH-263-panel-sign-in`. Use caminhos absolutos. Não faça commit, push nem `git stash`.
 
 **Arquivos seus, e só estes**: `apps/frontend/backoffice/src/app/entrar/**`, `apps/frontend/backoffice/src/core/session/session-routes*`, `apps/frontend/backoffice/src/shared/api/**` (só o que for de entrar e senha), `apps/frontend/backoffice/src/app/(painel)/perfil/**`, `apps/frontend/backoffice/src/scss/**` se precisar, `apps/frontend/backoffice/README.md` e `AGENTS.md`, e `apps/frontend/backoffice-e2e/**`. O resto é de outra pessoa, que trabalha ao mesmo tempo em `apps/backend`, `infra`, `docs`, `plans` e `.agents`.
 
@@ -52,4 +52,4 @@ Outra sessão vai mudar em `sign-in-card.tsx` só a forma de ler o `appConfig` (
 
 ## Retorno
 
-Grave em `/home/mateus/work/Projects/estudos/playground/.claude/worktrees/GH-263/plans/backend/GH-262-levantamento/retornos/tela.md`: o que ficou pronto por critério de aceite, os arquivos por projeto, cada decisão com opções, escolhida e porquê, o que não foi testado e o que falta no contrato. Na mensagem final, só um resumo de até 40 linhas com o caminho do arquivo.
+Grave em `.claude/worktrees/GH-263/plans/backend/GH-262-levantamento/retornos/tela.md`: o que ficou pronto por critério de aceite, os arquivos por projeto, cada decisão com opções, escolhida e porquê, o que não foi testado e o que falta no contrato. Na mensagem final, só um resumo de até 40 linhas com o caminho do arquivo.

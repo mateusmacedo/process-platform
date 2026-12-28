@@ -62,30 +62,31 @@ Usuário digitado, senha e código nunca vão para log, medida, trace nem endere
 
 - [x] 1.1 Levar o conserto do checkout principal para a branch `fix/GH-262-local-panel-and-admin`.
 - [x] 1.2 Provar no Floci cada critério de aceite da issue.
-- [ ] 1.3 Conferir a base e abrir o PR em rascunho; esteira verde e merge.
+- [x] 1.3 Conferir a base e abrir o PR em rascunho; esteira verde e merge.
 - [ ] 1.4 Limpar o checkout principal e avisar a sessão `jarvis`.
 
 ### Parte 2: entrar pela tela (#263)
 
 - [x] 2.1 Sonda do login por senha no Floci.
-- [ ] 2.2 ADR 0021 e rules `services-bff` e `login-required`.
-- [ ] 2.3 Terraform: fluxo no app client, permissão do BFF e regra da senha no SSM.
-- [ ] 2.4 BFF: porta, adaptador, rota, configuração, OpenAPI, sinais e testes.
-- [ ] 2.5 Painel: tela `/entrar` com os estados, os temas e o acesso por teclado e leitor de tela.
-- [ ] 2.6 E2E: entrada, erros e o caminho antigo por configuração.
+- [x] 2.2 ADR 0021 e rules `services-bff` e `login-required`.
+- [x] 2.3 Terraform: fluxo no app client, permissão do BFF e regra da senha no SSM.
+- [x] 2.4 BFF: porta, adaptador, rota, configuração, OpenAPI, sinais e testes.
+- [x] 2.5 Painel: tela `/entrar` com os estados, os temas e o acesso por teclado e leitor de tela.
+- [x] 2.6 E2E: entrada, erros e o caminho antigo por configuração.
+- [ ] 2.7 `access`: nome e e-mail da pessoa pela administração do provedor, porque o token do login por senha não abre o `userInfo`.
 
 ### Parte 3: recuperar a senha (#264)
 
-- [ ] 3.1 E-mail do código em português no módulo `cognito`.
-- [ ] 3.2 BFF: pedir o código, definir a senha nova e encerrar as sessões abertas.
-- [ ] 3.3 Painel: pedir, reenviar, definir a senha e o link do Perfil.
-- [ ] 3.4 E2E e guia com o endereço do e-mail no Floci.
+- [x] 3.1 E-mail do código em português no módulo `cognito`.
+- [x] 3.2 BFF: pedir o código, definir a senha nova e encerrar as sessões abertas.
+- [x] 3.3 Painel: pedir, reenviar, definir a senha e o link do Perfil.
+- [x] 3.4 E2E e guia com o endereço do e-mail no Floci.
 
 ### Parte 4: primeiro acesso (#265)
 
-- [ ] 4.1 BFF: desafio da senha temporária em cookie de curta duração.
-- [ ] 4.2 Painel: tela de definir a senha.
-- [ ] 4.3 E2E e a retirada do comando manual do guia.
+- [x] 4.1 BFF: desafio da senha temporária em cookie de curta duração.
+- [x] 4.2 Painel: tela de definir a senha.
+- [x] 4.3 E2E e a retirada do comando manual do guia.
 
 ### Parte 5: entrega das partes 2 a 4, um PR só
 
@@ -119,3 +120,10 @@ A sessão `jarvis` trabalha nela ao mesmo tempo. Combinado em 28/12/2026:
 - 28/12/2026: 2.1 concluído, antes da parte 1 terminar, porque o Floci estava de pé. O resultado está na tabela acima.
 - 28/12/2026: 1.2 concluído, no Floci. Com o IP do BFF no grupo de alvos do painel, 100 pedidos em 100 voltaram 200, e o balanceador marcou o intruso como não saudável. O smoke reprovou um endereço que alterna 200 e 404 e aprovou o painel. O apply não mudou nada com a conta no lugar e a refez depois de apagada, desativada e tirada do grupo. A conta entrou pelo painel com `platformAdmin`. Senha de 7 caracteres recusada e de 8 aceita, no pool e no teste do módulo (12 casos).
 - 28/12/2026: as issues #262 a #265 estão em andamento no Project; a #266 começa na parte 6.
+- 28/12/2026: 1.3 concluído. O PR #267 entrou na `main` com os 13 checks verdes e o Sonar em A, e a #262 fechou.
+- 28/12/2026: 2.2, 2.3 e 3.1 concluídos. ADR 0021, ADR 0052, rules e guias no estado novo; `terraform test` do módulo com 14 testes e os dois ambientes válidos.
+- 28/12/2026: 2.4, 3.2 e 4.1 concluídos no BFF, com 98,2% de cobertura, inclusive o teste que manda conta, senha e código falsos e procura por eles no log, na medida e no trace.
+- 28/12/2026: passo 2.7 acrescentado. A sonda mostrou que o token do login por senha não tem o escopo que o `userInfo` pede, e o `access` dependia dele para o nome da pessoa (decisão 19).
+- 28/12/2026: 2.5, 3.3 e 4.2 concluídos no painel, com 98,2% das linhas e 94,7% dos ramos cobertos. O contrato do BFF passou a contar no cache do teste do painel (decisão 34).
+- 28/12/2026: 2.6, 3.4 e 4.3 escritos. Os testes de ponta a ponta rodam na esteira do PR, e a prova deles é a do passo 5.1.
+- 28/12/2026: achado de segurança na revisão do 2.7. O token do login por senha deixava a pessoa trocar o próprio e-mail e receber o convite de outra. Fechado no provedor e no `access` (decisão 36).

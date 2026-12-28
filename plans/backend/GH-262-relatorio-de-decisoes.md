@@ -113,3 +113,191 @@ As horas de 09:05 e 09:28 vêm da nota de continuidade da sessão `jarvis`.
 - **Opções**: uma tela só, que troca de estado; um endereço por tarefa.
 - **Escolhida**: `/entrar`, `/entrar/nova-senha` e `/entrar/recuperar-senha`.
 - **Por quê**: o Perfil precisa de um link direto para a recuperação, o botão Voltar funciona como a pessoa espera, e a barreira do servidor já libera tudo que fica sob `/entrar`.
+
+### 17. O que responder quando a senha pode já ter trocado
+
+- **Opções**: tratar a falha como as outras; responder sucesso e só registrar no log; dizer à pessoa o que aconteceu de fato.
+- **Escolhida**: dizer o que aconteceu. Na recuperação, a resposta traz `otherSessionsEnded`: `false` quando a senha trocou e o provedor não confirmou o fim das outras sessões, com log de erro. Nas duas trocas, se o provedor não responde (502), o texto da tela avisa que a senha pode já valer e manda tentar entrar com a nova antes de recomeçar. O texto do passo vencido também cobre os dois casos.
+- **Por quê**: a troca não tem volta e o código ou o passo já foi gasto. Mandar "entre de novo com a senha temporária" seria errado se a troca tivesse valido, e dizer "as outras sessões foram encerradas" sem confirmação seria falso num fluxo de segurança.
+- **Origem**: revisão do desenho antes do código.
+
+### 18. Os códigos de erro são uma lista fechada no contrato
+
+- **Opções**: citar os códigos no texto das respostas, como nas rotas de hoje; uma lista fechada (`AuthErrorCode`) conferida por teste.
+- **Escolhida**: a lista fechada. Um teste do BFF compara o que ele emite com ela, e a simulação do e2e recusa código fora dela.
+- **Por quê**: no texto, o BFF poderia emitir um nome e a tela esperar outro sem nada acusar.
+
+### 19. O `access` deixa de depender do `userInfo` do provedor
+
+- **Achado**: o token de quem entra por API só traz o escopo `aws.cognito.signin.user.admin`, e a AWS diz que ele não basta para o `userInfo`. O `access` exige o `userInfo` em todo pedido (`user-info-required=true`). No Floci o login novo passaria; numa conta AWS, toda pessoa receberia 401.
+- **Opções**: uma Lambda no provedor que acrescenta o escopo ao token; o BFF mandar o ID token junto; o `access` ler o perfil pela administração do pool, que ele já usa.
+- **Escolhida**: a administração do pool, atrás de uma porta do núcleo. O perfil é lido só no cadastro da pessoa e no `GET /me`; nos outros pedidos vale o que está gravado.
+- **Por quê**: a Lambda seria mais uma peça só para contornar o escopo, e com plano pago do Cognito. O ID token não existe nas chamadas que um serviço faz ao `access` com o token da pessoa. O adaptador do pool já existe, com permissão restrita ao ARN, e troca uma chamada de rede por pedido por uma por abertura do painel. Custo: a role do `access` ganha `AdminGetUser`.
+- **Efeito aceito**: no `/me`, se o provedor não responde, a pessoa já cadastrada segue com o nome e o e-mail gravados. O `userInfo` da AWS também recusava na hora um access token revogado; agora ele vale até vencer, limite que o ADR 0021 já aceita. A pessoa desativada continua recusada a cada pedido, porque essa conferência é do próprio `access`.
+- **Limite da prova**: o Floci não reproduz a recusa do escopo; a prova na AWS fica para quando existir conta.
+- **Fonte**: documentação da AWS, "Scopes, M2M, and resource servers"; `apps/backend/access/src/main/resources/application.properties` e `Caller.java`.
+
+### 20. Renovar e sair continuam pelos endereços OAuth
+
+- **Opções**: renovar pela API do provedor (`REFRESH_TOKEN_AUTH`); manter `/oauth2/token` e `/oauth2/revoke`.
+- **Escolhida**: manter.
+- **Por quê**: a AWS documenta o refresh token emitido pela API como aceito no `/oauth2/token` de um pool com domínio, e o nosso tem. A sonda no Floci confirmou renovar e revogar. É código que já existe e não depende do provedor.
+- **Fonte**: documentação da AWS, "Refresh tokens".
+
+### 21. O passo da senha temporária cabe em até dois cookies
+
+- **Questão**: a referência da API diz que a `Session` do desafio pode ter até 4.096 caracteres. O navegador recusa um cookie acima de 4.096 bytes, contando o nome, e o passo ainda leva o usuário e a codificação.
+- **Opções**: um cookie só, contando com o tamanho visto na prática (cerca de 1.000 caracteres): mais simples, e a troca da senha temporária para de funcionar, sem aviso, se o provedor aumentar a sessão; guardar o passo no servidor: não tem limite, e pede um banco que o BFF não tem; dividir em até dois cookies: cobre o máximo da API, com um pouco mais de código.
+- **Escolhida**: dividir em até dois cookies. Acima do máximo da API, a resposta é a falha do provedor, com log de erro.
+- **Por quê**: cobre o limite documentado sem criar estado no servidor. O teste usa a sessão de 4.096 caracteres.
+- **Fonte**: `API_AdminRespondToAuthChallenge` (Cognito), campo `Session`: "Minimum length of 20. Maximum length of 4096".
+
+### 22. A recusa do pedido de código aparece na medida com status 204
+
+- **Questão**: quem pede o código para uma conta inexistente, desativada, sem e-mail confirmado ou ainda com a senha temporária recebe a mesma resposta 204 de quem recebe o e-mail. A medida `RequestRefusals` conta só pedido respondido com erro, e a operação ficaria sem ver essas recusas.
+- **Opções**: só o log: a recusa não aparece nos painéis; uma medida nova: mais um nome para a mesma coisa; a mesma medida, com o motivo em `code` e o status 204 que a pessoa recebeu.
+- **Escolhida**: a mesma medida, com o motivo e o status 204.
+- **Por quê**: a issue #264 pede que o log e a medida mostrem a recusa, e a consulta que já existe passa a mostrá-la. O navegador não recebe o motivo.
+- **Fonte**: `apps/backend/backoffice-bff/cmd/backoffice-bff/refusals.go`; critérios da issue #264.
+
+### 23. A redefinição da senha não para no meio quando o navegador desiste
+
+- **Questão**: definir a senha nova são duas chamadas, trocar a senha e encerrar as sessões. Se a pessoa fecha a aba entre as duas, o pedido é cancelado e as sessões de quem sabia a senha antiga continuam abertas.
+- **Opções**: seguir o cancelamento do pedido, como as outras rotas; concluir as duas chamadas, cada uma com o prazo de 5 s, mesmo sem ninguém esperando a resposta.
+- **Escolhida**: concluir as duas.
+- **Por quê**: encerrar as sessões é a parte que protege a conta, e ela não pode depender de a aba continuar aberta. O prazo de cada chamada limita o tempo gasto.
+- **Fonte**: decisão 7; `context.WithoutCancel`, da biblioteca padrão do Go.
+
+### 24. O contexto do trace não vai ao provedor
+
+- **Questão**: a biblioteca que mede as chamadas da AWS pode pôr o id do trace no pedido enviado.
+- **Opções**: mandar o contexto, para juntar com um trace do outro lado; não mandar.
+- **Escolhida**: não mandar, com teste.
+- **Por quê**: o provedor não devolve trace nenhum, e o ADR 0052 já diz que nenhum contexto vai à AWS. O teste impede que uma mudança futura o ligue sem querer.
+- **Fonte**: [ADR 0052](../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md); `aws_tracing_test.go`.
+
+### 25. Onde ficam o cliente e os textos de erro das telas
+
+- **Questão**: em que pasta do painel mora a chamada às rotas de entrar.
+- **Opções**: `src/shared/api`, como as outras chamadas; dentro de `src/app/entrar`, junto das telas.
+- **Escolhida**: `src/shared/api`.
+- **Por quê**: o `AGENTS.md` do painel só deixa chamar o servidor dali.
+- **Fonte**: retorno do agente `tela`, decisão 1 ([tela.md](./GH-262-levantamento/retornos/tela.md)).
+
+### 26. Depois de entrar, a página carrega de novo
+
+- **Questão**: como ir da tela de entrar para o painel e para a senha nova.
+- **Opções**: o roteador do Next, sem recarregar; carga completa da página.
+- **Escolhida**: carga completa nos dois casos.
+- **Por quê**: a sessão nasce no cookie, e a barreira do servidor precisa lê-lo num pedido novo. Um mecanismo só para os dois passos.
+- **Fonte**: retorno do agente `tela`, decisão 2.
+
+### 27. Conta e código não vão para o endereço
+
+- **Questão**: como levar a conta de um passo ao outro na recuperação.
+- **Opções**: no endereço da página, que sobrevive a recarregar; na memória da tela.
+- **Escolhida**: na memória da tela.
+- **Por quê**: o endereço fica no histórico e em logs. O custo é voltar ao primeiro passo se a pessoa recarregar.
+- **Fonte**: retorno do agente `tela`, decisão 3.
+
+### 28. A tela confere a senha nova antes de enviar
+
+- **Questão**: quem diz que a senha está fora da regra.
+- **Opções**: só o servidor; a tela também, com a regra que o servidor informa.
+- **Escolhida**: a tela também, com o mesmo resultado do servidor, inclusive na lista de símbolos.
+- **Por quê**: a pessoa vê o que falta enquanto digita, e o código do e-mail não é gasto à toa (no Floci ele se perde quando a senha é recusada). O servidor continua decidindo.
+- **Fonte**: retorno do agente `tela`, decisões 4 e 6; sonda no Floci, no plano.
+
+### 29. Com o login pela página do provedor, as telas de senha avisam
+
+- **Questão**: o que mostrar em `/entrar/nova-senha` e `/entrar/recuperar-senha` quando a configuração é `provider`.
+- **Opções**: redirecionar para `/entrar`; dizer onde a senha é cuidada, com o link.
+- **Escolhida**: dizer, com o link.
+- **Por quê**: quem abriu o endereço guardado entende o que mudou, em vez de cair numa tela que não pediu.
+- **Fonte**: retorno do agente `tela`, decisão 5.
+
+### 30. O e2e usa o login novo por padrão
+
+- **Questão**: qual modo a simulação do e2e assume.
+- **Opções**: `provider`, sem mexer nos testes antigos; `panel`, o caminho novo.
+- **Escolhida**: `panel`, com testes próprios para o `provider`. O cookie é gravado no mesmo ponto do login da simulação.
+- **Por quê**: o caminho padrão da plataforma é o que precisa de mais teste.
+- **Fonte**: retorno do agente `tela`, decisões 7 e 8.
+
+### 31. As telas de senha são abertas para quem não tem sessão
+
+- **Questão**: o agente achou que o painel mandava `/entrar/nova-senha` e `/entrar/recuperar-senha` de volta para `/entrar`, porque só reconhecia o endereço exato. O arquivo estava fora da lista dele.
+- **Opções**: trocar os endereços por estados de uma tela só; reconhecer tudo o que começa com `/entrar/`.
+- **Escolhida**: reconhecer o que começa com `/entrar/`, como o `proxy.ts` já faz no servidor.
+- **Por quê**: mantém a decisão 16 e deixa as duas barreiras com a mesma regra. A comparação é pelo caminho completo, então `/entrar-outro` continua protegido.
+- **Fonte**: retorno do agente `tela`, "Bloqueio aberto"; `use-bff-session.ts` e `proxy.ts`.
+
+### 32. A tela diz quando as outras sessões não foram encerradas
+
+- **Questão**: o servidor informa `otherSessionsEnded: false` quando a senha mudou, mas o provedor não confirmou o fim das sessões.
+- **Opções**: ignorar o campo; avisar na tela.
+- **Escolhida**: avisar, com o pedido de falar com quem administra o espaço.
+- **Por quê**: quem troca a senha por suspeita de invasão precisa saber que a proteção não se completou.
+- **Fonte**: retorno do agente `tela`, decisão 9; decisão 23.
+
+### 33. Só a recusa garante que a senha não trocou
+
+- **Questão**: em que falhas a tela diz que a senha nova pode já valer.
+- **Opções**: só no 502 e sem resposta; também nos outros erros do servidor e na resposta que não dá para ler.
+- **Escolhida**: também neles. A recusa (`4xx`) mantém o texto do motivo.
+- **Por quê**: só a recusa prova que nada mudou. Nos outros casos, mandar recomeçar sem avisar faria a pessoa pedir códigos à toa.
+- **Fonte**: retorno do agente `tela`, decisão 11; decisão 17.
+
+### 34. Código de erro sem texto reprova o teste do painel
+
+- **Questão**: como garantir que todo código do contrato tenha texto na tela.
+- **Opções**: teste de unidade que lê o OpenAPI do BFF; só o e2e.
+- **Escolhida**: teste de unidade. O contrato entra nas entradas do `test` do painel e nas dependências do e2e, para uma mudança só no contrato rodar os dois.
+- **Por quê**: roda sem navegador e falha no PR que esquece o texto. É o padrão que o BFF já usa para os contratos dos serviços. Sem a entrada, o cache do Nx daria o teste por feito.
+- **Fonte**: retorno do agente `tela`, decisão 12 e "Fora da minha lista"; `apps/backend/backoffice-bff/project.json`; `nx show project backoffice`, com a entrada na lista do `test`.
+
+### 35. Código de erro desconhecido usa a mensagem da resposta
+
+- **Questão**: o que mostrar quando chega um código que o painel não conhece.
+- **Opções**: um texto fixo; a mensagem da resposta, com o código do atendimento.
+- **Escolhida**: a mensagem da resposta.
+- **Por quê**: é como as outras telas fazem, e leva o código que o suporte usa para achar o pedido.
+- **Fonte**: retorno do agente `tela`, decisão 10.
+
+### 36. A pessoa não troca o próprio e-mail, e o `access` só usa e-mail confirmado
+
+- **Achado**: o token do login por senha traz o escopo `aws.cognito.signin.user.admin`, que o login pela página não trazia. Com ele a pessoa pode mudar os próprios atributos no provedor. O e-mail estava entre os que o app client escreve, e a troca vale na hora, sem confirmação. O convite acha a pessoa pelo e-mail: quem pusesse no próprio cadastro o endereço de alguém ainda sem conta entraria no espaço no lugar dela, com o papel do convite.
+- **Opções**: exigir a confirmação do e-mail novo no provedor; tirar o e-mail dos atributos que o app client escreve; aceitar no `access` só e-mail confirmado; as duas últimas juntas.
+- **Escolhida**: as duas últimas juntas. Sem e-mail confirmado, o cadastro mantém o último confirmado, e o log avisa.
+- **Por quê**: a AWS manda tirar da escrita o atributo que decide acesso, e nenhuma tela troca o e-mail hoje. A conferência no `access` protege também se outro app client ou outro provedor deixar o e-mail aberto.
+- **Fonte**: guia do Cognito, "Attribute permissions and scopes", e `UserAttributeUpdateSettings` (documentação da AWS); `InvitePerson.include`; `DynamoPeople.findByEmail`; `infra/terraform/modules/cognito/main.tf`.
+
+### 37. `GET /me` é o único lugar que relê o perfil
+
+- **Questão**: como o `/me` atualiza o perfil sem ler o provedor duas vezes no primeiro acesso.
+- **Opções**: identificar e depois sincronizar (lê duas vezes no cadastro); tirar a ativação dos convites para outra classe; a identificação receber a atualização como passo.
+- **Escolhida**: a identificação recebe a atualização como passo.
+- **Por quê**: mantém a ordem de antes (recusa, atualização, convites) com uma leitura do provedor, sem classe a mais.
+- **Fonte**: retorno do agente `acesso`, decisão 1.
+
+### 38. Provedor sem resposta no `/me` não derruba quem já tem cadastro
+
+- **Opções**: seguir só quando o provedor está fora; seguir também quando ele não conhece a pessoa.
+- **Escolhida**: seguir nos dois casos, com o perfil gravado e a falha no log. Gravação que falha continua sendo erro.
+- **Por quê**: nos dois o provedor não deu o perfil, e o gravado serve. O log separa a anomalia ("não conhece quem acabou de entrar") da queda.
+- **Fonte**: retorno do agente `acesso`, decisões 2 e 3.
+
+### 39. O mesmo adaptador lê o perfil e administra as pessoas
+
+- **Opções**: classe nova; o adaptador do Cognito com as duas portas.
+- **Escolhida**: o mesmo adaptador.
+- **Por quê**: é o único lugar do serviço que conhece o Cognito, e já tem o cliente, o prazo e a tradução das falhas. As portas continuam separadas no núcleo.
+- **Fonte**: retorno do agente `acesso`, decisão 4.
+
+### 40. O contrato do `access` diz as duas respostas novas do primeiro acesso
+
+- **Achado**: quem ainda não tem cadastro recebe `503` com o provedor fora e `404` se ele não conhece a identidade. Antes era `401`, e o contrato não dizia nada disso.
+- **Opções**: documentar em todas as rotas; só no `GET /me`; deixar como está.
+- **Escolhida**: só no `GET /me`.
+- **Por quê**: é a primeira chamada de quem entra pelo painel, e as outras rotas só chegam a esse caso sem passar por ela.
+- **Fonte**: retorno do agente `acesso`, "Consequências para quem orquestra"; `MeResource`.
