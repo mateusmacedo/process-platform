@@ -4,13 +4,14 @@ Relatório da milestone `Login e acesso ao painel` (issues #262 a #266), no form
 
 ## Decididas pelo mantenedor
 
-| Data e hora      | Questão                       | Escolha                                                                                                                                             |
-| ---------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 28/12/2026 09:05 | Ambiente local                | O "not found" do `pnpm nx dev backoffice` não pode se repetir; a conta `admin` nasce a cada subida, sem comando manual; senha mínima de 8, e não 12 |
-| 28/12/2026 09:28 | Tela de login                 | Tela própria do painel, com o fluxo completo; milestone e issues antes do código                                                                    |
-| 28/12/2026       | Escopo                        | O da descrição da milestone 34, com o que fica fora                                                                                                 |
-| 28/12/2026 09:48 | Critério das escolhas (meta)  | Seguir até o fim pelo caminho de mais maturidade, robustez, desempenho, qualidade e segurança, acima de velocidade e simplicidade, com registro     |
-| 28/12/2026 10:22 | Até onde seguir sem perguntar | Até a `main`: commit, push, PR e merge com os checks verdes e o Sonar em A                                                                          |
+| Data e hora      | Questão                       | Escolha                                                                                                                                                          |
+| ---------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 28/12/2026 09:05 | Ambiente local                | O "not found" do `pnpm nx dev backoffice` não pode se repetir; a conta `admin` nasce a cada subida, sem comando manual; senha mínima de 8, e não 12              |
+| 28/12/2026 09:28 | Tela de login                 | Tela própria do painel, com o fluxo completo; milestone e issues antes do código                                                                                 |
+| 28/12/2026       | Escopo                        | O da descrição da milestone 34, com o que fica fora                                                                                                              |
+| 28/12/2026 09:48 | Critério das escolhas (meta)  | Seguir até o fim pelo caminho de mais maturidade, robustez, desempenho, qualidade e segurança, acima de velocidade e simplicidade, com registro                  |
+| 28/12/2026 10:22 | Até onde seguir sem perguntar | Até a `main`: commit, push, PR e merge com os checks verdes e o Sonar em A                                                                                       |
+| 28/12/2026 13:11 | Sair da worktree              | Sim, até o fim da entrega: atualizar o checkout principal, preservando o `.serena/project.yml`, implantar no Floci e remover as worktrees GH-262 e GH-263 no fim |
 
 As horas de 09:05 e 09:28 vêm da nota de continuidade da sessão `jarvis`.
 
@@ -318,3 +319,78 @@ As horas de 09:05 e 09:28 vêm da nota de continuidade da sessão `jarvis`.
 - **Escolhida**: gerar. A senha cumpre a regra e nasce de um identificador aleatório.
 - **Por quê**: trocar o nome só calaria a ferramenta, o que a rule `ci-quality` proíbe. Os outros 16 foram corrigidos na causa: captura de log e leitura de pedido que os testes já tinham, uma preparação só por classe, testes longos divididos e o evento atual do React.
 - **Fonte**: análise do Sonar no PR #269, em 28/12/2026; rule `ci-quality`.
+
+### 43. Renovar e encerrar a sessão passam para a API do provedor
+
+- **Passo**: 6.3.
+- **Achado**: o desenho dizia que renovar e sair seguiam pelo adaptador OAuth. Sem o login por código, o app client do painel fica sem nenhum fluxo OAuth, e a renovação dependeria de um endereço desses fluxos.
+- **Opções**:
+  1. Manter `/oauth2/token` e `/oauth2/revoke`. Ganha: nada muda. Perde: o app client continua com um fluxo OAuth só para isso, e o critério de aceite pede só os fluxos que o BFF usa.
+  2. `GetTokensFromRefreshToken` e `RevokeToken`. Ganha: um caminho só com o provedor, e a chamada usa o segredo do client, sem permissão IAM nova. Perde: mais uma troca nesta parte.
+  3. `AdminInitiateAuth` com `REFRESH_TOKEN_AUTH`. Perde: pede o hash com o nome da pessoa, que o BFF não guarda, e não aceita rotação.
+- **Escolhida**: 2, com a rotação do refresh token desligada, como hoje.
+- **Por quê**: o guia da AWS indica essa operação sem rotação, e a versão do SDK em uso a tem. No Floci ela renovou, revogou e recusou o token revogado.
+- **Cuidado**: a pessoa apagada volta como `UserNotFoundException`, e não como recusa. Ela precisa encerrar a sessão. Limite, falha do provedor e prazo mantêm a sessão.
+- **Fonte**: guia do Cognito, "Refresh tokens"; `API_GetTokensFromRefreshToken`; SDK `cognitoidentityprovider` v1.83.0; sondas de 28/12/2026.
+
+### 44. Sair termina na tela de entrar
+
+- **Opções**: seguir pela página de sair do provedor; revogar a sessão no BFF e ir para `/entrar`.
+- **Escolhida**: a segunda. `POST /auth/logout` passa a responder `204`, sem endereço.
+- **Por quê**: a página de sair existe para apagar o cookie do provedor, e no login por senha ele não existe.
+- **Fonte**: `cmd/backoffice-bff/auth.go`; desenho da parte 6.
+
+### 45. Roteiros de conferência entram por senha, com o client do painel
+
+- **Opções**: login novo, com o client do painel; um client só dos roteiros.
+- **Escolhida**: o login novo. O `cognito-code-login.sh` vira `cognito-password-login.sh`, com a mesma saída.
+- **Por quê**: os roteiros passam a conferir o caminho que as pessoas usam, e não nasce outro client com permissão de entrar por senha.
+- **Fonte**: critério da issue #266; 12 roteiros e 3 guias citam o arquivo.
+
+### 46. O domínio do provedor fica
+
+- **Opções**: retirar o domínio junto com a página; manter o domínio e retirar só o tema.
+- **Escolhida**: manter o domínio.
+- **Por quê**: os clients de máquina do `task`, do `integration` e do `activity-worker` pegam token por ele.
+- **Fonte**: `serverless.yml` dos três serviços, que leem `platform/cognito-user-pool/oauth-base-url`.
+
+### 47. Conferir na `main` antes de retirar, e de novo depois
+
+- **Opções**: conferir só no fim; conferir antes e repetir no código final.
+- **Escolhida**: as duas vezes. A retirada é escrita na branch, e só entra na `main` depois da primeira conferência.
+- **Por quê**: a primeira prova o que substitui o login antigo enquanto ainda há volta por configuração. A segunda prova renovar e sair, que mudam de caminho.
+- **Voltar atrás depois da retirada**: reverter o PR da #266 e implantar de novo o BFF e o ambiente do painel. Não há dado a desfazer.
+- **Fonte**: revisão do desenho em 28/12/2026; critérios de aceite da #266.
+
+### 48. O que o agente do BFF escolheu na retirada
+
+- **Passo**: 6.3.
+- **Escolhas, com a alternativa que ficou de fora**:
+  1. O entrypoint registra a renovação recusada, num auxiliar comum às quatro rotas (`refuseEndedSession`). De fora: registrar no núcleo, que não loga, ou no adaptador, que não sabe qual rota trata o erro.
+  2. A linha leva a operação e o código da API. De fora: só o nome do evento, que não separa token vencido de pessoa apagada.
+  3. O smoke do BFF entra por `POST /auth/sign-in`. De fora: o `cognito-password-login.sh`, que não passaria pelo BFF.
+  4. O cookie continua `SameSite=Lax`. De fora: `Strict`, que mudaria o comportamento de quem chega por um link.
+  5. O segredo do client errado, na renovação, é tratado como falha de configuração, e a sessão é mantida.
+- **Limite**: o texto da recusa por segredo errado (item 5) é conferido no Floci no passo 6.4. Na AWS, espera a primeira conta.
+- **Fonte**: `plans/backend/GH-262-levantamento/retornos/retirada-bff.md`.
+
+### 49. O que o agente do painel escolheu na retirada
+
+- **Passo**: 6.3.
+- **Escolhas, com a alternativa que ficou de fora**:
+  1. O formulário de `/entrar` aparece direto. De fora: esperar o `GET /auth/sign-in`, de onde a tela não usa mais nada. As telas de senha nova seguem lendo a regra da senha ali.
+  2. "Entrar de novo" leva a `/entrar`, com o caminho de volta. De fora: retirar o botão, que o aviso de sessão encerrada usa.
+  3. Sair leva a `/entrar` mesmo quando o BFF não responde, como antes.
+  4. O sair do teste de ponta a ponta é simulado na fixture da sessão. De fora: o motor do OpenAPI, porque essa rota fica fora do contrato.
+  5. Os nomes `SignInOptions` e `SignInOptionsGate` ficam. De fora: renomear, porque eles seguem o nome do contrato do BFF.
+- **Correção depois do retorno**: ele manteve o texto do erro `not_found`, "A forma de entrar mudou". O contrato do BFF deixou de ter esse erro nas rotas de entrar, e o texto e o teste dele saíram.
+- **Fonte**: `plans/backend/GH-262-levantamento/retornos/retirada-painel.md`.
+
+### 50. A mudança do client é provada antes num user pool descartável
+
+- **Passo**: 6.4.
+- **Opções**: aplicar direto no ambiente local depois do merge; ensaiar antes num pool à parte.
+- **Escolhida**: ensaiar, com o módulo da `main` aplicado primeiro e o da branch por cima.
+- **Por quê**: trocar o client por engano mudaria o id e o segredo dele, e todas as sessões cairiam.
+- **Resultado**: um recurso alterado no lugar, nenhum recriado; o segundo plano não acusou diferença; o client ficou só com os fluxos de senha e de renovação. O pool foi destruído.
+- **Fonte**: saída do Terraform no Floci, em 28/12/2026, às 13:40.

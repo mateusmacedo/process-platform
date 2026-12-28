@@ -16,29 +16,30 @@ Restrições já em vigor:
 - Uma API não deve ser moldada pelas necessidades de uma tela: o que é específico de um frontend precisa de um intermediário.
 - O provedor de identidade precisa poder ser trocado, do Cognito para o Keycloak, sem reescrever o BFF nem o serviço de autorização.
 
-Uma sonda no Floci 2.4.0 (2026-11-29) confirmou o que funciona e o que diverge da AWS (os smokes da plataforma e do `backoffice-bff` conferem de novo o cadastro, o login com PKCE, a renovação e o sair; na versão fixada, a 2.7.0, passou o da plataforma):
+Uma sonda no Floci 2.4.0 (2026-11-29) confirmou o que funciona e o que diverge da AWS (os smokes da plataforma e do `backoffice-bff` conferem de novo o cadastro, o login, a renovação e o sair na versão fixada, a 2.7.0):
 
-- Funcionam a política de senha, o cadastro, a confirmação por código, o login com e-mail e senha, o "esqueci a senha", os grupos no claim `cognito:groups`, o JWKS com RS256, a renovação pelo `/oauth2/token`, a revogação e o usuário desativado.
-- O Floci publica o `/.well-known/openid-configuration` do pool, com o emissor, o JWKS e os endereços de autorização e de token. O emissor (`iss`) é `http://localhost:4566/<id do pool>`.
+- Funcionam a política de senha, o cadastro, a confirmação por código, o login com e-mail e senha, o "esqueci a senha", os grupos no claim `cognito:groups`, o JWKS com RS256, a renovação, a revogação e o usuário desativado.
+- O Floci publica o `/.well-known/openid-configuration` do pool, com o emissor e o JWKS. O emissor (`iss`) é `http://localhost:4566/<id do pool>`.
 - O código do e-mail fica na caixa local do SES (`GET /_aws/ses`).
-- O fluxo de código com PKCE funciona de ponta a ponta: página de entrar com proteção CSRF, código de uso único, `userInfo`, renovação, `/oauth2/revoke` e o sair. A página de login **só tem o formulário de entrar**, sem criar conta nem recuperar senha, e a descoberta não publica `end_session_endpoint` nem `revocation_endpoint`.
+- A página de login do Floci **só tem o formulário de entrar**, sem criar conta, recuperar senha nem trocar a temporária.
 - **Diverge da AWS:** o Floci aceita chamada sem `SECRET_HASH` num client com segredo e responde `UserNotFoundException` mesmo com `prevent_user_existence_errors` ligado. As duas diferenças só afetam quem chama a API de login do Cognito direto.
 
 O que muda de um provedor para o outro, e por isso não pode ficar fixo no código:
 
 - **Claims do token.** O Cognito põe os grupos numa lista plana em `cognito:groups` e o cliente em `client_id`, e só ele emite `token_use`. O Keycloak, por padrão, põe os papéis aninhados em `realm_access.roles`, com o nome configurável por mapper.
-- **Cadastro e recuperação de senha por API.** `SignUp`, `ConfirmSignUp` e `ForgotPassword` são chamadas próprias do Cognito, sem equivalente direto no Keycloak.
+- **Login, renovação e senha por API.** `AdminInitiateAuth`, `GetTokensFromRefreshToken` e `ForgotPassword` são chamadas próprias do Cognito, sem equivalente direto no Keycloak.
 - **Administração de usuários e grupos.** Cada provedor tem a própria API.
 
-O fluxo OAuth com código de autorização e PKCE é o mesmo nos dois.
+O que não muda é o ID token do OpenID Connect: a assinatura, o emissor e o endereço das chaves públicas seguem o padrão nos dois.
 
 ## Decisão
 
-1. **O Cognito é o provedor de identidade de hoje, e é trocável.** O módulo `infra/terraform/modules/cognito` cuida de autenticação, confirmação, recuperação de senha e emissão do JWT, e guarda só os grupos básicos da plataforma (hoje, `platform-admins`). O contrato vai pelo SSM: `platform/cognito-user-pool/{id,arn,issuer,jwks-uri,oauth-base-url}`, `backoffice/cognito-client/{id,secret-arn}` e `backoffice/panel/base-url`. O segredo do app client fica no Secrets Manager. O app client do painel tem um único fluxo de senha por API, o do servidor (`ALLOW_ADMIN_USER_PASSWORD_AUTH`), que pede credencial da AWS e o segredo do client; os que o navegador chamaria direto ficam desligados. Só três pontos conhecem o provedor: esse módulo, os adaptadores de login do BFF e o adaptador de administração do `access`.
+1. **O Cognito é o provedor de identidade de hoje, e é trocável.** O módulo `infra/terraform/modules/cognito` cuida de autenticação, confirmação, recuperação de senha e emissão do JWT, e guarda só os grupos básicos da plataforma (hoje, `platform-admins`). O contrato vai pelo SSM: `platform/cognito-user-pool/{id,arn,issuer,jwks-uri,oauth-base-url}`, `backoffice/cognito-client/{id,secret-arn}` e `backoffice/panel/base-url`. O segredo do app client fica no Secrets Manager. O app client do painel só aceita dois fluxos: a senha pelo servidor (`ALLOW_ADMIN_USER_PASSWORD_AUTH`), que pede credencial da AWS e o segredo do client, e a renovação. Os que o navegador chamaria direto e os do OAuth ficam desligados. O domínio do provedor (`oauth-base-url`) serve só aos clients de máquina ([ADR 0033](./0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)). Só três pontos conhecem o provedor: esse módulo, os adaptadores de login do BFF e o adaptador de administração do `access`.
 2. **Todo frontend fala com as APIs por um BFF, e o do painel é um serviço em Go.** O `backoffice-bff` nasce do gerador `service-go` (tipo `http`) e fica atrás do API Gateway. Ele é o client confidencial do provedor: guarda o segredo e grava os tokens em cookies `HttpOnly`, `Secure` e `SameSite=Lax`. O navegador nunca recebe token nem segredo.
 3. **A pessoa entra, troca a senha temporária e recupera a senha nas telas do painel** (definição do mantenedor, 28/12/2026). A tela manda usuário e senha ao BFF, pela própria origem, e só o servidor do BFF fala com o provedor: a senha e o código passam por ele sem ser guardados, sem ir para log, medida ou trace, e o navegador não recebe token.
-   - **Portas.** Conferir a senha, trocar a temporária, mandar o código, definir a senha nova e encerrar as sessões são a porta `PasswordProvider` do núcleo, na língua do domínio; `internal/cognito` é o adaptador de hoje. Renovar, sair e conferir o ID token continuam na porta `IdentityProvider`, pelo `/.well-known/openid-configuration` do emissor.
-   - **A página do provedor continua disponível** pela configuração `SIGN_IN_MODE=provider`: o login por código de autorização com PKCE (`GET /auth/login` e `GET /auth/callback`) segue no BFF, e a tela mostra o link para ele. É o caminho de volta sem outro deploy de código e o que um provedor sem API de senha usa.
+   - **Portas.** São três, na língua do domínio. `PasswordProvider` confere a senha, troca a temporária, manda o código, define a senha nova e encerra as sessões; `SessionRenewer` renova e revoga a sessão. O adaptador das duas é o `internal/cognito`. `IdentityVerifier` confere o ID token, em `internal/oidc`, com as chaves do `/.well-known/openid-configuration` do emissor.
+   - **Não há outra porta de entrada**: o BFF não tem login pela página do provedor. Sair revoga a sessão no provedor, apaga os cookies e leva a `/entrar`.
+   - **Só a recusa encerra a sessão.** Token vencido ou revogado e pessoa apagada levam a pessoa a entrar de novo. Limite de pedidos, falha ou demora do provedor mantêm a sessão. O refresh token não é trocado a cada renovação: a rotação está desligada no app client.
    - **Resposta igual exista ou não a conta**: usuário desconhecido e senha errada têm a mesma recusa, e o pedido de código responde sempre `204`; o motivo verdadeiro fica no log e na medida. A exceção é a conta desativada, cuja recusa diz isso a quem tenta entrar.
    - **Depois de recuperar a senha, as sessões da pessoa são encerradas** em todos os aparelhos.
    - **A pessoa não troca o próprio e-mail no provedor.** O access token do login por senha traz o escopo `aws.cognito.signin.user.admin`, que deixa a pessoa mudar os próprios atributos, e o convite acha a pessoa pelo e-mail: quem pusesse no cadastro o endereço de outra receberia o convite dela. São duas barreiras: o e-mail fica fora dos atributos que o app client escreve, e o `access` só usa e-mail confirmado (`email_verified`), com aviso no log quando ignora um. Só a segunda está provada: o Floci 2.7.0 aceita a troca mesmo com a restrição, e a do provedor espera a primeira conta AWS.
@@ -53,7 +54,8 @@ O fluxo OAuth com código de autorização e PKCE é o mesmo nos dois.
 
 Alternativas que ficaram de fora:
 
-- Só as páginas do provedor, a decisão original deste ADR, em vigor até 28/12/2026: dispensa o adaptador de senha, mas a experiência fica fora do painel, e no ambiente local a página do Floci não troca a senha temporária nem recupera a senha, o que obrigava a um comando manual por pessoa.
+- A página do provedor, a decisão original deste ADR, em vigor até 28/12/2026: dispensa o adaptador de senha, mas a experiência fica fora do painel, e no ambiente local a página do Floci não troca a senha temporária nem recupera a senha, o que obrigava a um comando manual por pessoa. Ela ficou disponível por configuração até o login novo ser conferido pela tela, e então saiu.
+- Renovar e revogar pelos endereços OAuth do provedor: manteria um fluxo OAuth no app client só para isso.
 - `USER_PASSWORD_AUTH` ou SRP, chamados do navegador ou sem credencial da AWS: qualquer cliente com o ID e o segredo do client tentaria senhas direto no provedor, sem passar pelo BFF.
 - `ForgotPassword` pelo client público: o fluxo fica no servidor, com o segredo do client.
 - Permissões só pelos grupos do token, sem serviço: workspaces e papéis por recurso ficariam sem dono, e uma revogação só valeria na renovação do token.
@@ -68,7 +70,7 @@ Alternativas que ficaram de fora:
   - A caixa de tarefas, os responsáveis e as permissões do menu passam a usar pessoas e papéis de verdade.
   - O token nunca chega ao navegador.
   - As APIs de domínio servem qualquer cliente (outro frontend, integração, fila) sem carregar formato de tela.
-  - Trocar o provedor passa a ser configuração, três adaptadores (a sessão e a senha no BFF e a administração no `access`) e o módulo de infraestrutura. Um provedor sem API de senha entra com `SIGN_IN_MODE=provider`, sem o adaptador de senha. Federação com provedor externo vira configuração do provedor.
+  - Trocar o provedor passa a ser configuração, três adaptadores (a sessão e a senha no BFF e a administração no `access`) e o módulo de infraestrutura. Um provedor sem API de senha, ou a federação com provedor externo, pede de volta um login pela página dele, que hoje não existe no BFF.
   - O `pnpm nx run infra-local-platform:smoke` confere o Cognito a cada provisionamento, e o `pnpm nx smoke backoffice-bff` confere o login, a renovação e o sair pelo BFF.
 - **Custos e riscos**:
   - São três peças novas para manter: o módulo, o serviço `backoffice-bff` e o serviço `access`.
@@ -80,13 +82,12 @@ Alternativas que ficaram de fora:
   - Papel configurável abre espaço para escalada de privilégio por papel mal montado; a regra de só conceder o que se tem e os testes dela são a defesa.
   - O BFF pode acumular regra de negócio se o limite não for cobrado em revisão. Hoje a cobrança é a rule `services-bff`; ainda não há checagem automática.
   - O painel alcança o BFF pela própria origem (`/auth/*`, `/access/*` e `/panel-api/*`; [ADR 0023](./0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md) e [ADR 0045](./0045-tempo-real-do-painel-por-sse-no-bff.md), do tempo real), sem CORS: no ambiente local, por rewrites do servidor do Next (`BFF_URL`); fora dele, a borda (L5) precisa rotear esses caminhos para o BFF.
-  - A página de login do Floci não tem criar conta, recuperar senha nem trocar a temporária: no modo `provider`, no ambiente local, quem foi convidado não consegue entrar. No modo `panel`, o padrão, os três passos são do painel, e o código chega à caixa local do SES (`GET /_aws/ses`).
-  - O Floci 2.6.0 aceita o domínio do user pool (prefixo do Cognito), mas recusa o tema da página de login (`SetUICustomization` responde `UnsupportedOperation`): no ambiente local o domínio existe e o tema fica desligado (`WORKAROUND(floci-2.6.0)` em `infra/terraform/envs/local/platform/identity.tf`).
-  - Os endereços de sair e de revogar do Cognito não vêm da descoberta: chegam ao BFF por configuração (`OIDC_LOGOUT_URL` e `OIDC_REVOCATION_URL`), montada a partir de `platform/cognito-user-pool/oauth-base-url`.
+  - O código de recuperação chega, no ambiente local, à caixa do SES do Floci (`GET /_aws/ses`).
   - A migração sob demanda mantém os dois provedores no ar até a última pessoa ativa migrar, ou até uma data de corte. Quem não fizer login até o corte redefine a senha. O ID interno evita a migração dos dados de negócio.
   - O Keycloak seria operado pelo time (container, banco e atualizações), e fora do Floci no ambiente local.
 - **Gatilho de revisão**:
   - Decisão de trocar para o Keycloak: ADR próprio, com a operação e o custo medidos, o mecanismo da migração sob demanda (como o provedor novo confere a senha no primeiro login) e a data de corte.
-  - Conta AWS real: MFA, envio de e-mail pelo SES próprio, o tema da página de login e o domínio próprio dela (o módulo usa hoje o prefixo do Cognito, sem DNS).
+  - Conta AWS real: MFA, envio de e-mail pelo SES próprio e o que o Floci não prova: a restrição de atributos do app client e a permissão da role da Lambda.
+  - Federação com provedor externo ou provedor sem API de senha: o login pela página do provedor volta, com decisão própria.
   - Latência do `/me` medida como gargalo: as permissões passam a viajar num claim do token.
   - Primeira regra de negócio encontrada num BFF: o limite passa a ter checagem automática (por exemplo, o `pre-deploy` recusar recurso de dado no `serverless.yml` de um BFF).
