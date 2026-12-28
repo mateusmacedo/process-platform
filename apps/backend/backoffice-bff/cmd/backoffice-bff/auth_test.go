@@ -386,7 +386,7 @@ func TestLogoutRecusaRequisicaoVindaDeOutroSite(t *testing.T) {
 	}
 }
 
-func TestLogoutAceitaAOrigemDoPainelAtrasDoRewrite(t *testing.T) {
+func TestLogoutAceitaAOrigemDoPainelAtrasDoBalanceador(t *testing.T) {
 	provider := &stubProvider{}
 
 	response := respond(t, provider, logoutRequest(map[string]string{"origin": panelURL}))

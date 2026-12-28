@@ -17,8 +17,8 @@ import (
 // os donos dela a cada ciclo (ADR 0045).
 const pollInterval = 2 * time.Second
 
-// WHY: o proxy do Next corta o fluxo parado em 30 s e o ALB fecha a conexão
-// ociosa em 60 s; o comentário de manutenção sai bem antes dos dois.
+// WHY: o ALB fecha a conexão ociosa em 60 s; o comentário de manutenção sai
+// bem antes disso.
 const keepaliveInterval = 15 * time.Second
 
 // WHY: o access token vale 60 minutos; o prazo máximo, bem abaixo disso, faz a
@@ -60,9 +60,9 @@ type eventStream struct {
 	events     int
 }
 
-// WHY: sem no-transform, o rewrite do Next comprime a resposta e o painel não
-// recebe nada até o fim; o X-Accel-Buffering desliga o buffer de um proxy
-// nginx no caminho.
+// WHY: sem no-transform, um proxy ou uma CDN no caminho pode comprimir a
+// resposta, e o painel não recebe nada até o fim; o X-Accel-Buffering desliga o
+// buffer de um proxy nginx.
 func newEventStream(w http.ResponseWriter) *eventStream {
 	header := w.Header()
 	header.Set("Content-Type", "text/event-stream")
