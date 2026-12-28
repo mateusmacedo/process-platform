@@ -15,7 +15,12 @@ import (
 
 const mePath = "/me"
 
-const personInactiveCode = "person_inactive"
+// WHY: a identidade que o provedor não conhece mais é uma sessão que acabou, como
+// a do token recusado: a renovação é tentada, e a pessoa volta para /entrar.
+var refusals = map[string]error{
+	"person_inactive":    core.ErrPersonInactive,
+	"identity_not_found": core.ErrUnauthenticated,
+}
 
 // WHY: a resposta vem de outro serviço; o teto impede que um corpo fora do
 // esperado ocupe a memória da função.
@@ -64,8 +69,8 @@ func (c *Client) Of(ctx context.Context, accessToken string) (core.Authorization
 	}, nil
 }
 
-// NOTE: o 401 vira core.ErrUnauthenticated e o 403 `person_inactive` vira
-// core.ErrPersonInactive; outro 403 é falha. into recebe o corpo do 200.
+// NOTE: o 401 vira core.ErrUnauthenticated, e a recusa com um dos códigos de
+// refusals, o erro dela; qualquer outra é falha. into recebe o corpo do 200.
 func (c *Client) get(ctx context.Context, accessToken, path string, into any) error {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
 	if err != nil {
@@ -85,8 +90,8 @@ func (c *Client) get(ctx context.Context, accessToken, path string, into any) er
 		return decode(response.Body, into)
 	case http.StatusUnauthorized:
 		return core.ErrUnauthenticated
-	case http.StatusForbidden:
-		return forbidden(response.Body, path)
+	case http.StatusForbidden, http.StatusNotFound:
+		return refusal(response, path)
 	default:
 		return fmt.Errorf("o access respondeu %d em %s", response.StatusCode, path)
 	}
@@ -98,12 +103,14 @@ type errorResponse struct {
 	} `json:"error"`
 }
 
-func forbidden(body io.Reader, path string) error {
+func refusal(response *http.Response, path string) error {
 	var failure errorResponse
-	if err := decode(body, &failure); err == nil && failure.Error.Code == personInactiveCode {
-		return core.ErrPersonInactive
+	if err := decode(response.Body, &failure); err == nil {
+		if known, found := refusals[failure.Error.Code]; found {
+			return known
+		}
 	}
-	return fmt.Errorf("o access respondeu %d em %s", http.StatusForbidden, path)
+	return fmt.Errorf("o access respondeu %d em %s", response.StatusCode, path)
 }
 
 func decode(body io.Reader, into any) error {

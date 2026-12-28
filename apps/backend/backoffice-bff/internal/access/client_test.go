@@ -132,6 +132,22 @@ func TestOfTrataAPessoaDesativadaComoSessaoNaoAutenticada(t *testing.T) {
 	}
 }
 
+func TestOfTrataAIdentidadeQueOProvedorNaoConheceComoSessaoNaoAutenticada(t *testing.T) {
+	server, _ := accessStub(t, stubbedAnswer{http.StatusNotFound, `{"error":{"code":"identity_not_found"}}`})
+	_, err := NewClient(server.URL, server.Client()).Of(context.Background(), "token")
+	if !errors.Is(err, core.ErrUnauthenticated) || errors.Is(err, core.ErrPersonInactive) {
+		t.Fatalf("esperava sessão não autenticada, recebido %v", err)
+	}
+}
+
+func TestOfNaoTrataORecursoAusenteComoSessaoNaoAutenticada(t *testing.T) {
+	server, _ := accessStub(t, stubbedAnswer{http.StatusNotFound, "Not Found"})
+	_, err := NewClient(server.URL, server.Client()).Of(context.Background(), "token")
+	if err == nil || errors.Is(err, core.ErrUnauthenticated) || !strings.Contains(err.Error(), "o access respondeu 404 em /me") {
+		t.Fatalf("esperava a falha do 404, recebido %v", err)
+	}
+}
+
 func TestOfNaoTrataOutroCodigoDeRecusaComoSessaoNaoAutenticada(t *testing.T) {
 	server, _ := accessStub(t, stubbedAnswer{http.StatusForbidden, `{"error":{"code":"forbidden"}}`})
 	_, err := NewClient(server.URL, server.Client()).Of(context.Background(), "token")
