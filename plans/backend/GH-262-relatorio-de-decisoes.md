@@ -70,3 +70,46 @@ As horas de 09:05 e 09:28 vêm da nota de continuidade da sessão `jarvis`.
 - **Opções**: `infra-local:reset`, do zero; subir o container do Floci sobre os volumes que ficaram.
 - **Escolhida**: subir sobre os volumes.
 - **Por quê**: a limpeza do Docker feita pelo mantenedor às 09:42 removeu containers e imagens, e não os volumes nomeados. Os serviços voltaram sozinhos a partir do registro de imagens do Floci, com os dados e o estado do Terraform em dia.
+
+### 10. Qual login vale é configuração do BFF, e a tela pergunta a ele
+
+- **Opções**: variável pública do painel (`NEXT_PUBLIC_*`); configuração só no BFF, que a entrega à tela numa rota.
+- **Escolhida**: só no BFF (`SIGN_IN_MODE`, `panel` ou `provider`), lida pela tela em `GET /auth/sign-in`.
+- **Por quê**: variável pública entra no pacote do navegador no build, então voltar atrás pediria outra imagem do painel, e os dois lados poderiam divergir. No BFF, a volta é uma troca de configuração. A mesma resposta leva a regra da senha. Custo: a tela faz um pedido antes de mostrar o formulário.
+- **Detalhe**: com `provider`, as rotas de senha respondem 404. Com `panel`, as rotas antigas continuam de pé até a #266.
+
+### 11. A regra da senha viaja em dois parâmetros simples
+
+- **Opções**: um JSON num parâmetro; o BFF consultar o provedor na partida; dois parâmetros, o mínimo e a lista de tipos de caractere.
+- **Escolhida**: dois parâmetros (`password-min-length` e `password-required-characters`), no formato de lista por vírgula que o contrato SSM já usa.
+- **Por quê**: o JSON pede escape em `serverless.yml` e em variável de ambiente. Consultar o provedor daria ao BFF mais uma permissão e mais uma forma de falhar na partida.
+
+### 12. O passo da senha temporária fica num cookie próprio de 10 minutos
+
+- **Opções**: devolver a sessão do desafio à tela; guardá-la em cookie `HttpOnly`, com os 3 minutos padrão do provedor, 10 ou 15 (o máximo).
+- **Escolhida**: cookie `HttpOnly`, `SameSite=Strict`, com 10 minutos no cookie e no app client.
+- **Por quê**: a issue pede o cookie, e o JavaScript da página não precisa ver o desafio. Três minutos é pouco para escolher uma senha. Dez é o prazo que a tentativa de login já usa no BFF. O cookie não precisa de assinatura, porque o provedor amarra a sessão à pessoa e ao client.
+
+### 13. Chamada que não pode repetir sai sem retentativa
+
+- **Opções**: a retentativa padrão do SDK em tudo; desligá-la onde o efeito não é repetível.
+- **Escolhida**: sem retentativa em trocar a senha temporária, pedir o código e definir a senha nova. Entrar e encerrar as sessões mantêm a do SDK.
+- **Por quê**: se a resposta se perde depois de o provedor aplicar a troca, a repetição volta como código ou sessão inválida, e a pessoa veria erro numa troca que deu certo. No pedido de código, a repetição mandaria dois e-mails.
+
+### 14. O trace das chamadas ao provedor usa a biblioteca que o `activity-worker` já usa
+
+- **Opções**: span escrito à mão; o cliente HTTP instrumentado do BFF; `otelaws` com os atributos e a mensagem do erro descartados.
+- **Escolhida**: `otelaws`, com o mesmo descarte do `activity-worker`.
+- **Por quê**: é o vizinho que o guia de observabilidade manda copiar, e dá o nome da operação. O descarte é necessário porque a mensagem de validação da AWS pode citar o valor recebido, e aqui ele seria o usuário digitado.
+
+### 15. As rotas de entrar entram no OpenAPI do BFF
+
+- **Opções**: manter `/auth/*` fora do contrato, como hoje; incluir só as rotas novas; incluir todas.
+- **Escolhida**: só as novas, com o endereço `/` declarado no próprio caminho.
+- **Por quê**: são as que trocam JSON com a tela, e o e2e passa a conferir a simulação contra elas. `login` e `callback` são redirecionamentos e saem na #266.
+
+### 16. Três telas com endereço próprio
+
+- **Opções**: uma tela só, que troca de estado; um endereço por tarefa.
+- **Escolhida**: `/entrar`, `/entrar/nova-senha` e `/entrar/recuperar-senha`.
+- **Por quê**: o Perfil precisa de um link direto para a recuperação, o botão Voltar funciona como a pessoa espera, e a barreira do servidor já libera tudo que fica sob `/entrar`.
