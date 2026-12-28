@@ -79,6 +79,8 @@ describe('config.matcher', () => {
     '/entrada',
     '/authors',
     '/accessos',
+    '/healthy',
+    '/health/detalhes',
   ])('protege a rota do painel %s', (path) => {
     expect(matches(path)).toBe(true);
   });
@@ -94,6 +96,7 @@ describe('config.matcher', () => {
     '/_next/static/chunks/main.js',
     '/_next/image?url=%2Fx.png&w=64&q=75',
     '/favicon.ico',
+    '/health',
   ])('deixa de fora %s', (path) => {
     expect(matches(path)).toBe(false);
   });

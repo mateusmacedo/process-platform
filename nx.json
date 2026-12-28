@@ -70,6 +70,7 @@
     },
     {
       "plugin": "@nx/docker",
+      "exclude": ["apps/frontend/backoffice/*"],
       "options": {
         "buildTarget": "docker:build",
         "runTarget": "docker:run"
@@ -195,15 +196,7 @@
       },
       {
         "filter": { "plugin": "@nx/next/plugin" },
-        "inputs": [
-          "production",
-          "^production",
-          { "env": "NEXT_PUBLIC_APP_NAME" },
-          { "env": "NEXT_PUBLIC_APP_VERSION" },
-          { "env": "NEXT_PUBLIC_INTEGRATION_EVENTS_ORIGIN" },
-          { "env": "NEXT_PUBLIC_STAGE" },
-          { "env": "BFF_URL" }
-        ]
+        "inputs": ["production", "^production", { "env": "BFF_URL" }]
       },
       {
         "filter": { "plugin": "@nx/js/typescript" },
