@@ -3428,6 +3428,24 @@ Dois casos falharam na rodada das 17:25, e a causa era o roteiro:
 
 **A prova das issues mães (27/12, 19:55, pela friday).** O critério "aparece no diagrama da execução" não estava na lista da conferência. **Opções.** (a) marcar pela conferência no Floci, que não o cita; (b) refazer os roteiros olhando o diagrama de cada elemento; (c) usar o e2e que abre no diagrama da execução a amostra com um bloco de cada tipo do catálogo. **Escolhida: (c)**, com o programa conferindo que os 25 tipos do catálogo estão na amostra. O desenho do gatilho vem de outro teste: o diagrama da execução usa o mesmo bloco do editor (`viewer/run-node-types.tsx`), e o marcador é testado em `nodes/event-node.spec.tsx` (Início e os cinco gatilhos da borda) e em `model/event-notation.spec.ts`. O marcador do Fim que lança escalação ou sinal, que ela não tinha achado, está nesse último: a tabela das linhas 181 e 182 confere `escalation-throw` e `signal-throw` no Fim.
 
+**O E2E do PR #253 cancelado duas vezes pelo teto do job (27/12 20:46 a 21:20).** O `Checks` passou. O E2E foi cancelado aos 20 minutos em duas tentativas, sem teste reprovado. Pelo log, o tempo sumiu antes dos testes, no passo "Verificar se há e2e afetado": o `@nx/gradle` levou 570 s e 424 s para montar o grafo, contra 28 s na rodada das 19:13, com os mesmos caches restaurados. No `Checks` da mesma hora, o mesmo grafo saiu em 68 s.
+
+- **Opções:** (a) `gh run rerun --failed`, como manda a rule `local-ci-first` para falha de infraestrutura; (b) subir o teto do job no `ci.yml`, que está em `.github/`, fora do que esta entrega edita.
+- **Escolhida:** (a). A terceira tentativa, repetida pela friday, passou em 12 min 46 s, com o passo do grafo em 51 s.
+- **O que não se sabe:** por que o Gradle demorou. O log não mostra, e a rede do runner é só uma suspeita.
+- **Fica para o mantenedor:** com o E2E em 13 a 15 minutos, a folga até o teto é de cerca de 5 minutos, e uma demora dessas a consome.
+
+**O fechamento nos planos entra no PR #253, com mais uma rodada da esteira (27/12 21:25).** Com os 13 checks verdes, a conferência antes do merge achou o plano e o índice ainda em "em andamento", os passos e os critérios desmarcados, e uma frase do `13-requisitos/eventos-de-fim.md` que dizia que o Fim implícito espera o mantenedor, já decidido.
+
+- **Opções:** (a) mesclar e corrigir em outro PR, como na entrega 12, que teve um PR só para o fechamento; (b) mesclar e deixar os textos velhos; (c) pôr o fechamento neste PR e esperar a esteira de novo, cerca de 30 minutos.
+- **Escolhida:** (c). Depois do merge, a #151 fecha e não sobra issue para outro PR, e issue nova está proibida nesta entrega.
+- **O que muda:** só documentos. As provas marcadas nas issues citam código, que não muda.
+
+**As caixas das issues são marcadas antes do merge (27/12 20:13 a 21:21).** O merge fecha a #151, a #160 e a #220 sozinho, e a issue fechada com critério em aberto contraria a rule `scope-confirmation`.
+
+- **Opções:** (a) marcar antes, com a prova citando a branch do PR; (b) marcar depois, com as issues já fechadas.
+- **Escolhida:** (a), combinada com a friday. A jarvis marcou 184 critérios em 54 issues, e a friday, os das partes 1 a 5 e três dos quatro da #151. O quarto, "Todas as issues da milestone 23 estão na `main`", só vale depois do merge.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
