@@ -130,8 +130,8 @@ func refuseEndedSession(w http.ResponseWriter, r *http.Request, sessionCookies c
 
 // WHY: o cookie de sessão vai sozinho em qualquer requisição do navegador; a
 // proteção da biblioteca padrão recusa a requisição que muda estado vinda de
-// outro site. A origem do painel é declarada porque, atrás do rewrite ou da
-// borda, o `Host` que chega aqui não é o que o navegador usou.
+// outro site. A origem do painel é declarada porque a borda pode trocar o `Host`
+// que o navegador usou.
 func crossOriginProtection(publicBaseURL string) (*http.CrossOriginProtection, error) {
 	protection := http.NewCrossOriginProtection()
 	if err := protection.AddTrustedOrigin(publicBaseURL); err != nil {

@@ -16,9 +16,21 @@ type routeGroup interface {
 	pathPrefix() string
 }
 
+const healthPath = "/health"
+
+// WHY: o painel e os workers também respondem em /health, na mesma porta. O
+// balanceador pede o caminho com o nome do serviço, e o endereço de uma tarefa
+// que passou a ser de outro deixa de contar como BFF.
+const ownHealthPath = healthPath + "/" + serviceName
+
+func isHealthCheck(r *http.Request) bool {
+	return r.URL.Path == healthPath || r.URL.Path == ownHealthPath
+}
+
 func newRouter(auth authHandlers, protection *http.CrossOriginProtection, groups ...routeGroup) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", health)
+	mux.HandleFunc("GET "+healthPath, health)
+	mux.HandleFunc("GET "+ownHealthPath, health)
 	mux.HandleFunc("GET /auth/session", withoutCaching(auth.session))
 	mux.HandleFunc("POST /auth/logout", withoutCaching(auth.logout))
 	registered := map[string]bool{}
@@ -68,7 +80,7 @@ func logRequest(next http.Handler) http.Handler {
 		r, refused := withRefusal(r)
 		defer func() {
 			level := slog.LevelInfo
-			if r.URL.Path == "/health" {
+			if isHealthCheck(r) {
 				level = slog.LevelDebug
 			}
 			summary := []any{
