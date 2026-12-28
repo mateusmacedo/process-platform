@@ -13,7 +13,7 @@ export const RULE = {
 /** Uma senha que cumpre a regra, nova a cada rodada. */
 export const GOOD_PASSWORD = `Aa1-${crypto.randomUUID()}`;
 
-export const PANEL_OPTIONS = { mode: 'panel', passwordRule: RULE } as const;
+export const SIGN_IN_OPTIONS = { passwordRule: RULE } as const;
 
 export interface FakeAnswer {
   readonly status: number;
@@ -51,7 +51,7 @@ export function fakeBff(
     const answers =
       routes[key] ??
       (key === 'GET /auth/sign-in'
-        ? [{ status: 200, body: PANEL_OPTIONS }]
+        ? [{ status: 200, body: SIGN_IN_OPTIONS }]
         : undefined);
     if (answers === undefined) {
       throw new Error(`rota sem resposta: ${key}`);

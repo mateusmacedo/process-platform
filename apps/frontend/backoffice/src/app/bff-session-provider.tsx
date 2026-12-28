@@ -9,8 +9,8 @@ import { useBffSession } from '@/shared/hooks/use-bff-session';
 const bffSessionApi = createSessionApi();
 
 /**
- * WHY: navegação completa, e não a do roteador do Next, porque o login e o sair passam pelo BFF e pelo provedor de
- * identidade, que ficam fora das rotas do painel.
+ * WHY: navegação completa, e não a do roteador do Next, para que o entrar e o sair recarreguem o painel sem nada da
+ * sessão anterior na memória e passem pelo `proxy.ts`.
  */
 function assignLocation(url: string): void {
   window.location.assign(url);

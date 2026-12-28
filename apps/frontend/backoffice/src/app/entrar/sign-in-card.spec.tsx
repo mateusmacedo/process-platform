@@ -7,7 +7,7 @@ import {
 import { reportRequestFailure } from '@/shared/api/client-events';
 
 import { SignInCard } from './sign-in-card';
-import { type FakeBff, fakeBff, RULE, refusal } from './sign-in-test-kit';
+import { type FakeBff, fakeBff, refusal } from './sign-in-test-kit';
 
 vi.mock('@/shared/api/client-events', () => ({
   reportRequestFailure: vi.fn(),
@@ -18,7 +18,6 @@ vi.mock('next/navigation', () => ({
 }));
 
 const ACCOUNT = 'conta.sigilosa';
-const PROVIDER = { mode: 'provider', passwordRule: RULE };
 
 function renderAt(address: string, bff: FakeBff = fakeBff({})) {
   window.history.replaceState({}, '', address);
@@ -58,7 +57,16 @@ describe('SignInCard pela tela do painel', () => {
         .getByRole('link', { name: 'Esqueci a senha' })
         .getAttribute('href'),
     ).toBe('/entrar/recuperar-senha');
-    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(
+      screen.getByRole('heading', { level: 1, name: fakeAppConfig.appName }),
+    ).toBeTruthy();
+  });
+
+  it('mostra o formulário sem ler nada do BFF antes', () => {
+    const { sent } = renderAt('/entrar');
+
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeTruthy();
+    expect(sent).toEqual([]);
   });
 
   it('mostra e esconde a senha', async () => {
@@ -149,7 +157,6 @@ describe('SignInCard pela tela do painel', () => {
     ['forbidden', 403, 'O pedido foi recusado.'],
     ['invalid_input', 400, 'fora do limite'],
     ['payload_too_large', 413, 'fora do limite'],
-    ['not_found', 404, 'A forma de entrar mudou'],
     ['outro', 500, 'O servidor encontrou um problema.'],
   ])('explica a recusa %s', async (code, status, text) => {
     renderAt(
@@ -220,84 +227,4 @@ describe('SignInCard pela tela do painel', () => {
       vi.restoreAllMocks();
     },
   );
-});
-
-describe('SignInCard ao ler como se entra', () => {
-  const provider = () =>
-    fakeBff({ 'GET /auth/sign-in': [{ status: 200, body: PROVIDER }] });
-
-  it('oferece o entrar, que leva ao login do provedor pelo BFF', async () => {
-    renderAt('/entrar', provider());
-
-    const link = await screen.findByRole('link', { name: 'Entrar' });
-
-    expect(
-      screen.getByRole('heading', { name: fakeAppConfig.appName }),
-    ).toBeTruthy();
-    expect(link.getAttribute('href')).toBe('/auth/login');
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('leva adiante o caminho para onde a pessoa queria ir', async () => {
-    renderAt('/entrar?returnTo=%2Fquadro%3Fcard%3D1', provider());
-
-    const link = await screen.findByRole('link', { name: 'Entrar' });
-
-    expect(link.getAttribute('href')).toBe(
-      '/auth/login?returnTo=%2Fquadro%3Fcard%3D1',
-    );
-  });
-
-  it('não monta link para outro site', async () => {
-    renderAt('/entrar?returnTo=%2F%2Fevil.example', provider());
-
-    const link = await screen.findByRole('link', { name: 'Entrar' });
-
-    expect(link.getAttribute('href')).toBe('/auth/login');
-  });
-
-  it('mostra a falha e lê de novo quando a pessoa pede', async () => {
-    renderAt(
-      '/entrar',
-      fakeBff({
-        'GET /auth/sign-in': [
-          refusal({ status: 502, code: 'identity_unavailable' }),
-          { status: 200, body: PROVIDER },
-        ],
-      }),
-    );
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Tentar de novo' }),
-    );
-
-    expect(await screen.findByRole('link', { name: 'Entrar' })).toBeTruthy();
-  });
-
-  it('avisa quando as opções vêm fora do formato', async () => {
-    renderAt(
-      '/entrar',
-      fakeBff({
-        'GET /auth/sign-in': [{ status: 200, body: { mode: 'panel' } }],
-      }),
-    );
-
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'resposta inesperada',
-    );
-  });
-
-  it.each([
-    [
-      'indisponivel',
-      'Não foi possível falar com o serviço de login. Tente de novo em instantes.',
-    ],
-    ['invalido', 'O login não pôde ser concluído. Tente de novo.'],
-    ['negado', 'O acesso foi negado pelo provedor de login.'],
-    ['qualquer-outro', 'O login não pôde ser concluído. Tente de novo.'],
-  ])('explica o motivo %s quando o login falha', (reason, message) => {
-    renderAt(`/entrar?erro=${reason}`);
-
-    expect(screen.getByRole('alert').textContent).toBe(message);
-  });
 });

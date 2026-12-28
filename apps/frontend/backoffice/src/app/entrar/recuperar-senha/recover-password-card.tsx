@@ -9,7 +9,6 @@ import type {
   PasswordRule,
 } from '@/shared/api/sign-in-contract';
 
-import { ProviderPasswordNote } from '../provider-password-note';
 import { defaultSignInApi } from '../sign-in-api-default';
 import { SignInFrame } from '../sign-in-card';
 import { SignInOptionsGate } from '../sign-in-options';
@@ -79,13 +78,7 @@ export function RecoverPasswordCard({
   return (
     <SignInFrame step="Recuperar a senha">
       <SignInOptionsGate api={api}>
-        {({ mode, passwordRule }) =>
-          mode === 'panel' ? (
-            <RecoverySteps api={api} rule={passwordRule} />
-          ) : (
-            <ProviderPasswordNote />
-          )
-        }
+        {({ passwordRule }) => <RecoverySteps api={api} rule={passwordRule} />}
       </SignInOptionsGate>
     </SignInFrame>
   );

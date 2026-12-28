@@ -1,8 +1,5 @@
 import { isRecord } from '@/shared/process/stored-values';
 
-/** Quem cuida da senha: a tela do painel ou a página do provedor de identidade. */
-export type SignInMode = 'panel' | 'provider';
-
 /** O que o provedor cobra de uma senha nova. */
 export interface PasswordRule {
   readonly minLength: number;
@@ -13,7 +10,6 @@ export interface PasswordRule {
 }
 
 export interface SignInOptions {
-  readonly mode: SignInMode;
   readonly passwordRule: PasswordRule;
 }
 
@@ -56,12 +52,8 @@ export function readSignInOptions(body: unknown): SignInOptions | null {
   if (!isRecord(body)) {
     return null;
   }
-  const { mode } = body;
   const passwordRule = readPasswordRule(body.passwordRule);
-  if ((mode !== 'panel' && mode !== 'provider') || passwordRule === null) {
-    return null;
-  }
-  return { mode, passwordRule };
+  return passwordRule === null ? null : { passwordRule };
 }
 
 export function readSignInResult(body: unknown): SignInResult | null {

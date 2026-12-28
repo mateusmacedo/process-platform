@@ -8,8 +8,8 @@ import {
   type FakeBff,
   fakeBff,
   GOOD_PASSWORD,
-  RULE,
   refusal,
+  SIGN_IN_OPTIONS,
 } from '../sign-in-test-kit';
 import RecoverPasswordPage, { metadata } from './page';
 import { RecoverPasswordCard } from './recover-password-card';
@@ -224,16 +224,29 @@ describe('RecoverPasswordCard', () => {
     expect(sent.filter(({ url }) => url.endsWith('/code'))).toHaveLength(3);
   });
 
-  it('com o login no provedor, diz onde a senha é cuidada', async () => {
+  it('mostra a falha ao ler a regra e lê de novo quando a pessoa pede', async () => {
     renderCard(
       fakeBff({
         'GET /auth/sign-in': [
-          { status: 200, body: { mode: 'provider', passwordRule: RULE } },
+          refusal({ status: 502, code: 'identity_unavailable' }),
+          { status: 200, body: SIGN_IN_OPTIONS },
         ],
       }),
     );
 
-    expect(await screen.findByText(/cuidada na página/)).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Tentar de novo' }),
+    );
+
+    expect(await screen.findByLabelText('Usuário ou e-mail')).toBeTruthy();
+  });
+
+  it('avisa quando as opções vêm fora do formato', async () => {
+    renderCard(fakeBff({ 'GET /auth/sign-in': [{ status: 200, body: {} }] }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'resposta inesperada',
+    );
   });
 
   it('a página tem título e uma só h1', () => {

@@ -49,10 +49,6 @@ const TEXT_BY_CODE: ReadonlyMap<string, string> = new Map([
   ],
   ['invalid_input', BAD_INPUT],
   ['payload_too_large', BAD_INPUT],
-  [
-    'not_found',
-    'A forma de entrar mudou neste ambiente. Recarregue a página e tente de novo.',
-  ],
 ]);
 
 const UNKNOWN_OUTCOME =

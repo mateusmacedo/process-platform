@@ -13,7 +13,6 @@ import { loadPage } from '../navigation';
 import { NewPasswordFields } from '../new-password-fields';
 import { passwordChangeFailure } from '../password-change-failure';
 import { newPasswordProblem } from '../password-rule';
-import { ProviderPasswordNote } from '../provider-password-note';
 import { defaultSignInApi } from '../sign-in-api-default';
 import { SignInFrame } from '../sign-in-card';
 import { SignInOptionsGate } from '../sign-in-options';
@@ -106,18 +105,14 @@ export function NewPasswordCard({
   return (
     <SignInFrame step="Definir a senha nova">
       <SignInOptionsGate api={api}>
-        {({ mode, passwordRule }) =>
-          mode === 'panel' ? (
-            <NewPasswordForm
-              api={api}
-              navigate={navigate}
-              returnTo={returnTo}
-              rule={passwordRule}
-            />
-          ) : (
-            <ProviderPasswordNote />
-          )
-        }
+        {({ passwordRule }) => (
+          <NewPasswordForm
+            api={api}
+            navigate={navigate}
+            returnTo={returnTo}
+            rule={passwordRule}
+          />
+        )}
       </SignInOptionsGate>
       <p className="mt-3 mb-0">
         <a href={signInPageUrl(returnTo)}>Voltar ao login</a>

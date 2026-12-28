@@ -7,7 +7,6 @@ import {
   type FakeBff,
   fakeBff,
   GOOD_PASSWORD,
-  RULE,
   refusal,
 } from '../sign-in-test-kit';
 import { NewPasswordCard } from './new-password-card';
@@ -134,22 +133,6 @@ describe('NewPasswordCard', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(text);
     expect(screen.getByLabelText('Senha nova')).toHaveProperty('value', '');
     expect(screen.getByRole('link', { name: 'Voltar ao login' })).toBeTruthy();
-  });
-
-  it('com o login no provedor, aponta para a página dele', async () => {
-    renderCard(
-      fakeBff({
-        'GET /auth/sign-in': [
-          { status: 200, body: { mode: 'provider', passwordRule: RULE } },
-        ],
-      }),
-    );
-
-    const link = await screen.findByRole('link', {
-      name: 'Abrir a página do provedor de identidade',
-    });
-
-    expect(link.getAttribute('href')).toBe('/auth/login');
   });
 
   it('não deixa a senha fora do corpo quando a rede cai', async () => {

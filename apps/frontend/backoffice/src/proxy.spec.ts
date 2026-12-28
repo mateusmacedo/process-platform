@@ -90,7 +90,7 @@ describe('config.matcher', () => {
     '/entrar?returnTo=%2Fquadro',
     '/auth',
     '/auth/session',
-    '/auth/callback?code=x',
+    '/auth/logout',
     '/access/me',
     '/panel-api/boards',
     '/_next/static/chunks/main.js',

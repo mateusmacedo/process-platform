@@ -13,7 +13,7 @@ export interface SignInOptionsGateProps {
   readonly children: (options: SignInOptions) => ReactNode;
 }
 
-/** Lê como se entra neste ambiente antes de mostrar o passo. */
+/** Lê a regra da senha antes de mostrar o passo que pede uma senha nova. */
 export function SignInOptionsGate({
   api,
   children,
