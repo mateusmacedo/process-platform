@@ -75,6 +75,11 @@ run "secure_defaults" {
   }
 
   assert {
+    condition     = aws_cognito_user_pool_client.this["backoffice"].write_attributes == toset(["name"])
+    error_message = "A pessoa não muda o próprio e-mail: é por ele que um convite a encontra."
+  }
+
+  assert {
     condition     = aws_cognito_user_group.this["platform-admins"].precedence == 1
     error_message = "O grupo leva a precedência pedida."
   }
