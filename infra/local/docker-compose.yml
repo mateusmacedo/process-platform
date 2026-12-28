@@ -43,6 +43,16 @@ services:
       FLOCI_SERVICES_ECS_HOST_VOLUME_ROOTS: ${FLOCI_ECS_HOST_VOLUME_ROOTS:-}
       FLOCI_SERVICES_LAMBDA_DEFAULT_TIMEOUT_SECONDS: ${FLOCI_LAMBDA_TIMEOUT:-60}
       FLOCI_SERVICES_LAMBDA_HOT_RELOAD_ENABLED: ${FLOCI_LAMBDA_HOT_RELOAD:-false}
+      # WHY: a partida a frio de uma função Java leva de 5 a 10 s aqui. A função
+      # fica quente por uma hora sem uso, e não pelos 5 minutos do padrão.
+      FLOCI_SERVICES_LAMBDA_CONTAINER_IDLE_TIMEOUT_SECONDS: ${FLOCI_LAMBDA_IDLE_TIMEOUT:-3600}
+      # WHY: passado o prazo da partida, o Floci destrói a instância, e o pedido
+      # seguinte parte do zero. Com a máquina ocupada, os 10 s do padrão jogam
+      # fora quase todas e as partidas se multiplicam.
+      FLOCI_SERVICES_LAMBDA_INIT_TIMEOUT_SECONDS: ${FLOCI_LAMBDA_INIT_TIMEOUT:-60}
+      # WHY: 40 instâncias ociosas ocuparam 4,4 GB; o teto protege a memória da
+      # máquina, porque agora elas ficam uma hora no ar.
+      FLOCI_SERVICES_LAMBDA_WARM_POOL_MAX_TOTAL: ${FLOCI_LAMBDA_WARM_POOL_MAX_TOTAL:-40}
       FLOCI_SERVICES_CLOUDFORMATION_ALLOW_STUB_UNSUPPORTED_RESOURCE_TYPES: ${FLOCI_CFN_ALLOW_STUBS:-true}
       # Tag e digest do índice multi-arch: atualizar os dois juntos. O Floci
       # aceita `tag@digest` (testado no 2.4.0, com a imagem local e com pull).
