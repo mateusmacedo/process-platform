@@ -41,12 +41,12 @@ Um PR por pacote, com um `Closes` por issue.
 - [x] 1.2 #255: os quatro valores lidos na partida, com a validação de hoje, falha na partida quando o ambiente é inválido, `.env.example`, `AGENTS.md` e guia.
 - [x] 1.3 #254: `Dockerfile`, `GET /health` fora da barreira de login, UID numérico, encerramento no `SIGTERM`, alvos `docker:build` e `docker:push-floci`, repositório `backoffice` no ECR.
 - [x] 1.4 #254: a tag da imagem passa a considerar os arquivos do painel.
-- [ ] 1.5 #254: o e2e do CI sobe o servidor standalone.
+- [x] 1.5 #254: o e2e do CI sobe o servidor standalone.
 - [x] 1.6 #258: `onRequestError` em JSON, com `level`, `message`, `requestId` e a rota como modelo; teste com token falso.
-- [ ] 1.7 #258: os cinco cabeçalhos nas telas e nos arquivos estáticos, com teste; `Strict-Transport-Security` nunca enviado para o `localhost`.
+- [x] 1.7 #258: os cinco cabeçalhos nas telas e nos arquivos estáticos, com teste; `Strict-Transport-Security` nunca enviado para o `localhost`.
 - [x] 1.8 #258: alerta no Grafana local para erro do servidor do painel.
 - [x] 1.9 Tamanho da imagem e tempo de partida medidos e escritos no guia de imagens.
-- [ ] 1.10 PR, checks verdes, Sonar em A e merge.
+- [x] 1.10 PR, checks verdes, Sonar em A e merge.
 
 ### Pacote 2: no Floci
 
