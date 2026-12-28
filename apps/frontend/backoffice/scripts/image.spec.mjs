@@ -18,7 +18,7 @@ const IMAGE = execFileSync(
 ).trim();
 const NONROOT_UID = '65532';
 const START_LIMIT_MS = 30_000;
-const CONCURRENT_REQUESTS = 100;
+const OPEN_REQUESTS = 20;
 const FAKE_TOKEN = 'eyJhbGciOiJub25lIn0.token-falso';
 /** O tempo que o servidor espera antes de escrever um erro que não é de um pedido, com folga. */
 const LOG_SETTLE_MS = 2_000;
@@ -67,6 +67,7 @@ function clientOf(container, script) {
   return spawn('docker', [
     'run',
     '--rm',
+    '--interactive',
     `--network=container:${container}`,
     IMAGE,
     '--input-type=module',
@@ -103,6 +104,42 @@ async function request(container, path, headers = {}) {
       body: await text(response),
     }));`;
   return JSON.parse(await outputOf(clientOf(container, script)));
+}
+
+/**
+ * Pedidos que o servidor já começou a ler e que só terminam quando a entrada do cliente fecha.
+ *
+ * WHY: em andamento é o pedido que o servidor já leu; a conexão que ele ainda não leu cai no encerramento, e disso
+ * cuida o balanceador, que para de mandar pedidos antes do sinal. A resposta a um pedido posterior prova a leitura dos
+ * anteriores, sem depender do tempo.
+ */
+function openRequests(container) {
+  return clientOf(
+    container,
+    `
+    import { once } from 'node:events';
+    import { connect } from 'node:net';
+    import { text } from 'node:stream/consumers';
+    const open = async () => {
+      const socket = connect(3000, '127.0.0.1');
+      await once(socket, 'connect');
+      socket.write('GET /entrar HTTP/1.1\\r\\nHost: localhost:3000\\r\\nConnection: close\\r\\n');
+      return socket;
+    };
+    const finish = async (socket) => {
+      const answer = text(socket).catch((error) => error.code);
+      socket.write('\\r\\n');
+      const page = await answer;
+      const complete = page.startsWith('HTTP/1.1 200') && page.includes('</html>');
+      return complete ? 'completo' : 'cortado: ' + page.slice(0, 80);
+    };
+    const sockets = await Promise.all(Array.from({ length: ${OPEN_REQUESTS} }, open));
+    await fetch('http://127.0.0.1:3000/health');
+    console.log('em andamento');
+    await text(process.stdin);
+    const results = await Promise.all(sockets.map(finish));
+    console.log(results.join('\\n'));`,
+  );
 }
 
 async function answersHealth(container) {
@@ -338,31 +375,16 @@ describe('imagem do painel', () => {
   it('no SIGTERM, termina os pedidos em andamento antes de sair', async () => {
     const container = await startPanel();
     const exitCode = docker('wait', container);
-    const client = clientOf(
-      container,
-      `
-      const load = async () => {
-        try {
-          const response = await fetch('http://127.0.0.1:3000/entrar');
-          const complete = (await response.text()).endsWith('</html>');
-          console.log(complete ? 'completo' : 'cortado');
-        } catch (error) {
-          console.log('caiu ' + (error.cause?.code ?? error.message));
-        }
-      };
-      await Promise.all(Array.from({ length: ${CONCURRENT_REQUESTS} }, load));`,
-    );
+    const client = openRequests(container);
     const answered = outputOf(client);
     await new Promise((resolve) => client.stdout.once('data', resolve));
 
     await docker('kill', '--signal=SIGTERM', container);
-    const results = (await answered).trim().split('\n');
+    client.stdin.end('termine');
 
-    assert.deepEqual(
-      results.filter((result) => result !== 'completo'),
-      [],
-    );
-    assert.equal(results.length, CONCURRENT_REQUESTS);
+    const [started, ...results] = (await answered).trim().split('\n');
+    assert.equal(started, 'em andamento');
+    assert.deepEqual(results, Array(OPEN_REQUESTS).fill('completo'));
     assert.equal(await exitCode, String(SIGTERM_EXIT_CODE));
   });
 });
