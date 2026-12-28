@@ -191,7 +191,7 @@ O e2e não usa o BFF nem os serviços do Floci: o navegador simula o BFF, o `boa
 - **Pull requests**: sempre para a **`main`**.
 - **Idioma**: documentação em PT-BR; código, identificadores e commits em inglês.
 - **Hooks do Git** (Lefthook, instalados no `pnpm install`): `pre-commit` formata e corrige com o Biome os arquivos do commit e roda `gofmt -w` nos `*.go` do commit (Java não entra: o Spotless leva 22 a 26 s com a JVM fria), `commit-msg` roda o commitlint e `pre-push` roda `nx affected -t lint typecheck`. Não use `--no-verify`.
-- **Segredos**: nunca em `NEXT_PUBLIC_*` (vão para o navegador) nem em arquivos versionados. `.env` é ignorado pelo git.
+- **Segredos**: nunca na configuração pública do painel (vai para o navegador) nem em arquivos versionados. `.env` é ignorado pelo git.
 
 O detalhe completo, inclusive as regras para agentes de IA, está em [`AGENTS.md`](./AGENTS.md). As instruções de IA são organizadas por escopo: cada projeto tem o seu `AGENTS.md` (com um `CLAUDE.md` que o importa) e o seu `.agents/` com rules e skills, que o Claude Code lê por symlinks em `.claude/`. A estrutura e o índice estão em [`.agents/README.md`](./.agents/README.md).
 

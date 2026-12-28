@@ -276,4 +276,4 @@ O `build` roda o `next build`, que também faz a checagem de tipos. O e2e simula
 - [ ] Título em `routeTitles` (e das rotas filhas, como `:id`).
 - [ ] Estados de carregando, vazio e erro tratados.
 - [ ] Teste do que for regra de negócio da tela.
-- [ ] Nenhum segredo em variável `NEXT_PUBLIC_*`.
+- [ ] Nenhum segredo na configuração pública do painel e nenhuma variável `NEXT_PUBLIC_*`.

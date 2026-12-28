@@ -192,7 +192,7 @@ Detalhes e código em [`references/formularios-e-testes.md`](references/formular
 - [ ] Memoização só em valor de contexto, filho memoizado ou dependência de hook.
 - [ ] Rótulos, `aria-*` e estados de carregar, vazio e erro tratados; texto em PT-BR.
 - [ ] Autorização conferida no servidor (action e dado), não só no menu.
-- [ ] Nenhum segredo em `NEXT_PUBLIC_*`.
+- [ ] Nenhum segredo na configuração pública e nenhuma variável `NEXT_PUBLIC_*`.
 - [ ] Teste de componente por papel, ou e2e quando for componente de servidor assíncrono.
 
 Veja também: [`docs/guides/backoffice-nova-pagina.md`](../../../../../docs/guides/backoffice-nova-pagina.md), [`apps/frontend/backoffice/README.md`](../../../backoffice/README.md), [ADR 0003](../../../../../docs/adr/0003-coreui-free-no-backoffice-nextjs.md), [ADR 0006](../../../../../docs/adr/0006-next-16-4-6-e-allowed-dev-origins.md).

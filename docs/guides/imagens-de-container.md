@@ -1,6 +1,6 @@
 # Guia: imagens de container
 
-As imagens OCI dos serviços são o artefato de EC2, ECS e EKS ([ADR 0008](../adr/0008-adapters-de-runtime.md)): construídas **uma vez**, com a tag imutável `sha-<commit>`, e promovidas sem rebuild. A Lambda continua com o zip. **Hoje as imagens são as de dois workers e a do BFF**: o `run-worker`, o worker do `run` ([README](../../apps/backend/run/worker/README.md)), que nasceu do tipo `worker` do gerador `service-java`, e o `activity-worker`, o worker das atividades automáticas ([README](../../apps/backend/activity-worker/README.md), [ADR 0044](../adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)), que nasceu do tipo `worker` do `service-go`. Os dois têm `Dockerfile` e os targets `docker:*`, e o `backoffice-bff` em modo HTTP ([README](../../apps/backend/backoffice-bff/README.md)) também. As imagens de Go e de Quarkus HTTP foram provadas com os serviços de exemplo do template, removidos depois; o `Dockerfile` e os targets deles estão no histórico do git.
+As imagens OCI dos serviços são o artefato de EC2, ECS e EKS ([ADR 0008](../adr/0008-adapters-de-runtime.md)): construídas **uma vez**, com a tag imutável `sha-<commit>`, e promovidas sem rebuild. A Lambda continua com o zip. **Hoje as imagens são as de dois workers, a do BFF e a do painel**: o `run-worker`, o worker do `run` ([README](../../apps/backend/run/worker/README.md)), que nasceu do tipo `worker` do gerador `service-java`, e o `activity-worker`, o worker das atividades automáticas ([README](../../apps/backend/activity-worker/README.md), [ADR 0044](../adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)), que nasceu do tipo `worker` do `service-go`. Os dois têm `Dockerfile` e os targets `docker:*`, e o `backoffice-bff` em modo HTTP ([README](../../apps/backend/backoffice-bff/README.md)) também. A do painel é a do servidor standalone do Next, com os alvos no `package.json` dele. As imagens de Go e de Quarkus HTTP foram provadas com os serviços de exemplo do template, removidos depois; o `Dockerfile` e os targets deles estão no histórico do git.
 
 ## O que cada imagem é
 
@@ -8,8 +8,11 @@ As imagens OCI dos serviços são o artefato de EC2, ECS e EKS ([ADR 0008](../ad
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- | ----- | ---------------------------------------------------------- | ------- |
 | `run-worker`      | `fast-jar` em `eclipse-temurin:21-jre-noble` (só container, sem Lambda)                                                      | `10001` | 8080  | `200` com JSON (`worker`, `temporal`, `run-inbox`)         | 357 MB  |
 | `activity-worker` | binário estático em `gcr.io/distroless/static-debian12:nonroot` (o mesmo binário é a Lambda da conferência de campo, em zip) | `65532` | 8080  | `204` sem corpo (e o subcomando `/activity-worker health`) | 35 MB   |
+| `backoffice`      | servidor standalone do Next em `gcr.io/distroless/nodejs24-debian12:nonroot`                                                 | `65532` | 3000  | `200` com `{"status":"ok"}`, sem chamar o BFF              | 192 MB  |
 
 Medido em 10/12/2026, só no `run-worker` (o tamanho do `activity-worker` é de 13/12/2026, sem as outras medidas): partida em 1,8 s num `docker run` direto e 5,4 s na task do ECS do Floci; de 156 a 310 MiB de memória (156 MiB com o teto de 1 GiB da task); no `SIGTERM`, drena e sai com 143 em 0,6 s, sem mensagem nem tarefa em curso.
+
+Medido em 28/12/2026, no `backoffice`, em cinco partidas com a máquina carregada (carga 10 em 8 CPUs): de 0,7 a 1,1 s até responder em `/health`, de 0,2 a 0,3 s na primeira tela e 109 MB de memória.
 
 As bases são fixadas por digest (`tag@sha256:...`). Para atualizar, troque tag e digest juntos; o digest do índice multi-arquitetura vem de `docker buildx imagetools inspect <imagem:tag>`.
 
@@ -26,6 +29,7 @@ As bases são fixadas por digest (`tag@sha256:...`). Para atualizar, troque tag 
 pnpm nx docker:build <serviço>          # process-platform/<serviço>:<tag>
 pnpm nx docker:run <serviço>            # publica a imagem no ECR do Floci e aplica o env que roda o container no ECS
 pnpm nx docker:push-floci <serviço>     # constrói e publica no ECR do Floci (process-platform-<serviço>)
+pnpm nx docker:test backoffice          # constrói a imagem do painel e a confere em containers descartáveis
 bash tools/container/image-tag.sh        # imprime a tag, para quem precisa dela fora do Nx
 ```
 
@@ -40,6 +44,9 @@ Imagem de terceiro, sem build nosso (hoje, o servidor do Temporal e o `admin-too
 - **Jar do Quarkus dentro da imagem**: o Gradle roda na etapa `build` do `Dockerfile`, com o cache do Gradle num cache mount. O `build` do Nx escreve o zip de Lambda na mesma pasta `build/`, e trocar o `runtime` ali sobrescreveria o artefato do deploy. A etapa copia `apps/backend` e `packages` inteiros, porque o Gradle 9 recusa um projeto do `settings.gradle` sem a pasta dele; por isso `packages` entra no hash da tag.
 - **Catálogo do `activity-worker`**: o `go:embed` lê as entradas de `internal/catalog/entries/`, cópia ignorada pelo git que o `contracts:sync-go` faz de `packages/contracts/activities`. O `Dockerfile` copia as entradas direto da fonte (`COPY packages/contracts/activities/*.v[0-9]*.json`), com o mesmo critério do `sync-go`, para a imagem não depender de o `sync-go` ter rodado no host; `packages` já entra no hash da tag.
 - **Heap do Quarkus**: `JAVA_OPTS` padrão `-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError`, pensado para uma EC2 micro de 1 GiB. Sobrescreva por ambiente, sem novo build. Medido: cerca de 100 MB de RSS e 2,3 s até responder, com 1 GiB e 1 CPU.
+- **Imagem do painel**: o `next build` roda dentro do `Dockerfile`, com o contexto na raiz do workspace, só com as dependências do painel. O `standalone` leva o servidor e os módulos que ele usa; `.next/static` e `public` são copiados à parte, porque o Next não os inclui. A configuração do ambiente (`APP_NAME`, `APP_STAGE`, `APP_VERSION` e `INTEGRATION_EVENTS_ORIGIN`) é lida na partida, e com o ambiente inválido o processo encerra com código 1 e o motivo no log. A tag cobre só o que entra nela: o painel, `packages/contracts` e os manifestos da raiz.
+- **`docker:run` do painel**: ainda não existe. O painel fica fora do plugin `@nx/docker`, que criaria um alvo que o subiria no Docker do host.
+- **Teste da imagem do painel** (`scripts/image.spec.mjs`, no job `E2E` do CI quando o painel é afetado): containers sem rede, com disco só de leitura e sem privilégio, conferem usuário, `/health`, barreira de login, estáticos, cabeçalhos de segurança, dois ambientes com a mesma imagem, partida recusada, log de erro sem o token falso e o fim dos pedidos em andamento no `SIGTERM`.
 
 ## Push no ECR do Floci
 

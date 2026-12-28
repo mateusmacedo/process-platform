@@ -39,20 +39,20 @@ pnpm nx test backoffice         # Vitest com jsdom
 pnpm nx e2e backoffice-e2e                # Playwright (Chromium por padrão)
 ```
 
-Os alvos `start` e `serve-static` (o `next start`, depois do `build`) são do CI, onde o e2e sobe o painel no runner, sem Floci; na máquina, a 3000 é do Floci, e o painel sobe por `pnpm nx dev backoffice` (rule `floci-only`).
+No CI, sem Floci, o e2e sobe no runner o mesmo servidor standalone que a imagem leva (`scripts/start-standalone.sh`, que recusa rodar fora dele); na máquina, a 3000 é do Floci, e o painel sobe por `pnpm nx dev backoffice` (rule `floci-only`).
 
 ## Variáveis de ambiente
 
 Copie `.env.example` para `.env.local` e ajuste. O arquivo `.env` é ignorado pelo git.
 
-| Variável                                | Padrão       | Descrição                                                                                                                                                           |
-| --------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_APP_NAME`                  | `Backoffice` | Nome do painel: título da aba, marca do menu e rodapé.                                                                                                              |
-| `NEXT_PUBLIC_STAGE`                     | `local`      | Ambiente exibido no rodapé: `local`, `dev`, `homolog` ou `prod`. Outro valor falha o build.                                                                         |
-| `NEXT_PUBLIC_APP_VERSION`               | `local`      | Versão do painel que vai no relato de erro do navegador; sem valor, `local`, porque nenhum workflow a define ainda.                                                 |
-| `NEXT_PUBLIC_INTEGRATION_EVENTS_ORIGIN` | (vazio)      | Origem pública do serviço `integration` (sem o caminho), para a aba Entradas mostrar o endereço completo de envio; no Floci, vem do SSM `integration/api/base-url`. |
+| Variável                    | Padrão       | Descrição                                                                                                                                                           |
+| --------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_NAME`                  | `Backoffice` | Nome do painel: título da aba, marca do menu e rodapé.                                                                                                              |
+| `APP_STAGE`                 | `local`      | Ambiente exibido no rodapé: `local`, `dev`, `homolog` ou `prod`. Com outro valor, o servidor não sobe e diz o motivo no log.                                        |
+| `APP_VERSION`               | `local`      | Versão do painel que vai no relato de erro do navegador.                                                                                                            |
+| `INTEGRATION_EVENTS_ORIGIN` | (vazio)      | Origem pública do serviço `integration` (sem o caminho), para a aba Entradas mostrar o endereço completo de envio; no Floci, vem do SSM `integration/api/base-url`. |
 
-Variáveis `NEXT_PUBLIC_*` **entram no bundle do navegador** no build. Nunca coloque segredo nelas. A leitura é feita em um único lugar, `src/core/config/app-config.ts`, que expõe `appConfig` (nome, ambiente e crédito do rodapé) e o enum `AppStage`.
+O servidor lê essas variáveis **na partida**, e a mesma imagem serve a todo ambiente: nenhum valor fica gravado no JavaScript do build. O layout raiz as entrega ao navegador por uma promessa (`AppConfigProvider`), e o componente que precisa delas chama `useAppConfig()` dentro de um `<Suspense>` pequeno, para a casca da tela continuar pronta desde o build. A leitura e a validação ficam num único lugar, `src/core/config/app-config.ts`. Tudo o que está ali chega ao navegador: nunca ponha segredo. E não use o prefixo `NEXT_PUBLIC_`, que faz o Next gravar o valor no build.
 
 ### API do painel
 
@@ -254,6 +254,8 @@ Com a API, o quadro não tem cópia local: a mudança que ainda não chegou ao s
 ```text
 apps/frontend/backoffice/
 ├── next.config.js            # output standalone, allowedDevOrigins, Sass
+├── Dockerfile               # imagem de produção (standalone em distroless)
+├── scripts/                 # servidor do e2e no CI e teste da imagem
 ├── .env.example
 ├── public/
 └── src/
@@ -286,7 +288,7 @@ apps/frontend/backoffice/
     │       │   └── intervencoes/ # rota /processos/intervencoes: "Intervenções"
     │       └── sem-acesso/   # destino de quem não tem workspace ou abre área não liberada
     ├── core/
-    │   ├── config/           # configuração pública (NEXT_PUBLIC_*)
+    │   ├── config/           # configuração pública, lida pelo servidor na partida
     │   └── session/          # contrato Session e SessionProvider provisório
     ├── layout/               # o shell do CoreUI
     │   ├── default-layout.tsx    # menu + cabeçalho + conteúdo + rodapé
@@ -384,11 +386,13 @@ Vitest com jsdom, em arquivos `*.spec.ts` e `*.spec.tsx` ao lado do código. A m
 
 ### E2E
 
-Playwright, em `apps/frontend/backoffice-e2e`: o shell (menu, tema e página 404), o quadro e o editor de processos. O painel do e2e roda sem BFF: o e2e simula no navegador as rotas do BFF que as telas usam, conferindo cada pedido e cada resposta contra o OpenAPI do serviço dono. Por padrão roda só o Chromium; `pnpm e2e:full` (`E2E_ALL_BROWSERS=1`) liga Firefox e WebKit. Localmente o Playwright não sobe servidor: usa o painel do Floci em `https://localhost:3000` (com `ignoreHTTPSErrors`, pelo certificado autoassinado) e pede o env `backoffice` no ar (`pnpm nx dev backoffice`); no CI, o `backoffice:start` sobe o painel no runner. Os simulados do BFF e dos serviços seguem no navegador.
+Playwright, em `apps/frontend/backoffice-e2e`: o shell (menu, tema e página 404), o quadro e o editor de processos. O painel do e2e roda sem BFF: o e2e simula no navegador as rotas do BFF que as telas usam, conferindo cada pedido e cada resposta contra o OpenAPI do serviço dono. Por padrão roda só o Chromium; `pnpm e2e:full` (`E2E_ALL_BROWSERS=1`) liga Firefox e WebKit. Localmente o Playwright não sobe servidor: usa o painel do Floci em `https://localhost:3000` (com `ignoreHTTPSErrors`, pelo certificado autoassinado) e pede o env `backoffice` no ar (`pnpm nx dev backoffice`); no CI, o servidor standalone do build, o mesmo da imagem de produção, sobe no runner. Os simulados do BFF e dos serviços seguem no navegador.
 
 ## Build e deploy
 
-`next.config.js` usa `output: 'standalone'` e `outputFileTracingRoot` na raiz do monorepo, para levar as dependências do workspace pnpm junto. Esse é o artefato previsto para a AWS (Lambda ou container). O deploy do backoffice ainda não existe: está no roadmap em [`docs/architecture/overview.md`](../../../docs/architecture/overview.md). O que existe é o painel de desenvolvimento no ECS do Floci, com `next dev` e o repositório do host montado ([ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)), que não é artefato de deploy.
+`next.config.js` usa `output: 'standalone'` e `outputFileTracingRoot` na raiz do monorepo, para levar as dependências do workspace pnpm junto. Esse artefato é a imagem de produção do painel (`Dockerfile`), construída por `pnpm nx docker:build backoffice` e conferida por `pnpm nx docker:test backoffice`; o que ela promete e as medidas estão no [guia de imagens](../../../docs/guides/imagens-de-container.md). O painel que sobe hoje no ECS do Floci é o de desenvolvimento, com `next dev` e o repositório do host montado ([ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)), que não é artefato de deploy.
+
+O servidor manda os cabeçalhos de segurança em toda resposta (`headers` no `next.config.js`) e escreve no log uma linha em JSON por erro (`src/core/log`), com a rota como modelo, o `requestId` e o `digest` que a tela de falha mostra, sem o texto do erro, a query nem os cookies.
 
 ## Cuidados com o Next.js
 

@@ -143,7 +143,7 @@ A política é **rápida por padrão, completa só no release**. O `ci.yml` (PR,
 ### Segredos e configuração
 
 - **OBRIGATÓRIO**: `.env` é ignorado pelo git. Só os `.env.example` são versionados, e sem valores reais.
-- Segredos e configuração do painel (`NEXT_PUBLIC_*`, `app-config.ts`): [`apps/frontend/backoffice/AGENTS.md`](./apps/frontend/backoffice/AGENTS.md).
+- Segredos e configuração do painel (`app-config.ts`): [`apps/frontend/backoffice/AGENTS.md`](./apps/frontend/backoffice/AGENTS.md).
 
 ### Arquitetura e infraestrutura
 
