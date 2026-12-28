@@ -213,7 +213,7 @@ create_person() {
 
 login() {
   local username="$1"
-  bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh" "${username}" "${password}" | jq -r .access_token
+  bash "${repo_root}/infra/terraform/scripts/cognito-password-login.sh" "${username}" "${password}" | jq -r .access_token
 }
 
 create_person "${email}"
