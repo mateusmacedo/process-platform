@@ -17,8 +17,11 @@ Fonte: `docs/services/cloudfront.md` do repositório do Floci, tag 2.7.0, lida e
 
 1. O ALB do Floci tem endereço privado: a origem precisa da liberação por nome, que é variável do compose (recriar o
    Floci, com aviso à outra sessão).
-2. A origem do painel é sempre `https://localhost:3000`. O nome da distribuição é outro, então o BFF recusa o `POST` de
-   entrada (403, outro site) até a origem dela ser aceita. A prova precisa dizer como a etapa 2 resolveria isso.
+2. A origem do painel é sempre `https://localhost:3000`, e o nome da distribuição é outro. Pelo código, a entrada deve
+   passar sem mudar o BFF: a proteção dele (`http.CrossOriginProtection`) aceita o `Sec-Fetch-Site: same-origin` que o
+   navegador manda. O desvio de quem chega sem sessão usa o endereço do pedido, então a distribuição precisa repassar o
+   `Host` (política `AllViewer`); sem isso, o emulador manda o nome da origem. O anexo vai direto ao S3, de outra origem:
+   a prova confere o CORS do bucket.
 3. O cabeçalho que a distribuição manda à origem (`Custom Headers`) é o que o ALB usaria para recusar acesso direto.
 
 ## Itens, cada um com comando e resultado
