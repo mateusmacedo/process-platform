@@ -108,7 +108,7 @@ Duas opções do compose servem ao Temporal e valem para todo o Floci: `FLOCI_SE
 
 ## Rede e `FLOCI_HOSTNAME`
 
-O painel em desenvolvimento (`next dev`) e o `backoffice-bff` rodam como tarefas do ECS do Floci ([ADR 0050](../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)); nada sobe no host, que só roda clientes (CLI, testes e navegador). As Lambdas e as tarefas rodam em containers criados pelo Floci, na rede `process-platform-floci`. `FLOCI_HOSTNAME` fica vazio de propósito:
+O painel, compilado ou em desenvolvimento (`next dev`), e o `backoffice-bff` rodam como tarefas do ECS do Floci ([ADR 0050](../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)); nada sobe no host, que só roda clientes (CLI, testes e navegador). As Lambdas e as tarefas rodam em containers criados pelo Floci, na rede `process-platform-floci`. `FLOCI_HOSTNAME` fica vazio de propósito:
 
 - Com `FLOCI_HOSTNAME=floci`, URLs devolvidas pelo Floci (como a `QueueUrl` do SQS) viram `http://floci:4566/...`, nome que o host não resolve.
 - Vazio, o host recebe `http://localhost:4566/...`, e as Lambdas recebem `AWS_ENDPOINT_URL=http://localhost.floci.io:4566`, que o DNS embutido do Floci resolve para o próprio container dentro da rede. Testado com uma Lambda `nodejs22.x` que alcançou `/_floci/health` e enviou mensagem ao SQS.
