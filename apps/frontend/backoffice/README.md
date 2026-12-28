@@ -392,7 +392,7 @@ Playwright, em `apps/frontend/backoffice-e2e`: o shell (menu, tema e página 404
 
 `next.config.js` usa `output: 'standalone'` e `outputFileTracingRoot` na raiz do monorepo, para levar as dependências do workspace pnpm junto. Esse artefato é a imagem de produção do painel (`Dockerfile`), construída por `pnpm nx docker:build backoffice` e conferida por `pnpm nx docker:test backoffice`; o que ela promete e as medidas estão no [guia de imagens](../../../docs/guides/imagens-de-container.md). O painel que sobe hoje no ECS do Floci é o de desenvolvimento, com `next dev` e o repositório do host montado ([ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)), que não é artefato de deploy.
 
-O servidor manda os cabeçalhos de segurança em toda resposta (`headers` no `next.config.js`) e escreve no log uma linha em JSON por erro (`src/core/log`), com a rota como modelo, o `requestId` e o `digest` que a tela de falha mostra, sem o texto do erro, a query nem os cookies.
+O servidor manda os cabeçalhos de segurança em toda resposta (`headers` no `next.config.js`; o `Strict-Transport-Security` em todo endereço menos `localhost`, porque o navegador o aplicaria a todas as portas da máquina) e escreve no log uma linha em JSON por erro (`src/core/log`), com a rota como modelo, o `requestId` e o `digest` que a tela de falha mostra, sem o texto do erro, a query nem os cookies.
 
 ## Cuidados com o Next.js
 
