@@ -371,7 +371,7 @@ As horas de 09:05 e 09:28 vêm da nota de continuidade da sessão `jarvis`.
   3. O smoke do BFF entra por `POST /auth/sign-in`. De fora: o `cognito-password-login.sh`, que não passaria pelo BFF.
   4. O cookie continua `SameSite=Lax`. De fora: `Strict`, que mudaria o comportamento de quem chega por um link.
   5. O segredo do client errado, na renovação, é tratado como falha de configuração, e a sessão é mantida.
-- **Limite**: o texto da recusa por segredo errado (item 5) é conferido no Floci no passo 6.4. Na AWS, espera a primeira conta.
+- **Limite**: o texto da recusa por segredo errado (item 5) espera a primeira conta na AWS. O Floci não serve de prova: com um token válido, ele renovou mesmo com o segredo errado (sonda de 28/12/2026, num user pool descartável). Só o `RevokeToken` confere o segredo ali, com `UnauthorizedException: Invalid client secret`. Se o texto da AWS não citar o segredo, a sessão acaba na renovação; quem tenta entrar de novo também é recusado, porque a entrada usa o mesmo segredo.
 - **Fonte**: `plans/backend/GH-262-levantamento/retornos/retirada-bff.md`.
 
 ### 49. O que o agente do painel escolheu na retirada
@@ -394,3 +394,37 @@ As horas de 09:05 e 09:28 vêm da nota de continuidade da sessão `jarvis`.
 - **Por quê**: trocar o client por engano mudaria o id e o segredo dele, e todas as sessões cairiam.
 - **Resultado**: um recurso alterado no lugar, nenhum recriado; o segundo plano não acusou diferença; o client ficou só com os fluxos de senha e de renovação. O pool foi destruído.
 - **Fonte**: saída do Terraform no Floci, em 28/12/2026, às 13:40.
+
+### 51. Os roteiros dos serviços rodam antes do merge
+
+- **Passo**: 6.2.
+- **Opções**: rodar só no fim, com o código na `main`; rodar já na branch, contra o que está no ar.
+- **Escolhida**: rodar já na branch, um por vez, e repetir no fim.
+- **Por quê**: o client de hoje já aceita a entrada por senha, então o defeito de um roteiro aparece antes do merge e sai no mesmo PR.
+- **O que apareceu**:
+  1. O roteiro do `process` esperava 23 tipos de nó no catálogo, e ele tem 25 desde a entrega 13. Não vem do login, mas o critério da #266 pede todos os roteiros passando. A contagem foi corrigida, igual ao teste do serviço.
+  2. O do `integration` pede o `integration-consumer` implantado com o receptor local liberado (`WEBHOOK_LOCAL_ALLOWLIST`). É a preparação que o próprio roteiro descreve, feita na conferência final.
+  3. O da jornada do `run` termina os 49 pontos em 4 minutos e leva mais de 10 na limpeza, que apaga um item por vez. Fica como está; o limite de tempo da conferência final sobe.
+- **Fonte**: `apps/backend/process/src/test/java/dev/processplatform/process/adapters/in/rest/NodeTypesResourceTest.java`; saídas dos roteiros de 28/12/2026.
+
+### 52. Conflito com a imagem de produção do painel
+
+- **Passo**: 6.4.
+- **Questão**: o PR #268 entrou antes e mudou a leitura do nome do painel nas mesmas telas.
+- **Escolhida**: rebase sobre a `main`, com a leitura nova do nome e sem o caminho do provedor. O teste do nome no título, que morava num caso retirado, passou para o caso do formulário.
+- **Fonte**: PR #268; `apps/frontend/backoffice/src/app/entrar/sign-in-card.spec.tsx`.
+
+### 53. O formulário de entrar só aparece com a página ativa
+
+- **Passo**: 6.4, primeira esteira depois do rebase.
+- **Questão**: o teste de ponta a ponta que recupera a senha e entra falhou nas três tentativas. Sem a leitura das opções (decisão 49, item 1), o formulário passou a vir no HTML do servidor. O que se digita antes de o React ativar a página fica na tela e não chega ao envio.
+- **Prova**: num teste com o HTML do servidor, os campos preenchidos antes da ativação aparecem na tela, e o pedido sai com usuário e senha vazios.
+- **Opções**:
+  1. Mostrar o formulário só com a página ativa, com `useIsClient`. Ganha: é o comportamento de antes da retirada, e nenhum dado se perde. Perde: um instante de "Carregando…".
+  2. Mostrar os campos desligados até a ativação. Ganha: a tela não muda de forma. Perde: o gerenciador de senhas do navegador pula campo desligado.
+  3. Ler os campos direto do formulário no envio. Ganha: aceita o que foi digitado antes. Perde: o envio antes da ativação ainda recarrega a página, e o campo de senha é dividido com as outras telas.
+  4. Fazer o teste esperar. Fora: esconderia o defeito.
+- **Escolhida**: 1.
+- **Por quê**: é a única que cobre digitar e enviar cedo demais, com o recurso que o painel já tem. As telas de senha nova não têm o problema, porque esperam a regra da senha.
+- **Teste**: no painel, o HTML do servidor não traz campo; no navegador, entrar com os scripts atrasados.
+- **Fonte**: esteira do PR #270 em `788c1cc2f`; `apps/frontend/backoffice/src/shared/hooks/use-is-client.ts`.
