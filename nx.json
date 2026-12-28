@@ -196,7 +196,7 @@
       },
       {
         "filter": { "plugin": "@nx/next/plugin" },
-        "inputs": ["production", "^production", { "env": "BFF_URL" }]
+        "inputs": ["production", "^production"]
       },
       {
         "filter": { "plugin": "@nx/js/typescript" },

@@ -1,47 +1,62 @@
 #!/usr/bin/env bash
-# Confere o painel em desenvolvimento no Floci (ADR 0050): a tela de entrada
-# responde pela origem do navegador em toda requisição, e o BFF responde pelo
-# rewrite do painel (sem sessão, /auth/session devolve 401). A primeira
-# compilação do next dev demora; o script espera até o prazo.
+# Confere o painel no Floci (ADR 0050), no modo que está no ar: a tela de entrada
+# responde pela origem do navegador em toda requisição e, na produção, sempre com
+# a versão registrada; quem chega sem sessão vai para /entrar no endereço
+# público; e o balanceador leva as rotas do BFF direto a ele. No modo de
+# desenvolvimento, a primeira compilação demora; o script espera até o prazo.
 set -euo pipefail
 
+env_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly env_dir
+repo_root="$(git -C "${env_dir}" rev-parse --show-toplevel)"
+export TF_DATA_DIR="${repo_root}/tmp/terraform/infra-local-backoffice"
+
 readonly panel_url="${PANEL_URL:-https://localhost:3000}"
-readonly deadline_seconds="${SMOKE_TIMEOUT_SECONDS:-300}"
-readonly required_streak=20
+readonly other_origin="https://outro-site.example.com"
+
+mode="$(terraform -chdir="${env_dir}" output -raw panel_mode)"
+version="$(terraform -chdir="${env_dir}" output -raw panel_image_tag)"
+readonly mode version
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
 
 # WHY: o certificado do listener é o autoassinado de localhost do L1; o smoke
 # confere o caminho, e não a cadeia de confiança.
-panel_status() {
-  local path="$1"
-  curl -ksS -o /dev/null -w '%{http_code}' --max-time 60 "${panel_url}${path}" || true
+ask() {
+  curl -ksS --max-time 60 "$@" || true
 }
 
-# WHY: o balanceador alterna entre os alvos do grupo, então uma resposta 200 não
-# prova o painel no ar: com um alvo errado no grupo, metade dos pedidos falha.
-panel_answers_every_time() {
-  local attempt
-  for ((attempt = 1; attempt <= required_streak; attempt++)); do
-    last_status="$(panel_status /entrar)"
-    if [[ "${last_status}" != "200" ]]; then
-      return 1
-    fi
-  done
+status_of() {
+  ask -o /dev/null -w '%{http_code}' "$@"
 }
 
-last_status="sem resposta"
-started="$(date +%s)"
-until panel_answers_every_time; do
-  if (($(date +%s) - started > deadline_seconds)); then
-    echo "O painel não respondeu 200 em ${required_streak} pedidos seguidos a ${panel_url}/entrar em ${deadline_seconds} s; a última resposta foi ${last_status}." >&2
-    exit 1
-  fi
-  sleep 5
-done
-echo "painel: ${panel_url}/entrar respondeu 200 em ${required_streak} pedidos seguidos, em $(($(date +%s) - started)) s"
+expect_status() {
+  local expected="$1" what="$2" received
+  shift 2
+  received="$(status_of "$@")"
+  [[ "${received}" == "${expected}" ]] || fail "${what}: esperava ${expected}, recebeu ${received}."
+  echo "ok: ${what} (${expected})"
+}
 
-session_status="$(panel_status /auth/session)"
-if [[ "${session_status}" != "401" ]]; then
-  echo "O BFF pelo painel devolveu ${session_status} em /auth/session sem sessão, e não 401." >&2
-  exit 1
+served_version=""
+if [[ "${mode}" == "production" ]]; then
+  served_version="${version}"
 fi
-echo "bff: ${panel_url}/auth/session sem sessão respondeu 401"
+PANEL_URL="${panel_url}" PANEL_VERSION="${served_version}" PANEL_TIMEOUT_SECONDS="${SMOKE_TIMEOUT_SECONDS:-300}" \
+  bash "${env_dir}/scripts/wait-for-panel.sh"
+
+redirect="$(ask -o /dev/null -w '%{http_code} %{redirect_url}' "${panel_url}/quadro")"
+[[ "${redirect}" == "307 ${panel_url}/entrar?returnTo=%2Fquadro" ]] ||
+  fail "Quem chega sem sessão deveria ir para ${panel_url}/entrar, e a resposta foi: ${redirect}."
+echo "ok: sem sessão, /quadro leva a ${panel_url}/entrar"
+
+expect_status 401 "sessão, pelo BFF" "${panel_url}/auth/session"
+expect_status 401 "acesso, pelo BFF" "${panel_url}/access/me"
+expect_status 401 "API do painel, pelo BFF" "${panel_url}/panel-api/v1/workspaces/smoke/boards"
+
+readonly empty_sign_in=(-X POST -H 'Content-Type: application/json' -d '{}' "${panel_url}/auth/sign-in")
+expect_status 400 "entrar sem os campos, da origem do painel" -H "Origin: ${panel_url}" "${empty_sign_in[@]}"
+expect_status 403 "entrar a partir de outro site" -H "Origin: ${other_origin}" -H 'Sec-Fetch-Site: cross-site' "${empty_sign_in[@]}"

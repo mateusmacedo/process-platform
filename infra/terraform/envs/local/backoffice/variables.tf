@@ -21,6 +21,18 @@ variable "image_tag" {
   default     = null
 }
 
+variable "panel_mode" {
+  description = "Modo do painel: `production` (a imagem compilada) ou `development` (o next dev). Nulo mantém o que está no ar; na primeira aplicação, desenvolvimento."
+  type        = string
+  default     = null
+}
+
+variable "panel_image_tag" {
+  description = "Tag da imagem de produção do painel, já publicada no ECR. Nula mantém a última que entrou no ar."
+  type        = string
+  default     = null
+}
+
 variable "panel_image" {
   description = "Imagem do Node que roda o painel em desenvolvimento, tag@digest, espelhada no ECR do Floci (images.auto.tfvars)."
   type        = string
