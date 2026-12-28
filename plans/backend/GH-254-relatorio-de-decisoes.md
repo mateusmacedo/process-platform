@@ -455,3 +455,11 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Escolhida**: 1, no módulo `dev-server-ecs`, que só existe no ambiente local.
 - **Por quê**: vale para todo caminho que aplica o env e também corrige o falso "deu certo": sem a tarefa velha, o smoke só passa com a nova.
 - **Fonte**: mensagem da sessão friday às 15:36; `EcsService.java` do Floci na tag 2.7.0; `infra/terraform/modules/dev-server-ecs/main.tf`.
+
+### O aviso do Next em desenvolvimento sobre o metadado (#255, 28/12/2026, 16:07)
+
+- **Questão**: com o #268 na `main`, o `next dev` acusa em toda tela "Next.js encountered uncached data in generateMetadata()", porque o título do painel passou a sair do ambiente do servidor, lido na hora do pedido. As telas respondem 200, o build passa e a esteira não vê o aviso.
+- **Opções**: 1) o componente marcador do guia do Next (`connection()` dentro de um `<Suspense>` no layout), que declara a leitura na hora do pedido como intencional; 2) `'use cache'` no metadado; perde: gravaria na imagem o nome do ambiente em que ela foi construída, o que a #254 e a #255 tiraram; 3) ignorar; perde: um aviso fixo esconde os avisos de verdade.
+- **Escolhida**: 1, no próximo PR da milestone, e não no #271.
+- **Por quê**: o painel compilado não é afetado. O painel já tem pontos dinâmicos dentro de `<Suspense>` e o aviso apareceu assim mesmo, então a correção só entra provada: o painel de desenvolvimento do Floci sobe montando a worktree, e a tela tem de ficar sem aviso.
+- **Fonte**: mensagem da sessão friday às 16:06; `generate-metadata.md` ("With Cache Components") e `dynamic-rendering-validation.js` do Next 16.4.6; `src/app/layout.tsx`.
