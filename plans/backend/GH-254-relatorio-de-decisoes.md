@@ -542,3 +542,37 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Escolhida**: 3.
 - **O que fica valendo**: a mudança faz sentido e não entra na milestone 33. A prova da #256 segue com o `access` na Lambda e com o prazo de 5 s da consulta. O que a mudança pede quando for feita: a API no módulo `service-ecs`, com o Terraform como dono (ADR 0004); o endereço no mesmo parâmetro do SSM; novo deploy de quem o consulta; o `access-consumer` continua na Lambda.
 - **Fonte**: resposta do mantenedor; ADR 0033 (consulta a cada comando); `apps/backend/access/build.gradle` (`-Pruntime=container`).
+
+### A volta serve de segunda troca, com o `access` aquecido (#257, 28/12/2026, 19:19)
+
+- **Questão**: a primeira troca sob navegação teve 18 respostas 502 em `/auth/session`, e o critério da #257 é nenhum pedido com falha.
+- **Opções**: 1) repetir a troca com o `access` aquecido, usando a própria volta de versão, que também precisa do tempo medido; 2) aceitar o resultado, porque as falhas não vêm do painel; perde: o critério fica sem prova; 3) subir o prazo do BFF; perde: esconde a partida a frio e prende o navegador por mais tempo.
+- **Escolhida**: 1.
+- **Por quê**: o log do BFF mostra que a recusa veio do `access` (500 em `/me` e prazo vencido) e começou antes do `apply`. Na segunda troca, as 6.765 respostas foram 200.
+- **Fonte**: `GH-254-levantamento/conferencia-da-etapa-1.md`; log do `backoffice-bff` das 19:15 às 19:17.
+
+### O alerta é conferido sem ler a senha do Grafana (#258, 28/12/2026, 19:28)
+
+- **Questão**: a tela de alertas do Grafana pede a senha, que é um segredo do ambiente.
+- **Opções**: 1) medidas e log do próprio Grafana, que dizem quantos alertas estão ativos e qual regra enviou; 2) ler o segredo para entrar na tela; perde: expõe a senha na sessão, o que a proteção da máquina recusou.
+- **Escolhida**: 1.
+- **Por quê**: prova o disparo sem tocar no segredo. O que fica sem ver é a tela do alerta.
+- **Fonte**: `grafana_alerting_alerts` e a linha `rule_uid=erro-servidor-painel ... Sending alerts` do log.
+
+### O marcador no layout raiz não cala o aviso do Next (#255, 28/12/2026, 19:32 a 19:45)
+
+- **Questão**: a correção escolhida às 16:07 (o componente marcador no layout raiz) foi posta à prova no painel de desenvolvimento do Floci, e o aviso continuou em todas as rotas visitadas.
+- **O que foi tentado, sem efeito**: o marcador na página `/perfil`; o marcador num `template.tsx` do grupo; `instant = false` no layout raiz, com a prova de que o servidor lia o arquivo alterado.
+- **Opções**: 1) isolar a causa com três conferências (a mesma opção numa página só; a página aparece no HTML do servidor?; uma rota de teste fora do grupo) e só então corrigir ou retirar; 2) seguir trocando o marcador de lugar; perde: já falhou quatro vezes sem dizer a causa; 3) deixar o marcador assim mesmo; perde: código sem efeito provado.
+- **Escolhida**: 1. O marcador não entra no PR enquanto não houver prova.
+- **Por quê**: o aviso é só de desenvolvimento e nenhum critério da #256 à #258 depende dele, então a investigação fica limitada a essas três conferências.
+- **Fonte**: log do `next dev` no Floci; `dynamic-rendering-validation.js` do Next 16.4.6.
+
+### O marcador sai da entrega, e o aviso do Next fica como pendência (#255, 28/12/2026, 20:05)
+
+- **Questão**: o que fazer com o aviso "uncached data in generateMetadata()", que aparece só no modo de desenvolvimento.
+- **O que as conferências mostraram**: nas 16 telas do painel, a página não está no HTML que o servidor monta, porque a barreira de sessão só a desenha no navegador; um marcador dentro dela nunca é visto. Fora do grupo, uma rota de teste com o marcador na própria página não gerou o aviso (faltou a mesma rota sem o marcador, para comparar). O marcador ao lado da barreira, no layout do grupo, e num `template.tsx` das telas de entrada também não teve efeito. `instant = false` numa página cala o aviso daquela página.
+- **Opções**: 1) retirar o marcador e deixar o aviso relatado ao mantenedor; 2) `instant = false` em cada tela; perde: desliga a conferência de navegação do Next em vez de declarar a intenção, e esconde os avisos de verdade; 3) título fixo no código; perde: desfaz o nome do painel vindo do ambiente, que a #255 entregou; 4) tirar a barreira de sessão do caminho da montagem no servidor; perde: muda a entrada do painel, fora do escopo desta entrega.
+- **Escolhida**: 1.
+- **Por quê**: código sem efeito provado não entra. O painel compilado não é afetado, e a correção de verdade (a opção 4) é uma decisão de arquitetura, do mantenedor.
+- **Fonte**: log do `next dev` no Floci, com a mensagem inteira de cada rota; `instant.md` e `generate-metadata.md` do Next 16.4.6; `src/app/providers.tsx`.
