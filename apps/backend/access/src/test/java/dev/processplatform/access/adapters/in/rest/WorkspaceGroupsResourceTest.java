@@ -26,7 +26,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
-import io.quarkus.test.security.oidc.UserInfo;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
@@ -34,12 +33,16 @@ import jakarta.inject.Inject;
 @QuarkusTest
 @TestSecurity(user = "sub-root", roles = "platform-admins")
 @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-    @Claim(key = "sub", value = "sub-root")},
-    userinfo = @UserInfo(key = "name", value = "Root"))
+    @Claim(key = "sub", value = "sub-root")})
 class WorkspaceGroupsResourceTest {
 
   @Inject
   AccessSeeds seeds;
+
+  @BeforeEach
+  void knowTheSignedInPersonAtTheProvider() {
+    seeds.atTheProvider("sub-root", "Root", "");
+  }
 
   private WorkspaceId workspace;
   private PersonId ana;
@@ -176,9 +179,9 @@ class WorkspaceGroupsResourceTest {
   @Test
   @TestSecurity(user = "sub-directory-reader")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-directory-reader")},
-      userinfo = @UserInfo(key = "name", value = "Leitora"))
+      @Claim(key = "sub", value = "sub-directory-reader")})
   void givesNoPermissionToWhoIsInAGroup() {
+    seeds.atTheProvider("sub-directory-reader", "Leitora", "");
     seeds.member(workspace, me(), Permission.BOARDS_READ);
     seeds.group(workspace, "Diretoria", me());
 
@@ -193,9 +196,9 @@ class WorkspaceGroupsResourceTest {
   @Test
   @TestSecurity(user = "sub-directory-manager")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-directory-manager")},
-      userinfo = @UserInfo(key = "name", value = "Gestora"))
+      @Claim(key = "sub", value = "sub-directory-manager")})
   void letsAMemberWithWorkspaceManageKeepTheDirectory() {
+    seeds.atTheProvider("sub-directory-manager", "Gestora", "");
     seeds.member(workspace, me(), Permission.WORKSPACE_MANAGE);
 
     String id = create("group", "Vendas", ana).then().statusCode(201)

@@ -27,7 +27,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
-import io.quarkus.test.security.oidc.UserInfo;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 
@@ -72,9 +71,9 @@ class WorkspaceInvitationsResourceTest {
   @Test
   @TestSecurity(user = "sub-lia")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-lia")},
-      userinfo = @UserInfo(key = "name", value = "Lia"))
+      @Claim(key = "sub", value = "sub-lia")})
   void invitesANewPersonAsAPendingMemberAndCreatesThemAtTheProvider() {
+    seeds.atTheProvider("sub-lia", "Lia", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     seeds.member(workspace, me(), Permission.MEMBERS_MANAGE);
     RoleId role = seeds.role(workspace, Permission.MEMBERS_MANAGE);
@@ -94,9 +93,9 @@ class WorkspaceInvitationsResourceTest {
   @Test
   @TestSecurity(user = "sub-mara")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-mara")},
-      userinfo = @UserInfo(key = "name", value = "Mara"))
+      @Claim(key = "sub", value = "sub-mara")})
   void includesAPersonWhoAlreadyHasARecordWithoutCallingTheProvider() {
+    seeds.atTheProvider("sub-mara", "Mara", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     seeds.member(workspace, me(), Permission.MEMBERS_MANAGE);
     RoleId role = seeds.role(workspace, Permission.MEMBERS_MANAGE);
@@ -113,9 +112,9 @@ class WorkspaceInvitationsResourceTest {
   @Test
   @TestSecurity(user = "sub-nina")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-nina")},
-      userinfo = @UserInfo(key = "name", value = "Nina"))
+      @Claim(key = "sub", value = "sub-nina")})
   void refusesWhoIsAlreadyAMemberAndWhoIsDeactivated() {
+    seeds.atTheProvider("sub-nina", "Nina", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     seeds.member(workspace, me(), Permission.MEMBERS_MANAGE);
     RoleId role = seeds.role(workspace, Permission.MEMBERS_MANAGE);
@@ -137,9 +136,9 @@ class WorkspaceInvitationsResourceTest {
   @Test
   @TestSecurity(user = "sub-olga")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-olga")},
-      userinfo = @UserInfo(key = "name", value = "Olga"))
+      @Claim(key = "sub", value = "sub-olga")})
   void refusesWhoDoesNotManageMembersWithoutCreatingAnyone() {
+    seeds.atTheProvider("sub-olga", "Olga", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     seeds.member(workspace, me(), Permission.BOARDS_READ);
     RoleId role = seeds.role(workspace, Permission.BOARDS_READ);
@@ -155,9 +154,9 @@ class WorkspaceInvitationsResourceTest {
   @Test
   @TestSecurity(user = "sub-pedro")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-pedro")},
-      userinfo = @UserInfo(key = "name", value = "Pedro"))
+      @Claim(key = "sub", value = "sub-pedro")})
   void refusesInvalidInputAndAnUnknownRole() {
+    seeds.atTheProvider("sub-pedro", "Pedro", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     seeds.member(workspace, me(), Permission.MEMBERS_MANAGE);
     RoleId role = seeds.role(workspace, Permission.MEMBERS_MANAGE);
@@ -179,9 +178,9 @@ class WorkspaceInvitationsResourceTest {
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+      @Claim(key = "sub", value = "sub-root")})
   void answersNotFoundForAWorkspaceThatDoesNotExistToThePlatformAdministrator() {
+    seeds.atTheProvider("sub-root", "Root", "");
     given().contentType(ContentType.JSON)
         .body(invitation(freshEmail(), new RoleId("r-any"))).when()
         .post("/workspaces/" + UUID.randomUUID() + "/invitations").then()
@@ -191,9 +190,9 @@ class WorkspaceInvitationsResourceTest {
   @Test
   @TestSecurity(user = "sub-quiteria")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-quiteria")},
-      userinfo = @UserInfo(key = "name", value = "Quiteria"))
+      @Claim(key = "sub", value = "sub-quiteria")})
   void reportsAPersonTheProviderAlreadyHasAndAnUnavailableProvider() {
+    seeds.atTheProvider("sub-quiteria", "Quiteria", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     seeds.member(workspace, me(), Permission.MEMBERS_MANAGE);
     RoleId role = seeds.role(workspace, Permission.MEMBERS_MANAGE);
@@ -215,9 +214,9 @@ class WorkspaceInvitationsResourceTest {
   @Test
   @TestSecurity(user = "sub-invited-first")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-invited-first")},
-      userinfo = @UserInfo(key = "name", value = "Convidada"))
+      @Claim(key = "sub", value = "sub-invited-first")})
   void activatesThePendingMembershipOnTheFirstAccessOfTheInvitedPerson() {
+    seeds.atTheProvider("sub-invited-first", "Convidada", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     RoleId role = seeds.role(workspace, Permission.BOARDS_READ);
     seeds.invited(new ExternalIdentity(AccessSeeds.ISSUER, "sub-invited-first"),

@@ -56,6 +56,14 @@ public record Profile(String name, String email) {
     }
   }
 
+  /**
+   * WHY: o provedor só informa e-mail confirmado. Sem ele, vale o último que a
+   * pessoa confirmou, porque é pelo e-mail que um convite a encontra.
+   */
+  Profile withEmailOr(String confirmedBefore) {
+    return email.isEmpty() ? new Profile(name, confirmedBefore) : this;
+  }
+
   public boolean isEmpty() {
     return name.isEmpty() && email.isEmpty();
   }

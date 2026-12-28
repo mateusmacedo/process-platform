@@ -1,5 +1,8 @@
 package dev.processplatform.access.adapters.in.rest;
 
+import org.junit.jupiter.api.AfterEach;
+import dev.processplatform.access.adapters.out.identity.InMemoryIdentityAdministration;
+import dev.processplatform.access.core.domain.model.ExternalIdentity;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
@@ -22,7 +25,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
-import io.quarkus.test.security.oidc.UserInfo;
 import jakarta.inject.Inject;
 
 @QuarkusTest
@@ -30,6 +32,14 @@ class MeResourceTest {
 
   @Inject
   AccessSeeds seeds;
+
+  @Inject
+  InMemoryIdentityAdministration identities;
+
+  @AfterEach
+  void leaveAWorkingProvider() {
+    seeds.reset();
+  }
 
   @Test
   void rejectsRequestsWithoutAToken() {
@@ -40,10 +50,9 @@ class MeResourceTest {
   @TestSecurity(user = "sub-ana")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = "https://issuer.test/pool"),
-          @Claim(key = "sub", value = "sub-ana")},
-      userinfo = {@UserInfo(key = "name", value = "Ana"),
-          @UserInfo(key = "email", value = "ana@example.com")})
+          @Claim(key = "sub", value = "sub-ana")})
   void registersThePersonAndKeepsTheSameIdOnTheNextCall() {
+    seeds.atTheProvider("sub-ana", "Ana", "ana@example.com");
     String id = given().when().get("/me").then().statusCode(200)
         .body("name", is("Ana")).body("email", is("ana@example.com"))
         .body("platformAdmin", is(false)).body("id", not(emptyString()))
@@ -56,10 +65,9 @@ class MeResourceTest {
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = "https://issuer.test/pool"),
-          @Claim(key = "sub", value = "sub-root")},
-      userinfo = {
-          @UserInfo(key = "email", value = "root@example.com")})
+          @Claim(key = "sub", value = "sub-root")})
   void tellsWhoAdministersThePlatform() {
+    seeds.atTheProvider("sub-root", "", "root@example.com");
     given().when().get("/me").then().statusCode(200)
         .body("platformAdmin", is(true)).body("name", is(""))
         .body("email", is("root@example.com"));
@@ -69,9 +77,9 @@ class MeResourceTest {
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = "https://issuer.test/pool"),
-          @Claim(key = "sub", value = "sub-root")},
-      userinfo = {@UserInfo(key = "name", value = "Root")})
+          @Claim(key = "sub", value = "sub-root")})
   void listsEveryWorkspaceByNameAsAdministratorForThePlatformAdmin() {
+    seeds.atTheProvider("sub-root", "Root", "");
     String name = AccessSeeds.uniqueName("Sem membros");
     seeds.workspace(name);
 
@@ -91,9 +99,9 @@ class MeResourceTest {
   @TestSecurity(user = "sub-hugo")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = "https://issuer.test/pool"),
-          @Claim(key = "sub", value = "sub-hugo")},
-      userinfo = {@UserInfo(key = "name", value = "Hugo")})
+          @Claim(key = "sub", value = "sub-hugo")})
   void listsTheWorkspacesWhereThePersonIsAMember() {
+    seeds.atTheProvider("sub-hugo", "Hugo", "");
     String id = given().when().get("/me").then().statusCode(200)
         .body("workspaces", empty()).extract().path("id");
     String name = AccessSeeds.uniqueName("Equipe");
@@ -109,5 +117,49 @@ class MeResourceTest {
   void reportsHealth() {
     given().when().get("/health").then().statusCode(200)
         .body("status", is("UP"));
+  }
+
+  @Test
+  @TestSecurity(user = "sub-bia")
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-bia")})
+  void readsTheProviderOnlyOnMeAfterTheFirstAccess() {
+    seeds.atTheProvider("sub-bia", "Bia", "bia@example.com");
+    ExternalIdentity bia = new ExternalIdentity(AccessSeeds.ISSUER, "sub-bia");
+    int before = identities.profileReads(bia);
+
+    given().when().get("/me").then().statusCode(200).body("name", is("Bia"));
+    assertEquals(before + 1, identities.profileReads(bia));
+
+    given().when().get("/workspaces").then().statusCode(200);
+    assertEquals(before + 1, identities.profileReads(bia));
+
+    seeds.atTheProvider("sub-bia", "Beatriz", "bia@example.com");
+    given().when().get("/me").then().statusCode(200)
+        .body("name", is("Beatriz"));
+    assertEquals(before + 2, identities.profileReads(bia));
+  }
+
+  @Test
+  @TestSecurity(user = "sub-caio")
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-caio")})
+  void answersTheStoredProfileWhenTheProviderIsDown() {
+    seeds.atTheProvider("sub-caio", "Caio", "caio@example.com");
+    given().when().get("/me").then().statusCode(200);
+    identities.failing(true);
+
+    given().when().get("/me").then().statusCode(200).body("name", is("Caio"));
+  }
+
+  @Test
+  @TestSecurity(user = "sub-duda")
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-duda")})
+  void registersNobodyWhenTheProviderIsDownOnTheFirstAccess() {
+    identities.failing(true);
+
+    given().when().get("/me").then().statusCode(503)
+        .body("error.code", is("identity_unavailable"));
   }
 }

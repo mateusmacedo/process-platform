@@ -104,9 +104,11 @@ class CreatePersonTest {
     ExternalIdentity identity = fixture.identities.people.keySet().iterator()
         .next();
     People people = fixture.people;
+    InMemoryIdentityProfiles provider = new InMemoryIdentityProfiles();
+    provider.profiles.put(identity, new Profile("Bia", "bia@example.com"));
     Person onFirstAccess = await(new IdentifyPerson(people,
-        new InMemoryMemberships(), () -> NEW_ID)
-        .execute(identity, new Profile("Bia", "bia@example.com")));
+        new InMemoryMemberships(), provider, () -> NEW_ID)
+        .execute(identity));
     assertEquals(NEW_ID, onFirstAccess.id());
     assertEquals(identity, await(people.identityOf(NEW_ID)));
     assertFails(Code.IDENTITY_EXISTS,

@@ -61,6 +61,11 @@ public class AccessSeeds {
     return people.register(person, identity).await().indefinitely().id();
   }
 
+  void atTheProvider(String subject, String name, String email) {
+    identities.enroll(new ExternalIdentity(ISSUER, subject),
+        new Profile(name, email));
+  }
+
   PersonId registered(ExternalIdentity identity) {
     return people.findByIdentity(identity).await().indefinitely().id();
   }

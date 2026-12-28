@@ -343,8 +343,20 @@ paths:
   /me:
     get:
       responses:
+        "404":
+          description: Primeiro acesso de uma identidade que o provedor não conhece
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O provedor de identidade não respondeu no primeiro acesso
           content:
             application/json:
               schema:

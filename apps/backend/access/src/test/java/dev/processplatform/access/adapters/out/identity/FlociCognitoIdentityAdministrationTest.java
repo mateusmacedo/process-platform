@@ -100,6 +100,14 @@ class FlociCognitoIdentityAdministrationTest {
   }
 
   @Test
+  void readsTheProfileOfThePersonBySub() {
+    created = await(provider.create(new Profile("Probe Floci", email)));
+
+    assertEquals(new Profile("Probe Floci", email),
+        await(provider.profileOf(created)));
+  }
+
+  @Test
   void reportsAPersonTheProviderDoesNotKnow() {
     ExternalIdentity stranger = new ExternalIdentity(FlociCognito.ISSUER,
         UUID.randomUUID().toString());

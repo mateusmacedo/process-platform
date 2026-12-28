@@ -34,10 +34,14 @@ public record Person(PersonId id, Profile profile, boolean active,
   // continua valendo.
   public Person syncedWith(Profile fromProvider) {
     Objects.requireNonNull(fromProvider, "fromProvider");
-    if (fromProvider.isEmpty() || fromProvider.equals(profile)) {
+    if (fromProvider.isEmpty()) {
       return this;
     }
-    return new Person(id, fromProvider, active, awaitingFirstLogin);
+    Profile synced = fromProvider.withEmailOr(profile.email());
+    if (synced.equals(profile)) {
+      return this;
+    }
+    return new Person(id, synced, active, awaitingFirstLogin);
   }
 
   public void requireActive() {

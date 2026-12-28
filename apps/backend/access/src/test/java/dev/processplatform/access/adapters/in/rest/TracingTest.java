@@ -1,5 +1,8 @@
 package dev.processplatform.access.adapters.in.rest;
 
+import dev.processplatform.access.adapters.out.identity.InMemoryIdentityAdministration;
+import dev.processplatform.access.core.domain.model.ExternalIdentity;
+import dev.processplatform.access.core.domain.model.Profile;
 import static dev.processplatform.tracing.fixtures.Traces.PARENT_ID;
 import static dev.processplatform.tracing.fixtures.Traces.newTraceId;
 import static dev.processplatform.tracing.fixtures.Traces.traceparent;
@@ -50,6 +53,16 @@ class TracingTest {
   String collectorUrl;
 
   private RequestLines lines;
+
+  @Inject
+  InMemoryIdentityAdministration identities;
+
+  @BeforeEach
+  void knowTheSignedInPersonAtTheProvider() {
+    identities.enroll(
+        new ExternalIdentity("https://issuer.test/pool", "sub-ana"),
+        new Profile("", ""));
+  }
 
   @BeforeEach
   void captureTheRequestLines() {

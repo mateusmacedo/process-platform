@@ -13,14 +13,24 @@ import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.ExternalIdentity;
 import dev.processplatform.access.core.domain.model.Profile;
 import dev.processplatform.access.core.domain.port.out.IdentityAdministration;
+import dev.processplatform.access.core.domain.port.out.IdentityProfiles;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 
-/** Substitui o adaptador do Cognito nos testes da aplicação. */
+/**
+ * Substitui o adaptador do Cognito nos testes da aplicação.
+ *
+ * <p>
+ * NOTE: {@code profileReads} conta as leituras de perfil por identidade, e não
+ * no total, porque o armazenamento vale para todos os testes da aplicação.
+ */
 @Mock
 @ApplicationScoped
-public class InMemoryIdentityAdministration implements IdentityAdministration {
+public class InMemoryIdentityAdministration
+    implements
+      IdentityAdministration,
+      IdentityProfiles {
 
   public static final String ISSUER = "https://issuer.test/pool";
 
@@ -31,6 +41,7 @@ public class InMemoryIdentityAdministration implements IdentityAdministration {
       .newKeySet();
   private final Set<ExternalIdentity> signedOut = ConcurrentHashMap
       .newKeySet();
+  private final Map<ExternalIdentity, Integer> reads = new ConcurrentHashMap<>();
   private volatile boolean unavailable;
 
   public void enroll(ExternalIdentity identity, Profile profile) {
@@ -51,6 +62,10 @@ public class InMemoryIdentityAdministration implements IdentityAdministration {
 
   public boolean knows(String email) {
     return emailTaken(email);
+  }
+
+  public int profileReads(ExternalIdentity identity) {
+    return reads.getOrDefault(identity, 0);
   }
 
   public boolean isDisabled(ExternalIdentity identity) {
@@ -81,6 +96,15 @@ public class InMemoryIdentityAdministration implements IdentityAdministration {
           "sub-" + UUID.randomUUID());
       known.put(identity, profile);
       return identity;
+    });
+  }
+
+  @Override
+  public Uni<Profile> profileOf(ExternalIdentity identity) {
+    reads.merge(identity, 1, Integer::sum);
+    return call(() -> {
+      requireKnown(identity);
+      return known.get(identity);
     });
   }
 

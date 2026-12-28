@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -27,7 +28,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
-import io.quarkus.test.security.oidc.UserInfo;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
@@ -35,12 +35,16 @@ import jakarta.inject.Inject;
 @QuarkusTest
 @TestSecurity(user = "sub-root", roles = "platform-admins")
 @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-    @Claim(key = "sub", value = "sub-root")},
-    userinfo = @UserInfo(key = "name", value = "Root"))
+    @Claim(key = "sub", value = "sub-root")})
 class WorkspacesResourceTest {
 
   @Inject
   AccessSeeds seeds;
+
+  @BeforeEach
+  void knowTheSignedInPersonAtTheProvider() {
+    seeds.atTheProvider("sub-root", "Root", "");
+  }
 
   @Inject
   InMemoryRoles roles;

@@ -12,6 +12,7 @@ import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.ExternalIdentity;
 import dev.processplatform.access.core.domain.model.Profile;
 import dev.processplatform.access.core.domain.port.out.IdentityAdministration;
+import dev.processplatform.access.core.domain.port.out.IdentityProfiles;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderAsyncClient;
@@ -19,6 +20,7 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminAddUse
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminCreateUserRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminDisableUserRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminEnableUserRequest;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminGetUserRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminRemoveUserFromGroupRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminUserGlobalSignOutRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AttributeType;
@@ -35,13 +37,18 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.UsernameExi
  * Toda chamada tem prazo, configurado em
  * {@code quarkus.cognito-user-pools.api-call-timeout}. A pessoa que não existe
  * e a que já existe viram erro de domínio sem log, porque são resposta
- * esperada; qualquer outra falha (rede, prazo, throttling, permissão) é logada
- * uma vez, aqui, e vira {@code identity_unavailable} sem a mensagem do SDK. A
- * lista do grupo para em {@link #MAX_GROUP_PAGES} páginas, em vez de devolver
- * uma lista cortada em silêncio.
+ * esperada, menos na leitura do perfil, em que o provedor não conhecer uma
+ * identidade que acabou de entrar é anomalia e vai para o log. Qualquer outra
+ * falha (rede, prazo, throttling, permissão) é logada uma vez, aqui, e vira
+ * {@code identity_unavailable} sem a mensagem do SDK. A lista do grupo para em
+ * {@link #MAX_GROUP_PAGES} páginas, em vez de devolver uma lista cortada em
+ * silêncio.
  */
 @ApplicationScoped
-public class CognitoIdentityAdministration implements IdentityAdministration {
+public class CognitoIdentityAdministration
+    implements
+      IdentityAdministration,
+      IdentityProfiles {
 
   static final int GROUP_PAGE_SIZE = 60;
   static final int MAX_GROUP_PAGES = 20;
@@ -72,6 +79,19 @@ public class CognitoIdentityAdministration implements IdentityAdministration {
         () -> client.adminCreateUser(creation(profile)))
         .map(response -> identityOf(response.user()))
         .onFailure().transform(failure -> translated("create", failure));
+  }
+
+  @Override
+  public Uni<Profile> profileOf(ExternalIdentity person) {
+    AdminGetUserRequest request = AdminGetUserRequest.builder()
+        .userPoolId(identity.userPoolId()).username(person.subject()).build();
+    return Uni.createFrom()
+        .completionStage(() -> client.adminGetUser(request))
+        .map(response -> profileFrom(response.userAttributes()))
+        .onFailure().transform(failure -> translated("profileOf", failure))
+        .onFailure(CognitoIdentityAdministration::isIdentityNotFound)
+        .invoke(() -> LOG.warn("Identity provider does not know a signed-in"
+            + " identity operation=profileOf"));
   }
 
   @Override
@@ -175,6 +195,34 @@ public class CognitoIdentityAdministration implements IdentityAdministration {
 
   private static AttributeType attribute(String name, String value) {
     return AttributeType.builder().name(name).value(value).build();
+  }
+
+  private static Profile profileFrom(List<AttributeType> attributes) {
+    return new Profile(valueOf(attributes, "name"),
+        confirmedEmail(attributes));
+  }
+
+  // WHY: o convite e o diretório acham a pessoa pelo e-mail. Aceitar um que ela
+  // não confirmou deixaria alguém receber o convite feito a outra pessoa.
+  private static String confirmedEmail(List<AttributeType> attributes) {
+    String email = valueOf(attributes, "email");
+    if (email.isEmpty()
+        || Boolean.parseBoolean(valueOf(attributes, "email_verified"))) {
+      return email;
+    }
+    LOG.warn("Ignored an unconfirmed email operation=profileOf");
+    return "";
+  }
+
+  private static String valueOf(List<AttributeType> attributes, String name) {
+    return attributes.stream()
+        .filter(attribute -> name.equals(attribute.name()))
+        .map(AttributeType::value).findFirst().orElse("");
+  }
+
+  private static boolean isIdentityNotFound(Throwable failure) {
+    return failure instanceof AccessError error
+        && error.code() == AccessError.Code.IDENTITY_NOT_FOUND;
   }
 
   private ExternalIdentity identityOf(UserType user) {

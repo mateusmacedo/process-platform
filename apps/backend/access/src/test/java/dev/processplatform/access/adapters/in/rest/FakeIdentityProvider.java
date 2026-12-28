@@ -21,9 +21,9 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
 /**
- * Um provedor de identidade mínimo para o teste, com a chave e os dois
- * endereços que o serviço consulta: as chaves públicas (JWKS) e o perfil.
- * Emite tokens com os claims que o teste escolher, no formato de outro
+ * Um provedor de identidade mínimo para o teste, com a chave e o endereço que o
+ * serviço consulta: as chaves públicas (JWKS), sem endereço de perfil. Emite
+ * tokens com os claims que o teste escolher, no formato de outro
  * provedor que não o Cognito.
  */
 final class FakeIdentityProvider {
@@ -61,7 +61,7 @@ final class FakeIdentityProvider {
     }
   }
 
-  /** Sobe o servidor das chaves públicas e do perfil, e devolve o endereço. */
+  /** Sobe o servidor das chaves públicas e devolve o endereço. */
   static String serve() {
     try {
       HttpServer server = HttpServer.create(
@@ -69,9 +69,6 @@ final class FakeIdentityProvider {
       String jwks = new JsonWebKeySet(signingKey()).toJson();
       server.createContext("/.well-known/jwks.json",
           exchange -> reply(exchange, jwks));
-      server.createContext("/userinfo", exchange -> reply(exchange,
-          "{\"sub\":\"" + SUBJECT
-              + "\",\"name\":\"Keycloak User\",\"email\":\"user@example.com\"}"));
       server.start();
       Runtime.getRuntime().addShutdownHook(new Thread(() -> server.stop(0)));
       return "http://localhost:" + server.getAddress().getPort();

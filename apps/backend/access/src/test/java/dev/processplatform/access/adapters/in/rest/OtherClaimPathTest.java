@@ -1,5 +1,10 @@
 package dev.processplatform.access.adapters.in.rest;
 
+import org.junit.jupiter.api.BeforeEach;
+import dev.processplatform.access.adapters.out.identity.InMemoryIdentityAdministration;
+import dev.processplatform.access.core.domain.model.ExternalIdentity;
+import dev.processplatform.access.core.domain.model.Profile;
+import jakarta.inject.Inject;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.is;
 
@@ -14,6 +19,27 @@ import io.quarkus.test.junit.TestProfile;
 @QuarkusTest
 @TestProfile(OtherClaimPathProfile.class)
 class OtherClaimPathTest {
+
+  @Inject
+  InMemoryIdentityAdministration identities;
+
+  @BeforeEach
+  void knowThePersonAtTheProvider() {
+    identities.enroll(
+        new ExternalIdentity(FakeIdentityProvider.ISSUER,
+            FakeIdentityProvider.SUBJECT),
+        new Profile("Keycloak User", "user@example.com"));
+  }
+
+  @Test
+  void acceptsATokenWithOnlyTheSignInScopeAndNoProfileEndpoint() {
+    JwtClaims claims = FakeIdentityProvider.validClaims(List.of());
+    claims.setClaim("scope", "aws.cognito.signin.user.admin");
+
+    given().auth().oauth2(FakeIdentityProvider.sign(claims)).when().get("/me")
+        .then().statusCode(200).body("name", is("Keycloak User"))
+        .body("email", is("user@example.com"));
+  }
 
   @Test
   void recognizesThePlatformGroupAtTheConfiguredClaimPath() {

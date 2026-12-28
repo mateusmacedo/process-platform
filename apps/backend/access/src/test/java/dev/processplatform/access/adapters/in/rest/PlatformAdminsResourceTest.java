@@ -17,7 +17,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
-import io.quarkus.test.security.oidc.UserInfo;
 import jakarta.inject.Inject;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
@@ -53,9 +52,9 @@ class PlatformAdminsResourceTest {
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+          @Claim(key = "sub", value = "sub-root")})
   void listsThePeopleOfThePlatformGroup() {
+    seeds.atTheProvider("sub-root", "Root", "");
     PersonId ana = seeds.person(AccessSeeds.uniqueName("Ana"), "ana@a.test");
     PersonId bia = seeds.person(AccessSeeds.uniqueName("Bia"), "bia@a.test");
     seeds.person(AccessSeeds.uniqueName("Caio"), "caio@a.test");
@@ -71,9 +70,9 @@ class PlatformAdminsResourceTest {
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+          @Claim(key = "sub", value = "sub-root")})
   void listsNoOneWhenTheGroupIsEmptyOrNobodyInItHasEntered() {
+    seeds.atTheProvider("sub-root", "Root", "");
     given().when().get("/platform-admins").then().statusCode(200)
         .body("items", empty());
 
@@ -88,9 +87,9 @@ class PlatformAdminsResourceTest {
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+          @Claim(key = "sub", value = "sub-root")})
   void grantsTheAdministrationAndAcceptsTheSameRequestAgain() {
+    seeds.atTheProvider("sub-root", "Root", "");
     PersonId ana = seeds.person(AccessSeeds.uniqueName("Ana"), "ana@b.test");
 
     given().when().put("/platform-admins/" + ana.value()).then()
@@ -106,9 +105,9 @@ class PlatformAdminsResourceTest {
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+          @Claim(key = "sub", value = "sub-root")})
   void refusesToGrantTheAdministrationToAnInactivePerson() {
+    seeds.atTheProvider("sub-root", "Root", "");
     PersonId ana = seeds.person(AccessSeeds.uniqueName("Ana"), "ana@d.test");
     seeds.markInactive(ana);
 
@@ -123,9 +122,9 @@ class PlatformAdminsResourceTest {
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+          @Claim(key = "sub", value = "sub-root")})
   void revokesTheAdministrationWhileAnotherAdministratorRemains() {
+    seeds.atTheProvider("sub-root", "Root", "");
     PersonId ana = seeds.person(AccessSeeds.uniqueName("Ana"), "ana@c.test");
     PersonId bia = seeds.person(AccessSeeds.uniqueName("Bia"), "bia@c.test");
     seeds.platformAdmin(ana);
@@ -142,9 +141,9 @@ class PlatformAdminsResourceTest {
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+          @Claim(key = "sub", value = "sub-root")})
   void refusesToRevokeTheLastAdministrator() {
+    seeds.atTheProvider("sub-root", "Root", "");
     PersonId ana = seeds.person(AccessSeeds.uniqueName("Ana"), "ana@d.test");
     seeds.platformAdmin(ana);
 
@@ -161,9 +160,9 @@ class PlatformAdminsResourceTest {
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+          @Claim(key = "sub", value = "sub-root")})
   void letsTheAdministratorRevokeThemselvesWhenAnotherRemains() {
+    seeds.atTheProvider("sub-root", "Root", "");
     String myId = given().when().get("/me").then().statusCode(200).extract()
         .path("id");
     identities.enroll(ROOT_LOGIN, new Profile("Root", "root@e.test"));
@@ -181,9 +180,9 @@ class PlatformAdminsResourceTest {
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+          @Claim(key = "sub", value = "sub-root")})
   void answersNotFoundForAnUnknownPerson() {
+    seeds.atTheProvider("sub-root", "Root", "");
     given().when().put("/platform-admins/p-ghost").then().statusCode(404)
         .body("error.code", is("not_found"));
     given().when().delete("/platform-admins/p-ghost").then().statusCode(404)
@@ -194,9 +193,9 @@ class PlatformAdminsResourceTest {
   @TestSecurity(user = "sub-root", roles = "platform-admins")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
-      userinfo = @UserInfo(key = "name", value = "Root"))
+          @Claim(key = "sub", value = "sub-root")})
   void answersServiceUnavailableWhenTheProviderFails() {
+    seeds.atTheProvider("sub-root", "Root", "");
     PersonId ana = seeds.person(AccessSeeds.uniqueName("Ana"), "ana@f.test");
     identities.failing(true);
 
@@ -212,9 +211,9 @@ class PlatformAdminsResourceTest {
   @TestSecurity(user = "sub-gabi")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-gabi")},
-      userinfo = @UserInfo(key = "name", value = "Gabi"))
+          @Claim(key = "sub", value = "sub-gabi")})
   void forbidsWhoDoesNotAdministerThePlatform() {
+    seeds.atTheProvider("sub-gabi", "Gabi", "");
     PersonId ana = seeds.person(AccessSeeds.uniqueName("Ana"), "ana@g.test");
 
     given().when().get("/platform-admins").then().statusCode(403)

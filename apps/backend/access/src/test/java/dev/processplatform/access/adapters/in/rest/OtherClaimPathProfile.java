@@ -16,7 +16,6 @@ public class OtherClaimPathProfile implements QuarkusTestProfile {
     String providerUrl = FakeIdentityProvider.serve();
     return Map.of(
         "quarkus.oidc.auth-server-url", providerUrl,
-        "quarkus.oidc.user-info-path", providerUrl + "/userinfo",
         "quarkus.oidc.token.issuer", FakeIdentityProvider.ISSUER,
         "quarkus.oidc.roles.role-claim-path", "realm_access/roles",
         "access.token.client-claim", "azp",

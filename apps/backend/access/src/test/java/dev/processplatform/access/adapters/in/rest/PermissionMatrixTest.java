@@ -17,6 +17,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -37,7 +38,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
-import io.quarkus.test.security.oidc.UserInfo;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
@@ -52,8 +52,7 @@ import jakarta.inject.Inject;
 @QuarkusTest
 @TestSecurity(user = "sub-matrix")
 @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-    @Claim(key = "sub", value = "sub-matrix")},
-    userinfo = @UserInfo(key = "name", value = "Matriz"))
+    @Claim(key = "sub", value = "sub-matrix")})
 class PermissionMatrixTest {
 
   private static final String WORKSPACE = "/workspaces/{id}";
@@ -118,6 +117,11 @@ class PermissionMatrixTest {
 
   @Inject
   AccessSeeds seeds;
+
+  @BeforeEach
+  void knowTheSignedInPersonAtTheProvider() {
+    seeds.atTheProvider("sub-matrix", "Matriz", "");
+  }
 
   @Inject
   InMemoryRoles roles;
@@ -218,9 +222,9 @@ class PermissionMatrixTest {
   @MethodSource("operations")
   @TestSecurity(user = "sub-matrix-admin", roles = "platform-admins")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-      @Claim(key = "sub", value = "sub-matrix-admin")},
-      userinfo = @UserInfo(key = "name", value = "Matriz Admin"))
+      @Claim(key = "sub", value = "sub-matrix-admin")})
   void letsThePlatformAdministratorThroughEveryRoute(String operation) {
+    seeds.atTheProvider("sub-matrix-admin", "Matriz Admin", "");
     Optional<Set<Permission>> outsider = Optional.empty();
     Response response = routeOf(operation).call(sceneFor(outsider));
     assertPassedTheBarrier(operation, outsider, response);

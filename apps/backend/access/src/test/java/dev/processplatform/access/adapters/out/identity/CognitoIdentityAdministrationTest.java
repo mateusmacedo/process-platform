@@ -1,5 +1,12 @@
 package dev.processplatform.access.adapters.out.identity;
 
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminGetUserRequest;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminGetUserResponse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -98,7 +105,42 @@ class CognitoIdentityAdministrationTest {
             .builder().user(user(subject)).build()));
   }
 
+  private void answersTheProfile(AttributeType... attributes) {
+    when(client.adminGetUser(any(AdminGetUserRequest.class)))
+        .thenReturn(CompletableFuture.completedFuture(
+            AdminGetUserResponse.builder().userAttributes(attributes).build()));
+  }
+
+  private static List<LogRecord> logged(Runnable action) {
+    List<LogRecord> lines = new CopyOnWriteArrayList<>();
+    Handler handler = new Handler() {
+      @Override
+      public void publish(LogRecord line) {
+        lines.add(line);
+      }
+
+      @Override
+      public void flush() {
+      }
+
+      @Override
+      public void close() {
+      }
+    };
+    Logger logger = Logger
+        .getLogger(CognitoIdentityAdministration.class.getName());
+    logger.addHandler(handler);
+    try {
+      action.run();
+    } finally {
+      logger.removeHandler(handler);
+    }
+    return lines;
+  }
+
   private void failEveryCall(Throwable failure) {
+    when(client.adminGetUser(any(AdminGetUserRequest.class)))
+        .thenReturn(CompletableFuture.failedFuture(failure));
     when(client.adminCreateUser(any(AdminCreateUserRequest.class)))
         .thenReturn(CompletableFuture.failedFuture(failure));
     when(client.adminDisableUser(any(AdminDisableUserRequest.class)))
@@ -118,7 +160,7 @@ class CognitoIdentityAdministrationTest {
   }
 
   private Map<String, Uni<?>> everyCall() {
-    return Map.of("create",
+    return Map.of("profileOf", provider.profileOf(ANA), "create",
         provider.create(new Profile("Ana", "ana@example.test")), "deactivate",
         provider.deactivate(ANA), "reactivate", provider.reactivate(ANA),
         "endSessions", provider.endSessions(ANA), "addToPlatformGroup",
@@ -132,7 +174,79 @@ class CognitoIdentityAdministrationTest {
             call -> failureOf(call.getValue())));
     codes.put("platformMembers", failureOf(provider.platformMembers()));
     codes.values().forEach(actual -> assertEquals(code, actual));
-    assertEquals(7, codes.size());
+    assertEquals(8, codes.size());
+  }
+
+  @Test
+  void readsTheNameAndTheEmailOfThePersonBySub() {
+    answersTheProfile(attribute("sub", ANA.subject()),
+        attribute("name", "Ana Souza"), attribute("email", "ana@example.test"),
+        attribute("email_verified", "true"));
+
+    Profile profile = await(provider.profileOf(ANA));
+
+    assertEquals(new Profile("Ana Souza", "ana@example.test"), profile);
+    ArgumentCaptor<AdminGetUserRequest> sent = ArgumentCaptor
+        .forClass(AdminGetUserRequest.class);
+    verify(client).adminGetUser(sent.capture());
+    assertEquals(POOL, sent.getValue().userPoolId());
+    assertEquals(ANA.subject(), sent.getValue().username());
+  }
+
+  @Test
+  void ignoresAnEmailThePersonHasNotConfirmed() {
+    answersTheProfile(attribute("name", "Ana Souza"),
+        attribute("email", "someone.else@example.test"),
+        attribute("email_verified", "false"));
+
+    List<LogRecord> lines = logged(
+        () -> assertEquals(new Profile("Ana Souza", ""),
+            await(provider.profileOf(ANA))));
+
+    assertEquals(1, lines.size());
+    assertTrue(lines.get(0).getMessage().contains("operation=profileOf"));
+    assertFalse(
+        lines.get(0).getMessage().contains("someone.else@example.test"));
+  }
+
+  @Test
+  void ignoresAnEmailWithoutTheConfirmationMark() {
+    answersTheProfile(attribute("email", "ana@example.test"));
+
+    assertEquals(new Profile("", ""), await(provider.profileOf(ANA)));
+  }
+
+  @Test
+  void readsAnEmptyProfileWhenTheProviderHasNeitherNameNorEmail() {
+    answersTheProfile(attribute("sub", ANA.subject()));
+
+    assertEquals(new Profile("", ""), await(provider.profileOf(ANA)));
+  }
+
+  @Test
+  void logsOnceThatTheProviderDoesNotKnowASignedInIdentity() {
+    failEveryCall(UserNotFoundException.builder().message("ana@example.test")
+        .build());
+
+    List<LogRecord> lines = logged(() -> assertEquals(
+        AccessError.Code.IDENTITY_NOT_FOUND,
+        failureOf(provider.profileOf(ANA))));
+
+    assertEquals(1, lines.size());
+    assertTrue(lines.get(0).getMessage().contains("operation=profileOf"));
+    assertFalse(lines.get(0).getMessage().contains("ana@example.test"));
+    assertNull(lines.get(0).getThrown());
+  }
+
+  @Test
+  void logsOnceThatTheProfileCouldNotBeRead() {
+    failEveryCall(new IllegalStateException("boom"));
+
+    List<LogRecord> lines = logged(() -> assertEquals(
+        AccessError.Code.IDENTITY_UNAVAILABLE,
+        failureOf(provider.profileOf(ANA))));
+
+    assertEquals(1, lines.size());
   }
 
   @Test
@@ -330,7 +444,7 @@ class CognitoIdentityAdministrationTest {
         .collect(Collectors.toMap(Map.Entry::getKey,
             call -> failureOf(call.getValue())));
 
-    assertEquals(5, codes.size());
+    assertEquals(6, codes.size());
     codes.values().forEach(code -> assertEquals(
         AccessError.Code.IDENTITY_NOT_FOUND, code));
   }
