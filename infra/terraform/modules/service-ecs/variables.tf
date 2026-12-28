@@ -56,6 +56,39 @@ variable "health_check_path" {
   default     = "/health"
 }
 
+variable "health_check_matcher" {
+  description = "Códigos HTTP que o target group aceita como saudáveis."
+  type        = string
+  default     = "200-299"
+}
+
+variable "stickiness_seconds" {
+  description = "Tempo, em segundos, em que o ALB leva o mesmo navegador à mesma cópia (cookie do ALB). Nulo distribui cada pedido sem lembrar a cópia."
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.stickiness_seconds == null || try(var.stickiness_seconds >= 1 && var.stickiness_seconds <= 604800, false)
+    error_message = "A afinidade vai de 1 segundo a 7 dias (604800), o limite do ALB."
+  }
+}
+
+variable "wait_for_steady_state" {
+  description = "Faz o apply esperar a troca terminar, e falhar quando a versão nova não sobe. Falso devolve o controle assim que o ECS aceita a mudança."
+  type        = bool
+  default     = false
+}
+
+variable "static_assets" {
+  description = "Arquivos estáticos que o serviço entrega, com os da versão anterior ao lado dos da versão atual, para a aba aberta antes da troca continuar achando os dela. Antes de o serviço subir, a imagem anterior e a atual rodam `copy_command`, que grava os próprios arquivos em /assets; o serviço lê o resultado em `serve_path`. Sem `previous_image`, só os da versão atual."
+  type = object({
+    copy_command   = list(string)
+    serve_path     = string
+    previous_image = optional(string)
+  })
+  default = null
+}
+
 variable "load_balancer_enabled" {
   description = "Cria o target group e liga o serviço ao ALB. Falso para o serviço que não recebe tráfego (worker de fila): sem target group, sem regra e sem health check do ALB."
   type        = bool

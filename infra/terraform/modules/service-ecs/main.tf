@@ -37,7 +37,42 @@ locals {
     }
   ]
 
-  container = merge(local.base_container, local.container_health_checks...)
+  container = merge(concat([local.base_container], local.container_health_checks, local.served_assets)...)
+
+  assets_volume = "static-assets"
+
+  # WHY: a versão anterior copia primeiro: no arquivo de mesmo nome vale o da
+  # atual, que é a que monta as telas.
+  asset_sources = [
+    for source in var.static_assets == null ? [] : [
+      { name = "previous-assets", image = var.static_assets.previous_image },
+      { name = "own-assets", image = var.image },
+    ] : source if source.image != null
+  ]
+
+  asset_copiers = [
+    for index, source in local.asset_sources : merge(
+      {
+        name             = source.name
+        image            = source.image
+        essential        = false
+        command          = var.static_assets.copy_command
+        mountPoints      = [{ sourceVolume = local.assets_volume, containerPath = "/assets", readOnly = false }]
+        logConfiguration = local.base_container.logConfiguration
+      },
+      [
+        for previous in slice(local.asset_sources, 0, index) :
+        { dependsOn = [{ containerName = previous.name, condition = "SUCCESS" }] }
+      ]...
+    )
+  ]
+
+  served_assets = [
+    for assets in var.static_assets == null ? [] : [var.static_assets] : {
+      mountPoints = [{ sourceVolume = local.assets_volume, containerPath = assets.serve_path, readOnly = true }]
+      dependsOn   = [for source in local.asset_sources : { containerName = source.name, condition = "SUCCESS" }]
+    }
+  ]
 }
 
 data "aws_iam_policy_document" "assume_ecs_tasks" {
@@ -112,11 +147,19 @@ resource "aws_ecs_task_definition" "this" {
   memory                   = var.memory
   execution_role_arn       = aws_iam_role.execution.arn
   task_role_arn            = aws_iam_role.task.arn
-  container_definitions    = jsonencode([local.container])
+  container_definitions    = jsonencode(concat([local.container], local.asset_copiers))
 
   runtime_platform {
     operating_system_family = "LINUX"
     cpu_architecture        = "X86_64"
+  }
+
+  dynamic "volume" {
+    for_each = var.static_assets == null ? [] : [local.assets_volume]
+
+    content {
+      name = volume.value
+    }
   }
 
   tags = var.tags
@@ -137,11 +180,20 @@ resource "aws_lb_target_group" "this" {
 
   health_check {
     path                = var.health_check_path
-    matcher             = "200-299"
+    matcher             = var.health_check_matcher
     interval            = 10
     timeout             = 5
     healthy_threshold   = 2
     unhealthy_threshold = 3
+  }
+
+  dynamic "stickiness" {
+    for_each = var.stickiness_seconds == null ? [] : [var.stickiness_seconds]
+
+    content {
+      type            = "lb_cookie"
+      cookie_duration = stickiness.value
+    }
   }
 
   tags = merge(var.tags, { stage = "ecs" })
@@ -149,6 +201,9 @@ resource "aws_lb_target_group" "this" {
 
 # NOTE: o nome no Cloud Map é o endereço estável do serviço sem ALB que outro
 # serviço chama; cada tarefa entra com o próprio endereço e sai ao parar.
+# WHY: o create_before_destroy só muda a ordem da remoção. Sem ele, o Terraform
+# apaga o nome antes de tirar o serviço dele, e o Cloud Map recusa um nome que
+# ainda tem tarefa registrada.
 resource "aws_service_discovery_service" "this" {
   count = var.service_discovery_namespace == null ? 0 : 1
 
@@ -165,6 +220,10 @@ resource "aws_service_discovery_service" "this" {
   }
 
   tags = var.tags
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "aws_ecs_service" "this" {
@@ -177,6 +236,7 @@ resource "aws_ecs_service" "this" {
   deployment_maximum_percent         = 200
   health_check_grace_period_seconds  = var.load_balancer_enabled ? 30 : null
   propagate_tags                     = "SERVICE"
+  wait_for_steady_state              = var.wait_for_steady_state
 
   network_configuration {
     subnets          = var.subnet_ids
