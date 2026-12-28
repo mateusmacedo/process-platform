@@ -81,8 +81,8 @@ function logFinished(message: unknown): void {
  * Uma linha de log por pedido que o servidor do painel atende.
  *
  * WHY: o servidor do Next não escreve nenhuma, e não há onde pôr um middleware que veja o status final. O Node publica
- * todo pedido nestes canais, que a documentação ainda marca como não estáveis: a versão dele é fixa na imagem, e o teste
- * da imagem confere a linha.
+ * cada pedido nestes canais, que a documentação ainda marca como não estáveis: a versão dele é fixa na imagem, e o
+ * teste da imagem confere a linha.
  */
 export function logRequests(): void {
   subscribe('http.server.request.start', rememberStart);
