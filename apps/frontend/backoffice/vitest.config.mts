@@ -21,6 +21,7 @@ export default defineConfig(() => ({
     environment: 'jsdom',
     include: [
       '{src,app,pages,specs}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
+      'scripts/copy-static.spec.mjs',
     ],
     reporters: ['default'],
     coverage: {
@@ -30,13 +31,14 @@ export default defineConfig(() => ({
       // a variável entra no hash do Nx via targetDefaults.test.inputs.
       enabled: process.env.VITEST_COVERAGE === '1',
       // WHY: sem `include` o v8 só relata os arquivos que algum teste importou, e um arquivo nunca testado some do
-      // total; assim o número local fica igual ao do Sonar, que conta todo o `src` do painel.
-      include: ['src/**/*.{ts,tsx}'],
+      // total; assim o número local fica igual ao do Sonar, que conta todo o `src` e os scripts do painel.
+      include: ['src/**/*.{ts,tsx}', 'scripts/**/*.mjs'],
       // NOTE: espelha as exclusões do `sonar-project.properties` (testes e arquivos de configuração), para o número
       // local e o do Sonar medirem o mesmo conjunto de arquivos.
       exclude: [
         '**/*.spec.ts',
         '**/*.spec.tsx',
+        '**/*.spec.mjs',
         '**/*.d.ts',
         '**/*.config.*',
         '**/test-setup.ts',
