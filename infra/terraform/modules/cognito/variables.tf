@@ -18,11 +18,11 @@ variable "deletion_protection" {
 variable "password_minimum_length" {
   description = "Tamanho mínimo da senha. A política exige também minúscula, maiúscula e número."
   type        = number
-  default     = 12
+  default     = 8
 
   validation {
-    condition     = var.password_minimum_length >= 12
-    error_message = "A senha precisa de pelo menos 12 caracteres."
+    condition     = var.password_minimum_length >= 8
+    error_message = "A senha precisa de pelo menos 8 caracteres."
   }
 }
 

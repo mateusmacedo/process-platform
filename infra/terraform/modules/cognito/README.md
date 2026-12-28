@@ -23,7 +23,7 @@ module "identity" {
 ```
 
 - O login é pelo e-mail, sem diferença entre maiúsculas e minúsculas, e o e-mail é confirmado com código.
-- Senha com pelo menos 12 caracteres, com minúscula, maiúscula e número.
+- Senha com pelo menos 8 caracteres, com minúscula, maiúscula e número.
 - Por padrão, só um administrador cria usuários e o pool nasce protegido contra exclusão. O ambiente local liga `self_signup_enabled` e desliga `deletion_protection`.
 - Cada client é confidencial (`generate_secret`): só o servidor que guarda o segredo fala com o Cognito. O login é o código OAuth (`code`) com PKCE, pela página do provedor, mais o `REFRESH_TOKEN_AUTH` para renovar. Nenhum fluxo de senha por API fica ligado. Também liga a revogação de token e não revela se o e-mail existe.
 - MFA fica desligado até existir conta AWS real (gatilho do ADR 0021).

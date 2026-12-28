@@ -40,8 +40,8 @@ run "secure_defaults" {
   }
 
   assert {
-    condition     = aws_cognito_user_pool.this.password_policy[0].minimum_length == 12
-    error_message = "A senha exige 12 caracteres por padrão."
+    condition     = aws_cognito_user_pool.this.password_policy[0].minimum_length == 8
+    error_message = "A senha exige 8 caracteres por padrão."
   }
 
   assert {
@@ -113,7 +113,7 @@ run "short_password_rejected" {
   command = plan
 
   variables {
-    password_minimum_length = 8
+    password_minimum_length = 7
   }
 
   expect_failures = [var.password_minimum_length]
