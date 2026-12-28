@@ -73,7 +73,7 @@ pnpm nx docker:run backoffice # ou o painel compilado, no mesmo endereço
 
 O ambiente AWS local fica em `http://localhost:4566`, com console web em `http://localhost:4566/_floci/ui`. Veja [`docs/onboarding/local-aws-floci.md`](./docs/onboarding/local-aws-floci.md).
 
-O painel só funciona com a API: o quadro e as definições de processo vivem nos serviços `board` e `process`. Para ele falar com a API, implante as APIs no Floci na ordem do [guia de ordem de implantação](./docs/guides/ordem-de-implantacao.md#ambiente-local-floci); o `backoffice-bff` sobe junto do painel, no `pnpm nx dev backoffice`. O painel chama `/panel-api/*` na própria origem, e o BFF leva o quadro ao `board` e as definições de processo ao `process`, como mostra o [guia da API do backoffice](./docs/guides/backoffice-api.md).
+O painel só funciona com a API: o quadro e as definições de processo vivem nos serviços `board` e `process`. Para ele falar com a API, implante as APIs no Floci na ordem do [guia de ordem de implantação](./docs/guides/ordem-de-implantacao.md#ambiente-local-floci); o `backoffice-bff` sobe junto do painel, no `pnpm nx dev backoffice` ou no `pnpm nx docker:run backoffice`. O painel chama `/panel-api/*` na própria origem, e o BFF leva o quadro ao `board` e as definições de processo ao `process`, como mostra o [guia da API do backoffice](./docs/guides/backoffice-api.md).
 
 ## Estrutura de pastas
 
