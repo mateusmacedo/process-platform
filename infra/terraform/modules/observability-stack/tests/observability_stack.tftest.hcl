@@ -367,12 +367,12 @@ run "grafana_provisions_a_dashboard_per_domain" {
   }
 }
 
-run "grafana_alerts_on_failure_queues_outbox_and_incidents" {
+run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
   command = plan
 
   assert {
-    condition     = toset([for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.uid]) == toset(["outbox-parada", "incidente-aberto"])
-    error_message = "A outbox parada e o incidente aberto têm alerta."
+    condition     = toset([for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.uid]) == toset(["outbox-parada", "incidente-aberto", "erro-servidor-painel"])
+    error_message = "A outbox parada, o incidente aberto e o erro no servidor do painel têm alerta."
   }
 
   assert {
@@ -389,7 +389,7 @@ run "grafana_alerts_on_failure_queues_outbox_and_incidents" {
     condition = alltrue([
       for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules :
       anytrue([
-        for name in ["RUNS", "MESSAGES"] :
+        for name in ["RUNS", "MESSAGES", "LOGS"] :
         jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["${name}_DASHBOARD"]).uid == rule.dashboardUid
         && contains([for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["${name}_DASHBOARD"]).panels : panel.id], rule.panelId)
       ])

@@ -68,3 +68,30 @@ groups:
               expression: A
               conditions:
                 - evaluator: { type: gt, params: [0] }
+      - uid: erro-servidor-painel
+        title: Erro no servidor do painel
+        condition: B
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: logs
+        panelId: 2
+        annotations:
+          summary: 'O servidor do painel registrou erro nos últimos 15 minutos. A linha, com a rota e o requestId, está no Logs: serviço backoffice, nível ERROR.'
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum(count_over_time({service_name="backoffice", level="ERROR"} [15m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
