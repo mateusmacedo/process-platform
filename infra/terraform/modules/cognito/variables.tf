@@ -33,7 +33,7 @@ variable "issuer_base_url" {
 }
 
 variable "domain_prefix" {
-  description = "Prefixo do domínio da página de login (https://<prefixo>.auth.<região>.amazoncognito.com). Vazio, o pool não tem domínio. O prefixo é único na região e não leva `aws`, `amazon` nem `cognito`."
+  description = "Prefixo do domínio em que os clients de máquina pegam o token (https://<prefixo>.auth.<região>.amazoncognito.com). Vazio, o pool não tem domínio. O prefixo é único na região e não leva `aws`, `amazon` nem `cognito`."
   type        = string
   default     = ""
 
@@ -43,17 +43,9 @@ variable "domain_prefix" {
   }
 }
 
-variable "hosted_ui_theme_enabled" {
-  description = "Aplica o tema da página de login (theme/hosted-ui.css). Só vale com `domain_prefix`. Desligar onde o provedor não aceita o tema, como no Floci."
-  type        = bool
-  default     = true
-}
-
 variable "clients" {
-  description = "App clients confidenciais (com segredo), por nome, com as URLs do fluxo OAuth. `password_sign_in_enabled` liga a entrada com usuário e senha pelo servidor."
+  description = "App clients confidenciais (com segredo) de quem entra como pessoa, por nome. `password_sign_in_enabled` liga a entrada com usuário e senha pelo servidor."
   type = map(object({
-    callback_urls            = list(string)
-    logout_urls              = list(string)
     password_sign_in_enabled = optional(bool, false)
   }))
 }

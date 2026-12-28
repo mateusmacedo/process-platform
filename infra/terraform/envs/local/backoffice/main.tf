@@ -10,7 +10,7 @@ locals {
 
   # NOTE: o endereço do Floci como o host e o navegador o veem, e como a rede dos
   # containers o vê: o BFF chama as APIs, o provedor e o Secrets Manager pelo
-  # segundo, e devolve ao navegador o primeiro (o emissor e o logout).
+  # segundo; o emissor do token segue com o primeiro.
   floci_from_host       = "http://localhost:4566"
   floci_from_containers = "http://floci:4566"
 
@@ -26,7 +26,6 @@ locals {
     "platform/cognito-user-pool/id",
     "platform/cognito-user-pool/arn",
     "platform/cognito-user-pool/issuer",
-    "platform/cognito-user-pool/oauth-base-url",
     "platform/cognito-user-pool/account-email-domain",
     "platform/cognito-user-pool/password-min-length",
     "platform/cognito-user-pool/password-required-characters",
@@ -100,8 +99,7 @@ locals {
     if name == "${local.ssm_prefix}/observability/otlp/endpoint"
   }
 
-  image_tag      = coalesce(var.image_tag, try(data.external.image_tag[0].result.tag, null))
-  oauth_base_url = local.contract["platform/cognito-user-pool/oauth-base-url"]
+  image_tag = coalesce(var.image_tag, try(data.external.image_tag[0].result.tag, null))
 
   # NOTE: a tag do espelho é a de origem com os 12 primeiros caracteres do
   # digest, a mesma regra do tools/container/image.sh mirror-floci.
@@ -125,11 +123,8 @@ locals {
       OIDC_ISSUER               = local.contract["platform/cognito-user-pool/issuer"]
       OIDC_CLIENT_ID            = local.contract["backoffice/cognito-client/id"]
       OIDC_CLIENT_SECRET_ARN    = local.contract["backoffice/cognito-client/secret-arn"]
-      OIDC_LOGOUT_URL           = "${local.oauth_base_url}/logout"
-      OIDC_REVOCATION_URL       = "${replace(local.oauth_base_url, local.floci_from_host, local.floci_from_containers)}/oauth2/revoke"
       OIDC_BACKCHANNEL_BASE_URL = local.floci_from_containers
 
-      SIGN_IN_MODE                 = var.sign_in_mode
       COGNITO_USER_POOL_ID         = local.contract["platform/cognito-user-pool/id"]
       ACCOUNT_EMAIL_DOMAIN         = local.contract["platform/cognito-user-pool/account-email-domain"]
       PASSWORD_MIN_LENGTH          = local.contract["platform/cognito-user-pool/password-min-length"]

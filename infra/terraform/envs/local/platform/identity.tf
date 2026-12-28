@@ -4,13 +4,6 @@
 # NOTE: o Floci é descartável; o destroy local precisa levar o pool junto, por
 # isso a proteção contra exclusão fica desligada aqui.
 #
-# WORKAROUND(floci-2.6.0): o Floci aceita o domínio do user pool, mas recusa o
-# tema da página de login (`SetUICustomization` volta `UnsupportedOperation`).
-# O tema fica desligado aqui e liga numa conta AWS real; remover a linha
-# quando o Floci passar a aceitar a operação. A página de login do Floci só tem
-# o formulário de entrar: no local, a pessoa entra por convite ou pela
-# administração (`admin-create-user`).
-#
 # NOTE: o client de máquina do run lê as versões publicadas no process, para o
 # worker do Temporal carregar o grafo (ADR 0030 e ADR 0033), e consulta o
 # diretório no access, para achar o candidato que sai de uma expressão. Os da conferência
@@ -25,13 +18,10 @@ module "identity" {
   deletion_protection = false
   self_signup_enabled = true
 
-  domain_prefix           = "process-platform-local"
-  hosted_ui_theme_enabled = false
+  domain_prefix = "process-platform-local"
 
   clients = {
     backoffice = {
-      callback_urls            = ["${var.backoffice_url}/auth/callback"]
-      logout_urls              = ["${var.backoffice_url}/entrar"]
       password_sign_in_enabled = true
     }
   }
