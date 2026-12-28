@@ -419,3 +419,20 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Escolhida**: 1.
 - **Por quê**: o teste da imagem prova o resultado, e o do Vitest prova o que o script pede e que uma cópia que falha não aparece no log como feita.
 - **Fonte**: `sonar-project.properties` (`sonar.sources` e `sonar.coverage.exclusions`); `vitest.config.mts`; 2 testes verdes.
+
+### Achados da análise do Sonar no PR #271 (#256 e #257, 28/12/2026, 15:09)
+
+- **Questão**: o portão passou, com as notas em A e 98,4% de cobertura nova, e a análise reprovou por seis achados abertos: cinco `shell:S7684` nos nomes `TF_VAR_*` exportados pelo roteiro de volta e um `typescript:S1135`, que leu a palavra "todo" de um comentário em português como tarefa pendente.
+- **Opções**: 1) passar os valores ao Terraform por `-var` e reescrever a frase; 2) marcar os achados como falsos; perde: contraria a rule `ci-quality`.
+- **Escolhida**: 1. As correções vão no mesmo push do rebase sobre o PR da #266, para gastar uma rodada só.
+- **Por quê**: o `-var` deixa à vista, na própria linha do comando, o que a volta pede, sem variável de ambiente sobrando.
+- **Fonte**: análise do PR #271 no SonarCloud; `panel-rollback.sh`; `request-log.ts`.
+
+### Testes do e2e que só passam na repetição (#254 e #256, 28/12/2026, 15:09)
+
+- **Questão**: a outra sessão viu seis testes instáveis numa esteira do PR #270, já com o servidor standalone do #268. Dois (foco no diretório e no construtor de formulários) já eram instáveis antes. Os quatro de importar contrato são novos: falham sempre na primeira tentativa, logo depois de escolher o arquivo, e passam na repetição, que liga o trace.
+- **O que foi conferido**: a duração do e2e não mudou (9:59 com `next start`, 10:37 e 9:28 com o standalone), e o código da janela não descarta a resposta. A esteira não guarda o contexto do erro nem mostra os instáveis quando o alvo passa.
+- **Opções**: 1) reproduzir na conferência da etapa 1, com o painel compilado no Floci e o e2e local contra ele, e corrigir a causa antes de fechar a milestone; 2) segurar o #271 até achar a causa; perde: o painel compilado que a reprodução precisa só vai ao ar com ele; 3) aumentar o tempo do teste; perde: esconde a corrida.
+- **Escolhida**: 1. A milestone não fecha sem a causa.
+- **Por quê**: o defeito, se for do standalone, já está na `main` desde o #268, e o #271 não o muda.
+- **Fonte**: esteiras 52349036332, 51931836242, 52341678055 e 52332732337; `use-contract-import.ts` e `use-contract-reading.ts`.
