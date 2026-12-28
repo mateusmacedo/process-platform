@@ -44,7 +44,7 @@ Não remova o `.js` do `tools/serverless` nem o acrescente no painel: o resolved
 - **`type` ou `interface`**: não há regra. No `tools/serverless` o padrão é `type`; no painel os contratos públicos usam `interface` (`Session`, `Crumb`). Não misture no mesmo arquivo sem motivo.
 - **`enum`**: não é proibido (o painel tem `enum AppStage`), mas código novo prefere **união de literais**, que não gera código em runtime e é o que o resto do repositório usa (`ServerlessStage`, `ServiceType`, `SessionStatus`).
 - **Props de componente**: numa `interface <Componente>Props` com campos `readonly`, declarada acima do componente e recebida como `Readonly<...Props>`, como `EmptyStateProps` em `shared/ui/states.tsx`. A rule `typescript` proíbe o tipo de objeto escrito na assinatura.
-- **Configuração e ambiente**: o painel lê a configuração pública só por `src/core/config/app-config.ts`; um serviço lê o ambiente em **um** ponto do entrypoint (veja `skill-architecture-patterns`). **Nenhum segredo em `NEXT_PUBLIC_*`.**
+- **Configuração e ambiente**: o painel lê a configuração pública só por `src/core/config/app-config.ts`; um serviço lê o ambiente em **um** ponto do entrypoint (veja `skill-architecture-patterns`). **Nenhum segredo ali, que chega ao navegador, e nenhuma variável `NEXT_PUBLIC_*`.**
 - **Idioma**: identificadores e nomes de arquivo em inglês. Comentário, descrição de teste, JSDoc e texto de interface em PT-BR, acessível (`aria-*`, papéis corretos).
 - **Next.js 16**: leia o guia certo em `node_modules/next/dist/docs/` antes de código novo (`apps/frontend/backoffice/AGENTS.md`).
 
@@ -109,7 +109,7 @@ O generator aceita `--domain` (gera `scope:<domain>`) e `--tags` para as extras.
 - [ ] `import type` para tipos; sem `any`.
 - [ ] Teste `*.spec.ts` (ou `_test.go`) ao lado do código, em Vitest.
 - [ ] Tags existentes; dependência nova no catálogo (`catalog:`).
-- [ ] Nada de segredo em `NEXT_PUBLIC_*`; ambiente lido em um ponto só.
+- [ ] Nada de segredo na configuração pública do painel; ambiente lido em um ponto só.
 - [ ] `pnpm nx affected -t lint typecheck test build` e `pnpm format:check` verdes (`AGENTS.md`).
 
 ## Veja também

@@ -22,7 +22,7 @@ O critério é quem fica de pé: o que **serve** (painel, BFF, API, worker) sobe
 - **o navegador**;
 - **o próprio Floci**: o compose de `infra/local` e o `floci-bootstrap`.
 
-O runner do CI não é a máquina de desenvolvimento: o e2e do CI sobe o painel no runner (`backoffice:start`, que executa o `next start`), porque o CI não tem Floci (rule [`login-required`](./login-required.md)). Na máquina de desenvolvimento a porta 3000 é do Floci.
+O runner do CI não é a máquina de desenvolvimento: o e2e do CI sobe o painel no runner (o servidor standalone do build, por `apps/frontend/backoffice/scripts/start-standalone.sh`, que recusa rodar fora do CI), porque o CI não tem Floci (rule [`login-required`](./login-required.md)). Na máquina de desenvolvimento a porta 3000 é do Floci.
 
 Na dúvida se algo é servidor ou cliente, pergunte antes de criar o alvo ou o script.
 

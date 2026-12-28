@@ -44,7 +44,7 @@ O `pnpm install` também instala os hooks do Git (Lefthook, no `postinstall`). O
 cp apps/frontend/backoffice/.env.example apps/frontend/backoffice/.env.local
 ```
 
-Os padrões já servem (`NEXT_PUBLIC_APP_NAME=Backoffice`, `NEXT_PUBLIC_STAGE=local`). Arquivos `.env` e `.env.local` são ignorados pelo git. **Nunca** coloque segredo em variável `NEXT_PUBLIC_*`: elas vão para o bundle do navegador.
+Os padrões já servem (`APP_NAME=Backoffice`, `APP_STAGE=local`). Arquivos `.env` e `.env.local` são ignorados pelo git. **Nunca** coloque segredo na configuração do painel: o servidor a entrega ao navegador.
 
 O painel só funciona com a API: o quadro e as definições de processo vivem nos serviços `board` e `process`, e não há variável que a desligue. O painel chama `/panel-api/*` na própria origem, e o `backoffice-bff` leva a chamada ao serviço, então o BFF e os serviços precisam estar no ar (o BFF roda em modo HTTP no ECS do Floci, ao lado do painel, como no passo 4; o passo a passo está na seção "Sessão" do [README do painel](../../apps/frontend/backoffice/README.md#sessão)). A gravação, a releitura e o uso no e2e estão no [guia da API do backoffice](../guides/backoffice-api.md).
 
@@ -94,7 +94,7 @@ pnpm exec playwright install chromium
 pnpm nx e2e backoffice-e2e          # só Chromium por padrão; todos os browsers: pnpm e2e:full
 ```
 
-O e2e local não sobe servidor: usa o painel do Floci em `https://localhost:3000` (com `ignoreHTTPSErrors`, por causa do certificado autoassinado) e pede o env `backoffice` no ar (`pnpm nx dev backoffice`). No CI, sem Floci, o `backoffice:start` sobe o painel no runner. O e2e não usa o BFF do Floci: o navegador simula o BFF, o `board` e o `process`, e cada pedido e cada resposta são conferidos contra o OpenAPI do serviço.
+O e2e local não sobe servidor: usa o painel do Floci em `https://localhost:3000` (com `ignoreHTTPSErrors`, por causa do certificado autoassinado) e pede o env `backoffice` no ar (`pnpm nx dev backoffice`). No CI, sem Floci, o servidor standalone do build, o mesmo da imagem de produção, sobe no runner. O e2e não usa o BFF do Floci: o navegador simula o BFF, o `board` e o `process`, e cada pedido e cada resposta são conferidos contra o OpenAPI do serviço.
 
 ## Editor
 
