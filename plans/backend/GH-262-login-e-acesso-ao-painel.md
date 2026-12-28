@@ -75,7 +75,7 @@ Usuário digitado, senha e código nunca vão para log, medida, trace nem endere
 - [x] 1.1 Levar o conserto do checkout principal para a branch `fix/GH-262-local-panel-and-admin`.
 - [x] 1.2 Provar no Floci cada critério de aceite da issue.
 - [x] 1.3 Conferir a base e abrir o PR em rascunho; esteira verde e merge.
-- [ ] 1.4 Limpar o checkout principal e avisar a sessão `jarvis`.
+- [x] 1.4 Limpar o checkout principal e avisar a sessão `jarvis`.
 
 ### Parte 2: entrar pela tela (#263)
 
@@ -107,10 +107,10 @@ Usuário digitado, senha e código nunca vão para log, medida, trace nem endere
 ### Parte 6: aposentar o login antigo (#266), PR próprio
 
 - [x] 6.1 Conferência no Floci pela tela: entrar, recuperar, primeiro acesso, renovar e sair, com os sinais vistos na pilha de observabilidade.
-- [ ] 6.2 Roteiros de conferência dos serviços pelo caminho novo.
+- [x] 6.2 Roteiros de conferência dos serviços pelo caminho novo.
 - [x] 6.3 Retirar o caminho antigo do BFF, do painel e do Terraform.
-- [ ] 6.4 Documentação no estado final, PR, esteira verde e merge.
-- [ ] 6.5 Fechar as issues e a milestone, com a prova de cada critério.
+- [x] 6.4 Documentação no estado final, PR, esteira verde e merge.
+- [x] 6.5 Fechar as issues e a milestone, com a prova de cada critério.
 
 ## Fronteira com a milestone `Painel em modo produção`
 
@@ -119,6 +119,21 @@ A sessão `jarvis` trabalha nela ao mesmo tempo. Combinado em 28/12/2026:
 - A #262 entra na `main` antes da #256, que parte do health check e do smoke dela.
 - Aqui: o módulo `cognito`, o código Go do BFF e a tela `/entrar`. Lá: a leitura do `appConfig`, o balanceador e o security group do BFF.
 - Uma validação pesada por vez, pela trava comum, e aviso antes de subir ou parar o Floci.
+
+## Limites conhecidos
+
+O que o ambiente local não prova, e fica para quando houver uma conta AWS:
+
+- a permissão da role do BFF para as chamadas de administração do provedor;
+- o escopo do token do login por senha e a trava que impede a pessoa de trocar o próprio e-mail (decisões 19 e 36);
+- a recusa da renovação com o segredo errado: o Floci não confere o segredo nessa chamada, e confere na de revogar;
+- o tempo de resposta e a recusa por excesso de pedidos de código, que podem ser diferentes para conta que existe e que não existe.
+
+O que é assim por desenho:
+
+- ninguém troca o próprio e-mail pelo provedor (decisão 36);
+- a mensagem de conta desativada diz que a conta existe;
+- o token de acesso já emitido vale até vencer, mesmo depois de as sessões serem encerradas.
 
 ## Como voltar atrás
 
@@ -145,3 +160,9 @@ A sessão `jarvis` trabalha nela ao mesmo tempo. Combinado em 28/12/2026:
 - 28/12/2026: parte 6 iniciada, na branch `refactor/GH-266-retire-provider-sign-in`, com as decisões 43 a 47.
 - 28/12/2026: 6.1 concluído, com a `main` em `7f02d824a` no Floci. Os 18 pontos do roteiro passaram pela tela: barreira do login, entrar por nome e por e-mail, primeiro acesso por convite, renovar, recuperar a senha com queda do outro aparelho, sair com o cookie guardado recusado e pessoa apagada. No Loki, uma linha por desfecho; no Tempo, uma chamada ao provedor por pedido; no Prometheus, os pedidos por rota. Nenhuma senha, código ou nome nos registros.
 - 28/12/2026: 6.3 concluído na branch (decisões 48 a 50). Checagens locais verdes: formatação, lint, tipos, testes do BFF, compilação do `access` e os ambientes do Terraform.
+- 28/12/2026: a primeira esteira da retirada, depois do rebase sobre o PR #268, achou um defeito de verdade: o que se digitava antes de a página ficar ativa não chegava ao envio. Corrigido e coberto por teste (decisão 53).
+- 28/12/2026: 6.4 concluído. O PR #270 entrou na `main` às 15:19, com os 13 checks verdes, o Sonar em A, nenhum achado aberto e 100% de cobertura no código novo.
+- 28/12/2026: 1.4 concluído. O checkout principal está na `main`, só com a alteração alheia do `.serena/project.yml`; as worktrees das #262 e #263 foram para a lixeira, e a sessão `jarvis` acompanhou cada passo.
+- 28/12/2026: conferência final com o código do PR #270 no Floci. O client do painel só tem `ALLOW_ADMIN_USER_PASSWORD_AUTH` e `ALLOW_REFRESH_TOKEN_AUTH`, sem fluxo OAuth e sem endereço de volta; `/auth/login` e `/auth/callback` respondem 404. A primeira volta falhou em quatro pontos, com o painel antigo ainda no ar (decisão 54); na segunda, os 18 passaram. No Loki, uma linha por desfecho, inclusive a renovação recusada; no Tempo, as chamadas de entrar, trocar, recuperar, renovar e revogar; no Prometheus, os pedidos por rota.
+- 28/12/2026: 6.2 concluído. Os 12 roteiros dos sete serviços e do worker passaram no código final, um por vez, com 554 pontos: `backoffice-bff`, `process`, `integration`, `access` (dois), `board`, `task` e `run` (base, jornada, migração e os dois do worker). Dois roteiros foram corrigidos (decisão 55). O `cognito-smoke.sh` e o smoke do ambiente do painel também passaram, e o `integration-consumer` voltou a ficar sem endereço local liberado.
+- 28/12/2026: 6.5: a #266 fecha com o PR de fechamento, com a prova de cada critério na issue, e a milestone 34 fecha em seguida.
