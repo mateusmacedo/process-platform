@@ -47,10 +47,6 @@ function bffRewrites() {
  * NOTE: o `Referrer-Policy` fica na própria origem porque o endereço das telas leva o id de cards e execuções.
  */
 const securityHeaders = [
-  {
-    key: 'Strict-Transport-Security',
-    value: 'max-age=63072000; includeSubDomains',
-  },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'same-origin' },
   {
@@ -60,6 +56,24 @@ const securityHeaders = [
   { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
   { key: 'X-Frame-Options', value: 'DENY' },
 ];
+
+/**
+ * O navegador só volta a este endereço por HTTPS, pelos próximos dois anos.
+ *
+ * WHY: nunca para o `localhost`. A regra vale para o nome inteiro, em qualquer porta, e fica guardada no navegador:
+ * bastaria alguém confiar no certificado local para o login do Floci (`http://localhost:4566`) e todo outro projeto da
+ * máquina pararem de abrir. A decisão é por pedido porque a imagem é a mesma em todo ambiente.
+ */
+const httpsOnly = {
+  source: '/:path*',
+  missing: [{ type: 'host', value: 'localhost' }],
+  headers: [
+    {
+      key: 'Strict-Transport-Security',
+      value: 'max-age=63072000; includeSubDomains',
+    },
+  ],
+};
 
 /**
  * WHY: o build standalone é o artefato de deploy na AWS (Lambda ou container); a raiz do rastreio é a do monorepo
@@ -89,7 +103,10 @@ const nextConfig = {
   sassOptions: {
     quietDeps: true,
   },
-  headers: async () => [{ source: '/:path*', headers: securityHeaders }],
+  headers: async () => [
+    { source: '/:path*', headers: securityHeaders },
+    httpsOnly,
+  ],
   rewrites: async () => bffRewrites(),
 };
 

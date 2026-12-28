@@ -65,13 +65,29 @@ describe('rewrites do BFF', () => {
 
 describe('cabeçalhos de segurança', () => {
   it('valem para toda resposta do painel', async () => {
-    const rules = await nextConfig.headers?.();
+    const [everywhere] = (await nextConfig.headers?.()) ?? [];
 
-    expect(rules?.map((rule) => rule.source)).toEqual(['/:path*']);
+    expect(everywhere?.source).toBe('/:path*');
+    expect(everywhere?.has).toBeUndefined();
+    expect(everywhere?.missing).toBeUndefined();
+  });
+
+  it('exigem HTTPS em todo endereço, menos no localhost', async () => {
+    const [, httpsOnly] = (await nextConfig.headers?.()) ?? [];
+
+    expect(httpsOnly).toEqual({
+      source: '/:path*',
+      missing: [{ type: 'host', value: 'localhost' }],
+      headers: [
+        {
+          key: 'Strict-Transport-Security',
+          value: 'max-age=63072000; includeSubDomains',
+        },
+      ],
+    });
   });
 
   it.each([
-    ['Strict-Transport-Security', 'max-age=63072000; includeSubDomains'],
     ['X-Content-Type-Options', 'nosniff'],
     ['Referrer-Policy', 'same-origin'],
     [
