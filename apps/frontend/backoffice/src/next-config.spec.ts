@@ -62,3 +62,27 @@ describe('rewrites do BFF', () => {
     await expect(bffRewrites(bffUrl)).resolves.toEqual(rewritesTo(bffUrl));
   });
 });
+
+describe('cabeçalhos de segurança', () => {
+  it('valem para toda resposta do painel', async () => {
+    const rules = await nextConfig.headers?.();
+
+    expect(rules?.map((rule) => rule.source)).toEqual(['/:path*']);
+  });
+
+  it.each([
+    ['Strict-Transport-Security', 'max-age=63072000; includeSubDomains'],
+    ['X-Content-Type-Options', 'nosniff'],
+    ['Referrer-Policy', 'same-origin'],
+    [
+      'Permissions-Policy',
+      'camera=(), geolocation=(), microphone=(), payment=(), usb=()',
+    ],
+    ['Content-Security-Policy', "frame-ancestors 'none'"],
+    ['X-Frame-Options', 'DENY'],
+  ])('mandam %s', async (key, value) => {
+    const rules = await nextConfig.headers?.();
+
+    expect(rules?.[0]?.headers).toContainEqual({ key, value });
+  });
+});

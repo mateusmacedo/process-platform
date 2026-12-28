@@ -39,6 +39,29 @@ function bffRewrites() {
 }
 
 /**
+ * Os cabeçalhos de segurança de toda resposta do painel: telas, estáticos e `public/`.
+ *
+ * WHY: a política de conteúdo só diz quem pode embutir o painel (ninguém). Restringir scripts pede um código por pedido
+ * e tiraria as telas prontas do build. O `X-Frame-Options` repete a regra para navegador sem `frame-ancestors`.
+ *
+ * NOTE: o `Referrer-Policy` fica na própria origem porque o endereço das telas leva o id de cards e execuções.
+ */
+const securityHeaders = [
+  {
+    key: 'Strict-Transport-Security',
+    value: 'max-age=63072000; includeSubDomains',
+  },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'same-origin' },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), geolocation=(), microphone=(), payment=(), usb=()',
+  },
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+  { key: 'X-Frame-Options', value: 'DENY' },
+];
+
+/**
  * WHY: o build standalone é o artefato de deploy na AWS (Lambda ou container); a raiz do rastreio é a do monorepo
  * para levar as dependências do workspace pnpm junto.
  */
@@ -66,6 +89,7 @@ const nextConfig = {
   sassOptions: {
     quietDeps: true,
   },
+  headers: async () => [{ source: '/:path*', headers: securityHeaders }],
   rewrites: async () => bffRewrites(),
 };
 
