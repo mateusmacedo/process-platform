@@ -121,11 +121,11 @@ variable "prometheus_memory" {
 }
 
 variable "log_group_prefixes" {
-  description = "Grupos de log que o Collector lê, um prefixo por nome curto. Cada entrada vira um receiver."
+  description = "Grupos de log que o Collector lê, um prefixo por nome curto. Cada entrada vira um receiver. O prefixo `/ecs/backoffice` cobre o painel, o modo de desenvolvimento dele e o BFF."
   type        = map(string)
   default = {
     lambda          = "/aws/lambda/"
-    backoffice_bff  = "/ecs/backoffice-bff"
+    backoffice      = "/ecs/backoffice"
     run_worker      = "/ecs/run-worker"
     activity_worker = "/ecs/activity-worker"
   }
