@@ -19,6 +19,10 @@ locals {
   # digest, a mesma regra do tools/container/image.sh mirror-floci.
   panel_dev_image_tag = join("-", regex("^[^@]+:([^:@]+)@sha256:([a-f0-9]{12})", var.panel_image))
 
+  # WHY: no repositório ainda sem imagem, o provider devolve nulo, e não vazio.
+  published_panel_images     = data.aws_ecr_images.panel.image_ids == null ? [] : data.aws_ecr_images.panel.image_ids
+  published_panel_image_tags = [for image in local.published_panel_images : image.image_tag if image.image_tag != null]
+
   panel_in_production = module.panel_release.mode == "production"
   panel_health_path   = "/health/backoffice"
   panel_static_path   = "/app/apps/frontend/backoffice/.next/static"
@@ -39,7 +43,7 @@ module "panel_release" {
   requested_mode       = var.panel_mode
   requested_image_tag  = var.panel_image_tag
   recorded             = local.recorded_panel_release
-  published_image_tags = [for image in data.aws_ecr_images.panel.image_ids : image.image_tag if image.image_tag != null]
+  published_image_tags = local.published_panel_image_tags
 }
 
 # NOTE: o painel compilado, a mesma imagem de todo ambiente (ADR 0050). O serviço

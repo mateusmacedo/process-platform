@@ -11,6 +11,7 @@ provider "aws" {
 
   endpoints {
     cognitoidp       = var.endpoint
+    ecr              = var.endpoint
     ecs              = var.endpoint
     elbv2            = var.endpoint
     iam              = var.endpoint
