@@ -362,9 +362,9 @@ paths:
         \ board, do run e do task com o Bearer da pessoa a cada 2 s, filtra pelos\
         \ recursos pedidos e não guarda nada entre conexões. O fluxo termina limpo\
         \ no prazo máximo de 10 minutos, quando um dono recusa o token (401) e\
-        \ quando um dono falha cinco vezes seguidas; o EventSource reconecta com\
-        \ o Last-Event-ID. Um dono que responde 403 sai da conexão, sem erro para\
-        \ o painel."
+        \ quando um dono falha cinco vezes seguidas, com uma pausa maior depois de\
+        \ cada falha; o EventSource reconecta com o Last-Event-ID. Um dono que\
+        \ responde 403 sai da conexão, sem erro para o painel."
       parameters:
       - name: workspaceId
         in: query

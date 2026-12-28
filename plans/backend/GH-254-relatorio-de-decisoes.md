@@ -576,3 +576,11 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Escolhida**: 1.
 - **Por quê**: código sem efeito provado não entra. O painel compilado não é afetado, e a correção de verdade (a opção 4) é uma decisão de arquitetura, do mantenedor.
 - **Fonte**: log do `next dev` no Floci, com a mensagem inteira de cada rota; `instant.md` e `generate-metadata.md` do Next 16.4.6; `src/app/providers.tsx`.
+
+### A prova do CloudFront entra no mesmo pacote da #256 (#256 e #259, 28/12/2026, 20:25)
+
+- **Questão**: a branch já tem as correções da #256, provadas no Floci, e falta a prova da #259.
+- **Opções**: 1) fazer a prova agora e enviar um PR só, com `Closes #256` e `Closes #259`; 2) enviar a #256 já e a #259 depois; perde: duas esteiras completas para um pacote pequeno.
+- **Escolhida**: 1.
+- **Por quê**: a rule `local-ci-first` pede um PR por pacote, e a prova usa o mesmo ambiente que está no ar.
+- **Fonte**: `.agents/rules/local-ci-first.md`, "Código primeiro, verificação uma vez no fim".
