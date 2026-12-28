@@ -87,11 +87,11 @@ public class CognitoIdentityAdministration
         .userPoolId(identity.userPoolId()).username(person.subject()).build();
     return Uni.createFrom()
         .completionStage(() -> client.adminGetUser(request))
-        .map(response -> profileFrom(response.userAttributes()))
+        .map(response -> profileFrom(person, response.userAttributes()))
         .onFailure().transform(failure -> translated("profileOf", failure))
         .onFailure(CognitoIdentityAdministration::isIdentityNotFound)
-        .invoke(() -> LOG.warn("Identity provider does not know a signed-in"
-            + " identity operation=profileOf"));
+        .invoke(() -> LOG.warnf("Identity provider does not know a signed-in"
+            + " identity operation=profileOf subject=%s", person.subject()));
   }
 
   @Override
@@ -197,20 +197,23 @@ public class CognitoIdentityAdministration
     return AttributeType.builder().name(name).value(value).build();
   }
 
-  private static Profile profileFrom(List<AttributeType> attributes) {
+  private static Profile profileFrom(ExternalIdentity person,
+      List<AttributeType> attributes) {
     return new Profile(valueOf(attributes, "name"),
-        confirmedEmail(attributes));
+        confirmedEmail(person, attributes));
   }
 
   // WHY: o convite e o diretório acham a pessoa pelo e-mail. Aceitar um que ela
   // não confirmou deixaria alguém receber o convite feito a outra pessoa.
-  private static String confirmedEmail(List<AttributeType> attributes) {
+  private static String confirmedEmail(ExternalIdentity person,
+      List<AttributeType> attributes) {
     String email = valueOf(attributes, "email");
     if (email.isEmpty()
         || Boolean.parseBoolean(valueOf(attributes, "email_verified"))) {
       return email;
     }
-    LOG.warn("Ignored an unconfirmed email operation=profileOf");
+    LOG.warnf("Ignored an unconfirmed email operation=profileOf subject=%s",
+        person.subject());
     return "";
   }
 

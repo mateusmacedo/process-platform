@@ -25,6 +25,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.stream.Collectors;
 
+import org.jboss.logmanager.ExtLogRecord;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -138,6 +139,10 @@ class CognitoIdentityAdministrationTest {
     return lines;
   }
 
+  private static String message(LogRecord line) {
+    return ExtLogRecord.wrap(line).getFormattedMessage();
+  }
+
   private void failEveryCall(Throwable failure) {
     when(client.adminGetUser(any(AdminGetUserRequest.class)))
         .thenReturn(CompletableFuture.failedFuture(failure));
@@ -204,9 +209,9 @@ class CognitoIdentityAdministrationTest {
             await(provider.profileOf(ANA))));
 
     assertEquals(1, lines.size());
-    assertTrue(lines.get(0).getMessage().contains("operation=profileOf"));
-    assertFalse(
-        lines.get(0).getMessage().contains("someone.else@example.test"));
+    assertTrue(message(lines.get(0))
+        .contains("operation=profileOf subject=" + ANA.subject()));
+    assertFalse(message(lines.get(0)).contains("someone.else@example.test"));
   }
 
   @Test
@@ -233,8 +238,9 @@ class CognitoIdentityAdministrationTest {
         failureOf(provider.profileOf(ANA))));
 
     assertEquals(1, lines.size());
-    assertTrue(lines.get(0).getMessage().contains("operation=profileOf"));
-    assertFalse(lines.get(0).getMessage().contains("ana@example.test"));
+    assertTrue(message(lines.get(0))
+        .contains("operation=profileOf subject=" + ANA.subject()));
+    assertFalse(message(lines.get(0)).contains("ana@example.test"));
     assertNull(lines.get(0).getThrown());
   }
 
