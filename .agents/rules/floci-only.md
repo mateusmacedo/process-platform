@@ -7,7 +7,7 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 ## A regra
 
 - **OBRIGATÓRIO**: cada coisa sobe pelo caminho dela, no Floci:
-  - o painel e o BFF, no env `backoffice`, por `pnpm nx dev backoffice`;
+  - o painel e o BFF, no env `backoffice`: por `pnpm nx docker:run backoffice` o painel compilado, a mesma imagem de produção, e por `pnpm nx dev backoffice` o modo de desenvolvimento, com hot reload; um por vez, os dois em `https://localhost:3000`;
   - as APIs, na Lambda do Floci, por `pnpm nx deploy <projeto>`;
   - os workers, em container no ECS do Floci, por `pnpm nx docker:run <projeto>`.
 - **PROIBIDO**: alvo do Nx, script, guia, rule ou skill que suba, no host ou no Docker do host, um serviço, um servidor de desenvolvimento ou um container fora do Floci: `next dev`, `next start` fora do CI, `go run` de serviço, o modo dev do Quarkus (`quarkusDev`, `quarkusRun` e `quarkusRemoteDev`), `java -jar` do artefato, `docker run` sem `--rm`, `serverless invoke local` (o `invoke-local`) e `nx serve` (o alvo `serve`).

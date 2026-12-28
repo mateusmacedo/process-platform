@@ -103,7 +103,14 @@ Em **Explore**, com o datasource **Loki**:
 
 Os rótulos são só `service_name` e `level`; o id é buscado dentro da linha. A terceira consulta acha os pedidos recusados por um código; a quarta, os que o painel recebeu, venha o código do BFF ou do serviço. Na linha aberta, o campo `traceId` leva ao trace; no trace, o botão de logs do span leva às linhas com o mesmo `traceId`.
 
-O Collector lê os grupos `/aws/lambda/*`, `/ecs/backoffice-bff`, `/ecs/run-worker` e `/ecs/activity-worker` (variável `log_group_prefixes` do módulo). O painel em desenvolvimento e a própria pilha ficam de fora. A linha chega cerca de 10 s depois de gravada.
+O painel compilado escreve uma linha por pedido que atende, com a rota, o status, a duração e a versão. Para ver qual versão atendeu durante uma troca, e o arquivo de uma versão antiga que faltou:
+
+```text
+{service_name="backoffice"} | json | message="Pedido atendido" | line_format "{{.version}} {{.status}} {{.route}} {{.durationMs}} ms"
+{service_name="backoffice"} | json | route="/_next/static" | status="404"
+```
+
+O Collector lê os grupos `/aws/lambda/*`, `/ecs/backoffice*` (o painel, `backoffice`, o modo de desenvolvimento dele, `backoffice-dev`, e o BFF, `backoffice-bff`), `/ecs/run-worker` e `/ecs/activity-worker` (variável `log_group_prefixes` do módulo). O painel em desenvolvimento e a própria pilha ficam de fora. A linha chega cerca de 10 s depois de gravada.
 
 ### Perda conhecida
 

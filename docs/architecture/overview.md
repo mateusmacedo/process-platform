@@ -238,7 +238,7 @@ sequenceDiagram
 
   Dev->>Nx: nx up infra-local
   Nx->>Floci: sobe o emulador e roda o bootstrap
-  Dev->>Nx: nx dev backoffice
+  Dev->>Nx: nx dev backoffice (ou nx docker:run backoffice, o painel compilado)
   Nx->>Floci: sobe o painel e o BFF no ECS (https://localhost:3000)
   Dev->>App: abre o painel no navegador
 ```
