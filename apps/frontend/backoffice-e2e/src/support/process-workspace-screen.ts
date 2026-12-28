@@ -10,9 +10,14 @@ export function processSelect(page: Page): Locator {
   return page.getByRole('combobox', { name: 'Processo', exact: true });
 }
 
-/** Uma janela do editor, pelo título dela ("Novo processo", "Arquivar processo", "Versões de ..."). */
+/**
+ * Uma janela do editor, pelo título dela ("Novo processo", "Arquivar processo", "Versões de ...").
+ *
+ * WHY: ao abrir, o CoreUI monta a janela no lugar em que ela foi escrita e logo a recria dentro do `body`. O arquivo
+ * escolhido na primeira cópia se perde, então só vale a definitiva, que é filha direta do `body`.
+ */
 export function dialog(page: Page, name: string): Locator {
-  return page.getByRole('dialog', { name });
+  return page.getByRole('dialog', { name }).and(page.locator('body > *'));
 }
 
 /** "Publicar versão", na barra do rascunho. */
