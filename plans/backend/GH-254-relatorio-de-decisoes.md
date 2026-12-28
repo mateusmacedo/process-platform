@@ -202,3 +202,67 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Escolhida**: 1.
 - **Por quê**: corrige a causa com o que o repositório já tem, sem calar a ferramenta.
 - **Fonte**: alertas 4, 5 e 6 do CodeQL no PR #268.
+
+### Prova da troca de versão no Floci antes de desenhar (#257, 28/12/2026, 12:29)
+
+- **Questão**: a documentação do Next diz que ele não encaminha pedidos por versão. Com duas versões no mesmo grupo do balanceador, a página de uma pode pedir o arquivo à cópia da outra e receber 404, o que contraria "nenhum pedido falha".
+- **Opções**: 1) provar antes, no Floci, com um serviço temporário (`poc-panel`) e uma regra que só vale para `poc.localhost`, removidos no fim; 2) construir a troca gradual e descobrir na conferência final; perde: o desenho pode ter de ser refeito com o código já na `main`.
+- **Escolhida**: 1. O que se mede: se a afinidade por cookie do balanceador funciona de verdade, como o ECS do Floci troca as cópias e se algum pedido falha durante a troca.
+- **Fonte**: `deploymentId.md` do Next 16.4.6, "Next.js does not route on `?dpl=`"; o Floci devolve os atributos de afinidade do grupo, o que não prova que os aplica.
+- **Resultado (12:37)**: 12 clientes navegando sem parar, cada um pedindo a página e, 400 ms depois, um arquivo que só existe na versão dela. Metade guarda o cookie de afinidade.
+
+| Troca                                                    | Com afinidade                                                             | Sem afinidade |
+| -------------------------------------------------------- | ------------------------------------------------------------------------- | ------------- |
+| Só a troca gradual do ECS                                | 4 erros 404 em 1.504 pedidos, todos no segundo em que a cópia antiga saiu | 33 em 1.478   |
+| Com os estáticos da versão anterior dentro da cópia nova | **0 em 1.286**                                                            | 4 em 1.290    |
+
+- **O que a prova mostrou**: nenhuma página falhou em nenhuma das trocas, só arquivos. O Floci aplica a afinidade por cookie, o `dependsOn` com `SUCCESS` e o volume da tarefa. A cópia em drenagem não recebe pedido novo, nem com o cookie, e por isso a afinidade sozinha não basta. O serviço temporário, a regra e o grupo foram removidos.
+
+### Troca de versão com afinidade e estáticos da versão anterior (#257, 28/12/2026, 12:37)
+
+- **Questão**: o critério é "nenhum pedido falha", e só a troca gradual não o cumpre.
+- **Opções**: 1) só o `deploymentId`; perde: ele recarrega a página na navegação seguinte, mas não acha o arquivo que a cópia não tem; 2) a afinidade por cookie no balanceador; perde: 4 falhas no momento em que a cópia antiga sai; 3) a afinidade e, na tarefa nova, os estáticos da versão anterior, copiados por um container inicial da imagem anterior para um volume da própria tarefa; custa: dois containers que rodam e saem antes de o painel subir; 4) os estáticos das versões num bucket; perde: depende da #260, que só existe se o mantenedor decidir seguir depois da #259; 5) azul e verde no balanceador; perde: sai da troca gradual que a issue pede, e a aba antiga continua sem os arquivos quando a versão anterior é desligada.
+- **Escolhida**: 3, junto com o `deploymentId`.
+- **Por quê**: das testadas (só a troca gradual, com e sem afinidade, e as duas com os estáticos da anterior), é a única que zerou as falhas, sem sair do escopo da issue. As opções 4 e 5 não foram medidas. O Next descreve o mesmo princípio: manter os arquivos das versões na mesma pasta. A imagem continua imutável e a volta usa o mesmo mecanismo, com as duas identificações trocadas.
+- **Limite**: vale para a versão imediatamente anterior. Uma aba aberta há duas versões ou mais recarrega na navegação seguinte, pelo `deploymentId`.
+- **A refazer antes de construir**: as imagens da prova não tinham o `deploymentId`. Com ele, o identificador do build passa a ser constante, e os arquivos de `static/<build>/` das duas versões ficam com o mesmo nome.
+- **Refeita às 12:58, com o `deploymentId`**: ida e volta entre duas imagens de código diferente, o cliente pedindo todos os arquivos JavaScript citados na própria página. **Com afinidade: 0 falhas em 7.501 pedidos.** Sem afinidade: 12 em 7.124, todas na ida, com a página nova pedindo o arquivo novo à cópia antiga.
+  - Nenhum arquivo de mesmo nome tem conteúdo diferente entre as duas versões, então as duas cabem na mesma pasta. O identificador do build ficou constante, e os arquivos dele são iguais.
+  - A volta usou a imagem anterior como estava, sem novo build.
+  - Os copiadores rodaram com o UID 65532, sem root: a imagem precisa ter uma pasta desse usuário declarada como volume (`/assets`).
+  - O copiador da versão nova espera o da anterior, para o arquivo da nova prevalecer se um nome coincidir.
+- **Roteiro da prova**: [`prova-da-troca-de-versao.md`](./GH-254-levantamento/prova-da-troca-de-versao.md).
+- **Fonte**: a prova acima; `self-hosting.md` ("Version Skew" e "Immutable Assets") e `deploymentId.md` do Next 16.4.6; `filesystem.js` do Next, que lista os estáticos uma vez, na partida.
+
+### Achados da primeira análise do Sonar no PR (#254 e #258, 28/12/2026, 12:10)
+
+- **Questão**: o quality gate reprovou o PR #268 por sete achados: a promessa ignorada na instrumentação (que baixou a nota de confiabilidade), a barra invertida no `matcher` do `proxy.ts`, a ordem dos ganchos de um teste, dois de shell e dois `docker:S8431`. A cobertura do código novo ficou em 99,4%.
+- **Opções**: 1) corrigir os cinco primeiros na causa e marcar os dois `docker:S8431` como aceitos, pela exceção do ADR 0015; 2) tirar o tag das imagens base; perde: contraria a rule `security` e o Renovate deixa de propor a versão nova.
+- **Escolhida**: 1. A função de log do erro passou a não devolver nada, em vez de ganhar um `void` na frente.
+- **Por quê**: a exceção é a única do repositório, decidida pelo mantenedor em 11/12/2026, e o comentário é o mesmo das outras imagens.
+- **Fonte**: `check-pull-request.sh` no commit `084aca43`; ADR 0015, "Exceção documentada"; rule `ci-quality`.
+
+### A identificação da imagem entra no build do painel (#257, 28/12/2026, 12:43)
+
+- **Questão**: o `deploymentId` precisa ser a identificação da imagem. Ela pode ser lida na partida, como o resto da configuração, ou só no build?
+- **Opções**: 1) no build, por um argumento que o `image.sh` preenche com a tag; custa: o `next build` roda de novo a cada tag nova, com a instalação ainda em cache; 2) na partida, com `experimental.runtimeServerDeploymentId`; perde: opção experimental, ligada pelo Next só na hospedagem dele, e as telas pré-montadas continuam com o valor do build.
+- **Escolhida**: 1, e o build falha sem o argumento.
+- **Por quê**: a tag já identifica o conteúdo e não muda com o ambiente, então a imagem continua uma só para todos. Uma tela pré-montada com identificação diferente da do servidor recarregaria sem parar.
+- **Fonte**: `base-server.js:336-346` do Next 16.4.6 (sem a opção, o servidor troca o `NEXT_DEPLOYMENT_ID` da partida pelo do build) e `config.js:731`.
+
+### Nenhum `apply` de Terraform desta worktree (#256 e #257, 28/12/2026, 12:43)
+
+- **Questão**: o state local é um arquivo na pasta de cada env do checkout, ignorado pelo git. Nesta worktree ele não existe, e a outra sessão aplica os mesmos envs.
+- **Opções**: 1) aplicar só do checkout principal, com o código na `main`, na conferência final; 2) apontar o state do checkout principal a partir daqui; perde: cada sessão desfaria no Floci o que a outra aplicou; 3) copiar o state; perde: dois states do mesmo recurso.
+- **Escolhida**: 1. O que precisar de prova antes usa recurso temporário criado pela AWS CLI e removido em seguida.
+- **Por quê**: um recurso tem um dono e um state só.
+- **Fonte**: `infra/terraform/README.md`, linhas 45 e 48; `find` dos `terraform.tfstate`, que só existem no checkout principal.
+
+### O teste do `SIGTERM` deixa de correr contra o tempo (#254, 28/12/2026, 12:48)
+
+- **Questão**: na segunda rodada da esteira, 8 de 100 pedidos do teste da imagem caíram com `ECONNRESET` no encerramento. Na primeira rodada e na máquina, o mesmo teste passou.
+- **Causa**: o teste mandava o sinal quando o primeiro pedido respondia, e no runner, mais lento, parte dos outros ainda não tinha sido lida. O Next chama o `server.close()`, que espera os pedidos em andamento e fecha a conexão em que nenhum começou.
+- **Opções**: 1) abrir os pedidos pela metade, confirmar que o servidor já os leu e só completá-los depois do sinal; 2) repetir o teste ou aceitar alguns erros; perde: esconde uma regressão de verdade; 3) esperar um tempo fixo antes do sinal; perde: continua uma corrida, só que mais rara.
+- **Escolhida**: 1.
+- **Por quê**: o teste estava errado, e não o painel: cobrava do servidor um pedido que ele não tinha recebido. Na implantação, quem evita esse caso é o balanceador, que para de mandar pedidos à cópia antes do sinal; a prova da troca de versão não perdeu nenhuma página.
+- **Fonte**: log do job `E2E` (execução 52326231952); `start-server.js:318-384` do Next 16.4.6; prova da troca de versão, acima.
