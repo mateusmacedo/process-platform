@@ -9,6 +9,7 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 - **OBRIGATÓRIO**: toda tela do painel exige uma sessão real, lida do `backoffice-bff` (`GET /auth/session`). Quem chega sem sessão vai para `/entrar`.
 - **OBRIGATÓRIO**: o painel fala com os serviços **só pelo BFF**, pela própria origem: painel -> BFF -> serviço. O navegador nunca chama um serviço de domínio direto nem guarda token.
 - **PROIBIDO**: sessão fixa, usuário padrão, "modo sem login" por variável de ambiente ou atalho que pule o `/entrar`, inclusive para desenvolvimento local.
+- A conta de administração que o `pnpm nx dev backoffice` cria no Floci (definição do mantenedor, 28/12/2026) não é usuário padrão neste sentido: ela é uma pessoa do provedor e entra pelo `/entrar`, com senha, como as outras. Ela só existe no env `local`.
 - **MOTIVO**: com a sessão fixa como padrão, o painel abria para qualquer um, e o caminho com login era o que ficava sem uso e sem teste.
 
 ## Testes
