@@ -34,7 +34,7 @@ func TestLoadConfigAceitaAPaginaDoProvedorEOSimbolo(t *testing.T) {
 	if err != nil || settings.signIn.mode != signInByProvider {
 		t.Fatalf("modo inesperado: %+v, erro %v", settings.signIn, err)
 	}
-	if want := (core.PasswordRule{MinLength: 8, Number: true, Symbol: true}); settings.signIn.passwordRule != want {
+	if settings.signIn.passwordRule != (core.PasswordRule{MinLength: 8, Number: true, Symbol: true}) {
 		t.Fatalf("regra inesperada: %+v", settings.signIn.passwordRule)
 	}
 }

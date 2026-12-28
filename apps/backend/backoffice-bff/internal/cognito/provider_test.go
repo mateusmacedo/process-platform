@@ -274,6 +274,26 @@ func TestSenhaRecusadaPeloProvedorViraErroDaRegra(t *testing.T) {
 	}
 }
 
+func requireOnlyTheCode(t *testing.T, err error, code string) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), code) {
+		t.Fatalf("a falha deveria dizer o código %s, recebido %v", code, err)
+	}
+	if strings.Contains(err.Error(), account) || strings.Contains(err.Error(), password) {
+		t.Fatalf("a falha não pode citar o que a pessoa digitou: %v", err)
+	}
+}
+
+func requireNoRefusal(t *testing.T, err error) {
+	t.Helper()
+	refusals := []error{core.ErrInvalidCredentials, core.ErrInvalidResetCode, core.ErrPasswordStepExpired, core.ErrUnknownAccount}
+	for _, refusal := range refusals {
+		if errors.Is(err, refusal) {
+			t.Fatalf("erro de configuração não é recusa de quem digitou: %v", err)
+		}
+	}
+}
+
 func TestFalhaInesperadaLevaSoOCodigoDaAPI(t *testing.T) {
 	calls := map[string]operation{
 		"entrar": signIn, "trocar temporária": replaceTemporary, "pedir código": sendCode,
@@ -288,17 +308,8 @@ func TestFalhaInesperadaLevaSoOCodigoDaAPI(t *testing.T) {
 			t.Run(name+" "+code, func(t *testing.T) {
 				err := call(providerFor(t, refused(code, message), time.Second))
 
-				if err == nil || !strings.Contains(err.Error(), code) {
-					t.Fatalf("a falha deveria dizer o código %s, recebido %v", code, err)
-				}
-				if strings.Contains(err.Error(), account) || strings.Contains(err.Error(), password) {
-					t.Fatalf("a falha não pode citar o que a pessoa digitou: %v", err)
-				}
-				for _, refusal := range []error{core.ErrInvalidCredentials, core.ErrInvalidResetCode, core.ErrPasswordStepExpired, core.ErrUnknownAccount} {
-					if errors.Is(err, refusal) {
-						t.Fatalf("erro de configuração não é recusa de quem digitou: %v", err)
-					}
-				}
+				requireOnlyTheCode(t, err, code)
+				requireNoRefusal(t, err)
 			})
 		}
 	}
@@ -324,7 +335,7 @@ func TestSoAsChamadasQuePodemRepetirTemRetentativa(t *testing.T) {
 			if err == nil {
 				t.Fatal("a falha do provedor deveria voltar")
 			}
-			if repeated := api.calls.Load() > 1; repeated != test.retries {
+			if (api.calls.Load() > 1) != test.retries {
 				t.Fatalf("retentativa esperada: %v, chamadas feitas: %d", test.retries, api.calls.Load())
 			}
 		})
