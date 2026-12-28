@@ -130,7 +130,7 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Questão**: onde escrever os cinco cabeçalhos e com que valores.
 - **Onde**: 1) `headers()` do `next.config.js`, que vale para telas, estáticos e `public/`; 2) no `proxy.ts`; perde: ele não passa pelos estáticos; 3) no balanceador; perde: só existe no ambiente com ALB, e a imagem sozinha ficaria sem eles. **Escolhida**: 1.
 - **Valores**: `Strict-Transport-Security: max-age=63072000; includeSubDomains` (dois anos, sem `preload`, que é um cadastro público e difícil de desfazer); `X-Content-Type-Options: nosniff`; `Referrer-Policy: same-origin`, porque o endereço das telas leva o id de cards e execuções; `Permissions-Policy` sem câmera, microfone, localização, pagamento e USB, que o painel não usa; e `Content-Security-Policy: frame-ancestors 'none'` com `X-Frame-Options: DENY` para navegador antigo. A política de scripts continua fora, como diz a issue.
-- **Ambiente local**: o HSTS vale por nome de host, e o login do Floci usa `http://localhost:4566`. O navegador ignora o cabeçalho quando o certificado tem erro (RFC 6797, 8.1), e o local é autoassinado. **A conferir** nos três navegadores na rodada final com o Floci.
+- **Ambiente local**: revisto às 11:59, na entrada "`Strict-Transport-Security` nunca sai para o `localhost`".
 
 ### Alerta de erro do servidor do painel (#258, 28/12/2026, 11:00)
 
@@ -168,12 +168,16 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Questão**: declarei um alvo `start` que sobe o standalone, e a checagem `check-floci-only` o reprovou. Exceção nova nela é decisão do mantenedor.
 - **Opções**: 1) o `playwright.config.mts` constrói o painel e chama o script do standalone direto, só no CI, sem alvo do Nx; 2) pedir a exceção; perde: uma porta aberta para subir o painel no host; 3) voltar ao `next start`; perde: o e2e deixa de provar o servidor que vai para produção, e o Next avisa que ele não serve ao standalone.
 - **Escolhida**: 1. A exceção que já existia para esse arquivo saiu, porque ninguém mais chama o `start`, e o script recusa rodar sem a variável `CI`.
+- **Por quê**: o e2e passa a provar o mesmo servidor que a imagem leva, e a regra de não subir servidor no host continua sem exceção.
+- **Fonte**: saída do `node tools/ai/check-floci-only.mjs` sobre o `package.json` do painel, às 11:05.
 
 ### O alerta leva à linha do log, e não a um gráfico novo (#258, 28/12/2026, 11:14)
 
 - **Questão**: com o alerta e o gráfico novo, a definição da tarefa do Grafana chegou a 66.211 caracteres e passou do limite de 64 KiB do ECS; o `terraform test` do módulo reprovou.
 - **Opções**: 1) sem gráfico novo: o alerta abre o dashboard Logs, onde está a linha com a rota, o `requestId` e o código; 2) comprimir os dashboards na variável de ambiente; ganha: acaba com o limite; perde: reescreve boa parte dos testes do módulo, fora do escopo da issue; 3) encurtar textos de outros dashboards; perde: mexe no que não é desta entrega e só adia.
-- **Escolhida**: 1. Troca a decisão anterior, que punha um gráfico no `Tempo real e BFF`. Quem recebe o alerta quer a linha, e não a contagem.
+- **Escolhida**: 1. Troca a decisão anterior, que punha um gráfico no `Tempo real e BFF`.
+- **Por quê**: quem recebe o alerta quer a linha, e não a contagem.
+- **Fonte**: `terraform test` do módulo `observability-stack`, com o tamanho da definição medido pela mensagem do teste.
 - **A reportar ao mantenedor**: a definição do Grafana já estava a menos de 1 KB do limite; o próximo dashboard precisa da opção 2.
 
 ### Montagem assíncrona no teste do layout inteiro (#255, 28/12/2026, 11:41)
@@ -182,3 +186,19 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Opções**: 1) montar dentro de um `act` aguardado, só nesse arquivo; 2) entregar a configuração como valor, e não como promessa; perde: o layout raiz espera por ela e as telas deixam de sair prontas do build, o que a issue pede para manter; 3) aumentar o tempo do teste; não resolve: com 4,5 s a tela continuava parada.
 - **Escolhida**: 1. A causa é só do ambiente de teste.
 - **Fonte**: a mesma árvore montada sem o `act`, com o agendador do navegador, chega à página com a promessa já cumprida e com ela pendente por 200 ms; com o `render` síncrono, não chega.
+
+### `Strict-Transport-Security` nunca sai para o `localhost` (#258, 28/12/2026, 11:59)
+
+- **Questão**: o `headers()` do Next vale também no `next dev` e na imagem que sobe no Floci, os dois em `https://localhost:3000`. O navegador guarda a regra por nome, em qualquer porta: por dois anos, `http://localhost:4566` (o login do Floci) e todo outro projeto da máquina seriam forçados para HTTPS, e uma correção no código não apaga o que o navegador guardou.
+- **Opções**: 1) confiar no certificado autoassinado, que faz o navegador ignorar o cabeçalho; perde: basta alguém marcar o certificado como confiável; 2) mandar só com `NODE_ENV=production`; perde: a imagem de produção também sobe em `localhost`; 3) mandar por pedido, em todo endereço menos `localhost`, com o `missing` do `headers()`; 4) passar o cabeçalho para o balanceador; perde: a imagem sozinha fica sem ele.
+- **Escolhida**: 3.
+- **Por quê**: é a única que continua certa se o certificado passar a ser confiável, e a imagem segue uma só. A conferência nos navegadores deixa de ser necessária: o cabeçalho não chega a eles.
+- **Fonte**: `curl` sem `-k` em `https://localhost:3000/entrar` recusado com "self-signed certificate (18)"; comparação do endereço sem a porta em `prepare-destination.js` do Next 16.4.6.
+
+### Texto da página lido por analisador no teste da imagem (#254, 28/12/2026, 11:59)
+
+- **Questão**: o CodeQL reprovou o PR com três achados na função que tira as marcações da página por expressão regular.
+- **Opções**: 1) ler a página com o `jsdom`, que a raiz já declara; 2) procurar o rodapé direto no HTML; perde: o React põe comentários no meio do texto, e o teste passa a depender disso.
+- **Escolhida**: 1.
+- **Por quê**: corrige a causa com o que o repositório já tem, sem calar a ferramenta.
+- **Fonte**: alertas 4, 5 e 6 do CodeQL no PR #268.
