@@ -71,9 +71,9 @@ describe('NewPasswordCard', () => {
   });
 
   it.each([
-    ['curta', 'curta', 'ainda não cumpre a regra'],
-    [GOOD_PASSWORD, 'Outra-senha1', 'não são iguais'],
-  ])('não envia %s com %s', async (password, repeated, text) => {
+    ['fora da regra', 'curta', 'curta', 'ainda não cumpre a regra'],
+    ['repetida errado', GOOD_PASSWORD, 'Outra-senha1', 'não são iguais'],
+  ])('não envia a senha %s', async (_case, password, repeated, text) => {
     const { sent } = renderCard();
 
     await submitPasswords(password, repeated);

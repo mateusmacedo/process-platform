@@ -79,9 +79,9 @@ function ResendCode({ api, account }: Readonly<ResendCodeProps>) {
         Reenviar o código
       </CButton>
       <FormError failure={failure} />
-      <p className="small text-body-secondary mb-0" role="status">
+      <output className="d-block small text-body-secondary">
         {resent ? 'Pedimos um novo código. Confira o e-mail.' : ''}
-      </p>
+      </output>
     </>
   );
 }
