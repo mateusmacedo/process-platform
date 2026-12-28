@@ -2,23 +2,11 @@ import type { Instrumentation } from 'next';
 
 import { summaryOf } from './error-summary';
 import { markAsLogged } from './next-console';
+import { receivedRequestId } from './request-id';
 import { type ServerLogLine, writeServerLog } from './server-log';
 
 /** O que o Next entrega de um pedido que falhou: o erro, o pedido e onde ele parou. */
 type RequestFailure = Parameters<Instrumentation.onRequestError>;
-type FailedRequest = RequestFailure[1];
-
-const REQUEST_ID_HEADER = 'x-request-id';
-/** O mesmo formato que o BFF e os serviços aceitam; fora dele o id é trocado por um novo. */
-const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
-
-function requestIdOf({ headers }: FailedRequest): string {
-  const received = headers[REQUEST_ID_HEADER];
-  if (typeof received === 'string' && REQUEST_ID_PATTERN.test(received)) {
-    return received;
-  }
-  return crypto.randomUUID();
-}
 
 function isRouteSegment(segment: string): boolean {
   const isGroup = segment.startsWith('(') && segment.endsWith(')');
@@ -37,7 +25,7 @@ export function requestErrorLine(
 ): ServerLogLine {
   return {
     message: 'Falha ao atender um pedido do painel',
-    requestId: requestIdOf(request),
+    requestId: receivedRequestId(request.headers) ?? crypto.randomUUID(),
     method: request.method,
     route: routeOf(context.routePath),
     kind: context.routeType,

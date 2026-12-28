@@ -1,5 +1,6 @@
 import { readAppConfig } from '@/core/config/app-config';
 import { structureConsole } from '@/core/log/next-console';
+import { logRequests } from '@/core/log/request-log';
 import { writeServerLog } from '@/core/log/server-log';
 
 /**
@@ -18,10 +19,11 @@ function refuseInvalidConfig(): void {
   }
 }
 
-/** Prepara o servidor antes de ele aceitar pedidos: o formato do log e a conferência da configuração. */
+/** Prepara o servidor antes de ele aceitar pedidos: o log e a conferência da configuração. */
 export function prepareServer(): void {
   if (process.env.NODE_ENV === 'production') {
     structureConsole(console);
+    logRequests();
   }
   refuseInvalidConfig();
 }
