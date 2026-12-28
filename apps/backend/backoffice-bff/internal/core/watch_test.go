@@ -120,6 +120,25 @@ func mustPoll(t *testing.T, watch *Watch) Round {
 	return round
 }
 
+func mustPollUntilAsked(t *testing.T, watch *Watch, log *fakeChangeLog) Round {
+	t.Helper()
+	before := len(log.asked())
+	for range 1 << maxConsecutiveFailures {
+		if round := mustPoll(t, watch); len(log.asked()) > before {
+			return round
+		}
+	}
+	t.Fatal("o dono não voltou a ser consultado")
+	return Round{}
+}
+
+func mustRest(t *testing.T, watch *Watch, rounds int) {
+	t.Helper()
+	for range rounds {
+		mustPoll(t, watch)
+	}
+}
+
 func TestChangeOwnerNamedConheceOsTresDonos(t *testing.T) {
 	for _, name := range []string{"board", "run", "task"} {
 		if owner, known := ChangeOwnerNamed(name); !known || string(owner) != name {
@@ -387,12 +406,55 @@ func TestWatchEncerraDepoisDeFalhasSeguidasDoMesmoDono(t *testing.T) {
 	logs.board.failWith(func(string, string) error { return errOwnerDown })
 
 	for range maxConsecutiveFailures - 1 {
-		mustPoll(t, watch)
+		mustPollUntilAsked(t, watch, logs.board)
 	}
+	mustRest(t, watch, 1<<(maxConsecutiveFailures-2))
 	_, err := watch.Next(context.Background(), "token-da-ana")
 
 	if !errors.Is(err, ErrChangesUnavailable) || !errors.Is(err, errOwnerDown) {
 		t.Fatalf("a quinta falha seguida encerra: %v", err)
+	}
+}
+
+func TestWatchDobraODescansoDoDonoQueFalhaSemAtrasarOsOutros(t *testing.T) {
+	logs := newChangeLogs()
+	watch := watching(logs, nil, WatchedResource{WatchedCard, "c-1"})
+	mustOpen(t, watch)
+	logs.board.failWith(func(string, string) error { return errOwnerDown })
+	boardBefore, runBefore := len(logs.board.asked()), len(logs.run.asked())
+
+	var askedAt []int
+	for round := range 11 {
+		seen := len(logs.board.asked())
+		mustPoll(t, watch)
+		if len(logs.board.asked()) > seen {
+			askedAt = append(askedAt, round)
+		}
+	}
+
+	if !slices.Equal(askedAt, []int{0, 2, 5, 10}) {
+		t.Fatalf("o descanso dobra a cada falha: consultado nas rodadas %v, %d consultas", askedAt, len(logs.board.asked())-boardBefore)
+	}
+	if asked := len(logs.run.asked()) - runBefore; asked != 11 {
+		t.Fatalf("os outros donos seguem em todas as rodadas: %d", asked)
+	}
+}
+
+func TestWatchNaoGastaODescansoQuandoARodadaRecusaOToken(t *testing.T) {
+	logs := newChangeLogs()
+	watch := watching(logs, nil, WatchedResource{WatchedCard, "c-1"})
+	mustOpen(t, watch)
+	logs.board.failWith(func(string, string) error { return errOwnerDown })
+	mustPoll(t, watch)
+	asked := len(logs.board.asked())
+	logs.run.failWith(func(string, string) error { return ErrUnauthenticated })
+
+	_, err := watch.Next(context.Background(), "token-da-ana")
+	logs.run.failWith(nil)
+	mustPoll(t, watch)
+
+	if !errors.Is(err, ErrUnauthenticated) || len(logs.board.asked()) != asked {
+		t.Fatalf("a rodada recusada não conta como descanso: %v, %d consultas", err, len(logs.board.asked())-asked)
 	}
 }
 
@@ -404,14 +466,14 @@ func TestWatchZeraAsFalhasDoDonoQueVoltaAResponder(t *testing.T) {
 		t.Fatalf("a falha na abertura não recusa a conexão: %v", err)
 	}
 	for range maxConsecutiveFailures - 2 {
-		mustPoll(t, watch)
+		mustPollUntilAsked(t, watch, logs.board)
 	}
 	logs.board.failWith(nil)
-	recovered := mustPoll(t, watch)
+	recovered := mustPollUntilAsked(t, watch, logs.board)
 	logs.board.failWith(func(string, string) error { return errOwnerDown })
 
 	for range maxConsecutiveFailures - 1 {
-		mustPoll(t, watch)
+		mustPollUntilAsked(t, watch, logs.board)
 	}
 
 	if len(recovered.Notices) != 0 || recovered.MoreNow {

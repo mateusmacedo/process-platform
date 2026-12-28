@@ -355,6 +355,10 @@ func TestRealtimeStreamConsultaDeNovoNaHoraQuandoODonoTemMais(t *testing.T) {
 	})
 }
 
+// NOTE: as consultas caem nas rodadas 1, 3, 6, 11 e 20: o descanso do dono que
+// falha dobra a cada vez (internal/core/watch.go).
+const fifthFailureRound = 20
+
 func TestRealtimeStreamEncerraDepoisDeFalhasSeguidasDoDono(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		output := captureLogs(t, "info")
@@ -362,7 +366,7 @@ func TestRealtimeStreamEncerraDepoisDeFalhasSeguidasDoDono(t *testing.T) {
 		stream := openStream(realtimeRouter(&stubProvider{}, owners), streamRequest(boardStream))
 		owners.board.failWith(failingAlways(errOwnerDown))
 
-		waitFor(4 * pollInterval)
+		waitFor(fifthFailureRound*pollInterval - pollInterval)
 		openAfterFour := !stream.ended()
 		waitFor(pollInterval)
 
