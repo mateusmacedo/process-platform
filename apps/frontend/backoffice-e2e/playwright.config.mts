@@ -11,13 +11,14 @@ const webServerAddress = getReadyUrl('http://localhost:3000');
 // WHY: na máquina, o e2e usa o painel que roda no Floci (ADR 0050), na origem
 // do navegador e com o certificado autoassinado de localhost, e não sobe
 // servidor no host; os simulados do BFF e dos serviços seguem no navegador. No
-// CI, sem Floci, o `backoffice:start` sobe o painel no runner.
+// CI, sem Floci, o servidor standalone do build, o mesmo da imagem de produção,
+// sobe no runner.
 const LOCAL_PANEL_URL = 'https://localhost:3000';
 
 // For CI, you may want to set BASE_URL to the deployed application.
 const baseURL =
   process.env.BASE_URL || (isCI ? webServerAddress : LOCAL_PANEL_URL);
-// WHY: no CI o `backoffice:start` constrói o painel antes de subir, e o padrão de
+// WHY: no CI o painel é construído antes de subir, e o padrão de
 // 60 s do Playwright não cobre o build.
 const WEB_SERVER_TIMEOUT_MS = 5 * 60 * 1000;
 // WHY: um worker por vez, para o e2e não disputar CPU e memória com o resto do
@@ -51,7 +52,8 @@ export default defineConfig({
   },
   webServer: isCI
     ? {
-        command: 'pnpm exec nx run backoffice:start',
+        command:
+          'pnpm exec nx build backoffice && bash apps/frontend/backoffice/scripts/start-standalone.sh',
         url: webServerAddress,
         reuseExistingServer: true,
         cwd: workspaceRoot,
