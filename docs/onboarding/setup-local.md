@@ -64,20 +64,20 @@ O Floci não entrega e-mail: a senha temporária do convite e o código de "Esqu
 
 ## 4. Rodar o painel
 
-O painel (`next dev`) e o BFF (modo HTTP) rodam como serviços do ECS do Floci, no env Terraform `backoffice` (L4). Ele lê o endereço de cada API no SSM, então é aplicado **depois** dos deploys das APIs. O Nx publica antes a imagem do BFF e o espelho da imagem do Node no ECR do Floci:
+O painel e o BFF (modo HTTP) rodam como serviços do ECS do Floci, no env Terraform `backoffice` (L4). Ele lê o endereço de cada API no SSM, então é aplicado **depois** dos deploys das APIs. São dois modos no mesmo endereço, um por vez, e cada comando publica as imagens, troca o modo e confere o resultado:
 
 ```bash
-pnpm nx run infra-local-backoffice:apply   # sobe o BFF e o painel no ECS do Floci
-pnpm nx run infra-local-backoffice:smoke   # espera /entrar responder 200 e confere o 401 de /auth/session pelo BFF
+pnpm nx dev backoffice            # desenvolvimento: next dev, com hot reload
+pnpm nx docker:run backoffice     # produção: a imagem compilada, com duas cópias
 ```
 
-O `pnpm nx dev backoffice` roda os dois em sequência: não existe `next dev` no host.
+Trocar de um para o outro não apaga dado. Não existe `next dev` no host.
 
 Abra `https://localhost:3000`. O listener HTTPS do ALB do Floci usa o certificado autoassinado de `localhost` da plataforma: o navegador pede o aceite, ou você importa o certificado (o comando está em [Rede e `FLOCI_HOSTNAME`](../../infra/local/README.md#rede-e-floci_hostname)). O painel abre em `/entrar`: entre com a pessoa criada no passo 3. Depois do login, você deve ver o menu lateral com "Início", o cabeçalho com a escolha de tema e o rodapé com `ambiente local`.
 
-A tarefa monta o repositório da pasta em que você rodou o `apply` (a worktree em uso), no mesmo caminho do host e com o seu UID:GID, e usa o `node_modules` do `pnpm install` do passo 1. Salvar um arquivo no host recarrega a tela pelo WebSocket `/_next/hmr`. A primeira compilação, com o `.next` vazio, leva de 10 a 25 s.
+No modo de desenvolvimento, a tarefa monta o repositório da pasta em que você rodou o comando (a worktree em uso), no mesmo caminho do host e com o seu UID:GID, e usa o `node_modules` do `pnpm install` do passo 1. Salvar um arquivo no host recarrega a tela pelo WebSocket `/_next/hmr`. A primeira compilação, com o `.next` vazio, leva de 10 a 25 s.
 
-Os logs ficam no CloudWatch Logs do Floci: `aws logs tail /ecs/backoffice --follow` (painel) e `aws logs tail /ecs/backoffice-bff --follow` (BFF), com o `AWS_ENDPOINT_URL` de [Conectar e verificar](../../infra/local/README.md#conectar-e-verificar). Para parar os dois, `pnpm nx run infra-local-backoffice:destroy`; o `local:destroy` já começa por ele.
+Os logs ficam no CloudWatch Logs do Floci: `aws logs tail /ecs/backoffice-dev --follow` (painel em desenvolvimento), `aws logs tail /ecs/backoffice --follow` (painel compilado) e `aws logs tail /ecs/backoffice-bff --follow` (BFF), com o `AWS_ENDPOINT_URL` de [Conectar e verificar](../../infra/local/README.md#conectar-e-verificar). Para parar os dois, `pnpm nx run infra-local-backoffice:destroy`; o `local:destroy` já começa por ele.
 
 ## 5. Conferir que está tudo certo
 
@@ -130,7 +130,7 @@ Se um hook falhar, corrija a causa. Não use `--no-verify`.
 | Dev server responde 403 em `/_next/*`                                 | Você abriu o painel por um host que não está em `allowedDevOrigins`.    | Use `https://localhost:3000`, ou acrescente o host em `apps/frontend/backoffice/next.config.js` ([ADR 0006](../adr/0006-next-16-4-6-e-allowed-dev-origins.md)). |
 | O navegador avisa de certificado inválido em `https://localhost:3000` | O listener usa o certificado autoassinado de `localhost` da plataforma. | Aceite a exceção, ou importe o certificado ([Rede e `FLOCI_HOSTNAME`](../../infra/local/README.md#rede-e-floci_hostname)).                                      |
 | `apply` do `infra-local-backoffice`: "Contrato SSM incompleto"        | Falta a plataforma ou o deploy de uma API, que o env lê no SSM.         | Aplique o `infra-local-platform` e implante as APIs ([ordem](../guides/ordem-de-implantacao.md#ambiente-local-floci)), depois repita o `apply`.                 |
-| A primeira tela do painel demora ou fica carregando                   | O `.next` está vazio: o `next dev` compila a tela na primeira visita.   | Espere (10 a 25 s) e acompanhe com `aws logs tail /ecs/backoffice --follow`.                                                                                    |
+| A primeira tela do painel demora ou fica carregando                   | O `.next` está vazio: o `next dev` compila a tela na primeira visita.   | Espere (10 a 25 s) e acompanhe com `aws logs tail /ecs/backoffice-dev --follow`.                                                                                |
 | Cache do Nx com resultado estranho                                    | Estado local antigo.                                                    | `pnpm nx reset`.                                                                                                                                                |
 | `nx sync:check` falha                                                 | `tsconfig` fora de sincronia com as dependências.                       | `pnpm nx sync` e inclua o resultado no commit.                                                                                                                  |
 | Hook `commit-msg` rejeita a mensagem                                  | Fora do padrão (idioma, tempo verbal, scope).                           | Leia o erro do commitlint; ajuste e recomite.                                                                                                                   |

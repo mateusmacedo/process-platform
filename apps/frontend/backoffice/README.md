@@ -29,9 +29,10 @@ Projeto Nx `backoffice`, com tags `scope:backoffice` e `type:app`. Os testes de 
 Todos pela raiz do repositório, via Nx:
 
 ```bash
-pnpm nx run infra-local-backoffice:apply   # painel (next dev) e BFF no ECS do Floci, em https://localhost:3000
-pnpm nx run infra-local-backoffice:smoke   # espera /entrar responder 200 e confere o 401 de /auth/session pelo BFF
-pnpm nx dev backoffice          # o apply e o smoke acima: não existe next dev no host
+pnpm nx dev backoffice          # modo de desenvolvimento: next dev, com hot reload, e o BFF, no ECS do Floci
+pnpm nx docker:run backoffice   # modo de produção: constrói a imagem, publica no ECR do Floci e troca a versão no ar
+pnpm nx docker:rollback backoffice # volta à versão anterior de produção, sem construir nada
+pnpm nx run infra-local-backoffice:smoke   # confere o que está no ar: a tela de entrada, a barreira de login e as rotas do BFF
 pnpm nx build backoffice        # next build (gera o artefato standalone)
 pnpm nx lint backoffice         # fronteiras do Nx (ESLint mínimo)
 pnpm format:check                # Biome: formatação e lint do código
@@ -39,7 +40,9 @@ pnpm nx test backoffice         # Vitest com jsdom
 pnpm nx e2e backoffice-e2e                # Playwright (Chromium por padrão)
 ```
 
-No CI, sem Floci, o e2e sobe no runner o mesmo servidor standalone que a imagem leva (`scripts/start-standalone.sh`, que recusa rodar fora dele); na máquina, a 3000 é do Floci, e o painel sobe por `pnpm nx dev backoffice` (rule `floci-only`).
+No CI, sem Floci, o e2e sobe no runner o mesmo servidor standalone que a imagem leva (`scripts/start-standalone.sh`, que recusa rodar fora dele); na máquina, a 3000 é do Floci (rule `floci-only`).
+
+Os dois modos respondem em `https://localhost:3000`, um por vez, e um comando troca de um para o outro sem apagar dado, log nem a versão de produção já publicada. Aplicar o env direto (`pnpm nx run infra-local-backoffice:apply`) mantém o modo e a versão que estão no ar.
 
 ## Variáveis de ambiente
 
@@ -58,7 +61,7 @@ O servidor lê essas variáveis **na partida**, e a mesma imagem serve a todo am
 
 O painel só funciona com a API: o quadro lê e grava por comandos no serviço `board`, e as definições de processo são lidas e gravadas pelo serviço `process`, com rascunho por revisão (conflito quando outra pessoa gravou antes) e versões publicadas; o mesmo serviço guarda as conexões do workspace e serve o catálogo das atividades automáticas. Não há variável que a desligue nem outro lugar para guardar quadro ou processo. O detalhe está em [Onde os dados ficam](#onde-os-dados-ficam).
 
-O painel não chama a API direto: o cliente usa a própria origem, em `/panel-api/*`, e o [`backoffice-bff`](../../backend/backoffice-bff/README.md) repassa a chamada com o token de quem está logado ([ADR 0023](../../../docs/adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). No ambiente local, quem leva `/panel-api/*` ao BFF é o rewrite do `next.config.js`, com `BFF_URL`, que no Floci é o nome do BFF no Cloud Map. Suba o BFF e o painel como na seção [Sessão](#sessão). O BFF leva as rotas do quadro ao serviço `board` ([README do BFF](../../backend/backoffice-bff/README.md#tradução-para-o-board)) e as das definições de processo, do catálogo de atividades e das conexões ao serviço `process` ([README do BFF](../../backend/backoffice-bff/README.md#tradução-para-o-process)): o `/quadro` e o editor leem e gravam pelas rotas deles, no workspace ativo da sessão, e precisam dos dois serviços implantados e do BFF no ar.
+O painel não chama a API direto: o cliente usa a própria origem, em `/panel-api/*`, e o [`backoffice-bff`](../../backend/backoffice-bff/README.md) repassa a chamada com o token de quem está logado ([ADR 0023](../../../docs/adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). No ambiente local, quem leva `/panel-api/*` ao BFF é o balanceador, sem passar pelo servidor do Next. Suba o BFF e o painel como na seção [Sessão](#sessão). O BFF leva as rotas do quadro ao serviço `board` ([README do BFF](../../backend/backoffice-bff/README.md#tradução-para-o-board)) e as das definições de processo, do catálogo de atividades e das conexões ao serviço `process` ([README do BFF](../../backend/backoffice-bff/README.md#tradução-para-o-process)): o `/quadro` e o editor leem e gravam pelas rotas deles, no workspace ativo da sessão, e precisam dos dois serviços implantados e do BFF no ar.
 
 O código da API fica em `src/shared/api`: o cliente HTTP (tempo limite, Problem Details, `ETag` e `If-Match`, `Idempotency-Key` e o download de arquivo com o nome do `Content-Disposition`), os tipos do contrato, os clientes do serviço `board`, um arquivo por capacidade, com o texto de tela de cada `code` em `board-errors.ts`, e o `usePanelApi()`, que é por onde as telas pedem a API. A gravação, a mudança feita em outro lugar, a releitura ao voltar para a aba e o uso no e2e estão no [guia da API do backoffice](../../../docs/guides/backoffice-api.md); a decisão, no [ADR 0023](../../../docs/adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md).
 
@@ -348,16 +351,15 @@ O alias `@/` aponta para `src/`, no TypeScript e no Vitest.
 
 **Nenhum acesso sem login** (rule `login-required` da raiz): a sessão vem sempre do [`backoffice-bff`](../../backend/backoffice-bff/README.md), por `GET /auth/session`. Quem chega sem sessão vai para `/entrar`, entra com usuário e senha e volta para o caminho pedido. Quem ainda tem a senha temporária do convite define a nova em `/entrar/nova-senha`, e `/entrar/recuperar-senha` recupera a senha com um código que chega por e-mail (no Floci, na caixa local, em `http://localhost:4566/_aws/ses`). A senha e o código vão só no corpo do pedido ao BFF. Quando falta o cookie de sessão (`bo_access` ou `bo_refresh`), quem manda para `/entrar?returnTo=...` é o servidor, pelo `src/proxy.ts` (o `proxy` do Next 16), com um 307 antes de a tela ser entregue. Ele só confere a presença do cookie: o cookie vencido fica com o `SessionGate` e o BFF, e a casca estática servida direto por uma CDN, sem passar pelo Next, também não é coberta ([ADR 0023](../../../docs/adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). O "Sair" do menu do usuário encerra a sessão no BFF, que revoga o token no provedor, e leva a `/entrar`. O painel nunca vê token: os cookies são `HttpOnly` e ficam com o BFF ([ADR 0021](../../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)). Sem o BFF no ar, o painel mostra a sessão como indisponível.
 
-O painel alcança o BFF pela **própria origem** (`/auth/*`, `/access/*` e `/panel-api/*`). No ambiente local, o painel (`next dev`) e o BFF (modo HTTP) rodam como serviços do ECS do Floci ([ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)), e quem leva as rotas ao BFF é o rewrite do `next.config.js`, com o nome do BFF no Cloud Map em `BFF_URL` (variável do servidor, não vai para o navegador). Para rodar o painel:
+O painel alcança o BFF pela **própria origem** (`/auth/*`, `/access/*` e `/panel-api/*`). No ambiente local, o painel e o BFF (modo HTTP) rodam como serviços do ECS do Floci ([ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)), e o balanceador leva essas rotas direto ao BFF. Para rodar o painel:
 
 ```bash
 pnpm nx run infra-local:local:provision        # Floci e a plataforma, com o Cognito
 pnpm nx deploy <serviço>                       # as APIs (access, board, process, run, task e integration), na ordem do guia de ordem de implantação
-pnpm nx run infra-local-backoffice:apply       # BFF e painel no ECS do Floci
-pnpm nx run infra-local-backoffice:smoke       # /entrar responde 200 e o BFF responde 401 em /auth/session sem sessão
+pnpm nx dev backoffice                         # BFF e painel em desenvolvimento no ECS do Floci, com a conferência no fim
 ```
 
-O `pnpm nx dev backoffice` roda o `apply` e o `smoke` em sequência; não existe `next dev` no host.
+Para o painel compilado, troque a última linha por `pnpm nx docker:run backoffice`. Não existe `next dev` no host.
 
 O e2e não usa o BFF: a fixture do `apps/frontend/backoffice-e2e` responde `/auth/session` no navegador com uma pessoa logada, grava o cookie de sessão que o `proxy.ts` exige e simula no navegador as rotas do BFF que as telas usam. Na máquina, ele abre o painel do Floci e pede o env `backoffice` no ar (`pnpm nx dev backoffice`).
 
@@ -390,9 +392,11 @@ Playwright, em `apps/frontend/backoffice-e2e`: o shell (menu, tema e página 404
 
 ## Build e deploy
 
-`next.config.js` usa `output: 'standalone'` e `outputFileTracingRoot` na raiz do monorepo, para levar as dependências do workspace pnpm junto. Esse artefato é a imagem de produção do painel (`Dockerfile`), construída por `pnpm nx docker:build backoffice` e conferida por `pnpm nx docker:test backoffice`; o que ela promete e as medidas estão no [guia de imagens](../../../docs/guides/imagens-de-container.md). O painel que sobe hoje no ECS do Floci é o de desenvolvimento, com `next dev` e o repositório do host montado ([ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)), que não é artefato de deploy.
+`next.config.js` usa `output: 'standalone'` e `outputFileTracingRoot` na raiz do monorepo, para levar as dependências do workspace pnpm junto. Esse artefato é a imagem de produção do painel (`Dockerfile`), construída por `pnpm nx docker:build backoffice` e conferida por `pnpm nx docker:test backoffice`; o que ela promete e as medidas estão no [guia de imagens](../../../docs/guides/imagens-de-container.md). No ECS do Floci, o `pnpm nx docker:run backoffice` sobe essa imagem com duas cópias atrás do balanceador; o modo de desenvolvimento, com `next dev` e o repositório do host montado, não é artefato de deploy ([ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)).
 
-O servidor manda os cabeçalhos de segurança em toda resposta (`headers` no `next.config.js`; o `Strict-Transport-Security` em todo endereço menos `localhost`, porque o navegador o aplicaria a todas as portas da máquina) e escreve no log uma linha em JSON por erro (`src/core/log`), com a rota como modelo, o `requestId` e o `digest` que a tela de falha mostra, sem o texto do erro, a query nem os cookies.
+**Troca de versão**: a tag da imagem é o `deploymentId` do Next e o `APP_VERSION` do log. As cópias novas entram antes de as antigas saírem, cada navegador fica na mesma cópia, e cada tarefa entrega os arquivos estáticos da versão dela e os da anterior (`scripts/copy-static.mjs`). A aba aberta numa versão antiga recarrega sozinha na navegação seguinte. O comando só termina quando a versão nova responde pela origem do painel; se ela não sobe, ele falha, a antiga segue atendendo, e `pnpm nx run infra-local-backoffice:apply` retira a que falhou.
+
+O servidor manda os cabeçalhos de segurança em toda resposta (`headers` no `next.config.js`; o `Strict-Transport-Security` em todo endereço menos `localhost`, porque o navegador o aplicaria a todas as portas da máquina) e escreve no log (`src/core/log`), em JSON e com a versão que atendeu, uma linha por pedido, com o status e a duração, e uma por erro, com a rota como modelo, o `requestId` e o `digest` que a tela de falha mostra. O texto do erro, a query, os cookies e o caminho que não é do painel não vão para o log; a saúde e o arquivo estático que existe não geram linha.
 
 ## Cuidados com o Next.js
 

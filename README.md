@@ -67,7 +67,8 @@ Node e pnpm bastam para construir e testar o painel; para vê-lo rodando, o Floc
 ```bash
 pnpm install
 pnpm nx up infra-local        # sobe o Floci e provisiona os recursos iniciais
-pnpm nx dev backoffice        # painel e BFF no Floci (https://localhost:3000), depois do deploy das APIs
+pnpm nx dev backoffice        # painel em desenvolvimento e BFF no Floci (https://localhost:3000), depois do deploy das APIs
+pnpm nx docker:run backoffice # ou o painel compilado, no mesmo endereço
 ```
 
 O ambiente AWS local fica em `http://localhost:4566`, com console web em `http://localhost:4566/_floci/ui`. Veja [`docs/onboarding/local-aws-floci.md`](./docs/onboarding/local-aws-floci.md).
@@ -124,7 +125,8 @@ Todas as tarefas passam pelo Nx, com o prefixo `pnpm`:
 pnpm nx show projects                       # projetos do workspace
 pnpm nx show project backoffice --json      # targets de um projeto
 
-pnpm nx dev backoffice                      # painel e BFF no Floci (https://localhost:3000)
+pnpm nx dev backoffice                      # painel em desenvolvimento e BFF no Floci (https://localhost:3000)
+pnpm nx docker:run backoffice               # o painel compilado, no lugar do de desenvolvimento
 pnpm nx build backoffice                    # build de produção
 pnpm nx lint backoffice                     # fronteiras do Nx (ESLint mínimo)
 pnpm nx test backoffice                     # testes unitários
