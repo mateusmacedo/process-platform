@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
 import { expect, type Page } from '@playwright/test';
 
 import {
@@ -14,6 +16,16 @@ async function signInWith(page: Page, password: string): Promise<void> {
   await page.getByLabel('Usuário ou e-mail').fill(E2E_ACCOUNT);
   await page.getByLabel('Senha', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
+}
+
+const SLOW_SCRIPT_MS = 1_000;
+
+/** Como numa rede lenta: o HTML chega antes de a página ficar ativa. */
+async function slowScripts(page: Page): Promise<void> {
+  await page.route('**/_next/static/**/*.js*', async (route) => {
+    await delay(SLOW_SCRIPT_MS);
+    await route.continue();
+  });
 }
 
 async function fillNewPassword(page: Page): Promise<void> {
@@ -34,6 +46,15 @@ test.describe('entrar pela tela do painel', () => {
     await signInWith(page, E2E_PASSWORD);
 
     await expect(page).toHaveURL('/processos?aba=execucoes');
+  });
+
+  test('entra mesmo quando a página demora a ficar ativa', async ({ page }) => {
+    await slowScripts(page);
+    await page.goto('/entrar', { waitUntil: 'commit' });
+
+    await signInWith(page, E2E_PASSWORD);
+
+    await expect(page).toHaveURL('/');
   });
 
   test('a senha errada mantém o usuário e leva o foco ao erro', async ({
