@@ -266,3 +266,139 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Escolhida**: 1.
 - **Por quê**: o teste estava errado, e não o painel: cobrava do servidor um pedido que ele não tinha recebido. Na implantação, quem evita esse caso é o balanceador, que para de mandar pedidos à cópia antes do sinal; a prova da troca de versão não perdeu nenhuma página.
 - **Fonte**: log do job `E2E` (execução 52326231952); `start-server.js:318-384` do Next 16.4.6; prova da troca de versão, acima.
+
+### Ordem dos merges com o PR da entrada pelo painel (28/12/2026, 13:05)
+
+- **Questão**: os PRs #268 e #269 estão abertos ao mesmo tempo, e o segundo a entrar repete a esteira.
+- **Opções**: 1) entra primeiro o #269, a um job de ficar verde, e o #268 faz o rebase; 2) entra primeiro o #268, que ainda precisa de uma rodada inteira.
+- **Escolhida**: 1, combinada com a outra sessão.
+- **Por quê**: é a ordem que gasta menos rodadas no total.
+- **Fonte**: mensagem da outra sessão às 13:04; `gh pr checks` dos dois PRs.
+
+### Os dois modos do painel são dois serviços, e um deles fica com zero cópias (#256, 28/12/2026, 13:05)
+
+- **Questão**: `pnpm nx dev backoffice` e `pnpm nx docker:run backoffice` usam o mesmo endereço, um por vez, e a troca não pode apagar dado. Hoje os módulos `dev-server-ecs` e `service-ecs` dariam o mesmo nome ao serviço e ao log.
+- **Opções**: 1) criar um serviço e destruir o outro a cada troca; perde: o Terraform não garante a ordem entre os dois, o nome repetido falha na criação e o log do modo desligado é apagado; 2) os dois serviços sempre existem, com nomes próprios (`backoffice` e `backoffice-dev`), o modo desligado com zero cópias e a regra do balanceador apontando para o grupo do modo ligado; custa: um grupo e uma definição de tarefa parados; 3) dois envs do Terraform; perde: dois donos para a mesma regra do balanceador.
+- **Escolhida**: 2.
+- **Por quê**: nada é destruído na troca, os logs dos dois modos ficam, e a religação é rápida (11 s na prova, com a imagem já no ECR).
+- **Fonte**: prova no Floci às 13:03 com um serviço temporário (ligar o balanceador num serviço que já existe, zerar as cópias e religar); `modules/service-ecs/main.tf` e `modules/dev-server-ecs/main.tf`.
+
+### Quem decide o modo e a versão é o que está no ar (#256 e #257, 28/12/2026, 13:05)
+
+- **Questão**: o `apply` do env roda por vários caminhos (`dev backoffice`, `docker:run backoffice`, `docker:run backoffice-bff`). Nenhum pode trocar o modo sem ser pedido, e a troca de versão precisa saber qual é a anterior.
+- **Opções**: 1) um programa lê no ECS o modo ligado, a versão no ar e a anterior a ela, e o comando só diz o que quer mudar; 2) variáveis do Terraform preenchidas à mão; perde: quem esquece a variável troca o modo ou perde a versão anterior; 3) um arquivo local com o estado; perde: diverge do que está no ar e não vale para outro checkout.
+- **Escolhida**: 1.
+- **Por quê**: uma fonte só, a mesma que o balanceador usa. Sem pedido, o modo e a versão ficam como estão; com o painel ainda fora do ar, o modo é o de desenvolvimento, como hoje.
+- **Fonte**: `apps/backend/backoffice-bff/project.json` (`docker:run` chama o mesmo `apply`); `package.json` do painel; o padrão de `data.external` já usado para a tag da imagem.
+
+### Saúde do balanceador por um caminho com o nome do serviço (#256, 28/12/2026, 13:05)
+
+- **Questão**: o painel, o BFF e os workers escutam na 8080 e respondem em `/health`. Um IP reaproveitado passaria por saudável no grupo errado, nos dois sentidos (#262).
+- **Opções**: 1) um caminho com o nome do serviço: `/health/backoffice` no painel e `/health/backoffice-bff` no BFF, com o `/health` mantido; 2) portas diferentes; perde: distingue o painel do BFF, mas não o BFF dos workers, que também usam a 8080, nem o painel do Grafana, na 3000; 3) o `/favicon.ico`, como no modo de desenvolvimento; perde: prova o arquivo, e não o servidor, e o BFF não tem um equivalente.
+- **Escolhida**: 1. O modo de desenvolvimento continua com o `/favicon.ico`, que não compila tela.
+- **Por quê**: só quem é o serviço responde pelo nome dele, qualquer que seja a porta.
+- **Fonte**: `cmd/backoffice-bff/router.go:21`; `modules/service-ecs/variables.tf` (porta 8080 por padrão); issue #262.
+
+### Troca de abordagem: o próprio env grava no SSM o modo e a versão que entraram no ar (#256 e #257, 28/12/2026, 13:26)
+
+- **Questão**: a entrada "Quem decide o modo e a versão é o que está no ar" previa um programa que lê o ECS. A leitura mostrou que ela é ambígua durante uma troca e depois de o ECS reverter (`taskDefinition` e `deployments[]` divergem), e que o env já lê o contrato SSM inteiro no `plan`.
+- **Opções**: 1) o env grava `backoffice/panel-release/{mode,image-tag,previous-image-tag}` depois que a troca estabiliza, e a aplicação seguinte parte dali; a conta fica num módulo sem recursos, com teste; 2) o programa que lê o ECS; perde: código próprio para interpretar o estado de uma troca; 3) o data source `aws_ecs_service`; perde: falha quando o serviço ainda não existe.
+- **Escolhida**: 1.
+- **Por quê**: usa o contrato que o repositório já tem (ADR 0004), sem programa novo. A gravação vem depois da espera: uma troca que falha não muda o registro, e a versão anterior continua sendo a última que funcionou.
+- **Fonte**: `envs/local/backoffice/main.tf` (`aws_ssm_parameters_by_path`); revisão do desenho feita nesta data.
+
+### O comando só termina com a troca estável, e falha se o ECS reverter (#257, 28/12/2026, 13:26)
+
+- **Questão**: hoje o `apply` volta antes de a troca terminar e dá sucesso mesmo quando a versão nova não sobe.
+- **Opções**: 1) esperar no `apply` (`wait_for_steady_state`) e conferir no smoke que a versão no ar é a pedida; 2) só o smoke; perde: o registro da versão seria gravado antes da prova.
+- **Escolhida**: 1, só para o painel de produção.
+- **Por quê**: sem a espera, o tempo medido da volta seria o do comando, e não o da troca.
+- **Fonte**: provider `hashicorp/aws` 6.75.0 do `.terraform.lock.hcl`.
+
+### A imagem de produção só é compilada por quem pede produção (#256, 28/12/2026, 13:26)
+
+- **Questão**: o `dependsOn` do Nx é estático. Se o `apply` do env dependesse da imagem do painel, o `dev backoffice` e o `docker:run backoffice-bff` compilariam a produção a cada vez, e a volta deixaria de ser sem build.
+- **Opções**: 1) o push da imagem fica só no `docker:run backoffice`; sem versão registrada, o serviço de produção não é criado; 2) o `apply` depende das duas imagens; perde: minutos de build em todo comando.
+- **Escolhida**: 1. A volta roda um alvo próprio, que mantém a imagem do BFF que está no ar.
+- **Por quê**: cada comando faz só o que diz, e não existe serviço apontando para uma imagem que nunca foi publicada.
+- **Fonte**: `project.json` do env e `package.json` do painel.
+
+### A primeira aplicação do pacote 2 é a do modo de desenvolvimento (#256, 28/12/2026, 13:26)
+
+- **Questão**: hoje o serviço, o log e a família de tarefa `backoffice` são do modo de desenvolvimento, que passa a se chamar `backoffice-dev`. Na mesma aplicação, o Terraform não garante que o nome antigo saia antes de o serviço de produção nascer com ele.
+- **Opções**: 1) a primeira aplicação depois do merge é o `dev backoffice`, que só renomeia; a de produção vem em seguida; 2) `depends_on` entre os dois módulos; perde: cada troca de modo adiaria os data sources do módulo e registraria uma definição de tarefa nova sem mudança; 3) outro nome para a produção; perde: o nome do serviço, do log e do alerta deixaria de ser o do projeto.
+- **Escolhida**: 1.
+- **Por quê**: é uma migração de uma vez só, no único ambiente que existe. O log do modo de desenvolvimento é recriado nessa vez, com o nome novo.
+- **Fonte**: `modules/dev-server-ecs/main.tf:60,71,141`; `modules/service-ecs/main.tf:101,108,171`.
+
+### O BFF passa a ser só do balanceador, sem nome no Cloud Map (#256, 28/12/2026, 13:26)
+
+- **Questão**: com as rotas no balanceador, o painel deixa de chamar o BFF, e ninguém mais lê o `backoffice-bff/http/address`.
+- **Opções**: 1) tirar o registro no Cloud Map e o parâmetro, e trocar a regra do grupo de segurança para aceitar só o balanceador; 2) manter os dois; perde: um caminho até o BFF sem uso e aberto a todo serviço de container.
+- **Escolhida**: 1.
+- **Por quê**: privilégio mínimo: só quem precisa alcança o BFF.
+- **Fonte**: `git grep` do parâmetro e da saída (só o env `backoffice` e a documentação os citam); `envs/local/platform/main.tf:123`.
+
+### Prova do módulo num root descartável, com state próprio (#256 e #257, 28/12/2026, 13:26)
+
+- **Questão**: a prova anterior usou a API do ECS. Falta saber se o provider atualiza o serviço no lugar (balanceador, afinidade, volume) e se a espera acusa a troca que falha.
+- **Opções**: 1) um root descartável no scratchpad, com nomes `poc-*` e state próprio, contra o Floci; 2) descobrir na conferência final; perde: o erro apareceria com o código já na `main`.
+- **Escolhida**: 1. Continua valendo que nenhum env do repositório é aplicado a partir desta worktree.
+- **Por quê**: prova o módulo de verdade sem tocar o state dos envs.
+- **Fonte**: entrada "Nenhum `terraform apply` desta worktree", acima.
+
+### O Collector passa a ler o log do painel (#256, 28/12/2026, 13:26)
+
+- **Questão**: a lista de grupos de log do Collector não tem `/ecs/backoffice`: o log do painel e o alerta da #258 nunca chegariam ao Loki. O prefixo `/ecs/backoffice` também casa com o do BFF.
+- **Opções**: 1) um prefixo só, `/ecs/backoffice`, para o painel, o modo de desenvolvimento e o BFF; 2) uma entrada por serviço; perde: a do painel casaria com o grupo do BFF e cada linha dele entraria duas vezes.
+- **Escolhida**: 1.
+- **Por quê**: cobre os três sem repetir linha; o nome do serviço continua saindo do nome do grupo.
+- **Fonte**: `modules/observability-stack/variables.tf:123`; `config/collector.yaml:128`.
+
+### Uma linha de log por pedido atendido pelo painel, com a versão (#257, 28/12/2026, 13:26)
+
+- **Questão**: o critério pede que o log mostre qual versão atendeu, e o servidor do Next não escreve linha nenhuma por pedido.
+- **Opções**: 1) os canais de diagnóstico do Node (`http.server.request.start` e `http.server.response.finish`), assinados na partida; 2) uma linha no `proxy.ts`; perde: não vê o status, a página de entrar nem os estáticos; 3) um servidor próprio na frente do Next; perde: sai do servidor oficial do modo standalone; 4) só a versão na linha da partida e nas de erro; perde: não diz quem atendeu o pedido que deu certo.
+- **Escolhida**: 1. A saúde fica de fora, e o arquivo estático só entra quando falha.
+- **Por quê**: é da biblioteca padrão, vê o status final e a duração, e o 404 de um estático é o sinal de uma troca mal feita. A documentação do Node marca esses canais como não estáveis: a versão do Node é fixada por digest, e o teste da imagem cobre a linha.
+- **Fonte**: documentação do Node 24, `diagnostics_channel`, "Built-in Channels".
+
+### Tirar um serviço do Cloud Map sem parar a aplicação no meio (#256, 28/12/2026, 13:44)
+
+- **Questão**: a prova do módulo falhou ao ligar o balanceador num serviço que estava no Cloud Map: o Terraform apagou o nome antes de atualizar o serviço do ECS, e o provider recusou (`ResourceInUse: The service contains registered instances and cannot be deleted`). A aplicação do BFF na `main` faria o mesmo.
+- **Opções**: 1) `create_before_destroy` no nome do Cloud Map, que põe a remoção depois da atualização do serviço, e esperar a troca do BFF estabilizar, para a tarefa antiga já ter saído do nome; 2) manter o BFF também no Cloud Map; perde: sobra um nome que ninguém usa e que a regra de rede já não deixa alcançar; 3) `force_destroy` no nome; perde: vale só depois de uma aplicação anterior que o grave no state, e tira do nome tarefas que ainda atendem; 4) um passo à mão antes da aplicação; perde: a troca deixa de ser um comando só.
+- **Escolhida**: 1.
+- **Por quê**: é a ordem certa (quem usa sai antes do que é usado), vale para qualquer serviço que passe ao balanceador, e o BFF ganha a mesma garantia do painel: o comando falha se a versão nova não sobe.
+- **Fonte**: saída da aplicação no root descartável; esquema do provider `hashicorp/aws` 6.75.0 (`aws_service_discovery_service.force_destroy`); `modules/service-ecs/main.tf:204`.
+
+### A #258 fecha com o segundo PR, e não com o #268 (28/12/2026, 13:50)
+
+- **Questão**: o #268 está verde e traz o código da #258, mas o primeiro critério dela (o erro provocado aparece uma vez no Loki, com o `requestId`) depende do painel compilado no ECS e do Collector lendo o log dele, que são da #256.
+- **Opções**: 1) tirar o `Closes #258` do #268 e pô-lo no PR do pacote 2; 2) fechar agora e conferir no fim; perde: a issue fica fechada com um critério que ninguém viu funcionar.
+- **Escolhida**: 1. A #254 e a #255 fecham com o #268: os critérios delas são provados pelo teste da imagem, pelo e2e contra o servidor standalone e pela saída do build.
+- **Por quê**: a rule `scope-confirmation` só dá por concluído o item provado.
+- **Fonte**: critérios de aceite da #258, da #254 e da #255; esteira do #268 em `f11d0c8db` (13 checks verdes) e Sonar do PR (notas em A, cobertura nova 99,4%, duplicação 0%, nenhum achado aberto).
+
+### A versão só é registrada depois de responder pela origem pública (#257, 28/12/2026, 13:56)
+
+- **Questão**: na prova com uma imagem que não sobe, nenhum pedido falhou (0 em 8.278), porque as cópias antigas continuaram atendendo, mas a aplicação terminou com sucesso: as tarefas novas caem e renascem, o provider viu por um instante duas em execução e deu a troca por estável. O Floci não desfaz a troca (o serviço ficou em `IN_PROGRESS`), e o registro passaria a apontar para uma versão que nunca atendeu.
+- **Opções**: 1) um passo dentro da aplicação, entre a rota e o registro, que pede `/entrar` pela origem do painel até receber 20 respostas seguidas da versão nova, e falha se não receber; 2) o provider `hashicorp/http` com condição sobre a resposta; perde: dependência nova, e um pedido só não prova nada com o balanceador alternando; 3) gravar o registro por script depois do smoke; perde: o registro ganha um segundo dono; 4) confiar só no `wait_for_steady_state`; perde: é o que falhou.
+- **Escolhida**: 1, com `terraform_data` e o mesmo script que o smoke usa.
+- **Por quê**: prova o que a pessoa vê, e não o que o orquestrador acha; com a falha, o registro continua na versão boa, e aplicar de novo a firma. A espera do provider fica, porque na AWS o ECS desfaz a troca e o comando falha antes.
+- **Fonte**: prova no root descartável (`aws ecs describe-services`: `PRIMARY`, `IN_PROGRESS`, 1 de 2 em execução, com a aplicação em `saida 0`); volta à versão boa por uma aplicação nova, em 31 s, sem pedido perdido (0 em 2.686).
+
+### Prova do módulo: o que ficou demonstrado (#256 e #257, 28/12/2026, 13:56)
+
+- **Questão**: o que a prova no root descartável cobre, e o que fica para a conferência na `main`.
+- **Opções**: não se aplica; é o registro do resultado.
+- **Escolhida**: segue o desenho, com os dois consertos acima.
+- **Por quê**: ligar o balanceador e tirar o nome do Cloud Map num serviço existente não o recria; afinidade, volume e copiadores não deixam diferença no plano seguinte; a troca de versão, com duas pessoas com afinidade e duas sem, não perdeu pedido (0 em 3.072), inclusive nos arquivos que só a versão anterior tem. Fica para a `main`: a aba aberta na versão antiga, com o navegador, e a volta à versão anterior pelo comando.
+- **Fonte**: saídas das aplicações no Floci 2.7.0 com o provider `hashicorp/aws` 6.75.0, de 13:42 a 13:55.
+
+### A imagem do painel passa a levar um script e um volume (#257, 28/12/2026, 13:59)
+
+- **Questão**: a tarefa precisa juntar os estáticos da versão nova e os da anterior, e quem os tem são as imagens. O teste da imagem proibia qualquer arquivo de `scripts/`.
+- **Opções**: 1) um script de Node na própria imagem (`scripts/copy-static.mjs`), rodado pela tarefa com cada uma das duas imagens, e a pasta `/assets` declarada como `VOLUME`, com o dono do processo; 2) uma imagem auxiliar com shell; perde: mais uma imagem para manter e atualizar, e o disco do ECS chegaria com dono root; 3) copiar a partir de um volume persistente entre versões; perde: um dado com vida própria só para isso.
+- **Escolhida**: 1. O teste deixa de proibir a pasta inteira e passa a exigir que o único arquivo dela na imagem seja esse; o código-fonte e o `.env` continuam proibidos.
+- **Por quê**: a promessa do teste era a imagem não levar arquivo do repositório por descuido, e a lista exata a mantém. O `VOLUME` é o que dá à pasta o dono sem privilégio.
+- **Fonte**: `apps/frontend/backoffice/Dockerfile`; `scripts/image.spec.mjs`; teste da imagem com 15 de 16 casos verdes antes do ajuste.
