@@ -39,11 +39,6 @@ class WorkspaceGroupsResourceTest {
   @Inject
   AccessSeeds seeds;
 
-  @BeforeEach
-  void knowTheSignedInPersonAtTheProvider() {
-    seeds.atTheProvider("sub-root", "Root", "");
-  }
-
   private WorkspaceId workspace;
   private PersonId ana;
   private CapturedLog log;
@@ -51,6 +46,7 @@ class WorkspaceGroupsResourceTest {
 
   @BeforeEach
   void openAWorkspace() {
+    seeds.atTheProvider("sub-root", "Root", "");
     workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     ana = member("Ana");
     log = CapturedLog.of(DirectoryLog.class);

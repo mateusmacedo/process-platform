@@ -58,14 +58,10 @@ class TracingTest {
   InMemoryIdentityAdministration identities;
 
   @BeforeEach
-  void knowTheSignedInPersonAtTheProvider() {
+  void signInAndCaptureTheRequestLines() {
     identities.enroll(
         new ExternalIdentity("https://issuer.test/pool", "sub-ana"),
         new Profile("", ""));
-  }
-
-  @BeforeEach
-  void captureTheRequestLines() {
     lines = RequestLines.capture();
   }
 
