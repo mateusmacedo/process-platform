@@ -471,3 +471,32 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Escolhida**: 1, pelo mantenedor. Alteração local encontrada lá é avisada antes de qualquer mudança.
 - **Por quê**: um state só, com o código exato da `main`.
 - **Fonte**: resposta do mantenedor em 28/12/2026; entrada "Nenhum `apply` de Terraform desta worktree", acima.
+
+### Três defeitos achados ao aplicar o #271 no ambiente que já existia (#256, 28/12/2026, 17:15 a 17:25)
+
+- **Questão**: a primeira aplicação no checkout principal parou três vezes.
+  1. O env `backoffice` lê as imagens do ECR, e o provider dele não tinha o endpoint `ecr`: o pedido `ListImages` saiu para a AWS de verdade, com as credenciais fictícias `test`, e foi recusado (`UnrecognizedClientException`). Nada foi lido nem gravado lá.
+  2. Com o repositório do painel sem nenhuma imagem, `image_ids` vem nulo e o plano quebra (`Iteration over null value`). É o caso de todo ambiente novo em que a pessoa começa pelo modo de desenvolvimento.
+  3. O nome do BFF no Cloud Map não saiu (`ResourceInUse`): o `create_before_destroy` de um recurso que deixou o código vale pelo que está no state, e o state desta máquina é anterior a ele.
+- **Opções**: a) corrigir um defeito por vez, com um PR para cada; b) contornar na execução, terminar a conferência com o código da `main` e juntar tudo num PR só.
+- **Escolhida**: b. Contornos: `AWS_ENDPOINT_URL` apontando para o Floci cobre o serviço sem endpoint; a imagem do painel foi enviada antes; o nome do BFF sai do state (`terraform state rm`, com cópia do state antes), a aplicação normal atualiza o serviço e o nome é apagado no Floci em seguida.
+- **Por quê**: os dois primeiros são defeitos do código e ganham correção na causa; o terceiro é uma migração única, porque só este ambiente existia antes do #271. A rule `local-ci-first` manda corrigir numa rodada só.
+- **Fonte**: saída do `terraform plan` e do `apply` às 17:15, 17:16 e 17:20; `providers.tf` do env; guia "Custom Service Endpoints" do provider da AWS.
+
+### O tempo real multiplica as partidas a frio e derruba o próprio canal (#256, 28/12/2026, 17:30 a 18:25)
+
+- **Questão**: a jornada pelo painel compilado não terminava. Com a máquina calma (carga 3), o passo da execução levava a carga a 75 e a 107, e a tela recebia `502` e `500`. O critério da #256 pede o tempo real "sem atraso nem corte".
+- **O que foi medido**: em 45 minutos, o Floci criou 223 containers de função e só 118 terminaram a partida. A partida mais rápida foi de 4,6 s (`run`) a 7 s (`board`). O BFF consulta `/changes` a cada 2 s e desiste em 1,5 s; a consulta abandonada não para a função, e a seguinte abre outra instância. Cinco falhas, 10 s, encerram o canal; o navegador reconecta em 3 s (12 conexões num minuto) e o ciclo recomeça. Os `500` são o prazo de 5 s da consulta de permissões ao `access`, estourado pela mesma carga. O Floci guarda 4 instâncias ociosas por função e para o resto.
+- **É regressão do #271?** Não: o prazo e o ciclo são da entrega do tempo real (ADR 0045). A tela compilada só expõe mais, porque pede tudo de uma vez.
+- **Opções**: 1) espera crescente no núcleo do BFF para o dono que falhou, sem mudar o prazo da consulta nem o ciclo dos outros donos; perde: um dono que volta é percebido até 16 s depois, e um dono fora do ar encerra o canal em cerca de 40 s, e não em 10 s; 2) aumentar o prazo da consulta para cobrir a partida; perde: um dono lento atrasa os avisos de todos, o que o ADR 0045 evitou de propósito; 3) subir o teto de instâncias quentes e o prazo de partida no Floci; perde: memória (perto de 200 MB por instância, numa máquina com 3,5 GB livres) e deixa o defeito para a AWS; 4) só relatar, por ser anterior; perde: o critério "sem corte" fica sem prova.
+- **Escolhida**: 1. A #256 reabre com este defeito e os dois da aplicação (endpoint do ECR e lista nula de imagens).
+- **Por quê**: ataca a causa, vale também na AWS (partida a frio de Java passa de 1,5 s) e é a prática para falha transitória: retentativa com espera crescente. A mudança cabe em `watch.go`, com teste.
+- **Fonte**: log do Floci e do BFF de 17:15 a 18:00; `internal/core/watch.go`, `cmd/backoffice-bff/main.go` e `realtime_stream.go`; `EmulatorConfig.java` do Floci 2.7.0; ADR 0045.
+
+### Como validar a jornada sem esconder as falhas (#256, 28/12/2026, 17:35 a 18:20)
+
+- **Questão**: o roteiro de uso repetia o pedido no `502` e aquecia as funções em paralelo, o que gerava os próprios `502`.
+- **Opções**: 1) aquecer em série, inclusive o caminho assíncrono, com um processo descartável, e contar cada `502` e cada recarga no relato; 2) continuar com o aquecimento em paralelo; perde: esconde o defeito; 3) isolar a rede do navegador, porque o Chrome derruba pedidos (`ERR_NETWORK_CHANGED`) quando o host ganha uma interface, e cada container cria uma; perde: o sistema não permite sem privilégio, e a trava não será contornada.
+- **Escolhida**: 1.
+- **Por quê**: o relato precisa mostrar o que uma pessoa veria.
+- **Fonte**: `uso1.log` a `uso13.log`; revisão externa do caminho às 17:55.
