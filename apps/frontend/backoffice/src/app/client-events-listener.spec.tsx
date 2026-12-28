@@ -41,6 +41,32 @@ function reportsSentTo(fetchMock: ReturnType<typeof stubFetch>) {
 }
 
 describe('ClientEventsListener', () => {
+  it('sem ter conhecido a versão nesta aba, relata como desconhecida', () => {
+    const fetchMock = stubFetch();
+    render(<ClientEventsListener />);
+
+    window.dispatchEvent(rejectionOf(new TypeError()));
+    leavePage();
+
+    expect(reportsSentTo(fetchMock)).toEqual([
+      expect.objectContaining({ appVersion: 'unknown' }),
+    ]);
+  });
+
+  it('sem receber a versão, relata a última que a aba conheceu', () => {
+    const fetchMock = stubFetch();
+    const { unmount } = render(<ClientEventsListener appVersion="1.4.0" />);
+    unmount();
+    render(<ClientEventsListener />);
+
+    window.dispatchEvent(rejectionOf(new TypeError()));
+    leavePage();
+
+    expect(reportsSentTo(fetchMock)).toEqual([
+      expect.objectContaining({ appVersion: '1.4.0' }),
+    ]);
+  });
+
   afterEach(() => {
     window.history.replaceState(null, '', '/');
     vi.unstubAllGlobals();
@@ -48,8 +74,8 @@ describe('ClientEventsListener', () => {
 
   it('relata o erro de script e a promessa rejeitada, com a rota e o workspace de agora', () => {
     const fetchMock = stubFetch();
-    const { rerender } = render(<ClientEventsListener />);
-    rerender(<ClientEventsListener workspaceId="ws-1" />);
+    const { rerender } = render(<ClientEventsListener appVersion="1.4.0" />);
+    rerender(<ClientEventsListener appVersion="1.4.0" workspaceId="ws-1" />);
     window.history.replaceState(null, '', '/quadro?card=QD-12');
 
     window.dispatchEvent(new ErrorEvent('error', { error: new RangeError() }));
@@ -58,7 +84,7 @@ describe('ClientEventsListener', () => {
 
     expect(reportsSentTo(fetchMock)).toEqual([
       {
-        appVersion: 'local',
+        appVersion: '1.4.0',
         workspaceId: 'ws-1',
         events: [
           { kind: 'script_error', route: '/quadro', errorName: 'RangeError' },
@@ -84,7 +110,7 @@ describe('ClientEventsListener', () => {
 
     render(
       <>
-        <ClientEventsListener />
+        <ClientEventsListener appVersion="1.4.0" />
         <ErrorScreen error={new TypeError('hunter2')} retry={vi.fn()} />
       </>,
     );
@@ -92,7 +118,7 @@ describe('ClientEventsListener', () => {
 
     expect(reportsSentTo(fetchMock)).toEqual([
       {
-        appVersion: 'local',
+        appVersion: '1.4.0',
         events: [
           {
             kind: 'screen_error',

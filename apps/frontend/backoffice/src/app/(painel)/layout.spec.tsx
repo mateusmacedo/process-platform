@@ -1,4 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+
+import { fakeAppConfig, settledConfig } from '@/core/config/app-config-fake';
 
 import { AppProviders } from '../providers';
 import PainelLayout from './layout';
@@ -15,6 +17,22 @@ const SIGNED_IN_ADMIN = {
   platformAdmin: true,
   workspaces: [],
 };
+
+/**
+ * WHY: o layout lê a configuração com `use`, e o `act` síncrono do `render` larga na fila de teste o trabalho que sobra;
+ * a sessão chegaria e a tela não mudaria. Fora do `act`, com o agendador do navegador, isso não existe.
+ */
+async function renderPanel(): Promise<void> {
+  await act(async () => {
+    render(
+      <AppProviders config={settledConfig(fakeAppConfig)}>
+        <PainelLayout>
+          <p>Página do painel</p>
+        </PainelLayout>
+      </AppProviders>,
+    );
+  });
+}
 
 describe('PainelLayout', () => {
   beforeEach(() => {
@@ -37,13 +55,7 @@ describe('PainelLayout', () => {
   });
 
   it('põe a página dentro do shell: menu lateral, cabeçalho, conteúdo e rodapé', async () => {
-    render(
-      <AppProviders>
-        <PainelLayout>
-          <p>Página do painel</p>
-        </PainelLayout>
-      </AppProviders>,
-    );
+    await renderPanel();
 
     expect(await screen.findByText('Página do painel')).toBeTruthy();
     expect(
@@ -58,14 +70,8 @@ describe('PainelLayout', () => {
     expect(screen.getByRole('main').textContent).toContain('Página do painel');
   });
 
-  it('oferece o atalho para pular ao conteúdo', () => {
-    render(
-      <AppProviders>
-        <PainelLayout>
-          <p>Página do painel</p>
-        </PainelLayout>
-      </AppProviders>,
-    );
+  it('oferece o atalho para pular ao conteúdo', async () => {
+    await renderPanel();
 
     const skip = screen.getByRole('link', { name: 'Pular para o conteúdo' });
 

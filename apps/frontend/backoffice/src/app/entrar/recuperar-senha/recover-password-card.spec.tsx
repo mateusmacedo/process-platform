@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+import { FakeAppConfigProvider } from '@/core/config/app-config-fake';
 import { reportRequestFailure } from '@/shared/api/client-events';
 
 import {
@@ -22,10 +23,6 @@ vi.mock('@/app/entrar/sign-in-api-default', async () => {
   return { defaultSignInApi: fakeBff({}).api };
 });
 
-vi.mock('@/core/config/app-config', () => ({
-  appConfig: { appName: 'Backoffice' },
-}));
-
 const CODE_ROUTE = 'POST /auth/password-reset/code';
 const RESET_ROUTE = 'POST /auth/password-reset';
 const ACCOUNT = 'conta.sigilosa';
@@ -36,7 +33,9 @@ const CHANGED: FakeAnswer = {
 };
 
 function renderCard(bff: FakeBff) {
-  render(<RecoverPasswordCard api={bff.api} />);
+  render(<RecoverPasswordCard api={bff.api} />, {
+    wrapper: FakeAppConfigProvider,
+  });
   return bff.sent;
 }
 
@@ -238,7 +237,7 @@ describe('RecoverPasswordCard', () => {
   });
 
   it('a página tem título e uma só h1', () => {
-    render(<RecoverPasswordPage />);
+    render(<RecoverPasswordPage />, { wrapper: FakeAppConfigProvider });
 
     expect(metadata.title).toBe('Recuperar a senha');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);

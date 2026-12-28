@@ -1,25 +1,36 @@
 import { render, screen } from '@testing-library/react';
 
-import { appConfig } from '@/core/config/app-config';
+import { AppStage, panelCredit } from '@/core/config/app-config';
+import { FakeAppConfigProvider } from '@/core/config/app-config-fake';
 
 import { AppFooter } from './app-footer';
 
+function renderFooter() {
+  render(
+    <FakeAppConfigProvider
+      config={{ appName: 'Painel do Cliente', appStage: AppStage.Homolog }}
+    >
+      <AppFooter />
+    </FakeAppConfigProvider>,
+  );
+}
+
 describe('AppFooter', () => {
   it('mostra o nome do painel e o ambiente', () => {
-    render(<AppFooter />);
+    renderFooter();
 
     const footer = screen.getByRole('contentinfo');
 
-    expect(footer.textContent).toContain(appConfig.appName);
-    expect(footer.textContent).toContain(`ambiente ${appConfig.appStage}`);
+    expect(footer.textContent).toContain('Painel do Cliente');
+    expect(footer.textContent).toContain('ambiente homolog');
   });
 
   it('credita quem mantém o painel, com o link abrindo em outra aba com segurança', () => {
-    render(<AppFooter />);
+    renderFooter();
 
-    const link = screen.getByRole('link', { name: appConfig.credit.name });
+    const link = screen.getByRole('link', { name: panelCredit.name });
 
-    expect(link.getAttribute('href')).toBe(appConfig.credit.url);
+    expect(link.getAttribute('href')).toBe(panelCredit.url);
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });

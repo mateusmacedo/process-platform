@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
+import { fakeAppConfig, settledConfig } from '@/core/config/app-config-fake';
 import { useSession } from '@/core/session/session-context';
 import { useToast } from '@/shared/ui/toast';
 
@@ -41,7 +42,7 @@ describe('AppProviders', () => {
     stubSignedInBff();
 
     render(
-      <AppProviders>
+      <AppProviders config={settledConfig(fakeAppConfig)}>
         <Probe />
       </AppProviders>,
     );
@@ -54,7 +55,7 @@ describe('AppProviders', () => {
     stubSignedInBff();
 
     render(
-      <AppProviders>
+      <AppProviders config={settledConfig(fakeAppConfig)}>
         <Probe />
       </AppProviders>,
     );

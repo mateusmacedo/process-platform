@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import { appConfig } from '@/core/config/app-config';
+import {
+  FakeAppConfigProvider,
+  fakeAppConfig,
+} from '@/core/config/app-config-fake';
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
 
@@ -41,12 +44,14 @@ function renderSidebar({
 }: RenderSidebarParams = {}) {
   navigation.pathname = pathname;
   render(
-    <SessionProvider value={session}>
-      <ShellProvider>
-        <AppSidebar />
-        <ShellState />
-      </ShellProvider>
-    </SessionProvider>,
+    <FakeAppConfigProvider>
+      <SessionProvider value={session}>
+        <ShellProvider>
+          <AppSidebar />
+          <ShellState />
+        </ShellProvider>
+      </SessionProvider>
+    </FakeAppConfigProvider>,
   );
 }
 
@@ -82,7 +87,7 @@ describe('AppSidebar', () => {
   it('leva ao início pela marca do painel', () => {
     renderSidebar();
 
-    const brand = screen.getByRole('link', { name: appConfig.appName });
+    const brand = screen.getByRole('link', { name: fakeAppConfig.appName });
 
     expect(brand.getAttribute('href')).toBe('/');
   });
@@ -113,11 +118,13 @@ describe('AppSidebar', () => {
     };
 
     render(
-      <SessionProvider value={session}>
-        <ShellProvider>
-          <AppSidebar />
-        </ShellProvider>
-      </SessionProvider>,
+      <FakeAppConfigProvider>
+        <SessionProvider value={session}>
+          <ShellProvider>
+            <AppSidebar />
+          </ShellProvider>
+        </SessionProvider>
+      </FakeAppConfigProvider>,
     );
 
     expect(screen.queryByRole('link', { name: 'Início' })).toBeNull();

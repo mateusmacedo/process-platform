@@ -1,8 +1,8 @@
 'use client';
 
 import { CButton, CSpinner } from '@coreui/react';
-import { useState } from 'react';
-import { appConfig } from '@/core/config/app-config';
+import { Suspense, useState } from 'react';
+import { useAppConfig } from '@/core/config/app-config-context';
 import { useOptionalSession } from '@/core/session/session-context';
 import type {
   InboundCreated,
@@ -34,6 +34,26 @@ type InboundDialog =
       readonly kind: 'receptions';
       readonly integration: InboundIntegrationData;
     };
+
+interface CreatedCredentialProps {
+  readonly created: InboundCreated;
+  readonly onDismiss: () => void;
+}
+
+/** A credencial recém-criada, com o endereço de envio montado com a origem do ambiente. */
+function CreatedCredential({
+  created,
+  onDismiss,
+}: Readonly<CreatedCredentialProps>) {
+  const { integrationEventsOrigin } = useAppConfig();
+  return (
+    <InboundCredentialPanel
+      created={created}
+      onDismiss={onDismiss}
+      origin={integrationEventsOrigin}
+    />
+  );
+}
 
 interface InboundContentProps {
   readonly workspaceId: string;
@@ -101,11 +121,12 @@ function InboundContent({ workspaceId }: Readonly<InboundContentProps>) {
         )}
       </div>
       {credential !== null && (
-        <InboundCredentialPanel
-          created={credential}
-          onDismiss={() => setCredential(null)}
-          origin={appConfig.integrationEventsOrigin}
-        />
+        <Suspense fallback={null}>
+          <CreatedCredential
+            created={credential}
+            onDismiss={() => setCredential(null)}
+          />
+        </Suspense>
       )}
       <div className="d-flex justify-content-end align-items-center gap-3 mb-3">
         {atLimit && (

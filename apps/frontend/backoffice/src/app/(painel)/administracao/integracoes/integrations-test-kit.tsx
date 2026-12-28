@@ -1,4 +1,5 @@
 import { type RenderResult, render } from '@testing-library/react';
+import { FakeAppConfigProvider } from '@/core/config/app-config-fake';
 import { SessionProvider } from '@/core/session/session-context';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import type { BindingApi } from '@/shared/api/binding-api';
@@ -53,6 +54,8 @@ export interface RenderIntegrationsParams {
   readonly board?: BoardApi;
   /** O workspace ativo; com `null`, nenhum. */
   readonly workspaceId?: string | null;
+  /** A origem pública do serviço de integrações; sem ela, a tela mostra o caminho relativo. */
+  readonly integrationEventsOrigin?: string | null;
 }
 
 export interface IntegrationsView extends RenderResult {
@@ -69,6 +72,7 @@ export function renderIntegrations(
     inbound = createFakeInboundApi(),
     board = {} as BoardApi,
     workspaceId = TEST_WORKSPACE_ID,
+    integrationEventsOrigin = null,
   } = params;
   const api: PanelApi = {
     board,
@@ -84,13 +88,15 @@ export function renderIntegrations(
     migrations: {} as PanelApi['migrations'],
   };
   const view = render(
-    <SessionProvider value={testSession(workspaceId, MANAGER_PERMISSIONS)}>
-      <PanelApiProvider value={api}>
-        <ToastProvider>
-          <IntegrationsScreen />
-        </ToastProvider>
-      </PanelApiProvider>
-    </SessionProvider>,
+    <FakeAppConfigProvider config={{ integrationEventsOrigin }}>
+      <SessionProvider value={testSession(workspaceId, MANAGER_PERMISSIONS)}>
+        <PanelApiProvider value={api}>
+          <ToastProvider>
+            <IntegrationsScreen />
+          </ToastProvider>
+        </PanelApiProvider>
+      </SessionProvider>
+    </FakeAppConfigProvider>,
   );
   return { ...view, webhooks, inbound };
 }
