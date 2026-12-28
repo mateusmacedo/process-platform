@@ -10,14 +10,6 @@ import (
 )
 
 type fakeProvider struct {
-	redirect   LoginRedirect
-	beginError error
-
-	exchangedCode     string
-	exchangedVerifier string
-	exchangeTokens    Tokens
-	exchangeError     error
-
 	profiles       map[string]Profile
 	identifyErrors map[string]error
 
@@ -27,18 +19,6 @@ type fakeProvider struct {
 
 	revoked     string
 	revokeError error
-	logoutURL   string
-	logoutError error
-}
-
-func (f *fakeProvider) BeginLogin(context.Context) (LoginRedirect, error) {
-	return f.redirect, f.beginError
-}
-
-func (f *fakeProvider) Exchange(_ context.Context, code, codeVerifier string) (Tokens, error) {
-	f.exchangedCode = code
-	f.exchangedVerifier = codeVerifier
-	return f.exchangeTokens, f.exchangeError
 }
 
 func (f *fakeProvider) Refresh(_ context.Context, refreshToken string) (Tokens, error) {
@@ -56,10 +36,6 @@ func (f *fakeProvider) Identify(_ context.Context, idToken string) (Profile, err
 func (f *fakeProvider) Revoke(_ context.Context, refreshToken string) error {
 	f.revoked = refreshToken
 	return f.revokeError
-}
-
-func (f *fakeProvider) LogoutURL(context.Context) (string, error) {
-	return f.logoutURL, f.logoutError
 }
 
 var errProviderDown = errors.New("provedor fora do ar")
@@ -80,32 +56,6 @@ func (f *fakeAuthorizations) Of(_ context.Context, accessToken string) (Authoriz
 
 var errAccessDown = errors.New("access fora do ar")
 
-func TestStartLoginGuardaATentativaComODestinoSeguro(t *testing.T) {
-	provider := &fakeProvider{redirect: LoginRedirect{
-		State: "state-1", CodeVerifier: "verifier-1", URL: "https://idp.example/authorize",
-	}}
-
-	start, err := NewSessions(provider, &fakeAuthorizations{}).StartLogin(context.Background(), "/quadro")
-
-	if err != nil {
-		t.Fatalf("erro inesperado: %v", err)
-	}
-	want := LoginAttempt{State: "state-1", CodeVerifier: "verifier-1", ReturnTo: "/quadro"}
-	if start.Attempt != want || start.RedirectURL != "https://idp.example/authorize" {
-		t.Fatalf("início inesperado: %+v", start)
-	}
-}
-
-func TestStartLoginRepassaAFalhaDoProvedor(t *testing.T) {
-	provider := &fakeProvider{beginError: errProviderDown}
-
-	_, err := NewSessions(provider, &fakeAuthorizations{}).StartLogin(context.Background(), "/")
-
-	if !errors.Is(err, errProviderDown) {
-		t.Fatalf("esperava a falha do provedor, recebido %v", err)
-	}
-}
-
 func TestSafeReturnToSoAceitaCaminhoDoPainel(t *testing.T) {
 	cases := map[string]string{
 		"/processos/tarefas?x=1": "/processos/tarefas?x=1",
@@ -124,70 +74,12 @@ func TestSafeReturnToSoAceitaCaminhoDoPainel(t *testing.T) {
 	}
 }
 
-func validAttempt() LoginAttempt {
-	return LoginAttempt{State: "state-1", CodeVerifier: "verifier-1", ReturnTo: "/quadro"}
-}
-
-func TestCompleteLoginTrocaOCodigoPelosTokens(t *testing.T) {
-	tokens := Tokens{AccessToken: "access", RefreshToken: "refresh", IDToken: "id", ExpiresIn: time.Hour}
-	provider := &fakeProvider{exchangeTokens: tokens}
-
-	result, err := NewSessions(provider, &fakeAuthorizations{}).CompleteLogin(context.Background(), LoginReturn{
-		Attempt: validAttempt(), State: "state-1", Code: "code-1",
-	})
-
-	if err != nil {
-		t.Fatalf("erro inesperado: %v", err)
-	}
-	if result.Tokens != tokens || result.ReturnTo != "/quadro" {
-		t.Fatalf("resultado inesperado: %+v", result)
-	}
-	if provider.exchangedCode != "code-1" || provider.exchangedVerifier != "verifier-1" {
-		t.Fatalf("troca com código ou verifier errado: %+v", provider)
-	}
-}
-
-func TestCompleteLoginRecusaRetornoQueNaoBateComATentativa(t *testing.T) {
-	cases := map[string]LoginReturn{
-		"sem tentativa":      {State: "state-1", Code: "code-1"},
-		"state diferente":    {Attempt: validAttempt(), State: "outro", Code: "code-1"},
-		"sem código":         {Attempt: validAttempt(), State: "state-1"},
-		"tentativa sem PKCE": {Attempt: LoginAttempt{State: "state-1"}, State: "state-1", Code: "code-1"},
-	}
-	for name, login := range cases {
-		t.Run(name, func(t *testing.T) {
-			provider := &fakeProvider{}
-
-			_, err := NewSessions(provider, &fakeAuthorizations{}).CompleteLogin(context.Background(), login)
-
-			if !errors.Is(err, ErrInvalidLogin) {
-				t.Fatalf("esperava ErrInvalidLogin, recebido %v", err)
-			}
-			if provider.exchangedCode != "" {
-				t.Fatal("o provedor não deveria ser chamado")
-			}
-		})
-	}
-}
-
-func TestCompleteLoginRepassaAFalhaDaTroca(t *testing.T) {
-	provider := &fakeProvider{exchangeError: errProviderDown}
-
-	_, err := NewSessions(provider, &fakeAuthorizations{}).CompleteLogin(context.Background(), LoginReturn{
-		Attempt: validAttempt(), State: "state-1", Code: "code-1",
-	})
-
-	if !errors.Is(err, errProviderDown) {
-		t.Fatalf("esperava a falha do provedor, recebido %v", err)
-	}
-}
-
 var ana = Profile{Subject: "sub-1", Email: "ana@example.com", Name: "Ana"}
 
 func TestCurrentDevolveOPerfilComOIDTokenValido(t *testing.T) {
 	provider := &fakeProvider{profiles: map[string]Profile{"id": ana}}
 
-	current, err := NewSessions(provider, &fakeAuthorizations{}).Current(
+	current, err := NewSessions(provider, provider, &fakeAuthorizations{}).Current(
 		context.Background(), SessionTokens{IDToken: "id", RefreshToken: "refresh"})
 
 	if err != nil || current.Profile != ana || current.Renewed != nil {
@@ -211,7 +103,7 @@ func TestCurrentRenovaQuandoOIDTokenFaltaOuNaoValeMais(t *testing.T) {
 				refreshTokens:  Tokens{AccessToken: "novo", IDToken: "id-novo", ExpiresIn: time.Hour},
 			}
 
-			current, err := NewSessions(provider, &fakeAuthorizations{}).Current(context.Background(), tokens)
+			current, err := NewSessions(provider, provider, &fakeAuthorizations{}).Current(context.Background(), tokens)
 
 			if err != nil || current.Profile != ana {
 				t.Fatalf("sessão inesperada: %+v, erro %v", current, err)
@@ -230,7 +122,7 @@ func TestCurrentUsaORefreshTokenNovoQuandoOProvedorDevolve(t *testing.T) {
 		refreshTokens: Tokens{IDToken: "id-novo", RefreshToken: "refresh-2"},
 	}
 
-	current, err := NewSessions(provider, &fakeAuthorizations{}).Current(
+	current, err := NewSessions(provider, provider, &fakeAuthorizations{}).Current(
 		context.Background(), SessionTokens{RefreshToken: "refresh"})
 
 	if err != nil || current.Renewed.RefreshToken != "refresh-2" {
@@ -271,7 +163,7 @@ func TestCurrentFalha(t *testing.T) {
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := NewSessions(test.provider, &fakeAuthorizations{}).Current(context.Background(), test.tokens)
+			_, err := NewSessions(test.provider, test.provider, &fakeAuthorizations{}).Current(context.Background(), test.tokens)
 
 			if !errors.Is(err, test.want) {
 				t.Fatalf("esperava %v, recebido %v", test.want, err)
@@ -283,7 +175,7 @@ func TestCurrentFalha(t *testing.T) {
 func TestCurrentNaoRenovaQuandoOProvedorEstaForaDoAr(t *testing.T) {
 	provider := &fakeProvider{identifyErrors: map[string]error{"id": errProviderDown}}
 
-	_, _ = NewSessions(provider, &fakeAuthorizations{}).Current(
+	_, _ = NewSessions(provider, provider, &fakeAuthorizations{}).Current(
 		context.Background(), SessionTokens{IDToken: "id", RefreshToken: "refresh"})
 
 	if provider.refreshedWith != "" {
@@ -291,49 +183,58 @@ func TestCurrentNaoRenovaQuandoOProvedorEstaForaDoAr(t *testing.T) {
 	}
 }
 
-func TestEndRevogaEDevolveOEnderecoDeSair(t *testing.T) {
-	provider := &fakeProvider{logoutURL: "https://idp.example/logout"}
+func TestEndRevogaORefreshToken(t *testing.T) {
+	provider := &fakeProvider{}
 
-	end, err := NewSessions(provider, &fakeAuthorizations{}).End(context.Background(), "refresh")
+	err := NewSessions(provider, provider, &fakeAuthorizations{}).End(context.Background(), "refresh")
 
-	if err != nil || end.LogoutURL != "https://idp.example/logout" || end.RevokeError != nil {
-		t.Fatalf("encerramento inesperado: %+v, erro %v", end, err)
-	}
-	if provider.revoked != "refresh" {
-		t.Fatalf("deveria revogar o refresh token, revogou %q", provider.revoked)
+	if err != nil || provider.revoked != "refresh" {
+		t.Fatalf("deveria revogar o refresh token, revogou %q, erro %v", provider.revoked, err)
 	}
 }
 
 func TestEndSemRefreshTokenNaoChamaARevogacao(t *testing.T) {
-	provider := &fakeProvider{logoutURL: "https://idp.example/logout", revokeError: errProviderDown}
+	provider := &fakeProvider{revokeError: errProviderDown}
 
-	end, err := NewSessions(provider, &fakeAuthorizations{}).End(context.Background(), "")
+	err := NewSessions(provider, provider, &fakeAuthorizations{}).End(context.Background(), "")
 
-	if err != nil || end.RevokeError != nil || provider.revoked != "" {
-		t.Fatalf("não deveria revogar sem refresh token: %+v, erro %v", end, err)
+	if err != nil || provider.revoked != "" {
+		t.Fatalf("não deveria revogar sem refresh token, erro %v", err)
 	}
 }
 
-func TestEndDevolveAFalhaDaRevogacaoSemImpedirOSair(t *testing.T) {
-	provider := &fakeProvider{logoutURL: "https://idp.example/logout", revokeError: errProviderDown}
+func TestEndDevolveAFalhaDaRevogacao(t *testing.T) {
+	provider := &fakeProvider{revokeError: errProviderDown}
 
-	end, err := NewSessions(provider, &fakeAuthorizations{}).End(context.Background(), "refresh")
+	err := NewSessions(provider, provider, &fakeAuthorizations{}).End(context.Background(), "refresh")
 
-	if err != nil || end.LogoutURL == "" {
-		t.Fatalf("o sair deveria seguir: %+v, erro %v", end, err)
-	}
-	if !errors.Is(end.RevokeError, errProviderDown) {
-		t.Fatalf("esperava a falha da revogação, recebido %v", end.RevokeError)
+	if !errors.Is(err, errProviderDown) {
+		t.Fatalf("esperava a falha da revogação, recebido %v", err)
 	}
 }
 
-func TestEndFalhaSemEnderecoDeSair(t *testing.T) {
-	provider := &fakeProvider{logoutError: errProviderDown, revokeError: errProviderDown}
+func TestRenovacaoRecusadaEMarcadaEFalhaDoProvedorNao(t *testing.T) {
+	cases := map[string]struct {
+		refreshError error
+		refused      bool
+	}{
+		"recusa": {ErrUnauthenticated, true},
+		"falha":  {errProviderDown, false},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			provider := &fakeProvider{refreshError: test.refreshError}
+			sessions := NewSessions(provider, provider, &fakeAuthorizations{})
 
-	end, err := NewSessions(provider, &fakeAuthorizations{}).End(context.Background(), "refresh")
+			_, identified := sessions.Identified(context.Background(), SessionTokens{RefreshToken: "refresh"})
+			_, relayed := sessions.WithAccessToken(context.Background(), SessionTokens{RefreshToken: "refresh"}, nil)
 
-	if !errors.Is(err, errProviderDown) || !errors.Is(end.RevokeError, errProviderDown) {
-		t.Fatalf("esperava os dois erros: %+v, erro %v", end, err)
+			for operation, err := range map[string]error{"identificar": identified, "repassar": relayed} {
+				if errors.Is(err, ErrRenewalRefused) != test.refused || !errors.Is(err, test.refreshError) {
+					t.Fatalf("%s: marca inesperada em %v", operation, err)
+				}
+			}
+		})
 	}
 }
 
@@ -346,7 +247,7 @@ func TestCurrentDevolveAAutorizacaoDeQuemEstaLogado(t *testing.T) {
 	provider := &fakeProvider{profiles: map[string]Profile{"id": ana}}
 	authorizations := &fakeAuthorizations{byToken: map[string]Authorization{"access": legalReader}}
 
-	current, err := NewSessions(provider, authorizations).Current(
+	current, err := NewSessions(provider, provider, authorizations).Current(
 		context.Background(), SessionTokens{AccessToken: "access", IDToken: "id", RefreshToken: "refresh"})
 
 	if err != nil || current.AuthorizationError != nil || !reflect.DeepEqual(current.Authorization, legalReader) {
@@ -364,7 +265,7 @@ func TestCurrentConsultaAAutorizacaoComOAccessTokenRenovado(t *testing.T) {
 	}
 	authorizations := &fakeAuthorizations{byToken: map[string]Authorization{"novo": legalReader}}
 
-	current, err := NewSessions(provider, authorizations).Current(
+	current, err := NewSessions(provider, provider, authorizations).Current(
 		context.Background(), SessionTokens{AccessToken: "velho", RefreshToken: "refresh"})
 
 	if err != nil || !reflect.DeepEqual(current.Authorization, legalReader) {
@@ -385,7 +286,7 @@ func TestCurrentRenovaUmaVezQuandoOAccessTokenNaoValeMais(t *testing.T) {
 		errors:  map[string]error{"vencido": ErrUnauthenticated},
 	}
 
-	current, err := NewSessions(provider, authorizations).Current(
+	current, err := NewSessions(provider, provider, authorizations).Current(
 		context.Background(), SessionTokens{AccessToken: "vencido", IDToken: "id", RefreshToken: "refresh"})
 
 	if err != nil || !reflect.DeepEqual(current.Authorization, legalReader) {
@@ -404,7 +305,7 @@ func TestCurrentEncerraASessaoDaPessoaDesativadaSemRenovar(t *testing.T) {
 	provider := &fakeProvider{profiles: map[string]Profile{"id": ana}, refreshTokens: Tokens{AccessToken: "novo"}}
 	authorizations := &fakeAuthorizations{errors: map[string]error{"access": ErrPersonInactive}}
 
-	_, err := NewSessions(provider, authorizations).Current(
+	_, err := NewSessions(provider, provider, authorizations).Current(
 		context.Background(), SessionTokens{AccessToken: "access", IDToken: "id", RefreshToken: "refresh"})
 
 	if !errors.Is(err, ErrUnauthenticated) {
@@ -419,7 +320,7 @@ func TestCurrentEncerraASessaoDaPessoaDesativadaDepoisDeRenovar(t *testing.T) {
 	provider := &fakeProvider{profiles: map[string]Profile{"id": ana}, refreshTokens: Tokens{AccessToken: "novo"}}
 	authorizations := &fakeAuthorizations{errors: map[string]error{"vencido": ErrUnauthenticated, "novo": ErrPersonInactive}}
 
-	_, err := NewSessions(provider, authorizations).Current(
+	_, err := NewSessions(provider, provider, authorizations).Current(
 		context.Background(), SessionTokens{AccessToken: "vencido", IDToken: "id", RefreshToken: "refresh"})
 
 	if !errors.Is(err, ErrUnauthenticated) {
@@ -431,7 +332,7 @@ func TestCurrentEncerraASessaoQuandoOProvedorRecusaARenovacaoDoAccessToken(t *te
 	provider := &fakeProvider{profiles: map[string]Profile{"id": ana}, refreshError: ErrUnauthenticated}
 	authorizations := &fakeAuthorizations{errors: map[string]error{"vencido": ErrUnauthenticated}}
 
-	current, err := NewSessions(provider, authorizations).Current(
+	current, err := NewSessions(provider, provider, authorizations).Current(
 		context.Background(), SessionTokens{AccessToken: "vencido", IDToken: "id", RefreshToken: "refresh"})
 
 	if !errors.Is(err, ErrUnauthenticated) {
@@ -501,7 +402,7 @@ func TestCurrentSegueLogadaSemAutorizacao(t *testing.T) {
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
-			current, err := NewSessions(test.provider, test.authorizations).Current(context.Background(), test.tokens)
+			current, err := NewSessions(test.provider, test.provider, test.authorizations).Current(context.Background(), test.tokens)
 
 			if err != nil || current.Profile != ana {
 				t.Fatalf("a sessão deveria continuar válida: %+v, erro %v", current, err)

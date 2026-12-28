@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -12,7 +13,11 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+
+	"apps/backend/backoffice-bff/internal/core"
 )
+
+const typedRefreshToken = "refresh-que-nao-vaza"
 
 // refusingIdentityServer recusa toda chamada com uma mensagem que repete o que a
 // pessoa digitou, como a API do provedor faz, e confere que o contexto do trace
@@ -28,7 +33,7 @@ func refusingIdentityServer(t *testing.T) string {
 		w.WriteHeader(http.StatusBadRequest)
 		body, _ := json.Marshal(map[string]string{
 			"__type":  "NotAuthorizedException",
-			"message": "Incorrect username or password: " + typedAccount + " " + typedPassword,
+			"message": "Incorrect username or password: " + typedAccount + " " + typedPassword + " " + typedRefreshToken,
 		})
 		_, _ = w.Write(body)
 	}))
@@ -56,13 +61,23 @@ func TestTraceAWSCallsMostraAChamadaSemOQueAPessoaDigitou(t *testing.T) {
 	if err != nil {
 		t.Fatalf("barreira de origem: %v", err)
 	}
-	routes := signInRoutes{access: accountAccess(settings, services.identity), mode: signInByPanel}
-	router := traces.handler(newRouter(authHandlers{}, protection, routes))
+	settings.clientSecret = "segredo-do-client"
+	provider := cognitoProvider(settings, services.identity)
+	sessions := core.NewSessions(provider, &stubProvider{}, &stubAuthorizations{})
+	routes := signInRoutes{access: accountAccess(settings, provider)}
+	var metrics bytes.Buffer
+	measured := measureRefusals(newRouter(authHandlers{sessions: sessions}, protection, routes), newMetricsWriter(&metrics, metricsService))
+	router := traces.handler(measured)
 
 	response := serveRequest(router, signInRequest())
+	renewal := serveRequest(router, withCookie(httptest.NewRequest(http.MethodGet, "/auth/session", nil), refreshCookie, typedRefreshToken))
+	serveRequest(router, withCookie(writingFromPanel(httptest.NewRequest(http.MethodPost, "/auth/logout", nil)), refreshCookie, typedRefreshToken))
 
 	if response.Code != http.StatusUnauthorized {
 		t.Fatalf("status esperado 401, recebido %d: %s", response.Code, output)
+	}
+	if renewal.Code != http.StatusUnauthorized {
+		t.Fatalf("renovação: status esperado 401, recebido %d: %s", renewal.Code, output)
 	}
 	exported := spans.GetSpans()
 	names := map[string]tracetest.SpanStub{}
@@ -76,10 +91,16 @@ func TestTraceAWSCallsMostraAChamadaSemOQueAPessoaDigitou(t *testing.T) {
 	if call.Status.Code != codes.Error || call.Status.Description != "" {
 		t.Fatalf("a recusa aparece sem a mensagem do provedor: %+v", call.Status)
 	}
+	for _, name := range []string{"GetTokensFromRefreshToken", "RevokeToken"} {
+		_, found := names["Cognito Identity Provider."+name]
+		if !found {
+			t.Fatalf("a chamada %s deveria aparecer no trace: %v", name, names)
+		}
+	}
 	written := fmt.Sprintf("%+v", exported)
-	for _, secret := range []string{typedAccount, typedPassword, "pedido-na-aws-1"} {
-		if strings.Contains(written, secret) || strings.Contains(output.String(), secret) {
-			t.Fatalf("%q apareceu no trace ou no log", secret)
+	for _, secret := range []string{typedAccount, typedPassword, typedRefreshToken, "segredo-do-client", "pedido-na-aws-1"} {
+		if strings.Contains(written, secret) || strings.Contains(output.String(), secret) || strings.Contains(metrics.String(), secret) {
+			t.Fatalf("%q apareceu no trace, no log ou na medida", secret)
 		}
 	}
 }

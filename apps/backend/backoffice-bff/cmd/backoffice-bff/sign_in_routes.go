@@ -21,20 +21,11 @@ const (
 
 const maxAccessBodyBytes = 8 << 10
 
-// signInMode diz por onde se entra neste ambiente.
-type signInMode string
-
-const (
-	signInByPanel    signInMode = "panel"
-	signInByProvider signInMode = "provider"
-)
-
 // signInRoutes atende a entrada por senha, a troca da senha temporária e a
 // recuperação da senha, pela tela do painel.
 type signInRoutes struct {
 	access  *core.AccountAccess
 	cookies cookies
-	mode    signInMode
 }
 
 func (h signInRoutes) pathPrefix() string { return authPrefix }
@@ -45,22 +36,17 @@ func (h signInRoutes) register(mux *http.ServeMux) {
 	}
 }
 
-// WHY: com o login pela página do provedor, as rotas de senha nem existem; o BFF
-// responde por elas como por qualquer rota desconhecida.
 func (h signInRoutes) handlers() map[string]http.HandlerFunc {
-	handlers := map[string]http.HandlerFunc{"GET " + signInPath: h.options}
-	if h.mode == signInByProvider {
-		return handlers
+	return map[string]http.HandlerFunc{
+		"GET " + signInPath:             h.options,
+		"POST " + signInPath:            h.signIn,
+		"POST " + newPasswordPath:       h.replaceTemporaryPassword,
+		"POST " + passwordResetCodePath: h.requestResetCode,
+		"POST " + passwordResetPath:     h.resetPassword,
 	}
-	handlers["POST "+signInPath] = h.signIn
-	handlers["POST "+newPasswordPath] = h.replaceTemporaryPassword
-	handlers["POST "+passwordResetCodePath] = h.requestResetCode
-	handlers["POST "+passwordResetPath] = h.resetPassword
-	return handlers
 }
 
 type signInOptionsResponse struct {
-	Mode         signInMode           `json:"mode"`
 	PasswordRule passwordRuleResponse `json:"passwordRule"`
 }
 
@@ -75,7 +61,6 @@ type passwordRuleResponse struct {
 func (h signInRoutes) options(w http.ResponseWriter, r *http.Request) {
 	rule := h.access.Rule()
 	writeJSON(w, r, http.StatusOK, signInOptionsResponse{
-		Mode: h.mode,
 		PasswordRule: passwordRuleResponse{
 			MinLength: rule.MinLength,
 			Lowercase: rule.Lowercase,

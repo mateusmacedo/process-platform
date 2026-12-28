@@ -96,19 +96,19 @@ func (o realtimeOwners) logs() map[core.ChangeOwner]core.ChangeLog {
 	return map[core.ChangeOwner]core.ChangeLog{core.OwnerBoard: o.board, core.OwnerRun: o.run, core.OwnerTask: o.task}
 }
 
-func realtimeRouter(provider core.IdentityProvider, owners realtimeOwners) http.Handler {
+func realtimeRouter(provider sessionStub, owners realtimeOwners) http.Handler {
 	return measuredRealtimeRouter(provider, owners, io.Discard)
 }
 
 // measuredRealtimeRouter é o router do canal com as linhas EMF escritas em
 // metricsOut.
-func measuredRealtimeRouter(provider core.IdentityProvider, owners realtimeOwners, metricsOut io.Writer) http.Handler {
+func measuredRealtimeRouter(provider sessionStub, owners realtimeOwners, metricsOut io.Writer) http.Handler {
 	protection, err := crossOriginProtection(panelURL)
 	if err != nil {
 		panic(err)
 	}
-	sessions := core.NewSessions(provider, &stubAuthorizations{})
-	return newRouter(authHandlers{sessions: sessions, publicBaseURL: panelURL}, protection,
+	sessions := core.NewSessions(provider, provider, &stubAuthorizations{})
+	return newRouter(authHandlers{sessions: sessions}, protection,
 		realtimeChannel(sessions, cookies{}, owners.logs(), newMetricsWriter(metricsOut, metricsService)))
 }
 

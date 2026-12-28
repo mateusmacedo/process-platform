@@ -117,8 +117,9 @@ func buildRouter(
 		return nil, nil, err
 	}
 
-	settings.oidc.ClientSecret = clientSecret
-	provider := oidc.NewProvider(settings.oidc, &http.Client{Timeout: providerTimeout})
+	settings.clientSecret = clientSecret
+	identity := oidc.NewProvider(settings.oidc, &http.Client{Timeout: providerTimeout})
+	provider := cognitoProvider(settings, services.identity)
 	protection, err := crossOriginProtection(settings.publicBaseURL)
 	if err != nil {
 		return nil, nil, err
@@ -127,13 +128,9 @@ func buildRouter(
 		return traces.client(forwardingRequestID(&http.Client{Timeout: timeout}))
 	}
 	accessHTTP := serviceClient(accessTimeout)
-	sessions := core.NewSessions(provider, access.NewClient(settings.accessBaseURL, accessHTTP))
+	sessions := core.NewSessions(provider, identity, access.NewClient(settings.accessBaseURL, accessHTTP))
 	sessionCookies := cookies{secure: settings.secureCookies}
-	handlers := authHandlers{
-		sessions:      sessions,
-		cookies:       sessionCookies,
-		publicBaseURL: settings.publicBaseURL,
-	}
+	handlers := authHandlers{sessions: sessions, cookies: sessionCookies}
 	boardHTTP := serviceClient(boardTimeout)
 	processHTTP := serviceClient(processTimeout)
 	runHTTP := serviceClient(runTimeout)
@@ -142,7 +139,7 @@ func buildRouter(
 	changesHTTP := serviceClient(changesQueryTimeout)
 	metrics := newMetricsWriter(os.Stdout, metricsService)
 	groups := []routeGroup{
-		signInRoutes{access: accountAccess(settings, services.identity), cookies: sessionCookies, mode: settings.signIn.mode},
+		signInRoutes{access: accountAccess(settings, provider), cookies: sessionCookies},
 		accessRelay(sessions, sessionCookies, relay.NewClient(settings.accessBaseURL, accessHTTP, accessMaxReplyBytes)),
 		boardRelay(sessions, sessionCookies, relay.NewClient(settings.boardBaseURL, boardHTTP, boardMaxReplyBytes)),
 		processRelay(sessions, sessionCookies, relay.NewClient(settings.processBaseURL, processHTTP, processMaxReplyBytes)),
@@ -156,15 +153,18 @@ func buildRouter(
 	return traces.handler(router), traces.shutdown, nil
 }
 
-// accountAccess monta o login por senha com o app client do painel, já com o
+// cognitoProvider monta o adaptador com o app client do painel, já com o
 // segredo dele.
-func accountAccess(settings config, identity *cognitoidentityprovider.Client) *core.AccountAccess {
-	passwords := cognito.NewProvider(identity, cognito.Config{
+func cognitoProvider(settings config, identity *cognitoidentityprovider.Client) *cognito.Provider {
+	return cognito.NewProvider(identity, cognito.Config{
 		UserPoolID:   settings.signIn.userPoolID,
 		ClientID:     settings.oidc.ClientID,
-		ClientSecret: settings.oidc.ClientSecret,
+		ClientSecret: settings.clientSecret,
 		Timeout:      providerTimeout,
 	})
+}
+
+func accountAccess(settings config, passwords core.PasswordProvider) *core.AccountAccess {
 	return core.NewAccountAccess(passwords, settings.signIn.emailDomain, settings.signIn.passwordRule)
 }
 

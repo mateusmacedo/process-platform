@@ -29,9 +29,9 @@ func (s executionServices) router() http.Handler {
 	if err != nil {
 		panic(err)
 	}
-	sessions := core.NewSessions(&stubProvider{}, &stubAuthorizations{})
+	sessions := core.NewSessions(&stubProvider{}, &stubProvider{}, &stubAuthorizations{})
 	sessionCookies := cookies{}
-	return newRouter(authHandlers{sessions: sessions, publicBaseURL: panelURL}, protection,
+	return newRouter(authHandlers{sessions: sessions}, protection,
 		boardRelay(sessions, sessionCookies, s.board),
 		runRelay(sessions, sessionCookies, s.run),
 		taskRelay(sessions, sessionCookies, s.task))

@@ -21,7 +21,7 @@ func TestWithAccessTokenChamaComOTokenDaSessao(t *testing.T) {
 	calls := &recordedCalls{}
 	provider := &fakeProvider{}
 
-	renewed, err := NewSessions(provider, &fakeAuthorizations{}).WithAccessToken(
+	renewed, err := NewSessions(provider, provider, &fakeAuthorizations{}).WithAccessToken(
 		context.Background(), SessionTokens{AccessToken: "valido", RefreshToken: "refresh"}, calls.call)
 
 	if err != nil || renewed != nil {
@@ -39,7 +39,7 @@ func TestWithAccessTokenRenovaUmaVezQuandoOTokenNaoValeMais(t *testing.T) {
 	calls := &recordedCalls{failWith: map[string]error{"vencido": ErrUnauthenticated}}
 	provider := &fakeProvider{refreshTokens: Tokens{AccessToken: "novo", IDToken: "id-novo"}}
 
-	renewed, err := NewSessions(provider, &fakeAuthorizations{}).WithAccessToken(
+	renewed, err := NewSessions(provider, provider, &fakeAuthorizations{}).WithAccessToken(
 		context.Background(), SessionTokens{AccessToken: "vencido", RefreshToken: "refresh"}, calls.call)
 
 	if err != nil {
@@ -58,7 +58,7 @@ func TestWithAccessTokenSemAccessTokenRenovaAntesDeChamar(t *testing.T) {
 	calls := &recordedCalls{}
 	provider := &fakeProvider{refreshTokens: Tokens{AccessToken: "novo"}}
 
-	renewed, err := NewSessions(provider, &fakeAuthorizations{}).WithAccessToken(
+	renewed, err := NewSessions(provider, provider, &fakeAuthorizations{}).WithAccessToken(
 		context.Background(), SessionTokens{RefreshToken: "refresh"}, calls.call)
 
 	if err != nil || renewed == nil {
@@ -73,7 +73,7 @@ func TestWithAccessTokenRepassaAFalhaDaChamadaSemRenovar(t *testing.T) {
 	calls := &recordedCalls{failWith: map[string]error{"valido": errAccessDown}}
 	provider := &fakeProvider{}
 
-	_, err := NewSessions(provider, &fakeAuthorizations{}).WithAccessToken(
+	_, err := NewSessions(provider, provider, &fakeAuthorizations{}).WithAccessToken(
 		context.Background(), SessionTokens{AccessToken: "valido", RefreshToken: "refresh"}, calls.call)
 
 	if !errors.Is(err, errAccessDown) {
@@ -119,7 +119,7 @@ func TestWithAccessTokenFalha(t *testing.T) {
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := NewSessions(test.provider, &fakeAuthorizations{}).WithAccessToken(
+			_, err := NewSessions(test.provider, test.provider, &fakeAuthorizations{}).WithAccessToken(
 				context.Background(), test.tokens, test.calls.call)
 
 			if !errors.Is(err, test.want) {

@@ -37,6 +37,7 @@ const (
 	messageAttemptsExceeded  = "password attempts exceeded"
 	messageCurrentState      = "current state"
 	messageWrongClientSecret = "secret hash"
+	messageClientSecret      = "secret"
 )
 
 func signInError(err error) error {
@@ -113,6 +114,23 @@ func passwordResetError(err error) error {
 	}
 }
 
+// WHY: a pessoa apagada volta como UserNotFoundException, e não como recusa. A
+// sessão acaba nos dois casos, e o resto a mantém, para tentar de novo.
+func renewalError(err error) error {
+	failure := failureOf(err)
+	if failure.tokenRefused() || failure.code == codeUserNotFound {
+		return fmt.Errorf("%w: %w", core.ErrUnauthenticated, unexpected("GetTokensFromRefreshToken", err))
+	}
+	return unexpected("GetTokensFromRefreshToken", err)
+}
+
+func revocationError(err error) error {
+	if err == nil {
+		return nil
+	}
+	return unexpected("RevokeToken", err)
+}
+
 func endSessionsError(err error) error {
 	if err == nil {
 		return nil
@@ -145,6 +163,13 @@ func (f apiFailure) notAuthorized(message string) bool {
 
 func (f apiFailure) refused() bool {
 	return f.code == codeNotAuthorized && !strings.Contains(f.message, messageWrongClientSecret)
+}
+
+// WHY: a renovação manda o segredo do client, e não a prova dele, e a API não
+// documenta o texto da recusa de um segredo errado; qualquer menção a segredo é
+// configuração, e não sessão vencida.
+func (f apiFailure) tokenRefused() bool {
+	return f.code == codeNotAuthorized && !strings.Contains(f.message, messageClientSecret)
 }
 
 func (f apiFailure) exceeded() bool {

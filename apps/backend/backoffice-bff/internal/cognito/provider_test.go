@@ -61,12 +61,19 @@ func refused(code, message string) *fakeAPI {
 
 func providerFor(t *testing.T, api http.Handler, timeout time.Duration) *Provider {
 	t.Helper()
+	return providerWith(t, api, timeout, nil)
+}
+
+// NOTE: sem retryer, vale o padrão do SDK.
+func providerWith(t *testing.T, api http.Handler, timeout time.Duration, retryer aws.Retryer) *Provider {
+	t.Helper()
 	server := httptest.NewServer(api)
 	t.Cleanup(server.Close)
 	client := cognitoidentityprovider.New(cognitoidentityprovider.Options{
 		Region:       "us-east-1",
 		BaseEndpoint: aws.String(server.URL),
 		Credentials:  credentials.NewStaticCredentialsProvider("test", "test", ""),
+		Retryer:      retryer,
 	})
 	return NewProvider(client, Config{UserPoolID: poolID, ClientID: clientID, ClientSecret: clientSecret, Timeout: timeout})
 }
@@ -217,6 +224,81 @@ func resetPassword(p *Provider) error {
 
 func endSessions(p *Provider) error { return p.EndAllSessions(context.Background(), account) }
 
+const refreshToken = "refresh-que-nao-vaza"
+
+func renew(p *Provider) error {
+	_, err := p.Refresh(context.Background(), refreshToken)
+	return err
+}
+
+func revoke(p *Provider) error { return p.Revoke(context.Background(), refreshToken) }
+
+func TestRefreshPedeTokensNovosComOSegredoDoClient(t *testing.T) {
+	api := accepted(`{"AuthenticationResult":{"AccessToken":"access-2","IdToken":"id-2","ExpiresIn":3600,"TokenType":"Bearer"}}`)
+
+	tokens, err := providerFor(t, api, time.Second).Refresh(context.Background(), refreshToken)
+
+	want := core.Tokens{AccessToken: "access-2", IDToken: "id-2", ExpiresIn: time.Hour}
+	if err != nil || tokens != want {
+		t.Fatalf("tokens inesperados: %+v, erro %v", tokens, err)
+	}
+	if api.target != "GetTokensFromRefreshToken" || api.sent["ClientId"] != clientID ||
+		api.sent["ClientSecret"] != clientSecret || api.sent["RefreshToken"] != refreshToken {
+		t.Fatalf("pedido inesperado: %s", api.target)
+	}
+}
+
+func TestRefreshSemTokensNaRespostaFalha(t *testing.T) {
+	err := renew(providerFor(t, accepted(`{}`), time.Second))
+
+	if err == nil || errors.Is(err, core.ErrUnauthenticated) {
+		t.Fatalf("esperava falha do provedor, recebido %v", err)
+	}
+}
+
+func TestRevokeRevogaORefreshTokenComOSegredoDoClient(t *testing.T) {
+	api := accepted(`{}`)
+
+	err := revoke(providerFor(t, api, time.Second))
+
+	if err != nil || api.target != "RevokeToken" || api.sent["ClientId"] != clientID ||
+		api.sent["ClientSecret"] != clientSecret || api.sent["Token"] != refreshToken {
+		t.Fatalf("pedido inesperado: %s, erro %v", api.target, err)
+	}
+}
+
+func TestRenovacaoSoEncerraASessaoQuandoOTokenNaoValeMais(t *testing.T) {
+	cases := map[string]struct {
+		code, message string
+		ends          bool
+	}{
+		"token vencido":           {"NotAuthorizedException", "Refresh Token has expired", true},
+		"token revogado":          {"NotAuthorizedException", "Refresh Token has been revoked", true},
+		"token de outro client":   {"NotAuthorizedException", "Invalid Refresh Token", true},
+		"pessoa desativada":       {"NotAuthorizedException", "User is disabled.", true},
+		"pessoa apagada":          {"UserNotFoundException", "User does not exist.", true},
+		"prova do segredo errada": {"NotAuthorizedException", "Unable to verify secret hash for client client-1", false},
+		"segredo errado":          {"NotAuthorizedException", "Client secret is invalid", false},
+		"limite de pedidos":       {"TooManyRequestsException", "Rate exceeded", false},
+		"limite de uso":           {"LimitExceededException", "Attempt limit exceeded", false},
+		"falha do provedor":       {"InternalErrorException", "erro", false},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			api := refused(test.code, test.message+" "+refreshToken)
+
+			err := renew(providerWith(t, api, time.Second, aws.NopRetryer{}))
+
+			if errors.Is(err, core.ErrUnauthenticated) != test.ends {
+				t.Fatalf("encerrar a sessão: esperado %v, recebido %v", test.ends, err)
+			}
+			if err == nil || !strings.Contains(err.Error(), test.code) || strings.Contains(err.Error(), refreshToken) {
+				t.Fatalf("o erro leva só o código da API: %v", err)
+			}
+		})
+	}
+}
+
 func TestRecusaDoProvedorViraARecusaDoNucleo(t *testing.T) {
 	cases := map[string]struct {
 		call    operation
@@ -298,6 +380,7 @@ func TestFalhaInesperadaLevaSoOCodigoDaAPI(t *testing.T) {
 	calls := map[string]operation{
 		"entrar": signIn, "trocar temporária": replaceTemporary, "pedir código": sendCode,
 		"redefinir": resetPassword, "encerrar sessões": endSessions,
+		"renovar": renew, "revogar": revoke,
 	}
 	failures := map[string]string{
 		"AccessDeniedException":  "User ana@exemplo.com is not authorized",
@@ -322,6 +405,8 @@ func TestSoAsChamadasQuePodemRepetirTemRetentativa(t *testing.T) {
 	}{
 		"entrar":            {signIn, true},
 		"encerrar sessões":  {endSessions, true},
+		"renovar":           {renew, true},
+		"revogar":           {revoke, true},
 		"trocar temporária": {replaceTemporary, false},
 		"pedir código":      {sendCode, false},
 		"redefinir":         {resetPassword, false},
@@ -353,10 +438,12 @@ func TestProvedorLentoRespeitaOPrazo(t *testing.T) {
 	provider := providerFor(t, slow, 50*time.Millisecond)
 	t.Cleanup(func() { close(released) })
 
-	err := signIn(provider)
+	for name, call := range map[string]operation{"entrar": signIn, "renovar": renew} {
+		err := call(provider)
 
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("esperava o prazo esgotado, recebido %v", err)
+		if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, core.ErrUnauthenticated) {
+			t.Fatalf("%s: esperava o prazo esgotado, recebido %v", name, err)
+		}
 	}
 }
 
@@ -370,10 +457,14 @@ func TestProvedorForaDoArDizPorQueNaoRespondeu(t *testing.T) {
 		Retryer:      aws.NopRetryer{},
 	})
 
-	err := signIn(NewProvider(client, Config{UserPoolID: poolID, ClientID: clientID, ClientSecret: clientSecret, Timeout: time.Second}))
+	provider := NewProvider(client, Config{UserPoolID: poolID, ClientID: clientID, ClientSecret: clientSecret, Timeout: time.Second})
 
-	if err == nil || !strings.Contains(err.Error(), "não chegou ao provedor") {
-		t.Fatalf("esperava a falha de conexão, recebido %v", err)
+	for name, call := range map[string]operation{"entrar": signIn, "renovar": renew} {
+		err := call(provider)
+
+		if err == nil || !strings.Contains(err.Error(), "não chegou ao provedor") || errors.Is(err, core.ErrUnauthenticated) {
+			t.Fatalf("%s: esperava a falha de conexão, recebido %v", name, err)
+		}
 	}
 }
 

@@ -16,7 +16,7 @@ import (
 
 const processContractPath = "../../../process/openapi/openapi.yaml"
 
-func processThrough(service *stubRelay, provider core.IdentityProvider, request *http.Request) *http.Response {
+func processThrough(service *stubRelay, provider sessionStub, request *http.Request) *http.Response {
 	return serveThrough(processRelay, service, provider, request)
 }
 

@@ -5,24 +5,14 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
 
 	"apps/backend/backoffice-bff/internal/core"
 )
 
 type authHandlers struct {
-	sessions      *core.Sessions
-	cookies       cookies
-	publicBaseURL string
+	sessions *core.Sessions
+	cookies  cookies
 }
-
-// NOTE: motivos que o painel recebe em /entrar?erro=<motivo> quando o login
-// falha.
-const (
-	reasonUnavailable = "indisponivel"
-	reasonInvalid     = "invalido"
-	reasonDenied      = "negado"
-)
 
 // WHY: resposta de sessão não pode ficar guardada em navegador nem em
 // intermediário.
@@ -31,63 +21,6 @@ func withoutCaching(next http.HandlerFunc) http.HandlerFunc {
 		w.Header().Set("cache-control", "no-store")
 		next(w, r)
 	}
-}
-
-func (h authHandlers) redirectToPanel(w http.ResponseWriter, r *http.Request, path string) {
-	http.Redirect(w, r, h.publicBaseURL+path, http.StatusFound)
-}
-
-func (h authHandlers) redirectToSignIn(w http.ResponseWriter, r *http.Request, reason string) {
-	h.redirectToPanel(w, r, signedOutPath+"?erro="+url.QueryEscape(reason))
-}
-
-// login grava a tentativa no navegador e manda a pessoa para a página do
-// provedor.
-func (h authHandlers) login(w http.ResponseWriter, r *http.Request) {
-	start, err := h.sessions.StartLogin(r.Context(), r.URL.Query().Get("returnTo"))
-	if err == nil {
-		err = h.cookies.setLoginAttempt(w, start.Attempt)
-	}
-	if err != nil {
-		slog.ErrorContext(r.Context(), "login_start_failed", "error", err)
-		h.redirectToSignIn(w, r, reasonUnavailable)
-		return
-	}
-	http.Redirect(w, r, start.RedirectURL, http.StatusFound)
-}
-
-// callback troca o código devolvido pelo provedor pelos tokens e grava a
-// sessão.
-//
-// NOTE: o valor do parâmetro `error` vem da URL e não vai para o log.
-func (h authHandlers) callback(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
-	attempt := h.cookies.consumeLoginAttempt(w, r)
-
-	if query.Get("error") != "" {
-		slog.WarnContext(r.Context(), "login_denied_by_provider")
-		h.redirectToSignIn(w, r, reasonDenied)
-		return
-	}
-
-	result, err := h.sessions.CompleteLogin(r.Context(), core.LoginReturn{
-		Attempt: attempt,
-		State:   query.Get("state"),
-		Code:    query.Get("code"),
-	})
-	if errors.Is(err, core.ErrInvalidLogin) {
-		slog.WarnContext(r.Context(), "login_return_rejected", "error", err)
-		h.redirectToSignIn(w, r, reasonInvalid)
-		return
-	}
-	if err != nil {
-		slog.ErrorContext(r.Context(), "login_exchange_failed", "error", err)
-		h.redirectToSignIn(w, r, reasonUnavailable)
-		return
-	}
-
-	h.cookies.setSession(w, result.Tokens)
-	h.redirectToPanel(w, r, result.ReturnTo)
 }
 
 type sessionResponse struct {
@@ -115,8 +48,7 @@ type sessionWorkspace struct {
 func (h authHandlers) session(w http.ResponseWriter, r *http.Request) {
 	current, err := h.sessions.Current(r.Context(), h.cookies.sessionTokens(r))
 	if errors.Is(err, core.ErrUnauthenticated) {
-		h.cookies.clearSession(w)
-		writeError(w, r, http.StatusUnauthorized, "unauthenticated", "Sessão ausente ou expirada")
+		refuseEndedSession(w, r, h.cookies, err)
 		return
 	}
 	if err != nil {
@@ -172,27 +104,28 @@ func displayName(profile core.Profile) string {
 	return profile.Email
 }
 
-type logoutResponse struct {
-	LogoutURL string `json:"logoutUrl"`
+// logout encerra a sessão no provedor e neste navegador.
+//
+// NOTE: os cookies são apagados mesmo quando o provedor falha.
+func (h authHandlers) logout(w http.ResponseWriter, r *http.Request) {
+	err := h.sessions.End(r.Context(), h.cookies.value(r, refreshCookie))
+	h.cookies.clearSession(w)
+	if err != nil {
+		slog.WarnContext(r.Context(), "refresh_token_revoke_failed", "error", err)
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
-// logout encerra a sessão e devolve o endereço de sair do provedor, para o
-// painel navegar até ele.
+// refuseEndedSession responde a quem não tem sessão válida e apaga os cookies.
 //
-// NOTE: a sessão local é encerrada mesmo quando o provedor falha; sem o
-// endereço dele, o painel volta para a tela de entrar.
-func (h authHandlers) logout(w http.ResponseWriter, r *http.Request) {
-	end, err := h.sessions.End(r.Context(), h.cookies.value(r, refreshCookie))
-	h.cookies.clearSession(w)
-	if end.RevokeError != nil {
-		slog.WarnContext(r.Context(), "refresh_token_revoke_failed", "error", end.RevokeError)
+// NOTE: a renovação recusada pelo provedor é o fim normal de uma sessão, e por
+// isso sai em INFO; quem chega sem cookie não gera linha.
+func refuseEndedSession(w http.ResponseWriter, r *http.Request, sessionCookies cookies, err error) {
+	if errors.Is(err, core.ErrRenewalRefused) {
+		slog.InfoContext(r.Context(), "session_renewal_refused", "error", err)
 	}
-	if err != nil {
-		slog.ErrorContext(r.Context(), "provider_logout_url_failed", "error", err)
-		writeJSON(w, r, http.StatusOK, logoutResponse{LogoutURL: h.publicBaseURL + signedOutPath})
-		return
-	}
-	writeJSON(w, r, http.StatusOK, logoutResponse{LogoutURL: end.LogoutURL})
+	sessionCookies.clearSession(w)
+	writeError(w, r, http.StatusUnauthorized, "unauthenticated", "Sessão ausente ou expirada")
 }
 
 // WHY: o cookie de sessão vai sozinho em qualquer requisição do navegador; a

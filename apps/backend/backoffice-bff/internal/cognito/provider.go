@@ -1,5 +1,5 @@
-// Package cognito fala com o Cognito pela API de administração do user pool: a
-// entrada por senha e a troca dela.
+// Package cognito fala com o Cognito pela API do user pool: a entrada por senha,
+// a troca dela, a renovação e o fim da sessão.
 package cognito
 
 import (
@@ -7,6 +7,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"time"
 
@@ -136,6 +137,40 @@ func (p *Provider) EndAllSessions(ctx context.Context, username string) error {
 		Username:   &username,
 	})
 	return endSessionsError(err)
+}
+
+// WHY: com a rotação do refresh token desligada no app client, renovar não
+// invalida o token usado, e por isso a chamada pode repetir.
+func (p *Provider) Refresh(ctx context.Context, refreshToken string) (core.Tokens, error) {
+	ctx, cancel := context.WithTimeout(ctx, p.config.Timeout)
+	defer cancel()
+
+	output, err := p.api.GetTokensFromRefreshToken(ctx, &cognitoidentityprovider.GetTokensFromRefreshTokenInput{
+		ClientId:     &p.config.ClientID,
+		ClientSecret: &p.config.ClientSecret,
+		RefreshToken: &refreshToken,
+	})
+	if err != nil {
+		return core.Tokens{}, renewalError(err)
+	}
+	if output.AuthenticationResult == nil {
+		return core.Tokens{}, errors.New("GetTokensFromRefreshToken respondeu sem tokens")
+	}
+	return tokensFrom(output.AuthenticationResult, "")
+}
+
+// WHY: revogar de novo um token já revogado não muda o resultado, e por isso a
+// chamada pode repetir.
+func (p *Provider) Revoke(ctx context.Context, refreshToken string) error {
+	ctx, cancel := context.WithTimeout(ctx, p.config.Timeout)
+	defer cancel()
+
+	_, err := p.api.RevokeToken(ctx, &cognitoidentityprovider.RevokeTokenInput{
+		ClientId:     &p.config.ClientID,
+		ClientSecret: &p.config.ClientSecret,
+		Token:        &refreshToken,
+	})
+	return revocationError(err)
 }
 
 // WHY: a troca de senha e o pedido de código não podem repetir: com a primeira

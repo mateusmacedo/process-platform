@@ -40,10 +40,10 @@ func tracedBoardRouter(t *testing.T, traces *tracing, serviceURL string) http.Ha
 	if err != nil {
 		t.Fatalf("proteção de origem: %v", err)
 	}
-	sessions := core.NewSessions(&stubProvider{}, &stubAuthorizations{})
+	sessions := core.NewSessions(&stubProvider{}, &stubProvider{}, &stubAuthorizations{})
 	client := traces.client(forwardingRequestID(&http.Client{Timeout: time.Second}))
 	board := boardRelay(sessions, cookies{}, relay.NewClient(serviceURL, client, boardMaxReplyBytes))
-	return traces.handler(newRouter(authHandlers{sessions: sessions, publicBaseURL: panelURL}, protection, board))
+	return traces.handler(newRouter(authHandlers{sessions: sessions}, protection, board))
 }
 
 func serveRequest(handler http.Handler, request *http.Request) *httptest.ResponseRecorder {
@@ -133,14 +133,11 @@ func TestTracingNomeiaOSpanEALinhaDoPedidoPeloModeloDaRota(t *testing.T) {
 	}
 }
 
-func TestTracingNaoRastreiaSaudeRetornoDoLoginNemTempoReal(t *testing.T) {
+func TestTracingNaoRastreiaSaudeNemTempoReal(t *testing.T) {
 	traces, exporter := inMemoryTracing(t)
 	router := tracedBoardRouter(t, traces, "http://localhost:1")
 	paths := []string{
 		"/health",
-		callbackPath + "?code=codigo-do-oauth",
-		"/" + callbackPath + "?code=codigo-do-oauth",
-		callbackPath + "/?code=codigo-do-oauth",
 		realtimeStreamPath + "?workspaceId=ws-1",
 	}
 

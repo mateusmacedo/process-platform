@@ -37,23 +37,23 @@ func (s *stubRelay) Relay(_ context.Context, accessToken string, call relay.Call
 
 type relayRoutesFor func(sessions *core.Sessions, sessionCookies cookies, client relayer) relayRoutes
 
-func newRelayRouter(provider core.IdentityProvider, routes relayRoutesFor, service *stubRelay) http.Handler {
+func newRelayRouter(provider sessionStub, routes relayRoutesFor, service *stubRelay) http.Handler {
 	protection, err := crossOriginProtection(panelURL)
 	if err != nil {
 		panic(err)
 	}
-	sessions := core.NewSessions(provider, &stubAuthorizations{})
-	return newRouter(authHandlers{sessions: sessions, publicBaseURL: panelURL},
+	sessions := core.NewSessions(provider, provider, &stubAuthorizations{})
+	return newRouter(authHandlers{sessions: sessions},
 		protection, routes(sessions, cookies{}, service))
 }
 
-func serveThrough(routes relayRoutesFor, service *stubRelay, provider core.IdentityProvider, request *http.Request) *http.Response {
+func serveThrough(routes relayRoutesFor, service *stubRelay, provider sessionStub, request *http.Request) *http.Response {
 	recorder := httptest.NewRecorder()
 	newRelayRouter(provider, routes, service).ServeHTTP(recorder, request)
 	return recorder.Result()
 }
 
-func relayThrough(service *stubRelay, provider core.IdentityProvider, request *http.Request) *http.Response {
+func relayThrough(service *stubRelay, provider sessionStub, request *http.Request) *http.Response {
 	return serveThrough(accessRelay, service, provider, request)
 }
 

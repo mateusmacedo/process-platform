@@ -22,6 +22,7 @@ type config struct {
 	publicBaseURL      string
 	secureCookies      bool
 	clientSecretARN    string
+	clientSecret       string
 	accessBaseURL      string
 	boardBaseURL       string
 	processBaseURL     string
@@ -34,17 +35,10 @@ type config struct {
 }
 
 const (
-	callbackPath  = "/auth/callback"
-	signedOutPath = "/entrar"
-	defaultScopes = "openid email profile"
-
 	envPublicBase      = "PUBLIC_BASE_URL"
 	envIssuer          = "OIDC_ISSUER"
 	envClientID        = "OIDC_CLIENT_ID"
 	envSecretARN       = "OIDC_CLIENT_SECRET_ARN"
-	envScopes          = "OIDC_SCOPES"
-	envLogoutURL       = "OIDC_LOGOUT_URL"
-	envRevokeURL       = "OIDC_REVOCATION_URL"
 	envBackchannel     = "OIDC_BACKCHANNEL_BASE_URL"
 	envAccessBase      = "ACCESS_BASE_URL"
 	envBoardBase       = "BOARD_BASE_URL"
@@ -87,11 +81,6 @@ func loadConfig(getenv func(string) string) (config, error) {
 		oidc: oidc.Config{
 			Issuer:             issuer,
 			ClientID:           clientID,
-			RedirectURL:        publicBase + callbackPath,
-			PostLogoutURL:      publicBase + signedOutPath,
-			Scopes:             environment.scopes(),
-			LogoutURL:          environment.optionalURL(envLogoutURL),
-			RevocationURL:      environment.optionalURL(envRevokeURL),
 			BackchannelBaseURL: environment.optionalURL(envBackchannel),
 		},
 		signIn: environment.signIn(),
@@ -137,14 +126,6 @@ func (e *environmentReader) requiredURL(name string) string {
 	return e.optionalURL(name)
 }
 
-func (e *environmentReader) scopes() []string {
-	scopes := strings.Fields(e.getenv(envScopes))
-	if len(scopes) == 0 {
-		return strings.Fields(defaultScopes)
-	}
-	return scopes
-}
-
 // checkOrigin registra o problema do endereço e diz se ele é https.
 func (e *environmentReader) checkOrigin(name, raw string) bool {
 	if raw == "" {
@@ -157,8 +138,8 @@ func (e *environmentReader) checkOrigin(name, raw string) bool {
 	return isHTTPS
 }
 
-// WHY: http só vale no ambiente local; fora dele, o cookie de sessão e o
-// código de autorização trafegariam em texto claro.
+// WHY: http só vale no ambiente local; fora dele, a senha e o cookie de sessão
+// trafegariam em texto claro.
 func originScheme(name, raw string) (bool, error) {
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Host == "" {

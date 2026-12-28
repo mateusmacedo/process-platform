@@ -69,6 +69,22 @@ func TestBuildRouterNaoRegistraMaisAsRotasAntigasDasDefinicoes(t *testing.T) {
 	}
 }
 
+func TestBuildRouterRespondeAsRotasDoLoginAntigoComoRotaQueNaoExiste(t *testing.T) {
+	router, _, err := buildRouter(context.Background(), environment(localEnvironment()), secretsFrom(secretWith(`{"client_secret":"x"}`), nil))
+	if err != nil {
+		t.Fatalf("erro inesperado: %v", err)
+	}
+	for _, path := range []string{"/auth/login", "/auth/callback"} {
+		t.Run(path, func(t *testing.T) {
+			response := serveRequest(router, httptest.NewRequest(http.MethodGet, path, nil)).Result()
+
+			if response.StatusCode != http.StatusNotFound || errorCode(t, response) != "not_found" {
+				t.Fatalf("esperava 404 not_found, recebido %d", response.StatusCode)
+			}
+		})
+	}
+}
+
 func TestBuildRouterFalhaNaPartida(t *testing.T) {
 	cases := map[string]struct {
 		values  map[string]string

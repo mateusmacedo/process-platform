@@ -6,9 +6,8 @@ info:
   description: "Rotas próprias do BFF do painel, que não são repasse a um serviço\
     \ de domínio: entrar e recuperar a senha (ADR 0021), o canal de tempo real (ADR\
     \ 0045) e o relato de erro do navegador. As rotas repassadas seguem o OpenAPI\
-    \ do serviço dono. Ficam fora deste contrato a leitura da sessão, o sair e os\
-    \ redirecionamentos do login pela página do provedor (/auth/session, /auth/logout,\
-    \ /auth/login e /auth/callback)."
+    \ do serviço dono. Ficam fora deste contrato a leitura da sessão e o sair\
+    \ (/auth/session e /auth/logout)."
 servers:
 - url: /panel-api
   description: "A origem do painel. O BFF atende sob o prefixo /panel-api, como\
@@ -20,12 +19,12 @@ paths:
       description: "A origem do painel, sem o prefixo /panel-api."
     get:
       operationId: readSignInOptions
-      summary: Como se entra neste ambiente
-      description: "Diz se a pessoa entra pela tela do painel ou pela página do provedor, e qual é a regra da senha. A regra sai da mesma configuração que o provedor cobra."
+      summary: A regra da senha nova
+      description: "Diz a regra da senha, para a tela. Ela sai da mesma configuração que o provedor cobra."
       security: []
       responses:
         "200":
-          description: "Como entrar."
+          description: "A regra da senha."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/X-Request-Id"
@@ -78,15 +77,6 @@ paths:
                 $ref: "#/components/schemas/AuthErrorResponse"
         "403":
           description: "Pedido vindo de outra origem (forbidden), conta desativada (account_inactive), senha temporária vencida (temporary_password_expired) ou senha que precisa ser recuperada antes de entrar (password_reset_required)."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/X-Request-Id"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthErrorResponse"
-        "404":
-          description: "O login configurado é o da página do provedor (not_found)."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/X-Request-Id"
@@ -177,15 +167,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthErrorResponse"
-        "404":
-          description: "O login configurado é o da página do provedor (not_found)."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/X-Request-Id"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthErrorResponse"
         "413":
           description: "O corpo passa de 8 KiB (payload_too_large)."
           headers:
@@ -261,15 +242,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthErrorResponse"
-        "404":
-          description: "O login configurado é o da página do provedor (not_found)."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/X-Request-Id"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthErrorResponse"
         "413":
           description: "O corpo passa de 8 KiB (payload_too_large)."
           headers:
@@ -337,15 +309,6 @@ paths:
                 $ref: "#/components/schemas/AuthErrorResponse"
         "403":
           description: "Pedido vindo de outra origem (forbidden) ou conta desativada (account_inactive)."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/X-Request-Id"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthErrorResponse"
-        "404":
-          description: "O login configurado é o da página do provedor (not_found)."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/X-Request-Id"
@@ -647,7 +610,6 @@ components:
       - invalid_credentials
       - invalid_input
       - invalid_reset_code
-      - not_found
       - password_reset_required
       - password_rule_not_met
       - password_step_expired
@@ -706,15 +668,8 @@ components:
       type: object
       additionalProperties: false
       required:
-      - mode
       - passwordRule
       properties:
-        mode:
-          description: "panel, pela tela do painel; provider, pela página do provedor, em /auth/login."
-          type: string
-          enum:
-          - panel
-          - provider
         passwordRule:
           $ref: "#/components/schemas/PasswordRule"
     SignInRequest:

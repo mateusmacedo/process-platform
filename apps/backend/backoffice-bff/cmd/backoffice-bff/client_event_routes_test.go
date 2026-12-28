@@ -25,13 +25,13 @@ func reportOf(events ...string) string {
 	return `{"appVersion":"1.4.0","workspaceId":"ws-1","events":[` + strings.Join(events, ",") + `]}`
 }
 
-func clientEventsRouter(provider core.IdentityProvider, metricsOut io.Writer) http.Handler {
+func clientEventsRouter(provider sessionStub, metricsOut io.Writer) http.Handler {
 	protection, err := crossOriginProtection(panelURL)
 	if err != nil {
 		panic(err)
 	}
-	sessions := core.NewSessions(provider, &stubAuthorizations{})
-	return newRouter(authHandlers{sessions: sessions, publicBaseURL: panelURL}, protection,
+	sessions := core.NewSessions(provider, provider, &stubAuthorizations{})
+	return newRouter(authHandlers{sessions: sessions}, protection,
 		clientEventReports(sessions, cookies{}, newMetricsWriter(metricsOut, metricsService)))
 }
 
@@ -305,7 +305,7 @@ func TestClientEventsContaSemEscreverOQuePassaDoTetoDaPessoa(t *testing.T) {
 func TestClientEventsNaoLevaAAutorizacaoDaPessoa(t *testing.T) {
 	captureLogs(t, "info")
 	authorizations := &stubAuthorizations{}
-	sessions := core.NewSessions(&stubProvider{profile: ana}, authorizations)
+	sessions := core.NewSessions(&stubProvider{profile: ana}, &stubProvider{profile: ana}, authorizations)
 	mux := http.NewServeMux()
 	clientEventReports(sessions, cookies{}, newMetricsWriter(io.Discard, metricsService)).register(mux)
 

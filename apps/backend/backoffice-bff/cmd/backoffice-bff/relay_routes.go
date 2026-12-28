@@ -67,8 +67,7 @@ func (h relayRoutes) serve(w http.ResponseWriter, r *http.Request) {
 		h.cookies.setSession(w, *renewed)
 	}
 	if errors.Is(err, core.ErrUnauthenticated) {
-		h.cookies.clearSession(w)
-		writeError(w, r, http.StatusUnauthorized, "unauthenticated", "Sessão ausente ou expirada")
+		refuseEndedSession(w, r, h.cookies, err)
 		return
 	}
 	if err != nil {

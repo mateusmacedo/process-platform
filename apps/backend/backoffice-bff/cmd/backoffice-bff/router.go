@@ -19,8 +19,6 @@ type routeGroup interface {
 func newRouter(auth authHandlers, protection *http.CrossOriginProtection, groups ...routeGroup) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health)
-	mux.HandleFunc("GET /auth/login", withoutCaching(auth.login))
-	mux.HandleFunc("GET /auth/callback", withoutCaching(auth.callback))
 	mux.HandleFunc("GET /auth/session", withoutCaching(auth.session))
 	mux.HandleFunc("POST /auth/logout", withoutCaching(auth.logout))
 	registered := map[string]bool{}
