@@ -10,7 +10,6 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 - **OBRIGATÓRIO**: o painel fala com os serviços **só pelo BFF**, pela própria origem: painel -> BFF -> serviço. O navegador nunca chama um serviço de domínio direto nem guarda token.
 - **PROIBIDO**: sessão fixa, usuário padrão, "modo sem login" por variável de ambiente ou atalho que pule o `/entrar`, inclusive para desenvolvimento local.
 - A conta de administração que o `pnpm nx dev backoffice` cria no Floci (definição do mantenedor, 28/12/2026) não é usuário padrão neste sentido: ela é uma pessoa do provedor e entra pelo `/entrar`, com senha, como as outras. Ela só existe no env `local`.
-- O `SIGN_IN_MODE` do BFF escolhe **por onde** se entra (`panel`, a tela do painel, ou `provider`, a página do provedor), e nunca se é preciso entrar ([ADR 0021](../../docs/adr/0021-identidade-com-cognito-e-servico-access.md)).
 - **MOTIVO**: com a sessão fixa como padrão, o painel abria para qualquer um, e o caminho com login era o que ficava sem uso e sem teste.
 
 ## Testes

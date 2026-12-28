@@ -43,7 +43,19 @@ Client e pessoas descartáveis, apagados no fim.
 - **Cookies**: os mesmos `HttpOnly` de hoje para a sessão, e um de curta duração para o passo da senha temporária.
 - **Regra da senha** num lugar só: o módulo `cognito` a publica no SSM, o BFF a lê, confere antes de chamar o provedor e a entrega à tela.
 - **Depois de recuperar a senha**, o BFF encerra as sessões abertas da pessoa.
-- **Renovar e sair** não mudam: seguem pelo adaptador OAuth.
+- **Renovar e sair** seguem pelo adaptador OAuth enquanto os dois caminhos existem. Na parte 6 passam para a API do provedor (decisões 43 e 44).
+
+### Retirada do login antigo (parte 6)
+
+| Onde      | Sai                                                                                                                              | Fica ou entra                                                           |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| BFF       | `/auth/login`, `/auth/callback`, o cookie da tentativa, `SIGN_IN_MODE`, `OIDC_SCOPES`, `OIDC_LOGOUT_URL` e `OIDC_REVOCATION_URL` | Renovar e revogar no adaptador do Cognito; o OIDC só confere o ID token |
+| Contrato  | `mode` em `GET /auth/sign-in`; o endereço em `POST /auth/logout`, que passa a `204`                                              | `passwordRule`                                                          |
+| Painel    | O link para o provedor, o aviso de senha no provedor e os motivos em `?erro=`                                                    | Sair leva a `/entrar`                                                   |
+| Terraform | Fluxos, escopos e endereços OAuth do client do painel; o tema da página                                                          | O domínio, para os clients de máquina                                   |
+| Roteiros  | `cognito-code-login.sh`                                                                                                          | `cognito-password-login.sh`, com a mesma saída                          |
+
+**Observabilidade**: somem os sinais da ida e da volta do provedor. Entram, no BFF, uma linha para a renovação recusada e uma para a que falhou, a medida que os vizinhos já usam e o trace das duas chamadas novas.
 
 ## Observabilidade
 
@@ -90,13 +102,13 @@ Usuário digitado, senha e código nunca vão para log, medida, trace nem endere
 
 ### Parte 5: entrega das partes 2 a 4, um PR só
 
-- [ ] 5.1 Conferir a base e abrir o PR em rascunho; esteira verde e merge.
+- [x] 5.1 Conferir a base e abrir o PR em rascunho; esteira verde e merge.
 
 ### Parte 6: aposentar o login antigo (#266), PR próprio
 
-- [ ] 6.1 Conferência no Floci pela tela: entrar, recuperar, primeiro acesso, renovar e sair, com os sinais vistos na pilha de observabilidade.
+- [x] 6.1 Conferência no Floci pela tela: entrar, recuperar, primeiro acesso, renovar e sair, com os sinais vistos na pilha de observabilidade.
 - [ ] 6.2 Roteiros de conferência dos serviços pelo caminho novo.
-- [ ] 6.3 Retirar o caminho antigo do BFF, do painel e do Terraform.
+- [x] 6.3 Retirar o caminho antigo do BFF, do painel e do Terraform.
 - [ ] 6.4 Documentação no estado final, PR, esteira verde e merge.
 - [ ] 6.5 Fechar as issues e a milestone, com a prova de cada critério.
 
@@ -129,3 +141,7 @@ A sessão `jarvis` trabalha nela ao mesmo tempo. Combinado em 28/12/2026:
 - 28/12/2026: achado de segurança na revisão do 2.7. O token do login por senha deixava a pessoa trocar o próprio e-mail e receber o convite de outra. Fechado no `access`, com teste, e no provedor, ainda sem prova na AWS (decisão 36).
 - 28/12/2026: 2.7 concluído, com 339 testes no núcleo do `access` e 375 na aplicação. A identidade apagada no provedor volta a encerrar a sessão (decisão 41).
 - 28/12/2026: primeira esteira do PR #269: os testes de ponta a ponta passaram de primeira, e só a análise do Sonar reprovou, com 17 achados de estilo, corrigidos numa rodada (decisão 42).
+- 28/12/2026: 5.1 concluído. O PR #269 entrou na `main` com os 13 checks verdes, o Sonar em A, nenhum achado aberto e 97,8% de cobertura no código novo. As issues #263 a #265 fecharam.
+- 28/12/2026: parte 6 iniciada, na branch `refactor/GH-266-retire-provider-sign-in`, com as decisões 43 a 47.
+- 28/12/2026: 6.1 concluído, com a `main` em `7f02d824a` no Floci. Os 18 pontos do roteiro passaram pela tela: barreira do login, entrar por nome e por e-mail, primeiro acesso por convite, renovar, recuperar a senha com queda do outro aparelho, sair com o cookie guardado recusado e pessoa apagada. No Loki, uma linha por desfecho; no Tempo, uma chamada ao provedor por pedido; no Prometheus, os pedidos por rota. Nenhuma senha, código ou nome nos registros.
+- 28/12/2026: 6.3 concluído na branch (decisões 48 a 50). Checagens locais verdes: formatação, lint, tipos, testes do BFF, compilação do `access` e os ambientes do Terraform.
