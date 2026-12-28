@@ -51,17 +51,11 @@ const SELF_FILES = new Set([
 // WHY: o esboço do contrato de container (camada L6, ainda não executado) abre
 // o container com `docker run -d` e o remove no `trap`, só durante o teste. O
 // `--rm` apagaria o container antes do `docker inspect` do código de saída,
-// feito depois do `docker stop`. O `playwright.config.mts` do e2e só chama o
-// `backoffice:start` quando roda no CI, onde o runner não é a máquina de
-// desenvolvimento.
+// feito depois do `docker stop`.
 const EXCEPTIONS = [
   {
     file: '.agents/skills/skill-evolutionary-architecture/references/fitness-functions.md',
     id: 'dockerRun',
-  },
-  {
-    file: 'apps/frontend/backoffice-e2e/playwright.config.mts',
-    id: 'nxStart',
   },
 ];
 
