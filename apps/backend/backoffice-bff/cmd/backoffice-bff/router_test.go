@@ -37,11 +37,22 @@ func TestRouterRespondeNoModoContainer(t *testing.T) {
 }
 
 func TestRouterRespondeAoHealthcheck(t *testing.T) {
-	recorder := httptest.NewRecorder()
-	newTestRouter(&stubProvider{}).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/health", nil))
+	for _, path := range []string{"/health", "/health/backoffice-bff"} {
+		recorder := httptest.NewRecorder()
+		newTestRouter(&stubProvider{}).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
 
-	if recorder.Code != http.StatusNoContent {
-		t.Fatalf("status esperado 204, recebido %d", recorder.Code)
+		if recorder.Code != http.StatusNoContent {
+			t.Fatalf("status esperado 204 em %s, recebido %d", path, recorder.Code)
+		}
+	}
+}
+
+func TestRouterNaoRespondeASaudeDeOutroServico(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	newTestRouter(&stubProvider{}).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/health/backoffice", nil))
+
+	if recorder.Code != http.StatusNotFound {
+		t.Fatalf("status esperado 404, recebido %d", recorder.Code)
 	}
 }
 
@@ -119,12 +130,13 @@ func TestRouterResumeARequisicaoComStatusRotaEDuracao(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/auth/session", nil)
 	request.Header.Set("X-Request-Id", "req-7")
 	router.ServeHTTP(httptest.NewRecorder(), request)
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/health", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, healthPath, nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, ownHealthPath, nil))
 	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/nao-existe", nil))
 
 	lines := logLines(t, output)
 	if len(lines) != 2 {
-		t.Fatalf("esperava 2 resumos (o /health vai para DEBUG): %v", lines)
+		t.Fatalf("esperava 2 resumos (a saúde vai para DEBUG): %v", lines)
 	}
 	first := lines[0]
 	if first["message"] != "request_completed" || first["method"] != "GET" ||

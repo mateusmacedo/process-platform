@@ -28,7 +28,8 @@ const (
 // WHY: o health check chega a cada poucos segundos, e o canal de tempo real
 // dura minutos.
 var untracedPaths = map[string]bool{
-	"/health":          true,
+	healthPath:         true,
+	ownHealthPath:      true,
 	realtimeStreamPath: true,
 }
 

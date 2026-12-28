@@ -137,7 +137,8 @@ func TestTracingNaoRastreiaSaudeNemTempoReal(t *testing.T) {
 	traces, exporter := inMemoryTracing(t)
 	router := tracedBoardRouter(t, traces, "http://localhost:1")
 	paths := []string{
-		"/health",
+		healthPath,
+		ownHealthPath,
 		realtimeStreamPath + "?workspaceId=ws-1",
 	}
 

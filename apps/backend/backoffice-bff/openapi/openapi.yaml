@@ -419,8 +419,8 @@ paths:
             \ vencido no dono) e o painel relê tudo."
           headers:
             Cache-Control:
-              description: "no-cache, no-transform: sem o no-transform, o rewrite\
-                \ do Next comprime o fluxo e nada chega ao painel."
+              description: "no-cache, no-transform: o no-transform impede um\
+                \ intermediário de comprimir o fluxo e segurar os eventos."
               schema:
                 type: string
                 const: no-cache, no-transform
