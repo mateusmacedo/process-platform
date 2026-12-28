@@ -5,7 +5,10 @@ import { prepareServer } from './instrumentation-node';
 
 const nextConsole = vi.hoisted(() => ({ structureConsole: vi.fn() }));
 
+const requestLog = vi.hoisted(() => ({ logRequests: vi.fn() }));
+
 vi.mock('@/core/log/next-console', () => nextConsole);
+vi.mock('@/core/log/request-log', () => requestLog);
 
 function stubExit() {
   const exit = vi.spyOn(process, 'exit').mockReturnValue(undefined as never);
@@ -17,6 +20,7 @@ describe('prepareServer', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     nextConsole.structureConsole.mockClear();
+    requestLog.logRequests.mockClear();
   });
 
   it('deixa subir com a configuração válida', () => {
@@ -50,11 +54,15 @@ describe('prepareServer', () => {
   it.each([
     ['production', 1],
     ['development', 0],
-  ])('em %s, estrutura o console %i vez', (nodeEnv, times) => {
-    vi.stubEnv('NODE_ENV', nodeEnv);
+  ])(
+    'em %s, estrutura o console e registra os pedidos %i vez',
+    (nodeEnv, times) => {
+      vi.stubEnv('NODE_ENV', nodeEnv);
 
-    prepareServer();
+      prepareServer();
 
-    expect(nextConsole.structureConsole).toHaveBeenCalledTimes(times);
-  });
+      expect(nextConsole.structureConsole).toHaveBeenCalledTimes(times);
+      expect(requestLog.logRequests).toHaveBeenCalledTimes(times);
+    },
+  );
 });

@@ -18,6 +18,18 @@ describe('writeServerLog', () => {
     ]);
   });
 
+  it('diz qual versão do painel escreveu a linha', () => {
+    vi.stubEnv('APP_VERSION', 'sha-abc1234');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const log = captureServerLog();
+
+    writeServerLog('info', { message: 'Pedido atendido' });
+
+    expect(log.lines()[0]).toMatchObject({ version: 'sha-abc1234' });
+  });
+
   it('mantém numa linha só o texto que traz quebra de linha', () => {
     const log = captureServerLog();
 
