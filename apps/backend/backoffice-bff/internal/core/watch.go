@@ -9,9 +9,9 @@ import (
 	"sync"
 )
 
-// WHY: a partida a frio de um dono (cerca de 5,5 s medidos no Floci) derruba
-// algumas consultas seguidas com o prazo curto do canal; cinco seguidas, cerca
-// de 10 s, já não são partida a frio.
+// WHY: a partida a frio de um dono (de 5 a 7 s medidos no Floci) derruba
+// algumas consultas seguidas com o prazo curto do canal; cinco seguidas, com o
+// descanso entre elas cerca de 40 s, já não são partida a frio.
 const maxConsecutiveFailures = 5
 
 // WHY: uma consulta por dono ao mesmo tempo; o teto explícito impede que um
@@ -56,6 +56,7 @@ type Watch struct {
 	cursors     map[ChangeOwner]string
 	announced   map[ChangeOwner]string
 	failures    map[ChangeOwner]int
+	resting     map[ChangeOwner]int
 }
 
 // NewWatch prepara a conexão. resumeFrom traz os cursores do ponto de
@@ -77,6 +78,7 @@ func NewWatch(logs map[ChangeOwner]ChangeLog, workspaceID string, watched []Watc
 		cursors:     cursors,
 		announced:   maps.Clone(cursors),
 		failures:    make(map[ChangeOwner]int, len(owners)),
+		resting:     make(map[ChangeOwner]int, len(owners)),
 	}
 }
 
@@ -135,10 +137,11 @@ type ownerReply struct {
 }
 
 func (w *Watch) fetchAll(ctx context.Context, accessToken string) []ownerReply {
-	replies := make([]ownerReply, len(w.owners))
+	owners := w.awakeOwners()
+	replies := make([]ownerReply, len(owners))
 	slots := make(chan struct{}, changeQueryConcurrency)
 	var queries sync.WaitGroup
-	for i, owner := range w.owners {
+	for i, owner := range owners {
 		slots <- struct{}{}
 		queries.Go(func() {
 			defer func() { <-slots }()
@@ -147,6 +150,16 @@ func (w *Watch) fetchAll(ctx context.Context, accessToken string) []ownerReply {
 	}
 	queries.Wait()
 	return replies
+}
+
+func (w *Watch) awakeOwners() []ChangeOwner {
+	awake := make([]ChangeOwner, 0, len(w.owners))
+	for _, owner := range w.owners {
+		if w.resting[owner] == 0 {
+			awake = append(awake, owner)
+		}
+	}
+	return awake
 }
 
 func (w *Watch) fetch(ctx context.Context, accessToken string, owner ChangeOwner) ownerReply {
@@ -162,6 +175,7 @@ func (w *Watch) fetch(ctx context.Context, accessToken string, owner ChangeOwner
 
 func (w *Watch) apply(replies []ownerReply, opening bool) Round {
 	var round Round
+	w.passRestingRound()
 	for _, reply := range replies {
 		if reply.started && reply.err == nil {
 			w.cursors[reply.owner] = reply.page.Cursor
@@ -185,7 +199,7 @@ func (w *Watch) applyReply(round *Round, reply ownerReply) {
 		w.owners = slices.DeleteFunc(w.owners, func(owner ChangeOwner) bool { return owner == reply.owner })
 		round.Forbidden = append(round.Forbidden, reply.owner)
 	case reply.err != nil:
-		w.failures[reply.owner]++
+		w.recordFailure(reply.owner)
 	case reply.started:
 		w.failures[reply.owner] = 0
 	case reply.reset:
@@ -197,6 +211,21 @@ func (w *Watch) applyReply(round *Round, reply ownerReply) {
 		w.deliver(round, reply.owner, reply.page)
 		round.MoreNow = round.MoreNow || reply.page.HasMore
 	}
+}
+
+func (w *Watch) passRestingRound() {
+	for owner, rounds := range w.resting {
+		w.resting[owner] = max(rounds-1, 0)
+	}
+}
+
+// WHY: a consulta que o canal abandona no prazo não para a função do dono, e a
+// seguinte abre outra instância a frio. O descanso dobra a cada falha seguida
+// (1, 2, 4 e 8 rodadas) para a partida terminar antes da nova consulta, sem
+// atrasar os outros donos (ADR 0045).
+func (w *Watch) recordFailure(owner ChangeOwner) {
+	w.failures[owner]++
+	w.resting[owner] = 1 << (w.failures[owner] - 1)
 }
 
 // WHY: só o último aviso da página leva o cursor do fim dela; se a conexão
