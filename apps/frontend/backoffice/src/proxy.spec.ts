@@ -81,6 +81,7 @@ describe('config.matcher', () => {
     '/accessos',
     '/healthy',
     '/health/detalhes',
+    '/health/backoffice-bff',
   ])('protege a rota do painel %s', (path) => {
     expect(matches(path)).toBe(true);
   });
@@ -97,6 +98,7 @@ describe('config.matcher', () => {
     '/_next/image?url=%2Fx.png&w=64&q=75',
     '/favicon.ico',
     '/health',
+    '/health/backoffice',
   ])('deixa de fora %s', (path) => {
     expect(matches(path)).toBe(false);
   });

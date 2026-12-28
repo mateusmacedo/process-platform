@@ -42,13 +42,13 @@ export function proxy(request: NextRequest): NextResponse {
 }
 
 /**
- * WHY: ficam de fora a página de entrar, a saúde (`/health`, que o orquestrador pede sem sessão), as rotas do BFF
+ * WHY: ficam de fora a página de entrar, a saúde (`/health` e `/health/backoffice`, sem sessão), as rotas do BFF
  * (`/auth`, `/access` e `/panel-api`, que respondem 401 sozinhas), os arquivos internos do Next (`/_next/`, inclusive
  * `static` e `image`) e o `favicon.ico`, o único arquivo de `public/`. O Next só lê o `matcher` como texto literal no
  * build: ele não aceita constante nem montagem.
  */
 export const config: ProxyConfig = {
   matcher: [
-    '/((?!entrar(?:/|$)|health$|auth(?:/|$)|access(?:/|$)|panel-api(?:/|$)|_next/|favicon[.]ico$).*)',
+    '/((?!entrar(?:/|$)|health(?:/backoffice)?$|auth(?:/|$)|access(?:/|$)|panel-api(?:/|$)|_next/|favicon[.]ico$).*)',
   ],
 };
