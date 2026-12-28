@@ -43,7 +43,7 @@ Um PR por pacote, com um `Closes` por issue.
 - [x] 1.4 #254: a tag da imagem passa a considerar os arquivos do painel.
 - [ ] 1.5 #254: o e2e do CI sobe o servidor standalone.
 - [x] 1.6 #258: `onRequestError` em JSON, com `level`, `message`, `requestId` e a rota como modelo; teste com token falso.
-- [ ] 1.7 #258: os cinco cabeçalhos nas telas e nos arquivos estáticos, com teste; `Strict-Transport-Security` conferido em `localhost`.
+- [ ] 1.7 #258: os cinco cabeçalhos nas telas e nos arquivos estáticos, com teste; `Strict-Transport-Security` nunca enviado para o `localhost`.
 - [x] 1.8 #258: alerta no Grafana local para erro do servidor do painel.
 - [x] 1.9 Tamanho da imagem e tempo de partida medidos e escritos no guia de imagens.
 - [ ] 1.10 PR, checks verdes, Sonar em A e merge.
