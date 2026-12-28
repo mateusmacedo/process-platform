@@ -50,8 +50,12 @@ services:
       # seguinte parte do zero. Com a máquina ocupada, os 10 s do padrão jogam
       # fora quase todas e as partidas se multiplicam.
       FLOCI_SERVICES_LAMBDA_INIT_TIMEOUT_SECONDS: ${FLOCI_LAMBDA_INIT_TIMEOUT:-60}
-      # WHY: 40 instâncias ociosas ocuparam 4,4 GB; o teto protege a memória da
-      # máquina, porque agora elas ficam uma hora no ar.
+      # WHY: a tela do card faz até 8 pedidos ao mesmo tempo, e cada um consulta
+      # o access. O Floci guarda 4 instâncias por função e destrói a quinta ao
+      # fim de cada pedido, que assim parte do zero todas as vezes.
+      FLOCI_SERVICES_LAMBDA_WARM_POOL_MAX_PER_FUNCTION: ${FLOCI_LAMBDA_WARM_POOL_MAX_PER_FUNCTION:-8}
+      # WHY: 42 instâncias ocupam 5,7 GB. O teto protege a memória da máquina;
+      # com 32, o Floci descartava uma para guardar outra o tempo todo.
       FLOCI_SERVICES_LAMBDA_WARM_POOL_MAX_TOTAL: ${FLOCI_LAMBDA_WARM_POOL_MAX_TOTAL:-40}
       FLOCI_SERVICES_CLOUDFORMATION_ALLOW_STUB_UNSUPPORTED_RESOURCE_TYPES: ${FLOCI_CFN_ALLOW_STUBS:-true}
       # Tag e digest do índice multi-arch: atualizar os dois juntos. O Floci
