@@ -5,6 +5,8 @@ import { type ReactNode, Suspense } from 'react';
 
 import { useAppConfig } from '@/core/config/app-config-context';
 import type { SignInApi } from '@/shared/api/sign-in-api';
+import { useIsClient } from '@/shared/hooks/use-is-client';
+import { LoadingState } from '@/shared/ui/states';
 
 import { loadPage } from './navigation';
 import { PasswordSignInForm } from './password-sign-in-form';
@@ -18,19 +20,30 @@ export interface SignInCardProps {
   readonly navigate?: (url: string) => void;
 }
 
+/**
+ * O formulário de entrar.
+ *
+ * WHY: ele só aparece com a página ativa. O campo preenchido no HTML do servidor, por quem digita rápido ou pelo
+ * gerenciador de senhas, fica cheio na tela e vazio no envio, porque o React ainda não ouvia a digitação.
+ */
 export function SignInCard({
   api = defaultSignInApi,
   navigate = loadPage,
 }: Readonly<SignInCardProps>) {
   const parameters = useSearchParams();
   const returnTo = parameters.get('returnTo');
+  const isClient = useIsClient();
 
   return (
     <SignInFrame>
       <p className="text-body-secondary">
         Entre com a sua conta para usar o painel.
       </p>
-      <PasswordSignInForm api={api} navigate={navigate} returnTo={returnTo} />
+      {isClient ? (
+        <PasswordSignInForm api={api} navigate={navigate} returnTo={returnTo} />
+      ) : (
+        <LoadingState label="Carregando…" />
+      )}
     </SignInFrame>
   );
 }
