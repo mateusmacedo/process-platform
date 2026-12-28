@@ -50,11 +50,23 @@ variable "hosted_ui_theme_enabled" {
 }
 
 variable "clients" {
-  description = "App clients confidenciais (com segredo), por nome, com as URLs do fluxo OAuth."
+  description = "App clients confidenciais (com segredo), por nome, com as URLs do fluxo OAuth. `password_sign_in_enabled` liga a entrada com usuário e senha pelo servidor."
   type = map(object({
-    callback_urls = list(string)
-    logout_urls   = list(string)
+    callback_urls            = list(string)
+    logout_urls              = list(string)
+    password_sign_in_enabled = optional(bool, false)
   }))
+}
+
+variable "password_step_validity_minutes" {
+  description = "Tempo para trocar a senha temporária depois de entrar com ela, em minutos. Vale nos clients com `password_sign_in_enabled`."
+  type        = number
+  default     = 10
+
+  validation {
+    condition     = var.password_step_validity_minutes >= 3 && var.password_step_validity_minutes <= 15
+    error_message = "Use de 3 a 15 minutos."
+  }
 }
 
 variable "resource_servers" {

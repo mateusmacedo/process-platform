@@ -18,6 +18,21 @@ output "jwks_uri" {
   value       = "${local.issuer}/.well-known/jwks.json"
 }
 
+output "password_min_length" {
+  description = "Tamanho mínimo da senha, como o pool cobra."
+  value       = aws_cognito_user_pool.this.password_policy[0].minimum_length
+}
+
+output "password_required_characters" {
+  description = "Tipos de caractere que a senha precisa ter, como o pool cobra: `lowercase`, `uppercase`, `number` e `symbol`."
+  value = compact([
+    aws_cognito_user_pool.this.password_policy[0].require_lowercase ? "lowercase" : "",
+    aws_cognito_user_pool.this.password_policy[0].require_uppercase ? "uppercase" : "",
+    aws_cognito_user_pool.this.password_policy[0].require_numbers ? "number" : "",
+    aws_cognito_user_pool.this.password_policy[0].require_symbols ? "symbol" : "",
+  ])
+}
+
 output "client_ids" {
   description = "ID de cada app client, por nome."
   value       = { for name, client in aws_cognito_user_pool_client.this : name => client.id }

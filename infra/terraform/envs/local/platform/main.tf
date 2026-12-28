@@ -263,6 +263,11 @@ module "contract" {
       "platform/cognito-user-pool/issuer"         = module.identity.issuer
       "platform/cognito-user-pool/jwks-uri"       = module.identity.jwks_uri
       "platform/cognito-user-pool/oauth-base-url" = coalesce(module.identity.hosted_ui_base_url, "${var.endpoint}/cognito-idp")
+
+      "platform/cognito-user-pool/account-email-domain"         = var.account_email_domain
+      "platform/cognito-user-pool/password-min-length"          = tostring(module.identity.password_min_length)
+      "platform/cognito-user-pool/password-required-characters" = join(",", module.identity.password_required_characters)
+
       "backoffice/panel/base-url"                 = var.backoffice_url
       "backoffice/cognito-client/id"              = module.identity.client_ids["backoffice"]
       "backoffice/cognito-client/secret-arn"      = aws_secretsmanager_secret.backoffice_cognito_client.arn

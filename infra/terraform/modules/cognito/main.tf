@@ -49,6 +49,8 @@ resource "aws_cognito_user_pool" "this" {
 
   verification_message_template {
     default_email_option = "CONFIRM_WITH_CODE"
+    email_subject        = "Seu código de acesso"
+    email_message        = "Seu código é {####}. Digite-o na tela em que você o pediu. Se não foi você, ignore este e-mail: nada muda na sua conta."
   }
 
   tags = merge(var.tags, { Name = var.name })
@@ -56,15 +58,21 @@ resource "aws_cognito_user_pool" "this" {
 
 # WHY: o client é confidencial porque quem fala com o provedor é o BFF, que
 # guarda o segredo; o navegador nunca recebe token nem segredo (ADR 0021). O
-# login é só o de código com PKCE: nenhum fluxo de senha por API fica ligado.
+# único fluxo de senha é o administrativo, e só no client que o pede: além do
+# segredo, ele exige a permissão IAM no pool, que só a role do BFF tem. O
+# USER_PASSWORD_AUTH fica desligado, porque aceitaria senha só com o segredo.
 resource "aws_cognito_user_pool_client" "this" {
   for_each = var.clients
 
   name         = each.key
   user_pool_id = aws_cognito_user_pool.this.id
 
-  generate_secret     = true
-  explicit_auth_flows = ["ALLOW_REFRESH_TOKEN_AUTH"]
+  generate_secret = true
+  explicit_auth_flows = concat(
+    ["ALLOW_REFRESH_TOKEN_AUTH"],
+    each.value.password_sign_in_enabled ? ["ALLOW_ADMIN_USER_PASSWORD_AUTH"] : [],
+  )
+  auth_session_validity = each.value.password_sign_in_enabled ? var.password_step_validity_minutes : null
 
   allowed_oauth_flows_user_pool_client = true
   allowed_oauth_flows                  = ["code"]

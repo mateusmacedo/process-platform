@@ -30,8 +30,9 @@ module "identity" {
 
   clients = {
     backoffice = {
-      callback_urls = ["${var.backoffice_url}/auth/callback"]
-      logout_urls   = ["${var.backoffice_url}/entrar"]
+      callback_urls            = ["${var.backoffice_url}/auth/callback"]
+      logout_urls              = ["${var.backoffice_url}/entrar"]
+      password_sign_in_enabled = true
     }
   }
 
