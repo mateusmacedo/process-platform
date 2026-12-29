@@ -641,3 +641,53 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Escolhida**: 1.
 - **Por quê**: o ADR 0009 já manda usar um domínio conhecido em L1, e nunca o gerado.
 - **Fonte**: `CloudFrontService.findByHost`, `ElbV2Service` (sufixo aleatório) e `allowedPrivateOriginHosts` do Floci 2.7.0; ADR 0009, "Ciclos e como evitá-los".
+
+### O nome da borda passa a `backoffice.localhost` (#261, 28/12/2026, 21:39)
+
+- **Questão**: qual nome fixo o navegador usa, revendo o alias da entrada "Nomes fixos na borda".
+- **Opções**: 1) `backoffice.localhost`; ganha: todo nome em `.localhost` é a própria máquina, sem consultar DNS; perde: a máquina o resolve também em `::1`, onde a porta não está publicada, e o cliente precisa tentar o IPv4 em seguida; 2) `backoffice.cloudfront.localhost.floci.io`; perde: depende do DNS público de um terceiro para abrir o painel local.
+- **Escolhida**: 1. O endereço é `https://backoffice.localhost:3000`, publicado por L1 em `backoffice/edge/{domain-name,base-url}`.
+- **Por quê**: o painel não pode deixar de abrir porque a rede caiu. A origem continua num nome de `localhost.floci.io`, que só o Floci usa, dentro do container.
+- **Fonte**: `getent ahosts backoffice.localhost` (`::1` e `127.0.0.1`); `curl` e `fetch` do Node responderam 200 pelo nome.
+
+### Um certificado só, com os dois nomes (#261, 28/12/2026, 21:39)
+
+- **Questão**: como o balanceador apresenta um certificado válido para o nome da borda.
+- **Opções**: 1) o certificado de L1 passa a cobrir `localhost` e o nome da borda; perde: é emitido de novo uma vez, e quem o tinha aceitado no navegador aceita outra vez; 2) um certificado próprio da borda, anexado ao listener por SNI; perde: L5 mexe no listener de L1.
+- **Escolhida**: 1.
+- **Por quê**: o nome já é conhecido em L1, e o certificado continua com um dono só. O ARN no ACM não muda, então nenhum listener é recriado.
+- **Fonte**: plano do env `platform` (`aws_acm_certificate.alb` atualizado no lugar).
+
+### A borda tem um listener só dela no balanceador (#261, 28/12/2026, 21:39)
+
+- **Questão**: como o balanceador só atende o painel quando o pedido vem do CloudFront.
+- **Opções**: 1) um listener novo, usado só pela distribuição, que recusa com 403 o que não traz o cabeçalho secreto, e, no listener do painel, uma regra que recusa o acesso direto; 2) exigir o cabeçalho nas regras do painel e do BFF que já existem; perde: L4 passa a depender de um segredo de L5, e a dependência só aponta para baixo.
+- **Escolhida**: 1.
+- **Por quê**: as regras de L4 ficam como estão, e o `destroy` da borda devolve o endereço direto sem aplicar outra camada. L5 lê de L4, pelo SSM, os destinos do BFF e do painel e os caminhos do BFF.
+- **Fonte**: ADR 0009 (sentido das dependências); `modules/service-route` e `modules/alb`.
+
+### Quem lê o bucket dos arquivos estáticos (#260, 28/12/2026, 21:39)
+
+- **Questão**: a política do bucket precisa liberar a distribuição, que nasce depois dele.
+- **Opções**: 1) liberar o serviço do CloudFront só para as distribuições da própria conta; 2) liberar uma distribuição pelo ARN; perde: L2 passaria a ler L5, um ciclo; 3) a borda grava a política; perde: um recurso com dois donos.
+- **Escolhida**: 1.
+- **Por quê**: não há ciclo nem segundo dono, e fora da conta ninguém lê.
+- **O que fica valendo**: a regra da rule `security` (permissão na role do serviço) não cobre este caso, porque quem lê é o serviço da AWS, sem role.
+- **Fonte**: ADR 0004 e ADR 0009; `modules/s3-bucket`.
+
+### Prazo dos arquivos que saíram da versão no ar (#260, 28/12/2026, 21:39)
+
+- **Questão**: por quanto tempo o arquivo de uma versão anterior continua no bucket.
+- **Opções**: 1) 30 dias desde que saiu da versão no ar, por etiqueta e regra do próprio S3; 2) apagar na publicação seguinte; perde: a aba aberta na versão antiga pede um arquivo que não existe mais; 3) um roteiro que apaga por data; perde: mais um código que apaga, no lugar de uma regra do serviço.
+- **Escolhida**: 1.
+- **Por quê**: o módulo já tem a expiração por etiqueta, usada nos anexos, e 30 dias é o prazo que ele já usa para a versão substituída de um objeto.
+- **Fonte**: `modules/s3-bucket` (`expiring_tag`, `noncurrent_version_retention_days`).
+
+### Registro de acesso da distribuição (#261, 28/12/2026, 21:39)
+
+- **Questão**: a distribuição registra os pedidos ou basta o registro do balanceador.
+- **Opções**: 1) registro próprio, num bucket próprio; perde: o registro padrão do CloudFront grava por ACL, e esse bucket precisa aceitá-la; 2) só o do balanceador; perde: o arquivo servido pelo S3 e o erro da própria borda não aparecem em lugar nenhum.
+- **Escolhida**: 1, com `BucketOwnerPreferred` só nesse bucket.
+- **Por quê**: a rule `observability-delivery` pede que se veja o que a borda atendeu e recusou.
+- **O que fica valendo**: a documentação do CloudFront do Floci não fala do registro. Se ele não gravar aqui, isso entra na lista do que só a AWS prova.
+- **Fonte**: documentação do CloudFront do Floci 2.7.0; ADR 0014.
