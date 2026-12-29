@@ -754,3 +754,25 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Questão**: o README do Terraform dizia que o Floci não entrega o registro de acesso do balanceador, e a recusa ficaria visível só na AWS.
 - **Resultado**: a 2.7.0 entrega. As recusas da prova estão lá, com o status 403, a ação `fixed-response` e nenhum destino. O README passa a dizer isso, e o guia da observabilidade ganha o comando de consulta.
 - **Fonte**: `s3://process-platform-local-alb-access-logs`, lido em 28/12/2026 (141.952 linhas).
+
+### O que fazer com a revisão de segurança da borda (#260 e #261, 28/12/2026, 22:38)
+
+A revisão não achou nada crítico nem alto. Sete achados, com o destino de cada um:
+
+- **Registro da distribuição**: 1) entrega v2, por política e sem ACL, com o acesso ao próprio bucket também registrado; perde: três recursos a mais; 2) manter o registro por ACL e só acrescentar o registro de acesso do bucket. **Escolhida**: 1. **Por quê**: a ACL era a única exceção ao padrão dos outros buckets, e a v2 deixa escolher os campos: o endereço vai sem a consulta, e cookie nunca vai. **Fonte**: "Configure standard logging (v2)", na documentação do CloudFront; `modules/alb/main.tf`.
+- **Troca do segredo do cabeçalho**: 1) o listener aceita até dois valores, e a distribuição manda o primeiro; a troca vira três aplicações sem recusa; 2) deixar para quando houver conta AWS; perde: o segredo só muda com queda. **Escolhida**: 1. **Por quê**: segredo que não se troca sem queda acaba não sendo trocado.
+- **Arquivo novo em `public`**: 1) um teste do painel exige que todo arquivo de `public` esteja fora da barreira de login; 2) uma lista à mão na borda; perde: arquivo esquecido. **Escolhida**: 1. **Por quê**: o endereço direto e a borda tratam o arquivo do mesmo jeito, e publicar algo sem login vira uma mudança consciente no `proxy.ts`. Pasta com ponto na frente também deixa de ser publicada.
+- **Protocolo da origem**: com o contorno do TLS desligado, a variável passa a exigir `https`.
+- **Nota do security group**: corrigida. O Floci não filtra tráfego entre containers, e a barreira ali é o cabeçalho.
+- **Arquivo com hash alterado no bucket**: 1) comparar também o tamanho; 2) comparar a soma MD5 da listagem; perde: soma fraca, e não protege, porque quem grava no bucket grava também o que a publicação confere. **Escolhida**: 1. **Por quê**: pega o envio cortado, que é a falha real.
+- **BFF na Lambda pelo endereço do API Gateway**: anterior a este pacote e só alcança quem já tem sessão. Vai para o ADR 0009 como condição para a AWS.
+- **Fonte**: retorno da revisão de segurança de 28/12/2026, 22:36.
+
+### Prova das correções da revisão (#260 e #261, 28/12/2026, 22:52)
+
+- **Troca do segredo**: seis aplicações seguidas, com 4.214 pedidos pela borda ao mesmo tempo, e nenhuma recusa.
+- **Cache**: com sessão, `/`, `/quadro`, `/auth/session`, `/access/workspaces` e as listas de quadros e de processos saem com `no-store`. Só os estáticos saem com cache público.
+- **BFF pela borda**: o smoke inteiro passou (66 conferências), com anexo, saída e a escrita na Lambda com a origem da borda.
+- **Registro v2**: o Floci aceita a configuração e não grava o arquivo. A gravação só se prova na AWS.
+- **Erro no caminho**: o provider do env `edge` não tinha o endpoint `logs`, e a primeira aplicação mandou duas criações (origem e destino do registro) para a AWS real, com a credencial fictícia `test`. A AWS recusou as duas (`UnrecognizedClientException`), e nada foi criado. O endpoint foi acrescentado. Os demais envs continuam sem uma proteção geral para serviço sem endpoint: vai para a lista de achados fora do escopo.
+- **Fonte**: roteiros da prova e saída do `terraform apply` de 28/12/2026, de 22:42 a 22:52.
