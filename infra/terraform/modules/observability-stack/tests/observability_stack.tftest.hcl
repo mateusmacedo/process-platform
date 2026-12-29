@@ -189,6 +189,7 @@ run "collector_reads_only_the_service_log_groups" {
   assert {
     condition = toset(data.aws_iam_policy_document.collector_logs.statement[1].resources) == toset([
       "arn:aws:logs:us-east-1:111122223333:log-group:/aws/lambda/*",
+      "arn:aws:logs:us-east-1:111122223333:log-group:/ecs/access*",
       "arn:aws:logs:us-east-1:111122223333:log-group:/ecs/backoffice*",
       "arn:aws:logs:us-east-1:111122223333:log-group:/ecs/run-worker*",
       "arn:aws:logs:us-east-1:111122223333:log-group:/ecs/activity-worker*",
@@ -203,7 +204,7 @@ run "collector_reads_only_the_service_log_groups" {
 
   assert {
     condition = alltrue([
-      for prefix in ["/aws/lambda/", "/ecs/backoffice", "/ecs/run-worker", "/ecs/activity-worker"] :
+      for prefix in ["/aws/lambda/", "/ecs/access", "/ecs/backoffice", "/ecs/run-worker", "/ecs/activity-worker"] :
       strcontains({ for variable in jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[0].environment : variable.name => variable.value }["LOG_SOURCES_CONFIG"], "prefix: ${prefix}")
     ])
     error_message = "Falta um receiver para um dos prefixos."
@@ -239,18 +240,18 @@ run "grafana_provisions_the_run_dashboard" {
   command = plan
 
   assert {
-    condition     = jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).uid == "execucao"
+    condition     = jsondecode(local.grafana_dashboard_json["runs"]).uid == "execucao"
     error_message = "O painel da execução precisa chegar ao container do Grafana."
   }
 
   assert {
-    condition     = strcontains(jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].command[0], "\"$RUNS_DASHBOARD\" > /tmp/provisioning/dashboards-json/runs.json")
+    condition     = strcontains(jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].command[0], "\"$RUNS_DASHBOARD\" | base64 -d | gzip -d > /tmp/provisioning/dashboards-json/runs.json")
     error_message = "O container precisa gravar o painel da execução antes de partir o Grafana."
   }
 
   assert {
     condition = alltrue([
-      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      for panel in jsondecode(local.grafana_dashboard_json["runs"]).panels :
       panel.datasource.uid == "loki"
     ])
     error_message = "As medidas de negócio só existem como linha de log: o painel lê o Loki."
@@ -258,7 +259,7 @@ run "grafana_provisions_the_run_dashboard" {
 
   assert {
     condition = anytrue([
-      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      for panel in jsondecode(local.grafana_dashboard_json["runs"]).panels :
       strcontains(panel.targets[0].expr, "MessageDeliveries") && strcontains(panel.targets[0].expr, "sum by (resultado)") && strcontains(panel.targets[0].expr, "resultado=\"result\"")
     ])
     error_message = "O painel da execução precisa mostrar as mensagens por resultado."
@@ -266,7 +267,7 @@ run "grafana_provisions_the_run_dashboard" {
 
   assert {
     condition = anytrue([
-      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      for panel in jsondecode(local.grafana_dashboard_json["runs"]).panels :
       strcontains(panel.targets[0].expr, "guardada=\"MessageRetentionTime\"") && strcontains(panel.targets[0].expr, "unwrap guardada")
     ])
     error_message = "O painel da execução precisa mostrar o tempo que a mensagem ficou guardada."
@@ -274,7 +275,7 @@ run "grafana_provisions_the_run_dashboard" {
 
   assert {
     condition = anytrue([
-      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      for panel in jsondecode(local.grafana_dashboard_json["runs"]).panels :
       strcontains(panel.targets[0].expr, "BoundaryTriggered") && strcontains(panel.targets[0].expr, "sum by (gatilho)") && strcontains(panel.targets[0].expr, "gatilho=\"trigger\"")
     ])
     error_message = "O painel da execução precisa mostrar as bordas disparadas por gatilho."
@@ -282,7 +283,7 @@ run "grafana_provisions_the_run_dashboard" {
 
   assert {
     condition = anytrue([
-      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      for panel in jsondecode(local.grafana_dashboard_json["runs"]).panels :
       strcontains(panel.targets[0].expr, "atraso=\"TimerFireDelay\"") && strcontains(panel.targets[0].expr, "unwrap atraso")
     ])
     error_message = "O painel da execução precisa mostrar o atraso do disparo por tempo."
@@ -290,7 +291,7 @@ run "grafana_provisions_the_run_dashboard" {
 
   assert {
     condition = anytrue([
-      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      for panel in jsondecode(local.grafana_dashboard_json["runs"]).panels :
       strcontains(panel.targets[0].expr, "ScopeTerminated") && strcontains(panel.targets[0].expr, "sum by (nivel)") && strcontains(panel.targets[0].expr, "nivel=\"level\"")
     ])
     error_message = "O painel da execução precisa mostrar os términos por nível."
@@ -298,7 +299,7 @@ run "grafana_provisions_the_run_dashboard" {
 
   assert {
     condition = anytrue([
-      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      for panel in jsondecode(local.grafana_dashboard_json["runs"]).panels :
       strcontains(panel.targets[0].expr, "StartOccurrences") && strcontains(panel.targets[0].expr, "sum by (gatilho, resultado)") && strcontains(panel.targets[0].expr, "gatilho=\"trigger\", resultado=\"result\"")
     ])
     error_message = "O painel da execução precisa mostrar as ocorrências dos Inícios por evento."
@@ -306,7 +307,7 @@ run "grafana_provisions_the_run_dashboard" {
 
   assert {
     condition = alltrue([
-      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      for panel in jsondecode(local.grafana_dashboard_json["runs"]).panels :
       try(panel.options.reduceOptions.values, false) if panel.type == "stat"
     ])
     error_message = "O total do período mostra um número por medida, e não só o da última linha."
@@ -314,7 +315,7 @@ run "grafana_provisions_the_run_dashboard" {
 
   assert {
     condition = anytrue([
-      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      for panel in jsondecode(local.grafana_dashboard_json["runs"]).panels :
       strcontains(panel.targets[0].expr, "MessageExpired")
     ])
     error_message = "O painel da execução precisa mostrar as mensagens guardadas que venceram."
@@ -323,9 +324,41 @@ run "grafana_provisions_the_run_dashboard" {
   assert {
     condition = alltrue([
       for measure in ["RunTransitions", "RequestRefusals", "MilestoneAnswer|CapacityExpiry", "num incidente"] :
-      strcontains({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"], measure)
+      strcontains(local.grafana_dashboard_json["runs"], measure)
     ])
     error_message = "O painel da execução precisa mostrar encerramentos, recusas, descartes de marco e de vaga e incidentes."
+  }
+}
+
+run "grafana_dashboards_travel_compressed" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for name, content in local.grafana_dashboard_json :
+      { for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["${upper(name)}_DASHBOARD"] == base64gzip(content)
+    ])
+    error_message = "O painel vai comprimido: a definição da tarefa tem de caber em 64 KiB."
+  }
+}
+
+run "collector_sends_the_measures_of_each_instance" {
+  command = plan
+
+  assert {
+    condition = (
+      yamldecode(file("${path.module}/config/collector.yaml")).service.pipelines["metrics/instances"].receivers == ["otlp"] &&
+      yamldecode(file("${path.module}/config/collector.yaml")).service.pipelines["metrics/instances"].exporters == ["otlp_http/prometheus"]
+    )
+    error_message = "As medidas por instância vão do serviço ao Prometheus."
+  }
+
+  assert {
+    condition = alltrue([
+      for step in ["filter/instance_metrics", "transform/instance_labels"] :
+      contains(yamldecode(file("${path.module}/config/collector.yaml")).service.pipelines["metrics/instances"].processors, step)
+    ])
+    error_message = "Só a medida da JVM passa, e só com os rótulos da lista."
   }
 }
 
@@ -335,8 +368,8 @@ run "grafana_provisions_a_dashboard_per_domain" {
   assert {
     condition = alltrue([
       for name, uid in { BOARD = "quadro", TASKS = "tarefas", INTEGRATIONS = "integracoes", ACCESS = "autorizacao", REALTIME = "tempo-real", MESSAGES = "mensagens" } :
-      jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["${name}_DASHBOARD"]).uid == uid
-      && strcontains(jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].command[0], format("\"$%s_DASHBOARD\" > /tmp/provisioning/dashboards-json/%s.json", name, lower(name)))
+      jsondecode(local.grafana_dashboard_json[lower(name)]).uid == uid
+      && strcontains(jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].command[0], format("\"$%s_DASHBOARD\" | base64 -d | gzip -d > /tmp/provisioning/dashboards-json/%s.json", name, lower(name)))
     ])
     error_message = "Cada domínio tem um painel, gravado antes de o Grafana partir."
   }
@@ -347,11 +380,11 @@ run "grafana_provisions_a_dashboard_per_domain" {
         BOARD        = ["CardMoveLatency", "MilestoneToCardDelay", "RequestRefusals", "card.start-requested.v1", "Waiting occurrence handled"]
         TASKS        = ["HumanWaitTime", "RequestRefusals"]
         INTEGRATIONS = ["Delivery attempt finished", "RequestRefusals", "ConnectorCallDuration", "ConnectorFailures"]
-        ACCESS       = ["RequestRefusals", "mdc.code", "directory_"]
+        ACCESS       = ["RequestRefusals", "mdc.code", "directory_", "jvm_cpu_recent_utilization_ratio", "jvm_memory_used_bytes"]
         REALTIME     = ["RealtimeOpenConnections", "RealtimeConnectionDuration", "RealtimeOwnerQueries", "RealtimeEventsSent", "RequestRefusals"]
         MESSAGES     = ["MessageAge", "OutboxPending"]
       } :
-      alltrue([for measure in measures : strcontains({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["${name}_DASHBOARD"], measure)])
+      alltrue([for measure in measures : strcontains(local.grafana_dashboard_json[lower(name)], measure)])
     ])
     error_message = "Falta uma medida no painel do domínio dela."
   }
@@ -359,11 +392,11 @@ run "grafana_provisions_a_dashboard_per_domain" {
   assert {
     condition = alltrue(flatten([
       for name in ["BOARD", "TASKS", "INTEGRATIONS", "ACCESS", "REALTIME", "MESSAGES"] : [
-        for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["${name}_DASHBOARD"]).panels :
-        panel.type == "alertlist" || try(panel.datasource.uid, "") == "loki"
+        for panel in jsondecode(local.grafana_dashboard_json[lower(name)]).panels :
+        panel.type == "alertlist" || try(panel.datasource.uid, "") == "loki" || strcontains(try(panel.targets[0].expr, ""), "jvm_")
       ]
     ]))
-    error_message = "As medidas de negócio só existem como linha de log: o painel lê o Loki."
+    error_message = "As medidas de negócio só existem como linha de log: o painel lê o Loki. A exceção é a medida da JVM por instância."
   }
 }
 
@@ -371,8 +404,8 @@ run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
   command = plan
 
   assert {
-    condition     = toset([for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.uid]) == toset(["outbox-parada", "incidente-aberto", "erro-servidor-painel"])
-    error_message = "A outbox parada, o incidente aberto e o erro no servidor do painel têm alerta."
+    condition     = toset([for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.uid]) == toset(["outbox-parada", "incidente-aberto", "erro-servidor-painel", "access-instancia-fora"])
+    error_message = "A outbox parada, o incidente aberto, o erro no servidor do painel e a falta de instância do access têm alerta."
   }
 
   assert {
@@ -389,9 +422,9 @@ run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
     condition = alltrue([
       for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules :
       anytrue([
-        for name in ["RUNS", "MESSAGES", "LOGS"] :
-        jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["${name}_DASHBOARD"]).uid == rule.dashboardUid
-        && contains([for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["${name}_DASHBOARD"]).panels : panel.id], rule.panelId)
+        for name in ["runs", "messages", "logs", "access"] :
+        jsondecode(local.grafana_dashboard_json[name]).uid == rule.dashboardUid
+        && contains([for panel in jsondecode(local.grafana_dashboard_json[name]).panels : panel.id], rule.panelId)
       ])
     ])
     error_message = "O alerta leva a um gráfico que existe."

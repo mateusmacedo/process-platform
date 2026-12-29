@@ -4,6 +4,9 @@ receivers:
   otlp_json_file:
     include: [/fixtures/trace.json]
     start_at: beginning
+  otlp_json_file/instances:
+    include: [/fixtures/instance-metrics.json]
+    start_at: beginning
 
 exporters:
   debug: {}
@@ -14,3 +17,5 @@ service:
       receivers: [otlp_json_file]
     traces/tempo:
       exporters: [debug]
+    metrics/instances:
+      receivers: [otlp_json_file/instances]

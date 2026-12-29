@@ -279,18 +279,22 @@ locals {
   })
 
   # WHY: um painel por arquivo `grafana-dashboard-<nome>.json`, que chega ao
-  # container em `<NOME>_DASHBOARD`. O JSON vai sem espaços, porque a definição da
+  # container em `<NOME>_DASHBOARD`. O JSON vai comprimido, porque a definição da
   # tarefa inteira tem de caber em 64 KiB.
   grafana_dashboards = ["logs", "services", "service", "stack", "runs", "board", "tasks", "integrations", "access", "realtime", "messages"]
 
-  grafana_dashboard_variables = {
+  grafana_dashboard_json = {
     for name in local.grafana_dashboards :
-    "${upper(name)}_DASHBOARD" => jsonencode(jsondecode(file("${path.module}/config/grafana-dashboard-${name}.json")))
+    name => jsonencode(jsondecode(file("${path.module}/config/grafana-dashboard-${name}.json")))
+  }
+
+  grafana_dashboard_variables = {
+    for name, content in local.grafana_dashboard_json : "${upper(name)}_DASHBOARD" => base64gzip(content)
   }
 
   grafana_dashboard_commands = [
     for name in local.grafana_dashboards :
-    format("printf '%%s' \"$%s_DASHBOARD\" > /tmp/provisioning/dashboards-json/%s.json", upper(name), name)
+    format("printf '%%s' \"$%s_DASHBOARD\" | base64 -d | gzip -d > /tmp/provisioning/dashboards-json/%s.json", upper(name), name)
   ]
 
   # NOTE: uma cópia da regra por fila, na partida; o par `<nome curto>=<fila>` chega

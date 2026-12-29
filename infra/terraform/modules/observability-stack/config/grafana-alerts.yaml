@@ -95,3 +95,35 @@ groups:
               expression: A
               conditions:
                 - evaluator: { type: gt, params: [0] }
+      # WHY: conta quem mandou medida no último minuto, e zero também dispara; só
+      # vale para quem esteve no ar na última hora, para a pilha sem o access não
+      # alarmar. O mínimo é o da escala automática do infra-local-access.
+      - uid: access-instancia-fora
+        title: Autorização com menos de duas instâncias
+        condition: B
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: autorizacao
+        panelId: 4
+        annotations:
+          summary: 'O access está com menos de 2 instâncias no ar há mais de 2 minutos. Com uma só, a queda dela para a permissão de todos os serviços. Veja o runbook access-no-ecs.'
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 3600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                (count(count by (instance) (present_over_time(jvm_cpu_recent_utilization_ratio{service_name="access"}[1m]))) or vector(0))
+                and on () count(present_over_time(jvm_cpu_recent_utilization_ratio{service_name="access"}[1h]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [2] }
