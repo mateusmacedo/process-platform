@@ -4,10 +4,14 @@ name: CodeQL
 # deixa escolher quem grava cache: cada PR e cada merge gravavam o seu, e o
 # CodeQL passou dos 10 GB do repositório (issue #295). As linguagens e as regras
 # são as da configuração padrão.
-# WHY: sem o push da main: o conteúdo que entra já foi analisado no PR, com a
-# branch em dia. A rodada semanal analisa a main com as regras novas, atualiza a
-# lista de alertas e grava o cache que os PRs leem.
+# WHY: o push da main não repete o PR: no PR, o CodeQL só avalia as linhas
+# alteradas, e a análise do projeto inteiro, que atualiza a lista de alertas, é
+# a da main. A rodada semanal analisa a main com as regras novas e é a única que
+# grava o cache das dependências.
 on:
+  push:
+    branches:
+      - main
   pull_request:
     types: [opened, synchronize, reopened]
   schedule:
@@ -20,6 +24,11 @@ concurrency:
 
 permissions:
   contents: read
+
+# WHY: sem a análise incremental, que grava na main, a cada merge, uma cópia de
+# 450 MB do código analisado. O tempo do PR quase não muda.
+env:
+  CODEQL_OVERLAY_DATABASE_MODE: none
 
 jobs:
   analyze:
@@ -54,7 +63,7 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
-          dependency-caching: ${{ github.event_name == 'pull_request' && 'restore' || 'store' }}
+          dependency-caching: ${{ github.event_name == 'schedule' && 'store' || 'restore' }}
 
       - name: Compilar
         if: matrix.build-mode == 'autobuild'
