@@ -18,6 +18,6 @@ A mudança de minor traz um efeito colateral: a partir do Next.js 16.4, o servid
 ## Consequências
 
 - **Ganhos**: o painel sai da versão apontada pela análise de segurança; o `127.0.0.1` segue liberado, e o e2e local não o usa mais ([ADR 0050](./0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)).
-- **Escopo do `allowedDevOrigins`**: vale **só no `next dev`**. O CI roda o e2e contra o servidor standalone do build de produção, em `http://localhost:3000`, então nada muda ali. Acessar o dev server por outro host (IP da rede, túnel, container) exige acrescentar o host à lista, e o sintoma é um 403 em `/_next/*`.
+- **Escopo do `allowedDevOrigins`**: vale **só no `next dev`**. O CI roda o e2e contra a imagem de produção, em `http://localhost:3000`, então nada muda ali. Acessar o dev server por outro host (IP da rede, túnel, container) exige acrescentar o host à lista, e o sintoma é um 403 em `/_next/*`.
 - **Cuidado com bumps**: o Next.js muda APIs e convenções entre minors. O `apps/frontend/backoffice/AGENTS.md` manda ler `node_modules/next/dist/docs/` antes de escrever código; faça o mesmo antes de subir a versão.
 - **Gatilho de revisão**: nova rodada de avisos de segurança, ou o Renovate propor a 16.5 ou a 17.
