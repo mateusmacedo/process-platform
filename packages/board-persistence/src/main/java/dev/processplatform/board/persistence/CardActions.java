@@ -21,7 +21,6 @@ import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
-import software.amazon.awssdk.services.dynamodb.model.Update;
 
 /**
  * As ações das transações que gravam cartões: cada item inteiro sobre a
@@ -152,7 +151,7 @@ final class CardActions {
    * nem na configuração dele.
    */
   TransactWriteItem numbering(Board counted, long firstNumber, int count) {
-    return TransactWriteItem.builder().update(Update.builder()
+    return TransactWriteItem.builder().update(update -> update
         .tableName(table)
         .key(Map.of("pk",
             AttributeValue
@@ -165,8 +164,8 @@ final class CardActions {
         .expressionAttributeValues(Map.of(":next",
             AttributeValue.fromN(Long.toString(counted.nextNumber())),
             ":count", AttributeValue.fromN(Integer.toString(count)), ":number",
-            AttributeValue.fromN(Long.toString(firstNumber))))
-        .build()).build();
+            AttributeValue.fromN(Long.toString(firstNumber)))))
+        .build();
   }
 
   /**
@@ -175,7 +174,7 @@ final class CardActions {
    */
   TransactWriteItem usage(WorkspaceId workspace, BoardId board,
       CardTypeId type, int delta) {
-    return TransactWriteItem.builder().update(Update.builder()
+    return TransactWriteItem.builder().update(update -> update
         .tableName(table)
         .key(BoardTable.keyOf(BoardTable.board(workspace, board),
             BoardTable.cardType(type)))
@@ -183,8 +182,8 @@ final class CardActions {
         .conditionExpression("attribute_exists(pk)")
         .expressionAttributeNames(Map.of("#usage", "usage"))
         .expressionAttributeValues(
-            Map.of(":delta", AttributeValue.fromN(Integer.toString(delta))))
-        .build()).build();
+            Map.of(":delta", AttributeValue.fromN(Integer.toString(delta)))))
+        .build();
   }
 
   /**

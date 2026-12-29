@@ -107,19 +107,16 @@ public final class TestAutomation {
 
   private Optional<String> conditionReason(String expression,
       AutomationSample sample) {
-    ExpressionEngine.Evaluation evaluation = engine.evaluate(expression,
-        sample.scope());
-    if (evaluation instanceof ExpressionEngine.NotEvaluated failed) {
-      return Optional.of("A condição não pôde ser calculada: "
-          + failed.message());
-    }
-    Object value = ((ExpressionEngine.Evaluated) evaluation).value();
-    if (value instanceof Boolean matches) {
-      return matches.booleanValue()
-          ? Optional.empty()
-          : Optional.of("A condição é falsa para este evento.");
-    }
-    return Optional.of("A condição não resulta em verdadeiro ou falso.");
+    return switch (engine.evaluate(expression, sample.scope())) {
+      case ExpressionEngine.NotEvaluated(String message) ->
+        Optional.of("A condição não pôde ser calculada: " + message);
+      case ExpressionEngine.Evaluated(Boolean matches) ->
+        matches.booleanValue()
+            ? Optional.empty()
+            : Optional.of("A condição é falsa para este evento.");
+      case ExpressionEngine.Evaluated other ->
+        Optional.of("A condição não resulta em verdadeiro ou falso.");
+    };
   }
 
   private static List<PlannedAction> plan(List<AutomationAction> actions) {

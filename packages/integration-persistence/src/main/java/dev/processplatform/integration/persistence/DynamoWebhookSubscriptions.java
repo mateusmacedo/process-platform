@@ -16,7 +16,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
-import software.amazon.awssdk.services.dynamodb.model.Delete;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -147,7 +146,7 @@ public class DynamoWebhookSubscriptions implements WebhookSubscriptions {
       IdempotencyReceipt receipt) {
     TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
         .transactItems(
-            TransactWriteItem.builder().delete(Delete.builder()
+            TransactWriteItem.builder().delete(delete -> delete
                 .tableName(table.value())
                 .key(IntegrationTable.key(
                     IntegrationTable
@@ -156,8 +155,8 @@ public class DynamoWebhookSubscriptions implements WebhookSubscriptions {
                 .conditionExpression(REMOVAL + " = :marked")
                 .expressionAttributeNames(Map.of(REMOVAL, REMOVAL_PENDING))
                 .expressionAttributeValues(Map.of(":marked",
-                    AttributeValue.builder().bool(true).build()))
-                .build()).build(),
+                    AttributeValue.fromBool(true))))
+                .build(),
             counterUpdate(subscription.workspace(), -1, null, Map.of()),
             receiptWrite(receipt))
         .build();

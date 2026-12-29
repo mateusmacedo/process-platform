@@ -27,7 +27,6 @@ import software.amazon.awssdk.enhanced.dynamodb.model.QueryEnhancedRequest;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
-import software.amazon.awssdk.services.dynamodb.model.Update;
 
 /**
  * NOTE: a criação grava o item inteiro; a gravação muda só o nome, a cor, os
@@ -143,7 +142,7 @@ public class DynamoCardTypes implements CardTypes {
   /** Muda só os atributos que a gravação do tipo pode mudar. */
   private TransactWriteItem configuration(Map<String, AttributeValue> image,
       Revision read) {
-    return TransactWriteItem.builder().update(Update.builder()
+    return TransactWriteItem.builder().update(update -> update
         .tableName(table)
         .key(BoardTable.keyOf(image.get("pk").s(), image.get("sk").s()))
         .updateExpression("SET #name = :name, #color = :color,"
@@ -154,8 +153,8 @@ public class DynamoCardTypes implements CardTypes {
         .expressionAttributeValues(Map.of(":name", image.get("name"),
             ":color", image.get("color"), ":fieldsSchema",
             image.get("fieldsSchema"), ":next", image.get("revision"),
-            ":read", AttributeValue.fromN(Long.toString(read.value()))))
-        .build()).build();
+            ":read", AttributeValue.fromN(Long.toString(read.value())))))
+        .build();
   }
 
   private static Expression unchangedAndUnused(Revision revision) {

@@ -9,6 +9,7 @@ import dev.processplatform.process.graph.domain.model.RepetitionEnding;
 import dev.processplatform.process.graph.domain.model.RunEffect;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.StepInstance;
+import dev.processplatform.process.graph.domain.model.StepRepetition;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.InterpreterEffect;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.InstanceView;
@@ -36,19 +37,17 @@ final class RepetitionViews {
   static List<EffectView> of(RunEffect.RepetitionEffect effect,
       List<RunOpenStep> open, Incidents incidents) {
     return switch (effect) {
-      case RunEffect.RepetitionStarted started ->
-        List.of(new EffectView.RepetitionStarted(started.step(),
-            EffectViews.nameOr(started.name(), started.step()),
-            started.mode().value(), started.instances()));
+      case RunEffect.RepetitionStarted(String step, String name, StepRepetition.Mode mode, int instances) ->
+        List.of(new EffectView.RepetitionStarted(step,
+            EffectViews.nameOr(name, step), mode.value(), instances));
       case RunEffect.RepetitionEnded ended ->
         List.of(new EffectView.RepetitionEnded(ended.step(),
             EffectViews.nameOr(ended.name(), ended.step()),
             ended.mode().value(), ended.created(), ended.completed(),
             ended.terminated(), ended.ending().value()));
-      case RunEffect.RepetitionProblem problem ->
-        List.of(new EffectView.RepetitionProblem(problem.step(),
-            EffectViews.nameOr(problem.name(), problem.step()),
-            problem.expression(), problem.message()));
+      case RunEffect.RepetitionProblem(String step, String name, String expression, String message) ->
+        List.of(new EffectView.RepetitionProblem(step,
+            EffectViews.nameOr(name, step), expression, message));
       case RunEffect.RepetitionStopped stopped -> open.stream()
           .filter(step -> step.token().equals(stopped.token())).findFirst()
           .map(step -> List.of(incidentOf(step, stopped, incidents)))
