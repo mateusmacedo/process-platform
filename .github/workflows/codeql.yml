@@ -26,7 +26,8 @@ permissions:
   contents: read
 
 # WHY: sem a análise incremental, que grava na main, a cada merge, uma cópia de
-# 450 MB do código analisado. O tempo do PR quase não muda.
+# 450 MB do código analisado. Custo medido no PR: a análise do Java passa de 145
+# para 289 segundos, em paralelo com a esteira.
 env:
   CODEQL_OVERLAY_DATABASE_MODE: none
 
