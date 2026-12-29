@@ -43,8 +43,8 @@ pack_coverage() {
 
 pack_java() {
   local folder="$1"
-  find apps -type d \( -path '*/build/classes/java/main' -o -path '*/build/classes/java/test' \) |
-    sort | tar -cf "${folder}/bytecode.tar" -T -
+  { bash tools/sonar/java-classes.sh main && bash tools/sonar/java-classes.sh test; } |
+    tar -cf "${folder}/bytecode.tar" -T -
   (cd "${GRADLE_JARS}" && find . -name '*.jar') | tar -cf "${folder}/libraries.tar" -C "${GRADLE_JARS}" -T -
 }
 

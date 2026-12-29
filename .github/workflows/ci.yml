@@ -458,8 +458,8 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "binaries=$(find apps -type d -path '*/build/classes/java/main' | sort | paste -sd, -)"
-            echo "test-binaries=$(find apps -type d -path '*/build/classes/java/test' | sort | paste -sd, -)"
+            echo "binaries=$(bash tools/sonar/java-classes.sh main | paste -sd, -)"
+            echo "test-binaries=$(bash tools/sonar/java-classes.sh test | paste -sd, -)"
             echo "libraries=${RUNNER_TEMP}/tests/tests-${TREE}-java/libraries/**/*.jar"
             echo "go-reports=$(find apps -name coverage.out | sort | paste -sd, -)"
           } | tee -a "$GITHUB_OUTPUT"

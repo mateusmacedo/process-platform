@@ -176,8 +176,8 @@ write_delta_settings() {
 analyze() {
   local branch="$1" pull_request="$2"
   local binaries test_binaries libraries go_reports tsconfigs
-  binaries="$(find apps -type d -path '*/build/classes/java/main' | sort | paste -sd, -)"
-  test_binaries="$(find apps -type d -path '*/build/classes/java/test' | sort | paste -sd, -)"
+  binaries="$(bash tools/sonar/java-classes.sh main | paste -sd, -)"
+  test_binaries="$(bash tools/sonar/java-classes.sh test | paste -sd, -)"
   libraries="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/**/*.jar"
   go_reports="$(find apps -name coverage.out | sort | paste -sd, -)"
   tsconfigs="$(git ls-files -- ':(glob)**/tsconfig.json' | paste -sd, -)"
