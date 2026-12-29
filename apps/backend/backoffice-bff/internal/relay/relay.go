@@ -190,11 +190,14 @@ func (c *Client) replyHeader(received http.Header) http.Header {
 // do serviço, que o entrypoint põe sob o prefixo do BFF; o de outra origem é
 // descartado.
 func (c *Client) servicePath(location string) string {
-	if strings.HasPrefix(location, c.baseURL+"/") {
-		return strings.TrimPrefix(location, c.baseURL)
+	path := strings.TrimPrefix(location, c.baseURL)
+	if !isLocalPath(path) {
+		return ""
 	}
-	if strings.HasPrefix(location, "/") && !strings.HasPrefix(location, "//") {
-		return location
-	}
-	return ""
+	return path
+}
+
+// WHY: o navegador lê `//host` e `/\host` como o endereço de outro site.
+func isLocalPath(path string) bool {
+	return strings.HasPrefix(path, "/") && !strings.HasPrefix(path, "//") && !strings.HasPrefix(path, `/\`)
 }
