@@ -15,5 +15,5 @@ output "domain_name" {
 
 output "access_logs_bucket_name" {
   description = "Nome do bucket que recebe o registro de acesso."
-  value       = aws_s3_bucket.logs.id
+  value       = aws_s3_bucket.edge_logs.id
 }

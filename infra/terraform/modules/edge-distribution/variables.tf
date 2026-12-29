@@ -1,5 +1,5 @@
 variable "name" {
-  description = "Nome da distribuição e prefixo dos recursos dela; o bucket do registro de acesso leva o sufixo -edge-logs."
+  description = "Nome da distribuição e prefixo dos recursos dela; os buckets de registro levam os sufixos -edge-logs e -s3-access-logs."
   type        = string
 
   validation {

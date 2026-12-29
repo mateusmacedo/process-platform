@@ -82,13 +82,23 @@ run "keeps_an_access_log_of_its_own" {
   command = plan
 
   assert {
-    condition     = aws_s3_bucket.logs.bucket == "process-platform-test-panel-edge-logs" && !aws_s3_bucket.logs.force_destroy
+    condition     = aws_s3_bucket.edge_logs.bucket == "process-platform-test-panel-edge-logs" && !aws_s3_bucket.edge_logs.force_destroy
     error_message = "O registro fica num bucket próprio, protegido por padrão."
   }
 
   assert {
-    condition     = one(aws_s3_bucket_ownership_controls.logs.rule).object_ownership == "BucketOwnerPreferred"
-    error_message = "O registro do CloudFront só é gravado em bucket que aceita ACL."
+    condition     = alltrue([for controls in aws_s3_bucket_ownership_controls.logs : one(controls.rule).object_ownership == "BucketOwnerEnforced"])
+    error_message = "Nenhum bucket de registro aceita ACL."
+  }
+
+  assert {
+    condition     = aws_s3_bucket_logging.edge_logs.target_prefix == "process-platform-test-panel-edge-logs/" && aws_s3_bucket.s3_access_logs.bucket == "process-platform-test-panel-s3-access-logs"
+    error_message = "Quem lê o registro também fica registrado, noutro bucket."
+  }
+
+  assert {
+    condition     = length(setintersection(aws_cloudwatch_log_delivery.edge.record_fields, ["cs(Cookie)", "cs-uri-query", "cs(Referer)"])) == 0 && contains(aws_cloudwatch_log_delivery.edge.record_fields, "cs-uri-stem")
+    error_message = "O registro leva o caminho pedido, e nunca a consulta, a página de origem nem os cookies."
   }
 }
 

@@ -3,8 +3,6 @@ locals {
   static_origin = "static"
   all_methods   = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
   read_methods  = ["GET", "HEAD"]
-
-  logs_bucket_name = "${var.name}-edge-logs"
 }
 
 # NOTE: as políticas gerenciadas da AWS, pelo ID que ela documenta: `optimized`
@@ -141,15 +139,5 @@ resource "aws_cloudfront_distribution" "this" {
     }
   }
 
-  # WHY: o registro diz quem pediu e o que a borda respondeu, inclusive o que ela
-  # atende sem chegar à origem, que o registro do balanceador não vê.
-  logging_config {
-    bucket          = aws_s3_bucket.logs.bucket_domain_name
-    prefix          = "${var.name}/"
-    include_cookies = false
-  }
-
   tags = merge(var.tags, { Name = var.name })
-
-  depends_on = [aws_s3_bucket_ownership_controls.logs]
 }

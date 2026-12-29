@@ -60,13 +60,14 @@ resource "aws_lb_listener_rule" "origin" {
   condition {
     http_header {
       http_header_name = local.origin_verify_header
-      values           = [random_password.origin_verify.result]
+      values           = [for version in var.origin_verify_versions : random_password.origin_verify[version].result]
     }
   }
 }
 
-# NOTE: só a própria máquina do Floci chega a esta porta. Na AWS, a origem é a
-# lista gerenciada do CloudFront (com.amazonaws.global.cloudfront.origin-facing).
+# WORKAROUND(floci-2.7.0): o Floci não filtra tráfego entre containers, e a barreira
+# desta porta é só o cabeçalho. Na AWS, as duas valem, e a origem é a lista
+# gerenciada do CloudFront (com.amazonaws.global.cloudfront.origin-facing).
 resource "aws_vpc_security_group_ingress_rule" "origin" {
   security_group_id = local.contract["platform/alb-security-group/id"]
   description       = "CloudFront to the origin listener"
