@@ -69,7 +69,7 @@ O corpo de erro é o comum dos serviços (`AGENTS.md` de `apps/backend`): `{"err
 
 O contrato OpenAPI é gerado das rotas no build e fica versionado em [`openapi/openapi.yaml`](./openapi/openapi.yaml): uma mudança de rota aparece no diff.
 
-O `serverless.yml` declara cada rota como um evento `httpApi` próprio (método e caminho), e só as rotas declaradas chegam à Lambda: o API Gateway responde `404` às outras. Rota nova no JAX-RS entra também ali, e o smoke passa por todas. Ele publica o endereço da API no SSM, em `access/api/base-url`, e o id dela em `access/api/id` ([ADR 0004](../../../docs/adr/0004-serverless-e-terraform.md)). Quem consome hoje são o `backoffice-bff` (as rotas da allowlist dele, todas menos a consulta de um membro) e o `board`, o `process`, o `run` e o `task` (o `GET /me` a cada pedido; o `board` e o `task` também o `GET /workspaces/{id}/members/{personId}`), que por isso são implantados depois do `access`.
+O serviço atende em container no ECS, com duas instâncias ou mais, atrás de uma API privada ([ADR 0066](../../../docs/adr/0066-access-no-ecs.md)). O env Terraform `infra-local-access` cria essa API com as rotas do `openapi.yaml`, e o API Gateway responde `404` às outras. É ele que publica o endereço no SSM, em `access/api/base-url`, e o id em `access/api/id` ([ADR 0004](../../../docs/adr/0004-serverless-e-terraform.md)). A Lambda continua implantada, pronta para a volta ([runbook](../../../docs/runbooks/access-no-ecs.md)): o `serverless.yml` declara cada rota como um evento `httpApi` e publica o `access/function/arn`. Rota nova no JAX-RS entra também ali, e o smoke passa por todas. Quem consome hoje são o `backoffice-bff` (as rotas da allowlist dele, todas menos a consulta de um membro) e o `board`, o `process`, o `run` e o `task` (o `GET /me` a cada pedido; o `board` e o `task` também o `GET /workspaces/{id}/members/{personId}`), que por isso são implantados depois do `access`.
 
 O `access` publica um evento, pela outbox ([ADR 0046](../../../docs/adr/0046-exclusao-de-workspace-e-evento-do-access.md)): o [`workspace.deleted.v1`](../../../packages/contracts/schemas/workspace.deleted.v1.json), gravado na mesma transação da exclusão do workspace e publicado no barramento de domínio pelo [`access-consumer`](./consumer/README.md). O envelope é o do [ADR 0032](../../../docs/adr/0032-outbox-eventos-e-idempotencia.md): `workspaceId` e `aggregateId` são o workspace, `aggregateVersion` é a versão dele depois da exclusão, `actor` é o ID interno da pessoa que excluiu, `origin` é `access`, e o `correlationId` e o `causationId` são o `requestId` do pedido (a rota não usa `Idempotency-Key`). O corpo leva `workspaceId` e `deletedBy`. A regra do barramento entrega o evento na fila de entrada do `run` (`run-inbox`), o único consumidor previsto, que cancela as execuções abertas do workspace.
 
@@ -122,7 +122,7 @@ A tabela é do Terraform, na camada de dados (`infra-local-data`), e chega ao se
 
 ## Configuração
 
-A Lambda recebe do `serverless.yml` as variáveis abaixo, quase todas lidas do SSM na implantação; as do token e do provedor estão também na seção seguinte.
+O container recebe do `infra/terraform/envs/local/access/main.tf`, e a Lambda, do `serverless.yml`, as variáveis abaixo, quase todas lidas do SSM na implantação; as do token e do provedor estão também na seção seguinte.
 
 | Variável                                                                        | De onde vem                                                                                                          |
 | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -172,14 +172,16 @@ O token de máquina tem um tenant próprio do `quarkus-oidc` (`quarkus.oidc.mach
 pnpm nx run-many -t test -p access access-core access-consumer
 pnpm nx run-many -t spotlessCheck -p access access-core access-consumer
 pnpm nx build access     # zip JVM, para o Floci
-pnpm nx deploy access    # deploy no Floci
+pnpm nx deploy access    # a Lambda no Floci, pronta para a volta
+pnpm nx docker:run access                    # a imagem no ECR do Floci e o serviço no ECS, que atende
+pnpm nx run infra-local-access:smoke         # instâncias saudáveis e quem atende
 pnpm nx deploy access-consumer               # o publicador da outbox
 pnpm nx smoke access                         # cada rota com um token real do Cognito do Floci
 pnpm nx run access:smoke:workspace-deletion  # a exclusão de workspace cancelando uma execução aberta
 ./gradlew -Pruntime=container :access:flociTest   # testes de integração contra o Floci
 ```
 
-O `deploy` e os smokes precisam do Floci no ar, com a plataforma e a camada de dados aplicadas (`pnpm nx run infra-local:local:provision`). Ordem de implantação: o `run-worker` com a rota `workspace.deleted.v1` (imagem e `apply` do `infra-local-services`, [guia de imagens](../../../docs/guides/imagens-de-container.md)), depois o `access` e o `access-consumer`; o consumidor antes do produtor, para nenhum evento ir à DLQ da `run-inbox` por falta de rota.
+O `deploy` e os smokes precisam do Floci no ar, com a plataforma e a camada de dados aplicadas (`pnpm nx run infra-local:local:provision`). Ordem de implantação: o `run-worker` com a rota `workspace.deleted.v1` (imagem e `apply` do `infra-local-services`, [guia de imagens](../../../docs/guides/imagens-de-container.md)), depois o `access` (o deploy e o `docker:run`) e o `access-consumer`; o consumidor antes do produtor, para nenhum evento ir à DLQ da `run-inbox` por falta de rota.
 
 ## Smoke
 

@@ -4,6 +4,7 @@ API de autorização em Java com Quarkus. São três projetos do Nx: `access` (e
 
 ## O que é só deste serviço
 
+- **Roda em container no ECS** ([ADR 0066](../../../docs/adr/0066-access-no-ecs.md)), pelo env `infra-local-access`; a Lambda fica pronta para a volta. Permissão ou variável nova muda **dois lugares**: o `serverless.yml` e o `infra/terraform/envs/local/access/main.tf`. Rota nova entra na API pelo `openapi.yaml`, e na Lambda pelo `serverless.yml`.
 - As regras de Java, Gradle, Quarkus, dependências e Spotless valem para todo serviço Java e estão na rule `services-java` de `apps/backend`.
 - O `access` tem cerca de 124 targets (os do Gradle e os do plugin serverless, inclusive o `smoke`), e o `access-core`, cerca de 55 (ele não tem as tasks do Quarkus). O `@nx/gradle` só declara `ciTestTargetName: "test-ci"`: a opção `buildTargetName` foi removida porque **não tinha efeito** com o plugin de grafo atual.
 - Os targets do Gradle têm como entradas o `settings.gradle`, o `build.gradle` da raiz e o do projeto (via `targetDefaults` com `filter.plugin: "@nx/gradle"`); o `sharedGlobals` **não** alcança esses targets, e o input `production` exclui `src/test/**`. O projeto `process-platform` do Nx é só a raiz do Gradle: em commit que mexe só nela, use o scope `workspace`.

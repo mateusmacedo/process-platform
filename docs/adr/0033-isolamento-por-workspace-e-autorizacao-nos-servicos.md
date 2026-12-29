@@ -26,7 +26,7 @@ Alternativa que ficou de fora: projeção local de pessoas e permissões em cada
 ## Consequências
 
 - **Ganhos**: isolamento verificável em três pontos (rota, chave e checagem), permissão sempre atual, e a regra de acesso continua só no `access`.
-- **Custos e riscos**: os serviços dependem da disponibilidade do `access` e somam a latência dele a cada comando; o worker sem pessoa precisa de credencial própria, com escopo, e de rotas de leitura que conferem esse escopo.
+- **Custos e riscos**: os serviços dependem da disponibilidade do `access` e somam a latência dele a cada comando, e por isso ele roda em container, com duas instâncias ou mais ([ADR 0066](./0066-access-no-ecs.md)); o worker sem pessoa precisa de credencial própria, com escopo, e de rotas de leitura que conferem esse escopo.
 - **Gatilho de revisão**: latência ou volume de consultas ao `access` que justifique a projeção local, que entra trocando só os adaptadores das portas `Grants` e `People`; a projeção também deixaria o serviço saber da saída de uma pessoa do workspace.
 
 ## Adendo (17/12/2026): credencial de máquina na entrada externa
