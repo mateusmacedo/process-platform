@@ -80,6 +80,29 @@ class TracingTest {
   }
 
   @Test
+  void asksTheAccessAgainInTheSameTraceWhenItDropsTheConnection() {
+    FakeAccess.dropNext(accessUrl);
+
+    assertTheAccessIsAskedTwiceInOneTrace();
+  }
+
+  @Test
+  void asksTheAccessAgainInTheSameTraceWhenTheGatewayAnswersForIt() {
+    FakeAccess.failNext(accessUrl, 502);
+
+    assertTheAccessIsAskedTwiceInOneTrace();
+  }
+
+  private void assertTheAccessIsAskedTwiceInOneTrace() {
+    String traceId = newTraceId();
+
+    given().header("traceparent", traceparent(traceId, "01")).when()
+        .get("/v1/workspaces/w-1/boards").then().statusCode(200);
+
+    assertEquals(2, FakeAccess.calls(accessUrl, traceId).size());
+  }
+
+  @Test
   void writesTheTraceIdAndTheRequestIdInTheRequestLine() {
     String traceId = newTraceId();
 
