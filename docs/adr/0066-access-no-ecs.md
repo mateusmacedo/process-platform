@@ -36,7 +36,7 @@ Alternativas que ficaram de fora:
 ## Consequências
 
 - **Ganhos**: nenhum pedido paga a partida da JVM; uma instância atende muitos pedidos ao mesmo tempo; a versão nova entra sem perda. Medido no Floci 2.7.0 com quatro clientes sem pausa e limite de 5 s por pedido, o dos serviços: 5.044 pedidos durante uma versão nova, com uma instância, e 4.958 durante a parada de uma de duas, nenhum perdido (`pnpm nx run infra-local-access:prove`).
-- **Consumo sob carga**, medido no Floci com `GET /me`, 12 clientes ao mesmo tempo e um destino ligado por vez: a Lambda abriu 12 containers, chegou a 2,0 GB e teve respostas de até 18 s; uma instância de 1 CPU ficou em 251 MB, com a resposta mais lenta em 365 ms. Com 1 e 4 clientes, a Lambda já quente respondeu mais rápido no p95. A tabela completa está no [relatório de decisões](../../plans/backend/GH-303-relatorio-de-decisoes.md).
+- **Consumo sob carga**, medido no Floci com `GET /me`, 12 clientes ao mesmo tempo e um destino ligado por vez: a Lambda abriu 12 containers e chegou a 2,0 GB; uma instância de 1 CPU ficou em 251 MB. Com os containers já abertos, a vazão empatou com 8 clientes, e com 1 e 4 a Lambda respondeu mais rápido no p95. O ganho é de memória e de containers, e não de latência com pouca carga. A tabela completa está no [relatório de decisões](../../plans/backend/GH-303-relatorio-de-decisoes.md).
 - **Custos e riscos**:
   - Uma instância ligada o tempo todo, mais o balanceador interno.
   - Com uma só no ar, a morte abrupta dela deixa a autorização fora até outra subir, cerca de 16 s no Floci, e a repetição da consulta não cobre esse intervalo.

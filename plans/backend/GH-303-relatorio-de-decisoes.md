@@ -330,6 +330,8 @@ Plano: [GH-303-access-no-ecs.md](./GH-303-access-no-ecs.md).
 - **CPU dos containers e do Floci por pedido**, em ms, com 1, 4, 8 e 12 clientes: Lambda, 79, 84, 148 e 273; ECS com 1 CPU, 90, 59, 49 e 42. Parados, os dois ficam entre 1,35 e 1,46 processador, quase tudo do próprio Floci.
 - **Depois da carga, parado**: a Lambda manteve 8 containers e 1,4 GB; o ECS, 1 container e 249 MB.
 - **Primeira resposta**: Lambda parada, 5,9 e 6,2 s.
+- **Os máximos de 16 a 18 s da Lambda são a abertura dos containers**, e não a resposta normal: 4 de 400 pedidos por rodada. Com 8 clientes, só na primeira rodada; nas outras duas, de 59 a 72 pedidos por segundo e no máximo 309 ms, empatada com o ECS de 1 CPU (de 60 a 62 por segundo). Com 12, em todas, porque o ambiente local guarda no máximo 8 containers por função (`FLOCI_LAMBDA_WARM_POOL_MAX_PER_FUNCTION`): os 22 pedidos por segundo e os 273 ms de CPU dessa linha vêm desse limite.
+- **O que ficou no ar depois da carga** também segue a configuração local: até 8 containers por uma hora (`FLOCI_LAMBDA_IDLE_TIMEOUT`).
 - **Limites**: no Floci, a Lambda não tem limite de CPU, e o ECS tem. Só o `GET /me` foi medido, e não a carga vinda dos serviços. Com 8 e 12 clientes, o total de pedidos por segundo da Lambda inclui a abertura dos containers. Os números são do emulador, e não da AWS.
 
 ### O aquecimento não valida o token (#331, 29/12/2026)
@@ -339,6 +341,26 @@ Plano: [GH-303-access-no-ecs.md](./GH-303-access-no-ecs.md).
 - **Escolhida**: (a).
 - **Por quê**: na troca de versão com quatro clientes autenticados, 1.755 pedidos com limite de 5 s, nenhum se perdeu e o mais lento levou 1,95 s, contra 5,9 s antes. O aquecimento levou 6,2 s. Um token próprio exigiria credencial na instância para ganhar menos de 2 s, uma vez por troca.
 - **O que apareceu**: a primeira tentativa do aquecimento pode estourar os 5 s do cliente do DynamoDB numa máquina disputada; a segunda resolve. O log passou de erro a aviso. Na subida do zero, o balanceador do Floci manda pedidos à instância que ainda aquece, porque não há outra.
+
+- **Diferença em relação à issue**: a #331 pedia que o aquecimento incluísse a validação do token. Ficar sem ela vai ao mantenedor na pergunta do merge.
+
+### Rodadas de medição descartadas (#331, 29/12/2026)
+
+- **Questão**: a primeira medição do dia, das 19:27, pegou a checagem do envio de outra sessão rodando ao mesmo tempo.
+- **Opções**: aproveitar com ressalva; descartar e repetir com a máquina livre.
+- **Escolhida**: descartar. O roteiro passou a esperar a máquina ociosa e a repetir a rodada com mais de 1,8 processador em uso fora dos containers.
+
+### A queda abrupta fica para a conferência da entrega (#332, 29/12/2026)
+
+- **Questão**: a #332 pede a queda abrupta medida de novo pela porta de um serviço, e isso exige implantar esse serviço.
+- **Opções**: (a) implantar da branch e medir antes do merge; (b) medir na conferência única da entrega, com o código na `main`.
+- **Escolhida**: (b), como manda a rule `local-ci-first`. O PR fecha a issue; a #303 só fecha com o número registrado aqui.
+
+### Achado do Sonar no PR #363 (29/12/2026)
+
+- **Questão**: `java:S1192`, o texto `warm-up` repetido na chave das leituras e no nome da verificação de saúde.
+- **Opções**: reaproveitar a constante; separar os dois nomes.
+- **Escolhida**: separar. São coisas diferentes que só tinham o mesmo texto: a chave das leituras passa a `nobody`.
 
 ### O limite de espera da prova passa a 5 s (#331, 29/12/2026)
 
