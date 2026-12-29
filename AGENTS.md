@@ -8,7 +8,7 @@ Este arquivo é a fonte de verdade das convenções **gerais** do repositório. 
 
 ### Idioma
 
-- **Responda ao usuário sempre em português (PT-BR)**, com acentuação correta.
+- **Responda ao usuário sempre em português (PT-BR)**, com acentuação correta. **OBRIGATÓRIO** (definição do mantenedor, 29/12/2026): tudo o que é exibido a ele sai em português: resposta, andamento, pergunta, raciocínio visível, descrição dos comandos e a saída dos roteiros que o agente escreve. Saída de ferramenta em inglês é traduzida ao ser relatada; em inglês ficam só código, comandos e nomes de arquivo. **MOTIVO**: ele já tinha cobrado em 15/12 e 24/12/2026, a definição ficou só num relatório de decisões e o erro se repetiu.
 - **Documentação** (`README.md`, `docs/`, ADRs, runbooks) em PT-BR.
 - **Código-fonte** em inglês: variáveis, funções, tipos, nomes de arquivos de código e **mensagens de commit**. Texto exibido ao usuário final do painel é PT-BR.
 
