@@ -37,7 +37,7 @@ final class RunMessageCompiler {
         .flatMap(message -> usable(message, declarations))
         .map(message -> List.of(new RunStep.SentMessage(message.name(),
             message.payload(),
-            RunCompiler.payloadMappings(node.data().inputMappings(),
+            RunEventCompiler.payloadMappings(node.data().inputMappings(),
                 message.payload()),
             MessageTasks.sentByPlatform(node))))
         .orElse(List.of());
@@ -50,7 +50,8 @@ final class RunMessageCompiler {
         declarations)) {
       ofDefinition(definition, declarations)
           .ifPresent(message -> sent.add(new RunStep.SentMessage(
-              message.name(), message.payload(), RunCompiler.payloadMappings(
+              message.name(), message.payload(),
+              RunEventCompiler.payloadMappings(
                   node, definition.id(), message.payload()))));
     }
     return sent;
@@ -87,7 +88,8 @@ final class RunMessageCompiler {
         declarations)) {
       ofDefinition(definition, declarations)
           .ifPresent(message -> catches.add(new RunStep.Catch(definition.id(),
-              message.name(), RunCompiler.capturedKey(node, definition.id()),
+              message.name(),
+              RunEventCompiler.capturedKey(node, definition.id()),
               message.payload())));
     }
     return catches;
