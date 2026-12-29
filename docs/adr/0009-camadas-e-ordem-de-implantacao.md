@@ -25,9 +25,13 @@ Precisamos de camadas com dono, escopo e proibições claros, de uma regra de pr
 
 O **frontend Next** é um serviço de L4 (Lambda `webApps` ou container). O CloudFront fica em L5, e os assets estáticos ficam em um bucket de L2. No ambiente local, o painel em desenvolvimento (`next dev`) é uma tarefa ECS do Terraform `backoffice` (L4), com o repositório do host montado: um modo de desenvolvimento, e não um artefato de L3. O listener HTTPS do ALB na 3000, a origem do painel, é de L1, e a regra dele é do `backoffice` ([ADR 0050](./0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)).
 
+**A borda no ambiente local** (acrescentada em 2026-12-28). O env `edge` (L5, `infra-local-edge`) põe uma distribuição do CloudFront na frente do painel compilado. Ele é opcional e o último a ser aplicado: lê tudo pelo SSM, não altera nenhuma outra camada, e o `destroy` dele devolve o endereço direto. Os arquivos de `/_next/static/*` e de `public` saem de um bucket de L2, com cache longo nos que têm hash no nome; as telas, `/auth/*`, `/access/*` e `/panel-api/*` vão ao balanceador, sempre sem cache. O balanceador só atende quem traz o cabeçalho que a distribuição põe, num listener que só ela usa, e o endereço direto responde 403. O nome público (`backoffice/edge/domain-name`) é de L1.
+
 **Exceção: o BFF** (acrescentada em 2026-11-29). Um BFF chama, em tempo de execução, as APIs de domínio do frontend que ele serve, com o `Bearer` da pessoa logada ([ADR 0021](./0021-identidade-com-cognito-e-servico-access.md), rule `services-bff`). O endereço da API chega pelo SSM, publicado pelo `serverless.yml` dela ([ADR 0004](./0004-serverless-e-terraform.md)), e por isso a API é implantada antes do BFF; o BFF em modo HTTP do ambiente local (Terraform `backoffice`, L4) lê o endereço de cada API do mesmo jeito e é aplicado depois dos deploys ([ADR 0050](./0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)). As APIs de domínio continuam sem chamar umas às outras: o que duas compartilham mora em L2.
 
 **Exceção: endereço opcional** (acrescentada em 2026-12-23). Um serviço de L4 pode ler o endereço do Collector (`observability/otlp/endpoint`), publicado pelo env Terraform `observability`, também de L4 ([ADR 0051](./0051-pilha-local-de-observabilidade.md) e [ADR 0052](./0052-traces-http-com-opentelemetry-nos-servicos.md)). A leitura tem valor padrão vazio: nada falha sem a pilha, e o serviço só deixa de gerar trace.
+
+**Exceção: leitura pelo CloudFront** (acrescentada em 2026-12-28). A leitura do bucket dos estáticos pela distribuição só existe em resource policy, porque quem lê é o serviço da AWS, sem role. A política libera `s3:GetObject` para `cloudfront.amazonaws.com`, com a condição de a distribuição ser da conta, e assim L2 não precisa conhecer L5.
 
 ### Precedência
 
@@ -59,6 +63,7 @@ O **frontend Next** é um serviço de L4 (Lambda `webApps` ou container). O Clou
 | CloudFront precisa da URL da API                 | A API publica a URL no SSM e o edge (L5) roda **depois** dos serviços.                       |
 | CORS precisa do domínio do CloudFront            | O CORS usa o **domínio customizado**, conhecido em L1, nunca o domínio gerado do CloudFront. |
 | Permissão em recurso compartilhado de L2         | A permissão fica na **role do serviço** (identity-based), e não em resource policy de L2.    |
+| O bucket dos estáticos precisa da distribuição   | A política de L2 libera o CloudFront da **própria conta**, e não uma distribuição pelo ARN.  |
 | Prioridade de regra no ALB colide entre serviços | Cada serviço tem uma **faixa reservada** de prioridades, em um registro versionado.          |
 | ECS e EKS precisam da imagem construída em L3    | Recebem o tag como variável: `image_tag=sha-<commit>`.                                       |
 

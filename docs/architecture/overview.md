@@ -99,7 +99,7 @@ Nenhum destes existe ainda:
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **App Angular**           | Bloqueado pelo setup TypeScript solution; decisão em aberto no [ADR 0005](../adr/0005-angular-no-setup-ts-solution.md).                                                                                                       |
 | **Go via `@nx-go/nx-go`** | Libs e serviços Go gerenciados pelo Nx.                                                                                                                                                                                       |
-| **Terraform na AWS real** | `envs/dev`, `homolog` e `prod`, state remoto, camadas L0, L2 e L5 e a organização, cada um quando o gatilho do [ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md) acontecer.                                      |
+| **Terraform na AWS real** | `envs/dev`, `homolog` e `prod`, state remoto, camada L0 e a organização, cada um quando o gatilho do [ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md) acontecer.                                                |
 | **Deploy na AWS**         | Dev, homolog e prod. Hoje só o Floci é alvo.                                                                                                                                                                                  |
 | **Adapters de runtime**   | Entrypoints por serviço ([ADR 0008](../adr/0008-adapters-de-runtime.md)). Parcial: o Go já escolhe Lambda ou HTTP por `AWS_LAMBDA_RUNTIME_API`, e o Go e o Quarkus têm imagem OCI; falta a escolha de destino pelo plugin Nx. |
 
@@ -134,7 +134,7 @@ infra/terraform/envs/<stage>/{bootstrap,platform,data,services,edge}
 apps/backend/<svc>/serverless.yml        (já existe para os serviços)
 ```
 
-No `envs/local`, o provider do Terraform aponta para o Floci. Hoje existem só `modules/*` (16 módulos) e `envs/local/{platform,data,temporal,services,backoffice}`; o resto da árvore (`bootstrap`, `edge` e os demais estágios) entra por gatilho ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)).
+No `envs/local`, o provider do Terraform aponta para o Floci. Hoje existem só `modules/*` (19 módulos) e `envs/local/{platform,data,temporal,services,backoffice,observability,edge}`; o resto da árvore (`bootstrap` e os demais estágios) entra por gatilho ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)).
 
 ## Destinos de deploy
 
@@ -151,6 +151,7 @@ flowchart LR
   alb["ALB compartilhado"] --> ec2
   alb --> ecs
   cf["CloudFront (edge)"] --> alb
+  cf --> estaticos["S3 (estáticos do painel)"]
   cf --> lambda
 
   classDef planned stroke-dasharray: 5 5
@@ -164,7 +165,7 @@ flowchart LR
 | **ECS**           | Imagem OCI | Terraform `service-ecs` | Tasks ECS rodam como containers reais.                                                 |
 | **EKS**           | Imagem OCI | Terraform `service-eks` | Sobe clusters k3s reais.                                                               |
 | **ALB e NLB**     | -          | Terraform               | Encaminham tráfego.                                                                    |
-| **CloudFront**    | -          | Terraform, camada edge  | Encaminha para as origens.                                                             |
+| **CloudFront**    | -          | Terraform, camada edge  | Encaminha ao ALB e ao S3. **Já usado** pela borda local do painel (env `edge`).        |
 
 > **Atenção:** a coluna do Floci vem da documentação do projeto. A versão fixada é a 2.7.0. O caminho Lambda e o ECS sustentam o ambiente local; o EKS com alvo `instance` atrás do ALB foi exercitado na 2.6.0; EC2 foi provado só na PoC do Floci 2.4.0 ([ADR 0008](../adr/0008-adapters-de-runtime.md)).
 
