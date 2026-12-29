@@ -28,7 +28,7 @@ check_revision() {
   analyzed="$(api "/api/project_analyses/search?project=${project}&branch=${branch}&ps=1" |
     jq -r '.analyses[0].revision // ""')"
   if [[ "${analyzed}" != "${revision}" ]]; then
-    failures+=("última análise de ${branch} é do commit '${analyzed:-nenhum}', e não de ${revision}; rode o sonar.yml nesse commit")
+    failures+=("última análise de ${branch} é do commit '${analyzed:-nenhum}', e não de ${revision}; rode o ci.yml na main nesse commit")
   fi
 }
 

@@ -1,5 +1,8 @@
 name: CI
 
+# WHY: cada verificação executa uma vez só no ciclo (ADR 0015). Os testes rodam
+# no job Checks, com cobertura, e a Análise só lê o resultado; na main, o
+# conteúdo que o PR já provou não roda de novo.
 # WHY: a esteira roda já no rascunho, a cada push, e é ela que valida a entrega
 # (rule local-ci-first). O ready_for_review fica de fora porque o commit é o
 # mesmo e os checks dele já valem para o merge.
@@ -9,10 +12,17 @@ on:
       - main
   pull_request:
     types: [opened, synchronize, reopened]
+  # NOTE: o Sonar atualiza as regras por conta própria; a rodada semanal analisa
+  # a main de novo com elas, sem repetir teste.
+  schedule:
+    - cron: '41 9 * * 1'
+  workflow_dispatch:
 
+# WHY: na main cada execução guarda a cobertura que a seguinte aproveita; por
+# isso só a do PR é cancelada pelo push seguinte.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # WHY: o workflow só lê o código; o `actions: read`, que o nx-set-shas exige
 # para achar o último CI verde, fica nos jobs que o usam.
@@ -27,8 +37,42 @@ env:
   NX_DAEMON: 'false'
 
 jobs:
+  proven:
+    name: Conteúdo já verificado
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      verified: ${{ steps.content.outputs.verified }}
+      scope: ${{ steps.content.outputs.scope }}
+      tests-run: ${{ steps.content.outputs.tests-run }}
+      coverage-run: ${{ steps.content.outputs.coverage-run }}
+      coverage-artifact: ${{ steps.content.outputs.coverage-artifact }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: tree:0
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Procurar a execução que verificou este conteúdo
+        id: content
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: bash tools/ci/proven-content.sh "${BEFORE}" | tee -a "$GITHUB_OUTPUT"
+
+  # WHY: o `!cancelled()` faz o job rodar também quando o anterior falha ou é
+  # pulado; sem ele, a falha pularia o job, e o GitHub conta um check
+  # obrigatório pulado como aprovado.
   format:
     name: Format
+    needs: proven
+    if: ${{ !cancelled() && needs.proven.outputs.verified != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -75,13 +119,22 @@ jobs:
 
   checks:
     name: Checks
+    needs: proven
+    if: ${{ !cancelled() && needs.proven.outputs.verified != 'true' }}
     runs-on: ubuntu-latest
     # WHY: mudança no `nx.json` ou no `pnpm-workspace.yaml` afeta todos os
-    # projetos, e sem cache remoto a rodada inteira passa de 26 minutos.
-    timeout-minutes: 45
+    # projetos, e sem cache remoto a rodada inteira, com cobertura, passa de 30
+    # minutos.
+    timeout-minutes: 60
     permissions:
       actions: read
       contents: read
+    # WHY: valem para o job inteiro porque entram no hash do Nx: num passo só,
+    # o passo seguinte testaria de novo, sem cobertura.
+    env:
+      VITEST_COVERAGE: '1'
+      ORG_GRADLE_PROJECT_coverage: 'true'
+      NX_SCOPE: ${{ (github.event_name == 'pull_request' || needs.proven.outputs.scope == 'affected') && 'affected' || 'run-many' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,14 +158,47 @@ jobs:
         timeout-minutes: 10
         run: pnpm exec nx sync:check
 
-      # NOTE: nível rápido, só o afetado e sem coverage; o completo roda no
-      # release.yml. O Nx pula os projetos sem `fmt`, `validate` e
-      # `spotlessCheck` (este só existe nos projetos Java).
-      - name: Lint, typecheck, test, build, fmt, validate e spotless
-        run: pnpm exec nx affected -t lint typecheck test build fmt validate spotlessCheck --parallel=3
+      # WHY: a análise do Java exige o bytecode de todos os módulos, inclusive
+      # dos que o PR não toca; compilar antes deixa pronto o que os alvos do
+      # Nx usam a seguir.
+      - name: Compilação do Java
+        run: ./gradlew --no-daemon classes testClasses
+
+      # NOTE: no PR, só o afetado. O Nx pula os projetos sem `fmt`, `validate`
+      # e `spotlessCheck` (este só existe nos projetos Java).
+      - name: Lint, typecheck, test, fmt, validate e spotless
+        run: pnpm exec nx "${NX_SCOPE}" -t lint typecheck test fmt validate spotlessCheck --parallel=3
+
+      # WHY: o painel é construído uma vez, na imagem de produção do job E2E,
+      # que roda sempre que o painel é afetado.
+      - name: Build
+        run: pnpm exec nx "${NX_SCOPE}" -t build --exclude=backoffice --parallel=3
+
+      - name: Cobertura do Go
+        run: bash tools/ci/check-go-coverage.sh
+
+      - name: Juntar o resultado dos testes
+        id: results
+        run: |
+          bash tools/ci/test-results.sh pack-coverage "${RUNNER_TEMP}/tests"
+          bash tools/ci/test-results.sh pack-java "${RUNNER_TEMP}/tests"
+          echo "artifact=tests-$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+      # NOTE: a Análise desta execução e a main, depois do merge, leem daqui.
+      - name: Guardar o resultado dos testes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.results.outputs.artifact }}
+          path: ${{ runner.temp }}/tests
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 1
+          overwrite: true
 
   e2e:
     name: E2E
+    needs: proven
+    if: ${{ !cancelled() && needs.proven.outputs.verified != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -157,8 +243,132 @@ jobs:
         if: steps.affected.outputs.run == 'true'
         run: pnpm exec nx affected -t e2e
 
-      # WHY: o e2e abre o servidor do build, e não a imagem; aqui ela é
-      # construída e conferida como roda em produção (usuário, disco só de
-      # leitura, /health, cabeçalhos, log de erro e SIGTERM).
+      # WHY: o e2e já construiu a imagem e abriu o navegador contra ela; aqui
+      # ela é conferida como roda em produção (usuário, disco só de leitura,
+      # /health, cabeçalhos, log de erro e SIGTERM), sem construir de novo.
       - name: Imagem do painel
-        run: pnpm exec nx affected -t docker:test
+        run: pnpm exec nx affected -t docker:test --exclude-task-dependencies
+
+  # NOTE: análise do SonarQube Cloud (ADR 0013) e check obrigatório da main
+  # (ADR 0015): o job falha se o quality gate ou uma das metas falhar. Ele não
+  # testa nem compila: lê o que o job Checks guardou.
+  # WHY: o PR vindo de fork não recebe o SONAR_TOKEN, e a análise falharia sem
+  # ele. Fora do PR, só a main é analisada.
+  analysis:
+    name: Análise
+    needs: [proven, checks]
+    if: >-
+      ${{ !cancelled()
+      && contains(fromJSON('["success", "skipped"]'), needs.checks.result)
+      && (github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      || github.event_name != 'pull_request' && github.ref == 'refs/heads/main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # WHY: o SonarQube usa o histórico completo, com os blobs, para
+          # separar o código novo e atribuir os achados; sem o `filter` dos
+          # outros jobs, o blame não depende de buscar objetos sob demanda.
+          fetch-depth: 0
+          persist-credentials: false
+
+      # WHY: a análise do TypeScript resolve os tipos das dependências.
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Identificar o conteúdo
+        id: content
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+      # WHY: na main, a cobertura do projeto inteiro é a guardada antes, com a
+      # dos projetos testados agora, ou no PR, por cima.
+      - name: Baixar a cobertura guardada da main
+        if: needs.proven.outputs.coverage-run != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.proven.outputs.coverage-artifact }}
+          path: ${{ runner.temp }}/coverage-before
+          run-id: ${{ needs.proven.outputs.coverage-run }}
+          github-token: ${{ github.token }}
+
+      - name: Baixar o resultado dos testes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tests-${{ steps.content.outputs.tree }}
+          path: ${{ runner.temp }}/tests
+          run-id: ${{ needs.proven.outputs.verified == 'true' && needs.proven.outputs.tests-run || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Devolver os resultados ao lugar
+        env:
+          COVERAGE_RUN: ${{ needs.proven.outputs.coverage-run }}
+        run: |
+          if [[ -n "${COVERAGE_RUN}" ]]; then
+            bash tools/ci/test-results.sh unpack "${RUNNER_TEMP}/coverage-before"
+          fi
+          bash tools/ci/test-results.sh unpack "${RUNNER_TEMP}/tests"
+
+      - name: Juntar a cobertura do projeto inteiro
+        if: github.event_name != 'pull_request'
+        run: bash tools/ci/test-results.sh pack-coverage "${RUNNER_TEMP}/coverage"
+
+      # WHY: antes da análise, para a falha de uma meta não obrigar o push
+      # seguinte a testar tudo.
+      - name: Guardar a cobertura do projeto inteiro
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ steps.content.outputs.tree }}
+          path: ${{ runner.temp }}/coverage
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+
+      - name: Caminhos da análise
+        id: paths
+        run: |
+          set -euo pipefail
+          {
+            echo "binaries=$(find apps -type d -path '*/build/classes/java/main' | sort | paste -sd, -)"
+            echo "test-binaries=$(find apps -type d -path '*/build/classes/java/test' | sort | paste -sd, -)"
+            echo "libraries=${RUNNER_TEMP}/tests/libraries/**/*.jar"
+            echo "go-reports=$(find apps -name coverage.out | sort | paste -sd, -)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      - name: Análise do SonarQube
+        uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8.4.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >-
+            -Dsonar.java.binaries=${{ steps.paths.outputs.binaries }}
+            -Dsonar.java.test.binaries=${{ steps.paths.outputs.test-binaries }}
+            -Dsonar.java.libraries=${{ steps.paths.outputs.libraries }}
+            -Dsonar.java.test.libraries=${{ steps.paths.outputs.libraries }}
+            -Dsonar.go.coverage.reportPaths=${{ steps.paths.outputs.go-reports }}
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=600
+
+      # WHY: o quality gate aprova um PR com achado de nota A; a meta é nenhum
+      # achado aberto e nenhum hotspot a revisar (rule local-ci-first).
+      - name: Metas do PR
+        if: github.event_name == 'pull_request'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash tools/sonar/check-pull-request.sh "${PR_NUMBER}" "${HEAD_SHA}"
+
+      # NOTE: o gate do PR olha só o código novo; na main a conferência cobre o
+      # projeto inteiro (notas, cobertura e duplicação) e o commit analisado.
+      - name: Metas do projeto na main
+        if: github.event_name != 'pull_request'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: bash tools/sonar/check-quality-gate.sh main "${GITHUB_SHA}"
