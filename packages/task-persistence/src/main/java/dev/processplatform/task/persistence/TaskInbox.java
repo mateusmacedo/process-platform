@@ -143,12 +143,13 @@ final class TaskInbox {
     int taken = 0;
     for (Found one : found) {
       String task = taskIdOf(one.sortKey());
-      boolean repeated = items.containsKey(task);
-      boolean full = items.size() == limit && !repeated;
+      boolean full = items.size() == limit && !items.containsKey(task);
       if (full || isBeyond(one.sortKey(), bound)) {
         break;
       }
-      if (!repeated || !CandidateItem.isPlace(one.item())) {
+      if (CandidateItem.isPlace(one.item())) {
+        items.putIfAbsent(task, one.item());
+      } else {
         items.put(task, one.item());
       }
       next.put(one.partition(), one.position());

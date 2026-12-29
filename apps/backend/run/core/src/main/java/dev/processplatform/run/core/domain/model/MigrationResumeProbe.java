@@ -36,8 +36,8 @@ final class MigrationResumeProbe {
         List.of(), Map.of(), Map.of(), null, Instant.EPOCH, null);
     return switch (interpreter.resume(level, entry)) {
       case InterpreterResult.Accepted accepted -> Optional.empty();
-      case InterpreterResult.Refused refused ->
-        Optional.of(refused.refusal());
+      case InterpreterResult.Refused(RunRefusal refusal) ->
+        Optional.of(refusal);
     };
   }
 }

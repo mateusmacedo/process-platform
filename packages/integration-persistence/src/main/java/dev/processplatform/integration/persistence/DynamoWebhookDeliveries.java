@@ -19,7 +19,6 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
-import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -93,14 +92,14 @@ public class DynamoWebhookDeliveries implements WebhookDeliveries {
         ":failed", IntegrationTable.text(DeliveryState.FAILED.value()));
     TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
         .transactItems(
-            TransactWriteItem.builder().put(Put.builder()
+            TransactWriteItem.builder().put(put -> put
                 .tableName(table.value())
                 .item(WebhookItems.delivery(redelivery))
                 .conditionExpression("attribute_exists(pk) AND (#state = "
                     + ":delivered OR #state = :failed)")
                 .expressionAttributeNames(Map.of("#state", "state"))
-                .expressionAttributeValues(values)
-                .build()).build(),
+                .expressionAttributeValues(values))
+                .build(),
             TransactWriteItem.builder()
                 .put(IntegrationTable.receiptPut(table.value(), receipt))
                 .build())
@@ -110,7 +109,7 @@ public class DynamoWebhookDeliveries implements WebhookDeliveries {
         .replaceWithVoid()
         .onFailure(TransactionCanceledException.class)
         .transform(failure -> DynamoRefusals.refusal(
-            (TransactionCanceledException) failure, Map.of(
+            failure, Map.of(
                 0, IntegrationError::deliveryInProgress,
                 1, IntegrationError::idempotencyKeyReused)));
   }

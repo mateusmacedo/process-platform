@@ -82,7 +82,7 @@ final class RequiredFields {
 
   private static List<ItemField> fieldsOf(ListField list) {
     return switch (list.item()) {
-      case ListField.ObjectItem object -> object.fields();
+      case ListField.ObjectItem(List<ItemField> fields) -> fields;
       case ListField.SimpleItem simple -> List.of();
     };
   }

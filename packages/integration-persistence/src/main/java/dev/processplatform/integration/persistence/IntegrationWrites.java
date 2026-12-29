@@ -37,7 +37,7 @@ final class IntegrationWrites {
         .replaceWithVoid()
         .onFailure(TransactionCanceledException.class)
         .transform(failure -> DynamoRefusals.refusal(
-            (TransactionCanceledException) failure, byPosition));
+            failure, byPosition));
   }
 
   static TransactWriteItem receiptWrite(String table,

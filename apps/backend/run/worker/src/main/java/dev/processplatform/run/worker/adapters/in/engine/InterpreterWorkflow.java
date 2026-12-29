@@ -2337,10 +2337,9 @@ public class InterpreterWorkflow implements RunWorkflow {
     state = events.clocks().follow(accepted, plan,
         InterpreterWorkflow::boundaryTimersOn);
     for (RunEffect effect : accepted.effects()) {
-      if (effect instanceof RunEffect.EscalationPropagated raised
+      if (effect instanceof RunEffect.EscalationPropagated(String code, String name, Map<String, Object> values)
           && escalationsOn()) {
-        events.raise(new RunView.EscalationView(raised.escalationCode(),
-            raised.escalationName(), raised.values()));
+        events.raise(new RunView.EscalationView(code, name, values));
       } else if (effect instanceof RunEffect.NodeProblem problem) {
         events.stepClocks().warnNotEvaluated(problem, plan);
       }

@@ -6,7 +6,6 @@ import static dev.processplatform.integration.core.application.service.Scenario.
 import static dev.processplatform.integration.core.application.service.Scenario.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.EnumSet;
@@ -152,6 +151,6 @@ class RedeliverDeliveryTest {
             .await().indefinitely());
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
-    assertTrue(withoutPermission.store.receiptCount() == 0);
+    assertEquals(0, withoutPermission.store.receiptCount());
   }
 }

@@ -113,10 +113,10 @@ public record ActivityOperation(String ref, List<Field> input,
 
   private static Item itemOf(ListField.Item item) {
     return switch (item) {
-      case ListField.SimpleItem simple -> new Item(typeOf(simple.type()),
-          optionsOf(simple.options()), null);
-      case ListField.ObjectItem object -> new Item(OBJECT, null,
-          fieldsOf(object.fields()));
+      case ListField.SimpleItem(ActivityField.Type type, List<String> options) ->
+        new Item(typeOf(type), optionsOf(options), null);
+      case ListField.ObjectItem(List<ItemField> fields) ->
+        new Item(OBJECT, null, fieldsOf(fields));
     };
   }
 

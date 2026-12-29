@@ -42,7 +42,6 @@ import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
-import software.amazon.awssdk.services.dynamodb.model.Update;
 
 /**
  * NOTE: cada desfecho de uma ocorrência passa pelo {@link CommandRecords}, e
@@ -156,7 +155,7 @@ public class DynamoStartOccurrences implements StartOccurrences {
   private TransactWriteItem counted(WorkspaceId workspace, Refused refused) {
     String code = refused.reason().code();
     Instant expiresAt = refused.at().plus(REFUSED_LIFETIME);
-    return TransactWriteItem.builder().update(Update.builder()
+    return TransactWriteItem.builder().update(update -> update
         .tableName(table)
         .key(BoardTable.keyOf(
             BoardTable.occurrences(workspace, refused.board()),
@@ -171,8 +170,8 @@ public class DynamoStartOccurrences implements StartOccurrences {
             AttributeValue.fromS(code), ":lastAt",
             AttributeValue.fromS(refused.at().toString()), ":expiresAt",
             AttributeValue.fromN(Long.toString(expiresAt.getEpochSecond())),
-            ":one", AttributeValue.fromN("1")))
-        .build()).build();
+            ":one", AttributeValue.fromN("1"))))
+        .build();
   }
 
   @Override

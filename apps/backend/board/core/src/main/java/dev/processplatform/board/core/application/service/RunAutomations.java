@@ -240,21 +240,16 @@ public final class RunAutomations {
         .flatMap(family -> Uni.createFrom()
             .item(() -> engine.evaluate(condition.get(),
                 scope(trigger, eventCard, scheduledAt, family)))
-            .flatMap(evaluation -> {
-              if (evaluation instanceof NotEvaluated failed) {
-                return Uni.createFrom().item(failed(automation, trigger,
-                    failed.message()));
-              }
-              Object value = ((Evaluated) evaluation).value();
-              if (!(value instanceof Boolean truth)) {
-                return Uni.createFrom().item(failed(automation, trigger,
-                    "A condição não resulta em verdadeiro ou falso."));
-              }
-              if (!truth) {
-                return Uni.createFrom().item(skipped(automation, trigger,
-                    AutomationExecution.CONDITION_FALSE));
-              }
-              return actionsOf(command, board, eventCard, automation);
+            .flatMap(evaluation -> switch (evaluation) {
+              case NotEvaluated(String message) -> Uni.createFrom()
+                  .item(failed(automation, trigger, message));
+              case Evaluated(Boolean matches) -> matches.booleanValue()
+                  ? actionsOf(command, board, eventCard, automation)
+                  : Uni.createFrom().item(skipped(automation, trigger,
+                      AutomationExecution.CONDITION_FALSE));
+              case Evaluated other -> Uni.createFrom()
+                  .item(failed(automation, trigger,
+                      "A condição não resulta em verdadeiro ou falso."));
             }));
   }
 

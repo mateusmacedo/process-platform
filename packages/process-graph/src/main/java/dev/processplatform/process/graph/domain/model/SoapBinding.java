@@ -203,7 +203,7 @@ public record SoapBinding(Version version, String action, Message input,
       case ObjectField object -> object.fields();
       case ListField list -> switch (list.item()) {
         case ListField.SimpleItem simple -> List.of();
-        case ListField.ObjectItem object -> object.fields();
+        case ListField.ObjectItem(List<ItemField> fields) -> fields;
       };
     };
   }

@@ -203,11 +203,11 @@ public final class Simulation {
         issues.add(nodeIssue(UNHANDLED_ESCALATION, unresolved.step(),
             unresolved.name(), "nenhuma borda captura a escalação "
                 + unresolved.escalationName() + "."));
-      } else if (effect instanceof RunEffect.MessageMismatched mismatched) {
-        issues.add(nodeIssue(PAYLOAD_NOT_CAPTURED, mismatched.step(),
-            mismatched.name(), "a mensagem " + mismatched.messageName()
+      } else if (effect instanceof RunEffect.MessageMismatched(String step, String name, String messageName, List<String> fields)) {
+        issues.add(nodeIssue(PAYLOAD_NOT_CAPTURED, step, name,
+            "a mensagem " + messageName
                 + " chegou com valores que não são do tipo dos campos: "
-                + String.join(", ", mismatched.fields()) + "."));
+                + String.join(", ", fields) + "."));
       } else if (effect instanceof RunEffect.RepetitionEffect repetition) {
         repetitionIssue(repetition).ifPresent(issues::add);
       }

@@ -168,8 +168,9 @@ final class BoundaryTimeRules {
 
   private boolean readsNoData(String time) {
     return expressions
-        .check(time) instanceof ExpressionEngine.Checked checked
-        && checked.references().isEmpty();
+        .check(
+            time) instanceof ExpressionEngine.Checked(List<List<String>> references)
+        && references.isEmpty();
   }
 
   private boolean resultsIn(String time, Form form) {
