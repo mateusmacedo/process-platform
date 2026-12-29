@@ -22,6 +22,14 @@ A lib traz, sem código no serviço:
 
 Com um bean de `RefusalCounter`, o serviço recebe cada recusa (código, status e rota como modelo) para contá-la na medida `RequestRefusals`. Sem o bean, só a linha sai. O corpo de erro próprio do serviço implementa `CodedReply`, ou a recusa dele fica sem código e sem conta.
 
+A consulta de leitura a outro serviço pode ser repetida uma vez, sem pausa, quando ele não chega a responder (conexão recusada ou encerrada, `502`, `503` ou `504`):
+
+```java
+UnansweredQueries.askedAgain("access", () -> access.me(caller))
+```
+
+A repetição sai na linha `Read query asked again`, com o serviço e o motivo, e os dois pedidos ficam no mesmo trace. Só vale para leitura.
+
 A configuração está em `src/main/resources/META-INF/microprofile-config.properties`, e o `application.properties` do serviço vence o valor daqui.
 
 ## Comandos
