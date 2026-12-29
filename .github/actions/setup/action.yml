@@ -18,6 +18,10 @@ inputs:
     description: 'go.mod de onde ler a versão do Go (ex.: apps/backend/backoffice-bff/go.mod); vazio não instala. Os projetos Go e o gofmt precisam dele'
     required: false
     default: ''
+  go-dependencies:
+    description: 'Restaura as dependências do Go já baixadas e compiladas (true ou false). Só para o job que compila ou testa Go'
+    required: false
+    default: 'false'
   terraform:
     description: 'Instala Terraform e tflint (true ou false). Os projetos infra-local-* precisam deles nos targets fmt, validate e lint'
     required: false
@@ -30,6 +34,14 @@ inputs:
     description: 'Escopo npm ligado ao registry-url (ex.: @mateusmacedo)'
     required: false
     default: ''
+
+outputs:
+  go-dependencies-key:
+    description: 'Chave do cache de onde vieram as dependências do Go; vazia quando não havia'
+    value: ${{ steps.go-dependencies.outputs.cache-matched-key }}
+  gradle-dependencies-key:
+    description: 'Chave do cache de onde vieram as dependências do Gradle; vazia quando não havia'
+    value: ${{ steps.gradle-dependencies.outputs.cache-matched-key }}
 
 runs:
   using: 'composite'
@@ -48,14 +60,15 @@ runs:
         scope: ${{ inputs.scope }}
 
     # WHY: o @nx/gradle roda o `gradlew` para montar o grafo do Nx, então todo job
-    # que chama `nx` precisa do JDK; o cache do Gradle vem do próprio setup-java.
+    # que chama `nx` precisa do JDK. Sem o cache do setup-java: quem grava as
+    # dependências é só a main (`tools/ci/dependency-cache.sh`).
     - name: Setup Java
       if: inputs.java-version != ''
       uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
       with:
         distribution: temurin
         java-version: ${{ inputs.java-version }}
-        cache: gradle
+
     # WHY: o `@nx/gradle` roda o lote inteiro num daemon só, e o PR que afeta
     # todos os projetos Java estoura o 1,5 GiB do `gradle.properties`, feito para
     # a máquina de desenvolvimento; o arquivo do GRADLE_USER_HOME vence o do
@@ -68,13 +81,45 @@ runs:
         printf '%s\n' 'org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8' 'org.gradle.workers.max=4' >> "${HOME}/.gradle/gradle.properties"
 
     # WHY: o hash do build Go inclui `go version`, então todo job que roda esses
-    # projetos precisa do mesmo Go do go.mod; o cache dos módulos vem do setup-go.
+    # projetos precisa do mesmo Go do go.mod. Sem o cache do setup-go: o primeiro
+    # job a terminar o gravava, mesmo sem compilar Go, e ele ficava vazio.
     - name: Setup Go
       if: inputs.go-version-file != ''
       uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
       with:
         go-version-file: ${{ inputs.go-version-file }}
-        cache-dependency-path: '**/go.sum'
+        cache: false
+
+    - name: Identificar as dependências
+      id: dependencies
+      shell: bash
+      run: |
+        {
+          echo "go=$(bash tools/ci/dependency-cache.sh prefix go)"
+          echo "gradle=$(bash tools/ci/dependency-cache.sh prefix gradle)"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Restaurar as dependências do Go
+      id: go-dependencies
+      if: inputs.go-dependencies == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: ${{ steps.dependencies.outputs.go }}
+        restore-keys: ${{ steps.dependencies.outputs.go }}
+
+    - name: Restaurar as dependências do Gradle
+      id: gradle-dependencies
+      if: inputs.java-version != ''
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ steps.dependencies.outputs.gradle }}
+        restore-keys: ${{ steps.dependencies.outputs.gradle }}
 
     # WHY: o wrapper do setup-terraform embrulha a saída e o código de saída em
     # outputs; o Nx precisa do binário puro.
@@ -122,3 +167,8 @@ runs:
       if: inputs.install == 'true'
       shell: bash
       run: pnpm install --frozen-lockfile
+
+    - name: Montar o grafo do Nx
+      if: inputs.install == 'true' && inputs.java-version != ''
+      shell: bash
+      run: bash tools/ci/project-graph.sh

@@ -1,0 +1,66 @@
+name: CodeQL
+
+# WHY: arquivo próprio, em vez da configuração padrão do GitHub, porque ela não
+# deixa escolher quem grava cache: cada PR e cada merge gravavam o seu, e o
+# CodeQL passou dos 10 GB do repositório (issue #295). As linguagens e as regras
+# são as da configuração padrão.
+# WHY: sem o push da main: o conteúdo que entra já foi analisado no PR, com a
+# branch em dia. A rodada semanal analisa a main com as regras novas, atualiza a
+# lista de alertas e grava o cache que os PRs leem.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  schedule:
+    - cron: '17 8 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+          - language: go
+            build-mode: autobuild
+          - language: java-kotlin
+            build-mode: none
+          - language: javascript-typescript
+            build-mode: none
+          - language: python
+            build-mode: none
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preparar o CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          dependency-caching: ${{ github.event_name == 'pull_request' && 'restore' || 'store' }}
+
+      - name: Compilar
+        if: matrix.build-mode == 'autobuild'
+        uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+
+      - name: Analisar
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

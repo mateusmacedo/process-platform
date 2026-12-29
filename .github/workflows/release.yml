@@ -57,8 +57,7 @@ jobs:
     name: Checks
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # WHY: o valor entra no hash do Nx (targetDefaults.test.inputs), então o
-    # teste com coverage não reaproveita o cache do PR, que roda sem coverage.
+    # WHY: liga a cobertura, e com ela o limite de 90% que reprova o projeto.
     env:
       VITEST_COVERAGE: '1'
     steps:
@@ -71,6 +70,7 @@ jobs:
         uses: ./.github/actions/setup
         with:
           go-version-file: apps/backend/backoffice-bff/go.mod
+          go-dependencies: 'true'
           java-version: '21'
           terraform: 'true'
 
