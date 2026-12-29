@@ -15,7 +15,7 @@ Tempos do PR #274 e da `main` em `4dcfaefb8`:
 
 ## O desenho
 
-1. **`Checks`** compila o Java todo uma vez, testa com cobertura e guarda os relatórios e o bytecode num artefato com o nome da árvore do git.
+1. **`Checks`** vira o resumo de três máquinas em paralelo (`java`, `painel` e `demais`). Cada projeto é compilado e testado em uma só, com cobertura, e os relatórios e o bytecode vão para artefatos com o nome da árvore do git.
 2. **`Análise`** passa a ser um job do `ci.yml`, depois do `Checks`: baixa o artefato, manda ao Sonar e confere as metas. Não testa nem compila.
 3. **`E2E`** constrói a imagem de produção do painel, abre o navegador contra ela e depois prova a imagem. O `Checks` deixa de construir o painel.
 4. **`main`**: um job novo, `Conteúdo já verificado`, procura a execução verde do PR com a mesma árvore. Se existe, `Format`, `Checks` e `E2E` são pulados, e a `Análise` junta a cobertura do PR à do commit anterior da `main`. Se não existe, a esteira roda uma vez.
