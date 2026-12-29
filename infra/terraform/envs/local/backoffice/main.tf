@@ -28,6 +28,7 @@ locals {
     "platform/cognito-user-pool/password-min-length",
     "platform/cognito-user-pool/password-required-characters",
     "backoffice/panel/base-url",
+    "backoffice/edge/base-url",
     "backoffice/cognito-client/id",
     "backoffice/cognito-client/secret-arn",
     "backoffice-bff/ecr-repository/url",
@@ -102,6 +103,8 @@ locals {
   image_tag = coalesce(var.image_tag, try(data.external.image_tag[0].result.tag, null))
 
   subnet_ids = split(",", local.contract["platform/public-subnets/ids"])
+
+  bff_path_patterns = ["/auth/*", "/access/*", "/panel-api/*"]
 
   bff_environment = merge(
     local.optional_environment,
@@ -192,7 +195,7 @@ module "bff_route" {
 
   listener_arn  = local.contract["platform/alb/panel-listener-arn"]
   priority      = 10
-  path_patterns = ["/auth/*", "/access/*", "/panel-api/*"]
+  path_patterns = local.bff_path_patterns
   target_groups = { ecs = { arn = module.bff.target_group_arn, weight = 100 } }
 
   tags = local.tags

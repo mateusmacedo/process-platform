@@ -140,6 +140,8 @@ module "panel_route" {
 # WHY: o ECS dá a troca por estável olhando as tarefas, e uma versão que cai e
 # renasce passa por estável por um instante. Aqui quem confirma é a resposta que o
 # navegador recebe; sem ela a aplicação falha, e o passo roda de novo na próxima.
+# NOTE: o nome da borda responde com ela no ar ou não: sem ela, a regra do painel
+# atende qualquer nome. Com ela, o endereço direto é recusado (env edge).
 resource "terraform_data" "panel_answers" {
   triggers_replace = {
     mode      = module.panel_release.mode
@@ -150,7 +152,7 @@ resource "terraform_data" "panel_answers" {
     command = "bash ${path.module}/scripts/wait-for-panel.sh"
 
     environment = {
-      PANEL_URL     = local.contract["backoffice/panel/base-url"]
+      PANEL_URL     = local.contract["backoffice/edge/base-url"]
       PANEL_VERSION = local.panel_in_production ? module.panel_release.image_tag : ""
     }
   }
@@ -170,4 +172,24 @@ module "panel_release_record" {
   parameters = { for key, value in module.panel_release.record : "backoffice/panel-release/${key}" => value }
 
   depends_on = [terraform_data.panel_answers]
+}
+
+# NOTE: o que a borda (L5) precisa para encaminhar: os destinos do painel
+# compilado e do BFF, e os caminhos que são do BFF.
+module "edge_contract" {
+  source = "../../../modules/ssm-contract"
+
+  stage  = "local"
+  region = var.region
+  layer  = "L4"
+
+  parameters = merge(
+    {
+      "backoffice-bff/service-target-group/arn" = module.bff.target_group_arn
+      "backoffice-bff/routes/path-patterns"     = join(",", local.bff_path_patterns)
+    },
+    { for arn in module.panel_production[*].target_group_arn : "backoffice/service-target-group/arn" => arn },
+  )
+
+  tags = local.tags
 }
