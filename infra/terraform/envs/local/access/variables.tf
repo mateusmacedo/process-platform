@@ -34,12 +34,7 @@ variable "autoscaling" {
     max        = number
     cpu_target = number
   })
-  default = { min = 2, max = 6, cpu_target = 60 }
-
-  validation {
-    condition     = var.autoscaling.min >= 2
-    error_message = "O access responde a permissão de todos os serviços: são pelo menos duas instâncias."
-  }
+  default = { min = 1, max = 3, cpu_target = 70 }
 }
 
 # WORKAROUND(floci-2.7.0): em HTTP, porque a API Gateway do Floci chama o listener

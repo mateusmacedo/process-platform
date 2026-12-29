@@ -148,8 +148,8 @@ module "service" {
   health_check_grace_period = 60
 
   environment        = local.environment
-  cpu                = 512
-  memory             = 1024
+  cpu                = 1024
+  memory             = 2048
   autoscaling        = var.autoscaling
   log_retention_days = 7
 
