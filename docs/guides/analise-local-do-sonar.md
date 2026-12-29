@@ -25,7 +25,7 @@ HEAVY_RUN_MEM=6G heavy-run 'bash tools/sonar/analyze-branch.sh [--analysis-only]
 O delta são os arquivos alterados desde que a branch saiu da `origin/main` (o merge-base), dentro das pastas do `sonar.sources` do `sonar-project.properties`. Só os projetos afetados rodam os testes com cobertura, e a análise vai como PR no SonarQube Cloud, com o escopo do delta. No fim, o script chama o `check-pull-request.sh` para o commit analisado.
 
 - **Sem arquivo do delta que a análise leia** (fonte nas pastas do `sonar.sources` fora do `sonar.exclusions`, ou teste do `sonar.test.inclusions`; um PR só de documentação, por exemplo): o script diz por quê e sai com sucesso, sem pedir o token.
-- **O que fica para o CI**: a análise de cada push do PR e a completa, a cada push na `main` (`.github/workflows/sonar.yml`). A análise de PR do CI reaproveita os tokens de duplicação dos arquivos que o PR não muda e a local não os indexa; por isso a duplicação entre o código novo e um arquivo fora do delta só aparece no CI.
+- **O que fica para o CI**: a análise de cada push do PR e a completa, a cada push na `main` (job `Análise` do `.github/workflows/ci.yml`). A análise de PR do CI reaproveita os tokens de duplicação dos arquivos que o PR não muda e a local não os indexa; por isso a duplicação entre o código novo e um arquivo fora do delta só aparece no CI.
 
 ## As metas
 

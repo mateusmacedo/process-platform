@@ -104,7 +104,7 @@ pnpm exec playwright install chromium
 pnpm nx e2e backoffice-e2e          # só Chromium por padrão; todos os browsers: pnpm e2e:full
 ```
 
-O e2e local não sobe servidor: usa o painel do Floci em `https://backoffice.localhost:3000`, que responde com a borda ou sem ela (com `ignoreHTTPSErrors`, por causa do certificado autoassinado) e pede o env `backoffice` no ar (`pnpm nx dev backoffice`). No CI, sem Floci, o servidor standalone do build, o mesmo da imagem de produção, sobe no runner. O e2e não usa o BFF do Floci: o navegador simula o BFF, o `board` e o `process`, e cada pedido e cada resposta são conferidos contra o OpenAPI do serviço.
+O e2e local não sobe servidor: usa o painel do Floci em `https://backoffice.localhost:3000`, que responde com a borda ou sem ela (com `ignoreHTTPSErrors`, por causa do certificado autoassinado) e pede o env `backoffice` no ar (`pnpm nx dev backoffice`). No CI, sem Floci, a imagem de produção do painel sobe no runner. O e2e não usa o BFF do Floci: o navegador simula o BFF, o `board` e o `process`, e cada pedido e cada resposta são conferidos contra o OpenAPI do serviço.
 
 ## Editor
 

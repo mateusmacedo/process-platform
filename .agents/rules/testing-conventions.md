@@ -28,7 +28,7 @@ Rode pelo Nx: `pnpm nx test <projeto>` ou `pnpm nx affected -t test`. Cobertura 
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | TypeScript | `thresholds: { lines: 90.01, branches: 90.01 }` no `vitest.config.mts`, com `coverage.include` de todos os fontes do projeto      |
 | Java       | `jacocoTestCoverageVerification` (linhas e ramos acima de 0,9) junto do `test` com `-Pcoverage`                                   |
-| Go         | o `sonar.yml` reprova o total de statements do `go test -coverprofile` abaixo da meta (o Sonar não mede ramos em Go)               |
+| Go         | o `tools/ci/check-go-coverage.sh`, no job `Checks`, reprova o total de statements do `coverage.out` abaixo da meta (o Sonar não mede ramos em Go) |
 
 Projeto novo nasce com a meta configurada. Sem `coverage.include`, o Vitest só mede o que os testes carregam, e o Sonar conta o resto como 0%.
 

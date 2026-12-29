@@ -6,6 +6,16 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 
 **MOTIVO**: a mesma suíte rodava até quatro vezes por entrega (esteira local, `pre-push`, análise local do Sonar e CI). Em 14 horas de 22 e 23/12/2026, a trava de validação ficou ocupada 96% do tempo, com 808 minutos de execução e 2.604 de espera; no PR #132, a parte local levou 55 minutos, e o CI fez o mesmo em 13.
 
+## Cada verificação executa uma vez só no ciclo
+
+Definição do mantenedor (29/12/2026, issue #283): "cada processo/verificação deve executar apenas 1x dentro do seu ciclo, se já executa em um lugar DEFINITIVAMENTE NÃO IMPORTA A JUSTIFICATIVA NÃO DEVE RODAR EM OUTRO".
+
+- **OBRIGATÓRIO**: teste, compilação, build, lint ou análise que já executa num job, num workflow ou numa etapa do ciclo não executa em outro. Quem precisa do resultado lê o que o primeiro guardou (artefato), como a `Análise` faz com a cobertura do `Checks`.
+- **OBRIGATÓRIO**: o que passou no PR e está na `main` com o mesmo conteúdo está verificado. A esteira não repete (job `Conteúdo já verificado`), e o agente também não: não refaz na máquina a conferência que já passou.
+- [O QUE FAZER]: antes de acrescentar um passo à esteira ou de rodar uma validação, procurar onde ela já executa e reaproveitar o resultado.
+- [PROIBIÇÃO]: repetir uma verificação com outra opção (cobertura, por exemplo) em vez de juntar as duas numa execução só.
+- **MOTIVO**: em 29/12/2026, os testes rodavam no `Checks` e de novo, com cobertura, na `Análise`; o Java era compilado duas vezes, o painel três, e a `main` refazia tudo o que o PR tinha acabado de provar. Só na `Análise`, eram mais de 10 minutos por push.
+
 ## Código primeiro, verificação uma vez no fim
 
 Definição do mantenedor (23/12/2026): "colocar todo o codigo na main e fazer as verificações apenas no final corrigindo de uma unica vez", e, no mesmo dia, "manter esse modo de trabalho de agora em diante".
