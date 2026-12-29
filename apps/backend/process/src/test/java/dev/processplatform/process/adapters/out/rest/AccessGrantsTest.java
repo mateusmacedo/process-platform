@@ -1,6 +1,7 @@
 package dev.processplatform.process.adapters.out.rest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -24,6 +25,7 @@ import dev.processplatform.process.core.domain.model.ProcessPermission;
 import dev.processplatform.process.core.domain.model.WorkspaceGrants;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
+import jakarta.ws.rs.WebApplicationException;
 
 class AccessGrantsTest {
 
@@ -104,5 +106,44 @@ class AccessGrantsTest {
         () -> in(LEGAL));
 
     assertEquals("401 do access", failure.getCause().getMessage());
+  }
+
+  @Test
+  void asksAgainWhenTheAccessDoesNotAnswer() {
+    when(access.me(anyString()))
+        .thenReturn(Uni.createFrom().failure(new WebApplicationException(502)))
+        .thenReturn(Uni.createFrom()
+            .item(new AccessClient.Me("p-ana", List.of())));
+
+    assertEquals("p-ana", in(LEGAL).person().value());
+    verify(access, times(2)).me("Bearer token-1");
+  }
+
+  @Test
+  void givesUpWhenTheAccessStaysWithoutAnswering() {
+    WebApplicationException last = new WebApplicationException(503);
+    when(access.me(anyString()))
+        .thenReturn(Uni.createFrom().failure(new WebApplicationException(502)))
+        .thenReturn(Uni.createFrom().failure(last));
+
+    IllegalStateException failure = assertThrows(IllegalStateException.class,
+        this::askTheLegalGrants);
+
+    assertSame(last, failure.getCause());
+    verify(access, times(2)).me("Bearer token-1");
+  }
+
+  @Test
+  void doesNotRepeatWhatTheAccessRefused() {
+    when(access.me(anyString())).thenReturn(
+        Uni.createFrom().failure(new WebApplicationException(403)));
+
+    assertThrows(IllegalStateException.class, this::askTheLegalGrants);
+
+    verify(access, times(1)).me("Bearer token-1");
+  }
+
+  private void askTheLegalGrants() {
+    in(LEGAL);
   }
 }
