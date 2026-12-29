@@ -28,9 +28,8 @@ pool_id="$(ssm_value platform/cognito-user-pool/id)"
 readonly pool_id
 client_id="$(ssm_value backoffice/cognito-client/id)"
 readonly client_id
-api_id="$(curl -fsS "${endpoint}/v2/apis" | jq -r '.items[] | select(.name == "local-access") | .apiId')"
-readonly api_id
-readonly api_url="${endpoint}/_aws/execute-api/${api_id}/\$default"
+api_url="$(ssm_value access/api/base-url 2>/dev/null)" || api_url=""
+readonly api_url
 suffix="$(date +%s).$$"
 readonly suffix
 readonly email="access-smoke.${suffix}@example.com"
@@ -126,6 +125,19 @@ authorized_as() {
 
 authorized() {
   authorized_as "${access_token}" "$@"
+}
+
+# WHY: a busca lê a tabela em partes e devolve o cursor enquanto não chega ao fim;
+# com a tabela cheia, a pessoa pode não estar na primeira resposta.
+search_person() {
+  local query="$1" field="$2" cursor="" found=""
+  while :; do
+    authorized GET "/people?query=${query}${cursor:+&cursor=${cursor}}" >/dev/null
+    found="$(jq -r --arg field "${field}" '.items[0][$field] | values' "${body}")"
+    cursor="$(jq -r '.nextCursor // empty | @uri' "${body}")"
+    [[ -z "${found}" && -n "${cursor}" ]] || break
+  done
+  printf '%s' "${found}"
 }
 
 send_json() {
@@ -247,7 +259,7 @@ inbox_empty() {
   [[ "$(queue_depth "${inbox_url}")" == 0 ]]
 }
 
-[[ -n "${api_id}" ]] || { fail "o access não está implantado no Floci (pnpm nx deploy access)"; exit 1; }
+[[ -n "${api_url}" ]] || { fail "o access não está no ar no Floci (pnpm nx deploy access e pnpm nx docker:run access)"; exit 1; }
 
 aws_local cognito-idp admin-create-user --user-pool-id "${pool_id}" --username "${email}" --message-action SUPPRESS \
   --user-attributes Name=email,Value="${email}" Name=email_verified,Value=true Name=name,Value='Access Smoke' >/dev/null
@@ -277,7 +289,7 @@ expect "o catálogo de permissões responde 200" "$(authorized GET /permissions)
 expect "o catálogo tem 18 permissões" "$(jq length "${body}")" 18
 
 expect "buscar pessoas pelo e-mail responde 200" "$(authorized GET "/people?query=${email}")" 200
-expect "a busca acha quem já entrou" "$(jq -r '.items[0].id' "${body}")" "${person_id}"
+expect "a busca acha quem já entrou" "$(search_person "${email}" id)" "${person_id}"
 expect "busca em branco responde 400" "$(authorized GET "/people?query=%20")" 400
 
 expect "nome em branco responde 400" "$(send_json POST /workspaces '{"name":" "}')" 400
@@ -388,8 +400,7 @@ expect "a pessoa criada nasce ativa" "$(jq -r .active "${body}")" true
 expect "criar de novo a mesma pessoa responde 409" \
   "$(send_json POST /people "{\"email\":\"${created_email}\",\"name\":\"Pessoa Smoke\"}")" 409
 expect "o 409 da pessoa repetida é identity_exists" "$(error_code)" identity_exists
-expect "a busca acha a pessoa criada" "$(authorized GET "/people?query=${created_email}" >/dev/null
-jq -r '.items[0].id' "${body}")" "${created_id}"
+expect "a busca acha a pessoa criada" "$(search_person "${created_email}" id)" "${created_id}"
 
 expect "conceder a administração da plataforma responde 204" "$(authorized PUT "/platform-admins/${created_id}")" 204
 expect "a pessoa aparece entre quem administra a plataforma" "$(authorized GET /platform-admins >/dev/null
@@ -419,8 +430,7 @@ created_token="$(jq -r .access_token "${work_dir}/created-tokens.json")"
 expect "desativar a pessoa responde 204" "$(authorized POST "/people/${created_id}/deactivation")" 204
 expect "desativar de novo responde 409" "$(authorized POST "/people/${created_id}/deactivation")" 409
 expect "o 409 da segunda desativação é already_inactive" "$(error_code)" already_inactive
-expect "a busca mostra a pessoa inativa" "$(authorized GET "/people?query=${created_email}" >/dev/null
-jq -r '.items[0].active' "${body}")" false
+expect "a busca mostra a pessoa inativa" "$(search_person "${created_email}" active)" false
 expect "o access token de antes segue válido, e a pessoa desativada é recusada (403)" \
   "$(authorized_as "${created_token}" GET /me)" 403
 expect "a renovação da sessão é recusada depois de desativar" \
