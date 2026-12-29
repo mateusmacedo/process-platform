@@ -183,6 +183,50 @@ Plano: [GH-303-access-no-ecs.md](./GH-303-access-no-ecs.md).
 - **Escolhida**: (a).
 - **Por quê**: a retentativa muda os seis serviços que consultam o `access`, fora dos 9 elementos confirmados. O balanceador cobre a parada e a versão nova sem perda; só a morte do processo sem aviso perde pedido, por cerca de 5 s.
 
+### Aplicar de novo mantém quem está atendendo (#308, 29/12/2026)
+
+- **Opções**: (a) manter o padrão `container` da entrada "Padrão da troca é o container" e avisar no runbook; (b) o ambiente registrar o destino no SSM e mantê-lo quando ninguém pede outro, como o `infra-local-backoffice` faz com a versão do painel.
+- **Escolhida**: (b), que substitui aquela entrada. O parâmetro é o `access/api/traffic-target`, e só os alvos `traffic:lambda` e `traffic:container` o mudam.
+- **Por quê**: com (a), depois da volta à Lambda, publicar a correção pelo `docker:run access` poria a versão ainda não conferida no ar. Achado da revisão do pacote. Provado no Floci: com a Lambda atendendo, a aplicação inteira não acusou mudança, e as 26 rotas continuaram nela.
+- **Limite**: o Floci perde a descrição do parâmetro quando o valor muda, e a aplicação seguinte a repõe (uma mudança, sem efeito).
+
+### O contrato espera a permissão da tarefa (#308, 29/12/2026)
+
+- **Opções**: publicar o endereço com o serviço estável, ou com o serviço estável e a política da tarefa criada.
+- **Escolhida**: a segunda.
+- **Por quê**: a política é criada em paralelo com o serviço, e na primeira aplicação o endereço poderia sair antes de o `access` ler a tabela.
+
+### O `access` entra no `local:provision` e no `local:destroy` (#310, 29/12/2026)
+
+- **Opções**: deixar o ambiente fora dos dois, como a borda e a observabilidade, ou incluí-lo antes do `services` ao subir e depois dele ao destruir.
+- **Escolhida**: incluir.
+- **Por quê**: o `access` não é opcional, e o `run-worker` do `services` o consulta.
+
+### A aplicação publica a imagem antes (#307, 29/12/2026)
+
+- **Opções**: `apply` só com o `init`, ou dependendo do `docker:push-floci` do `access`, como no `services`.
+- **Escolhida**: a segunda, e a volta de versão usa `--excludeTaskDependencies`.
+- **Por quê**: a etiqueta da imagem muda com o conteúdo de `apps/backend`. Aplicado direto, sem a publicação, o Terraform pediu uma imagem que não existia, e a troca falhou no disjuntor do ECS, com a versão anterior no ar.
+
+### O log de acesso da API privada fica sem leitor no ambiente local (#309, 29/12/2026)
+
+- **Opções**: (a) incluir o grupo na lista do Collector; (b) documentar que ele fica vazio e onde o erro aparece.
+- **Escolhida**: (b).
+- **Por quê**: o Floci 2.7.0 aceita a configuração e não grava: nenhum evento depois de mais de 10 mil pedidos. O `502` e o `404` da API aparecem no log e no trace de quem chamou. Na AWS o grupo recebe as linhas.
+
+### PR do pacote 1 pela #308, e a #303 aberta até o pacote 2 (29/12/2026)
+
+- **Opções**: chave #303 no PR, que a fecharia, ou a chave de uma das partes.
+- **Escolhida**: #308, a entrada privada, com a branch renomeada para `feat/GH-308-access-on-ecs` antes do primeiro envio.
+- **Por quê**: a issue mãe só fecha com a retirada da Lambda (#311), e o `PR rules` pede a chave de uma issue que o PR fecha.
+
+### Achados do Sonar no PR #312 (29/12/2026)
+
+- **Questão**: cinco achados: três `shell:S7679` (parâmetro posicional sem variável local) no `lib.sh` e dois `docker:S8431` no `Dockerfile`.
+- **Opções**: corrigir todos na causa, ou corrigir os de shell e aplicar aos dois de imagem a exceção do ADR 0015.
+- **Escolhida**: a segunda, com o comentário que cita o ADR nos dois aceitos.
+- **Por quê**: a imagem base fica por `tag@digest`, como manda a rule `security`; essa exceção é a que o mantenedor aprovou em 11/12/2026.
+
 ## Resultados da prova no Floci (29/12/2026)
 
 | Situação                              | Pedidos    | Perdidos                                   | Tempo                                        |

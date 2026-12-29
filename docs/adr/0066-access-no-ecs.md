@@ -19,7 +19,7 @@ O código já sobe como servidor HTTP com `-Pruntime=container` ([ADR 0008](./00
 - **Endereço**: os parâmetros `access/api/base-url` e `access/api/id` passam do `serverless.yml` para o Terraform. O nome e o formato não mudam; quem consome faz um deploy novo, uma vez.
 - **Quantidade**: no mínimo duas instâncias e no máximo seis, com escala automática pela CPU média (alvo de 60%). O Terraform não reescreve a quantidade que a escala escolheu.
 - **Permissões**: a role da tarefa tem as mesmas ações, nos mesmos recursos, da role da Lambda.
-- **Troca e volta**: a API tem duas integrações prontas, o container e a Lambda, e uma variável escolhe quem atende. Trocar é uma aplicação e não muda o endereço ([runbook](../runbooks/access-no-ecs.md)). A Lambda fica no ar até o container se provar com o código na `main` e sai na issue #311.
+- **Troca e volta**: a API tem duas integrações prontas, o container e a Lambda, e uma variável escolhe quem atende. Trocar é uma aplicação e não muda o endereço ([runbook](../runbooks/access-no-ecs.md)). O ambiente registra o destino no SSM (`access/api/traffic-target`), e aplicar de novo ou subir uma versão mantém quem está atendendo. A Lambda fica no ar até o container se provar com o código na `main` e sai na issue #311.
 - **Observabilidade**: os traces e os logs seguem como estavam. O build de container liga também as medidas da JVM por instância, que alimentam o painel **Autorização** e o alerta de menos de duas instâncias no ar.
 
 O `access-consumer` continua na Lambda: ele é acionado pelo stream da tabela, e não por pedido.
@@ -42,5 +42,5 @@ Alternativas que ficaram de fora:
 - **Só no Floci 2.7.0** (`WORKAROUND(floci-2.7.0)`, desligáveis por variável):
   - o trecho da API até o balanceador é HTTP, porque a API Gateway do emulador chama o listener por dentro do próprio container, sem TLS; na AWS é HTTPS, com o nome do certificado conferido;
   - a integração reescreve o caminho do pedido, porque o emulador repassa o estágio ao serviço no endereço `/_aws/execute-api/<id>/$default`.
-- **O que o emulador não prova**: ele não aplica security group nem o esquema interno do balanceador, e uma versão que sobe e cai depois pode ser dada por estável. Isso só se confere na AWS. A versão que não chega a subir (imagem ausente) faz a aplicação falhar e deixa a anterior no ar, sem perder instância (conferido no Floci 2.7.0).
+- **O que o emulador não prova**: ele aceita o log de acesso da API privada, mas não grava as linhas; a recusa por rota e o erro da integração aparecem, no ambiente local, no log e no trace de quem chamou. Ele também não aplica security group nem o esquema interno do balanceador, e uma versão que sobe e cai depois pode ser dada por estável. Isso só se confere na AWS. A versão que não chega a subir (imagem ausente) faz a aplicação falhar e deixa a anterior no ar, sem perder instância (conferido no Floci 2.7.0).
 - **Gatilho de revisão**: outro serviço de domínio sair da Lambda, o que reusa o balanceador interno e o módulo `private-http-api`; ou a consulta ao `access` virar projeção local (ADR 0033), que tira dele o tráfego que justificou o container.
