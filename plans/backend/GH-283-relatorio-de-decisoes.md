@@ -25,6 +25,13 @@ Plano: [GH-283-verificacoes-uma-vez-por-ciclo.md](./GH-283-verificacoes-uma-vez-
 - **Escolhida**: 1.
 - **Por quê**: é a única que elimina também a segunda compilação do Java sem repetir o preparo. O tempo de parede do PR já é limitado pelo `E2E`.
 
+### Dividir o `Checks` em máquinas (29/12/2026, 10:52, troca de abordagem)
+
+- **Questão**: a primeira rodada completa, numa máquina só, levou 1507 s no passo dos testes e mais de 6 minutos no build. O mantenedor perguntou se dá para paralelizar como na [documentação do Nx](https://nx.dev/docs/features/ci-features), sem o Nx Cloud.
+- **Opções**: 1) três grupos fixos por matriz (`java`, `painel` e `demais`): cada projeto em um grupo só; perde: cada máquina paga o próprio preparo e o grafo do Nx (cerca de 2 min); 2) aumentar o `--parallel`: não resolve, porque o runner tem 4 CPUs para tarefas que já usam mais de uma; 3) servidor próprio de cache remoto do Nx: evita repetir entre execuções; perde: um serviço exposto para manter, e não acelera a primeira execução; 4) Nx Cloud: descartado pelo pedido.
+- **Escolhida**: 1, que substitui a opção 1 da decisão anterior. O `Checks` continua sendo o check obrigatório, como resumo dos grupos.
+- **Junto**: Gradle com 4 workers e Vitest do painel com 4, cada um sozinho na sua máquina, e o e2e com 3 no CI (era 1). **Ressalva**: o `contracts`, dependência dos grupos `painel` e `demais`, é compilado nos dois; são segundos, e é preparo, não verificação.
+
 ### Como o resultado passa de um job ao outro (29/12/2026)
 
 - **Questão**: relatórios, bytecode e bibliotecas do Java.
