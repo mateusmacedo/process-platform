@@ -23,7 +23,7 @@ Regra de ouro quando houver divergência: **siga o arquivo e o projeto vizinhos*
 | Declaração | `type` e `function` | `interface` para contratos e `function` para componentes e utilitários | funções e `struct` |
 | Import de tipo | `import type` (`verbatimModuleSyntax: true` no `tsconfig.lib.json` e no `tsconfig.spec.json`) | `import type` ou `type` inline | - |
 | Teste | `*.spec.ts` ao lado; **importa** `describe`, `it` e `expect` de `vitest` | `*.spec.ts` ao lado; globals do Vitest, sem import | `_test.go` ao lado |
-| Ambiente de teste | `node` | `jsdom` | `go test -race -cover ./...` |
+| Ambiente de teste | `node` | `jsdom` | `go test -race -coverprofile=coverage.out ./...` |
 
 Exemplos reais:
 
@@ -99,7 +99,7 @@ O generator aceita `--domain` (gera `scope:<domain>`) e `--tags` para as extras.
 
 ## Go
 
-- `gofmt` é imposto pela toolchain. No Go, o Nx roda `build`, `test` (`go test -race -cover ./...`) e `lint` (`gofmt -l` pelo `tools/go-fmt-check.sh` e `go vet ./...`); o `pre-commit` formata os `.go` do commit.
+- `gofmt` é imposto pela toolchain. No Go, o Nx roda `build`, `test` (`go test -race -coverprofile=coverage.out ./...`) e `lint` (`gofmt -l` pelo `tools/go-fmt-check.sh` e `go vet ./...`); o `pre-commit` formata os `.go` do commit.
 - `internal/core` não importa `net/http` nem `aws-lambda-go`; `cmd/<svc>` é fino. Veja `skill-architecture-patterns`.
 - Nome de teste descreve o comportamento (`TestSayHelloDevolveMensagemECaminho`).
 

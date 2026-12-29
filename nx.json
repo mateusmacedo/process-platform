@@ -217,6 +217,16 @@
         "filter": { "plugin": "@nx/vitest" },
         "dependsOn": ["^build"],
         "inputs": ["...", { "env": "VITEST_COVERAGE" }]
+      },
+      {
+        "filter": { "executor": "@nx/gradle:gradle" },
+        "inputs": [
+          "...",
+          "{workspaceRoot}/settings.gradle",
+          "{workspaceRoot}/build.gradle",
+          "{projectRoot}/build.gradle",
+          { "env": "ORG_GRADLE_PROJECT_coverage" }
+        ]
       }
     ],
     "e2e": {

@@ -94,7 +94,11 @@ describe('serviceGoGenerator: tipo worker', () => {
     expect(targets?.test).toMatchObject({
       executor: 'nx:run-commands',
       cache: true,
-      options: { cwd: ROOT, command: 'go test -race -cover ./...' },
+      outputs: ['{projectRoot}/coverage.out'],
+      options: {
+        cwd: ROOT,
+        command: 'go test -race -coverprofile=coverage.out ./...',
+      },
     });
     expect(targets?.lint).toMatchObject({
       cache: true,

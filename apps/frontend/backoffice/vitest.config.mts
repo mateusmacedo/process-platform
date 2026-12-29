@@ -27,6 +27,7 @@ export default defineConfig(() => ({
     coverage: {
       reportsDirectory: './test-output/vitest/coverage',
       provider: 'v8' as const,
+      reporter: ['text-summary', 'lcov'],
       // NOTE: cobertura só quando pedida (VITEST_COVERAGE=1 ou `--coverage`);
       // a variável entra no hash do Nx via targetDefaults.test.inputs.
       enabled: process.env.VITEST_COVERAGE === '1',

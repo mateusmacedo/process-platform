@@ -28,7 +28,7 @@ node_modules
 /.sass-cache
 /connect.lock
 /coverage
-# NOTE: perfil de cobertura do Go, gerado pelo sonar.yml (ADR 0013).
+# NOTE: perfil de cobertura do Go, gravado pelo alvo `test` dos serviços Go (ADR 0013).
 coverage.out
 /libpeerconnection.log
 npm-debug.log

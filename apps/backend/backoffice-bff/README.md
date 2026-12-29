@@ -209,7 +209,7 @@ pnpm nx run infra-local-backoffice:apply   # sobe o BFF (modo HTTP) e o painel n
 ```
 
 O modo HTTP roda só no Floci, no env `backoffice` (não existe `serve` no host; [ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)): os logs ficam em `aws logs tail /ecs/backoffice-bff --follow`.
-O `test` roda com `-count=1` (`go test -race -cover -count=1 ./...`): os testes de paridade leem os `openapi.yaml` dos serviços, que ficam fora do módulo Go, e o cache de testes do Go não os rastreia; com ele ligado, um contrato novo passaria despercebido (o cache do Nx, que declara esses arquivos nas `inputs`, continua valendo).
+O `test` roda com `-count=1` (`go test -race -coverprofile=coverage.out -count=1 ./...`): os testes de paridade leem os `openapi.yaml` dos serviços, que ficam fora do módulo Go, e o cache de testes do Go não os rastreia; com ele ligado, um contrato novo passaria despercebido (o cache do Nx, que declara esses arquivos nas `inputs`, continua valendo).
 
 O `smoke` precisa do Floci no ar, da plataforma aplicada (`pnpm nx run infra-local:local:provision`) e do `access`, do `board`, do `process`, do `run` e do `task` implantados (`pnpm nx deploy access`, depois `pnpm nx deploy board`, `pnpm nx deploy process`, `pnpm nx deploy run` e `pnpm nx deploy task`), do painel e do BFF no ar (`pnpm nx dev backoffice`, depois dos deploys) e da Lambda implantada depois da última troca do `backoffice/edge/base-url` (`pnpm nx deploy backoffice-bff`). Ele lê a configuração do SSM por `scripts/local-env.sh`.
 

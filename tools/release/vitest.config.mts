@@ -15,6 +15,7 @@ export default defineConfig(() => ({
     coverage: {
       reportsDirectory: './test-output/vitest/coverage',
       provider: 'v8' as const,
+      reporter: ['text-summary', 'lcov'],
       enabled: process.env.VITEST_COVERAGE === '1',
       include: ['git-tag-version-actions.cjs'],
       thresholds: { lines: 90.01, branches: 90.01 },

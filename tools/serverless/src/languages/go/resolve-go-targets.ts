@@ -20,6 +20,11 @@ export const GO_SOURCE_INPUTS = [
   { runtime: 'go version' },
 ];
 
+// WHY: a esteira testa uma vez só e entrega este perfil à análise do Sonar.
+const GO_COVERAGE_PROFILE = 'coverage.out';
+export const GO_TEST_COMMAND = `go test -race -coverprofile=${GO_COVERAGE_PROFILE} ./...`;
+export const GO_TEST_OUTPUTS = [`{projectRoot}/${GO_COVERAGE_PROFILE}`];
+
 // WHY: o script é o mesmo do ci.yml e do release.yml, para o lint local e o CI
 // não divergirem; ele é input do lint porque mudá-lo muda o resultado.
 export const GO_FMT_CHECK_SCRIPT = 'tools/go-fmt-check.sh';
@@ -81,10 +86,11 @@ export function resolveGoTargets(
   return {
     [testTargetName]: factory.withMetadata(
       {
-        command: 'go test -race -cover ./...',
+        command: GO_TEST_COMMAND,
         options: { cwd: ctx.projectRoot },
         cache: true,
         inputs: GO_SOURCE_INPUTS,
+        outputs: GO_TEST_OUTPUTS,
       },
       'Executa os testes Go',
     ),
