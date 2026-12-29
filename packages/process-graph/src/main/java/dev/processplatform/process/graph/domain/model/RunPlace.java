@@ -24,19 +24,22 @@ record RunPlace(String ref, RunStep step, RunLevel level, String scope) {
   /** A etapa do endereço, ou {@code null} quando ele não leva a uma. */
   static RunPlace locate(RunLevel root, String ref) {
     String scope = RunRefs.scopeOf(ref);
-    RunLevel level = levelAt(root, scope);
-    if (level == null) {
-      return null;
-    }
-    return in(level, scope, RunRefs.idOf(ref));
-  }
-
-  private static RunLevel levelAt(RunLevel root, String scope) {
     if (scope == null) {
-      return root;
+      return in(root, null, ref);
     }
     RunPlace owner = locate(root, scope);
-    return owner == null ? null : owner.step().inner();
+    RunLevel inner = owner == null ? null : owner.step().inner();
+    return inner == null ? null : in(inner, scope, RunRefs.idOf(ref));
+  }
+
+  /** A etapa aberta na execução, que sempre está no desenho dela. */
+  static RunPlace locateOpen(RunLevel root, RunOpenStep step) {
+    RunPlace place = locate(root, step.step());
+    if (place == null) {
+      throw new IllegalStateException(
+          "A etapa aberta não está no desenho da execução: " + step.step());
+    }
+    return place;
   }
 
   /** Todas as etapas, com as dos canvas internos em que a execução entra. */
