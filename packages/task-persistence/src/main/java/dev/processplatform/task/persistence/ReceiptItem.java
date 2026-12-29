@@ -52,6 +52,6 @@ final class ReceiptItem {
   static Receipt toReceipt(Map<String, AttributeValue> item) {
     return new Receipt(IdempotencyRecord.requestHash(item),
         Outcome.valueOf(IdempotencyRecord.outcome(item)),
-        TaskItem.toTask(IdempotencyRecord.result(item)));
+        TaskItem.toTask(IdempotencyRecord.keptResult(item)));
   }
 }

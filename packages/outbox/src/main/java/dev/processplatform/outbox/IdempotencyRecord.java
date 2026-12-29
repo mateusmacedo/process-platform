@@ -69,4 +69,21 @@ public final class IdempotencyRecord {
     AttributeValue result = item.get(RESULT);
     return result == null ? null : result.m();
   }
+
+  /**
+   * A imagem gravada pelo comando que nunca apaga o recurso.
+   *
+   * <p>
+   * WHY: o recibo sem ela está corrompido, e a repetição falha dizendo isso, em
+   * vez de responder sem o recurso.
+   */
+  public static Map<String, AttributeValue> keptResult(
+      Map<String, AttributeValue> item) {
+    Map<String, AttributeValue> image = result(item);
+    if (image == null) {
+      throw new IllegalStateException(
+          "O recibo de idempotência não tem a imagem do recurso.");
+    }
+    return image;
+  }
 }
