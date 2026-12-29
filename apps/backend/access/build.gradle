@@ -21,6 +21,16 @@ if (runtime == 'container') {
   }
 }
 
+// WHY: as medidas da JVM mostram cada instância do container no ar, com CPU e
+// memória (ADR 0066). A lib tracing as desliga, porque a Lambda não tem instância
+// que dure; e as duas opções só valem no build.
+if (runtime == 'container') {
+  quarkus {
+    quarkusBuildProperties.put('quarkus.otel.metrics.enabled', 'true')
+    quarkusBuildProperties.put('quarkus.otel.metrics.exporter', 'cdi')
+  }
+}
+
 // NOTE: a lib outbox entra só pela forma do item da outbox e pela leitura da
 // recusa da transação (ADR 0032 e ADR 0046); o publicador e a varredura ficam
 // na aplicação access-consumer, que liga a lib ao índice do Quarkus.
