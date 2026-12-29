@@ -187,6 +187,8 @@ func TestRelayDevolveOETagEOLocationNoCaminhoDoServico(t *testing.T) {
 		"caminho do serviço":              {"/boards/board-1", "/boards/board-1"},
 		"outra origem":                    {"https://outro.example/boards/board-1", ""},
 		"sem esquema":                     {"//outro.example/boards/board-1", ""},
+		"barra invertida":                 {`/\outro.example/boards/board-1`, ""},
+		"sem esquema depois do serviço":   {"{base}//outro.example/boards/board-1", ""},
 		"relativo":                        {"board-1", ""},
 	}
 	for label, test := range cases {
