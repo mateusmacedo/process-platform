@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.awaitility.Awaitility;
@@ -30,8 +31,11 @@ import com.sun.net.httpserver.HttpServer;
  */
 public final class FakeAccess {
 
+  private static final String DROPPED = "dropped";
+
   private final List<String> received = new CopyOnWriteArrayList<>();
   private final AtomicInteger exports = new AtomicInteger();
+  private final AtomicReference<String> nextFailure = new AtomicReference<>();
   private final String me;
 
   private FakeAccess(String me) {
@@ -54,6 +58,7 @@ public final class FakeAccess {
           new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
       server.createContext("/me", access::answerTheCaller);
       server.createContext("/received", access::tellAndForget);
+      server.createContext("/fail-next/", access::failTheNextCall);
       server.createContext("/v1/traces", access::holdTheExport);
       server.createContext("/exports", access::tellTheExports);
       server.start();
@@ -68,8 +73,23 @@ public final class FakeAccess {
    * quando não houve chamada dele.
    */
   public static String received(String url, String traceId) {
+    return calls(url, traceId).stream().findFirst().orElse("");
+  }
+
+  /** As chamadas do trace, na ordem em que chegaram, no formato acima. */
+  public static List<String> calls(String url, String traceId) {
     return Stream.of(read(url + "/received").split(","))
-        .filter(call -> call.contains(traceId)).findFirst().orElse("");
+        .filter(call -> call.contains(traceId)).toList();
+  }
+
+  /** A próxima chamada recebe o status dado, sem a pessoa. */
+  public static void failNext(String url, int status) {
+    read(url + "/fail-next/" + status);
+  }
+
+  /** A próxima chamada tem a conexão encerrada, sem resposta. */
+  public static void dropNext(String url) {
+    read(url + "/fail-next/" + DROPPED);
   }
 
   /** Espera até 5 s o primeiro envio ao Collector, que fica sem resposta. */
@@ -94,7 +114,21 @@ public final class FakeAccess {
     received.add(exchange.getRequestHeaders().getFirst("traceparent") + "|"
         + exchange.getRequestHeaders().getFirst("tracestate") + "|"
         + exchange.getRequestHeaders().getFirst("baggage"));
-    reply(exchange, "application/json", me);
+    String failure = nextFailure.getAndSet(null);
+    if (failure == null) {
+      reply(exchange, "application/json", me);
+      return;
+    }
+    if (!DROPPED.equals(failure)) {
+      exchange.sendResponseHeaders(Integer.parseInt(failure), -1);
+    }
+    exchange.close();
+  }
+
+  private void failTheNextCall(HttpExchange exchange) throws IOException {
+    String path = exchange.getRequestURI().getPath();
+    nextFailure.set(path.substring(path.lastIndexOf('/') + 1));
+    reply(exchange, "text/plain", "");
   }
 
   private void tellAndForget(HttpExchange exchange) throws IOException {
