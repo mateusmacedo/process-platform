@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Confere o painel no Floci (ADR 0050), no modo que está no ar: a tela de entrada
-# responde pela origem do navegador em toda requisição e, na produção, sempre com
-# a versão registrada; quem chega sem sessão vai para /entrar no endereço
-# público; e o balanceador leva as rotas do BFF direto a ele. No modo de
-# desenvolvimento, a primeira compilação demora; o script espera até o prazo.
+# Confere o painel no Floci (ADR 0050), no modo que está no ar, pelo nome da
+# borda, que responde com ela ou sem ela: a tela de entrada responde em toda
+# requisição e, na produção, sempre com a versão registrada; quem chega sem
+# sessão vai para /entrar no mesmo endereço; e as rotas do BFF chegam direto a
+# ele. No modo de desenvolvimento, a primeira compilação demora; o script espera
+# até o prazo.
 set -euo pipefail
 
 env_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,12 +12,12 @@ readonly env_dir
 repo_root="$(git -C "${env_dir}" rev-parse --show-toplevel)"
 export TF_DATA_DIR="${repo_root}/tmp/terraform/infra-local-backoffice"
 
-readonly panel_url="${PANEL_URL:-https://localhost:3000}"
 readonly other_origin="https://outro-site.example.com"
 
 mode="$(terraform -chdir="${env_dir}" output -raw panel_mode)"
 version="$(terraform -chdir="${env_dir}" output -raw panel_image_tag)"
-readonly mode version
+panel_url="${PANEL_URL:-$(terraform -chdir="${env_dir}" output -raw panel_check_url)}"
+readonly mode version panel_url
 
 fail() {
   echo "$*" >&2
