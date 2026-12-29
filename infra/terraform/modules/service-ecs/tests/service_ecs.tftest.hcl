@@ -7,6 +7,18 @@ mock_provider "aws" {
   mock_data "aws_iam_policy_document" {
     defaults = { json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}" }
   }
+
+  mock_resource "aws_iam_role" {
+    defaults = { arn = "arn:aws:iam::111122223333:role/mock" }
+  }
+
+  mock_resource "aws_lb_target_group" {
+    defaults = { arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/mock/0123456789abcdef" }
+  }
+
+  mock_resource "aws_ecs_task_definition" {
+    defaults = { arn = "arn:aws:ecs:us-east-1:111122223333:task-definition/mock:1" }
+  }
 }
 
 variables {
@@ -28,7 +40,7 @@ run "fargate_with_logs" {
   }
 
   assert {
-    condition     = !aws_ecs_service.this.network_configuration[0].assign_public_ip
+    condition     = !aws_ecs_service.this[0].network_configuration[0].assign_public_ip
     error_message = "Sem pedir, as tasks ficam sem IP público."
   }
 
@@ -52,12 +64,12 @@ run "behind_the_alb_by_default" {
   command = plan
 
   assert {
-    condition     = length(aws_lb_target_group.this) == 1 && length(aws_ecs_service.this.load_balancer) == 1
+    condition     = length(aws_lb_target_group.this) == 1 && length(aws_ecs_service.this[0].load_balancer) == 1
     error_message = "Por padrão, o serviço fica atrás do ALB, com target group."
   }
 
   assert {
-    condition     = aws_ecs_service.this.health_check_grace_period_seconds == 30
+    condition     = aws_ecs_service.this[0].health_check_grace_period_seconds == 30
     error_message = "Atrás do ALB, a task ganha 30 s antes do primeiro health check."
   }
 
@@ -77,12 +89,12 @@ run "worker_without_the_alb" {
   }
 
   assert {
-    condition     = length(aws_lb_target_group.this) == 0 && length(aws_ecs_service.this.load_balancer) == 0
+    condition     = length(aws_lb_target_group.this) == 0 && length(aws_ecs_service.this[0].load_balancer) == 0
     error_message = "Sem ALB, não há target group nem ligação do serviço a ele."
   }
 
   assert {
-    condition     = aws_ecs_service.this.health_check_grace_period_seconds == null
+    condition     = aws_ecs_service.this[0].health_check_grace_period_seconds == null
     error_message = "O prazo do health check do ALB só vale com ALB."
   }
 
@@ -143,7 +155,7 @@ run "keeps_what_the_other_services_had" {
   }
 
   assert {
-    condition     = aws_ecs_service.this.wait_for_steady_state == false
+    condition     = aws_ecs_service.this[0].wait_for_steady_state == false
     error_message = "Sem pedir, o apply não espera a troca terminar."
   }
 }
@@ -169,7 +181,7 @@ run "replaced_without_a_drop" {
   }
 
   assert {
-    condition     = aws_lb_target_group.this[0].health_check[0].matcher == "200" && aws_ecs_service.this.wait_for_steady_state
+    condition     = aws_lb_target_group.this[0].health_check[0].matcher == "200" && aws_ecs_service.this[0].wait_for_steady_state
     error_message = "O matcher e a espera seguem o que foi pedido."
   }
 
@@ -233,4 +245,81 @@ run "refuses_a_stickiness_the_alb_does_not_accept" {
   }
 
   expect_failures = [var.stickiness_seconds]
+}
+
+run "fixed_count_without_autoscaling" {
+  command = plan
+
+  variables {
+    desired_count = 2
+  }
+
+  assert {
+    condition     = aws_ecs_service.this[0].desired_count == 2 && length(aws_ecs_service.autoscaled) == 0
+    error_message = "Sem escala, a quantidade é a pedida."
+  }
+
+  assert {
+    condition     = length(aws_appautoscaling_target.this) == 0 && length(aws_appautoscaling_policy.cpu) == 0
+    error_message = "Sem escala, nenhum alvo nem política."
+  }
+}
+
+run "autoscaled_by_cpu" {
+  command = apply
+
+  variables {
+    autoscaling = { min = 2, max = 6, cpu_target = 60 }
+  }
+
+  assert {
+    condition     = length(aws_ecs_service.this) == 0 && aws_ecs_service.autoscaled[0].desired_count == 2
+    error_message = "Com escala, o serviço nasce no mínimo."
+  }
+
+  assert {
+    condition     = aws_appautoscaling_target.this[0].resource_id == "service/process-platform-local/backoffice-bff"
+    error_message = "O alvo da escala é o serviço no cluster."
+  }
+
+  assert {
+    condition     = aws_appautoscaling_target.this[0].min_capacity == 2 && aws_appautoscaling_target.this[0].max_capacity == 6
+    error_message = "A escala respeita o mínimo e o máximo."
+  }
+
+  assert {
+    condition = (
+      aws_appautoscaling_policy.cpu[0].target_tracking_scaling_policy_configuration[0].target_value == 60 &&
+      aws_appautoscaling_policy.cpu[0].target_tracking_scaling_policy_configuration[0].predefined_metric_specification[0].predefined_metric_type == "ECSServiceAverageCPUUtilization"
+    )
+    error_message = "A escala segue a CPU média do serviço."
+  }
+
+  assert {
+    condition     = length(aws_ecs_service.autoscaled[0].load_balancer) == 1 && aws_ecs_service.autoscaled[0].deployment_circuit_breaker[0].rollback
+    error_message = "O serviço com escala tem o balanceador e o desfazer da troca, como o outro."
+  }
+}
+
+run "keeps_the_count_chosen_by_the_autoscaling" {
+  command = plan
+
+  variables {
+    autoscaling = { min = 3, max = 6, cpu_target = 60 }
+  }
+
+  assert {
+    condition     = aws_ecs_service.autoscaled[0].desired_count == 2
+    error_message = "Uma aplicação não reescreve a quantidade em uso."
+  }
+}
+
+run "refuses_a_maximum_below_the_minimum" {
+  command = plan
+
+  variables {
+    autoscaling = { min = 3, max = 2, cpu_target = 60 }
+  }
+
+  expect_failures = [var.autoscaling]
 }

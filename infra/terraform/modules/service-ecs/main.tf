@@ -227,6 +227,8 @@ resource "aws_service_discovery_service" "this" {
 }
 
 resource "aws_ecs_service" "this" {
+  count = var.autoscaling == null ? 1 : 0
+
   name                               = var.name
   cluster                            = var.cluster_arn
   task_definition                    = aws_ecs_task_definition.this.arn
@@ -234,7 +236,7 @@ resource "aws_ecs_service" "this" {
   launch_type                        = "FARGATE"
   deployment_minimum_healthy_percent = 100
   deployment_maximum_percent         = 200
-  health_check_grace_period_seconds  = var.load_balancer_enabled ? 30 : null
+  health_check_grace_period_seconds  = var.load_balancer_enabled ? var.health_check_grace_period : null
   propagate_tags                     = "SERVICE"
   wait_for_steady_state              = var.wait_for_steady_state
 
@@ -268,4 +270,104 @@ resource "aws_ecs_service" "this" {
   }
 
   tags = merge(var.tags, { stage = "ecs" })
+}
+
+# WHY: quem muda a quantidade deste serviço é a escala, e uma aplicação a
+# devolveria ao mínimo no meio de um pico. O ignore_changes não aceita condição,
+# e o serviço sem escala precisa que a quantidade dele seja aplicada: por isso são
+# dois recursos, iguais no resto.
+resource "aws_ecs_service" "autoscaled" {
+  count = var.autoscaling == null ? 0 : 1
+
+  name                               = var.name
+  cluster                            = var.cluster_arn
+  task_definition                    = aws_ecs_task_definition.this.arn
+  desired_count                      = var.autoscaling.min
+  launch_type                        = "FARGATE"
+  deployment_minimum_healthy_percent = 100
+  deployment_maximum_percent         = 200
+  health_check_grace_period_seconds  = var.load_balancer_enabled ? var.health_check_grace_period : null
+  propagate_tags                     = "SERVICE"
+  wait_for_steady_state              = var.wait_for_steady_state
+
+  network_configuration {
+    subnets          = var.subnet_ids
+    security_groups  = var.security_group_ids
+    assign_public_ip = var.assign_public_ip
+  }
+
+  dynamic "service_registries" {
+    for_each = aws_service_discovery_service.this
+
+    content {
+      registry_arn = service_registries.value.arn
+    }
+  }
+
+  dynamic "load_balancer" {
+    for_each = aws_lb_target_group.this
+
+    content {
+      target_group_arn = load_balancer.value.arn
+      container_name   = var.name
+      container_port   = var.container_port
+    }
+  }
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  tags = merge(var.tags, { stage = "ecs" })
+
+  lifecycle {
+    ignore_changes = [desired_count]
+  }
+}
+
+locals {
+  ecs_service_name = one(concat(aws_ecs_service.this[*].name, aws_ecs_service.autoscaled[*].name))
+  cluster_name     = element(split("/", var.cluster_arn), 1)
+}
+
+resource "aws_appautoscaling_target" "this" {
+  count = var.autoscaling == null ? 0 : 1
+
+  service_namespace  = "ecs"
+  scalable_dimension = "ecs:service:DesiredCount"
+  resource_id        = "service/${local.cluster_name}/${local.ecs_service_name}"
+  min_capacity       = var.autoscaling.min
+  max_capacity       = var.autoscaling.max
+
+  tags = var.tags
+}
+
+# NOTE: sobe em um minuto e desce em cinco: faltar instância custa mais do que
+# sobrar.
+resource "aws_appautoscaling_policy" "cpu" {
+  count = var.autoscaling == null ? 0 : 1
+
+  name               = "${local.resource_name}-cpu"
+  policy_type        = "TargetTrackingScaling"
+  service_namespace  = aws_appautoscaling_target.this[0].service_namespace
+  scalable_dimension = aws_appautoscaling_target.this[0].scalable_dimension
+  resource_id        = aws_appautoscaling_target.this[0].resource_id
+
+  target_tracking_scaling_policy_configuration {
+    target_value       = var.autoscaling.cpu_target
+    scale_out_cooldown = 60
+    scale_in_cooldown  = 300
+
+    predefined_metric_specification {
+      predefined_metric_type = "ECSServiceAverageCPUUtilization"
+    }
+  }
+}
+
+# WHY: o serviço ganhou count com a escala automática; sem o movimento, quem já
+# usa o módulo teria o serviço recriado.
+moved {
+  from = aws_ecs_service.this
+  to   = aws_ecs_service.this[0]
 }
