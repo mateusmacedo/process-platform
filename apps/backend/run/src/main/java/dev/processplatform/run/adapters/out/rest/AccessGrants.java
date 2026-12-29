@@ -6,6 +6,7 @@ import java.util.Set;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
+import dev.processplatform.rest.errors.UnansweredQueries;
 import dev.processplatform.run.core.domain.model.PersonId;
 import dev.processplatform.run.core.domain.model.RunPermission;
 import dev.processplatform.run.core.domain.model.WorkspaceGrants;
@@ -43,8 +44,9 @@ public class AccessGrants implements Grants {
 
   private Uni<AccessClient.Me> me() {
     if (me == null) {
-      me = access.me("Bearer " + token.getRawToken()).onFailure()
-          .transform(failure -> new IllegalStateException(
+      String caller = "Bearer " + token.getRawToken();
+      me = UnansweredQueries.askedAgain("access", () -> access.me(caller))
+          .onFailure().transform(failure -> new IllegalStateException(
               "o access não respondeu com as permissões da pessoa", failure))
           .memoize().indefinitely();
     }
