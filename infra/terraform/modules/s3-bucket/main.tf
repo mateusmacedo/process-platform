@@ -147,6 +147,9 @@ resource "aws_s3_bucket_lifecycle_configuration" "logs" {
   depends_on = [aws_s3_bucket_versioning.this]
 }
 
+# WHY: a leitura do CloudFront é a única permissão que só existe na política do
+# bucket: quem lê é o serviço, sem role. A condição para na conta, e não na
+# distribuição, porque a distribuição é de L5 e o bucket não a conhece (ADR 0009).
 data "aws_iam_policy_document" "this" {
   statement {
     sid     = "DenyInsecureTransport"
@@ -166,6 +169,28 @@ data "aws_iam_policy_document" "this" {
       test     = "Bool"
       variable = "aws:SecureTransport"
       values   = ["false"]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = var.cloudfront_account_id == null ? [] : [var.cloudfront_account_id]
+
+    content {
+      sid       = "AllowCloudFrontRead"
+      effect    = "Allow"
+      actions   = ["s3:GetObject"]
+      resources = ["${aws_s3_bucket.this.arn}/*"]
+
+      principals {
+        type        = "Service"
+        identifiers = ["cloudfront.amazonaws.com"]
+      }
+
+      condition {
+        test     = "ArnLike"
+        variable = "aws:SourceArn"
+        values   = ["arn:aws:cloudfront::${statement.value}:distribution/*"]
+      }
     }
   }
 }
