@@ -22,9 +22,9 @@ variable "image_tag" {
 }
 
 variable "traffic_target" {
-  description = "Quem atende o access: `container` (ECS) ou `lambda`, a volta atrás. A troca é uma aplicação e não muda o endereço (runbook access-no-ecs)."
+  description = "Quem passa a atender o access: `container` (ECS) ou `lambda`, a volta atrás. Nulo mantém quem está atendendo e, na primeira aplicação, é o container (runbook access-no-ecs)."
   type        = string
-  default     = "container"
+  default     = null
 }
 
 variable "autoscaling" {
