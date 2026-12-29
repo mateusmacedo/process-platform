@@ -786,7 +786,7 @@ O job `Análise` reprovou com quatro achados abertos e a nota de segurança em C
   - 1. manter a v2 e abrir uma exceção para este achado; ganha: registro por política, com os campos escolhidos; perde: mais uma exceção no ADR 0015, que só o mantenedor decide;
   - 2. voltar ao registro antigo; ganha: o Sonar passa sem exceção; perde: o bucket volta a aceitar ACL, e a consulta do endereço e o `Referer` entram no registro, sem como escolher os campos;
   - 3. escrever `logging_config { include_cookies = false }` junto da v2; perde: o provider não lê o bloco de volta quando o registro antigo e os cookies estão desligados, e todo plano mostra uma mudança (critério da #261), no Floci e na AWS. Com `ignore_changes` o plano fica limpo, mas o Terraform deixa de ver alguém ligar os cookies por fora: é calar a ferramenta.
-  - **Tentada**: 3, sem `ignore_changes`, e desfeita ao ver o plano repetido com uma mudança. **Escolhida**: a escolha entre 1 e 2 é do mantenedor; a recomendação é a 1.
+  - **Tentada**: 3, sem `ignore_changes`, e desfeita ao ver o plano repetido com uma mudança. **Escolhida**: 1, pelo mantenedor (29/12/2026, 09:12), na opção recomendada. A exceção é deste achado, e não da regra, e está no ADR 0015 e na rule `ci-quality`.
 - **Teste novo do módulo**: falha se a entrega v2 deixar de ser a desta distribuição.
 - **Troca do segredo**: o passo a passo faltava no `README` do Terraform e foi escrito.
 - **Fonte**: saída do job `Análise` do PR #274; `distribution.go` do provider 6.73.0, linhas 1127 a 1138; `AwsDisabledLoggingCheckPart.java` do `sonar-iac`, linha 172.
