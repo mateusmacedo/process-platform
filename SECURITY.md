@@ -19,9 +19,9 @@ Inclua no aviso:
 
 ## Ferramentas ligadas no repositório
 
-| Ferramenta                          | O que faz                                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------------ |
-| Secret scanning com push protection | Detecta segredo no código e recusa o push que traz um                                |
-| Alertas do Dependabot               | Avisam de dependência com vulnerabilidade conhecida; as atualizações são do Renovate |
-| CodeQL (default setup)              | Analisa Java, Go, JavaScript e TypeScript e os workflows do GitHub Actions a cada PR |
-| Reporte privado de vulnerabilidade  | O canal desta página                                                                 |
+| Ferramenta                          | O que faz                                                                                                                  |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Secret scanning com push protection | Detecta segredo no código e recusa o push que traz um                                                                      |
+| Alertas do Dependabot               | Avisam de dependência com vulnerabilidade conhecida; as atualizações são do Renovate                                       |
+| CodeQL (`codeql.yml`)               | Analisa Java, Go, JavaScript, TypeScript, Python e os workflows do GitHub Actions a cada PR, e a `main` uma vez por semana |
+| Reporte privado de vulnerabilidade  | O canal desta página                                                                                                       |
