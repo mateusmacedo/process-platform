@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Properties;
 
@@ -15,16 +16,22 @@ import io.temporal.testing.WorkflowReplayer;
 
 class WorkflowMeasuresTest {
 
-  @Test
-  void namesTheApplicationAsTheConfigurationDoes() throws IOException {
+  private static final String CONFIGURED_NAME = configuredName();
+
+  private static String configuredName() {
     Properties configured = new Properties();
     try (InputStream file = WorkflowMeasures.class
         .getResourceAsStream("/application.properties")) {
       configured.load(file);
+    } catch (IOException unreadable) {
+      throw new UncheckedIOException(unreadable);
     }
+    return configured.getProperty("quarkus.application.name");
+  }
 
-    assertEquals(configured.getProperty("quarkus.application.name"),
-        WorkflowMeasures.APPLICATION);
+  @Test
+  void namesTheApplicationAsTheConfigurationDoes() {
+    assertEquals(CONFIGURED_NAME, WorkflowMeasures.APPLICATION);
   }
 
   /** NOTE: o histórico tem um sinal que a execução não escuta. */

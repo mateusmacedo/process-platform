@@ -167,8 +167,10 @@ class FlociExternalSignalTest {
 
   @Test
   void refusesARunThatDoesNotExistWithoutDlq() {
-    external.deliver(externalSignal(workspace().value(),
+    String handled = external.deliver(externalSignal(workspace().value(),
         UUID.randomUUID().toString(), SENDER, PAID)).await().atMost(WAIT);
+
+    assertEquals(InboxRoute.OWN_LINE, handled);
   }
 
   @Test

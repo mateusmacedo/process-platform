@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.domain.model.MigrationPlanId;
@@ -37,14 +36,14 @@ public class InMemoryMigrationRecords implements MigrationRecords {
         .map(OpenMigration::migrationRecord)
         .filter(migrationRecord -> migrationRecord.plan().equals(plan))
         .filter(migrationRecord -> !migrationRecord.stage().terminal())
-        .collect(Collectors.toList()));
+        .toList());
   }
 
   @Override
   public Uni<List<OpenMigration>> listOpen() {
     return Uni.createFrom().item(records.values().stream()
         .filter(open -> !open.migrationRecord().stage().terminal())
-        .collect(Collectors.toList()));
+        .toList());
   }
 
   /**

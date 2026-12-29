@@ -69,7 +69,7 @@ class SemanticsTest {
 
   @Test
   void theFlowEventsRunFromTheSixthSemanticsOn() {
-    assertEquals(new Semantics(6), Semantics.CURRENT);
+    assertEquals(6, Semantics.CURRENT.number());
     assertFalse(new Semantics(5).runsTerminateEvents());
     assertTrue(Semantics.CURRENT.runsTerminateEvents());
     assertFalse(new Semantics(5).runsTimerEvents());

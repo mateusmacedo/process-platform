@@ -45,13 +45,8 @@ public final class Scenario {
   }
 
   public Grants grants() {
-    return new Grants() {
-      @Override
-      public Uni<WorkspaceGrants> in(WorkspaceId workspace) {
-        return Uni.createFrom().item(
-            new WorkspaceGrants(workspace, ACTOR, permissions));
-      }
-    };
+    return workspace -> Uni.createFrom()
+        .item(new WorkspaceGrants(workspace, ACTOR, permissions));
   }
 
   public Supplier<WebhookId> ids() {

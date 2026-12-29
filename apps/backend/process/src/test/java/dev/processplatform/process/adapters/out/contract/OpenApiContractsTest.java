@@ -38,6 +38,7 @@ import com.sun.net.httpserver.HttpServer;
 
 import dev.processplatform.process.core.domain.model.ContractFile;
 import dev.processplatform.process.core.domain.model.ContractIndex;
+import dev.processplatform.process.core.domain.model.ContractOperation;
 import dev.processplatform.process.core.domain.model.ContractProposal;
 import dev.processplatform.process.core.domain.model.InvalidContract;
 import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
@@ -281,7 +282,7 @@ class OpenApiContractsTest {
     ContractIndex index = list(file);
 
     assertEquals(List.of("GET /x", "DELETE /z"), index.operations().stream()
-        .map(operation -> operation.sourceKey()).toList());
+        .map(ContractOperation::sourceKey).toList());
     assertEquals(List.of("method-not-supported", "path-dropped"),
         codesOf(index.notices()));
   }

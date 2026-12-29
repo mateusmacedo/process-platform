@@ -8,6 +8,7 @@ import static dev.processplatform.integration.persistence.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -25,7 +26,9 @@ import dev.processplatform.integration.core.domain.model.WebhookSubscription;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
+import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 
 class DynamoWebhookSubscriptionsTest {
 
@@ -72,6 +75,15 @@ class DynamoWebhookSubscriptionsTest {
     dynamo.transactionCommitted();
 
     adapter.add(subscription, receipt).await().indefinitely();
+
+    List<TransactWriteItem> written = dynamo.transacted();
+    assertEquals(3, written.size());
+    assertEquals(IntegrationTable.key("WS#w-1", "COUNT#webhooks"),
+        written.get(0).update().key());
+    assertEquals(WebhookItems.subscription(subscription),
+        written.get(1).put().item());
+    assertEquals(IntegrationTable.receiptPut("integ", receipt),
+        written.get(2).put());
   }
 
   @Test
@@ -110,6 +122,15 @@ class DynamoWebhookSubscriptionsTest {
     dynamo.transactionCommitted();
 
     adapter.change(subscription, 1, receipt).await().indefinitely();
+
+    List<TransactWriteItem> written = dynamo.transacted();
+    assertEquals(2, written.size());
+    assertEquals(WebhookItems.subscription(subscription),
+        written.get(0).put().item());
+    assertEquals("1", written.get(0).put().expressionAttributeValues()
+        .get(":expected").n());
+    assertEquals(IntegrationTable.receiptPut("integ", receipt),
+        written.get(1).put());
   }
 
   @Test
@@ -140,6 +161,14 @@ class DynamoWebhookSubscriptionsTest {
 
     adapter.markRemoval(subscription.markedForRemoval(), 1)
         .await().indefinitely();
+
+    UpdateItemRequest written = dynamo.updated();
+    assertEquals(
+        IntegrationTable.key("WS#w-1",
+            IntegrationTable.subscriptionSort(subscription.id())),
+        written.key());
+    assertEquals("1", written.expressionAttributeValues().get(":expected").n());
+    assertTrue(written.expressionAttributeValues().get(":marked").bool());
   }
 
   @Test
@@ -159,6 +188,17 @@ class DynamoWebhookSubscriptionsTest {
 
     adapter.remove(subscription.markedForRemoval(), receipt)
         .await().indefinitely();
+
+    List<TransactWriteItem> written = dynamo.transacted();
+    assertEquals(3, written.size());
+    assertEquals(
+        IntegrationTable.key("WS#w-1",
+            IntegrationTable.subscriptionSort(subscription.id())),
+        written.get(0).delete().key());
+    assertEquals(IntegrationTable.key("WS#w-1", "COUNT#webhooks"),
+        written.get(1).update().key());
+    assertEquals(IntegrationTable.receiptPut("integ", receipt),
+        written.get(2).put());
   }
 
   @Test

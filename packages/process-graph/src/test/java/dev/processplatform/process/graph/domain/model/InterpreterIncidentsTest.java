@@ -10,6 +10,7 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -111,7 +112,7 @@ class InterpreterIncidentsTest {
     RunToken reopened = run.state().tokens().get(0);
     assertEquals(1, run.state().tokens().size());
     assertEquals("h", reopened.ref());
-    assertFalse(reopened.id().equals(first));
+    assertNotEquals(first, reopened.id());
     assertEquals(List.of(new RunEffect.StepOpened("h", reopened.id(),
         NodeKind.HUMAN_TASK, human.name(), RunStep.Waiting.PERSON)),
         run.effects());

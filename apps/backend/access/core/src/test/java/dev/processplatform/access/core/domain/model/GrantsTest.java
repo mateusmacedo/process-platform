@@ -1,5 +1,6 @@
 package dev.processplatform.access.core.domain.model;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -73,13 +74,19 @@ class GrantsTest {
 
   @Test
   void admitsAMemberWithoutKnowingTheWorkspace() {
-    Grants.requireParticipation(new Actor(ANA, false),
-        Optional.of(Membership.create(LEGAL.id(), ANA, Set.of(READER.id()))));
+    Actor ana = new Actor(ANA, false);
+    Optional<Membership> membership = Optional
+        .of(Membership.create(LEGAL.id(), ANA, Set.of(READER.id())));
+
+    assertDoesNotThrow(() -> Grants.requireParticipation(ana, membership));
   }
 
   @Test
   void admitsThePlatformAdministratorWithoutMembership() {
-    Grants.requireParticipation(new Actor(ANA, true), Optional.empty());
+    Actor administrator = new Actor(ANA, true);
+
+    assertDoesNotThrow(
+        () -> Grants.requireParticipation(administrator, Optional.empty()));
   }
 
   @Test
@@ -264,7 +271,9 @@ class GrantsTest {
 
   @Test
   void allowsRemovingAMemberTheActorOutranks() {
-    of(MANAGER).requireRemovable(
-        Membership.create(LEGAL.id(), BIA, Set.of(READER.id())));
+    Membership reader = Membership.create(LEGAL.id(), BIA,
+        Set.of(READER.id()));
+
+    assertDoesNotThrow(() -> of(MANAGER).requireRemovable(reader));
   }
 }

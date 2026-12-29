@@ -96,8 +96,7 @@ class EventBodiesTest {
   }
 
   @Test
-  void publishesTheUncheckedFieldsOfTheDecision()
-      throws JsonProcessingException {
+  void publishesTheUncheckedFieldsOfTheDecision() {
     TaskDecided decided = new TaskDecided(BY_ANA, "r-1", "token-1", "approve",
         "complete", List.of(), Map.of(), Optional.empty(), Optional.empty(),
         Optional.empty(), List.of("f-cnpj"));

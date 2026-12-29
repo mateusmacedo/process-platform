@@ -385,12 +385,13 @@ class ProcessRunIncidentsTest {
         withdrawn.facts().get(0).type());
     assertTrue(activeRun().project(new IncidentWithdrawn(INCIDENT, TOKEN_1,
         StepWithdrawn.Reason.PATH_ENDED), bySystem("evt-step")).isEmpty());
-    assertTrue(withdrawn.state().rejectResolution(INCIDENT,
+    ProcessRun rejected = withdrawn.state().rejectResolution(INCIDENT,
         new ResolutionVerdict.Rejected(
             ResolutionVerdict.Rejected.Reason.INCIDENT_RESOLVED,
             Optional.empty()),
-        bySystem("evt-resolve")).state().incident(INCIDENT).orElseThrow()
-        .state() == Incident.State.CLOSED);
+        bySystem("evt-resolve")).state();
+    assertEquals(Incident.State.CLOSED,
+        rejected.incident(INCIDENT).orElseThrow().state());
   }
 
   @Test
@@ -415,11 +416,13 @@ class ProcessRunIncidentsTest {
 
     assertEquals(List.of(Incident.State.CLOSED, Incident.State.RESOLVED),
         closed.incidents().stream().map(Incident::state).toList());
-    assertTrue(closed.rejectResolution(new IncidentId("incident-2"),
+    IncidentId second = new IncidentId("incident-2");
+    ProcessRun rejected = closed.rejectResolution(second,
         new ResolutionVerdict.Rejected(
             ResolutionVerdict.Rejected.Reason.RUN_CLOSED, Optional.empty()),
-        bySystem("evt-r")).state().incident(new IncidentId("incident-2"))
-        .orElseThrow().state() == Incident.State.RESOLVED);
+        bySystem("evt-r")).state();
+    assertEquals(Incident.State.RESOLVED,
+        rejected.incident(second).orElseThrow().state());
   }
 
   @Test

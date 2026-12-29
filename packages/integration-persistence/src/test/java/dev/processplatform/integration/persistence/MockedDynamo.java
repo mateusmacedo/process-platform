@@ -2,6 +2,7 @@ package dev.processplatform.integration.persistence;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
+import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
@@ -17,6 +19,7 @@ import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
@@ -70,6 +73,20 @@ final class MockedDynamo {
     when(client.updateItem(any(UpdateItemRequest.class))).thenReturn(
         CompletableFuture.completedFuture(UpdateItemResponse.builder()
             .build()));
+  }
+
+  List<TransactWriteItem> transacted() {
+    ArgumentCaptor<TransactWriteItemsRequest> request = ArgumentCaptor
+        .forClass(TransactWriteItemsRequest.class);
+    verify(client).transactWriteItems(request.capture());
+    return request.getValue().transactItems();
+  }
+
+  UpdateItemRequest updated() {
+    ArgumentCaptor<UpdateItemRequest> request = ArgumentCaptor
+        .forClass(UpdateItemRequest.class);
+    verify(client).updateItem(request.capture());
+    return request.getValue();
   }
 
   void updateConditionFailed() {
