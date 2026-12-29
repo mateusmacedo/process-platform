@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { execFile } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
@@ -45,18 +45,24 @@ const docker = {
   },
 };
 
-function sendFolder(args) {
+const sizeOf = async (path) => (await stat(path)).size;
+
+async function sendFolder(args) {
   const included = args
     .filter((_, index) => args[index - 1] === '--include')
     .map((pattern) => pattern.replaceAll(/\[(.)\]/g, '$1'));
   for (const key of included.filter((name) => name !== world.lostUpload)) {
-    world.bucket.set(key, { cacheControl: option(args, '--cache-control') });
+    world.bucket.set(key, {
+      cacheControl: option(args, '--cache-control'),
+      size: await sizeOf(join(args[2], key)),
+    });
   }
 }
 
-function sendFile(args) {
+async function sendFile(args) {
   world.bucket.set(args[3].replace('s3://estaticos/', ''), {
     cacheControl: option(args, '--cache-control'),
+    size: await sizeOf(args[2]),
     sha256: option(args, '--metadata').replace('sha256=', ''),
   });
 }
@@ -73,6 +79,7 @@ const aws = {
       : {
           Contents: [...world.bucket].map(([key, object]) => ({
             Key: key,
+            Size: object.size,
             StorageClass: object.storageClass ?? 'STANDARD',
           })),
         },
@@ -97,7 +104,7 @@ const aws = {
 
 async function answer(program, args) {
   if (program === 'docker') return docker[args[0]](args.slice(1));
-  const result = aws[`${args[0]} ${args[1]}`](args);
+  const result = await aws[`${args[0]} ${args[1]}`](args);
   return result === undefined ? '' : JSON.stringify(result);
 }
 
@@ -130,7 +137,11 @@ describe('publicação dos estáticos do painel', () => {
       images: {
         [`${REPOSITORY}:v1`]: {
           static: { 'chunks/velho.js': '1', 'chunks/[id].js': '2' },
-          public: { 'favicon.ico': 'azul', '.gitkeep': '' },
+          public: {
+            'favicon.ico': 'azul',
+            '.gitkeep': '',
+            '.rascunho/nota.txt': 'interna',
+          },
         },
         [`${REPOSITORY}:v2`]: {
           static: { 'chunks/novo.js': '3', 'chunks/[id].js': '2' },
@@ -160,12 +171,17 @@ describe('publicação dos estáticos do painel', () => {
     const report = await publish('send', 'v1');
 
     expect(Object.fromEntries(world.bucket)).toEqual({
-      [OLD_CHUNK]: { cacheControl: 'public, max-age=31536000, immutable' },
+      [OLD_CHUNK]: {
+        cacheControl: 'public, max-age=31536000, immutable',
+        size: 1,
+      },
       '_next/static/chunks/[id].js': {
         cacheControl: 'public, max-age=31536000, immutable',
+        size: 1,
       },
       'favicon.ico': {
         cacheControl: 'public, max-age=300',
+        size: 4,
         sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
       },
     });

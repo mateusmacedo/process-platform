@@ -15,8 +15,10 @@ export const isImmutable = (key) => key.startsWith(IMMUTABLE_PREFIX);
 
 const isRetired = (object) => object.storageClass === RETIRED_STORAGE_CLASS;
 
+/** WHY: o tamanho pega o envio cortado; o conteúdo do arquivo com hash no nome não muda, e a soma dele é dispensada. */
 function isUpToDate(file, object) {
   if (object === undefined || isRetired(object)) return false;
+  if (object.size !== file.size) return false;
   return isImmutable(file.key) || object.sha256 === file.sha256;
 }
 

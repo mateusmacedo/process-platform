@@ -97,15 +97,19 @@ async function extractFiles(image, folder) {
   }
 }
 
-async function sha256Of(path) {
-  return createHash('sha256')
-    .update(await readFile(path))
-    .digest('hex');
+async function describeFile(folder, path) {
+  const content = await readFile(path);
+  return {
+    key: relative(folder, path),
+    path,
+    size: content.length,
+    sha256: createHash('sha256').update(content).digest('hex'),
+  };
 }
 
-/** NOTE: o arquivo com ponto na frente (`.gitkeep`) é do repositório, e não do navegador. */
-const isForTheBrowser = (entry) =>
-  entry.isFile() && !entry.name.startsWith('.');
+/** NOTE: o arquivo ou a pasta com ponto na frente (`.gitkeep`) é do repositório, e não do navegador. */
+const isForTheBrowser = ({ key }) =>
+  !key.split('/').some((segment) => segment.startsWith('.'));
 
 /** WHY: sem arquivo nenhum em `_next/static`, a imagem não é a do painel, e seguir aposentaria a versão no ar inteira. */
 async function listFiles(folder) {
@@ -114,15 +118,12 @@ async function listFiles(folder) {
     withFileTypes: true,
   });
   const paths = entries
-    .filter(isForTheBrowser)
+    .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name));
-  const files = await Promise.all(
-    paths.map(async (path) => ({
-      key: relative(folder, path),
-      path,
-      sha256: await sha256Of(path),
-    })),
+  const described = await Promise.all(
+    paths.map((path) => describeFile(folder, path)),
   );
+  const files = described.filter(isForTheBrowser);
   if (!files.some((file) => isImmutable(file.key))) {
     throw new Error('A imagem não tem arquivos em .next/static.');
   }
@@ -150,12 +151,14 @@ async function listObjects(bucket) {
     bucket,
   );
   const objects = new Map();
-  for (const { Key: key, StorageClass: storageClass } of Contents) {
+  for (const { Key: key, Size: size, StorageClass: storageClass } of Contents) {
     const sha256 = isImmutable(key) ? undefined : await sentSha256(bucket, key);
-    objects.set(key, { key, storageClass, sha256 });
+    objects.set(key, { key, size, storageClass, sha256 });
   }
   return objects;
 }
+
+const urlPath = (key) => key.split('/').map(encodeURIComponent).join('/');
 
 /** WHY: o `--include` é um padrão, e nome de rota do Next pode ter colchetes. */
 const literalPattern = (key) => key.replaceAll(/[[?*]/g, '[$&]');
@@ -196,7 +199,7 @@ async function clearEdgeCache(files) {
   if (files.length === 0) return [];
   const [distribution] = await readContract('backoffice/edge-distribution/id');
   if (distribution === undefined) return [];
-  const paths = files.map(({ key }) => `/${encodeURI(key)}`);
+  const paths = files.map(({ key }) => `/${urlPath(key)}`);
   await aws(
     'cloudfront',
     'create-invalidation',
@@ -256,7 +259,7 @@ async function retireObject(bucket, key) {
     '--bucket',
     bucket,
     '--copy-source',
-    encodeURI(`${bucket}/${key}`),
+    `${bucket}/${urlPath(key)}`,
     '--key',
     key,
     '--storage-class',
