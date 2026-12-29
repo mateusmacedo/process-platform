@@ -3,6 +3,7 @@ package dev.processplatform.board.persistence;
 import static dev.processplatform.board.persistence.MockedDynamo.CONDITION_FAILED;
 import static dev.processplatform.board.persistence.MockedDynamo.CONTEXT;
 import static dev.processplatform.board.persistence.MockedDynamo.NONE;
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static dev.processplatform.board.persistence.MockedDynamo.canceled;
 import static dev.processplatform.board.persistence.MockedDynamo.row;
@@ -171,8 +172,8 @@ class DynamoCardTypesTest {
   void refusesASaveOverAStaleRevision() {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
 
-    BoardError error = assertThrows(BoardError.class, () -> await(
-        types.save(WORKSPACE, order(0).rename("Compra", BY), CONTEXT)));
+    BoardError error = assertFails(
+        types.save(WORKSPACE, order(0).rename("Compra", BY), CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
@@ -209,8 +210,8 @@ class DynamoCardTypesTest {
   void refusesARemovalWhenACardTookTheType() {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
 
-    BoardError error = assertThrows(BoardError.class, () -> await(
-        types.delete(WORKSPACE, order(0).remove(BY), CONTEXT)));
+    BoardError error = assertFails(
+        types.delete(WORKSPACE, order(0).remove(BY), CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }

@@ -332,9 +332,10 @@ class ConnectionTest {
 
   @Test
   void speaksOfTheReplyAddressWhenTheEmailDestinationIsNotAnAddress() {
+    RecipientDomains anyDomain = RecipientDomains.none();
     ProcessError refused = assertThrows(ProcessError.class,
         () -> new ConnectionSettings("Avisos", ConnectionType.EMAIL, "vendas",
-            5, null, null, 60, RecipientDomains.none()));
+            5, null, null, 60, anyDomain));
 
     assertTrue(refused.getMessage().contains("recebe as respostas"));
   }

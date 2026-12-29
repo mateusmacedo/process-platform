@@ -50,8 +50,9 @@ class ProcessCursorsTest {
 
   @Test
   void refusesACursorOfAnotherList() {
+    String ofAnotherList = cursorFor("WS#w-2#PROCESSES#ACTIVE");
     assertEquals(ProcessError.Code.INVALID_INPUT,
-        assertThrows(ProcessError.class, () -> ProcessCursors
-            .decode(cursorFor("WS#w-2#PROCESSES#ACTIVE"), LISTING)).code());
+        assertThrows(ProcessError.class,
+            () -> ProcessCursors.decode(ofAnotherList, LISTING)).code());
   }
 }

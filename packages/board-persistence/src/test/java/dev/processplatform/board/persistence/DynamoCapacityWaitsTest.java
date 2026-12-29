@@ -8,6 +8,7 @@ import static dev.processplatform.board.persistence.CardSamples.TODO;
 import static dev.processplatform.board.persistence.CardSamples.WORKSPACE;
 import static dev.processplatform.board.persistence.CardSamples.coffee;
 import static dev.processplatform.board.persistence.CardSamples.column;
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static dev.processplatform.board.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -225,9 +226,8 @@ class DynamoCapacityWaitsTest {
         MockedDynamo.CONDITION_FAILED, MockedDynamo.NONE,
         MockedDynamo.NONE, MockedDynamo.NONE));
 
-    BoardError refusal = assertThrows(BoardError.class,
-        () -> await(waits.save(WORKSPACE, started(coffee()), Optional.empty(),
-            Optional.empty(), MockedDynamo.CONTEXT)));
+    BoardError refusal = assertFails(waits.save(WORKSPACE, started(coffee()),
+        Optional.empty(), Optional.empty(), MockedDynamo.CONTEXT));
 
     assertEquals(BoardError.Code.PRECONDITION_FAILED, refusal.code());
   }

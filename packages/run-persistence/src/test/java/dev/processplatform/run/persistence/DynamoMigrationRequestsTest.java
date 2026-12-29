@@ -1,8 +1,8 @@
 package dev.processplatform.run.persistence;
 
+import static dev.processplatform.run.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.run.persistence.MockedDynamo.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 import java.util.Optional;
@@ -84,8 +84,8 @@ class DynamoMigrationRequestsTest {
     MigrationAnalysis analysis = MigrationAnalysis.start(
         new MigrationAnalysisId("an-1"), PLAN, MockedDynamo.NOW);
 
-    RunError failure = assertThrows(RunError.class,
-        () -> await(requests().startAnalysis(WORKSPACE, analysis, CONTEXT)));
+    RunError failure = assertFails(
+        requests().startAnalysis(WORKSPACE, analysis, CONTEXT));
 
     assertEquals("conflict", failure.code().value());
   }

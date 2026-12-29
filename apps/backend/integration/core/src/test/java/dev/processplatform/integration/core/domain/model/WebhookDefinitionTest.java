@@ -85,8 +85,9 @@ class WebhookDefinitionTest {
 
   @Test
   void reportsEveryFieldRefusedAtOnce() {
+    List<String> unknownEvents = List.of("nope");
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> WebhookDefinition.of("", URL, List.of("nope"), null, false));
+        () -> WebhookDefinition.of("", URL, unknownEvents, null, false));
 
     assertEquals(IntegrationError.Code.WEBHOOK_INVALID, error.code());
     assertEquals(3, error.fields().size());
@@ -94,9 +95,10 @@ class WebhookDefinitionTest {
 
   @Test
   void aBadDestinationIsRefusedAsInvalidDestination() {
+    List<String> events = List.of("card.created.v1");
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> WebhookDefinition.of("A", "http://x.example.com",
-            List.of("card.created.v1"), true, false));
+        () -> WebhookDefinition.of("A", "http://x.example.com", events, true,
+            false));
 
     assertEquals(IntegrationError.Code.INVALID_DESTINATION, error.code());
   }

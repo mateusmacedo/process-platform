@@ -1,5 +1,6 @@
 package dev.processplatform.board.persistence;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
@@ -19,6 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.mockito.ArgumentCaptor;
 
+import dev.processplatform.board.core.BoardError;
 import dev.processplatform.board.core.domain.model.Actor;
 import dev.processplatform.board.core.domain.model.Authorship;
 import dev.processplatform.board.core.domain.model.CommandContext;
@@ -86,6 +88,10 @@ final class MockedDynamo {
 
   static <T> T await(Uni<T> pending) {
     return pending.await().atMost(PATIENCE);
+  }
+
+  static BoardError assertFails(Uni<?> pending) {
+    return assertThrows(BoardError.class, () -> await(pending));
   }
 
   static TransactionCanceledException canceled(String... codes) {

@@ -1,11 +1,13 @@
 package dev.processplatform.run.persistence;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.processplatform.run.core.RunError;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -52,6 +54,10 @@ final class MockedDynamo {
 
   static <T> T await(Uni<T> pending) {
     return pending.await().atMost(PATIENCE);
+  }
+
+  static RunError assertFails(Uni<?> pending) {
+    return assertThrows(RunError.class, () -> await(pending));
   }
 
   static TransactionCanceledException canceled(String... codes) {

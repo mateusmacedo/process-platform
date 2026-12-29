@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.out.identity;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -8,6 +9,7 @@ import java.time.Duration;
 import java.util.List;
 
 import dev.processplatform.access.config.AccessConfig;
+import dev.processplatform.access.core.AccessError;
 import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -45,6 +47,10 @@ public final class FlociCognito {
 
   public static <T> T await(Uni<T> pending) {
     return pending.await().atMost(PATIENCE);
+  }
+
+  public static AccessError assertFails(Uni<?> pending) {
+    return assertThrows(AccessError.class, () -> await(pending));
   }
 
   private String poolId() {

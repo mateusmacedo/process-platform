@@ -201,9 +201,9 @@ class EditCardTest {
     purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
     storeOrdered(Map.of("invoice", "NF-1"));
 
-    BoardError refused = assertThrows(BoardError.class,
-        () -> fill(new CardFieldChanges(Map.of("amount", "dez"),
-            Set.of("invoice"))));
+    CardFieldChanges changes = new CardFieldChanges(Map.of("amount", "dez"),
+        Set.of("invoice"));
+    BoardError refused = assertThrows(BoardError.class, () -> fill(changes));
 
     assertEquals(Code.INVALID_CARD_FIELDS, refused.code());
     assertEquals(List.of(new FieldRefusal("amount", "fora do tipo"),
@@ -215,8 +215,9 @@ class EditCardTest {
   void refusesValuesForACardWithoutAType() {
     purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
 
-    BoardError refused = assertThrows(BoardError.class,
-        () -> fill(new CardFieldChanges(Map.of("invoice", "NF-1"), Set.of())));
+    CardFieldChanges changes = new CardFieldChanges(Map.of("invoice", "NF-1"),
+        Set.of());
+    BoardError refused = assertThrows(BoardError.class, () -> fill(changes));
 
     assertEquals(List.of(new FieldRefusal("invoice", "desconhecido")),
         refused.fields());

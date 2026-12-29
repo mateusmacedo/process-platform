@@ -13,7 +13,6 @@ import static dev.processplatform.board.core.application.service.PurchasesBoard.
 import static dev.processplatform.board.core.application.service.PurchasesBoard.occurrence;
 import static dev.processplatform.board.core.application.service.PurchasesBoard.orderType;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -146,9 +145,8 @@ class CardTypeChoiceTest {
 
   @Test
   void refusesTheValuesThatDoNotFitTheType() {
-    BoardError refused = assertThrows(BoardError.class,
-        () -> await(changeCardType.execute(choosing(ORDER,
-            Map.of("amount", "dez"), Optional.empty()))));
+    BoardError refused = assertFails(changeCardType
+        .execute(choosing(ORDER, Map.of("amount", "dez"), Optional.empty())));
 
     assertEquals(Code.INVALID_CARD_FIELDS, refused.code());
     assertEquals(List.of(new FieldRefusal("amount", "fora do tipo"),

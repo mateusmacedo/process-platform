@@ -182,8 +182,8 @@ class InboxRoutesForRunTest {
 
     for (ObjectNode body : List.of(wrongTrigger, noVersion, badMilestones,
         blankAssignee, JSON.createObjectNode())) {
-      assertThrows(MalformedMessage.class, () -> route
-          .deliver(message(route.type(), "evt-1", "p-ana", body)));
+      InboxMessage malformed = message(route.type(), "evt-1", "p-ana", body);
+      assertThrows(MalformedMessage.class, () -> route.deliver(malformed));
     }
   }
 
@@ -325,8 +325,8 @@ class InboxRoutesForRunTest {
     body.putArray("candidates").addObject().put("kind", "card-assignee")
         .put("id", "p-ana");
 
-    assertThrows(MalformedMessage.class, () -> route
-        .deliver(message(route.type(), "evt-1", "p-ana", body)));
+    InboxMessage malformed = message(route.type(), "evt-1", "p-ana", body);
+    assertThrows(MalformedMessage.class, () -> route.deliver(malformed));
   }
 
   @Test
@@ -346,8 +346,8 @@ class InboxRoutesForRunTest {
 
     for (ObjectNode body : List.of(unknown, nested, notObject,
         exitsNotText)) {
-      assertThrows(MalformedMessage.class, () -> route
-          .deliver(message(route.type(), "evt-d", "p-bruno", body)));
+      InboxMessage malformed = message(route.type(), "evt-d", "p-bruno", body);
+      assertThrows(MalformedMessage.class, () -> route.deliver(malformed));
     }
   }
 
@@ -369,8 +369,8 @@ class InboxRoutesForRunTest {
     assertEquals("delivered=true milestone=Em análise", left);
     assertEquals(List.of("milestone r-1 Em análise refused evt-m"),
         engine.calls());
-    assertThrows(MalformedMessage.class, () -> route
-        .deliver(message(route.type(), "evt-n", "system", unknown)));
+    InboxMessage malformed = message(route.type(), "evt-n", "system", unknown);
+    assertThrows(MalformedMessage.class, () -> route.deliver(malformed));
   }
 
   @Test
@@ -437,8 +437,8 @@ class InboxRoutesForRunTest {
         .put("assignee", "r-1");
 
     for (ObjectNode body : List.of(unknown, badAssignee, assigneeAsText)) {
-      assertThrows(MalformedMessage.class, () -> route
-          .deliver(message(route.type(), "evt-x", "p-ana", body)));
+      InboxMessage malformed = message(route.type(), "evt-x", "p-ana", body);
+      assertThrows(MalformedMessage.class, () -> route.deliver(malformed));
     }
   }
 

@@ -3,6 +3,7 @@ package dev.processplatform.task.persistence;
 import static dev.processplatform.task.persistence.MockedDynamo.CONDITION_FAILED;
 import static dev.processplatform.task.persistence.MockedDynamo.NONE;
 import static dev.processplatform.task.persistence.MockedDynamo.NOW;
+import static dev.processplatform.task.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.task.persistence.MockedDynamo.await;
 import static dev.processplatform.task.persistence.MockedDynamo.canceled;
 import static dev.processplatform.task.persistence.TaskSamples.READ;
@@ -162,7 +163,7 @@ class DynamoRunStatusTest {
     dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED));
     dynamo.reads(receipt("hash-other", NOW.plusSeconds(60)));
 
-    TaskError error = assertThrows(TaskError.class, () -> await(save()));
+    TaskError error = assertFails(save());
     assertEquals(TaskError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
 
@@ -192,7 +193,7 @@ class DynamoRunStatusTest {
   void refusesARecordThatChangedSinceItWasRead() {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE));
 
-    TaskError error = assertThrows(TaskError.class, () -> await(save()));
+    TaskError error = assertFails(save());
     assertEquals(TaskError.Code.CONFLICT, error.code());
     assertEquals(RUN_CHANGED, error.getMessage());
   }
@@ -230,8 +231,7 @@ class DynamoRunStatusTest {
     dynamo.refusesWrites(
         canceled(NONE, NONE, NONE, NONE, NONE, CONDITION_FAILED));
 
-    TaskError error = assertThrows(TaskError.class,
-        () -> await(createSeeing(PAUSED)));
+    TaskError error = assertFails(createSeeing(PAUSED));
     assertEquals(TaskError.Code.CONFLICT, error.code());
     assertEquals(RUN_CHANGED, error.getMessage());
   }

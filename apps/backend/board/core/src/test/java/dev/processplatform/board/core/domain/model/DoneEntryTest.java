@@ -99,8 +99,9 @@ class DoneEntryTest {
         DONE_COLUMN, card("card-1", "Mudança", TODO,
             List.of(boxes.id(), truck.id(), keys.id()), ChildCounts.none()));
 
+    List<Card> related = List.of(boxes, truck, keys, stranger);
     BoardError refused = assertThrows(BoardError.class,
-        () -> entry.require(List.of(boxes, truck, keys, stranger)));
+        () -> entry.require(related));
 
     assertTrue(entry.readsBlockers());
     assertEquals(Code.CARD_BLOCKED, refused.code());
@@ -134,8 +135,9 @@ class DoneEntryTest {
         DONE_COLUMN, card("card-1", "Mudança", TODO, List.of(boxes.id()),
             ChildCounts.none().entered(TODO)));
 
+    List<Card> related = List.of(boxes);
     BoardError refused = assertThrows(BoardError.class,
-        () -> entry.require(List.of(boxes)));
+        () -> entry.require(related));
 
     assertTrue(refused.getMessage().contains("filho"));
   }

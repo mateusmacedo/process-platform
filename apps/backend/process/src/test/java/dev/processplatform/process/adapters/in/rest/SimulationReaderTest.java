@@ -255,8 +255,9 @@ class SimulationReaderTest {
       "[{\"type\":\"raise\",\"step\":\"a\"}]|answers[0].exception",
       "[{\"type\":\"message\",\"step\":\"a\"},{\"type\":\"x\",\"step\":\"b\"}]|answers[1].type"})
   void refusesAnAnswerThatIsNotShapedAsExpected(String answers, String path) {
+    JsonNode sent = json(answers);
     ProcessError refusal = assertThrows(ProcessError.class,
-        () -> SimulationReader.answers(json(answers)));
+        () -> SimulationReader.answers(sent));
 
     assertEquals(ProcessError.Code.INVALID_INPUT, refusal.code());
     assertTrue(refusal.getMessage().endsWith("em " + path + "."),
@@ -269,8 +270,9 @@ class SimulationReaderTest {
       "{\"a\":{\"f\":[{\"x\":{}}]}}|input.a.f[0].x",
       "{\"a\":{\"f\":[{\"x\":[1]}]}}|input.a.f[0].x"})
   void refusesSamplesThatAreNotShapedAsExpected(String input, String path) {
+    JsonNode sent = json(input);
     ProcessError refusal = assertThrows(ProcessError.class,
-        () -> SimulationReader.input(json(input)));
+        () -> SimulationReader.input(sent));
 
     assertEquals(ProcessError.Code.INVALID_INPUT, refusal.code());
     assertTrue(refusal.getMessage().endsWith("em " + path + "."),

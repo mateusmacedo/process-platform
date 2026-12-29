@@ -6,9 +6,9 @@ import static dev.processplatform.board.core.application.service.PurchasesBoard.
 import static dev.processplatform.board.core.application.service.PurchasesBoard.REQUEST;
 import static dev.processplatform.board.core.application.service.PurchasesBoard.TODO;
 import static dev.processplatform.board.core.application.service.PurchasesBoard.WORKSPACE;
+import static dev.processplatform.board.core.application.service.PurchasesBoard.assertFails;
 import static dev.processplatform.board.core.application.service.PurchasesBoard.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -71,8 +71,7 @@ class DelegatedChildMoveTest {
   }
 
   private BoardError refusalToDone() {
-    return assertThrows(BoardError.class,
-        () -> await(moveTo(CHILD, DONE)));
+    return assertFails(moveTo(CHILD, DONE));
   }
 
   private List<TaskCompletionRequested> requests() {

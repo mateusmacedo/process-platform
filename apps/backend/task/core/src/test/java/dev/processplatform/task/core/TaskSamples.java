@@ -312,8 +312,7 @@ public final class TaskSamples {
   }
 
   public static TaskError assertFails(TaskError.Code code, Uni<?> uni) {
-    TaskError error = assertThrows(TaskError.class,
-        () -> uni.await().indefinitely());
+    TaskError error = assertThrows(TaskError.class, () -> await(uni));
     assertEquals(code, error.code());
     return error;
   }

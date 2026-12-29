@@ -1,10 +1,10 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import static dev.processplatform.access.adapters.out.identity.FlociCognito.assertFails;
 import static dev.processplatform.access.adapters.out.identity.FlociCognito.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
@@ -173,10 +173,10 @@ class FlociInvitationTest {
     String token = firstLogin(mail);
     assertEquals(invited.subject(), subjectOf(token));
 
-    assertEquals(AccessError.Code.FORBIDDEN, assertThrows(AccessError.class,
-        () -> await(resolveGrants.execute(new Actor(invitedId, false),
-            workspace)))
-        .code());
+    assertEquals(AccessError.Code.FORBIDDEN,
+        assertFails(
+            resolveGrants.execute(new Actor(invitedId, false), workspace))
+            .code());
 
     IdentifyPerson identifyPerson = new IdentifyPerson(people, memberships,
         floci.provider, () -> new PersonId("p-unused"));

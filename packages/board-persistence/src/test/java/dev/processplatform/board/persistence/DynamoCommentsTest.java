@@ -4,6 +4,7 @@ import static dev.processplatform.board.persistence.MockedDynamo.CONDITION_FAILE
 import static dev.processplatform.board.persistence.MockedDynamo.CONTEXT;
 import static dev.processplatform.board.persistence.MockedDynamo.NONE;
 import static dev.processplatform.board.persistence.MockedDynamo.NOW;
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static dev.processplatform.board.persistence.MockedDynamo.canceled;
 import static dev.processplatform.board.persistence.MockedDynamo.row;
@@ -188,9 +189,8 @@ class DynamoCommentsTest {
   void answersNotFoundWhenTheCommentAlreadyLeft() {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(comments.delete(WORKSPACE,
-            stored().remove(MockedDynamo.by(WORKSPACE)), CONTEXT)));
+    BoardError error = assertFails(comments.delete(WORKSPACE,
+        stored().remove(MockedDynamo.by(WORKSPACE)), CONTEXT));
 
     assertEquals(Code.NOT_FOUND, error.code());
   }

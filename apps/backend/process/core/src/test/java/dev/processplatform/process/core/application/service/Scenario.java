@@ -116,6 +116,10 @@ final class Scenario {
   }
 
   static ProcessError.Code failureOf(Uni<?> pending) {
-    return assertThrows(ProcessError.class, () -> await(pending)).code();
+    return assertFails(pending).code();
+  }
+
+  static ProcessError assertFails(Uni<?> pending) {
+    return assertThrows(ProcessError.class, () -> await(pending));
   }
 }

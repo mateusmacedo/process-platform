@@ -37,15 +37,19 @@ class MigrationPlanTest {
 
   @Test
   void refusesTheSameVersionAsOriginAndTarget() {
+    Revision unsaved = Revision.unsaved();
+    Actor author = Actor.of(BRUNO);
     assertThrows(MigrationError.class, () -> new MigrationPlan(PLAN, WORKSPACE,
-        V2, V2, Map.of(), Revision.unsaved(), Actor.of(BRUNO), NOW));
+        V2, V2, Map.of(), unsaved, author, NOW));
   }
 
   @Test
   void refusesVersionsOfDifferentProcesses() {
+    ProcessRef otherProcess = new ProcessRef("outro", 3);
+    Revision unsaved = Revision.unsaved();
+    Actor author = Actor.of(BRUNO);
     assertThrows(MigrationError.class, () -> new MigrationPlan(PLAN, WORKSPACE,
-        V2, new ProcessRef("outro", 3), Map.of(), Revision.unsaved(),
-        Actor.of(BRUNO), NOW));
+        V2, otherProcess, Map.of(), unsaved, author, NOW));
   }
 
   @Test
@@ -56,8 +60,9 @@ class MigrationPlanTest {
         created.revision(), Actor.of(BRUNO), NOW);
     assertEquals(new Revision(1), edited.revision());
     assertEquals(Optional.of("c"), edited.targetOf("a"));
-    assertThrows(MigrationError.class, () -> created.withNodeMap(
-        Map.of("a", "b"), created.revision(), Actor.of(BRUNO), NOW)
-        .withNodeMap(Map.of(), created.revision(), Actor.of(BRUNO), NOW));
+    Revision stale = created.revision();
+    Actor author = Actor.of(BRUNO);
+    assertThrows(MigrationError.class,
+        () -> edited.withNodeMap(Map.of(), stale, author, NOW));
   }
 }

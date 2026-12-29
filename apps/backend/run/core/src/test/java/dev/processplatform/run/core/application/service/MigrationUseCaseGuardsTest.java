@@ -215,9 +215,10 @@ class MigrationUseCaseGuardsTest {
 
   @Test
   void theMapCheckRefusesAnUnknownTargetNode() {
+    Map<String, String> unknownTarget = Map.of("t1", "nao-existe");
+    Graph graph = graph();
     MigrationError failure = assertThrows(MigrationError.class,
-        () -> MigrationNodeMap.checked(Map.of("t1", "nao-existe"), graph(),
-            graph()));
+        () -> MigrationNodeMap.checked(unknownTarget, graph, graph));
 
     assertEquals(MigrationError.Code.PLAN_INVALID, failure.code());
   }
@@ -314,8 +315,9 @@ class MigrationUseCaseGuardsTest {
         new MigrationAnalysisId("an-1"), List.of(new RunId("r-1")), 5, 2,
         Actor.system(), AT);
 
+    Revision stale = new Revision(5);
     Throwable failure = assertThrows(MigrationError.class,
-        () -> created.cancel(new Revision(5)));
+        () -> created.cancel(stale));
 
     assertEquals(MigrationError.Code.TRANSITION_REFUSED,
         ((MigrationError) failure).code());

@@ -35,8 +35,7 @@ class ProcessGraphsAdapterTest {
   }
 
   private static ProcessClient answering(
-      Uni<ProcessClient.VersionDocument> answer)
-      throws Exception {
+      Uni<ProcessClient.VersionDocument> answer) {
     ProcessClient client = mock(ProcessClient.class);
     when(client.version(anyString(), anyString(), anyString(), anyInt()))
         .thenReturn(answer);
@@ -44,7 +43,7 @@ class ProcessGraphsAdapterTest {
   }
 
   @Test
-  void aVersionThatDoesNotExistIsEmpty() throws Exception {
+  void aVersionThatDoesNotExistIsEmpty() {
     ProcessClient client = answering(Uni.createFrom().failure(
         new WebApplicationException(Response.status(404).build())));
 
@@ -55,18 +54,19 @@ class ProcessGraphsAdapterTest {
   }
 
   @Test
-  void aRefusedReadIsForbiddenForTheRequest() throws Exception {
+  void aRefusedReadIsForbiddenForTheRequest() {
     ProcessClient client = answering(Uni.createFrom().failure(
         new WebApplicationException(Response.status(403).build())));
 
-    RunError refused = assertThrows(RunError.class,
-        () -> adapter(client).find(WORKSPACE, VERSION).await().indefinitely());
+    UniAwait<?> reading = adapter(client).find(WORKSPACE, VERSION).await();
+
+    RunError refused = assertThrows(RunError.class, reading::indefinitely);
 
     assertEquals("forbidden", refused.code().value());
   }
 
   @Test
-  void anOtherFailureGoesThroughAsItIs() throws Exception {
+  void anOtherFailureGoesThroughAsItIs() {
     ProcessClient client = answering(Uni.createFrom().failure(
         new IllegalStateException("process fora do ar")));
 
@@ -85,8 +85,10 @@ class ProcessGraphsAdapterTest {
         1, true, "Compras", json.readTree("{}"), null);
     ProcessClient client = answering(Uni.createFrom().item(unreadable));
 
+    UniAwait<?> reading = adapter(client).find(WORKSPACE, VERSION).await();
+
     MigrationError refused = assertThrows(MigrationError.class,
-        () -> adapter(client).find(WORKSPACE, VERSION).await().indefinitely());
+        reading::indefinitely);
 
     assertEquals(MigrationError.Code.PLAN_INVALID, refused.code());
   }

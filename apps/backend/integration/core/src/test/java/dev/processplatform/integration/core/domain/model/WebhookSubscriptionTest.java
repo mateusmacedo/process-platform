@@ -57,8 +57,9 @@ class WebhookSubscriptionTest {
   void changeWithAStaleRevisionIsRefused() {
     WebhookSubscription subscription = Scenario.subscription(ID, 4);
 
+    WebhookDefinition renamed = renamed();
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> subscription.change(renamed(), ACTOR, NOW, 3));
+        () -> subscription.change(renamed, ACTOR, NOW, 3));
 
     assertEquals(IntegrationError.Code.PRECONDITION_FAILED, error.code());
   }
@@ -68,8 +69,9 @@ class WebhookSubscriptionTest {
     WebhookSubscription removing = Scenario.subscription(ID, 4)
         .markedForRemoval();
 
+    WebhookDefinition renamed = renamed();
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> removing.change(renamed(), ACTOR, NOW, 4));
+        () -> removing.change(renamed, ACTOR, NOW, 4));
 
     assertEquals(IntegrationError.Code.WEBHOOK_REMOVAL_PENDING, error.code());
   }

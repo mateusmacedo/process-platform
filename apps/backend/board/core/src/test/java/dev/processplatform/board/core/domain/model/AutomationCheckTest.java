@@ -215,9 +215,10 @@ class AutomationCheckTest {
 
   @Test
   void requireValidThrowsTheFieldsRefused() {
+    AutomationCheck check = check();
+    Definition refused = definition("  ", MOVED, List.of());
     BoardError error = assertThrows(BoardError.class,
-        () -> check().requireValid(definition("  ", MOVED, List.of()),
-            Optional.empty()));
+        () -> check.requireValid(refused, Optional.empty()));
 
     assertEquals(BoardError.Code.AUTOMATION_INVALID, error.code());
     assertEquals(List.of("name", "actions"), names(error.fields()));

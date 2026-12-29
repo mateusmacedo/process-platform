@@ -1,8 +1,8 @@
 package dev.processplatform.run.persistence;
 
+import static dev.processplatform.run.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.run.persistence.MockedDynamo.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -14,7 +14,6 @@ import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.Test;
 
-import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.MigrationAnalysis;
 import dev.processplatform.run.core.domain.model.MigrationAnalysisId;
@@ -75,8 +74,7 @@ class DynamoMigrationsTest {
   void aStaleRevisionOfThePlanIsRefused() {
     refusesPuts();
 
-    assertThrows(RunError.class,
-        () -> await(plans().save(WORKSPACE, plan(new Revision(3)))));
+    assertFails(plans().save(WORKSPACE, plan(new Revision(3))));
   }
 
   @Test
@@ -113,9 +111,8 @@ class DynamoMigrationsTest {
   void aStaleRecordIsRefused() {
     refusesPuts();
 
-    assertThrows(RunError.class, () -> await(
-        records().save(WORKSPACE,
-            migrationRecord(OLD, MigrationStage.PREPARED))));
+    assertFails(records().save(WORKSPACE,
+        migrationRecord(OLD, MigrationStage.PREPARED)));
   }
 
   @Test
@@ -196,8 +193,7 @@ class DynamoMigrationsTest {
   void aStaleAnalysisHeaderIsRefusedBeforeItsEntriesAreWritten() {
     refusesPuts();
 
-    assertThrows(RunError.class, () -> await(
-        analyses().save(WORKSPACE, analysis(new Revision(4)))));
+    assertFails(analyses().save(WORKSPACE, analysis(new Revision(4))));
   }
 
   private DynamoMigrationPlans plans() {

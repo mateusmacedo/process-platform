@@ -179,9 +179,8 @@ class InvitePersonTest {
     };
     InvitePerson broken = invitePerson(failing);
 
-    assertThrows(AccessError.class,
-        () -> await(broken.execute(new InvitePerson.Command(actor(ANA), ID,
-            null, NEW_EMAIL, READER))));
+    assertFails(Code.CONFLICT, broken.execute(
+        new InvitePerson.Command(actor(ANA), ID, null, NEW_EMAIL, READER)));
     assertNotNull(await(legal.people.findByEmail(NEW_EMAIL)));
 
     WorkspaceMember retried = await(invite(ANA, null, NEW_EMAIL, READER));

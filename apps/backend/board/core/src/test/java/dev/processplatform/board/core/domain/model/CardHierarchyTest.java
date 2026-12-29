@@ -191,9 +191,11 @@ class CardHierarchyTest {
         () -> CardBlocking.addBlocker(move, move, BY)).code());
     assertEquals(Code.INVALID_INPUT, assertThrows(BoardError.class,
         () -> CardBlocking.addBlocker(move, elsewhere, BY)).code());
-    assertEquals(Code.CONFLICT, assertThrows(BoardError.class,
-        () -> CardBlocking.addBlocker(crowded, card("card-2", "Caixas"), BY))
-        .code());
+    Card boxes = card("card-2", "Caixas");
+    assertEquals(Code.CONFLICT,
+        assertThrows(BoardError.class,
+            () -> CardBlocking.addBlocker(crowded, boxes, BY))
+            .code());
   }
 
   @Test
@@ -222,11 +224,12 @@ class CardHierarchyTest {
     assertTrue(converted.state().checklist().isEmpty());
     assertEquals(List.of(new ChecklistItemConverted(at("card-1"), "i-1",
         "Caixas", new CardRef("card-2", "Caixas"))), converted.facts());
-    assertEquals(Code.NOT_FOUND, assertThrows(BoardError.class,
-        () -> CardChecklist.convertChecklistItem(move,
-            new ChecklistItemId("i-x"),
-            new CardId("card-2"), BY))
-        .code());
+    ChecklistItemId unknown = new ChecklistItemId("i-x");
+    CardId child = new CardId("card-2");
+    assertEquals(Code.NOT_FOUND,
+        assertThrows(BoardError.class,
+            () -> CardChecklist.convertChecklistItem(move, unknown, child, BY))
+            .code());
   }
 
 }

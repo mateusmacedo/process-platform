@@ -9,12 +9,12 @@ import static dev.processplatform.board.persistence.CardSamples.coffee;
 import static dev.processplatform.board.persistence.CardSamples.lastKey;
 import static dev.processplatform.board.persistence.CardSamples.listing;
 import static dev.processplatform.board.persistence.CardSamples.page;
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -111,16 +111,16 @@ class DynamoCardListsTest {
 
   @Test
   void refusesACursorItDidNotIssue() {
-    BoardError notBase64 = assertThrows(BoardError.class, () -> await(
-        cards.list(WORKSPACE, listing(EVERY_CARD, "%%%", 20))));
+    BoardError notBase64 = assertFails(
+        cards.list(WORKSPACE, listing(EVERY_CARD, "%%%", 20)));
     String withoutId = Base64.getUrlEncoder()
         .encodeToString("a0#".getBytes(StandardCharsets.UTF_8));
-    BoardError malformed = assertThrows(BoardError.class, () -> await(
-        cards.list(WORKSPACE, listing(EVERY_CARD, withoutId, 20))));
+    BoardError malformed = assertFails(
+        cards.list(WORKSPACE, listing(EVERY_CARD, withoutId, 20)));
     String withoutPosition = Base64.getUrlEncoder()
         .encodeToString("card-1".getBytes(StandardCharsets.UTF_8));
-    BoardError unordered = assertThrows(BoardError.class, () -> await(
-        cards.list(WORKSPACE, listing(EVERY_CARD, withoutPosition, 20))));
+    BoardError unordered = assertFails(
+        cards.list(WORKSPACE, listing(EVERY_CARD, withoutPosition, 20)));
 
     assertEquals(Code.INVALID_INPUT, notBase64.code());
     assertEquals(Code.INVALID_INPUT, malformed.code());

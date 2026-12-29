@@ -3,6 +3,7 @@ package dev.processplatform.board.persistence;
 import static dev.processplatform.board.persistence.MockedDynamo.CONDITION_FAILED;
 import static dev.processplatform.board.persistence.MockedDynamo.CONTEXT;
 import static dev.processplatform.board.persistence.MockedDynamo.NONE;
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static dev.processplatform.board.persistence.MockedDynamo.canceled;
 import static dev.processplatform.board.persistence.MockedDynamo.row;
@@ -314,16 +315,16 @@ class DynamoBoardsTest {
 
   @Test
   void refusesACursorThatIsNotBase64() {
-    BoardError error = assertThrows(BoardError.class, () -> await(
-        boards.list(WORKSPACE, new Boards.Listing("%%%", 20))));
+    BoardError error = assertFails(
+        boards.list(WORKSPACE, new Boards.Listing("%%%", 20)));
 
     assertEquals(Code.INVALID_INPUT, error.code());
   }
 
   @Test
   void refusesACursorThatTheListDidNotIssue() {
-    BoardError error = assertThrows(BoardError.class, () -> await(boards
-        .list(WORKSPACE, new Boards.Listing(encoded("OTHER#b-1"), 20))));
+    BoardError error = assertFails(
+        boards.list(WORKSPACE, new Boards.Listing(encoded("OTHER#b-1"), 20)));
 
     assertEquals(Code.INVALID_INPUT, error.code());
   }

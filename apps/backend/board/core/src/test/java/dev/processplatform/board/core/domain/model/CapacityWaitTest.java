@@ -116,10 +116,12 @@ class CapacityWaitTest {
 
   @Test
   void refusesToRetryAWaitThatHasNotExpired() {
+    Card waiting = waiting();
     BoardError stillWaiting = assertThrows(BoardError.class,
-        () -> CardCapacityWaits.retry(waiting(), DAY, BY_SYSTEM));
+        () -> CardCapacityWaits.retry(waiting, DAY, BY_SYSTEM));
+    Card neverWaited = card();
     BoardError none = assertThrows(BoardError.class,
-        () -> CardCapacityWaits.retry(card(), DAY, BY_SYSTEM));
+        () -> CardCapacityWaits.retry(neverWaited, DAY, BY_SYSTEM));
 
     assertEquals(BoardError.Code.CAPACITY_WAIT_NOT_EXPIRED,
         stillWaiting.code());

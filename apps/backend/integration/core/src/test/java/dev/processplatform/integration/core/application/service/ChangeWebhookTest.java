@@ -4,10 +4,12 @@ import static dev.processplatform.integration.core.application.service.Scenario.
 import static dev.processplatform.integration.core.application.service.Scenario.HTTPS_URL;
 import static dev.processplatform.integration.core.application.service.Scenario.KEY;
 import static dev.processplatform.integration.core.application.service.Scenario.WORKSPACE;
+import static dev.processplatform.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import io.smallrye.mutiny.Uni;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -55,18 +57,18 @@ class ChangeWebhookTest {
   void staleRevisionIsRefused() {
     scenario.store.seed(Scenario.subscription(ID, 3));
 
+    Uni<?> pending = useCase().execute(command("Novo", 1, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase().execute(command("Novo", 1, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.PRECONDITION_FAILED, error.code());
   }
 
   @Test
   void unknownSubscriptionIsNotFound() {
+    Uni<?> pending = useCase().execute(command("Novo", 1, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase().execute(command("Novo", 1, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.NOT_FOUND, error.code());
   }
@@ -75,9 +77,9 @@ class ChangeWebhookTest {
   void subscriptionBeingRemovedRefusesChanges() {
     scenario.store.seed(Scenario.subscription(ID, 1).markedForRemoval());
 
+    Uni<?> pending = useCase().execute(command("Novo", 1, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase().execute(command("Novo", 1, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.WEBHOOK_REMOVAL_PENDING, error.code());
   }
@@ -100,9 +102,9 @@ class ChangeWebhookTest {
     ChangeWebhook change = useCase();
     change.execute(command("Novo", 1, KEY)).await().indefinitely();
 
+    Uni<?> pending = change.execute(command("Outro", 1, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> change.execute(command("Outro", 1, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
@@ -115,9 +117,9 @@ class ChangeWebhookTest {
     scenario.store.remove(scenario.store.subscription(WORKSPACE, ID)
         .orElseThrow(), someReceipt()).await().indefinitely();
 
+    Uni<?> pending = change.execute(command("Novo", 1, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> change.execute(command("Novo", 1, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.NOT_FOUND, error.code());
   }
@@ -126,9 +128,9 @@ class ChangeWebhookTest {
   void invalidNameIsRefusedWithTheField() {
     scenario.store.seed(Scenario.subscription(ID, 1));
 
+    Uni<?> pending = useCase().execute(command("", 1, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase().execute(command("", 1, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.WEBHOOK_INVALID, error.code());
     assertEquals("name", error.fields().get(0).name());
@@ -142,9 +144,9 @@ class ChangeWebhookTest {
     ChangeWebhook change = new ChangeWebhook(withoutPermission.grants(),
         withoutPermission.store, withoutPermission.store, CLOCK, false);
 
+    Uni<?> pending = change.execute(command("Novo", 1, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> change.execute(command("Novo", 1, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
     assertEquals(1, withoutPermission.store.subscription(WORKSPACE, ID)

@@ -77,8 +77,8 @@ class CardTypeTest {
 
   @Test
   void leavesTheCatalogOnlyWhenNoCardUsesIt() {
-    BoardError inUse = assertThrows(BoardError.class,
-        () -> stored(3).remove(BY));
+    CardType used = stored(3);
+    BoardError inUse = assertThrows(BoardError.class, () -> used.remove(BY));
 
     assertEquals(Code.CARD_TYPE_IN_USE, inUse.code());
     assertEquals(List.of(new CardTypeRemoved(AT)),

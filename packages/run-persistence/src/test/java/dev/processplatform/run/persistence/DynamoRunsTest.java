@@ -3,6 +3,7 @@ package dev.processplatform.run.persistence;
 import static dev.processplatform.run.persistence.MockedDynamo.CONDITION_FAILED;
 import static dev.processplatform.run.persistence.MockedDynamo.NONE;
 import static dev.processplatform.run.persistence.MockedDynamo.NOW;
+import static dev.processplatform.run.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.run.persistence.MockedDynamo.await;
 import static dev.processplatform.run.persistence.MockedDynamo.canceled;
 import static dev.processplatform.run.persistence.RunSamples.ANA;
@@ -315,7 +316,7 @@ class DynamoRunsTest {
     dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED, NONE));
     dynamo.reads(receipt("hash-other"));
 
-    RunError error = assertThrows(RunError.class, () -> await(save()));
+    RunError error = assertFails(save());
     assertEquals(RunError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
     assertEquals("A chave de idempotência já foi usada em outro pedido.",
         error.getMessage());

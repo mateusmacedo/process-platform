@@ -14,6 +14,7 @@ import static dev.processplatform.board.persistence.CardSamples.creation;
 import static dev.processplatform.board.persistence.CardSamples.ordered;
 import static dev.processplatform.board.persistence.CardSamples.parentOf;
 import static dev.processplatform.board.persistence.CardSamples.stored;
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static dev.processplatform.board.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -167,8 +168,8 @@ class DynamoCardsTest {
     dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
         MockedDynamo.CONDITION_FAILED, MockedDynamo.NONE, MockedDynamo.NONE));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(cards.create(creation(), MockedDynamo.CONTEXT)));
+    BoardError error = assertFails(
+        cards.create(creation(), MockedDynamo.CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
@@ -231,9 +232,8 @@ class DynamoCardsTest {
     dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.CONDITION_FAILED,
         MockedDynamo.NONE, MockedDynamo.NONE, MockedDynamo.NONE));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(cards.save(WORKSPACE, coffee().retitle("Chá", BY),
-            MockedDynamo.CONTEXT)));
+    BoardError error = assertFails(cards.save(WORKSPACE,
+        coffee().retitle("Chá", BY), MockedDynamo.CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }

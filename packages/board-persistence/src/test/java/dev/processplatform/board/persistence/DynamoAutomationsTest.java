@@ -5,6 +5,7 @@ import static dev.processplatform.board.persistence.MockedDynamo.CONFIG;
 import static dev.processplatform.board.persistence.MockedDynamo.CONTEXT;
 import static dev.processplatform.board.persistence.MockedDynamo.NONE;
 import static dev.processplatform.board.persistence.MockedDynamo.NOW;
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static dev.processplatform.board.persistence.MockedDynamo.by;
 import static dev.processplatform.board.persistence.MockedDynamo.canceled;
@@ -136,9 +137,10 @@ class DynamoAutomationsTest {
         action(0).put().conditionExpression());
 
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
-    BoardError error = assertThrows(BoardError.class, () -> await(
-        automations.save(WORKSPACE, Change.of(changed, Automation.create(RULE,
-            BOARD, WORKSPACE, DEFINITION, BY).facts().get(0)), CONTEXT)));
+    BoardError error = assertFails(automations.save(WORKSPACE,
+        Change.of(changed, Automation
+            .create(RULE, BOARD, WORKSPACE, DEFINITION, BY).facts().get(0)),
+        CONTEXT));
     assertEquals(BoardError.Code.PRECONDITION_FAILED, error.code());
   }
 

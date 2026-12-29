@@ -280,8 +280,9 @@ class DynamoPeopleTest {
   @Test
   void refusesACursorItDidNotWrite() {
     for (String cursor : List.of("%%%", "c2VtLXNlcGFyYWRvcg", "Cg")) {
-      AccessError error = assertThrows(AccessError.class, () -> people
-          .search(new People.Search("ana", cursor, 20)));
+      People.Search search = new People.Search("ana", cursor, 20);
+      AccessError error = assertThrows(AccessError.class,
+          () -> people.search(search));
       assertEquals(AccessError.Code.INVALID_INPUT, error.code());
     }
   }

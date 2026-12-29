@@ -186,15 +186,17 @@ class ChildItemsTest {
   void refusesTheCursorOfAnotherMotherOrThatIsNotOfAChild() {
     ChildListing reading = new ChildListing("WS#w-1#RUN#r-0");
 
+    String table = CONFIG.value();
+    String ofAnotherMother = cursorOf("WS#w-1#RUN#r-9", "CHILD#a");
     assertEquals(RunError.Code.INVALID_INPUT,
-        assertThrows(RunError.class, () -> reading.query(CONFIG.value(), 20,
-            cursorOf("WS#w-1#RUN#r-9", "CHILD#a"))).code());
-    assertThrows(RunError.class, () -> reading.query(CONFIG.value(), 20,
-        cursorOf("WS#w-1#RUN#r-0", "TIMELINE#1")));
-    assertThrows(RunError.class,
-        () -> reading.query(CONFIG.value(), 20, "%%%"));
-    assertThrows(RunError.class, () -> reading.query(CONFIG.value(), 20,
-        Base64.getUrlEncoder().encodeToString("só uma".getBytes())));
+        assertThrows(RunError.class,
+            () -> reading.query(table, 20, ofAnotherMother)).code());
+    String notOfAChild = cursorOf("WS#w-1#RUN#r-0", "TIMELINE#1");
+    assertThrows(RunError.class, () -> reading.query(table, 20, notOfAChild));
+    assertThrows(RunError.class, () -> reading.query(table, 20, "%%%"));
+    String oneKeyOnly = Base64.getUrlEncoder()
+        .encodeToString("só uma".getBytes());
+    assertThrows(RunError.class, () -> reading.query(table, 20, oneKeyOnly));
     assertNull(reading.cursorAfter(Map.of()));
   }
 

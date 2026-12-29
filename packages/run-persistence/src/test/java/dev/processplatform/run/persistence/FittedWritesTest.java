@@ -2,12 +2,12 @@ package dev.processplatform.run.persistence;
 
 import static dev.processplatform.run.persistence.MockedDynamo.CONDITION_FAILED;
 import static dev.processplatform.run.persistence.MockedDynamo.NONE;
+import static dev.processplatform.run.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.run.persistence.MockedDynamo.await;
 import static dev.processplatform.run.persistence.RunSamples.STORED;
 import static dev.processplatform.run.persistence.RunSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -196,8 +196,8 @@ class FittedWritesTest {
   void aConflictBeforeTheRunIsTheDisputeTheUseCaseTriesAgain() {
     dynamo.refusesWrites(MockedDynamo.canceled("TransactionConflict"));
 
-    RunError refused = assertThrows(RunError.class,
-        () -> await(runs.save(WORKSPACE, closingWith(100), context())));
+    RunError refused = assertFails(
+        runs.save(WORKSPACE, closingWith(100), context()));
 
     assertEquals(RunError.Code.CONFLICT, refused.code());
     assertEquals(1, dynamo.transactions().size());

@@ -143,8 +143,9 @@ class InboxMessageTest {
     ObjectNode detail = envelope(START, "evt-1", "person-1");
     detail.put("chainDepth", -1).put("automationId", "auto-1");
 
+    String event = event(START, detail);
     MalformedMessage refused = assertThrows(MalformedMessage.class,
-        () -> InboxMessage.parse(MAPPER, event(START, detail)));
+        () -> InboxMessage.parse(MAPPER, event));
 
     assertEquals(CHAIN_DEPTH_REFUSED, refused.getMessage());
   }
@@ -154,8 +155,9 @@ class InboxMessageTest {
     ObjectNode detail = envelope(START, "evt-1", "person-1");
     detail.put("chainDepth", "1").put("automationId", "auto-1");
 
+    String event = event(START, detail);
     MalformedMessage refused = assertThrows(MalformedMessage.class,
-        () -> InboxMessage.parse(MAPPER, event(START, detail)));
+        () -> InboxMessage.parse(MAPPER, event));
 
     assertEquals(CHAIN_DEPTH_REFUSED, refused.getMessage());
   }
@@ -165,8 +167,9 @@ class InboxMessageTest {
     ObjectNode detail = envelope(START, "evt-1", "person-1");
     detail.put("chainDepth", 1).put("automationId", " ");
 
+    String event = event(START, detail);
     MalformedMessage refused = assertThrows(MalformedMessage.class,
-        () -> InboxMessage.parse(MAPPER, event(START, detail)));
+        () -> InboxMessage.parse(MAPPER, event));
 
     assertEquals("A automação da cadeia não é um texto",
         refused.getMessage());
@@ -177,8 +180,9 @@ class InboxMessageTest {
     ObjectNode detail = envelope(START, "evt-1", "person-1");
     detail.put("automationId", "auto-1");
 
+    String event = event(START, detail);
     MalformedMessage refused = assertThrows(MalformedMessage.class,
-        () -> InboxMessage.parse(MAPPER, event(START, detail)));
+        () -> InboxMessage.parse(MAPPER, event));
 
     assertEquals("A automação da cadeia pede profundidade maior que 0",
         refused.getMessage());

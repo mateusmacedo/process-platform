@@ -162,8 +162,9 @@ class CardTreeTest {
         column(TODO, FIRST, 3, Optional.empty(), false),
         column(DOING, SECOND, 1, Optional.empty(), true));
 
+    CardTree tree = tree();
     BoardError error = assertThrows(BoardError.class,
-        () -> tree().archive(locked, Optional.empty(), BY));
+        () -> tree.archive(locked, Optional.empty(), BY));
 
     assertEquals(Code.COLUMN_LOCKED, error.code());
   }
@@ -257,10 +258,13 @@ class CardTreeTest {
         column(TODO, FIRST, 2, Optional.of(new WipLimit(2, true)), false),
         column(DOING, SECOND, 0, Optional.empty(), false));
 
+    CardTree archived = archivedTree();
+    Board board = board();
     BoardError limit = assertThrows(BoardError.class,
-        () -> archivedTree().restore(board(), full, Optional.empty(), BY));
+        () -> archived.restore(board, full, Optional.empty(), BY));
+    BoardColumns noColumns = columns();
     BoardError empty = assertThrows(BoardError.class,
-        () -> archivedTree().restore(board(), columns(), Optional.empty(), BY));
+        () -> archived.restore(board, noColumns, Optional.empty(), BY));
 
     assertEquals(Code.COLUMN_WIP_LIMIT, limit.code());
     assertEquals(Code.CONFLICT, empty.code());
@@ -271,8 +275,10 @@ class CardTreeTest {
     CardTree carried = new CardTree(List.of(archived(
         card("b", TODO, FIRST, Optional.of("r"), ChildCounts.none()), "r")));
 
+    Board board = board();
+    BoardColumns open = open();
     BoardError error = assertThrows(BoardError.class,
-        () -> carried.restore(board(), open(), Optional.empty(), BY));
+        () -> carried.restore(board, open, Optional.empty(), BY));
 
     assertEquals(Code.CONFLICT, error.code());
   }

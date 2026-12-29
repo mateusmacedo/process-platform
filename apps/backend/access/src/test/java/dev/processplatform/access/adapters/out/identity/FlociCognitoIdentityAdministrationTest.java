@@ -1,9 +1,10 @@
 package dev.processplatform.access.adapters.out.identity;
 
+import static dev.processplatform.access.adapters.out.identity.FlociCognito.assertFails;
 import static dev.processplatform.access.adapters.out.identity.FlociCognito.await;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
@@ -87,16 +88,15 @@ class FlociCognitoIdentityAdministrationTest {
   void endsTheSessionsOfThePerson() {
     created = await(provider.create(new Profile("Probe Floci", email)));
 
-    await(provider.endSessions(created));
+    assertDoesNotThrow(() -> await(provider.endSessions(created)));
   }
 
   @Test
   void reportsAPersonThatAlreadyExists() {
     created = await(provider.create(new Profile("Probe Floci", email)));
 
-    assertEquals(AccessError.Code.IDENTITY_EXISTS, assertThrows(
-        AccessError.class,
-        () -> await(provider.create(new Profile("Outra", email)))).code());
+    assertEquals(AccessError.Code.IDENTITY_EXISTS,
+        assertFails(provider.create(new Profile("Outra", email))).code());
   }
 
   @Test
@@ -112,9 +112,9 @@ class FlociCognitoIdentityAdministrationTest {
     ExternalIdentity stranger = new ExternalIdentity(FlociCognito.ISSUER,
         UUID.randomUUID().toString());
 
-    assertEquals(AccessError.Code.IDENTITY_NOT_FOUND, assertThrows(
-        AccessError.class, () -> await(provider.deactivate(stranger)))
-        .code());
+    assertEquals(AccessError.Code.IDENTITY_NOT_FOUND,
+        assertFails(provider.deactivate(stranger))
+            .code());
   }
 
   private AdminGetUserResponse stored() throws InterruptedException,

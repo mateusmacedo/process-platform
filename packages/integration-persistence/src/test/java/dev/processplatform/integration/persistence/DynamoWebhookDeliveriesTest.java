@@ -4,6 +4,7 @@ import static dev.processplatform.integration.core.application.service.Scenario.
 import static dev.processplatform.integration.core.application.service.Scenario.KEY;
 import static dev.processplatform.integration.core.application.service.Scenario.NOW;
 import static dev.processplatform.integration.core.application.service.Scenario.WORKSPACE;
+import static dev.processplatform.integration.persistence.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -11,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 
+import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Map;
 
@@ -26,6 +28,7 @@ import dev.processplatform.integration.core.domain.model.WebhookEvent;
 import dev.processplatform.integration.core.domain.model.WebhookId;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 
 class DynamoWebhookDeliveriesTest {
 
@@ -105,14 +108,21 @@ class DynamoWebhookDeliveriesTest {
     dynamo.transactionCommitted();
 
     adapter.reschedule(pending, receipt).await().indefinitely();
+
+    List<TransactWriteItem> written = dynamo.transacted();
+    assertEquals(2, written.size());
+    assertEquals(WebhookItems.delivery(pending), written.get(0).put().item());
+    assertEquals(IntegrationTable.receiptPut("integ", receipt),
+        written.get(1).put());
   }
 
   @Test
   void rescheduleOfAnOpenDeliveryIsRefused() {
     dynamo.transactionCanceled(MockedDynamo.CONDITION_FAILED, "None");
 
+    Uni<?> rescheduling = adapter.reschedule(pending, receipt);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> adapter.reschedule(pending, receipt).await().indefinitely());
+        () -> awaitResult(rescheduling));
 
     assertEquals(IntegrationError.Code.DELIVERY_IN_PROGRESS, error.code());
   }
@@ -121,8 +131,9 @@ class DynamoWebhookDeliveriesTest {
   void rescheduleWithAReusedKeyIsRefused() {
     dynamo.transactionCanceled("None", MockedDynamo.CONDITION_FAILED);
 
+    Uni<?> rescheduling = adapter.reschedule(pending, receipt);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> adapter.reschedule(pending, receipt).await().indefinitely());
+        () -> awaitResult(rescheduling));
 
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }

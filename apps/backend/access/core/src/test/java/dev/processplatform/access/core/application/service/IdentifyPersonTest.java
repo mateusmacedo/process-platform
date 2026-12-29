@@ -17,6 +17,7 @@ import dev.processplatform.access.core.domain.model.Person;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.Profile;
 import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.groups.UniAwait;
 
 class IdentifyPersonTest {
 
@@ -84,8 +85,9 @@ class IdentifyPersonTest {
   void registersNobodyWhenTheProviderIsUnavailableOnFirstAccess() {
     provider.failure = AccessError.identityUnavailable("fora do ar");
 
+    UniAwait<?> identifying = identifyPerson.execute(COGNITO_ANA).await();
     AccessError refused = assertThrows(AccessError.class,
-        () -> identifyPerson.execute(COGNITO_ANA).await().atMost(TIMEOUT));
+        () -> identifying.atMost(TIMEOUT));
 
     assertEquals(AccessError.Code.IDENTITY_UNAVAILABLE, refused.code());
     assertTrue(people.people.isEmpty());

@@ -1,11 +1,13 @@
 package dev.processplatform.task.persistence;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.processplatform.task.core.TaskError;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -63,6 +65,10 @@ final class MockedDynamo {
 
   static <T> T await(Uni<T> pending) {
     return pending.await().atMost(PATIENCE);
+  }
+
+  static TaskError assertFails(Uni<?> pending) {
+    return assertThrows(TaskError.class, () -> await(pending));
   }
 
   static TransactionCanceledException canceled(String... codes) {

@@ -1,5 +1,6 @@
 package dev.processplatform.task.persistence;
 
+import static dev.processplatform.task.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.task.persistence.MockedDynamo.await;
 import static dev.processplatform.task.persistence.TaskSamples.READ;
 import static dev.processplatform.task.persistence.TaskSamples.WORKSPACE;
@@ -7,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -368,8 +368,7 @@ class DynamoTaskInboxTest {
 
   private void assertInvalid(String cursor) {
     Tasks.AssigneeListing listing = listing(Set.of(ANA), cursor, 20);
-    TaskError error = assertThrows(TaskError.class,
-        () -> await(tasks.assigned(WORKSPACE, listing)));
+    TaskError error = assertFails(tasks.assigned(WORKSPACE, listing));
     assertEquals(TaskError.Code.INVALID_INPUT, error.code());
   }
 }

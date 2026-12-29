@@ -76,9 +76,10 @@ class InboundDefinitionTest {
     IntegrationError blank = assertThrows(IntegrationError.class,
         () -> InboundDefinition.of(null, InboundKind.SIGNAL_RUN, null, null,
             true));
+    String longName = "x".repeat(81);
     IntegrationError tooLong = assertThrows(IntegrationError.class,
-        () -> InboundDefinition.of("x".repeat(81), InboundKind.SIGNAL_RUN,
-            null, null, true));
+        () -> InboundDefinition.of(longName, InboundKind.SIGNAL_RUN, null, null,
+            true));
     IntegrationError control = assertThrows(IntegrationError.class,
         () -> InboundDefinition.of("ab\ncd", InboundKind.SIGNAL_RUN, null,
             null, true));

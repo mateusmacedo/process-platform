@@ -64,8 +64,8 @@ class MigrationBatchTest {
     MigrationBatch created = batch(2, 2);
     MigrationBatch cancelled = created.cancel(created.revision());
 
-    assertThrows(MigrationError.class,
-        () -> cancelled.cancel(created.revision()));
+    Revision stale = created.revision();
+    assertThrows(MigrationError.class, () -> cancelled.cancel(stale));
   }
 
   @Test
@@ -77,15 +77,18 @@ class MigrationBatchTest {
 
   @Test
   void refusesDuplicateRunsInOneBatch() {
-    assertThrows(MigrationError.class, () -> MigrationBatch.create(BATCH,
-        PLAN, new MigrationAnalysisId("an-1"),
-        List.of(new RunId("r-1"), new RunId("r-1")), 5, 2, ANA, AT));
+    MigrationAnalysisId analysis = new MigrationAnalysisId("an-1");
+    List<RunId> repeated = List.of(new RunId("r-1"), new RunId("r-1"));
+    assertThrows(MigrationError.class, () -> MigrationBatch.create(BATCH, PLAN,
+        analysis, repeated, 5, 2, ANA, AT));
   }
 
   @Test
   void refusesMoreRunsThanTheBatchLimit() {
-    assertThrows(MigrationError.class, () -> MigrationBatch.create(BATCH,
-        PLAN, new MigrationAnalysisId("an-1"), runs(3), 2, 2, ANA, AT));
+    MigrationAnalysisId analysis = new MigrationAnalysisId("an-1");
+    List<RunId> aboveTheLimit = runs(3);
+    assertThrows(MigrationError.class, () -> MigrationBatch.create(BATCH, PLAN,
+        analysis, aboveTheLimit, 2, 2, ANA, AT));
   }
 
   @Test

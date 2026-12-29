@@ -1,6 +1,7 @@
 package dev.processplatform.process.core.application.service;
 
 import static dev.processplatform.process.core.application.service.Scenario.WS;
+import static dev.processplatform.process.core.application.service.Scenario.assertFails;
 import static dev.processplatform.process.core.application.service.Scenario.await;
 import static dev.processplatform.process.core.application.service.Scenario.failureOf;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.end;
@@ -10,7 +11,6 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -130,8 +130,8 @@ class PublicationTest {
   void refusesAGraphWithErrorsAndListsThem() {
     ProcessSummary created = scenario.create("Admissão", Graphs.invalid());
 
-    ProcessError refused = assertThrows(ProcessError.class, () -> await(
-        scenario.publishVersion().execute(publication(created, "k-1"))));
+    ProcessError refused = assertFails(
+        scenario.publishVersion().execute(publication(created, "k-1")));
 
     assertEquals(ProcessError.Code.INVALID_GRAPH, refused.code());
     assertFalse(refused.issues().isEmpty());
@@ -147,8 +147,8 @@ class PublicationTest {
         graph(List.of(node("s", NodeKind.START), human, end("e")),
             List.of(link("s", "h"), link("h", "e"))));
 
-    ProcessError refused = assertThrows(ProcessError.class, () -> await(
-        scenario.publishVersion().execute(publication(created, "k-1"))));
+    ProcessError refused = assertFails(
+        scenario.publishVersion().execute(publication(created, "k-1")));
 
     assertEquals(ProcessError.Code.INVALID_GRAPH, refused.code());
     assertEquals(List.of("port-unlinked:expired:h"),

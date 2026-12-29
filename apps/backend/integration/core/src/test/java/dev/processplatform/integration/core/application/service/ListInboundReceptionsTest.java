@@ -2,10 +2,12 @@ package dev.processplatform.integration.core.application.service;
 
 import static dev.processplatform.integration.core.application.service.Scenario.CLOCK;
 import static dev.processplatform.integration.core.application.service.Scenario.WORKSPACE;
+import static dev.processplatform.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import io.smallrye.mutiny.Uni;
 import java.util.EnumSet;
 
 import org.junit.jupiter.api.Test;
@@ -66,13 +68,15 @@ class ListInboundReceptionsTest {
   void aPageSizeOutOfRangeIsRefused() {
     recordThreeAndSeedIntegration();
 
+    Uni<?> empty = useCase(scenario)
+        .execute(new ListInboundReceptions.Command(WORKSPACE, ID, 0, null));
+    Uni<?> aboveTheLimit = useCase(scenario)
+        .execute(new ListInboundReceptions.Command(WORKSPACE, ID, 101, null));
+
     IntegrationError zero = assertThrows(IntegrationError.class,
-        () -> useCase(scenario)
-            .execute(new ListInboundReceptions.Command(WORKSPACE, ID, 0, null))
-            .await().indefinitely());
+        () -> awaitResult(empty));
     IntegrationError tooLarge = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(new ListInboundReceptions.Command(
-            WORKSPACE, ID, 101, null)).await().indefinitely());
+        () -> awaitResult(aboveTheLimit));
 
     assertEquals(IntegrationError.Code.INVALID_INPUT, zero.code());
     assertEquals(IntegrationError.Code.INVALID_INPUT, tooLarge.code());
@@ -80,10 +84,10 @@ class ListInboundReceptionsTest {
 
   @Test
   void anUnknownIntegrationIsNotFound() {
+    Uni<?> pending = useCase(scenario)
+        .execute(new ListInboundReceptions.Command(WORKSPACE, ID, 10, null));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario)
-            .execute(new ListInboundReceptions.Command(WORKSPACE, ID, 10, null))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.NOT_FOUND, error.code());
   }
@@ -94,10 +98,10 @@ class ListInboundReceptionsTest {
     Scenario withoutPermission = new Scenario(
         EnumSet.noneOf(IntegrationPermission.class));
 
+    Uni<?> pending = useCase(withoutPermission)
+        .execute(new ListInboundReceptions.Command(WORKSPACE, ID, 10, null));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(withoutPermission)
-            .execute(new ListInboundReceptions.Command(WORKSPACE, ID, 10, null))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
   }

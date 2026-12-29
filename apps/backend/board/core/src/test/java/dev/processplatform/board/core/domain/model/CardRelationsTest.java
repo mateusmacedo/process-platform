@@ -107,12 +107,16 @@ class CardRelationsTest {
 
   @Test
   void refusesAnArchivedCardOnEitherEnd() {
+    Card notebook = notebook();
+    Card archivedHiring = archived(hiring());
     BoardError otherArchived = assertThrows(BoardError.class,
-        () -> RelationChange.relateTo(notebook(), archived(hiring()),
-            PEOPLE_BOARD, BY));
+        () -> RelationChange.relateTo(notebook, archivedHiring, PEOPLE_BOARD,
+            BY));
+    Card archivedNotebook = archived(notebook());
+    Card hiring = hiring();
     BoardError selfArchived = assertThrows(BoardError.class,
-        () -> RelationChange.relateTo(archived(notebook()), hiring(),
-            PEOPLE_BOARD, BY));
+        () -> RelationChange.relateTo(archivedNotebook, hiring, PEOPLE_BOARD,
+            BY));
 
     assertEquals(Code.CONFLICT, otherArchived.code());
     assertTrue(otherArchived.getMessage().contains("Admissão"));
@@ -127,8 +131,9 @@ class CardRelationsTest {
     }
     Card crowded = card("card-1", PURCHASES, 1, "Notebook", full);
 
+    Card hiring = hiring();
     BoardError error = assertThrows(BoardError.class,
-        () -> RelationChange.relateTo(crowded, hiring(), PEOPLE_BOARD, BY));
+        () -> RelationChange.relateTo(crowded, hiring, PEOPLE_BOARD, BY));
 
     assertEquals(Code.CONFLICT, error.code());
     assertTrue(error.getMessage().contains("Notebook"));

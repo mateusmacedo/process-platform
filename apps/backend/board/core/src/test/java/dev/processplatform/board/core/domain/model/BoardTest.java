@@ -57,8 +57,9 @@ class BoardTest {
 
   @Test
   void requiresAName() {
+    CodePrefix prefix = CodePrefix.standard();
     BoardError error = assertThrows(BoardError.class,
-        () -> Board.create(ID, "  ", CodePrefix.standard(), BY));
+        () -> Board.create(ID, "  ", prefix, BY));
 
     assertEquals(Code.INVALID_INPUT, error.code());
   }
@@ -67,8 +68,9 @@ class BoardTest {
   void refusesANameLongerThanTheLimit() {
     String tooLong = "x".repeat(Board.NAME_MAX_LENGTH + 1);
 
+    CodePrefix prefix = CodePrefix.standard();
     BoardError error = assertThrows(BoardError.class,
-        () -> Board.create(ID, tooLong, CodePrefix.standard(), BY));
+        () -> Board.create(ID, tooLong, prefix, BY));
 
     assertEquals(Code.INVALID_INPUT, error.code());
   }

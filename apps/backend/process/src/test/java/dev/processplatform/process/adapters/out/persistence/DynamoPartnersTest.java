@@ -7,6 +7,7 @@ import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.NOW;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.TABLE;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.WS;
+import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.canceled;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.page;
@@ -118,8 +119,7 @@ class DynamoPartnersTest {
   void refusesANameAnotherPartnerOfTheTypeReserved() {
     dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED));
 
-    ProcessError refused = assertThrows(ProcessError.class,
-        () -> await(partners.add(acme())));
+    ProcessError refused = assertFails(partners.add(acme()));
 
     assertEquals(ProcessError.Code.CONFLICT, refused.code());
     assertTrue(refused.getMessage().contains("já tem esse nome"));
@@ -129,8 +129,7 @@ class DynamoPartnersTest {
   void refusesAPartnerThatAlreadyExists() {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE));
 
-    ProcessError refused = assertThrows(ProcessError.class,
-        () -> await(partners.add(acme())));
+    ProcessError refused = assertFails(partners.add(acme()));
 
     assertEquals(ProcessError.Code.CONFLICT, refused.code());
     assertEquals("O parceiro já existe.", refused.getMessage());

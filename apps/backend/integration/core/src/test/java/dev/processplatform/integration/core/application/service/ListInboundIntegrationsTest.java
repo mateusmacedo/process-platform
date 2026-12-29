@@ -3,9 +3,11 @@ package dev.processplatform.integration.core.application.service;
 import static dev.processplatform.integration.core.application.service.Scenario.ACTOR;
 import static dev.processplatform.integration.core.application.service.Scenario.CLOCK;
 import static dev.processplatform.integration.core.application.service.Scenario.WORKSPACE;
+import static dev.processplatform.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import io.smallrye.mutiny.Uni;
 import java.util.EnumSet;
 
 import org.junit.jupiter.api.Test;
@@ -39,9 +41,10 @@ class ListInboundIntegrationsTest {
     Scenario withoutPermission = new Scenario(
         EnumSet.noneOf(IntegrationPermission.class));
 
+    Uni<?> pending = new ListInboundIntegrations(withoutPermission.grants(),
+        store).execute(WORKSPACE);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> new ListInboundIntegrations(withoutPermission.grants(), store)
-            .execute(WORKSPACE).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
   }

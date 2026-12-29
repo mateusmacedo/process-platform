@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
@@ -17,6 +18,7 @@ import java.util.concurrent.CompletableFuture;
 import org.mockito.ArgumentCaptor;
 
 import dev.processplatform.access.config.AccessConfig;
+import dev.processplatform.access.core.AccessError;
 import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
@@ -74,6 +76,10 @@ final class MockedDynamo {
 
   static <T> T await(Uni<T> pending) {
     return pending.await().atMost(PATIENCE);
+  }
+
+  static AccessError assertFails(Uni<?> pending) {
+    return assertThrows(AccessError.class, () -> await(pending));
   }
 
   /** A transação cancelada, com o motivo de cada ação. */

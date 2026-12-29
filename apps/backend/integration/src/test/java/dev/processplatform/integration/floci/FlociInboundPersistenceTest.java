@@ -1,6 +1,7 @@
 package dev.processplatform.integration.floci;
 
 import static dev.processplatform.integration.core.application.service.Scenario.ACTOR;
+import static dev.processplatform.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -34,6 +35,7 @@ import dev.processplatform.integration.persistence.DynamoInboundIntegrations;
 import dev.processplatform.integration.persistence.DynamoInboundReceptions;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
+import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
 
 /**
@@ -90,9 +92,10 @@ class FlociInboundPersistenceTest {
           .await().indefinitely();
     }
 
+    Uni<?> pending = integrations.add(integration(LIMIT + 1),
+        receipt("add-" + (LIMIT + 1)));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> integrations.add(integration(LIMIT + 1),
-            receipt("add-" + (LIMIT + 1))).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.INBOUND_INTEGRATION_LIMIT_REACHED,
         error.code());
@@ -109,9 +112,9 @@ class FlociInboundPersistenceTest {
     integrations.change(renamed, 1, receipt("change-1"))
         .await().indefinitely();
 
+    Uni<?> pending = integrations.change(renamed, 1, receipt("change-2"));
     IntegrationError stale = assertThrows(IntegrationError.class,
-        () -> integrations.change(renamed, 1, receipt("change-2"))
-            .await().indefinitely());
+        () -> awaitResult(pending));
     assertEquals(IntegrationError.Code.PRECONDITION_FAILED, stale.code());
     assertEquals(2, integrations.find(workspace, created.id())
         .await().indefinitely().revision());

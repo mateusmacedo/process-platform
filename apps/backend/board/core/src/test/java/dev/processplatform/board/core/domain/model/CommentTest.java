@@ -37,9 +37,9 @@ class CommentTest {
   void refusesABlankOrTooLongText() {
     BoardError blank = assertThrows(BoardError.class,
         () -> Comment.add(ID, CARD, "  ", BY_ANA));
+    String longText = "x".repeat(Comment.TEXT_MAX_LENGTH + 1);
     BoardError tooLong = assertThrows(BoardError.class,
-        () -> Comment.add(ID, CARD, "x".repeat(Comment.TEXT_MAX_LENGTH + 1),
-            BY_ANA));
+        () -> Comment.add(ID, CARD, longText, BY_ANA));
 
     assertEquals(Code.INVALID_INPUT, blank.code());
     assertEquals(Code.INVALID_INPUT, tooLong.code());

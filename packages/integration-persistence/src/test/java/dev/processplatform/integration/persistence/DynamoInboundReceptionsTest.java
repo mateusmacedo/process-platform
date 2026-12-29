@@ -125,8 +125,7 @@ class DynamoInboundReceptionsTest {
         "WS#w-1#IN#other", IntegrationTable.receptionSort(NOW, "x")));
 
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> adapter.latest(WORKSPACE, INTEGRATION, 10, foreign)
-            .await().indefinitely());
+        () -> adapter.latest(WORKSPACE, INTEGRATION, 10, foreign));
 
     assertEquals(IntegrationError.Code.INVALID_INPUT, error.code());
   }

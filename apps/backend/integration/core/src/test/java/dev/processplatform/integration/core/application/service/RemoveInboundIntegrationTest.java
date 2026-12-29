@@ -4,12 +4,14 @@ import static dev.processplatform.integration.core.application.service.Scenario.
 import static dev.processplatform.integration.core.application.service.Scenario.CLOCK;
 import static dev.processplatform.integration.core.application.service.Scenario.KEY;
 import static dev.processplatform.integration.core.application.service.Scenario.WORKSPACE;
+import static dev.processplatform.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.smallrye.mutiny.Uni;
 import java.util.EnumSet;
 
 import org.junit.jupiter.api.Test;
@@ -75,9 +77,9 @@ class RemoveInboundIntegrationTest {
     seedWithClient();
     clients.failDelete();
 
+    Uni<?> pending = useCase(scenario).execute(command(KEY, 1));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(command(KEY, 1))
-            .await().indefinitely());
+        () -> awaitResult(pending));
     assertEquals(IntegrationError.Code.IDENTITY_PROVIDER_UNAVAILABLE,
         error.code());
     assertTrue(store.stored(ID).removalPending());
@@ -93,9 +95,9 @@ class RemoveInboundIntegrationTest {
   void aStaleRevisionIsRejectedBeforeAnyChange() {
     seedWithClient();
 
+    Uni<?> pending = useCase(scenario).execute(command(KEY, 7));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(command(KEY, 7))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.PRECONDITION_FAILED, error.code());
     assertFalse(store.stored(ID).removalPending());
@@ -104,9 +106,9 @@ class RemoveInboundIntegrationTest {
 
   @Test
   void anIntegrationThatWasAlreadyRemovedIsNotFound() {
+    Uni<?> pending = useCase(scenario).execute(command(KEY, 1));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(command(KEY, 1))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.NOT_FOUND, error.code());
   }
@@ -116,11 +118,11 @@ class RemoveInboundIntegrationTest {
     seedWithClient();
     useCase(scenario).execute(command(KEY, 1)).await().indefinitely();
 
+    Uni<?> pending = useCase(scenario)
+        .execute(new RemoveInboundIntegration.Command(WORKSPACE,
+            new IntegrationId("int-2"), KEY, 1));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(
-            new RemoveInboundIntegration.Command(WORKSPACE,
-                new IntegrationId("int-2"), KEY, 1))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
@@ -131,9 +133,9 @@ class RemoveInboundIntegrationTest {
     Scenario withoutPermission = new Scenario(
         EnumSet.noneOf(IntegrationPermission.class));
 
+    Uni<?> pending = useCase(withoutPermission).execute(command(KEY, 1));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(withoutPermission).execute(command(KEY, 1))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
     assertFalse(store.stored(ID).removalPending());

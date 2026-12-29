@@ -1,9 +1,11 @@
 package dev.processplatform.integration.core.application.service;
 
 import static dev.processplatform.integration.core.application.service.Scenario.WORKSPACE;
+import static dev.processplatform.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import io.smallrye.mutiny.Uni;
 import java.util.EnumSet;
 
 import org.junit.jupiter.api.Test;
@@ -38,9 +40,10 @@ class ListWebhooksTest {
     Scenario scenario = new Scenario(EnumSet.noneOf(
         IntegrationPermission.class));
 
+    Uni<?> pending = new ListWebhooks(scenario.grants(), scenario.store)
+        .execute(WORKSPACE);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> new ListWebhooks(scenario.grants(), scenario.store)
-            .execute(WORKSPACE).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
   }

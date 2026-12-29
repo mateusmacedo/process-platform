@@ -1,6 +1,7 @@
 package dev.processplatform.run.persistence;
 
 import static dev.processplatform.run.persistence.MockedDynamo.CONFIG;
+import static dev.processplatform.run.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.run.persistence.MockedDynamo.await;
 import static dev.processplatform.run.persistence.RunSamples.CARD;
 import static dev.processplatform.run.persistence.RunSamples.READ;
@@ -9,6 +10,7 @@ import static dev.processplatform.run.persistence.RunSamples.STORED;
 import static dev.processplatform.run.persistence.RunSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -107,7 +109,7 @@ class RunReadsTest {
     assertEquals(20, query.limit());
     assertEquals(List.of(RunSamples.revised(RunSamples.activeRun(), STORED)),
         page.runs());
-    assertTrue(page.nextCursor() != null);
+    assertNotNull(page.nextCursor());
   }
 
   @Test
@@ -153,8 +155,7 @@ class RunReadsTest {
         incomplete)) {
       Runs.Listing listing = new Runs.Listing(Optional.of(Lifecycle.ACTIVE),
           Optional.empty(), cursor, 20);
-      RunError error = assertThrows(RunError.class,
-          () -> await(runs.list(WORKSPACE, listing)));
+      RunError error = assertFails(runs.list(WORKSPACE, listing));
       assertEquals(RunError.Code.INVALID_INPUT, error.code());
     }
   }
@@ -205,9 +206,9 @@ class RunReadsTest {
   void refusesACursorThatIsNotOfTheTimeline() {
     for (String cursor : List.of("%%%", encoded("RUN"),
         encoded("TIMELINE#"))) {
+      RunTimeline.Listing listing = new RunTimeline.Listing(RUN, cursor, 20);
       RunError error = assertThrows(RunError.class,
-          () -> await(timeline.list(WORKSPACE,
-              new RunTimeline.Listing(RUN, cursor, 20))));
+          () -> timeline.list(WORKSPACE, listing));
       assertEquals(RunError.Code.INVALID_INPUT, error.code());
     }
   }

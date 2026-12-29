@@ -85,8 +85,9 @@ class BindingModelTest {
   void asksForTheTypeOnlyInTheCatalogMatch() {
     assertThrows(BoardError.class,
         () -> new CardTypeMatch(CardTypeMatch.Kind.CATALOG, Optional.empty()));
+    Optional<CardTypeId> order = Optional.of(ORDER);
     assertThrows(BoardError.class,
-        () -> new CardTypeMatch(CardTypeMatch.Kind.ANY, Optional.of(ORDER)));
+        () -> new CardTypeMatch(CardTypeMatch.Kind.ANY, order));
   }
 
   @Test
@@ -152,9 +153,10 @@ class BindingModelTest {
     assertThrows(BoardError.class,
         () -> new BindingTerms(trigger, BindingSamples.PROCESS, repeated,
             List.of(), ManualColumnChanges.ALLOWED));
+    List<ColumnId> repeatedColumns = List.of(DOING, DOING);
     assertThrows(BoardError.class,
         () -> new BindingTerms(trigger, BindingSamples.PROCESS, List.of(),
-            List.of(DOING, DOING), ManualColumnChanges.BLOCKED));
+            repeatedColumns, ManualColumnChanges.BLOCKED));
   }
 
   @Test

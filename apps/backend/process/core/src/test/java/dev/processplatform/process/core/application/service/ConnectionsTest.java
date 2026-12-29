@@ -4,6 +4,7 @@ import static dev.processplatform.process.core.application.service.Scenario.CLOC
 import static dev.processplatform.process.core.application.service.Scenario.NOW;
 import static dev.processplatform.process.core.application.service.Scenario.OTHER;
 import static dev.processplatform.process.core.application.service.Scenario.WS;
+import static dev.processplatform.process.core.application.service.Scenario.assertFails;
 import static dev.processplatform.process.core.application.service.Scenario.await;
 import static dev.processplatform.process.core.application.service.Scenario.failureOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -133,10 +134,9 @@ class ConnectionsTest {
     RuntimeException vaultDown = new IllegalStateException("cofre fora");
     scenario.secrets.failNextRemove(vaultDown);
 
-    ProcessError refused = assertThrows(ProcessError.class,
-        () -> await(create().execute(new CreateConnection.Command(WS,
-            "Pedidos", "http", API, null, null, "Authorization", null, null,
-            ConnectionSecret.of(TOKEN)))));
+    ProcessError refused = assertFails(create()
+        .execute(new CreateConnection.Command(WS, "Pedidos", "http", API, null,
+            null, "Authorization", null, null, ConnectionSecret.of(TOKEN))));
 
     assertEquals(ProcessError.Code.CONNECTION_NAME_TAKEN, refused.code());
     assertSame(vaultDown, refused.getSuppressed()[0]);
@@ -357,12 +357,11 @@ class ConnectionsTest {
     RuntimeException vaultDown = new IllegalStateException("cofre fora");
     scenario.secrets.failNextRemove(vaultDown);
 
-    ProcessError refused = assertThrows(ProcessError.class,
-        () -> await(change().execute(new ChangeConnection.Command(WS,
-            other.id(), null, new ConnectionChanges("Pedidos", null, null,
-                null, "Authorization", null, null, ConnectionSecret.of(TOKEN),
-                false),
-            other.revision()))));
+    ProcessError refused = assertFails(
+        change().execute(new ChangeConnection.Command(WS, other.id(), null,
+            new ConnectionChanges("Pedidos", null, null, null, "Authorization",
+                null, null, ConnectionSecret.of(TOKEN), false),
+            other.revision())));
 
     assertEquals(ProcessError.Code.CONNECTION_NAME_TAKEN, refused.code());
     assertSame(vaultDown, refused.getSuppressed()[0]);
@@ -499,9 +498,9 @@ class ConnectionsTest {
         "https://coletor.example.net", null, null, null, null, null, null,
         false);
 
-    ProcessError refused = assertThrows(ProcessError.class,
-        () -> await(change().execute(new ChangeConnection.Command(WS,
-            created.id(), null, moved, created.revision()))));
+    ProcessError refused = assertFails(
+        change().execute(new ChangeConnection.Command(WS, created.id(), null,
+            moved, created.revision())));
 
     assertEquals(ProcessError.Code.INVALID_INPUT, refused.code());
     assertEquals("secret", refused.fields().get(0).name());

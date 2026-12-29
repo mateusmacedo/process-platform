@@ -288,8 +288,8 @@ class CognitoIdentityAdministrationTest {
         .thenReturn(CompletableFuture.failedFuture(
             UsernameExistsException.builder().message("sdk detail").build()));
 
-    AccessError error = assertThrows(AccessError.class, () -> await(
-        provider.create(new Profile("Ana", "ana@example.test"))));
+    Uni<?> pending = provider.create(new Profile("Ana", "ana@example.test"));
+    AccessError error = assertThrows(AccessError.class, () -> await(pending));
 
     assertEquals(AccessError.Code.IDENTITY_EXISTS, error.code());
     assertFalse(error.getMessage().contains("sdk detail"));
@@ -446,8 +446,8 @@ class CognitoIdentityAdministrationTest {
         .message("secret sdk detail").build());
 
     assertEveryCallFailsWith(AccessError.Code.IDENTITY_UNAVAILABLE);
-    AccessError error = assertThrows(AccessError.class,
-        () -> await(provider.reactivate(ANA)));
+    Uni<?> pending = provider.reactivate(ANA);
+    AccessError error = assertThrows(AccessError.class, () -> await(pending));
     assertFalse(error.getMessage().contains("secret"));
   }
 
