@@ -27,5 +27,5 @@ while read -r profile; do
     echo "::error::${folder} com cobertura de ${total}%, abaixo da meta de mais de ${MINIMUM}%."
     failed=1
   fi
-done < <(find apps/backend -name coverage.out | sort)
+done < <(find apps infra -name coverage.out | sort)
 exit "${failed}"

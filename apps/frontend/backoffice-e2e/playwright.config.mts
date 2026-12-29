@@ -21,10 +21,10 @@ const baseURL =
 // WHY: no CI o painel é construído antes de subir, e o padrão de
 // 60 s do Playwright não cobre o build.
 const WEB_SERVER_TIMEOUT_MS = 5 * 60 * 1000;
-// WHY: um worker por vez, para o e2e não disputar CPU e memória com o resto do
-// trabalho na mesma máquina e dar tempos comparáveis entre rodadas; aumente só
-// depois de medir.
-const WORKERS = 1;
+// WHY: na máquina, um worker por vez, para o e2e não disputar CPU e memória com o
+// resto do trabalho; no CI o runner de 4 CPUs é só dele, e cada teste simula o
+// próprio estado no navegador.
+const WORKERS = isCI ? 3 : 1;
 
 /**
  * Read environment variables from file.

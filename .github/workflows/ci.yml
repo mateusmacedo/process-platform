@@ -1,7 +1,7 @@
 name: CI
 
 # WHY: cada verificação executa uma vez só no ciclo (ADR 0015). Os testes rodam
-# no job Checks, com cobertura, e a Análise só lê o resultado; na main, o
+# nos grupos do Checks, com cobertura, e a Análise só lê o resultado; na main, o
 # conteúdo que o PR já provou não roda de novo.
 # WHY: a esteira roda já no rascunho, a cada push, e é ela que valida a entrega
 # (rule local-ci-first). O ready_for_review fica de fora porque o commit é o
@@ -117,15 +117,26 @@ jobs:
       - name: gofmt
         run: bash tools/go-fmt-check.sh
 
-  checks:
-    name: Checks
+  # WHY: três máquinas em paralelo, uma por grupo de projetos, porque numa só
+  # os testes do Java e os do painel disputam as mesmas 4 CPUs. Cada projeto
+  # está em um grupo só, então nada é verificado duas vezes. Projeto novo cai no
+  # grupo do Java, pela tag, ou no dos demais.
+  verify:
+    name: Verificar (${{ matrix.group }})
     needs: proven
     if: ${{ !cancelled() && needs.proven.outputs.verified != 'true' }}
     runs-on: ubuntu-latest
-    # WHY: mudança no `nx.json` ou no `pnpm-workspace.yaml` afeta todos os
-    # projetos, e sem cache remoto a rodada inteira, com cobertura, passa de 30
-    # minutos.
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: java
+            exclude: '*,!tag:stack:java'
+          - group: painel
+            exclude: '*,!backoffice,!backoffice-e2e'
+          - group: demais
+            exclude: 'tag:stack:java,backoffice,backoffice-e2e'
     permissions:
       actions: read
       contents: read
@@ -134,6 +145,9 @@ jobs:
     env:
       VITEST_COVERAGE: '1'
       ORG_GRADLE_PROJECT_coverage: 'true'
+      # WHY: os testes do painel têm a máquina só para eles.
+      VITEST_MAX_WORKERS: '4'
+      EXCLUDED: ${{ matrix.exclude }}
       NX_SCOPE: ${{ (github.event_name == 'pull_request' || needs.proven.outputs.scope == 'affected') && 'affected' || 'run-many' }}
     steps:
       - name: Checkout
@@ -155,6 +169,7 @@ jobs:
         uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
 
       - name: Verificar sync
+        if: matrix.group == 'demais'
         timeout-minutes: 10
         run: pnpm exec nx sync:check
 
@@ -162,38 +177,63 @@ jobs:
       # dos que o PR não toca; compilar antes deixa pronto o que os alvos do
       # Nx usam a seguir.
       - name: Compilação do Java
-        run: ./gradlew --no-daemon classes testClasses
+        if: matrix.group == 'java'
+        run: ./gradlew --no-daemon --parallel classes testClasses
 
       # NOTE: no PR, só o afetado. O Nx pula os projetos sem `fmt`, `validate`
       # e `spotlessCheck` (este só existe nos projetos Java).
-      - name: Lint, typecheck, test, fmt, validate e spotless
-        run: pnpm exec nx "${NX_SCOPE}" -t lint typecheck test fmt validate spotlessCheck --parallel=3
-
       # WHY: o painel é construído uma vez, na imagem de produção do job E2E,
-      # que roda sempre que o painel é afetado.
-      - name: Build
-        run: pnpm exec nx "${NX_SCOPE}" -t build --exclude=backoffice --parallel=3
+      # que roda sempre que o painel é afetado; o grupo dele não tem `build`.
+      - name: Lint, typecheck, test, build, fmt, validate e spotless
+        if: matrix.group != 'painel'
+        run: pnpm exec nx "${NX_SCOPE}" -t lint typecheck test build fmt validate spotlessCheck --exclude="${EXCLUDED}" --parallel=3
+
+      # WHY: uma tarefa por vez, para o teste de tela, que tem limite de 5 s,
+      # não disputar CPU com o typecheck.
+      - name: Lint, typecheck e test do painel
+        if: matrix.group == 'painel'
+        run: pnpm exec nx "${NX_SCOPE}" -t lint typecheck test --exclude="${EXCLUDED}" --parallel=1
 
       - name: Cobertura do Go
+        if: matrix.group == 'demais'
         run: bash tools/ci/check-go-coverage.sh
 
       - name: Juntar o resultado dos testes
         id: results
         run: |
           bash tools/ci/test-results.sh pack-coverage "${RUNNER_TEMP}/tests"
-          bash tools/ci/test-results.sh pack-java "${RUNNER_TEMP}/tests"
-          echo "artifact=tests-$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+      - name: Juntar o bytecode e as bibliotecas do Java
+        if: matrix.group == 'java'
+        run: bash tools/ci/test-results.sh pack-java "${RUNNER_TEMP}/tests"
 
       # NOTE: a Análise desta execução e a main, depois do merge, leem daqui.
       - name: Guardar o resultado dos testes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.results.outputs.artifact }}
+          name: tests-${{ steps.results.outputs.tree }}-${{ matrix.group }}
           path: ${{ runner.temp }}/tests
           if-no-files-found: error
           retention-days: 14
           compression-level: 1
           overwrite: true
+
+  # NOTE: o check obrigatório da main; resume os grupos acima.
+  checks:
+    name: Checks
+    needs: [proven, verify]
+    if: ${{ !cancelled() && needs.proven.outputs.verified != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      RESULT: ${{ needs.verify.result }}
+    steps:
+      - name: Todos os grupos passaram
+        run: |
+          echo "resultado dos grupos: ${RESULT}"
+          [[ "${RESULT}" == success ]]
 
   e2e:
     name: E2E
@@ -251,7 +291,7 @@ jobs:
 
   # NOTE: análise do SonarQube Cloud (ADR 0013) e check obrigatório da main
   # (ADR 0015): o job falha se o quality gate ou uma das metas falhar. Ele não
-  # testa nem compila: lê o que o job Checks guardou.
+  # testa nem compila: lê o que os grupos do Checks guardaram.
   # WHY: o PR vindo de fork não recebe o SONAR_TOKEN, e a análise falharia sem
   # ele. Fora do PR, só a main é analisada.
   analysis:
@@ -300,7 +340,7 @@ jobs:
       - name: Baixar o resultado dos testes
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: tests-${{ steps.content.outputs.tree }}
+          pattern: tests-${{ steps.content.outputs.tree }}-*
           path: ${{ runner.temp }}/tests
           run-id: ${{ needs.proven.outputs.verified == 'true' && needs.proven.outputs.tests-run || github.run_id }}
           github-token: ${{ github.token }}
@@ -312,7 +352,9 @@ jobs:
           if [[ -n "${COVERAGE_RUN}" ]]; then
             bash tools/ci/test-results.sh unpack "${RUNNER_TEMP}/coverage-before"
           fi
-          bash tools/ci/test-results.sh unpack "${RUNNER_TEMP}/tests"
+          for group in "${RUNNER_TEMP}"/tests/*; do
+            bash tools/ci/test-results.sh unpack "${group}"
+          done
 
       - name: Juntar a cobertura do projeto inteiro
         if: github.event_name != 'pull_request'
@@ -332,12 +374,14 @@ jobs:
 
       - name: Caminhos da análise
         id: paths
+        env:
+          TREE: ${{ steps.content.outputs.tree }}
         run: |
           set -euo pipefail
           {
             echo "binaries=$(find apps -type d -path '*/build/classes/java/main' | sort | paste -sd, -)"
             echo "test-binaries=$(find apps -type d -path '*/build/classes/java/test' | sort | paste -sd, -)"
-            echo "libraries=${RUNNER_TEMP}/tests/libraries/**/*.jar"
+            echo "libraries=${RUNNER_TEMP}/tests/tests-${TREE}-java/libraries/**/*.jar"
             echo "go-reports=$(find apps -name coverage.out | sort | paste -sd, -)"
           } | tee -a "$GITHUB_OUTPUT"
 

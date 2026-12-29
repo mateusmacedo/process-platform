@@ -39,9 +39,10 @@ is_green() {
   [[ "${conclusion}" == success ]]
 }
 
+# NOTE: cada grupo do job `verify` guarda um artefato; numa execução verde, achar um é achar todos.
 find_tests_run() {
   local run
-  for run in $(runs_with_artifact "tests-${HEAD_TREE}"); do
+  for run in $(runs_with_artifact "tests-${HEAD_TREE}-java"); do
     if is_green "${run}"; then
       echo "${run}"
       return
