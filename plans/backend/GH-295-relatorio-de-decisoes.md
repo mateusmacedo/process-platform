@@ -20,7 +20,7 @@ Plano: [`GH-295-caches-de-dependencias.md`](./GH-295-caches-de-dependencias.md).
 
 - **Questão**: o mantenedor apontou o aviso do CodeQL no PR #296: "Please specify an on.push hook to analyze and see code scanning alerts from the default branch". O assistente tinha tirado o push da `main` por achar que ele repetia a análise do PR.
 - **O que estava errado**: no PR, o CodeQL só avalia as linhas alteradas ("Computing PR diff ranges", no log do PR #296). A análise do projeto inteiro é a da `main`.
-- **Opções**: 1) voltar o push da `main`, só lendo o cache e sem a análise incremental, que gravava 450 MB por merge; 2) reaproveitar na `main` o resultado do PR: ele é parcial e fecharia alertas que ainda existem; 3) manter só a rodada semanal: o aviso continua, e um alerta novo da `main` demora até uma semana para aparecer.
+- **Opções**: 1) voltar o push da `main`, só lendo o cache e sem a análise incremental, que gravava 450 MB por merge; perde: a análise do Java no PR passa de 145 para 289 segundos, em paralelo com a esteira; 2) reaproveitar na `main` o resultado do PR: ele é parcial e fecharia alertas que ainda existem; 3) manter só a rodada semanal: o aviso continua, e um alerta novo da `main` demora até uma semana para aparecer.
 - **Escolhida**: 1.
 
 ## O que o assistente escolheu pelo caminho recomendado
