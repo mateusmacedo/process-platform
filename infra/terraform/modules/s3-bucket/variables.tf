@@ -45,6 +45,17 @@ variable "expiring_tag" {
   }
 }
 
+variable "cloudfront_account_id" {
+  description = "Conta cujas distribuições do CloudFront leem os objetos (por origin access control); null não libera nenhuma."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.cloudfront_account_id == null ? true : can(regex("^[0-9]{12}$", var.cloudfront_account_id))
+    error_message = "O ID da conta tem 12 dígitos."
+  }
+}
+
 variable "access_logs_retention_days" {
   description = "Dias de retenção do registro de acesso ao bucket."
   type        = number

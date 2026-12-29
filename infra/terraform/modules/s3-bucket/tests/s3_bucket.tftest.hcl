@@ -186,3 +186,40 @@ run "rejects_zero_retention" {
 
   expect_failures = [var.noncurrent_version_retention_days]
 }
+
+run "keeps_cloudfront_out_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(data.aws_iam_policy_document.this.statement) == 1
+    error_message = "Sem a conta informada, a política só nega o acesso sem TLS."
+  }
+}
+
+run "lets_only_the_account_distributions_read" {
+  command = apply
+
+  variables {
+    cloudfront_account_id = "111122223333"
+  }
+
+  assert {
+    condition = alltrue([
+      length(data.aws_iam_policy_document.this.statement) == 2,
+      toset(data.aws_iam_policy_document.this.statement[1].actions) == toset(["s3:GetObject"]),
+      toset(one(data.aws_iam_policy_document.this.statement[1].principals).identifiers) == toset(["cloudfront.amazonaws.com"]),
+      toset(one(data.aws_iam_policy_document.this.statement[1].condition).values) == toset(["arn:aws:cloudfront::111122223333:distribution/*"]),
+    ])
+    error_message = "Só as distribuições da conta leem, e só o objeto."
+  }
+}
+
+run "rejects_malformed_cloudfront_account" {
+  command = plan
+
+  variables {
+    cloudfront_account_id = "minha-conta"
+  }
+
+  expect_failures = [var.cloudfront_account_id]
+}

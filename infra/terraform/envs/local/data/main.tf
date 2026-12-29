@@ -116,6 +116,19 @@ module "task_files" {
   expiring_tag  = { key = "status", value = "pending", days = 8 }
 }
 
+# NOTE: os arquivos que o navegador pede do painel compilado (`_next/static` e
+# `public`), enviados na publicação (docker:run do painel) e lidos só pela borda
+# (ADR 0009). O arquivo que sai da versão no ar ganha a etiqueta e fica pelo
+# prazo, para a aba aberta na versão antiga ainda achar o que pede.
+module "backoffice_static" {
+  source = "../../../modules/s3-bucket"
+
+  name                  = "${local.name}-backoffice-static"
+  force_destroy         = true
+  cloudfront_account_id = data.aws_caller_identity.current.account_id
+  expiring_tag          = { key = "retired", value = "true", days = 30 }
+}
+
 # NOTE: dados do serviço process (ADR 0030 e ADR 0039): definições, ponteiro e
 # histórico do rascunho, versões publicadas e idempotência numa tabela só,
 # desenhada no README do serviço (seção "Dados"). O `gsi1` lista as definições do
@@ -433,6 +446,9 @@ module "contract" {
     "task/table/name"                         = module.task_table.name
     "task/table/arn"                          = module.task_table.arn
     "task/table/stream-arn"                   = module.task_table.stream_arn
+    "backoffice/static-bucket/name"           = module.backoffice_static.name
+    "backoffice/static-bucket/arn"            = module.backoffice_static.arn
+    "backoffice/static-bucket/domain-name"    = module.backoffice_static.regional_domain_name
     "task/files-bucket/name"                  = module.task_files.name
     "task/files-bucket/arn"                   = module.task_files.arn
     "events/domain-bus/name"                  = module.domain_bus.name
