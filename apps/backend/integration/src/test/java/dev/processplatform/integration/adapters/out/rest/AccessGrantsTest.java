@@ -4,6 +4,7 @@ import static dev.processplatform.integration.core.support.TestAwait.awaitResult
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -14,11 +15,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import dev.processplatform.integration.core.domain.model.IntegrationPermission;
 import dev.processplatform.integration.core.domain.model.WorkspaceGrants;
 import dev.processplatform.integration.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
+import jakarta.ws.rs.WebApplicationException;
 
 class AccessGrantsTest {
 
@@ -89,4 +93,35 @@ class AccessGrantsTest {
     assertEquals(1, calls.get());
   }
 
+  @Test
+  void asksAgainWhenAccessDoesNotAnswer() {
+    AtomicInteger calls = new AtomicInteger();
+    AccessClient client = authorization -> calls.incrementAndGet() == 1
+        ? Uni.createFrom().failure(new WebApplicationException(502))
+        : Uni.createFrom().item(new AccessClient.Me("p-1", List.of()));
+
+    WorkspaceGrants granted = new AccessGrants(client, token())
+        .in(WORKSPACE).await().indefinitely();
+
+    assertEquals("p-1", granted.person().value());
+    assertEquals(2, calls.get());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"503, 2", "401, 1", "403, 1", "404, 1"})
+  void aFailureIsRepeatedOnlyWhenAccessDidNotAnswer(int status, int asked) {
+    AtomicInteger calls = new AtomicInteger();
+    WebApplicationException refused = new WebApplicationException(status);
+    AccessClient client = authorization -> {
+      calls.incrementAndGet();
+      return Uni.createFrom().failure(refused);
+    };
+
+    var pending = new AccessGrants(client, token()).in(WORKSPACE);
+    Throwable failure = assertThrows(IllegalStateException.class,
+        () -> awaitResult(pending));
+
+    assertSame(refused, failure.getCause());
+    assertEquals(asked, calls.get());
+  }
 }
