@@ -14,7 +14,7 @@ Medido em 29/12/2026:
 
 1. **Leitura**: a action `setup` restaura as dependências do Go e do Gradle com a chave de `tools/ci/dependency-cache.sh`, e nenhum job do PR grava cache delas.
 2. **Gravação**: o grupo que baixou dependência nova a guarda num artefato, e o job `Guardar as dependências` da `main` a põe no cache, sem baixar nem compilar nada.
-3. **CodeQL**: `.github/workflows/codeql.yml`, com as linguagens e as regras da configuração padrão, que é desligada. O PR só lê o cache; a execução semanal da `main` grava. O que o PR analisou não é analisado de novo no merge.
+3. **CodeQL**: `.github/workflows/codeql.yml`, com as linguagens e as regras da configuração padrão, que é desligada. O PR e o merge só leem o cache; a execução semanal da `main` grava. O PR analisa as linhas alteradas, e a `main`, o projeto inteiro.
 4. **Grafo do Nx**: um passo da `setup`, com limite de 3 minutos, nova tentativa e as threads do Gradle no log quando trava.
 5. **Regra**: a seção "Esteira verde basta" da rule `local-ci-first`.
 

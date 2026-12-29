@@ -45,5 +45,5 @@ Ligadas no repositório; o canal de reporte está no [`SECURITY.md`](../../SECUR
 
 - **Secret scanning com push protection**: o push que traz segredo é recusado. Tire o segredo do commit e troque a credencial; não use o bypass do push protection.
 - **Alertas do Dependabot**: só os alertas. A atualização vem do Renovate, como as demais dependências; não ligue as atualizações de segurança do Dependabot.
-- **CodeQL (`.github/workflows/codeql.yml`)**: Java, Go, JavaScript, TypeScript, Python e os workflows, em cada PR e, na `main`, uma vez por semana. A configuração padrão do GitHub fica desligada: as duas não funcionam juntas. Alerta do CodeQL é corrigido na causa, como o do Sonar; não marque falso positivo para esconder um achado.
+- **CodeQL (`.github/workflows/codeql.yml`)**: Java, Go, JavaScript, TypeScript, Python e os workflows, em cada PR (só as linhas alteradas) e na `main` inteira, a cada merge e uma vez por semana. A configuração padrão do GitHub fica desligada: as duas não funcionam juntas. Alerta do CodeQL é corrigido na causa, como o do Sonar; não marque falso positivo para esconder um achado.
 - **Reporte privado de vulnerabilidade**: vulnerabilidade não vira issue pública; o aviso privado é o canal.
