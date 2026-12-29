@@ -21,6 +21,17 @@ variable "backoffice_url" {
   default     = "https://localhost:3000"
 }
 
+variable "backoffice_edge_host" {
+  description = "Nome do painel atrás da borda (L5), conhecido aqui para nenhuma camada depender do nome gerado da distribuição (ADR 0009). Todo nome em .localhost é a própria máquina, sem DNS."
+  type        = string
+  default     = "backoffice.localhost"
+
+  validation {
+    condition     = can(regex("^[a-z0-9-]+\\.localhost$", var.backoffice_edge_host))
+    error_message = "O nome da borda local termina em .localhost e não é o próprio localhost, que a API do Floci usa."
+  }
+}
+
 variable "panel_https_port" {
   description = "Porta do listener HTTPS do painel no ALB, a mesma publicada no host pelo compose do infra-local (ADR 0050)."
   type        = number
