@@ -4,10 +4,12 @@ import static dev.processplatform.integration.core.application.service.Scenario.
 import static dev.processplatform.integration.core.application.service.Scenario.CLOCK;
 import static dev.processplatform.integration.core.application.service.Scenario.KEY;
 import static dev.processplatform.integration.core.application.service.Scenario.WORKSPACE;
+import static dev.processplatform.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.smallrye.mutiny.Uni;
 import java.util.EnumSet;
 
 import org.junit.jupiter.api.Test;
@@ -73,9 +75,9 @@ class ChangeInboundIntegrationTest {
   void aStaleRevisionIsRejected() {
     seed(false);
 
+    Uni<?> pending = useCase(scenario).execute(command("Novo", true, 4));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(command("Novo", true, 4))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.PRECONDITION_FAILED, error.code());
   }
@@ -84,9 +86,9 @@ class ChangeInboundIntegrationTest {
   void anIntegrationInRemovalCannotChange() {
     seed(true);
 
+    Uni<?> pending = useCase(scenario).execute(command("Novo", true, 1));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(command("Novo", true, 1))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.INBOUND_INTEGRATION_REMOVAL_PENDING,
         error.code());
@@ -96,9 +98,9 @@ class ChangeInboundIntegrationTest {
   void aMissingEnabledFlagIsRefused() {
     seed(false);
 
+    Uni<?> pending = useCase(scenario).execute(command("Novo", null, 1));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(command("Novo", null, 1))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.INBOUND_INTEGRATION_INVALID,
         error.code());
@@ -107,9 +109,9 @@ class ChangeInboundIntegrationTest {
 
   @Test
   void anUnknownIntegrationIsNotFound() {
+    Uni<?> pending = useCase(scenario).execute(command("Novo", true, 1));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(command("Novo", true, 1))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.NOT_FOUND, error.code());
   }
@@ -120,9 +122,10 @@ class ChangeInboundIntegrationTest {
     Scenario withoutPermission = new Scenario(
         EnumSet.noneOf(IntegrationPermission.class));
 
+    Uni<?> pending = useCase(withoutPermission)
+        .execute(command("Novo", true, 1));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(withoutPermission).execute(command("Novo", true, 1))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
     assertEquals(1, store.stored(ID).revision());

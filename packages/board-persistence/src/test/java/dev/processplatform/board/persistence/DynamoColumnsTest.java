@@ -3,6 +3,7 @@ package dev.processplatform.board.persistence;
 import static dev.processplatform.board.persistence.MockedDynamo.CONDITION_FAILED;
 import static dev.processplatform.board.persistence.MockedDynamo.CONTEXT;
 import static dev.processplatform.board.persistence.MockedDynamo.NONE;
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static dev.processplatform.board.persistence.MockedDynamo.canceled;
 import static dev.processplatform.board.persistence.MockedDynamo.row;
@@ -158,8 +159,8 @@ class DynamoColumnsTest {
   void refusesASaveOverAStaleRevision() {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
 
-    BoardError error = assertThrows(BoardError.class, () -> await(columns
-        .save(WORKSPACE, locked(doing(Optional.empty(), 0)), CONTEXT)));
+    BoardError error = assertFails(
+        columns.save(WORKSPACE, locked(doing(Optional.empty(), 0)), CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
@@ -197,9 +198,8 @@ class DynamoColumnsTest {
   void refusesADeletionWhenTheColumnChanged() {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(columns.delete(WORKSPACE,
-            removed(doing(Optional.empty(), 0)), CONTEXT)));
+    BoardError error = assertFails(columns.delete(WORKSPACE,
+        removed(doing(Optional.empty(), 0)), CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }

@@ -38,8 +38,8 @@ class ValueTypesTest {
   @Test
   void identifiersRefuseMissingAndLongValues() {
     assertThrows(IntegrationError.class, () -> new WebhookId(null));
-    assertThrows(IntegrationError.class,
-        () -> new WebhookId("x".repeat(129)));
+    String tooLong = "x".repeat(129);
+    assertThrows(IntegrationError.class, () -> new WebhookId(tooLong));
     assertEquals(128, new WebhookId("x".repeat(128)).value().length());
   }
 
@@ -60,8 +60,8 @@ class ValueTypesTest {
 
   @Test
   void idempotencyKeyRefusesAKeyOverTheLimit() {
-    assertThrows(IntegrationError.class,
-        () -> new IdempotencyKey("k".repeat(129)));
+    String tooLong = "k".repeat(129);
+    assertThrows(IntegrationError.class, () -> new IdempotencyKey(tooLong));
   }
 
   @Test

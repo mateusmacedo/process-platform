@@ -94,13 +94,15 @@ class MigrationRecordTest {
 
   @Test
   void theNewRunMustBeAnotherRun() {
+    Actor author = Actor.of(BRUNO);
     assertThrows(MigrationError.class, () -> MigrationRecord.request(PLAN,
-        Optional.empty(), RUN, RUN, false, Actor.of(BRUNO), NOW));
+        Optional.empty(), RUN, RUN, false, author, NOW));
   }
 
   @Test
   void endRejectsAnyStageOtherThanAbortedOrFailed() {
+    MigrationRecord requested = requested();
     assertThrows(MigrationError.class,
-        () -> requested().end(MigrationStage.DONE, "x", NOW));
+        () -> requested.end(MigrationStage.DONE, "x", NOW));
   }
 }

@@ -75,7 +75,8 @@ class ColumnTest {
     assertEquals(List.of(new ColumnRenamed(AT_DOING, "Fazendo")),
         renamed.facts());
     assertTrue(doing().rename("Em andamento", BY).isEmpty());
-    assertThrows(BoardError.class, () -> doing().rename("", BY));
+    Column doing = doing();
+    assertThrows(BoardError.class, () -> doing.rename("", BY));
   }
 
   @Test
@@ -221,8 +222,9 @@ class ColumnTest {
   void refusesALimitBelowTheCardsItAlreadyHas() {
     Column column = withCards(doing(), 3);
 
+    WipLimit belowTheCards = new WipLimit(2, true);
     BoardError error = assertThrows(BoardError.class,
-        () -> column.limitTo(new WipLimit(2, true), BY));
+        () -> column.limitTo(belowTheCards, BY));
 
     assertEquals(Code.COLUMN_WIP_BELOW_OCCUPANCY, error.code());
     assertEquals(Optional.of(new WipLimit(3, true)),
@@ -241,8 +243,9 @@ class ColumnTest {
 
   @Test
   void refusesToBeRemovedWhileItHasCards() {
+    Column occupied = withCards(doing(), 1);
     BoardError error = assertThrows(BoardError.class,
-        () -> withCards(doing(), 1).remove(BY));
+        () -> occupied.remove(BY));
 
     assertEquals(Code.COLUMN_HAS_CARDS, error.code());
   }
@@ -262,8 +265,10 @@ class ColumnTest {
   void refusesANameLongerThanTheLimit() {
     String tooLong = "x".repeat(Column.NAME_MAX_LENGTH + 1);
 
-    BoardError error = assertThrows(BoardError.class, () -> Column
-        .create(new ColumnId("c-1"), BOARD, tooLong, Position.first(), BY));
+    ColumnId id = new ColumnId("c-1");
+    Position first = Position.first();
+    BoardError error = assertThrows(BoardError.class,
+        () -> Column.create(id, BOARD, tooLong, first, BY));
 
     assertEquals(Code.INVALID_INPUT, error.code());
   }

@@ -223,8 +223,7 @@ class SignalBroadcastRoutesTest {
     InboxMessage foreign = message(PUBLISHED, "integration",
         published("ws-2"));
 
-    assertThrows(MalformedMessage.class,
-        () -> route.deliver(foreign).await().atMost(WAIT));
+    assertThrows(MalformedMessage.class, () -> route.deliver(foreign));
     assertEquals(List.of(), delivered);
   }
 }

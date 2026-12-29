@@ -48,8 +48,10 @@ class ValueObjectsTest {
   void revisionRefusesAChangeMadeOverAnOldRead() {
     new Revision(2).requireMatches(new Revision(2), "O cartão");
 
+    Revision current = new Revision(3);
+    Revision stale = new Revision(2);
     BoardError error = assertThrows(BoardError.class,
-        () -> new Revision(3).requireMatches(new Revision(2), "O cartão"));
+        () -> current.requireMatches(stale, "O cartão"));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
     assertTrue(error.getMessage().startsWith("O cartão mudou"));

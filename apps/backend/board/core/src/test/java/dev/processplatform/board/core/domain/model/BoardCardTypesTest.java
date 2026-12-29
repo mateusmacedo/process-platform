@@ -39,8 +39,9 @@ class BoardCardTypesTest {
   void findsATypeOrAnswersNotFound() {
     assertEquals(Optional.of(ASSET), catalog.find(new CardTypeId("t-a")));
     assertEquals(ORDER, catalog.require(new CardTypeId("t-b")));
+    CardTypeId unknown = new CardTypeId("t-x");
     BoardError missing = assertThrows(BoardError.class,
-        () -> catalog.require(new CardTypeId("t-x")));
+        () -> catalog.require(unknown));
     assertEquals(Code.NOT_FOUND, missing.code());
   }
 

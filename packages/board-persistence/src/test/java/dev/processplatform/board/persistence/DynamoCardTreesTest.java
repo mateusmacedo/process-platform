@@ -1,5 +1,6 @@
 package dev.processplatform.board.persistence;
 
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static dev.processplatform.board.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -220,8 +221,8 @@ class DynamoCardTreesTest {
     dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
         MockedDynamo.NONE, MockedDynamo.CONDITION_FAILED));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(cards.shift(WORKSPACE, archived(), MockedDynamo.CONTEXT)));
+    BoardError error = assertFails(
+        cards.shift(WORKSPACE, archived(), MockedDynamo.CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
@@ -297,8 +298,8 @@ class DynamoCardTreesTest {
     dynamo.refusesWrites(MockedDynamo.canceled(MockedDynamo.NONE,
         MockedDynamo.NONE, MockedDynamo.CONDITION_FAILED));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(cards.copy(WORKSPACE, copied(), MockedDynamo.CONTEXT)));
+    BoardError error = assertFails(
+        cards.copy(WORKSPACE, copied(), MockedDynamo.CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
@@ -350,9 +351,8 @@ class DynamoCardTreesTest {
 
   @Test
   void refusesAnArchiveCursorItDidNotIssue() {
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(cards.archived(WORKSPACE,
-            new Cards.ArchiveListing(BOARD, "não-é-base64", 20))));
+    BoardError error = assertFails(cards.archived(WORKSPACE,
+        new Cards.ArchiveListing(BOARD, "não-é-base64", 20)));
 
     assertEquals(Code.INVALID_INPUT, error.code());
   }

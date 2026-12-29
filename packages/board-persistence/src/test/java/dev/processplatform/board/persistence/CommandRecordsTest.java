@@ -3,6 +3,7 @@ package dev.processplatform.board.persistence;
 import static dev.processplatform.board.persistence.MockedDynamo.CONDITION_FAILED;
 import static dev.processplatform.board.persistence.MockedDynamo.CONTEXT;
 import static dev.processplatform.board.persistence.MockedDynamo.NONE;
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static dev.processplatform.board.persistence.MockedDynamo.canceled;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -257,10 +258,8 @@ class CommandRecordsTest {
     dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED, NONE));
     receiptStored("hash-other");
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(records.commit(List.of(aggregate()),
-            written(Outcome.CHANGED, IMAGE, renamed()),
-            canceled -> canceled)));
+    BoardError error = assertFails(records.commit(List.of(aggregate()),
+        written(Outcome.CHANGED, IMAGE, renamed()), canceled -> canceled));
 
     assertEquals(Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
@@ -284,10 +283,8 @@ class CommandRecordsTest {
   void treatsATransactionInCourseOnTheAggregateAsAStaleWrite() {
     dynamo.refusesWrites(canceled("TransactionConflict", NONE, NONE));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(records.commit(List.of(aggregate()),
-            written(Outcome.CHANGED, IMAGE, renamed()),
-            canceled -> canceled)));
+    BoardError error = assertFails(records.commit(List.of(aggregate()),
+        written(Outcome.CHANGED, IMAGE, renamed()), canceled -> canceled));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
@@ -296,10 +293,8 @@ class CommandRecordsTest {
   void treatsATransactionInCourseOnTheReceiptAsAStaleWrite() {
     dynamo.refusesWrites(canceled(NONE, "TransactionConflict", NONE));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(records.commit(List.of(aggregate()),
-            written(Outcome.CHANGED, IMAGE, renamed()),
-            canceled -> canceled)));
+    BoardError error = assertFails(records.commit(List.of(aggregate()),
+        written(Outcome.CHANGED, IMAGE, renamed()), canceled -> canceled));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
@@ -309,10 +304,8 @@ class CommandRecordsTest {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
     BoardError stale = BoardError.preconditionFailed("mudou");
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(records.commit(List.of(aggregate()),
-            written(Outcome.CHANGED, IMAGE, renamed()),
-            canceled -> stale)));
+    BoardError error = assertFails(records.commit(List.of(aggregate()),
+        written(Outcome.CHANGED, IMAGE, renamed()), canceled -> stale));
 
     assertSame(stale, error);
   }

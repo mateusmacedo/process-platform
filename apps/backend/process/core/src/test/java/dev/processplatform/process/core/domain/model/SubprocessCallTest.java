@@ -43,8 +43,9 @@ class SubprocessCallTest {
 
   @Test
   void refusesAVersionThatCannotBeRead() {
+    PublishedGraphs unreadable = PublishedGraphs.none();
     ProcessError error = assertThrows(ProcessError.class,
-        () -> SubprocessCall.of(CALLED, PublishedGraphs.none()));
+        () -> SubprocessCall.of(CALLED, unreadable));
 
     assertEquals(ProcessError.Code.INVALID_INPUT, error.code());
     assertEquals("Não foi possível ler essa versão do processo.",

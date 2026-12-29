@@ -6,6 +6,7 @@ import static dev.processplatform.board.persistence.CardSamples.TODO;
 import static dev.processplatform.board.persistence.CardSamples.WORKSPACE;
 import static dev.processplatform.board.persistence.CardSamples.coffee;
 import static dev.processplatform.board.persistence.CardSamples.parentOf;
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static dev.processplatform.board.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -76,9 +77,8 @@ class DynamoCardParentsTest {
     Change<Card> nested = CardNesting.nestUnder(coffee(), next,
         Optional.empty(), BY);
 
-    BoardError error = assertThrows(BoardError.class, () -> await(cards
-        .reparent(WORKSPACE, nested, Optional.empty(), List.of(next),
-            MockedDynamo.CONTEXT)));
+    BoardError error = assertFails(cards.reparent(WORKSPACE, nested,
+        Optional.empty(), List.of(next), MockedDynamo.CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }

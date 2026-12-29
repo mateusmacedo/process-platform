@@ -1,11 +1,11 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -178,8 +178,7 @@ class DynamoMembershipsTest {
     dynamo.refusesWrites(
         ConditionalCheckFailedException.builder().message("stale").build());
 
-    AccessError refused = assertThrows(AccessError.class,
-        () -> await(memberships.save(ANA_IN_LEGAL)));
+    AccessError refused = assertFails(memberships.save(ANA_IN_LEGAL));
     assertEquals(AccessError.Code.CONFLICT, refused.code());
   }
 
@@ -222,8 +221,8 @@ class DynamoMembershipsTest {
         new String[]{"None", "TransactionConflict"})) {
       dynamo.refusesWrites(MockedDynamo.canceled(reasons));
 
-      AccessError refused = assertThrows(AccessError.class,
-          () -> await(memberships.remove(ANA_IN_LEGAL, groups(1))));
+      AccessError refused = assertFails(
+          memberships.remove(ANA_IN_LEGAL, groups(1)));
       assertEquals(AccessError.Code.CONFLICT, refused.code());
     }
   }
@@ -235,8 +234,8 @@ class DynamoMembershipsTest {
     List<DirectoryGroup> tooMany = groups(
         DynamoMemberships.MAX_GROUPS_LEFT + 1);
 
-    AccessError refused = assertThrows(AccessError.class,
-        () -> await(memberships.remove(ANA_IN_LEGAL, tooMany)));
+    AccessError refused = assertFails(
+        memberships.remove(ANA_IN_LEGAL, tooMany));
     await(memberships.remove(ANA_IN_LEGAL, most));
 
     assertEquals(AccessError.Code.CONFLICT, refused.code());

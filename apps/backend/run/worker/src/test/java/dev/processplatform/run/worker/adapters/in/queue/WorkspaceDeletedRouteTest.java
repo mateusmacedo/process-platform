@@ -145,8 +145,8 @@ class WorkspaceDeletedRouteTest {
   void refusesABodyOfAnotherWorkspaceBeforeAnyEffect() {
     storeActiveRun("r-1");
 
-    assertThrows(MalformedMessage.class,
-        () -> route.deliver(deleted("evt-del", "ws-1", "ws-2")));
+    InboxMessage foreign = deleted("evt-del", "ws-1", "ws-2");
+    assertThrows(MalformedMessage.class, () -> route.deliver(foreign));
 
     assertEquals(0, runs.writes());
   }

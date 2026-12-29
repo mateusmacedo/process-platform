@@ -2,6 +2,7 @@ package dev.processplatform.process.core.application.service;
 
 import static dev.processplatform.process.core.application.service.Scenario.CLOCK;
 import static dev.processplatform.process.core.application.service.Scenario.WS;
+import static dev.processplatform.process.core.application.service.Scenario.assertFails;
 import static dev.processplatform.process.core.application.service.Scenario.await;
 import static dev.processplatform.process.core.application.service.Scenario.failureOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -70,8 +71,7 @@ class PartnerUsageTest {
         scenario.partners, scenario.definitions);
     RemovePartner.Command command = new RemovePartner.Command(WS,
         partner.id(), partner.revision());
-    return assertThrows(ProcessError.class,
-        () -> await(remove.execute(command)));
+    return assertFails(remove.execute(command));
   }
 
   @Test
@@ -200,8 +200,8 @@ class PartnerUsageTest {
     ProcessSummary created = scenario.create("Comprar",
         citing(List.of("pe-acme", "pe-sumiu"), List.of("pe-acme")));
 
-    ProcessError refused = assertThrows(ProcessError.class,
-        () -> await(scenario.publishVersion().execute(publication(created))));
+    ProcessError refused = assertFails(
+        scenario.publishVersion().execute(publication(created)));
 
     assertEquals(ProcessError.Code.INVALID_GRAPH, refused.code());
     assertEquals(List.of(

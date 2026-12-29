@@ -107,8 +107,8 @@ class FlociWorkspaceDeletionTest {
     Workspace read = created();
     await(workspaces.save(read.renamedTo("Renomeado no Floci")));
 
-    AccessError refused = assertThrows(AccessError.class,
-        () -> await(workspaces.delete(read.markedDeleted(), fact())));
+    Uni<?> pending = workspaces.delete(read.markedDeleted(), fact());
+    AccessError refused = assertThrows(AccessError.class, () -> await(pending));
 
     assertEquals(AccessError.Code.CONFLICT, refused.code());
     assertTrue(item(outboxPartition(), "EVENT").isEmpty());

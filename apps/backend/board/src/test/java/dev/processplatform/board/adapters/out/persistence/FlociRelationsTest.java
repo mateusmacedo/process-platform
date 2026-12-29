@@ -157,8 +157,8 @@ class FlociRelationsTest {
         new IdempotencyKey(UUID.randomUUID().toString()), "hash-floci",
         "correlation-floci");
 
-    BoardError refused = assertThrows(BoardError.class,
-        () -> awaited(cards.relate(space, link, context)));
+    Uni<?> pending = cards.relate(space, link, context);
+    BoardError refused = assertThrows(BoardError.class, () -> awaited(pending));
 
     assertEquals(BoardError.Code.PRECONDITION_FAILED, refused.code());
     assertEquals(before, keysOfTheWorkspace());

@@ -124,8 +124,7 @@ public final class RunSamples {
   }
 
   public static RunError assertFails(RunError.Code code, Uni<?> uni) {
-    RunError error = assertThrows(RunError.class,
-        () -> uni.await().indefinitely());
+    RunError error = assertThrows(RunError.class, () -> await(uni));
     assertEquals(code, error.code());
     return error;
   }

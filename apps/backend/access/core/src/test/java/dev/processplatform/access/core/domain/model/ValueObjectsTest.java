@@ -187,8 +187,9 @@ class ValueObjectsTest {
 
     assertTrue(ana.active());
     ana.requireActive();
+    Person inactive = new Person(ANA, ana.profile(), false);
     AccessError refused = assertThrows(AccessError.class,
-        () -> new Person(ANA, ana.profile(), false).requireActive());
+        inactive::requireActive);
     assertEquals(Code.PERSON_INACTIVE, refused.code());
   }
 }

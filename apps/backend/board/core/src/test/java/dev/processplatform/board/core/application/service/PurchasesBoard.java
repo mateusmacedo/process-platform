@@ -213,8 +213,12 @@ final class PurchasesBoard {
   }
 
   static BoardError assertFails(BoardError.Code code, Uni<?> uni) {
-    BoardError error = assertThrows(BoardError.class, () -> await(uni));
+    BoardError error = assertFails(uni);
     assertEquals(code, error.code());
     return error;
+  }
+
+  static BoardError assertFails(Uni<?> uni) {
+    return assertThrows(BoardError.class, () -> await(uni));
   }
 }

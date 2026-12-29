@@ -3,6 +3,7 @@ package dev.processplatform.process.core.application.service;
 import static dev.processplatform.process.core.application.service.Scenario.CLOCK;
 import static dev.processplatform.process.core.application.service.Scenario.OTHER;
 import static dev.processplatform.process.core.application.service.Scenario.WS;
+import static dev.processplatform.process.core.application.service.Scenario.assertFails;
 import static dev.processplatform.process.core.application.service.Scenario.await;
 import static dev.processplatform.process.core.application.service.Scenario.failureOf;
 import static dev.processplatform.process.graph.domain.model.TestActivities.HTTP_REQUEST;
@@ -14,7 +15,6 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -214,8 +214,8 @@ class ConnectionUsageTest {
             requestTo("c", "c-mail"), requestTo("d", "c-other"),
             withoutPath));
 
-    ProcessError refused = assertThrows(ProcessError.class,
-        () -> await(scenario.publishVersion().execute(publication(created))));
+    ProcessError refused = assertFails(
+        scenario.publishVersion().execute(publication(created)));
 
     assertEquals(ProcessError.Code.INVALID_GRAPH, refused.code());
     List<String> found = keysOf(refused.issues());

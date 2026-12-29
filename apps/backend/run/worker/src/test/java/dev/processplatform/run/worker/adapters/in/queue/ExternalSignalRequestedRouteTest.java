@@ -144,8 +144,8 @@ class ExternalSignalRequestedRouteTest {
   void refusesABodyOfAnotherWorkspaceBeforeAnyEffect() {
     storeRunWaitingOn("r-3", "token-1");
 
-    assertThrows(MalformedMessage.class,
-        () -> route.deliver(signal("evt-ext-4", "ws-1", "ws-2", "r-3", PAID)));
+    InboxMessage foreign = signal("evt-ext-4", "ws-1", "ws-2", "r-3", PAID);
+    assertThrows(MalformedMessage.class, () -> route.deliver(foreign));
     assertTrue(engine.calls().isEmpty());
   }
 }

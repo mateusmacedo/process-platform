@@ -1,5 +1,6 @@
 package dev.processplatform.board.persistence;
 
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static dev.processplatform.board.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -119,8 +120,8 @@ class DynamoCardRelationsTest {
         MockedDynamo.CONDITION_FAILED, MockedDynamo.NONE, MockedDynamo.NONE,
         MockedDynamo.NONE, MockedDynamo.NONE, MockedDynamo.NONE));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(cards.relate(WORKSPACE, link(), MockedDynamo.CONTEXT)));
+    BoardError error = assertFails(
+        cards.relate(WORKSPACE, link(), MockedDynamo.CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }

@@ -163,8 +163,8 @@ class ExecutionModelTest {
     assertEquals(2, admission.column().occupancy());
     assertFalse(column(DOING, Optional.empty(), false, 0).admitBeyondLimit()
         .overLimit());
-    assertThrows(BoardError.class,
-        () -> column(DOING, Optional.empty(), true, 0).admitBeyondLimit());
+    Column locked = column(DOING, Optional.empty(), true, 0);
+    assertThrows(BoardError.class, locked::admitBeyondLimit);
   }
 
   @Test

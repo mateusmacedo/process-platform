@@ -9,6 +9,7 @@ import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.NOW;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.TABLE;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.WS;
+import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.canceled;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.page;
@@ -223,9 +224,8 @@ class DynamoVersionsTest {
     VersionUses uses = new VersionUses(Set.of(new ConnectionId("c-1")),
         Set.of(new PartnerId("pe-1")));
 
-    ProcessError refused = assertThrows(ProcessError.class,
-        () -> await(versions.publish(read, published(read), SOURCE, uses,
-            CONTEXT)));
+    ProcessError refused = assertFails(
+        versions.publish(read, published(read), SOURCE, uses, CONTEXT));
 
     assertEquals(ProcessError.Code.CONFLICT, refused.code());
     assertTrue(refused.getMessage().startsWith("Um parceiro citado"));
@@ -236,9 +236,8 @@ class DynamoVersionsTest {
     dynamo.acceptsWrites();
     ProcessSummary read = read(0);
 
-    ProcessError refused = assertThrows(ProcessError.class,
-        () -> await(versions.publish(read, published(read), SOURCE,
-            using(24, 25), CONTEXT)));
+    ProcessError refused = assertFails(versions.publish(read, published(read),
+        SOURCE, using(24, 25), CONTEXT));
     await(versions.publish(read, published(read), SOURCE, using(24, 24),
         CONTEXT));
 

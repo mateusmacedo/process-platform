@@ -38,11 +38,14 @@ import org.junit.jupiter.api.Test;
 
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.domain.model.Actor;
+import dev.processplatform.task.core.domain.model.Authorship;
+import dev.processplatform.task.core.domain.model.Caller;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.RunId;
 import dev.processplatform.task.core.domain.model.RunStatus;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
 import dev.processplatform.task.core.domain.model.TaskCandidates;
+import dev.processplatform.task.core.domain.model.TaskDecision;
 import dev.processplatform.task.core.domain.model.TaskDispatch;
 import dev.processplatform.task.core.domain.model.TaskFact;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskInherited;
@@ -226,9 +229,11 @@ class SupersedeMigratedTasksTest {
     await(supersede.execute(migrated));
     HumanTask old = tasks.get(WORKSPACE, TASK);
 
+    TaskDecision decision = complete(Map.of());
+    Caller ana = caller(ANA);
+    Authorship decided = bySystem("evt-decide");
     TaskError error = assertThrows(TaskError.class,
-        () -> old.decide(complete(Map.of()), caller(ANA),
-            bySystem("evt-decide"), EXPRESSIONS));
+        () -> old.decide(decision, ana, decided, EXPRESSIONS));
 
     assertEquals(TaskError.Code.TASK_SUPERSEDED, error.code());
     assertTrue(error.getMessage().contains("migrada"));

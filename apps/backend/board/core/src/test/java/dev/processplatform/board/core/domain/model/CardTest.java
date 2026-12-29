@@ -66,11 +66,13 @@ class CardTest {
 
   @Test
   void requiresATitle() {
-    BoardError error = assertThrows(BoardError.class, () -> Card.create(ID,
-        BOARD, TODO, 1, Position.first(), " ", null, BY));
+    Position first = Position.first();
+    BoardError error = assertThrows(BoardError.class,
+        () -> Card.create(ID, BOARD, TODO, 1, first, " ", null, BY));
 
     assertEquals(Code.INVALID_INPUT, error.code());
-    assertThrows(BoardError.class, () -> compra().retitle(null, BY));
+    Card purchase = compra();
+    assertThrows(BoardError.class, () -> purchase.retitle(null, BY));
   }
 
   @Test
@@ -118,8 +120,8 @@ class CardTest {
 
   @Test
   void refusesToBeItsOwnParent() {
-    BoardError error = assertThrows(BoardError.class,
-        () -> withParent(Optional.of(ID)));
+    Optional<CardId> itself = Optional.of(ID);
+    BoardError error = assertThrows(BoardError.class, () -> withParent(itself));
 
     assertEquals(Code.INVALID_INPUT, error.code());
   }
@@ -186,8 +188,9 @@ class CardTest {
   void refusesATitleLongerThanTheLimit() {
     String tooLong = "x".repeat(Card.TITLE_MAX_LENGTH + 1);
 
-    BoardError error = assertThrows(BoardError.class, () -> Card.create(ID,
-        BOARD, TODO, 1, Position.first(), tooLong, null, BY));
+    Position first = Position.first();
+    BoardError error = assertThrows(BoardError.class,
+        () -> Card.create(ID, BOARD, TODO, 1, first, tooLong, null, BY));
 
     assertEquals(Code.INVALID_INPUT, error.code());
   }

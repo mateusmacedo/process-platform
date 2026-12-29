@@ -1,12 +1,12 @@
 package dev.processplatform.task.persistence;
 
+import static dev.processplatform.task.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.task.persistence.MockedDynamo.await;
 import static dev.processplatform.task.persistence.TaskSamples.READ;
 import static dev.processplatform.task.persistence.TaskSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -102,9 +102,8 @@ class DynamoTaskListsTest {
 
   @Test
   void refusesACursorThatIsNotText() {
-    TaskError error = assertThrows(TaskError.class,
-        () -> await(tasks.list(WORKSPACE,
-            listing(Optional.empty(), Optional.empty(), "%%%"))));
+    TaskError error = assertFails(tasks.list(WORKSPACE,
+        listing(Optional.empty(), Optional.empty(), "%%%")));
 
     assertEquals(TaskError.Code.INVALID_INPUT, error.code());
     assertEquals("O cursor da página é inválido.", error.getMessage());
@@ -131,8 +130,7 @@ class DynamoTaskListsTest {
   }
 
   private void assertInvalid(Tasks.Listing listing) {
-    TaskError error = assertThrows(TaskError.class,
-        () -> await(tasks.list(WORKSPACE, listing)));
+    TaskError error = assertFails(tasks.list(WORKSPACE, listing));
     assertEquals(TaskError.Code.INVALID_INPUT, error.code());
   }
 }

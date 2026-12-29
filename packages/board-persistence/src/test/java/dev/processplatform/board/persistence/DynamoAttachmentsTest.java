@@ -4,6 +4,7 @@ import static dev.processplatform.board.persistence.MockedDynamo.CONDITION_FAILE
 import static dev.processplatform.board.persistence.MockedDynamo.CONTEXT;
 import static dev.processplatform.board.persistence.MockedDynamo.NONE;
 import static dev.processplatform.board.persistence.MockedDynamo.NOW;
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static dev.processplatform.board.persistence.MockedDynamo.canceled;
 import static dev.processplatform.board.persistence.MockedDynamo.row;
@@ -188,10 +189,8 @@ class DynamoAttachmentsTest {
     dynamo.refusesWrites(
         canceled(CONDITION_FAILED, NONE, NONE, NONE, NONE));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(attachments.add(WORKSPACE,
-            card(0).attach(file(), MockedDynamo.by(WORKSPACE)), file(),
-            CONTEXT)));
+    BoardError error = assertFails(attachments.add(WORKSPACE,
+        card(0).attach(file(), MockedDynamo.by(WORKSPACE)), file(), CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
@@ -238,10 +237,8 @@ class DynamoAttachmentsTest {
     dynamo.refusesWrites(
         canceled(CONDITION_FAILED, CONDITION_FAILED, NONE, NONE, NONE));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(attachments.remove(WORKSPACE,
-            card(1).detach(file(), MockedDynamo.by(WORKSPACE)), file(),
-            CONTEXT)));
+    BoardError error = assertFails(attachments.remove(WORKSPACE,
+        card(1).detach(file(), MockedDynamo.by(WORKSPACE)), file(), CONTEXT));
 
     assertEquals(Code.NOT_FOUND, error.code());
   }
@@ -251,10 +248,8 @@ class DynamoAttachmentsTest {
     dynamo.refusesWrites(
         canceled(CONDITION_FAILED, NONE, NONE, NONE, NONE));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(attachments.remove(WORKSPACE,
-            card(1).detach(file(), MockedDynamo.by(WORKSPACE)), file(),
-            CONTEXT)));
+    BoardError error = assertFails(attachments.remove(WORKSPACE,
+        card(1).detach(file(), MockedDynamo.by(WORKSPACE)), file(), CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }

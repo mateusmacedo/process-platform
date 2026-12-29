@@ -1,5 +1,6 @@
 package dev.processplatform.process.adapters.out.persistence;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
@@ -18,6 +19,7 @@ import java.util.concurrent.CompletableFuture;
 
 import org.mockito.ArgumentCaptor;
 
+import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.DraftRevision;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
@@ -80,6 +82,10 @@ final class MockedDynamo {
 
   static <T> T await(Uni<T> pending) {
     return pending.await().atMost(PATIENCE);
+  }
+
+  static ProcessError assertFails(Uni<?> pending) {
+    return assertThrows(ProcessError.class, () -> await(pending));
   }
 
   static TransactionCanceledException canceled(String... codes) {

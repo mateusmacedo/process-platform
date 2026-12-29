@@ -4,9 +4,11 @@ import static dev.processplatform.integration.core.application.service.Scenario.
 import static dev.processplatform.integration.core.application.service.Scenario.KEY;
 import static dev.processplatform.integration.core.application.service.Scenario.NOW;
 import static dev.processplatform.integration.core.application.service.Scenario.WORKSPACE;
+import static dev.processplatform.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import io.smallrye.mutiny.Uni;
 import java.time.Instant;
 import java.util.EnumSet;
 
@@ -77,9 +79,9 @@ class RedeliverDeliveryTest {
   void deliveryWithAnOpenAttemptIsRefused() {
     seedDelivery(DeliveryState.IN_PROGRESS);
 
+    Uni<?> pending = useCase(scenario).execute(command(DELIVERY, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(command(DELIVERY, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.DELIVERY_IN_PROGRESS, error.code());
   }
@@ -102,9 +104,9 @@ class RedeliverDeliveryTest {
     RedeliverDelivery redeliver = useCase(scenario);
     redeliver.execute(command(DELIVERY, KEY)).await().indefinitely();
 
+    Uni<?> pending = redeliver.execute(command(new DeliveryId("1-dlv-b"), KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> redeliver.execute(command(new DeliveryId("1-dlv-b"), KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
@@ -113,18 +115,18 @@ class RedeliverDeliveryTest {
   void unknownDeliveryIsNotFound() {
     scenario.store.seed(Scenario.subscription(WEBHOOK, 1));
 
+    Uni<?> pending = useCase(scenario).execute(command(DELIVERY, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(command(DELIVERY, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.NOT_FOUND, error.code());
   }
 
   @Test
   void unknownSubscriptionIsNotFound() {
+    Uni<?> pending = useCase(scenario).execute(command(DELIVERY, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(command(DELIVERY, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.NOT_FOUND, error.code());
   }
@@ -134,9 +136,9 @@ class RedeliverDeliveryTest {
     seedDelivery(DeliveryState.DELIVERED);
     scenario.store.seed(Scenario.subscription(WEBHOOK, 1).markedForRemoval());
 
+    Uni<?> pending = useCase(scenario).execute(command(DELIVERY, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(command(DELIVERY, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.WEBHOOK_REMOVAL_PENDING, error.code());
   }
@@ -146,9 +148,9 @@ class RedeliverDeliveryTest {
     Scenario withoutPermission = new Scenario(EnumSet.noneOf(
         IntegrationPermission.class));
 
+    Uni<?> pending = useCase(withoutPermission).execute(command(DELIVERY, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(withoutPermission).execute(command(DELIVERY, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
     assertEquals(0, withoutPermission.store.receiptCount());

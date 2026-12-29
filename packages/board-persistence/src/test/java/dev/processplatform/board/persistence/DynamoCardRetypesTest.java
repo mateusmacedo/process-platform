@@ -8,6 +8,7 @@ import static dev.processplatform.board.persistence.CardSamples.WORKSPACE;
 import static dev.processplatform.board.persistence.CardSamples.coffee;
 import static dev.processplatform.board.persistence.CardSamples.ordered;
 import static dev.processplatform.board.persistence.CardSamples.stored;
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -104,10 +105,9 @@ class DynamoCardRetypesTest {
         MockedDynamo.CONDITION_FAILED, MockedDynamo.NONE, MockedDynamo.NONE,
         MockedDynamo.NONE, MockedDynamo.NONE));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(cards.retype(WORKSPACE,
-            CardTyping.retype(coffee(), ASSET, CardFieldValues.none(), BY),
-            Optional.empty(), MockedDynamo.CONTEXT)));
+    BoardError error = assertFails(cards.retype(WORKSPACE,
+        CardTyping.retype(coffee(), ASSET, CardFieldValues.none(), BY),
+        Optional.empty(), MockedDynamo.CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }

@@ -49,8 +49,9 @@ class CardLabelsTest {
   void refusesALabelOutsideTheCatalogOfTheBoard() {
     Card card = cardWith(List.of());
 
+    LabelId unknown = new LabelId("l-outro");
     BoardError error = assertThrows(BoardError.class,
-        () -> card.addLabel(new LabelId("l-outro"), CATALOG, BY));
+        () -> card.addLabel(unknown, CATALOG, BY));
 
     assertEquals(Code.INVALID_INPUT, error.code());
   }

@@ -121,9 +121,10 @@ class DynamoTaskActivitiesTest {
   void refusesACursorItDidNotEmit() {
     for (String cursor : List.of("%%%", cursor("TASK#r-1.token-1"),
         cursor("ACTIVITY#"))) {
+      TaskActivities.Listing listing = new TaskActivities.Listing(TASK, cursor,
+          20);
       TaskError refused = assertThrows(TaskError.class,
-          () -> activities.list(WORKSPACE,
-              new TaskActivities.Listing(TASK, cursor, 20)));
+          () -> activities.list(WORKSPACE, listing));
 
       assertEquals(TaskError.Code.INVALID_INPUT, refused.code());
     }

@@ -36,6 +36,7 @@ import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
 import io.restassured.http.ContentType;
 import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.groups.UniAwait;
 import jakarta.inject.Inject;
 
 /**
@@ -107,10 +108,10 @@ class FlociPartnerUsageTest {
         .find(WORKSPACE, new PartnerId(company)).await().atMost(PATIENCE);
     String name = uniqueName();
     String process = publishCiting(name, company, createPartner("role"));
-    Uni<Void> removing = partners.remove(readWhileFree);
+    UniAwait<Void> removing = partners.remove(readWhileFree).await();
 
     ProcessError refused = assertThrows(ProcessError.class,
-        () -> removing.await().atMost(PATIENCE));
+        () -> removing.atMost(PATIENCE));
 
     assertEquals(ProcessError.Code.PARTNER_IN_USE, refused.code());
     given().get(WS + "/partners/" + company).then().statusCode(200)

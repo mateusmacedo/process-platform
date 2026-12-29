@@ -1,6 +1,7 @@
 package dev.processplatform.integration.floci;
 
 import static dev.processplatform.integration.core.application.service.Scenario.ACTOR;
+import static dev.processplatform.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -36,6 +37,7 @@ import dev.processplatform.integration.persistence.DynamoInboundAcceptances;
 import dev.processplatform.integration.persistence.DynamoInboundReceptions;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
+import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -176,9 +178,9 @@ class FlociInboundAcceptancesTest {
   void sameKeyWithAnotherBodyIsRefusedAndNothingIsWritten() {
     InboundAcceptance first = accept(intake("Novo contato", "req-1"));
 
+    Uni<?> pending = acceptances.accept(intake("Outro contato", "req-3"));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> acceptances.accept(intake("Outro contato", "req-3"))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
     assertEquals(1, partition().stream()

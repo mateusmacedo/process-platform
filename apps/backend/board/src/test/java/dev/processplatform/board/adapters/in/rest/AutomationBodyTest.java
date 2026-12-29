@@ -136,9 +136,9 @@ class AutomationBodyTest {
     ActionBody second = new ActionBody("move_card", "NOPE", null, null,
         new RefBody("done", null));
 
+    AutomationBody body = body("x", true, EVENT, null, List.of(first, second));
     BoardError error = assertThrows(BoardError.class,
-        () -> body("x", true, EVENT, null, List.of(first, second))
-            .toDefinition());
+        body::toDefinition);
 
     assertEquals(List.of("actions[0].type", "actions[1].subject"),
         error.fields().stream().map(BoardError.FieldRefusal::name).toList());

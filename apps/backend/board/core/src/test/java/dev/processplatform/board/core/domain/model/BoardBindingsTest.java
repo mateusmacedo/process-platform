@@ -85,10 +85,12 @@ class BoardBindingsTest {
         List.of(bound("pedidos", DOING, CardTypeMatch.of(ORDER))));
     Card untyped = card(TODO, Optional.empty());
 
+    BindingKey unknown = new BindingKey("outro");
     BoardError missing = assertThrows(BoardError.class,
-        () -> bindings.requireFor(new BindingKey("outro"), untyped));
+        () -> bindings.requireFor(unknown, untyped));
+    BindingKey orders = new BindingKey("pedidos");
     BoardError otherType = assertThrows(BoardError.class,
-        () -> bindings.requireFor(new BindingKey("pedidos"), untyped));
+        () -> bindings.requireFor(orders, untyped));
 
     assertEquals(BoardError.Code.BINDING_INVALID, missing.code());
     assertEquals(

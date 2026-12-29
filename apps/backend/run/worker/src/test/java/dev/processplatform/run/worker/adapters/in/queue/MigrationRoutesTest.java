@@ -49,6 +49,7 @@ import dev.processplatform.run.core.domain.model.Trigger;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import dev.processplatform.run.worker.CapturedLog;
 import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.groups.UniAwait;
 
 /**
  * As duas rotas de comando da migração: o tipo que cada uma atende, o corpo
@@ -107,8 +108,9 @@ class MigrationRoutesTest {
     InboxMessage message = message("run.migrate-requested.v1",
         "{\"planId\":\"plan-1\",\"runId\":\"r-1\"}");
 
-    assertThrows(MigrationError.class,
-        () -> route.deliver(message).await().indefinitely());
+    UniAwait<?> delivery = route.deliver(message).await();
+
+    assertThrows(MigrationError.class, delivery::indefinitely);
   }
 
   @Test

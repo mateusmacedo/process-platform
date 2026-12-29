@@ -127,8 +127,9 @@ class ProcessDefinitionTest {
     ProcessDefinition definition = create("Pedido");
 
     definition.requireRevision(Revision.unsaved());
+    Revision stale = new Revision(3);
     ProcessError error = assertThrows(ProcessError.class,
-        () -> definition.requireRevision(new Revision(3)));
+        () -> definition.requireRevision(stale));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED, error.code());
   }
@@ -149,9 +150,9 @@ class ProcessDefinitionTest {
   void refusesADraftSavedOverAnotherRevision() {
     ProcessDefinition definition = create("Pedido");
 
+    DraftRevisionId draft = new DraftRevisionId("r1");
     ProcessError error = assertThrows(ProcessError.class,
-        () -> definition.saveDraft(2, new DraftRevisionId("r1"), GRAPH,
-            AUTHOR, AT));
+        () -> definition.saveDraft(2, draft, GRAPH, AUTHOR, AT));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED, error.code());
     assertEquals("O rascunho mudou desde a última leitura. Recarregue e "
@@ -183,9 +184,11 @@ class ProcessDefinitionTest {
     ProcessDefinition.Published first = saved.definition().publish(
         saved.revision(), GRAPH, Optional.empty(), AUTHOR, AT);
 
+    ProcessDefinition published = first.definition();
+    DraftRevision revision = saved.revision();
+    Optional<ProcessVersion> active = Optional.of(first.version());
     ProcessError error = assertThrows(ProcessError.class,
-        () -> first.definition().publish(saved.revision(), GRAPH,
-            Optional.of(first.version()), AUTHOR, AT));
+        () -> published.publish(revision, GRAPH, active, AUTHOR, AT));
 
     assertEquals(ProcessError.Code.REVISION_ALREADY_PUBLISHED, error.code());
     assertEquals("Não há alterações desde a versão 1.", error.getMessage());
@@ -214,9 +217,10 @@ class ProcessDefinitionTest {
     ProcessDefinition.DraftSaved second = first.definition().saveDraft(1,
         new DraftRevisionId("r2"), GRAPH, AUTHOR, AT);
 
+    ProcessDefinition current = second.definition();
+    DraftRevision stale = first.revision();
     ProcessError error = assertThrows(ProcessError.class,
-        () -> second.definition().publish(first.revision(), GRAPH,
-            Optional.empty(), AUTHOR, AT));
+        () -> current.publish(stale, GRAPH, Optional.empty(), AUTHOR, AT));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED, error.code());
   }
@@ -278,8 +282,8 @@ class ProcessDefinitionTest {
 
   @Test
   void asksANameOfTheRightTypeEvenWhenMissing() {
-    assertThrows(ProcessError.class,
-        () -> ProcessNames.none().requireAvailable(null, null));
+    ProcessNames names = ProcessNames.none();
+    assertThrows(ProcessError.class, () -> names.requireAvailable(null, null));
   }
 
   private static ProcessDefinition create(String name) {

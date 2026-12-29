@@ -76,8 +76,9 @@ class CardMoveTest {
     Slot slot = Slot.atEnd(
         column(DOING, Optional.of(new WipLimit(2, true)), false, 2));
 
+    Card card = card();
     BoardError error = assertThrows(BoardError.class,
-        () -> CardMove.of(card(), todo, slot, BY));
+        () -> CardMove.of(card, todo, slot, BY));
 
     assertEquals(Code.COLUMN_WIP_LIMIT, error.code());
   }
@@ -87,8 +88,9 @@ class CardMoveTest {
     Column todo = column(TODO, Optional.empty(), false, 0);
     Slot slot = Slot.atEnd(column(DOING, Optional.empty(), false, 0));
 
+    Card card = card();
     BoardError error = assertThrows(BoardError.class,
-        () -> CardMove.of(card(), todo, slot, BY));
+        () -> CardMove.of(card, todo, slot, BY));
 
     assertEquals(Code.CONFLICT, error.code());
   }
@@ -98,8 +100,9 @@ class CardMoveTest {
     Column todo = column(TODO, Optional.empty(), true, 1);
     Slot slot = Slot.atEnd(column(DOING, Optional.empty(), false, 0));
 
+    Card card = card();
     BoardError error = assertThrows(BoardError.class,
-        () -> CardMove.of(card(), todo, slot, BY));
+        () -> CardMove.of(card, todo, slot, BY));
 
     assertEquals(Code.COLUMN_LOCKED, error.code());
   }
@@ -109,8 +112,9 @@ class CardMoveTest {
     Column todo = column(TODO, Optional.empty(), false, 1);
     Slot slot = Slot.atEnd(column(DOING, Optional.empty(), true, 0));
 
+    Card card = card();
     BoardError error = assertThrows(BoardError.class,
-        () -> CardMove.of(card(), todo, slot, BY));
+        () -> CardMove.of(card, todo, slot, BY));
 
     assertEquals(Code.COLUMN_LOCKED, error.code());
   }
@@ -121,8 +125,9 @@ class CardMoveTest {
     Slot slot = new Slot(todo, Position.after(Position.first()).orElseThrow(),
         List.of());
 
+    Card card = card();
     BoardError error = assertThrows(BoardError.class,
-        () -> CardMove.of(card(), todo, slot, BY));
+        () -> CardMove.of(card, todo, slot, BY));
 
     assertEquals(Code.COLUMN_LOCKED, error.code());
   }

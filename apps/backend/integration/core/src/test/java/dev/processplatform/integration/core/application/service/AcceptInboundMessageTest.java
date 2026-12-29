@@ -4,11 +4,13 @@ import static dev.processplatform.integration.core.application.service.Scenario.
 import static dev.processplatform.integration.core.application.service.Scenario.CLOCK;
 import static dev.processplatform.integration.core.application.service.Scenario.NOW;
 import static dev.processplatform.integration.core.application.service.Scenario.WORKSPACE;
+import static dev.processplatform.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Map;
 
@@ -102,9 +104,10 @@ class AcceptInboundMessageTest {
     accept.execute(command("order-1", Map.of("title", "Novo contato")))
         .await().indefinitely();
 
+    Uni<?> pending = accept
+        .execute(command("order-1", Map.of("title", "Outro contato")));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> accept.execute(command("order-1",
-            Map.of("title", "Outro contato"))).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
@@ -115,8 +118,9 @@ class AcceptInboundMessageTest {
         WORKSPACE, INTEGRATION, "client-x", "order-1", REQUEST,
         Map.of("title", "Novo contato"));
 
+    Uni<?> pending = accept.execute(unknown);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> accept.execute(unknown).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
     assertTrue(receptionsOf().isEmpty());
@@ -128,8 +132,9 @@ class AcceptInboundMessageTest {
         new WorkspaceId("w-2"), INTEGRATION,
         CLIENT, "order-1", REQUEST, Map.of("title", "Novo contato"));
 
+    Uni<?> pending = accept.execute(otherWorkspace);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> accept.execute(otherWorkspace).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
     assertTrue(acceptances.written().isEmpty());
@@ -141,8 +146,9 @@ class AcceptInboundMessageTest {
         WORKSPACE, new IntegrationId("int-2"),
         CLIENT, "order-1", REQUEST, Map.of("title", "Novo contato"));
 
+    Uni<?> pending = accept.execute(otherIntegration);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> accept.execute(otherIntegration).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
     assertTrue(acceptances.written().isEmpty());
@@ -164,9 +170,10 @@ class AcceptInboundMessageTest {
             "board-1", "column-1", false),
         CLIENT, ACTOR, NOW));
 
+    Uni<?> pending = accept
+        .execute(command("order-1", Map.of("title", "Novo contato")));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> accept.execute(command("order-1",
-            Map.of("title", "Novo contato"))).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
     assertTrue(acceptances.written().isEmpty());
@@ -174,9 +181,9 @@ class AcceptInboundMessageTest {
 
   @Test
   void refusesAnInvalidBodyAndRecordsTheRejection() {
+    Uni<?> pending = accept.execute(command("order-1", Map.of("title", " ")));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> accept.execute(command("order-1", Map.of("title", " ")))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.INBOUND_MESSAGE_INVALID, error.code());
     assertEquals(1, error.fields().size());
@@ -188,9 +195,8 @@ class AcceptInboundMessageTest {
 
   @Test
   void rejectedBodyDoesNotBlockALaterValidRequestWithTheSameKey() {
-    assertThrows(IntegrationError.class,
-        () -> accept.execute(command("order-1", Map.of("title", "")))
-            .await().indefinitely());
+    Uni<?> pending = accept.execute(command("order-1", Map.of("title", "")));
+    assertThrows(IntegrationError.class, () -> awaitResult(pending));
 
     InboundAcceptance accepted = accept.execute(command("order-1",
         Map.of("title", "Novo contato"))).await().indefinitely();
@@ -201,9 +207,9 @@ class AcceptInboundMessageTest {
 
   @Test
   void invalidSenderKeyIsRefusedBeforeAnyLookup() {
-    assertThrows(IntegrationError.class,
-        () -> accept.execute(command("chave com espaço",
-            Map.of("title", "Novo contato"))));
+    AcceptInboundMessage.Command badKey = command("chave com espaço",
+        Map.of("title", "Novo contato"));
+    assertThrows(IntegrationError.class, () -> accept.execute(badKey));
 
     assertTrue(receptionsOf().isEmpty());
   }
@@ -215,10 +221,10 @@ class AcceptInboundMessageTest {
             true),
         CLIENT, ACTOR, NOW));
 
+    Uni<?> pending = accept.execute(command("conta-1", Map.of("runId", "run-1",
+        "eventName", "pagamento-confirmado", "data", Map.of())));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> accept.execute(command("conta-1", Map.of("runId", "run-1",
-            "eventName", "pagamento-confirmado", "data", Map.of())))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.INBOUND_MESSAGE_INVALID, error.code());
     assertEquals("data", error.fields().get(0).name());

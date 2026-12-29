@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.canceled;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.row;
@@ -178,8 +179,8 @@ class DynamoWorkspacesTest {
   void refusesToDeleteAWorkspaceChangedSinceItWasRead() {
     dynamo.refusesWrites(canceled("ConditionalCheckFailed", "None"));
 
-    AccessError refused = assertThrows(AccessError.class,
-        () -> await(workspaces.delete(LEGAL.markedDeleted(), FACT)));
+    AccessError refused = assertFails(
+        workspaces.delete(LEGAL.markedDeleted(), FACT));
     assertEquals(AccessError.Code.CONFLICT, refused.code());
   }
 
@@ -187,8 +188,8 @@ class DynamoWorkspacesTest {
   void reportsADeletionDisputedByAnotherTransactionAsAConflict() {
     dynamo.refusesWrites(canceled("None", "TransactionConflict"));
 
-    AccessError refused = assertThrows(AccessError.class,
-        () -> await(workspaces.delete(LEGAL.markedDeleted(), FACT)));
+    AccessError refused = assertFails(
+        workspaces.delete(LEGAL.markedDeleted(), FACT));
     assertEquals(AccessError.Code.CONFLICT, refused.code());
   }
 
@@ -233,8 +234,7 @@ class DynamoWorkspacesTest {
     dynamo.refusesWrites(
         ConditionalCheckFailedException.builder().message("stale").build());
 
-    AccessError refused = assertThrows(AccessError.class,
-        () -> await(workspaces.save(LEGAL)));
+    AccessError refused = assertFails(workspaces.save(LEGAL));
     assertEquals(AccessError.Code.CONFLICT, refused.code());
   }
 
@@ -316,8 +316,8 @@ class DynamoWorkspacesTest {
         encoded("NAME#vendas"), encoded("NAME##w-2"), encoded("NAME#vendas#"),
         encoded("NAME#vendas# "));
     for (String cursor : cursors) {
-      AccessError error = assertThrows(AccessError.class, () -> await(
-          workspaces.list(new Workspaces.Listing(cursor, 20))));
+      AccessError error = assertFails(
+          workspaces.list(new Workspaces.Listing(cursor, 20)));
       assertEquals(AccessError.Code.INVALID_INPUT, error.code());
     }
   }

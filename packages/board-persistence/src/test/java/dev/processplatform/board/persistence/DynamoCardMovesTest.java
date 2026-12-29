@@ -9,6 +9,7 @@ import static dev.processplatform.board.persistence.CardSamples.card;
 import static dev.processplatform.board.persistence.CardSamples.coffee;
 import static dev.processplatform.board.persistence.CardSamples.parentOf;
 import static dev.processplatform.board.persistence.CardSamples.toDoing;
+import static dev.processplatform.board.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.board.persistence.MockedDynamo.await;
 import static dev.processplatform.board.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -100,8 +101,8 @@ class DynamoCardMovesTest {
         MockedDynamo.NONE, MockedDynamo.CONDITION_FAILED, MockedDynamo.NONE,
         MockedDynamo.NONE, MockedDynamo.NONE));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(cards.move(WORKSPACE, toDoing(), MockedDynamo.CONTEXT)));
+    BoardError error = assertFails(
+        cards.move(WORKSPACE, toDoing(), MockedDynamo.CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
@@ -141,8 +142,8 @@ class DynamoCardMovesTest {
         "TransactionConflict", MockedDynamo.NONE, MockedDynamo.NONE,
         MockedDynamo.NONE, MockedDynamo.NONE));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(cards.move(WORKSPACE, toDoing(), MockedDynamo.CONTEXT)));
+    BoardError error = assertFails(
+        cards.move(WORKSPACE, toDoing(), MockedDynamo.CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
@@ -177,8 +178,8 @@ class DynamoCardMovesTest {
     CardMove move = toDoing().guardedBy(
         List.of(card(new CardId("card-8"), "Caixas", Position.first(), 8)));
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(cards.move(WORKSPACE, move, MockedDynamo.CONTEXT)));
+    BoardError error = assertFails(
+        cards.move(WORKSPACE, move, MockedDynamo.CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }

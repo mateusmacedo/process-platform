@@ -102,11 +102,12 @@ class PendingMembershipTest {
   void aPendingMemberDoesNotParticipateUntilActivated() {
     Actor bia = new Actor(BIA, false);
 
+    Optional<Membership> invitation = Optional.of(pending());
     AccessError denied = assertThrows(AccessError.class,
-        () -> Grants.of(LEGAL, ROLES, bia, Optional.of(pending())));
+        () -> Grants.of(LEGAL, ROLES, bia, invitation));
     assertEquals(Code.FORBIDDEN, denied.code());
-    assertThrows(AccessError.class, () -> Grants
-        .requireParticipation(bia, Optional.of(pending())));
+    assertThrows(AccessError.class,
+        () -> Grants.requireParticipation(bia, invitation));
 
     Grants activated = Grants.of(LEGAL, ROLES, bia,
         Optional.of(pending().activated()));
@@ -132,11 +133,14 @@ class PendingMembershipTest {
 
     assertTrue(invited.pending());
     assertEquals(LEGAL.id(), invited.workspace());
+    Set<RoleId> reading = Set.of(READER.id());
     assertEquals(Code.FORBIDDEN, assertThrows(AccessError.class,
-        () -> reader.invitedMember(BIA, Set.of(READER.id()), AT)).code());
-    assertEquals(Code.INVALID_INPUT, assertThrows(AccessError.class,
-        () -> manager.invitedMember(BIA, Set.of(new RoleId("r-nope")), AT))
-        .code());
+        () -> reader.invitedMember(BIA, reading, AT)).code());
+    Set<RoleId> unknown = Set.of(new RoleId("r-nope"));
+    assertEquals(Code.INVALID_INPUT,
+        assertThrows(AccessError.class,
+            () -> manager.invitedMember(BIA, unknown, AT))
+            .code());
   }
 
   @Test
@@ -147,10 +151,11 @@ class PendingMembershipTest {
         () -> Profile.forInvitation("Bia", "bia")).code());
     assertEquals(Code.INVALID_INPUT, assertThrows(AccessError.class,
         () -> Profile.forInvitation("Bia", null)).code());
-    assertEquals(Code.INVALID_INPUT, assertThrows(AccessError.class,
-        () -> Profile.forInvitation("x".repeat(Profile.MAX_NAME_LENGTH + 1),
-            "bia@example.com"))
-        .code());
+    String tooLong = "x".repeat(Profile.MAX_NAME_LENGTH + 1);
+    assertEquals(Code.INVALID_INPUT,
+        assertThrows(AccessError.class,
+            () -> Profile.forInvitation(tooLong, "bia@example.com"))
+            .code());
   }
 
   @Test

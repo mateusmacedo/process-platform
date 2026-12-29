@@ -1,8 +1,5 @@
 package dev.processplatform.run.core.application.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,12 +31,9 @@ class DeliverDecisionMigrationGuardTest {
         new InMemoryRunTimeline(), new FakeExecutionEngine(),
         RunSamples.CLOCK);
 
-    RunError refused = assertThrows(RunError.class, () -> deliver.execute(
-        new DeliverDecision.Command(RunSamples.WORKSPACE, RunSamples.RUN,
-            decision(), context()))
-        .await().indefinitely());
-
-    assertEquals(RunError.Code.MIGRATION_IN_PROGRESS, refused.code());
+    RunSamples.assertFails(RunError.Code.MIGRATION_IN_PROGRESS,
+        deliver.execute(new DeliverDecision.Command(RunSamples.WORKSPACE,
+            RunSamples.RUN, decision(), context())));
   }
 
   private static Authorship bySystem() {

@@ -6,8 +6,7 @@ import static dev.processplatform.run.core.RunSamples.CARD;
 import static dev.processplatform.run.core.RunSamples.CLOCK;
 import static dev.processplatform.run.core.RunSamples.PROCESS;
 import static dev.processplatform.run.core.RunSamples.VERSION;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static dev.processplatform.run.core.RunSamples.assertFails;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -44,11 +43,8 @@ class CancelWorkspaceRunsMigrationTest {
     runs.put(WORKSPACE, migrating("r-2"));
     CancelWorkspaceRuns cancel = new CancelWorkspaceRuns(runs, CLOCK);
 
-    RunError refused = assertThrows(RunError.class, () -> cancel.execute(
-        new CancelWorkspaceRuns.Command(WORKSPACE, context("evt-deleted")))
-        .await().indefinitely());
-
-    assertEquals(RunError.Code.MIGRATION_IN_PROGRESS, refused.code());
+    assertFails(RunError.Code.MIGRATION_IN_PROGRESS, cancel.execute(
+        new CancelWorkspaceRuns.Command(WORKSPACE, context("evt-deleted"))));
     assertTrue(runs.get(WORKSPACE, new RunId("r-1")).awaits(Kind.CANCEL));
   }
 

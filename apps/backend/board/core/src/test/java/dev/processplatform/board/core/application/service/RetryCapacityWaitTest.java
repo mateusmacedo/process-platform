@@ -120,8 +120,8 @@ class RetryCapacityWaitTest {
     purchases.grants.allow(WORKSPACE, BoardPermission.UPDATE);
     Card expired = expired();
 
-    BoardError refusal = assertThrows(BoardError.class,
-        () -> retried(Optional.of(expired.revision().next())));
+    Optional<Revision> stale = Optional.of(expired.revision().next());
+    BoardError refusal = assertThrows(BoardError.class, () -> retried(stale));
 
     assertEquals(BoardError.Code.PRECONDITION_FAILED, refusal.code());
   }

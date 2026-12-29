@@ -21,8 +21,9 @@ class PlatformAdminsTest {
 
   @Test
   void refusesToRevokeTheOnlyAdministrator() {
+    PlatformAdmins onlyAna = new PlatformAdmins(List.of(ANA));
     AccessError refused = assertThrows(AccessError.class,
-        () -> new PlatformAdmins(List.of(ANA)).requireRevocable(ANA));
+        () -> onlyAna.requireRevocable(ANA));
 
     assertEquals(Code.LAST_PLATFORM_ADMIN, refused.code());
   }

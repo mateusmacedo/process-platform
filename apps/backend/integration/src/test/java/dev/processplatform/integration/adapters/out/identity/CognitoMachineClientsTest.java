@@ -1,5 +1,6 @@
 package dev.processplatform.integration.adapters.out.identity;
 
+import static dev.processplatform.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -7,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.smallrye.mutiny.Uni;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
@@ -81,8 +83,9 @@ class CognitoMachineClientsTest {
         .thenReturn(CompletableFuture.failedFuture(
             new RuntimeException("detalhe interno")));
 
+    Uni<?> pending = clients.create("Fila", SCOPE);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> clients.create("Fila", SCOPE).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals("O provedor de identidade não respondeu. Tente de novo em"
         + " instantes.", error.getMessage());
@@ -118,8 +121,8 @@ class CognitoMachineClientsTest {
         .thenReturn(CompletableFuture.failedFuture(
             new RuntimeException("falha")));
 
-    assertThrows(IntegrationError.class,
-        () -> clients.delete("client-1").await().indefinitely());
+    Uni<?> pending = clients.delete("client-1");
+    assertThrows(IntegrationError.class, () -> awaitResult(pending));
   }
 
   @Test
@@ -137,8 +140,9 @@ class CognitoMachineClientsTest {
         .thenReturn(CompletableFuture.failedFuture(new CompletionException(
             new RuntimeException("detalhe interno"))));
 
+    Uni<?> pending = clients.create("Fila", SCOPE);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> clients.create("Fila", SCOPE).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals("detalhe interno", error.getCause().getMessage());
   }
@@ -149,8 +153,8 @@ class CognitoMachineClientsTest {
         .thenReturn(CompletableFuture.failedFuture(
             new CompletionException("sem causa", null)));
 
-    assertThrows(IntegrationError.class,
-        () -> clients.delete("client-1").await().indefinitely());
+    Uni<?> pending = clients.delete("client-1");
+    assertThrows(IntegrationError.class, () -> awaitResult(pending));
   }
 
   private static IntegrationConfig config() {

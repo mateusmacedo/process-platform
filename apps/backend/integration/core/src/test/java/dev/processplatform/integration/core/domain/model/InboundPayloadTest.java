@@ -24,9 +24,10 @@ class InboundPayloadTest {
 
   @Test
   void cardRefusesAnUnknownField() {
+    Map<String, Object> withAnotherBoard = Map.of("title", "Novo", "boardId",
+        "outro");
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> InboundPayload.parse(InboundKind.CREATE_CARD,
-            Map.of("title", "Novo", "boardId", "outro")));
+        () -> InboundPayload.parse(InboundKind.CREATE_CARD, withAnotherBoard));
 
     assertEquals(IntegrationError.Code.INBOUND_MESSAGE_INVALID, error.code());
     assertEquals("boardId", error.fields().get(0).name());
@@ -36,9 +37,9 @@ class InboundPayloadTest {
   void cardRefusesATitleLongerThanTheBoardLimit() {
     String title = "x".repeat(InboundPayload.TITLE_MAX_LENGTH + 1);
 
+    Map<String, Object> payload = Map.of("title", title);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> InboundPayload.parse(InboundKind.CREATE_CARD,
-            Map.of("title", title)));
+        () -> InboundPayload.parse(InboundKind.CREATE_CARD, payload));
 
     assertEquals("title", error.fields().get(0).name());
   }
@@ -64,18 +65,19 @@ class InboundPayloadTest {
 
   @Test
   void signalRequiresRunIdAndEventName() {
+    Map<String, Object> withoutEvent = Map.of("runId", "run-1");
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> InboundPayload.parse(InboundKind.SIGNAL_RUN,
-            Map.of("runId", "run-1")));
+        () -> InboundPayload.parse(InboundKind.SIGNAL_RUN, withoutEvent));
 
     assertEquals("eventName", error.fields().get(0).name());
   }
 
   @Test
   void signalRefusesTheDataField() {
+    Map<String, Object> dataAsText = Map.of("runId", "run-1", "eventName",
+        "pago", "data", "{}");
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> InboundPayload.parse(InboundKind.SIGNAL_RUN, Map.of("runId",
-            "run-1", "eventName", "pago", "data", "{}")));
+        () -> InboundPayload.parse(InboundKind.SIGNAL_RUN, dataAsText));
 
     assertEquals("data", error.fields().get(0).name());
   }

@@ -97,10 +97,10 @@ class MessageBodyTest {
     ObjectNode nested = JSON.createObjectNode();
     nested.putObject("values").putArray("itens").addArray().add("a");
 
-    assertThrows(MalformedMessage.class,
-        () -> new MessageBody(marks).values("values"));
-    assertThrows(MalformedMessage.class,
-        () -> new MessageBody(nested).values("values"));
+    MessageBody withAMark = new MessageBody(marks);
+    assertThrows(MalformedMessage.class, () -> withAMark.values("values"));
+    MessageBody withAList = new MessageBody(nested);
+    assertThrows(MalformedMessage.class, () -> withAList.values("values"));
   }
 
   @Test

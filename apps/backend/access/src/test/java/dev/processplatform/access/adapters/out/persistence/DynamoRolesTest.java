@@ -1,10 +1,10 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -67,8 +67,7 @@ class DynamoRolesTest {
     dynamo.refusesWrites(
         ConditionalCheckFailedException.builder().message("stale").build());
 
-    AccessError refused = assertThrows(AccessError.class,
-        () -> await(roles.save(LEGAL, READER)));
+    AccessError refused = assertFails(roles.save(LEGAL, READER));
     assertEquals(AccessError.Code.CONFLICT, refused.code());
   }
 
@@ -91,8 +90,7 @@ class DynamoRolesTest {
     dynamo.refusesWrites(
         ConditionalCheckFailedException.builder().message("stale").build());
 
-    AccessError refused = assertThrows(AccessError.class,
-        () -> await(roles.delete(LEGAL, READER)));
+    AccessError refused = assertFails(roles.delete(LEGAL, READER));
     assertEquals(AccessError.Code.CONFLICT, refused.code());
   }
 }

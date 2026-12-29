@@ -101,8 +101,9 @@ class CreateCardFromIntegrationTest {
     cards
         .failNextCreateWith(BoardError.conflict("outro pedido mudou o quadro"));
 
-    assertThrows(BoardError.class,
-        () -> run(command(ID, "pedido-7", "Título", null)));
+    CreateCardFromIntegration.Command command = command(ID, "pedido-7",
+        "Título", null);
+    assertThrows(BoardError.class, () -> run(command));
   }
 
   private Handling run(CreateCardFromIntegration.Command command) {
