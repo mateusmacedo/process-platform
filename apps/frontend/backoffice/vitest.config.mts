@@ -21,7 +21,7 @@ export default defineConfig(() => ({
     environment: 'jsdom',
     include: [
       '{src,app,pages,specs}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
-      'scripts/copy-static.spec.mjs',
+      'scripts/{copy-static,publish-static,static-release}.spec.mjs',
     ],
     reporters: ['default'],
     coverage: {

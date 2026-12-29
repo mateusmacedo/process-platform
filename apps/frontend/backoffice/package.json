@@ -22,7 +22,7 @@
         "executor": "nx:run-commands",
         "options": {
           "cwd": "{workspaceRoot}",
-          "command": "TF_VAR_panel_mode=development pnpm nx run infra-local-backoffice:apply && pnpm nx run infra-local-backoffice:smoke"
+          "command": "bash infra/terraform/envs/local/edge/scripts/refuse-development.sh && TF_VAR_panel_mode=development pnpm nx run infra-local-backoffice:apply && pnpm nx run infra-local-backoffice:smoke"
         }
       },
       "typecheck": {
@@ -63,7 +63,7 @@
         ],
         "options": {
           "cwd": "{workspaceRoot}",
-          "command": "TF_VAR_panel_mode=production TF_VAR_panel_image_tag=\"$(bash tools/container/image-tag.sh {projectName})\" pnpm nx run infra-local-backoffice:apply && pnpm nx run infra-local-backoffice:smoke"
+          "command": "version=\"$(bash tools/container/image-tag.sh {projectName})\" && node {projectRoot}/scripts/publish-static.mjs send \"$version\" && TF_VAR_panel_mode=production TF_VAR_panel_image_tag=\"$version\" pnpm nx run infra-local-backoffice:apply && pnpm nx run infra-local-backoffice:smoke && node {projectRoot}/scripts/publish-static.mjs retire \"$version\""
         }
       },
       "docker:rollback": {
