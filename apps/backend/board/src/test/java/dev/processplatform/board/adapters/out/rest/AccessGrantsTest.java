@@ -100,4 +100,43 @@ class AccessGrantsTest {
 
     assertSame(unauthorized, failure.getCause());
   }
+
+  @Test
+  void asksAgainWhenTheAccessDoesNotAnswer() {
+    when(access.me(anyString()))
+        .thenReturn(Uni.createFrom().failure(new WebApplicationException(502)))
+        .thenReturn(Uni.createFrom()
+            .item(new AccessClient.Me("p-ana", List.of())));
+
+    assertEquals("p-ana", await(grants.in(LEGAL)).person().value());
+    verify(access, times(2)).me("Bearer token-ana");
+  }
+
+  @Test
+  void givesUpWhenTheAccessStaysWithoutAnswering() {
+    WebApplicationException last = new WebApplicationException(503);
+    when(access.me(anyString()))
+        .thenReturn(Uni.createFrom().failure(new WebApplicationException(502)))
+        .thenReturn(Uni.createFrom().failure(last));
+
+    IllegalStateException failure = assertThrows(IllegalStateException.class,
+        this::askTheLegalGrants);
+
+    assertSame(last, failure.getCause());
+    verify(access, times(2)).me("Bearer token-ana");
+  }
+
+  @Test
+  void doesNotRepeatWhatTheAccessRefused() {
+    when(access.me(anyString())).thenReturn(
+        Uni.createFrom().failure(new WebApplicationException(403)));
+
+    assertThrows(IllegalStateException.class, this::askTheLegalGrants);
+
+    verify(access, times(1)).me("Bearer token-ana");
+  }
+
+  private void askTheLegalGrants() {
+    await(grants.in(LEGAL));
+  }
 }

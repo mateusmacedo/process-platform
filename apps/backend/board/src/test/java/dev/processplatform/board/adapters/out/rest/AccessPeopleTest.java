@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -93,5 +94,16 @@ class AccessPeopleTest {
         () -> await(lookup));
 
     assertSame(broken, failure.getCause());
+  }
+
+  @Test
+  void asksAgainWhenTheAccessDoesNotAnswer() {
+    when(access.member(anyString(), anyString(), anyString()))
+        .thenReturn(Uni.createFrom().failure(new WebApplicationException(504)))
+        .thenReturn(
+            Uni.createFrom().item(new AccessClient.Member("p-bruno", "")));
+
+    assertEquals(BRUNO, await(people.member(LEGAL, BRUNO)).person());
+    verify(access, times(2)).member("Bearer token-ana", "w-legal", "p-bruno");
   }
 }

@@ -7,6 +7,7 @@ import dev.processplatform.board.core.domain.model.PersonId;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.board.core.domain.model.WorkspaceMember;
 import dev.processplatform.board.core.domain.port.out.People;
+import dev.processplatform.rest.errors.UnansweredQueries;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.ws.rs.WebApplicationException;
@@ -35,9 +36,10 @@ public class AccessPeople implements People {
 
   @Override
   public Uni<WorkspaceMember> member(WorkspaceId workspace, PersonId person) {
-    return access
-        .member("Bearer " + token.getRawToken(), workspace.value(),
-            person.value())
+    String caller = "Bearer " + token.getRawToken();
+    return UnansweredQueries
+        .askedAgain("access",
+            () -> access.member(caller, workspace.value(), person.value()))
         .map(found -> new WorkspaceMember(workspace, person, found.name()))
         .onFailure(AccessPeople::isNotAMember).recoverWithNull().onFailure()
         .transform(failure -> new IllegalStateException(
