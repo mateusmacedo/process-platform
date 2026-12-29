@@ -12,6 +12,7 @@ import dev.processplatform.process.core.domain.model.ProcessPermission;
 import dev.processplatform.process.core.domain.model.WorkspaceGrants;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.process.core.domain.port.out.Grants;
+import dev.processplatform.rest.errors.UnansweredQueries;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.RequestScoped;
 
@@ -65,8 +66,9 @@ public class AccessGrants implements Grants {
 
   private Uni<AccessClient.Me> me() {
     if (me == null) {
-      me = access.me("Bearer " + token.getRawToken()).onFailure()
-          .transform(failure -> new IllegalStateException(
+      String caller = "Bearer " + token.getRawToken();
+      me = UnansweredQueries.askedAgain("access", () -> access.me(caller))
+          .onFailure().transform(failure -> new IllegalStateException(
               "o access não respondeu com as permissões da pessoa", failure))
           .memoize().indefinitely();
     }
