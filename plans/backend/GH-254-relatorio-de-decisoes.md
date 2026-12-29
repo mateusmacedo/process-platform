@@ -609,3 +609,35 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Recomendada**: 1.
 - **Por quê**: a condição do plano era a prova passar, e a jornada inteira passou. O custo é conhecido: o endereço e o emissor mudam num parâmetro, e os serviços são implantados de novo. O ganho aqui é ter a borda em código e ensaiada; velocidade e cache só aparecem na AWS.
 - **Fonte**: `GH-254-levantamento/prova-do-cloudfront-local.md`.
+
+### Seguir com a etapa 2 (#259, 28/12/2026, 21:19)
+
+- **Decisão do mantenedor**: "Seguir com as duas (Recomendado)", em resposta à recomendação da #259.
+- **Opções**: 1) seguir com a #260 e a #261; 2) só a #260; 3) parar e fechar a milestone.
+- **Escolhida**: 1.
+- **O que fica valendo**: os limites da prova do CloudFront entram nos critérios das duas issues. O primeiro risco a provar é o login em HTTPS do Floci, porque a #261 depende dele.
+- **Fonte**: resposta do mantenedor; `GH-254-levantamento/prova-do-cloudfront-local.md`.
+
+### As duas issues saem num pacote só (#260 e #261, 28/12/2026, 21:19)
+
+- **Questão**: um PR por issue ou um PR para as duas.
+- **Opções**: 1) um PR com as duas; 2) dois PRs; perde: duas esteiras, e a #260 sozinha põe na `main` um bucket que ninguém lê.
+- **Escolhida**: 1.
+- **Por quê**: a rule `local-ci-first` pede um PR por pacote, e só com a #261 os arquivos do bucket passam a ser usados.
+- **Fonte**: `.agents/rules/local-ci-first.md`.
+
+### Quem termina o HTTPS da borda no Floci (#261, 28/12/2026, 21:28)
+
+- **Questão**: o navegador precisa de HTTPS no nome da distribuição, e o CloudFront do Floci só o oferece com o TLS ligado no Floci inteiro.
+- **Opções**: 1) `FLOCI_TLS_ENABLED=true`; perde: o emissor do Cognito passa a `https`, e o `access` guarda cada pessoa em `IDENTITY#<emissor>#<sub>`. As pessoas do ambiente perderiam os espaços, e o `destroy` da borda não desfaria isso; 2) o balanceador termina o HTTPS no nome da distribuição e entrega ao CloudFront em `127.0.0.1:4566`; perde: um passo que não existe na AWS, marcado como contorno do Floci e isolado no env local.
+- **Escolhida**: 2, a provar antes do resto do código.
+- **Por quê**: o emissor, os serviços e os dados não mudam, e o `destroy` da borda desfaz tudo.
+- **Fonte**: `EmulatorConfig.effectiveBaseUrl` e `ElbV2TargetResolver` do Floci 2.7.0; `AccessTable.java:66`; leitura das chaves da tabela do `access`.
+
+### Nomes fixos na borda (#261, 28/12/2026, 21:28)
+
+- **Questão**: como chamar a distribuição e a origem, se os dois nomes gerados mudam a cada criação.
+- **Opções**: 1) nomes fixos: alias `backoffice.cloudfront.localhost.floci.io` e origem num nome fixo de `localhost.floci.io`; 2) nomes gerados, lidos do SSM; perde: a liberação da origem no compose é por nome exato, e pediria recriar o Floci depois de criar o balanceador.
+- **Escolhida**: 1.
+- **Por quê**: o ADR 0009 já manda usar um domínio conhecido em L1, e nunca o gerado.
+- **Fonte**: `CloudFrontService.findByHost`, `ElbV2Service` (sufixo aleatório) e `allowedPrivateOriginHosts` do Floci 2.7.0; ADR 0009, "Ciclos e como evitá-los".
