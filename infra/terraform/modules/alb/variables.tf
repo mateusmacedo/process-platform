@@ -18,9 +18,21 @@ variable "security_group_ids" {
   type        = list(string)
 }
 
+variable "internal" {
+  description = "Balanceador sem endereço público e sem listener da plataforma: cada serviço (L4) cria o próprio."
+  type        = bool
+  default     = false
+}
+
 variable "certificate_arn" {
-  description = "ARN do certificado do ACM servido pelo listener HTTPS."
+  description = "ARN do certificado do ACM servido pelo listener HTTPS; dispensado no balanceador interno."
   type        = string
+  default     = null
+
+  validation {
+    condition     = var.internal || var.certificate_arn != null
+    error_message = "O balanceador público exige certificate_arn: o listener dele é HTTPS."
+  }
 }
 
 variable "https_port" {

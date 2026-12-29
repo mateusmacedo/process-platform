@@ -155,6 +155,8 @@ resource "aws_vpc_security_group_ingress_rule" "observability_otlp" {
   for_each = {
     services       = module.network.services_security_group_id
     backoffice_bff = aws_security_group.backoffice_bff.id
+
+    private_services = aws_security_group.private_services.id
   }
 
   security_group_id            = aws_security_group.observability.id
@@ -241,17 +243,22 @@ module "contract" {
 
   parameters = merge(
     {
-      "platform/vpc/id"                           = module.network.vpc_id
-      "platform/vpc/cidr"                         = module.network.vpc_cidr_block
-      "platform/public-subnets/ids"               = join(",", module.network.public_subnet_ids)
-      "platform/alb/arn"                          = module.alb.arn
-      "platform/alb/dns-name"                     = module.alb.dns_name
-      "platform/alb/https-listener-arn"           = module.alb.https_listener_arn
-      "platform/alb/https-listener-port"          = tostring(module.alb.https_listener_port)
-      "platform/alb/panel-listener-arn"           = module.alb.additional_https_listener_arns[tostring(var.panel_https_port)]
-      "platform/alb/panel-listener-port"          = tostring(var.panel_https_port)
-      "platform/alb/certificate-arn"              = aws_acm_certificate.alb.arn
-      "platform/alb-security-group/id"            = module.network.alb_security_group_id
+      "platform/vpc/id"                  = module.network.vpc_id
+      "platform/vpc/cidr"                = module.network.vpc_cidr_block
+      "platform/public-subnets/ids"      = join(",", module.network.public_subnet_ids)
+      "platform/alb/arn"                 = module.alb.arn
+      "platform/alb/dns-name"            = module.alb.dns_name
+      "platform/alb/https-listener-arn"  = module.alb.https_listener_arn
+      "platform/alb/https-listener-port" = tostring(module.alb.https_listener_port)
+      "platform/alb/panel-listener-arn"  = module.alb.additional_https_listener_arns[tostring(var.panel_https_port)]
+      "platform/alb/panel-listener-port" = tostring(var.panel_https_port)
+      "platform/alb/certificate-arn"     = aws_acm_certificate.alb.arn
+      "platform/alb-security-group/id"   = module.network.alb_security_group_id
+      "platform/private-alb/arn"         = module.private_alb.arn
+      "platform/private-vpc-link/id"     = aws_apigatewayv2_vpc_link.private.id
+
+      "platform/private-services-security-group/id" = aws_security_group.private_services.id
+
       "platform/services-security-group/id"       = module.network.services_security_group_id
       "platform/temporal-security-group/id"       = aws_security_group.temporal.id
       "platform/backoffice-bff-security-group/id" = aws_security_group.backoffice_bff.id
