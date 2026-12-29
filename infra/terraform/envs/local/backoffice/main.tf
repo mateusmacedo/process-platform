@@ -27,7 +27,6 @@ locals {
     "platform/cognito-user-pool/account-email-domain",
     "platform/cognito-user-pool/password-min-length",
     "platform/cognito-user-pool/password-required-characters",
-    "backoffice/panel/base-url",
     "backoffice/edge/base-url",
     "backoffice/cognito-client/id",
     "backoffice/cognito-client/secret-arn",
@@ -113,7 +112,7 @@ locals {
       AWS_REGION                = var.region
       AWS_ACCESS_KEY_ID         = "test"
       AWS_SECRET_ACCESS_KEY     = "test"
-      PUBLIC_BASE_URL           = local.contract["backoffice/panel/base-url"]
+      PUBLIC_BASE_URL           = local.contract["backoffice/edge/base-url"]
       OIDC_ISSUER               = local.contract["platform/cognito-user-pool/issuer"]
       OIDC_CLIENT_ID            = local.contract["backoffice/cognito-client/id"]
       OIDC_CLIENT_SECRET_ARN    = local.contract["backoffice/cognito-client/secret-arn"]

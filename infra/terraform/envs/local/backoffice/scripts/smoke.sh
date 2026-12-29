@@ -16,7 +16,7 @@ readonly other_origin="https://outro-site.example.com"
 
 mode="$(terraform -chdir="${env_dir}" output -raw panel_mode)"
 version="$(terraform -chdir="${env_dir}" output -raw panel_image_tag)"
-panel_url="${PANEL_URL:-$(terraform -chdir="${env_dir}" output -raw panel_check_url)}"
+panel_url="${PANEL_URL:-$(terraform -chdir="${env_dir}" output -raw panel_url)}"
 readonly mode version panel_url
 
 fail() {

@@ -55,7 +55,7 @@ provider:
   logRetentionInDays: ${self:custom.logRetentionInDays.${sls:stage}, 7}
   environment:
     LOG_LEVEL: ${ssm:${self:custom.ssm}/backoffice-bff/config/log-level, 'info'}
-    PUBLIC_BASE_URL: ${ssm:${self:custom.ssm}/backoffice/panel/base-url}
+    PUBLIC_BASE_URL: ${ssm:${self:custom.ssm}/backoffice/edge/base-url}
     OIDC_ISSUER: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     OIDC_CLIENT_ID: ${ssm:${self:custom.ssm}/backoffice/cognito-client/id}
     OIDC_CLIENT_SECRET_ARN: ${ssm:${self:custom.ssm}/backoffice/cognito-client/secret-arn}

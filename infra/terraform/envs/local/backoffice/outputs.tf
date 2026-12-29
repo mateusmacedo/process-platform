@@ -1,10 +1,5 @@
 output "panel_url" {
-  description = "Origem do painel no navegador."
-  value       = local.contract["backoffice/panel/base-url"]
-}
-
-output "panel_check_url" {
-  description = "Endereço por onde as conferências pedem o painel: o nome da borda, que responde com ela ou sem ela."
+  description = "Origem pública do painel: o nome da borda, que responde com ela ou sem ela."
   value       = local.contract["backoffice/edge/base-url"]
 }
 
