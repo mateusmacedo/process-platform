@@ -110,7 +110,7 @@ O painel compilado escreve uma linha por pedido que atende, com a rota, o status
 {service_name="backoffice"} | json | route="/_next/static" | status="404"
 ```
 
-O Collector lê os grupos `/aws/lambda/*`, `/ecs/backoffice*` (o painel, `backoffice`, o modo de desenvolvimento dele, `backoffice-dev`, e o BFF, `backoffice-bff`), `/ecs/run-worker` e `/ecs/activity-worker` (variável `log_group_prefixes` do módulo). O painel em desenvolvimento e a própria pilha ficam de fora. A linha chega cerca de 10 s depois de gravada.
+O Collector lê os grupos `/aws/lambda/*`, `/ecs/backoffice*` (o painel, `backoffice`, o modo de desenvolvimento dele, `backoffice-dev`, e o BFF, `backoffice-bff`), `/ecs/access`, `/ecs/run-worker` e `/ecs/activity-worker` (variável `log_group_prefixes` do módulo). O painel em desenvolvimento e a própria pilha ficam de fora. A linha chega cerca de 10 s depois de gravada.
 
 ### Perda conhecida
 
@@ -185,7 +185,7 @@ Os serviços escrevem as medidas de negócio como linhas no log, e o Loki as gua
 | **Quadro**           | Tempo e resultado do movimento de cartão, demora do marco ao cartão atualizado, recusas nas rotas do quadro e o que o quadro fez com cada início por evento          |
 | **Tarefas**          | Espera por uma pessoa, tarefas decididas e recusas nas rotas de tarefa                                                                                               |
 | **Integrações**      | Tentativas de entrega de webhook por resultado, eventos de entrada por status, recusas por código e chamadas, falhas e duração dos conectores do `activity-worker`   |
-| **Autorização**      | Pedidos sem sessão ou sem permissão por rota, recusas da API de autorização por código e mudanças no diretório                                                       |
+| **Autorização**      | Pedidos sem sessão ou sem permissão por rota, recusas da API de autorização por código, mudanças no diretório, instâncias do `access` no ar, CPU e memória de cada   |
 | **Tempo real e BFF** | Conexões abertas, encerradas por motivo e a duração delas, consultas aos serviços e eventos enviados, recusas do BFF por código e erros vistos só pelo navegador     |
 | **Mensagens**        | Alertas, outbox parada, idade da mensagem ao chegar ao consumidor e mensagens que falharam                                                                           |
 
@@ -193,12 +193,13 @@ Os serviços escrevem as medidas de negócio como linhas no log, e o Loki as gua
 
 O Grafana avalia as regras a cada minuto. Não há aviso por e-mail nem por outro canal: o alerta aparece no dashboard **Mensagens** e em **Alerting**.
 
-| Alerta                         | Quando dispara                                                                                                                               | O que fazer                                                                                                     |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| **Mensagem na fila de falha**  | Uma DLQ de fila de entrada ou uma fila de lotes do stream tem mensagem. Um alerta por fila, pela profundidade que o Floci publica por minuto | [Runbook de reprocessamento](../runbooks/reprocessar-dlq-e-falhas-de-lote.md)                                   |
-| **Outbox parada**              | A varredura de um consumidor acha evento fora do prazo, ou para no meio, por mais de 5 minutos                                               | Ver no **Logs** o aviso `Outbox event overdue` ou `Outbox sweep stopped` do serviço                             |
-| **Incidente aberto**           | Uma execução parou num incidente nos últimos 15 minutos                                                                                      | Resolver na tela de intervenções do painel, que lista os abertos; o alerta volta ao normal sozinho              |
-| **Erro no servidor do painel** | O servidor do painel registrou uma linha `ERROR` nos últimos 15 minutos                                                                      | Ver no **Logs** a linha do serviço `backoffice`, com a rota, o `requestId` e o `digest` que a pessoa vê na tela |
+| Alerta                                       | Quando dispara                                                                                                                               | O que fazer                                                                                                     |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Mensagem na fila de falha**                | Uma DLQ de fila de entrada ou uma fila de lotes do stream tem mensagem. Um alerta por fila, pela profundidade que o Floci publica por minuto | [Runbook de reprocessamento](../runbooks/reprocessar-dlq-e-falhas-de-lote.md)                                   |
+| **Outbox parada**                            | A varredura de um consumidor acha evento fora do prazo, ou para no meio, por mais de 5 minutos                                               | Ver no **Logs** o aviso `Outbox event overdue` ou `Outbox sweep stopped` do serviço                             |
+| **Incidente aberto**                         | Uma execução parou num incidente nos últimos 15 minutos                                                                                      | Resolver na tela de intervenções do painel, que lista os abertos; o alerta volta ao normal sozinho              |
+| **Erro no servidor do painel**               | O servidor do painel registrou uma linha `ERROR` nos últimos 15 minutos                                                                      | Ver no **Logs** a linha do serviço `backoffice`, com a rota, o `requestId` e o `digest` que a pessoa vê na tela |
+| **Autorização com menos de duas instâncias** | O `access` ficou mais de 2 minutos com menos de duas instâncias mandando medidas, tendo estado no ar na última hora                          | [Runbook do access no ECS](../runbooks/access-no-ecs.md)                                                        |
 
 Sem dado, o alerta fica normal: a pilha pode estar no ar sem os serviços. Se a própria varredura deixa de ser chamada, nenhum alerta dispara.
 

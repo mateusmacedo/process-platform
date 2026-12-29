@@ -71,9 +71,11 @@ pnpm nx run infra-local-temporal:images:push-floci    # L3: espelho das imagens 
 pnpm nx run infra-local-data:apply                    # L2: as tabelas, as filas e o banco do Temporal, que os deploys leem
 pnpm nx run infra-local-temporal:apply                # L4: o servidor do Temporal
 pnpm nx run infra-local-temporal:smoke                # espera o namespace e o workspaceId
-pnpm nx deploy access                                 # L4: Lambda no Floci, configuration floci
+pnpm nx deploy access                                 # L4: a Lambda do access, a volta do container, e o ARN dela no SSM
+pnpm nx docker:run access                             # L4: o access no ECS, com a API que os outros serviços chamam
+pnpm nx run infra-local-access:smoke                  # L6: espera as instâncias saudáveis
 pnpm nx deploy process                                # consulta o access; o run-worker lê process/api/base-url
-pnpm nx run infra-local:local:provision               # reaplica L1, L2 e o Temporal sem mudança e sobe os workers (L4) e o smoke (L6)
+pnpm nx run infra-local:local:provision               # reaplica L1, L2, o Temporal e o access sem mudança e sobe os workers (L4) e o smoke (L6)
 pnpm nx promote run-worker                            # versão corrente do worker no Temporal
 pnpm nx deploy access-consumer                        # lê o stream da tabela do access (L2) e publica a outbox
 pnpm nx deploy activity-worker                        # a conferência de campo por API: consulta o process e o access
@@ -93,6 +95,8 @@ pnpm nx run infra-local-edge:smoke                    # L6: confere a borda e a 
 ```
 
 Com o ambiente de pé, uma mudança só repete o passo que ela toca: o `local:provision` reaplica tudo sem efeito no que não mudou.
+
+O `access` roda em container no `infra-local-access`, que cria a API privada dele e publica `access/api/base-url` e `access/api/id` ([ADR 0066](../adr/0066-access-no-ecs.md)). Ele lê o `access/function/arn` que o `pnpm nx deploy access` publica, porque a Lambda fica pronta para a volta; a troca entre os dois está no [runbook](../runbooks/access-no-ecs.md). Quem implanta um serviço que consulta o `access` antes desse env recebe o erro do parâmetro que falta.
 
 O `infra-local-backoffice` vem depois dos deploys das APIs porque lê o `<serviço>/api/base-url` de cada uma (`access`, `board`, `process`, `run`, `task` e `integration`), e por isso o `local:provision` não o cobre: o `plan` falha listando o que falta no SSM. Ele sobe o BFF em modo HTTP (a imagem `backoffice-bff`, o mesmo binário da Lambda, atrás do ALB nas rotas `/auth/*`, `/access/*` e `/panel-api/*`) e o painel, no modo que está registrado no SSM (`backoffice/panel-release/mode`): o de desenvolvimento usa a imagem do Node, espelhada no ECR do Floci, com o repositório do host montado, e o de produção, a imagem `backoffice`. O `apply` publica antes a imagem do BFF e o espelho do Node (L3: `docker:push-floci` e `images:push-floci`); a do painel é publicada pelo `docker:run backoffice`, e a versão anterior volta por `pnpm nx docker:rollback backoffice`. A origem do painel é `https://localhost:3000`, o listener HTTPS do ALB (L1) que o compose publica no host; o `local:destroy` começa por este env, e a Lambda do BFF segue sendo o destino na AWS. Detalhes e o fluxo de uso: [setup local](../onboarding/setup-local.md).
 

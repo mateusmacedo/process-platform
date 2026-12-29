@@ -111,7 +111,7 @@ Três decisões orientam o que vem pela frente. Os detalhes estão nos ADRs; aqu
 2. **O backend é serverless por preferência**, mas com **adapters de runtime**: o mesmo código-fonte vai para Lambda, ECS, EKS ou EC2 por opção de deploy ([ADR 0008](../adr/0008-adapters-de-runtime.md)).
 3. **A infraestrutura é compartilhada** entre os manifestos Serverless e o Terraform, com **um único dono por recurso** e referência cruzada só pelo SSM ([ADR 0004](../adr/0004-serverless-e-terraform.md)).
 
-> **Hoje** existem o Floci, o plugin Nx de Serverless, os serviços `backoffice-bff`, `access`, `board`, `integration`, `process`, `run` e `task`, que já separam núcleo e entrypoint, o `activity-worker` (Go: o worker de atividades, em container, [ADR 0044](../adr/0044-atividades-automaticas-e-conectores-no-worker-go.md), e a conferência de campo por API, em Lambda, [ADR 0054](../adr/0054-conferencia-de-campo-por-api-externa.md)) (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), e o Terraform do ambiente local, provado no Floci. As imagens OCI e os estágios de container foram provados com os serviços de exemplo do template, já removidos; hoje têm imagem o `run-worker` e o `activity-worker`. As demais camadas e o `contract:check` estão **a implementar**.
+> **Hoje** existem o Floci, o plugin Nx de Serverless, os serviços `backoffice-bff`, `access`, `board`, `integration`, `process`, `run` e `task`, que já separam núcleo e entrypoint, o `activity-worker` (Go: o worker de atividades, em container, [ADR 0044](../adr/0044-atividades-automaticas-e-conectores-no-worker-go.md), e a conferência de campo por API, em Lambda, [ADR 0054](../adr/0054-conferencia-de-campo-por-api-externa.md)) (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), e o Terraform do ambiente local, provado no Floci. As imagens OCI e os estágios de container foram provados com os serviços de exemplo do template, já removidos; hoje têm imagem o `run-worker`, o `activity-worker`, o `access`, o `backoffice-bff` e o painel. As demais camadas e o `contract:check` estão **a implementar**.
 
 ### Quem é dono de quê
 
@@ -134,7 +134,7 @@ infra/terraform/envs/<stage>/{bootstrap,platform,data,services,edge}
 apps/backend/<svc>/serverless.yml        (já existe para os serviços)
 ```
 
-No `envs/local`, o provider do Terraform aponta para o Floci. Hoje existem só `modules/*` (19 módulos) e `envs/local/{platform,data,temporal,services,backoffice,observability,edge}`; o resto da árvore (`bootstrap` e os demais estágios) entra por gatilho ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)).
+No `envs/local`, o provider do Terraform aponta para o Floci. Hoje existem só `modules/*` (20 módulos) e `envs/local/{platform,data,temporal,access,services,backoffice,observability,edge}`; o resto da árvore (`bootstrap` e os demais estágios) entra por gatilho ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)).
 
 ## Destinos de deploy
 
