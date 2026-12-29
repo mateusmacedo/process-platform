@@ -133,10 +133,12 @@ jobs:
         include:
           - group: java
             exclude: '*,!tag:stack:java'
+            dependencies: gradle
           - group: painel
             exclude: '*,!backoffice,!backoffice-e2e'
           - group: demais
             exclude: 'tag:stack:java,backoffice,backoffice-e2e'
+            dependencies: go
     permissions:
       actions: read
       contents: read
@@ -158,9 +160,11 @@ jobs:
           persist-credentials: false
 
       - name: Setup
+        id: setup
         uses: ./.github/actions/setup
         with:
           go-version-file: apps/backend/backoffice-bff/go.mod
+          go-dependencies: ${{ matrix.dependencies == 'go' }}
           java-version: '21'
           terraform: 'true'
 
@@ -218,6 +222,81 @@ jobs:
           retention-days: 14
           compression-level: 1
           overwrite: true
+
+      - name: Separar as dependências novas
+        if: matrix.dependencies != ''
+        env:
+          LANGUAGE: ${{ matrix.dependencies }}
+          RESTORED: ${{ steps.setup.outputs[format('{0}-dependencies-key', matrix.dependencies)] }}
+        run: bash tools/ci/dependency-cache.sh pack "${LANGUAGE}" "${RESTORED}" "${RUNNER_TEMP}/dependencies"
+
+      # NOTE: só existe quando o grupo baixou dependência que o cache não tinha.
+      - name: Guardar as dependências novas
+        if: matrix.dependencies != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependencies-${{ steps.results.outputs.tree }}-${{ matrix.dependencies }}
+          path: ${{ runner.temp }}/dependencies
+          if-no-files-found: ignore
+          retention-days: 14
+          compression-level: 0
+          overwrite: true
+
+  # WHY: o cache gravado na main serve a todos os PRs; o gravado num PR, só a
+  # ele. Este job não baixa nem compila nada: grava o que os grupos separaram,
+  # nesta execução ou na do PR que provou o conteúdo.
+  dependencies:
+    name: Guardar as dependências
+    needs: [proven, verify]
+    if: >-
+      ${{ !cancelled()
+      && github.event_name == 'push'
+      && (needs.proven.outputs.verified == 'true' || needs.verify.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Identificar o conteúdo
+        id: content
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+      - name: Baixar as dependências novas
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dependencies-${{ steps.content.outputs.tree }}-*
+          path: ${{ runner.temp }}/dependencies
+          merge-multiple: true
+          run-id: ${{ needs.proven.outputs.verified == 'true' && needs.proven.outputs.tests-run || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Devolver as dependências ao lugar
+        id: dependencies
+        run: bash tools/ci/dependency-cache.sh unpack "${RUNNER_TEMP}/dependencies" >> "$GITHUB_OUTPUT"
+
+      - name: Gravar as dependências do Go
+        if: steps.dependencies.outputs.go-key != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ steps.dependencies.outputs.go-key }}
+
+      - name: Gravar as dependências do Gradle
+        if: steps.dependencies.outputs.gradle-key != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.dependencies.outputs.gradle-key }}
 
   # NOTE: o check obrigatório da main; resume os grupos acima.
   checks:
