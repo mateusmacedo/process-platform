@@ -36,7 +36,7 @@ Esperado: quatro linhas `ok`, com a quantidade de instâncias saudáveis e o des
 pnpm nx run infra-local-access:traffic:lambda
 ```
 
-Esperado: `Resources: 0 added, 26 changed, 0 destroyed`. O endereço no SSM continua o mesmo, e nenhum serviço precisa de deploy.
+Esperado: `27 changed` e `0 destroyed`, as 26 rotas e o registro do destino. O endereço no SSM continua o mesmo, e nenhum serviço precisa de deploy.
 
 ### Trazer o tráfego de volta ao container (cerca de 35 segundos)
 
@@ -44,7 +44,7 @@ Esperado: `Resources: 0 added, 26 changed, 0 destroyed`. O endereço no SSM cont
 pnpm nx run infra-local-access:traffic:container
 ```
 
-O `infra-local-access:apply` também leva o tráfego ao container: enquanto a Lambda estiver atendendo, não o rode.
+Só estes dois comandos trocam quem atende. O `docker:run access`, o `infra-local-access:apply` e o `local:provision` mantêm o destino que está no ar: com a Lambda atendendo, publique a correção, confira as instâncias com o `smoke` e só então traga o tráfego.
 
 ### Subir uma versão nova (3 a 5 minutos, com a construção da imagem)
 
@@ -66,7 +66,7 @@ O `--excludeTaskDependencies` evita construir e publicar a imagem atual antes de
 
 ## Verificação
 
-- `pnpm nx run infra-local-access:smoke` termina sem falha.
+- `pnpm nx run infra-local-access:smoke` termina sem falha e mostra o destino esperado.
 - No Grafana, o painel **Autorização** mostra 2 ou mais em **Instâncias no ar**, e o alerta volta ao normal em até 2 minutos.
 - Depois de uma mudança na entrada ou no serviço, `pnpm nx run infra-local-access:prove` mostra zero pedidos perdidos.
 

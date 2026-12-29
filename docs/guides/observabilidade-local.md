@@ -110,7 +110,7 @@ O painel compilado escreve uma linha por pedido que atende, com a rota, o status
 {service_name="backoffice"} | json | route="/_next/static" | status="404"
 ```
 
-O Collector lê os grupos `/aws/lambda/*`, `/ecs/backoffice*` (o painel, `backoffice`, o modo de desenvolvimento dele, `backoffice-dev`, e o BFF, `backoffice-bff`), `/ecs/access`, `/ecs/run-worker` e `/ecs/activity-worker` (variável `log_group_prefixes` do módulo). O painel em desenvolvimento e a própria pilha ficam de fora. A linha chega cerca de 10 s depois de gravada.
+O Collector lê os grupos `/aws/lambda/*`, `/ecs/backoffice*` (o painel, `backoffice`, o modo de desenvolvimento dele, `backoffice-dev`, e o BFF, `backoffice-bff`), `/ecs/access`, `/ecs/run-worker` e `/ecs/activity-worker` (variável `log_group_prefixes` do módulo). O painel em desenvolvimento e a própria pilha ficam de fora. A linha chega cerca de 10 s depois de gravada. O log de acesso da API privada do `access` (`/aws/apigateway/process-platform-local-access`) fica vazio no Floci 2.7.0, que aceita a configuração e não grava: um `502` ou um `404` dessa API se vê no log e no trace do serviço que chamou.
 
 ### Perda conhecida
 
