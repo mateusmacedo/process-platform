@@ -691,3 +691,51 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Por quê**: a rule `observability-delivery` pede que se veja o que a borda atendeu e recusou.
 - **O que fica valendo**: a documentação do CloudFront do Floci não fala do registro. Se ele não gravar aqui, isso entra na lista do que só a AWS prova.
 - **Fonte**: documentação do CloudFront do Floci 2.7.0; ADR 0014.
+
+### A borda provada de ponta a ponta, antes do resto do código (#261, 28/12/2026, 22:05)
+
+- **Questão**: a entrada "Quem termina o HTTPS da borda no Floci" pedia a prova antes de seguir.
+- **Resultado**: com o módulo e o env aplicados, o login, as telas do espaço, os comandos e a saída passaram pela borda (6 de 6 passos), e o tempo real ficou 75 s aberto, com 5 batimentos e maior silêncio de 15.012 ms. O endereço direto responde 403, o listener da origem recusa o pedido sem o cabeçalho e com o cabeçalho errado, o plano repetido não muda nada e o `destroy` (21 recursos) devolve o endereço direto.
+- **Escolhida**: seguir com o desenho.
+- **O que só a AWS prova**: o HTTPS até a origem, o registro de acesso da distribuição (o bucket dele ficou vazio), a compressão dos arquivos do S3 (saem sem ela no Floci) e a recusa da leitura direta do bucket.
+- **Fonte**: aplicação dos envs `platform`, `data`, `backoffice` e `edge` a partir da branch, em 28/12/2026; roteiro da jornada no navegador; `infra/terraform/envs/local/edge/scripts/smoke.sh`.
+
+### Como publicar os arquivos estáticos (#260, 28/12/2026, 22:02)
+
+- **Questão**: de onde saem os arquivos, com que ferramenta e em que momento.
+- **Opções**: 1) um roteiro em Node que tira os arquivos da imagem publicada e usa o AWS CLI, em dois passos, enviar antes da troca e aposentar depois; 2) o mesmo com o SDK da AWS para JavaScript; ganha: menos processos; perde: é biblioteca nova no catálogo, que pede a escolha do mantenedor; 3) enviar a pasta do build; perde: ela pode não ser a da versão publicada, e a volta à anterior não teria de onde tirar os arquivos.
+- **Escolhida**: 1.
+- **Por quê**: o AWS CLI já é usado pelos roteiros do repositório, e a imagem é a única fonte igual na publicação e na volta. A primeira publicação enviou 60 arquivos em 16 s, e a repetição, nenhum.
+- **O que fica valendo**: só se aposenta em nome da versão que está no ar, conferida no SSM, e a publicação para se faltar algum arquivo no bucket depois do envio.
+- **Fonte**: `pnpm-workspace.yaml` (sem `@aws-sdk/*`); `tools/container/image.sh`; saída de `publish-static.mjs`.
+
+### Como saber o que já foi aposentado (#260, 28/12/2026, 22:00)
+
+- **Questão**: a expiração do S3 filtra por etiqueta, e a listagem do bucket não mostra etiquetas.
+- **Opções**: 1) o objeto aposentado vai também para a classe de acesso infrequente, que a listagem mostra; perde: a AWS cobra no mínimo 30 dias nessa classe, o mesmo prazo da expiração; 2) ler a etiqueta de cada objeto; perde: uma chamada de cerca de 0,8 s por arquivo, em toda publicação; 3) um arquivo de controle no bucket; perde: mais um estado, que pode divergir do bucket.
+- **Escolhida**: 1.
+- **Por quê**: uma listagem basta, e o estado é o do próprio objeto. Copiar o objeto sobre ele mesmo também recomeça a idade dele, e o prazo conta da saída do ar.
+- **Fonte**: prova no Floci com `copy-object`, `list-objects-v2` e `get-object-tagging`; tempo medido de 0,85 s por chamada.
+
+### Quando o arquivo de nome fixo mudou (#260, 28/12/2026, 22:02)
+
+- **Questão**: o `favicon.ico` troca de conteúdo sem trocar de nome.
+- **Opções**: 1) guardar a SHA-256 nos metadados do objeto e comparar; 2) o ETag do S3; perde: é MD5, e pede calcular MD5 no roteiro; 3) a soma que o próprio S3 calcula; perde: o Floci não a devolve.
+- **Escolhida**: 1, só para os arquivos fora de `_next/static`. O cache deles é de 5 minutos no navegador, e a publicação limpa na borda só os que mudaram.
+- **Por quê**: o nome dos arquivos de `_next/static` já diz o conteúdo, e limpar `/*` jogaria fora um cache que não vence.
+- **Fonte**: `head-object --checksum-mode ENABLED` no Floci sem a soma; `static-release.mjs`.
+
+### O modo de desenvolvimento com a borda no ar (#261, 28/12/2026, 22:09)
+
+- **Questão**: a borda encaminha ao painel compilado, e `pnpm nx dev backoffice` o desliga.
+- **Opções**: 1) recusar na entrada, dizendo como remover a borda; 2) remover a borda sozinho; perde: apaga recursos sem a pessoa pedir; 3) a borda seguir o modo ligado; perde: a distribuição não serve ao desenvolvimento, cujos arquivos mudam a cada edição.
+- **Escolhida**: 1.
+- **Por quê**: a recusa sai em segundos e antes de qualquer mudança. Sem ela, a aplicação esperaria 5 minutos por uma tela que não responderia.
+- **Fonte**: `scripts/refuse-development.sh`; `wait-for-panel.sh` (prazo de 300 s).
+
+### Por qual endereço as conferências pedem o painel (#261, 28/12/2026, 22:09)
+
+- **Questão**: com a borda no ar, `https://localhost:3000` responde 403, e os smokes e o e2e local o usavam.
+- **Opções**: 1) usar o nome da borda, que responde com ela ou sem ela; 2) descobrir a cada vez se a borda está no ar; perde: um desvio em cada roteiro.
+- **Escolhida**: 1, nos smokes do painel e do BFF, na espera da aplicação e no e2e local.
+- **Fonte**: conferência dos dois casos em 28/12/2026 (200 pelo nome com a borda e depois do `destroy`).
