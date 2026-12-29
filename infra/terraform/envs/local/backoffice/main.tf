@@ -155,11 +155,19 @@ module "bff" {
   ecr_repository_arn = local.contract["backoffice-bff/ecr-repository/arn"]
   health_check_path  = "/health/backoffice-bff"
   environment        = local.bff_environment
+  autoscaling        = var.bff_autoscaling
   log_retention_days = 7
 
   wait_for_steady_state = true
 
   tags = local.tags
+}
+
+# WHY: com a escala automática, o módulo usa outro recurso para o serviço; sem o
+# movimento, o BFF seria apagado e criado de novo, e o painel ficaria fora.
+moved {
+  from = module.bff.aws_ecs_service.this[0]
+  to   = module.bff.aws_ecs_service.autoscaled[0]
 }
 
 data "aws_iam_policy_document" "bff_task" {

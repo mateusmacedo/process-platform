@@ -10,15 +10,16 @@ provider "aws" {
   skip_requesting_account_id  = true
 
   endpoints {
-    cognitoidp       = var.endpoint
-    ecr              = var.endpoint
-    ecs              = var.endpoint
-    elbv2            = var.endpoint
-    iam              = var.endpoint
-    logs             = var.endpoint
-    servicediscovery = var.endpoint
-    ssm              = var.endpoint
-    sts              = var.endpoint
+    applicationautoscaling = var.endpoint
+    cognitoidp             = var.endpoint
+    ecr                    = var.endpoint
+    ecs                    = var.endpoint
+    elbv2                  = var.endpoint
+    iam                    = var.endpoint
+    logs                   = var.endpoint
+    servicediscovery       = var.endpoint
+    ssm                    = var.endpoint
+    sts                    = var.endpoint
   }
 
   default_tags {

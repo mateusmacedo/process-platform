@@ -62,3 +62,13 @@ variable "admin_password" {
   default     = "Admin*321!"
   sensitive   = true
 }
+
+variable "bff_autoscaling" {
+  description = "Mínimo e máximo de instâncias do BFF e a CPU média alvo, em %."
+  type = object({
+    min        = number
+    max        = number
+    cpu_target = number
+  })
+  default = { min = 1, max = 3, cpu_target = 70 }
+}
