@@ -790,3 +790,10 @@ O job `Análise` reprovou com quatro achados abertos e a nota de segurança em C
 - **Teste novo do módulo**: falha se a entrega v2 deixar de ser a desta distribuição.
 - **Troca do segredo**: o passo a passo faltava no `README` do Terraform e foi escrito.
 - **Fonte**: saída do job `Análise` do PR #274; `distribution.go` do provider 6.73.0, linhas 1127 a 1138; `AwsDisabledLoggingCheckPart.java` do `sonar-iac`, linha 172.
+
+### Como provar "o bucket recusa leitura direta" (#260, 29/12/2026, 09:19)
+
+- **Questão**: o Floci guarda a política do bucket e não a aplica. A recusa não aparece no ambiente local.
+- **Opções**: 1) aceitar como prova o teste do Terraform (acesso público bloqueado, e leitura só para as distribuições da conta) e conferir a recusa no primeiro ambiente da AWS; perde: fica sem prova prática até lá; 2) manter a #260 aberta até existir conta na AWS; perde: a milestone fica aberta sem data.
+- **Escolhida**: 1, pelo mantenedor (29/12/2026), na opção recomendada. A lista do que conferir na AWS está no ADR 0009.
+- **Fonte**: resposta do mantenedor; `modules/s3-bucket/tests`.
