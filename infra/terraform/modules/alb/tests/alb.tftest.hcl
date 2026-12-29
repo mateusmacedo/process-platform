@@ -23,17 +23,17 @@ run "https_with_404_default" {
   command = plan
 
   assert {
-    condition     = aws_lb_listener.https.port == 443 && aws_lb_listener.https.protocol == "HTTPS"
+    condition     = aws_lb_listener.https[0].port == 443 && aws_lb_listener.https[0].protocol == "HTTPS"
     error_message = "O listener dos serviços é HTTPS na 443."
   }
 
   assert {
-    condition     = aws_lb_listener.https.ssl_policy == "ELBSecurityPolicy-TLS13-1-2-2021-06"
+    condition     = aws_lb_listener.https[0].ssl_policy == "ELBSecurityPolicy-TLS13-1-2-2021-06"
     error_message = "O listener HTTPS usa a política de TLS 1.3 e 1.2."
   }
 
   assert {
-    condition     = aws_lb_listener.https.default_action[0].fixed_response[0].status_code == "404"
+    condition     = aws_lb_listener.https[0].default_action[0].fixed_response[0].status_code == "404"
     error_message = "Sem regra, o listener responde 404."
   }
 
@@ -47,16 +47,16 @@ run "http_only_redirects_to_https" {
   command = plan
 
   assert {
-    condition     = aws_lb_listener.http_redirect.port == 80 && aws_lb_listener.http_redirect.protocol == "HTTP"
+    condition     = aws_lb_listener.http_redirect[0].port == 80 && aws_lb_listener.http_redirect[0].protocol == "HTTP"
     error_message = "A porta HTTP é a 80."
   }
 
   assert {
     condition = (
-      aws_lb_listener.http_redirect.default_action[0].type == "redirect" &&
-      aws_lb_listener.http_redirect.default_action[0].redirect[0].protocol == "HTTPS" &&
-      aws_lb_listener.http_redirect.default_action[0].redirect[0].port == "443" &&
-      aws_lb_listener.http_redirect.default_action[0].redirect[0].status_code == "HTTP_301"
+      aws_lb_listener.http_redirect[0].default_action[0].type == "redirect" &&
+      aws_lb_listener.http_redirect[0].default_action[0].redirect[0].protocol == "HTTPS" &&
+      aws_lb_listener.http_redirect[0].default_action[0].redirect[0].port == "443" &&
+      aws_lb_listener.http_redirect[0].default_action[0].redirect[0].status_code == "HTTP_301"
     )
     error_message = "A porta HTTP só redireciona para o HTTPS com 301."
   }
@@ -143,7 +143,7 @@ run "additional_https_listener" {
   }
 
   assert {
-    condition     = aws_lb_listener.additional_https["3000"].ssl_policy == aws_lb_listener.https.ssl_policy
+    condition     = aws_lb_listener.additional_https["3000"].ssl_policy == aws_lb_listener.https[0].ssl_policy
     error_message = "O listener a mais usa a política de TLS do principal."
   }
 
@@ -151,4 +151,54 @@ run "additional_https_listener" {
     condition     = aws_lb_listener.additional_https["3000"].default_action[0].fixed_response[0].status_code == "404"
     error_message = "Sem regra, o listener a mais responde 404."
   }
+}
+
+run "internal_without_shared_listeners" {
+  command = plan
+
+  variables {
+    name            = "process-platform-local-private"
+    internal        = true
+    certificate_arn = null
+
+    additional_https_ports = [3000]
+  }
+
+  assert {
+    condition     = aws_lb.this.internal
+    error_message = "O balanceador interno não tem endereço público."
+  }
+
+  assert {
+    condition = (
+      length(aws_lb_listener.https) == 0 &&
+      length(aws_lb_listener.http_redirect) == 0 &&
+      length(aws_lb_listener.additional_https) == 0
+    )
+    error_message = "Os listeners do balanceador interno são de cada serviço."
+  }
+
+  assert {
+    condition     = aws_lb.this.access_logs[0].enabled
+    error_message = "O balanceador interno também registra os acessos."
+  }
+}
+
+run "public_by_default" {
+  command = plan
+
+  assert {
+    condition     = !aws_lb.this.internal
+    error_message = "Sem a variável, o balanceador continua público."
+  }
+}
+
+run "public_requires_a_certificate" {
+  command = plan
+
+  variables {
+    certificate_arn = null
+  }
+
+  expect_failures = [var.certificate_arn]
 }

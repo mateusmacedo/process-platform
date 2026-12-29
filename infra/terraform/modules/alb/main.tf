@@ -15,7 +15,7 @@ locals {
 resource "aws_lb" "this" {
   name               = var.name
   load_balancer_type = "application"
-  internal           = false
+  internal           = var.internal
   subnets            = var.subnet_ids
   security_groups    = var.security_group_ids
 
@@ -36,7 +36,11 @@ resource "aws_lb" "this" {
 
 # WHY: o listener nasce com 404 padrão; cada serviço (L4) acrescenta as próprias
 # regras com prioridade da faixa reservada, sem tocar na plataforma (L1).
+# NOTE: o balanceador interno não tem listener da plataforma: cada serviço (L4)
+# traz o dele.
 resource "aws_lb_listener" "https" {
+  count = var.internal ? 0 : 1
+
   load_balancer_arn = aws_lb.this.arn
   port              = var.https_port
   protocol          = "HTTPS"
@@ -59,7 +63,7 @@ resource "aws_lb_listener" "https" {
 # NOTE: um listener por porta a mais, no molde do principal; o serviço (L4)
 # pendura nele a própria regra.
 resource "aws_lb_listener" "additional_https" {
-  for_each = toset([for port in var.additional_https_ports : tostring(port)])
+  for_each = toset(var.internal ? [] : [for port in var.additional_https_ports : tostring(port)])
 
   load_balancer_arn = aws_lb.this.arn
   port              = tonumber(each.key)
@@ -90,6 +94,8 @@ moved {
 # NOTE: a porta HTTP só existe para mandar o cliente ao HTTPS; nenhuma regra de
 # serviço fica nela.
 resource "aws_lb_listener" "http_redirect" {
+  count = var.internal ? 0 : 1
+
   load_balancer_arn = aws_lb.this.arn
   port              = var.http_port
   protocol          = "HTTP"
@@ -284,4 +290,16 @@ resource "aws_s3_bucket_policy" "s3_access_logs" {
   policy = data.aws_iam_policy_document.s3_access_logs.json
 
   depends_on = [aws_s3_bucket_public_access_block.logs]
+}
+
+# WHY: os listeners ganharam count com o modo interno; sem o movimento, o
+# balanceador público em uso os perderia por um instante na aplicação.
+moved {
+  from = aws_lb_listener.https
+  to   = aws_lb_listener.https[0]
+}
+
+moved {
+  from = aws_lb_listener.http_redirect
+  to   = aws_lb_listener.http_redirect[0]
 }

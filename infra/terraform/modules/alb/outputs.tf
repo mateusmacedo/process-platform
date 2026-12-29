@@ -9,13 +9,13 @@ output "dns_name" {
 }
 
 output "https_listener_arn" {
-  description = "ARN do listener HTTPS, onde os serviços penduram as regras."
-  value       = aws_lb_listener.https.arn
+  description = "ARN do listener HTTPS, onde os serviços penduram as regras; nulo no balanceador interno."
+  value       = one(aws_lb_listener.https[*].arn)
 }
 
 output "https_listener_port" {
-  description = "Porta do listener HTTPS."
-  value       = aws_lb_listener.https.port
+  description = "Porta do listener HTTPS; nula no balanceador interno."
+  value       = one(aws_lb_listener.https[*].port)
 }
 
 output "access_logs_bucket" {
