@@ -1,4 +1,8 @@
 // @vitest-environment node
+import { readdirSync } from 'node:fs';
+import { relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import {
   getRedirectUrl,
   unstable_doesMiddlewareMatch,
@@ -24,6 +28,17 @@ function panelRequest({ path, cookie }: PanelRequest): NextRequest {
 
 function matches(path: string): boolean {
   return unstable_doesMiddlewareMatch({ config, url: path });
+}
+
+const PUBLIC_FOLDER = fileURLToPath(new URL('../public', import.meta.url));
+
+function publicPaths(): string[] {
+  return readdirSync(PUBLIC_FOLDER, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name !== '.gitkeep')
+    .map(
+      (entry) =>
+        `/${relative(PUBLIC_FOLDER, `${entry.parentPath}/${entry.name}`)}`,
+    );
 }
 
 describe('proxy', () => {
@@ -101,5 +116,11 @@ describe('config.matcher', () => {
     '/health/backoffice',
   ])('deixa de fora %s', (path) => {
     expect(matches(path)).toBe(false);
+  });
+
+  // WHY: a borda entrega `public/` sem sessão. O arquivo novo só entra ali quando a barreira também o deixa de fora.
+  it('deixa de fora todo arquivo de public', () => {
+    expect(publicPaths()).toContain('/favicon.ico');
+    expect(publicPaths().filter(matches)).toEqual([]);
   });
 });
