@@ -81,6 +81,22 @@ run "requires_https_from_the_browser_and_to_the_origin" {
 run "keeps_an_access_log_of_its_own" {
   command = plan
 
+  override_resource {
+    target          = aws_cloudfront_distribution.this
+    override_during = plan
+    values          = { arn = "arn:aws:cloudfront::000000000000:distribution/ETESTE" }
+  }
+
+  assert {
+    condition     = aws_cloudwatch_log_delivery_source.edge.log_type == "ACCESS_LOGS" && aws_cloudwatch_log_delivery_source.edge.resource_arn == aws_cloudfront_distribution.this.arn
+    error_message = "O registro de acesso é o desta distribuição."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_log_delivery.edge.delivery_source_name == aws_cloudwatch_log_delivery_source.edge.name
+    error_message = "O registro da distribuição tem uma entrega ligada a ele."
+  }
+
   assert {
     condition     = aws_s3_bucket.edge_logs.bucket == "process-platform-test-panel-edge-logs" && !aws_s3_bucket.edge_logs.force_destroy
     error_message = "O registro fica num bucket próprio, protegido por padrão."
