@@ -140,7 +140,7 @@ run_typescript_tests() {
 }
 
 # WHY: o Vitest grava no lcov os caminhos relativos ao projeto, e o SonarQube
-# os resolve a partir da raiz do repositório (o mesmo ajuste do `sonar.yml`).
+# os resolve a partir da raiz do repositório (o mesmo ajuste do `tools/ci/test-results.sh`).
 # Só os relatórios gravados nesta execução: os dos projetos que não rodaram são
 # de execuções anteriores e podem já ter o prefixo.
 anchor_lcov_paths() {

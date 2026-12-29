@@ -4,7 +4,7 @@ Testes ponta a ponta do painel (`apps/frontend/backoffice`) com Playwright. As c
 
 - Os testes ficam em `src/` (exemplo: `src/shell.spec.ts`) e cobrem os fluxos do shell. No CI, o e2e só roda se o projeto foi afetado.
 - Chromium por padrão. `E2E_ALL_BROWSERS=1` (ou `pnpm e2e:full`) liga Firefox e WebKit, e a variável entra no hash do Nx.
-- Localmente o e2e não sobe servidor: usa o painel do Floci em `https://backoffice.localhost:3000`, que responde com a borda ou sem ela (`ignoreHTTPSErrors`, pelo certificado autoassinado), e pede o env `backoffice` no ar (`pnpm nx dev backoffice`; [ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)). No CI, sem Floci, o `webServer` constrói o painel e sobe no runner o servidor standalone, o mesmo da imagem de produção.
+- Localmente o e2e não sobe servidor: usa o painel do Floci em `https://backoffice.localhost:3000`, que responde com a borda ou sem ela (`ignoreHTTPSErrors`, pelo certificado autoassinado), e pede o env `backoffice` no ar (`pnpm nx dev backoffice`; [ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)). No CI, sem Floci, o `webServer` constrói a imagem de produção do painel e a sobe no runner.
 - Rode pelo Nx: `pnpm nx e2e backoffice-e2e`. Um arquivo só, durante o trabalho: `pnpm nx e2e backoffice-e2e -- src/board.spec.ts` (os argumentos depois de `--` vão ao `playwright test`; `-g '<trecho do nome>'` filtra o teste).
 
 ## Sessão

@@ -40,7 +40,7 @@ pnpm nx test backoffice         # Vitest com jsdom
 pnpm nx e2e backoffice-e2e                # Playwright (Chromium por padrão)
 ```
 
-No CI, sem Floci, o e2e sobe no runner o mesmo servidor standalone que a imagem leva (`scripts/start-standalone.sh`, que recusa rodar fora dele); na máquina, a 3000 é do Floci (rule `floci-only`).
+No CI, sem Floci, o e2e constrói e sobe no runner a imagem de produção (`scripts/start-image.sh`, que recusa rodar fora dele); na máquina, a 3000 é do Floci (rule `floci-only`).
 
 Os dois modos respondem em `https://localhost:3000`, um por vez (com a borda do env `edge` no ar, o painel compilado responde só em `https://backoffice.localhost:3000`), e um comando troca de um para o outro sem apagar dado, log nem a versão de produção já publicada. Aplicar o env direto (`pnpm nx run infra-local-backoffice:apply`) mantém o modo e a versão que estão no ar.
 
