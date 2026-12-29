@@ -473,7 +473,7 @@ jobs:
             -Dsonar.java.binaries=${{ steps.paths.outputs.binaries }}
             -Dsonar.java.test.binaries=${{ steps.paths.outputs.test-binaries }}
             -Dsonar.java.libraries=${{ steps.paths.outputs.libraries }}
-            -Dsonar.java.test.libraries=${{ steps.paths.outputs.libraries }}
+            -Dsonar.java.test.libraries=${{ steps.paths.outputs.binaries }},${{ steps.paths.outputs.libraries }}
             -Dsonar.go.coverage.reportPaths=${{ steps.paths.outputs.go-reports }}
             -Dsonar.qualitygate.wait=true
             -Dsonar.qualitygate.timeout=600

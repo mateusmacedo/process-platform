@@ -191,7 +191,7 @@ analyze() {
     -Dsonar.java.binaries="${binaries}" \
     -Dsonar.java.test.binaries="${test_binaries}" \
     -Dsonar.java.libraries="${libraries}" \
-    -Dsonar.java.test.libraries="${libraries}" \
+    -Dsonar.java.test.libraries="${binaries},${libraries}" \
     -Dsonar.go.coverage.reportPaths="${go_reports}" \
     -Dsonar.typescript.tsconfigPaths="${tsconfigs}" \
     -Dsonar.qualitygate.wait=true \
