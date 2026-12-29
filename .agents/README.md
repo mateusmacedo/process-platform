@@ -35,6 +35,7 @@ O `CLAUDE.md` existe porque, quando ele está presente, o Claude Code ignora o `
 | `error-handling`      | O que vale para todo erro: não vazar detalhe, sem `catch` vazio, logar uma vez |
 | `file-organization`   | Colocalização, sem barrel, dependência para dentro                       |
 | `file-size-limits`    | Tamanho de arquivo e função em TypeScript                                |
+| `answer-first`        | Pergunta do mantenedor é respondida antes de qualquer outro passo, com a resposta abrindo a mensagem; sem `paths:`, vale sempre |
 | `frontend-delivery`   | Recurso operado por pessoas é entregue com a tela, na mesma entrega; sem `paths:`, vale sempre |
 | `observability-delivery` | Recurso novo ou alterado é planejado e entregue com a observabilidade dele (log, medida, trace), na mesma entrega; sem `paths:`, vale sempre |
 | `login-required`      | Nenhum acesso ao painel sem login, e o painel só fala com os serviços pelo BFF; sem `paths:`, vale sempre |
