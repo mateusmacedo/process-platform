@@ -127,7 +127,7 @@ func buildRouter(
 	serviceClient := func(timeout time.Duration) *http.Client {
 		return traces.client(forwardingRequestID(&http.Client{Timeout: timeout}))
 	}
-	accessHTTP := serviceClient(accessTimeout)
+	accessHTTP := askingAgain("access", serviceClient(accessTimeout))
 	sessions := core.NewSessions(provider, identity, access.NewClient(settings.accessBaseURL, accessHTTP))
 	sessionCookies := cookies{secure: settings.secureCookies}
 	handlers := authHandlers{sessions: sessions, cookies: sessionCookies}
