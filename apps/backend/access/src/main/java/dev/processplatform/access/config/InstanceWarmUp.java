@@ -47,7 +47,7 @@ public class InstanceWarmUp implements HealthCheck {
   static final Duration LONGEST_PAUSE = Duration.ofSeconds(5);
 
   private static final Logger LOG = Logger.getLogger(InstanceWarmUp.class);
-  private static final String NOBODY = "warm-up";
+  private static final String NOBODY = "nobody";
   private static final PersonId PERSON = new PersonId(NOBODY);
   private static final WorkspaceId WORKSPACE = new WorkspaceId(NOBODY);
   private static final ExternalIdentity IDENTITY = new ExternalIdentity(NOBODY,
