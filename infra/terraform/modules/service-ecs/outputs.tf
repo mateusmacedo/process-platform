@@ -5,7 +5,7 @@ output "target_group_arn" {
 
 output "service_name" {
   description = "Nome do serviço ECS."
-  value       = aws_ecs_service.this.name
+  value       = local.ecs_service_name
 }
 
 output "task_definition_arn" {

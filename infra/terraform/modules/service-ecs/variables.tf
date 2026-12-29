@@ -125,15 +125,40 @@ variable "memory" {
 }
 
 variable "desired_count" {
-  description = "Quantidade de tasks."
+  description = "Quantidade de tasks do serviço sem escala automática."
   type        = number
   default     = 1
+}
+
+variable "autoscaling" {
+  description = "Escala automática por CPU: mínimo e máximo de tasks e a CPU média alvo, em %. Sem ela, a quantidade é a de desired_count."
+  type = object({
+    min        = number
+    max        = number
+    cpu_target = number
+  })
+  default = null
+
+  validation {
+    condition = var.autoscaling == null ? true : (
+      var.autoscaling.min >= 1 &&
+      var.autoscaling.max >= var.autoscaling.min &&
+      var.autoscaling.cpu_target >= 10 && var.autoscaling.cpu_target <= 90
+    )
+    error_message = "A escala pede min de pelo menos 1, max não menor que min e cpu_target de 10 a 90."
+  }
 }
 
 variable "log_retention_days" {
   description = "Retenção do log group da task, em dias."
   type        = number
   default     = 14
+}
+
+variable "health_check_grace_period" {
+  description = "Segundos, a partir do início da tarefa, em que a reprovação na saúde do ALB não a derruba; maior que a partida do serviço."
+  type        = number
+  default     = 30
 }
 
 variable "deregistration_delay" {
