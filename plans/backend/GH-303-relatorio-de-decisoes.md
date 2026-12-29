@@ -227,6 +227,126 @@ Plano: [GH-303-access-no-ecs.md](./GH-303-access-no-ecs.md).
 - **Escolhida**: a segunda, com o comentário que cita o ADR nos dois aceitos.
 - **Por quê**: a imagem base fica por `tag@digest`, como manda a rule `security`; essa exceção é a que o mantenedor aprovou em 11/12/2026.
 
+### Três ajustes antes de retirar a Lambda (#331 e #332, 29/12/2026, decisão do mantenedor)
+
+- **Questão**: a primeira chamada em instância nova levou de 3,8 a 6,0 s, e `board`, `process`, `run`, `task` e `integration` esperam 5 s; a queda abrupta perdeu 129 de 916 pedidos.
+- **Opções**: (a) aquecer a instância, comparar 0,5 com 1 CPU e repetir uma vez a consulta que falhar; (b) só aquecer; (c) seguir direto para a #311.
+- **Escolhida pelo mantenedor**: (a), a recomendada.
+
+### Dimensionamento do BFF e do `access` (#331, 29/12/2026, decisão do mantenedor)
+
+- **Questão**: o painel tem 2 instâncias e o BFF, por onde ele fala com tudo, tem 1, o padrão do módulo, sem motivo registrado; o `access` escala de 2 a 6 com 0,5 CPU e alvo de 60%.
+- **Opções apresentadas**: BFF de 2 a 4 e `access` de 2 a 3 com 1 CPU; os dois e os workers; só o `access`.
+- **Escolhida pelo mantenedor**: nenhuma das três. "1-3 escalando em 70%", lida como valendo para os dois serviços da pergunta.
+- **Painel**: perguntado depois se a escala também vale para ele, o mantenedor escolheu manter as 2 instâncias fixas, a recomendada.
+- **Consequência**: com o mínimo de 1, a queda abrupta da única instância deixa o serviço fora até outra subir, e a repetição da #332 não cobre esse intervalo. Substitui o mínimo de duas instâncias do escopo confirmado e o alerta de menos de duas.
+
+### Medição de latência, Lambda e ECS (29/12/2026)
+
+- **Regra do mantenedor**: a medição só vale com a máquina ociosa e um destino ligado por vez. A primeira, com os dois ligados, foi descartada.
+- **Resultado** (`GET /me`, 1.500 pedidos por linha, nenhum erro, mediana e p95 em ms):
+
+| Clientes | ECS já aquecido | Lambda        | ECS recém-ligado |
+| -------- | --------------- | ------------- | ---------------- |
+| 1        | 19,4 e 71,9     | 26,3 e 43,6   | 27,0 e 96,6      |
+| 4        | 31,6 e 138,3    | 59,6 e 100,1  | 95,6 e 206,2     |
+| 8        | 81,0 e 216,4    | 104,6 e 170,6 | 189,2 e 353,9    |
+
+- **Leitura**: a mediana é inconclusiva, porque o ECS variou de 1,4 a 3 vezes entre as duas partes; o p95 foi melhor na Lambda em todas as cargas. A Lambda parada levou de 6,4 a 7,3 s na primeira resposta.
+- **Limites**: o ECS tinha 2 instâncias de 0,5 CPU, e a Lambda, 8 containers sem limite de CPU no Floci. Fora dos containers, a máquina usou de 1,0 a 1,8 processador.
+
+### Como repetir a consulta (#332, 29/12/2026)
+
+- **Questão**: que peça repete a leitura sem resposta nos cinco serviços Java.
+- **Opções**: (a) `quarkus-smallrye-fault-tolerance`, anotação pronta, mas dependência nova em cinco serviços; (b) o operador de falha do Mutiny, já presente, numa função da lib `rest-errors`, que os cinco já usam; (c) o trecho repetido em cada `AccessGrants`.
+- **Escolhida**: (b).
+- **Por quê**: uma regra só, com teste próprio e sem dependência nova. O cliente do `access` continua em cada serviço: juntá-lo numa lib não faz parte da #332.
+
+### Repetição sem pausa (#332, 29/12/2026)
+
+- **Questão**: a issue pedia "com espera curta e variável" antes da segunda tentativa.
+- **Opções**: (a) pausa curta e variável; (b) sem pausa.
+- **Escolhida**: (b), uma mudança em relação ao texto da issue, que foi atualizado.
+- **Por quê**: é uma tentativa só, e o balanceador manda o pedido seguinte para outra instância. A pausa trocaria a linha de execução, e o id do pedido e o trace se perderiam. O `WriteAttempts` (ADR 0037) já repete assim. **Limite**: com uma instância só no ar, a segunda tentativa encontra a mesma falha.
+
+### O que conta como sem resposta (#332, 29/12/2026)
+
+- **Opções**: repetir toda falha; repetir só a conexão recusada ou encerrada e o `502`, `503` e `504`; incluir o prazo de leitura estourado.
+- **Escolhida**: a segunda.
+- **Por quê**: `4xx` e `500` são respostas do serviço, e duas esperas de 5 s passariam do prazo de quem chamou. O `run-worker` fica fora, porque o Temporal já repete a atividade. No BFF, a repetição fica por fora do trace, para cada tentativa ter o próprio trecho.
+- **Correção no caminho**: a primeira versão procurava o `IOException` dentro da `ProcessingException`, e os testes unitários imitavam essa forma. O cliente que devolve `Uni` entrega o `IOException` puro (`UniInvoker` do RESTEasy Reactive); o teste do `board` com a aplicação no ar acusou, e a regra e os testes foram corrigidos.
+
+### Como aquecer a instância (#331, 29/12/2026)
+
+- **Questão**: a primeira chamada levou 5,9 s; no trace, 3,7 s passaram na JVM antes da primeira ida ao DynamoDB, e a primeira leitura levou 0,9 s.
+- **Opções**: (a) leituras com chaves que não existem, na partida, com a prontidão fora até terminarem; (b) um pedido HTTP da instância para ela mesma, que exige um token; (c) só mais CPU.
+- **Escolhida**: (a), no `InstanceWarmUp`.
+- **Por quê**: não grava nada, não precisa de credencial e usa as mesmas portas da consulta. A validação do token não é aquecida: um token com chave desconhecida forçaria a releitura das chaves do provedor e bloquearia outra por 10 minutos. A medição diz se ela faz falta.
+- **Falha**: sem a tabela, a instância tenta de novo e continua fora, porque não responderia a consulta nenhuma. O provedor de identidade fora do ar não a segura: quem já tem cadastro entra sem ele.
+
+### Alerta e prova com o mínimo de uma instância (#331, 29/12/2026)
+
+- **Questão**: o alerta de menos de duas instâncias dispararia sempre, e a prova parava uma de duas.
+- **Opções**: retirar os dois; adaptar os dois.
+- **Escolhida**: adaptar. O alerta passa a ser de nenhuma instância no ar. A prova confere a versão nova com o mínimo e, para a parada de uma instância, sobe para duas e volta ao mínimo no fim.
+- **Por quê**: sem o alerta, ninguém saberia que a autorização parou; e a escala leva o serviço a duas instâncias ou mais, situação que continua valendo provar.
+
+### O BFF muda de recurso no Terraform sem ser recriado (#331, 29/12/2026)
+
+- **Questão**: com a escala automática, o módulo `service-ecs` usa outro recurso para o serviço, e o Terraform apagaria e recriaria o BFF.
+- **Opções**: recriar, com o painel fora por alguns segundos; bloco `moved` no ambiente.
+- **Escolhida**: `moved`. O plano só é aplicado sem destruição do serviço.
+
+### 1 CPU por instância do `access` (#331, 29/12/2026)
+
+- **Questão**: 0,5 ou 1 CPU por instância, escolha que a #331 deixou para a medição.
+- **Opções**: (a) 0,5 CPU e 1 GB; (b) 1 CPU e 2 GB, o mínimo de memória do Fargate para 1 CPU.
+- **Escolhida**: (b).
+- **Por quê**: uma instância de 1 CPU atendeu de 63% a 84% mais pedidos por segundo que uma de 0,5 (contra a média das duas partes de controle), e mais que duas de 0,5 juntas em todas as cargas. A subida do zero até a primeira resposta caiu de 22 e 25 s para 16 s. Uma de 1 CPU reserva no Fargate o mesmo que as duas de 0,5 do mínimo anterior.
+
+### Carga e consumo, Lambda e ECS, um destino por vez (#331, 29/12/2026)
+
+`GET /me`, 1.200 pedidos por linha, nenhum erro, das 19:39 às 20:10, com a máquina ociosa e a ordem 0,5 CPU, Lambda, 2 x 0,5, 1 CPU, 0,5 CPU, Lambda. As linhas com dois números são as duas partes de controle.
+
+| Destino          | Clientes | Mediana (ms) | p95 (ms)  | Máximo (ms)     | Pedidos/s   | Containers | Memória no pico (MB) |
+| ---------------- | -------- | ------------ | --------- | --------------- | ----------- | ---------- | -------------------- |
+| Lambda           | 1        | 27 e 28      | 47 e 49   | 148 e 1.039     | 34,3 e 32,6 | 4          | 681 e 674            |
+| Lambda           | 4        | 56 e 55      | 103 e 85  | 239 e 253       | 66,3 e 70,4 | 4          | 709 e 707            |
+| Lambda           | 8        | 119 e 116    | 215 e 215 | 16.138 e 16.146 | 41,4 e 42,2 | 8          | 1.362 e 1.357        |
+| Lambda           | 12       | 198 e 196    | 334 e 349 | 18.304 e 18.248 | 22,1 e 22,3 | 12         | 1.998 e 1.989        |
+| ECS, 1 x 0,5 CPU | 1        | 28 e 51      | 101 e 121 | 843 e 1.022     | 21,4 e 16,4 | 1          | 246 e 236            |
+| ECS, 1 x 0,5 CPU | 4        | 106 e 112    | 209 e 286 | 399 e 1.230     | 29,7 e 26,5 | 1          | 251 e 240            |
+| ECS, 1 x 0,5 CPU | 8        | 202 e 214    | 335 e 397 | 605 e 1.055     | 36,1 e 31,3 | 1          | 263 e 253            |
+| ECS, 1 x 0,5 CPU | 12       | 288 e 302    | 405 e 488 | 686 e 708       | 44,1 e 37,9 | 1          | 264 e 254            |
+| ECS, 2 x 0,5 CPU | 1        | 33           | 145       | 939             | 20,6        | 2          | 441                  |
+| ECS, 2 x 0,5 CPU | 4        | 101          | 272       | 1.186           | 33,1        | 2          | 459                  |
+| ECS, 2 x 0,5 CPU | 8        | 181          | 378       | 526             | 44,0        | 2          | 470                  |
+| ECS, 2 x 0,5 CPU | 12       | 204          | 457       | 1.288           | 52,1        | 2          | 471                  |
+| ECS, 1 x 1 CPU   | 1        | 26           | 76        | 186             | 30,8        | 1          | 232                  |
+| ECS, 1 x 1 CPU   | 4        | 85           | 112       | 980             | 51,6        | 1          | 243                  |
+| ECS, 1 x 1 CPU   | 8        | 112          | 202       | 396             | 61,2        | 1          | 247                  |
+| ECS, 1 x 1 CPU   | 12       | 177          | 260       | 365             | 73,4        | 1          | 251                  |
+
+- **CPU dos containers e do Floci por pedido**, em ms, com 1, 4, 8 e 12 clientes: Lambda, 79, 84, 148 e 273; ECS com 1 CPU, 90, 59, 49 e 42. Parados, os dois ficam entre 1,35 e 1,46 processador, quase tudo do próprio Floci.
+- **Depois da carga, parado**: a Lambda manteve 8 containers e 1,4 GB; o ECS, 1 container e 249 MB.
+- **Primeira resposta**: Lambda parada, 5,9 e 6,2 s.
+- **Limites**: no Floci, a Lambda não tem limite de CPU, e o ECS tem. Só o `GET /me` foi medido, e não a carga vinda dos serviços. Com 8 e 12 clientes, o total de pedidos por segundo da Lambda inclui a abertura dos containers. Os números são do emulador, e não da AWS.
+
+### O aquecimento não valida o token (#331, 29/12/2026)
+
+- **Questão**: a validação do token, que o aquecimento não faz, ainda pesa na primeira chamada?
+- **Opções**: (a) aceitar o que a medição mostrar; (b) aquecer também a validação, com um token próprio.
+- **Escolhida**: (a).
+- **Por quê**: na troca de versão com quatro clientes autenticados, 1.755 pedidos com limite de 5 s, nenhum se perdeu e o mais lento levou 1,95 s, contra 5,9 s antes. O aquecimento levou 6,2 s. Um token próprio exigiria credencial na instância para ganhar menos de 2 s, uma vez por troca.
+- **O que apareceu**: a primeira tentativa do aquecimento pode estourar os 5 s do cliente do DynamoDB numa máquina disputada; a segunda resolve. O log passou de erro a aviso. Na subida do zero, o balanceador do Floci manda pedidos à instância que ainda aquece, porque não há outra.
+
+### O limite de espera da prova passa a 5 s (#331, 29/12/2026)
+
+- **Questão**: a prova contava como atendido o pedido que levasse até 10 s, e os serviços desistem em 5 s.
+- **Opções**: manter 10 s; usar os 5 s de quem consulta.
+- **Escolhida**: 5 s.
+- **Resultado**: versão nova, 5.044 pedidos, 0 perdidos, recuperado em 21 s; parada de uma de duas instâncias, 4.958 pedidos, 0 perdidos, recuperado em 12 s.
+
 ## Resultados da prova no Floci (29/12/2026)
 
 | Situação                              | Pedidos    | Perdidos                                   | Tempo                                        |

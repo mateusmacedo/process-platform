@@ -4,14 +4,14 @@ Milestone `Access no ECS`. Fatos e fontes: [levantamento](./GH-303-levantamento.
 
 ## Objetivo
 
-O `access` responde a permissão de cada comando dos outros serviços ([ADR 0033](../../docs/adr/0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)). Ele sai da Lambda, com partida fria, e passa a duas instâncias sempre no ar no ECS, sem perder nenhum pedido na troca, na versão nova nem na parada de uma instância. O `access-consumer`, que lê o stream da tabela, continua na Lambda.
+O `access` responde a permissão de cada comando dos outros serviços ([ADR 0033](../../docs/adr/0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)). Ele sai da Lambda, com partida fria, e passa a ficar sempre no ar no ECS, de uma a três instâncias, sem perder nenhum pedido na troca, na versão nova nem na parada de uma de duas instâncias. O `access-consumer`, que lê o stream da tabela, continua na Lambda.
 
 ## Desenho
 
 ```text
 quem chama (fora da VPC)
   -> HTTP API do access (Terraform, endereço fixo no SSM)
-       -> VPC Link -> balanceador interno, listener só do access -> 2 a 6 instâncias no ECS
+       -> VPC Link -> balanceador interno, listener só do access -> 1 a 3 instâncias no ECS
        -> Lambda atual (só até o ECS se provar; escolhida por uma variável)
 ```
 
@@ -30,13 +30,18 @@ quem chama (fora da VPC)
 
 ### Pacote 1: o `access` no ECS, com a Lambda no ar
 
-- [ ] 1.1 #304: prova da entrada no Floci: API, VPC Link e balanceador interno; pedidos em sequência durante a parada de uma instância e durante uma versão nova. Critério: nenhum pedido perdido. Se falhar, a entrada volta ao mantenedor.
-- [ ] 1.2 #305: imagem do `access` e o repositório no ECR.
-- [ ] 1.3 #306: entrada privada na plataforma.
-- [ ] 1.4 #307: escala automática no módulo `service-ecs`, de 2 a 6 instâncias, por CPU a 60%.
-- [ ] 1.5 #308: ambiente `infra-local-access`, com a troca entre ECS e Lambda por variável, e quem lê o endereço.
-- [ ] 1.6 #309: observabilidade (abaixo).
-- [ ] 1.7 #310: ADR 0066, ADRs 0004, 0008, 0009 e 0033, guias, runbook da troca e da volta, e scripts de teste.
+- [x] 1.1 #304: prova da entrada no Floci: API, VPC Link e balanceador interno; pedidos em sequência durante a parada de uma instância e durante uma versão nova. Critério: nenhum pedido perdido. Se falhar, a entrada volta ao mantenedor.
+- [x] 1.2 #305: imagem do `access` e o repositório no ECR.
+- [x] 1.3 #306: entrada privada na plataforma.
+- [x] 1.4 #307: escala automática no módulo `service-ecs`, de 2 a 6 instâncias, por CPU a 60% (de 1 a 3, a 70%, desde a #331).
+- [x] 1.5 #308: ambiente `infra-local-access`, com a troca entre ECS e Lambda por variável, e quem lê o endereço.
+- [x] 1.6 #309: observabilidade (abaixo).
+- [x] 1.7 #310: ADR 0066, ADRs 0004, 0008, 0009 e 0033, guias, runbook da troca e da volta, e scripts de teste.
+
+### Ajustes antes de a Lambda sair
+
+- [ ] 1.8 #331: aquecer a instância antes de ela receber pedidos, comparar 0,5 com 1 CPU e passar o `access` e o BFF para 1 a 3 instâncias, com alvo de 70%.
+- [ ] 1.9 #332: repetir uma vez a leitura que o `access` não respondeu, nos cinco serviços Java e no BFF.
 
 ### Conferência no Floci, uma vez, com o pacote 1 na `main`
 
@@ -54,7 +59,7 @@ quem chama (fora da VPC)
 | Log       | JSON no stdout, com as medidas de negócio         | `/ecs/access` nas fontes do Collector                                     |
 | Entrada   | Nada                                              | Log de acesso da HTTP API, com rota, status, duração e erro da integração |
 | Instância | Nada: o Floci não publica CPU nem alvos saudáveis | Medidas da JVM por instância (OpenTelemetry), no painel `access`          |
-| Alerta    | Nada                                              | Menos de duas instâncias do `access` no ar                                |
+| Alerta    | Nada                                              | Nenhuma instância do `access` no ar                                       |
 
 ## Volta atrás
 

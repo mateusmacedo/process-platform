@@ -7,13 +7,13 @@
 
 ## Quando usar
 
-- O alerta **Autorização com menos de duas instâncias** disparou.
+- O alerta **Autorização sem instância no ar** disparou.
 - Uma versão nova do `access` precisa entrar ou voltar.
 - O container do `access` não atende, e o tráfego precisa voltar à Lambda.
 
 ## Impacto
 
-O `access` responde a permissão de todos os serviços: sem ele, todo comando do painel falha. A troca de destino e a versão nova não mudam o endereço, e a versão nova não perde pedido. A morte abrupta de uma instância perde parte dos pedidos por alguns segundos ([ADR 0066](../adr/0066-access-no-ecs.md)).
+O `access` responde a permissão de todos os serviços: sem ele, todo comando do painel falha. A troca de destino e a versão nova não mudam o endereço, e a versão nova não perde pedido. A escala vai de uma a três instâncias: com uma só no ar, a morte abrupta dela deixa a permissão fora até outra subir e aquecer ([ADR 0066](../adr/0066-access-no-ecs.md)).
 
 ## Pré-requisitos
 
@@ -67,7 +67,7 @@ O `--excludeTaskDependencies` evita construir e publicar a imagem atual antes de
 ## Verificação
 
 - `pnpm nx run infra-local-access:smoke` termina sem falha e mostra o destino esperado.
-- No Grafana, o painel **Autorização** mostra 2 ou mais em **Instâncias no ar**, e o alerta volta ao normal em até 2 minutos.
+- No Grafana, o painel **Autorização** mostra 1 ou mais em **Instâncias no ar**, e o alerta volta ao normal em até 2 minutos.
 - Depois de uma mudança na entrada ou no serviço, `pnpm nx run infra-local-access:prove` mostra zero pedidos perdidos.
 
 ## Rollback
