@@ -22,11 +22,13 @@ aws_local() {
 }
 
 output_of() {
-  terraform -chdir="${env_dir}" output -raw "$1"
+  local name="$1"
+  terraform -chdir="${env_dir}" output -raw "${name}"
 }
 
 ssm_value() {
-  aws_local ssm get-parameter --name "/process-platform/local/${AWS_DEFAULT_REGION}/$1" --query Parameter.Value --output text
+  local key="$1"
+  aws_local ssm get-parameter --name "/process-platform/local/${AWS_DEFAULT_REGION}/${key}" --query Parameter.Value --output text
 }
 
 # WHY: 000 é a conexão que não se completou; o curl sai com erro, e o roteiro
@@ -36,7 +38,8 @@ status_of() {
 }
 
 healthy_instances() {
-  aws_local elbv2 describe-target-health --target-group-arn "$1" |
+  local arn="$1"
+  aws_local elbv2 describe-target-health --target-group-arn "${arn}" |
     jq '[.TargetHealthDescriptions[] | select(.TargetHealth.State == "healthy")] | length'
 }
 

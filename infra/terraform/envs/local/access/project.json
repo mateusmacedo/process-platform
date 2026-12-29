@@ -132,7 +132,7 @@
           "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-access",
           "TF_VAR_traffic_target": "lambda"
         },
-        "command": "terraform apply -input=false -auto-approve -target=module.entry"
+        "command": "terraform apply -input=false -auto-approve -target=module.entry -target=module.traffic_record"
       }
     },
     "traffic:container": {
@@ -145,7 +145,7 @@
           "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-access",
           "TF_VAR_traffic_target": "container"
         },
-        "command": "terraform apply -input=false -auto-approve -target=module.entry"
+        "command": "terraform apply -input=false -auto-approve -target=module.entry -target=module.traffic_record"
       }
     },
     "destroy": {
