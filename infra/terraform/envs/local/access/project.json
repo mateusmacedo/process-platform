@@ -1,0 +1,178 @@
+{
+  "name": "infra-local-access",
+  "$schema": "../../../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "infra/terraform/envs/local/access",
+  "tags": ["scope:infra", "type:tool"],
+  "implicitDependencies": [
+    "infra-local-platform",
+    "infra-local-data",
+    "access"
+  ],
+  "namedInputs": {
+    "terraform": [
+      "{projectRoot}/*.tf",
+      "{projectRoot}/.terraform.lock.hcl",
+      "{workspaceRoot}/infra/terraform/modules/service-ecs/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/private-http-api/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/ssm-contract/*.tf",
+      "{workspaceRoot}/apps/backend/access/openapi/openapi.yaml",
+      {
+        "runtime": "terraform version -json"
+      }
+    ],
+    "terraformModuleTests": [
+      "{workspaceRoot}/infra/terraform/modules/private-http-api/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/private-http-api/.terraform.lock.hcl",
+      "{workspaceRoot}/infra/terraform/modules/private-http-api/tests/*.tftest.hcl",
+      {
+        "runtime": "terraform version -json"
+      }
+    ]
+  },
+  "targets": {
+    "init": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-access"
+        },
+        "command": "terraform init -input=false"
+      }
+    },
+    "fmt": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["terraform"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "terraform fmt -check -recursive . ../../../modules/private-http-api"
+      }
+    },
+    "validate": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["terraform"],
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-access"
+        },
+        "command": "terraform validate"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "terraform",
+        "{workspaceRoot}/.tflint.hcl",
+        {
+          "runtime": "tflint --version"
+        }
+      ],
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-access"
+        },
+        "command": "tflint --config=../../../../../.tflint.hcl"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["terraformModuleTests"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "export TF_DATA_DIR=../../../../tmp/terraform/infra-local-access-module; terraform -chdir=../../../modules/private-http-api init -backend=false -input=false -lockfile=readonly && terraform -chdir=../../../modules/private-http-api test"
+      }
+    },
+    "plan": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-access"
+        },
+        "command": "terraform plan -input=false"
+      }
+    },
+    "apply": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        "init",
+        {
+          "projects": ["access"],
+          "target": "docker:push-floci"
+        }
+      ],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-access"
+        },
+        "command": "terraform apply -input=false -auto-approve"
+      }
+    },
+    "traffic:lambda": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-access",
+          "TF_VAR_traffic_target": "lambda"
+        },
+        "command": "terraform apply -input=false -auto-approve -target=module.entry"
+      }
+    },
+    "traffic:container": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-access",
+          "TF_VAR_traffic_target": "container"
+        },
+        "command": "terraform apply -input=false -auto-approve -target=module.entry"
+      }
+    },
+    "destroy": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-access"
+        },
+        "command": "terraform destroy -input=false -auto-approve"
+      }
+    },
+    "smoke": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash infra/terraform/envs/local/access/scripts/smoke.sh"
+      }
+    },
+    "prove": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash infra/terraform/envs/local/access/scripts/prove-no-loss.sh"
+      }
+    }
+  }
+}
