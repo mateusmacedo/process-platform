@@ -3,7 +3,7 @@
 # senha, ler a sessão com a autorização do access, chegar ao board pelo repasse
 # (no modo HTTP, pela origem do painel, e na Lambda implantada), renovar e sair.
 # Pede o painel e o BFF do env backoffice no ar (pnpm nx dev backoffice) e a
-# Lambda implantada depois da última troca do backoffice/panel/base-url (pnpm nx
+# Lambda implantada depois da última troca do backoffice/edge/base-url (pnpm nx
 # deploy backoffice-bff), ADR 0050.
 #
 # NOTE: o script faz o papel do navegador com um pote de cookies, na origem do

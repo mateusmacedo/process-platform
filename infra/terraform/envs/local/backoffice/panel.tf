@@ -119,8 +119,8 @@ moved {
 }
 
 # NOTE: um modo por vez no mesmo endereço: a regra leva todo path que não é do
-# BFF ao target group do modo ligado, e a origem do navegador é o
-# backoffice/panel/base-url.
+# BFF ao target group do modo ligado, e a origem do navegador é a
+# mesma (backoffice/edge/base-url).
 module "panel_route" {
   source = "../../../modules/service-route"
 
