@@ -9,7 +9,7 @@ import static dev.processplatform.process.graph.domain.model.TestActivities.requ
 import static dev.processplatform.process.graph.domain.model.TestGraphs.around;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.util.List;
 import java.util.Map;
@@ -86,7 +86,7 @@ class InterpreterActivitiesTest {
 
     RunToken reopened = run.state().tokens().get(0);
     assertEquals("r", reopened.ref());
-    assertFalse(reopened.id().equals(first));
+    assertNotEquals(first, reopened.id());
     assertEquals(List.of(new RunEffect.StepOpened("r", reopened.id(),
         NodeKind.AUTOMATED_TASK, "r", RunStep.Waiting.ACTIVITY)),
         run.effects());

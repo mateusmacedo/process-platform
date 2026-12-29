@@ -30,6 +30,7 @@ class ChangeFeedTest {
       .parse("2026-12-15T12:00:00.123456789Z");
   private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
   private static final Duration PATIENCE = Duration.ofSeconds(5);
+  private static final Duration ONE_SECOND = Duration.ofSeconds(1);
   private static final Position LAST = new Position(NOW.minusSeconds(30),
       "e-2");
   private static final ChangeLogReader.Change CHANGED = new ChangeLogReader.Change(
@@ -89,7 +90,7 @@ class ChangeFeedTest {
     assertEquals(List.of(new Reading(WORKSPACE, after, NOW.minusSeconds(1),
         100)), readings);
     assertEquals(100, ChangeFeed.PAGE_SIZE);
-    assertEquals(Duration.ofSeconds(1), ChangeFeed.SETTLING);
+    assertEquals(ONE_SECOND, ChangeFeed.SETTLING);
   }
 
   @Test

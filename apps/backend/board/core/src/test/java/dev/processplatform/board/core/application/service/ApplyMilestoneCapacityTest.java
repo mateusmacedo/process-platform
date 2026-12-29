@@ -42,6 +42,7 @@ import dev.processplatform.board.core.domain.model.CardFact.MilestoneApplied;
 import dev.processplatform.board.core.domain.model.CardFact.MilestoneRefused;
 import dev.processplatform.board.core.domain.model.CardFact.WipLimitExceeded;
 import dev.processplatform.board.core.domain.model.CardId;
+import dev.processplatform.board.core.domain.model.CardMilestones;
 import dev.processplatform.board.core.domain.model.ColumnId;
 import dev.processplatform.board.core.domain.model.DomainFact;
 import dev.processplatform.board.core.domain.model.IdempotencyKey;
@@ -237,7 +238,7 @@ class ApplyMilestoneCapacityTest {
 
     CapacityWait wait = contract().capacityWait().orElseThrow();
     assertEquals(List.of(REVIEWING, CHECKED), wait.requests().stream()
-        .map(joined -> joined.milestone()).toList());
+        .map(CardMilestones.Request::milestone).toList());
     assertEquals(REVIEWING, wait.milestone());
     assertFalse(facts().stream().anyMatch(MilestoneRefused.class::isInstance));
   }

@@ -24,6 +24,7 @@ import dev.processplatform.board.core.domain.model.Archival;
 import dev.processplatform.board.core.domain.model.Automation;
 import dev.processplatform.board.core.domain.model.AutomationExecution;
 import dev.processplatform.board.core.domain.model.AutomationExecution.ActionOutcome;
+import dev.processplatform.board.core.domain.model.AutomationExecution.ActionResult;
 import dev.processplatform.board.core.domain.model.AutomationExecution.Status;
 import dev.processplatform.board.core.domain.model.AutomationId;
 import dev.processplatform.board.core.domain.model.AutomationScope;
@@ -285,7 +286,7 @@ class RunAutomationsModelsTest {
 
     assertEquals(List.of(ActionOutcome.APPLIED, ActionOutcome.APPLIED),
         recorded.get(0).actions().stream()
-            .map(result -> result.outcome()).toList());
+            .map(ActionResult::outcome).toList());
     assertEquals(Optional.of(FixedGrants.ANA), stored(CHILD).assignee());
     assertEquals(List.of(URGENT), stored(CHILD).labels());
   }

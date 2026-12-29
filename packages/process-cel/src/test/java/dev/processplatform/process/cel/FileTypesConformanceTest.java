@@ -15,11 +15,14 @@ import dev.processplatform.process.graph.domain.model.FileType;
 /** O catálogo de arquivos do Java é o mesmo que o painel lê (ADR 0053). */
 class FileTypesConformanceTest {
 
+  private static final JsonNode SHARED = ConformanceCases
+      .read("file-types.json");
+  private static final int SHARED_MAX_BYTES = SHARED.get("maxBytes").asInt();
+
   @Test
   void theCatalogIsTheSharedOne() {
-    JsonNode shared = ConformanceCases.read("file-types.json");
     Map<String, Object> expected = new HashMap<>();
-    shared.get("types").forEach(type -> expected.put(
+    SHARED.get("types").forEach(type -> expected.put(
         type.get("type").asText(),
         ConformanceCases.valuesOf(type.get("extensions"))));
     Map<String, Object> known = new HashMap<>();
@@ -28,6 +31,6 @@ class FileTypesConformanceTest {
     }
 
     assertEquals(expected, known);
-    assertEquals(shared.get("maxBytes").asInt(), FileRules.MAX_BYTES);
+    assertEquals(SHARED_MAX_BYTES, FileRules.MAX_BYTES);
   }
 }

@@ -7,6 +7,7 @@ import static dev.processplatform.integration.core.application.service.Scenario.
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,8 @@ import dev.processplatform.integration.core.domain.model.InboundKind;
 import dev.processplatform.integration.core.domain.model.IntegrationId;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
+import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 
 class DynamoInboundIntegrationsTest {
 
@@ -95,6 +98,15 @@ class DynamoInboundIntegrationsTest {
     dynamo.transactionCommitted();
 
     adapter.add(integration, receipt).await().indefinitely();
+
+    List<TransactWriteItem> written = dynamo.transacted();
+    assertEquals(3, written.size());
+    assertEquals(IntegrationTable.key("WS#w-1", "COUNT#inbound"),
+        written.get(0).update().key());
+    assertEquals(InboundItems.integration(integration),
+        written.get(1).put().item());
+    assertEquals(IntegrationTable.receiptPut("integ", receipt),
+        written.get(2).put());
   }
 
   @Test
@@ -118,6 +130,15 @@ class DynamoInboundIntegrationsTest {
     dynamo.transactionCommitted();
 
     adapter.change(integration, 1, receipt).await().indefinitely();
+
+    List<TransactWriteItem> written = dynamo.transacted();
+    assertEquals(2, written.size());
+    assertEquals(InboundItems.integration(integration),
+        written.get(0).put().item());
+    assertEquals("1", written.get(0).put().expressionAttributeValues()
+        .get(":expected").n());
+    assertEquals(IntegrationTable.receiptPut("integ", receipt),
+        written.get(1).put());
   }
 
   @Test
@@ -133,6 +154,12 @@ class DynamoInboundIntegrationsTest {
     dynamo.updateCommitted();
 
     adapter.markRemoval(integration, 1).await().indefinitely();
+
+    UpdateItemRequest written = dynamo.updated();
+    assertEquals(IntegrationTable.key("WS#w-1",
+        IntegrationTable.inboundSort(integration.id())), written.key());
+    assertEquals("1", written.expressionAttributeValues().get(":expected").n());
+    assertTrue(written.expressionAttributeValues().get(":marked").bool());
   }
 
   @Test
@@ -148,6 +175,17 @@ class DynamoInboundIntegrationsTest {
     dynamo.transactionCommitted();
 
     adapter.remove(integration, receipt).await().indefinitely();
+
+    List<TransactWriteItem> written = dynamo.transacted();
+    assertEquals(3, written.size());
+    assertEquals(
+        IntegrationTable.key("WS#w-1",
+            IntegrationTable.inboundSort(integration.id())),
+        written.get(0).delete().key());
+    assertEquals(IntegrationTable.key("WS#w-1", "COUNT#inbound"),
+        written.get(1).update().key());
+    assertEquals(IntegrationTable.receiptPut("integ", receipt),
+        written.get(2).put());
   }
 
   @Test

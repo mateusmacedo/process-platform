@@ -32,6 +32,7 @@ import dev.processplatform.run.core.domain.model.InterpreterEffect.MilestoneReac
 import dev.processplatform.run.core.domain.model.Intervention.Kind;
 import dev.processplatform.run.core.domain.model.MilestoneResult;
 import dev.processplatform.run.core.domain.model.ProcessRun;
+import dev.processplatform.run.core.domain.model.RunFact;
 import dev.processplatform.run.core.domain.model.RunFact.DecisionRejected;
 import dev.processplatform.run.core.domain.model.TaskId;
 import dev.processplatform.run.core.domain.model.TimelineEntry;
@@ -102,7 +103,7 @@ class WorkerDeliveriesTest {
     assertEquals(Optional.of("Pedido duplicado"),
         run.closing().orElseThrow().reason());
     assertEquals(List.of("run.closed.v1"),
-        runs.facts().stream().map(fact -> fact.type()).toList());
+        runs.facts().stream().map(RunFact::type).toList());
     assertEquals("r-1/cancelled-unstarted",
         runs.contexts().get(0).key().value());
     assertEquals(List.of("cancel r-1"), engine.calls());

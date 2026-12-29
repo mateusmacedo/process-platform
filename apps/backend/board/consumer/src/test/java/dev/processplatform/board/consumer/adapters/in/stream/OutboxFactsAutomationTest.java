@@ -25,6 +25,7 @@ import dev.processplatform.board.core.application.service.AdmitCapacityWaits;
 import dev.processplatform.board.core.application.service.Handling;
 import dev.processplatform.board.core.application.service.RunAutomations;
 import dev.processplatform.board.core.domain.model.AutomationExecution;
+import dev.processplatform.board.core.domain.model.CardId;
 import dev.processplatform.outbox.StreamRecord;
 import io.smallrye.mutiny.Uni;
 
@@ -62,7 +63,7 @@ class OutboxFactsAutomationTest {
     assertEquals(2, command.trigger().depth());
     assertEquals(Optional.of("auto-1"), command.trigger().automationId());
     assertEquals(Optional.of("card-c"),
-        command.trigger().card().map(card -> card.value()));
+        command.trigger().card().map(CardId::value));
     assertEquals(Optional.empty(), command.board());
   }
 
@@ -114,7 +115,7 @@ class OutboxFactsAutomationTest {
     RunAutomations.Command command = captured();
     assertEquals("card.archived", command.trigger().type());
     assertEquals(Optional.of("card-c"),
-        command.trigger().card().map(card -> card.value()));
+        command.trigger().card().map(CardId::value));
   }
 
   @Test

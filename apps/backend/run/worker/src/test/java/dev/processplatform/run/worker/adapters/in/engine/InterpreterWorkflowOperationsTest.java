@@ -126,7 +126,8 @@ class InterpreterWorkflowOperationsTest {
 
       assertEquals("uncertain-effect", incident.cause());
       assertEquals(List.of("reserva", "validade"),
-          incident.form().fields().stream().map(field -> field.id()).toList());
+          incident.form().fields().stream().map(EffectView.FieldView::id)
+              .toList());
     }
   }
 }

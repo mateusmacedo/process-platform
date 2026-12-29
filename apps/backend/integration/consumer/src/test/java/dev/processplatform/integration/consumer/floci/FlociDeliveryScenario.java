@@ -286,7 +286,7 @@ public abstract class FlociDeliveryScenario {
     return response;
   }
 
-  protected final String sweep() throws IOException {
+  protected final String sweep() {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     sweepHandler().handleRequest(new ByteArrayInputStream(new byte[0]), out,
         null);

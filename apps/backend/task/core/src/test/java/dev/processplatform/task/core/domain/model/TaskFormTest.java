@@ -43,10 +43,14 @@ class TaskFormTest {
 
   @Test
   void acceptsWhatTheStepOffers() {
-    approvalForm().accept(choose("x-ok"), EXPRESSIONS);
-    approvalForm().accept(raise("e-late"), EXPRESSIONS);
-    splitForm().accept(choose("x-a", "x-b"), EXPRESSIONS);
-    simpleForm().accept(complete(Map.of("f-1", 3)), EXPRESSIONS);
+    assertAccepted(approvalForm(), choose("x-ok"));
+    assertAccepted(approvalForm(), raise("e-late"));
+    assertAccepted(splitForm(), choose("x-a", "x-b"));
+    assertAccepted(simpleForm(), complete(Map.of("f-1", 3)));
+  }
+
+  private static void assertAccepted(TaskForm form, TaskDecision decision) {
+    assertEquals(decision, form.accept(decision, EXPRESSIONS));
   }
 
   @Test

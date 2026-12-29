@@ -6,6 +6,7 @@ import static dev.processplatform.run.worker.FlociRuns.polled;
 import static dev.processplatform.run.worker.FlociRuns.timelineOf;
 import static dev.processplatform.run.worker.FlociRuns.waitFor;
 import static dev.processplatform.run.worker.FlociRuns.workspace;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -120,7 +121,9 @@ class FlociWorkspaceDeletionTest {
 
   @Test
   void aWorkspaceWithoutRunsLeavesTheQueueWithoutFailing() {
-    deliver(deletion("w-floci-" + UUID.randomUUID(),
-        UUID.randomUUID().toString()));
+    InboxMessage withoutRuns = deletion("w-floci-" + UUID.randomUUID(),
+        UUID.randomUUID().toString());
+
+    assertDoesNotThrow(() -> deliver(withoutRuns));
   }
 }

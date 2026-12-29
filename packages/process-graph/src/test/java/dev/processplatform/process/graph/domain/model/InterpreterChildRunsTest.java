@@ -8,6 +8,7 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -171,7 +172,7 @@ class InterpreterChildRunsTest {
 
     RunEffect.StepOpened opened = driver.effect(RunEffect.StepOpened.class);
     assertEquals(RunStep.Waiting.CHILD, opened.waiting());
-    assertFalse(first.equals(opened.token()));
+    assertNotEquals(first, opened.token());
     assertEquals(List.of("sp"), driver.refs());
   }
 

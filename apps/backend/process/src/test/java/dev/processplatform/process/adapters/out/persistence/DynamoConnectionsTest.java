@@ -29,6 +29,7 @@ import dev.processplatform.process.core.domain.model.ConnectionId;
 import dev.processplatform.process.core.domain.model.ConnectionSettings;
 import dev.processplatform.process.core.domain.model.ConnectionType;
 import dev.processplatform.process.core.domain.model.RecipientDomains;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 
 class DynamoConnectionsTest {
@@ -122,7 +123,7 @@ class DynamoConnectionsTest {
     assertEquals("30", item.get("ratePerMinute").n());
     assertEquals(List.of("example.com", "parceiro.com"),
         item.get("allowedRecipientDomains").l().stream()
-            .map(value -> value.s()).toList());
+            .map(AttributeValue::s).toList());
     assertEquals(email, found);
   }
 

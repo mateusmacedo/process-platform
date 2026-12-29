@@ -2,6 +2,7 @@ package dev.processplatform.integration.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.security.SecureRandom;
@@ -25,8 +26,8 @@ class WebhookSecretTest {
   void twoGeneratedSecretsDiffer() {
     SecureRandom random = new SecureRandom();
 
-    assertFalse(WebhookSecret.generate(random).reveal()
-        .equals(WebhookSecret.generate(random).reveal()));
+    assertNotEquals(WebhookSecret.generate(random).reveal(),
+        WebhookSecret.generate(random).reveal());
   }
 
   @Test
