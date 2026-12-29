@@ -14,6 +14,8 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
@@ -114,6 +116,20 @@ class CandidateLookupsTest {
         new Candidate("position", "Gestor", null, STARTER)), null);
 
     assertProblem(Problem.EXPRESSION_FAILED, found.get(0));
+  }
+
+  @Test
+  void theOpenStepOutsideTheDrawingIsRefusedByName() {
+    RunDriver run = openedTo(Semantics.CURRENT, new Candidate("group", "g-1"));
+    RunState state = run.state();
+    RunOpenStep open = RunOpenSteps.of(run.plan(), state, expressions).get(0);
+    RunLevel otherDrawing = RunLevel.empty(Semantics.CURRENT);
+
+    IllegalStateException refused = assertThrows(IllegalStateException.class,
+        () -> CandidateLookups.of(otherDrawing, state, open, "p-1",
+            expressions));
+
+    assertTrue(refused.getMessage().endsWith(": h"));
   }
 
   static List<Object> resultsThatDoNotServe() {

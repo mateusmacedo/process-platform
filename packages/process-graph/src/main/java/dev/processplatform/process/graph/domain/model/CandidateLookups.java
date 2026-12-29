@@ -37,7 +37,7 @@ public final class CandidateLookups {
     if (step.candidates() == null) {
       return List.of();
     }
-    RunPlace place = RunPlace.locate(plan, step.step());
+    RunPlace place = RunPlace.locateOpen(plan, step);
     Scope scope = RepetitionScope
         .within(
             RunExpressions.scopeOf(place.level(), place.scope(),
