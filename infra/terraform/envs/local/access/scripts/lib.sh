@@ -32,9 +32,10 @@ ssm_value() {
 }
 
 # WHY: 000 é a conexão que não se completou; o curl sai com erro, e o roteiro
-# precisa contar o pedido em vez de parar.
+# precisa contar o pedido em vez de parar. O limite é o dos serviços que
+# consultam o access: o que passa dele também é perdido para eles.
 status_of() {
-  curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$@" 2>/dev/null || true
+  curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "$@" 2>/dev/null || true
 }
 
 healthy_instances() {

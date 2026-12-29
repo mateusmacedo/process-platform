@@ -99,7 +99,7 @@ groups:
       # vale para quem esteve no ar na última hora, para a pilha sem o access não
       # alarmar. O mínimo é o da escala automática do infra-local-access.
       - uid: access-instancia-fora
-        title: Autorização com menos de duas instâncias
+        title: Autorização sem instância no ar
         condition: B
         for: 2m
         noDataState: OK
@@ -107,7 +107,7 @@ groups:
         dashboardUid: autorizacao
         panelId: 4
         annotations:
-          summary: 'O access está com menos de 2 instâncias no ar há mais de 2 minutos. Com uma só, a queda dela para a permissão de todos os serviços. Veja o runbook access-no-ecs.'
+          summary: 'O access está sem instância no ar há mais de 2 minutos, e nenhum serviço consegue conferir permissão. Veja o runbook access-no-ecs.'
         data:
           - refId: A
             datasourceUid: prometheus
@@ -126,4 +126,4 @@ groups:
               type: threshold
               expression: A
               conditions:
-                - evaluator: { type: lt, params: [2] }
+                - evaluator: { type: lt, params: [1] }

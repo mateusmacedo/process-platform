@@ -121,7 +121,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "Instâncias no ar",
-      "description": "As que mandaram medida no último minuto; o mínimo é 2.",
+      "description": "As que mandaram medida no último minuto; a escala vai de 1 a 3.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
