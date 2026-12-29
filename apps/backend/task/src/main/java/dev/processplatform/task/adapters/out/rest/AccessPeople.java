@@ -9,6 +9,7 @@ import java.util.Set;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
+import dev.processplatform.rest.errors.UnansweredQueries;
 import dev.processplatform.task.core.domain.model.GroupId;
 import dev.processplatform.task.core.domain.model.GroupKind;
 import dev.processplatform.task.core.domain.model.GroupRef;
@@ -59,9 +60,10 @@ public class AccessPeople implements People {
 
   private Uni<WorkspaceMember> lookup(WorkspaceId workspace,
       PersonId person) {
-    return access
-        .member("Bearer " + token.getRawToken(), workspace.value(),
-            person.value())
+    String caller = "Bearer " + token.getRawToken();
+    return UnansweredQueries
+        .askedAgain("access",
+            () -> access.member(caller, workspace.value(), person.value()))
         .map(found -> new WorkspaceMember(workspace, person,
             rolesOf(found.roles()), groupsOf(found.groups())))
         .onFailure(AccessPeople::isNotAMember).recoverWithNull().onFailure()
