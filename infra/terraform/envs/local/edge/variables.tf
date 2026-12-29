@@ -31,6 +31,22 @@ variable "origin_protocol" {
   description = "Protocolo do trecho entre a distribuição e o balanceador."
   type        = string
   default     = "http"
+
+  validation {
+    condition     = var.origin_protocol == "https" || var.terminate_tls_at_load_balancer
+    error_message = "Sem o contorno do Floci (terminate_tls_at_load_balancer), a origem precisa ser https: o cabeçalho secreto e os cookies de sessão passariam em claro."
+  }
+}
+
+variable "origin_verify_versions" {
+  description = "Versões do segredo que o balanceador aceita; a distribuição manda a primeira. Para trocar sem recusar pedido, aplique [\"1\", \"2\"], depois [\"2\", \"1\"] e por fim [\"2\"]."
+  type        = list(string)
+  default     = ["1"]
+
+  validation {
+    condition     = contains([1, 2], length(distinct(var.origin_verify_versions))) && length(var.origin_verify_versions) == length(distinct(var.origin_verify_versions))
+    error_message = "origin_verify_versions leva uma versão ou, durante a troca, duas diferentes."
+  }
 }
 
 variable "terminate_tls_at_load_balancer" {

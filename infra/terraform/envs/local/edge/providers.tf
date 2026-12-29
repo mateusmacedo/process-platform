@@ -14,6 +14,7 @@ provider "aws" {
     cloudfront = var.endpoint
     ec2        = var.endpoint
     elbv2      = var.endpoint
+    logs       = var.endpoint
     s3         = var.endpoint
     ssm        = var.endpoint
     sts        = var.endpoint

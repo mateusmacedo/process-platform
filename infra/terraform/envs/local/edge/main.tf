@@ -61,10 +61,10 @@ locals {
 
   # WHY: cada arquivo ou pasta da raiz de `public` vira um caminho da borda. O
   # arquivo novo passa a sair do bucket sem ninguém lembrar desta lista. O arquivo
-  # com ponto na frente (`.gitkeep`) é do repositório e não é publicado.
+  # ou a pasta com ponto na frente (`.gitkeep`) é do repositório e não é publicado.
   public_files = [
     for file in fileset("${path.module}/../../../../../apps/frontend/backoffice/public", "**") :
-    file if !startswith(basename(file), ".")
+    file if !can(regex("(^|/)[.]", file))
   ]
   public_paths = distinct([
     for file in local.public_files :
@@ -76,6 +76,8 @@ locals {
 
 # WHY: o segredo fica no state e nos dois recursos que o usam; ninguém mais o lê.
 resource "random_password" "origin_verify" {
+  for_each = toset(var.origin_verify_versions)
+
   length  = 48
   special = false
 }
@@ -95,7 +97,7 @@ module "distribution" {
 
   origin_verify_header = {
     name  = local.origin_verify_header
-    value = random_password.origin_verify.result
+    value = random_password.origin_verify[var.origin_verify_versions[0]].result
   }
 
   static_bucket_domain_name = local.contract["backoffice/static-bucket/domain-name"]

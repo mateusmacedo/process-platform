@@ -22,5 +22,5 @@ module "distribution" {
 - **Bucket**: a distribuição lê por origin access control. Quem libera a leitura é a política do bucket (`cloudfront_account_id` do módulo [`s3-bucket`](../s3-bucket/README.md)).
 - **Cabeçalhos de segurança**: o S3 não manda os que o painel põe em toda resposta, e uma response headers policy os repõe. Mudou um cabeçalho em `next.config.js`, mude aqui também.
 - **Certificado**: na AWS, o do CloudFront mora em `us-east-1`.
-- **Registro de acesso**: num bucket próprio (`<name>-edge-logs`), que expira em `access_logs_retention_days` (90 por padrão). É o único que aceita ACL, porque o registro padrão do CloudFront grava por ela.
+- **Registro de acesso**: em JSON, pela entrega v2 (CloudWatch), num bucket próprio (`<name>-edge-logs`) que expira em `access_logs_retention_days` (90 por padrão). Leva o caminho pedido, e nunca a consulta, o `Referer` nem os cookies. Quem lê esse bucket fica registrado noutro (`<name>-s3-access-logs`). O CloudFront só aceita essa entrega em `us-east-1`.
 - Saídas: `id`, `arn`, `domain_name` e `access_logs_bucket_name`.
