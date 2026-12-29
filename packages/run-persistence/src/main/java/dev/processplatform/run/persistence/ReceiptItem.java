@@ -36,6 +36,6 @@ final class ReceiptItem {
   static Receipt toReceipt(Map<String, AttributeValue> item) {
     return new Receipt(IdempotencyRecord.requestHash(item),
         Outcome.valueOf(IdempotencyRecord.outcome(item)),
-        RunItem.toRun(IdempotencyRecord.result(item)));
+        RunItem.toRun(IdempotencyRecord.keptResult(item)));
   }
 }

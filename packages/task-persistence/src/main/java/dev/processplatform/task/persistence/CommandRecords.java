@@ -196,7 +196,7 @@ public class CommandRecords {
         .equals(context.requestHash())) {
       throw TaskError.idempotencyKeyReused(KEY_REUSED);
     }
-    return RunStatusItem.toStatus(IdempotencyRecord.result(receipt));
+    return RunStatusItem.toStatus(IdempotencyRecord.keptResult(receipt));
   }
 
   private List<TransactWriteItem> records(Written written) {

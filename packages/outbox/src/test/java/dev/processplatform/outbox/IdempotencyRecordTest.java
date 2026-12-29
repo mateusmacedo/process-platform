@@ -4,6 +4,7 @@ import static dev.processplatform.outbox.Samples.NOW;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
@@ -40,6 +41,18 @@ class IdempotencyRecordTest {
 
     assertFalse(item.containsKey("result"));
     assertNull(IdempotencyRecord.result(item));
+  }
+
+  @Test
+  void refusesTheReceiptThatLostTheImageOfAKeptResource() {
+    Map<String, AttributeValue> kept = IdempotencyRecord.item(KEY, "hash-1",
+        "CHANGED", IMAGE, NOW);
+    Map<String, AttributeValue> lost = IdempotencyRecord.item(KEY, "hash-1",
+        "CHANGED", null, NOW);
+
+    assertEquals(IMAGE, IdempotencyRecord.keptResult(kept));
+    assertThrows(IllegalStateException.class,
+        () -> IdempotencyRecord.keptResult(lost));
   }
 
   @Test
