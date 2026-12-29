@@ -41,6 +41,10 @@ services:
       # liberada. O alvo up do infra-local preenche o caminho, que muda por
       # máquina; vazio, nenhuma pasta do host é montável.
       FLOCI_SERVICES_ECS_HOST_VOLUME_ROOTS: ${FLOCI_ECS_HOST_VOLUME_ROOTS:-}
+      # WHY: o CloudFront do Floci recusa origem em endereço privado, e o
+      # balanceador responde neste container. Só o nome fixo que a borda usa
+      # (env edge do Terraform) é liberado.
+      FLOCI_SERVICES_CLOUDFRONT_ALLOWED_PRIVATE_ORIGIN_HOSTS: panel-origin.localhost.floci.io
       FLOCI_SERVICES_LAMBDA_DEFAULT_TIMEOUT_SECONDS: ${FLOCI_LAMBDA_TIMEOUT:-60}
       FLOCI_SERVICES_LAMBDA_HOT_RELOAD_ENABLED: ${FLOCI_LAMBDA_HOT_RELOAD:-false}
       # WHY: a partida a frio de uma função Java leva de 5 a 10 s aqui. A função

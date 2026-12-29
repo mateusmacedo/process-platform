@@ -29,7 +29,7 @@ module "ecr" {
 }
 
 # NOTE: sem domínio no ambiente local, o certificado é autoassinado para
-# `localhost` e importado no ACM do Floci; numa conta real ele vem do ACM com
+# `localhost` e para o nome da borda, e importado no ACM do Floci; numa conta real ele vem do ACM com
 # validação por DNS. O smoke confia nele pela chave pública (output).
 resource "tls_private_key" "alb" {
   algorithm   = "ECDSA"
@@ -38,7 +38,7 @@ resource "tls_private_key" "alb" {
 
 resource "tls_self_signed_cert" "alb" {
   private_key_pem       = tls_private_key.alb.private_key_pem
-  dns_names             = ["localhost"]
+  dns_names             = ["localhost", var.backoffice_edge_host]
   validity_period_hours = 24 * 365
   early_renewal_hours   = 24 * 30
   allowed_uses          = ["digital_signature", "key_encipherment", "server_auth"]
@@ -250,6 +250,7 @@ module "contract" {
       "platform/alb/https-listener-port"          = tostring(module.alb.https_listener_port)
       "platform/alb/panel-listener-arn"           = module.alb.additional_https_listener_arns[tostring(var.panel_https_port)]
       "platform/alb/panel-listener-port"          = tostring(var.panel_https_port)
+      "platform/alb/certificate-arn"              = aws_acm_certificate.alb.arn
       "platform/alb-security-group/id"            = module.network.alb_security_group_id
       "platform/services-security-group/id"       = module.network.services_security_group_id
       "platform/temporal-security-group/id"       = aws_security_group.temporal.id
@@ -271,6 +272,8 @@ module "contract" {
       "platform/cognito-user-pool/password-required-characters" = join(",", module.identity.password_required_characters)
 
       "backoffice/panel/base-url"                 = var.backoffice_url
+      "backoffice/edge/domain-name"               = var.backoffice_edge_host
+      "backoffice/edge/base-url"                  = "https://${var.backoffice_edge_host}:${var.panel_https_port}"
       "backoffice/cognito-client/id"              = module.identity.client_ids["backoffice"]
       "backoffice/cognito-client/secret-arn"      = aws_secretsmanager_secret.backoffice_cognito_client.arn
       "run/cognito-client/id"                     = module.identity.machine_client_ids["run"]
