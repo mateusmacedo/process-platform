@@ -7,6 +7,8 @@ import {
 import {
   GO_FMT_CHECK_SCRIPT,
   GO_SOURCE_INPUTS,
+  GO_TEST_COMMAND,
+  GO_TEST_OUTPUTS,
   goLintCommand,
 } from '../../languages/go/resolve-go-targets.js';
 import { workerTargets } from '../shared/container-targets.js';
@@ -29,8 +31,9 @@ function goWorkerTargets(
       executor: 'nx:run-commands',
       cache: true,
       inputs: GO_SOURCE_INPUTS,
+      outputs: GO_TEST_OUTPUTS,
       metadata: { description: 'Executa os testes Go' },
-      options: { cwd: projectRoot, command: 'go test -race -cover ./...' },
+      options: { cwd: projectRoot, command: GO_TEST_COMMAND },
     },
     lint: {
       executor: 'nx:run-commands',

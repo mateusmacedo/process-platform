@@ -21,7 +21,7 @@ O Go é gerenciado pelo plugin local `tools/serverless`, que lê `custom.nxServe
 
 | Target | O que faz |
 | --- | --- |
-| `test` | `go test -race -cover ./...` (cacheado) |
+| `test` | `go test -race -coverprofile=coverage.out ./...` (cacheado) |
 | `build` | executor `go-build`: compila `cmd/<svc>` e gera `.bin/bootstrap.zip` |
 | `pre-deploy`, `pre-remove` | executor `validate`: confere o `serverless.yml` contra as políticas |
 | `package`, `deploy`, `remove` | `serverless` v4; deploy no Floci por padrão |

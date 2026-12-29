@@ -22,12 +22,13 @@
         },
         "{workspaceRoot}/packages/contracts/activities/*.json"
       ],
+      "outputs": ["{projectRoot}/coverage.out"],
       "metadata": {
         "description": "Executa os testes Go"
       },
       "options": {
         "cwd": "apps/backend/activity-worker",
-        "command": "go test -race -cover ./..."
+        "command": "go test -race -coverprofile=coverage.out ./..."
       },
       "dependsOn": [
         {

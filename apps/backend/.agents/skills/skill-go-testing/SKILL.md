@@ -13,7 +13,7 @@ Só a biblioteca `testing` da stdlib: o `go.mod` dos serviços não traz testify
 
 ## Execução pelo Nx
 
-O target `test` é inferido pelo plugin `tools/serverless` e roda `go test -race -cover ./...` na pasta do serviço, com cache (entradas: `*.go`, `go.mod`, `go.sum` e a versão do Go). Não existem targets de fuzz, benchmark nem integração: esses são comandos diretos, abaixo.
+O target `test` é inferido pelo plugin `tools/serverless` e roda `go test -race -coverprofile=coverage.out ./...` na pasta do serviço, com cache (entradas: `*.go`, `go.mod`, `go.sum` e a versão do Go). Não existem targets de fuzz, benchmark nem integração: esses são comandos diretos, abaixo.
 
 ```bash
 pnpm nx test backoffice-bff                  # o gate: com -race e -cover

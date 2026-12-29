@@ -218,7 +218,7 @@ imagem distroless não tem shell nem `curl`. O `internal/core` nasce com um
 exemplo mínimo testado. O gerador cria também o `Dockerfile` (multi-estágio,
 `golang:1.26-alpine` e `gcr.io/distroless/static-debian12:nonroot` fixados por
 digest, `CGO_ENABLED=0`, UID 65532) e, no `project.json`, os targets `test`
-(`go test -race -cover`), `lint` (`gofmt` e `go vet`, como os serviços Go
+(`go test -race -coverprofile=coverage.out`), `lint` (`gofmt` e `go vet`, como os serviços Go
 inferidos), `build` (binário estático em `.bin/<nome>`) e os mesmos
 `docker:build`, `docker:push-floci` e `docker:run` do `worker` Java (o
 `docker:run` sobe o worker no Floci, como descrito abaixo).

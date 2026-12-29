@@ -22,6 +22,7 @@ export default defineConfig(() => ({
     coverage: {
       reportsDirectory: './test-output/vitest/coverage',
       provider: 'v8' as const,
+      reporter: ['text-summary', 'lcov'],
       enabled: COVERAGE_REQUESTED,
       include: COVERED_SOURCES,
       exclude: ['src/**/*.spec.ts'],

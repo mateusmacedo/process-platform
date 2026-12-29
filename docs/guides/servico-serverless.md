@@ -32,7 +32,7 @@ Os targets chamam o CLI do `serverless` instalado na raiz **direto com `node`** 
 | `remove`       | `serverless remove`; depende do `pre-remove`.                                                          | `floci`, `dev`, `homolog`         |
 | `build` (Go)   | Compila o binário e gera `.bin/bootstrap.zip`. `package`, `deploy` e `pre-deploy` dependem dele.       | `floci`                           |
 | `build` (Java) | `./gradlew :<serviço>:quarkusBuild`, que gera `build/function.zip`: JVM no `floci`, nativo nos demais. | `floci`, `dev`, `homolog`, `prod` |
-| `test` (só Go) | `go test -race -cover ./...`.                                                                          | -                                 |
+| `test` (só Go) | `go test -race -coverprofile=coverage.out ./...`.                                                      | -                                 |
 
 O `build` de Go tem a própria `defaultConfiguration`: `nx deploy <serviço>` compila para a arquitetura da **sua máquina** (o Floci roda a Lambda em container local), e `nx deploy <serviço> -c prod` compila para a arquitetura do manifesto. Isso vale porque o Nx só repassa às dependências a configuration pedida na linha de comando, e por isso o `build` precisa ter o próprio padrão.
 

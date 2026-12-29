@@ -20,8 +20,9 @@
         "{workspaceRoot}/apps/backend/task/openapi/openapi.yaml",
         "{workspaceRoot}/apps/backend/integration/openapi/openapi.yaml"
       ],
+      "outputs": ["{projectRoot}/coverage.out"],
       "options": {
-        "command": "go test -race -cover -count=1 ./..."
+        "command": "go test -race -coverprofile=coverage.out -count=1 ./..."
       }
     },
     "docker:build": {

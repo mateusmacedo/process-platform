@@ -174,7 +174,7 @@ Schema pertence ao **dono do dado** (Terraform e o processo de dados, L2), não 
 
 ## Testes
 
-Unitário com **fake** da porta, sem SDK (veja skill-go-testing). Teste do adapter contra o Floci fica atrás de build tag (`//go:build integration`), fora do `go test -race -cover ./...` do target `test`, e roda com `go test -tags integration ./...` com o Floci no ar.
+Unitário com **fake** da porta, sem SDK (veja skill-go-testing). Teste do adapter contra o Floci fica atrás de build tag (`//go:build integration`), fora do `go test -race -coverprofile=coverage.out ./...` do target `test`, e roda com `go test -tags integration ./...` com o Floci no ar.
 
 ## Checklist
 
