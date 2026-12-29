@@ -10,6 +10,11 @@ Plano: [GH-283-verificacoes-uma-vez-por-ciclo.md](./GH-283-verificacoes-uma-vez-
 - **Opções**: não registradas; foi uma ordem.
 - **Escolhida**: "cada processo/verificação deve executar apenas 1x dentro do seu ciclo, se já executa em um lugar DEFINITIVAMENTE NÃO IMPORTA A JUSTIFICATIVA NÃO DEVE RODAR EM OUTRO". Correção imediata e com prioridade absoluta (09:58 e 10:00).
 
+### Merge sem ensaio (29/12/2026, 11:21)
+
+- **Questão**: com a esteira do PR #284 verde, o assistente ainda ensaiava a junção da cobertura com os artefatos do PR.
+- **Resposta**: "pode fazer o merge ja, sem ensaio o que mudou foi CI pra quer essa perda de tempo?" e, depois, "isso não pode acontecer nunca mais quero dizer não somente agora". A definição está na rule `local-ci-first`.
+
 ## O que foi escolhido pelo caminho recomendado
 
 ### Milestone da issue (29/12/2026)

@@ -16,6 +16,16 @@ Definição do mantenedor (29/12/2026, issue #283): "cada processo/verificação
 - [PROIBIÇÃO]: repetir uma verificação com outra opção (cobertura, por exemplo) em vez de juntar as duas numa execução só.
 - **MOTIVO**: em 29/12/2026, os testes rodavam no `Checks` e de novo, com cobertura, na `Análise`; o Java era compilado duas vezes, o painel três, e a `main` refazia tudo o que o PR tinha acabado de provar. Só na `Análise`, eram mais de 10 minutos por push.
 
+## Esteira verde basta: sem ensaio e sem conferência repetida
+
+Definição do mantenedor (29/12/2026): "nada de ficar rodando novamente o que já foi feito, chega de preciosismo e perda de tempo"; "isso não pode acontecer nunca mais", e não só naquele dia. Vale para toda sessão, todo agente e toda entrega.
+
+- **OBRIGATÓRIO**: a esteira verde no último commit é a prova. Com ela, o PR fica pronto e o merge é pedido na hora ou, já autorizado, é feito na hora.
+- **OBRIGATÓRIO**: em mudança só de CI, de documentação ou de configuração do repositório, a esteira é a única verificação. A conferência no Floci, uma vez por entrega, cobre só o que a esteira não prova.
+- [O QUE FAZER]: antes de rodar ou esperar qualquer coisa, responder: "que dúvida isto tira, e o resultado muda o meu próximo passo?". Sem resposta, não rodar. O risco que a esteira não cobre vai em uma linha no relato, e o mantenedor decide.
+- [PROIBIÇÃO]: ensaiar ou simular o que a esteira ou o uso real vão mostrar; repetir a partir da `main` o que já foi provado na branch; conferir de novo, à mão, o que um check verde já conferiu; segurar o merge ou o relato por uma conferência que ninguém pediu.
+- **MOTIVO**: em 29/12/2026, com o PR #274 já na `main`, o agente refez no Floci a conferência da borda, do BFF, da jornada e do tempo real; no mesmo dia, com o PR #284 verde, baixou os artefatos para ensaiar a junção da cobertura antes do merge. O mantenedor precisou interromper várias vezes.
+
 ## Código primeiro, verificação uma vez no fim
 
 Definição do mantenedor (23/12/2026): "colocar todo o codigo na main e fazer as verificações apenas no final corrigindo de uma unica vez", e, no mesmo dia, "manter esse modo de trabalho de agora em diante".
