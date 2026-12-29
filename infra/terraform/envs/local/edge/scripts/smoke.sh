@@ -18,15 +18,17 @@ fail() {
 }
 
 contract_value() {
-  aws ssm get-parameter --name "/process-platform/local/${AWS_REGION}/$1" --query Parameter.Value --output text
+  local parameter="$1"
+  aws ssm get-parameter --name "/process-platform/local/${AWS_REGION}/${parameter}" --query Parameter.Value --output text
 }
 
 panel_url="$(terraform -chdir="${env_dir}" output -raw panel_url)"
+origin_protocol="$(terraform -chdir="${env_dir}" output -raw origin_protocol)"
 origin_port="$(terraform -chdir="${env_dir}" output -raw origin_port)"
 direct_url="$(contract_value backoffice/panel/base-url)"
 version="$(contract_value backoffice/panel-release/image-tag)"
 bucket="$(contract_value backoffice/static-bucket/name)"
-readonly panel_url origin_port direct_url version bucket
+readonly panel_url origin_protocol origin_port direct_url version bucket
 
 # WHY: o certificado é o autoassinado do L1; aqui se confere o caminho, e não a
 # cadeia de confiança.
@@ -97,5 +99,6 @@ expect_status 403 "endereço direto da sessão" "${direct_url}/auth/session"
 floci="$(docker ps --quiet --filter 'label=com.docker.compose.project=process-platform-infra-local' --filter 'label=com.docker.compose.service=floci')"
 floci_address="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{println .IPAddress}}{{end}}' "${floci}" | head -1)"
 readonly floci floci_address
-expect_status 403 "origem sem o cabeçalho da borda" "http://${floci_address}:${origin_port}/entrar"
-expect_status 403 "origem com o cabeçalho errado" -H 'X-Origin-Verify: errado' "http://${floci_address}:${origin_port}/entrar"
+readonly origin_url="${origin_protocol}://${floci_address}:${origin_port}"
+expect_status 403 "origem sem o cabeçalho da borda" "${origin_url}/entrar"
+expect_status 403 "origem com o cabeçalho errado" -H 'X-Origin-Verify: errado' "${origin_url}/entrar"
