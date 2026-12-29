@@ -158,6 +158,23 @@ Libere espaço no disco: o Floci recria a tarefa, e o Collector volta sozinho qu
 
 O Loki tem o mesmo limite para ele (`disk_full_threshold` em `config/loki.yaml`). A versão fixada confere o uso a cada 10 s e deve voltar a gravar sozinha. Se os logs não voltarem, pare a tarefa dele como em [Mudar o prazo com a pilha no ar](#mudar-o-prazo-com-a-pilha-no-ar), só para o `loki`, e rode o `apply`.
 
+## Ver a borda do painel
+
+A borda (`infra-local-edge`, opcional) aparece em dois lugares, os dois fora do Grafana.
+
+- **Acesso direto recusado**: no registro de acesso do balanceador, no S3, com o status 403, a ação `fixed-response` e nenhum destino. Os arquivos chegam alguns minutos depois do pedido. Para ver os do dia:
+
+  ```bash
+  export AWS_ENDPOINT_URL=http://localhost:4566 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1
+  mkdir -p tmp/alb-logs
+  aws s3 sync "s3://process-platform-local-alb-access-logs/process-platform-local/AWSLogs/000000000000/elasticloadbalancing/us-east-1/$(date -u +%Y/%m/%d)" tmp/alb-logs
+  gunzip -c tmp/alb-logs/*.gz | grep '"fixed-response"' | grep ' 403 - ' | tail
+  ```
+
+- **Publicação dos arquivos estáticos**: cada `docker:run` e `docker:rollback` do painel escreve no terminal uma linha em JSON por passo, com a versão e quantos arquivos foram enviados (`sent`), mantidos (`kept`), aposentados (`retired`) e limpos do cache da borda (`clearedFromEdge`).
+
+O registro da distribuição (bucket `process-platform-local-panel-edge-logs`) fica vazio no Floci e só se prova na AWS.
+
 ## Ver as medidas de negócio
 
 Os serviços escrevem as medidas de negócio como linhas no log, e o Loki as guarda. Um dashboard por domínio conta essas linhas e, onde não há medida, as linhas de log do serviço:

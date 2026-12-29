@@ -50,28 +50,28 @@ Um PR por pacote, com um `Closes` por issue.
 
 ### Pacote 2: no Floci
 
-Os itens 2.1 a 2.6 estão escritos e esperam a esteira do PR; a prova no Floci é a da conferência da etapa 1.
-
-- [ ] 2.1 #256: o painel compilado pelo módulo `service-ecs`; o BFF com target group próprio; `/auth/*`, `/access/*` e `/panel-api/*` direto ao BFF no balanceador.
-- [ ] 2.2 #256: cada teste de saúde só passa com o próprio serviço, mesmo com IP reaproveitado.
-- [ ] 2.3 #256: `docker:run backoffice` sobe produção, `dev backoffice` sobe desenvolvimento, um por vez no mesmo endereço, sem apagar dado.
-- [ ] 2.4 #256: smoke do modo de produção, ADR 0050, rule `floci-only` e guias.
-- [ ] 2.5 #257: duas cópias, drenagem, `deploymentId` igual à tag da imagem e a versão que atendeu no log.
-- [ ] 2.6 #257: volta à versão anterior por um comando, sem novo build; efeito do cache do Next por cópia escrito.
-- [ ] 2.7 PR, checks verdes, Sonar em A e merge.
+- [x] 2.1 #256: o painel compilado pelo módulo `service-ecs`; o BFF com target group próprio; `/auth/*`, `/access/*` e `/panel-api/*` direto ao BFF no balanceador.
+- [x] 2.2 #256: cada teste de saúde só passa com o próprio serviço, mesmo com IP reaproveitado.
+- [x] 2.3 #256: `docker:run backoffice` sobe produção, `dev backoffice` sobe desenvolvimento, um por vez no mesmo endereço, sem apagar dado.
+- [x] 2.4 #256: smoke do modo de produção, ADR 0050, rule `floci-only` e guias.
+- [x] 2.5 #257: duas cópias, drenagem, `deploymentId` igual à tag da imagem e a versão que atendeu no log.
+- [x] 2.6 #257: volta à versão anterior por um comando, sem novo build; efeito do cache do Next por cópia escrito.
+- [x] 2.7 PR, checks verdes, Sonar em A e merge.
 
 ### Conferência da etapa 1 e prova do CloudFront
 
-- [ ] 3.1 Pelo painel compilado, no navegador: entrar, sair, quadro, editor, execução, tarefa, anexo e gestão de acesso; tempo real por mais de 60 s; quem chega sem sessão vai para `/entrar` no endereço público.
-- [ ] 3.2 Troca de versão com navegação contínua e volta à anterior, com os tempos.
-- [ ] 3.3 Log no Loki, alerta disparado por erro provocado e tempo de carga dos dois modos.
-- [ ] 3.4 #259: cada item com resultado e comando. Recomendação de seguir ou parar, para decisão do mantenedor. O ADR 0002 muda com o resultado.
+- [x] 3.1 Pelo painel compilado, no navegador: entrar, sair, quadro, editor, execução, tarefa, anexo e gestão de acesso; tempo real por mais de 60 s; quem chega sem sessão vai para `/entrar` no endereço público.
+- [x] 3.2 Troca de versão com navegação contínua e volta à anterior, com os tempos.
+- [x] 3.3 Log no Loki, alerta disparado por erro provocado e tempo de carga dos dois modos.
+- [x] 3.4 #259: cada item com resultado e comando. Recomendação de seguir ou parar, para decisão do mantenedor. O ADR 0002 muda com o resultado.
 
-### Pacote 3: a borda, se a decisão for seguir
+### Pacote 3: a borda
 
-- [ ] 4.1 #260: bucket privado no env `data`, envio antes da troca, cache por tipo de arquivo e remoção das versões antigas pelo prazo.
-- [ ] 4.2 #261: env Terraform da borda (L5), origens, endereços do Cognito, recusa do acesso direto pelo balanceador e limpeza do cache na publicação.
-- [ ] 4.3 ADRs 0002, 0009 e 0011, visão de arquitetura e ordem de implantação.
+O mantenedor decidiu seguir em 28/12/2026. O código foi provado no Floci antes do PR; a conferência que vale é a do item 4.4, a partir da `main`.
+
+- [x] 4.1 #260: bucket privado no env `data`, envio antes da troca, cache por tipo de arquivo e remoção das versões antigas pelo prazo.
+- [x] 4.2 #261: env Terraform da borda (L5), origens, endereços do Cognito, recusa do acesso direto pelo balanceador e limpeza do cache na publicação.
+- [x] 4.3 ADRs 0002, 0009 e 0011, visão de arquitetura e ordem de implantação.
 - [ ] 4.4 PR, checks verdes, Sonar em A, merge e conferência no Floci.
 
 ## Observabilidade
@@ -110,6 +110,8 @@ A milestone `Login e acesso ao painel` (#262 a #266) está em outra sessão. Com
 
 ## Registro
 
-| Data             | O que foi feito                                                                                        | Commit | Validação |
-| ---------------- | ------------------------------------------------------------------------------------------------------ | ------ | --------- |
-| 28/12/2026 10:30 | Plano e relatório criados; divisão de arquivos combinada com a sessão da milestone 34; worktree GH-254 | -      | -         |
+| Data             | O que foi feito                                                                                        | Commit      | Validação                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------ | ----------- | ---------------------------------------------------------- |
+| 28/12/2026 10:30 | Plano e relatório criados; divisão de arquivos combinada com a sessão da milestone 34; worktree GH-254 | -           | -                                                          |
+| 28/12/2026 21:19 | Etapa 1 na `main` e provada no Floci; o mantenedor decidiu seguir com a #260 e a #261                  | `f491d265d` | Relatório, entradas da conferência                         |
+| 28/12/2026 22:30 | Pacote 3 escrito e provado no Floci com o código da branch                                             | -           | `format:check`, lint, tipos, `validate` e `terraform test` |

@@ -739,3 +739,18 @@ Plano: [GH-254-painel-em-modo-producao.md](./GH-254-painel-em-modo-producao.md).
 - **Opções**: 1) usar o nome da borda, que responde com ela ou sem ela; 2) descobrir a cada vez se a borda está no ar; perde: um desvio em cada roteiro.
 - **Escolhida**: 1, nos smokes do painel e do BFF, na espera da aplicação e no e2e local.
 - **Fonte**: conferência dos dois casos em 28/12/2026 (200 pelo nome com a borda e depois do `destroy`).
+
+### Em qual origem o BFF confia (#261, 28/12/2026, 22:22)
+
+- **Questão**: a #261 pede o endereço de entrada, o retorno do login e a saída do Cognito apontados para a borda. O BFF ainda recebia a origem direta (`backoffice/panel/base-url`) nos dois ambientes de execução.
+- **Opções**: 1) o BFF lê `backoffice/edge/base-url` no container e na Lambda; perde: a Lambda é implantada de novo uma vez; 2) manter a origem direta, porque a jornada passou pela borda; perde: passou só porque o `Host` do navegador chega intacto. Quem escreve na Lambda com a origem da borda recebe 403, e o smoke do BFF faz isso; 3) confiar nas duas; perde: mais uma origem aceita, sem necessidade, porque o acesso direto já é aceito por ter a mesma origem do `Host`.
+- **Escolhida**: 1.
+- **Por quê**: a origem declarada é a de quem usa o painel, e o nome da borda responde com ela e sem ela. O `backoffice/panel/base-url` continua sendo o endereço direto, o que a borda recusa.
+- **Retorno do login e saída**: não há o que apontar. O cliente do Cognito não tem fluxo OAuth (`callback_urls` e `logout_urls` vazios), e entrar e sair são telas do painel, na própria origem.
+- **Fonte**: `cmd/backoffice-bff/auth.go` (`crossOriginProtection`); `modules/cognito/main.tf`; `scripts/smoke-local.sh`, passo do anexo na Lambda.
+
+### Onde se vê a recusa do acesso direto (#261, 28/12/2026, 22:22)
+
+- **Questão**: o README do Terraform dizia que o Floci não entrega o registro de acesso do balanceador, e a recusa ficaria visível só na AWS.
+- **Resultado**: a 2.7.0 entrega. As recusas da prova estão lá, com o status 403, a ação `fixed-response` e nenhum destino. O README passa a dizer isso, e o guia da observabilidade ganha o comando de consulta.
+- **Fonte**: `s3://process-platform-local-alb-access-logs`, lido em 28/12/2026 (141.952 linhas).

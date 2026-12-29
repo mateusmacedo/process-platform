@@ -119,7 +119,7 @@ pnpm nx e2e backoffice-e2e
 ```
 
 - Os testes rodam **um por vez** (`workers: 1`), e cada teste começa com o estado novo dos dois serviços simulados.
-- Localmente o e2e abre o painel do Floci em `https://localhost:3000`, no ar pelo `pnpm nx dev backoffice` ([ADR 0050](../adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)); no CI, o servidor standalone do build sobe no runner.
+- Localmente o e2e abre o painel do Floci em `https://backoffice.localhost:3000`, no ar pelo `pnpm nx dev backoffice` ([ADR 0050](../adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)); no CI, o servidor standalone do build sobe no runner.
 
 Todo teste começa com o quadro `board-1`, "Quadro principal", no workspace ativo `ws-e2e` (`src/support/board-service/baseline.ts`) e com o processo `process-1`, "Processo de exemplo", publicado na versão 1 e sem alteração por publicar (`src/support/process-service/samples`). As execuções e as tarefas vêm dos falsos do `run` e do `task` (`src/support/run-service` e `src/support/task-service`), conferidos contra o OpenAPI de cada um; o `run` simulado segue um roteiro que o teste define, e o `board` simulado reage a ele (marco, fim da execução e etapa delegada). A sessão padrão tem as permissões do quadro, de processo, de execução e de tarefa. O spec semeia e lê pelas fixtures. Os registros não mudam no lugar: o card gravado direto (`board.saveCard`) ou o rascunho gravado por `processes.writeElsewhere` com a tela aberta é a mudança de outra pessoa, e a próxima edição do painel sobre ele recebe o `412`. A sessão padrão tem as permissões do quadro e as de processo (`processes:read`, `processes:create`, `processes:update` e `processes:publish`) no workspace ativo.
 

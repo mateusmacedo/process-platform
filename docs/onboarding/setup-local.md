@@ -75,6 +75,16 @@ Trocar de um para o outro não apaga dado. Não existe `next dev` no host.
 
 Abra `https://localhost:3000`. O listener HTTPS do ALB do Floci usa o certificado autoassinado de `localhost` da plataforma: o navegador pede o aceite, ou você importa o certificado (o comando está em [Rede e `FLOCI_HOSTNAME`](../../infra/local/README.md#rede-e-floci_hostname)). O painel abre em `/entrar`: entre com a pessoa criada no passo 3. Depois do login, você deve ver o menu lateral com "Início", o cabeçalho com a escolha de tema e o rodapé com `ambiente local`.
 
+O painel compilado pode ter o CloudFront do Floci na frente, como terá na AWS. É opcional, e pede mais dois comandos depois do `docker:run`:
+
+```bash
+pnpm nx run infra-local-edge:apply      # a borda, em https://backoffice.localhost:3000
+pnpm nx run infra-local-edge:smoke      # confere a borda e a recusa do acesso direto
+pnpm nx run infra-local-edge:destroy    # tira a borda e devolve https://localhost:3000
+```
+
+Com a borda no ar, `https://localhost:3000` responde 403, com o endereço certo na mensagem, e o `pnpm nx dev backoffice` recusa subir até o `destroy`. O `https://backoffice.localhost:3000` responde nos dois casos, mas o login de um endereço não vale no outro.
+
 No modo de desenvolvimento, a tarefa monta o repositório da pasta em que você rodou o comando (a worktree em uso), no mesmo caminho do host e com o seu UID:GID, e usa o `node_modules` do `pnpm install` do passo 1. Salvar um arquivo no host recarrega a tela pelo WebSocket `/_next/hmr`. A primeira compilação, com o `.next` vazio, leva de 10 a 25 s.
 
 Os logs ficam no CloudWatch Logs do Floci: `aws logs tail /ecs/backoffice-dev --follow` (painel em desenvolvimento), `aws logs tail /ecs/backoffice --follow` (painel compilado) e `aws logs tail /ecs/backoffice-bff --follow` (BFF), com o `AWS_ENDPOINT_URL` de [Conectar e verificar](../../infra/local/README.md#conectar-e-verificar). Para parar os dois, `pnpm nx run infra-local-backoffice:destroy`; o `local:destroy` já começa por ele.
@@ -94,7 +104,7 @@ pnpm exec playwright install chromium
 pnpm nx e2e backoffice-e2e          # só Chromium por padrão; todos os browsers: pnpm e2e:full
 ```
 
-O e2e local não sobe servidor: usa o painel do Floci em `https://localhost:3000` (com `ignoreHTTPSErrors`, por causa do certificado autoassinado) e pede o env `backoffice` no ar (`pnpm nx dev backoffice`). No CI, sem Floci, o servidor standalone do build, o mesmo da imagem de produção, sobe no runner. O e2e não usa o BFF do Floci: o navegador simula o BFF, o `board` e o `process`, e cada pedido e cada resposta são conferidos contra o OpenAPI do serviço.
+O e2e local não sobe servidor: usa o painel do Floci em `https://backoffice.localhost:3000`, que responde com a borda ou sem ela (com `ignoreHTTPSErrors`, por causa do certificado autoassinado) e pede o env `backoffice` no ar (`pnpm nx dev backoffice`). No CI, sem Floci, o servidor standalone do build, o mesmo da imagem de produção, sobe no runner. O e2e não usa o BFF do Floci: o navegador simula o BFF, o `board` e o `process`, e cada pedido e cada resposta são conferidos contra o OpenAPI do serviço.
 
 ## Editor
 
@@ -129,6 +139,7 @@ Se um hook falhar, corrija a causa. Não use `--no-verify`.
 | `Port 3000 is already in use`, ou a 3000 do host ocupada              | O Floci publica a 3000 enquanto está no ar, ou outro processo a usa.    | Se for o Floci, o painel já está em `https://localhost:3000`; se for outro processo, pare-o. O e2e espera a 3000.                                               |
 | Dev server responde 403 em `/_next/*`                                 | Você abriu o painel por um host que não está em `allowedDevOrigins`.    | Use `https://localhost:3000`, ou acrescente o host em `apps/frontend/backoffice/next.config.js` ([ADR 0006](../adr/0006-next-16-4-6-e-allowed-dev-origins.md)). |
 | O navegador avisa de certificado inválido em `https://localhost:3000` | O listener usa o certificado autoassinado de `localhost` da plataforma. | Aceite a exceção, ou importe o certificado ([Rede e `FLOCI_HOSTNAME`](../../infra/local/README.md#rede-e-floci_hostname)).                                      |
+| `https://localhost:3000` responde 403 e aponta outro endereço         | A borda (`infra-local-edge`) está no ar e só ela alcança o painel.      | Abra `https://backoffice.localhost:3000`, ou tire a borda com `pnpm nx run infra-local-edge:destroy`.                                                           |
 | `apply` do `infra-local-backoffice`: "Contrato SSM incompleto"        | Falta a plataforma ou o deploy de uma API, que o env lê no SSM.         | Aplique o `infra-local-platform` e implante as APIs ([ordem](../guides/ordem-de-implantacao.md#ambiente-local-floci)), depois repita o `apply`.                 |
 | A primeira tela do painel demora ou fica carregando                   | O `.next` está vazio: o `next dev` compila a tela na primeira visita.   | Espere (10 a 25 s) e acompanhe com `aws logs tail /ecs/backoffice-dev --follow`.                                                                                |
 | Cache do Nx com resultado estranho                                    | Estado local antigo.                                                    | `pnpm nx reset`.                                                                                                                                                |

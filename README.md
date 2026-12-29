@@ -184,7 +184,7 @@ pnpm nx e2e backoffice-e2e                           # Playwright (e2e), só Chr
 pnpm e2e:full                                        # Chromium, Firefox e WebKit
 ```
 
-O e2e não usa o BFF nem os serviços do Floci: o navegador simula o BFF, o `board` e o `process`, com cada pedido e cada resposta conferidos contra o OpenAPI do serviço. Na máquina, ele abre o painel do Floci em `https://localhost:3000` e pede o env `backoffice` no ar (`pnpm nx dev backoffice`); no CI, o painel sobe no runner. No PR o CI roda só o Chromium; o workflow de release roda os três browsers.
+O e2e não usa o BFF nem os serviços do Floci: o navegador simula o BFF, o `board` e o `process`, com cada pedido e cada resposta conferidos contra o OpenAPI do serviço. Na máquina, ele abre o painel do Floci em `https://backoffice.localhost:3000` e pede o env `backoffice` no ar (`pnpm nx dev backoffice`); no CI, o painel sobe no runner. No PR o CI roda só o Chromium; o workflow de release roda os três browsers.
 
 ## Convenções
 

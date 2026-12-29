@@ -36,7 +36,7 @@ Fatos que pesam na decisão:
 
 - Ele confere **só a presença** do cookie. Quem valida o token é o BFF, e o painel nunca o lê.
 - Ficam fora do `matcher`: `/entrar`, `/auth`, `/access`, `/panel-api`, `/_next/` e `favicon.ico`.
-- Não cobre o cookie vencido, que fica com o `SessionGate` e o BFF, nem a casca estática servida direto por uma CDN, sem passar pelo Next.
+- Não cobre o cookie vencido, que fica com o `SessionGate` e o BFF, nem a casca estática servida direto por uma CDN, sem passar pelo Next. A borda local do painel não abre esse caminho: ela só guarda os arquivos de `/_next/static` e de `public`, e toda tela passa pelo Next ([ADR 0009](./0009-camadas-e-ordem-de-implantacao.md)).
 
 **E2E.** O e2e continua sem BFF e sem Floci, e faz o papel do BFF no navegador com `page.route`: a fixture `board` (`apps/frontend/backoffice-e2e/src/support/board-service/`) responde às rotas do `board` como o BFF as repassa (só as operações do contrato, `If-Match`, `ETag`, `Idempotency-Key`, status e corpo do serviço sem mudança), conferindo cada pedido e cada resposta contra o OpenAPI do serviço. A fixture `processes` (`apps/frontend/backoffice-e2e/src/support/process-service/`) faz o mesmo com as rotas do `process`, pelo mesmo motor, conferindo cada pedido e cada resposta contra o OpenAPI do `process` ([ADR 0028](./0028-retirada-do-motor-e-do-localstorage-do-painel-por-etapas.md)); a validação, a simulação e a comparação respondem o que o teste manda, porque a regra tem teste no serviço. Nenhum mock de HTTP participa do e2e. O `signIn` grava o cookie de mentira `bo_refresh=e2e` (e `signIn(null)` o apaga), porque o `proxy.ts` só confere a presença, e o `sign-in-required.spec.ts` cobre a barreira.
 
