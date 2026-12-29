@@ -3,10 +3,8 @@ package dev.processplatform.process.graph.domain.model;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
@@ -102,25 +100,27 @@ final class RunCompiler {
   }
 
   private static RunStep stepOf(Level level, Node node, String key) {
+    Declarations declarations = level.graph().declarations();
+    Semantics semantics = level.semantics();
     boolean subprocess = node.kind() == NodeKind.SUBPROCESS;
     CalledProcess child = subprocess ? childOf(level, node) : null;
     boolean embedded = subprocess && child == null;
     return new RunStep(node, key, roleOf(level, node),
         exitsOf(level.graph(), node), boundariesOf(level, node),
-        fieldsOf(level, node),
+        RunFieldCompiler.fieldsOf(node, declarations, semantics,
+            level.activities()),
         subprocess ? mappingsOf(node.data().dataInputs()) : List.of(),
         subprocess ? mappingsOf(node.data().dataOutputs()) : List.of(),
         embedded ? innerOf(level, node) : null, List.of(), child,
-        thrownOf(level, node), escalationsOf(level, node),
-        signalsOf(level, node), awaitedSignalsOf(level, node),
-        RunMessageCompiler.sentBy(node, level.graph().declarations(),
-            level.semantics()),
-        RunMessageCompiler.awaitedBy(node, level.graph().declarations(),
-            level.semantics()),
-        false,
-        FlowEvent.of(node, level.graph().declarations(), level.semantics()),
-        OperationCallCompiler.of(node, level.graph().declarations(),
-            level.semantics(), level.activities()));
+        RunEventCompiler.errorsOf(node, declarations, semantics),
+        RunEventCompiler.escalationsOf(node, declarations, semantics),
+        RunEventCompiler.signalsOf(node, declarations, semantics),
+        RunEventCompiler.awaitedSignalsOf(node, declarations, semantics),
+        RunMessageCompiler.sentBy(node, declarations, semantics),
+        RunMessageCompiler.awaitedBy(node, declarations, semantics), false,
+        FlowEvent.of(node, declarations, semantics),
+        OperationCallCompiler.of(node, declarations, semantics,
+            level.activities()));
   }
 
   /**
@@ -218,315 +218,20 @@ final class RunCompiler {
     return new RunStep.Boundary(exception.id(), exception.name(), trigger,
         interrupting, timed ? timeout : null,
         targetOf(graph, exception.id(), Ports.SINGLE_OUTPUT),
-        catching ? catchesOf(graph.declarations(), exception) : List.of(),
+        catching
+            ? RunEventCompiler.errorCatchesOf(graph.declarations(), exception)
+            : List.of(),
         escalating
-            ? escalationCatchesOf(graph.declarations(), exception)
+            ? RunEventCompiler.escalationCatchesOf(graph.declarations(),
+                exception)
             : List.of(),
         signalling
-            ? signalCatchesOf(graph.declarations(), exception)
+            ? RunEventCompiler.signalCatchesOf(graph.declarations(), exception)
             : List.of(),
         receiving
             ? RunMessageCompiler.catchesOf(exception, graph.declarations())
             : List.of(),
         BoundaryClock.of(exception, graph.declarations(), level.semantics()));
-  }
-
-  /**
-   * Os erros que a borda captura: os das definições dela ou, sem definição,
-   * qualquer um. A definição que refere um erro não declarado não captura.
-   */
-  private static List<RunStep.Catch> catchesOf(Declarations declarations,
-      Node exception) {
-    List<EventDefinition> definitions = EventDefinitions.of(exception,
-        declarations);
-    if (definitions.isEmpty()) {
-      return List.of(RunStep.Catch.any());
-    }
-    List<RunStep.Catch> catches = new ArrayList<>();
-    for (EventDefinition definition : definitions) {
-      if (definition instanceof EventDefinition.ErrorDefinition caught) {
-        Optional<ErrorDeclaration> error = declarations.errorOf(definition);
-        if (caught.errorRef() == null || error.isPresent()) {
-          String code = error.map(ErrorDeclaration::errorCode)
-              .map(RunStep::filled).orElse(null);
-          catches.add(new RunStep.Catch(caught.id(), code,
-              capturedKey(exception, caught.id()),
-              payloadOf(declarations, definition),
-              error.map(ErrorDeclaration::name).orElse(null)));
-        }
-      }
-    }
-    return catches;
-  }
-
-  /**
-   * As escalações que a borda captura, as das definições dela; sem definição, a
-   * borda é a de erro ou a de prazo e não captura escalação.
-   */
-  private static List<RunStep.Catch> escalationCatchesOf(
-      Declarations declarations, Node exception) {
-    List<RunStep.Catch> catches = new ArrayList<>();
-    for (EventDefinition definition : EventDefinitions.of(exception,
-        declarations)) {
-      if (definition instanceof EventDefinition.EscalationDefinition caught) {
-        Optional<EscalationDeclaration> escalation = declarations
-            .escalationOf(definition);
-        if (caught.escalationRef() == null || escalation.isPresent()) {
-          String code = escalation.map(EscalationDeclaration::escalationCode)
-              .map(RunStep::filled).orElse(null);
-          catches.add(new RunStep.Catch(caught.id(), code,
-              capturedKey(exception, caught.id()),
-              payloadOf(declarations, definition),
-              escalation.map(EscalationDeclaration::name).orElse(null)));
-        }
-      }
-    }
-    return catches;
-  }
-
-  /** As escalações que o fim ou o evento intermediário lança, na ordem. */
-  private static List<RunStep.ThrownEscalation> escalationsOf(Level level,
-      Node node) {
-    boolean throwing = node.kind() == NodeKind.END
-        || node.kind() == NodeKind.THROW_EVENT;
-    if (!throwing || !level.semantics().runsEscalationEvents()) {
-      return List.of();
-    }
-    Declarations declarations = level.graph().declarations();
-    List<RunStep.ThrownEscalation> thrown = new ArrayList<>();
-    for (EventDefinition definition : EventDefinitions.of(node,
-        declarations)) {
-      declarations.escalationOf(definition).ifPresent(escalation -> {
-        List<ItemField> payload = payloadOf(declarations, definition);
-        thrown.add(new RunStep.ThrownEscalation(definition.id(),
-            RunStep.filled(escalation.escalationCode()), escalation.name(),
-            payload, payloadMappings(node, definition.id(), payload)));
-      });
-    }
-    return thrown;
-  }
-
-  /**
-   * Os sinais que o nó captura, os das definições dele. A definição que refere
-   * um sinal não declarado, ou sem nome, não captura.
-   */
-  private static List<RunStep.Catch> signalCatchesOf(Declarations declarations,
-      Node node) {
-    List<RunStep.Catch> catches = new ArrayList<>();
-    for (EventDefinition definition : EventDefinitions.of(node,
-        declarations)) {
-      if (definition instanceof EventDefinition.SignalDefinition caught) {
-        String name = declarations.signalOf(definition)
-            .map(SignalDeclaration::name).map(RunStep::filled).orElse(null);
-        if (caught.signalRef() == null || name != null) {
-          catches.add(new RunStep.Catch(caught.id(), name,
-              capturedKey(node, caught.id()),
-              payloadOf(declarations, definition)));
-        }
-      }
-    }
-    return catches;
-  }
-
-  private static List<RunStep.Catch> awaitedSignalsOf(Level level, Node node) {
-    boolean catching = node.kind() == NodeKind.WAIT_EVENT
-        || node.kind() == NodeKind.START;
-    if (!catching || !level.semantics().runsSignalEvents()) {
-      return List.of();
-    }
-    return signalCatchesOf(level.graph().declarations(), node);
-  }
-
-  /** Os sinais que o fim ou o evento intermediário difunde, na ordem. */
-  private static List<RunStep.ThrownSignal> signalsOf(Level level,
-      Node node) {
-    boolean throwing = node.kind() == NodeKind.END
-        || node.kind() == NodeKind.THROW_EVENT;
-    if (!throwing || !level.semantics().runsSignalEvents()) {
-      return List.of();
-    }
-    Declarations declarations = level.graph().declarations();
-    List<RunStep.ThrownSignal> thrown = new ArrayList<>();
-    for (EventDefinition definition : EventDefinitions.of(node,
-        declarations)) {
-      declarations.signalOf(definition).ifPresent(signal -> {
-        String name = RunStep.filled(signal.name());
-        if (name != null) {
-          List<ItemField> payload = payloadOf(declarations, definition);
-          thrown.add(new RunStep.ThrownSignal(definition.id(), name, payload,
-              payloadMappings(node, definition.id(), payload)));
-        }
-      });
-    }
-    return thrown;
-  }
-
-  /** A chave em que a saída da definição guarda a carga, quando serve. */
-  static String capturedKey(Node exception, String definitionId) {
-    for (EventOutput output : exception.data().eventOutputs()) {
-      String key = Names.trim(output.key());
-      if (output.definitionId().equals(definitionId)
-          && DataKeys.isDataKey(key)) {
-        return key;
-      }
-    }
-    return null;
-  }
-
-  private static List<ItemField> payloadOf(Declarations declarations,
-      EventDefinition definition) {
-    return declarations.structureOf(definition)
-        .map(ItemDeclaration::fields).orElse(List.of());
-  }
-
-  /** Os erros que o fim lança, na ordem das definições. */
-  private static List<RunStep.Thrown> thrownOf(Level level, Node node) {
-    if (node.kind() != NodeKind.END
-        || !level.semantics().runsErrorEvents()) {
-      return List.of();
-    }
-    Declarations declarations = level.graph().declarations();
-    List<RunStep.Thrown> thrown = new ArrayList<>();
-    for (EventDefinition definition : EventDefinitions.of(node,
-        declarations)) {
-      declarations.errorOf(definition).ifPresent(error -> {
-        List<ItemField> payload = payloadOf(declarations, definition);
-        thrown.add(new RunStep.Thrown(definition.id(),
-            RunStep.filled(error.errorCode()), error.name(), payload,
-            payloadMappings(node, definition.id(), payload)));
-      });
-    }
-    return thrown;
-  }
-
-  /** As expressões dos campos da carga da definição. */
-  static List<RunStep.Mapping> payloadMappings(Node node, String definitionId,
-      List<ItemField> payload) {
-    List<DataMapping> written = new ArrayList<>();
-    for (EventInput input : node.data().eventInputs()) {
-      if (input.definitionId().equals(definitionId)) {
-        written.addAll(input.mappings());
-      }
-    }
-    return payloadMappings(written, payload);
-  }
-
-  /** As expressões dos campos da carga, sem campo desconhecido nem repetido. */
-  static List<RunStep.Mapping> payloadMappings(List<DataMapping> written,
-      List<ItemField> payload) {
-    Set<String> names = new HashSet<>();
-    for (ItemField field : payload) {
-      names.add(field.name());
-    }
-    List<RunStep.Mapping> kept = new ArrayList<>();
-    Set<String> mapped = new HashSet<>();
-    for (DataMapping mapping : written) {
-      String expression = Names.trim(mapping.expression());
-      if (names.contains(mapping.key()) && !expression.isEmpty()
-          && mapped.add(mapping.key())) {
-        kept.add(new RunStep.Mapping(mapping.key(), expression));
-      }
-    }
-    return kept;
-  }
-
-  /**
-   * Os campos que dá para preencher, com a chave de cada um: nome sem
-   * espaço nas pontas e lista só com as opções escritas, sem repetir id. No
-   * bloco que executa uma atividade, são as propriedades da saída dela.
-   *
-   * <p>
-   * NOTE: no "para cada" e na etapa que se repete, o campo de lista e o grupo
-   * ficam de fora, porque o resultado de cada campo já é uma lista, e não há
-   * lista de listas (ADR 0041).
-   */
-  private static List<StepField> fieldsOf(Level level, Node node) {
-    Optional<List<StepField>> activity = ActivityBlocks.activityResult(node,
-        level.semantics(), level.graph().declarations(), level.activities());
-    if (activity.isPresent()) {
-      return activity.get();
-    }
-    if (!node.type().hasStepFields()) {
-      return List.of();
-    }
-    List<StepField> drawn = node.data().fields();
-    Map<String, String> keys = OfferedStep.fieldKeys(drawn);
-    Set<String> ids = new HashSet<>();
-    List<StepField> fields = new ArrayList<>();
-    for (StepField field : drawn) {
-      StepField readable = readable(field, keys.get(field.id()));
-      boolean nested = (node.kind() == NodeKind.FOR_EACH
-          || RepeatedSteps.isRepeated(node))
-          && (field.isList() || field.isGroup());
-      if (readable != null && !nested && ids.add(readable.id())) {
-        fields.add(readable);
-      }
-    }
-    return ScriptBlocks.isScript(node)
-        ? ScriptBlocks.resultFields(fields)
-        : fields;
-  }
-
-  private static StepField readable(StepField field, String key) {
-    String label = RunStep.filled(field.label());
-    boolean known = StepField.TYPES.contains(field.type());
-    if (RunStep.filled(field.id()) == null || label == null || !known) {
-      return null;
-    }
-    List<String> options = null;
-    if (StepField.CHOICE.equals(field.type())) {
-      options = optionsOf(field.options());
-      if (options.isEmpty()) {
-        return null;
-      }
-    }
-    if (field.lacksItemType() || field.lacksFileRules()) {
-      return null;
-    }
-    List<StepField> subfields = null;
-    if (field.isGroup()) {
-      subfields = subfieldsOf(field.subfields());
-      if (subfields.isEmpty()) {
-        return null;
-      }
-    }
-    String itemType = field.isList() ? field.itemType() : null;
-    boolean startsEmpty = field.isGroup() || field.isFile();
-    String initial = startsEmpty ? null : RunStep.filled(field.initial());
-    return new StepField(field.id(), label, field.type(), field.required(),
-        options, key, initial, itemType,
-        RunStep.filled(field.visibleWhen()), subfields, field.file(),
-        field.check());
-  }
-
-  /**
-   * Os subcampos que dá para preencher, sem repetir id, sem valor inicial e
-   * sem regra de exibição.
-   */
-  private static List<StepField> subfieldsOf(List<StepField> drawn) {
-    Map<String, String> keys = OfferedStep.subfieldKeys(drawn);
-    Set<String> ids = new HashSet<>();
-    List<StepField> subfields = new ArrayList<>();
-    for (StepField field : drawn) {
-      StepField readable = StepField.SUBFIELD_TYPES.contains(field.type())
-          ? readable(field, keys.get(field.id()))
-          : null;
-      if (readable != null && ids.add(readable.id())) {
-        subfields.add(readable.withInitial(null).withVisibleWhen(null));
-      }
-    }
-    return subfields;
-  }
-
-  private static List<String> optionsOf(List<String> written) {
-    Set<String> options = new LinkedHashSet<>();
-    for (String option : written == null ? List.<String>of() : written) {
-      String text = RunStep.filled(option);
-      if (text != null) {
-        options.add(text);
-      }
-    }
-    return new ArrayList<>(options);
   }
 
   /** Só as de chave válida e expressão escrita, sem repetir a chave. */
