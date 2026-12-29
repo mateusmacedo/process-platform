@@ -8,12 +8,12 @@ const isCI = !!process.env.CI;
 const allBrowsers = process.env.E2E_ALL_BROWSERS === '1';
 // getReadyUrl moves the address to the port the server task reported.
 const webServerAddress = getReadyUrl('http://localhost:3000');
-// WHY: na máquina, o e2e usa o painel que roda no Floci (ADR 0050), na origem
-// do navegador e com o certificado autoassinado de localhost, e não sobe
-// servidor no host; os simulados do BFF e dos serviços seguem no navegador. No
+// WHY: na máquina, o e2e usa o painel que roda no Floci (ADR 0050), pelo nome da
+// borda, que responde com ela ou sem ela, e com o certificado autoassinado, e
+// não sobe servidor no host; os simulados do BFF e dos serviços seguem no navegador. No
 // CI, sem Floci, o servidor standalone do build, o mesmo da imagem de produção,
 // sobe no runner.
-const LOCAL_PANEL_URL = 'https://localhost:3000';
+const LOCAL_PANEL_URL = 'https://backoffice.localhost:3000';
 
 // For CI, you may want to set BASE_URL to the deployed application.
 const baseURL =
