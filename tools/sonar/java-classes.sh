@@ -8,7 +8,8 @@
 set -euo pipefail
 
 folders_of() {
-  find apps packages -type d -name node_modules -prune -o -type d -path "*/build/classes/java/$1" -print
+  local source_set="$1"
+  find apps packages -type d -name node_modules -prune -o -type d -path "*/build/classes/java/${source_set}" -print
 }
 
 case "${1:-}" in
