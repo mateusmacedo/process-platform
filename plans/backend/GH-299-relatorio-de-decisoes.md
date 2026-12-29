@@ -38,3 +38,17 @@ Plano: [GH-299-achados-do-java.md](./GH-299-achados-do-java.md).
 - **Opções**: 1) rodar a análise local e ler os achados no relatório que o analisador grava, que traz os arquivos inteiros; ganha: o PR entra uma vez; perde: uma análise na máquina; 2) confiar no PR e ver a `main` depois; ganha: nada a rodar; perde: outra rodada de PR se sobrar achado.
 - **Escolhida**: 1.
 - **Por quê**: a rule `local-ci-first` permite a análise local para investigar achado do CI, e é a dúvida que a esteira do PR não tira.
+
+### Compilação em três partes na máquina (29/12/2026)
+
+- **Questão**: compilar o Java inteiro numa chamada, para a análise local, passou do teto de 4 GB do `heavy-run`, e o kernel encerrou o Gradle.
+- **Opções**: 1) dividir por serviço, com um worker; ganha: cabe no teto; perde: alguns segundos a mais; 2) subir o teto; contra a rule `agent-orchestration`.
+- **Escolhida**: 1.
+
+### Tipos não resolvidos que restam: outra entrega (29/12/2026)
+
+- **Questão**: a análise da `main` ainda avisa de tipos não resolvidos. O log detalhado mostra que são os dos testes: o `sonar.java.test.binaries` leva só as classes de teste, e a análise deles não conhece as classes principais do próprio projeto.
+- **Opções**: 1) corrigir em issue própria, depois deste PR; ganha: a `main` volta a verde sem esperar, e os achados que surgirem nos testes são levantados antes do merge; perde: mais um PR; 2) corrigir aqui; ganha: um PR a menos; perde: a `main` segue vermelha enquanto se corrige um número ainda desconhecido de achados em testes.
+- **Escolhida**: 1.
+- **Fonte**: análise local do Java com `sonar.verbose`, que lista os tipos por arquivo, todos em `src/test`.
+- **Resultado da conferência**: o relatório do analisador não traz achado nos 35 arquivos alterados, com o detector de ponteiro nulo sobre 12.201 funções. O filtro por linha alterada é do servidor (o relatório leva as linhas alteradas à parte), e a prova final é a análise da `main`.
