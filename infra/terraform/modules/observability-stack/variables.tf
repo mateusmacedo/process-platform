@@ -125,6 +125,7 @@ variable "log_group_prefixes" {
   type        = map(string)
   default = {
     lambda          = "/aws/lambda/"
+    access          = "/ecs/access"
     backoffice      = "/ecs/backoffice"
     run_worker      = "/ecs/run-worker"
     activity_worker = "/ecs/activity-worker"

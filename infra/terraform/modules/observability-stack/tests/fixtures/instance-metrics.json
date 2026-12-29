@@ -1,0 +1,220 @@
+{
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "access"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "instancia-a"
+            }
+          },
+          {
+            "key": "host.name",
+            "value": {
+              "stringValue": "MARCA-HOST"
+            }
+          },
+          {
+            "key": "process.command_line",
+            "value": {
+              "stringValue": "MARCA-COMANDO"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "io.opentelemetry.runtime-telemetry"
+          },
+          "metrics": [
+            {
+              "name": "jvm.memory.used",
+              "unit": "By",
+              "sum": {
+                "aggregationTemporality": 2,
+                "isMonotonic": false,
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "__START_NANOS__",
+                    "timeUnixNano": "__END_NANOS__",
+                    "asInt": "1000",
+                    "attributes": [
+                      {
+                        "key": "jvm.memory.type",
+                        "value": {
+                          "stringValue": "heap"
+                        }
+                      },
+                      {
+                        "key": "jvm.memory.pool.name",
+                        "value": {
+                          "stringValue": "G1 Eden Space"
+                        }
+                      },
+                      {
+                        "key": "livre",
+                        "value": {
+                          "stringValue": "MARCA-ROTULO"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "jvm.cpu.recent_utilization",
+              "unit": "1",
+              "gauge": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "__START_NANOS__",
+                    "timeUnixNano": "__END_NANOS__",
+                    "asDouble": 0.25
+                  }
+                ]
+              }
+            },
+            {
+              "name": "http.server.request.duration",
+              "unit": "s",
+              "gauge": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "__START_NANOS__",
+                    "timeUnixNano": "__END_NANOS__",
+                    "asDouble": 1.5,
+                    "attributes": [
+                      {
+                        "key": "url.path",
+                        "value": {
+                          "stringValue": "MARCA-CAMINHO"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "access"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "instancia-b"
+            }
+          },
+          {
+            "key": "host.name",
+            "value": {
+              "stringValue": "MARCA-HOST"
+            }
+          },
+          {
+            "key": "process.command_line",
+            "value": {
+              "stringValue": "MARCA-COMANDO"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "io.opentelemetry.runtime-telemetry"
+          },
+          "metrics": [
+            {
+              "name": "jvm.memory.used",
+              "unit": "By",
+              "sum": {
+                "aggregationTemporality": 2,
+                "isMonotonic": false,
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "__START_NANOS__",
+                    "timeUnixNano": "__END_NANOS__",
+                    "asInt": "2000",
+                    "attributes": [
+                      {
+                        "key": "jvm.memory.type",
+                        "value": {
+                          "stringValue": "heap"
+                        }
+                      },
+                      {
+                        "key": "jvm.memory.pool.name",
+                        "value": {
+                          "stringValue": "G1 Eden Space"
+                        }
+                      },
+                      {
+                        "key": "livre",
+                        "value": {
+                          "stringValue": "MARCA-ROTULO"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "jvm.cpu.recent_utilization",
+              "unit": "1",
+              "gauge": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "__START_NANOS__",
+                    "timeUnixNano": "__END_NANOS__",
+                    "asDouble": 0.5
+                  }
+                ]
+              }
+            },
+            {
+              "name": "http.server.request.duration",
+              "unit": "s",
+              "gauge": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "__START_NANOS__",
+                    "timeUnixNano": "__END_NANOS__",
+                    "asDouble": 1.5,
+                    "attributes": [
+                      {
+                        "key": "url.path",
+                        "value": {
+                          "stringValue": "MARCA-CAMINHO"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

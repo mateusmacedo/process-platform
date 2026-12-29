@@ -2,6 +2,8 @@
 # Passa um trace com ids e marcas falsas pelo Collector da pilha até um
 # Prometheus, os dois em containers descartáveis e sem rede, e confere as séries:
 # os nomes que os painéis usam, os rótulos permitidos, a contagem e nenhum id.
+# Junto, passa as medidas de duas instâncias de um serviço e confere que só as da
+# JVM chegam, com o id da instância como único rótulo novo.
 # Uso: test-span-metrics.sh <imagem do collector> <imagem do prometheus>
 set -euo pipefail
 
@@ -32,8 +34,10 @@ readonly trace_id
 sed -e "s/__TRACE_ID__/${trace_id}/g" \
   -e "s/__START_NANOS__/${now}000000000/g" -e "s/__END_NANOS__/${now}020000000/g" -e "s/__SLOW_END_NANOS__/$((now + 3))000000000/g" \
   "${module_dir}/tests/fixtures/metrics-trace.json" | jq -c . >"${work_dir}/trace.json"
+sed -e "s/__START_NANOS__/$((now - 15))000000000/g" -e "s/__END_NANOS__/${now}000000000/g" \
+  "${module_dir}/tests/fixtures/instance-metrics.json" | jq -c . >"${work_dir}/instance-metrics.json"
 chmod 755 "${work_dir}"
-chmod 644 "${work_dir}/trace.json" "${work_dir}/prometheus.yaml"
+chmod 644 "${work_dir}/trace.json" "${work_dir}/instance-metrics.json" "${work_dir}/prometheus.yaml"
 
 docker run --rm --detach --name "${prometheus}" --network none \
   -v "${work_dir}/prometheus.yaml:/etc/prometheus/prometheus.yml:ro" \
@@ -63,7 +67,8 @@ query() {
 
 started="${SECONDS}"
 until [[ "$(query 'sum(traces_span_metrics_calls_total)' 2>/dev/null)" == "5" &&
-  "$(query 'count(otelcol_receiver_accepted_spans_total)' 2>/dev/null)" != "0" ]]; do
+  "$(query 'count(otelcol_receiver_accepted_spans_total)' 2>/dev/null)" != "0" &&
+  "$(query 'count(jvm_memory_used_bytes)' 2>/dev/null)" == "2" ]]; do
   if ((SECONDS - started > deadline_seconds)); then
     echo "erro: as medidas não chegaram em ${deadline_seconds} s" >&2
     query 'sum(traces_span_metrics_calls_total)' >&2 || true
@@ -97,6 +102,22 @@ check 1 'sum(traces_span_metrics_calls_total{http_route="/v1/boards/{id}/cards/{
 check 5 'sum(traces_span_metrics_duration_seconds_count)'
 check 1 'count(count by (instance, job) (otelcol_receiver_accepted_spans_total{job="otel-collector",instance="otel-collector"}))'
 
+check 2 'count(count by (instance) (jvm_cpu_recent_utilization_ratio{service_name="access"}))'
+check 1000 'jvm_memory_used_bytes{service_name="access",instance="instancia-a",jvm_memory_type="heap"}'
+check 0 'count({__name__=~"http_server_.+"})'
+
+instance_series="$(prometheus_get "series?match[]=$(jq -rn '"{__name__=~\"jvm_.+\"}" | @uri')")"
+instance_labels='__name__|instance|job|service_name|jvm_memory_type|jvm_memory_pool_name|otel_scope_name|otel_scope_schema_url|otel_scope_version'
+extra="$(jq -r '.data[] | keys[]' <<<"${instance_series}" | sort -u | grep -vxE "${instance_labels}" || true)"
+[[ -z "${extra}" ]] || {
+  echo "erro: rótulo fora da lista nas medidas de instância: ${extra}" >&2
+  failures=1
+}
+if grep -oE 'MARCA-[A-Z0-9-]+' <<<"${instance_series}" | sort -u >&2; then
+  echo "erro: marca falsa numa medida de instância" >&2
+  failures=1
+fi
+
 series="$(prometheus_get "series?match[]=$(jq -rn '"{__name__=~\"traces_.+|target_info\"}" | @uri')")"
 allowed='__name__|le|job|service_name|http_request_method|http_route|http_response_status_class|otel_scope_name|otel_scope_schema_url|otel_scope_version'
 extra="$(jq -r '.data[] | select(.__name__ != "target_info") | keys[]' <<<"${series}" | sort -u | grep -vxE "${allowed}" || true)"
@@ -129,7 +150,8 @@ while read -r expression; do
     echo "erro: o Prometheus recusou a consulta de um painel: ${expression}" >&2
     failures=1
   }
-done < <(jq -r '.panels[].targets[].expr' "${module_dir}"/config/grafana-dashboard-{services,service,stack}.json)
+done < <(jq -r '.panels[].targets[] | select(.datasource.uid == "prometheus") | .expr' \
+  "${module_dir}"/config/grafana-dashboard-{services,service,stack,access}.json)
 
 # NOTE: a série de um pedido só tem de entrar no percentil: é a partida a frio de
 # uma Lambda.

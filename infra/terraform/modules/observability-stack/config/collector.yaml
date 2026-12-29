@@ -117,6 +117,23 @@ processors:
           - set(span.attributes["http.response.status_class"], "5xx") where span.attributes["http.status_code"] != nil and span.attributes["http.status_code"] >= 500 and span.attributes["http.status_code"] < 600
           - keep_keys(span.attributes, ["http.request.method", "http.route", "http.response.status_class"])
 
+  # WHY: o serviço que fica no ar manda as medidas de cada instância (ADR 0066). Só
+  # passam as da JVM que um painel ou alerta lê: cada instância nova cria séries, e
+  # a contagem por rota já sai dos traces.
+  filter/instance_metrics:
+    metric_conditions:
+      - not IsMatch(metric.name, "^jvm\\.(cpu\\.recent_utilization|memory\\.used)$$")
+
+  # NOTE: aqui o id da instância vira rótulo, porque é por ele que se conta quem
+  # está no ar; os outros rótulos são listas fechadas da própria JVM.
+  transform/instance_labels:
+    error_mode: propagate
+    metric_statements:
+      - statements:
+          - keep_keys(resource.attributes, ["service.name", "service.instance.id"])
+      - statements:
+          - keep_keys(datapoint.attributes, ["jvm.memory.type", "jvm.memory.pool.name"])
+
   # NOTE: o nome do serviço sai do grupo, `/aws/lambda/<serviço>-<stage>-<função>`
   # ou `/ecs/<serviço>`.
   transform/log_service:
@@ -227,6 +244,14 @@ service:
     metrics:
       receivers: [span_metrics]
       processors: [memory_limiter, batch]
+      exporters: [otlp_http/prometheus]
+    metrics/instances:
+      receivers: [otlp]
+      processors:
+        - memory_limiter
+        - filter/instance_metrics
+        - transform/instance_labels
+        - batch
       exporters: [otlp_http/prometheus]
     # NOTE: os receivers de log chegam num segundo arquivo, gerado de
     # log-sources.yaml.tftpl, que troca a lista abaixo.
