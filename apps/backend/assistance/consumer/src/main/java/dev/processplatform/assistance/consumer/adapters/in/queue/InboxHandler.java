@@ -57,20 +57,20 @@ public class InboxHandler implements RequestStreamHandler {
   public void handleRequest(InputStream input, OutputStream output,
       Context context) throws IOException {
     List<String> failed = new ArrayList<>();
-    for (JsonNode record : json.readTree(input).path("Records")) {
-      if (!isHandled(record)) {
-        failed.add(record.path("messageId").asText());
+    for (JsonNode delivery : json.readTree(input).path("Records")) {
+      if (!isHandled(delivery)) {
+        failed.add(delivery.path("messageId").asText());
       }
     }
     json.writeValue(output, BatchResponse.of(json, failed));
   }
 
-  private boolean isHandled(JsonNode record) {
-    JsonNode event = bodyOf(record);
+  private boolean isHandled(JsonNode delivery) {
+    JsonNode event = bodyOf(delivery);
     Optional<WorkspaceClosure> closure = closureOf(event);
     if (closure.isEmpty()) {
       LOG.warnf("Message is not a workspace deletion messageId=%s",
-          record.path("messageId").asText());
+          delivery.path("messageId").asText());
       return false;
     }
     String workspaceId = closure.get().workspace().value();
@@ -127,9 +127,9 @@ public class InboxHandler implements RequestStreamHandler {
     }
   }
 
-  private JsonNode bodyOf(JsonNode record) {
+  private JsonNode bodyOf(JsonNode delivery) {
     try {
-      return json.readTree(record.path("body").asText());
+      return json.readTree(delivery.path("body").asText());
     } catch (JsonProcessingException unreadable) {
       return json.missingNode();
     }

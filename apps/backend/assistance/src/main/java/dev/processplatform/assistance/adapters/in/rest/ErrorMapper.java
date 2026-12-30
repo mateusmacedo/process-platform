@@ -37,7 +37,7 @@ public class ErrorMapper {
 
   @ServerExceptionMapper
   public Response domain(AssistanceError error, HttpHeaders headers) {
-    record(error);
+    observe(error);
     int status = statusOf(error.code());
     if (!error.fields().isEmpty()) {
       return ErrorReplies.reply(status, error.code().value(),
@@ -57,7 +57,7 @@ public class ErrorMapper {
         refusal.getMessage(), headers);
   }
 
-  private void record(AssistanceError error) {
+  private void observe(AssistanceError error) {
     if (error.code() == AssistanceError.Code.SPEND_LIMIT_REACHED) {
       metrics.count(SPEND_REFUSALS, 1, Map.of());
     }

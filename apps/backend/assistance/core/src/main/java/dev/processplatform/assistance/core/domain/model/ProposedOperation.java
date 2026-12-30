@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Uma operação da proposta, na forma plana do contrato: todo campo existe, e o
+ * Uma operação da proposta, na forma plana do contrato: cada campo existe, e o
  * que o tipo não usa vem vazio.
  *
  * <p>

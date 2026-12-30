@@ -2,6 +2,7 @@ package dev.processplatform.assistance.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import java.util.Objects;
 import java.util.HashMap;
 import java.util.ArrayList;
 import org.jboss.logmanager.ExtLogRecord;
@@ -16,8 +17,8 @@ import static dev.processplatform.assistance.persistence.MockedDynamo.CONDITION_
 import static dev.processplatform.assistance.persistence.MockedDynamo.CONFLICT;
 import static dev.processplatform.assistance.persistence.MockedDynamo.NONE;
 import static dev.processplatform.assistance.persistence.MockedDynamo.canceled;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
@@ -81,7 +82,7 @@ class DynamoSuggestionProgressTest {
     append(SampleParts.understanding(1));
 
     Update suggestion = dynamo.transaction().transactItems().stream()
-        .map(TransactWriteItem::update).filter(update -> update != null)
+        .map(TransactWriteItem::update).filter(Objects::nonNull)
         .findFirst().orElseThrow();
     assertEquals(SORT, suggestion.key().get("sk").s());
     assertEquals("#status = :pending AND #attempts = :attempt "
@@ -97,7 +98,7 @@ class DynamoSuggestionProgressTest {
     append(SampleParts.understanding(1));
 
     Update suggestion = dynamo.transaction().transactItems().stream()
-        .map(TransactWriteItem::update).filter(update -> update != null)
+        .map(TransactWriteItem::update).filter(Objects::nonNull)
         .findFirst().orElseThrow();
     Map<String, AttributeValue> changed = TableExpressions.applied(suggestion,
         Map.of("revision", AssistanceTable.number(1)));
@@ -203,7 +204,7 @@ class DynamoSuggestionProgressTest {
 
     UpdateItemRequest update = dynamo.update();
     assertEquals(SORT, update.key().get("sk").s());
-    assertTrue(update.conditionExpression() != null);
+    assertNotNull(update.conditionExpression());
     assertHoldsTheAttempt(update.expressionAttributeValues(), NEXT_LEASE_END);
   }
 
@@ -333,7 +334,7 @@ class DynamoSuggestionProgressTest {
 
   private static Put partOf(TransactWriteItemsRequest request) {
     return request.transactItems().stream().map(TransactWriteItem::put)
-        .filter(put -> put != null).findFirst().orElseThrow();
+        .filter(Objects::nonNull).findFirst().orElseThrow();
   }
 
   private static void assertHoldsTheAttempt(Map<String, AttributeValue> values,
@@ -351,7 +352,7 @@ class DynamoSuggestionProgressTest {
     append(SampleParts.understanding(1));
 
     Update suggestion = dynamo.transaction().transactItems().stream()
-        .map(TransactWriteItem::update).filter(update -> update != null)
+        .map(TransactWriteItem::update).filter(Objects::nonNull)
         .findFirst().orElseThrow();
     Map<String, AttributeValue> changed = TableExpressions.applied(suggestion,
         Map.of("revision", AssistanceTable.number(2), "stageTool",

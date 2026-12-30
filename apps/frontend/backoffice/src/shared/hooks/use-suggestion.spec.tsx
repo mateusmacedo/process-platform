@@ -171,7 +171,7 @@ describe('useSuggestion', () => {
 
     await notify(context, 's-99');
 
-    expect(context.readSuggestion.mock.calls.length).toBe(before);
+    expect(context.readSuggestion.mock.calls).toHaveLength(before);
   });
 
   it('relê em 1, 2 e 4 s com o canal caído', async () => {
@@ -197,11 +197,11 @@ describe('useSuggestion', () => {
     const before = context.readSuggestion.mock.calls.length;
 
     await elapse(30_000);
-    expect(context.readSuggestion.mock.calls.length).toBe(before);
+    expect(context.readSuggestion.mock.calls).toHaveLength(before);
 
     await elapse(POLL_LIMIT_MS);
 
-    expect(context.readSuggestion.mock.calls.length).toBe(before + 1);
+    expect(context.readSuggestion.mock.calls).toHaveLength(before + 1);
     expect(context.hook.result.current.stalled).toBe(true);
   });
 
@@ -300,7 +300,7 @@ describe('useSuggestion', () => {
 
     await elapse(60_000);
 
-    expect(context.readSuggestion.mock.calls.length).toBe(before);
+    expect(context.readSuggestion.mock.calls).toHaveLength(before);
     expect(context.channel.closed).toContain(0);
   });
 

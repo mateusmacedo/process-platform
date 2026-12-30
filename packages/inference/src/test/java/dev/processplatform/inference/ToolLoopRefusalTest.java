@@ -29,6 +29,7 @@ import dev.processplatform.inference.domain.model.LoopLimits;
 import dev.processplatform.inference.domain.model.LoopOutcome;
 import dev.processplatform.inference.domain.model.LoopReport;
 import dev.processplatform.inference.domain.model.ToolResult;
+import dev.processplatform.inference.domain.port.out.InferenceTool;
 import io.smallrye.mutiny.Uni;
 
 /** Os casos difíceis em que o modelo pede o que não pode. */
@@ -272,9 +273,10 @@ class ToolLoopRefusalTest {
 
   @Test
   void refusesTwoToolsWithTheSameName() {
+    List<InferenceTool> twice = List.of(bench.part, bench.part);
+
     assertThrows(IllegalArgumentException.class,
-        () -> new ToolLoop(bench.inference, List.of(bench.part, bench.part),
-            bench.gate, LIMITS));
+        () -> new ToolLoop(bench.inference, twice, bench.gate, LIMITS));
   }
 
   @Test

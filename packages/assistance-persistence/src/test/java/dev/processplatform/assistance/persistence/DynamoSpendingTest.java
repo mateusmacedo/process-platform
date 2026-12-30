@@ -1,7 +1,6 @@
 package dev.processplatform.assistance.persistence;
 
 import static dev.processplatform.assistance.core.support.TestAwait.awaitResult;
-import static dev.processplatform.assistance.persistence.MockedDynamo.CONDITION_FAILED;
 import static dev.processplatform.assistance.persistence.MockedDynamo.CONFLICT;
 import static dev.processplatform.assistance.persistence.MockedDynamo.NONE;
 import static dev.processplatform.assistance.persistence.MockedDynamo.canceled;

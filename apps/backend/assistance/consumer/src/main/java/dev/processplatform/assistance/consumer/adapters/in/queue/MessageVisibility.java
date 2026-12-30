@@ -30,7 +30,7 @@ public class MessageVisibility {
 
   private final SqsAsyncClient sqs;
   private final String queueUrl;
-  private final Duration renewal;
+  private final Duration renewalInterval;
 
   @Inject
   MessageVisibility(SqsAsyncClient sqs, @ConfigProperty(
@@ -39,16 +39,18 @@ public class MessageVisibility {
   }
 
   /** NOTE: o teste encurta o intervalo da renovação. */
-  MessageVisibility(SqsAsyncClient sqs, String queueUrl, Duration renewal) {
+  MessageVisibility(SqsAsyncClient sqs, String queueUrl,
+      Duration renewalInterval) {
     this.sqs = sqs;
     this.queueUrl = queueUrl;
-    this.renewal = renewal;
+    this.renewalInterval = renewalInterval;
   }
 
   /** Esconde agora e renova até o cancelamento do que é devolvido. */
   Cancellable keep(String receiptHandle) {
     hide(receiptHandle).await().atMost(WAIT);
-    return Multi.createFrom().ticks().startingAfter(renewal).every(renewal)
+    return Multi.createFrom().ticks().startingAfter(renewalInterval)
+        .every(renewalInterval)
         .onOverflow().drop().onItem()
         .transformToUniAndConcatenate(tick -> hide(receiptHandle)
             .replaceWith(tick))

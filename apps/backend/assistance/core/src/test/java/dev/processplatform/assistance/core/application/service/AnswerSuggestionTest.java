@@ -21,26 +21,28 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import dev.processplatform.assistance.core.domain.model.AnswerLimits;
-import dev.processplatform.assistance.core.domain.model.AssistanceSettings;
-import dev.processplatform.assistance.core.domain.model.Parts;
-import dev.processplatform.inference.domain.model.InferenceEvent;
-import dev.processplatform.inference.domain.model.LoopLimits;
-import dev.processplatform.assistance.core.domain.model.SuggestionPart;
-import dev.processplatform.assistance.core.domain.model.MemberAccess;
 import dev.processplatform.assistance.core.domain.model.AssistancePermission;
+import dev.processplatform.assistance.core.domain.model.AssistanceSettings;
+import dev.processplatform.assistance.core.domain.model.MemberAccess;
+import dev.processplatform.assistance.core.domain.model.Parts;
+import dev.processplatform.assistance.core.domain.model.ProposedOperation;
 import dev.processplatform.assistance.core.domain.model.Purchase;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
 import dev.processplatform.assistance.core.domain.model.SuggestionActivity;
 import dev.processplatform.assistance.core.domain.model.SuggestionFailure;
 import dev.processplatform.assistance.core.domain.model.SuggestionId;
 import dev.processplatform.assistance.core.domain.model.SuggestionIntent;
+import dev.processplatform.assistance.core.domain.model.SuggestionPart;
 import dev.processplatform.assistance.core.domain.model.SuggestionReport;
 import dev.processplatform.assistance.core.domain.model.SuggestionRequest;
 import dev.processplatform.assistance.core.domain.model.SuggestionSelection;
 import dev.processplatform.assistance.core.domain.model.SuggestionStage;
 import dev.processplatform.assistance.core.domain.model.SuggestionStatus;
+import dev.processplatform.inference.domain.model.CallRecord;
+import dev.processplatform.inference.domain.model.InferenceEvent;
 import dev.processplatform.inference.domain.model.InferenceProvider;
 import dev.processplatform.inference.domain.model.InferenceUsage;
+import dev.processplatform.inference.domain.model.LoopLimits;
 import dev.processplatform.inference.domain.model.TurnRequest;
 import dev.processplatform.inference.domain.model.TurnStatus;
 import dev.processplatform.process.graph.domain.model.NodeKind;
@@ -305,7 +307,7 @@ class AnswerSuggestionTest {
     SuggestionReport report = bench.answer(pending.id());
 
     assertEquals(List.of("call_limit_reached"),
-        report.loop().calls().stream().map(call -> call.outcome()).toList());
+        report.loop().calls().stream().map(CallRecord::outcome).toList());
   }
 
   @Test
@@ -346,7 +348,7 @@ class AnswerSuggestionTest {
     assertEquals(List.of(1, 2, 3, 4), bench.reservations.all().stream()
         .map(InMemoryReservations.Reservation::call).toList());
     assertEquals(List.of("7000"), bench.stored(pending).proposal()
-        .operations().stream().map(operation -> operation.value()).toList());
+        .operations().stream().map(ProposedOperation::value).toList());
     assertEquals(4, report.loop().turns());
     assertEquals(1, report.loop().parts());
     assertEquals(1, report.loop().reads());
@@ -745,7 +747,7 @@ class AnswerSuggestionTest {
 
     assertEquals("unknown_data", report.outcome());
     assertEquals(List.of("answered", "call_limit_reached"),
-        report.loop().calls().stream().map(call -> call.outcome()).toList());
+        report.loop().calls().stream().map(CallRecord::outcome).toList());
   }
 
   @Test

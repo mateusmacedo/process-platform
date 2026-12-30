@@ -159,15 +159,6 @@ public final class InMemoryAssistance
         spent.getOrDefault(month(workspace, at), 0L), LIMIT_MICROS));
   }
 
-  /*
-   * WHY: a porta ainda declara o método; sem @Override, o fixture compila antes e
-   * depois de ele sair de Spending, e a falha prova que ninguém o chama.
-   */
-  public Uni<Void> add(Suggestion attempted, long costMicros, Instant at) {
-    return Uni.createFrom()
-        .failure(new AssertionError("Spending.add saiu do serviço"));
-  }
-
   @Override
   public Uni<Void> send(WorkspaceId workspace, SuggestionId id) {
     if (queueDown) {

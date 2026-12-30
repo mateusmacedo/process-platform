@@ -189,8 +189,9 @@ class RequestSuggestionTest {
         Scenario.base(), new SuggestionSelection(Purchase.DECISION,
             Purchase.HIGH, ""));
 
-    assertThrows(AssistanceError.class,
-        () -> useCase.execute(command(request, null)));
+    var command = command(request, null);
+
+    assertThrows(AssistanceError.class, () -> useCase.execute(command));
   }
 
   @Test

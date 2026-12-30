@@ -54,26 +54,25 @@ public class SuggestionsResource {
   private static final String CANCELLATIONS = "SuggestionCancellations";
   private static final String OPEN = "open";
 
+  /** As leituras das sugestões: as abertas, uma e as partes dela. */
+  public record Reads(ListOpenSuggestions open, ReadSuggestion one,
+      ReadSuggestionParts parts) {
+  }
+
   private final RequestSuggestion requestSuggestion;
-  private final ListOpenSuggestions listOpenSuggestions;
-  private final ReadSuggestion readSuggestion;
-  private final ReadSuggestionParts readSuggestionParts;
+  private final Reads reads;
   private final CancelSuggestion cancelSuggestion;
   private final StopSuggestion stopSuggestion;
   private final ObjectMapper json;
   private final boolean testAnswers;
   private final MetricLines metrics = MetricLines.ofThisApplication();
 
-  SuggestionsResource(RequestSuggestion requestSuggestion,
-      ListOpenSuggestions listOpenSuggestions, ReadSuggestion readSuggestion,
-      ReadSuggestionParts readSuggestionParts,
+  SuggestionsResource(RequestSuggestion requestSuggestion, Reads reads,
       CancelSuggestion cancelSuggestion, StopSuggestion stopSuggestion,
       ObjectMapper json,
       @ConfigProperty(name = "assistance.test-answers") boolean testAnswers) {
     this.requestSuggestion = requestSuggestion;
-    this.listOpenSuggestions = listOpenSuggestions;
-    this.readSuggestion = readSuggestion;
-    this.readSuggestionParts = readSuggestionParts;
+    this.reads = reads;
     this.cancelSuggestion = cancelSuggestion;
     this.stopSuggestion = stopSuggestion;
     this.json = json;
@@ -149,7 +148,7 @@ public class SuggestionsResource {
     if (state != null && !OPEN.equals(state)) {
       throw AssistanceError.invalidField("state", "O único valor é open.");
     }
-    return listOpenSuggestions
+    return reads.open()
         .execute(new ListOpenSuggestions.Command(new WorkspaceId(workspaceId),
             processId))
         .map(SuggestionListResponse::of);
@@ -180,8 +179,8 @@ public class SuggestionsResource {
       @RestPath String suggestionId, @RestQuery int afterPart) {
     ReadSuggestion.Command asked = new ReadSuggestion.Command(
         new WorkspaceId(workspaceId), new SuggestionId(suggestionId));
-    return readSuggestion.execute(asked)
-        .flatMap(found -> readSuggestionParts
+    return reads.one().execute(asked)
+        .flatMap(found -> reads.parts()
             .execute(new ReadSuggestionParts.Command(found, afterPart))
             .map(parts -> SuggestionResponse.of(found, parts, testAnswers)));
   }

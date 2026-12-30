@@ -170,7 +170,7 @@ public final class ObservedSuggestionTools implements SuggestionTools {
               .spanBuilder("assistance tool " + definition.name())
               .setParent(parent).startSpan();
           return answer.apply(arguments).onTermination()
-              .invoke(() -> span.end());
+              .invoke(span::end);
         });
       }
     };

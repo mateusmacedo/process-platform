@@ -18,10 +18,8 @@ import jakarta.inject.Inject;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
-import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
-import software.amazon.awssdk.services.dynamodb.model.Update;
 
 /**
  * O gasto de cada espaço no DynamoDB, um item por mês. A reserva de cada volta
@@ -112,32 +110,45 @@ public class DynamoSpending implements Spending, SpendReservations {
       Map<String, AttributeValue> callKey,
       Map<String, AttributeValue> call, long costMicros) {
     long reserved = Long.parseLong(call.get(RESERVED).n());
-    Update month = Update.builder().tableName(table.value())
-        .key(Map.of(AssistanceTable.PARTITION,
-            callKey.get(AssistanceTable.PARTITION), AssistanceTable.SORT,
-            call.get(MONTH)))
-        .updateExpression("ADD #committed :difference, #spent :cost")
-        .expressionAttributeNames(
-            Map.of("#committed", COMMITTED, "#spent", SPENT))
-        .expressionAttributeValues(Map.of(":difference",
-            AssistanceTable.number(costMicros - reserved), ":cost",
-            AssistanceTable.number(costMicros)))
-        .build();
-    Update record = Update.builder().tableName(table.value()).key(callKey)
-        .updateExpression("SET #state = :done, #settled = :cost")
-        .conditionExpression("#state = :open")
-        .expressionAttributeNames(
-            Map.of("#state", STATE, "#settled", SETTLED))
-        .expressionAttributeValues(Map.of(":done",
-            AssistanceTable.text(DONE), ":open", AssistanceTable.text(OPEN),
-            ":cost", AssistanceTable.number(costMicros)))
-        .build();
     TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
-        .transactItems(TransactWriteItem.builder().update(month).build(),
-            TransactWriteItem.builder().update(record).build())
+        .transactItems(
+            monthCorrected(callKey, call.get(MONTH), costMicros - reserved,
+                costMicros),
+            callClosed(callKey, costMicros))
         .build();
     return disputed(attempted, request)
         .onFailure(Transactions::isRefused).recoverWithNull();
+  }
+
+  private TransactWriteItem monthCorrected(
+      Map<String, AttributeValue> callKey, AttributeValue month,
+      long difference, long costMicros) {
+    return TransactWriteItem.builder()
+        .update(update -> update.tableName(table.value())
+            .key(Map.of(AssistanceTable.PARTITION,
+                callKey.get(AssistanceTable.PARTITION), AssistanceTable.SORT,
+                month))
+            .updateExpression("ADD #committed :difference, #spent :cost")
+            .expressionAttributeNames(
+                Map.of("#committed", COMMITTED, "#spent", SPENT))
+            .expressionAttributeValues(Map.of(":difference",
+                AssistanceTable.number(difference), ":cost",
+                AssistanceTable.number(costMicros))))
+        .build();
+  }
+
+  private TransactWriteItem callClosed(Map<String, AttributeValue> callKey,
+      long costMicros) {
+    return TransactWriteItem.builder()
+        .update(update -> update.tableName(table.value()).key(callKey)
+            .updateExpression("SET #state = :done, #settled = :cost")
+            .conditionExpression("#state = :open")
+            .expressionAttributeNames(
+                Map.of("#state", STATE, "#settled", SETTLED))
+            .expressionAttributeValues(Map.of(":done",
+                AssistanceTable.text(DONE), ":open", AssistanceTable.text(OPEN),
+                ":cost", AssistanceTable.number(costMicros))))
+        .build();
   }
 
   /**
@@ -157,22 +168,22 @@ public class DynamoSpending implements Spending, SpendReservations {
 
   private TransactWriteItem hold(WorkspaceId workspace, long ceilingMicros,
       Instant at) {
-    Update update = Update.builder().tableName(table.value())
-        .key(AssistanceTable.spendKey(workspace, at))
-        .updateExpression(
-            "SET #type = :type, #ttl = :ttl ADD #committed :ceiling")
-        .conditionExpression(
-            "attribute_not_exists(#committed) OR #committed <= :room")
-        .expressionAttributeNames(
-            Map.of("#committed", COMMITTED, "#type", AssistanceTable.TYPE,
-                "#ttl", AssistanceTable.TTL))
-        .expressionAttributeValues(Map.of(":ceiling",
-            AssistanceTable.number(ceilingMicros), ":room",
-            AssistanceTable.number(limit.micros() - ceilingMicros), ":type",
-            AssistanceTable.text("assistance-spend"), ":ttl",
-            monthKeptUntil(at)))
+    return TransactWriteItem.builder()
+        .update(update -> update.tableName(table.value())
+            .key(AssistanceTable.spendKey(workspace, at))
+            .updateExpression(
+                "SET #type = :type, #ttl = :ttl ADD #committed :ceiling")
+            .conditionExpression(
+                "attribute_not_exists(#committed) OR #committed <= :room")
+            .expressionAttributeNames(
+                Map.of("#committed", COMMITTED, "#type", AssistanceTable.TYPE,
+                    "#ttl", AssistanceTable.TTL))
+            .expressionAttributeValues(Map.of(":ceiling",
+                AssistanceTable.number(ceilingMicros), ":room",
+                AssistanceTable.number(limit.micros() - ceilingMicros), ":type",
+                AssistanceTable.text("assistance-spend"), ":ttl",
+                monthKeptUntil(at))))
         .build();
-    return TransactWriteItem.builder().update(update).build();
   }
 
   private TransactWriteItem openCall(Suggestion attempted, int call,
@@ -186,9 +197,10 @@ public class DynamoSpending implements Spending, SpendReservations {
         .get(AssistanceTable.SORT));
     item.put(AssistanceTable.TTL, AssistanceTable.number(attempted.expiresAt()
         .plus(AssistanceTable.SUGGESTION_RETENTION).getEpochSecond()));
-    Put put = Put.builder().tableName(table.value()).item(item)
-        .conditionExpression("attribute_not_exists(pk)").build();
-    return TransactWriteItem.builder().put(put).build();
+    return TransactWriteItem.builder()
+        .put(put -> put.tableName(table.value()).item(item)
+            .conditionExpression("attribute_not_exists(pk)"))
+        .build();
   }
 
   private static AttributeValue monthKeptUntil(Instant at) {

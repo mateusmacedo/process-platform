@@ -26,9 +26,11 @@ final class AnswerBench {
   }
 
   AnswerSuggestion useCase(Suggestions suggestions) {
-    return new AnswerSuggestion(scenario.store, suggestions, progress,
-        scenario.store, reservations, permissions, model, tools,
-        scenario.openRequests, scenario.closures, limits, scenario.clock);
+    var stores = new AnswerSuggestion.Stores(scenario.store, suggestions,
+        progress, scenario.store, reservations, scenario.openRequests,
+        scenario.closures);
+    return new AnswerSuggestion(stores, permissions, model, tools, limits,
+        scenario.clock);
   }
 
   SuggestionReport answer(SuggestionId id) {

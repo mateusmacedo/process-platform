@@ -60,37 +60,37 @@ public class SuggestionsHandler implements RequestStreamHandler {
   public void handleRequest(InputStream input, OutputStream output,
       Context context) throws IOException {
     List<String> failed = new ArrayList<>();
-    for (JsonNode record : json.readTree(input).path("Records")) {
-      if (!isHandled(record)) {
-        failed.add(record.path("messageId").asText());
+    for (JsonNode delivery : json.readTree(input).path("Records")) {
+      if (!isHandled(delivery)) {
+        failed.add(delivery.path("messageId").asText());
       }
     }
     json.writeValue(output, BatchResponse.of(json, failed));
   }
 
-  private boolean isHandled(JsonNode record) {
-    JsonNode message = bodyOf(record);
+  private boolean isHandled(JsonNode delivery) {
+    JsonNode message = bodyOf(delivery);
     String workspaceId = message.path("workspaceId").asText("");
     String suggestionId = message.path("suggestionId").asText("");
     if (!TYPE.equals(message.path("type").asText()) || workspaceId.isBlank()
         || suggestionId.isBlank()) {
       LOG.warnf("Message is not a suggestion request messageId=%s",
-          record.path("messageId").asText());
+          delivery.path("messageId").asText());
       return false;
     }
     try (MessageSpan span = MessageSpan.process(TYPE, TraceParent.of(message));
         LogContext fields = LogContext
             .open(Map.of(LogContext.WORKSPACE_ID, workspaceId,
                 LogContext.SUGGESTION_ID, suggestionId))) {
-      return answered(record, workspaceId, suggestionId, span);
+      return answered(delivery, workspaceId, suggestionId, span);
     }
   }
 
-  private boolean answered(JsonNode record, String workspaceId,
+  private boolean answered(JsonNode delivery, String workspaceId,
       String suggestionId, MessageSpan span) {
-    measureQueue(record);
+    measureQueue(delivery);
     Cancellable hidden = visibility
-        .keep(record.path("receiptHandle").asText());
+        .keep(delivery.path("receiptHandle").asText());
     try {
       SuggestionReport report = answering
           .answer(new AnswerSuggestion.Command(new WorkspaceId(workspaceId),
@@ -111,17 +111,17 @@ public class SuggestionsHandler implements RequestStreamHandler {
     }
   }
 
-  private void measureQueue(JsonNode record) {
-    long sentAt = record.path("attributes").path("SentTimestamp").asLong(0);
+  private void measureQueue(JsonNode delivery) {
+    long sentAt = delivery.path("attributes").path("SentTimestamp").asLong(0);
     if (sentAt > 0) {
       reporting.queuedFor(Duration.between(Instant.ofEpochMilli(sentAt),
           clock.instant()));
     }
   }
 
-  private JsonNode bodyOf(JsonNode record) {
+  private JsonNode bodyOf(JsonNode delivery) {
     try {
-      return json.readTree(record.path("body").asText());
+      return json.readTree(delivery.path("body").asText());
     } catch (JsonProcessingException unreadable) {
       return json.missingNode();
     }

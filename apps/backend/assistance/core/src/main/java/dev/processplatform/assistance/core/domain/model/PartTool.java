@@ -54,8 +54,7 @@ public final class PartTool {
    * número da parte trocada e o motivo.
    */
   private PartTool(String name, String description, PartTool revised) {
-    OutputShape.ObjectOf content = (OutputShape.ObjectOf) revised.definition
-        .input();
+    OutputShape.ObjectOf content = revised.definition.input();
     Map<String, OutputShape> fields = new LinkedHashMap<>(content.properties());
     fields.put(REPLACES, new OutputShape.Text(
         "O número (seq) da parte aceita que esta substitui"));

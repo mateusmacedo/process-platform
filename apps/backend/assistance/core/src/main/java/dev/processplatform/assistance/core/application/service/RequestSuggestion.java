@@ -123,7 +123,7 @@ public final class RequestSuggestion {
         .flatMap(suggestion -> ports.suggestions().create(suggestion)
             .onFailure()
             .recoverWithUni(failure -> freeSlot(suggestion, failure))
-            .flatMap(created -> created
+            .flatMap(created -> created.booleanValue()
                 ? enqueue(suggestion)
                 : repeatConcurrent(command, origin, settings)));
   }

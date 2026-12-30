@@ -47,7 +47,7 @@ public final class Purchase {
     return Graph.of(nodes(), links());
   }
 
-  /** O desenho em que todo pedido passa pela diretoria. */
+  /** O desenho em que cada pedido passa pela diretoria. */
   public static Graph approvedAlways() {
     List<Edge> links = new ArrayList<>();
     links.add(link(START, "out", REQUEST));
