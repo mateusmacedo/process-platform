@@ -1,0 +1,16 @@
+// NOTE: lib Java compartilhada (ADR 0034). O build.gradle da raiz já aplica o
+// java-library, o Spotless, o JaCoCo e o lock; aqui entram só as dependências
+// da lib, com a versão vinda do BOM do Quarkus quando ele a cobrir.
+dependencies {
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  api project(':process-graph')
+  api 'io.quarkus:quarkus-arc'
+  api 'io.quarkus:quarkus-rest-client-jackson'
+  api 'io.quarkus:quarkus-oidc-client'
+  api 'io.quarkus:quarkus-rest-client-oidc-filter'
+}
+
+tasks.named('test') {
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+}

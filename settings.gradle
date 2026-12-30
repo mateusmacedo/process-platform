@@ -121,3 +121,6 @@ project(':assistance-consumer').projectDir =
 include ':idempotency'
 project(':idempotency').projectDir =
     file('packages/idempotency')
+include ':field-check-client'
+project(':field-check-client').projectDir =
+    file('packages/field-check-client')
