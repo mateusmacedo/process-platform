@@ -11,6 +11,7 @@ import java.util.Set;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.GraphPaths;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 
 /**

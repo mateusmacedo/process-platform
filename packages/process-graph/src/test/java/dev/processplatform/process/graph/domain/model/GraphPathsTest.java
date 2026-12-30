@@ -1,4 +1,4 @@
-package dev.processplatform.process.core.domain.model;
+package dev.processplatform.process.graph.domain.model;
 
 import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
@@ -12,9 +12,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-
-import dev.processplatform.process.graph.domain.model.Graph;
-import dev.processplatform.process.graph.domain.model.NodeKind;
 
 class GraphPathsTest {
 

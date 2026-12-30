@@ -1,4 +1,4 @@
-package dev.processplatform.process.core.domain.model;
+package dev.processplatform.process.graph.domain.model;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -9,16 +9,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import dev.processplatform.process.graph.domain.model.Edge;
-import dev.processplatform.process.graph.domain.model.Graph;
-import dev.processplatform.process.graph.domain.model.Node;
-import dev.processplatform.process.graph.domain.model.NodeKind;
-
 /**
  * Caminhadas pelo fluxo de um nível do grafo, como as do editor
  * ({@code validation-graph.ts}).
  */
-final class GraphPaths {
+public final class GraphPaths {
 
   private GraphPaths() {
   }
@@ -28,7 +23,7 @@ final class GraphPaths {
    * ligação que sai dele e as exceções presas a ele, que também desviam o
    * fluxo da tarefa.
    */
-  static Map<String, List<String>> next(Graph graph) {
+  public static Map<String, List<String>> next(Graph graph) {
     Map<String, List<String>> next = new LinkedHashMap<>();
     for (Node node : graph.nodes()) {
       next.put(node.id(), new ArrayList<>());
@@ -51,7 +46,8 @@ final class GraphPaths {
   }
 
   /** O mesmo mapa no sentido contrário: de onde se chega a cada nó. */
-  static Map<String, List<String>> previous(Map<String, List<String>> next) {
+  public static Map<String, List<String>> previous(
+      Map<String, List<String>> next) {
     Map<String, List<String>> previous = new LinkedHashMap<>();
     for (String id : next.keySet()) {
       previous.put(id, new ArrayList<>());
@@ -68,7 +64,8 @@ final class GraphPaths {
   }
 
   /** Todos os nós alcançados a partir de {@code from}, inclusive eles. */
-  static Set<String> walk(List<String> from, Map<String, List<String>> links) {
+  public static Set<String> walk(List<String> from,
+      Map<String, List<String>> links) {
     return walk(from, links, null);
   }
 
@@ -76,7 +73,8 @@ final class GraphPaths {
    * Como {@link #walk(List, Map)}, mas a caminhada para em {@code stopAt} sem
    * seguir adiante; ele mesmo entra no resultado.
    */
-  static Set<String> walk(List<String> from, Map<String, List<String>> links,
+  public static Set<String> walk(List<String> from,
+      Map<String, List<String>> links,
       String stopAt) {
     Set<String> visited = new HashSet<>();
     Deque<String> pending = new ArrayDeque<>(from);
@@ -92,7 +90,7 @@ final class GraphPaths {
   }
 
   /** Nós dos quais algum caminho chega a um Fim. */
-  static Set<String> reachingEnd(Graph graph) {
+  public static Set<String> reachingEnd(Graph graph) {
     List<String> ends = new ArrayList<>();
     for (Node node : graph.nodes()) {
       if (node.kind() == NodeKind.END) {
@@ -103,7 +101,8 @@ final class GraphPaths {
   }
 
   /** O nó volta a ele mesmo seguindo o fluxo. */
-  static boolean isOnCycle(String nodeId, Map<String, List<String>> next) {
+  public static boolean isOnCycle(String nodeId,
+      Map<String, List<String>> next) {
     Set<String> after = walk(next.getOrDefault(nodeId, List.of()), next);
     return after.contains(nodeId);
   }
@@ -112,7 +111,7 @@ final class GraphPaths {
    * Nós por onde o fluxo pode ter passado antes de chegar ao nó; o próprio nó
    * só entra quando está num ciclo.
    */
-  static Set<String> upstream(Graph graph, String nodeId) {
+  public static Set<String> upstream(Graph graph, String nodeId) {
     Map<String, List<String>> previous = previous(next(graph));
     return walk(previous.getOrDefault(nodeId, List.of()), previous);
   }
