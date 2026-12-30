@@ -250,19 +250,19 @@ access_token="$(bash "${repo_root}/infra/terraform/scripts/cognito-password-logi
 
 call 200 GET "${access_url}/me"
 person_id="$(jq -r .id "${body}")"
-send_json 201 POST "${access_url}/workspaces" "{\"name\":\"Migração run ${run_id}\"}"
+send_json 201 POST "${access_url}/workspaces" "{\"name\":\"Migração run ${run_id}\"}" -H "Idempotency-Key: migration-${run_id}-access-workspace"
 workspace_id="$(jq -r .id "${body}")"
 call 200 GET "${access_url}/workspaces/${workspace_id}"
 admin_role="$(jq -r '.roles[] | select(.name == "Administrador") | .id' "${body}")"
-send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}"
+send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}" -H "Idempotency-Key: migration-${run_id}-access-member"
 ok "pessoa e workspace ${workspace_id} com o papel Administrador"
 
 readonly task_permissions='["tasks:read","tasks:complete"]'
 send_json 201 POST "${access_url}/workspaces/${workspace_id}/roles" \
-  "{\"name\":\"Aprovadores\",\"permissions\":${task_permissions}}"
+  "{\"name\":\"Aprovadores\",\"permissions\":${task_permissions}}" -H "Idempotency-Key: migration-${run_id}-access-approvers-role"
 approvers_role="$(jq -r .id "${body}")"
 send_json 201 POST "${access_url}/workspaces/${workspace_id}/roles" \
-  "{\"name\":\"Conferentes\",\"permissions\":${task_permissions}}"
+  "{\"name\":\"Conferentes\",\"permissions\":${task_permissions}}" -H "Idempotency-Key: migration-${run_id}-access-checkers-role"
 checkers_role="$(jq -r .id "${body}")"
 approver_token="$(person_token "${approver_email}" "Migração A")"
 call_as "${approver_token}" 200 GET "${access_url}/me"
@@ -271,9 +271,9 @@ outsider_token="$(person_token "${outsider_email}" "Migração B")"
 call_as "${outsider_token}" 200 GET "${access_url}/me"
 outsider_id="$(jq -r .id "${body}")"
 send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${approver_id}" \
-  "{\"roles\":[\"${approvers_role}\"]}"
+  "{\"roles\":[\"${approvers_role}\"]}" -H "Idempotency-Key: migration-${run_id}-access-approver"
 send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${outsider_id}" \
-  "{\"roles\":[\"${checkers_role}\"]}"
+  "{\"roles\":[\"${checkers_role}\"]}" -H "Idempotency-Key: migration-${run_id}-access-outsider"
 ok "papéis Aprovadores e Conferentes; A ${approver_id} com Aprovadores"
 
 readonly document_v1='{"version":2,"lanes":[],"graph":{"nodes":[
