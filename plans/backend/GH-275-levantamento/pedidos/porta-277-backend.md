@@ -1,6 +1,6 @@
 # Pedido ao backend: a porta de inferência pronta para os adaptadores (passos P1 e P4 da #277)
 
-Valem as `regras-comuns.md` desta pasta e o `desenho-adaptadores.md` (seções 2.1, 2.3 e 2.4) com a entrada 106 do `GH-275-relatorio-de-decisoes.md`. Worktree `GH-276`.
+Valem as `regras-comuns.md` desta pasta e o `desenho-adaptadores.md` (seções 2.1, 2.3 e 2.4) com a entrada 106 do `GH-275-relatorio-de-decisoes.md`. Worktree `GH-277`.
 
 ## Arquivos exclusivos
 
