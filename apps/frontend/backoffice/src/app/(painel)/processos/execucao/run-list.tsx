@@ -1,7 +1,6 @@
 'use client';
 
 import { CButton, CFormSelect } from '@coreui/react';
-import Link from 'next/link';
 import { useId, useState } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
@@ -11,6 +10,7 @@ import {
   type RunLifecycle,
 } from '@/shared/api/run-contract';
 import type { PagedList } from '@/shared/hooks/use-paged-list';
+import { PanelLink } from '@/shared/ui/panel-link';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { type CardSubjects, useCardSubjects } from '../use-card-subjects';
@@ -53,9 +53,9 @@ function RunsContent({ reading, subjects }: Readonly<RunsContentProps>) {
           Uma execução começa quando um cartão entra na coluna de início de um
           vínculo ou quando alguém inicia um processo no cartão.
         </p>
-        <Link className="btn btn-outline-primary" href={BOARDS_HREF}>
+        <PanelLink className="btn btn-outline-primary" href={BOARDS_HREF}>
           Ir para o quadro
-        </Link>
+        </PanelLink>
       </EmptyState>
     );
   }

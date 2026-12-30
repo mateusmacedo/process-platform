@@ -21,17 +21,18 @@ import {
   CHeaderNav,
   CHeaderToggler,
 } from '@coreui/react';
-import Link from 'next/link';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { useSession } from '@/core/session/session-context';
 import { type ColorMode, useColorMode } from '@/shared/hooks/use-color-mode';
 import { useIsClient } from '@/shared/hooks/use-is-client';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import { AppBreadcrumb } from './app-breadcrumb';
 import { THEME_STORAGE_KEY } from './color-mode';
 import { useShell } from './shell-context';
-import { WorkspaceSwitcher } from './workspace-switcher';
+import { WorkspaceDialog } from './workspace-dialog';
+import { WorkspaceMenu } from './workspace-menu';
 
 const COLOR_MODES = [
   { name: 'light', label: 'Claro', icon: cilSun },
@@ -65,8 +66,11 @@ function HeaderDivider() {
 }
 
 /**
- * Cabeçalho do painel, como o do template grátis do CoreUI: mostra e esconde o menu lateral, mostra e troca o
- * workspace em uso, escolhe o tema (claro, escuro ou automático), mostra o usuário com a saída e o breadcrumb da rota.
+ * Cabeçalho do painel, como o do template grátis do CoreUI: mostra e esconde o menu lateral, escolhe o tema (claro,
+ * escuro ou automático), mostra o menu do usuário, com o espaço em uso, a troca dele e a saída, e o breadcrumb da rota.
+ *
+ * WHY: o item que pede a troca some com o menu; o foco vai para o botão do menu antes de o diálogo abrir, para ele o
+ * devolver lá ao fechar.
  *
  * WHY: o `CHeader` renderiza uma div sem landmark, e envolvê-lo num `<header>` quebraria o `position="sticky"`; o
  * `role="banner"` dá ao cabeçalho a semântica de `<header>` para leitores de tela, como o rodapé faz com
@@ -74,10 +78,17 @@ function HeaderDivider() {
  */
 export function AppHeader() {
   const headerRef = useRef<HTMLDivElement>(null);
+  const userMenuId = useId();
+  const [switching, setSwitching] = useState(false);
   const { sidebarVisible, setSidebarVisible } = useShell();
   const { user, signOut } = useSession();
   const { colorMode, setColorMode } = useColorMode(THEME_STORAGE_KEY);
   const currentMode = useCurrentColorModeOption(colorMode);
+
+  function openWorkspaceDialog() {
+    document.getElementById(userMenuId)?.focus();
+    setSwitching(true);
+  }
 
   useEffect(() => {
     const handleScroll = () =>
@@ -105,9 +116,6 @@ export function AppHeader() {
         >
           <CIcon icon={cilMenu} size="lg" />
         </CHeaderToggler>
-        <CHeaderNav className="ms-2">
-          <WorkspaceSwitcher />
-        </CHeaderNav>
         <CHeaderNav className="ms-auto">
           <HeaderDivider />
           <CDropdown placement="bottom-end" variant="nav-item">
@@ -138,6 +146,7 @@ export function AppHeader() {
               aria-label="Abrir o menu do usuário"
               caret={false}
               className="py-0 pe-0"
+              id={userMenuId}
             >
               <CAvatar
                 color="secondary"
@@ -157,7 +166,8 @@ export function AppHeader() {
                   </span>
                 )}
               </CDropdownHeader>
-              <CDropdownItem as={Link} href="/perfil">
+              <WorkspaceMenu onSwitch={openWorkspaceDialog} />
+              <CDropdownItem as={PanelLink} href="/perfil">
                 <CIcon className="me-2" icon={cilUser} />
                 Perfil
               </CDropdownItem>
@@ -174,6 +184,7 @@ export function AppHeader() {
       <CContainer className="px-4" fluid>
         <AppBreadcrumb />
       </CContainer>
+      {switching && <WorkspaceDialog onClose={() => setSwitching(false)} />}
     </CHeader>
   );
 }

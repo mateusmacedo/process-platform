@@ -1,10 +1,10 @@
 import { CButton } from '@coreui/react';
-import Link from 'next/link';
 
 import { useOptionalSession } from '@/core/session/session-context';
 import { sessionAllows } from '@/core/session/session-permissions';
 import type { PartnerData } from '@/shared/api/partner-contract';
 import type { PagedList } from '@/shared/hooks/use-paged-list';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 /** Onde quem administra o espaço cadastra as empresas e os papéis. */
 const PARTNERS_HREF = '/administracao/parceiros';
@@ -17,7 +17,7 @@ function NoPartners() {
     return (
       <p className="small mb-3">
         {'Nenhuma empresa nem papel cadastrado neste espaço. Cadastre em '}
-        <Link href={PARTNERS_HREF}>Parceiros</Link>.
+        <PanelLink href={PARTNERS_HREF}>Parceiros</PanelLink>.
       </p>
     );
   }

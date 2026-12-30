@@ -4,6 +4,7 @@ import { type BindingApi, createBindingApi } from './binding-api';
 import { type BoardApi, createBoardApi } from './board-api';
 import { type CardApi, createCardApi } from './card-api';
 import { type ConnectionApi, createConnectionApi } from './connection-api';
+import { withForbiddenReport } from './forbidden-responses';
 import { createHttpClient, type HttpClient } from './http-client';
 import {
   createInboundIntegrationApi,
@@ -86,8 +87,10 @@ function withSessionExpiry(client: HttpClient): HttpClient {
 /** A API do painel pelo BFF. */
 export function createPanelApi(config: PanelApiConfig = {}): PanelApi {
   const { timeoutMs = PANEL_API_TIMEOUT_MS, fetch } = config;
-  const client = withSessionExpiry(
-    createHttpClient({ baseUrl: PANEL_API_ROUTE, timeoutMs, fetch }),
+  const client = withForbiddenReport(
+    withSessionExpiry(
+      createHttpClient({ baseUrl: PANEL_API_ROUTE, timeoutMs, fetch }),
+    ),
   );
   return {
     board: createBoardApi(client),

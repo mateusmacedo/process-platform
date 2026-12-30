@@ -8,13 +8,13 @@ import {
   CTableHeaderCell,
   CTableRow,
 } from '@coreui/react';
-import Link from 'next/link';
 import type { MigrationApi } from '@/shared/api/migration-api';
 import { migrationBlockText } from '@/shared/api/migration-block-texts';
 import type {
   MigrationBatch,
   MigrationBatchItem,
 } from '@/shared/api/migration-contract';
+import { PanelLink } from '@/shared/ui/panel-link';
 import { migrationErrorText } from './analysis-step-messages';
 import { batchItemStatusText } from './batch-status-text';
 import { useBatch } from './batch-use-batch';
@@ -97,21 +97,21 @@ function BatchItemRow(props: BatchItemRowProps) {
   return (
     <CTableRow>
       <CTableDataCell>
-        <Link
+        <PanelLink
           href={`/processos/execucao?run=${encodeURIComponent(item.runId)}`}
         >
           {item.runId}
-        </Link>
+        </PanelLink>
       </CTableDataCell>
       <CTableDataCell>
         {item.newRunId === null ? (
           '—'
         ) : (
-          <Link
+          <PanelLink
             href={`/processos/execucao?run=${encodeURIComponent(item.newRunId)}`}
           >
             {item.newRunId}
-          </Link>
+          </PanelLink>
         )}
       </CTableDataCell>
       <CTableDataCell>{batchItemStatusText(item.status)}</CTableDataCell>

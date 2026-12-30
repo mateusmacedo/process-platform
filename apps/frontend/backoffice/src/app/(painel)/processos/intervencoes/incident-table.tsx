@@ -1,5 +1,4 @@
 import { CButton } from '@coreui/react';
-import Link from 'next/link';
 
 import {
   type IncidentData,
@@ -9,6 +8,7 @@ import { incidentCauseText } from '@/shared/process/incident-text';
 import { ProcessMoment } from '@/shared/process/process-moment';
 import { runDiagramHref } from '@/shared/process/run-links';
 import { StepInstanceLine } from '@/shared/process/step-instance-line';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import type { CardSubjects } from '../use-card-subjects';
 
@@ -26,7 +26,7 @@ function IncidentCard({ incident, subjects }: Readonly<IncidentCardProps>) {
   if (card === null) {
     return <span className="text-body-secondary">Cartão indisponível</span>;
   }
-  return <Link href={card.href}>{card.label}</Link>;
+  return <PanelLink href={card.href}>{card.label}</PanelLink>;
 }
 
 export interface IncidentTableProps {
@@ -73,12 +73,12 @@ export function IncidentTable({
                 <IncidentCard incident={incident} subjects={subjects} />
               </td>
               <td>
-                <Link
+                <PanelLink
                   href={runDiagramHref(incident.runId)}
                   aria-label={`Ver o diagrama da execução de ${incident.stepName}`}
                 >
                   Ver execução
-                </Link>
+                </PanelLink>
               </td>
               <td>
                 {onResolve && incident.allowedResolutions.length > 0 ? (

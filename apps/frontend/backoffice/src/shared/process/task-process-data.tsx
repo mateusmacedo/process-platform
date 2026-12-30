@@ -1,13 +1,13 @@
 'use client';
 
 import { CButton } from '@coreui/react';
-import Link from 'next/link';
 import { useId, useState } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
 import { sessionAllows } from '@/core/session/session-permissions';
 import type { TaskData } from '@/shared/api/task-contract';
 import type { TaskProcessData } from '@/shared/api/task-process-data-contract';
+import { PanelLink } from '@/shared/ui/panel-link';
 import { LoadingState } from '@/shared/ui/states';
 
 import { runDiagramHref } from './run-links';
@@ -82,13 +82,13 @@ function OmittedFields({ count, runId }: Readonly<OmittedFieldsProps>) {
       {seesRun ? (
         <>
           {' '}
-          <Link
+          <PanelLink
             href={runDiagramHref(runId)}
             target="_blank"
             rel="noopener noreferrer"
           >
             Veja todos na execução
-          </Link>
+          </PanelLink>
           .
         </>
       ) : null}

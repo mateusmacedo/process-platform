@@ -1,5 +1,4 @@
 import { CButton, CFormInput, CFormSelect } from '@coreui/react';
-import Link from 'next/link';
 import { useId } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
@@ -11,6 +10,7 @@ import {
   VALUE_PLACEHOLDER,
 } from '@/shared/process/field-check';
 import { CheckField } from '@/shared/ui/check-field';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import { useActivityChoicesContext } from '../activity-choices-context';
 import type { StepFieldPatch } from '../model/step-fields';
@@ -118,7 +118,8 @@ function ConnectionChoice({
           Nenhuma conexão HTTP neste espaço.{' '}
           {manages ? (
             <>
-              Crie uma em <Link href={CONNECTIONS_HREF}>Conexões</Link>.
+              Crie uma em{' '}
+              <PanelLink href={CONNECTIONS_HREF}>Conexões</PanelLink>.
             </>
           ) : (
             'Peça a quem administra o espaço que crie uma.'

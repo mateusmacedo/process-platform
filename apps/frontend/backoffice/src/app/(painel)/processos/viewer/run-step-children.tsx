@@ -1,7 +1,7 @@
-import Link from 'next/link';
 import { useId } from 'react';
 
 import { runDiagramHref } from '@/shared/process/run-links';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import type { StepChild } from './step-details';
 
@@ -30,9 +30,9 @@ export function RunStepChildren({ waits }: Readonly<RunStepChildrenProps>) {
                 : `Espera a execução filha terminar. Estado da filha: ${child.stateText}.`}
             </p>
             {child.childRunId === undefined ? null : (
-              <Link href={runDiagramHref(child.childRunId)}>
+              <PanelLink href={runDiagramHref(child.childRunId)}>
                 Abrir a execução filha
-              </Link>
+              </PanelLink>
             )}
           </li>
         ))}

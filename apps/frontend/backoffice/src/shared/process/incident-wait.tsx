@@ -1,7 +1,6 @@
-import Link from 'next/link';
-
 import type { RunActivation, RunData } from '@/shared/api/run-contract';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import { isBoundaryClockCause } from './boundary-incident-text';
 import { incidentCauseText } from './incident-text';
@@ -79,7 +78,7 @@ export function IncidentWaitFacts({
   return (
     <p className={className}>
       {incidentWaitText(wait)}{' '}
-      <Link href={INCIDENTS_HREF}>Abrir as intervenções</Link>
+      <PanelLink href={INCIDENTS_HREF}>Abrir as intervenções</PanelLink>
     </p>
   );
 }

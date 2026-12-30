@@ -1,7 +1,6 @@
-import Link from 'next/link';
-
 import type { RunData } from '@/shared/api/run-contract';
 import { runDiagramHref } from '@/shared/process/run-links';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import type { CardSubjects } from '../use-card-subjects';
 import { runProcessText, runStatusText } from './run-texts';
@@ -38,7 +37,7 @@ function RunCard({ run, subjects }: Readonly<RunCardProps>) {
   if (card === null) {
     return <span className="text-body-secondary">Cartão indisponível</span>;
   }
-  return <Link href={card.href}>{card.label}</Link>;
+  return <PanelLink href={card.href}>{card.label}</PanelLink>;
 }
 
 interface RunProcessProps {
@@ -53,12 +52,12 @@ function RunProcess({ run }: Readonly<RunProcessProps>) {
       {run.parentRunId === null ? null : (
         <div className="small text-body-secondary">
           Filha da{' '}
-          <Link
+          <PanelLink
             href={runDiagramHref(run.parentRunId)}
             aria-label={`Ver a execução mãe de ${runProcessText(run)}`}
           >
             execução mãe
-          </Link>
+          </PanelLink>
         </div>
       )}
     </>
@@ -106,12 +105,12 @@ export function RunListTable({ runs, subjects }: Readonly<RunListTableProps>) {
                 <Moment at={run.startedAt} />
               </td>
               <td>
-                <Link
+                <PanelLink
                   href={runDiagramHref(run.runId)}
                   aria-label={`Ver o diagrama da execução de ${runProcessText(run)}`}
                 >
                   Ver diagrama
-                </Link>
+                </PanelLink>
               </td>
             </tr>
           ))}

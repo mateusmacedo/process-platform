@@ -1,5 +1,4 @@
 import { CButton } from '@coreui/react';
-import Link from 'next/link';
 
 import type { TaskData } from '@/shared/api/task-contract';
 import { NoCandidateBadge } from '@/shared/process/no-candidate-badge';
@@ -19,6 +18,7 @@ import {
 import { TaskHistory } from '@/shared/process/task-history';
 import { taskKindText } from '@/shared/process/task-kind-text';
 import type { WorkspaceDirectory } from '@/shared/process/workspace-directory';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import type { CardSubjects } from '../use-card-subjects';
 import { TaskSubject } from './task-subject';
@@ -50,7 +50,7 @@ function TaskCard({ task, subjects }: Readonly<TaskCardProps>) {
   if (card === null) {
     return <span className="text-body-secondary">Cartão indisponível</span>;
   }
-  return <Link href={card.href}>{card.label}</Link>;
+  return <PanelLink href={card.href}>{card.label}</PanelLink>;
 }
 
 /** O que a pessoa faz com cada tarefa da tabela. */

@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { withWorkspace } from '@/core/session/panel-address';
 import { useOptionalSession } from '@/core/session/session-context';
 import { sessionAllows } from '@/core/session/session-permissions';
 import { createAccessApi } from '@/shared/api/access-api';
@@ -11,7 +12,6 @@ import { usePanelApi } from '@/shared/api/panel-api-context';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { BOARD_PARAM } from '../use-board-address';
-
 import { AutomationsContent } from './automations-content';
 
 const ACCESS_API = createAccessApi();
@@ -52,8 +52,9 @@ function BoardOpener({ workspaceId }: Readonly<BoardOpenerProps>) {
         setState({ kind: 'empty' });
         return;
       }
+      const query = new URLSearchParams({ [BOARD_PARAM]: first.id });
       router.replace(
-        `/quadro/automacoes?${new URLSearchParams({ [BOARD_PARAM]: first.id }).toString()}`,
+        withWorkspace(`/quadro/automacoes?${query.toString()}`, workspaceId),
       );
     };
     void open();

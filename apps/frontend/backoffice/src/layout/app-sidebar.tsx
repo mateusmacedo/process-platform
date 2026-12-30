@@ -8,7 +8,6 @@ import {
   CSidebarHeader,
   CSidebarToggler,
 } from '@coreui/react';
-import Link from 'next/link';
 import { type FocusEvent, Suspense, useMemo, useState } from 'react';
 
 import { useAppConfig } from '@/core/config/app-config-context';
@@ -16,6 +15,7 @@ import { lacksWorkspace } from '@/core/session/no-workspace';
 import type { Session } from '@/core/session/session';
 import { useSession } from '@/core/session/session-context';
 import { BrandLogo, BrandSignet } from '@/icons/brand';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import { AppSidebarNav } from './app-sidebar-nav';
 import { buildNav, type NavItem, navItems } from './nav';
@@ -80,7 +80,7 @@ interface HomeLinkProps {
 
 function HomeLink({ label, name }: Readonly<HomeLinkProps>) {
   return (
-    <CSidebarBrand aria-label={label} as={Link} href="/">
+    <CSidebarBrand aria-label={label} as={PanelLink} href="/">
       <BrandLogo name={name} />
       <BrandSignet />
     </CSidebarBrand>
