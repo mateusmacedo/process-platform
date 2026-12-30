@@ -11,6 +11,9 @@ Milestone "Maturidade do produto": correções da revisão do projeto inteiro de
 - **29/12/2026, 19:18, o aviso**: "quando for começar a execução das issues prioridade me avisar".
 - **29/12/2026, 19:21, o plano**: à pergunta de aprovação do plano das sete correções (aprovar como está, só o que a Operação assistida usa ou incluir a #355 inteira), a resposta foi: "parar por aqui, salvar nota de continuidade, vou trabalhar depois em outra sessão." O plano continua sem aprovação, e nenhum código começou.
 - **29/12/2026, 19:22, o envio**: "enviar para o gh o que esta pendente".
+- **29/12/2026, 22:31, o início**: executar a [Operação assistida](https://github.com/mateusmacedo/process-platform/milestone/35) e as issues desta milestone que a afetam, "a partir do primeiro passo desmarcado, um passo por vez, marcando o progresso e o Registro no próprio plano", com as decisões que bloqueiam trazidas antes, uma por vez. O trabalho é de um time de cinco: arquiteto, backend, frontend, testes e infraestrutura, cada um só nos arquivos do seu escopo, com a revisão dos contratos entre eles no fim.
+- **29/12/2026, 22:34, o escopo**: entre as sete como planejado, só o que a Operação assistida usa e as sete com a #355 inteira, a resposta foi: "As sete, como planejado".
+- **29/12/2026, 22:40, commit, push e PR**: entre commit, push e PR, só commit e push ou perguntar em cada um, a resposta foi: "Commit, push e PR", nas branches dos quatro pacotes e na da Operação assistida. O merge continua pedindo a autorização dele.
 
 ## O que foi escolhido pelo caminho recomendado
 
@@ -72,3 +75,27 @@ Milestone "Maturidade do produto": correções da revisão do projeto inteiro de
 - **Questão**: como enviar o que estava pendente, que mistura a Operação assistida, parada, com os documentos desta milestone.
 - **Opções**: 1) duas branches: a `feat/GH-276-assistance-base` com o que é da 35 e a `docs/GH-313-product-maturity`, a partir da `main`, com estes documentos e a regra do idioma: ganha, porque o primeiro pacote nasce da segunda sem carregar a 35; perde um pouco de tempo na separação. 2) tudo na branch da 35: ganha um envio só; perde, porque os documentos ficariam presos a uma entrega que volta por último. 3) deixar de fora os moldes do serviço, que ainda não compilam: perde, porque o pedido foi enviar o que está pendente.
 - **Escolhida**: 1, com os moldes num commit próprio, que diz que eles ainda não compilam e é refeito antes do PR da 35. Sem PR, a esteira não roda. Os arquivos da revisão continuam só na máquina: o git os ignora, eles trazem as falas do mantenedor, e o repositório é público. **Fonte**: `git status`, a visibilidade do repositório no GitHub e a rule `session-continuity`.
+
+### 11. Branch do pacote 1 (29/12/2026, 22:35)
+
+- **Questão**: de onde nasce a branch do pacote 1 e como pô-la em dia com a `main`.
+- **Opções**: 1) `fix/GH-322-deleted-workspace-and-trace`, a partir da `docs/GH-313-product-maturity`, com rebase na `main`: ganha os documentos da milestone no primeiro PR; perde, porque os dois commits de documento mudam de SHA. 2) a partir da `main`, com os documentos num PR à parte: perde, porque é uma esteira a mais só para texto.
+- **Escolhida**: 1. O único conflito, no índice `plans/backend/README.md`, ficou com o arquivo da `main` mais a linha da #313. **Fonte**: a entrada 10, `git merge-tree` e `git diff origin/main` do arquivo, com uma linha acrescentada.
+
+### 12. Situação das issues no Project (29/12/2026, 22:36)
+
+- **Questão**: quais issues passam para `In Progress`.
+- **Opções**: 1) a #322 e a #334 com as mães delas, #313 e #314: ganha a mãe coerente com a parte em andamento. 2) só as duas partes: perde, porque a mãe ficaria em `Todo` com parte começada.
+- **Escolhida**: 1, com `Start date` em 29/12/2026. **Fonte**: rule `github-tracking`.
+
+### 13. Acesso passa a ser o segundo pacote (29/12/2026, 22:33)
+
+- **Questão**: a ordem dos pacotes, com a #331 e a #332 já na `main`.
+- **Opções**: 1) o pacote 4 em segundo lugar, levando com ele a lib comum da chave (passo 2.3): ganha a liberação da #276, que espera a #322, a #326 e a #334; perde, porque o passo 2.3 muda de pacote. 2) a ordem numérica: perde, porque a base da Operação assistida esperaria os quatro.
+- **Escolhida**: 1, apresentada ao mantenedor na pergunta do escopo. **Fonte**: o plano ("o pacote 4 passa para a frente assim que a #332 entrar") e as dependências gravadas na entrada 9.
+
+### 14. Como o time trabalha (30/12/2026, 00:48)
+
+- **Questão**: o pedido é de cinco agentes em Sonnet; a rule `agent-orchestration` limita a três ao mesmo tempo.
+- **Opções**: 1) os cinco papéis, com até três ativos por vez e cada um aberto quando o passo dele chega: cumpre as duas; perde um pouco de paralelismo. 2) os cinco ao mesmo tempo: perde, porque passa do limite que existe por falta de memória na máquina.
+- **Escolhida**: 1. O arquiteto desenha primeiro; o frontend entra no pacote de acesso, porque o primeiro não tem tela. As libs de `packages/` ficam com o backend, porque o pedido não as atribui e elas são código dos serviços. A validação pesada e os commits ficam com quem orquestra. **Fonte**: o pedido das 22:31 e a rule `agent-orchestration`.
