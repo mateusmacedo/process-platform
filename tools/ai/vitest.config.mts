@@ -22,6 +22,7 @@ export default defineConfig(() => ({
         'check-cli.mjs',
         'check-floci-only.mjs',
         'check-workspace-deletion.mjs',
+        'check-idempotency.mjs',
         'check-legacy-name.mjs',
         'session-note.mjs',
         'github/*.mjs',
