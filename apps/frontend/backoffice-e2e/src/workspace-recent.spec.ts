@@ -35,7 +35,7 @@ test.describe('último espaço por pessoa', () => {
     await switchWorkspace(page, SECOND_WORKSPACE.name);
     await expect
       .poll(() => access.recentWorkspaceIds())
-      .toEqual([SECOND_WORKSPACE.id]);
+      .toEqual([SECOND_WORKSPACE.id, E2E_WORKSPACE.id]);
 
     await signIn({
       ...IN_TWO_WORKSPACES,
