@@ -536,3 +536,17 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **Como**: cada uma das 40 proteções de `GH-313-levantamento/retornos/acesso-sabotagens.md` foi desligada no código, uma por vez, e os testes do projeto rodaram pelo Gradle.
 - **Resultado**: nas 40, ao menos um teste falhou, inclusive nas três que o revisor tinha marcado como lacuna (14, 31 e 32), que ganharam teste. O código voltou ao que era depois de cada uma.
 - **Os números 72 e 73 do pacote 2** (branch `feat/GH-353-example-sets`) passam a 73 e 74 quando essa branch receber esta.
+
+### 74. A primeira esteira do PR do acesso (30/12/2026, 10:45)
+
+- **O que reprovou**: só o E2E, com 656 testes verdes, 4 falhas e 2 oscilações.
+- **O contrato do `run`** (2 falhas): declarar o `503` nas rotas de migração apagou o `200` que o Quarkus escrevia sozinho, em oito operações. **Opções**: 1) só declarar o sucesso nessas rotas; 2) declarar e criar uma checagem para todos os contratos. **Escolhida**: 2, com o status que a rota devolve de verdade (`201` e `202`, onde o contrato antigo dizia `200`) e o `tools/ai/check-openapi-success.mjs` no lint e no CI.
+- **O último espaço** (2 falhas): erros do teste. O `access` simulado lia o parâmetro pelo nome errado, e os testes sem ele não tinham quem respondesse à gravação.
+- **As duas oscilações**: tratadas como possível corrida do painel, e não repetidas até passar (`GH-313-levantamento/pedidos/acesso-oscilacoes.md`).
+
+### 75. As duas oscilações e os 119 achados do Sonar (30/12/2026, 11:07)
+
+- **O quadro preso no endereço**: defeito do painel, provado e corrigido (`GH-313-levantamento/retornos/acesso-oscilacoes.md`): a escrita do quadro repassava o estado do Next, o roteador não ficava sabendo e regravava o endereço antigo.
+- **O voltar que não perguntou**: o log prova que o navegador carregou um documento inteiro, e não a causa. **Opções**: 1) mudar a guarda por hipótese; 2) tirar o recarregar do teste; 3) guardar a evidência: o e2e anota os documentos, os voltares e as saídas, e o CI guarda o que falhou mesmo quando o reenvio passa. **Escolhida**: 3. **Limite**: a causa segue em aberto; com alteração pendente, o painel arma o aviso nativo do navegador, conferido no código e não num navegador.
+- **Sonar**: cobertura do código novo em 98,6%, mas confiabilidade e segurança fora de A. Os 119 achados (`pedidos/sonar-368-lista.md`) são corrigidos na causa. No `run`, o construtor com oito parâmetros virou a classe `CandidateLookups`, dona da consulta de candidatos e da espera pelo `access`.
+- **O aviso de saída** (`S1874`, `returnValue` obsoleto). **Opções**: 1) manter, com o achado aberto; perde: o gate não passa, e a regra não admite marcar; 2) declarar o piso de Chrome e Edge 119 (outubro de 2023) e tirar a propriedade; perde: Chrome e Edge 111 a 118 deixam de ver o aviso nativo ao fechar a aba; 3) outra forma do mesmo legado; perde: só cala a ferramenta. **Escolhida**: 2, nos dois lugares que a usavam (a do quadro estava aceita como exceção no Sonar). **Pode ser mudada pelo mantenedor**: é a escolha de quais navegadores o painel atende.

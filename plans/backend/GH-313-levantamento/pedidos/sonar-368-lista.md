@@ -1,0 +1,121 @@
+# Achados do Sonar no PR #368 (primeira análise)
+
+- `S5411` `apps/backend/access/core/src/main/java/dev/processplatform/access/core/application/service/RevokePlatformAdmin.java:49`: Use a primitive boolean expression here.
+- `S1135` `apps/backend/access/core/src/main/java/dev/processplatform/access/core/domain/port/out/CommandReceipts.java:8`: Complete the task associated to this TODO comment.
+- `S1172` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/InMemoryGroups.java:35`: Remove this unused method parameter "read".
+- `S5778` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/InvitePersonTest.java:219`: Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+- `S2699` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/MemberCommandReplayTest.java:76`: Add at least one assertion to this test case.
+- `S2699` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/MemberCommandReplayTest.java:100`: Add at least one assertion to this test case.
+- `S2699` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/RevokedPermissionReplayTest.java:188`: Add at least one assertion to this test case.
+- `S2699` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/RevokedPermissionReplayTest.java:199`: Add at least one assertion to this test case.
+- `S2699` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/RevokedPermissionReplayTest.java:211`: Add at least one assertion to this test case.
+- `S2699` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/RevokedPermissionReplayTest.java:222`: Add at least one assertion to this test case.
+- `S2699` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/RevokedPermissionReplayTest.java:231`: Add at least one assertion to this test case.
+- `S2699` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/SaveRecentWorkspaceTest.java:128`: Add at least one assertion to this test case.
+- `S5778` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/SaveRecentWorkspaceTest.java:141`: Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+- `S5778` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/SaveRecentWorkspaceTest.java:152`: Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+- `S5778` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/WorkspaceCommandReplayTest.java:67`: Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+- `S5778` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/WorkspaceCommandReplayTest.java:77`: Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+- `S2699` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/WorkspaceCommandReplayTest.java:130`: Add at least one assertion to this test case.
+- `S2699` `apps/backend/access/core/src/test/java/dev/processplatform/access/core/application/service/WorkspaceCommandReplayTest.java:175`: Add at least one assertion to this test case.
+- `S6213` `apps/backend/access/src/main/java/dev/processplatform/access/adapters/in/rest/KeyedRequests.java:74`: Rename this method to not match a restricted identifier.
+- `S6213` `apps/backend/access/src/main/java/dev/processplatform/access/adapters/in/rest/RequestRecording.java:18`: Rename this method to not match a restricted identifier.
+- `S1192` `apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/identity/CognitoIdentityAdministration.java:200`: Define a constant instead of duplicating this literal "email_verified" 3 times.
+- `S1192` `apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/DynamoMemberships.java:92`: Define a constant instead of duplicating this literal "O membro" 3 times.
+- `S1192` `apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/ReceiptImages.java:87`: Define a constant instead of duplicating this literal "permissions" 4 times.
+- `S1192` `apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/ReceiptImages.java:101`: Define a constant instead of duplicating this literal "email" 3 times.
+- `S1192` `apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/ReceiptImages.java:146`: Define a constant instead of duplicating this literal "invitedAt" 3 times.
+- `S2259` `apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/ReceiptImages.java:209`: Fix this access that will throw a NullPointerException when executed.
+- `S1905` `apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/ReceiptWrites.java:58`: Remove this unnecessary cast to "TransactionCanceledException".
+- `S1612` `apps/backend/access/src/test/java/dev/processplatform/access/adapters/in/rest/RecentWorkspacesResourceTest.java:203`: Replace this lambda with method reference 'ExtLogRecord::getFormattedMessage'.
+- `S5778` `apps/backend/access/src/test/java/dev/processplatform/access/adapters/out/persistence/DynamoReceiptWritesTest.java:263`: Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+- `S6204` `apps/backend/access/src/test/java/dev/processplatform/access/adapters/out/persistence/DynamoReceiptWritesTest.java:294`: Replace this usage of 'Stream.collect(Collectors.toList())' with 'Stream.toList()' and ensure that the list is unmodified.
+- `S5778` `apps/backend/access/src/test/java/dev/processplatform/access/adapters/out/persistence/DynamoReceiptsTest.java:102`: Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+- `S5778` `apps/backend/access/src/test/java/dev/processplatform/access/adapters/out/persistence/DynamoReceiptsTest.java:110`: Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+- `S5778` `apps/backend/access/src/test/java/dev/processplatform/access/adapters/out/persistence/DynamoReceiptsTest.java:118`: Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+- `S5778` `apps/backend/access/src/test/java/dev/processplatform/access/adapters/out/persistence/DynamoRecentWorkspacesTest.java:145`: Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+- `S1172` `apps/backend/access/src/test/java/dev/processplatform/access/adapters/out/persistence/InMemoryGroups.java:42`: Remove this unused method parameter "read".
+- `S1130` `apps/backend/board/src/test/java/dev/processplatform/board/adapters/in/rest/AccessFailureRoutesTest.java:156`: Remove the declaration of thrown exception 'java.lang.Exception', as it cannot be thrown from method's body.
+- `S1130` `apps/backend/integration/src/test/java/dev/processplatform/integration/adapters/in/rest/AccessFailureRoutesTest.java:160`: Remove the declaration of thrown exception 'java.lang.Exception', as it cannot be thrown from method's body.
+- `S1130` `apps/backend/process/src/test/java/dev/processplatform/process/adapters/in/rest/AccessFailureRoutesTest.java:156`: Remove the declaration of thrown exception 'java.lang.Exception', as it cannot be thrown from method's body.
+- `S1130` `apps/backend/run/src/test/java/dev/processplatform/run/adapters/in/rest/AccessFailureRoutesTest.java:156`: Remove the declaration of thrown exception 'java.lang.Exception', as it cannot be thrown from method's body.
+- `S9068` `apps/backend/run/worker/src/main/java/dev/processplatform/run/worker/adapters/in/engine/AccessWaits.java:23`: Replace "@Singleton" by "@ApplicationScoped" or add a comment indicating why "@Singleton" is necessary.
+- `S107` `apps/backend/run/worker/src/main/java/dev/processplatform/run/worker/adapters/in/engine/EngineActivities.java:77`: Constructor has 8 parameters, which is greater than 7 authorized.
+- `S1612` `apps/backend/run/worker/src/test/java/dev/processplatform/run/worker/adapters/in/engine/InterpreterWorkflowAccessOutageTest.java:143`: Replace this lambda with method reference 'io.smallrye.mutiny.TimeoutException::new'.
+- `S2925` `apps/backend/task/src/test/java/dev/processplatform/task/adapters/in/rest/FailingAccessServer.java:93`: Remove this use of "Thread.sleep()".
+- `S2871` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/espaco/member-dialogs.tsx:68`: Provide a compare function that depends on "String.localeCompare", to reliably sort elements alphabetically.
+- `S2871` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/espaco/member-dialogs.tsx:69`: Provide a compare function that depends on "String.localeCompare", to reliably sort elements alphabetically.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/intent-keys.spec.tsx:76`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/intent-keys.spec.tsx:93`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/intent-keys.spec.tsx:104`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/intent-keys.spec.tsx:114`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/intent-keys.spec.tsx:134`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/intent-keys.spec.tsx:144`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/intent-keys.spec.tsx:155`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/intent-keys.spec.tsx:170`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/intent-keys.spec.tsx:182`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/intent-keys.spec.tsx:193`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/intent-keys.spec.tsx:205`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/intent-keys.spec.tsx:217`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/espacos/intent-keys.spec.tsx:228`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/leaving-forms.spec.tsx:69`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/leaving-forms.spec.tsx:77`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/leaving-forms.spec.tsx:110`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/leaving-forms.spec.tsx:118`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/leaving-forms.spec.tsx:126`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/leaving-forms.spec.tsx:134`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/leaving-forms.spec.tsx:143`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/leaving-forms.spec.tsx:155`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/leaving-forms.spec.tsx:164`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/leaving-forms.spec.tsx:179`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/leaving-forms.spec.tsx:191`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/leaving-forms.spec.tsx:214`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/pessoas/intent-keys.spec.tsx:47`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/pessoas/intent-keys.spec.tsx:67`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/pessoas/intent-keys.spec.tsx:76`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/pessoas/intent-keys.spec.tsx:89`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/administracao/pessoas/intent-keys.spec.tsx:101`: Add at least one assertion to this test case.
+- `S7503` `apps/frontend/backoffice/src/app/(painel)/administracao/wire-access-test-kit.ts:30`: Review this async function: it has no await expression.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/execucao/ad-hoc-activities.spec.tsx:200`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms-pieces.spec.tsx:46`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms-pieces.spec.tsx:61`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms-pieces.spec.tsx:74`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms-pieces.spec.tsx:134`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms-pieces.spec.tsx:155`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms-pieces.spec.tsx:165`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms-pieces.spec.tsx:179`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms-pieces.spec.tsx:212`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms-pieces.spec.tsx:235`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms.spec.tsx:31`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms.spec.tsx:38`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms.spec.tsx:46`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms.spec.tsx:55`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/processos/leaving-forms.spec.tsx:65`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:66`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:81`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:91`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:100`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:109`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:118`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:124`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:139`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:148`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:158`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:168`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:178`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:188`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:208`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:223`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:242`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/app/(painel)/quadro/leaving-forms.spec.tsx:270`: Add at least one assertion to this test case.
+- `S5906` `apps/frontend/backoffice/src/core/session/panel-address.spec.ts:59`: Prefer "expect(window.history).toHaveLength(entries)" over this generic assertion for better reporting; it works on any object with a numeric length property.
+- `S5332` `apps/frontend/backoffice/src/core/session/panel-address.ts:4`: Using http protocol is insecure. Use https instead.
+- `S1874` `apps/frontend/backoffice/src/core/session/switch-guards.tsx:78`: 'returnValue' is deprecated.
+- `S4123` `apps/frontend/backoffice/src/layout/unsaved-changes.tsx:58`: Unexpected iterable of non-Promise (non-"Thenable") values passed to promise aggregator.
+- `S6754` `apps/frontend/backoffice/src/shared/hooks/use-bff-session.ts:191`: useState call is not destructured into value + setter pair
+- `S2699` `apps/frontend/backoffice/src/shared/process/leaving-forms.spec.tsx:19`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/shared/process/leaving-forms.spec.tsx:48`: Add at least one assertion to this test case.
+- `S2699` `apps/frontend/backoffice/src/shared/process/leaving-forms.spec.tsx:87`: Add at least one assertion to this test case.
+- `S3415` `packages/idempotency/src/test/java/dev/processplatform/idempotency/ReplayTest.java:47`: Swap these 2 arguments so they are in the correct order: expected value, actual value.
+- `S1135` `packages/rest-errors/src/main/java/dev/processplatform/rest/errors/AccessFailures.java:18`: Complete the task associated to this TODO comment.
+- `S2871` `tools/ai/check-idempotency.mjs:86`: Provide a compare function that depends on "String.localeCompare", to reliably sort elements alphabetically.
