@@ -12,6 +12,8 @@ export interface ServiceAnswer {
   /** O `ETag` das revisões que são um id, e não um número, como a do rascunho; vale sobre `revision`. */
   readonly etag?: string;
   readonly binary?: BinaryAnswer;
+  /** O serviço não guarda o recibo: a mesma chave volta a rodar o comando. */
+  readonly releasesKey?: boolean;
 }
 
 /** O pedido já casado com o contrato, como cada handler do fake o recebe. */

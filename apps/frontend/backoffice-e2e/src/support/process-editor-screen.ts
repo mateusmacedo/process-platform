@@ -36,11 +36,12 @@ export function issueStatus(page: Page): Locator {
   return toolbar(page).getByRole('status');
 }
 
-/** A situação do rascunho, ao lado de "Salvar rascunho" ("Rascunho salvo no servidor.", "Alterações não salvas."). */
+/** A situação do rascunho, ao lado de "Salvar rascunho" ("Rascunho salvo no servidor.", "Alterações não salvas."), e não o aviso da volta no histórico. */
 export function draftStatus(page: Page): Locator {
-  return page
-    .getByRole('status')
-    .filter({ hasText: /ascunho|Alterações|Salvando/ });
+  return page.getByRole('status').filter({
+    hasText: /ascunho|Alterações|Salvando/,
+    hasNotText: 'voltou à revisão',
+  });
 }
 
 /** O ponto de ligação de um bloco, pelo nome dele ("Saída de Início", "Ramo Sim de Aprovado?"). */

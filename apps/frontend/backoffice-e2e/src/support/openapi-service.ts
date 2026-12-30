@@ -198,7 +198,7 @@ interface PathCall<World> extends Call<World> {
   readonly path: string;
 }
 
-/** A escrita repetida com a mesma `Idempotency-Key` devolve a primeira resposta, sem rodar o comando de novo. */
+/** A escrita repetida com a mesma `Idempotency-Key` devolve a primeira resposta guardada, sem rodar o comando de novo. */
 function answerOnce<World>({
   state,
   operation,
@@ -215,7 +215,7 @@ function answerOnce<World>({
     return repeated;
   }
   const delivery = answer({ state, operation, request });
-  if (key !== undefined && delivery.status < 300) {
+  if (key !== undefined && delivery.status < 300 && !delivery.releasesKey) {
     state.receipts.set(receiptKey, delivery);
   }
   return delivery;

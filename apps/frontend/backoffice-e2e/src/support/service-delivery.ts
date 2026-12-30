@@ -5,6 +5,8 @@ import type { ServiceAnswer } from './service-types';
 
 /** O que o fake entrega ao navegador: status, cabeçalhos e corpo. */
 export interface Delivery {
+  /** A resposta que o serviço não guarda como recibo da chave. */
+  readonly releasesKey?: boolean;
   readonly status: number;
   readonly headers: Record<string, string>;
   readonly body: string | Buffer;
@@ -57,5 +59,10 @@ export function deliveryOf(answer: ServiceAnswer): Delivery {
     return { status: answer.status, headers, body: '' };
   }
   headers['content-type'] = 'application/json';
-  return { status: answer.status, headers, body: JSON.stringify(answer.body) };
+  return {
+    status: answer.status,
+    headers,
+    body: JSON.stringify(answer.body),
+    releasesKey: answer.releasesKey,
+  };
 }
