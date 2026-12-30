@@ -37,6 +37,17 @@ interface ClientRequestFailedEvent {
 
 export type ClientEvent = ClientErrorEvent | ClientRequestFailedEvent;
 
+/** O evento com o espaço em uso quando ele aconteceu, que pode não ser o do momento do envio. */
+interface PendingEvent {
+  readonly event: ClientEvent;
+  readonly workspaceId?: string;
+}
+
+interface Batch {
+  readonly items: readonly PendingEvent[];
+  readonly rest: readonly PendingEvent[];
+}
+
 /** O pedido que não chegou ao BFF ou não teve resposta a tempo. */
 export interface RequestFailure {
   readonly method: string;
@@ -84,6 +95,15 @@ async function postReport(body: string): Promise<void> {
   });
 }
 
+/** Os primeiros eventos da fila que são do mesmo espaço, porque o relato leva um espaço só. */
+function nextBatch(pending: readonly PendingEvent[]): Batch {
+  const workspaceId = pending[0]?.workspaceId;
+  const other = pending.findIndex((item) => item.workspaceId !== workspaceId);
+  const sameSpace = other === -1 ? pending.length : other;
+  const size = Math.min(sameSpace, MAX_EVENTS_PER_REPORT);
+  return { items: pending.slice(0, size), rest: pending.slice(size) };
+}
+
 /**
  * O relato de uma aba: o mesmo erro uma vez por minuto, até 20 por aba e até 10 por envio.
  *
@@ -95,7 +115,7 @@ export function createClientEventReporter(
   source: ClientEventSource,
 ): ClientEventReporter {
   const lastReportedAt = new Map<string, number>();
-  let pending: readonly ClientEvent[] = [];
+  let pending: readonly PendingEvent[] = [];
   let accepted = 0;
   let failedAttempts = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -107,32 +127,33 @@ export function createClientEventReporter(
     }
   }
 
-  function giveBack(events: readonly ClientEvent[]): void {
+  function giveBack(items: readonly PendingEvent[]): void {
     failedAttempts += 1;
     if (failedAttempts < MAX_SEND_ATTEMPTS) {
-      pending = [...events, ...pending];
+      pending = [...items, ...pending];
       schedule(RETRY_DELAY_MS);
     }
   }
 
-  async function send(events: readonly ClientEvent[]): Promise<void> {
+  async function send(items: readonly PendingEvent[]): Promise<void> {
     const { appVersion } = source;
-    const workspaceId = source.workspaceId();
+    const workspaceId = items[0]?.workspaceId;
+    const events = items.map((item) => item.event);
     try {
       await postReport(JSON.stringify({ appVersion, workspaceId, events }));
       failedAttempts = 0;
     } catch {
-      giveBack(events);
+      giveBack(items);
     }
   }
 
   function flush(): void {
     clearTimeout(timer);
     timer = undefined;
-    const events = pending.slice(0, MAX_EVENTS_PER_REPORT);
-    pending = pending.slice(MAX_EVENTS_PER_REPORT);
-    if (events.length > 0) {
-      void send(events);
+    const { items, rest } = nextBatch(pending);
+    pending = rest;
+    if (items.length > 0) {
+      void send(items);
     }
     if (pending.length > 0) {
       schedule(SEND_DELAY_MS);
@@ -155,7 +176,7 @@ export function createClientEventReporter(
    * caído; o pedido que falhou no último instante é a saída, e não uma falha.
    */
   function leave(): void {
-    pending = pending.filter((event) => event.kind !== 'request_failed');
+    pending = pending.filter((item) => item.event.kind !== 'request_failed');
     flush();
   }
 
@@ -165,7 +186,7 @@ export function createClientEventReporter(
         return;
       }
       accepted += 1;
-      pending = [...pending, event];
+      pending = [...pending, { event, workspaceId: source.workspaceId() }];
       schedule(SEND_DELAY_MS);
     },
     screenRoute: source.screenRoute,

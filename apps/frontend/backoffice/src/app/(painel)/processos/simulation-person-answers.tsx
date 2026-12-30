@@ -1,13 +1,12 @@
 import { CButton } from '@coreui/react';
 import { useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type {
   OpenStep,
   SimulationAnswer,
 } from '@/shared/api/process-simulation-contract';
 import type { FieldValues } from '@/shared/process/fields';
 import { CheckField } from '@/shared/ui/check-field';
-
 import { filledValues, noteOf } from './simulation-answers';
 
 export interface PersonAnswerProps {
@@ -88,6 +87,7 @@ export function ManyChoices({
 }: Readonly<PersonAnswerProps>) {
   const id = useId();
   const [marked, setMarked] = useState<readonly string[]>([]);
+  useFormGuard({ value: marked });
 
   function toggleMark(exitId: string) {
     setMarked((current) =>

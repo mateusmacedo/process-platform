@@ -1,6 +1,6 @@
 import { CButton, CFormSelect } from '@coreui/react';
 import { type RefObject, type SubmitEvent, useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { BoardCard } from '../model/board';
 
 /** Card que pode passar a bloquear o card aberto. */
@@ -31,6 +31,7 @@ export function BlockerAddForm({
   const selectId = useId();
   const [selected, setSelected] = useState('');
   const [refusal, setRefusal] = useState<string | null>(null);
+  useFormGuard({ value: selected, pristine: '' });
   const chosen = candidates.find(({ card }) => card.id === selected)?.card;
 
   async function add(blocker: BoardCard) {

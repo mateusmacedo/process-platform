@@ -1,5 +1,6 @@
 'use client';
 
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { ContractReader } from '@/shared/api/contract-reading-contract';
 import {
   type ContractComparison,
@@ -76,6 +77,7 @@ export function useImportSteps(params: ImportStepsParams) {
     onCompared: (read) =>
       chosen.markChanged(comparisonOf({ declarations, contractId, read })),
   });
+  useFormGuard({ value: flow.file !== null, pristine: false });
   const listed = readValue(flow.listing);
   const compared = readValue(flow.comparison);
   const proposed = readValue(flow.proposal)?.declarations;

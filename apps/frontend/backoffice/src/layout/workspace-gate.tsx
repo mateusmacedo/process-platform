@@ -2,7 +2,14 @@
 
 import { CAlert, CButton } from '@coreui/react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Fragment, type ReactNode, Suspense, useEffect, useState } from 'react';
+import {
+  Fragment,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   WORKSPACE_PARAM,
@@ -18,10 +25,18 @@ import { WorkspaceDialog } from './workspace-dialog';
 
 const SWITCHING_LABEL = 'Abrindo o espaço de trabalho…';
 
+/** Leva o foco ao que acabou de entrar no lugar da tela, para o leitor de tela e o teclado não ficarem sem lugar. */
+function useFocusOnMount<T extends HTMLElement>() {
+  const target = useRef<T>(null);
+  useEffect(() => target.current?.focus(), []);
+  return target;
+}
+
 function WorkspaceRefusal() {
   const [choosing, setChoosing] = useState(false);
+  const container = useFocusOnMount<HTMLDivElement>();
   return (
-    <div className="text-center py-5">
+    <div className="text-center py-5" ref={container} tabIndex={-1}>
       <h1 className="h4">Você não tem acesso a este espaço de trabalho</h1>
       <p className="text-body-secondary">
         O endereço aberto é de um espaço que o seu acesso não inclui.
@@ -34,6 +49,16 @@ function WorkspaceRefusal() {
   );
 }
 
+/** WHY: o botão que escolheu o espaço some com a recusa, e o foco cairia no corpo da página. */
+function ChosenWorkspaceFocus({ name }: Readonly<{ name: string }>) {
+  const target = useFocusOnMount<HTMLParagraphElement>();
+  return (
+    <p className="visually-hidden" ref={target} tabIndex={-1}>
+      {`Espaço de trabalho ${name} aberto.`}
+    </p>
+  );
+}
+
 function LostWorkspaceNotice() {
   const { lostWorkspaceId, activeWorkspace } = useSession();
   const [dismissedId, setDismissedId] = useState<string>();
@@ -42,6 +67,7 @@ function LostWorkspaceNotice() {
   }
   return (
     <CAlert
+      ariaCloseLabel="Fechar"
       color="warning"
       dismissible
       onClose={() => setDismissedId(lostWorkspaceId)}
@@ -105,6 +131,29 @@ interface AddressedContentProps {
   readonly children: ReactNode;
 }
 
+interface ChosenAfterRefusalParams {
+  readonly showsRefusal: boolean;
+  /** O espaço cujas telas vão montar, quando o endereço e a sessão concordam. */
+  readonly openedId?: string;
+}
+
+/** O espaço que a pessoa abriu a partir da recusa, para o foco ir às telas dele. */
+function useChosenAfterRefusal({
+  showsRefusal,
+  openedId,
+}: ChosenAfterRefusalParams): string | undefined {
+  const [refusalSeen, setRefusalSeen] = useState(false);
+  const [chosenId, setChosenId] = useState<string>();
+  if (showsRefusal && !refusalSeen) {
+    setRefusalSeen(true);
+  }
+  if (openedId !== undefined && refusalSeen) {
+    setRefusalSeen(false);
+    setChosenId(openedId);
+  }
+  return chosenId;
+}
+
 /**
  * O endereço manda no espaço: se ele pede outro que a pessoa alcança, a sessão troca antes de qualquer tela montar; se
  * pede um que ela não alcança, aparece a recusa e a sessão fica sem espaço até a escolha, abrindo só as telas que não
@@ -123,12 +172,24 @@ function AddressedContent({
   const differs = requested !== null && requested !== active?.id;
   const reachable =
     differs && workspaces.some((workspace) => workspace.id === requested);
+  const [leftLostId, setLeftLostId] = useState<string>();
   const leavingLost =
     active !== undefined &&
     differs &&
     !reachable &&
-    requested === lostWorkspaceId;
+    requested === lostWorkspaceId &&
+    lostWorkspaceId !== leftLostId;
   const refused = differs && !reachable && !leavingLost;
+  const showsRefusal =
+    refused || (!differs && !active && !isWorkspaceFreeRoute(pathname));
+
+  if (!differs && active && lostWorkspaceId !== leftLostId) {
+    setLeftLostId(lostWorkspaceId);
+  }
+  const chosenId = useChosenAfterRefusal({
+    showsRefusal,
+    openedId: differs ? undefined : active?.id,
+  });
 
   useEffect(() => {
     if (differs && !leavingLost && requested !== null) {
@@ -162,6 +223,7 @@ function AddressedContent({
         workspaceId={active.id}
       />
       <LostWorkspaceNotice />
+      {chosenId === active.id && <ChosenWorkspaceFocus name={active.name} />}
       {children}
     </Fragment>
   );

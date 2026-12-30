@@ -1,7 +1,7 @@
 'use client';
 
 import { type SubmitEvent, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { ApiResult } from '@/shared/api/api-result';
 import type { PartnerApi } from '@/shared/api/partner-api';
 import type { PartnerData } from '@/shared/api/partner-contract';
@@ -11,7 +11,6 @@ import {
 } from '@/shared/api/partner-errors';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
-
 import {
   hasProblem,
   type PartnerDraft,
@@ -95,6 +94,7 @@ export function PartnerFormDialog({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [refusedName, setRefusedName] = useState<string>();
+  useFormGuard({ value: draft });
   const texts = partner === null ? CREATION_TEXTS : EDITION_TEXTS;
   const own = partnerDraftProblems(draft);
   const shown: PartnerProblems = attempted ? own : {};

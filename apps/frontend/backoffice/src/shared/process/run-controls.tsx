@@ -2,6 +2,7 @@
 
 import { CButton, CFormTextarea } from '@coreui/react';
 import { useId, useRef, useState } from 'react';
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import type { RunApi, RunIntervention } from '@/shared/api/run-api';
 import type { RunData } from '@/shared/api/run-contract';
@@ -77,6 +78,7 @@ export function RunControls({
   const [problem, setProblem] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
+  useFormGuard({ value: cancelling ? reason : '', pristine: '' });
 
   async function intervene(kind: InterventionKind) {
     intentKey.current ??= crypto.randomUUID();

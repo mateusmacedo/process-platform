@@ -17,6 +17,8 @@ export interface SwitchGuard {
   readonly hasChanges: boolean;
   /** Grava o que falta e devolve se deu certo; sem ela, só dá para descartar ou desistir. */
   readonly save?: () => Promise<boolean>;
+  /** Abandona o que ainda não saiu e espera o envio em andamento; sem ela, descartar é só sair da tela. */
+  readonly discard?: () => Promise<void>;
 }
 
 export interface SwitchGuardRegistry {
@@ -26,7 +28,10 @@ export interface SwitchGuardRegistry {
   /** Marca um diálogo de troca como aberto e devolve quem desmarca. */
   readonly openDialog: () => () => void;
   readonly hasOpenDialog: () => boolean;
-  /** Esquece as telas e os diálogos, para a troca confirmada não ser segurada. */
+  /**
+   * Esquece os diálogos e o que as telas tinham pendente, para a saída confirmada não ser segurada; a tela que continuar
+   * montada volta a valer no desenho seguinte dela.
+   */
   readonly clear: () => void;
 }
 
@@ -35,6 +40,7 @@ const SwitchGuardContext = createContext<SwitchGuardRegistry | null>(null);
 function createRegistry(): SwitchGuardRegistry {
   const guards = new Map<string, RefObject<SwitchGuard>>();
   const dialogs = new Set<symbol>();
+  const dismissed = new WeakSet<SwitchGuard>();
   return {
     register: (id, guard) => {
       guards.set(id, guard);
@@ -44,7 +50,7 @@ function createRegistry(): SwitchGuardRegistry {
     },
     pending: () =>
       Array.from(guards.values(), (guard) => guard.current).filter(
-        (guard) => guard.hasChanges,
+        (guard) => guard.hasChanges && !dismissed.has(guard),
       ),
     openDialog: () => {
       const dialog = Symbol();
@@ -55,7 +61,9 @@ function createRegistry(): SwitchGuardRegistry {
     },
     hasOpenDialog: () => dialogs.size > 0,
     clear: () => {
-      guards.clear();
+      for (const guard of guards.values()) {
+        dismissed.add(guard.current);
+      }
       dialogs.clear();
     },
   };

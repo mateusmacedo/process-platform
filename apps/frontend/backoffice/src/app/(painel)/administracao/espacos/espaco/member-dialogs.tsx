@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import {
   displayNameOf,
@@ -10,7 +10,6 @@ import {
 } from '@/shared/api/access-contract';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
-
 import { MemberAttributesDialog } from './member-attributes-dialog';
 import { RoleChecklist } from './role-checklist';
 import { changedSinceReading } from './stale-reading';
@@ -64,6 +63,10 @@ function ChangeRolesDialog({
   const [roles, setRoles] = useState<ReadonlySet<string>>(
     new Set(member.roles),
   );
+  useFormGuard({
+    value: [...roles].sort(),
+    pristine: [...member.roles].sort(),
+  });
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const name = displayNameOf(member);

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import type { TaskDecision } from '@/shared/api/task-api';
 import type {
@@ -166,6 +166,7 @@ export function useTaskDecision(
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(false);
   const [uploading, setUploading] = useState<readonly string[]>([]);
+  useFormGuard({ value: [mode, values, exits, exception, note] });
   const many = task.nodeKind === 'inclusive-split';
   const rules = useFormRules(task.fields);
   const fields = rules.visible(values);

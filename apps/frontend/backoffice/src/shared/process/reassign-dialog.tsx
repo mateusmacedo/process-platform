@@ -1,9 +1,8 @@
 import { useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { TaskCandidate } from '@/shared/api/task-candidates-contract';
 import type { TaskData } from '@/shared/api/task-contract';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
-
 import {
   type CandidatesDraft,
   chosenCandidates,
@@ -58,6 +57,7 @@ function ReassignForm({
   const [draft, setDraft] = useState<CandidatesDraft>(() =>
     draftOf(task.candidates),
   );
+  useFormGuard({ value: draft });
   const chosen = chosenCandidates(draft);
   return (
     <ConfirmModal

@@ -8,7 +8,7 @@ import {
   CSpinner,
 } from '@coreui/react';
 import { type SubmitEvent, useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import {
   ACCESS_EMAIL_MAX_LENGTH,
@@ -72,6 +72,7 @@ function InvitationForm({
   const [role, setRole] = useState('');
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  useFormGuard({ value: [email, name, role] });
   const complete = email.trim() !== '' && role !== '';
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {

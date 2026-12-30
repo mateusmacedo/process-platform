@@ -1,8 +1,7 @@
 import { CFormInput, CFormTextarea } from '@coreui/react';
 import { type SubmitEvent, useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
-
 import type { ActionRefusal } from './catalog-actions';
 
 const NAME_REQUIRED = 'Informe o nome do processo.';
@@ -33,6 +32,7 @@ export function ProcessNameDialog({
   const [name, setName] = useState(initialName);
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
+  useFormGuard({ value: name, pristine: initialName });
   const [serviceRefusal, setServiceRefusal] = useState<ActionRefusal>(null);
   const emptyRefusal = name.trim() === '' ? NAME_REQUIRED : null;
   const refusal = emptyRefusal ?? serviceRefusal;
@@ -100,6 +100,7 @@ export function ProcessDescriptionDialog({
 }: Readonly<ProcessDescriptionDialogProps>) {
   const textareaId = useId();
   const [description, setDescription] = useState(initialDescription);
+  useFormGuard({ value: description, pristine: initialDescription });
   return (
     <ConfirmModal
       visible

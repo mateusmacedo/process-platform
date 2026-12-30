@@ -1,6 +1,6 @@
 import { CFormSelect } from '@coreui/react';
 import { useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import {
   type ConditionOperator,
   GROUP_COMPARISONS,
@@ -149,6 +149,7 @@ export function ConditionBuilder({
 }: Readonly<ConditionBuilderProps>) {
   const [pending, setPending] = useState<Draft | null>(null);
   const [seen, setSeen] = useState(expression);
+  useFormGuard({ value: pending, pristine: null });
   if (seen !== expression) {
     setSeen(expression);
     setPending(null);

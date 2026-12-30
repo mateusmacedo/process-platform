@@ -1,8 +1,7 @@
 import { CFormInput } from '@coreui/react';
 import { useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
-
 import type { SignalWait } from './signal-wait';
 
 const EVENT_NAME_MAX_LENGTH = 500;
@@ -30,6 +29,7 @@ function SignalForm({
 }: Readonly<SignalFormProps>) {
   const eventId = useId();
   const [typed, setTyped] = useState('');
+  useFormGuard({ value: typed, pristine: '' });
   const defined = wait.eventName !== undefined;
   const eventName = (wait.eventName ?? typed).trim();
   return (

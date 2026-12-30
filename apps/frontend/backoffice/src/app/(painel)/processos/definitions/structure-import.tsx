@@ -9,9 +9,8 @@ import {
   useRef,
   useState,
 } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { ErrorState } from '@/shared/ui/states';
-
 import { ImportPreview } from './import-preview';
 import type { ImportedStructure } from './imported-structure';
 import {
@@ -84,6 +83,7 @@ function ImportPanel(props: Readonly<ImportPanelProps>) {
   const { place, replaces, documented, onUse, onClose } = props;
   const inputRef = useRef<HTMLInputElement>(null);
   const { state, convertFile, retry } = useSchemaConversion();
+  useFormGuard({ value: state.status !== 'idle', pristine: false });
   useEffect(() => {
     inputRef.current?.focus();
   }, []);

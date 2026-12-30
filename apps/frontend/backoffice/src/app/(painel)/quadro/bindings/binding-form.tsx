@@ -1,10 +1,9 @@
 import { CButton, CSpinner } from '@coreui/react';
 import { useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { BindingData } from '@/shared/api/binding-contract';
 import type { OnBoard } from '@/shared/api/board-routes';
 import type { ProcessStart } from '@/shared/process/process-starts';
-
 import {
   BindingCapacityFields,
   BindingProcessFields,
@@ -93,6 +92,7 @@ interface BindingFormLogic {
 function useBindingForm(params: FormLogicParams): BindingFormLogic {
   const { on, initial, processes, takenKeys, onActivated, onStale } = params;
   const [draft, setDraft] = useState(initial);
+  useFormGuard({ value: draft });
   const activation = useBindingActivation({ on, onStale });
   const milestones = useVersionMilestones({
     workspaceId: on.workspaceId,

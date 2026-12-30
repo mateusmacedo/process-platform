@@ -2,6 +2,7 @@
 
 import { CFormSelect } from '@coreui/react';
 import { type SubmitEvent, useState } from 'react';
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { ApiError } from '@/shared/api/api-result';
 import type {
   InboundCreated,
@@ -61,6 +62,7 @@ export function InboundFormDialog({
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  useFormGuard({ value: draft });
   const problems: InboundProblems = attempted ? inboundProblems(draft) : {};
 
   const changeDraft = (next: InboundDraft) => {

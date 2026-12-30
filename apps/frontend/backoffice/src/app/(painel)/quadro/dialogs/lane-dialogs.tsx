@@ -1,9 +1,8 @@
 import { CFormInput, CFormSelect } from '@coreui/react';
 import { type ReactNode, type SubmitEvent, useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { CheckField } from '@/shared/ui/check-field';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
-
 import type { BoardLane } from '../model/board';
 
 /** Lê o campo do limite: vazio tira o limite, inteiro positivo vale e o resto é `null` (inválido). */
@@ -40,6 +39,7 @@ export function LaneLimitDialog({
 }: Readonly<LaneLimitDialogProps>) {
   const [value, setValue] = useState(lane.wipLimit?.toString() ?? '');
   const [strict, setStrict] = useState(lane.wipStrict === true);
+  useFormGuard({ value: [value, strict] });
   const inputId = useId();
   const strictId = useId();
   const limit = parseLimit(value);

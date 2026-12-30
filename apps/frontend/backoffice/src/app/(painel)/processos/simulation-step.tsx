@@ -1,5 +1,6 @@
 import { CButton, CFormInput } from '@coreui/react';
 import { useId, useState } from 'react';
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { SimulationAnswer } from '@/shared/api/process-simulation-contract';
 import { collectionItemText } from '@/shared/process/collection-item';
 import type { FieldValues, StepField } from '@/shared/process/fields';
@@ -80,6 +81,7 @@ function StepFields({
 function FailedStep({ open, busy, onAct }: Readonly<SimulationStepProps>) {
   const id = useId();
   const [note, setNote] = useState('');
+  useFormGuard({ value: note, pristine: '' });
   return (
     <li>
       <section
@@ -135,6 +137,7 @@ export function SimulationStep({
   const [values, setValues] = useState<FieldValues>(open.initialValues);
   const [note, setNote] = useState('');
   const [checked, setChecked] = useState(false);
+  useFormGuard({ value: [values, note] });
   const rules = useFormRules(open.fields);
   const fields = rules.visible(values);
   const problem = groupsProblem({ fields, values });

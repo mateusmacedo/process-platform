@@ -4,6 +4,7 @@ import { CButton, CFormInput, CFormLabel } from '@coreui/react';
 import { useId, useState } from 'react';
 
 import { useSession } from '@/core/session/session-context';
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import { ACCESS_NAME_MAX_LENGTH } from '@/shared/api/access-contract';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
@@ -68,6 +69,7 @@ function RenameDialog({
   const [draft, setDraft] = useState(name);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  useFormGuard({ value: draft, pristine: name });
 
   const save = async () => {
     setSaving(true);

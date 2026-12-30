@@ -1,5 +1,6 @@
 import { CButton, CFormTextarea } from '@coreui/react';
 import { type SubmitEvent, useId, useState } from 'react';
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { BoardCommands } from '../board-commands';
 import type { BoardCard } from '../model/board';
 import type { CardComment } from '../model/card-extras';
@@ -68,6 +69,7 @@ export function CommentsSection({
   const headingId = useId();
   const inputId = useId();
   const [draft, setDraft] = useState('');
+  useFormGuard({ value: draft, pristine: '' });
   const { comments, canRemove, pages } = useCardComments(card);
   const more = pages?.hasMore === true ? '+' : '';
 

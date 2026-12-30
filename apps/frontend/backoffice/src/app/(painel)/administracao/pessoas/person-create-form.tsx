@@ -1,6 +1,6 @@
 import { CButton, CFormInput, CFormLabel, CSpinner } from '@coreui/react';
 import { type SubmitEvent, useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import {
   ACCESS_EMAIL_MAX_LENGTH,
@@ -26,6 +26,7 @@ export function PersonCreateForm({
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  useFormGuard({ value: [email, name] });
   const complete = email.trim() !== '' && name.trim() !== '';
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {

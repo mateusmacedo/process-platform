@@ -1,8 +1,7 @@
 import { CFormInput, CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { CheckField } from '@/shared/ui/check-field';
-
 import type {
   CardFieldDefinition,
   CardFieldValue,
@@ -82,6 +81,7 @@ function TypedField({
 }: Readonly<CardFieldInputProps>) {
   const id = useId();
   const [draft, setDraft] = useState(textOf(value));
+  useFormGuard({ value: draft, pristine: textOf(value) });
 
   function save() {
     const text = draft.trim();

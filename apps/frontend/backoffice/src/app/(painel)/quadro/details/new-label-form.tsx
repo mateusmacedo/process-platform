@@ -1,6 +1,6 @@
 import { CButton, CFormInput, CFormSelect } from '@coreui/react';
 import { type SubmitEvent, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { LabelColor } from '../model/board';
 import { LABEL_COLORS } from '../model/labels';
 
@@ -40,6 +40,7 @@ export function NewLabelForm({
   const [name, setName] = useState('');
   const [color, setColor] = useState<LabelColor>('primary');
   const [error, setError] = useState('');
+  useFormGuard({ value: name, pristine: '' });
 
   async function createNamed() {
     const created = await onCreate({ name, color });

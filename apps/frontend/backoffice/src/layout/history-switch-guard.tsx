@@ -7,7 +7,8 @@ import { requestedWorkspaceOf } from '@/core/session/panel-address';
 import { useSession } from '@/core/session/session-context';
 import { useSwitchGuards } from '@/core/session/switch-guards';
 
-import { type UnsavedSwitch, WorkspaceDialog } from './workspace-dialog';
+import type { UnsavedSwitch } from './unsaved-changes';
+import { WorkspaceDialog } from './workspace-dialog';
 
 /**
  * A mesma pergunta da troca de espaço quando o voltar ou o avançar do navegador leva a outro com alteração não salva.

@@ -3,6 +3,9 @@ import type { WorkspaceAccess } from './session';
 /** Chave do `sessionStorage` onde cada aba guarda o id do espaço em que está. */
 export const TAB_WORKSPACE_STORAGE_KEY = 'backoffice-workspace';
 
+/** Chave do `sessionStorage` com o id da pessoa que usou o espaço guardado: outra pessoa na mesma aba não o herda. */
+export const TAB_OWNER_STORAGE_KEY = 'backoffice-workspace-person';
+
 export interface ActiveWorkspaceParams {
   readonly workspaces: readonly WorkspaceAccess[];
   /** O espaço pedido pelo endereço (`?espaco=`). */

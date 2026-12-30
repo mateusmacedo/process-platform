@@ -1,6 +1,6 @@
 import { CButton, CFormInput } from '@coreui/react';
 import { type SubmitEvent, useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { isWebLink } from '../model/attachments';
 
 /** Link a anexar: o endereço e o nome que aparece na lista. */
@@ -20,6 +20,7 @@ export function AttachmentLinkForm({
   const id = useId();
   const [address, setAddress] = useState('');
   const [name, setName] = useState('');
+  useFormGuard({ value: [address, name] });
   const addressValid = isWebLink(address);
   const addressTyped = address.trim() !== '';
 

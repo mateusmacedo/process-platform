@@ -1,6 +1,7 @@
 'use client';
 
 import { type SubmitEvent, useState } from 'react';
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { ConnectionData } from '@/shared/api/connection-contract';
 import {
   type ConnectionFailure,
@@ -9,7 +10,6 @@ import {
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
-
 import {
   type ConnectionDraft,
   changeOf,
@@ -62,6 +62,7 @@ export function ConnectionFormDialog({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<ConnectionFailure | null>(null);
   const [refused, setRefused] = useState<DraftProblems>({});
+  useFormGuard({ value: draft });
   const editing = connection !== null;
   const own = draftProblems({ draft, connection });
   const problems = attempted ? { ...refused, ...own } : refused;
