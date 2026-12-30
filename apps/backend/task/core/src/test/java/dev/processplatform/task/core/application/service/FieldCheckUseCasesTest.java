@@ -259,12 +259,12 @@ class FieldCheckUseCasesTest {
 
   @Test
   void refusesTheTypedValueOfAFieldWithoutCheck() {
-    for (String[] asked : new String[][]{{"f-plain", "a"}, {"f-none", "a"},
+    for (String[] input : new String[][]{{"f-plain", "a"}, {"f-none", "a"},
         {"f-cnpj", " "}, {"f-cnpj", "9".repeat(201)}}) {
       assertFails(TaskError.Code.INVALID_INPUT, typing.execute(
-          new CheckTaskField.Command(new TaskTarget(WORKSPACE, TASK), asked[0],
-              asked[1]),
-          key("k-invalid-" + asked[0] + asked[1].length(), "hash")));
+          new CheckTaskField.Command(new TaskTarget(WORKSPACE, TASK), input[0],
+              input[1]),
+          key("k-invalid-" + input[0] + input[1].length(), "hash")));
     }
     assertTrue(checker.requests().isEmpty());
   }
@@ -365,8 +365,8 @@ class FieldCheckUseCasesTest {
   @Test
   void asksAgainAfterTheCallFailed() {
     checker.fail("f-cnpj", new IllegalStateException("boom"));
-    assertThrows(IllegalStateException.class,
-        () -> await(keyed("k-1", "hash")));
+    var broken = keyed("k-1", "hash");
+    assertThrows(IllegalStateException.class, () -> await(broken));
     checker.answer("f-cnpj", FieldVerdict.ACCEPTED);
 
     CheckTaskField.Verdict again = await(keyed("k-1", "hash"));

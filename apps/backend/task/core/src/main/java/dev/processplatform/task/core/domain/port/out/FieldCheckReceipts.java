@@ -3,6 +3,7 @@ package dev.processplatform.task.core.domain.port.out;
 import java.time.Duration;
 import java.time.Instant;
 import dev.processplatform.idempotency.NewReceipt;
+import dev.processplatform.idempotency.Receipt;
 import dev.processplatform.idempotency.ReceiptScope;
 import dev.processplatform.idempotency.Receipts;
 import io.smallrye.mutiny.Uni;
@@ -30,5 +31,10 @@ public interface FieldCheckReceipts extends Receipts {
   Uni<Void> release(ReceiptScope scope, String requestHash);
 
   record InProgress() {
+
+    /** O recibo que uma reserva responde a quem repete o pedido. */
+    public static Receipt receipt(String requestHash) {
+      return new Receipt(requestHash, new InProgress());
+    }
   }
 }

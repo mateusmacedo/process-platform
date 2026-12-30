@@ -93,6 +93,10 @@ class DynamoFieldCheckReceiptsTest {
     return await(from.find(SCOPE));
   }
 
+  private Receipt found() {
+    return found(receipts);
+  }
+
   private DynamoFieldCheckReceipts at(Duration later) {
     return new DynamoFieldCheckReceipts(dynamo.client, CONFIG,
         Clock.offset(CLOCK, later));
@@ -136,6 +140,20 @@ class DynamoFieldCheckReceiptsTest {
     dynamo.reads(reservation().item());
 
     assertNull(found(at(FieldCheckReceipts.RESERVATION_LIFETIME)));
+  }
+
+  @Test
+  void refusesAVerdictReceiptThatLostItsImage() {
+    Map<String, AttributeValue> corrupted = new java.util.HashMap<>(
+        completed(REFUSED).item());
+    corrupted.remove("result");
+    dynamo.reads(corrupted);
+
+    IllegalStateException failure = assertThrows(IllegalStateException.class,
+        this::found);
+
+    assertTrue(failure.getMessage().contains("imagem do recurso"),
+        failure.getMessage());
   }
 
   @Test
