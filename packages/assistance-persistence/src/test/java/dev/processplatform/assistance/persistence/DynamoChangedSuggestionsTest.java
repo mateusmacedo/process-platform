@@ -49,8 +49,10 @@ class DynamoChangedSuggestionsTest {
 
   @Test
   void refusesACursorItCannotRead() {
+    Optional<String> unreadable = Optional.of("???");
+
     AssistanceError refused = assertThrows(AssistanceError.class,
-        () -> after(Optional.of("???")));
+        () -> after(unreadable));
 
     assertEquals(AssistanceError.Code.INVALID_INPUT, refused.code());
   }
@@ -59,8 +61,10 @@ class DynamoChangedSuggestionsTest {
   void refusesACursorOlderThanTheRetention() {
     String old = cursor(Scenario.NOW.minus(Duration.ofDays(8)), "s-1");
 
+    Optional<String> expired = Optional.of(old);
+
     AssistanceError refused = assertThrows(AssistanceError.class,
-        () -> after(Optional.of(old)));
+        () -> after(expired));
 
     assertEquals(AssistanceError.Code.CHANGES_CURSOR_EXPIRED,
         refused.code());

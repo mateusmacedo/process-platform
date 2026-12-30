@@ -1,11 +1,9 @@
 package dev.processplatform.assistance.consumer.config;
 
-import java.util.Map;
-import java.util.EnumMap;
-import dev.processplatform.inference.domain.model.InferenceProvider;
-import dev.processplatform.inference.TurnInferenceByProvider;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.EnumMap;
+import java.util.Map;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
@@ -13,14 +11,22 @@ import jakarta.enterprise.inject.Produces;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import dev.processplatform.assistance.consumer.adapters.out.inference.TestConversations;
+import dev.processplatform.assistance.core.application.service.AnswerSuggestion;
 import dev.processplatform.assistance.core.application.service.CloseWorkspaceSuggestions;
 import dev.processplatform.assistance.core.domain.model.AnswerLimits;
+import dev.processplatform.assistance.core.domain.port.out.OpenRequestStore;
 import dev.processplatform.assistance.core.domain.port.out.PendingSuggestions;
+import dev.processplatform.assistance.core.domain.port.out.SettingsStore;
+import dev.processplatform.assistance.core.domain.port.out.SpendReservations;
+import dev.processplatform.assistance.core.domain.port.out.Spending;
+import dev.processplatform.assistance.core.domain.port.out.SuggestionProgress;
 import dev.processplatform.assistance.core.domain.port.out.Suggestions;
 import dev.processplatform.assistance.core.domain.port.out.WorkspaceClosures;
 import dev.processplatform.assistance.persistence.SpendLimit;
 import dev.processplatform.assistance.persistence.TableName;
 import dev.processplatform.inference.DeterministicTurnInference;
+import dev.processplatform.inference.TurnInferenceByProvider;
+import dev.processplatform.inference.domain.model.InferenceProvider;
 import dev.processplatform.inference.domain.model.LoopLimits;
 import dev.processplatform.inference.domain.port.out.TurnInference;
 
@@ -72,6 +78,15 @@ public class UseCases {
   TurnInference inference() {
     return withDeadline(new DeterministicTurnInference(TestConversations.all(),
         TEST_TURN_CEILING_MICROS));
+  }
+
+  @Produces
+  AnswerSuggestion.Stores answerStores(SettingsStore settings,
+      Suggestions suggestions, SuggestionProgress progress, Spending spending,
+      SpendReservations reservations, OpenRequestStore openRequests,
+      WorkspaceClosures closures) {
+    return new AnswerSuggestion.Stores(settings, suggestions, progress,
+        spending, reservations, openRequests, closures);
   }
 
   @Produces

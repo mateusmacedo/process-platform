@@ -51,7 +51,7 @@ class SuggestionsResourceTest extends ApiTestBase {
 
     assertEquals(1, store.data().count());
     assertEquals(List.of(id),
-        store.data().sent().stream().map(sent -> sent.value()).toList());
+        store.data().sent().stream().map(SuggestionId::value).toList());
     given().get(SUGGESTIONS + "/" + id).then().statusCode(200)
         .body("id", is(id)).body("status", is("pending"))
         .body("partial", is(false)).body("parts", empty());

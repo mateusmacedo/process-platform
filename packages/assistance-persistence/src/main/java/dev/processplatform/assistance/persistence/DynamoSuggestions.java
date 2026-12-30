@@ -36,7 +36,6 @@ import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
-import software.amazon.awssdk.services.dynamodb.model.Update;
 import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 
 /**
@@ -61,6 +60,13 @@ public class DynamoSuggestions
       PendingSuggestions {
 
   private static final Logger LOG = Logger.getLogger(DynamoSuggestions.class);
+  private static final String ATTEMPT_VALUE = ":attempt";
+  private static final String SAME_ATTEMPT = " AND #attempts = "
+      + ATTEMPT_VALUE;
+  private static final String PENDING_VALUE = ":pending";
+  private static final String PREFIX_VALUE = ":prefix";
+  private static final String STATUS_NAME = "#status";
+  private static final String STOP_NAME = "#stop";
 
   private final DynamoDbAsyncClient dynamo;
   private final TableName table;
@@ -136,7 +142,7 @@ public class DynamoSuggestions
 
   @Override
   public Uni<Boolean> concludeAttempt(Suggestion concluded) {
-    return ended(concluded, " AND #attempts = :attempt", Map.of(":attempt",
+    return ended(concluded, SAME_ATTEMPT, Map.of(ATTEMPT_VALUE,
         AssistanceTable.number(concluded.attempts())));
   }
 
@@ -157,7 +163,7 @@ public class DynamoSuggestions
   public Uni<List<SuggestionPart>> parts(WorkspaceId workspace,
       SuggestionId id) {
     return partsWhere(workspace, "begins_with(#sk, :prefix)", Map.of(
-        ":prefix", AssistanceTable.text(AssistanceTable.partPrefix(id))));
+        PREFIX_VALUE, AssistanceTable.text(AssistanceTable.partPrefix(id))));
   }
 
   @Override
@@ -172,7 +178,7 @@ public class DynamoSuggestions
 
   @Override
   public Uni<Void> discardParts(WorkspaceId workspace, SuggestionId id) {
-    return queried(workspace, "begins_with(#sk, :prefix)", Map.of(":prefix",
+    return queried(workspace, "begins_with(#sk, :prefix)", Map.of(PREFIX_VALUE,
         AssistanceTable.text(AssistanceTable.partPrefix(id))))
         .onItem().transformToMulti(Multi.createFrom()::iterable)
         .onItem().transformToUniAndConcatenate(this::delete)
@@ -201,11 +207,8 @@ public class DynamoSuggestions
     return Uni.createFrom().deferred(() -> {
       Map<String, AttributeValue> item = PartItems.of(attempted, part);
       ItemSize.require(item, attempted.workspace(), attempted.id());
-      Put put = Put.builder().tableName(table.value()).item(item)
-          .conditionExpression("attribute_not_exists(pk)").build();
       TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
-          .transactItems(TransactWriteItem.builder().put(put).build(),
-              advanced(attempted, leaseEnd))
+          .transactItems(added(item), advanced(attempted, leaseEnd))
           .build();
       return Transactions
           .retryingConflicts(Uni.createFrom()
@@ -220,8 +223,8 @@ public class DynamoSuggestions
     return updatePending(attempted,
         Map.of(SuggestionItems.LEASED_UNTIL,
             AssistanceTable.instant(leaseEnd)),
-        List.of(), " AND #attempts = :attempt",
-        Map.of(":attempt", AssistanceTable.number(attempted.attempts())));
+        List.of(), SAME_ATTEMPT,
+        Map.of(ATTEMPT_VALUE, AssistanceTable.number(attempted.attempts())));
   }
 
   @Override
@@ -229,7 +232,7 @@ public class DynamoSuggestions
       String tool) {
     Map<String, AttributeValue> entered = new HashMap<>();
     entered.put(SuggestionItems.STAGE, AssistanceTable.text(stage.value()));
-    Map<String, AttributeValue> expected = Map.of(":attempt",
+    Map<String, AttributeValue> expected = Map.of(ATTEMPT_VALUE,
         AssistanceTable.number(attempted.attempts()));
     Uni<Object> write;
     if (tool == null) {
@@ -259,8 +262,8 @@ public class DynamoSuggestions
     GetItemRequest request = GetItemRequest.builder().tableName(table.value())
         .key(AssistanceTable.suggestionKey(workspace, id))
         .consistentRead(true).projectionExpression("#status, #stop, #ttl")
-        .expressionAttributeNames(Map.of("#status", SuggestionItems.STATUS,
-            "#stop", SuggestionItems.STOP_REQUESTED_AT, "#ttl",
+        .expressionAttributeNames(Map.of(STATUS_NAME, SuggestionItems.STATUS,
+            STOP_NAME, SuggestionItems.STOP_REQUESTED_AT, "#ttl",
             AssistanceTable.TTL))
         .build();
     return Uni.createFrom().completionStage(() -> dynamo.getItem(request))
@@ -282,10 +285,10 @@ public class DynamoSuggestions
         .updateExpression("SET #stop = if_not_exists(#stop, :now)")
         .conditionExpression("#status = :pending")
         .expressionAttributeNames(
-            Map.of("#stop", SuggestionItems.STOP_REQUESTED_AT, "#status",
+            Map.of(STOP_NAME, SuggestionItems.STOP_REQUESTED_AT, STATUS_NAME,
                 SuggestionItems.STATUS))
         .expressionAttributeValues(Map.of(":now",
-            AssistanceTable.instant(clock.instant()), ":pending", pending()))
+            AssistanceTable.instant(clock.instant()), PENDING_VALUE, pending()))
         .build();
     return written(
         Uni.createFrom().completionStage(() -> dynamo.updateItem(request)));
@@ -299,12 +302,13 @@ public class DynamoSuggestions
         .filterExpression("#type = :type AND #status = :pending")
         .expressionAttributeNames(Map.of("#pk", AssistanceTable.PARTITION,
             "#sk", AssistanceTable.SORT, "#type", AssistanceTable.TYPE,
-            "#status", SuggestionItems.STATUS))
+            STATUS_NAME, SuggestionItems.STATUS))
         .expressionAttributeValues(Map.of(":pk",
             AssistanceTable.text(AssistanceTable.partitionOf(workspace)),
-            ":prefix",
+            PREFIX_VALUE,
             AssistanceTable.text(AssistanceTable.SUGGESTION_PREFIX), ":type",
-            AssistanceTable.text(SuggestionItems.SUGGESTION_TYPE), ":pending",
+            AssistanceTable.text(SuggestionItems.SUGGESTION_TYPE),
+            PENDING_VALUE,
             pending()));
     return pages(request, null, new ArrayList<>())
         .map(items -> items.stream().filter(this::isKept)
@@ -348,35 +352,42 @@ public class DynamoSuggestions
         });
   }
 
+  private TransactWriteItem added(Map<String, AttributeValue> item) {
+    return TransactWriteItem.builder()
+        .put(put -> put.tableName(table.value()).item(item)
+            .conditionExpression("attribute_not_exists(pk)"))
+        .build();
+  }
+
   /**
    * A posse renovada e a mudança anunciada, junto com a parte. Depois do pedido
    * de parar a parte não entra: a proposta é montada com as partes já lidas, e a
    * que chegasse depois apareceria na leitura e ficaria fora dela.
    */
   private TransactWriteItem advanced(Suggestion attempted, Instant leaseEnd) {
-    Update update = Update.builder().tableName(table.value())
-        .key(AssistanceTable.suggestionKey(attempted.workspace(),
-            attempted.id()))
-        .updateExpression(
-            "SET #leasedUntil = :leasedUntil, #changed = :changed, "
-                + "#stage = :stage REMOVE #stageTool ADD #revision :one")
-        .conditionExpression("#status = :pending AND #attempts = :attempt "
-            + "AND attribute_not_exists(#stop)")
-        .expressionAttributeNames(Map.of("#leasedUntil",
-            SuggestionItems.LEASED_UNTIL, "#changed",
-            AssistanceTable.CHANGES_SORT, "#revision",
-            SuggestionItems.REVISION, "#status", SuggestionItems.STATUS,
-            "#attempts", SuggestionItems.ATTEMPTS, "#stage",
-            SuggestionItems.STAGE, "#stageTool", SuggestionItems.STAGE_TOOL,
-            "#stop", SuggestionItems.STOP_REQUESTED_AT))
-        .expressionAttributeValues(Map.of(":leasedUntil",
-            AssistanceTable.instant(leaseEnd), ":changed",
-            changedNow(attempted.id()), ":one", AssistanceTable.number(1),
-            ":pending", pending(), ":attempt",
-            AssistanceTable.number(attempted.attempts()), ":stage",
-            AssistanceTable.text(SuggestionStage.ASSEMBLING.value())))
+    return TransactWriteItem.builder()
+        .update(update -> update.tableName(table.value())
+            .key(AssistanceTable.suggestionKey(attempted.workspace(),
+                attempted.id()))
+            .updateExpression(
+                "SET #leasedUntil = :leasedUntil, #changed = :changed, "
+                    + "#stage = :stage REMOVE #stageTool ADD #revision :one")
+            .conditionExpression("#status = :pending AND #attempts = :attempt "
+                + "AND attribute_not_exists(#stop)")
+            .expressionAttributeNames(Map.of("#leasedUntil",
+                SuggestionItems.LEASED_UNTIL, "#changed",
+                AssistanceTable.CHANGES_SORT, "#revision",
+                SuggestionItems.REVISION, STATUS_NAME, SuggestionItems.STATUS,
+                "#attempts", SuggestionItems.ATTEMPTS, "#stage",
+                SuggestionItems.STAGE, "#stageTool", SuggestionItems.STAGE_TOOL,
+                STOP_NAME, SuggestionItems.STOP_REQUESTED_AT))
+            .expressionAttributeValues(Map.of(":leasedUntil",
+                AssistanceTable.instant(leaseEnd), ":changed",
+                changedNow(attempted.id()), ":one", AssistanceTable.number(1),
+                PENDING_VALUE, pending(), ATTEMPT_VALUE,
+                AssistanceTable.number(attempted.attempts()), ":stage",
+                AssistanceTable.text(SuggestionStage.ASSEMBLING.value()))))
         .build();
-    return TransactWriteItem.builder().update(update).build();
   }
 
   private static SuggestionControl controlOf(
@@ -461,12 +472,12 @@ public class DynamoSuggestions
       Map<String, AttributeValue> set, List<String> removed,
       String extraCondition, Map<String, AttributeValue> extraValues) {
     Map<String, String> names = new HashMap<>();
-    names.put("#status", SuggestionItems.STATUS);
+    names.put(STATUS_NAME, SuggestionItems.STATUS);
     if (!extraCondition.isEmpty()) {
       names.put("#attempts", SuggestionItems.ATTEMPTS);
     }
     Map<String, AttributeValue> values = new HashMap<>(extraValues);
-    values.put(":pending", pending());
+    values.put(PENDING_VALUE, pending());
     List<String> changes = new ArrayList<>();
     set.forEach((attribute, value) -> {
       changes.add("#" + attribute + " = :" + attribute);

@@ -62,7 +62,7 @@ public final class CancelSuggestion {
       PersonId requester) {
     Suggestion cancelled = found.cancelled();
     return suggestions.conclude(cancelled)
-        .flatMap(concluded -> concluded
+        .flatMap(concluded -> concluded.booleanValue()
             ? suggestions
                 .discardParts(cancelled.workspace(), cancelled.id())
                 .chain(() -> freeSlot(cancelled))

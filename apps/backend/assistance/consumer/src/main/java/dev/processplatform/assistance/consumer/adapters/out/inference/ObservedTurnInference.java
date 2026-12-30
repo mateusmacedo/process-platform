@@ -50,13 +50,14 @@ public final class ObservedTurnInference implements TurnInference {
           .getTracer("dev.processplatform.assistance")
           .spanBuilder("assistance turn").setParent(parent).startSpan();
       AtomicBoolean closed = new AtomicBoolean();
+      Runnable closeSpan = span::end;
       return delegate.turn(request).onItem()
           .invoke(event -> closed.compareAndSet(false,
               event instanceof TurnEnded))
           .onFailure().invoke(this::broken).onCancellation()
           .invoke(() -> heldUnless(closed)).onCompletion()
           .invoke(() -> heldUnless(closed)).onTermination()
-          .invoke(() -> span.end());
+          .invoke(closeSpan);
     });
   }
 

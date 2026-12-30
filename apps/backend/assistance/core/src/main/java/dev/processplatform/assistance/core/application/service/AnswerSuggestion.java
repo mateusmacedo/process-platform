@@ -41,7 +41,7 @@ import io.smallrye.mutiny.Uni;
  * NOTE: a chave do espaço, o fornecedor e o gasto são lidos antes de cada
  * chamada, e não uma vez só: o espaço pode desligar a assistência ou trocar de
  * empresa com o pedido na fila. O espaço excluído é conferido antes de cada
- * tentativa, e a vaga do pedido é devolvida em todo desfecho.
+ * tentativa, e a vaga do pedido é devolvida em qualquer desfecho.
  */
 public final class AnswerSuggestion {
 
@@ -76,45 +76,51 @@ public final class AnswerSuggestion {
     }
   }
 
-  private final SettingsStore settings;
-  private final Suggestions suggestions;
-  private final Spending spending;
-  private final SuggestionProgress suggestionProgress;
+  /** O que está guardado do espaço, da sugestão e do gasto dela. */
+  public record Stores(SettingsStore settings, Suggestions suggestions,
+      SuggestionProgress progress, Spending spending,
+      SpendReservations reservations, OpenRequestStore openRequests,
+      WorkspaceClosures closures) {
+
+    public Stores {
+      Objects.requireNonNull(settings, "settings");
+      Objects.requireNonNull(suggestions, "suggestions");
+      Objects.requireNonNull(progress, "progress");
+      Objects.requireNonNull(spending, "spending");
+      Objects.requireNonNull(reservations, "reservations");
+      Objects.requireNonNull(openRequests, "openRequests");
+      Objects.requireNonNull(closures, "closures");
+    }
+  }
+
+  private final Stores stores;
   private final SuggestionGeneration generation;
-  private final WorkspaceClosures closures;
   private final ReleaseRequestSlot releaseSlot;
   private final AnswerLimits limits;
   private final Clock clock;
 
-  public AnswerSuggestion(SettingsStore settings, Suggestions suggestions,
-      SuggestionProgress suggestionProgress, Spending spending,
-      SpendReservations reservations, MemberPermissions permissions,
-      TurnInference inference, SuggestionTools tools,
-      OpenRequestStore openRequests, WorkspaceClosures closures,
-      AnswerLimits limits, Clock clock) {
-    this.settings = Objects.requireNonNull(settings, "settings");
-    this.suggestions = Objects.requireNonNull(suggestions, "suggestions");
-    this.spending = Objects.requireNonNull(spending, "spending");
-    this.suggestionProgress = Objects.requireNonNull(suggestionProgress,
-        "suggestionProgress");
-    this.generation = new SuggestionGeneration(settings,
-        reservations, permissions, inference, tools, limits, clock);
+  public AnswerSuggestion(Stores stores, MemberPermissions permissions,
+      TurnInference inference, SuggestionTools tools, AnswerLimits limits,
+      Clock clock) {
+    this.stores = Objects.requireNonNull(stores, "stores");
+    this.generation = new SuggestionGeneration(stores.settings(),
+        stores.reservations(), permissions, inference, tools, limits, clock);
     this.limits = Objects.requireNonNull(limits, "limits");
     this.clock = Objects.requireNonNull(clock, "clock");
-    this.closures = Objects.requireNonNull(closures, "closures");
-    this.releaseSlot = new ReleaseRequestSlot(openRequests, clock);
+    this.releaseSlot = new ReleaseRequestSlot(stores.openRequests(), clock);
   }
 
   /** O que aconteceu, ou um item nulo quando a sugestão não existe mais. */
   public Uni<SuggestionReport> execute(Command command) {
-    return suggestions.find(command.workspace(), command.suggestion())
+    return stores.suggestions()
+        .find(command.workspace(), command.suggestion())
         .onItem().ifNotNull().transformToUni(this::answer);
   }
 
   private Uni<SuggestionReport> answer(Suggestion suggestion) {
     Progress progress = new Progress(suggestion, null, InferenceUsage.NONE,
         List.of(), LoopSummary.NONE, 0,
-        new StageTrail(suggestionProgress, suggestion.activity()));
+        new StageTrail(stores.progress(), suggestion.activity()));
     if (!suggestion.isPending()) {
       return reported(progress, SuggestionReport.ALREADY_CONCLUDED);
     }
@@ -131,19 +137,19 @@ public final class AnswerSuggestion {
         || suggestion.attempts() >= limits.attempts()) {
       return fail(progress, SuggestionFailure.TIMED_OUT);
     }
-    return closures.isClosed(suggestion.workspace())
-        .flatMap(closed -> closed
+    return stores.closures().isClosed(suggestion.workspace())
+        .flatMap(closed -> closed.booleanValue()
             ? fail(progress, SuggestionFailure.WORKSPACE_DELETED)
             : gated(progress, now));
   }
 
   private Uni<SuggestionReport> gated(Progress progress, Instant now) {
     Suggestion suggestion = progress.suggestion();
-    return settings.of(suggestion.workspace()).flatMap(current -> {
+    return stores.settings().of(suggestion.workspace()).flatMap(current -> {
       if (!current.covers(suggestion.requestedAt())) {
         return fail(progress, SuggestionFailure.ASSISTANCE_DISABLED);
       }
-      return spending.of(suggestion.workspace(), now)
+      return stores.spending().of(suggestion.workspace(), now)
           .flatMap(spend -> spend.isExhausted()
               ? fail(progress, SuggestionFailure.SPEND_LIMIT_REACHED)
               : claim(progress.attempting(
@@ -153,13 +159,13 @@ public final class AnswerSuggestion {
   }
 
   private Uni<SuggestionReport> claim(Progress progress) {
-    return suggestions.claim(progress.suggestion())
+    return stores.suggestions().claim(progress.suggestion())
         .invoke(claimed -> {
-          if (claimed) {
+          if (claimed.booleanValue()) {
             progress.trail().claimed();
           }
         })
-        .flatMap(claimed -> claimed
+        .flatMap(claimed -> claimed.booleanValue()
             ? ask(progress)
             : reported(progress, SuggestionReport.IN_PROGRESS));
   }
@@ -179,13 +185,13 @@ public final class AnswerSuggestion {
       SuggestionOutcome outcome) {
     Suggestion suggestion = progress.suggestion();
     return switch (outcome) {
-      case SuggestionOutcome.Accepted accepted ->
-        conclude(progress, suggestion.ready(accepted.proposal()));
+      case SuggestionOutcome.Accepted(var proposal) ->
+        conclude(progress, suggestion.ready(proposal));
       case SuggestionOutcome.Cancelled cancelled ->
         conclude(progress, suggestion.cancelled());
-      case SuggestionOutcome.Failed failed -> fail(progress, failed.reason());
-      case SuggestionOutcome.Retryable retryable ->
-        retry(progress, retryable.reason(), retryable.retryAfter());
+      case SuggestionOutcome.Failed(var reason) -> fail(progress, reason);
+      case SuggestionOutcome.Retryable(var reason, var retryAfter) ->
+        retry(progress, reason, retryAfter);
       case SuggestionOutcome.HeldElsewhere held ->
         reported(progress, SuggestionReport.IN_PROGRESS);
       case SuggestionOutcome.EndedElsewhere ended ->
@@ -218,11 +224,11 @@ public final class AnswerSuggestion {
     String outcome = concluded.failure() == null
         ? concluded.status().value()
         : concluded.failure().value();
-    return suggestions.concludeAttempt(concluded)
-        .call(written -> written
+    return stores.suggestions().concludeAttempt(concluded)
+        .call(written -> written.booleanValue()
             ? discardUnwanted(concluded).chain(() -> freeSlot(concluded))
             : freeSlotOfTheEnded(concluded))
-        .flatMap(written -> written
+        .flatMap(written -> written.booleanValue()
             ? reported(progress, outcome, concluded.proposal())
             : reported(progress, SuggestionReport.ALREADY_CONCLUDED));
   }
@@ -235,14 +241,15 @@ public final class AnswerSuggestion {
         || concluded.failure() == SuggestionFailure.PERMISSION_REVOKED
         || concluded.failure() == SuggestionFailure.WORKSPACE_DELETED;
     return unwanted
-        ? suggestions.discardParts(concluded.workspace(), concluded.id())
+        ? stores.suggestions()
+            .discardParts(concluded.workspace(), concluded.id())
         : Uni.createFrom().voidItem();
   }
 
   // WHY: a que não se gravou porque outra execução a tomou continua aberta, e a
   // vaga dela também.
   private Uni<Void> freeSlotOfTheEnded(Suggestion refused) {
-    return suggestions.find(refused.workspace(), refused.id())
+    return stores.suggestions().find(refused.workspace(), refused.id())
         .flatMap(found -> found != null && found.isPending()
             ? Uni.createFrom().voidItem()
             : freeSlot(refused));

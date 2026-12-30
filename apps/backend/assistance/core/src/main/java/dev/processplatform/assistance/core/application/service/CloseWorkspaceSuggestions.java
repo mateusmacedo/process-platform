@@ -47,7 +47,7 @@ public final class CloseWorkspaceSuggestions {
   private Uni<Boolean> end(Suggestion suggestion) {
     return suggestions
         .conclude(suggestion.failed(SuggestionFailure.WORKSPACE_DELETED))
-        .call(concluded -> concluded
+        .call(concluded -> concluded.booleanValue()
             ? suggestions.discardParts(suggestion.workspace(), suggestion.id())
             : Uni.createFrom().voidItem());
   }

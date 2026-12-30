@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.util.Objects;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -78,7 +79,7 @@ class DynamoClosedWorkspaceTest {
 
   private void assertRequiresTheOpenWorkspace() {
     ConditionCheck check = dynamo.transaction().transactItems().stream()
-        .map(write -> write.conditionCheck()).filter(found -> found != null)
+        .map(write -> write.conditionCheck()).filter(Objects::nonNull)
         .findFirst().orElseThrow();
 
     assertEquals(key("WS#w-1#CLOSED", "CLOSED"), check.key());

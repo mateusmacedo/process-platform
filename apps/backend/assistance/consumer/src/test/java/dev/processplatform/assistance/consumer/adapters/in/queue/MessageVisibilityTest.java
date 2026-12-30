@@ -8,6 +8,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
@@ -19,9 +21,11 @@ import software.amazon.awssdk.services.sqs.model.ChangeMessageVisibilityResponse
 class MessageVisibilityTest {
 
   private static final Duration SHORT = Duration.ofMillis(20);
+  private static final Duration QUIET = SHORT.multipliedBy(5);
   private static final Duration PATIENCE = Duration.ofSeconds(5);
 
   private final List<ChangeMessageVisibilityRequest> asked = new CopyOnWriteArrayList<>();
+  private final Semaphore renewals = new Semaphore(0);
   private boolean queueDown;
 
   @Test
@@ -40,11 +44,8 @@ class MessageVisibilityTest {
 
     awaitRequests(3);
     renewing.cancel();
-    Thread.sleep(SHORT.multipliedBy(3).toMillis());
-    int afterCancel = asked.size();
-    Thread.sleep(SHORT.multipliedBy(5).toMillis());
 
-    assertEquals(afterCancel, asked.size());
+    awaitQuiet();
   }
 
   @Test
@@ -63,11 +64,21 @@ class MessageVisibilityTest {
   }
 
   private void awaitRequests(int count) throws InterruptedException {
+    assertTrue(
+        renewals.tryAcquire(count, PATIENCE.toMillis(), TimeUnit.MILLISECONDS),
+        "renewals: " + asked.size());
+  }
+
+  /**
+   * NOTE: o pedido que já ia a caminho no cancelamento ainda chega; vale a
+   * janela sem pedido nenhum.
+   */
+  private void awaitQuiet() throws InterruptedException {
     long limit = System.nanoTime() + PATIENCE.toNanos();
-    while (asked.size() < count && System.nanoTime() < limit) {
-      Thread.sleep(5);
+    while (renewals.tryAcquire(QUIET.toMillis(), TimeUnit.MILLISECONDS)) {
+      assertTrue(System.nanoTime() < limit,
+          "still renewing: " + asked.size());
     }
-    assertTrue(asked.size() >= count, "renewals: " + asked.size());
   }
 
   private SqsAsyncClient sqs() {
@@ -76,6 +87,7 @@ class MessageVisibilityTest {
       public CompletableFuture<ChangeMessageVisibilityResponse> changeMessageVisibility(
           ChangeMessageVisibilityRequest request) {
         asked.add(request);
+        renewals.release();
         return queueDown
             ? CompletableFuture.failedFuture(new IllegalStateException("down"))
             : CompletableFuture.completedFuture(
@@ -89,6 +101,7 @@ class MessageVisibilityTest {
 
       @Override
       public void close() {
+        throw new UnsupportedOperationException("o teste não fecha o cliente");
       }
     };
   }

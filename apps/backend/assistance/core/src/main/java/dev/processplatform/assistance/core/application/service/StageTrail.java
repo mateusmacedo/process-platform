@@ -2,6 +2,7 @@ package dev.processplatform.assistance.core.application.service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import dev.processplatform.assistance.core.domain.model.Suggestion;
 import dev.processplatform.assistance.core.domain.model.SuggestionActivity;
@@ -27,15 +28,16 @@ final class StageTrail implements SuggestionProgress {
   }
 
   private final SuggestionProgress progress;
-  private volatile Mark mark;
+  private final AtomicReference<Mark> mark;
 
   StageTrail(SuggestionProgress progress, SuggestionActivity recorded) {
     this.progress = progress;
-    this.mark = new Mark(recorded.stage(), recorded.tool());
+    this.mark = new AtomicReference<>(
+        new Mark(recorded.stage(), recorded.tool()));
   }
 
   Mark mark() {
-    return mark;
+    return mark.get();
   }
 
   /**
@@ -43,9 +45,9 @@ final class StageTrail implements SuggestionProgress {
    * repetição continua na etapa em que parou.
    */
   void claimed() {
-    if (mark.stage() == SuggestionStage.QUEUED) {
-      mark = new Mark(SuggestionStage.READING, null);
-    }
+    mark.updateAndGet(current -> current.stage() == SuggestionStage.QUEUED
+        ? new Mark(SuggestionStage.READING, null)
+        : current);
   }
 
   @Override
@@ -58,8 +60,8 @@ final class StageTrail implements SuggestionProgress {
   public Uni<Boolean> append(Suggestion attempted, SuggestionPart part,
       Instant leaseEnd) {
     return progress.append(attempted, part, leaseEnd).invoke(written -> {
-      if (written) {
-        mark = new Mark(SuggestionStage.ASSEMBLING, null);
+      if (written.booleanValue()) {
+        mark.set(new Mark(SuggestionStage.ASSEMBLING, null));
       }
     });
   }
@@ -72,7 +74,7 @@ final class StageTrail implements SuggestionProgress {
   @Override
   public Uni<Boolean> enter(Suggestion attempted, SuggestionStage stage,
       String tool) {
-    mark = new Mark(stage, tool);
+    mark.set(new Mark(stage, tool));
     return progress.enter(attempted, stage, tool);
   }
 

@@ -37,7 +37,7 @@ public class ProcessDraftsAdapter implements ProcessDrafts {
         .askedAgain("process",
             () -> client.draft(caller, workspace.value(), processId))
         .onFailure(WebApplicationException.class)
-        .transform(failure -> translated((WebApplicationException) failure))
+        .transform(ProcessDraftsAdapter::translated)
         .map(ProcessDraftsAdapter::snapshotOf);
   }
 

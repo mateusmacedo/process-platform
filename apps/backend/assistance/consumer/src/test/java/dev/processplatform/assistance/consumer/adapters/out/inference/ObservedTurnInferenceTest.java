@@ -50,8 +50,11 @@ class ObservedTurnInferenceTest {
               new IdempotencyKey("key-1")),
           Context.root());
 
-      assertThrows(IllegalStateException.class, () -> observed.turn(request())
-          .collect().asList().await().atMost(Duration.ofSeconds(5)));
+      var waiting = observed.turn(request()).collect().asList().await();
+      Duration patience = Duration.ofSeconds(5);
+
+      assertThrows(IllegalStateException.class,
+          () -> waiting.atMost(patience));
 
       List<SpanData> spans = recorded.asProduced();
       assertEquals(List.of("assistance turn"),

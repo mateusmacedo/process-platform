@@ -137,13 +137,17 @@ final class SuggestionTurnGate implements TurnGate {
     Instant now = clock.instant();
     reservedCeiling = maxCostMicros;
     return progress.renew(attempted, limits.leaseEnd(now))
-        .flatMap(renewed -> renewed
-            ? reservations
-                .reserve(attempted, ++reservation, maxCostMicros, now)
-                .map(fits -> fits
-                    ? Admission.admitted()
-                    : denied(GateReason.SPEND_LIMIT_REACHED))
+        .flatMap(renewed -> renewed.booleanValue()
+            ? reserveCeiling(maxCostMicros, now)
             : Uni.createFrom().item(denied(GateReason.LEASE_LOST)));
+  }
+
+  private Uni<Admission> reserveCeiling(long maxCostMicros, Instant now) {
+    return reservations
+        .reserve(attempted, ++reservation, maxCostMicros, now)
+        .map(fits -> fits.booleanValue()
+            ? Admission.admitted()
+            : denied(GateReason.SPEND_LIMIT_REACHED));
   }
 
   private static Admission denied(GateReason reason) {

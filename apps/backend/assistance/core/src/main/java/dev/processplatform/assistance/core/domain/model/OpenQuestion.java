@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * O que falta saber para propor. {@code options} traz as respostas possíveis,
  * quando a escolha é fechada, e {@code nodeId}, o bloco a que ela se refere,
- * ou vazio quando é sobre o desenho todo.
+ * ou vazio quando é sobre o desenho inteiro.
  */
 public record OpenQuestion(String question, List<String> options,
     String nodeId) {

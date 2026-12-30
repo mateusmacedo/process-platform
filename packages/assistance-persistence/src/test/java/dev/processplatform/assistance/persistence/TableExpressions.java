@@ -1,8 +1,9 @@
 package dev.processplatform.assistance.persistence;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
+import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -15,9 +16,8 @@ import software.amazon.awssdk.services.dynamodb.model.Update;
  */
 final class TableExpressions {
 
-  private static final Pattern CLAUSE = Pattern
-      .compile(
-          "\\b(SET|ADD|REMOVE)\\b\\s+(.*?)(?=\\s*\\b(SET|ADD|REMOVE)\\b|$)");
+  private static final Pattern KEYWORD = Pattern
+      .compile("\\b(SET|ADD|REMOVE)\\b");
 
   private TableExpressions() {
   }
@@ -26,10 +26,17 @@ final class TableExpressions {
       Map<String, AttributeValue> before) {
     Map<String, AttributeValue> item = new HashMap<>(before);
     item.putAll(update.key());
-    Matcher clause = CLAUSE.matcher(update.updateExpression());
-    while (clause.find()) {
-      for (String change : clause.group(2).split("\\s*,\\s*")) {
-        apply(update, item, clause.group(1), change.trim().split("[\\s=]+"));
+    String expression = update.updateExpression();
+    List<MatchResult> keywords = KEYWORD.matcher(expression).results()
+        .toList();
+    for (int index = 0; index < keywords.size(); index++) {
+      MatchResult keyword = keywords.get(index);
+      int end = index + 1 < keywords.size()
+          ? keywords.get(index + 1).start()
+          : expression.length();
+      for (String change : expression.substring(keyword.end(), end)
+          .split(",")) {
+        apply(update, item, keyword.group(), change.trim().split("[\\s=]+"));
       }
     }
     return item;

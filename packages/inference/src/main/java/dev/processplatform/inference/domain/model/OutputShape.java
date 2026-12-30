@@ -13,7 +13,7 @@ import java.util.Optional;
  * fora.
  *
  * <p>
- * WHY: todo campo é obrigatório, e o que não se aplica vem vazio; não há
+ * WHY: cada campo é obrigatório, e o que não se aplica vem vazio; não há
  * união, mínimo, máximo nem forma que contenha a si mesma. É o que os esquemas
  * de saída da OpenAI e da Anthropic aceitam ao mesmo tempo (ADR 0065).
  */
@@ -31,11 +31,15 @@ public sealed interface OutputShape {
    */
   Optional<String> mismatch(String path, Object value);
 
+  private static void requireDescription(String description) {
+    Objects.requireNonNull(description, "description");
+  }
+
   /** Um texto livre. */
   record Text(String description) implements OutputShape {
 
     public Text {
-      Objects.requireNonNull(description, "description");
+      requireDescription(description);
     }
 
     @Override
@@ -55,7 +59,7 @@ public sealed interface OutputShape {
         OutputShape {
 
     public Choice {
-      Objects.requireNonNull(description, "description");
+      requireDescription(description);
       options = List.copyOf(options);
       if (options.isEmpty()) {
         throw new IllegalArgumentException("a escolha precisa de opções");
@@ -79,7 +83,7 @@ public sealed interface OutputShape {
   record Flag(String description) implements OutputShape {
 
     public Flag {
-      Objects.requireNonNull(description, "description");
+      requireDescription(description);
     }
 
     @Override
@@ -99,7 +103,7 @@ public sealed interface OutputShape {
         OutputShape {
 
     public ListOf {
-      Objects.requireNonNull(description, "description");
+      requireDescription(description);
       Objects.requireNonNull(items, "items");
     }
 
@@ -130,7 +134,7 @@ public sealed interface OutputShape {
         OutputShape {
 
     public ObjectOf {
-      Objects.requireNonNull(description, "description");
+      requireDescription(description);
       properties = Collections
           .unmodifiableMap(new LinkedHashMap<>(properties));
       if (properties.isEmpty()) {

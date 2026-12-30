@@ -34,9 +34,9 @@ final class MemberCheck {
         Optional.of(GateReason.WORKSPACE_DELETED);
       case MemberAccess.Unavailable unavailable ->
         Optional.of(GateReason.ACCESS_UNAVAILABLE);
-      case MemberAccess.Granted granted -> granted.permissions()
+      case MemberAccess.Granted(var granted) -> granted
           .contains(AssistancePermission.READ_PROCESSES)
-          && granted.permissions().contains(suggestion.intent().permission())
+          && granted.contains(suggestion.intent().permission())
               ? Optional.empty()
               : Optional.of(GateReason.PERMISSION_REVOKED);
     };

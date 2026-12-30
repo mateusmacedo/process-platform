@@ -1,5 +1,6 @@
 package dev.processplatform.assistance.core.application.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -88,7 +89,7 @@ class ReadToolsTest {
     ToolResult result = read(tool, limits, nodeId);
 
     assertTrue(result.refused());
-    assertTrue("unknown_reference".equals(result.refusalCode()),
+    assertEquals("unknown_reference", result.refusalCode(),
         result.value().toString());
   }
 

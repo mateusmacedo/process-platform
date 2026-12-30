@@ -50,7 +50,7 @@ public final class DeliverPart {
   private Uni<ToolResult> store(Suggestion attempted, SuggestionPart part) {
     return progress
         .append(attempted, part, limits.leaseEnd(clock.instant()))
-        .map(written -> written
+        .map(written -> written.booleanValue()
             ? ToolResult.of(Map.of("seq", part.seq()))
             : ToolResult.refused(GateReason.LEASE_LOST.value()));
   }

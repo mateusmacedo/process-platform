@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.Objects;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -117,9 +118,6 @@ final class MockedDynamo {
   }
 
   /**
-   * O item gravado, sozinho ou dentro de uma transação, com a condição dele.
-   */
-  /**
    * O primeiro item gravado: numa gravação com recibo, o item vem antes dele.
    */
   Written writtenFirst() {
@@ -128,6 +126,9 @@ final class MockedDynamo {
         .<Written>mapMulti(MockedDynamo::writtenBy).findFirst().orElseThrow();
   }
 
+  /**
+   * O item gravado, sozinho ou dentro de uma transação, com a condição dele.
+   */
   Written written() {
     return mockingDetails(client).getInvocations().stream()
         .map(invocation -> (Object) invocation.getArgument(0))
@@ -146,7 +147,7 @@ final class MockedDynamo {
     }
     if (request instanceof TransactWriteItemsRequest transaction) {
       transaction.transactItems().stream().map(TransactWriteItem::put)
-          .filter(put -> put != null)
+          .filter(Objects::nonNull)
           .forEach(put -> found.accept(new Written(put.item(),
               put.conditionExpression(), put.expressionAttributeNames(),
               put.expressionAttributeValues())));

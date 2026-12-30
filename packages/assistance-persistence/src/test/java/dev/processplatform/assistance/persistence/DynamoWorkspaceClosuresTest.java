@@ -1,6 +1,7 @@
 package dev.processplatform.assistance.persistence;
 
 import static dev.processplatform.assistance.core.support.TestAwait.awaitResult;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,7 +41,7 @@ class DynamoWorkspaceClosuresTest {
   void keepsTheFirstMarkWhenTheDeliveryRepeats() {
     dynamo.refusesTheCondition();
 
-    awaitResult(closures.markClosed(CLOSURE));
+    assertDoesNotThrow(() -> awaitResult(closures.markClosed(CLOSURE)));
   }
 
   @Test

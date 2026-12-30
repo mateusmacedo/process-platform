@@ -52,7 +52,7 @@ import dev.processplatform.inference.domain.model.OutputShape.ObjectOf;
 import dev.processplatform.inference.domain.model.OutputShape.Text;
 
 /**
- * O contrato da sugestão com o modelo: a forma que todo fornecedor tem de
+ * O contrato da sugestão com o modelo: a forma que cada fornecedor tem de
  * devolver e a leitura dela. A descrição de cada campo vai junto da forma, e é
  * por ela que o modelo sabe o que escrever.
  */

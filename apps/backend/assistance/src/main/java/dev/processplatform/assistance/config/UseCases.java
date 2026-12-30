@@ -9,6 +9,7 @@ import jakarta.enterprise.inject.Produces;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import dev.processplatform.assistance.adapters.in.rest.SuggestionsResource;
 import dev.processplatform.assistance.core.application.service.CancelSuggestion;
 import dev.processplatform.assistance.core.application.service.ChangeSettings;
 import dev.processplatform.assistance.core.application.service.ListOpenSuggestions;
@@ -63,11 +64,17 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  RequestSuggestion requestSuggestion(Grants grants, SettingsStore settings,
+  RequestSuggestion requestSuggestion(Grants grants,
+      RequestSuggestion.Ports ports, Clock clock) {
+    return new RequestSuggestion(grants, ports, LIMITS, clock);
+  }
+
+  @Produces
+  RequestSuggestion.Ports requestSuggestionPorts(SettingsStore settings,
       ProcessDrafts drafts, Suggestions suggestions, Spending spending,
-      SuggestionQueue queue, OpenRequestStore openRequests, Clock clock) {
-    return new RequestSuggestion(grants, new RequestSuggestion.Ports(settings,
-        drafts, suggestions, spending, queue, openRequests), LIMITS, clock);
+      SuggestionQueue queue, OpenRequestStore openRequests) {
+    return new RequestSuggestion.Ports(settings, drafts, suggestions, spending,
+        queue, openRequests);
   }
 
   @Produces
@@ -88,6 +95,12 @@ public class UseCases {
   @ApplicationScoped
   ReadSuggestionParts readSuggestionParts(SuggestionPartsAfter parts) {
     return new ReadSuggestionParts(parts);
+  }
+
+  @Produces
+  SuggestionsResource.Reads suggestionReads(ListOpenSuggestions open,
+      ReadSuggestion one, ReadSuggestionParts parts) {
+    return new SuggestionsResource.Reads(open, one, parts);
   }
 
   @Produces

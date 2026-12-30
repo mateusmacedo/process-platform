@@ -93,7 +93,7 @@ final class AssistanceTable {
     return INSTANT.format(at) + "#" + id;
   }
 
-  /** O mês é o do instante em UTC, igual para todo espaço. */
+  /** O mês é o do instante em UTC, igual para qualquer espaço. */
   static Map<String, AttributeValue> spendKey(WorkspaceId workspace,
       Instant at) {
     return key(workspace,

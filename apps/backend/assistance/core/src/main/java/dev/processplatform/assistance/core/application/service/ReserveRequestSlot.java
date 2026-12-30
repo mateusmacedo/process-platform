@@ -59,7 +59,7 @@ public final class ReserveRequestSlot {
   private Uni<Void> save(Command command, OpenRequests changed, int attempt) {
     return store.save(command.workspace(), command.person(), changed)
         .flatMap(saved -> {
-          if (saved) {
+          if (saved.booleanValue()) {
             return Uni.createFrom().voidItem();
           }
           if (attempt == ATTEMPTS) {

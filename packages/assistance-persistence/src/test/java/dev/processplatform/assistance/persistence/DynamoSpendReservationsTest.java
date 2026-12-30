@@ -8,7 +8,6 @@ import static dev.processplatform.assistance.persistence.MockedDynamo.CONDITION_
 import static dev.processplatform.assistance.persistence.MockedDynamo.CONFLICT;
 import static dev.processplatform.assistance.persistence.MockedDynamo.NONE;
 import static dev.processplatform.assistance.persistence.MockedDynamo.canceled;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,6 +19,7 @@ import static org.mockito.Mockito.verify;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -268,7 +268,7 @@ class DynamoSpendReservationsTest {
 
   private Put callPut() {
     return dynamo.transaction().transactItems().stream()
-        .map(TransactWriteItem::put).filter(put -> put != null).findFirst()
+        .map(TransactWriteItem::put).filter(Objects::nonNull).findFirst()
         .orElseThrow();
   }
 }

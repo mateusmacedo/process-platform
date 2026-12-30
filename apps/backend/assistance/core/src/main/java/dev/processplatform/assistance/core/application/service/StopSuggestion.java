@@ -59,7 +59,7 @@ public final class StopSuggestion {
   private Uni<StopReport> stop(Command command, Suggestion found,
       WorkspaceGrants granted) {
     return stops.requestStop(command.workspace(), command.suggestion())
-        .flatMap(written -> written
+        .flatMap(written -> written.booleanValue()
             ? Uni.createFrom().item(new StopReport(found, granted.person()))
             : find(command).flatMap(this::unchanged));
   }
