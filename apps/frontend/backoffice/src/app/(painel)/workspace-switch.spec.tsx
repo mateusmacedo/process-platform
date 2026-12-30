@@ -32,6 +32,7 @@ import { ProcessWorkspace } from './processos/process-workspace';
 import { TaskInbox } from './processos/tarefas/task-inbox';
 import { AutomationsScreen } from './quadro/automacoes/automations-screen';
 import { BoardWorkspace } from './quadro/board-workspace';
+import { serviceWith } from './quadro/service-screen-test-kit';
 
 const address = vi.hoisted(() => {
   const listeners = new Set<() => void>();
@@ -159,6 +160,21 @@ async function choosePlan(): Promise<void> {
 
 async function settle(): Promise<void> {
   await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+}
+
+async function addCard(title: string): Promise<void> {
+  const lane = await screen.findByRole('region', { name: 'A fazer' });
+  const open = within(lane).queryByRole('button', { name: 'Adicionar card' });
+  if (open) {
+    fireEvent.click(open);
+  }
+  const input = within(lane).getByRole('textbox', {
+    name: 'Título do novo card em A fazer',
+  });
+  fireEvent.change(input, { target: { value: title } });
+  await act(async () => {
+    fireEvent.submit(input);
+  });
 }
 
 async function switchToSales(): Promise<void> {
@@ -326,5 +342,50 @@ describe('troca de espaço em cada tela', () => {
     expect(screen.queryByLabelText('Versão de origem')).toBeNull();
     expect(listVersions).not.toHaveBeenCalled();
     expect(migrations.createPlan).toHaveBeenCalledTimes(1);
+  }, 20_000);
+
+  it('Quadro: "Trocar sem salvar" descarta o que não saiu; o envio em andamento termina', async () => {
+    const service = serviceWith({
+      id: 'b-1',
+      name: 'Quadro principal',
+      codePrefix: 'QD',
+      columns: [{ id: 'c-1', name: 'A fazer' }],
+    });
+    const createCard = service.cards.createCard.bind(service.cards);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sent = vi
+      .spyOn(service.cards, 'createCard')
+      .mockImplementationOnce(async (...args) => {
+        await held;
+        return createCard(...args);
+      });
+    window.history.replaceState(null, '', '/quadro?espaco=w-1');
+    await act(async () => {
+      renderPanel(
+        <PanelApiProvider
+          value={{
+            ...createPanelApi(),
+            board: service.board,
+            cards: service.cards,
+          }}
+        >
+          <BoardWorkspace />
+        </PanelApiProvider>,
+      );
+    });
+    for (const title of ['Primeiro', 'Segundo', 'Terceiro']) {
+      await addCard(title);
+    }
+    expect(sent).toHaveBeenCalledTimes(1);
+
+    await switchToSales();
+    fireEvent.click(screen.getByRole('button', { name: 'Trocar sem salvar' }));
+    await act(async () => release());
+    await settle();
+
+    expect(sent).toHaveBeenCalledTimes(1);
   }, 20_000);
 });

@@ -1,6 +1,7 @@
 /** A importação pela janela de definições: arquivo, operações, prévia e o processo depois de aplicar. */
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 
+import { browserWouldAsk } from '@/core/session/leaving-test-kit';
 import { failed, succeeded } from '@/shared/api/api-result';
 import type { ContractReading } from '@/shared/api/contract-reading-contract';
 
@@ -235,5 +236,18 @@ describe('importar um contrato', () => {
     expect(
       screen.queryByRole('button', { name: 'Importar contrato' }),
     ).toBeNull();
+  });
+});
+
+describe('importar um contrato: saída', () => {
+  it('o arquivo escolhido avisa antes de se perder', async () => {
+    openImport();
+    await screen.findByRole('button', { name: 'Importar contrato' });
+    fireEvent.click(button('Importar contrato'));
+    expect(browserWouldAsk()).toBe(false);
+
+    chooseFile('Arquivo do contrato');
+
+    await waitFor(() => expect(browserWouldAsk()).toBe(true));
   });
 });

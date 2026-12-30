@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
+import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import type { AccessApi } from '@/shared/api/access-api';
 import type {
   Me,
@@ -242,7 +243,9 @@ export function AdminProviders({
 }: Readonly<AdminProvidersProps>) {
   return (
     <SessionProvider value={session}>
-      <ToastProvider>{children}</ToastProvider>
+      <ToastProvider>
+        <SwitchGuardProvider>{children}</SwitchGuardProvider>
+      </ToastProvider>
     </SessionProvider>
   );
 }

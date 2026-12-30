@@ -1,7 +1,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { Mock } from 'vitest';
 
-import { TAB_WORKSPACE_STORAGE_KEY } from '@/core/session/active-workspace';
+import {
+  TAB_OWNER_STORAGE_KEY,
+  TAB_WORKSPACE_STORAGE_KEY,
+} from '@/core/session/active-workspace';
 import type {
   Session,
   SessionAccess,
@@ -59,10 +62,33 @@ function signedInWith(access: SessionAccess): SessionCheck {
   return { ...SIGNED_IN, access };
 }
 
-const WITH_TWO_WORKSPACES = signedInWith({
-  platformAdmin: false,
-  workspaces: [LEGAL, SALES],
-});
+const WITH_TWO_WORKSPACES = {
+  ...SIGNED_IN,
+  user: { displayName: 'Ana', personId: 'p-ana' },
+  access: { platformAdmin: false, workspaces: [LEGAL, SALES] },
+} satisfies SessionCheck;
+
+const WITHOUT_PERSON_ID = {
+  ...WITH_TWO_WORKSPACES,
+  user: { displayName: 'Ana' },
+} satisfies SessionCheck;
+
+interface TabSeed {
+  readonly workspaceId: string;
+  readonly personId: string;
+}
+
+function seedTab({ workspaceId, personId }: TabSeed): void {
+  window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, workspaceId);
+  window.sessionStorage.setItem(TAB_OWNER_STORAGE_KEY, personId);
+}
+
+function tabContent(): (string | null)[] {
+  return [
+    window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY),
+    window.sessionStorage.getItem(TAB_OWNER_STORAGE_KEY),
+  ];
+}
 
 /** Uma resposta do BFF a `GET /auth/session`; `NETWORK_FAILURE` é a requisição que nem chega a ele. */
 interface BffReply {
@@ -130,6 +156,39 @@ async function recheckAfterReady({
   return { options, result: rendered.result };
 }
 
+interface TabUse {
+  readonly personId: string;
+  readonly workspaces: readonly WorkspaceAccess[];
+  readonly path?: string;
+}
+
+function checkOf({ personId, workspaces }: TabUse): SessionCheck {
+  return {
+    kind: 'signed-in',
+    user: { displayName: personId, personId },
+    access: { platformAdmin: false, workspaces },
+  };
+}
+
+/** Monta a sessão de uma pessoa nesta aba, como a produção monta, e devolve o resultado dela. */
+async function openTabAs(use: TabUse) {
+  const options = harness({ check: checkOf(use), path: use.path });
+  const rendered = renderHook(() => useBffSession(options));
+  await waitFor(() => expect(rendered.result.current.status).toBe('ready'));
+  return rendered;
+}
+
+/** Ana usa Vendas nesta aba e a página é descarregada, sem passar por "Sair", como na sessão que expira. */
+async function anaLeftTheTabInSales(): Promise<void> {
+  const tab = await openTabAs({
+    personId: 'p-ana',
+    workspaces: [LEGAL, SALES],
+    path: '/quadro?espaco=w-2',
+  });
+  expect(tab.result.current.activeWorkspace).toEqual(SALES);
+  tab.unmount();
+}
+
 describe('useBffSession', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -164,7 +223,7 @@ describe('useBffSession', () => {
   });
 
   it('usa o workspace que a aba usava', async () => {
-    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-2');
+    seedTab({ workspaceId: 'w-2', personId: 'p-ana' });
     const options = harness({ check: WITH_TWO_WORKSPACES });
 
     const { result } = renderHook(() => useBffSession(options));
@@ -179,7 +238,7 @@ describe('useBffSession', () => {
   });
 
   it('o espaço pedido pelo endereço vale mais que o da aba e passa a ser o dela', async () => {
-    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-1');
+    seedTab({ workspaceId: 'w-1', personId: 'p-ana' });
     const options = harness({
       check: WITH_TWO_WORKSPACES,
       path: '/quadro?espaco=w-2',
@@ -189,13 +248,12 @@ describe('useBffSession', () => {
 
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.activeWorkspace).toEqual(SALES);
-    expect(window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBe(
-      'w-2',
-    );
+    expect(tabContent()).toEqual(['w-2', 'p-ana']);
   });
 
   it('não lê o espaço que o navegador guardava para todas as abas', async () => {
     window.localStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-2');
+    window.localStorage.setItem(TAB_OWNER_STORAGE_KEY, 'p-ana');
     const options = harness({ check: WITH_TWO_WORKSPACES });
 
     const { result } = renderHook(() => useBffSession(options));
@@ -205,7 +263,7 @@ describe('useBffSession', () => {
   });
 
   it('quando o da aba saiu da lista, abre outro e diz qual se perdeu', async () => {
-    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-removido');
+    seedTab({ workspaceId: 'w-removido', personId: 'p-ana' });
     const options = harness({
       check: WITH_TWO_WORKSPACES,
       path: '/quadro?espaco=w-removido',
@@ -233,11 +291,12 @@ describe('useBffSession', () => {
     expect(window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBe(
       'w-2',
     );
+    expect(window.sessionStorage.getItem(TAB_OWNER_STORAGE_KEY)).toBe('p-ana');
     expect(window.localStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBeNull();
   });
 
   it('um endereço alheio deixa a sessão sem espaço, sem permissões e sem gravar na aba', async () => {
-    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-1');
+    seedTab({ workspaceId: 'w-1', personId: 'p-ana' });
     const options = harness({
       check: WITH_TWO_WORKSPACES,
       path: '/quadro?espaco=w-alheio',
@@ -518,5 +577,109 @@ describe('useBffSession', () => {
     await waitFor(() =>
       expect(options.navigate).toHaveBeenCalledWith('/entrar'),
     );
+  });
+});
+
+describe('useBffSession, o espaço da aba é de quem o usou', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  it('outra pessoa, sem acesso a ele, abre o primeiro dela e não recebe aviso de perda', async () => {
+    await anaLeftTheTabInSales();
+
+    const { result } = await openTabAs({
+      personId: 'p-bia',
+      workspaces: [LEGAL],
+    });
+
+    expect(result.current.activeWorkspace).toEqual(LEGAL);
+    expect(result.current.lostWorkspaceId).toBeUndefined();
+  });
+
+  it('outra pessoa, com acesso a ele, não o herda', async () => {
+    await anaLeftTheTabInSales();
+
+    const { result } = await openTabAs({
+      personId: 'p-bia',
+      workspaces: [LEGAL, SALES],
+    });
+
+    expect(result.current.activeWorkspace).toEqual(LEGAL);
+  });
+
+  it('outra pessoa que chega pelo endereço de um espaço que não alcança vê a recusa', async () => {
+    await anaLeftTheTabInSales();
+
+    const { result } = await openTabAs({
+      personId: 'p-bia',
+      workspaces: [LEGAL],
+      path: '/quadro?espaco=w-2',
+    });
+
+    expect(result.current.refusedWorkspaceId).toBe('w-2');
+    expect(result.current.activeWorkspace).toBeUndefined();
+    expect(result.current.lostWorkspaceId).toBeUndefined();
+  });
+
+  it('a mesma pessoa que volta continua no espaço da aba', async () => {
+    await anaLeftTheTabInSales();
+
+    const { result } = await openTabAs({
+      personId: 'p-ana',
+      workspaces: [LEGAL, SALES],
+    });
+
+    expect(result.current.activeWorkspace).toEqual(SALES);
+  });
+});
+
+describe('useBffSession, sessão sem o id da pessoa', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  async function open(path?: string) {
+    const options = harness({ check: WITHOUT_PERSON_ID, path });
+    const rendered = renderHook(() => useBffSession(options));
+    await waitFor(() => expect(rendered.result.current.status).toBe('ready'));
+    return rendered;
+  }
+
+  it('não usa o espaço guardado sem dono nem o grava de volta', async () => {
+    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-2');
+
+    const { result } = await open();
+
+    expect(result.current.activeWorkspace).toEqual(LEGAL);
+    expect(result.current.lostWorkspaceId).toBeUndefined();
+    expect(tabContent()).toEqual(['w-2', null]);
+  });
+
+  it('não usa o espaço guardado por uma pessoa e deixa o par dela como estava', async () => {
+    seedTab({ workspaceId: 'w-2', personId: 'p-bia' });
+
+    const { result } = await open();
+
+    expect(result.current.activeWorkspace).toEqual(LEGAL);
+    expect(tabContent()).toEqual(['w-2', 'p-bia']);
+  });
+
+  it('escolher um espaço vale na página e não grava nada', async () => {
+    const { result } = await open();
+
+    act(() => result.current.selectWorkspace?.('w-2'));
+
+    expect(result.current.activeWorkspace).toEqual(SALES);
+    expect(tabContent()).toEqual([null, null]);
+  });
+
+  it('o espaço pedido pelo endereço continua valendo, sem gravar', async () => {
+    const { result } = await open('/quadro?espaco=w-2');
+
+    expect(result.current.activeWorkspace).toEqual(SALES);
+    expect(tabContent()).toEqual([null, null]);
   });
 });

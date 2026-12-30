@@ -105,6 +105,7 @@ describe('ServiceKanbanBoard: endereço do card', () => {
       value: { writeText },
       configurable: true,
     });
+    window.history.replaceState(null, '', '/quadro?espaco=w-1');
     await renderBoard({ board: addressBoard() });
     await openDetailsOf('Item A');
 
@@ -112,9 +113,9 @@ describe('ServiceKanbanBoard: endereço do card', () => {
       within(detailsPanel()).getByRole('button', { name: 'Copiar link' }),
     );
     expect(await screen.findByText('Link do card QD-1 copiado.')).toBeTruthy();
-    expect(writeText).toHaveBeenCalledWith(
-      expect.stringContaining('card=QD-1'),
-    );
+    const copied = new URL(String(writeText.mock.calls[0][0]));
+    expect(copied.searchParams.get('card')).toBe('QD-1');
+    expect(copied.searchParams.get('espaco')).toBe('w-1');
 
     fireEvent.click(
       within(detailsPanel()).getByRole('button', { name: 'Copiar link' }),

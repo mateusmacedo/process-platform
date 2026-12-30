@@ -6,6 +6,7 @@ import {
   within,
 } from '@testing-library/react';
 import { SessionProvider } from '@/core/session/session-context';
+import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardApi } from '@/shared/api/board-api';
@@ -66,7 +67,9 @@ export function renderConnections(
     <SessionProvider value={testSession(workspaceId, MANAGER_PERMISSIONS)}>
       <PanelApiProvider value={api}>
         <ToastProvider>
-          <ConnectionsScreen />
+          <SwitchGuardProvider>
+            <ConnectionsScreen />
+          </SwitchGuardProvider>
         </ToastProvider>
       </PanelApiProvider>
     </SessionProvider>,

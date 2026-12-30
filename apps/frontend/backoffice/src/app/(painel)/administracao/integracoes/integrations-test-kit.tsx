@@ -1,6 +1,7 @@
 import { type RenderResult, render } from '@testing-library/react';
 import { FakeAppConfigProvider } from '@/core/config/app-config-fake';
 import { SessionProvider } from '@/core/session/session-context';
+import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardApi } from '@/shared/api/board-api';
@@ -92,7 +93,9 @@ export function renderIntegrations(
       <SessionProvider value={testSession(workspaceId, MANAGER_PERMISSIONS)}>
         <PanelApiProvider value={api}>
           <ToastProvider>
-            <IntegrationsScreen />
+            <SwitchGuardProvider>
+              <IntegrationsScreen />
+            </SwitchGuardProvider>
           </ToastProvider>
         </PanelApiProvider>
       </SessionProvider>

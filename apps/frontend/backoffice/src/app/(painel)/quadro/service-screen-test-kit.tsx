@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react';
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
+import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import { fakeBindingApi } from '@/shared/api/binding-api-fake';
 import { fakeConnectionApi } from '@/shared/api/connection-api-fake';
@@ -87,7 +88,9 @@ export function renderServiceWorkspace(
   return render(
     <SessionProvider value={options.session ?? serviceSession()}>
       <PanelApiProvider value={panelApi}>
-        <BoardWorkspace people={service.people} />
+        <SwitchGuardProvider>
+          <BoardWorkspace people={service.people} />
+        </SwitchGuardProvider>
       </PanelApiProvider>
     </SessionProvider>,
   );

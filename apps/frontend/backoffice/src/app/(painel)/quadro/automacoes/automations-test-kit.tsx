@@ -1,6 +1,7 @@
 import { type RenderResult, render } from '@testing-library/react';
 
 import { SessionProvider } from '@/core/session/session-context';
+import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import type { AccessApi } from '@/shared/api/access-api';
 import { failed, succeeded } from '@/shared/api/api-result';
 import {
@@ -115,12 +116,14 @@ export function renderAutomations(
     <SessionProvider value={testSession(TEST_WORKSPACE_ID, permissions)}>
       <PanelApiProvider value={api}>
         <ToastProvider>
-          <AutomationsContent
-            access={access}
-            boardId={TEST_BOARD_ID}
-            canEdit={canEdit}
-            workspaceId={TEST_WORKSPACE_ID}
-          />
+          <SwitchGuardProvider>
+            <AutomationsContent
+              access={access}
+              boardId={TEST_BOARD_ID}
+              canEdit={canEdit}
+              workspaceId={TEST_WORKSPACE_ID}
+            />
+          </SwitchGuardProvider>
         </ToastProvider>
       </PanelApiProvider>
     </SessionProvider>,

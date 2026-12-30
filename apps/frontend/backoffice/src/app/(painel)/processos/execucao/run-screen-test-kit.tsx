@@ -1,6 +1,7 @@
 import { type RenderResult, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { SessionProvider } from '@/core/session/session-context';
+import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardSummary, CardData } from '@/shared/api/board-contract';
@@ -61,9 +62,11 @@ export function renderRunScreen(params: RunScreenParams): RunScreen {
     migrations: {} as MigrationApi,
   };
   const view = render(
-    <SessionProvider value={testSession(TEST_WORKSPACE_ID, permissions)}>
-      <PanelApiProvider value={api}>{children}</PanelApiProvider>
-    </SessionProvider>,
+    <SwitchGuardProvider>
+      <SessionProvider value={testSession(TEST_WORKSPACE_ID, permissions)}>
+        <PanelApiProvider value={api}>{children}</PanelApiProvider>
+      </SessionProvider>
+    </SwitchGuardProvider>,
   );
   return { ...view, runs };
 }

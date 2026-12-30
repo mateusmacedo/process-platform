@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 
+import { expectAsksOnceFilled } from '@/core/session/leaving-test-kit';
 import { succeeded } from '@/shared/api/api-result';
 import { fakeAdHocActivation } from '@/shared/api/run-ad-hoc-fake';
 import { fakeRun, fakeRunApi } from '@/shared/api/run-api-fake';
@@ -192,5 +193,17 @@ describe('AdHocActivities: as abertas', () => {
     expect(
       screen.queryByRole('region', { name: 'Atividades avulsas' }),
     ).toBeNull();
+  });
+});
+
+describe('AdHocActivities: saída', () => {
+  it('o rascunho da atividade avisa antes de se perder', async () => {
+    renderActivities(fakeRun());
+    const dialog = await openAdding();
+
+    expectAsksOnceFilled(
+      within(dialog).getByLabelText('O que fazer'),
+      'Ligar para o fornecedor',
+    );
   });
 });

@@ -10,7 +10,10 @@ import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { FakeAppConfigProvider } from '@/core/config/app-config-fake';
-import { TAB_WORKSPACE_STORAGE_KEY } from '@/core/session/active-workspace';
+import {
+  TAB_OWNER_STORAGE_KEY,
+  TAB_WORKSPACE_STORAGE_KEY,
+} from '@/core/session/active-workspace';
 import type { WorkspaceAccess } from '@/core/session/session';
 import { SessionProvider, useSession } from '@/core/session/session-context';
 import { createPanelApi } from '@/shared/api/panel-api';
@@ -68,6 +71,11 @@ const SALES: WorkspaceAccess = {
   permissions: PERMISSIONS,
 };
 
+function seedTab(workspaceId: string): void {
+  window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, workspaceId);
+  window.sessionStorage.setItem(TAB_OWNER_STORAGE_KEY, 'p-ana');
+}
+
 function sessionApiWith(
   ...reads: readonly (readonly WorkspaceAccess[])[]
 ): SessionApi {
@@ -75,7 +83,7 @@ function sessionApiWith(
   return {
     current: vi.fn(async () => ({
       kind: 'signed-in' as const,
-      user: { displayName: 'Ana' },
+      user: { displayName: 'Ana', personId: 'p-ana' },
       access: {
         platformAdmin: false,
         workspaces: pending.length > 1 ? (pending.shift() ?? []) : pending[0],
@@ -206,6 +214,7 @@ describe('WorkspaceGate no shell do painel', () => {
     switchThroughMenu('Vendas');
 
     await waitFor(() => expect(mounts).toEqual(['w-2 ?espaco=w-2']));
+    expect(window.sessionStorage.getItem(TAB_OWNER_STORAGE_KEY)).toBe('p-ana');
     expect(currentPath()).toBe('/quadro?espaco=w-2');
     expect(within(footer()).getByText('Espaço: Vendas')).toBeTruthy();
     expect(window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBe(
@@ -227,7 +236,7 @@ describe('WorkspaceGate no shell do painel', () => {
   });
 
   it('o endereço de outro espaço alcançável abre nele, mesmo com a aba em outro', async () => {
-    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-1');
+    seedTab('w-1');
 
     await open({ path: '/quadro?espaco=w-2' });
 
@@ -256,7 +265,7 @@ describe('WorkspaceGate no shell do painel', () => {
   });
 
   it('quando o espaço da aba se perdeu, vai à raiz da seção no que ficou e avisa', async () => {
-    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-fora');
+    seedTab('w-fora');
 
     await open({ path: '/quadro?quadro=b-9&card=X-1&espaco=w-fora' });
 
@@ -270,11 +279,11 @@ describe('WorkspaceGate no shell do painel', () => {
   });
 
   it('o aviso de perda some quando dispensado', async () => {
-    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-fora');
+    seedTab('w-fora');
     await open({ path: '/quadro' });
     await screen.findByText(LOSS);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
 
     await waitFor(() => expect(screen.queryByText(LOSS)).toBeNull());
   });
@@ -301,7 +310,7 @@ describe('WorkspaceGate no shell do painel', () => {
   });
 
   it('a recusa persiste nas telas sem espaço, sem gravar na aba, até a pessoa escolher', async () => {
-    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-2');
+    seedTab('w-2');
     await open({ path: '/quadro?espaco=w-alheio' });
     await screen.findByRole('heading', REFUSAL);
 
@@ -338,5 +347,48 @@ describe('WorkspaceGate no shell do painel', () => {
     expect(
       within(footer()).getByText('Nenhum espaço de trabalho aberto'),
     ).toBeTruthy();
+  });
+
+  it('a recusa que entra sem recarga recebe o foco', async () => {
+    await open({ path: '/quadro?espaco=w-1' });
+    await screen.findByRole('button', { name: 'Abrir link de Vendas' });
+
+    await act(async () =>
+      window.history.pushState(null, '', '/quadro?espaco=w-alheio'),
+    );
+
+    const heading = screen.getByRole('heading', REFUSAL);
+    await waitFor(() => {
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement?.contains(heading)).toBe(true);
+    });
+  });
+
+  it('depois da escolha feita na recusa, o foco não fica perdido no corpo da página', async () => {
+    await open({ path: '/quadro?espaco=w-alheio' });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Escolher outro espaço' }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Vendas/ }));
+
+    await waitFor(() => expect(mounts).toEqual(['w-2 ?espaco=w-2']));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+  });
+
+  it('voltar ao espaço que se perdeu leva à recusa, com a explicação', async () => {
+    seedTab('w-fora');
+    await open({ path: '/quadro?espaco=w-fora' });
+    await waitFor(() => expect(mounts).toEqual(['w-1 ?espaco=w-1']));
+    fireEvent.click(screen.getByRole('button', { name: /^(Fechar|Close)$/ }));
+    await waitFor(() => expect(screen.queryByText(LOSS)).toBeNull());
+
+    await act(async () =>
+      window.history.pushState(null, '', '/quadro?espaco=w-fora'),
+    );
+
+    expect(screen.getByRole('heading', REFUSAL)).toBeTruthy();
+    expect(currentPath()).toBe('/quadro?espaco=w-fora');
   });
 });

@@ -135,7 +135,9 @@ describe('useBoard na troca de espaço', () => {
       result.current.commands.renameLane({ laneId: 'c-1', title: 'Novo' }),
     );
 
-    expect(registry?.pending()).toEqual([{ hasChanges: true }]);
+    expect(registry?.pending()).toEqual([
+      { hasChanges: true, discard: expect.any(Function) },
+    ]);
     await act(async () => {
       await result.current.storage.flush?.();
     });

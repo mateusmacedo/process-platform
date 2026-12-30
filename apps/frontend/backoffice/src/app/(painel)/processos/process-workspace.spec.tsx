@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import {
-  SwitchGuardProvider,
   type SwitchGuardRegistry,
   useSwitchGuards,
 } from '@/core/session/switch-guards';
@@ -254,12 +253,10 @@ describe('ProcessWorkspace: rascunho na troca de espaço', () => {
     const api = fakeProcessApi(twoProcesses());
     api.setNodeTypes(panelNodeTypes());
     render(
-      <SwitchGuardProvider>
+      <ProcessProviders processes={api}>
         <Probe />
-        <ProcessProviders processes={api}>
-          <ProcessWorkspace sample={sampleProcess} />
-        </ProcessProviders>
-      </SwitchGuardProvider>,
+        <ProcessWorkspace sample={sampleProcess} />
+      </ProcessProviders>,
     );
     await screen.findByRole('button', { name: 'Inserir Temporizador' });
     await findCanvasText('Etapa de compras');

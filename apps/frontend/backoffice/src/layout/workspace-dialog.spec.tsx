@@ -308,3 +308,41 @@ describe('WorkspaceDialog com alterações não salvas', () => {
     expect(navigation.push).not.toHaveBeenCalled();
   });
 });
+
+describe('WorkspaceDialog para leitor de tela', () => {
+  function liveText(): string {
+    const regions = screen
+      .getByRole('dialog')
+      .querySelectorAll('[aria-live], [role="status"]');
+    return Array.from(regions, (region) => region.textContent).join(' ');
+  }
+
+  it('o botão de fechar tem nome em português', () => {
+    renderDialog();
+
+    const dialog = screen.getByRole('dialog');
+
+    expect(within(dialog).getByRole('button', { name: 'Fechar' })).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Close' })).toBeNull();
+  });
+
+  it('a lista tem um item contável por espaço', () => {
+    renderDialog();
+
+    const list = screen.getByRole('list', { name: 'Espaços de trabalho' });
+
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    for (const child of Array.from(list.children)) {
+      expect(child.tagName).toBe('LI');
+    }
+  });
+
+  it('a busca anuncia a contagem, sem reler os nomes', () => {
+    renderDialog();
+
+    search('a');
+
+    expect(liveText()).toMatch(/\d/);
+    expect(liveText()).not.toMatch(/Vendas|Jurídico|Águas/);
+  });
+});

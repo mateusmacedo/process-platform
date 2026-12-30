@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
+import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardApi } from '@/shared/api/board-api';
@@ -81,7 +82,7 @@ export function ProcessProviders({
   return (
     <SessionProvider value={testSession(workspaceId, permissions)}>
       <PanelApiProvider value={panelApiOf(processes)}>
-        {children}
+        <SwitchGuardProvider>{children}</SwitchGuardProvider>
       </PanelApiProvider>
     </SessionProvider>
   );
