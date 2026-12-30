@@ -14,6 +14,10 @@ Milestone "Maturidade do produto": correções da revisão do projeto inteiro de
 - **29/12/2026, 22:31, o início**: executar a [Operação assistida](https://github.com/mateusmacedo/process-platform/milestone/35) e as issues desta milestone que a afetam, "a partir do primeiro passo desmarcado, um passo por vez, marcando o progresso e o Registro no próprio plano", com as decisões que bloqueiam trazidas antes, uma por vez. O trabalho é de um time de cinco: arquiteto, backend, frontend, testes e infraestrutura, cada um só nos arquivos do seu escopo, com a revisão dos contratos entre eles no fim.
 - **29/12/2026, 22:34, o escopo**: entre as sete como planejado, só o que a Operação assistida usa e as sete com a #355 inteira, a resposta foi: "As sete, como planejado".
 - **29/12/2026, 22:40, commit, push e PR**: entre commit, push e PR, só commit e push ou perguntar em cada um, a resposta foi: "Commit, push e PR", nas branches dos quatro pacotes e na da Operação assistida. O merge continua pedindo a autorização dele.
+- **30/12/2026, 00:51, o espaço ativo**: "a seleção de workspace é global devendo restringir o escopo de dados do quadro aos processos, quando entro com admin sofro com isso o workspace ativo deve estar disponivel no menu do usuario pois workspace é o contexto e universo dos dados, hj não é assim precisa mudar, seguir o rito do projeto com issues e colocar em uma milestone adequada, executar junto pois fazer agora e menos impacto". O arquiteto foi avisado, a pedido dele; o escopo está em confirmação.
+- **30/12/2026, 01:02, o escopo do espaço ativo**: além da troca no menu do usuário e dos dados restritos ao espaço ativo, a resposta foi: "Espaço no endereço, Busca e último usado, Último espaço por pessoa, nome sempre visivel no footer". A opção oferecida para o nome era ao lado do avatar; vale o rodapé. Issue [#365](https://github.com/mateusmacedo/process-platform/issues/365).
+- **30/12/2026, 00:59, o que para num espaço excluído**: entre todas as automações do quadro, as automações mais a fila de vagas e só o que a #322 lista, a resposta foi: "Automações e fila de vagas". Entram `RunAutomations` e `ReconcileCapacityWaits`.
+- **30/12/2026, 01:10, a limpeza do trace em Go**: entre criar a primeira lib Go em `packages/` e repetir o código nos dois serviços, a resposta foi: "Criar a lib Go".
 
 ## O que foi escolhido pelo caminho recomendado
 
@@ -96,6 +100,35 @@ Milestone "Maturidade do produto": correções da revisão do projeto inteiro de
 
 ### 14. Como o time trabalha (30/12/2026, 00:48)
 
-- **Questão**: o pedido é de cinco agentes em Sonnet; a rule `agent-orchestration` limita a três ao mesmo tempo.
+- **Questão**: o pedido é de cinco agentes; a rule `agent-orchestration` limita a três ao mesmo tempo.
 - **Opções**: 1) os cinco papéis, com até três ativos por vez e cada um aberto quando o passo dele chega: cumpre as duas; perde um pouco de paralelismo. 2) os cinco ao mesmo tempo: perde, porque passa do limite que existe por falta de memória na máquina.
 - **Escolhida**: 1. O arquiteto desenha primeiro; o frontend entra no pacote de acesso, porque o primeiro não tem tela. As libs de `packages/` ficam com o backend, porque o pedido não as atribui e elas são código dos serviços. A validação pesada e os commits ficam com quem orquestra. **Fonte**: o pedido das 22:31 e a rule `agent-orchestration`.
+
+### 15. Onde entra o espaço ativo (30/12/2026, 01:03)
+
+- **Questão**: milestone, issue mãe e pacote da #365.
+- **Opções**: 1) milestone "Maturidade do produto", sob a #320 (experiência do painel), num pacote próprio, o 5: ganha uma esteira só dela e pode andar com o pacote 1, que não tem tela; perde, porque a parte do `access` cruza com o pacote 4 e pede ordem combinada. 2) dentro de um dos quatro pacotes: perde, porque atrasa a correção que ele já trazia. 3) milestone própria: perde, porque a rule `scope-confirmation` pede uma milestone por recurso, e a #320 já trata do painel.
+- **Escolhida**: 1, apresentada ao mantenedor na pergunta do escopo. Prioridade P1 e 13 pontos, pelo endereço em todas as telas e pela mudança em três projetos. **Fonte**: o pedido das 00:51, que manda executar junto, e a #320.
+
+### 16. Pedido de início que chega depois da exclusão (30/12/2026, 01:11)
+
+- **Questão**: o `run` aceita `run.start-requested.v1` depois de cancelar as execuções do espaço (`StartRequestedRoute` e `RecordRunStart.java:60-93` não conferem o espaço), e ninguém cancela a execução nova.
+- **Opções**: 1) o `run` grava a própria marca ao consumir `workspace.deleted.v1`, antes de cancelar, e o início confere a marca e a situação no `access`: ganha a ordem invertida e o intervalo; perde uma leitura e uma consulta por início pedido. 2) conferir só em quem pede (`board`): perde, porque o pedido que já estava na fila passa. 3) issue à parte: perde, porque a #322 pede que o espaço excluído deixe de ter efeito em todos os serviços.
+- **Escolhida**: 1. **Fonte**: `GH-313-levantamento/retornos/conferencia-pacote-1-2.md` e a #322.
+
+### 17. O `access` fora do ar no caminho do stream do `board` (30/12/2026, 01:11)
+
+- **Questão**: a consulta ao `access` dentro do `OutboxFacts` (stream do DynamoDB, 5 tentativas e depois a fila de falhas) seguraria o lote e perderia automações de espaços ativos.
+- **Opções**: 1) automação por fato confere só a marca local; a admissão de ocorrência, sem resposta do `access`, deixa a espera para o reconciliador: ganha que uma queda do `access` não para o quadro de ninguém; perde que, entre a exclusão e a chegada do evento, uma automação ainda pode mexer num cartão do espaço excluído. O que sai do quadro continua barrado no próprio efeito: execução no `run`, webhook e entrada no `integration`. 2) consultar o `access` em cada fato e falhar o registro: ganha o intervalo inteiro; perde automações de espaços ativos quando o `access` cai. 3) consultar e seguir sem resposta: perde, porque age sem saber.
+- **Escolhida**: 1, a relatar ao mantenedor. **Fonte**: `GH-313-levantamento/retornos/conferencia-pacote-1-2.md` (`OutboxFacts.java:96` e `:166-190`).
+
+### 18. O desenho do espaço ativo (30/12/2026, 01:14)
+
+As opções completas de cada item estão em `GH-313-levantamento/desenho-espaco-ativo.md`.
+
+- **Questão**: o que o desenho da #365 deixou em aberto.
+- **Nome no endereço**: 1) `espaco`, em português como o `processo` que já existe; 2) `workspace`, como o código. **Escolhida**: 1, porque é o que a pessoa vê.
+- **Últimos usados**: 1) na conta, até 5, junto do último; 2) só o último na conta e os demais no navegador. **Escolhida**: 1, uma lista só, igual em qualquer navegador.
+- **Chave de idempotência na rota que guarda a escolha**: 1) com chave, como o vizinho e a #325; 2) sem chave, como exceção. **Escolhida**: 1, porque a #325 pede a chave em toda rota que grava.
+- **Ordem com o pacote 4 (acesso)**: 1) o backend do pacote 4 antes, e as telas da #365 em paralelo no que não depende dele; 2) a #365 inteira antes. **Escolhida**: 1, porque a chave da rota nova vem da lib que o pacote 4 cria.
+- **Fonte**: o desenho do arquiteto, seções 3, 4 e 6.

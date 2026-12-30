@@ -89,6 +89,12 @@ Passos:
 - [ ] 4.3 Erros do `access` separados em `401`, `403` e `503`, nos cinco serviços e nos consumidores de fila, com o texto de cada caso na tela.
 - [ ] 4.4 Medida e alerta da indisponibilidade, contratos, ADRs e guias.
 
+## Pacote 5: espaço de trabalho ativo
+
+Acrescentado pelo mantenedor em 30/12/2026, com a issue [#365](https://github.com/mateusmacedo/process-platform/issues/365) (13 pontos), para andar junto. A evidência, o escopo e os critérios estão nela.
+
+- [ ] 5.1 Desenho: o levantamento de toda tela que usa o espaço ativo e a ordem com o pacote 4, em `GH-313-levantamento/desenho-espaco-ativo.md`. Os passos seguintes saem dele.
+
 ## Validação
 
 - Antes de cada push: formatação, checagens de texto, `sync:check`, lint, tipos e compilação do que mudou, uma por vez. Testes, build, e2e e Sonar rodam na esteira.
@@ -104,3 +110,4 @@ Passos:
 ## Registro
 
 - **29/12/2026, 22:36**: escopo aprovado, com as sete correções. A #331 e a #332 estão na `main`, e o pacote 4 deixou de esperar. Worktree e branch do pacote 1 criadas; #313, #314, #322 e #334 em `In Progress`.
+- **30/12/2026, 01:03**: as dez decisões da Operação assistida foram fechadas (relatório da GH-275). Pacote 1 começou pelo desenho, com o arquiteto. A #365 entrou como pacote 5.
