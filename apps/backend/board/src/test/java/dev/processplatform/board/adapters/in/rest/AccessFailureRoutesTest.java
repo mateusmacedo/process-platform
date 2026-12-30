@@ -84,8 +84,7 @@ class AccessFailureRoutesTest {
   }
 
   @Test
-  void answers403WithTheCodeOfTheAccessForADeactivatedPerson()
-      throws Exception {
+  void answers403WithTheCodeOfTheAccessForADeactivatedPerson() {
     accessFails(refusal(403, REFUSAL_BODY));
 
     Response response = ask();
