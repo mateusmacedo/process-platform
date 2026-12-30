@@ -112,6 +112,9 @@ jobs:
       - name: Exclusão de workspace consumida
         run: node tools/ai/check-workspace-deletion.mjs
 
+      - name: Chave de repetição nas rotas de gravação
+        run: node tools/ai/check-idempotency.mjs
+
       - name: Nome do projeto
         run: node tools/ai/check-legacy-name.mjs
 
@@ -194,6 +197,22 @@ jobs:
       - name: Lint, typecheck, test, build, fmt, validate e spotless
         if: matrix.group != 'painel'
         run: pnpm exec nx "${NX_SCOPE}" -t lint typecheck test build fmt validate spotlessCheck --exclude="${EXCLUDED}" --parallel=3
+
+      # WHY: o quarkusBuild do passo acima regrava o openapi.yaml do serviço, e
+      # a checagem da chave de repetição só lê o que está no git: contrato não
+      # regravado passaria por ela. O cache do Nx começa vazio em cada execução.
+      - name: Contrato regravado pelo build
+        if: matrix.group == 'java'
+        env:
+          CONTRACTS: ':(glob)apps/backend/*/openapi/openapi.yaml'
+        run: |
+          changed="$(git status --porcelain -- "${CONTRACTS}")"
+          if [[ -n "${changed}" ]]; then
+            git diff -- "${CONTRACTS}"
+            echo "::error::O build regravou o contrato. Rode o build do serviço e envie o openapi.yaml."
+            echo "${changed}"
+            exit 1
+          fi
 
       # WHY: uma tarefa por vez, para o teste de tela, que tem limite de 5 s,
       # não disputar CPU com o typecheck.
