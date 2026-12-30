@@ -1,0 +1,11 @@
+// NOTE: lib Java compartilhada (ADR 0034). O build.gradle da raiz já aplica o
+// java-library, o Spotless, o JaCoCo e o lock; aqui entram só as dependências
+// da lib, com a versão vinda do BOM do Quarkus quando ele a cobrir.
+
+// WHY: a lib entra nos núcleos, que não levam Quarkus nem SDK da AWS no
+// classpath (ADR 0008); o Mutiny é o tipo reativo da API dela (ADR 0022).
+dependencies {
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  api 'io.smallrye.reactive:mutiny'
+}
