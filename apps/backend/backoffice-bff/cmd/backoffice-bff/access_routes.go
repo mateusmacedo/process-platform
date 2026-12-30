@@ -7,6 +7,7 @@ import "apps/backend/backoffice-bff/internal/core"
 // pedido procura; no contrato do access ele é {id}.
 var accessRoutePatterns = []string{
 	"GET /access/me",
+	"PUT /access/me/recent-workspaces/{workspaceId}",
 	"GET /access/permissions",
 	"GET /access/people",
 	"POST /access/people",

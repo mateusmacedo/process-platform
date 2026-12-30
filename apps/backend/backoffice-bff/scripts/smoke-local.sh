@@ -242,7 +242,7 @@ expect "a administração da plataforma vem do access" "$(jq -r .platformAdmin "
 expect "a sessão traz a lista de workspaces" "$(jq -r '.workspaces | type' "${work_dir}/body")" array
 
 expect "o access cria o workspace do teste pelo BFF" \
-  "$(call_panel POST "${bff}/access/workspaces" -H "Origin: ${PUBLIC_BASE_URL}" -H "${json_content_type}" \
+  "$(write_panel POST "${bff}/access/workspaces" access-workspace -H "${json_content_type}" \
     --data "{\"name\":\"Smoke BFF ${run_id}\"}")" 201
 workspace_id="$(jq -r .id "${work_dir}/body")"
 readonly boards_url="${bff}/panel-api/v1/workspaces/${workspace_id}/boards"

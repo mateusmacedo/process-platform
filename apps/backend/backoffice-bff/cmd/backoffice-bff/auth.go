@@ -24,9 +24,10 @@ func withoutCaching(next http.HandlerFunc) http.HandlerFunc {
 }
 
 type sessionResponse struct {
-	User          sessionUser        `json:"user"`
-	PlatformAdmin bool               `json:"platformAdmin"`
-	Workspaces    []sessionWorkspace `json:"workspaces"`
+	User               sessionUser        `json:"user"`
+	PlatformAdmin      bool               `json:"platformAdmin"`
+	Workspaces         []sessionWorkspace `json:"workspaces"`
+	RecentWorkspaceIDs []string           `json:"recentWorkspaceIds"`
 }
 
 type sessionUser struct {
@@ -71,9 +72,19 @@ func (h authHandlers) session(w http.ResponseWriter, r *http.Request) {
 			Email:       current.Profile.Email,
 			PersonID:    current.Authorization.PersonID,
 		},
-		PlatformAdmin: current.Authorization.PlatformAdmin,
-		Workspaces:    workspacesOf(current.Authorization),
+		PlatformAdmin:      current.Authorization.PlatformAdmin,
+		Workspaces:         workspacesOf(current.Authorization),
+		RecentWorkspaceIDs: recentWorkspaceIDsOf(current.Authorization),
 	})
+}
+
+// NOTE: a lista nunca é nula, para o painel receber `[]` de quem ainda não abriu
+// nenhum workspace.
+func recentWorkspaceIDsOf(authorization core.Authorization) []string {
+	if authorization.RecentWorkspaceIDs == nil {
+		return []string{}
+	}
+	return authorization.RecentWorkspaceIDs
 }
 
 // NOTE: a lista nunca é nula, para o painel receber `[]` de quem não participa
