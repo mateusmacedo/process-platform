@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import static dev.processplatform.access.adapters.out.persistence.FreshReceipts.receipt;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -74,19 +75,19 @@ class FlociPeopleActiveTest {
     await(people.register(ana, identity));
     assertTrue(await(people.find(id)).active());
 
-    assertTrue(await(people.changeActive(id, false)));
-    assertFalse(await(people.changeActive(id, false)));
+    assertTrue(await(people.changeActive(id, false, receipt())));
+    assertFalse(await(people.changeActive(id, false, receipt())));
     assertFalse(await(people.find(id)).active());
 
-    assertTrue(await(people.changeActive(id, true)));
-    assertFalse(await(people.changeActive(id, true)));
+    assertTrue(await(people.changeActive(id, true, receipt())));
+    assertFalse(await(people.changeActive(id, true, receipt())));
     assertTrue(await(people.find(id)).active());
   }
 
   @Test
   void keepsTheDeactivationWhenTheProfileIsUpdatedAfterwards() {
     await(people.register(ana, identity));
-    await(people.changeActive(id, false));
+    await(people.changeActive(id, false, receipt()));
 
     await(people.updateProfile(
         new Person(id, new Profile("Ana Maria", "ana@floci.test"))));
@@ -104,14 +105,14 @@ class FlociPeopleActiveTest {
         .updateExpression("REMOVE active")).join();
 
     assertTrue(await(people.find(id)).active());
-    assertTrue(await(people.changeActive(id, false)));
+    assertTrue(await(people.changeActive(id, false, receipt())));
     assertFalse(await(people.find(id)).active());
   }
 
   @Test
   void reportsNothingChangedForAnUnknownPerson() {
-    assertFalse(await(people.changeActive(id, false)));
-    assertFalse(await(people.changeActive(id, true)));
+    assertFalse(await(people.changeActive(id, false, receipt())));
+    assertFalse(await(people.changeActive(id, true, receipt())));
     assertNull(await(people.find(id)));
   }
 

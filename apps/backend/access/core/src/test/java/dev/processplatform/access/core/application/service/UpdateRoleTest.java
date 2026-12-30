@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ADMIN;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.BIA;
@@ -25,15 +27,16 @@ class UpdateRoleTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final UpdateRole updateRole = new UpdateRole(legal.resolveGrants,
-      legal.roles);
+      legal.roles, legal.receipts);
 
   @Test
   void savesTheChangeOverTheVersionThatWasRead() {
     Set<Permission> wider = Set.of(Permission.BOARDS_READ,
         Permission.BOARDS_UPDATE);
 
-    Role updated = await(updateRole.execute(
-        new UpdateRole.Command(actor(BIA), ID, READER, "Leitura", wider)));
+    Role updated = await(once(updateRole.execute(
+        new UpdateRole.Command(actor(BIA), ID, READER, "Leitura", wider),
+        fresh())));
 
     assertEquals(new Role(READER, "Leitura", wider, 2), updated);
     assertTrue(await(legal.roles.in(ID)).contains(updated));
@@ -41,8 +44,9 @@ class UpdateRoleTest {
 
   @Test
   void savesNothingWhenTheDomainRefuses() {
-    assertFails(Code.FORBIDDEN, updateRole.execute(new UpdateRole.Command(
-        actor(BIA), ID, ADMIN, "Admin", Set.of(Permission.BOARDS_READ))));
+    assertFails(Code.FORBIDDEN, once(updateRole.execute(new UpdateRole.Command(
+        actor(BIA), ID, ADMIN, "Admin", Set.of(Permission.BOARDS_READ)),
+        fresh())));
 
     assertTrue(await(legal.roles.in(ID)).stream()
         .anyMatch(role -> role.name().equals(Role.ADMINISTRATOR_NAME)));
@@ -52,8 +56,9 @@ class UpdateRoleTest {
   void takesRolesManageFromARoleWhileAnotherOneKeepsIt() {
     Set<Permission> withoutRolesManage = Set.of(Permission.BOARDS_READ);
 
-    Role updated = await(updateRole.execute(new UpdateRole.Command(actor(ANA),
-        ID, MANAGER, "Gestor", withoutRolesManage)));
+    Role updated = await(
+        once(updateRole.execute(new UpdateRole.Command(actor(ANA),
+            ID, MANAGER, "Gestor", withoutRolesManage), fresh())));
 
     assertEquals(new Role(MANAGER, "Gestor", withoutRolesManage, 2), updated);
     assertEquals(updated, roleOf(MANAGER));
@@ -61,13 +66,15 @@ class UpdateRoleTest {
 
   @Test
   void refusesToTakeRolesManageFromTheLastRoleThatHasIt() {
-    await(updateRole.execute(new UpdateRole.Command(actor(ANA), ID, MANAGER,
-        "Gestor", Set.of(Permission.BOARDS_READ))));
+    await(
+        once(updateRole.execute(new UpdateRole.Command(actor(ANA), ID, MANAGER,
+            "Gestor", Set.of(Permission.BOARDS_READ)), fresh())));
     Role adminBefore = roleOf(ADMIN);
 
     assertFails(Code.LAST_ADMIN_ROLE,
-        updateRole.execute(new UpdateRole.Command(actor(ANA), ID, ADMIN,
-            Role.ADMINISTRATOR_NAME, Set.of(Permission.BOARDS_READ))));
+        once(updateRole.execute(new UpdateRole.Command(actor(ANA), ID, ADMIN,
+            Role.ADMINISTRATOR_NAME, Set.of(Permission.BOARDS_READ)),
+            fresh())));
 
     assertEquals(adminBefore, roleOf(ADMIN));
   }
@@ -77,8 +84,9 @@ class UpdateRoleTest {
     Set<Permission> withoutRolesManage = Set.of(Permission.MEMBERS_MANAGE,
         Permission.BOARDS_READ);
 
-    Role updated = await(updateRole.execute(new UpdateRole.Command(actor(BIA),
-        ID, MANAGER, "Gestor", withoutRolesManage)));
+    Role updated = await(
+        once(updateRole.execute(new UpdateRole.Command(actor(BIA),
+            ID, MANAGER, "Gestor", withoutRolesManage), fresh())));
 
     assertEquals(withoutRolesManage, updated.permissions());
   }

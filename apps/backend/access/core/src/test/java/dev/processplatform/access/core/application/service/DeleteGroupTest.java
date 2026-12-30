@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.BIA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ID;
@@ -25,7 +27,7 @@ class DeleteGroupTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final DeleteGroup deleteGroup = new DeleteGroup(legal.resolveGrants,
-      legal.groups);
+      legal.groups, legal.receipts);
 
   private static DeleteGroup.Command command(PersonId person, GroupId group) {
     return new DeleteGroup.Command(actor(person), ID, group);
@@ -37,7 +39,7 @@ class DeleteGroupTest {
         "Vendas", ANA, BIA);
 
     DirectoryGroup deleted = await(
-        deleteGroup.execute(command(ANA, SALES)));
+        once(deleteGroup.execute(command(ANA, SALES), fresh())));
 
     assertEquals(stored, deleted);
     assertNull(await(legal.groups.find(ID, SALES)));
@@ -46,7 +48,8 @@ class DeleteGroupTest {
 
   @Test
   void reportsAnUnknownGroup() {
-    assertFails(Code.NOT_FOUND, deleteGroup.execute(command(ANA, SALES)));
+    assertFails(Code.NOT_FOUND,
+        once(deleteGroup.execute(command(ANA, SALES), fresh())));
   }
 
   @Test
@@ -54,9 +57,10 @@ class DeleteGroupTest {
     legal.group(SALES.value(), GroupKind.GROUP, "Vendas");
 
     AccessError existing = failureOf(
-        deleteGroup.execute(command(BIA, SALES)));
+        once(deleteGroup.execute(command(BIA, SALES), fresh())));
     AccessError unknown = failureOf(
-        deleteGroup.execute(command(BIA, new GroupId("g-unknown"))));
+        once(deleteGroup.execute(command(BIA, new GroupId("g-unknown")),
+            fresh())));
 
     assertEquals(Code.FORBIDDEN, existing.code());
     assertEquals(existing.code(), unknown.code());

@@ -2,8 +2,10 @@ package dev.processplatform.access.adapters.in.rest;
 
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.ResponseStatus;
+import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
 
 import dev.processplatform.access.core.application.service.CreateGroup;
@@ -47,13 +49,16 @@ public class WorkspaceGroupsResource {
   private final CreateGroup createGroup;
   private final UpdateGroup updateGroup;
   private final DeleteGroup deleteGroup;
+  private final KeyedRequests keyed;
 
   WorkspaceGroupsResource(Caller caller, CreateGroup createGroup,
-      UpdateGroup updateGroup, DeleteGroup deleteGroup) {
+      UpdateGroup updateGroup, DeleteGroup deleteGroup,
+      KeyedRequests keyed) {
     this.caller = caller;
     this.createGroup = createGroup;
     this.updateGroup = updateGroup;
     this.deleteGroup = deleteGroup;
+    this.keyed = keyed;
   }
 
   @APIResponse(responseCode = "201", description = "Agrupamento criado",
@@ -76,13 +81,21 @@ public class WorkspaceGroupsResource {
   @POST
   @ResponseStatus(CREATED)
   public Uni<GroupResponse> createGroup(@RestPath @NotBlank String id,
-      @NotNull @Valid GroupRequest request, HttpHeaders headers) {
+      @NotNull @Valid GroupRequest request, HttpHeaders headers,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
     DirectoryLog log = DirectoryLog.of(id, headers);
-    return caller.actor()
-        .flatMap(actor -> createGroup.execute(new CreateGroup.Command(actor,
-            new WorkspaceId(id), request.groupKind(), request.name(),
-            request.people())))
-        .invoke(log::groupCreated).map(GroupResponse::of);
+    return keyed
+        .run("create_group", key,
+            command -> caller.actor()
+                .flatMap(actor -> createGroup.execute(new CreateGroup.Command(
+                    actor, new WorkspaceId(id), request.groupKind(),
+                    request.name(), request.people()), command)))
+        .invoke(answer -> {
+          if (!answer.replayed()) {
+            log.groupCreated(answer.value());
+          }
+        }).map(answer -> GroupResponse.of(answer.value()));
   }
 
   @APIResponse(responseCode = "200", description = "Agrupamento alterado",
@@ -106,15 +119,26 @@ public class WorkspaceGroupsResource {
   @Path("/{groupId}")
   public Uni<GroupResponse> updateGroup(@RestPath @NotBlank String id,
       @RestPath @NotBlank String groupId,
-      @NotNull @Valid GroupChangesRequest request, HttpHeaders headers) {
+      @NotNull @Valid GroupChangesRequest request, HttpHeaders headers,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
     DirectoryLog log = DirectoryLog.of(id, headers);
-    return caller.actor()
-        .flatMap(actor -> updateGroup.execute(new UpdateGroup.Command(actor,
-            new WorkspaceId(id), new GroupId(groupId), request.name(),
-            request.people())))
-        .invoke(log::groupUpdated).map(GroupResponse::of);
+    return keyed
+        .run("update_group", key,
+            command -> caller.actor()
+                .flatMap(actor -> updateGroup.execute(new UpdateGroup.Command(
+                    actor, new WorkspaceId(id), new GroupId(groupId),
+                    request.name(), request.people()), command)))
+        .invoke(answer -> {
+          if (!answer.replayed()) {
+            log.groupUpdated(answer.value());
+          }
+        }).map(answer -> GroupResponse.of(answer.value()));
   }
 
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "204", description = "Agrupamento excluído")
   @APIResponse(responseCode = "403", description = "Sem permissão",
       content = @Content(
@@ -128,11 +152,20 @@ public class WorkspaceGroupsResource {
   @DELETE
   @Path("/{groupId}")
   public Uni<Void> deleteGroup(@RestPath @NotBlank String id,
-      @RestPath @NotBlank String groupId, HttpHeaders headers) {
+      @RestPath @NotBlank String groupId, HttpHeaders headers,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
     DirectoryLog log = DirectoryLog.of(id, headers);
-    return caller.actor()
-        .flatMap(actor -> deleteGroup.execute(new DeleteGroup.Command(actor,
-            new WorkspaceId(id), new GroupId(groupId))))
-        .invoke(log::groupDeleted).replaceWithVoid();
+    return keyed
+        .run("delete_group", key,
+            command -> caller.actor()
+                .flatMap(actor -> deleteGroup.execute(new DeleteGroup.Command(
+                    actor, new WorkspaceId(id), new GroupId(groupId)),
+                    command)))
+        .invoke(answer -> {
+          if (!answer.replayed()) {
+            log.groupDeleted(answer.value());
+          }
+        }).replaceWithVoid();
   }
 }

@@ -1,5 +1,7 @@
 package dev.processplatform.access.adapters.in.rest;
 
+import java.util.Map;
+
 import org.jboss.resteasy.reactive.server.ServerRequestFilter;
 import org.jboss.resteasy.reactive.server.ServerResponseFilter;
 
@@ -23,15 +25,20 @@ public class RequestCapture {
 
   @ServerRequestFilter
   public void capture(ContainerRequestContext request, HttpHeaders headers) {
-    MultivaluedMap<String, String> parameters = request.getUriInfo()
-        .getPathParameters();
-    LogContext.fill(LogContext.ofRoute(key -> parameterOf(parameters, key),
-        ErrorReplies.requestId(headers)));
+    LogContext.fill(routeOf(request, headers));
   }
 
   @ServerResponseFilter
   public void release() {
     LogContext.clear();
+  }
+
+  static Map<String, String> routeOf(ContainerRequestContext request,
+      HttpHeaders headers) {
+    MultivaluedMap<String, String> parameters = request.getUriInfo()
+        .getPathParameters();
+    return LogContext.ofRoute(key -> parameterOf(parameters, key),
+        ErrorReplies.requestId(headers));
   }
 
   private static String parameterOf(MultivaluedMap<String, String> parameters,

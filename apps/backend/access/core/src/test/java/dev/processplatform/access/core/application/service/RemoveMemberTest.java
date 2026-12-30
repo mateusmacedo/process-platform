@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.BIA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.CAIO;
@@ -28,13 +30,13 @@ class RemoveMemberTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final RemoveMember removeMember = new RemoveMember(
-      legal.resolveGrants, legal.memberships, legal.groups);
+      legal.resolveGrants, legal.memberships, legal.groups, legal.receipts);
 
   @Test
   void removesTheMemberTheDomainAllows() {
     legal.join(CAIO, READER);
 
-    await(removeMember.execute(actor(BIA), ID, CAIO));
+    await(once(removeMember.execute(actor(BIA), ID, CAIO, fresh())));
 
     assertNull(await(legal.memberships.find(ID, CAIO)));
   }
@@ -47,7 +49,7 @@ class RemoveMemberTest {
         ANA);
 
     List<DirectoryGroup> left = await(
-        removeMember.execute(actor(BIA), ID, CAIO));
+        once(removeMember.execute(actor(BIA), ID, CAIO, fresh())));
 
     assertEquals(List.of(new GroupId("g-sales")),
         left.stream().map(DirectoryGroup::id).toList());
@@ -60,7 +62,8 @@ class RemoveMemberTest {
   void removesNothingWhenTheDomainRefuses() {
     legal.group("g-sales", GroupKind.GROUP, "Vendas", ANA);
 
-    assertFails(Code.FORBIDDEN, removeMember.execute(actor(BIA), ID, ANA));
+    assertFails(Code.FORBIDDEN,
+        once(removeMember.execute(actor(BIA), ID, ANA, fresh())));
 
     assertEquals(1, await(legal.memberships.find(ID, ANA)).version());
     assertEquals(Set.of(ANA), groupOf("g-sales").members());
@@ -68,7 +71,8 @@ class RemoveMemberTest {
 
   @Test
   void reportsWhoIsNotAMember() {
-    assertFails(Code.NOT_FOUND, removeMember.execute(actor(ANA), ID, CAIO));
+    assertFails(Code.NOT_FOUND,
+        once(removeMember.execute(actor(ANA), ID, CAIO, fresh())));
   }
 
   @Test
@@ -76,9 +80,10 @@ class RemoveMemberTest {
     legal.join(CAIO, READER);
 
     AccessError existing = failureOf(
-        removeMember.execute(actor(CAIO), ID, BIA));
+        once(removeMember.execute(actor(CAIO), ID, BIA, fresh())));
     AccessError unknown = failureOf(
-        removeMember.execute(actor(CAIO), ID, new PersonId("p-new")));
+        once(removeMember.execute(actor(CAIO), ID, new PersonId("p-new"),
+            fresh())));
 
     assertEquals(Code.FORBIDDEN, existing.code());
     assertEquals(existing.code(), unknown.code());

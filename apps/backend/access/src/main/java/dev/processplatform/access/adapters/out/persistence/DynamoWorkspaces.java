@@ -9,15 +9,12 @@ import dev.processplatform.access.core.domain.model.Workspace;
 import dev.processplatform.access.core.domain.model.WorkspaceDeleted;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Workspaces;
+import dev.processplatform.idempotency.NewReceipt;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import software.amazon.awssdk.enhanced.dynamodb.AttributeConverterProvider;
-import software.amazon.awssdk.enhanced.dynamodb.AttributeValueType;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
-import software.amazon.awssdk.enhanced.dynamodb.TableMetadata;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
-import software.amazon.awssdk.enhanced.dynamodb.document.DocumentTableSchema;
 import software.amazon.awssdk.enhanced.dynamodb.document.EnhancedDocument;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
@@ -41,19 +38,11 @@ public class DynamoWorkspaces implements Workspaces {
 
   private static final QueryConditional EVERY_WORKSPACE = QueryConditional
       .keyEqualTo(AccessTable.partition(AccessTable.ALL_WORKSPACES));
-  private static final DocumentTableSchema OUTBOX_SCHEMA = TableSchema
-      .documentSchemaBuilder()
-      .addIndexPartitionKey(TableMetadata.primaryIndexName(),
-          AccessTable.PARTITION_KEY, AttributeValueType.S)
-      .addIndexSortKey(TableMetadata.primaryIndexName(), AccessTable.SORT_KEY,
-          AttributeValueType.S)
-      .attributeConverterProviders(AttributeConverterProvider.defaultProvider())
-      .build();
-
   private final DynamoDbEnhancedAsyncClient client;
   private final DynamoDbAsyncTable<WorkspaceItem> workspaces;
   private final DynamoDbAsyncTable<RoleItem> roles;
   private final DynamoDbAsyncTable<EnhancedDocument> outbox;
+  private final DynamoDbAsyncTable<EnhancedDocument> receipts;
   private final WorkspaceOutbox events;
 
   DynamoWorkspaces(DynamoDbEnhancedAsyncClient client, AccessConfig config,
@@ -63,17 +52,20 @@ public class DynamoWorkspaces implements Workspaces {
         TableSchema.fromBean(WorkspaceItem.class));
     this.roles = client.table(config.tableName(),
         TableSchema.fromBean(RoleItem.class));
-    this.outbox = client.table(config.tableName(), OUTBOX_SCHEMA);
+    this.outbox = client.table(config.tableName(), AccessTable.DOCUMENTS);
+    this.receipts = client.table(config.tableName(), AccessTable.DOCUMENTS);
     this.events = events;
   }
 
   @Override
-  public Uni<Void> create(Workspace workspace, Role administrator) {
-    return Uni.createFrom()
+  public Uni<Void> create(Workspace workspace, Role administrator,
+      NewReceipt receipt) {
+    Uni<Void> write = Uni.createFrom()
         .completionStage(() -> client.transactWriteItems(request -> request
             .addPutItem(workspaces, ifAbsent(WorkspaceItem.of(workspace)))
-            .addPutItem(roles,
-                RoleItem.of(workspace.id(), administrator))));
+            .addPutItem(roles, RoleItem.of(workspace.id(), administrator))
+            .addPutItem(receipts, ReceiptWrites.put(receipt))));
+    return ReceiptWrites.settling(write, 2);
   }
 
   @Override
@@ -85,27 +77,32 @@ public class DynamoWorkspaces implements Workspaces {
   }
 
   @Override
-  public Uni<Workspace> save(Workspace workspace) {
+  public Uni<Workspace> save(Workspace workspace, NewReceipt receipt) {
     Uni<Workspace> write = Uni.createFrom()
-        .completionStage(
-            () -> workspaces.putItem(WorkspaceItem.of(workspace)))
+        .completionStage(() -> client.transactWriteItems(request -> request
+            .addPutItem(workspaces, WorkspaceItem.of(workspace))
+            .addPutItem(receipts, ReceiptWrites.put(receipt))))
         .replaceWith(new Workspace(workspace.id(), workspace.name(),
             workspace.version() + 1, workspace.deleted()));
-    return AccessTable.refusingStaleVersion(write, "O espaço");
+    return AccessTable
+        .refusingStaleTransaction(ReceiptWrites.settling(write, 1), "O espaço");
   }
 
   @Override
-  public Uni<Workspace> delete(Workspace deleted, WorkspaceDeleted fact) {
+  public Uni<Workspace> delete(Workspace deleted, WorkspaceDeleted fact,
+      NewReceipt receipt) {
     long newVersion = deleted.version() + 1;
     EnhancedDocument event = EnhancedDocument
         .fromAttributeValueMap(events.deletionItem(fact, newVersion));
     Uni<Workspace> write = Uni.createFrom()
         .completionStage(() -> client.transactWriteItems(request -> request
             .addPutItem(workspaces, WorkspaceItem.of(deleted))
-            .addPutItem(outbox, event)))
+            .addPutItem(outbox, event)
+            .addPutItem(receipts, ReceiptWrites.put(receipt))))
         .replaceWith(new Workspace(deleted.id(), deleted.name(), newVersion,
             deleted.deleted()));
-    return AccessTable.refusingStaleTransaction(write, "O espaço");
+    return AccessTable
+        .refusingStaleTransaction(ReceiptWrites.settling(write, 2), "O espaço");
   }
 
   @Override

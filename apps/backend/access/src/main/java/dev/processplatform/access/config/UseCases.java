@@ -21,6 +21,7 @@ import dev.processplatform.access.core.application.service.InvitePerson;
 import dev.processplatform.access.core.application.service.ListJoinedWorkspaces;
 import dev.processplatform.access.core.application.service.ListMyWorkspaces;
 import dev.processplatform.access.core.application.service.ListPlatformAdmins;
+import dev.processplatform.access.core.application.service.ListRecentWorkspaces;
 import dev.processplatform.access.core.application.service.ListWorkspaces;
 import dev.processplatform.access.core.application.service.ReactivatePerson;
 import dev.processplatform.access.core.application.service.RemoveMember;
@@ -28,6 +29,7 @@ import dev.processplatform.access.core.application.service.RenameWorkspace;
 import dev.processplatform.access.core.application.service.ResolveDirectory;
 import dev.processplatform.access.core.application.service.ResolveGrants;
 import dev.processplatform.access.core.application.service.RevokePlatformAdmin;
+import dev.processplatform.access.core.application.service.SaveRecentWorkspace;
 import dev.processplatform.access.core.application.service.SearchPeople;
 import dev.processplatform.access.core.application.service.UpdateGroup;
 import dev.processplatform.access.core.application.service.UpdateRole;
@@ -37,11 +39,13 @@ import dev.processplatform.access.core.domain.model.GroupId;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.RoleId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
+import dev.processplatform.access.core.domain.port.out.CommandReceipts;
 import dev.processplatform.access.core.domain.port.out.Groups;
 import dev.processplatform.access.core.domain.port.out.IdentityAdministration;
 import dev.processplatform.access.core.domain.port.out.IdentityProfiles;
 import dev.processplatform.access.core.domain.port.out.Memberships;
 import dev.processplatform.access.core.domain.port.out.People;
+import dev.processplatform.access.core.domain.port.out.RecentWorkspaces;
 import dev.processplatform.access.core.domain.port.out.Roles;
 import dev.processplatform.access.core.domain.port.out.Workspaces;
 import dev.processplatform.outbox.MetricLines;
@@ -90,9 +94,10 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  CreateWorkspace createWorkspace(Workspaces workspaces) {
+  CreateWorkspace createWorkspace(Workspaces workspaces,
+      CommandReceipts receipts) {
     return new CreateWorkspace(workspaces, () -> new WorkspaceId(newId()),
-        () -> new RoleId(newId()));
+        () -> new RoleId(newId()), receipts);
   }
 
   @Produces
@@ -114,6 +119,19 @@ public class UseCases {
   ListJoinedWorkspaces listJoinedWorkspaces(Workspaces workspaces,
       ListMyWorkspaces listMyWorkspaces) {
     return new ListJoinedWorkspaces(workspaces, listMyWorkspaces);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListRecentWorkspaces listRecentWorkspaces(RecentWorkspaces recents) {
+    return new ListRecentWorkspaces(recents);
+  }
+
+  @Produces
+  @ApplicationScoped
+  SaveRecentWorkspace saveRecentWorkspace(ResolveGrants resolveGrants,
+      RecentWorkspaces recents, CommandReceipts receipts) {
+    return new SaveRecentWorkspace(resolveGrants, recents, receipts);
   }
 
   @Produces
@@ -152,22 +170,24 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  CreateRole createRole(ResolveGrants resolveGrants, Roles roles) {
-    return new CreateRole(resolveGrants, roles, () -> new RoleId(newId()));
+  CreateRole createRole(ResolveGrants resolveGrants, Roles roles,
+      CommandReceipts receipts) {
+    return new CreateRole(resolveGrants, roles, () -> new RoleId(newId()),
+        receipts);
   }
 
   @Produces
   @ApplicationScoped
   RenameWorkspace renameWorkspace(ResolveGrants resolveGrants,
-      Workspaces workspaces) {
-    return new RenameWorkspace(resolveGrants, workspaces);
+      Workspaces workspaces, CommandReceipts receipts) {
+    return new RenameWorkspace(resolveGrants, workspaces, receipts);
   }
 
   @Produces
   @ApplicationScoped
   DeleteWorkspace deleteWorkspace(ResolveGrants resolveGrants,
-      Workspaces workspaces, Clock clock) {
-    return new DeleteWorkspace(resolveGrants, workspaces, clock);
+      Workspaces workspaces, Clock clock, CommandReceipts receipts) {
+    return new DeleteWorkspace(resolveGrants, workspaces, clock, receipts);
   }
 
   /** NOTE: {@code Singleton}, porque um {@code Clock} do JDK não aceita proxy. */
@@ -179,74 +199,79 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  UpdateRole updateRole(ResolveGrants resolveGrants, Roles roles) {
-    return new UpdateRole(resolveGrants, roles);
+  UpdateRole updateRole(ResolveGrants resolveGrants, Roles roles,
+      CommandReceipts receipts) {
+    return new UpdateRole(resolveGrants, roles, receipts);
   }
 
   @Produces
   @ApplicationScoped
   DeleteRole deleteRole(ResolveGrants resolveGrants, Roles roles,
-      Memberships memberships) {
-    return new DeleteRole(resolveGrants, roles, memberships);
+      Memberships memberships, CommandReceipts receipts) {
+    return new DeleteRole(resolveGrants, roles, memberships, receipts);
   }
 
   @Produces
   @ApplicationScoped
   CreateGroup createGroup(ResolveGrants resolveGrants,
-      Memberships memberships, Groups groups) {
+      Memberships memberships, Groups groups, CommandReceipts receipts) {
     return new CreateGroup(resolveGrants, memberships, groups,
-        () -> new GroupId(newId()));
+        () -> new GroupId(newId()), receipts);
   }
 
   @Produces
   @ApplicationScoped
   UpdateGroup updateGroup(ResolveGrants resolveGrants,
-      Memberships memberships, Groups groups) {
-    return new UpdateGroup(resolveGrants, memberships, groups);
+      Memberships memberships, Groups groups, CommandReceipts receipts) {
+    return new UpdateGroup(resolveGrants, memberships, groups, receipts);
   }
 
   @Produces
   @ApplicationScoped
-  DeleteGroup deleteGroup(ResolveGrants resolveGrants, Groups groups) {
-    return new DeleteGroup(resolveGrants, groups);
+  DeleteGroup deleteGroup(ResolveGrants resolveGrants, Groups groups,
+      CommandReceipts receipts) {
+    return new DeleteGroup(resolveGrants, groups, receipts);
   }
 
   @Produces
   @ApplicationScoped
   ChangeMemberAttributes changeMemberAttributes(ResolveGrants resolveGrants,
-      Memberships memberships, People people, Groups groups) {
+      Memberships memberships, People people, Groups groups,
+      CommandReceipts receipts) {
     return new ChangeMemberAttributes(resolveGrants, memberships, people,
-        groups);
+        groups, receipts);
   }
 
   @Produces
   @ApplicationScoped
   AssignMember assignMember(ResolveGrants resolveGrants, People people,
-      Memberships memberships, Groups groups) {
-    return new AssignMember(resolveGrants, people, memberships, groups);
+      Memberships memberships, Groups groups, CommandReceipts receipts) {
+    return new AssignMember(resolveGrants, people, memberships, groups,
+        receipts);
   }
 
   @Produces
   @ApplicationScoped
   RemoveMember removeMember(ResolveGrants resolveGrants,
-      Memberships memberships, Groups groups) {
-    return new RemoveMember(resolveGrants, memberships, groups);
+      Memberships memberships, Groups groups, CommandReceipts receipts) {
+    return new RemoveMember(resolveGrants, memberships, groups, receipts);
   }
 
   @Produces
   @ApplicationScoped
   CreatePerson createPerson(IdentityAdministration identities,
-      People people) {
-    return new CreatePerson(identities, people, () -> new PersonId(newId()));
+      People people, CommandReceipts receipts) {
+    return new CreatePerson(identities, people, () -> new PersonId(newId()),
+        receipts);
   }
 
   @Produces
   @ApplicationScoped
   InvitePerson invitePerson(ResolveGrants resolveGrants,
       IdentityAdministration identities, People people,
-      Memberships memberships, Clock clock) {
+      Memberships memberships, Clock clock, CommandReceipts receipts) {
     return new InvitePerson(resolveGrants, identities, people, memberships,
-        () -> new PersonId(newId()), clock);
+        () -> new PersonId(newId()), clock, receipts);
   }
 
   @Produces
@@ -259,29 +284,29 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   GrantPlatformAdmin grantPlatformAdmin(IdentityAdministration identities,
-      People people) {
-    return new GrantPlatformAdmin(identities, people);
+      People people, CommandReceipts receipts) {
+    return new GrantPlatformAdmin(identities, people, receipts);
   }
 
   @Produces
   @ApplicationScoped
   RevokePlatformAdmin revokePlatformAdmin(IdentityAdministration identities,
-      People people) {
-    return new RevokePlatformAdmin(identities, people);
+      People people, CommandReceipts receipts) {
+    return new RevokePlatformAdmin(identities, people, receipts);
   }
 
   @Produces
   @ApplicationScoped
   DeactivatePerson deactivatePerson(IdentityAdministration identities,
-      People people) {
-    return new DeactivatePerson(identities, people);
+      People people, CommandReceipts receipts) {
+    return new DeactivatePerson(identities, people, receipts);
   }
 
   @Produces
   @ApplicationScoped
   ReactivatePerson reactivatePerson(IdentityAdministration identities,
-      People people) {
-    return new ReactivatePerson(identities, people);
+      People people, CommandReceipts receipts) {
+    return new ReactivatePerson(identities, people, receipts);
   }
 
   private static String newId() {

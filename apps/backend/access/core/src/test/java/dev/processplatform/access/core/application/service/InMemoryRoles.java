@@ -9,10 +9,13 @@ import dev.processplatform.access.core.domain.model.Role;
 import dev.processplatform.access.core.domain.model.RoleId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Roles;
+import dev.processplatform.idempotency.NewReceipt;
 import io.smallrye.mutiny.Uni;
 
 class InMemoryRoles implements Roles {
 
+  InMemoryReceipts receipts = new InMemoryReceipts();
+  boolean staleOnNextWrite;
   private final Map<WorkspaceId, Map<RoleId, Role>> stored = new LinkedHashMap<>();
 
   @Override
@@ -20,7 +23,6 @@ class InMemoryRoles implements Roles {
     return Uni.createFrom().item(() -> List.copyOf(of(workspace).values()));
   }
 
-  @Override
   public Uni<Role> save(WorkspaceId workspace, Role role) {
     return Uni.createFrom().item(() -> {
       Role current = of(workspace).get(role.id());
@@ -35,7 +37,6 @@ class InMemoryRoles implements Roles {
     });
   }
 
-  @Override
   public Uni<Void> delete(WorkspaceId workspace, Role role) {
     return Uni.createFrom().voidItem().invoke(() -> {
       Role current = of(workspace).get(role.id());
@@ -48,5 +49,21 @@ class InMemoryRoles implements Roles {
 
   private Map<RoleId, Role> of(WorkspaceId workspace) {
     return stored.computeIfAbsent(workspace, key -> new LinkedHashMap<>());
+  }
+
+  @Override
+  public Uni<Role> save(WorkspaceId workspace, Role role, NewReceipt receipt) {
+    if (staleOnNextWrite) {
+      staleOnNextWrite = false;
+      return Uni.createFrom()
+          .failure(AccessError.conflict("O papel mudou desde a leitura"));
+    }
+    return receipts.commit(receipt, save(workspace, role));
+  }
+
+  @Override
+  public Uni<Void> delete(WorkspaceId workspace, Role role,
+      NewReceipt receipt) {
+    return receipts.commit(receipt, delete(workspace, role));
   }
 }

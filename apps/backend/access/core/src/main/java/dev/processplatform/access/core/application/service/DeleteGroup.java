@@ -9,6 +9,7 @@ import dev.processplatform.access.core.domain.model.Grants;
 import dev.processplatform.access.core.domain.model.GroupId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Groups;
+import dev.processplatform.idempotency.Receipts;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -26,22 +27,34 @@ public final class DeleteGroup {
 
   private final ResolveGrants resolveGrants;
   private final Groups groups;
+  private final Receipts receipts;
 
-  public DeleteGroup(ResolveGrants resolveGrants, Groups groups) {
+  public DeleteGroup(ResolveGrants resolveGrants, Groups groups,
+      Receipts receipts) {
     this.resolveGrants = Objects.requireNonNull(resolveGrants,
         "resolveGrants");
     this.groups = Objects.requireNonNull(groups, "groups");
+    this.receipts = Objects.requireNonNull(receipts, "receipts");
+  }
+
+  /** NOTE: a repetição não devolve o agrupamento: o recibo não o guarda. */
+  public Uni<Replayable<DirectoryGroup>> execute(Command command,
+      CommandKey key) {
+    Objects.requireNonNull(key, "key");
+    KeyedCommand keyed = KeyedCommand.of(receipts, command.actor(), key);
+    return keyed.runWithoutResponse(
+        () -> found(command).flatMap(group -> groups
+            .delete(command.workspace(), group, keyed.receipt(null))
+            .replaceWith(group)));
   }
 
   // WHY: a permissão vem antes de buscar o agrupamento, para quem não administra
   // o workspace não descobrir se ele existe (ADR 0033).
-  public Uni<DirectoryGroup> execute(Command command) {
+  private Uni<DirectoryGroup> found(Command command) {
     return resolveGrants.execute(command.actor(), command.workspace())
         .invoke(Grants::requireDirectoryManagement)
         .flatMap(grants -> groups.find(command.workspace(), command.group()))
         .onItem().ifNull()
-        .failWith(() -> AccessError.notFound("Agrupamento não encontrado"))
-        .flatMap(group -> groups.delete(command.workspace(), group)
-            .replaceWith(group));
+        .failWith(() -> AccessError.notFound("Agrupamento não encontrado"));
   }
 }

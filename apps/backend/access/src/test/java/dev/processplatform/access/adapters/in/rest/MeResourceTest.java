@@ -47,6 +47,11 @@ class MeResourceTest {
   }
 
   @Test
+  void rejectsTheChoiceOfAWorkspaceWithoutAToken() {
+    given().when().put("/me/recent-workspaces/w-1").then().statusCode(401);
+  }
+
+  @Test
   @TestSecurity(user = "sub-ana")
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = "https://issuer.test/pool"),

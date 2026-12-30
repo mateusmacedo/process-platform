@@ -53,4 +53,8 @@ public record Workspace(WorkspaceId id, String name, long version,
   public Workspace markedDeleted() {
     return new Workspace(id, name, version, true);
   }
+
+  public Workspace savedAs(long newVersion) {
+    return new Workspace(id, name, newVersion, deleted);
+  }
 }

@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.BIA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.CAIO;
@@ -24,14 +26,14 @@ class RevokePlatformAdminTest {
 
   private final PlatformFixture fixture = new PlatformFixture();
   private final RevokePlatformAdmin revoke = new RevokePlatformAdmin(
-      fixture.identities, fixture.people);
+      fixture.identities, fixture.people, fixture.receipts);
 
   @Test
   void takesThePersonOutOfThePlatformGroupWhenAnotherAdministratorRemains() {
     fixture.enrollAdmin(ANA, "Ana", "ana@example.com");
     ExternalIdentity bia = fixture.enrollAdmin(BIA, "Bia", "bia@example.com");
 
-    await(revoke.execute(ROOT, ANA));
+    await(once(revoke.execute(ROOT, ANA, fresh())));
 
     assertEquals(List.of(bia), List.copyOf(fixture.identities.platformGroup));
   }
@@ -40,7 +42,8 @@ class RevokePlatformAdminTest {
   void refusesToRemoveTheLastAdministrator() {
     ExternalIdentity ana = fixture.enrollAdmin(ANA, "Ana", "ana@example.com");
 
-    assertFails(Code.LAST_PLATFORM_ADMIN, revoke.execute(ROOT, ANA));
+    assertFails(Code.LAST_PLATFORM_ADMIN,
+        once(revoke.execute(ROOT, ANA, fresh())));
     assertEquals(List.of(ana), List.copyOf(fixture.identities.platformGroup));
   }
 
@@ -50,7 +53,7 @@ class RevokePlatformAdminTest {
     ExternalIdentity bia = fixture.enrollAdmin(BIA, "Bia", "bia@example.com");
     Actor anaHerself = new Actor(ANA, true);
 
-    await(revoke.execute(anaHerself, ANA));
+    await(once(revoke.execute(anaHerself, ANA, fresh())));
 
     assertEquals(List.of(bia), List.copyOf(fixture.identities.platformGroup));
     assertTrue(fixture.identities.people.containsKey(ana));
@@ -61,7 +64,7 @@ class RevokePlatformAdminTest {
     fixture.enrollAdmin(ANA, "Ana", "ana@example.com");
 
     assertFails(Code.LAST_PLATFORM_ADMIN,
-        revoke.execute(new Actor(ANA, true), ANA));
+        once(revoke.execute(new Actor(ANA, true), ANA, fresh())));
   }
 
   @Test
@@ -69,7 +72,7 @@ class RevokePlatformAdminTest {
     ExternalIdentity ana = fixture.enrollAdmin(ANA, "Ana", "ana@example.com");
     fixture.enroll(CAIO, "Caio", "caio@example.com");
 
-    await(revoke.execute(ROOT, CAIO));
+    await(once(revoke.execute(ROOT, CAIO, fresh())));
 
     assertEquals(List.of(ana), List.copyOf(fixture.identities.platformGroup));
   }
@@ -79,13 +82,15 @@ class RevokePlatformAdminTest {
     fixture.enrollAdmin(ANA, "Ana", "ana@example.com");
     fixture.enrollAdmin(BIA, "Bia", "bia@example.com");
 
-    assertFails(Code.FORBIDDEN, revoke.execute(actor(CAIO), ANA));
+    assertFails(Code.FORBIDDEN,
+        once(revoke.execute(actor(CAIO), ANA, fresh())));
     assertEquals(2, fixture.identities.platformGroup.size());
   }
 
   @Test
   void answersNotFoundForAnUnknownPerson() {
-    assertFails(Code.NOT_FOUND, revoke.execute(ROOT, new PersonId("p-ghost")));
+    assertFails(Code.NOT_FOUND,
+        once(revoke.execute(ROOT, new PersonId("p-ghost"), fresh())));
   }
 
   @Test
@@ -93,7 +98,8 @@ class RevokePlatformAdminTest {
     fixture.enrollAdmin(ANA, "Ana", "ana@example.com");
     fixture.identities.unavailable = true;
 
-    assertFails(Code.IDENTITY_UNAVAILABLE, revoke.execute(ROOT, ANA));
+    assertFails(Code.IDENTITY_UNAVAILABLE,
+        once(revoke.execute(ROOT, ANA, fresh())));
   }
 
   @Test
@@ -101,9 +107,10 @@ class RevokePlatformAdminTest {
     PlatformFixture legacy = new PlatformFixture(new WithoutWayBack());
     legacy.enrollAdmin(ANA, "Ana", "ana@example.com");
     RevokePlatformAdmin revokeLegacy = new RevokePlatformAdmin(
-        legacy.identities, legacy.people);
+        legacy.identities, legacy.people, legacy.receipts);
 
-    assertFails(Code.LAST_PLATFORM_ADMIN, revokeLegacy.execute(ROOT, ANA));
+    assertFails(Code.LAST_PLATFORM_ADMIN,
+        once(revokeLegacy.execute(ROOT, ANA, fresh())));
     assertEquals(1, legacy.identities.platformGroup.size());
   }
 
@@ -113,9 +120,9 @@ class RevokePlatformAdminTest {
     legacy.enrollAdmin(ANA, "Ana", "ana@example.com");
     ExternalIdentity bia = legacy.enrollAdmin(BIA, "Bia", "bia@example.com");
     RevokePlatformAdmin revokeLegacy = new RevokePlatformAdmin(
-        legacy.identities, legacy.people);
+        legacy.identities, legacy.people, legacy.receipts);
 
-    await(revokeLegacy.execute(ROOT, ANA));
+    await(once(revokeLegacy.execute(ROOT, ANA, fresh())));
 
     assertEquals(List.of(bia), List.copyOf(legacy.identities.platformGroup));
   }
@@ -126,7 +133,8 @@ class RevokePlatformAdminTest {
     fixture.enrollAdmin(BIA, "Bia", "bia@example.com");
     await(fixture.people.changeActive(BIA, false));
 
-    assertFails(Code.LAST_PLATFORM_ADMIN, revoke.execute(ROOT, ANA));
+    assertFails(Code.LAST_PLATFORM_ADMIN,
+        once(revoke.execute(ROOT, ANA, fresh())));
     assertEquals(2, fixture.identities.platformGroup.size());
   }
 
@@ -135,7 +143,7 @@ class RevokePlatformAdminTest {
     ExternalIdentity ana = fixture.enrollAdmin(ANA, "Ana", "ana@example.com");
     await(fixture.people.changeActive(ANA, false));
 
-    await(revoke.execute(ROOT, ANA));
+    await(once(revoke.execute(ROOT, ANA, fresh())));
 
     assertTrue(fixture.identities.people.containsKey(ana));
     assertTrue(fixture.identities.platformGroup.isEmpty());

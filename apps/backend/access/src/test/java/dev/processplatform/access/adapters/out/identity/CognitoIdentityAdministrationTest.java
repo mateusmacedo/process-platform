@@ -28,6 +28,7 @@ import org.mockito.ArgumentCaptor;
 import dev.processplatform.access.config.AccessConfig;
 import dev.processplatform.access.adapters.in.rest.CapturedLog;
 import dev.processplatform.access.core.AccessError;
+import dev.processplatform.access.core.domain.port.out.IdentityAdministration.ProviderAccount;
 import dev.processplatform.access.core.domain.model.ExternalIdentity;
 import dev.processplatform.access.core.domain.model.Profile;
 import io.smallrye.mutiny.Uni;
@@ -154,6 +155,54 @@ class CognitoIdentityAdministrationTest {
     codes.put("platformMembers", failureOf(provider.platformMembers()));
     codes.values().forEach(actual -> assertEquals(code, actual));
     assertEquals(8, codes.size());
+  }
+
+  @Test
+  void findsTheAccountOfAnEmail() {
+    answersTheProfile(attribute("sub", "sub-ana"),
+        attribute("email_verified", "true"));
+
+    ProviderAccount found = await(provider.findByEmail("ana@example.com"));
+
+    assertEquals(new ProviderAccount(ANA, true), found);
+    ArgumentCaptor<AdminGetUserRequest> sent = ArgumentCaptor
+        .forClass(AdminGetUserRequest.class);
+    verify(client).adminGetUser(sent.capture());
+    assertEquals(POOL, sent.getValue().userPoolId());
+    assertEquals("ana@example.com", sent.getValue().username());
+  }
+
+  @Test
+  void saysThatTheEmailOfTheAccountIsNotConfirmed() {
+    answersTheProfile(attribute("sub", "sub-ana"),
+        attribute("email_verified", "false"));
+
+    assertFalse(
+        await(provider.findByEmail("ana@example.com")).emailVerified());
+  }
+
+  @Test
+  void treatsTheAccountWithoutTheConfirmationAsNotConfirmed() {
+    answersTheProfile(attribute("sub", "sub-ana"));
+
+    assertFalse(
+        await(provider.findByEmail("ana@example.com")).emailVerified());
+  }
+
+  @Test
+  void findsNoAccountForAnUnknownEmail() {
+    failEveryCall(
+        UserNotFoundException.builder().message("unknown").build());
+
+    assertNull(await(provider.findByEmail("ana@example.com")));
+  }
+
+  @Test
+  void doesNotTakeAnUnavailableProviderForAnUnknownEmail() {
+    failEveryCall(new IllegalStateException("down"));
+
+    assertEquals(AccessError.Code.IDENTITY_UNAVAILABLE,
+        failureOf(provider.findByEmail("ana@example.com")));
   }
 
   @Test

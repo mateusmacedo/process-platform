@@ -2,8 +2,10 @@ package dev.processplatform.access.adapters.in.rest;
 
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.ResponseStatus;
+import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
 
 import dev.processplatform.access.core.application.service.CreateRole;
@@ -40,15 +42,21 @@ public class WorkspaceRolesResource {
   private final CreateRole createRole;
   private final UpdateRole updateRole;
   private final DeleteRole deleteRole;
+  private final KeyedRequests keyed;
 
   WorkspaceRolesResource(Caller caller, CreateRole createRole,
-      UpdateRole updateRole, DeleteRole deleteRole) {
+      UpdateRole updateRole, DeleteRole deleteRole,
+      KeyedRequests keyed) {
     this.caller = caller;
     this.createRole = createRole;
     this.updateRole = updateRole;
     this.deleteRole = deleteRole;
+    this.keyed = keyed;
   }
 
+  @APIResponse(responseCode = "409", description = "Conflito",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "201", description = "Papel criado",
       content = @Content(schema = @Schema(implementation = RoleResponse.class)))
   @APIResponse(responseCode = "400", description = "Entrada inválida",
@@ -63,11 +71,16 @@ public class WorkspaceRolesResource {
   @POST
   @ResponseStatus(CREATED)
   public Uni<RoleResponse> createRole(@RestPath @NotBlank String id,
-      @NotNull @Valid RoleRequest request) {
-    return caller.actor()
-        .flatMap(actor -> createRole.execute(new CreateRole.Command(actor,
-            new WorkspaceId(id), request.name(), request.granted())))
-        .map(RoleResponse::of);
+      @NotNull @Valid RoleRequest request,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
+    return keyed
+        .run("create_role", key,
+            command -> caller.actor()
+                .flatMap(actor -> createRole.execute(new CreateRole.Command(
+                    actor, new WorkspaceId(id), request.name(),
+                    request.granted()), command)))
+        .map(answer -> RoleResponse.of(answer.value()));
   }
 
   @APIResponse(responseCode = "200", description = "Papel alterado",
@@ -90,14 +103,21 @@ public class WorkspaceRolesResource {
   @Path("/{roleId}")
   public Uni<RoleResponse> updateRole(@RestPath @NotBlank String id,
       @RestPath @NotBlank String roleId,
-      @NotNull @Valid RoleRequest request) {
-    return caller.actor()
-        .flatMap(actor -> updateRole.execute(new UpdateRole.Command(actor,
-            new WorkspaceId(id), new RoleId(roleId), request.name(),
-            request.granted())))
-        .map(RoleResponse::of);
+      @NotNull @Valid RoleRequest request,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
+    return keyed
+        .run("update_role", key,
+            command -> caller.actor()
+                .flatMap(actor -> updateRole.execute(new UpdateRole.Command(
+                    actor, new WorkspaceId(id), new RoleId(roleId),
+                    request.name(), request.granted()), command)))
+        .map(answer -> RoleResponse.of(answer.value()));
   }
 
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "204", description = "Papel excluído")
   @APIResponse(responseCode = "403", description = "Sem permissão",
       content = @Content(
@@ -113,9 +133,14 @@ public class WorkspaceRolesResource {
   @DELETE
   @Path("/{roleId}")
   public Uni<Void> deleteRole(@RestPath @NotBlank String id,
-      @RestPath @NotBlank String roleId) {
-    return caller.actor().flatMap(actor -> deleteRole.execute(
-        new DeleteRole.Command(actor, new WorkspaceId(id),
-            new RoleId(roleId))));
+      @RestPath @NotBlank String roleId,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
+    return keyed
+        .run("delete_role", key,
+            command -> caller.actor()
+                .flatMap(actor -> deleteRole.execute(new DeleteRole.Command(
+                    actor, new WorkspaceId(id), new RoleId(roleId)), command)))
+        .replaceWithVoid();
   }
 }

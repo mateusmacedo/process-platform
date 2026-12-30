@@ -10,13 +10,18 @@ import dev.processplatform.access.core.domain.model.Role;
 import dev.processplatform.access.core.domain.model.RoleId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Roles;
+import dev.processplatform.idempotency.NewReceipt;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 @Mock
 @ApplicationScoped
 public class InMemoryRoles implements Roles {
+
+  @Inject
+  InMemoryReceipts receipts;
 
   private final Map<WorkspaceId, Map<RoleId, Role>> stored = new ConcurrentHashMap<>();
   private final AtomicReference<RuntimeException> nextFailure = new AtomicReference<>();
@@ -26,7 +31,6 @@ public class InMemoryRoles implements Roles {
     return Uni.createFrom().item(() -> List.copyOf(of(workspace).values()));
   }
 
-  @Override
   public Uni<Role> save(WorkspaceId workspace, Role role) {
     return Uni.createFrom().item(() -> {
       RuntimeException failure = nextFailure.getAndSet(null);
@@ -38,7 +42,6 @@ public class InMemoryRoles implements Roles {
     });
   }
 
-  @Override
   public Uni<Void> delete(WorkspaceId workspace, Role role) {
     return Uni.createFrom().voidItem().invoke(() -> {
       Role current = of(workspace).get(role.id());
@@ -65,5 +68,16 @@ public class InMemoryRoles implements Roles {
   private Map<RoleId, Role> of(WorkspaceId workspace) {
     return stored.computeIfAbsent(workspace,
         key -> new ConcurrentHashMap<>());
+  }
+
+  @Override
+  public Uni<Role> save(WorkspaceId workspace, Role role, NewReceipt receipt) {
+    return receipts.commit(receipt, save(workspace, role));
+  }
+
+  @Override
+  public Uni<Void> delete(WorkspaceId workspace, Role role,
+      NewReceipt receipt) {
+    return receipts.commit(receipt, delete(workspace, role));
   }
 }

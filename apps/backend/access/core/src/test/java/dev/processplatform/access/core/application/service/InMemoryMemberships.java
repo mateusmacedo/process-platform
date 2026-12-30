@@ -9,10 +9,12 @@ import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Memberships;
+import dev.processplatform.idempotency.NewReceipt;
 import io.smallrye.mutiny.Uni;
 
 class InMemoryMemberships implements Memberships {
 
+  InMemoryReceipts receipts = new InMemoryReceipts();
   private final List<Membership> stored = new ArrayList<>();
   private final InMemoryGroups groups;
 
@@ -52,7 +54,6 @@ class InMemoryMemberships implements Memberships {
     });
   }
 
-  @Override
   public Uni<Void> remove(Membership membership, List<DirectoryGroup> left) {
     return Uni.createFrom().item(() -> {
       requireCurrentVersion(membership);
@@ -78,5 +79,16 @@ class InMemoryMemberships implements Memberships {
         .filter(member -> member.workspace().equals(workspace)
             && member.person().equals(person))
         .findFirst().orElse(null);
+  }
+
+  @Override
+  public Uni<Membership> save(Membership membership, NewReceipt receipt) {
+    return receipts.commit(receipt, save(membership));
+  }
+
+  @Override
+  public Uni<Void> remove(Membership membership, List<DirectoryGroup> left,
+      NewReceipt receipt) {
+    return receipts.commit(receipt, remove(membership, left));
   }
 }

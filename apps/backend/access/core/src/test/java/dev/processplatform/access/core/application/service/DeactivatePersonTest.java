@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.BIA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.CAIO;
@@ -21,13 +23,13 @@ class DeactivatePersonTest {
 
   private final PlatformFixture fixture = new PlatformFixture();
   private final DeactivatePerson deactivate = new DeactivatePerson(
-      fixture.identities, fixture.people);
+      fixture.identities, fixture.people, fixture.receipts);
 
   @Test
   void marksThePersonDisablesTheIdentityAndEndsTheSessions() {
     ExternalIdentity caio = fixture.enroll(CAIO, "Caio", "caio@example.com");
 
-    await(deactivate.execute(ROOT, CAIO));
+    await(once(deactivate.execute(ROOT, CAIO, fresh())));
 
     assertFalse(fixture.people.people.get(CAIO).active());
     assertTrue(fixture.identities.disabled.contains(caio));
@@ -38,7 +40,8 @@ class DeactivatePersonTest {
   void refusesWhoDoesNotAdministerThePlatform() {
     ExternalIdentity caio = fixture.enroll(CAIO, "Caio", "caio@example.com");
 
-    assertFails(Code.FORBIDDEN, deactivate.execute(actor(ANA), CAIO));
+    assertFails(Code.FORBIDDEN,
+        once(deactivate.execute(actor(ANA), CAIO, fresh())));
     assertTrue(fixture.people.people.get(CAIO).active());
     assertFalse(fixture.identities.disabled.contains(caio));
   }
@@ -46,14 +49,15 @@ class DeactivatePersonTest {
   @Test
   void answersNotFoundForAnUnknownPerson() {
     assertFails(Code.NOT_FOUND,
-        deactivate.execute(ROOT, new PersonId("p-ghost")));
+        once(deactivate.execute(ROOT, new PersonId("p-ghost"), fresh())));
   }
 
   @Test
   void refusesToDeactivateTheLastAdministrator() {
     ExternalIdentity ana = fixture.enrollAdmin(ANA, "Ana", "ana@example.com");
 
-    assertFails(Code.LAST_PLATFORM_ADMIN, deactivate.execute(ROOT, ANA));
+    assertFails(Code.LAST_PLATFORM_ADMIN,
+        once(deactivate.execute(ROOT, ANA, fresh())));
     assertTrue(fixture.people.people.get(ANA).active());
     assertFalse(fixture.identities.disabled.contains(ana));
   }
@@ -63,7 +67,7 @@ class DeactivatePersonTest {
     fixture.enrollAdmin(ANA, "Ana", "ana@example.com");
     ExternalIdentity bia = fixture.enrollAdmin(BIA, "Bia", "bia@example.com");
 
-    await(deactivate.execute(ROOT, BIA));
+    await(once(deactivate.execute(ROOT, BIA, fresh())));
 
     assertTrue(fixture.identities.disabled.contains(bia));
     assertTrue(fixture.identities.platformGroup.contains(bia));
@@ -73,9 +77,10 @@ class DeactivatePersonTest {
   void doesNotCountADeactivatedAdministratorAsOneWhoActs() {
     fixture.enrollAdmin(ANA, "Ana", "ana@example.com");
     fixture.enrollAdmin(BIA, "Bia", "bia@example.com");
-    await(deactivate.execute(ROOT, BIA));
+    await(once(deactivate.execute(ROOT, BIA, fresh())));
 
-    assertFails(Code.LAST_PLATFORM_ADMIN, deactivate.execute(ROOT, ANA));
+    assertFails(Code.LAST_PLATFORM_ADMIN,
+        once(deactivate.execute(ROOT, ANA, fresh())));
     assertTrue(fixture.people.people.get(ANA).active());
   }
 
@@ -85,8 +90,9 @@ class DeactivatePersonTest {
     legacy.enrollAdmin(ANA, "Ana", "ana@example.com");
     ExternalIdentity bia = legacy.enrollAdmin(BIA, "Bia", "bia@example.com");
 
-    await(new DeactivatePerson(legacy.identities, legacy.people)
-        .execute(ROOT, BIA));
+    await(once(
+        new DeactivatePerson(legacy.identities, legacy.people, legacy.receipts)
+            .execute(ROOT, BIA, fresh())));
 
     assertFalse(legacy.people.people.get(BIA).active());
     assertTrue(legacy.identities.disabled.contains(bia));
@@ -98,19 +104,21 @@ class DeactivatePersonTest {
     legacy.enroll(CAIO, "Caio", "caio@example.com");
 
     assertFails(Code.NOT_FOUND,
-        new DeactivatePerson(legacy.identities, legacy.people)
-            .execute(ROOT, CAIO));
+        once(new DeactivatePerson(legacy.identities, legacy.people,
+            legacy.receipts)
+            .execute(ROOT, CAIO, fresh())));
     assertTrue(legacy.people.people.get(CAIO).active());
   }
 
   @Test
   void answersAlreadyInactiveAndReappliesTheProviderOnARepeat() {
     ExternalIdentity caio = fixture.enroll(CAIO, "Caio", "caio@example.com");
-    await(deactivate.execute(ROOT, CAIO));
+    await(once(deactivate.execute(ROOT, CAIO, fresh())));
     fixture.identities.disabled.remove(caio);
     fixture.identities.signedOut.remove(caio);
 
-    assertFails(Code.ALREADY_INACTIVE, deactivate.execute(ROOT, CAIO));
+    assertFails(Code.ALREADY_INACTIVE,
+        once(deactivate.execute(ROOT, CAIO, fresh())));
 
     assertTrue(fixture.identities.disabled.contains(caio));
     assertTrue(fixture.identities.signedOut.contains(caio));
@@ -121,12 +129,14 @@ class DeactivatePersonTest {
     ExternalIdentity caio = fixture.enroll(CAIO, "Caio", "caio@example.com");
     fixture.identities.unavailableOn.add("deactivate");
 
-    assertFails(Code.IDENTITY_UNAVAILABLE, deactivate.execute(ROOT, CAIO));
+    assertFails(Code.IDENTITY_UNAVAILABLE,
+        once(deactivate.execute(ROOT, CAIO, fresh())));
     assertFalse(fixture.people.people.get(CAIO).active());
     assertFalse(fixture.identities.disabled.contains(caio));
 
     fixture.identities.unavailableOn.clear();
-    assertFails(Code.ALREADY_INACTIVE, deactivate.execute(ROOT, CAIO));
+    assertFails(Code.ALREADY_INACTIVE,
+        once(deactivate.execute(ROOT, CAIO, fresh())));
     assertTrue(fixture.identities.disabled.contains(caio));
     assertTrue(fixture.identities.signedOut.contains(caio));
   }
@@ -136,13 +146,15 @@ class DeactivatePersonTest {
     ExternalIdentity caio = fixture.enroll(CAIO, "Caio", "caio@example.com");
     fixture.identities.unavailableOn.add("endSessions");
 
-    assertFails(Code.IDENTITY_UNAVAILABLE, deactivate.execute(ROOT, CAIO));
+    assertFails(Code.IDENTITY_UNAVAILABLE,
+        once(deactivate.execute(ROOT, CAIO, fresh())));
     assertFalse(fixture.people.people.get(CAIO).active());
     assertTrue(fixture.identities.disabled.contains(caio));
     assertFalse(fixture.identities.signedOut.contains(caio));
 
     fixture.identities.unavailableOn.clear();
-    assertFails(Code.ALREADY_INACTIVE, deactivate.execute(ROOT, CAIO));
+    assertFails(Code.ALREADY_INACTIVE,
+        once(deactivate.execute(ROOT, CAIO, fresh())));
     assertTrue(fixture.identities.signedOut.contains(caio));
   }
 
@@ -151,7 +163,8 @@ class DeactivatePersonTest {
     fixture.enroll(CAIO, "Caio", "caio@example.com");
     fixture.identities.unavailable = true;
 
-    assertFails(Code.IDENTITY_UNAVAILABLE, deactivate.execute(ROOT, CAIO));
+    assertFails(Code.IDENTITY_UNAVAILABLE,
+        once(deactivate.execute(ROOT, CAIO, fresh())));
     assertTrue(fixture.people.people.get(CAIO).active());
   }
 

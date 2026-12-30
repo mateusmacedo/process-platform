@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import static dev.processplatform.access.adapters.out.persistence.FreshReceipts.receipt;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.row;
@@ -186,10 +187,10 @@ class DynamoMembershipsTest {
   void removesAMembershipOnlyIfItDidNotChange() {
     dynamo.acceptsWrites();
 
-    await(memberships.remove(ANA_IN_LEGAL, List.of()));
+    await(memberships.remove(ANA_IN_LEGAL, List.of(), receipt()));
 
     List<TransactWriteItem> sent = dynamo.transaction().transactItems();
-    assertEquals(1, sent.size());
+    assertEquals(2, sent.size());
     Delete member = sent.getFirst().delete();
     assertEquals(AttributeValue.fromS("MEMBER#p-ana"), member.key().get("sk"));
     assertEquals("#version = :version", member.conditionExpression());
@@ -200,10 +201,10 @@ class DynamoMembershipsTest {
   void savesTheGroupsThePersonLeftInTheSameTransaction() {
     dynamo.acceptsWrites();
 
-    await(memberships.remove(ANA_IN_LEGAL, groups(2)));
+    await(memberships.remove(ANA_IN_LEGAL, groups(2), receipt()));
 
     List<TransactWriteItem> sent = dynamo.transaction().transactItems();
-    assertEquals(3, sent.size());
+    assertEquals(4, sent.size());
     Put first = sent.get(1).put();
     assertEquals("WORKSPACE#w-1", first.item().get("pk").s());
     assertEquals("GROUP#g-0", first.item().get("sk").s());
@@ -216,13 +217,13 @@ class DynamoMembershipsTest {
   @Test
   void refusesRemovingAMembershipOrLeavingAGroupChangedSinceTheRead() {
     for (String[] reasons : List.of(
-        new String[]{"ConditionalCheckFailed", "None"},
-        new String[]{"None", "ConditionalCheckFailed"},
-        new String[]{"None", "TransactionConflict"})) {
+        new String[]{"ConditionalCheckFailed", "None", "None"},
+        new String[]{"None", "ConditionalCheckFailed", "None"},
+        new String[]{"None", "TransactionConflict", "None"})) {
       dynamo.refusesWrites(MockedDynamo.canceled(reasons));
 
       AccessError refused = assertFails(
-          memberships.remove(ANA_IN_LEGAL, groups(1)));
+          memberships.remove(ANA_IN_LEGAL, groups(1), receipt()));
       assertEquals(AccessError.Code.CONFLICT, refused.code());
     }
   }
@@ -235,8 +236,8 @@ class DynamoMembershipsTest {
         DynamoMemberships.MAX_GROUPS_LEFT + 1);
 
     AccessError refused = assertFails(
-        memberships.remove(ANA_IN_LEGAL, tooMany));
-    await(memberships.remove(ANA_IN_LEGAL, most));
+        memberships.remove(ANA_IN_LEGAL, tooMany, receipt()));
+    await(memberships.remove(ANA_IN_LEGAL, most, receipt()));
 
     assertEquals(AccessError.Code.CONFLICT, refused.code());
     assertEquals(100, dynamo.transaction().transactItems().size());

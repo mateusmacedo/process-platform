@@ -9,14 +9,19 @@ import dev.processplatform.access.core.domain.model.ExternalIdentity;
 import dev.processplatform.access.core.domain.model.Person;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.port.out.People;
+import dev.processplatform.idempotency.NewReceipt;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 /** Substitui o adaptador do DynamoDB nos testes da aplicação. */
 @Mock
 @ApplicationScoped
 public class InMemoryPeople implements People {
+
+  @Inject
+  InMemoryReceipts receipts;
 
   private final Map<ExternalIdentity, Person> linked = new ConcurrentHashMap<>();
 
@@ -24,6 +29,11 @@ public class InMemoryPeople implements People {
   public Uni<Person> find(PersonId id) {
     return Uni.createFrom().item(() -> linked.values().stream()
         .filter(person -> person.id().equals(id)).findFirst().orElse(null));
+  }
+
+  @Override
+  public Uni<Person> findLatest(PersonId id) {
+    return find(id);
   }
 
   @Override
@@ -62,7 +72,6 @@ public class InMemoryPeople implements People {
     });
   }
 
-  @Override
   public Uni<Boolean> changeActive(PersonId id, boolean active) {
     return Uni.createFrom().item(() -> {
       boolean[] changed = {false};
@@ -100,5 +109,19 @@ public class InMemoryPeople implements People {
                 .contains(text))
         .sorted(Comparator.comparing(person -> person.id().value()))
         .toList(), null));
+  }
+
+  @Override
+  public Uni<Person> register(Person person, ExternalIdentity identity,
+      NewReceipt receipt) {
+    return receipts.commit(receipt, register(person, identity),
+        registered -> registered.id().equals(person.id()));
+  }
+
+  @Override
+  public Uni<Boolean> changeActive(PersonId id, boolean active,
+      NewReceipt receipt) {
+    return receipts.commit(receipt, changeActive(id, active),
+        changed -> changed);
   }
 }

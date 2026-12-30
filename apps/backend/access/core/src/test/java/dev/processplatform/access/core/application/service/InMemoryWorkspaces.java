@@ -11,10 +11,12 @@ import dev.processplatform.access.core.domain.model.Workspace;
 import dev.processplatform.access.core.domain.model.WorkspaceDeleted;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Workspaces;
+import dev.processplatform.idempotency.NewReceipt;
 import io.smallrye.mutiny.Uni;
 
 class InMemoryWorkspaces implements Workspaces {
 
+  InMemoryReceipts receipts = new InMemoryReceipts();
   private final Map<WorkspaceId, Workspace> stored = new LinkedHashMap<>();
   private final List<WorkspaceDeleted> deletions = new ArrayList<>();
   private final InMemoryRoles roles;
@@ -23,7 +25,6 @@ class InMemoryWorkspaces implements Workspaces {
     this.roles = roles;
   }
 
-  @Override
   public Uni<Void> create(Workspace workspace, Role administrator) {
     return roles.save(workspace.id(), administrator)
         .invoke(saved -> stored.put(workspace.id(), workspace))
@@ -35,7 +36,6 @@ class InMemoryWorkspaces implements Workspaces {
     return Uni.createFrom().item(() -> present(stored.get(id)));
   }
 
-  @Override
   public Uni<Workspace> save(Workspace workspace) {
     return Uni.createFrom().item(() -> {
       Workspace current = stored.get(workspace.id());
@@ -49,7 +49,6 @@ class InMemoryWorkspaces implements Workspaces {
     });
   }
 
-  @Override
   public Uni<Workspace> delete(Workspace deleted, WorkspaceDeleted fact) {
     return save(deleted).invoke(saved -> deletions.add(fact));
   }
@@ -88,5 +87,22 @@ class InMemoryWorkspaces implements Workspaces {
   private List<Workspace> byName() {
     return stored.values().stream().filter(workspace -> !workspace.deleted())
         .sorted(Workspace.BY_NAME).toList();
+  }
+
+  @Override
+  public Uni<Void> create(Workspace workspace, Role administrator,
+      NewReceipt receipt) {
+    return receipts.commit(receipt, create(workspace, administrator));
+  }
+
+  @Override
+  public Uni<Workspace> save(Workspace workspace, NewReceipt receipt) {
+    return receipts.commit(receipt, save(workspace));
+  }
+
+  @Override
+  public Uni<Workspace> delete(Workspace deleted, WorkspaceDeleted fact,
+      NewReceipt receipt) {
+    return receipts.commit(receipt, delete(deleted, fact));
   }
 }

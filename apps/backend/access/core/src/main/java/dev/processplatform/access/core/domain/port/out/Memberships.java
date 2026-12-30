@@ -6,6 +6,7 @@ import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
+import dev.processplatform.idempotency.NewReceipt;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -26,5 +27,13 @@ public interface Memberships {
 
   Uni<Membership> save(Membership membership);
 
-  Uni<Void> remove(Membership membership, List<DirectoryGroup> left);
+  /**
+   * NOTE: as formas com {@link NewReceipt} gravam o recibo na mesma gravação
+   * da mudança, ou nenhum dos dois: recibo já gravado ou transação disputada
+   * falham com {@link ReceiptContended}.
+   */
+  Uni<Membership> save(Membership membership, NewReceipt receipt);
+
+  Uni<Void> remove(Membership membership, List<DirectoryGroup> left,
+      NewReceipt receipt);
 }

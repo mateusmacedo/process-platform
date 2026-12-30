@@ -6,6 +6,7 @@ import dev.processplatform.access.core.domain.model.Role;
 import dev.processplatform.access.core.domain.model.Workspace;
 import dev.processplatform.access.core.domain.model.WorkspaceDeleted;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
+import dev.processplatform.idempotency.NewReceipt;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -26,17 +27,24 @@ import io.smallrye.mutiny.Uni;
  */
 public interface Workspaces {
 
-  Uni<Void> create(Workspace workspace, Role administrator);
-
   Uni<Workspace> find(WorkspaceId id);
-
-  Uni<Workspace> save(Workspace workspace);
-
-  Uni<Workspace> delete(Workspace deleted, WorkspaceDeleted fact);
 
   Uni<List<Workspace>> all();
 
   Uni<Results> list(Listing listing);
+
+  /**
+   * NOTE: toda gravação leva o {@link NewReceipt} na mesma gravação da
+   * mudança, ou nenhum dos dois: recibo já gravado ou transação disputada
+   * falham com {@link ReceiptContended}.
+   */
+  Uni<Void> create(Workspace workspace, Role administrator,
+      NewReceipt receipt);
+
+  Uni<Workspace> save(Workspace workspace, NewReceipt receipt);
+
+  Uni<Workspace> delete(Workspace deleted, WorkspaceDeleted fact,
+      NewReceipt receipt);
 
   /** NOTE: {@code cursor} é {@code null} na primeira página. */
   record Listing(String cursor, int limit) {

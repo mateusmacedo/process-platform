@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.BIA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.CAIO;
@@ -28,7 +30,8 @@ class ChangeMemberAttributesTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final ChangeMemberAttributes changeAttributes = new ChangeMemberAttributes(
-      legal.resolveGrants, legal.memberships, legal.people, legal.groups);
+      legal.resolveGrants, legal.memberships, legal.people, legal.groups,
+      legal.receipts);
 
   private static ChangeMemberAttributes.Command command(PersonId actor,
       PersonId person, Map<String, String> attributes) {
@@ -41,8 +44,8 @@ class ChangeMemberAttributesTest {
     DirectoryGroup sales = legal.group("g-sales", GroupKind.GROUP, "Vendas",
         BIA);
 
-    ChangeMemberAttributes.Changed changed = await(changeAttributes
-        .execute(command(ANA, BIA, Map.of("regiao", "Sul"))));
+    ChangeMemberAttributes.Changed changed = await(once(changeAttributes
+        .execute(command(ANA, BIA, Map.of("regiao", "Sul")), fresh())));
 
     WorkspaceMember member = changed.member();
     assertEquals(Map.of("regiao", "Sul"),
@@ -56,27 +59,29 @@ class ChangeMemberAttributesTest {
 
   @Test
   void reportsTheKeysThatChanged() {
-    await(changeAttributes.execute(
-        command(ANA, BIA, Map.of("regiao", "Sul", "filial", "Curitiba"))));
+    await(once(changeAttributes.execute(
+        command(ANA, BIA, Map.of("regiao", "Sul", "filial", "Curitiba")),
+        fresh())));
 
-    ChangeMemberAttributes.Changed changed = await(changeAttributes
-        .execute(command(ANA, BIA, Map.of("regiao", "Sul", "turno", "1"))));
+    ChangeMemberAttributes.Changed changed = await(once(changeAttributes
+        .execute(command(ANA, BIA, Map.of("regiao", "Sul", "turno", "1")),
+            fresh())));
 
     assertEquals(Set.of("filial", "turno"), changed.keys());
   }
 
   @Test
   void reportsWhoIsNotAMember() {
-    assertFails(Code.NOT_FOUND, changeAttributes
-        .execute(command(ANA, CAIO, Map.of("regiao", "Sul"))));
+    assertFails(Code.NOT_FOUND, once(changeAttributes
+        .execute(command(ANA, CAIO, Map.of("regiao", "Sul")), fresh())));
   }
 
   @Test
   void refusesWithoutTheAdministrationWhetherTheMemberExistsOrNot() {
     AccessError existing = failureOf(
-        changeAttributes.execute(command(BIA, ANA, Map.of())));
-    AccessError unknown = failureOf(changeAttributes
-        .execute(command(BIA, new PersonId("p-new"), Map.of())));
+        once(changeAttributes.execute(command(BIA, ANA, Map.of()), fresh())));
+    AccessError unknown = failureOf(once(changeAttributes
+        .execute(command(BIA, new PersonId("p-new"), Map.of()), fresh())));
 
     assertEquals(Code.FORBIDDEN, existing.code());
     assertEquals(existing.code(), unknown.code());

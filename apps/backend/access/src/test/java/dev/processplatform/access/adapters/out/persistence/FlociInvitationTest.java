@@ -30,6 +30,8 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import dev.processplatform.access.core.application.service.CommandKey;
+import dev.processplatform.idempotency.IdempotencyKey;
 import dev.processplatform.access.adapters.out.identity.FlociCognito;
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.application.service.IdentifyPerson;
@@ -151,12 +153,14 @@ class FlociInvitationTest {
     setUpWorkspaceWithAnInviter();
     InvitePerson invitePerson = new InvitePerson(resolveGrants, floci.provider,
         people, memberships, () -> new PersonId("p-floci-" + UUID.randomUUID()),
-        Clock.systemUTC());
+        Clock.systemUTC(),
+        new DynamoReceipts(enhanced, MockedDynamo.onTable(TABLE)));
 
     WorkspaceMember member = await(
         invitePerson.execute(new InvitePerson.Command(
             new Actor(inviterId, false), workspace, "Convidada Floci", email,
-            readerRole)));
+            readerRole), invitationKey()))
+        .value();
     invitedId = member.membership().person();
     invited = await(people.identityOf(invitedId));
 
@@ -310,5 +314,10 @@ class FlociInvitationTest {
     public String toString() {
       return "Mail[username=" + username + "]";
     }
+  }
+
+  private static CommandKey invitationKey() {
+    return new CommandKey(new IdempotencyKey(UUID.randomUUID().toString()),
+        "floci-invitation");
   }
 }

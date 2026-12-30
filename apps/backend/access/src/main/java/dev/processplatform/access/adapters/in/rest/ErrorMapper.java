@@ -3,6 +3,8 @@ package dev.processplatform.access.adapters.in.rest;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 import dev.processplatform.access.core.AccessError;
+import dev.processplatform.access.core.domain.port.out.ReceiptContended;
+import dev.processplatform.idempotency.IdempotencyRefusal;
 import dev.processplatform.rest.errors.ErrorReplies;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
@@ -18,11 +20,29 @@ public class ErrorMapper {
   private static final int NOT_FOUND = 404;
   private static final int CONFLICT = 409;
   private static final int SERVICE_UNAVAILABLE = 503;
+  private static final String KEY_REUSED = "idempotency_key_reused";
 
   @ServerExceptionMapper
   public Response domain(AccessError error, HttpHeaders headers) {
     return ErrorReplies.reply(statusOf(error.code()), error.code().value(),
         error.getMessage(), headers);
+  }
+
+  @ServerExceptionMapper
+  public Response idempotency(IdempotencyRefusal refusal, HttpHeaders headers) {
+    return switch (refusal.code()) {
+      case INVALID_KEY -> ErrorReplies.reply(BAD_REQUEST,
+          AccessError.Code.INVALID_INPUT.value(), refusal.getMessage(),
+          headers);
+      case KEY_REUSED -> ErrorReplies.reply(CONFLICT, KEY_REUSED,
+          refusal.getMessage(), headers);
+    };
+  }
+
+  @ServerExceptionMapper
+  public Response contended(ReceiptContended contended, HttpHeaders headers) {
+    return ErrorReplies.reply(CONFLICT, AccessError.Code.CONFLICT.value(),
+        contended.getMessage(), headers);
   }
 
   private static int statusOf(AccessError.Code code) {

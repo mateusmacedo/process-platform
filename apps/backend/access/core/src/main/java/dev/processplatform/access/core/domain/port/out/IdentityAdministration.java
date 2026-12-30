@@ -35,4 +35,13 @@ public interface IdentityAdministration {
   Uni<Void> removeFromPlatformGroup(ExternalIdentity identity);
 
   Uni<List<ExternalIdentity>> platformMembers();
+
+  /**
+   * NOTE: emite a conta que o provedor tem com este e-mail, ou {@code null};
+   * serve para registrar quem foi criado lá e não chegou a ser gravado aqui.
+   */
+  Uni<ProviderAccount> findByEmail(String email);
+
+  record ProviderAccount(ExternalIdentity identity, boolean emailVerified) {
+  }
 }

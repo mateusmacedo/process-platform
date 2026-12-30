@@ -41,4 +41,8 @@ public record Role(RoleId id, String name, Set<Permission> permissions,
   public Role changedTo(String newName, Set<Permission> newPermissions) {
     return new Role(id, newName, newPermissions, version);
   }
+
+  public Role savedAs(long newVersion) {
+    return new Role(id, name, permissions, newVersion);
+  }
 }

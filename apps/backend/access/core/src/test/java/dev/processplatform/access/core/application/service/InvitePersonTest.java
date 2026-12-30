@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ADMIN;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.BIA;
@@ -49,13 +51,14 @@ class InvitePersonTest {
     return new InvitePerson(legal.resolveGrants, identities, legal.people,
         memberships,
         () -> new PersonId("p-new-" + ids.incrementAndGet()),
-        Clock.fixed(NOW, ZoneOffset.UTC));
+        Clock.fixed(NOW, ZoneOffset.UTC), legal.receipts);
   }
 
   private Uni<WorkspaceMember> invite(PersonId by, String name, String email,
       RoleId role) {
-    return invite.execute(new InvitePerson.Command(actor(by), ID, name, email,
-        role));
+    return once(
+        invite.execute(new InvitePerson.Command(actor(by), ID, name, email,
+            role), fresh()));
   }
 
   @Test
@@ -146,14 +149,27 @@ class InvitePersonTest {
 
   @Test
   void answersNotFoundForAWorkspaceThatDoesNotExistToThePlatformAdmin() {
-    assertFails(Code.NOT_FOUND, invite.execute(new InvitePerson.Command(ROOT,
-        new WorkspaceId("w-nope"), null, NEW_EMAIL, READER)));
+    assertFails(Code.NOT_FOUND,
+        once(invite.execute(new InvitePerson.Command(ROOT,
+            new WorkspaceId("w-nope"), null, NEW_EMAIL, READER), fresh())));
   }
 
   @Test
-  void reportsAPersonTheProviderAlreadyHasButTheAccessDoesNot() {
+  void adoptsAPersonTheProviderAlreadyHasButTheAccessDoesNot() {
     identities.create(new Profile("X", NEW_EMAIL)).await()
         .atMost(LegalWorkspace.TIMEOUT);
+
+    WorkspaceMember adopted = await(invite(ANA, null, NEW_EMAIL, READER));
+
+    assertEquals(MembershipStatus.PENDING, adopted.membership().status());
+    assertEquals(new PersonId("p-new-1"), adopted.membership().person());
+    assertEquals(1, identities.people.size());
+  }
+
+  @Test
+  void refusesAnUnconfirmedAccountThatTheAccessDoesNotKnow() {
+    identities.unverified.add(await(identities
+        .create(new Profile("X", NEW_EMAIL))));
 
     assertFails(Code.IDENTITY_EXISTS, invite(ANA, null, NEW_EMAIL, READER));
     assertNull(await(legal.memberships.find(ID, new PersonId("p-new-1"))));
@@ -179,13 +195,15 @@ class InvitePersonTest {
     };
     InvitePerson broken = invitePerson(failing);
 
-    assertFails(Code.CONFLICT, broken.execute(
-        new InvitePerson.Command(actor(ANA), ID, null, NEW_EMAIL, READER)));
+    assertFails(Code.CONFLICT, once(broken.execute(
+        new InvitePerson.Command(actor(ANA), ID, null, NEW_EMAIL, READER),
+        fresh())));
     assertNotNull(await(legal.people.findByEmail(NEW_EMAIL)));
 
     WorkspaceMember retried = await(invite(ANA, null, NEW_EMAIL, READER));
 
-    assertEquals(MembershipStatus.ACTIVE, retried.membership().status());
+    assertEquals(MembershipStatus.PENDING, retried.membership().status());
+    assertEquals(NOW, retried.membership().invitedAt());
     assertEquals(1, identities.people.size());
   }
 
@@ -198,18 +216,22 @@ class InvitePersonTest {
         () -> new InvitePerson.Command(ROOT, null, null, NEW_EMAIL, READER));
     assertThrows(NullPointerException.class,
         () -> new InvitePerson.Command(ROOT, ID, null, NEW_EMAIL, null));
-    assertThrows(NullPointerException.class, () -> invite.execute(null));
+    assertThrows(NullPointerException.class,
+        () -> invite.execute(null, fresh()));
     assertThrows(NullPointerException.class,
         () -> new InvitePerson(null, identities, legal.people,
-            legal.memberships, () -> null, clock));
+            legal.memberships, () -> null, clock, legal.receipts));
     assertThrows(NullPointerException.class,
         () -> new InvitePerson(legal.resolveGrants, identities, null,
-            legal.memberships, () -> null, clock));
+            legal.memberships, () -> null, clock, legal.receipts));
     assertThrows(NullPointerException.class,
         () -> new InvitePerson(legal.resolveGrants, identities, legal.people,
-            null, () -> null, clock));
+            null, () -> null, clock, legal.receipts));
     assertThrows(NullPointerException.class,
         () -> new InvitePerson(legal.resolveGrants, identities, legal.people,
-            legal.memberships, () -> null, null));
+            legal.memberships, () -> null, null, legal.receipts));
+    assertThrows(NullPointerException.class,
+        () -> new InvitePerson(legal.resolveGrants, identities, legal.people,
+            legal.memberships, () -> null, clock, null));
   }
 }

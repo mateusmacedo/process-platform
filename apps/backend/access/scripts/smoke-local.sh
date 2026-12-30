@@ -140,9 +140,17 @@ search_person() {
   printf '%s' "${found}"
 }
 
+# WHY: o access exige a chave em toda gravação; cada pedido novo leva um nome
+# próprio, e só o caso que prova a repetição reusa o nome.
+write() {
+  local method="$1" path="$2" key="$3"
+  shift 3
+  authorized "${method}" "${path}" -H "Idempotency-Key: access-smoke-${suffix}-${key}" "$@"
+}
+
 send_json() {
-  local method="$1" path="$2" json="$3"
-  authorized "${method}" "${path}" -H 'Content-Type: application/json' --data "${json}"
+  local method="$1" path="$2" key="$3" json="$4"
+  write "${method}" "${path}" "${key}" -H 'Content-Type: application/json' --data "${json}"
 }
 
 login() {
@@ -176,6 +184,7 @@ concurrent_renames() {
   local n
   for n in 1 2 3 4 5; do
     curl -sS -o /dev/null -w '%{http_code}\n' --max-time 60 -X PATCH -H "Authorization: Bearer ${access_token}" \
+      -H "Idempotency-Key: access-smoke-${suffix}-race-${n}" \
       -H 'Content-Type: application/json' --data "{\"name\":\"${workspace_name} disputa ${n}\"}" \
       "${api_url}/workspaces/${workspace_id}" &
   done
@@ -292,12 +301,15 @@ expect "buscar pessoas pelo e-mail responde 200" "$(authorized GET "/people?quer
 expect "a busca acha quem já entrou" "$(search_person "${email}" id)" "${person_id}"
 expect "busca em branco responde 400" "$(authorized GET "/people?query=%20")" 400
 
-expect "nome em branco responde 400" "$(send_json POST /workspaces '{"name":" "}')" 400
+expect "nome em branco responde 400" "$(send_json POST /workspaces blank-name '{"name":" "}')" 400
 expect "o erro de validação aponta o campo" "$(jq -r '.error.fields[0].name' "${body}")" name
 
-expect "criar workspace responde 201" "$(send_json POST /workspaces "{\"name\":\"${workspace_name}\"}")" 201
+expect "criar workspace responde 201" "$(send_json POST /workspaces workspace "{\"name\":\"${workspace_name}\"}")" 201
 workspace_id="$(jq -r .id "${body}")"
 expect "quem administra a plataforma tem todas as permissões" "$(jq '.permissions | length' "${body}")" 18
+expect "repetir a criação com a mesma chave responde 201" \
+  "$(send_json POST /workspaces workspace "{\"name\":\"${workspace_name}\"}")" 201
+expect "a repetição devolve o mesmo workspace, sem criar outro" "$(jq -r .id "${body}")" "${workspace_id}"
 
 expect "o /me responde 200 para quem administra a plataforma" "$(authorized GET /me)" 200
 expect "o /me traz o workspace a quem administra a plataforma, mesmo sem ser membro" \
@@ -315,14 +327,14 @@ expect "o cursor ilegível é entrada inválida" "$(error_code)" invalid_input
 
 version_before="$(workspace_version)"
 expect "renomear o workspace responde 200" \
-  "$(send_json PATCH "/workspaces/${workspace_id}" "{\"name\":\"${workspace_name} renomeado\"}")" 200
+  "$(send_json PATCH "/workspaces/${workspace_id}" rename "{\"name\":\"${workspace_name} renomeado\"}")" 200
 expect "o workspace volta com o nome novo" "$(jq -r .name "${body}")" "${workspace_name} renomeado"
 expect "a renomeação sobe a versão do item, a da gravação condicional" "$(workspace_version)" "$((version_before + 1))"
 expect "ver o workspace mostra o nome novo" "$(authorized GET "/workspaces/${workspace_id}" >/dev/null; jq -r .name "${body}")" \
   "${workspace_name} renomeado"
-expect "renomear com nome em branco responde 400" "$(send_json PATCH "/workspaces/${workspace_id}" '{"name":" "}')" 400
+expect "renomear com nome em branco responde 400" "$(send_json PATCH "/workspaces/${workspace_id}" rename-blank '{"name":" "}')" 400
 expect "renomear workspace inexistente responde 404" \
-  "$(send_json PATCH /workspaces/smoke-inexistente '{"name":"Qualquer"}')" 404
+  "$(send_json PATCH /workspaces/smoke-inexistente rename-missing '{"name":"Qualquer"}')" 404
 
 concurrent_statuses="$(concurrent_renames)"
 expect "renomeações simultâneas respondem só 200 ou 409" \
@@ -331,15 +343,15 @@ expect "ao menos uma renomeação simultânea grava" "$(($(grep -c '^200$' <<<"$
 ok "renomeações simultâneas: $(grep -c '^200$' <<<"${concurrent_statuses}") com 200 e $(grep -c '^409$' <<<"${concurrent_statuses}" || true) com 409"
 
 expect "criar papel responde 201" \
-  "$(send_json POST "/workspaces/${workspace_id}/roles" '{"name":"Leitura","permissions":["boards:read"]}')" 201
+  "$(send_json POST "/workspaces/${workspace_id}/roles" role '{"name":"Leitura","permissions":["boards:read"]}')" 201
 role_id="$(jq -r .id "${body}")"
 expect "editar papel responde 200" \
-  "$(send_json PUT "/workspaces/${workspace_id}/roles/${role_id}" \
+  "$(send_json PUT "/workspaces/${workspace_id}/roles/${role_id}" role-edit \
     '{"name":"Leitura ampla","permissions":["boards:read","tasks:read"]}')" 200
 expect "o papel editado guarda as duas permissões" "$(jq '.permissions | length' "${body}")" 2
 
 expect "incluir membro responde 200" \
-  "$(send_json PUT "/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${role_id}\"]}")" 200
+  "$(send_json PUT "/workspaces/${workspace_id}/members/${person_id}" member "{\"roles\":[\"${role_id}\"]}")" 200
 expect "ver o workspace responde 200" "$(authorized GET "/workspaces/${workspace_id}")" 200
 expect "o workspace mostra o membro" "$(jq -r '.members[0].personId' "${body}")" "${person_id}"
 expect "o membro vem com o nome do perfil" "$(jq -r '.members[0].name' "${body}")" "Access Smoke"
@@ -348,34 +360,34 @@ expect "o /me responde 200 para o membro" "$(authorized GET /me)" 200
 expect "o /me traz o workspace de quem é membro" \
   "$(jq -r --arg id "${workspace_id}" '[.workspaces[] | select(.id == $id)] | length' "${body}")" 1
 
-expect "excluir papel em uso responde 409" "$(authorized DELETE "/workspaces/${workspace_id}/roles/${role_id}")" 409
+expect "excluir papel em uso responde 409" "$(write DELETE "/workspaces/${workspace_id}/roles/${role_id}" role-in-use-delete)" 409
 expect "o 409 do papel em uso é role_in_use" "$(error_code)" role_in_use
 expect "excluir o último papel que administra papéis responde 409" \
-  "$(authorized DELETE "/workspaces/${workspace_id}/roles/${admin_role_id}")" 409
+  "$(write DELETE "/workspaces/${workspace_id}/roles/${admin_role_id}" last-admin-role-delete)" 409
 expect "o 409 do último papel que administra papéis é last_admin_role" "$(error_code)" last_admin_role
 expect "tirar roles:manage do último papel que administra papéis responde 409" \
-  "$(send_json PUT "/workspaces/${workspace_id}/roles/${admin_role_id}" \
+  "$(send_json PUT "/workspaces/${workspace_id}/roles/${admin_role_id}" last-admin-role-edit \
     '{"name":"Administrador","permissions":["boards:read"]}')" 409
 expect "o 409 da edição do último papel que administra papéis é last_admin_role" "$(error_code)" last_admin_role
 expect "criar papel descartável responde 201" \
-  "$(send_json POST "/workspaces/${workspace_id}/roles" '{"name":"Descartável","permissions":["tasks:read"]}')" 201
+  "$(send_json POST "/workspaces/${workspace_id}/roles" spare-role '{"name":"Descartável","permissions":["tasks:read"]}')" 201
 spare_role_id="$(jq -r .id "${body}")"
-expect "excluir papel sem uso responde 204" "$(authorized DELETE "/workspaces/${workspace_id}/roles/${spare_role_id}")" 204
+expect "excluir papel sem uso responde 204" "$(write DELETE "/workspaces/${workspace_id}/roles/${spare_role_id}" spare-role-delete)" 204
 expect "o papel excluído sai do workspace" "$(authorized GET "/workspaces/${workspace_id}" >/dev/null
 jq -r --arg id "${spare_role_id}" '[.roles[] | select(.id == $id)] | length' "${body}")" 0
 expect "excluir de novo o mesmo papel responde 404" \
-  "$(authorized DELETE "/workspaces/${workspace_id}/roles/${spare_role_id}")" 404
+  "$(write DELETE "/workspaces/${workspace_id}/roles/${spare_role_id}" spare-role-delete-again)" 404
 
 expect "convite com e-mail inválido responde 400" \
-  "$(send_json POST "/workspaces/${workspace_id}/invitations" "{\"email\":\"sem-arroba\",\"roleId\":\"${role_id}\"}")" 400
+  "$(send_json POST "/workspaces/${workspace_id}/invitations" invite-bad-email "{\"email\":\"sem-arroba\",\"roleId\":\"${role_id}\"}")" 400
 expect "convidar pessoa nova responde 201" \
-  "$(send_json POST "/workspaces/${workspace_id}/invitations" \
+  "$(send_json POST "/workspaces/${workspace_id}/invitations" invite \
     "{\"email\":\"${invited_email}\",\"name\":\"Convite Smoke\",\"roleId\":\"${role_id}\"}")" 201
 invited_id="$(jq -r .personId "${body}")"
 expect "o convite fica pendente até o primeiro login" "$(jq -r .status "${body}")" pending
 expect "o convite registra quando foi feito" "$(jq -r '.invitedAt != null' "${body}")" true
 expect "convidar de novo a mesma pessoa responde 409" \
-  "$(send_json POST "/workspaces/${workspace_id}/invitations" "{\"email\":\"${invited_email}\",\"roleId\":\"${role_id}\"}")" 409
+  "$(send_json POST "/workspaces/${workspace_id}/invitations" invite-again "{\"email\":\"${invited_email}\",\"roleId\":\"${role_id}\"}")" 409
 expect "o 409 do convite repetido é already_member" "$(error_code)" already_member
 invited_subject="$(aws_local cognito-idp admin-get-user --user-pool-id "${pool_id}" --username "${invited_email}" |
   jq -r '.UserAttributes[] | select(.Name == "sub") | .Value')"
@@ -394,26 +406,26 @@ expect "o membro convidado fica ativo" "$(authorized GET "/workspaces/${workspac
 jq -r .status "${body}")" active
 
 expect "criar pessoa responde 201" \
-  "$(send_json POST /people "{\"email\":\"${created_email}\",\"name\":\"Pessoa Smoke\"}")" 201
+  "$(send_json POST /people person "{\"email\":\"${created_email}\",\"name\":\"Pessoa Smoke\"}")" 201
 created_id="$(jq -r .id "${body}")"
 expect "a pessoa criada nasce ativa" "$(jq -r .active "${body}")" true
 expect "criar de novo a mesma pessoa responde 409" \
-  "$(send_json POST /people "{\"email\":\"${created_email}\",\"name\":\"Pessoa Smoke\"}")" 409
+  "$(send_json POST /people person-again "{\"email\":\"${created_email}\",\"name\":\"Pessoa Smoke\"}")" 409
 expect "o 409 da pessoa repetida é identity_exists" "$(error_code)" identity_exists
 expect "a busca acha a pessoa criada" "$(search_person "${created_email}" id)" "${created_id}"
 
-expect "conceder a administração da plataforma responde 204" "$(authorized PUT "/platform-admins/${created_id}")" 204
+expect "conceder a administração da plataforma responde 204" "$(write PUT "/platform-admins/${created_id}" grant-admin)" 204
 expect "a pessoa aparece entre quem administra a plataforma" "$(authorized GET /platform-admins >/dev/null
 jq -r --arg id "${created_id}" '[.items[] | select(.id == $id)] | length' "${body}")" 1
 expect "retirar a administração de quem não é o último responde 204" \
-  "$(authorized DELETE "/platform-admins/${created_id}")" 204
+  "$(write DELETE "/platform-admins/${created_id}" revoke-admin)" 204
 expect "a pessoa sai da lista de quem administra a plataforma" "$(authorized GET /platform-admins >/dev/null
 jq -r --arg id "${created_id}" '[.items[] | select(.id == $id)] | length' "${body}")" 0
 group_size="$(aws_local cognito-idp list-users-in-group --user-pool-id "${pool_id}" --group-name platform-admins |
   jq '.Users | length')"
 if ((group_size == 1)); then
   expect "retirar a última pessoa que administra a plataforma responde 409" \
-    "$(authorized DELETE "/platform-admins/${person_id}")" 409
+    "$(write DELETE "/platform-admins/${person_id}" revoke-last-admin)" 409
   expect "o 409 da última pessoa é last_platform_admin" "$(error_code)" last_platform_admin
 else
   ok "pulado: 409 last_platform_admin (o grupo tem ${group_size} pessoas; o smoke não tira as outras)"
@@ -427,8 +439,8 @@ expect "a renovação da sessão funciona antes de desativar" \
   "$(renew_status "$(jq -r .refresh_token "${work_dir}/created-tokens.json")")" 200
 login "${created_email}" >"${work_dir}/created-tokens.json"
 created_token="$(jq -r .access_token "${work_dir}/created-tokens.json")"
-expect "desativar a pessoa responde 204" "$(authorized POST "/people/${created_id}/deactivation")" 204
-expect "desativar de novo responde 409" "$(authorized POST "/people/${created_id}/deactivation")" 409
+expect "desativar a pessoa responde 204" "$(write POST "/people/${created_id}/deactivation" deactivate)" 204
+expect "desativar de novo responde 409" "$(write POST "/people/${created_id}/deactivation" deactivate-again)" 409
 expect "o 409 da segunda desativação é already_inactive" "$(error_code)" already_inactive
 expect "a busca mostra a pessoa inativa" "$(search_person "${created_email}" active)" false
 expect "o access token de antes segue válido, e a pessoa desativada é recusada (403)" \
@@ -437,50 +449,50 @@ expect "a renovação da sessão é recusada depois de desativar" \
   "$(renew_status "$(jq -r .refresh_token "${work_dir}/created-tokens.json")")" 400
 expect "a pessoa desativada não entra de novo" "$(login "${created_email}" >/dev/null 2>&1 && echo entrou || echo recusada)" \
   recusada
-expect "reativar a pessoa responde 204" "$(authorized POST "/people/${created_id}/reactivation")" 204
-expect "reativar de novo responde 409" "$(authorized POST "/people/${created_id}/reactivation")" 409
+expect "reativar a pessoa responde 204" "$(write POST "/people/${created_id}/reactivation" reactivate)" 204
+expect "reativar de novo responde 409" "$(write POST "/people/${created_id}/reactivation" reactivate-again)" 409
 expect "o 409 da segunda reativação é already_active" "$(error_code)" already_active
 created_token="$(login "${created_email}" | jq -r .access_token)"
 expect "a pessoa reativada entra e o /me responde 200" "$(authorized_as "${created_token}" GET /me)" 200
 
 expect "criar agrupamento responde 201" \
-  "$(send_json POST "/workspaces/${workspace_id}/groups" \
+  "$(send_json POST "/workspaces/${workspace_id}/groups" group \
     "{\"kind\":\"group\",\"name\":\"Vendas\",\"members\":[\"${person_id}\"]}")" 201
 group_id="$(jq -r .id "${body}")"
 expect "repetir o nome no mesmo tipo responde 409" \
-  "$(send_json POST "/workspaces/${workspace_id}/groups" '{"kind":"group","name":"VENDAS","members":[]}')" 409
+  "$(send_json POST "/workspaces/${workspace_id}/groups" group-same-name '{"kind":"group","name":"VENDAS","members":[]}')" 409
 expect "o 409 do nome repetido é group_name_taken" "$(error_code)" group_name_taken
 expect "agrupamento com quem não participa do workspace responde 400" \
-  "$(send_json POST "/workspaces/${workspace_id}/groups" \
+  "$(send_json POST "/workspaces/${workspace_id}/groups" group-outsider \
     '{"kind":"unit","name":"Filial","members":["smoke-inexistente"]}')" 400
 expect "alterar o agrupamento responde 200" \
-  "$(send_json PUT "/workspaces/${workspace_id}/groups/${group_id}" \
+  "$(send_json PUT "/workspaces/${workspace_id}/groups/${group_id}" group-edit \
     "{\"name\":\"Comercial\",\"members\":[\"${person_id}\",\"${invited_id}\"]}")" 200
 expect "o agrupamento alterado tem as duas pessoas" "$(jq '.members | length' "${body}")" 2
 expect "trocar os atributos do membro responde 200" \
-  "$(send_json PUT "/workspaces/${workspace_id}/members/${person_id}/attributes" '{"attributes":{"regiao":"Sul"}}')" 200
+  "$(send_json PUT "/workspaces/${workspace_id}/members/${person_id}/attributes" attributes '{"attributes":{"regiao":"Sul"}}')" 200
 expect "atributo fora do formato responde 400" \
-  "$(send_json PUT "/workspaces/${workspace_id}/members/${person_id}/attributes" '{"attributes":{"Região":"Sul"}}')" 400
+  "$(send_json PUT "/workspaces/${workspace_id}/members/${person_id}/attributes" attributes-bad '{"attributes":{"Região":"Sul"}}')" 400
 expect "o membro traz o agrupamento e o atributo" \
   "$(authorized GET "/workspaces/${workspace_id}/members/${person_id}" >/dev/null
   jq -r '"\(.groups[0].kind) \(.groups[0].id) \(.attributes.regiao)"' "${body}")" "group ${group_id} Sul"
 
-expect "remover membro responde 204" "$(authorized DELETE "/workspaces/${workspace_id}/members/${person_id}")" 204
+expect "remover membro responde 204" "$(write DELETE "/workspaces/${workspace_id}/members/${person_id}" member-removal)" 204
 expect "quem saiu do workspace saiu do agrupamento" "$(authorized GET "/workspaces/${workspace_id}" >/dev/null
 jq -r '.groups[0].members | join(",")' "${body}")" "${invited_id}"
-expect "excluir o agrupamento responde 204" "$(authorized DELETE "/workspaces/${workspace_id}/groups/${group_id}")" 204
+expect "excluir o agrupamento responde 204" "$(write DELETE "/workspaces/${workspace_id}/groups/${group_id}" group-delete)" 204
 expect "excluir de novo o mesmo agrupamento responde 404" \
-  "$(authorized DELETE "/workspaces/${workspace_id}/groups/${group_id}")" 404
+  "$(write DELETE "/workspaces/${workspace_id}/groups/${group_id}" group-delete-again)" 404
 expect "workspace inexistente responde 404" "$(authorized GET "/workspaces/smoke-inexistente")" 404
 
 log_group="$(worker_log_group)"
 dlq_before="$(queue_depth "${dlq_url}")"
 deleted_at_ms="$((($(date +%s) - 5) * 1000))"
-expect "excluir o workspace responde 204" "$(authorized DELETE "/workspaces/${workspace_id}")" 204
+expect "excluir o workspace responde 204" "$(write DELETE "/workspaces/${workspace_id}" workspace-delete)" 204
 expect "o workspace excluído responde 404" "$(authorized GET "/workspaces/${workspace_id}")" 404
-expect "excluir de novo responde 404" "$(authorized DELETE "/workspaces/${workspace_id}")" 404
+expect "excluir de novo responde 404" "$(write DELETE "/workspaces/${workspace_id}" workspace-delete-again)" 404
 expect "renomear o workspace excluído responde 404" \
-  "$(send_json PATCH "/workspaces/${workspace_id}" '{"name":"Depois de excluir"}')" 404
+  "$(send_json PATCH "/workspaces/${workspace_id}" rename-deleted '{"name":"Depois de excluir"}')" 404
 list_workspace_pages
 expect "o workspace excluído sai da lista" "${times_listed}" 0
 expect "o workspace excluído sai do /me do convidado" "$(authorized_as "${invited_token}" GET /me >/dev/null

@@ -3,6 +3,7 @@ package dev.processplatform.access.core.application.service;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.Membership;
@@ -41,5 +42,12 @@ public record WorkspaceMember(Membership membership, Profile profile,
   /** NOTE: quem acabou de entrar no workspace não está em agrupamento. */
   static WorkspaceMember joined(Membership membership, Person person) {
     return new WorkspaceMember(membership, person.profile(), List.of());
+  }
+
+  // WHY: a resposta só leva a referência do agrupamento, então o recibo não
+  // guarda quem mais está nele.
+  WorkspaceMember withoutGroupMembers() {
+    return new WorkspaceMember(membership, profile, groups.stream()
+        .map(group -> group.changedTo(group.name(), Set.of())).toList());
   }
 }

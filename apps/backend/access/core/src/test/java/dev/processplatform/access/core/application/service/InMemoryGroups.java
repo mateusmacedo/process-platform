@@ -9,10 +9,12 @@ import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.GroupId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Groups;
+import dev.processplatform.idempotency.NewReceipt;
 import io.smallrye.mutiny.Uni;
 
 class InMemoryGroups implements Groups {
 
+  InMemoryReceipts receipts = new InMemoryReceipts();
   private final Map<WorkspaceId, Map<GroupId, DirectoryGroup>> stored = new LinkedHashMap<>();
 
   @Override
@@ -25,18 +27,15 @@ class InMemoryGroups implements Groups {
     return Uni.createFrom().item(() -> of(workspace).get(id));
   }
 
-  @Override
   public Uni<DirectoryGroup> add(WorkspaceId workspace, DirectoryGroup group) {
     return Uni.createFrom().item(() -> write(workspace, group));
   }
 
-  @Override
   public Uni<DirectoryGroup> replace(WorkspaceId workspace,
       DirectoryGroup read, DirectoryGroup changed) {
     return Uni.createFrom().item(() -> write(workspace, changed));
   }
 
-  @Override
   public Uni<Void> delete(WorkspaceId workspace, DirectoryGroup group) {
     return Uni.createFrom().voidItem().invoke(() -> {
       requireCurrentVersion(workspace, group);
@@ -73,5 +72,23 @@ class InMemoryGroups implements Groups {
 
   private Map<GroupId, DirectoryGroup> of(WorkspaceId workspace) {
     return stored.computeIfAbsent(workspace, key -> new LinkedHashMap<>());
+  }
+
+  @Override
+  public Uni<DirectoryGroup> add(WorkspaceId workspace, DirectoryGroup group,
+      NewReceipt receipt) {
+    return receipts.commit(receipt, add(workspace, group));
+  }
+
+  @Override
+  public Uni<DirectoryGroup> replace(WorkspaceId workspace,
+      DirectoryGroup read, DirectoryGroup changed, NewReceipt receipt) {
+    return receipts.commit(receipt, replace(workspace, read, changed));
+  }
+
+  @Override
+  public Uni<Void> delete(WorkspaceId workspace, DirectoryGroup group,
+      NewReceipt receipt) {
+    return receipts.commit(receipt, delete(workspace, group));
   }
 }

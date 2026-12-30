@@ -4,6 +4,7 @@ import java.util.List;
 
 import dev.processplatform.access.core.domain.model.Role;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
+import dev.processplatform.idempotency.NewReceipt;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -15,7 +16,13 @@ public interface Roles {
 
   Uni<List<Role>> in(WorkspaceId workspace);
 
-  Uni<Role> save(WorkspaceId workspace, Role role);
+  /**
+   * NOTE: toda gravação leva o {@link NewReceipt} na mesma gravação da
+   * mudança, ou nenhum dos dois: recibo já gravado ou transação disputada
+   * falham com {@link ReceiptContended}.
+   */
+  Uni<Role> save(WorkspaceId workspace, Role role, NewReceipt receipt);
 
-  Uni<Void> delete(WorkspaceId workspace, Role role);
+  Uni<Void> delete(WorkspaceId workspace, Role role,
+      NewReceipt receipt);
 }

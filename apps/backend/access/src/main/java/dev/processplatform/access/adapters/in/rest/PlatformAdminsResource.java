@@ -2,7 +2,9 @@ package dev.processplatform.access.adapters.in.rest;
 
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
 
 import dev.processplatform.access.core.application.service.GrantPlatformAdmin;
@@ -40,15 +42,18 @@ public class PlatformAdminsResource {
   private final ListPlatformAdmins listPlatformAdmins;
   private final GrantPlatformAdmin grantPlatformAdmin;
   private final RevokePlatformAdmin revokePlatformAdmin;
+  private final KeyedRequests keyed;
 
   PlatformAdminsResource(Caller caller,
       ListPlatformAdmins listPlatformAdmins,
       GrantPlatformAdmin grantPlatformAdmin,
-      RevokePlatformAdmin revokePlatformAdmin) {
+      RevokePlatformAdmin revokePlatformAdmin,
+      KeyedRequests keyed) {
     this.caller = caller;
     this.listPlatformAdmins = listPlatformAdmins;
     this.grantPlatformAdmin = grantPlatformAdmin;
     this.revokePlatformAdmin = revokePlatformAdmin;
+    this.keyed = keyed;
   }
 
   @APIResponse(responseCode = "200",
@@ -61,6 +66,12 @@ public class PlatformAdminsResource {
         .map(PlatformAdminsResponse::of);
   }
 
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409", description = "Conflito",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "204",
       description = "A pessoa administra a plataforma")
   @APIResponse(responseCode = "403",
@@ -73,11 +84,19 @@ public class PlatformAdminsResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @PUT
   @Path("/{personId}")
-  public Uni<Void> grant(@RestPath @NotBlank String personId) {
-    return caller.actor().flatMap(
-        actor -> grantPlatformAdmin.execute(actor, new PersonId(personId)));
+  public Uni<Void> grant(@RestPath @NotBlank String personId,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
+    return keyed
+        .run("grant_platform_admin", key,
+            command -> caller.actor().flatMap(actor -> grantPlatformAdmin
+                .execute(actor, new PersonId(personId), command)))
+        .replaceWithVoid();
   }
 
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "204",
       description = "A pessoa não administra mais a plataforma")
   @APIResponse(responseCode = "404", description = "Pessoa não encontrada",
@@ -89,8 +108,13 @@ public class PlatformAdminsResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @DELETE
   @Path("/{personId}")
-  public Uni<Void> revoke(@RestPath @NotBlank String personId) {
-    return caller.actor().flatMap(
-        actor -> revokePlatformAdmin.execute(actor, new PersonId(personId)));
+  public Uni<Void> revoke(@RestPath @NotBlank String personId,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
+    return keyed
+        .run("revoke_platform_admin", key,
+            command -> caller.actor().flatMap(actor -> revokePlatformAdmin
+                .execute(actor, new PersonId(personId), command)))
+        .replaceWithVoid();
   }
 }

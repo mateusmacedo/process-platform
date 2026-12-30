@@ -25,8 +25,10 @@ public class InMemoryIdentityAdministration implements IdentityAdministration {
   final Set<ExternalIdentity> disabled = new HashSet<>();
   final Set<ExternalIdentity> signedOut = new HashSet<>();
   final Set<ExternalIdentity> platformGroup = new LinkedHashSet<>();
+  final Set<ExternalIdentity> unverified = new HashSet<>();
   boolean unavailable;
   final Set<String> unavailableOn = new HashSet<>();
+  final Set<String> failingOnce = new HashSet<>();
 
   @Override
   public Uni<ExternalIdentity> create(Profile profile) {
@@ -42,6 +44,15 @@ public class InMemoryIdentityAdministration implements IdentityAdministration {
       people.put(identity, profile);
       return identity;
     });
+  }
+
+  @Override
+  public Uni<ProviderAccount> findByEmail(String email) {
+    return call("findByEmail", () -> people.entrySet().stream()
+        .filter(known -> known.getValue().email().equalsIgnoreCase(email))
+        .map(known -> new ProviderAccount(known.getKey(),
+            !unverified.contains(known.getKey())))
+        .findFirst().orElse(null));
   }
 
   @Override
@@ -96,7 +107,8 @@ public class InMemoryIdentityAdministration implements IdentityAdministration {
 
   private <T> Uni<T> call(String operation, Supplier<T> action) {
     return Uni.createFrom().item(() -> {
-      if (unavailable || unavailableOn.contains(operation)) {
+      if (unavailable || unavailableOn.contains(operation)
+          || failingOnce.remove(operation)) {
         throw AccessError
             .identityUnavailable("O provedor de identidade não respondeu.");
       }

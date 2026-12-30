@@ -191,19 +191,26 @@ class WorkspaceInvitationsResourceTest {
   @TestSecurity(user = "sub-quiteria")
   @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
       @Claim(key = "sub", value = "sub-quiteria")})
-  void reportsAPersonTheProviderAlreadyHasAndAnUnavailableProvider() {
+  void adoptsOnlyAConfirmedAccountAndReportsAnUnavailableProvider() {
     seeds.atTheProvider("sub-quiteria", "Quiteria", "");
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
     seeds.member(workspace, me(), Permission.MEMBERS_MANAGE);
     RoleId role = seeds.role(workspace, Permission.MEMBERS_MANAGE);
     String path = "/workspaces/" + workspace.value() + "/invitations";
     String elsewhere = freshEmail();
-    identities.enroll(new ExternalIdentity(AccessSeeds.ISSUER, "sub-fora"),
-        new Profile("Fora", elsewhere));
+    ExternalIdentity unconfirmed = new ExternalIdentity(AccessSeeds.ISSUER,
+        "sub-fora");
+    identities.enroll(unconfirmed, new Profile("Fora", elsewhere));
+    identities.unconfirmedEmail(unconfirmed);
+    String confirmed = freshEmail();
+    identities.enroll(new ExternalIdentity(AccessSeeds.ISSUER, "sub-dentro"),
+        new Profile("Dentro", confirmed));
 
     given().contentType(ContentType.JSON).body(invitation(elsewhere, role))
         .when().post(path).then().statusCode(409)
         .body("error.code", is("identity_exists"));
+    given().contentType(ContentType.JSON).body(invitation(confirmed, role))
+        .when().post(path).then().statusCode(201);
 
     identities.failing(true);
     given().contentType(ContentType.JSON)

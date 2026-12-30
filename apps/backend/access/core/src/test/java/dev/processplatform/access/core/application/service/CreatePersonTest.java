@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ROOT;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.actor;
@@ -27,12 +29,13 @@ class CreatePersonTest {
 
   private final PlatformFixture fixture = new PlatformFixture();
   private final CreatePerson createPerson = new CreatePerson(
-      fixture.identities, fixture.people, () -> NEW_ID);
+      fixture.identities, fixture.people, () -> NEW_ID, fixture.receipts);
 
   @Test
   void createsThePersonInTheProviderAndLinksItToTheNewInternalId() {
     Person created = await(
-        createPerson.execute(ROOT, " Bia Lima ", " bia@example.com "));
+        once(createPerson.execute(ROOT, " Bia Lima ", " bia@example.com ",
+            fresh())));
 
     assertEquals(new Person(NEW_ID, new Profile("Bia Lima", "bia@example.com")),
         created);
@@ -45,17 +48,20 @@ class CreatePersonTest {
   @Test
   void refusesWhoDoesNotAdministerThePlatformBeforeCallingTheProvider() {
     assertFails(Code.FORBIDDEN,
-        createPerson.execute(actor(ANA), "Bia", "bia@example.com"));
+        once(createPerson.execute(actor(ANA), "Bia", "bia@example.com",
+            fresh())));
     assertTrue(fixture.identities.people.isEmpty());
   }
 
   @Test
   void rejectsAMissingNameOrEmail() {
     assertFails(Code.INVALID_INPUT,
-        createPerson.execute(ROOT, " ", "bia@example.com"));
-    assertFails(Code.INVALID_INPUT, createPerson.execute(ROOT, "Bia", null));
+        once(createPerson.execute(ROOT, " ", "bia@example.com", fresh())));
     assertFails(Code.INVALID_INPUT,
-        createPerson.execute(ROOT, "x".repeat(81), "bia@example.com"));
+        once(createPerson.execute(ROOT, "Bia", null, fresh())));
+    assertFails(Code.INVALID_INPUT,
+        once(createPerson.execute(ROOT, "x".repeat(81), "bia@example.com",
+            fresh())));
     assertTrue(fixture.identities.people.isEmpty());
   }
 
@@ -65,17 +71,19 @@ class CreatePersonTest {
         "bia@example", "bia@example.", "bia@.com", "a@b@example.com",
         "bia lima@example.com", "a".repeat(250) + "@example.com"}) {
       assertFails(Code.INVALID_INPUT,
-          createPerson.execute(ROOT, "Bia", email));
+          once(createPerson.execute(ROOT, "Bia", email, fresh())));
     }
     assertTrue(fixture.identities.people.isEmpty());
   }
 
   @Test
   void answersIdentityExistsWhenTheProviderAlreadyHasTheEmail() {
-    await(createPerson.execute(ROOT, "Bia", "bia@example.com"));
+    await(once(createPerson.execute(ROOT, "Bia", "bia@example.com", fresh())));
+    CreatePerson again = new CreatePerson(fixture.identities, fixture.people,
+        () -> new PersonId("p-again"), fixture.receipts);
 
     assertFails(Code.IDENTITY_EXISTS,
-        createPerson.execute(ROOT, "Outra Bia", "BIA@example.com"));
+        once(again.execute(ROOT, "Outra Bia", "BIA@example.com", fresh())));
   }
 
   @Test
@@ -83,7 +91,7 @@ class CreatePersonTest {
     fixture.identities.unavailable = true;
 
     assertFails(Code.IDENTITY_UNAVAILABLE,
-        createPerson.execute(ROOT, "Bia", "bia@example.com"));
+        once(createPerson.execute(ROOT, "Bia", "bia@example.com", fresh())));
     assertNull(await(fixture.people.find(NEW_ID)));
   }
 
@@ -96,9 +104,10 @@ class CreatePersonTest {
       }
     };
     CreatePerson unlucky = new CreatePerson(fixture.identities, failing,
-        () -> NEW_ID);
+        () -> NEW_ID, fixture.receipts);
 
-    Uni<Person> attempt = unlucky.execute(ROOT, "Bia", "bia@example.com");
+    Uni<Person> attempt = once(
+        unlucky.execute(ROOT, "Bia", "bia@example.com", fresh()));
     assertThrows(IllegalStateException.class, () -> await(attempt));
 
     ExternalIdentity identity = fixture.identities.people.keySet().iterator()
@@ -111,7 +120,9 @@ class CreatePersonTest {
         .execute(identity));
     assertEquals(NEW_ID, onFirstAccess.id());
     assertEquals(identity, await(people.identityOf(NEW_ID)));
+    CreatePerson later = new CreatePerson(fixture.identities, fixture.people,
+        () -> new PersonId("p-later"), fixture.receipts);
     assertFails(Code.IDENTITY_EXISTS,
-        createPerson.execute(ROOT, "Bia", "bia@example.com"));
+        once(later.execute(ROOT, "Bia", "bia@example.com", fresh())));
   }
 }
