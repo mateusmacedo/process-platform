@@ -1,8 +1,10 @@
 package dev.processplatform.run.config;
 
+import java.util.Map;
 import java.time.Clock;
 
 import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.rest.errors.AccessFailureCounter;
 import dev.processplatform.rest.errors.RefusalCounter;
 import dev.processplatform.run.core.application.service.CancelMigrationBatch;
 import dev.processplatform.run.core.application.service.CreateMigrationPlan;
@@ -64,6 +66,15 @@ public class UseCases {
   @Singleton
   Clock clock() {
     return Clock.systemUTC();
+  }
+
+  /** A medida dos pedidos parados porque o access não respondeu. */
+  @Produces
+  @ApplicationScoped
+  AccessFailureCounter accessFailures() {
+    MetricLines metrics = MetricLines.ofThisApplication();
+    return reason -> metrics.count(MetricLines.ACCESS_UNAVAILABLE, 1,
+        Map.of("reason", reason));
   }
 
   /** A medida dos pedidos que a API responde com erro, por código. */

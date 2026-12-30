@@ -1,5 +1,9 @@
 package dev.processplatform.run.adapters.in.rest;
 
+import dev.processplatform.rest.errors.ErrorResponse;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,6 +47,10 @@ import jakarta.ws.rs.core.MediaType;
 @Path("/v1/workspaces/{workspaceId}")
 @Authenticated
 @Produces(MediaType.APPLICATION_JSON)
+@APIResponse(responseCode = "503",
+    description = "O access não deu as permissões (access_unavailable)",
+    content = @Content(
+        schema = @Schema(implementation = ErrorResponse.class)))
 public class MigrationBatchesResource {
 
   private final StartMigrationBatch start;

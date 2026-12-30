@@ -43,6 +43,10 @@ import jakarta.ws.rs.core.MediaType;
 @Path("/v1/workspaces/{workspaceId}/runs")
 @Authenticated
 @Produces(MediaType.APPLICATION_JSON)
+@APIResponse(responseCode = "503",
+    description = "O access não deu as permissões (access_unavailable)",
+    content = @Content(
+        schema = @Schema(implementation = ErrorResponse.class)))
 public class RunsResource {
 
   private static final String UNKNOWN_STATE = "Ciclo de vida desconhecido."
