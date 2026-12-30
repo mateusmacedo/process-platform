@@ -302,6 +302,8 @@ test.describe('espaço de trabalho ativo', () => {
     await openEditor(page);
     await switchWorkspace(page, SECOND_WORKSPACE.name);
     await switchWorkspace(page, E2E_WORKSPACE.name);
+    await page.reload();
+    await expectActiveWorkspace(page, E2E_WORKSPACE.name);
     await insertUnsavedBlock(page);
     const question = page.getByRole('dialog', { name: UNSAVED });
 
@@ -372,6 +374,32 @@ test.describe('espaço de trabalho ativo', () => {
     );
     expect(workspaces).toEqual([]);
     expect(await tabWorkspace()).toBeNull();
+  });
+
+  test('a recusa em aba com outro espaço guardado não o troca nem chama a API do alheio', async ({
+    page,
+    board,
+    signIn,
+  }) => {
+    await enterTwoWorkspaces({ page, board, signIn });
+    const tabWorkspace = () =>
+      page.evaluate(
+        (key) => window.sessionStorage.getItem(key),
+        TAB_WORKSPACE_KEY,
+      );
+    await page.goto(inWorkspace('/quadro', SECOND_WORKSPACE.id));
+    await expectActiveWorkspace(page, SECOND_WORKSPACE.name);
+    const before = await tabWorkspace();
+    const workspaces = workspacesCalled(page);
+
+    await page.goto(inWorkspace('/quadro', UNKNOWN_WORKSPACE_ID));
+
+    await expect(
+      page.getByRole('heading', { name: REFUSAL_TITLE }),
+    ).toBeVisible();
+    expect(workspaces).not.toContain(UNKNOWN_WORKSPACE_ID);
+    expect(before).not.toBeNull();
+    expect(await tabWorkspace()).toBe(before);
   });
 
   test('quem administra a plataforma acha um espaço na lista longa pela busca', async ({
