@@ -135,11 +135,11 @@ class MyTasksResourceTest extends ResourceTestBase {
   }
 
   @Test
-  void answersAnInternalErrorWhenTheAccessFails() {
+  void answersUnavailableWhenTheAccessFails() {
     when(access.member(anyString(), eq("w-1"), eq("p-ana"))).thenReturn(
         Uni.createFrom().failure(new WebApplicationException(503)));
 
-    given().when().get(MINE).then().statusCode(500)
-        .body("error.code", equalTo("internal"));
+    given().when().get(MINE).then().statusCode(503)
+        .body("error.code", equalTo("access_unavailable"));
   }
 }

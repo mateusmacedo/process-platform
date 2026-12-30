@@ -123,12 +123,14 @@ expect "a recusa da caixa diz forbidden" "$(body_of "${response}" | jq -r .error
 response="$(request "${access_url}/me" -H "${bearer}")"
 person_id="$(body_of "${response}" | jq -r .id)"
 response="$(request "${access_url}/workspaces" -X POST -H "${bearer}" -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: smoke-${email}-workspace" \
   --data "{\"name\":\"Smoke ${service}\"}")"
 expect "o access cria o workspace do teste" "$(status_of "${response}")" 201
 workspace_id="$(body_of "${response}" | jq -r .id)"
 admin_role="$(body_of "$(request "${access_url}/workspaces/${workspace_id}" -H "${bearer}")" |
   jq -r '.roles[] | select(.name == "Administrador") | .id')"
 response="$(request "${access_url}/workspaces/${workspace_id}/members/${person_id}" -X PUT -H "${bearer}" \
+  -H "Idempotency-Key: smoke-${email}-member" \
   -H 'Content-Type: application/json' --data "{\"roles\":[\"${admin_role}\"]}")"
 expect "o access põe a pessoa no workspace como Administrador" "$(status_of "${response}")" 200
 
