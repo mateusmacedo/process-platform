@@ -232,7 +232,7 @@ public record OfferedStep(String nodeId, String key, String name,
    * A chave de cada subcampo, pelo id, única dentro do grupo: a linha não tem
    * os dados do motor, e por isso nenhum nome é reservado.
    */
-  static Map<String, String> subfieldKeys(List<StepField> subfields) {
+  public static Map<String, String> subfieldKeys(List<StepField> subfields) {
     return keysBeyond(List.of(), subfields);
   }
 
@@ -260,6 +260,31 @@ public record OfferedStep(String nodeId, String key, String name,
    * atividade ou a chave de cada campo a preencher desenhado. O envio que a
    * plataforma publica não abre formulário e não deixa resultado.
    */
+  private static boolean answersDrawnFields(Node node, Semantics semantics) {
+    return node.type().hasStepFields()
+        && !MessageTasks.publishes(node, semantics);
+  }
+
+  /**
+   * Os campos desenhados cujo valor o bloco deixa no resultado, pela chave
+   * dele: o bloco que devolve a saída de uma atividade e o envio que a
+   * plataforma publica não têm nenhum.
+   */
+  public static Map<String, List<StepField>> drawnResults(Graph graph,
+      Semantics semantics, ActivityTypes activities) {
+    Map<String, String> keys = stepKeys(graph);
+    Map<String, List<StepField>> drawn = new LinkedHashMap<>();
+    for (Node node : graph.nodes()) {
+      String key = keys.get(node.id());
+      if (key != null && answersDrawnFields(node, semantics) && ActivityBlocks
+          .activityOutput(node, semantics, graph.declarations(), activities)
+          .isEmpty()) {
+        drawn.put(key, node.data().fields());
+      }
+    }
+    return drawn;
+  }
+
   private static List<String> resultData(Node node, Semantics semantics,
       Declarations declarations, ActivityTypes activities) {
     Optional<List<ItemField>> output = ActivityBlocks.activityOutput(node,
@@ -267,8 +292,7 @@ public record OfferedStep(String nodeId, String key, String name,
     if (output.isPresent()) {
       return output.get().stream().map(ItemField::name).toList();
     }
-    if (!node.type().hasStepFields()
-        || MessageTasks.publishes(node, semantics)) {
+    if (!answersDrawnFields(node, semantics)) {
       return List.of();
     }
     return fieldData(node.data().fields());

@@ -244,13 +244,48 @@ public interface ExpressionEngine {
   /**
    * A expressão está bem escrita; {@code references} são os caminhos dos dados
    * que ela lê, como {@code [etapas, pedido, valor]}, sem repetição e na ordem
-   * em que aparecem.
+   * em que aparecem, e {@code comparisons}, as comparações de um desses dados
+   * com textos escritos na expressão.
    */
-  record Checked(List<List<String>> references) implements Check {
+  record Checked(List<List<String>> references,
+      List<Comparison> comparisons) implements Check {
 
     public Checked {
       references = references.stream().map(List::copyOf).toList();
+      comparisons = List.copyOf(comparisons);
     }
+
+    /** A expressão que não compara dado nenhum com texto. */
+    public Checked(List<List<String>> references) {
+      this(references, List.of());
+    }
+  }
+
+  /**
+   * Um dado comparado com textos escritos na expressão. {@code path} é o
+   * caminho de {@code references} com os nomes unidos por ponto, como
+   * {@code etapas.pedido.prioridade}; dentro de {@code all}, {@code exists},
+   * {@code filter} e {@code map} sobre um grupo, é o caminho do grupo seguido
+   * do subcampo. Em {@link Operator#IN}, {@code literals} são os textos da
+   * lista; nos outros, o único texto comparado.
+   */
+  record Comparison(String path, Operator operator, List<String> literals) {
+
+    public Comparison {
+      Objects.requireNonNull(path, "path");
+      Objects.requireNonNull(operator, "operator");
+      literals = List.copyOf(literals);
+    }
+  }
+
+  enum Operator {
+    EQUALS,
+    NOT_EQUALS,
+    IN,
+    STARTS_WITH,
+    ENDS_WITH,
+    CONTAINS,
+    MATCHES
   }
 
   /** {@code column}, a partir de 1, ou zero quando a linguagem não informa. */

@@ -50,7 +50,7 @@ final class BoundaryTimeRules {
 
   /** {@code steps} e {@code inputs} são os dados oferecidos no nível. */
   List<ValidationIssue> of(Graph level, Node node, List<OfferedStep> steps,
-      Set<String> inputs) {
+      Set<String> inputs, ChoiceOptions choices) {
     Optional<String> armedAt = armedAt(node);
     if (armedAt.isEmpty()) {
       return List.of();
@@ -60,7 +60,7 @@ final class BoundaryTimeRules {
         level.declarations())) {
       if (definition instanceof EventDefinition.TimerDefinition timer) {
         DataContext before = new DataContext(steps, inputs,
-            GraphPaths.upstream(level, armedAt.get()));
+            GraphPaths.upstream(level, armedAt.get())).withChoices(choices);
         timeIssue(node, timer.id(), timer.timeDate(), DATE, before)
             .ifPresent(issues::add);
         if (node.kind() != NodeKind.START) {
@@ -130,7 +130,7 @@ final class BoundaryTimeRules {
     }
     return findingOf(node, time, before)
         .map(finding -> EventRules
-            .issue("timer-expression", node, definitionId,
+            .issue(finding.codeOr("timer-expression"), node, definitionId,
                 form.noun() + " não está em ISO 8601 e é lida como expressão: "
                     + finding.text(),
                 NodeField.EVENT_DEFINITIONS)
@@ -148,7 +148,8 @@ final class BoundaryTimeRules {
         ? ExpressionFinding.of(expressions.check(time),
             path -> ExpressionFinding.error("o Início é calculado antes de o "
                 + "processo começar e não lê \"" + String.join(".", path)
-                + "\""))
+                + "\""),
+            before.choices())
         : ExpressionFinding.of(expressions, time, before);
   }
 
@@ -168,10 +169,8 @@ final class BoundaryTimeRules {
   }
 
   private boolean readsNoData(String time) {
-    return expressions
-        .check(
-            time) instanceof ExpressionEngine.Checked(List<List<String>> references)
-        && references.isEmpty();
+    return expressions.check(time) instanceof ExpressionEngine.Checked checked
+        && checked.references().isEmpty();
   }
 
   private boolean resultsIn(String time, Form form) {

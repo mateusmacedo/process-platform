@@ -54,7 +54,8 @@ final class CorrelationSubscriptionRules {
       return List.of();
     }
     DataContext context = new DataContext(
-        OfferedStep.of(graph, Semantics.CURRENT, activities), null, null);
+        OfferedStep.of(graph, Semantics.CURRENT, activities), null, null)
+        .withChoices(ChoiceOptions.ofSteps(expressions, graph, activities));
     List<ValidationIssue> issues = new ArrayList<>();
     Set<String> subscribed = new HashSet<>();
     for (CorrelationSubscription subscription : declarations
@@ -141,9 +142,10 @@ final class CorrelationSubscriptionRules {
         .of(expressions.check(path),
             read -> structured && readsWholeStep(read, context)
                 ? Optional.empty()
-                : ExpressionFinding.ofReference(read, context))
+                : ExpressionFinding.ofReference(read, context),
+            context.choices())
         .map(finding -> ValidationIssue.ofDeclaration(
-            "correlation-binding-expression", itemId,
+            finding.codeOr("correlation-binding-expression"), itemId,
             where + ": " + finding.text() + ".")
             .withSeverity(finding.severity()));
   }

@@ -327,7 +327,7 @@ public class CelExpressionEngine implements ExpressionEngine {
       if (refused.isPresent()) {
         return new Broken(FailureMessages.outsideFormRule(refused.get()), 0);
       }
-      return new Checked(DataReferences.of(parsed));
+      return DataReferences.of(parsed);
     } catch (CelValidationException e) {
       return new Broken(badlyWritten(dialect, e), columnOf(e));
     }

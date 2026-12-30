@@ -88,18 +88,20 @@ final class DataRules {
     List<OfferedStep> steps = offeredSteps(graph);
     Set<String> inputs = owner == null ? null : declaredInputs(owner);
     Set<String> repeated = repeatedKeys(graph);
+    ChoiceOptions choices = choicesOf(graph);
     List<ValidationIssue> issues = new ArrayList<>();
     for (Node node : graph.nodes()) {
       issues.addAll(blockKeyIssues(node, repeated));
       issues.addAll(capturedKeyIssues(node, repeated));
       issues.addAll(receivedKeyIssues(node, repeated));
-      issues.addAll(payloadIssues(graph, node, steps, inputs));
-      issues.addAll(boundaryTimes.of(graph, node, steps, inputs));
+      issues.addAll(payloadIssues(graph, node, steps, inputs, choices));
+      issues.addAll(boundaryTimes.of(graph, node, steps, inputs, choices));
       if (!node.type().hasDataKey()) {
         continue;
       }
       Set<String> upstream = GraphPaths.upstream(graph, node.id());
-      DataContext context = new DataContext(steps, inputs, upstream);
+      DataContext context = new DataContext(steps, inputs, upstream)
+          .withChoices(choices);
       issues.addAll(drawnFieldIssues(node, context));
       issues.addAll(activityInputIssues(graph, node, context));
       issues.addAll(sentMessageIssues(node, context));
@@ -249,12 +251,12 @@ final class DataRules {
 
   /** A expressão de cada campo da carga que o evento de lançamento leva. */
   private List<ValidationIssue> payloadIssues(Graph graph, Node node,
-      List<OfferedStep> steps, Set<String> inputs) {
+      List<OfferedStep> steps, Set<String> inputs, ChoiceOptions choices) {
     if (node.data().eventInputs().isEmpty()) {
       return List.of();
     }
     DataContext context = new DataContext(steps, inputs,
-        GraphPaths.upstream(graph, node.id()));
+        GraphPaths.upstream(graph, node.id())).withChoices(choices);
     List<ValidationIssue> issues = new ArrayList<>();
     Map<String, String> nouns = payloadNouns(graph.declarations(), node);
     for (EventInput input : node.data().eventInputs()) {
@@ -310,6 +312,10 @@ final class DataRules {
           keyText(key) + USED_TWICE));
     }
     return List.of();
+  }
+
+  private ChoiceOptions choicesOf(Graph graph) {
+    return ChoiceOptions.ofSteps(expressions, graph, activities);
   }
 
   private List<OfferedStep> offeredSteps(Graph graph) {
@@ -490,12 +496,13 @@ final class DataRules {
     List<ValidationIssue> issues = new ArrayList<>(mappingIssues(node,
         context, node.data().dataInputs(), "entrada", "data-input",
         NodeField.DATA_INPUTS));
-    Graph inner = node.data().process();
-    List<OfferedStep> innerSteps = inner == null
-        ? List.of()
-        : offeredSteps(inner.withDeclarations(graph.declarations()));
-    DataContext innerContext = new DataContext(innerSteps,
-        declaredInputs(node), null);
+    Graph inner = node.data().process() == null
+        ? null
+        : node.data().process().withDeclarations(graph.declarations());
+    DataContext innerContext = inner == null
+        ? new DataContext(List.of(), declaredInputs(node), null)
+        : new DataContext(offeredSteps(inner), declaredInputs(node), null)
+            .withChoices(choicesOf(inner));
     issues.addAll(mappingIssues(node, innerContext, node.data().dataOutputs(),
         "saída", "data-output", NodeField.DATA_OUTPUTS));
     return issues;
@@ -538,7 +545,7 @@ final class DataRules {
   private Optional<ValidationIssue> checked(Node node, String code,
       String itemId, String where, String expression, DataContext context) {
     return ExpressionFinding.of(expressions, expression, context)
-        .map(finding -> itemIssue(code, node, itemId,
+        .map(finding -> itemIssue(finding.codeOr(code), node, itemId,
             where + ": " + finding.text()).withSeverity(finding.severity()));
   }
 

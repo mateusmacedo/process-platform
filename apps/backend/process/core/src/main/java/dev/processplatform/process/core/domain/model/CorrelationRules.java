@@ -230,13 +230,13 @@ final class CorrelationRules {
   /** O campo, quando a expressão é só a leitura dele. */
   private static Optional<ItemField> onlyFieldOf(Check check, String path,
       List<ItemField> fields) {
-    if (!(check instanceof Checked(List<List<String>> references))
-        || references.size() != 1
-        || !path.equals(String.join(SEPARATOR, references.getFirst()))) {
+    if (!(check instanceof Checked checked) || checked.references().size() != 1
+        || !path.equals(
+            String.join(SEPARATOR, checked.references().getFirst()))) {
       return Optional.empty();
     }
-    return StructurePath.of(fields, withoutRoot(references.getFirst()))
-        .field();
+    List<String> read = checked.references().getFirst();
+    return StructurePath.of(fields, withoutRoot(read)).field();
   }
 
   private static List<String> withoutRoot(List<String> path) {

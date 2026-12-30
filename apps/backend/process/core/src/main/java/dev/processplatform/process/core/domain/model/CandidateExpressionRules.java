@@ -70,7 +70,8 @@ final class CandidateExpressionRules {
         .ofResult(expressions, Names.trim(expression), context,
             rule.problemOf())
         .map(finding -> ValidationIssue
-            .ofNodeItem(rule.code(), node.id(), String.valueOf(position),
+            .ofNodeItem(finding.codeOr(rule.code()), node.id(),
+                String.valueOf(position),
                 node.name() + ": " + rule.where() + " do " + position
                     + "º candidato: " + finding.text() + ".")
             .withSeverity(finding.severity()).about(NodeField.CANDIDATES));

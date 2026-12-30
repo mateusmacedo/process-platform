@@ -28,7 +28,8 @@ import dev.processplatform.process.graph.domain.model.StepRepetition;
  * {@code execution}, fora do candidato da tarefa.
  */
 record DataContext(List<OfferedStep> steps, Set<String> inputs,
-    Set<String> upstream, Set<String> repetition, Set<String> execution) {
+    Set<String> upstream, Set<String> repetition, Set<String> execution,
+    ChoiceOptions choices) {
 
   /** O contexto de quem só lê as etapas e as entradas. */
   DataContext(List<OfferedStep> steps, Set<String> inputs,
@@ -36,15 +37,25 @@ record DataContext(List<OfferedStep> steps, Set<String> inputs,
     this(steps, inputs, upstream, null, null);
   }
 
+  DataContext(List<OfferedStep> steps, Set<String> inputs,
+      Set<String> upstream, Set<String> repetition, Set<String> execution) {
+    this(steps, inputs, upstream, repetition, execution, ChoiceOptions.none());
+  }
+
+  DataContext withChoices(ChoiceOptions compared) {
+    return new DataContext(steps, inputs, upstream, repetition, execution,
+        compared);
+  }
+
   /** O que os campos do bloco leem: o que repete soma a repetição. */
   DataContext forFieldsOf(Node node) {
     if (RepeatedSteps.isRepeated(node)) {
-      return new DataContext(steps, inputs, upstream, instanceData(node),
-          null);
+      return new DataContext(steps, inputs, upstream, instanceData(node), null,
+          choices);
     }
     return node.kind() == NodeKind.FOR_EACH
         ? new DataContext(steps, inputs, upstream, RepetitionScope.ATTRIBUTES,
-            null)
+            null, choices)
         : this;
   }
 
@@ -54,7 +65,7 @@ record DataContext(List<OfferedStep> steps, Set<String> inputs,
    */
   DataContext forCandidatesOf(Node node) {
     return new DataContext(steps, inputs, upstream,
-        forFieldsOf(node).repetition(), ExecutionScope.ATTRIBUTES);
+        forFieldsOf(node).repetition(), ExecutionScope.ATTRIBUTES, choices);
   }
 
   /**
@@ -64,8 +75,8 @@ record DataContext(List<OfferedStep> steps, Set<String> inputs,
   DataContext forCompletionOf(Node node) {
     Set<String> answered = new HashSet<>(upstream);
     answered.add(node.id());
-    return new DataContext(steps, inputs, answered, instanceData(node),
-        null);
+    return new DataContext(steps, inputs, answered, instanceData(node), null,
+        choices);
   }
 
   /** A origem desconhecida já é um problema do bloco; aqui, vale a lista. */
