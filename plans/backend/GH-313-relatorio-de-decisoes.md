@@ -380,3 +380,11 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
   - M3, "Trocar sem salvar" no quadro: o comando ainda não enviado é descartado, e o que já está em voo termina. Mudar só o texto deixaria a tela gravar no espaço que a pessoa acabou de abandonar.
   - M4, formulários sem aviso: todo formulário com preenchimento alcançável se inscreve na guarda, em vez de pedir ao mantenedor que aceite o limite.
 - **Fonte**: `GH-313-levantamento/retornos/revisor-365.md`.
+
+### 50. Como nasce a lib da chave (30/12/2026, 04:10)
+
+- **Questão**: o `AGENTS.md` da raiz manda lib nova nascer do gerador, e o devops escreveu a `packages/idempotency` à mão, pelos modelos dele.
+- **Opções**: 1) desfazer e rodar `./tools/serverless:lib-java`; ganha: segue a letra da regra; perde: gera classe de exemplo para apagar e exige o grafo do Nx numa worktree sem dependências instaladas. 2) manter os arquivos, iguais aos que o gerador produz.
+- **Escolhida**: 2. O resultado foi conferido contra os modelos do gerador, e a diferença são só as classes de exemplo.
+- **Junto**: a lib não depende da `outbox`. O desenho (1.1) diz que ela a usa, mas 1.2 e 1.3 a querem sem AWS: quem usa a `outbox` é o adaptador do `access`.
+- **Fonte**: `GH-313-levantamento/retornos/acesso-devops-0.md`.
