@@ -1,6 +1,7 @@
 import { requestResolution } from '../execution/incident-resolution';
 import {
   allowedResolutionsOf,
+  type CheckOverride,
   type ResolutionAssignee,
   type ResolutionRequest,
 } from '../execution/incident-resolution-rules';
@@ -11,6 +12,7 @@ import type {
   ResolutionKind,
 } from '../execution/records';
 import { repetitionView } from '../execution/repetition-views';
+import { requirePermission } from '../execution/task-rules';
 import type { ExecutionWorld } from '../execution/world';
 import { ServiceRefusal } from '../service-refusal';
 import type {
@@ -23,6 +25,7 @@ const OK = 200;
 const ACCEPTED = 202;
 const BAD_REQUEST = 400;
 const OPEN_STATE = 'open';
+const OVERRIDE_CHECKS = 'executions:override-check';
 const KINDS: readonly ResolutionKind[] = [
   'retry',
   'skip',
@@ -110,6 +113,13 @@ function assigneeOf(value: unknown): ResolutionAssignee | null {
   return known ? { kind, id: textOrNull(id) } : null;
 }
 
+function overrideOf(value: unknown): CheckOverride | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  return { justification: String((value as JsonObject).justification) };
+}
+
 /** Lê o corpo do pedido; o contrato já conferiu o formato. */
 function resolutionRequestOf(body: unknown): ResolutionRequest {
   const asked = (body ?? {}) as JsonObject;
@@ -123,6 +133,7 @@ function resolutionRequestOf(body: unknown): ResolutionRequest {
     values,
     assignee: assigneeOf(asked.assignee),
     note: textOrNull(asked.note),
+    override: overrideOf(asked.override),
   };
 }
 
@@ -132,11 +143,15 @@ function resolveIncident({
   params,
   body,
 }: IncidentRequest): ServiceAnswer {
+  const request = resolutionRequestOf(body);
+  if (request.override) {
+    requirePermission(world.caller, OVERRIDE_CHECKS);
+  }
   const receipt = requestResolution({
     world,
     runId: params.runId,
     incidentId: params.incidentId,
-    request: resolutionRequestOf(body),
+    request,
   });
   return { status: ACCEPTED, body: receipt };
 }

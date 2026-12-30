@@ -7,7 +7,7 @@ import type {
   RunRecord,
 } from './records';
 
-const BAD_REQUEST = 400;
+export const BAD_REQUEST = 400;
 
 export const CONFLICT = 409;
 
@@ -32,6 +32,11 @@ export interface ResolutionAssignee {
   readonly id?: string | null;
 }
 
+/** A exceção de quem conclui sem a conferência por API. */
+export interface CheckOverride {
+  readonly justification: string;
+}
+
 /** O pedido de resolução, no formato do `ResolutionBody` do `run`. */
 export interface ResolutionRequest {
   readonly kind: ResolutionKind;
@@ -39,6 +44,7 @@ export interface ResolutionRequest {
   readonly values?: JsonObject | null;
   readonly assignee?: ResolutionAssignee | null;
   readonly note?: string | null;
+  readonly override?: CheckOverride | null;
 }
 
 /** As resoluções que o serviço aceita agora: as da causa, enquanto o incidente espera; nenhuma depois. */

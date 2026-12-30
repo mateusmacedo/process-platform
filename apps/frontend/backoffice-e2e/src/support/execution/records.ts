@@ -144,7 +144,7 @@ export type ResultItem = DataItem | boolean | FileReferenceRecord | null;
 export type FieldValue = DataValue | FileReferenceRecord;
 
 /** Uma linha de um grupo nos dados, pela chave de cada subcampo. */
-export type DataRow = Readonly<Record<string, DataItem | boolean>>;
+export type DataRow = Readonly<Record<string, DataValue | FileReferenceRecord>>;
 
 /**
  * O que uma etapa deixou num dado: o valor de um campo, a referência de um arquivo, as linhas de um grupo, no "para
@@ -325,8 +325,12 @@ export interface SubfieldRecord {
   readonly required: boolean;
   /** Só na lista de opções. */
   readonly options?: readonly string[];
+  readonly itemType?: ListItemType;
+  readonly file?: FileRulesRecord;
+  readonly check?: FieldCheckRecord;
   /** Como a chave do campo: só no formulário em que algum campo tem regra. */
   readonly key?: string;
+  readonly visibleWhen?: string;
 }
 
 /** O que um campo de arquivo aceita: os tipos do catálogo e o tamanho. */

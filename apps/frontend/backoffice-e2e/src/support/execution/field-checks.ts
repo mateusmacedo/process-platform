@@ -1,5 +1,11 @@
 import { ServiceRefusal } from '../service-refusal';
-import type { FieldRecord, JsonObject, TaskRecord } from './records';
+import type {
+  FieldCheckRecord,
+  FieldRecord,
+  JsonObject,
+  SubfieldRecord,
+  TaskRecord,
+} from './records';
 import { requireAccepting, type TaskCaller } from './task-rules';
 import type { ExecutionWorld } from './world';
 
@@ -67,6 +73,8 @@ export class FieldApi {
 
 export interface FieldCheckAsked {
   readonly fieldId: string;
+  /** O grupo do subcampo conferido. */
+  readonly groupId?: string;
   readonly value: string;
 }
 
@@ -78,7 +86,32 @@ export interface FieldCheckVerdict {
 /** Lê o corpo do pedido; o contrato já conferiu o formato. */
 export function fieldCheckAskedOf(body: unknown): FieldCheckAsked {
   const fields = (body ?? {}) as JsonObject;
-  return { fieldId: String(fields.fieldId), value: String(fields.value) };
+  const groupId =
+    typeof fields.groupId === 'string' ? { groupId: fields.groupId } : {};
+  return {
+    fieldId: String(fields.fieldId),
+    value: String(fields.value),
+    ...groupId,
+  };
+}
+
+interface FieldAddress {
+  readonly fields: readonly FieldRecord[];
+  readonly fieldId: string;
+  readonly groupId?: string;
+}
+
+/** O campo do topo ou, com o grupo, o subcampo dele. */
+export function fieldOf({
+  fields,
+  fieldId,
+  groupId,
+}: FieldAddress): FieldRecord | SubfieldRecord | undefined {
+  const owners =
+    groupId === undefined
+      ? fields
+      : fields.find(({ id }) => id === groupId)?.fields;
+  return owners?.find(({ id }) => id === fieldId);
 }
 
 export interface CheckFieldParams {
@@ -97,7 +130,7 @@ export function checkField({
 }: CheckFieldParams): FieldCheckVerdict {
   const task = world.task(taskId);
   requireAccepting(task, by);
-  const check = task.fields.find(({ id }) => id === asked.fieldId)?.check;
+  const check = fieldOf({ fields: task.fields, ...asked })?.check;
   if (check === undefined || asked.value.trim() === '') {
     throw new ServiceRefusal({
       status: BAD_REQUEST,
@@ -112,19 +145,63 @@ export function checkField({
   return { result, message: result === 'refused' ? check.message : null };
 }
 
-interface RefusedField {
+/** Um valor a conferir e o endereço dele: o id do campo ou `grupo/linha/subcampo`. */
+export interface CheckedValue {
+  readonly address: string;
+  readonly value: string;
+  readonly check: FieldCheckRecord;
+}
+
+interface FormValues {
+  readonly fields: readonly FieldRecord[];
+  readonly values: JsonObject;
+}
+
+/** Os valores preenchidos que têm conferência, no topo e em cada linha dos grupos. */
+export function checkedValuesOf({
+  fields,
+  values,
+}: FormValues): readonly CheckedValue[] {
+  const checked: CheckedValue[] = [];
+  const keep = (address: string, check?: FieldCheckRecord, value?: unknown) => {
+    if (check !== undefined && typeof value === 'string' && value !== '') {
+      checked.push({ address, value, check });
+    }
+  };
+  for (const field of fields) {
+    const rows = values[field.id];
+    if (field.fields === undefined || !Array.isArray(rows)) {
+      keep(field.id, field.check, rows);
+      continue;
+    }
+    for (const [index, row] of (rows as readonly JsonObject[]).entries()) {
+      for (const inner of field.fields) {
+        const address = `${field.id}/${index + 1}/${inner.id}`;
+        keep(address, inner.check, row[inner.id]);
+      }
+    }
+  }
+  return checked;
+}
+
+interface RefusedValue {
   readonly status: number;
   readonly code: string;
   readonly message: string;
-  readonly field: FieldRecord;
+  readonly address: string;
 }
 
-function refuseField({ status, code, message, field }: RefusedField): never {
+export function refuseValue({
+  status,
+  code,
+  message,
+  address,
+}: RefusedValue): never {
   throw new ServiceRefusal({
     status,
     code,
     message,
-    details: { fields: [{ name: field.id, message }] },
+    details: { fields: [{ name: address, message }] },
   });
 }
 
@@ -137,7 +214,7 @@ export interface DecidedFields {
 
 /**
  * A conferência da conclusão, que decide: a recusa impede a decisão, e a API fora do ar só a impede no campo que pede
- * para bloquear. Devolve os ids dos campos concluídos sem conferência.
+ * para bloquear. Devolve os endereços dos valores concluídos sem conferência.
  */
 export function checkDecidedFields({
   world,
@@ -145,31 +222,30 @@ export function checkDecidedFields({
   values,
 }: DecidedFields): readonly string[] {
   const unchecked: string[] = [];
-  for (const field of task.fields) {
-    const value = values[field.id];
-    if (field.check === undefined || typeof value !== 'string') {
-      continue;
-    }
-    const { message, whenUnavailable } = field.check;
+  for (const { address, value, check } of checkedValuesOf({
+    fields: task.fields,
+    values,
+  })) {
+    const { message, whenUnavailable } = check;
     const result = world.fieldApi.check({ value, purpose: 'deciding' });
     if (result === 'refused') {
-      refuseField({
+      refuseValue({
         status: UNPROCESSABLE,
         code: 'field_check_refused',
         message,
-        field,
+        address,
       });
     }
     if (result === 'unavailable' && whenUnavailable === 'block') {
-      refuseField({
+      refuseValue({
         status: CONFLICT,
         code: 'field_check_unavailable',
         message: 'A API que confere este campo não respondeu.',
-        field,
+        address,
       });
     }
     if (result === 'unavailable') {
-      unchecked.push(field.id);
+      unchecked.push(address);
     }
   }
   return unchecked;

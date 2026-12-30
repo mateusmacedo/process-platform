@@ -166,6 +166,9 @@ function subfieldsOf({
       type,
       required: drawn.required === true,
       ...(type === 'choice' ? { options: optionsOf(drawn) } : {}),
+      ...itemTypeOf(drawn),
+      ...fileRulesOf(drawn),
+      ...checkOf(drawn),
       ...(conditional ? visibilityOf(drawn) : {}),
     });
   }
