@@ -25,6 +25,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import dev.processplatform.idempotency.Receipt;
 import dev.processplatform.idempotency.ReceiptScope;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.task.core.TaskError;
@@ -386,6 +387,31 @@ class FieldCheckUseCasesTest {
 
     assertEquals(FieldVerdict.ACCEPTED, verdict.result());
     assertEquals(1, checker.requests().size());
+  }
+
+  @Test
+  void refusesWhoReadNoReceiptButLostTheReservation() {
+    InMemoryFieldCheckReceipts reservedAfterTheRead = new InMemoryFieldCheckReceipts(
+        CLOCK) {
+      private boolean read;
+
+      @Override
+      public Uni<Receipt> find(ReceiptScope scope) {
+        if (read) {
+          return super.find(scope);
+        }
+        read = true;
+        return super.find(scope)
+            .call(() -> reserve(scope, "hash", CLOCK.instant()));
+      }
+    };
+    CheckTaskField late = new CheckTaskField(grants, people, tasks, CLOCK,
+        checks, reservedAfterTheRead);
+
+    assertFails(TaskError.Code.CONFLICT,
+        late.execute(typedCnpj("11"), key("k-1", "hash")));
+
+    assertTrue(checker.requests().isEmpty());
   }
 
   @Test
