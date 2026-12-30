@@ -108,6 +108,7 @@ func (w *checkWorld) environment() map[string]string {
 		"OIDC_URL":                 w.server.URL,
 		"OAUTH_BASE_URL":           w.server.URL,
 		"TASK_CLIENT_ID":           "task",
+		"RUN_CLIENT_ID":            "run",
 		"WORKER_CLIENT_ID":         "worker",
 		"WORKER_CLIENT_SECRET_ARN": "arn:client",
 		"PROCESS_BASE_URL":         w.server.URL,

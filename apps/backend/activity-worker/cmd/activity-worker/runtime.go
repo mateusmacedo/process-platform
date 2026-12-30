@@ -205,6 +205,7 @@ var safeKeys = map[string]bool{
 	"connectionId": true,
 	"personId":     true,
 	"requestId":    true,
+	"caller":       true,
 	"result":       true,
 	"purpose":      true,
 	"cells":        true,

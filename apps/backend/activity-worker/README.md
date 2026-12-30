@@ -31,7 +31,7 @@ A atividade continua o trace que veio no cabeçalho do Temporal e nunca começa 
 
 ## Conferência de campo (Lambda)
 
-`POST /v1/workspaces/{workspaceId}/field-checks`, com o token de máquina do `task` e o escopo `process-platform-services/connections.check`:
+`POST /v1/workspaces/{workspaceId}/field-checks`, com o token de máquina do `task` ou do `run` e o escopo `process-platform-services/connections.check`:
 
 ```json
 {
@@ -47,13 +47,13 @@ A atividade continua o trace que veio no cabeçalho do Temporal e nunca começa 
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `200 {"result": "accepted" \| "refused" \| "unavailable"}` | 2xx aceita; 400, 404, 410 e 422 recusam; o resto, o prazo, o destino bloqueado e o segredo ou a conexão ausentes são indisponível. O valor com `..`, caractere de controle ou, num segmento do caminho, barra solta é recusado sem chamada |
 | `400 invalid_input`                                        | Pedido incompleto, id fora do formato, valor acima de 200 caracteres ou caminho inválido                                                                                                                                                   |
-| `401 unauthenticated`, `403 forbidden`                     | Token inválido; outro client ou sem o escopo                                                                                                                                                                                               |
+| `401 unauthenticated`, `403 forbidden`                     | Token inválido; outro client que não o do `task` nem o do `run`, ou sem o escopo                                                                                                                                                           |
 | `503 keys_unavailable`                                     | O provedor não entregou as chaves que conferem o token                                                                                                                                                                                     |
 | `429 rate_limited`                                         | 20 conferências por minuto da pessoa, ou a taxa ou as vagas da conexão                                                                                                                                                                     |
 
 ### Lote
 
-`POST /v1/workspaces/{workspaceId}/field-check-batches`, com o mesmo token, confere vários valores de uma vez, como as células de um grupo:
+`POST /v1/workspaces/{workspaceId}/field-check-batches`, com os mesmos tokens, confere vários valores de uma vez, como as células de um grupo. A linha `field_check_batch` do log diz quem chamou em `caller` (`task` ou `run`, nunca o id do client):
 
 ```json
 {
@@ -87,9 +87,9 @@ A resposta traz um resultado por item, na ordem do pedido:
 
 O `GET /health` responde 204. A ordem da conferência de um valor é: limite da pessoa, leitura da conexão no `process` (com o client de máquina do `activity-worker`), vaga, taxa e chamada `GET` pelo mesmo cliente protegido das atividades, sem seguir redirecionamento e sem ler o corpo. Ao preencher (`typing`), usa o resultado guardado por 5 minutos e só metade das vagas e da taxa (no mínimo 1); ao concluir (`deciding`), sempre chama a API e usa o guardado só se ela falhar. O prazo é de 3 s na API e 7,5 s na função. O log leva workspace, conexão, pessoa (o id interno), resultado, código do passo que falhou e duração, nunca o valor, o endereço nem o segredo; o pedido recusado antes da conferência deixa a linha `field_check_denied`, com o código.
 
-Variáveis da função (o `serverless.yml` as lê do SSM): `OIDC_ISSUER`, `OIDC_URL`, `OAUTH_BASE_URL`, `TASK_CLIENT_ID`, `WORKER_CLIENT_ID`, `WORKER_CLIENT_SECRET_ARN`, `PROCESS_BASE_URL`, `ACTIVITY_TABLE_NAME`, `CONNECTION_SECRET_PREFIX`, `LOG_LEVEL` e, opcional, `OTEL_EXPORTER_OTLP_ENDPOINT`. A URL base é publicada em `activity-worker/api/base-url`. Na tabela do worker, o cache é `CHECK#<workspaceId>#<connectionId>`, com o HMAC-SHA-256 do destino, do caminho e do valor (a chave sai do segredo do client de máquina), e o limite por pessoa é `RATE#PERSON#<personId>`, os dois com TTL. O deploy é `pnpm nx deploy activity-worker`, depois do `process`.
+Variáveis da função (o `serverless.yml` as lê do SSM): `OIDC_ISSUER`, `OIDC_URL`, `OAUTH_BASE_URL`, `TASK_CLIENT_ID`, `RUN_CLIENT_ID`, `WORKER_CLIENT_ID`, `WORKER_CLIENT_SECRET_ARN`, `PROCESS_BASE_URL`, `ACTIVITY_TABLE_NAME`, `CONNECTION_SECRET_PREFIX`, `LOG_LEVEL` e, opcional, `OTEL_EXPORTER_OTLP_ENDPOINT`. A URL base é publicada em `activity-worker/api/base-url`. Na tabela do worker, o cache é `CHECK#<workspaceId>#<connectionId>`, com o HMAC-SHA-256 do destino, do caminho e do valor (a chave sai do segredo do client de máquina), e o limite por pessoa é `RATE#PERSON#<personId>`, os dois com TTL. O deploy é `pnpm nx deploy activity-worker`, depois do `process`.
 
-Com o Collector configurado, a conferência continua o trace do `task` e o repassa ao `process`, e nunca à API externa nem ao provedor de identidade ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)).
+Com o Collector configurado, a conferência continua o trace de quem chamou e o repassa ao `process`, e nunca à API externa nem ao provedor de identidade ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)).
 
 ## Estrutura
 
@@ -147,4 +147,5 @@ pnpm nx deploy activity-worker             # a conferência na Lambda do Floci
 pnpm nx docker:build activity-worker       # imagem process-platform/activity-worker:<tag>
 pnpm nx docker:run activity-worker         # publica a imagem e aplica o infra-local-services (o worker no ECS do Floci)
 pnpm nx docker:push-floci activity-worker  # publica no ECR do Floci (process-platform-activity-worker)
+pnpm nx smoke activity-worker              # prova no Floci a conferência em lote
 ```

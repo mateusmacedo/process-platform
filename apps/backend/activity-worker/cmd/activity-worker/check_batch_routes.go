@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"apps/backend/activity-worker/internal/core"
+	"apps/backend/activity-worker/internal/machineauth"
 )
 
 // WHY: o lote leva até 500 itens, e o JSON pode escapar cada caractere do
@@ -51,6 +52,7 @@ type batchResponse struct {
 
 type batchReport struct {
 	requestID string
+	caller    machineauth.Caller
 	batch     core.CheckBatch
 	outcome   core.BatchOutcome
 	err       error
@@ -65,7 +67,8 @@ func (h checkHandler) serveBatch(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), checkDeadline)
 	defer cancel()
 
-	if failure, failed := h.authorize(ctx, r); failed {
+	caller, failure, failed := h.authorize(ctx, r)
+	if failed {
 		h.deny(ctx, w, requestID, failure)
 		return
 	}
@@ -75,7 +78,7 @@ func (h checkHandler) serveBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	outcome, err := h.batches.CheckBatch(ctx, batch)
-	h.recordBatch(ctx, batchReport{requestID: requestID, batch: batch, outcome: outcome, err: err, elapsed: time.Since(started)})
+	h.recordBatch(ctx, batchReport{requestID: requestID, caller: caller, batch: batch, outcome: outcome, err: err, elapsed: time.Since(started)})
 	if err != nil {
 		writeCheckFailure(w, requestID, batchFailureFor(err))
 		return
@@ -129,6 +132,7 @@ func (h checkHandler) recordBatch(ctx context.Context, report batchReport) {
 	}
 	h.logger.InfoContext(ctx, "field_check_batch",
 		"requestId", report.requestID,
+		"caller", string(report.caller),
 		"workspaceId", report.batch.WorkspaceID,
 		"connectionId", connectionsOf(report),
 		"personId", report.batch.PersonID,

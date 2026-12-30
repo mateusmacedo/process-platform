@@ -15,7 +15,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 )
 
-// CheckScope é o escopo que só o client de máquina do task recebe.
+// CheckScope é o escopo dos clients de máquina do task e do run.
 const CheckScope = "process-platform-services/connections.check"
 
 const accessTokenUse = "access"
@@ -30,16 +30,26 @@ var (
 	ErrKeysUnavailable = errors.New("keys_unavailable")
 )
 
+// Caller é o serviço que chamou, pelo nome fixo que vai ao log, e nunca pelo id
+// do client.
+type Caller string
+
+const (
+	CallerTask Caller = "task"
+	CallerRun  Caller = "run"
+)
+
 type Config struct {
-	Issuer   string
-	JWKSURL  string
-	ClientID string
+	Issuer       string
+	JWKSURL      string
+	TaskClientID string
+	RunClientID  string
 }
 
 type Verifier struct {
-	keys     oidc.KeySet
-	issuer   string
-	clientID string
+	keys    oidc.KeySet
+	issuer  string
+	callers map[string]Caller
 }
 
 // keysTransport transforma a resposta de erro do provedor em falha de leitura,
@@ -82,9 +92,9 @@ func (k *callKeys) VerifySignature(ctx context.Context, jwt string) ([]byte, err
 func New(config Config) *Verifier {
 	keysContext := oidc.ClientContext(context.Background(), &http.Client{Timeout: keysTimeout, Transport: keysTransport{}})
 	return &Verifier{
-		keys:     oidc.NewRemoteKeySet(keysContext, config.JWKSURL),
-		issuer:   config.Issuer,
-		clientID: config.ClientID,
+		keys:    oidc.NewRemoteKeySet(keysContext, config.JWKSURL),
+		issuer:  config.Issuer,
+		callers: map[string]Caller{config.TaskClientID: CallerTask, config.RunClientID: CallerRun},
 	}
 }
 
@@ -94,27 +104,32 @@ type claims struct {
 	Scope    string `json:"scope"`
 }
 
-// Verify devolve ErrUnauthenticated para o token que não vale, ErrForbidden
-// para o token válido de quem não pode conferir e ErrKeysUnavailable quando o
-// provedor não responde.
-func (v *Verifier) Verify(ctx context.Context, rawToken string) error {
+// Verify devolve o serviço que chamou, ErrUnauthenticated para o token que não
+// vale, ErrForbidden para o token válido de quem não pode conferir e
+// ErrKeysUnavailable quando o provedor não responde.
+func (v *Verifier) Verify(ctx context.Context, rawToken string) (Caller, error) {
 	keys := &callKeys{keys: v.keys}
 	token, err := oidc.NewVerifier(v.issuer, keys, &oidc.Config{SkipClientIDCheck: true}).Verify(ctx, rawToken)
 	if errors.Is(keys.failure, ErrKeysUnavailable) || errors.Is(keys.failure, context.DeadlineExceeded) {
-		return fmt.Errorf("%w: %v", ErrKeysUnavailable, err)
+		return "", fmt.Errorf("%w: %v", ErrKeysUnavailable, err)
 	}
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrUnauthenticated, err)
+		return "", fmt.Errorf("%w: %v", ErrUnauthenticated, err)
 	}
 	var found claims
 	if err := token.Claims(&found); err != nil {
-		return fmt.Errorf("%w: %v", ErrUnauthenticated, err)
+		return "", fmt.Errorf("%w: %v", ErrUnauthenticated, err)
 	}
 	if found.TokenUse != accessTokenUse {
-		return ErrUnauthenticated
+		return "", ErrUnauthenticated
 	}
-	if found.ClientID != v.clientID || !slices.Contains(strings.Fields(found.Scope), CheckScope) {
-		return ErrForbidden
+	return v.callerOf(found)
+}
+
+func (v *Verifier) callerOf(found claims) (Caller, error) {
+	caller, known := v.callers[found.ClientID]
+	if !known || found.ClientID == "" || !slices.Contains(strings.Fields(found.Scope), CheckScope) {
+		return "", ErrForbidden
 	}
-	return nil
+	return caller, nil
 }
