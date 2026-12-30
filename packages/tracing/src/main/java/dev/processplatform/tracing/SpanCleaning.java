@@ -50,7 +50,7 @@ public final class SpanCleaning {
   private static final Pattern QUERY = Pattern.compile("\\?.*", Pattern.DOTALL);
   private static final Pattern UUID = Pattern.compile(
       "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
-  private static final Pattern NUMBER = Pattern.compile("/[0-9]+");
+  private static final Pattern NUMBER = Pattern.compile("/\\d+");
 
   // WHY: lista ilegível derruba a aplicação na partida, antes de qualquer span.
   private static final Set<String> ALLOWED = readList();
@@ -84,31 +84,6 @@ public final class SpanCleaning {
     } catch (IOException cause) {
       throw new UncheckedIOException(cause);
     }
-  }
-
-  private static String cleanedName(SpanData span) {
-    String name = httpName(span.getName(), span.getAttributes());
-    name = QUERY.matcher(name).replaceAll("");
-    name = UUID.matcher(name).replaceAll("{id}");
-    return NUMBER.matcher(name).replaceAll("/{id}");
-  }
-
-  // WHY: o span do SDK da AWS leva atributos HTTP, mas o nome dele é o da
-  // operação, sem dado; o rpc.method o identifica, e o nome fica.
-  private static String httpName(String name, Attributes attributes) {
-    String result = name;
-    String route = attributes.get(ROUTE);
-    String method = attributes.get(REQUEST_METHOD);
-    if (method != null && route != null) {
-      result = method + " " + route;
-    } else if (method != null && attributes.get(RPC_METHOD) == null) {
-      result = method;
-    }
-    String legacy = attributes.get(LEGACY_METHOD);
-    if (legacy != null) {
-      result = route == null ? legacy : legacy + " " + route;
-    }
-    return result;
   }
 
   private static Attributes allowed(Attributes attributes) {
@@ -147,20 +122,8 @@ public final class SpanCleaning {
         context.getTraceFlags(), TraceState.getDefault());
   }
 
-  private static Resource cleanedResource(Resource resource) {
-    return Resource.create(allowed(resource.getAttributes()),
-        resource.getSchemaUrl());
-  }
-
-  private static InstrumentationScopeInfo cleanedScope(
-      InstrumentationScopeInfo scope) {
-    return InstrumentationScopeInfo.builder(scope.getName())
-        .setVersion(scope.getVersion()).setSchemaUrl(scope.getSchemaUrl())
-        .setAttributes(allowed(scope.getAttributes())).build();
-  }
-
   // WHY: os três totais acompanham o que sobrou; com os do original, o envio
-  // marcaria todo span como tendo dados descartados pelo limite do SDK.
+  // marcaria cada span como tendo dados descartados pelo limite do SDK.
   private static final class CleanedSpanData extends DelegatingSpanData {
 
     private final String name;
@@ -245,6 +208,45 @@ public final class SpanCleaning {
     @Override
     public int getTotalRecordedLinks() {
       return links.size();
+    }
+
+    private static String cleanedName(SpanData span) {
+      String cleaned = httpName(span.getName(), span.getAttributes());
+      cleaned = QUERY.matcher(cleaned).replaceAll("");
+      cleaned = UUID.matcher(cleaned).replaceAll("{id}");
+      return NUMBER.matcher(cleaned).replaceAll("/{id}");
+    }
+
+    // WHY: o span do SDK da AWS leva atributos HTTP, mas o nome dele é o da
+    // operação, sem dado; o rpc.method o identifica, e o nome fica.
+    private static String httpName(String spanName,
+        Attributes attributes) {
+      String result = spanName;
+      String route = attributes.get(ROUTE);
+      String method = attributes.get(REQUEST_METHOD);
+      if (method != null && route != null) {
+        result = method + " " + route;
+      } else if (method != null && attributes.get(RPC_METHOD) == null) {
+        result = method;
+      }
+      String legacy = attributes.get(LEGACY_METHOD);
+      if (legacy != null) {
+        result = route == null ? legacy : legacy + " " + route;
+      }
+      return result;
+    }
+
+    private static Resource cleanedResource(Resource original) {
+      return Resource.create(allowed(original.getAttributes()),
+          original.getSchemaUrl());
+    }
+
+    private static InstrumentationScopeInfo cleanedScope(
+        InstrumentationScopeInfo original) {
+      return InstrumentationScopeInfo.builder(original.getName())
+          .setVersion(original.getVersion())
+          .setSchemaUrl(original.getSchemaUrl())
+          .setAttributes(allowed(original.getAttributes())).build();
     }
 
     // WHY: a igualdade do DelegatingSpanData já compara pelos getters, que
