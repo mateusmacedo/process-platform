@@ -127,3 +127,34 @@ groups:
               expression: A
               conditions:
                 - evaluator: { type: lt, params: [1] }
+      # WHY: o access-instancia-fora só vê a falta de instância; este vê o que os
+      # chamadores sentem, como prazo, 5xx e rede. A janela é de 10 minutos porque
+      # o run-worker repete a linha no máximo a cada 4 minutos enquanto a etapa
+      # espera.
+      - uid: access-indisponivel
+        title: Autorização sem resposta aos serviços
+        condition: B
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: autorizacao
+        panelId: 7
+        annotations:
+          summary: 'O access não respondeu a um serviço nos últimos 10 minutos. As APIs recusaram o pedido com 503 access_unavailable; o run-worker não recusa, a etapa espera o access voltar. A linha, com o motivo, está no Logs do serviço.'
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum by (service_name) (count_over_time({service_name=~".+"} |= `Access unavailable service=` [10m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }

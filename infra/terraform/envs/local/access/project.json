@@ -25,6 +25,7 @@
       "{workspaceRoot}/infra/terraform/modules/private-http-api/*.tf",
       "{workspaceRoot}/infra/terraform/modules/private-http-api/.terraform.lock.hcl",
       "{workspaceRoot}/infra/terraform/modules/private-http-api/tests/*.tftest.hcl",
+      "{projectRoot}/tests/*.tftest.hcl",
       {
         "runtime": "terraform version -json"
       }
@@ -86,10 +87,10 @@
     "test": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["terraformModuleTests"],
+      "inputs": ["terraformModuleTests", "terraform"],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "export TF_DATA_DIR=../../../../tmp/terraform/infra-local-access-module; terraform -chdir=../../../modules/private-http-api init -backend=false -input=false -lockfile=readonly && terraform -chdir=../../../modules/private-http-api test"
+        "command": "export TF_DATA_DIR=../../../../tmp/terraform/infra-local-access-module; terraform -chdir=../../../modules/private-http-api init -backend=false -input=false -lockfile=readonly && terraform -chdir=../../../modules/private-http-api test && export TF_DATA_DIR=../../../../../tmp/terraform/infra-local-access-env && terraform init -backend=false -input=false -lockfile=readonly && terraform test"
       }
     },
     "plan": {

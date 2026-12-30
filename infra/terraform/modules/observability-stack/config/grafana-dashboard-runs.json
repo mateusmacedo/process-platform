@@ -963,6 +963,41 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "Sem resposta do access",
+      "description": "A API responde 503; o run-worker não recusa: a etapa espera o access voltar, e a linha e a medida saem uma vez, no começo da espera.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 105,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (reason) (count_over_time({service_name=~\"run|run-worker\"} |= `\"Name\":\"AccessUnavailable\"` | json reason=\"reason\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{reason}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
     }
   ]
 }
