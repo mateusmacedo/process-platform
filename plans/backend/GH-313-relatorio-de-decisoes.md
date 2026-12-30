@@ -670,3 +670,12 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **E2e, conclusão com a API de conferência fora do ar**: 1) o simulado solta a chave quando o veredito é indisponível, como o `task` de verdade; 2) afrouxar o teste. **Escolhida**: 1: o defeito era do simulado, que repetia a primeira resposta. O segundo e2e tinha um seletor que casava com dois elementos, e ficou preciso.
 - **Achados do Sonar**: corrigidos na causa, sem marcar nem suprimir. Origem: `GH-313-levantamento/retornos/sonar-369-backend.md`, com as opções de cada um. O recibo de conferência sem a imagem do recurso falhava com `NullPointerException`; agora usa o `keptResult`, como os outros recibos. O recurso de processos, com 8 dependências, passou a receber dois grupos de casos de uso, no molde do `board` (`AutomationUseCases`).
 - **Cobertura do código novo em 89,8%**: 1) testes do núcleo para o histórico e os conjuntos de exemplo, que só tinham teste pela API; 2) só o mínimo para passar de 90%. **Escolhida**: 1: a regra desses casos de uso (posse, limite, revisão velha, repetição) mora no núcleo.
+||||||| parent of fdb860673 (docs(docs): record the decisions of the cited option)
+
+### 94. A opção citada na expressão (passos A e B do pacote 3, #352) (30/12/2026, 15:21)
+
+- **Origem**: `GH-313-levantamento/retornos/formularios-backend-1.md` e `formularios-qa-1.md`, com as opções de cada escolha.
+- **Onde a comparação é lida**: na mesma caminhada da árvore do CEL que já lê as referências, e exposta em `ExpressionEngine.Checked.comparisons`; a alternativa, uma segunda leitura por texto, erraria com macros e nomes locais.
+- **Observabilidade**: a publicação recusada ganha uma linha por código (`Publication refused code= count=`) e a medida `PublicationRefusals`, sem a expressão nem o valor.
+- **Dublê do motor no núcleo**: um novo, com comparações registradas, e não o falso comum, para não mudar os testes antigos.
+- **Fica para o passo 3.2**: a condição de um subcampo que lê `linha.<campo>`, porque esse caminho ainda não existe.
