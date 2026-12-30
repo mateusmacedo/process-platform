@@ -86,11 +86,14 @@ final class MigrationReceiptItem {
     if (PLAN.equals(kind)) {
       return MigrationItems.planOf(image);
     }
-    MigrationBatch batch = MigrationItems.batchOf(image);
     if (BATCH.equals(kind)) {
-      return batch;
+      return MigrationItems.batchOf(image);
     }
-    return JsonText.read(image.get(ITEMS).s(), MigrationViewImage.class)
-        .toView(batch);
+    if (VIEW.equals(kind)) {
+      return JsonText.read(image.get(ITEMS).s(), MigrationViewImage.class)
+          .toView(MigrationItems.batchOf(image));
+    }
+    throw new IllegalStateException(
+        "tipo de recibo desconhecido no item gravado: " + kind);
   }
 }
