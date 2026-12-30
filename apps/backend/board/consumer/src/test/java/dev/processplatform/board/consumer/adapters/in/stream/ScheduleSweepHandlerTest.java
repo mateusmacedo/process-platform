@@ -2,6 +2,7 @@ package dev.processplatform.board.consumer.adapters.in.stream;
 
 import dev.processplatform.tracing.fixtures.MeasureLines;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -15,12 +16,17 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Logger;
 
+import org.jboss.logmanager.ExtLogRecord;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.ThrowingSupplier;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import dev.processplatform.board.consumer.CapturedLines;
 import dev.processplatform.board.core.application.service.RunScheduledAutomations;
 import dev.processplatform.board.core.application.service.RunScheduledAutomations.Outcome;
 import dev.processplatform.board.core.application.service.RunScheduledAutomations.Report;
@@ -75,6 +81,41 @@ class ScheduleSweepHandlerTest {
       assertEquals("schedule", JSON.readTree(measures
           .of("DeletedWorkspaceRefusals").getFirst()).path("effect").asText());
     }
+  }
+
+  @Test
+  void logsTheScheduleOfADeletedWorkspaceOnceAndNotAsAFailure()
+      throws IOException {
+    when(sweep.execute(ScheduleSweepHandler.SCHEDULES_PER_RUN)).thenReturn(
+        Uni.createFrom().item(new Report(List.of(
+            new ScheduleRun(new AutomationId("a-1"),
+                Instant.parse("2026-12-17T16:00:00Z"),
+                Outcome.WORKSPACE_DELETED, 0, false, List.of(),
+                Optional.of("workspace_deleted"),
+                Optional.of(new WorkspaceId("w-closed"))),
+            new ScheduleRun(new AutomationId("a-2"),
+                Instant.parse("2026-12-17T16:00:00Z"), Outcome.FAILED, 0,
+                false, List.of(), Optional.of("conflict"))))));
+
+    List<String> lines = linesOf(this::handled);
+
+    assertEquals(1, lines.stream()
+        .filter(line -> line.contains("w-closed")).count(), lines::toString);
+    assertEquals(List.of("Scheduled automation a-2 failed: conflict"),
+        lines.stream().filter(line -> line.contains(" failed: ")).toList());
+  }
+
+  private static List<String> linesOf(ThrowingSupplier<?> work) {
+    List<ExtLogRecord> lines = new CopyOnWriteArrayList<>();
+    CapturedLines captured = new CapturedLines(lines);
+    Logger logger = Logger.getLogger("dev.processplatform.board.consumer");
+    logger.addHandler(captured);
+    try {
+      assertDoesNotThrow(work);
+    } finally {
+      logger.removeHandler(captured);
+    }
+    return lines.stream().map(ExtLogRecord::getFormattedMessage).toList();
   }
 
   @Test
