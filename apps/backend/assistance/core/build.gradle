@@ -1,0 +1,20 @@
+// WHY: núcleo do serviço em Java puro. Sem Quarkus no classpath, o compilador
+// barra qualquer dependência do domínio no runtime (ADR 0008).
+plugins {
+  id 'java-test-fixtures'
+}
+
+// NOTE: os dublês das portas ficam em src/testFixtures, porque servem aos
+// testes daqui, da API, do consumidor e da persistência.
+// NOTE: da inferência, o núcleo usa a porta e as formas; o desenho do processo
+// é o da lib process-graph, que o editor e os outros serviços já leem.
+dependencies {
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  api 'io.smallrye.reactive:mutiny'
+  api project(':idempotency')
+  api project(':inference')
+  api project(':process-graph')
+
+  testImplementation testFixtures(project(':process-graph'))
+}

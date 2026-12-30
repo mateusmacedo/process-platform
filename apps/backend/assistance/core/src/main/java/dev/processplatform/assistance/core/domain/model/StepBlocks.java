@@ -1,0 +1,52 @@
+package dev.processplatform.assistance.core.domain.model;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+import dev.processplatform.process.graph.domain.model.NodeKind;
+
+/** Os cinco blocos e os tipos de campo que uma proposta pode criar. */
+final class StepBlocks {
+
+  private static final Set<NodeKind> KINDS = EnumSet.of(NodeKind.START,
+      NodeKind.HUMAN_TASK, NodeKind.DECISION, NodeKind.APPROVAL,
+      NodeKind.END);
+
+  static final String TEXT = "text";
+  static final String LONG_TEXT = "long-text";
+  static final String NUMBER = "number";
+  static final String DATE = "date";
+  static final String CHOICE = "choice";
+  static final String CHECKBOX = "checkbox";
+  static final String GROUP = "group";
+
+  static final List<String> FIELD_TYPES = List.of(TEXT, LONG_TEXT, NUMBER,
+      DATE, CHOICE, CHECKBOX);
+
+  private StepBlocks() {
+  }
+
+  static List<String> kindCodes() {
+    List<String> codes = new ArrayList<>();
+    for (NodeKind kind : KINDS) {
+      codes.add(kind.value());
+    }
+    return codes;
+  }
+
+  static NodeKind kindOf(String code) {
+    for (NodeKind kind : KINDS) {
+      if (kind.value().equals(code)) {
+        return kind;
+      }
+    }
+    throw new RefusedProposal(SuggestionFailure.OUT_OF_CONTRACT);
+  }
+
+  /** Só a tarefa humana e a aprovação têm responsável. */
+  static boolean takesAssignee(NodeKind kind) {
+    return kind == NodeKind.HUMAN_TASK || kind == NodeKind.APPROVAL;
+  }
+}

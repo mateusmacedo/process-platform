@@ -1,0 +1,39 @@
+plugins {
+  id 'io.quarkus'
+}
+
+// WHY: o consumidor das filas é uma aplicação separada, só com a extensão
+// quarkus-amazon-lambda, porque a quarkus-amazon-lambda-http recusa outra
+// classe de handler no mesmo artefato (ADR 0008). Ele roda só na Lambda e usa
+// o núcleo do serviço do qual faz parte, e nunca a aplicação HTTP dele.
+dependencies {
+  implementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  implementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
+  implementation project(':assistance-core')
+  implementation project(':assistance-persistence')
+  implementation project(':machine-client')
+  implementation project(':outbox')
+  implementation project(':tracing')
+  implementation 'io.quarkus:quarkus-amazon-lambda'
+  implementation 'io.quarkus:quarkus-arc'
+  implementation 'io.quarkus:quarkus-jackson'
+  implementation 'io.quarkus:quarkus-logging-json'
+  implementation 'io.quarkus:quarkus-rest-client-jackson'
+  implementation 'io.quarkus:quarkus-oidc-client'
+  implementation 'io.quarkus:quarkus-rest-client-oidc-filter'
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb'
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-sqs'
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-secretsmanager'
+  implementation 'software.amazon.awssdk:netty-nio-client'
+
+  testImplementation testFixtures(project(':assistance-core'))
+  testImplementation testFixtures(project(':tracing'))
+  testImplementation 'io.quarkus:quarkus-junit'
+  testImplementation 'io.rest-assured:rest-assured'
+}
+
+tasks.named('test') {
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+}

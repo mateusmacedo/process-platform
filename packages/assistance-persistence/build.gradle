@@ -1,0 +1,32 @@
+// NOTE: os adaptadores da tabela do assistance (as portas de dados do
+// assistance-core), usados pelas duas aplicações do serviço: a API (assistance)
+// e o consumidor (assistance-consumer). O build.gradle da raiz já aplica o
+// java-library, o Spotless, o JaCoCo e o lock; aqui entram só as dependências
+// da lib, com a versão vinda dos BOMs do Quarkus.
+// WHY: o núcleo, o cliente do DynamoDB e as anotações de CDI aparecem na API
+// pública dos adaptadores (tipos das portas e a produção dos beans), por isso
+// entram como api. O cliente HTTP do SDK fica com cada aplicação.
+dependencies {
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
+
+  api project(':assistance-core')
+  api 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb-enhanced'
+  api 'io.quarkus:quarkus-arc'
+
+  // WHY: o recorte do desenho é guardado no documento do editor, que a
+  // process-document já lê e escreve; a outbox traz a linha e a medida da
+  // gravação disputada. Nenhum tipo delas aparece nas portas.
+  implementation project(':process-document')
+  implementation project(':outbox')
+  implementation 'com.fasterxml.jackson.core:jackson-databind'
+
+  testImplementation testFixtures(project(':assistance-core'))
+  testImplementation 'org.mockito:mockito-core'
+}
+
+tasks.named('test') {
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+}

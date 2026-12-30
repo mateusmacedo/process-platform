@@ -1,0 +1,882 @@
+---
+openapi: 3.1.0
+components:
+  schemas:
+    Answer:
+      type: object
+      properties:
+        question:
+          type: string
+        answer:
+          type: string
+    Base:
+      type: object
+      properties:
+        processId:
+          type: string
+        draftRevision:
+          type: integer
+          format: int64
+        editorChange:
+          type: integer
+          format: int64
+        levelPath:
+          type: array
+          items:
+            type: string
+    ChangeResource:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - suggestion
+        id:
+          type: string
+        revision:
+          type: integer
+          format: int64
+    ChangesResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        cursor:
+          type: string
+        hasMore:
+          type: boolean
+    ContentView:
+      type: object
+      properties:
+        operations:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationView"
+        openQuestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionView"
+        examples:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExampleView"
+        explanation:
+          $ref: "#/components/schemas/ExplanationView"
+    Detail:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        requestId:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/Field"
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          $ref: "#/components/schemas/Detail"
+    ExampleValueView:
+      type: object
+      properties:
+        nodeId:
+          type: string
+        dataKey:
+          type: string
+        value:
+          type: string
+    ExampleView:
+      type: object
+      properties:
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExampleValueView"
+        expectedBranchId:
+          type: string
+        expectedVisible:
+          type: boolean
+    ExplanationView:
+      type: object
+      properties:
+        text:
+          type: string
+        references:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferenceView"
+        limitations:
+          type: array
+          items:
+            type: string
+        fieldSuggestion:
+          $ref: "#/components/schemas/FieldSuggestionView"
+    Field:
+      type: object
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+    FieldSuggestionView:
+      type: object
+      properties:
+        fieldId:
+          type: string
+        value:
+          type: string
+    Item:
+      type: object
+      properties:
+        resource:
+          $ref: "#/components/schemas/ChangeResource"
+    Item1:
+      type: object
+      properties:
+        id:
+          type: string
+    OperationView:
+      type: object
+      properties:
+        type:
+          type: string
+        id:
+          type: string
+        nodeId:
+          type: string
+        port:
+          type: string
+        targetId:
+          type: string
+        edgeId:
+          type: string
+        branchId:
+          type: string
+        fieldId:
+          type: string
+        kind:
+          type: string
+        label:
+          type: string
+        source:
+          type: string
+        fieldType:
+          type: string
+        key:
+          type: string
+        required:
+          type: boolean
+        options:
+          type: array
+          items:
+            type: string
+        dataNodeId:
+          type: string
+        dataKey:
+          type: string
+        operator:
+          type: string
+        value:
+          type: string
+        assignee:
+          type: string
+    PartView:
+      type: object
+      properties:
+        seq:
+          type: integer
+          format: int32
+        kind:
+          type: string
+          enum:
+          - understanding
+          - operation
+          - question
+          - revision
+          - example
+          - explanation
+        understanding:
+          type: string
+        sourceExcerpt:
+          type: string
+        replaces:
+          type: integer
+          format: int32
+        reason:
+          type: string
+        explained:
+          type: boolean
+        content:
+          $ref: "#/components/schemas/ContentView"
+    ProposalView:
+      type: object
+      properties:
+        operations:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationView"
+        openQuestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionView"
+        examples:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExampleView"
+        explanation:
+          $ref: "#/components/schemas/ExplanationView"
+        bypassedApprovals:
+          type: array
+          items:
+            type: string
+        changedSteps:
+          type: array
+          items:
+            $ref: "#/components/schemas/StepChangeView"
+        partial:
+          type: boolean
+    QuestionView:
+      type: object
+      properties:
+        question:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+        nodeId:
+          type: string
+    ReferenceView:
+      type: object
+      properties:
+        kind:
+          type: string
+        nodeId:
+          type: string
+        itemId:
+          type: string
+    Selection:
+      type: object
+      properties:
+        nodeId:
+          type: string
+        branchId:
+          type: string
+        fieldId:
+          type: string
+    SettingsBody:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        provider:
+          type: string
+    SettingsResponse:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        provider:
+          type: string
+        spendLimitMicrosUsd:
+          type: integer
+          format: int64
+          description: "Teto de gasto do mês, em milionésimos de dólar. Só vai para\
+            \ quem tem workspace:manage."
+        spendCommittedMicrosUsd:
+          type: integer
+          format: int64
+          description: "Gasto e reservado do mês, em milionésimos de dólar. Só vai\
+            \ para quem tem workspace:manage."
+        spendMonth:
+          type: string
+          description: "Mês dos valores, aaaa-mm, em UTC. Só vai para quem tem workspace:manage."
+    StepChangeView:
+      type: object
+      properties:
+        nodeId:
+          type: string
+        before:
+          type: object
+          additionalProperties: {}
+        after:
+          type: object
+          additionalProperties: {}
+    SuggestionBody:
+      type: object
+      properties:
+        intent:
+          type: string
+        text:
+          type: string
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Answer"
+        base:
+          $ref: "#/components/schemas/Base"
+        selection:
+          $ref: "#/components/schemas/Selection"
+    SuggestionCreatedResponse:
+      type: object
+      properties:
+        id:
+          type: string
+    SuggestionListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item1"
+    SuggestionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        partial:
+          type: boolean
+        failure:
+          type: string
+        testAnswer:
+          type: boolean
+        stage:
+          type: string
+          enum:
+          - queued
+          - reading
+          - consulting
+          - assembling
+          - checking
+        stageTool:
+          type: string
+        revision:
+          type: integer
+          format: int64
+        deadline:
+          type: string
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartView"
+        proposal:
+          $ref: "#/components/schemas/ProposalView"
+    SuggestionStateResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+  securitySchemes:
+    SecurityScheme:
+      description: Authentication
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /v1/workspaces/{workspaceId}/assistance/settings:
+    get:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: A configuração do espaço
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsResponse"
+        "404":
+          description: Não existe no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Autorização indisponível
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Read
+      tags:
+      - Settings Resource
+      security:
+      - SecurityScheme: []
+    put:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsBody"
+        required: true
+      responses:
+        "200":
+          description: A configuração gravada
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsResponse"
+        "400":
+          description: Pedido inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão ou espaço excluído
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Falta o fornecedor, ou chave reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A revisão mudou
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Sem If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Autorização indisponível
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Change
+      tags:
+      - Settings Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/assistance/suggestions:
+    get:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: processId
+        in: query
+        schema:
+          type: string
+      - name: state
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Os pedidos que aguardam resposta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuggestionListResponse"
+        "400":
+          description: Filtro inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Autorização indisponível
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Suggestions Resource
+      security:
+      - SecurityScheme: []
+    post:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuggestionBody"
+        required: true
+      responses:
+        "202":
+          description: Pedido aceito
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuggestionCreatedResponse"
+        "400":
+          description: Pedido inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão ou espaço excluído
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Operação desligada, teto de gasto ou chave reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O rascunho mudou
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Contexto grande demais
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Pedidos demais abertos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Fila ou autorização indisponível
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Create
+      tags:
+      - Suggestions Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/assistance/suggestions/{suggestionId}:
+    get:
+      parameters:
+      - name: suggestionId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: afterPart
+        in: query
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: A sugestão e as partes depois de afterPart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuggestionResponse"
+        "404":
+          description: Não existe no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Autorização indisponível
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          description: Identificador inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Assistência desligada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Read
+      tags:
+      - Suggestions Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/assistance/suggestions/{suggestionId}/cancel:
+    post:
+      parameters:
+      - name: suggestionId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "Cancelada, ou já encerrada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuggestionStateResponse"
+        "400":
+          description: Sem a chave de repetição
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Autorização indisponível
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Cancel
+      tags:
+      - Suggestions Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/assistance/suggestions/{suggestionId}/stop:
+    post:
+      parameters:
+      - name: suggestionId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "Parada pedida, ou já encerrada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuggestionStateResponse"
+        "400":
+          description: Sem a chave de repetição
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Autorização indisponível
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Stop
+      tags:
+      - Suggestions Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/changes:
+    get:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: after
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: As mudanças depois do cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangesResponse"
+        "400":
+          description: Cursor inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "410":
+          description: Cursor mais velho que o registro (changes_cursor_expired)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Autorização indisponível
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Changes Resource
+      security:
+      - SecurityScheme: []
+info:
+  title: assistance
+  version: 0.1.0-SNAPSHOT
+  description: Operação assistida
+servers:
+- url: http://localhost:8080
+  description: Auto generated value
+- url: http://0.0.0.0:8080
+  description: Auto generated value

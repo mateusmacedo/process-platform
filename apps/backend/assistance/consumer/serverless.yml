@@ -1,0 +1,133 @@
+service: assistance-consumer
+
+frameworkVersion: '4'
+
+# WHY: no Floci o zip é o build JVM, rápido e leve para o ciclo de dev; nos
+# stages da AWS é o executável nativo, com cold start curto.
+params:
+  default:
+    lambdaRuntime: provided.al2023
+    accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
+    oauthUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}
+  local:
+    lambdaRuntime: java21
+    accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
+    oauthUrl: http://localhost.floci.io:4566/cognito-idp
+
+# WHY: em custom.logRetentionInDays, sem retenção o grupo de logs da função
+# nunca expira e o custo de armazenamento só cresce; prod guarda mais para
+# investigação.
+custom:
+  logRetentionInDays:
+    prod: 30
+  nxServerless:
+    language: java
+    type: dynamodb-stream
+    gradleProject: assistance-consumer
+  ssm: /process-platform/${sls:stage}/${aws:region}
+
+# WHY: em provider.architecture, o native-image não faz cross-compile; o
+# executável tem a arquitetura da máquina do build.
+# NOTE: a tabela e as filas, com as DLQs, são do Terraform (ADR 0004): o serviço
+# só lê os nomes no contrato SSM. O ambiente é o mesmo nas duas funções, porque o
+# artefato é um só e a aplicação exige a configuração inteira na partida.
+provider:
+  name: aws
+  stage: ${opt:stage, 'local'}
+  region: ${env:AWS_REGION, 'us-east-1'}
+  runtime: ${param:lambdaRuntime}
+  architecture: ${env:SLS_ARCH, 'x86_64'}
+  memorySize: 256
+  logRetentionInDays: ${self:custom.logRetentionInDays.${sls:stage}, 7}
+  environment:
+    LOG_LEVEL: ${ssm:${self:custom.ssm}/assistance-consumer/config/log-level, 'info'}
+    ASSISTANCE_TABLE_NAME: ${ssm:${self:custom.ssm}/assistance/table/name}
+    ASSISTANCE_SUGGESTIONS_QUEUE_URL: ${ssm:${self:custom.ssm}/assistance/suggestions-queue/url}
+    ASSISTANCE_ACCESS_URL: ${param:accessUrl}
+    ASSISTANCE_OAUTH_BASE_URL: ${param:oauthUrl}
+    ASSISTANCE_MACHINE_CLIENT_ID: ${ssm:${self:custom.ssm}/assistance/cognito-client/id}
+    ASSISTANCE_MACHINE_SECRET_ARN: ${ssm:${self:custom.ssm}/assistance/cognito-client/secret-arn}
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
+
+package:
+  individually: true
+
+# NOTE: o runtime provided.al2023 ignora o handler e executa o bootstrap; o
+# handler da aplicação sai de QUARKUS_LAMBDA_HANDLER.
+# NOTE: cada função tem a sua role, só com o que ela usa. A conferência de
+# condição da transação tem permissão própria (ConditionCheckItem).
+# WHY: em suggestions, uma mensagem por vez e no máximo cinco ao mesmo tempo
+# seguram o gasto com o fornecedor; o timeout cobre as tentativas da volta. A
+# resposta lista só as mensagens que falharam, e a fila as entrega de novo até a
+# DLQ.
+# WHY: em inbox, o timeout de 60 s fica em um sexto da visibilidade da fila, e o
+# lote de 1 porque encerrar as sugestões de um espaço espera até 50 s.
+# NOTE: o inbox lê o segredo do client de máquina porque sobe o mesmo artefato,
+# com o cliente OIDC configurado.
+functions:
+  suggestions:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    timeout: 150
+    package:
+      artifact: build/function.zip
+    environment:
+      QUARKUS_LAMBDA_HANDLER: suggestions
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action:
+              - dynamodb:GetItem
+              - dynamodb:PutItem
+              - dynamodb:UpdateItem
+              - dynamodb:DeleteItem
+              - dynamodb:Query
+            Resource: ${ssm:${self:custom.ssm}/assistance/table/arn}
+          - Effect: Allow
+            Action:
+              - sqs:ReceiveMessage
+              - sqs:DeleteMessage
+              - sqs:GetQueueAttributes
+              - sqs:ChangeMessageVisibility
+            Resource: ${ssm:${self:custom.ssm}/assistance/suggestions-queue/arn}
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: ${ssm:${self:custom.ssm}/assistance/cognito-client/secret-arn}
+    events:
+      - sqs:
+          arn: ${ssm:${self:custom.ssm}/assistance/suggestions-queue/arn}
+          batchSize: 1
+          maximumConcurrency: 5
+          functionResponseType: ReportBatchItemFailures
+  inbox:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    timeout: 60
+    package:
+      artifact: build/function.zip
+    environment:
+      QUARKUS_LAMBDA_HANDLER: inbox
+    iam:
+      role:
+        statements:
+          - Effect: Allow
+            Action:
+              - dynamodb:GetItem
+              - dynamodb:PutItem
+              - dynamodb:UpdateItem
+              - dynamodb:DeleteItem
+              - dynamodb:Query
+            Resource: ${ssm:${self:custom.ssm}/assistance/table/arn}
+          - Effect: Allow
+            Action:
+              - sqs:ReceiveMessage
+              - sqs:DeleteMessage
+              - sqs:GetQueueAttributes
+            Resource: ${ssm:${self:custom.ssm}/assistance/inbox-queue/arn}
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: ${ssm:${self:custom.ssm}/assistance/cognito-client/secret-arn}
+    events:
+      - sqs:
+          arn: ${ssm:${self:custom.ssm}/assistance/inbox-queue/arn}
+          batchSize: 1
+          functionResponseType: ReportBatchItemFailures
