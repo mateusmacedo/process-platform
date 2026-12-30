@@ -1,6 +1,6 @@
 # Pedido ao qa: suíte de contrato da porta de inferência (passo P3 da #277)
 
-Valem as `regras-comuns.md` desta pasta e o `desenho-adaptadores.md` (seções 2.1 e 3) com a entrada 106 do `GH-275-relatorio-de-decisoes.md`. Worktree `GH-276`.
+Valem as `regras-comuns.md` desta pasta e o `desenho-adaptadores.md` (seções 2.1 e 3) com a entrada 106 do `GH-275-relatorio-de-decisoes.md`. Worktree `GH-277`.
 
 Um backend escreve ao mesmo tempo o `packages/inference/src/main/**`. A assinatura combinada é a da seção 2.1: `TurnContinuation`, `PastTurn(exchanges, continuation)`, `TurnEnded(status, usage, retryAfter, continuation)` e `InferenceUsage` com `cacheReadTokens` e `cacheWriteTokens`; os construtores antigos continuam valendo.
 
