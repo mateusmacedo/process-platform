@@ -2,6 +2,7 @@ package dev.processplatform.process.core.domain.port.out;
 
 import java.util.List;
 
+import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.Connection;
 import dev.processplatform.process.core.domain.model.ConnectionId;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
@@ -27,9 +28,11 @@ public interface Connections {
 
   Uni<Connection> find(WorkspaceId workspace, ConnectionId id);
 
-  Uni<Void> add(Connection connection);
+  /** NOTE: as três escritas gravam o recibo da chave na mesma transação. */
+  Uni<Void> add(Connection connection, CommandContext context);
 
-  Uni<Void> replace(Connection read, Connection changed);
+  Uni<Void> replace(Connection read, Connection changed,
+      CommandContext context);
 
-  Uni<Void> remove(Connection read);
+  Uni<Void> remove(Connection read, CommandContext context);
 }

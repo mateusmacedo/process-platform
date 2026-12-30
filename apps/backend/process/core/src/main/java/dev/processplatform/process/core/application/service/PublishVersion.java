@@ -5,11 +5,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import dev.processplatform.process.core.domain.port.out.CommandReceipts;
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.CollaborationReferences;
 import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ProcessDefinition;
 import dev.processplatform.process.core.domain.model.ProcessDocument;
 import dev.processplatform.process.core.domain.model.ProcessId;
@@ -28,7 +28,6 @@ import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.process.core.domain.port.out.Definitions;
 import dev.processplatform.process.core.domain.port.out.DraftDocuments;
 import dev.processplatform.process.core.domain.port.out.Grants;
-import dev.processplatform.process.core.domain.port.out.Receipts;
 import dev.processplatform.process.core.domain.port.out.Versions;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.PublishedGraphs;
@@ -53,14 +52,13 @@ public final class PublishVersion {
       + "impedem a publicação.";
 
   public record Command(WorkspaceId workspace, ProcessId process,
-      DraftRevisionId expected, IdempotencyKey key, String requestHash) {
+      DraftRevisionId expected, CommandKey key) {
 
     public Command {
       Objects.requireNonNull(workspace, "workspace");
       Objects.requireNonNull(process, "process");
       Objects.requireNonNull(expected, "expected");
       Objects.requireNonNull(key, "key");
-      Objects.requireNonNull(requestHash, "requestHash");
     }
   }
 
@@ -68,12 +66,12 @@ public final class PublishVersion {
   private final Definitions definitions;
   private final DraftDocuments drafts;
   private final Versions versions;
-  private final Receipts receipts;
+  private final CommandReceipts receipts;
   private final GraphCheck check;
   private final Clock clock;
 
   public PublishVersion(Grants grants, Definitions definitions,
-      DraftDocuments drafts, Versions versions, Receipts receipts,
+      DraftDocuments drafts, Versions versions, CommandReceipts receipts,
       GraphCheck check, Clock clock) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.definitions = Objects.requireNonNull(definitions, "definitions");
@@ -87,16 +85,11 @@ public final class PublishVersion {
   public Uni<VersionSummary> execute(Command command) {
     return grants.in(command.workspace())
         .invoke(granted -> granted.require(ProcessPermission.PUBLISH))
-        .flatMap(granted -> {
-          CommandContext context = new CommandContext(granted.person(),
-              command.key(), command.requestHash());
-          return IdempotentReplay
-              .find(receipts, command.workspace(), context).flatMap(
-                  receipt -> receipt == null
-                      ? publish(command, granted, context)
-                      : Uni.createFrom()
-                          .item(receipt.result(VersionSummary.class)));
-        });
+        .flatMap(granted -> KeyedCommand
+            .of(receipts, command.workspace(), granted.person(), command.key())
+            .run(stored -> Uni.createFrom()
+                .item(stored.result(VersionSummary.class)),
+                context -> publish(command, granted, context)));
   }
 
   private Uni<VersionSummary> publish(Command command,

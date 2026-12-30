@@ -2,6 +2,8 @@ package dev.processplatform.process.core.application.service;
 
 import java.util.Objects;
 
+import dev.processplatform.process.core.domain.model.CommandContext;
+import dev.processplatform.process.core.domain.port.out.CommandReceipts;
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.ProcessPermission;
@@ -21,41 +23,54 @@ public final class DeactivateVersion {
   private static final String MISSING = "Versão não encontrada.";
 
   public record Command(WorkspaceId workspace, ProcessId process,
-      int number) {
+      int number,
+      CommandKey key) {
 
     public Command {
       Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(key, "key");
       Objects.requireNonNull(process, "process");
     }
   }
 
   private final Grants grants;
+  private final CommandReceipts receipts;
   private final Definitions definitions;
   private final Versions versions;
 
   public DeactivateVersion(Grants grants, Definitions definitions,
-      Versions versions) {
+      Versions versions,
+      CommandReceipts receipts) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.definitions = Objects.requireNonNull(definitions, "definitions");
     this.versions = Objects.requireNonNull(versions, "versions");
+    this.receipts = Objects.requireNonNull(receipts, "receipts");
   }
 
   public Uni<Void> execute(Command command) {
     return grants.in(command.workspace())
         .invoke(granted -> granted.require(ProcessPermission.PUBLISH))
-        .flatMap(granted -> ProcessLookup.require(definitions,
-            command.workspace(), command.process()))
-        .flatMap(found -> versions.find(command.workspace(),
-            command.process(), command.number()))
-        .onItem().ifNull().failWith(() -> ProcessError.notFound(MISSING))
-        .flatMap(stored -> deactivate(command, stored));
+        .flatMap(granted -> KeyedCommand
+            .of(receipts, command.workspace(), granted.person(), command.key())
+            .run(stored -> Uni.createFrom().voidItem(),
+                context -> find(command)
+                    .flatMap(stored -> deactivate(command, stored, context))));
   }
 
-  private Uni<Void> deactivate(Command command, StoredVersion stored) {
+  private Uni<StoredVersion> find(Command command) {
+    return ProcessLookup
+        .require(definitions, command.workspace(), command.process())
+        .flatMap(found -> versions.find(command.workspace(),
+            command.process(), command.number()))
+        .onItem().ifNull().failWith(() -> ProcessError.notFound(MISSING));
+  }
+
+  private Uni<Void> deactivate(Command command, StoredVersion stored,
+      CommandContext context) {
     if (!stored.version().isActive()) {
-      return Uni.createFrom().voidItem();
+      return receipts.save(command.workspace(), context, Boolean.TRUE);
     }
     return versions.deactivate(command.workspace(), command.process(),
-        command.number());
+        command.number(), context);
   }
 }

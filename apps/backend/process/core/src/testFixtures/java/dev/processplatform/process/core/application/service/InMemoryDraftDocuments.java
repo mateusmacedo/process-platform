@@ -42,6 +42,13 @@ public class InMemoryDraftDocuments implements DraftDocuments {
         .item(() -> stored.get(key(workspace, id, revision)));
   }
 
+  @Override
+  public Uni<Void> remove(WorkspaceId workspace, ProcessId id,
+      DraftRevisionId revision) {
+    return Uni.createFrom().voidItem()
+        .invoke(() -> stored.remove(key(workspace, id, revision)));
+  }
+
   private static String key(WorkspaceId workspace, ProcessId id,
       DraftRevisionId revision) {
     return workspace.value() + "/" + id.value() + "/" + revision.value();

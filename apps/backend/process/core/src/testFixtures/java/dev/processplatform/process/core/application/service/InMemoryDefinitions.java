@@ -80,12 +80,27 @@ public class InMemoryDefinitions implements Definitions {
     });
   }
 
-  @Override
+  public Uni<Page<DraftRevision>> revisions(WorkspaceId workspace,
+      ProcessId id, int limit, String cursor) {
+    return revisions(workspace, id).map(all -> {
+      int from = cursor == null ? 0 : Integer.parseInt(cursor);
+      int to = Math.min(all.size(), from + limit);
+      return new Page<>(all.subList(from, to),
+          to < all.size() ? Integer.toString(to) : null);
+    });
+  }
+
+  public Uni<DraftRevision> revision(WorkspaceId workspace, ProcessId id,
+      long number) {
+    return revisions(workspace, id).map(all -> all.stream()
+        .filter(revision -> revision.number() == number).findFirst()
+        .orElse(null));
+  }
+
   public Uni<ProcessSummary> create(ProcessSummary created) {
     return Uni.createFrom().item(() -> store(created));
   }
 
-  @Override
   public Uni<ProcessSummary> save(ProcessSummary read,
       ProcessDefinition changed, Instant at) {
     return Uni.createFrom().item(() -> {
@@ -98,7 +113,6 @@ public class InMemoryDefinitions implements Definitions {
     });
   }
 
-  @Override
   public Uni<ProcessSummary> saveDraft(ProcessSummary read,
       ProcessDefinition.DraftSaved saved) {
     return Uni.createFrom().item(() -> {
@@ -122,6 +136,31 @@ public class InMemoryDefinitions implements Definitions {
       receipts.store(copy.workspace(), context, stored);
       return stored;
     });
+  }
+
+  /**
+   * NOTE: as gravações com recibo ficam sem {@code @Override} até a porta as
+   * declarar, para os fixtures compilarem antes e depois.
+   */
+  @Override
+  public Uni<ProcessSummary> create(ProcessSummary created,
+      CommandContext context) {
+    return create(created).invoke(
+        stored -> receipts.store(stored.workspace(), context, stored));
+  }
+
+  @Override
+  public Uni<ProcessSummary> save(ProcessSummary read,
+      ProcessDefinition changed, Instant at, CommandContext context) {
+    return save(read, changed, at).invoke(
+        stored -> receipts.store(stored.workspace(), context, stored));
+  }
+
+  @Override
+  public Uni<ProcessSummary> saveDraft(ProcessSummary read,
+      ProcessDefinition.DraftSaved saved, CommandContext context) {
+    return saveDraft(read, saved).invoke(
+        stored -> receipts.store(stored.workspace(), context, stored));
   }
 
   private ProcessSummary store(ProcessSummary created) {

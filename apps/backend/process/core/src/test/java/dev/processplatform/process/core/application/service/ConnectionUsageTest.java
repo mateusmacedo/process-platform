@@ -27,7 +27,6 @@ import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.Connection;
 import dev.processplatform.process.core.domain.model.ConnectionId;
 import dev.processplatform.process.core.domain.model.DestinationPolicy;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ProcessSummary;
 import dev.processplatform.process.core.domain.model.ValidationIssue;
 import dev.processplatform.process.core.domain.model.VersionConnections;
@@ -53,7 +52,7 @@ class ConnectionUsageTest {
 
   private PublishVersion.Command publication(ProcessSummary summary) {
     return new PublishVersion.Command(WS, summary.id(),
-        summary.draftRevision().id(), new IdempotencyKey("k-1"), "hash-k-1");
+        summary.draftRevision().id(), Scenario.key("k-1", "hash-k-1"));
   }
 
   private Connection connection(String id, String name) {
@@ -64,9 +63,9 @@ class ConnectionUsageTest {
       String type, String destination) {
     return await(new CreateConnection(scenario.grants, scenario.connections,
         scenario.secrets, CLOCK, () -> new ConnectionId(id),
-        DestinationPolicy.STRICT)
+        DestinationPolicy.STRICT, scenario.receipts)
         .execute(new CreateConnection.Command(workspace, name, type,
-            destination, null, null, null, null, null, null)));
+            destination, null, null, null, null, null, null, Scenario.key())));
   }
 
   private static Graph chain(Node... blocks) {
@@ -105,12 +104,14 @@ class ConnectionUsageTest {
     assertEquals(List.of(Set.of(orders.id())),
         scenario.versions.publishedConnections());
     RemoveConnection remove = new RemoveConnection(scenario.grants,
-        scenario.connections, scenario.secrets);
+        scenario.connections, scenario.secrets, scenario.receipts);
     assertEquals(ProcessError.Code.CONNECTION_IN_USE, failureOf(remove
         .execute(
-            new RemoveConnection.Command(WS, orders.id(), orders.revision()))));
+            new RemoveConnection.Command(WS, orders.id(), orders.revision(),
+                Scenario.key()))));
     await(remove.execute(
-        new RemoveConnection.Command(WS, unused.id(), unused.revision())));
+        new RemoveConnection.Command(WS, unused.id(), unused.revision(),
+            Scenario.key())));
   }
 
   @Test
@@ -126,10 +127,10 @@ class ConnectionUsageTest {
     await(scenario.publishVersion().execute(publication(created)));
 
     RemoveConnection remove = new RemoveConnection(scenario.grants,
-        scenario.connections, scenario.secrets);
+        scenario.connections, scenario.secrets, scenario.receipts);
     assertEquals(ProcessError.Code.CONNECTION_IN_USE, failureOf(remove
         .execute(new RemoveConnection.Command(WS, registry.id(),
-            registry.revision()))));
+            registry.revision(), Scenario.key()))));
   }
 
   @Test
@@ -191,9 +192,9 @@ class ConnectionUsageTest {
         scenario.versions.publishedConnections());
 
     await(new RemoveConnection(scenario.grants, scenario.connections,
-        scenario.secrets)
+        scenario.secrets, scenario.receipts)
         .execute(new RemoveConnection.Command(WS, stock.id(),
-            stock.revision())));
+            stock.revision(), Scenario.key())));
     assertEquals(
         List.of("endpoint-connection-unknown:" + ContractGraphs.END_POINT),
         keysOf(await(scenario.validateProcess().execute(validation))

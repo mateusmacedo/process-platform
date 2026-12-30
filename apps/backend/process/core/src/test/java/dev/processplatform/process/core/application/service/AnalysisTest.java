@@ -13,7 +13,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.core.ProcessError;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ProcessSummary;
 import dev.processplatform.process.core.domain.model.RevisionChange;
 import dev.processplatform.process.core.domain.model.StoredVersion;
@@ -102,8 +101,8 @@ class AnalysisTest {
   private StoredVersion versionOf(ProcessSummary called) {
     await(scenario.publishVersion()
         .execute(new PublishVersion.Command(WS, called.id(),
-            called.draftRevision().id(), new IdempotencyKey("k-called"),
-            "hash-called")));
+            called.draftRevision().id(),
+            Scenario.key("k-called", "hash-called"))));
     return await(scenario.versions.find(WS, called.id(), 1));
   }
 
@@ -111,11 +110,11 @@ class AnalysisTest {
   void comparesAVersionWithTheDraft() {
     ProcessSummary created = scenario.create("Admissão");
     await(scenario.publishVersion().execute(new PublishVersion.Command(WS,
-        created.id(), created.draftRevision().id(), new IdempotencyKey("k-1"),
-        "hash-1")));
+        created.id(), created.draftRevision().id(),
+        Scenario.key("k-1", "hash-1"))));
     await(scenario.saveDraft().execute(new SaveDraft.Command(WS, created.id(),
         created.draftRevision().id(),
-        Scenario.document(Graphs.renamed("Triagem")))));
+        Scenario.document(Graphs.renamed("Triagem")), Scenario.key())));
 
     CompareRevisions.Result result = await(compare().execute(
         new CompareRevisions.Command(WS, created.id(), "1", "draft")));
@@ -155,8 +154,7 @@ class AnalysisTest {
     ProcessSummary created = scenario.create("Admissão");
     VersionSummary published = await(scenario.publishVersion().execute(
         new PublishVersion.Command(WS, created.id(),
-            created.draftRevision().id(), new IdempotencyKey("k-1"),
-            "hash-1")));
+            created.draftRevision().id(), Scenario.key("k-1", "hash-1"))));
 
     assertEquals(published,
         await(scenario.versions.find(WS, created.id(), 1)).summary());

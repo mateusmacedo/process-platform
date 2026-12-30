@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+import dev.processplatform.process.core.domain.model.CommandContext;
+import dev.processplatform.process.core.domain.port.out.CommandReceipts;
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.Connection;
 import dev.processplatform.process.core.domain.model.ConnectionId;
@@ -34,14 +36,17 @@ public final class CreateConnection {
   public record Command(WorkspaceId workspace, String name, String type,
       String destination, Integer capacity, String idempotencyHeader,
       String authHeader, Integer ratePerMinute,
-      List<String> allowedRecipientDomains, ConnectionSecret secret) {
+      List<String> allowedRecipientDomains, ConnectionSecret secret,
+      CommandKey key) {
 
     public Command {
       Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(key, "key");
     }
   }
 
   private final Grants grants;
+  private final CommandReceipts receipts;
   private final Connections connections;
   private final ConnectionSecrets secrets;
   private final Clock clock;
@@ -50,33 +55,44 @@ public final class CreateConnection {
 
   public CreateConnection(Grants grants, Connections connections,
       ConnectionSecrets secrets, Clock clock, Supplier<ConnectionId> newId,
-      DestinationPolicy destinations) {
+      DestinationPolicy destinations,
+      CommandReceipts receipts) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.connections = Objects.requireNonNull(connections, "connections");
     this.secrets = Objects.requireNonNull(secrets, "secrets");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.newId = Objects.requireNonNull(newId, "newId");
     this.destinations = Objects.requireNonNull(destinations, "destinations");
+    this.receipts = Objects.requireNonNull(receipts, "receipts");
   }
 
   public Uni<Connection> execute(Command command) {
     return grants.in(command.workspace())
         .invoke(granted -> granted.require(ProcessPermission.MANAGE_WORKSPACE))
-        .map(granted -> Connection.create(newId.get(), command.workspace(),
-            settingsOf(command), command.secret() != null, clock.instant()))
-        .invoke(destinations::require)
-        .flatMap(created -> save(created, command.secret()));
+        .flatMap(granted -> KeyedCommand
+            .of(receipts, command.workspace(), granted.person(), command.key())
+            .run(stored -> Uni.createFrom()
+                .item(stored.result(Connection.class)),
+                context -> create(command, context)));
   }
 
-  private Uni<Connection> save(Connection created, ConnectionSecret secret) {
+  private Uni<Connection> create(Command command, CommandContext context) {
+    Connection created = Connection.create(newId.get(), command.workspace(),
+        settingsOf(command), command.secret() != null, clock.instant());
+    destinations.require(created);
+    return save(created, command.secret(), context);
+  }
+
+  private Uni<Connection> save(Connection created, ConnectionSecret secret,
+      CommandContext context) {
     if (secret == null) {
-      return connections.add(created).replaceWith(created);
+      return connections.add(created, context).replaceWith(created);
     }
     return secrets.store(created.workspace(), created.id(), secret)
-        .flatMap(stored -> connections.add(created)
-            .onFailure()
-            .recoverWithUni(failure -> SecretRollback.failAfterRemoving(
-                secrets, created.workspace(), created.id(), failure)))
+        .flatMap(stored -> connections.add(created, context)
+            .onFailure(ProcessError.class)
+            .recoverWithUni(refused -> SecretRollback.failAfterRemoving(
+                secrets, created.workspace(), created.id(), refused)))
         .replaceWith(created);
   }
 

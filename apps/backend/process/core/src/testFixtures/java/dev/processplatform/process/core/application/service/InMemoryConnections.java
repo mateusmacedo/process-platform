@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 import dev.processplatform.process.core.ProcessError;
+import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.Connection;
 import dev.processplatform.process.core.domain.model.ConnectionId;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
@@ -24,6 +25,13 @@ public class InMemoryConnections implements Connections {
 
   private final Map<String, Connection> connections = new HashMap<>();
   private final Set<String> used = new HashSet<>();
+
+  private InMemoryReceipts receipts = new InMemoryReceipts();
+
+  /** Onde as gravações com chave deixam o recibo, como a transação. */
+  public void recordIn(InMemoryReceipts target) {
+    receipts = target;
+  }
 
   public void clear() {
     connections.clear();
@@ -80,7 +88,6 @@ public class InMemoryConnections implements Connections {
     return Uni.createFrom().item(() -> get(workspace, id));
   }
 
-  @Override
   public Uni<Void> add(Connection connection) {
     return Uni.createFrom().voidItem().invoke(() -> {
       requireNameFree(connection);
@@ -89,7 +96,6 @@ public class InMemoryConnections implements Connections {
     });
   }
 
-  @Override
   public Uni<Void> replace(Connection read, Connection changed) {
     return Uni.createFrom().voidItem().invoke(() -> {
       Connection stored = get(read.workspace(), read.id());
@@ -101,7 +107,6 @@ public class InMemoryConnections implements Connections {
     });
   }
 
-  @Override
   public Uni<Void> remove(Connection read) {
     return Uni.createFrom().voidItem().invoke(() -> {
       String key = key(read.workspace(), read.id());
@@ -129,6 +134,26 @@ public class InMemoryConnections implements Connections {
         throw ProcessError.connectionNameTaken("nome tomado");
       }
     }
+  }
+
+  @Override
+  public Uni<Void> add(Connection connection, CommandContext context) {
+    return add(connection).invoke(
+        () -> receipts.store(connection.workspace(), context, connection));
+  }
+
+  @Override
+  public Uni<Void> replace(Connection read, Connection changed,
+      CommandContext context) {
+    return replace(read, changed).invoke(
+        () -> receipts.store(changed.workspace(), context, changed));
+  }
+
+  /** NOTE: a remoção não tem resposta; o resultado só marca a chave. */
+  @Override
+  public Uni<Void> remove(Connection read, CommandContext context) {
+    return remove(read).invoke(
+        () -> receipts.store(read.workspace(), context, Boolean.TRUE));
   }
 
   private static String key(WorkspaceId workspace, ConnectionId id) {

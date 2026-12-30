@@ -7,7 +7,6 @@ import java.util.function.Supplier;
 
 import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ProcessDefinition;
 import dev.processplatform.process.core.domain.model.ProcessDocument;
 import dev.processplatform.process.core.domain.model.ProcessId;
@@ -16,10 +15,10 @@ import dev.processplatform.process.core.domain.model.ProcessPermission;
 import dev.processplatform.process.core.domain.model.ProcessSummary;
 import dev.processplatform.process.core.domain.model.WorkspaceGrants;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
+import dev.processplatform.process.core.domain.port.out.CommandReceipts;
 import dev.processplatform.process.core.domain.port.out.Definitions;
 import dev.processplatform.process.core.domain.port.out.DraftDocuments;
 import dev.processplatform.process.core.domain.port.out.Grants;
-import dev.processplatform.process.core.domain.port.out.Receipts;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -29,26 +28,25 @@ import io.smallrye.mutiny.Uni;
 public final class DuplicateProcess {
 
   public record Command(WorkspaceId workspace, ProcessId process,
-      IdempotencyKey key, String requestHash) {
+      CommandKey key) {
 
     public Command {
       Objects.requireNonNull(workspace, "workspace");
       Objects.requireNonNull(process, "process");
       Objects.requireNonNull(key, "key");
-      Objects.requireNonNull(requestHash, "requestHash");
     }
   }
 
   private final Grants grants;
   private final Definitions definitions;
   private final DraftDocuments drafts;
-  private final Receipts receipts;
+  private final CommandReceipts receipts;
   private final Clock clock;
   private final Supplier<ProcessId> processIds;
   private final Supplier<DraftRevisionId> revisionIds;
 
   public DuplicateProcess(Grants grants, Definitions definitions,
-      DraftDocuments drafts, Receipts receipts, Clock clock,
+      DraftDocuments drafts, CommandReceipts receipts, Clock clock,
       Supplier<ProcessId> processIds, Supplier<DraftRevisionId> revisionIds) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.definitions = Objects.requireNonNull(definitions, "definitions");
@@ -62,16 +60,11 @@ public final class DuplicateProcess {
   public Uni<ProcessSummary> execute(Command command) {
     return grants.in(command.workspace())
         .invoke(granted -> granted.require(ProcessPermission.CREATE))
-        .flatMap(granted -> {
-          CommandContext context = new CommandContext(granted.person(),
-              command.key(), command.requestHash());
-          return IdempotentReplay
-              .find(receipts, command.workspace(), context).flatMap(
-                  receipt -> receipt == null
-                      ? duplicate(command, granted, context)
-                      : Uni.createFrom()
-                          .item(receipt.result(ProcessSummary.class)));
-        });
+        .flatMap(granted -> KeyedCommand
+            .of(receipts, command.workspace(), granted.person(), command.key())
+            .run(stored -> Uni.createFrom()
+                .item(stored.result(ProcessSummary.class)),
+                context -> duplicate(command, granted, context)));
   }
 
   private Uni<ProcessSummary> duplicate(Command command,
@@ -83,12 +76,13 @@ public final class DuplicateProcess {
                 drafts.find(command.workspace(), source.id(),
                     source.draftRevision().id()))
             .asTuple()
-            .flatMap(read -> copy(source, read.getItem1(), read.getItem2(),
-                granted, context)));
+            .flatMap(
+                read -> copy(command, source, read.getItem1(), read.getItem2(),
+                    granted, context)));
   }
 
-  private Uni<ProcessSummary> copy(ProcessSummary source, ProcessNames names,
-      ProcessDocument document, WorkspaceGrants granted,
+  private Uni<ProcessSummary> copy(Command command, ProcessSummary source,
+      ProcessNames names, ProcessDocument document, WorkspaceGrants granted,
       CommandContext context) {
     ProcessDefinition copy = source.definition().duplicate(processIds.get(),
         names);
@@ -97,9 +91,19 @@ public final class DuplicateProcess {
         document.graph(), granted.person(), now);
     ProcessSummary created = new ProcessSummary(saved.definition(),
         saved.revision(), now);
-    return drafts
-        .put(created.workspace(), created.id(), saved.revision().id(),
-            document)
-        .chain(() -> definitions.duplicate(created, context));
+    DraftRevisionId revision = saved.revision().id();
+    return drafts.put(created.workspace(), created.id(), revision, document)
+        .chain(() -> Leftovers.discardingDocumentUnlessWritten(drafts,
+            created.workspace(), created.id(), revision,
+            definitions.duplicate(created, context)))
+        .invoke(written -> noticeReplay(command, revision, written));
+  }
+
+  /** NOTE: a cópia de outra revisão é a de quem gravou antes. */
+  private static void noticeReplay(Command command, DraftRevisionId own,
+      ProcessSummary written) {
+    if (!written.draftRevision().id().equals(own)) {
+      command.key().replayed().run();
+    }
   }
 }

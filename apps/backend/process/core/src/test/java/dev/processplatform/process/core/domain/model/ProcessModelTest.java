@@ -13,7 +13,6 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.core.ProcessError;
-import dev.processplatform.process.core.domain.port.out.Receipt;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Semantics;
 
@@ -40,24 +39,6 @@ class ProcessModelTest {
     assertEquals(ProcessError.Code.FORBIDDEN, assertThrows(
         ProcessError.class, () -> grants.require(ProcessPermission.CREATE))
         .code());
-  }
-
-  @Test
-  void acceptsOnlyVisibleCharactersInTheIdempotencyKey() {
-    assertEquals("k-1", new IdempotencyKey("k-1").value());
-    for (String key : new String[]{"", "com espaço", "a".repeat(129)}) {
-      assertEquals(ProcessError.Code.INVALID_INPUT, assertThrows(
-          ProcessError.class, () -> new IdempotencyKey(key)).code());
-    }
-  }
-
-  @Test
-  void answersTheSameRequestOfAReceipt() {
-    Receipt receipt = new Receipt("hash-1", "result");
-
-    assertTrue(receipt.answers("hash-1"));
-    assertFalse(receipt.answers("hash-2"));
-    assertEquals("result", receipt.result(String.class));
   }
 
   @Test

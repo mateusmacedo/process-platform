@@ -16,7 +16,6 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.core.ProcessError;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.Partner;
 import dev.processplatform.process.core.domain.model.PartnerExtensions;
 import dev.processplatform.process.core.domain.model.PartnerId;
@@ -37,9 +36,9 @@ class PartnerUsageTest {
 
   private Partner partner(String id, String type) {
     return await(new CreatePartner(scenario.grants, scenario.partners, CLOCK,
-        () -> new PartnerId(id)).execute(
+        () -> new PartnerId(id), scenario.receipts).execute(
             new CreatePartner.Command(WS, type, id, null,
-                PartnerExtensions.none())));
+                PartnerExtensions.none(), Scenario.key())));
   }
 
   private static Graph citing(List<String> companies, List<String> roles) {
@@ -57,7 +56,7 @@ class PartnerUsageTest {
   private static PublishVersion.Command publication(ProcessSummary summary) {
     return new PublishVersion.Command(WS, summary.id(),
         summary.draftRevision().id(),
-        new IdempotencyKey("k-" + summary.id().value()), "hash");
+        Scenario.key("k-" + summary.id().value(), "hash"));
   }
 
   private ViewPartner.Result view(Partner partner) {
@@ -68,9 +67,9 @@ class PartnerUsageTest {
 
   private ProcessError refusalToRemove(Partner partner) {
     RemovePartner remove = new RemovePartner(scenario.grants,
-        scenario.partners, scenario.definitions);
+        scenario.partners, scenario.definitions, scenario.receipts);
     RemovePartner.Command command = new RemovePartner.Command(WS,
-        partner.id(), partner.revision());
+        partner.id(), partner.revision(), Scenario.key());
     return assertFails(remove.execute(command));
   }
 
@@ -144,12 +143,14 @@ class PartnerUsageTest {
       }
     };
     Partner acme = await(new CreatePartner(scenario.grants, disputed, CLOCK,
-        () -> new PartnerId("pe-acme")).execute(
+        () -> new PartnerId("pe-acme"), scenario.receipts).execute(
             new CreatePartner.Command(WS,
-                "entity", "Acme", null, PartnerExtensions.none())));
+                "entity", "Acme", null, PartnerExtensions.none(),
+                Scenario.key())));
     Uni<Void> removing = new RemovePartner(scenario.grants, disputed,
-        scenario.definitions).execute(
-            new RemovePartner.Command(WS, acme.id(), acme.revision()));
+        scenario.definitions, scenario.receipts).execute(
+            new RemovePartner.Command(WS, acme.id(), acme.revision(),
+                Scenario.key()));
 
     ProcessError refused = assertThrows(ProcessError.class,
         () -> await(removing));
@@ -177,8 +178,9 @@ class PartnerUsageTest {
     scenario.create("Comprar", citing(List.of("pe-acme"), List.of()));
 
     await(new RemovePartner(scenario.grants, scenario.partners,
-        scenario.definitions).execute(
-            new RemovePartner.Command(WS, acme.id(), acme.revision())));
+        scenario.definitions, scenario.receipts).execute(
+            new RemovePartner.Command(WS, acme.id(), acme.revision(),
+                Scenario.key())));
 
     assertNull(scenario.partners.get(WS, acme.id()));
   }
@@ -187,11 +189,11 @@ class PartnerUsageTest {
   void keepsTheOtherRefusalsOfTheRemoval() {
     Partner acme = partner("pe-acme", "entity");
     RemovePartner remove = new RemovePartner(scenario.grants,
-        scenario.partners, scenario.definitions);
+        scenario.partners, scenario.definitions, scenario.receipts);
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
         failureOf(remove.execute(new RemovePartner.Command(WS, acme.id(),
-            acme.revision() + 1))));
+            acme.revision() + 1, Scenario.key()))));
   }
 
   @Test

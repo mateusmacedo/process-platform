@@ -8,13 +8,14 @@ import java.time.ZoneOffset;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.UUID;
 
+import dev.processplatform.idempotency.IdempotencyKey;
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.ConnectionId;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
 import dev.processplatform.process.core.domain.model.GraphValidator;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ProcessDocument;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.ProcessSummary;
@@ -44,6 +45,11 @@ final class Scenario {
   final GraphValidator validator = new GraphValidator(new NoExpressions(),
       TestActivities.catalog());
   private final AtomicInteger processes = new AtomicInteger();
+
+  Scenario() {
+    connections.recordIn(receipts);
+    partners.recordIn(receipts);
+  }
   private final AtomicInteger revisions = new AtomicInteger();
 
   ProcessId nextProcessId() {
@@ -56,12 +62,12 @@ final class Scenario {
 
   CreateProcess createProcess() {
     return new CreateProcess(grants, definitions, drafts, CLOCK,
-        this::nextProcessId, this::nextRevisionId);
+        this::nextProcessId, this::nextRevisionId, receipts);
   }
 
   SaveDraft saveDraft() {
     return new SaveDraft(grants, definitions, drafts, CLOCK,
-        this::nextRevisionId);
+        this::nextRevisionId, receipts);
   }
 
   /** A conferência do grafo com as conexões que os blocos usam. */
@@ -100,7 +106,7 @@ final class Scenario {
 
   ProcessSummary create(String name, Graph graph) {
     return await(createProcess().execute(new CreateProcess.Command(WS, name,
-        null, document(graph))));
+        null, document(graph), key())));
   }
 
   ProcessSummary create(String name) {
@@ -108,7 +114,17 @@ final class Scenario {
   }
 
   static CommandContext context(String key, String hash) {
-    return new CommandContext(FakeGrants.ANA, new IdempotencyKey(key), hash);
+    return new CommandContext(FakeGrants.ANA, new IdempotencyKey(key), hash,
+        hash + "-path");
+  }
+
+  static CommandKey key() {
+    return key(UUID.randomUUID().toString(), "hash");
+  }
+
+  static CommandKey key(String key, String hash) {
+    return new CommandKey(new IdempotencyKey(key), hash, hash + "-path", () -> {
+    });
   }
 
   static <T> T await(Uni<T> pending) {

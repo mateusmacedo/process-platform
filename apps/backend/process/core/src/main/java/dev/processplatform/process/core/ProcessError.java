@@ -28,7 +28,10 @@ public final class ProcessError extends RuntimeException {
     CONNECTION_NAME_TAKEN("connection_name_taken"),
     CONNECTION_IN_USE("connection_in_use"),
     PARTNER_IN_USE("partner_in_use"),
-    INVALID_DESTINATION("invalid_destination");
+    INVALID_DESTINATION("invalid_destination"),
+    SAMPLE_SET_NAME_TAKEN("sample_set_name_taken"),
+    SAMPLE_SET_LIMIT_REACHED("sample_set_limit_reached"),
+    SAMPLE_SET_TOO_LARGE("sample_set_too_large");
 
     private final String value;
 
@@ -148,6 +151,21 @@ public final class ProcessError extends RuntimeException {
   /** O destino da conexão não serve ao tipo dela. */
   public static ProcessError invalidDestination(String message) {
     return new ProcessError(Code.INVALID_DESTINATION, message);
+  }
+
+  /** Outro conjunto de exemplo do processo já tem o nome. */
+  public static ProcessError sampleSetNameTaken(String message) {
+    return new ProcessError(Code.SAMPLE_SET_NAME_TAKEN, message);
+  }
+
+  /** O processo já tem o máximo de conjuntos de exemplo. */
+  public static ProcessError sampleSetLimitReached(String message) {
+    return new ProcessError(Code.SAMPLE_SET_LIMIT_REACHED, message);
+  }
+
+  /** O conjunto de exemplo passa do tamanho aceito. */
+  public static ProcessError sampleSetTooLarge(String message) {
+    return new ProcessError(Code.SAMPLE_SET_TOO_LARGE, message);
   }
 
   public Code code() {

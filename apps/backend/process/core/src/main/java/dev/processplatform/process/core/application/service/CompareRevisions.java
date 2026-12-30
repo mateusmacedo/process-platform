@@ -17,15 +17,17 @@ import dev.processplatform.process.graph.domain.model.Graph;
 import io.smallrye.mutiny.Uni;
 
 /**
- * O que mudou entre dois lados, cada um o rascunho corrente ({@code draft})
- * ou o número de uma versão publicada; {@code from} é o mais antigo.
+ * O que mudou entre dois lados, cada um o rascunho corrente ({@code draft}),
+ * uma revisão dele ({@code r} e o número) ou o número de uma versão publicada;
+ * {@code from} é o mais antigo.
  */
 public final class CompareRevisions {
 
   public static final String DRAFT = "draft";
 
-  private static final String INVALID_SIDE = "Compare o rascunho (draft) ou o "
-      + "número de uma versão.";
+  private static final String REVISION_SIDE = "r";
+  private static final String INVALID_SIDE = "Compare o rascunho (draft), uma "
+      + "revisão dele (r e o número) ou o número de uma versão.";
   private static final String MISSING_VERSION = "Versão não encontrada.";
 
   public record Command(WorkspaceId workspace, ProcessId process,
@@ -79,11 +81,23 @@ public final class CompareRevisions {
               summary.draftRevision().id())
           .map(ProcessDocument::graph);
     }
+    if (side != null && side.startsWith(REVISION_SIDE)) {
+      return revisionGraph(command,
+          numberOf(side.substring(REVISION_SIDE.length())));
+    }
     return versions
         .find(command.workspace(), command.process(), numberOf(side))
         .onItem().ifNull()
         .failWith(() -> ProcessError.notFound(MISSING_VERSION))
         .map(stored -> stored.version().graph());
+  }
+
+  private Uni<Graph> revisionGraph(Command command, int number) {
+    return RevisionLookup
+        .require(definitions, command.workspace(), command.process(), number)
+        .flatMap(revision -> drafts.find(command.workspace(),
+            command.process(), revision.id()))
+        .map(ProcessDocument::graph);
   }
 
   private static int numberOf(String side) {

@@ -3,6 +3,9 @@ package dev.processplatform.process.core.application.service;
 import java.time.Clock;
 import java.util.Objects;
 
+import dev.processplatform.process.core.domain.model.CommandContext;
+import dev.processplatform.process.core.domain.model.ConnectionType;
+import dev.processplatform.process.core.domain.port.out.CommandReceipts;
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.Connection;
 import dev.processplatform.process.core.domain.model.ConnectionChanges;
@@ -32,49 +35,77 @@ public final class ChangeConnection {
    * revisão que quem pede leu ({@code If-Match}).
    */
   public record Command(WorkspaceId workspace, ConnectionId connection,
-      String type, ConnectionChanges changes, long expected) {
+      String type, ConnectionChanges changes, long expected,
+      CommandKey key) {
 
     public Command {
       Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(key, "key");
       Objects.requireNonNull(connection, "connection");
       Objects.requireNonNull(changes, "changes");
     }
   }
 
   private final Grants grants;
+  private final CommandReceipts receipts;
   private final Connections connections;
   private final ConnectionSecrets secrets;
   private final Clock clock;
   private final DestinationPolicy destinations;
 
   public ChangeConnection(Grants grants, Connections connections,
-      ConnectionSecrets secrets, Clock clock, DestinationPolicy destinations) {
+      ConnectionSecrets secrets, Clock clock, DestinationPolicy destinations,
+      CommandReceipts receipts) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.connections = Objects.requireNonNull(connections, "connections");
     this.secrets = Objects.requireNonNull(secrets, "secrets");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.destinations = Objects.requireNonNull(destinations, "destinations");
+    this.receipts = Objects.requireNonNull(receipts, "receipts");
   }
 
   public Uni<Connection> execute(Command command) {
     return grants.in(command.workspace())
         .invoke(granted -> granted.require(ProcessPermission.MANAGE_WORKSPACE))
-        .flatMap(granted -> ConnectionLookup.require(connections,
-            command.workspace(), command.connection()))
-        .invoke(read -> read.requireRevision(command.expected()))
-        .flatMap(read -> save(read, command));
+        .flatMap(granted -> KeyedCommand
+            .of(receipts, command.workspace(), granted.person(), command.key())
+            .run(stored -> repeated(command,
+                stored.result(Connection.class)),
+                context -> ConnectionLookup
+                    .require(connections, command.workspace(),
+                        command.connection())
+                    .invoke(read -> read.requireRevision(command.expected()))
+                    .flatMap(read -> save(read, command, context))));
   }
 
-  private Uni<Connection> save(Connection read, Command command) {
+  /**
+   * WHY: a primeira tentativa pode ter gravado a conexão e falhado ao tirar o
+   * segredo que o pedido tirava; a repetição o tira, salvo se a conexão ganhou
+   * outro segredo depois.
+   */
+  private Uni<Connection> repeated(Command command, Connection stored) {
+    if (!command.changes().removeSecret() || stored.secretConfigured()
+        || stored.type() != ConnectionType.HTTP) {
+      return Uni.createFrom().item(stored);
+    }
+    return connections.find(stored.workspace(), stored.id())
+        .flatMap(current -> current != null && current.secretConfigured()
+            ? Uni.createFrom().voidItem()
+            : secrets.remove(stored.workspace(), stored.id()))
+        .replaceWith(stored);
+  }
+
+  private Uni<Connection> save(Connection read, Command command,
+      CommandContext context) {
     requireSameType(read, command.type());
     Connection changed = read.change(command.changes(), clock.instant());
     if (changed == read) {
-      return Uni.createFrom().item(read);
+      return receipts.save(read.workspace(), context, read).replaceWith(read);
     }
     destinations.require(changed);
     ConnectionSecret secret = command.changes().secret();
     return storeNew(changed, secret)
-        .flatMap(stored -> connections.replace(read, changed)
+        .flatMap(stored -> connections.replace(read, changed, context)
             .onFailure().recoverWithUni(failure -> forgetNew(read, secret,
                 failure)))
         .flatMap(replaced -> removeDropped(read, changed))
@@ -100,15 +131,23 @@ public final class ChangeConnection {
    *
    * <p>
    * WHY: o segredo trocado de uma conexão que já tinha um não volta ao valor
-   * anterior, que o serviço nunca leu; quem pediu vê a falha e repete.
+   * anterior, que o serviço nunca leu; quem pediu vê a falha e repete. O
+   * segredo fica também em desfecho desconhecido e na disputa em curso
+   * ({@code conflict}), porque o nome dele no cofre é o da conexão, o mesmo de
+   * quem pode estar gravando.
    */
   private Uni<Void> forgetNew(Connection read, ConnectionSecret secret,
       Throwable failure) {
-    if (secret == null || read.secretConfigured()) {
+    if (secret == null || read.secretConfigured()
+        || !(failure instanceof ProcessError refused)
+        || refused.code() == ProcessError.Code.CONFLICT) {
       return Uni.createFrom().failure(failure);
     }
-    return SecretRollback.failAfterRemoving(secrets, read.workspace(),
-        read.id(), failure);
+    return connections.find(read.workspace(), read.id())
+        .flatMap(current -> current != null && current.secretConfigured()
+            ? Uni.createFrom().<Void>failure(failure)
+            : SecretRollback.failAfterRemoving(secrets, read.workspace(),
+                read.id(), failure));
   }
 
   private Uni<Void> removeDropped(Connection read, Connection changed) {

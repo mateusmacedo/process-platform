@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Test;
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
 import dev.processplatform.process.core.domain.model.GraphHash;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.ProcessSummary;
 import dev.processplatform.process.core.domain.model.StoredVersion;
@@ -39,7 +38,7 @@ class PublicationTest {
   private PublishVersion.Command publication(ProcessSummary summary,
       String key) {
     return new PublishVersion.Command(WS, summary.id(),
-        summary.draftRevision().id(), new IdempotencyKey(key), "hash-" + key);
+        summary.draftRevision().id(), Scenario.key(key, "hash-" + key));
   }
 
   @Test
@@ -65,12 +64,12 @@ class PublicationTest {
     await(scenario.publishVersion().execute(publication(created, "k-1")));
     var saved = await(scenario.saveDraft().execute(new SaveDraft.Command(WS,
         created.id(), created.draftRevision().id(),
-        Scenario.document(Graphs.renamed("Triagem")))));
+        Scenario.document(Graphs.renamed("Triagem")), Scenario.key())));
     ProcessSummary current = scenario.definitions.get(WS, created.id());
 
     VersionSummary second = await(scenario.publishVersion().execute(
         new PublishVersion.Command(WS, created.id(), saved.revision().id(),
-            new IdempotencyKey("k-2"), "hash-2")));
+            Scenario.key("k-2", "hash-2"))));
 
     assertEquals(2, second.number());
     assertEquals(1, current.definition().latestVersion());
@@ -99,8 +98,8 @@ class PublicationTest {
     assertEquals(ProcessError.Code.IDEMPOTENCY_KEY_REUSED,
         failureOf(scenario.publishVersion()
             .execute(new PublishVersion.Command(WS, created.id(),
-                created.draftRevision().id(), new IdempotencyKey("k-1"),
-                "other-hash"))));
+                created.draftRevision().id(),
+                Scenario.key("k-1", "other-hash")))));
   }
 
   @Test
@@ -119,7 +118,7 @@ class PublicationTest {
     ProcessSummary created = scenario.create("Admissão");
     await(scenario.saveDraft().execute(new SaveDraft.Command(WS, created.id(),
         created.draftRevision().id(),
-        Scenario.document(Graphs.renamed("Triagem")))));
+        Scenario.document(Graphs.renamed("Triagem")), Scenario.key())));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
         failureOf(scenario.publishVersion()
@@ -160,8 +159,7 @@ class PublicationTest {
     assertEquals(ProcessError.Code.NOT_FOUND,
         failureOf(scenario.publishVersion()
             .execute(new PublishVersion.Command(WS, new ProcessId("p-9"),
-                new DraftRevisionId("r-1"), new IdempotencyKey("k-1"),
-                "hash"))));
+                new DraftRevisionId("r-1"), Scenario.key("k-1", "hash")))));
   }
 
   @Test
@@ -173,12 +171,12 @@ class PublicationTest {
     ReadVersion read = new ReadVersion(scenario.grants, scenario.definitions,
         scenario.versions);
     DeactivateVersion deactivate = new DeactivateVersion(scenario.grants,
-        scenario.definitions, scenario.versions);
+        scenario.definitions, scenario.versions, scenario.receipts);
 
     await(deactivate.execute(new DeactivateVersion.Command(WS, created.id(),
-        1)));
+        1, Scenario.key())));
     await(deactivate.execute(new DeactivateVersion.Command(WS, created.id(),
-        1)));
+        1, Scenario.key())));
     List<VersionSummary> versions = await(
         list.execute(new ListVersions.Command(WS, created.id())));
     ReadVersion.Result found = await(
@@ -201,7 +199,8 @@ class PublicationTest {
             .execute(new ReadVersion.Command(WS, created.id(), 3))));
     assertEquals(ProcessError.Code.NOT_FOUND,
         failureOf(new DeactivateVersion(scenario.grants, scenario.definitions,
-            scenario.versions)
-            .execute(new DeactivateVersion.Command(WS, created.id(), 3))));
+            scenario.versions, scenario.receipts)
+            .execute(new DeactivateVersion.Command(WS, created.id(), 3,
+                Scenario.key()))));
   }
 }

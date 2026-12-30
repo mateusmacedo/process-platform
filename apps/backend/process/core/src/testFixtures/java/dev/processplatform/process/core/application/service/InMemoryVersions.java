@@ -116,7 +116,6 @@ public class InMemoryVersions implements Versions {
     });
   }
 
-  @Override
   public Uni<Void> deactivate(WorkspaceId workspace, ProcessId id,
       int number) {
     return Uni.createFrom().voidItem().invoke(() -> {
@@ -125,6 +124,14 @@ public class InMemoryVersions implements Versions {
           stored.version().deactivate(), stored.sourceRevision(),
           stored.document()));
     });
+  }
+
+  @Override
+  public Uni<Void> deactivate(WorkspaceId workspace, ProcessId id, int number,
+      CommandContext context) {
+    return deactivate(workspace, id, number).invoke(() -> receipts.store(
+        workspace, context,
+        versions.get(key(workspace, id, number)).summary()));
   }
 
   private static String key(WorkspaceId workspace, ProcessId id, int number) {
