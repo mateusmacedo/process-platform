@@ -1,5 +1,7 @@
 package dev.processplatform.run.adapters.in.rest;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.is;
 
@@ -23,6 +25,7 @@ import dev.processplatform.run.core.domain.model.ProcessRef;
 import dev.processplatform.run.core.domain.model.Revision;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.RunMigrationVerdict;
+import dev.processplatform.tracing.fixtures.MeasureLines;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
@@ -72,15 +75,16 @@ class MigrationBatchesResourceTest extends ResourceTestBase {
     plans.save(WORKSPACE, MigrationPlan.create(new MigrationPlanId("plan-1"),
         WORKSPACE, from, to, graph, graph, Actor.system(), STARTED))
         .await().indefinitely();
-    analyses.save(WORKSPACE, done("an-1")).await().indefinitely();
+    analyses.save(WORKSPACE, done("an-1", "r-1")).await().indefinitely();
     grant(List.of("executions:migrate"));
   }
 
-  private static MigrationAnalysis done(String id) {
+  private static MigrationAnalysis done(String id, String migratable) {
     return new MigrationAnalysis(new MigrationAnalysisId(id),
         new MigrationPlanId("plan-1"), MigrationAnalysis.Status.DONE,
         List.of(
-            new MigrationAnalysis.Entry(new RunId("r-1"), Revision.unsaved(),
+            new MigrationAnalysis.Entry(new RunId(migratable),
+                Revision.unsaved(),
                 new RunMigrationVerdict.Migratable(new ResumeEntry("step-in",
                     "act-1", 1, List.of(), Map.of(), Map.of(), null, null,
                     null), List.of(), List.of())),
@@ -146,10 +150,55 @@ class MigrationBatchesResourceTest extends ResourceTestBase {
     String id = start("k-6", "{\"analysisId\":\"an-1\",\"runIds\":[\"r-1\"]}")
         .then().statusCode(202).extract().path("id");
 
-    given().when().post(BATCHES + "/" + id + "/cancellations").then()
+    cancel("cancel-6", id).then()
         .statusCode(200)
         .body("cancelled", is(true))
         .body("items[0].status", is("CANCELLED"));
+  }
+
+  private static io.restassured.response.Response cancel(String key,
+      String batch) {
+    return given().header("Idempotency-Key", key).when()
+        .post(BATCHES + "/" + batch + "/cancellations");
+  }
+
+  private static String startedBatch(String key) {
+    return start(key, "{\"analysisId\":\"an-1\",\"runIds\":[\"r-1\"]}")
+        .then().statusCode(202).extract().path("id");
+  }
+
+  @Test
+  void refusesToCancelWithoutTheIdempotencyKey() {
+    String id = startedBatch("k-8");
+
+    given().when().post(BATCHES + "/" + id + "/cancellations").then()
+        .statusCode(400).body("error.code", is("invalid_input"));
+    given().when().get(BATCHES + "/" + id).then()
+        .body("cancelled", is(false));
+  }
+
+  @Test
+  void aRepeatedCancellationAnswersTheFirstResult() {
+    String id = startedBatch("k-9");
+    String first = cancel("cancel-9", id).then().statusCode(200).extract()
+        .asString();
+
+    cancel("cancel-9", id).then().statusCode(200).body(is(first));
+  }
+
+  @Test
+  void theSameKeyToCancelAnotherBatchIsRefused() {
+    String first = startedBatch("k-10");
+    cancel("cancel-10", first).then().statusCode(200);
+    analyses.save(WORKSPACE, done("an-2", "r-3")).await().indefinitely();
+    String second = start("k-11",
+        "{\"analysisId\":\"an-2\",\"runIds\":[\"r-3\"]}")
+        .then().statusCode(202).extract().path("id");
+
+    cancel("cancel-10", second).then().statusCode(409)
+        .body("error.code", is("idempotency_key_reused"));
+    given().when().get(BATCHES + "/" + second).then()
+        .body("cancelled", is(false));
   }
 
   @Test
@@ -158,5 +207,22 @@ class MigrationBatchesResourceTest extends ResourceTestBase {
 
     start("k-7", "{\"analysisId\":\"an-1\",\"runIds\":[\"r-1\"]}").then()
         .statusCode(403);
+  }
+
+  @Test
+  void logsAndMeasuresTheRepeatedCancellation() {
+    String id = startedBatch("k-log");
+    cancel("cancel-log", id).then().statusCode(200);
+    CapturedLog log = CapturedLog.start();
+    try (MeasureLines measures = MeasureLines.capture()) {
+      cancel("cancel-log", id).then().statusCode(200);
+
+      assertEquals(1, measures.of("ReplayedRequests").size());
+      assertTrue(log.text().contains("Request replayed operation="),
+          log.text());
+      assertTrue(log.text().contains("cancelMigrationBatch"), log.text());
+    } finally {
+      log.stop();
+    }
   }
 }

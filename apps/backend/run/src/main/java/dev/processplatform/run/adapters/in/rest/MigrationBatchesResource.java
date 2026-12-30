@@ -57,20 +57,22 @@ public class MigrationBatchesResource {
   private final GetMigrationBatch get;
   private final CancelMigrationBatch cancel;
   private final IncomingRequest incoming;
+  private final KeyedRequests keyed;
 
   MigrationBatchesResource(StartMigrationBatch start, GetMigrationBatch get,
-      CancelMigrationBatch cancel, IncomingRequest incoming) {
+      CancelMigrationBatch cancel, IncomingRequest incoming,
+      KeyedRequests keyed) {
     this.start = start;
     this.get = get;
     this.cancel = cancel;
     this.incoming = incoming;
+    this.keyed = keyed;
   }
 
   @POST
   @Path("/migration-plans/{planId}/batches")
   @Consumes(MediaType.APPLICATION_JSON)
-  @APIResponse(responseCode = "202",
-      description = "O lote pedido",
+  @APIResponse(responseCode = "202", description = "O lote aceito",
       content = @Content(
           schema = @Schema(implementation = BatchResponse.class)))
   public Uni<RestResponse<BatchResponse>> start(
@@ -106,15 +108,26 @@ public class MigrationBatchesResource {
 
   @POST
   @Path("/migration-batches/{batchId}/cancellations")
-  @APIResponse(responseCode = "200",
-      description = "O lote cancelado",
+  @APIResponse(responseCode = "200", description = "O lote cancelado",
       content = @Content(
           schema = @Schema(implementation = BatchResponse.class)))
+  @APIResponse(responseCode = "400",
+      description = "Pedido inválido ou sem Idempotency-Key (invalid_input)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "A Idempotency-Key já foi usada em outro pedido"
+          + " (idempotency_key_reused), ou o registro mudou (conflict)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<RestResponse<BatchResponse>> cancel(
       @RestPath @NotBlank String workspaceId,
-      @RestPath @NotBlank String batchId) {
+      @RestPath @NotBlank String batchId,
+      @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
+          regexp = Commands.KEY_FORMAT) String idempotencyKey) {
     return cancel.execute(new WorkspaceId(workspaceId),
-        new MigrationBatchId(batchId))
+        new MigrationBatchId(batchId),
+        keyed.keyFor("cancelMigrationBatch", idempotencyKey))
         .map(view -> RestResponse.ResponseBuilder
             .create(RestResponse.Status.OK, BatchResponse.of(view)).build());
   }

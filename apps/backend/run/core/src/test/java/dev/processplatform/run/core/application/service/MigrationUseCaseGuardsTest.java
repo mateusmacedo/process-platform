@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,6 +64,12 @@ class MigrationUseCaseGuardsTest {
   private InMemoryMigrationBatches batches;
   private InMemoryMigrationRecords records;
   private InMemoryMigrationRequests requests;
+
+  private static MigrationKey newKey() {
+    return new MigrationKey(new dev.processplatform.idempotency.IdempotencyKey(
+        UUID.randomUUID().toString()), "hash", () -> {
+        });
+  }
 
   @BeforeEach
   void setUp() {
@@ -195,9 +202,9 @@ class MigrationUseCaseGuardsTest {
 
   @Test
   void createRefusesAMapWithAnUnknownSourceNode() {
-    Throwable failure = failureOf(new CreateMigrationPlan(grants, plans,
-        graphs, clock).execute(WORKSPACE, PLAN, FROM, TO,
-            Optional.of(Map.of("nao-existe", "t1"))));
+    Throwable failure = failureOf(new CreateMigrationPlan(grants, plans, graphs,
+        plans.receipts(), clock).execute(WORKSPACE, PLAN, FROM, TO,
+            Optional.of(Map.of("nao-existe", "t1")), newKey()));
 
     assertEquals(MigrationError.Code.PLAN_INVALID,
         ((MigrationError) failure).code());
@@ -206,8 +213,8 @@ class MigrationUseCaseGuardsTest {
   @Test
   void createKeepsAValidMap() {
     MigrationPlan created = new CreateMigrationPlan(grants, plans, graphs,
-        clock).execute(WORKSPACE, PLAN, FROM, TO,
-            Optional.of(Map.of("t1", "t1")))
+        plans.receipts(), clock).execute(WORKSPACE, PLAN, FROM, TO,
+            Optional.of(Map.of("t1", "t1")), newKey())
         .await().indefinitely();
 
     assertEquals(Map.of("t1", "t1"), created.nodeMap());
@@ -225,9 +232,9 @@ class MigrationUseCaseGuardsTest {
 
   @Test
   void updateRefusesAnUnknownPlan() {
-    Throwable failure = failureOf(new UpdateMigrationPlan(grants, plans,
-        graphs, clock).execute(WORKSPACE, PLAN, Revision.unsaved(),
-            Map.of("t1", "t1")));
+    Throwable failure = failureOf(new UpdateMigrationPlan(grants, plans, graphs,
+        plans.receipts(), clock).execute(WORKSPACE, PLAN, Revision.unsaved(),
+            Map.of("t1", "t1"), newKey()));
 
     assertEquals("not_found", ((RunError) failure).code().value());
   }
@@ -237,9 +244,9 @@ class MigrationUseCaseGuardsTest {
     plan();
     graphs.clear();
 
-    Throwable failure = failureOf(new UpdateMigrationPlan(grants, plans,
-        graphs, clock).execute(WORKSPACE, PLAN, Revision.unsaved(),
-            Map.of("t1", "t1")));
+    Throwable failure = failureOf(new UpdateMigrationPlan(grants, plans, graphs,
+        plans.receipts(), clock).execute(WORKSPACE, PLAN, Revision.unsaved(),
+            Map.of("t1", "t1"), newKey()));
 
     assertEquals("not_found", ((RunError) failure).code().value());
   }
@@ -275,12 +282,14 @@ class MigrationUseCaseGuardsTest {
     MigrationBatch started = start(List.of(new RunId("r-1")),
         Optional.empty()).await().indefinitely();
     CancelMigrationBatch cancel = new CancelMigrationBatch(grants, batches,
-        records, clock);
+        records,
+        batches.receipts(), clock);
 
     Throwable unknown = failureOf(cancel.execute(WORKSPACE,
-        new MigrationBatchId("nao-existe")));
-    cancel.execute(WORKSPACE, started.id()).await().indefinitely();
-    var again = cancel.execute(WORKSPACE, started.id()).await().indefinitely();
+        new MigrationBatchId("nao-existe"), newKey()));
+    cancel.execute(WORKSPACE, started.id(), newKey()).await().indefinitely();
+    var again = cancel.execute(WORKSPACE, started.id(), newKey()).await()
+        .indefinitely();
 
     assertEquals("not_found", ((RunError) unknown).code().value());
     assertTrue(again.batch().cancelled());

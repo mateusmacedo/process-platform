@@ -1403,6 +1403,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       responses:
         "503":
           description: O access não deu as permissões (access_unavailable)
@@ -1416,6 +1422,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BatchResponse"
+        "400":
+          description: Pedido inválido ou sem Idempotency-Key (invalid_input)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A Idempotency-Key já foi usada em outro pedido (idempotency_key_reused),\
+            \ ou o registro mudou (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
         "403":
@@ -1434,6 +1453,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       requestBody:
         content:
           application/json:
@@ -1453,12 +1478,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PlanResponse"
+        "400":
+          description: Pedido inválido ou sem Idempotency-Key (invalid_input)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A Idempotency-Key já foi usada em outro pedido (idempotency_key_reused),\
+            \ ou o registro mudou (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       summary: Create
       tags:
       - Migration Plans Resource
@@ -1479,6 +1515,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       - name: If-Match
         in: header
         schema:
@@ -1502,6 +1544,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PlanResponse"
+        "400":
+          description: Pedido inválido ou sem Idempotency-Key (invalid_input)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A Idempotency-Key já foi usada em outro pedido (idempotency_key_reused),\
+            \ ou o registro mudou (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: A revisão lida é velha (precondition_failed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Sem o If-Match (precondition_required)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
         "403":
@@ -1668,7 +1735,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "202":
-          description: O lote pedido
+          description: O lote aceito
           content:
             application/json:
               schema:

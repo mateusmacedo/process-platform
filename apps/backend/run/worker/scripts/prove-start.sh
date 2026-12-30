@@ -184,41 +184,48 @@ send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}
 
 readonly processes_url="${process_url}/v1/workspaces/${workspace_id}/processes"
 send_json 201 POST "${processes_url}" \
-  "$(jq -cn --argjson document "${first_document}" '{name: "Prova do run", document: $document}')"
+  "$(jq -cn --argjson document "${first_document}" '{name: "Prova do run", document: $document}')" \
+  -H "Idempotency-Key: prove-${run_id}-process"
 process_id="$(jq -r .id "${body}")"
 revision="$(jq -r .draftRevision.id "${body}")"
 call 201 POST "${processes_url}/${process_id}/versions" -H "Idempotency-Key: prove-${run_id}-1" \
   -H "If-Match: \"${revision}\""
 send_json 200 PUT "${processes_url}/${process_id}/draft" \
-  "$(jq -cn --argjson document "${second_document}" '{document: $document}')" -H "If-Match: \"${revision}\""
+  "$(jq -cn --argjson document "${second_document}" '{document: $document}')" -H "If-Match: \"${revision}\"" \
+  -H "Idempotency-Key: prove-${run_id}-draft"
 revision="$(jq -r .revision.id "${body}")"
 call 201 POST "${processes_url}/${process_id}/versions" -H "Idempotency-Key: prove-${run_id}-2" \
   -H "If-Match: \"${revision}\""
-call 204 POST "${processes_url}/${process_id}/versions/2/deactivation"
+call 204 POST "${processes_url}/${process_id}/versions/2/deactivation" \
+  -H "Idempotency-Key: prove-${run_id}-deactivation"
 printf 'ok     workspace %s com a versão 1 ativa e a 2 desativada do processo %s\n' "${workspace_id}" "${process_id}"
 send_json 201 POST "${processes_url}" \
-  "$(jq -cn --argjson document "${expiry_document}" '{name: "Prova do prazo", document: $document}')"
+  "$(jq -cn --argjson document "${expiry_document}" '{name: "Prova do prazo", document: $document}')" \
+  -H "Idempotency-Key: prove-${run_id}-process-expiry"
 expiry_process_id="$(jq -r .id "${body}")"
 revision="$(jq -r .draftRevision.id "${body}")"
 call 201 POST "${processes_url}/${expiry_process_id}/versions" -H "Idempotency-Key: prove-${run_id}-expiry" \
   -H "If-Match: \"${revision}\""
 printf 'ok     versão 1 do processo de prazo curto %s\n' "${expiry_process_id}"
 send_json 201 POST "${processes_url}" \
-  "$(jq -cn --argjson document "${for_each_document}" '{name: "Prova do para cada", document: $document}')"
+  "$(jq -cn --argjson document "${for_each_document}" '{name: "Prova do para cada", document: $document}')" \
+  -H "Idempotency-Key: prove-${run_id}-process-for-each"
 for_each_process_id="$(jq -r .id "${body}")"
 revision="$(jq -r .draftRevision.id "${body}")"
 call 201 POST "${processes_url}/${for_each_process_id}/versions" -H "Idempotency-Key: prove-${run_id}-for-each" \
   -H "If-Match: \"${revision}\""
 printf 'ok     versão 1 do processo do para cada %s\n' "${for_each_process_id}"
 send_json 201 POST "${processes_url}" \
-  "$(jq -cn --argjson document "${signal_document}" '{name: "Prova do sinal", document: $document}')"
+  "$(jq -cn --argjson document "${signal_document}" '{name: "Prova do sinal", document: $document}')" \
+  -H "Idempotency-Key: prove-${run_id}-process-signal"
 signal_process_id="$(jq -r .id "${body}")"
 revision="$(jq -r .draftRevision.id "${body}")"
 call 201 POST "${processes_url}/${signal_process_id}/versions" -H "Idempotency-Key: prove-${run_id}-signal" \
   -H "If-Match: \"${revision}\""
 printf 'ok     versão 1 do processo do sinal %s\n' "${signal_process_id}"
 send_json 201 POST "${processes_url}" \
-  "$(jq -cn --argjson document "${pair_document}" '{name: "Prova do sinal em paralelo", document: $document}')"
+  "$(jq -cn --argjson document "${pair_document}" '{name: "Prova do sinal em paralelo", document: $document}')" \
+  -H "Idempotency-Key: prove-${run_id}-process-pair"
 pair_process_id="$(jq -r .id "${body}")"
 revision="$(jq -r .draftRevision.id "${body}")"
 call 201 POST "${processes_url}/${pair_process_id}/versions" -H "Idempotency-Key: prove-${run_id}-pair" \

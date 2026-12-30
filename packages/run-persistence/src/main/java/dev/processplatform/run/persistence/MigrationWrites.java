@@ -1,5 +1,11 @@
 package dev.processplatform.run.persistence;
 
+import java.time.Instant;
+import dev.processplatform.idempotency.NewReceipt;
+import dev.processplatform.outbox.IdempotencyRecord;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
+import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +49,42 @@ final class MigrationWrites {
         .expressionAttributeValues(
             Map.of(":revision", RunTable.number(revision - 1)))
         .build();
+  }
+
+  /**
+   * Grava o item e o recibo numa transação só; qualquer das condições recusada
+   * vira conflito, e quem tem a chave relê o recibo.
+   */
+  static Uni<Void> withReceipt(DynamoDbAsyncClient dynamo,
+      PutItemRequest change, NewReceipt receipt, Instant at) {
+    PutItemRequest kept = MigrationReceiptItem
+        .put(change.tableName(), receipt, at).build();
+    TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
+        .transactItems(
+            TransactWriteItem.builder().put(put -> put
+                .tableName(change.tableName()).item(change.item())
+                .conditionExpression(change.conditionExpression())
+                .expressionAttributeNames(change.hasExpressionAttributeNames()
+                    ? change.expressionAttributeNames()
+                    : null)
+                .expressionAttributeValues(
+                    change.hasExpressionAttributeValues()
+                        ? change.expressionAttributeValues()
+                        : null))
+                .build(),
+            TransactWriteItem.builder().put(put -> put
+                .tableName(kept.tableName()).item(kept.item())
+                .conditionExpression(IdempotencyRecord.ABSENT_OR_EXPIRED)
+                .expressionAttributeNames(IdempotencyRecord.conditionNames())
+                .expressionAttributeValues(
+                    IdempotencyRecord.conditionValues(at)))
+                .build())
+        .build();
+    return Uni.createFrom()
+        .completionStage(() -> dynamo.transactWriteItems(request))
+        .onFailure(TransactionCanceledException.class)
+        .transform(failure -> RunError.conflict(CHANGED))
+        .replaceWithVoid();
   }
 
   /** Grava o item; a condição recusada vira conflito de revisão. */

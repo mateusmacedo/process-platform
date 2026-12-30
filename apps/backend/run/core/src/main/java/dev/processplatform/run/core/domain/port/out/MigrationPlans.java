@@ -1,5 +1,7 @@
 package dev.processplatform.run.core.domain.port.out;
 
+import java.time.Instant;
+import dev.processplatform.idempotency.NewReceipt;
 import java.util.Optional;
 
 import dev.processplatform.run.core.domain.model.MigrationPlan;
@@ -13,4 +15,8 @@ public interface MigrationPlans {
   Uni<Optional<MigrationPlan>> find(WorkspaceId workspace, MigrationPlanId id);
 
   Uni<MigrationPlan> save(WorkspaceId workspace, MigrationPlan plan);
+
+  /** Grava e deixa o recibo do pedido na mesma transação. */
+  Uni<MigrationPlan> save(WorkspaceId workspace, MigrationPlan plan,
+      NewReceipt receipt, Instant at);
 }

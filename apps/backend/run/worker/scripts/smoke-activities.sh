@@ -211,12 +211,14 @@ ok "catálogo de atividades com http.request.v1 e email.send.v1"
 
 send_json 201 POST "${workspace_path}/connections" "$(jq -cn --arg name "Floci ${run_id}" \
   --arg destination "${http_destination}" \
-  '{name: $name, type: "http", destination: $destination, capacity: 2, ratePerMinute: 30}')"
+  '{name: $name, type: "http", destination: $destination, capacity: 2, ratePerMinute: 30}')" \
+  -H "Idempotency-Key: activities-${run_id}-connection-http"
 http_connection="$(jq -r .connectionId "${body}")"
 [[ "$(jq -r .ratePerMinute "${body}")" == 30 ]] || fail "a conexão HTTP voltou com $(jq -c . "${body}")"
 send_json 201 POST "${workspace_path}/connections" "$(jq -cn --arg name "Respostas ${run_id}" \
   --arg destination "${reply_to}" \
-  '{name: $name, type: "email", destination: $destination, allowedRecipientDomains: ["example.com"]}')"
+  '{name: $name, type: "email", destination: $destination, allowedRecipientDomains: ["example.com"]}')" \
+  -H "Idempotency-Key: activities-${run_id}-connection-email"
 email_connection="$(jq -r .connectionId "${body}")"
 [[ "$(jq -c .allowedRecipientDomains "${body}")" == '["example.com"]' ]] ||
   fail "a conexão de e-mail voltou com $(jq -c . "${body}")"
@@ -243,7 +245,8 @@ document="$(jq -cn --arg http "${http_connection}" --arg email "${email_connecti
     {id: "avisar-end", source: "avisar", target: "end", sourceHandle: "out", targetHandle: "in"}]}}')"
 readonly document
 send_json 201 POST "${workspace_path}/processes" \
-  "$(jq -cn --argjson document "${document}" '{name: "Smoke das atividades", document: $document}')"
+  "$(jq -cn --argjson document "${document}" '{name: "Smoke das atividades", document: $document}')" \
+  -H "Idempotency-Key: activities-${run_id}-process"
 process_id="$(jq -r .id "${body}")"
 revision="$(jq -r .draftRevision.id "${body}")"
 call 201 POST "${workspace_path}/processes/${process_id}/versions" -H "Idempotency-Key: activities-${run_id}-publish" \

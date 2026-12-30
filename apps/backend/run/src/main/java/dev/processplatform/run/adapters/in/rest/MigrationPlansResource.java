@@ -26,6 +26,7 @@ import io.smallrye.mutiny.Uni;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PATCH;
@@ -54,27 +55,40 @@ public class MigrationPlansResource {
   private final CreateMigrationPlan create;
   private final GetMigrationPlan get;
   private final UpdateMigrationPlan update;
+  private final KeyedRequests keyed;
 
   MigrationPlansResource(CreateMigrationPlan create, GetMigrationPlan get,
-      UpdateMigrationPlan update) {
+      UpdateMigrationPlan update, KeyedRequests keyed) {
     this.create = create;
     this.get = get;
     this.update = update;
+    this.keyed = keyed;
   }
 
   @POST
-  @APIResponse(responseCode = "201",
-      description = "O plano criado",
+  @APIResponse(responseCode = "201", description = "O plano criado",
       content = @Content(
           schema = @Schema(implementation = PlanResponse.class)))
+  @APIResponse(responseCode = "400",
+      description = "Pedido inválido ou sem Idempotency-Key (invalid_input)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "A Idempotency-Key já foi usada em outro pedido"
+          + " (idempotency_key_reused), ou o registro mudou (conflict)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<RestResponse<PlanResponse>> create(
       @RestPath @NotBlank String workspaceId,
+      @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
+          regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid PlanBody body) {
     MigrationPlanId id = new MigrationPlanId(UUID.randomUUID().toString());
     return create.execute(new WorkspaceId(workspaceId), id,
         new ProcessRef(body.processId(), body.fromVersion()),
         new ProcessRef(body.processId(), body.toVersion()),
-        Optional.ofNullable(body.nodeMap()))
+        Optional.ofNullable(body.nodeMap()),
+        keyed.keyFor("createMigrationPlan", idempotencyKey))
         .map(plan -> answer(workspaceId, plan, RestResponse.Status.CREATED));
   }
 
@@ -94,18 +108,37 @@ public class MigrationPlansResource {
 
   @PATCH
   @Path("/{planId}")
-  @APIResponse(responseCode = "200",
-      description = "O plano com o mapa novo",
+  @APIResponse(responseCode = "200", description = "O plano com o mapa novo",
       content = @Content(
           schema = @Schema(implementation = PlanResponse.class)))
+  @APIResponse(responseCode = "400",
+      description = "Pedido inválido ou sem Idempotency-Key (invalid_input)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "A Idempotency-Key já foi usada em outro pedido"
+          + " (idempotency_key_reused), ou o registro mudou (conflict)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "A revisão lida é velha (precondition_failed)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428",
+      description = "Sem o If-Match (precondition_required)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<RestResponse<PlanResponse>> replaceMap(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String planId,
       @RestHeader(MigrationIfMatch.IF_MATCH) String ifMatch,
+      @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
+          regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid PlanPatchBody body) {
     return update.execute(new WorkspaceId(workspaceId),
         new MigrationPlanId(planId), MigrationIfMatch.revision(ifMatch),
-        body.nodeMap())
+        body.nodeMap(),
+        keyed.keyFor("replaceMigrationNodeMap", idempotencyKey))
         .map(plan -> answer(workspaceId, plan, RestResponse.Status.OK));
   }
 

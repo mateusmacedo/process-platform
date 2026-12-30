@@ -1,5 +1,7 @@
 package dev.processplatform.run.persistence;
 
+import java.time.Instant;
+import dev.processplatform.idempotency.NewReceipt;
 import java.util.Optional;
 
 import dev.processplatform.run.core.domain.model.MigrationPlan;
@@ -44,5 +46,13 @@ public class DynamoMigrationPlans implements MigrationPlans {
     return MigrationWrites.conditional(dynamo, MigrationWrites.over(table,
         MigrationItems.planImage(workspace, plan),
         plan.revision().value())).replaceWith(plan);
+  }
+
+  @Override
+  public Uni<MigrationPlan> save(WorkspaceId workspace, MigrationPlan plan,
+      NewReceipt receipt, Instant at) {
+    return MigrationWrites.withReceipt(dynamo, MigrationWrites.over(table,
+        MigrationItems.planImage(workspace, plan),
+        plan.revision().value()), receipt, at).replaceWith(plan);
   }
 }

@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,9 +82,16 @@ class MigrationRequestsUseCasesTest {
     return assertThrows(Throwable.class, () -> uni.await().indefinitely());
   }
 
+  private static MigrationKey newKey() {
+    return new MigrationKey(new dev.processplatform.idempotency.IdempotencyKey(
+        UUID.randomUUID().toString()), "hash", () -> {
+        });
+  }
+
   private MigrationPlan createPlan() {
-    return new CreateMigrationPlan(grants, plans, graphs, clock)
-        .execute(WORKSPACE, PLAN, FROM, TO, Optional.empty())
+    return new CreateMigrationPlan(grants, plans, graphs,
+        plans.receipts(), clock)
+        .execute(WORKSPACE, PLAN, FROM, TO, Optional.empty(), newKey())
         .await().indefinitely();
   }
 
@@ -118,9 +126,9 @@ class MigrationRequestsUseCasesTest {
 
   @Test
   void refusesAPlanWhoseVersionDoesNotExist() {
-    Throwable failure = failureOf(new CreateMigrationPlan(grants, plans,
-        graphs, clock).execute(WORKSPACE, PLAN,
-            new ProcessRef("p-buy", 9), TO, Optional.empty()));
+    Throwable failure = failureOf(new CreateMigrationPlan(grants, plans, graphs,
+        plans.receipts(), clock).execute(WORKSPACE, PLAN,
+            new ProcessRef("p-buy", 9), TO, Optional.empty(), newKey()));
 
     assertInstanceOf(MigrationError.class, failure);
   }
@@ -130,7 +138,8 @@ class MigrationRequestsUseCasesTest {
     FakeGrants none = new FakeGrants();
 
     Throwable failure = failureOf(new CreateMigrationPlan(none, plans, graphs,
-        clock).execute(WORKSPACE, PLAN, FROM, TO, Optional.empty()));
+        plans.receipts(), clock)
+        .execute(WORKSPACE, PLAN, FROM, TO, Optional.empty(), newKey()));
 
     assertInstanceOf(RunError.class, failure);
   }
@@ -139,9 +148,9 @@ class MigrationRequestsUseCasesTest {
   void updateRefusesAStaleRevision() {
     createPlan();
 
-    Throwable failure = failureOf(new UpdateMigrationPlan(grants, plans,
-        graphs, clock).execute(WORKSPACE, PLAN, new Revision(7),
-            Map.of("t1", "t1")));
+    Throwable failure = failureOf(new UpdateMigrationPlan(grants, plans, graphs,
+        plans.receipts(), clock).execute(WORKSPACE, PLAN, new Revision(7),
+            Map.of("t1", "t1"), newKey()));
 
     assertInstanceOf(MigrationError.class, failure);
   }
@@ -151,8 +160,8 @@ class MigrationRequestsUseCasesTest {
     createPlan();
 
     MigrationPlan updated = new UpdateMigrationPlan(grants, plans, graphs,
-        clock).execute(WORKSPACE, PLAN, Revision.unsaved(),
-            Map.of("t1", "t1"))
+        plans.receipts(), clock).execute(WORKSPACE, PLAN, Revision.unsaved(),
+            Map.of("t1", "t1"), newKey())
         .await().indefinitely();
 
     assertEquals(Revision.unsaved().next(), updated.revision());
@@ -223,8 +232,9 @@ class MigrationRequestsUseCasesTest {
     startBatch(List.of(new RunId("r-1"), new RunId("r-2")),
         new MigrationAnalysisId("an-1"), Optional.of(1)).await().indefinitely();
 
-    var view = new CancelMigrationBatch(grants, batches, records, clock)
-        .execute(WORKSPACE, batchId()).await().indefinitely();
+    var view = new CancelMigrationBatch(grants, batches, records,
+        batches.receipts(), clock)
+        .execute(WORKSPACE, batchId(), newKey()).await().indefinitely();
 
     assertTrue(view.batch().cancelled());
     assertEquals(2, view.report().cancelled());
