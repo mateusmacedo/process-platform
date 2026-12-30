@@ -110,6 +110,19 @@ public final class MigrationConductor {
   }
 
   /**
+   * O acompanhamento de uma migração: o registro de cada execução e o avanço do
+   * lote que a pediu.
+   */
+  public record Tracking(MigrationRecords records,
+      AdvanceMigrationBatch batchAdvance) {
+
+    public Tracking {
+      Objects.requireNonNull(records, "records");
+      Objects.requireNonNull(batchAdvance, "batchAdvance");
+    }
+  }
+
+  /**
    * Os prazos do condutor: quanto a execução pode levar para pausar e quanto o
    * pedido de troca espera a resposta do board antes de ser reenviado.
    */
@@ -133,20 +146,20 @@ public final class MigrationConductor {
   private final Duration swapResendAfter;
   private final DeletedWorkspaces deletedWorkspaces;
 
-  public MigrationConductor(Runs runs, MigrationRecords records,
-      PlanLookups lookups, ExecutionEngine engine,
-      AdvanceMigrationBatch batchAdvance, Clock clock, Timings timings,
+  public MigrationConductor(Runs runs, Tracking tracking, PlanLookups lookups,
+      ExecutionEngine engine, Clock clock, Timings timings,
       DeletedWorkspaces deletedWorkspaces) {
     this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,
         "deletedWorkspaces");
     this.runs = Objects.requireNonNull(runs, "runs");
-    this.records = Objects.requireNonNull(records, "records");
+    Objects.requireNonNull(tracking, "tracking");
+    this.records = tracking.records();
     Objects.requireNonNull(lookups, "lookups");
     this.plans = lookups.plans();
     this.targets = lookups.targets();
     this.reanalysis = lookups.reanalysis();
     this.engine = Objects.requireNonNull(engine, "engine");
-    this.batchAdvance = Objects.requireNonNull(batchAdvance, "batchAdvance");
+    this.batchAdvance = tracking.batchAdvance();
     this.clock = Objects.requireNonNull(clock, "clock");
     Objects.requireNonNull(timings, "timings");
     this.pauseTimeout = timings.pauseTimeout();

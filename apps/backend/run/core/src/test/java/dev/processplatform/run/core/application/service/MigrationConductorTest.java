@@ -403,9 +403,10 @@ class MigrationConductorTest {
         new MigrationTarget(TO, targetVersion, List.of("ativo")));
     MigrationReanalysis reanalysis = (ws, plan, run, phase,
         correlation) -> Uni.createFrom().item(verdict);
-    return new MigrationConductor(runs, store,
+    return new MigrationConductor(runs,
+        new MigrationConductor.Tracking(store, advancerOn(store)),
         new MigrationConductor.PlanLookups(plans, targets, reanalysis), engine,
-        advancerOn(store), clock,
+        clock,
         new MigrationConductor.Timings(PAUSE_TIMEOUT, SWAP_RESEND_AFTER),
         new DeletedWorkspaces(closures, status));
   }
@@ -601,7 +602,7 @@ class MigrationConductorTest {
   @Test
   void createsNoRunForTheMigrationOfAMarkedWorkspace() {
     runThroughSwapAndSwapped();
-    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+    closures.markClosed(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
         "evt-9", RunSamples.NOW)).await().indefinitely();
 
     assertNoNewRunAfterTheSwap();
@@ -618,7 +619,7 @@ class MigrationConductorTest {
   @Test
   void failsTheMigrationOfADeletedWorkspaceAfterTheSwapAndNeverResumesIt() {
     runThroughSwapAndSwapped();
-    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+    closures.markClosed(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
         "evt-9", RunSamples.NOW)).await().indefinitely();
 
     advance();

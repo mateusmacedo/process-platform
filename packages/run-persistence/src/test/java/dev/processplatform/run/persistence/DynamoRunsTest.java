@@ -358,8 +358,9 @@ class DynamoRunsTest {
   void createsNoRunForAWorkspaceMarkedBeforeTheWrite() {
     dynamo.answersTheMarkCheck("ConditionalCheckFailed", 1);
 
-    RunError error = assertThrows(RunError.class,
-        () -> await(runs.create(WORKSPACE, creation(STARTED), START)));
+    Uni<ProcessRun> creating = runs.create(WORKSPACE, creation(STARTED), START);
+
+    RunError error = assertThrows(RunError.class, () -> await(creating));
 
     assertEquals(RunError.Code.WORKSPACE_DELETED, error.code());
     dynamo.sent(1);
@@ -369,8 +370,10 @@ class DynamoRunsTest {
   void repeatsTheRunCreationThatDisputedTheMark() {
     dynamo.answersTheMarkCheck("TransactionConflict", 2);
 
-    await(runs.create(WORKSPACE, creation(STARTED), START));
+    ProcessRun created = await(
+        runs.create(WORKSPACE, creation(STARTED), START));
 
+    assertEquals(FIRST, created.revision());
     dynamo.sent(3);
   }
 
@@ -378,8 +381,9 @@ class DynamoRunsTest {
   void givesUpTheRunCreationAfterThreeRepetitions() {
     dynamo.answersTheMarkCheck("TransactionConflict", Integer.MAX_VALUE);
 
-    assertThrows(RuntimeException.class,
-        () -> await(runs.create(WORKSPACE, creation(STARTED), START)));
+    Uni<ProcessRun> creating = runs.create(WORKSPACE, creation(STARTED), START);
+
+    assertThrows(RuntimeException.class, () -> await(creating));
 
     dynamo.sent(4);
   }

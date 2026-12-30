@@ -265,7 +265,7 @@ class BindingRoutesTest {
   @Test
   void theActivationOfADeletedWorkspaceIsConfirmedWithoutStartsOrTimers() {
     publish(byCycle("s-1", "R/PT1H"), bySignal("s-2", "parada"));
-    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+    closures.markClosed(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
         "evt-8", StartSamples.ACTIVATED)).await().indefinitely();
 
     consume(activated, activation(3, BY_EVENT));

@@ -249,7 +249,7 @@ class ActivateStartSubscriptionsTest {
   }
 
   private void deleteWorkspace() {
-    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+    closures.markClosed(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
         "evt-9", CLOCK.instant())).await().indefinitely();
   }
 

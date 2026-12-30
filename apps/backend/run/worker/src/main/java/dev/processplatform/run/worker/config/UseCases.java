@@ -337,14 +337,22 @@ public class UseCases {
     return new MigrationConductor.PlanLookups(plans, targets, reanalysis);
   }
 
+  /** NOTE: {@code Singleton}, porque um record não aceita proxy. */
+  @Produces
+  @Singleton
+  MigrationConductor.Tracking migrationTracking(MigrationRecords records,
+      AdvanceMigrationBatch batchAdvance) {
+    return new MigrationConductor.Tracking(records, batchAdvance);
+  }
+
   @Produces
   @ApplicationScoped
-  MigrationConductor migrationConductor(Runs runs, MigrationRecords records,
+  MigrationConductor migrationConductor(Runs runs,
+      MigrationConductor.Tracking tracking,
       MigrationConductor.PlanLookups lookups, ExecutionEngine engine,
-      AdvanceMigrationBatch batchAdvance, Clock clock,
-      MigrationSettings settings, DeletedWorkspaces deletedWorkspaces) {
-    return new MigrationConductor(runs, records, lookups, engine, batchAdvance,
-        clock,
+      Clock clock, MigrationSettings settings,
+      DeletedWorkspaces deletedWorkspaces) {
+    return new MigrationConductor(runs, tracking, lookups, engine, clock,
         new MigrationConductor.Timings(settings.pauseTimeout(),
             settings.swapResendAfter()),
         deletedWorkspaces);

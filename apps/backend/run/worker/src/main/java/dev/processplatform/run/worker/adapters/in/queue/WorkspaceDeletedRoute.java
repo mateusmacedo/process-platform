@@ -79,7 +79,7 @@ public class WorkspaceDeletedRoute implements InboxRoute {
     String deletedBy = new MessageBody(message.body()).text("deletedBy");
     Instant at = message.occurredAt().orElseThrow(() -> new MalformedMessage(
         "O evento de exclusão não traz occurredAt"));
-    return closures.record(new WorkspaceClosure(workspace,
+    return closures.markClosed(new WorkspaceClosure(workspace,
         new PersonId(deletedBy), message.eventId(), at));
   }
 

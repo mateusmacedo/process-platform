@@ -162,7 +162,7 @@ class StartRequestedRouteTest {
 
   @Test
   void theRequestForADeletedWorkspaceIsConfirmedWithoutARun() {
-    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+    closures.markClosed(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
         "evt-9", Instant.parse("2026-12-10T11:00:00Z")))
         .await().indefinitely();
 

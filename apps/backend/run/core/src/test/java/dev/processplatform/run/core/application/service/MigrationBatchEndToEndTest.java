@@ -95,9 +95,10 @@ class MigrationBatchEndToEndTest {
     engine = new FakeExecutionEngine();
     advance = new AdvanceMigrationBatch(batches, records, analyses, requests,
         clock);
-    conductor = new MigrationConductor(runs, records,
+    conductor = new MigrationConductor(runs,
+        new MigrationConductor.Tracking(records, advance),
         new MigrationConductor.PlanLookups(plans, targets(), reanalysis()),
-        engine, advance, clock,
+        engine, clock,
         new MigrationConductor.Timings(PAUSE_TIMEOUT, SWAP_RESEND_AFTER),
         NoWorkspaceDeleted.check());
     for (int index = 1; index <= RUN_COUNT; index++) {
