@@ -48,6 +48,26 @@ class GroupFieldRunTest {
   }
 
   @Test
+  void theListAndTheFileOfACellReachTheDataOfTheRun() {
+    Map<String, Object> sent = Map.of("fileId", "f-1", "taskId", "t-1",
+        "name", "contrato.pdf", "mediaType", "application/pdf", "size", 100);
+    StepField members = group(List.of(
+        StepField.of("s1", "Apelidos", StepField.LIST).withItemType("text"),
+        new StepField("s2", "Contrato", StepField.FILE_TYPE, false, null,
+            "contrato", null, null, null, null,
+            new FileRules(List.of("pdf"), 1000))));
+
+    RunFieldValues.Check check = RunFieldValues.checkShown(List.of(members),
+        Map.of("g", List.of(
+            Map.of("s1", List.of("Ana", "Aninha"), "s2", sent))));
+
+    assertTrue(check.ok());
+    assertEquals(Map.of("socios", List.of(Map.of("s1",
+        List.of("Ana", "Aninha"), "contrato",
+        FileReference.of(sent).orElseThrow().toValue()))), check.data());
+  }
+
+  @Test
   void anOptionalGroupWithoutRowsLeavesNoData() {
     RunFieldValues.Check check = RunFieldValues.checkShown(
         List.of(partners()), Map.of("g", List.of()));
@@ -99,10 +119,11 @@ class GroupFieldRunTest {
     StepField compiled = step(withFields(task("t"), drawn)).fields().get(0);
 
     assertNull(compiled.initial());
-    assertEquals(List.of("a", "b"),
+    assertEquals(List.of("a", "b", "d"),
         compiled.fields().stream().map(StepField::id).toList());
     assertEquals(
-        new StepField("a", "Saida", "text", false, null, "saida", null),
+        new StepField("a", "Saida", "text", false, null, "saida", null, null,
+            "true"),
         compiled.fields().get(0));
   }
 

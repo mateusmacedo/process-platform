@@ -39,8 +39,8 @@ public record StepField(String id, String label, String type,
   private static final String NUMBER = "number";
   public static final Set<String> TYPES = Set.of(TEXT, "long-text",
       NUMBER, "date", CHOICE, "checkbox", LIST, GROUP, FILE_TYPE);
-  public static final Set<String> SUBFIELD_TYPES = Set.of(TEXT, NUMBER,
-      "date", CHOICE, "checkbox");
+  public static final Set<String> SUBFIELD_TYPES = Set.of(TEXT, "long-text",
+      NUMBER, "date", CHOICE, "checkbox", LIST, FILE_TYPE);
   public static final Set<String> ITEM_TYPES = Set.of(TEXT, NUMBER,
       "date");
 

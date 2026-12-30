@@ -123,7 +123,8 @@ public class CelExpressionEngine implements ExpressionEngine {
     }
 
     static Dialect ofFormRule(CelOptions options, int maxLength) {
-      return of(options, maxLength, List.of(FORM_ROOT), Kind.FORM_RULE);
+      return of(options, maxLength, List.of(FORM_ROOT, ROW_ROOT),
+          Kind.FORM_RULE);
     }
 
     static Dialect ofScript(CelOptions options) {
@@ -344,7 +345,9 @@ public class CelExpressionEngine implements ExpressionEngine {
 
   private static Map<String, Object> variables(Scope scope) {
     if (scope.readsForm()) {
-      return Map.of(FORM_ROOT, scope.form());
+      return scope.row() == null
+          ? Map.of(FORM_ROOT, scope.form())
+          : Map.of(FORM_ROOT, scope.form(), ROW_ROOT, scope.row());
     }
     if (scope.readsMessage()) {
       return Map.of(MESSAGE_ROOT, scope.message());

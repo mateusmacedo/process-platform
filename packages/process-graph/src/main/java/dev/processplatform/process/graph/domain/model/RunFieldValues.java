@@ -89,21 +89,27 @@ final class RunFieldValues {
   /** Os valores contra os campos que aparecem com essas respostas. */
   static Check check(List<StepField> fields, Map<String, Object> values,
       ExpressionEngine expressions) {
-    return checkShown(FormVisibility.shown(fields, values, expressions),
-        values);
+    FormVisibility.View view = FormVisibility.read(fields, values,
+        expressions);
+    return checkShown(view, values);
   }
 
   /** Os valores contra campos que já se sabe que aparecem. */
   static Check checkShown(List<StepField> fields,
+      Map<String, Object> values) {
+    return checkShown(new FormVisibility.View(fields, Map.of()), values);
+  }
+
+  private static Check checkShown(FormVisibility.View view,
       Map<String, Object> values) {
     List<RunEffect.Entry> entries = new ArrayList<>();
     Map<String, Object> data = new LinkedHashMap<>();
     List<String> missing = new ArrayList<>();
     List<String> invalid = new ArrayList<>();
     Check check = new Check(entries, data, missing, invalid);
-    for (StepField field : fields) {
+    for (StepField field : view.fields()) {
       if (field.isGroup()) {
-        checkGroup(check, field, values.get(field.id()));
+        checkGroup(check, field, values.get(field.id()), view.rowsOf(field));
       } else {
         checkValue(check, field, read(field, values));
       }
@@ -122,8 +128,9 @@ final class RunFieldValues {
     }
   }
 
-  private static void checkGroup(Check check, StepField field, Object value) {
-    GroupRows group = GroupRows.read(field, value);
+  private static void checkGroup(Check check, StepField field, Object value,
+      RowRules rules) {
+    GroupRows group = GroupRows.read(field, value, rules);
     check.missing().addAll(group.missing());
     check.invalid().addAll(group.invalid());
     if (group.ok() && !group.rows().isEmpty()) {
@@ -147,9 +154,15 @@ final class RunFieldValues {
    */
   static Optional<Object> answerOf(StepField field,
       Map<String, Object> values) {
+    return answerOf(field, values, RowRules.ALL);
+  }
+
+  static Optional<Object> answerOf(StepField field,
+      Map<String, Object> values, RowRules rules) {
     if (field.isGroup()) {
-      return Optional.of(GroupRows.read(field, values.get(field.id())).rows())
-          .filter(rows -> !rows.isEmpty()).map(Object.class::cast);
+      return Optional
+          .of(GroupRows.read(field, values.get(field.id()), rules).rows())
+          .filter(rows -> !rows.isEmpty()).map(FileReference::asRead);
     }
     Reading reading = read(field, values);
     boolean unchecked = CHECKBOX.equals(field.type())

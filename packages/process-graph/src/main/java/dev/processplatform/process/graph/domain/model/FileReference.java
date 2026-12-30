@@ -60,7 +60,8 @@ public record FileReference(String fileId, String taskId, String name,
 
   /**
    * O valor como as expressões o leem: o nome no lugar da referência, também
-   * na lista que o "para cada" monta, e os demais valores como são.
+   * na lista que o "para cada" monta e na célula de um grupo, e os demais
+   * valores como são.
    */
   static Object asRead(Object value) {
     if (value instanceof List<?> items) {
@@ -71,7 +72,16 @@ public record FileReference(String fileId, String taskId, String name,
       return Collections.unmodifiableList(read);
     }
     Optional<FileReference> file = of(value);
-    return file.isPresent() ? file.get().name() : value;
+    if (file.isPresent()) {
+      return file.get().name();
+    }
+    return value instanceof Map<?, ?> members ? membersAsRead(members) : value;
+  }
+
+  private static Map<Object, Object> membersAsRead(Map<?, ?> members) {
+    Map<Object, Object> read = new LinkedHashMap<>();
+    members.forEach((key, member) -> read.put(key, asRead(member)));
+    return Collections.unmodifiableMap(read);
   }
 
   private static boolean isText(Object value) {
