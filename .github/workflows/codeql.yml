@@ -66,6 +66,12 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
           dependency-caching: ${{ github.event_name == 'schedule' && 'store' || 'restore' }}
 
+      # WHY: a lib go-tracing embute a lista de atributos de span, que no
+      # repositório é cópia ignorada pelo git, feita pelo contracts:sync-go.
+      - name: Copiar a lista de atributos para o Go
+        if: matrix.language == 'go'
+        run: cp packages/contracts/telemetry/span-attributes.json packages/go-tracing/
+
       - name: Compilar
         if: matrix.build-mode == 'autobuild'
         uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7

@@ -4,7 +4,7 @@
   "projectType": "application",
   "sourceRoot": "infra/terraform/envs/local/observability",
   "tags": ["scope:infra", "type:tool"],
-  "implicitDependencies": ["infra-local-platform"],
+  "implicitDependencies": ["contracts", "infra-local-platform"],
   "namedInputs": {
     "terraform": [
       "{projectRoot}/*.tf",
@@ -12,6 +12,7 @@
       "{projectRoot}/.terraform.lock.hcl",
       "{workspaceRoot}/infra/terraform/modules/observability-stack/*.tf",
       "{workspaceRoot}/infra/terraform/modules/observability-stack/config/*",
+      "{workspaceRoot}/packages/contracts/telemetry/span-attributes.json",
       "{workspaceRoot}/infra/terraform/modules/service-route/*.tf",
       "{workspaceRoot}/infra/terraform/modules/ssm-contract/*.tf",
       {
@@ -23,6 +24,7 @@
       "{workspaceRoot}/infra/terraform/modules/observability-stack/config/*",
       "{workspaceRoot}/infra/terraform/modules/observability-stack/.terraform.lock.hcl",
       "{workspaceRoot}/infra/terraform/modules/observability-stack/tests/*.tftest.hcl",
+      "{workspaceRoot}/packages/contracts/telemetry/span-attributes.json",
       "{workspaceRoot}/infra/terraform/modules/service-route/*.tf",
       {
         "runtime": "terraform version -json"

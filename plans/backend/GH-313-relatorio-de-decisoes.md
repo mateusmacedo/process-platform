@@ -269,3 +269,20 @@ As opções de cada uma estão em `GH-313-levantamento/desenho-pacote-1.md` (D1 
 - **Questão 3, restante da #355**: 1) fica na #355, aberta; 2) entra agora; perde: o escopo confirmado pelo mantenedor. **Escolhida**: 1.
 - **Aceitas como vieram**: as decisões P1 a P8 do desenho, inclusive BFF antes do painel, e o painel antes do `process` que exige a chave.
 - **Fonte**: `GH-313-levantamento/desenho-pacote-2.md`, seções 9 e 10.
+
+### 38. Desenho do pacote 3: formulários (30/12/2026, 02:36)
+
+- **Questão 1, teto da conferência por API no grupo**: 1) lote com até 50 valores distintos por decisão, e erro que diz quantos são; perde: 50 linhas com dois subcampos conferidos e tudo diferente não passam. 2) lote que aceita o veredito guardado; perde: conclui com veredito velho. 3) decisão assíncrona; perde: a resposta na hora. 4) subir os limites; perde: a proteção do sistema externo. **Escolhida**: 1. O editor avisa ao desenhar um grupo que pode passar do teto.
+- **Questão 2, condição que lê campo da mesma linha**: 1) raiz nova `linha.<campo>`; 2) `formulario.<campo>` que procura na linha e depois no topo; perde: fica ambíguo com chaves iguais. **Escolhida**: 1.
+- **Questão 3, tamanho do grupo**: 1) 100 KiB por grupo; perde: o grupo cheio de listas grandes. 2) menos linhas e itens; perde: encolhe limite já publicado. 3) grupo no S3; perde: muda leitura, gravação e expressões. **Escolhida**: 1, com erro claro antes de gravar.
+- **Questão 4, exceção também na tarefa**: 1) só na resolução do incidente, como no passo 3.3 do plano aprovado; 2) também na tarefa, leitura que o texto da #352 admite; perde: mais um caminho que conclui com valor recusado. **Escolhida**: 1, por segurança. A leitura vai ao mantenedor no relato, porque o texto da issue admite as duas.
+- **Questão 5, quem recebe `executions:override-check`**: 1) só a administração do espaço, e os demais por papel próprio; 2) quem já tem `executions:manage`; perde: a permissão deixa de separar. **Escolhida**: 1, no mesmo sentido do que o mantenedor definiu para as sugestões da IA.
+- **Aceitas como vieram**: F1 a F5. A F3 troca o trecho do ADR 0054 que dizia que o incidente não confere, porque o critério da #352 manda conferir.
+- **Volta atrás**: sem volta limpa depois de publicada uma versão com subcampo novo; antes de voltar, desativa-se a versão. Por isso o painel sobe por último.
+- **Fonte**: `GH-313-levantamento/desenho-pacote-3.md`, seções 9 e 10.
+
+### 39. Limpeza do trace na origem: decisões do backend (30/12/2026, 02:40)
+
+- **Aceitas como vieram**, com as opções na tabela do retorno: span cuja limpeza falha é descartado, e os demais saem; lista ausente ou vazia derruba a partida; o que vem depois do `?` sai inteiro, mesmo com quebra de linha; o recurso do build nativo mora na lib; a lib não ganha dependência nova.
+- **Em aberto até o teste**: a ligação da limpeza no Quarkus foi conferida só na leitura das fontes. Ela só conta como pronta quando o teste com o receptor OTLP falso passar em cada aplicação.
+- **Fonte**: `GH-313-levantamento/retornos/backend-1-6.md`.

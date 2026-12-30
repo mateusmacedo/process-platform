@@ -464,7 +464,7 @@ jobs:
             echo "binaries=$(bash tools/sonar/java-classes.sh main | paste -sd, -)"
             echo "test-binaries=$(bash tools/sonar/java-classes.sh test | paste -sd, -)"
             echo "libraries=${RUNNER_TEMP}/tests/tests-${TREE}-java/libraries/**/*.jar"
-            echo "go-reports=$(find apps -name coverage.out | sort | paste -sd, -)"
+            echo "go-reports=$(find apps packages -name coverage.out | sort | paste -sd, -)"
           } | tee -a "$GITHUB_OUTPUT"
 
       - name: Análise do SonarQube

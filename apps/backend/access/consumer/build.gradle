@@ -24,6 +24,7 @@ dependencies {
   implementation 'io.quarkus:quarkus-logging-json'
 
   testImplementation 'io.quarkus:quarkus-junit'
+  testImplementation testFixtures(project(':tracing'))
 }
 
 // WHY: o teste marcado com a tag floci grava na tabela do Floci e fica fora do

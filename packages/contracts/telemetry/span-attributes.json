@@ -1,0 +1,30 @@
+{
+  "attributes": [
+    "service.name",
+    "service.namespace",
+    "service.version",
+    "deployment.environment.name",
+    "telemetry.sdk.language",
+    "telemetry.sdk.name",
+    "telemetry.sdk.version",
+    "http.request.method",
+    "http.response.status_code",
+    "http.method",
+    "http.status_code",
+    "http.route",
+    "url.scheme",
+    "error.type",
+    "exception.type",
+    "messaging.system",
+    "messaging.operation",
+    "messaging.operation.name",
+    "messaging.operation.type",
+    "messaging.destination.name",
+    "messaging.batch.message_count",
+    "temporal.namespace",
+    "temporal.task_queue",
+    "temporal.workflow.type",
+    "temporal.activity.type",
+    "rpc.method"
+  ]
+}

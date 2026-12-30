@@ -19,13 +19,17 @@
     "sync-go": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["{projectRoot}/activities/*.json"],
+      "inputs": [
+        "{projectRoot}/activities/*.json",
+        "{projectRoot}/telemetry/span-attributes.json"
+      ],
       "outputs": [
-        "{workspaceRoot}/apps/backend/activity-worker/internal/catalog/entries"
+        "{workspaceRoot}/apps/backend/activity-worker/internal/catalog/entries",
+        "{workspaceRoot}/packages/go-tracing/span-attributes.json"
       ],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "mkdir -p ../../apps/backend/activity-worker/internal/catalog/entries && cp activities/*.v[0-9]*.json ../../apps/backend/activity-worker/internal/catalog/entries/"
+        "command": "mkdir -p ../../apps/backend/activity-worker/internal/catalog/entries && cp activities/*.v[0-9]*.json ../../apps/backend/activity-worker/internal/catalog/entries/ && cp telemetry/span-attributes.json ../go-tracing/"
       }
     }
   }

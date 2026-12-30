@@ -38,13 +38,14 @@ chmod 755 "${work_dir}"
 printf 'templatefile("%s", { scrape_targets = { tempo = "tempo:3200", loki = "loki:3100" } })\n' \
   "${module_dir}/config/prometheus.yaml.tftpl" |
   terraform -chdir="${work_dir}" console | sed '1{/^<<EOT$/d}; ${/^EOT$/d}' >"${work_dir}/prometheus.yaml"
-chmod 644 "${work_dir}/log-sources.yaml" "${work_dir}/prometheus.yaml"
+bash "${module_dir}/scripts/render-collector-config.sh" >"${work_dir}/collector.yaml"
+chmod 644 "${work_dir}/log-sources.yaml" "${work_dir}/prometheus.yaml" "${work_dir}/collector.yaml"
 
 docker run --rm --network none \
   -e TEMPO_OTLP_ENDPOINT=http://127.0.0.1:1 \
   -e LOKI_OTLP_ENDPOINT=http://127.0.0.1:1 \
   -e PROMETHEUS_OTLP_ENDPOINT=http://127.0.0.1:1 \
-  -v "${module_dir}/config/collector.yaml:/etc/collector.yaml:ro" \
+  -v "${work_dir}/collector.yaml:/etc/collector.yaml:ro" \
   -v "${work_dir}/log-sources.yaml:/etc/log-sources.yaml:ro" \
   "${image}" validate --config=/etc/collector.yaml --config=/etc/log-sources.yaml
 echo "ok     configuração do Collector válida"

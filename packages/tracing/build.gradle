@@ -16,6 +16,22 @@ dependencies {
   testFixturesApi 'org.awaitility:awaitility'
 }
 
+// WHY: a lista de atributos de span é a mesma do Go e do Collector, e vai no jar
+// da lib a partir da fonte única.
+tasks.named('processResources') {
+  from(rootProject.file('packages/contracts/telemetry/span-attributes.json')) {
+    into 'dev/processplatform/tracing'
+  }
+}
+
+// WHY: os casos da limpeza do span são os mesmos que o teste em Go lê; a cópia
+// faz o Gradle tratar o JSON como entrada do teste.
+tasks.named('processTestResources') {
+  from(rootProject.file('packages/contracts/conformance/span-cleaning-cases.json')) {
+    into 'conformance'
+  }
+}
+
 tasks.named('test') {
   systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
 }
