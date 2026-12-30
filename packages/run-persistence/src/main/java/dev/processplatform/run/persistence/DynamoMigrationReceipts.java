@@ -49,7 +49,7 @@ public class DynamoMigrationReceipts implements MigrationReceipts {
   }
 
   @Override
-  public Uni<Void> record(NewReceipt receipt, Instant at) {
+  public Uni<Void> save(NewReceipt receipt, Instant at) {
     PutItemRequest request = MigrationReceiptItem.put(table, receipt, at)
         .conditionExpression(IdempotencyRecord.ABSENT_OR_EXPIRED)
         .expressionAttributeNames(IdempotencyRecord.conditionNames())

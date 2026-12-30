@@ -77,7 +77,7 @@ class DynamoMigrationReceiptsTest {
 
   private PutItemRequest recorded(Object result) {
     acceptsPuts();
-    await(receipts.record(receipt(result), NOW));
+    await(receipts.save(receipt(result), NOW));
     return sentPut();
   }
 
@@ -170,7 +170,7 @@ class DynamoMigrationReceiptsTest {
     refusesPuts();
 
     assertEquals("conflict",
-        assertFails(receipts.record(receipt(PLAN), NOW)).code().value());
+        assertFails(receipts.save(receipt(PLAN), NOW)).code().value());
   }
 
   @Test
@@ -235,7 +235,7 @@ class DynamoMigrationReceiptsTest {
     dynamo.reads(item);
 
     IllegalStateException failure = assertThrows(IllegalStateException.class,
-        () -> found());
+        this::found);
 
     assertTrue(failure.getMessage().endsWith(": audit"), failure.getMessage());
   }

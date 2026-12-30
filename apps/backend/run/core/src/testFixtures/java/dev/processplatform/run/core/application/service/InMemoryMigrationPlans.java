@@ -44,7 +44,7 @@ public class InMemoryMigrationPlans implements MigrationPlans {
   @Override
   public Uni<MigrationPlan> save(WorkspaceId workspace, MigrationPlan plan,
       NewReceipt receipt, Instant at) {
-    return receipts.record(receipt, at)
+    return receipts.save(receipt, at)
         .flatMap(ignored -> save(workspace, plan));
   }
 

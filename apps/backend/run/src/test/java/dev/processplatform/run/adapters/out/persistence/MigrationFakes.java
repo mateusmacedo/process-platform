@@ -23,6 +23,10 @@ public final class MigrationFakes {
   private MigrationFakes() {
   }
 
+  /**
+   * NOTE: {@code Singleton}, como os fakes que o recebem no construtor: sem
+   * proxy, todos leem e gravam no mesmo objeto.
+   */
   @Mock
   @Singleton
   public static class Receipts extends InMemoryMigrationReceipts {
@@ -44,6 +48,10 @@ public final class MigrationFakes {
   public static class Analyses extends InMemoryMigrationAnalyses {
   }
 
+  /**
+   * NOTE: {@code Singleton}, porque o fake do núcleo não tem construtor sem
+   * argumentos e por isso não aceita o proxy de um bean de escopo normal.
+   */
   @Mock
   @Singleton
   public static class Batches extends InMemoryMigrationBatches {
