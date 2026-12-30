@@ -21,11 +21,14 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import dev.processplatform.idempotency.IdempotencyKey;
 import dev.processplatform.process.adapters.in.rest.Documents;
 import dev.processplatform.process.adapters.out.rest.AccessClient;
+import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.Partner;
 import dev.processplatform.process.core.domain.model.PartnerId;
+import dev.processplatform.process.core.domain.model.PersonId;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.process.core.domain.port.out.Partners;
 import io.quarkus.test.InjectMock;
@@ -108,7 +111,11 @@ class FlociPartnerUsageTest {
         .find(WORKSPACE, new PartnerId(company)).await().atMost(PATIENCE);
     String name = uniqueName();
     String process = publishCiting(name, company, createPartner("role"));
-    UniAwait<Void> removing = partners.remove(readWhileFree).await();
+    UniAwait<Void> removing = partners.remove(readWhileFree,
+        new CommandContext(new PersonId("ana"),
+            new IdempotencyKey("remove-acme"),
+            "hash", "path"))
+        .await();
 
     ProcessError refused = assertThrows(ProcessError.class,
         () -> removing.atMost(PATIENCE));

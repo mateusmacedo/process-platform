@@ -6,13 +6,12 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * O resumo do pedido que acompanha a chave de idempotência: o método e o
- * caminho. Os comandos com chave não têm corpo, e o caminho já traz o processo
- * e a versão.
+ * O resumo de método e caminho, que os recibos gravados antes de o corpo entrar
+ * guardam (ADR 0032). O resumo corrente é o da lib de idempotência.
  */
-final class RequestHash {
+final class PathHash {
 
-  private RequestHash() {
+  private PathHash() {
   }
 
   static String of(String method, String path) {

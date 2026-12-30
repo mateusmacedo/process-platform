@@ -20,6 +20,8 @@ final class IfMatch {
       + "precisa trazer a revisão da conexão.";
   private static final String NOT_A_PARTNER_REVISION = "O If-Match precisa "
       + "trazer a revisão do parceiro.";
+  private static final String NOT_A_SAMPLE_SET_REVISION = "O If-Match precisa "
+      + "trazer a revisão do conjunto de exemplo.";
   private static final int MAX_DIGITS = 18;
 
   private IfMatch() {
@@ -38,6 +40,11 @@ final class IfMatch {
   /** A revisão gravada do parceiro, que é um número. */
   static long partner(String header) {
     return number(header, NOT_A_PARTNER_REVISION);
+  }
+
+  /** A revisão gravada do conjunto de exemplo, que é um número. */
+  static long sampleSet(String header) {
+    return number(header, NOT_A_SAMPLE_SET_REVISION);
   }
 
   /** O id da revisão do rascunho. */

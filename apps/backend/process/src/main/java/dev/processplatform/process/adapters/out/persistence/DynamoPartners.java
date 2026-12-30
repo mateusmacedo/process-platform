@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import dev.processplatform.process.core.ProcessError;
+import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.Partner;
 import dev.processplatform.process.core.domain.model.PartnerId;
 import dev.processplatform.process.core.domain.model.PartnerType;
@@ -90,34 +91,27 @@ public class DynamoPartners implements Partners {
   }
 
   @Override
-  public Uni<Void> add(Partner partner) {
-    List<TransactWriteItem> actions = List.of(
-        ProcessTable.putAbsent(table, PartnerItems.partner(partner)),
-        ProcessTable.putAbsent(table, PartnerItems.reservation(partner)));
-    return transactions.write(actions,
-        canceled -> nameTakenOr(canceled, ProcessError.conflict(EXISTS)));
+  public Uni<Void> add(Partner partner, CommandContext context) {
+    return transactions.writeOnce(creation(partner),
+        PartnerItems.partner(partner), partner.workspace(), context,
+        DynamoPartners::refuseCreation);
   }
 
   @Override
-  public Uni<Void> replace(Partner read, Partner changed) {
-    Changes changes = new Changes().require(PartnerItems.REVISION,
-        Attributes.number(read.revision()));
-    PartnerItems.changeable(changed).forEach(changes::set);
-    PartnerItems.absent(changed).forEach(changes::remove);
-    List<TransactWriteItem> actions = new ArrayList<>();
-    actions.add(TransactWriteItem.builder().update(changes.toUpdate(table,
-        ProcessTable.partnerKey(read.workspace(), read.id()))).build());
-    if (!read.nameKey().equals(changed.nameKey())) {
-      actions.add(ProcessTable.putAbsent(table,
-          PartnerItems.reservation(changed)));
-      actions.add(deleteReservation(read));
-    }
-    return transactions.write(actions, canceled -> nameTakenOr(canceled,
-        ProcessError.preconditionFailed(CHANGED)));
+  public Uni<Void> replace(Partner read, Partner changed,
+      CommandContext context) {
+    return transactions.writeOnce(change(read, changed),
+        PartnerItems.partner(changed), read.workspace(), context,
+        DynamoPartners::refuseChange);
   }
 
   @Override
-  public Uni<Void> remove(Partner read) {
+  public Uni<Void> remove(Partner read, CommandContext context) {
+    return transactions.writeOnce(removal(read), Map.of(), read.workspace(),
+        context, canceled -> refuseRemoval(read, canceled));
+  }
+
+  private List<TransactWriteItem> removal(Partner read) {
     TransactWriteItem partner = TransactWriteItem.builder()
         .delete(delete -> delete.tableName(table)
             .key(ProcessTable.partnerKey(read.workspace(), read.id()))
@@ -130,10 +124,46 @@ public class DynamoPartners implements Partners {
             .returnValuesOnConditionCheckFailure(
                 ReturnValuesOnConditionCheckFailure.ALL_OLD))
         .build();
-    return transactions.write(List.of(partner, deleteReservation(read)),
-        canceled -> isUnchangedAndInUse(read, canceled)
-            ? ProcessError.partnerInUse(IN_USE)
-            : ProcessError.preconditionFailed(CHANGED));
+    return List.of(partner, deleteReservation(read));
+  }
+
+  private static Throwable refuseRemoval(Partner read,
+      TransactionCanceledException canceled) {
+    return isUnchangedAndInUse(read, canceled)
+        ? ProcessError.partnerInUse(IN_USE)
+        : ProcessError.preconditionFailed(CHANGED);
+  }
+
+  private List<TransactWriteItem> creation(Partner partner) {
+    return List.of(
+        ProcessTable.putAbsent(table, PartnerItems.partner(partner)),
+        ProcessTable.putAbsent(table, PartnerItems.reservation(partner)));
+  }
+
+  private List<TransactWriteItem> change(Partner read, Partner changed) {
+    Changes changes = new Changes().require(PartnerItems.REVISION,
+        Attributes.number(read.revision()));
+    PartnerItems.changeable(changed).forEach(changes::set);
+    PartnerItems.absent(changed).forEach(changes::remove);
+    List<TransactWriteItem> actions = new ArrayList<>();
+    actions.add(TransactWriteItem.builder().update(changes.toUpdate(table,
+        ProcessTable.partnerKey(read.workspace(), read.id()))).build());
+    if (!read.nameKey().equals(changed.nameKey())) {
+      actions.add(ProcessTable.putAbsent(table,
+          PartnerItems.reservation(changed)));
+      actions.add(deleteReservation(read));
+    }
+    return actions;
+  }
+
+  private static Throwable refuseCreation(
+      TransactionCanceledException canceled) {
+    return nameTakenOr(canceled, ProcessError.conflict(EXISTS));
+  }
+
+  private static Throwable refuseChange(
+      TransactionCanceledException canceled) {
+    return nameTakenOr(canceled, ProcessError.preconditionFailed(CHANGED));
   }
 
   /**

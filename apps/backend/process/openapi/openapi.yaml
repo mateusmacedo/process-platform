@@ -1624,6 +1624,9 @@ components:
           type: string
         hash:
           type: string
+        restoredFrom:
+          type: integer
+          format: int64
     RevisionsResponse:
       type: object
       properties:
@@ -1631,6 +1634,71 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RevisionResponse"
+        nextCursor:
+          type: string
+    SampleSetContentResponse:
+      type: object
+      properties:
+        sampleSetId:
+          type: string
+        name:
+          type: string
+        author:
+          type: string
+        updatedAt:
+          type: string
+        expiresAt:
+          type: string
+        revision:
+          type: integer
+          format: int64
+        start:
+          $ref: "#/components/schemas/JsonObject"
+        input:
+          $ref: "#/components/schemas/JsonObject"
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/JsonObject"
+    SampleSetRequest:
+      type: object
+      required:
+      - name
+      - answers
+      properties:
+        name:
+          type: string
+        start:
+          $ref: "#/components/schemas/JsonObject"
+        input:
+          $ref: "#/components/schemas/JsonObject"
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/JsonObject"
+    SampleSetResponse:
+      type: object
+      properties:
+        sampleSetId:
+          type: string
+        name:
+          type: string
+        author:
+          type: string
+        updatedAt:
+          type: string
+        expiresAt:
+          type: string
+        revision:
+          type: integer
+          format: int64
+    SampleSetsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SampleSetResponse"
     SchemaConversionRequest:
       type: object
       required:
@@ -2258,6 +2326,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       requestBody:
         content:
           application/json:
@@ -2395,6 +2469,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       - name: If-Match
         in: header
         schema:
@@ -2471,6 +2551,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       - name: If-Match
         in: header
         schema:
@@ -2653,6 +2739,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       requestBody:
         content:
           application/json:
@@ -2784,6 +2876,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       - name: If-Match
         in: header
         schema:
@@ -2861,6 +2959,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       - name: If-Match
         in: header
         schema:
@@ -3000,6 +3104,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       requestBody:
         content:
           application/json:
@@ -3131,6 +3241,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       - name: If-Match
         in: header
         schema:
@@ -3221,6 +3337,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       - name: If-Match
         in: header
         schema:
@@ -3273,6 +3395,13 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "428":
           description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "O mesmo pedido ainda está em andamento (conflict), ou a Idempotency-Key\
+            \ já foi usada em outro pedido (idempotency_key_reused)"
           content:
             application/json:
               schema:
@@ -3353,6 +3482,7 @@ paths:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/processes/{processId}/contract-readings:
     post:
+      x-idempotency-exempt: Só lê o contrato enviado; não grava nada
       parameters:
       - name: processId
         in: path
@@ -3414,6 +3544,7 @@ paths:
         "200":
           description: "As operações do arquivo ou, com as escolhidas no pedido, a\
             \ proposta pronta para o documento; nos dois casos, com o que não entrou"
+          x-idempotency-exempt: Só lê o contrato enviado; não grava nada
           content:
             application/json:
               schema:
@@ -3440,6 +3571,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       - name: If-Match
         in: header
         schema:
@@ -3502,6 +3639,13 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "428":
           description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "O mesmo pedido ainda está em andamento (conflict), ou a Idempotency-Key\
+            \ já foi usada em outro pedido (idempotency_key_reused)"
           content:
             application/json:
               schema:
@@ -3589,6 +3733,17 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          format: int32
+          maximum: 50
+          minimum: 1
       responses:
         "400":
           description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
@@ -3629,6 +3784,168 @@ paths:
         "401":
           description: Not Authorized
       summary: Revisions
+      tags:
+      - Draft Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/draft/revisions/{number}:
+    get:
+      parameters:
+      - name: number
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: A revisão e o documento
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DraftResponse"
+        "404":
+          description: O processo ou a revisão não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Revision
+      tags:
+      - Draft Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/draft/revisions/{number}/restore:
+    post:
+      parameters:
+      - name: number
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: Revisão nova com o documento da antiga
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DraftResponse"
+        "404":
+          description: O processo ou a revisão não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "O mesmo pedido ainda está em andamento (conflict), ou a Idempotency-Key\
+            \ já foi usada em outro pedido (idempotency_key_reused)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O rascunho mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Restore
       tags:
       - Draft Resource
       security:
@@ -3726,6 +4043,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       - name: If-Match
         in: header
         schema:
@@ -3782,6 +4105,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "O mesmo pedido ainda está em andamento (conflict), ou a Idempotency-Key\
+            \ já foi usada em outro pedido (idempotency_key_reused)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
       summary: Restore
@@ -3789,8 +4119,421 @@ paths:
       - Processes Resource
       security:
       - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/sample-sets:
+    get:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Os conjuntos, sem os valores"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SampleSetsResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Sample Sets Resource
+      security:
+      - SecurityScheme: []
+    post:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SampleSetRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: "Conjunto guardado, com a revisão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SampleSetResponse"
+        "404":
+          description: O processo não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Nome repetido (sample_set_name_taken), máximo atingido (sample_set_limit_reached)\
+            \ ou: O mesmo pedido ainda está em andamento (conflict), ou a Idempotency-Key\
+            \ já foi usada em outro pedido (idempotency_key_reused)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: O conjunto passa de 64 KiB (sample_set_too_large)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Create
+      tags:
+      - Sample Sets Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/processes/{processId}/sample-sets/{sampleSetId}:
+    put:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: sampleSetId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SampleSetRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Conjunto trocado, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SampleSetResponse"
+        "404":
+          description: O processo ou o conjunto não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Nome repetido (sample_set_name_taken), máximo atingido (sample_set_limit_reached)\
+            \ ou: O mesmo pedido ainda está em andamento (conflict), ou a Idempotency-Key\
+            \ já foi usada em outro pedido (idempotency_key_reused)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O conjunto mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: O conjunto passa de 64 KiB (sample_set_too_large)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Replace
+      tags:
+      - Sample Sets Resource
+      security:
+      - SecurityScheme: []
+    delete:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: sampleSetId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: Conjunto excluído
+        "404":
+          description: O processo ou o conjunto não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "O mesmo pedido ainda está em andamento (conflict), ou a Idempotency-Key\
+            \ já foi usada em outro pedido (idempotency_key_reused)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O conjunto mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove
+      tags:
+      - Sample Sets Resource
+      security:
+      - SecurityScheme: []
+    get:
+      parameters:
+      - name: processId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: sampleSetId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O conjunto, com a revisão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SampleSetContentResponse"
+        "404":
+          description: O processo ou o conjunto não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Read
+      tags:
+      - Sample Sets Resource
+      security:
+      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/processes/{processId}/simulations:
     post:
+      x-idempotency-exempt: Só simula o documento enviado; não grava nada
       parameters:
       - name: processId
         in: path
@@ -3837,6 +4580,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "A trilha da simulação, a próxima etapa aberta e os problemas"
+          x-idempotency-exempt: Só simula o documento enviado; não grava nada
           content:
             application/json:
               schema:
@@ -3847,6 +4591,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+          x-idempotency-exempt: Só simula o documento enviado; não grava nada
+        x-idempotency-exempt: Só simula o documento enviado; não grava nada
         "401":
           description: Not Authorized
       summary: Simulate
@@ -3856,6 +4602,7 @@ paths:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/processes/{processId}/validations:
     post:
+      x-idempotency-exempt: Só valida o documento enviado; não grava nada
       parameters:
       - name: processId
         in: path
@@ -3902,6 +4649,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: Os problemas do grafo e os níveis; lista vazia quando válido
+          x-idempotency-exempt: Só valida o documento enviado; não grava nada
           content:
             application/json:
               schema:
@@ -3912,6 +4660,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+          x-idempotency-exempt: Só valida o documento enviado; não grava nada
+        x-idempotency-exempt: Só valida o documento enviado; não grava nada
         "401":
           description: Not Authorized
       summary: Validate
@@ -4165,6 +4915,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       responses:
         "400":
           description: "Entrada inválida: corpo, parâmetro ou cabeçalho"
@@ -4199,6 +4955,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "O mesmo pedido ainda está em andamento (conflict), ou a Idempotency-Key\
+            \ já foi usada em outro pedido (idempotency_key_reused)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
       summary: Deactivate
@@ -4208,6 +4971,7 @@ paths:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/schema-conversions:
     post:
+      x-idempotency-exempt: Só converte o esquema enviado; não grava nada
       parameters:
       - name: workspaceId
         in: path
@@ -4248,6 +5012,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: A estrutura tirada do JSON Schema e o que não coube nela
+          x-idempotency-exempt: Só converte o esquema enviado; não grava nada
           content:
             application/json:
               schema:

@@ -28,6 +28,7 @@ final class ProcessItems {
   static final String REVISION = "revision";
   static final String LATEST_VERSION = "latestVersion";
   static final String UPDATED_AT = "updatedAt";
+  private static final String RESTORED_FROM = "restoredFrom";
   static final String DRAFT_ID = "draftRevisionId";
   static final String DRAFT_NUMBER = "draftRevisionNumber";
   static final String DRAFT_AUTHOR = "draftAuthor";
@@ -94,6 +95,9 @@ final class ProcessItems {
     item.put("author", Attributes.text(revision.author().value()));
     item.put("savedAt", Attributes.instant(revision.savedAt()));
     item.put("hash", Attributes.text(revision.graphHash().value()));
+    if (revision.restoredFrom() != null) {
+      item.put(RESTORED_FROM, Attributes.number(revision.restoredFrom()));
+    }
     return item;
   }
 
@@ -122,6 +126,7 @@ final class ProcessItems {
         Attributes.number(item, "number"),
         new PersonId(Attributes.text(item, "author")),
         Attributes.instant(item, "savedAt"),
-        new GraphHash(Attributes.text(item, "hash")));
+        new GraphHash(Attributes.text(item, "hash")),
+        Attributes.optionalNumber(item, RESTORED_FROM));
   }
 }

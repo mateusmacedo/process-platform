@@ -16,7 +16,6 @@ import dev.processplatform.process.core.application.service.EditProcess;
 import dev.processplatform.process.core.application.service.ListProcesses;
 import dev.processplatform.process.core.application.service.RestoreProcess;
 import dev.processplatform.process.core.application.service.ViewProcess;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.rest.errors.ErrorResponse;
@@ -33,9 +32,7 @@ import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.UriInfo;
 
 /**
  * NOTE: quem pode ler, criar e alterar processos é decidido pelo núcleo, com
@@ -60,9 +57,6 @@ import jakarta.ws.rs.core.UriInfo;
         schema = @Schema(implementation = ErrorResponse.class)))
 public class ProcessesResource {
 
-  static final String IDEMPOTENCY_KEY = "Idempotency-Key";
-  static final String KEY_FORMAT = "[\\x21-\\x7E]{1,128}";
-
   private final ListProcesses listProcesses;
   private final CreateProcess createProcess;
   private final ViewProcess viewProcess;
@@ -71,10 +65,12 @@ public class ProcessesResource {
   private final RestoreProcess restoreProcess;
   private final DuplicateProcess duplicateProcess;
 
+  private final KeyedRequests keyed;
+
   ProcessesResource(ListProcesses listProcesses, CreateProcess createProcess,
       ViewProcess viewProcess, EditProcess editProcess,
       ArchiveProcess archiveProcess, RestoreProcess restoreProcess,
-      DuplicateProcess duplicateProcess) {
+      DuplicateProcess duplicateProcess, KeyedRequests keyed) {
     this.listProcesses = listProcesses;
     this.createProcess = createProcess;
     this.viewProcess = viewProcess;
@@ -82,6 +78,7 @@ public class ProcessesResource {
     this.archiveProcess = archiveProcess;
     this.restoreProcess = restoreProcess;
     this.duplicateProcess = duplicateProcess;
+    this.keyed = keyed;
   }
 
   @APIResponse(responseCode = "200",
@@ -111,11 +108,14 @@ public class ProcessesResource {
   @Consumes(MediaType.APPLICATION_JSON)
   public Uni<RestResponse<ProcessSummaryResponse>> create(
       @RestPath @NotBlank String workspaceId,
+      @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
+          regexp = KeyedRequests.FORMAT) String idempotencyKey,
       @NotNull @Valid CreateProcessRequest request) {
     return createProcess
         .execute(new CreateProcess.Command(new WorkspaceId(workspaceId),
             request.name(), request.description(),
-            ProcessDocuments.read(request.document())))
+            ProcessDocuments.read(request.document()),
+            keyed.keyFor("createProcess", idempotencyKey)))
         .map(ProcessReplies::created);
   }
 
@@ -164,11 +164,14 @@ public class ProcessesResource {
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String processId,
       @RestHeader("If-Match") String ifMatch,
+      @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
+          regexp = KeyedRequests.FORMAT) String idempotencyKey,
       @NotNull @Valid ChangeProcessRequest request) {
     return editProcess
         .execute(new EditProcess.Command(new WorkspaceId(workspaceId),
             new ProcessId(processId), request.name(), request.description(),
-            IfMatch.definition(ifMatch)))
+            IfMatch.definition(ifMatch),
+            keyed.keyFor("editProcess", idempotencyKey)))
         .map(ProcessReplies::summary);
   }
 
@@ -187,15 +190,21 @@ public class ProcessesResource {
   @APIResponse(responseCode = "428", description = "Falta o If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409", description = KeyedRequests.REFUSED,
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @POST
   @Path("/{processId}/archive")
   public Uni<RestResponse<ProcessSummaryResponse>> archive(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String processId,
-      @RestHeader("If-Match") String ifMatch) {
+      @RestHeader("If-Match") String ifMatch,
+      @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
+          regexp = KeyedRequests.FORMAT) String idempotencyKey) {
     return archiveProcess
         .execute(new ArchiveProcess.Command(new WorkspaceId(workspaceId),
-            new ProcessId(processId), IfMatch.definition(ifMatch)))
+            new ProcessId(processId), IfMatch.definition(ifMatch),
+            keyed.keyFor("archiveProcess", idempotencyKey)))
         .map(ProcessReplies::summary);
   }
 
@@ -214,15 +223,21 @@ public class ProcessesResource {
   @APIResponse(responseCode = "428", description = "Falta o If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409", description = KeyedRequests.REFUSED,
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @POST
   @Path("/{processId}/restore")
   public Uni<RestResponse<ProcessSummaryResponse>> restore(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String processId,
-      @RestHeader("If-Match") String ifMatch) {
+      @RestHeader("If-Match") String ifMatch,
+      @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
+          regexp = KeyedRequests.FORMAT) String idempotencyKey) {
     return restoreProcess
         .execute(new RestoreProcess.Command(new WorkspaceId(workspaceId),
-            new ProcessId(processId), IfMatch.definition(ifMatch)))
+            new ProcessId(processId), IfMatch.definition(ifMatch),
+            keyed.keyFor("restoreProcess", idempotencyKey)))
         .map(ProcessReplies::summary);
   }
 
@@ -246,13 +261,12 @@ public class ProcessesResource {
   public Uni<RestResponse<ProcessSummaryResponse>> duplicate(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String processId,
-      @RestHeader(IDEMPOTENCY_KEY) @NotNull @Pattern(
-          regexp = KEY_FORMAT) String idempotencyKey,
-      @Context UriInfo uri) {
+      @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
+          regexp = KeyedRequests.FORMAT) String idempotencyKey) {
     return duplicateProcess
         .execute(new DuplicateProcess.Command(new WorkspaceId(workspaceId),
-            new ProcessId(processId), new IdempotencyKey(idempotencyKey),
-            RequestHash.of("POST", uri.getPath())))
+            new ProcessId(processId),
+            keyed.keyFor("duplicateProcess", idempotencyKey)))
         .map(ProcessReplies::created);
   }
 }

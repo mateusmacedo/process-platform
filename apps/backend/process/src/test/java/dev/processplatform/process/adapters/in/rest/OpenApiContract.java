@@ -49,7 +49,9 @@ final class OpenApiContract {
   private static final Map<String, Set<String>> OMITTED_WHEN_NULL = Map.of(
       "IssueResponse",
       Set.of("nodeId", "edgeId", "laneId", "itemId", "field"),
-      "RevisionResponse", Set.of("hash"),
+      "RevisionResponse", Set.of("hash", "restoredFrom"),
+      "RevisionsResponse", Set.of("nextCursor"),
+      "SampleSetContentResponse", Set.of("start"),
       "LaneEntry", Set.of("previousName"),
       "Field2", Set.of("key", "options", "itemType", "visibleWhen"),
       "Detail", Set.of("fields"),

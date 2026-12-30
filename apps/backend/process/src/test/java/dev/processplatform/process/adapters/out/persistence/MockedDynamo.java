@@ -1,5 +1,6 @@
 package dev.processplatform.process.adapters.out.persistence;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
@@ -19,12 +20,12 @@ import java.util.concurrent.CompletableFuture;
 
 import org.mockito.ArgumentCaptor;
 
+import dev.processplatform.idempotency.IdempotencyKey;
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.DraftRevision;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
 import dev.processplatform.process.core.domain.model.GraphHash;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.PersonId;
 import dev.processplatform.process.core.domain.model.ProcessDefinition;
 import dev.processplatform.process.core.domain.model.ProcessId;
@@ -40,6 +41,7 @@ import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
@@ -60,7 +62,7 @@ final class MockedDynamo {
   static final WorkspaceId WS = new WorkspaceId("w-1");
   static final PersonId ANA = new PersonId("p-ana");
   static final CommandContext CONTEXT = new CommandContext(ANA,
-      new IdempotencyKey("key-1"), "hash-1");
+      new IdempotencyKey("key-1"), "hash-1", "path-1");
   private static final Duration PATIENCE = Duration.ofSeconds(5);
 
   final DynamoDbAsyncClient client = mock(DynamoDbAsyncClient.class);
@@ -82,6 +84,28 @@ final class MockedDynamo {
 
   static <T> T await(Uni<T> pending) {
     return pending.await().atMost(PATIENCE);
+  }
+
+  /**
+   * NOTE: o recibo é a última ação da transação do comando (ADR 0032); devolve
+   * a imagem guardada nele. Os valores são os de {@link #CONTEXT} e o prazo é
+   * de 24 horas a partir de {@link #NOW}.
+   */
+  static Map<String, AttributeValue> receiptImage(
+      List<TransactWriteItem> actions, String kind) {
+    var put = actions.getLast().put();
+    Map<String, AttributeValue> item = put.item();
+    assertEquals("WS#w-1#IDEMPOTENCY#p-ana#key-1", item.get("pk").s());
+    assertEquals("RECEIPT", item.get("sk").s());
+    assertEquals("path-1", item.get("requestHash").s());
+    assertEquals("hash-1", item.get("bodyHash").s());
+    assertEquals(kind, item.get("kind").s());
+    assertEquals(
+        String.valueOf(NOW.plus(Duration.ofHours(24)).getEpochSecond()),
+        item.get("expiresAt").n());
+    assertEquals("attribute_not_exists(pk) OR #expiresAt <= :now",
+        put.conditionExpression());
+    return item.get("result").m();
   }
 
   static ProcessError assertFails(Uni<?> pending) {

@@ -19,6 +19,7 @@ import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.process.core.domain.port.out.Definitions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
@@ -46,6 +47,7 @@ public class DynamoDefinitions implements Definitions {
   private static final String STALE_DRAFT = "O rascunho mudou desde a última"
       + " leitura. Recarregue e tente de novo.";
   private static final String EXISTS = "O processo já existe.";
+  private static final String INVALID_CURSOR = "O cursor não é desta lista.";
 
   private final DynamoDbAsyncClient dynamo;
   private final String table;
@@ -118,11 +120,65 @@ public class DynamoDefinitions implements Definitions {
         ProcessItems::draftRevision);
   }
 
+  /**
+   * WHY: a consulta pede um item a mais para só emitir o cursor quando há
+   * outra página.
+   */
   @Override
-  public Uni<ProcessSummary> create(ProcessSummary created) {
-    ProcessSummary stored = revised(created,
-        created.definition().revision().next());
-    return transactions.write(creation(stored), this::refuseCreation)
+  public Uni<Page<DraftRevision>> revisions(WorkspaceId workspace,
+      ProcessId id, int limit, String cursor) {
+    String partition = ProcessTable.partition(workspace, id);
+    QueryRequest.Builder request = QueryRequest.builder().tableName(table)
+        .keyConditionExpression("pk = :pk AND begins_with(sk, :prefix)")
+        .expressionAttributeValues(Map.of(":pk", Attributes.text(partition),
+            ":prefix", Attributes.text(ProcessTable.REVISION_PREFIX)))
+        .scanIndexForward(false).consistentRead(true).limit(limit + 1);
+    if (cursor != null) {
+      request.exclusiveStartKey(ProcessTable.keyOf(partition,
+          ProcessTable.revision(numberOfCursor(cursor))));
+    }
+    QueryRequest query = request.build();
+    return Uni.createFrom().completionStage(() -> dynamo.query(query))
+        .map(response -> pageOf(response.items().stream()
+            .map(ProcessItems::draftRevision).toList(), limit));
+  }
+
+  @Override
+  public Uni<DraftRevision> revision(WorkspaceId workspace, ProcessId id,
+      long number) {
+    GetItemRequest request = GetItemRequest.builder().tableName(table)
+        .key(ProcessTable.keyOf(ProcessTable.partition(workspace, id),
+            ProcessTable.revision(number)))
+        .consistentRead(true).build();
+    return Uni.createFrom().completionStage(() -> dynamo.getItem(request))
+        .map(response -> response.hasItem()
+            ? ProcessItems.draftRevision(response.item())
+            : null);
+  }
+
+  private static long numberOfCursor(String cursor) {
+    if (!cursor.matches("\\d{1,18}")) {
+      throw ProcessError.invalidInput(INVALID_CURSOR);
+    }
+    return Long.parseLong(cursor);
+  }
+
+  private static Page<DraftRevision> pageOf(List<DraftRevision> found,
+      int limit) {
+    if (found.size() <= limit) {
+      return new Page<>(found, null);
+    }
+    List<DraftRevision> items = found.subList(0, limit);
+    return new Page<>(items, Long.toString(items.get(limit - 1).number()));
+  }
+
+  @Override
+  public Uni<ProcessSummary> create(ProcessSummary created,
+      CommandContext context) {
+    ProcessSummary stored = firstRevision(created);
+    return transactions
+        .writeOnce(creation(stored), imageOf(stored), stored.workspace(),
+            context, this::refuseCreation)
         .replaceWith(stored);
   }
 
@@ -145,18 +201,47 @@ public class DynamoDefinitions implements Definitions {
 
   @Override
   public Uni<ProcessSummary> save(ProcessSummary read,
-      ProcessDefinition changed, Instant at) {
+      ProcessDefinition changed, Instant at, CommandContext context) {
     Revision next = read.definition().revision().next();
-    ProcessSummary saved = new ProcessSummary(revisedDefinition(changed, next),
-        read.draftRevision(), at);
-    return transactions.write(edition(read, saved, next, at), this::refuseEdit)
+    ProcessSummary saved = editedSummary(read, changed, next, at);
+    return transactions
+        .writeOnce(edition(read, saved, next, at), imageOf(saved),
+            read.workspace(), context, this::refuseEdit)
         .replaceWith(saved);
   }
 
   @Override
   public Uni<ProcessSummary> saveDraft(ProcessSummary read,
+      ProcessDefinition.DraftSaved saved, CommandContext context) {
+    ProcessSummary written = draftedSummary(saved);
+    return transactions
+        .writeOnce(drafting(read, saved.revision()), imageOf(written),
+            read.workspace(), context, this::refuseDraft)
+        .replaceWith(written);
+  }
+
+  private ProcessSummary firstRevision(ProcessSummary created) {
+    return revised(created, created.definition().revision().next());
+  }
+
+  private static ProcessSummary editedSummary(ProcessSummary read,
+      ProcessDefinition changed, Revision next, Instant at) {
+    return new ProcessSummary(revisedDefinition(changed, next),
+        read.draftRevision(), at);
+  }
+
+  private static ProcessSummary draftedSummary(
       ProcessDefinition.DraftSaved saved) {
-    DraftRevision revision = saved.revision();
+    return new ProcessSummary(saved.definition(), saved.revision(),
+        saved.revision().savedAt());
+  }
+
+  private static Map<String, AttributeValue> imageOf(ProcessSummary summary) {
+    return ProcessItems.definition(summary, summary.definition().revision());
+  }
+
+  private List<TransactWriteItem> drafting(ProcessSummary read,
+      DraftRevision revision) {
     Changes pointer = new Changes()
         .set(ProcessItems.DRAFT_ID, Attributes.text(revision.id().value()))
         .set(ProcessItems.DRAFT_NUMBER, Attributes.number(revision.number()))
@@ -176,13 +261,13 @@ public class DynamoDefinitions implements Definitions {
             .build(),
         ProcessTable.putAbsent(table, ProcessItems
             .draftRevision(read.workspace(), read.id(), revision)));
-    return transactions
-        .write(actions, canceled -> ProcessTable.refusedAt(canceled,
-            DEFINITION_ACTION)
-                ? ProcessError.preconditionFailed(STALE_DRAFT)
-                : ProcessError.conflict(EXISTS))
-        .replaceWith(new ProcessSummary(saved.definition(), revision,
-            revision.savedAt()));
+    return actions;
+  }
+
+  private Throwable refuseDraft(TransactionCanceledException canceled) {
+    return ProcessTable.refusedAt(canceled, DEFINITION_ACTION)
+        ? ProcessError.preconditionFailed(STALE_DRAFT)
+        : ProcessError.conflict(EXISTS);
   }
 
   private Uni<List<ProcessNames.Taken>> namesIn(String listing) {

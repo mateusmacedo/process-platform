@@ -17,8 +17,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.idempotency.Receipt;
 import dev.processplatform.process.core.domain.model.ProcessSummary;
-import dev.processplatform.process.core.domain.port.out.Receipt;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 class DynamoReceiptsTest {
@@ -32,7 +32,7 @@ class DynamoReceiptsTest {
   }
 
   private Receipt find() {
-    return await(receipts.find(WS, CONTEXT.actor(), CONTEXT.key()));
+    return await(receipts.find(CONTEXT.scope(WS)));
   }
 
   @Test
@@ -44,7 +44,7 @@ class DynamoReceiptsTest {
 
     Receipt receipt = find();
 
-    assertTrue(receipt.answers("hash-1"));
+    assertTrue("hash-1".equals(receipt.requestHash()));
     assertEquals(copy, receipt.result(ProcessSummary.class));
     assertTrue(dynamo.get().consistentRead());
   }
@@ -66,5 +66,20 @@ class DynamoReceiptsTest {
     dynamo.reads(expired);
 
     assertNull(find());
+  }
+
+  @Test
+  void answersWithTheHashThatIncludesTheBodyWhenTheReceiptHasOne() {
+    ProcessSummary copy = summary("p-2", "Admissão (cópia)", 1, 0);
+    Map<String, AttributeValue> item = new java.util.HashMap<>(
+        ReceiptItems.write(TABLE.value(), WS, CONTEXT,
+            ProcessItems.definition(copy, copy.definition().revision()), NOW)
+            .put().item());
+    item.put("bodyHash", Attributes.text("hash-with-body"));
+    dynamo.reads(item);
+
+    Receipt receipt = find();
+
+    assertTrue("hash-with-body".equals(receipt.requestHash()));
   }
 }

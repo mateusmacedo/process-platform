@@ -99,6 +99,7 @@ provider:
           Action:
             - s3:PutObject
             - s3:GetObject
+            - s3:DeleteObject
           Resource:
             - ${ssm:${self:custom.ssm}/process/drafts-bucket/arn}/*
         - Effect: Allow
@@ -152,6 +153,27 @@ functions:
       - httpApi:
           path: /v1/workspaces/{workspaceId}/processes/{processId}/draft/revisions
           method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/processes/{processId}/draft/revisions/{number}
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/processes/{processId}/draft/revisions/{number}/restore
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/processes/{processId}/sample-sets
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/processes/{processId}/sample-sets
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/processes/{processId}/sample-sets/{sampleSetId}
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/processes/{processId}/sample-sets/{sampleSetId}
+          method: put
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/processes/{processId}/sample-sets/{sampleSetId}
+          method: delete
       - httpApi:
           path: /v1/workspaces/{workspaceId}/node-types
           method: get

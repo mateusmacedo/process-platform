@@ -11,6 +11,7 @@ import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.canceled;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.page;
+import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.receiptImage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -96,10 +97,12 @@ class DynamoPartnersTest {
   void addsThePartnerAndReservesItsNameForTheType() {
     dynamo.acceptsWrites();
 
-    await(partners.add(acme()));
+    await(partners.add(acme(), MockedDynamo.CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(2, actions.size());
+    assertEquals(3, actions.size());
+    assertEquals(PartnerItems.partner(acme()),
+        receiptImage(actions, "partner"));
     var item = actions.get(0).put().item();
     assertEquals("WS#w-1#PARTNER#p-1", partitionOf(item));
     assertEquals("PARTNER", item.get("sk").s());
@@ -119,7 +122,8 @@ class DynamoPartnersTest {
   void refusesANameAnotherPartnerOfTheTypeReserved() {
     dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED));
 
-    ProcessError refused = assertFails(partners.add(acme()));
+    ProcessError refused = assertFails(
+        partners.add(acme(), MockedDynamo.CONTEXT));
 
     assertEquals(ProcessError.Code.CONFLICT, refused.code());
     assertTrue(refused.getMessage().contains("já tem esse nome"));
@@ -129,7 +133,8 @@ class DynamoPartnersTest {
   void refusesAPartnerThatAlreadyExists() {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE));
 
-    ProcessError refused = assertFails(partners.add(acme()));
+    ProcessError refused = assertFails(
+        partners.add(acme(), MockedDynamo.CONTEXT));
 
     assertEquals(ProcessError.Code.CONFLICT, refused.code());
     assertEquals("O parceiro já existe.", refused.getMessage());
@@ -214,10 +219,12 @@ class DynamoPartnersTest {
     Partner read = acme();
     Partner changed = read.change(new PartnerChanges(null, "", null), LATER);
 
-    await(partners.replace(read, changed));
+    await(partners.replace(read, changed, MockedDynamo.CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(1, actions.size());
+    assertEquals(2, actions.size());
+    assertEquals(PartnerItems.partner(changed),
+        receiptImage(actions, "partner"));
     var update = actions.get(0).update();
     assertEquals("WS#w-1#PARTNER#p-1", partitionOf(update.key()));
     assertEquals("1",
@@ -231,10 +238,12 @@ class DynamoPartnersTest {
     dynamo.acceptsWrites();
     Partner read = acme();
 
-    await(partners.replace(read, renamed(read)));
+    await(partners.replace(read, renamed(read), MockedDynamo.CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(3, actions.size());
+    assertEquals(4, actions.size());
+    assertEquals(PartnerItems.partner(renamed(read)),
+        receiptImage(actions, "partner"));
     assertFalse(actions.get(0).update().updateExpression()
         .contains("REMOVE"));
     assertEquals("WS#w-1#PARTNERNAME#entity#zeta",
@@ -249,22 +258,25 @@ class DynamoPartnersTest {
     dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED, NONE));
 
     assertEquals(ProcessError.Code.CONFLICT,
-        codeOf(() -> await(partners.replace(read, renamed))));
+        codeOf(() -> await(
+            partners.replace(read, renamed, MockedDynamo.CONTEXT))));
 
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
-        codeOf(() -> await(partners.replace(read, renamed))));
+        codeOf(() -> await(
+            partners.replace(read, renamed, MockedDynamo.CONTEXT))));
   }
 
   @Test
   void removesThePartnerAndItsNameOverTheReadRevision() {
     dynamo.acceptsWrites();
 
-    await(partners.remove(acme()));
+    await(partners.remove(acme(), MockedDynamo.CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(2, actions.size());
+    assertEquals(3, actions.size());
+    assertEquals(Map.of(), receiptImage(actions, "empty"));
     var delete = actions.get(0).delete();
     assertEquals("WS#w-1#PARTNER#p-1", partitionOf(delete.key()));
     assertEquals("#revision = :revision AND attribute_not_exists(#inUse)",
@@ -280,22 +292,22 @@ class DynamoPartnersTest {
     dynamo.refusesWrites(canceledOver(inUse(renamed(acme()))));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
-        codeOf(() -> await(partners.remove(acme()))));
+        codeOf(() -> await(partners.remove(acme(), MockedDynamo.CONTEXT))));
 
     dynamo.refusesWrites(canceledOver(PartnerItems.partner(acme())));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
-        codeOf(() -> await(partners.remove(acme()))));
+        codeOf(() -> await(partners.remove(acme(), MockedDynamo.CONTEXT))));
 
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
-        codeOf(() -> await(partners.remove(acme()))));
+        codeOf(() -> await(partners.remove(acme(), MockedDynamo.CONTEXT))));
 
     dynamo.refusesWrites(canceled(CONFLICT, NONE));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
-        codeOf(() -> await(partners.remove(acme()))));
+        codeOf(() -> await(partners.remove(acme(), MockedDynamo.CONTEXT))));
   }
 
   private static Map<String, AttributeValue> inUse(Partner partner) {
@@ -327,7 +339,8 @@ class DynamoPartnersTest {
     dynamo.refusesWrites(canceledOver(inUse(readWhileFree)));
 
     assertEquals(ProcessError.Code.PARTNER_IN_USE,
-        codeOf(() -> await(partners.remove(readWhileFree))));
+        codeOf(
+            () -> await(partners.remove(readWhileFree, MockedDynamo.CONTEXT))));
 
     assertEquals(ReturnValuesOnConditionCheckFailure.ALL_OLD,
         dynamo.transaction().transactItems().get(0).delete()

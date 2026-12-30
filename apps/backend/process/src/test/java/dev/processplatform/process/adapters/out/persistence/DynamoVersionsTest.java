@@ -13,21 +13,20 @@ import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.canceled;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.page;
+import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.receiptImage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,10 +50,7 @@ import dev.processplatform.process.core.domain.port.out.DraftDocuments;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import io.smallrye.mutiny.Uni;
-import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
-import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
-import software.amazon.awssdk.services.dynamodb.model.UpdateItemResponse;
 
 class DynamoVersionsTest {
 
@@ -145,8 +141,8 @@ class DynamoVersionsTest {
     assertEquals("VERSION#0000000001",
         actions.get(1).put().item().get("sk").s());
     assertEquals("PUBLISHED#r-1", actions.get(2).put().item().get("sk").s());
-    assertEquals("WS#w-1#IDEMPOTENCY#p-ana#key-1",
-        actions.get(3).put().item().get("pk").s());
+    assertEquals(actions.get(1).put().item(),
+        receiptImage(actions, "version"));
     assertEquals(1, summary.number());
     assertEquals(SOURCE, summary.sourceRevision());
   }
@@ -309,28 +305,27 @@ class DynamoVersionsTest {
 
   @Test
   void deactivatesTheVersionOnlyWhenItExists() {
-    when(dynamo.client.updateItem(any(UpdateItemRequest.class)))
-        .thenReturn(CompletableFuture
-            .completedFuture(UpdateItemResponse.builder().build()));
+    dynamo.acceptsWrites();
 
-    await(versions.deactivate(WS, ID, 1));
+    await(versions.deactivate(WS, ID, 1, CONTEXT));
 
-    var captor = org.mockito.ArgumentCaptor.forClass(UpdateItemRequest.class);
-    verify(dynamo.client).updateItem(captor.capture());
-    assertEquals("attribute_exists(pk)",
-        captor.getValue().conditionExpression());
-    assertEquals("deactivated", captor.getValue().expressionAttributeValues()
-        .get(":state").s());
+    List<TransactWriteItem> actions = dynamo.transaction().transactItems();
+    assertEquals(2, actions.size());
+    var update = actions.get(0).update();
+    assertEquals("VERSION#0000000001", update.key().get("sk").s());
+    assertEquals("attribute_exists(pk)", update.conditionExpression());
+    assertEquals("deactivated",
+        update.expressionAttributeValues().get(":state").s());
+    assertEquals(Map.of(), receiptImage(actions, "empty"));
   }
 
   @Test
   void refusesToDeactivateAMissingVersion() {
-    when(dynamo.client.updateItem(any(UpdateItemRequest.class)))
-        .thenReturn(CompletableFuture.failedFuture(
-            ConditionalCheckFailedException.builder().message("x").build()));
+    dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE));
 
     assertEquals(ProcessError.Code.NOT_FOUND,
-        codeOf(() -> await(versions.deactivate(WS, ID, 9))));
+        codeOf(
+            () -> await(versions.deactivate(WS, ID, 9, MockedDynamo.CONTEXT))));
   }
 
   @Test

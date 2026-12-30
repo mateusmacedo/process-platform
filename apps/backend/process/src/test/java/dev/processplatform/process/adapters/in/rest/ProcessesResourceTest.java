@@ -229,6 +229,7 @@ class ProcessesResourceTest extends ResourceTestBase {
   void requiresTheIdempotencyKeyToDuplicate() {
     String id = createdId("Admissão");
 
-    given().post(process(id) + "/duplicates").then().statusCode(400);
+    given().noFiltersOfType(IdempotencyKeys.Header.class)
+        .post(process(id) + "/duplicates").then().statusCode(400);
   }
 }

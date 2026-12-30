@@ -5,13 +5,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
+import dev.processplatform.idempotency.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ConnectionId;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.PartnerId;
 import dev.processplatform.process.core.domain.model.PartnerType;
 import dev.processplatform.process.core.domain.model.PersonId;
 import dev.processplatform.process.core.domain.model.ProcessId;
+import dev.processplatform.process.core.domain.model.SampleSetId;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.core.async.SdkPublisher;
@@ -42,6 +43,9 @@ final class ProcessTable {
   static final String NAME_SORT_KEY = "NAME";
   static final String RECEIPT_SORT_KEY = "RECEIPT";
   static final String REVISION_PREFIX = "REVISION#";
+  static final String SAMPLE_SET_PREFIX = "SAMPLESET#";
+  static final String SAMPLE_SETS_SORT_KEY = "SAMPLESETS";
+  private static final String SAMPLE_SET_NAME_PREFIX = "SAMPLENAME#";
   static final String VERSION_PREFIX = "VERSION#";
   static final String CONNECTION_SORT_KEY = "CONNECTION";
   static final String PARTNER_SORT_KEY = "PARTNER";
@@ -79,6 +83,14 @@ final class ProcessTable {
   /** WHY: com largura fixa, a ordem do texto é a do número. */
   static String revision(long number) {
     return REVISION_PREFIX + String.format(NUMBER_FORMAT, number);
+  }
+
+  static String sampleSet(SampleSetId id) {
+    return SAMPLE_SET_PREFIX + id.value();
+  }
+
+  static String sampleSetName(String nameKey) {
+    return SAMPLE_SET_NAME_PREFIX + nameKey;
   }
 
   static String version(int number) {
@@ -192,6 +204,13 @@ final class ProcessTable {
     List<CancellationReason> reasons = canceled.cancellationReasons();
     return index < reasons.size()
         && CONDITION_FAILED.equals(reasons.get(index).code());
+  }
+
+  /** Se a ação {@code index} foi disputada por outra transação em curso. */
+  static boolean disputedAt(TransactionCanceledException canceled, int index) {
+    List<CancellationReason> reasons = canceled.cancellationReasons();
+    return index < reasons.size()
+        && TRANSACTION_CONFLICT.equals(reasons.get(index).code());
   }
 
   /**

@@ -22,6 +22,7 @@ import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
@@ -76,14 +77,17 @@ public class PartnersResource {
   private final ChangePartner changePartner;
   private final RemovePartner removePartner;
 
+  private final KeyedRequests keyed;
+
   PartnersResource(ListPartners listPartners, CreatePartner createPartner,
       ViewPartner viewPartner, ChangePartner changePartner,
-      RemovePartner removePartner) {
+      RemovePartner removePartner, KeyedRequests keyed) {
     this.listPartners = listPartners;
     this.createPartner = createPartner;
     this.viewPartner = viewPartner;
     this.changePartner = changePartner;
     this.removePartner = removePartner;
+    this.keyed = keyed;
   }
 
   @APIResponse(responseCode = "200",
@@ -111,11 +115,14 @@ public class PartnersResource {
   @Consumes(MediaType.APPLICATION_JSON)
   public Uni<RestResponse<PartnerResponse>> create(
       @RestPath @NotBlank String workspaceId,
+      @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
+          regexp = KeyedRequests.FORMAT) String idempotencyKey,
       @NotNull CreatePartnerRequest request) {
     return createPartner
         .execute(new CreatePartner.Command(new WorkspaceId(workspaceId),
             request.type(), request.name(), request.description(),
-            PartnerExtensions.of(request.extensionElements())))
+            PartnerExtensions.of(request.extensionElements()),
+            keyed.keyFor("createPartner", idempotencyKey)))
         .map(PartnersResource::created);
   }
 
@@ -162,12 +169,15 @@ public class PartnersResource {
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String partnerId,
       @RestHeader("If-Match") String ifMatch,
+      @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
+          regexp = KeyedRequests.FORMAT) String idempotencyKey,
       @NotNull ChangePartnerRequest request) {
     long expected = IfMatch.partner(ifMatch);
     return changePartner
         .execute(new ChangePartner.Command(new WorkspaceId(workspaceId),
             new PartnerId(partnerId), request.type(), request.changes(),
-            expected))
+            expected,
+            keyed.keyFor("changePartner", idempotencyKey)))
         .map(changed -> current(changed, PartnerResponse.of(changed)));
   }
 
@@ -189,11 +199,14 @@ public class PartnersResource {
   public Uni<RestResponse<Void>> remove(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String partnerId,
-      @RestHeader("If-Match") String ifMatch) {
+      @RestHeader("If-Match") String ifMatch,
+      @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
+          regexp = KeyedRequests.FORMAT) String idempotencyKey) {
     long expected = IfMatch.partner(ifMatch);
     return removePartner
         .execute(new RemovePartner.Command(new WorkspaceId(workspaceId),
-            new PartnerId(partnerId), expected))
+            new PartnerId(partnerId), expected,
+            keyed.keyFor("removePartner", idempotencyKey)))
         .map(done -> ResponseBuilder.<Void>noContent().build());
   }
 
