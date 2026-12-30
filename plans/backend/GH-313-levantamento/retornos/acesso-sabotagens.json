@@ -1,0 +1,414 @@
+[
+  {
+    "nome": "Efeito gravado sem o recibo (ativar e desativar pessoa)",
+    "projeto": ":access",
+    "testes": "*DynamoReceiptWritesTest",
+    "arquivo": "apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/DynamoPeople.java",
+    "de": ".addPutItem(receipts, ReceiptWrites.put(receipt))))",
+    "para": "))",
+    "cai": ["putsTheReceiptInTheSameTransaction"]
+  },
+  {
+    "nome": "Recibo gravado sem o efeito (renomear workspace)",
+    "projeto": ":access",
+    "testes": "*DynamoReceiptWritesTest",
+    "arquivo": "apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/DynamoWorkspaces.java",
+    "de": ".addPutItem(workspaces, WorkspaceItem.of(workspace))\n            .addPutItem(receipts",
+    "para": ".addPutItem(receipts",
+    "cai": ["putsTheReceiptInTheSameTransaction"]
+  },
+  {
+    "nome": "Recibo da transação só entra sobre item ausente ou vencido",
+    "projeto": ":access",
+    "testes": "*DynamoReceiptWritesTest",
+    "arquivo": "apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/ReceiptWrites.java",
+    "de": ".item(document(receipt, now)).conditionExpression(absentOrExpired(now))",
+    "para": ".item(document(receipt, now))",
+    "cai": ["putsTheReceiptInTheSameTransaction"]
+  },
+  {
+    "nome": "Recibo recusado na transação é outra tentativa em andamento",
+    "projeto": ":access",
+    "testes": "*DynamoReceiptWritesTest",
+    "arquivo": "apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/ReceiptWrites.java",
+    "de": "if (TransactionActions.refusedAt(canceled, action)",
+    "para": "if (false",
+    "cai": ["readsARefusedReceiptAsAnotherAttempt"]
+  },
+  {
+    "nome": "Leitura forte do recibo",
+    "projeto": ":access",
+    "testes": "*DynamoReceiptsTest",
+    "arquivo": "apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/DynamoReceipts.java",
+    "de": ".key(AccessTable.receipt(scope)).consistentRead(true).build();",
+    "para": ".key(AccessTable.receipt(scope)).consistentRead(false).build();",
+    "cai": ["readsTheReceiptOfThePersonAndKeyWithStrongConsistency"]
+  },
+  {
+    "nome": "Chave reusada com outro pedido é recusada",
+    "projeto": ":idempotency",
+    "testes": "*ReplayTest",
+    "arquivo": "packages/idempotency/src/main/java/dev/processplatform/idempotency/Replay.java",
+    "de": "if (!found.requestHash().equals(requestHash)) {",
+    "para": "if (false) {",
+    "cai": ["refusesTheSameKeyWithAnotherRequest"]
+  },
+  {
+    "nome": "O corpo entra no hash do pedido",
+    "projeto": ":access",
+    "testes": "*KeyedRequestsTest",
+    "arquivo": "apps/backend/access/src/main/java/dev/processplatform/access/adapters/in/rest/BodyCapture.java",
+    "de": "incoming.body(body);",
+    "para": "incoming.body(new byte[0]);",
+    "cai": ["refusesTheSameKeyWithAnotherBody"]
+  },
+  {
+    "nome": "Recibo de outra pessoa não responde",
+    "projeto": ":access-core",
+    "testes": "*WorkspaceCommandReplayTest",
+    "arquivo": "apps/backend/access/core/src/main/java/dev/processplatform/access/core/application/service/KeyedCommand.java",
+    "de": "new ReceiptScope(actor.person().value(), key.key());",
+    "para": "new ReceiptScope(\"everyone\", key.key());",
+    "cai": ["doesNotAnswerOnePersonWithTheReceiptOfAnother"]
+  },
+  {
+    "nome": "Repetição depois de perder o acesso não devolve a resposta guardada",
+    "projeto": ":access-core",
+    "testes": "*RevokedPermissionReplayTest",
+    "arquivo": "apps/backend/access/core/src/main/java/dev/processplatform/access/core/application/service/KeyedCommand.java",
+    "de": "return answer(receipt -> permission.get()",
+    "para": "return answer(receipt -> Uni.createFrom().voidItem()",
+    "cai": [
+      "refusesTheRenamedWorkspaceToWhoLostTheManagement",
+      "refusesTheCreatedRoleToWhoLostTheRoleManagement",
+      "refusesTheInvitationToWhoLostTheMemberManagement",
+      "refusesTheCreatedPersonToWhoNoLongerAdministersThePlatform"
+    ]
+  },
+  {
+    "nome": "Quem perde a corrida relê o recibo antes de responder a falha",
+    "projeto": ":access-core",
+    "testes": "*WorkspaceCommandReplayTest",
+    "arquivo": "apps/backend/access/core/src/main/java/dev/processplatform/access/core/application/service/KeyedCommand.java",
+    "de": ".recoverWithUni(failure -> repetitionOr(stored, failure)));",
+    "para": ".recoverWithUni(failure -> Uni.createFrom().failure(failure)));",
+    "cai": [
+      "theLoserThatNoLongerFindsTheWorkspaceRepeatsTheDeletion",
+      "theLoserWithAStaleVersionRepeatsTheWinnerAnswer"
+    ]
+  },
+  {
+    "nome": "Passos do Cognito refeitos na repetição da desativação",
+    "projeto": ":access-core",
+    "testes": "*PlatformCommandReplayTest",
+    "arquivo": "apps/backend/access/core/src/main/java/dev/processplatform/access/core/application/service/DeactivatePerson.java",
+    "de": ".call(answer -> reapplied(actor, person, answer.replayed()))",
+    "para": ".call(answer -> Uni.createFrom().voidItem())",
+    "cai": [
+      "redoesTheProviderStepsWhenTheDeactivationIsRepeated",
+      "endsTheSessionsWhenTheDeactivationStoppedBeforeThem"
+    ]
+  },
+  {
+    "nome": "Só quem ainda administra a plataforma refaz os passos do Cognito",
+    "projeto": ":access-core",
+    "testes": "*RevokedPermissionReplayTest",
+    "arquivo": "apps/backend/access/core/src/main/java/dev/processplatform/access/core/application/service/DeactivatePerson.java",
+    "de": "if (!replayed || !actor.platformAdmin()) {",
+    "para": "if (!replayed) {",
+    "cai": [
+      "leavesTheProviderAloneForWhoNoLongerAdministersThePlatform",
+      "theLostRaceAlsoLeavesTheProviderAlone"
+    ]
+  },
+  {
+    "nome": "Passo do Cognito pulado fica no log",
+    "projeto": ":access",
+    "testes": "*SkippedProviderStepsLogTest",
+    "arquivo": "apps/backend/access/src/main/java/dev/processplatform/access/adapters/in/rest/PeopleResource.java",
+    "de": "if (answer.replayed() && !actor.platformAdmin()) {",
+    "para": "if (false) {",
+    "cai": ["logsTheSkippedStepsWithoutNamingAnyone"]
+  },
+  {
+    "nome": "LACUNA: conceder a administração não guarda recibo se o provedor falha",
+    "projeto": ":access-core",
+    "testes": "*PlatformCommandReplayTest",
+    "arquivo": "apps/backend/access/core/src/main/java/dev/processplatform/access/core/application/service/GrantPlatformAdmin.java",
+    "de": ".chain(() -> receipts.save(keyed.receipt(null))));",
+    "para": ".onItemOrFailure().transformToUni((done, failure) -> receipts.save(keyed.receipt(null))));",
+    "cai": []
+  },
+  {
+    "nome": "board: 401, 403 e 503 do access traduzidos nas rotas",
+    "projeto": ":board",
+    "testes": "dev.processplatform.board.adapters.in.rest.AccessFailureRoutesTest",
+    "arquivo": "apps/backend/board/src/main/java/dev/processplatform/board/adapters/out/rest/AccessGrants.java",
+    "de": ".onFailure().transform(AccessFailures::translated)",
+    "para": "",
+    "cai": [
+      "answers401WhenTheSessionNoLongerHoldsAtTheAccess",
+      "answers403WithTheCodeOfTheAccessForADeactivatedPerson",
+      "answers503AfterAskingAgainWhenTheAccessStaysUnavailable"
+    ]
+  },
+  {
+    "nome": "process: 401, 403 e 503 do access traduzidos nas rotas",
+    "projeto": ":process",
+    "testes": "dev.processplatform.process.adapters.in.rest.AccessFailureRoutesTest",
+    "arquivo": "apps/backend/process/src/main/java/dev/processplatform/process/adapters/out/rest/AccessGrants.java",
+    "de": ".onFailure().transform(AccessFailures::translated)",
+    "para": "",
+    "cai": [
+      "answers401WhenTheSessionNoLongerHoldsAtTheAccess",
+      "answers403WithTheCodeOfTheAccessForADeactivatedPerson",
+      "answers503AfterAskingAgainWhenTheAccessStaysUnavailable"
+    ]
+  },
+  {
+    "nome": "run: 401, 403 e 503 do access traduzidos nas rotas",
+    "projeto": ":run",
+    "testes": "dev.processplatform.run.adapters.in.rest.AccessFailureRoutesTest",
+    "arquivo": "apps/backend/run/src/main/java/dev/processplatform/run/adapters/out/rest/AccessGrants.java",
+    "de": ".onFailure().transform(AccessFailures::translated)",
+    "para": "",
+    "cai": [
+      "answers401WhenTheSessionNoLongerHoldsAtTheAccess",
+      "answers403WithTheCodeOfTheAccessForADeactivatedPerson",
+      "answers503AfterAskingAgainWhenTheAccessStaysUnavailable"
+    ]
+  },
+  {
+    "nome": "task: 401, 403 e 503 do access traduzidos nas rotas",
+    "projeto": ":task",
+    "testes": "dev.processplatform.task.adapters.in.rest.AccessFailureRoutesTest",
+    "arquivo": "apps/backend/task/src/main/java/dev/processplatform/task/adapters/out/rest/AccessGrants.java",
+    "de": ".onFailure().transform(AccessFailures::translated)",
+    "para": "",
+    "cai": [
+      "passesTheRefusalOnAndAsksOnce",
+      "answersUnavailableForAServerFailure",
+      "answersUnavailableWhenNoAnswerArrives",
+      "answersUnavailableForAnUnreadableAnswer"
+    ]
+  },
+  {
+    "nome": "integration: 401, 403 e 503 do access traduzidos nas rotas",
+    "projeto": ":integration",
+    "testes": "dev.processplatform.integration.adapters.in.rest.AccessFailureRoutesTest",
+    "arquivo": "apps/backend/integration/src/main/java/dev/processplatform/integration/adapters/out/rest/AccessGrants.java",
+    "de": ".onFailure().transform(AccessFailures::translated)",
+    "para": "",
+    "cai": [
+      "answers401WhenTheSessionNoLongerHoldsAtTheAccess",
+      "answers403WithTheCodeOfTheAccessForADeactivatedPerson",
+      "answers503AfterAskingAgainWhenTheAccessStaysUnavailable"
+    ]
+  },
+  {
+    "nome": "Sessão recusada pelo access sai como 401",
+    "projeto": ":rest-errors",
+    "testes": "*AccessFailuresTest",
+    "arquivo": "packages/rest-errors/src/main/java/dev/processplatform/rest/errors/AccessFailures.java",
+    "de": "if (status == UNAUTHORIZED) {",
+    "para": "if (false) {",
+    "cai": ["anExpiredSessionIsUnauthenticated"]
+  },
+  {
+    "nome": "O code do 403 do access atravessa",
+    "projeto": ":rest-errors",
+    "testes": "*AccessFailuresTest",
+    "arquivo": "packages/rest-errors/src/main/java/dev/processplatform/rest/errors/AccessFailures.java",
+    "de": "return forbidden(codeOf(refused.getResponse()), failure);",
+    "para": "return forbidden(FORBIDDEN_CODE, failure);",
+    "cai": [
+      "aRefusedPersonKeepsOnlyTheCodeOfTheAccess",
+      "aDeactivatedPersonIsToldSo"
+    ]
+  },
+  {
+    "nome": "access sem responder sai como 503",
+    "projeto": ":rest-errors",
+    "testes": "*AccessFailuresTest",
+    "arquivo": "packages/rest-errors/src/main/java/dev/processplatform/rest/errors/AccessFailures.java",
+    "de": "return new AccessRefused(UNAVAILABLE, \"access_unavailable\",",
+    "para": "return new AccessRefused(FORBIDDEN, \"access_unavailable\",",
+    "cai": [
+      "anyOtherStatusIsUnavailable",
+      "aFailureWithoutAnAnswerIsUnavailable"
+    ]
+  },
+  {
+    "nome": "A consulta sem resposta é repetida uma vez",
+    "projeto": ":rest-errors",
+    "testes": "*UnansweredQueriesTest",
+    "arquivo": "packages/rest-errors/src/main/java/dev/processplatform/rest/errors/UnansweredQueries.java",
+    "de": ".onFailure(UnansweredQueries::isUnanswered)",
+    "para": ".onFailure(failure -> false)",
+    "cai": ["asksAgainWhenNobodyAnswered", "givesUpAfterTheSecondAttempt"]
+  },
+  {
+    "nome": "board: 401 e 503 também na consulta de pessoas (AccessPeople)",
+    "projeto": ":board",
+    "testes": "*CardAssigneeAccessFailureTest",
+    "arquivo": "apps/backend/board/src/main/java/dev/processplatform/board/adapters/out/rest/AccessPeople.java",
+    "de": ".transform(AccessFailures::translated);",
+    "para": ".transform(failure -> failure);",
+    "cai": [
+      "answersUnavailableWhenTheMembershipCannotBeAsked",
+      "answersUnauthenticatedWhenTheAccessRefusesTheSession"
+    ]
+  },
+  {
+    "nome": "task: 401 e 503 também na consulta de pessoas (AccessPeople)",
+    "projeto": ":task",
+    "testes": "*TaskAssignmentAccessFailureTest",
+    "arquivo": "apps/backend/task/src/main/java/dev/processplatform/task/adapters/out/rest/AccessPeople.java",
+    "de": ".transform(AccessFailures::translated);",
+    "para": ".transform(failure -> failure);",
+    "cai": [
+      "answersUnavailableWhenTheMembershipCannotBeAsked",
+      "answersUnauthenticatedWhenTheAccessRefusesTheSession"
+    ]
+  },
+  {
+    "nome": "Indisponibilidade: uma linha e uma medida por resposta",
+    "projeto": ":rest-errors",
+    "testes": "*AccessRefusedMapperTest",
+    "arquivo": "packages/rest-errors/src/main/java/dev/processplatform/rest/errors/AccessRefusedMapper.java",
+    "de": "report(refused.reason(), ErrorReplies.requestId(headers));",
+    "para": "report(refused.reason(), ErrorReplies.requestId(headers));\n      report(refused.reason(), ErrorReplies.requestId(headers));",
+    "cai": ["theUnavailabilityLeavesOneLineAndOneCountWithTheReason"]
+  },
+  {
+    "nome": "Recusa de sessão ou pessoa não conta como indisponibilidade",
+    "projeto": ":rest-errors",
+    "testes": "*AccessRefusedMapperTest",
+    "arquivo": "packages/rest-errors/src/main/java/dev/processplatform/rest/errors/AccessRefusedMapper.java",
+    "de": "if (refused.status() == UNAVAILABLE) {",
+    "para": "if (true) {",
+    "cai": ["theRefusalOfTheSessionOrThePersonIsNotAnUnavailability"]
+  },
+  {
+    "nome": "Worker espera o access voltar",
+    "projeto": ":run-worker",
+    "testes": "*InterpreterWorkflowAccessOutageTest",
+    "arquivo": "apps/backend/run/worker/src/main/java/dev/processplatform/run/worker/adapters/in/engine/DirectoryConsultation.java",
+    "de": ".filter(reason -> waitsForAccess())",
+    "para": ".filter(reason -> false)",
+    "cai": [
+      "theTaskOpensWithItsCandidatesWhenTheAccessComesBack",
+      "theStepStaysClosedAndTheAttemptsSpaceOutUpToTheCeiling",
+      "theWaitLeavesOneLineAndOneMeasureAndNotOnePerAttempt",
+      "theCancellationEndsTheRunThatWaitsForTheAccess"
+    ]
+  },
+  {
+    "nome": "Worker: recusa definitiva (400, 403, 404) não é indisponibilidade",
+    "projeto": ":run-worker",
+    "testes": "*InterpreterWorkflowAccessOutageTest",
+    "arquivo": "apps/backend/run/worker/src/main/java/dev/processplatform/run/worker/adapters/in/engine/DirectoryFailures.java",
+    "de": "|| status >= SERVER_ERRORS) {",
+    "para": "|| status >= 400) {",
+    "cai": ["aRefusalStillOpensTheTaskAfterFiveAttemptsAndDoesNotCountAsOutage"]
+  },
+  {
+    "nome": "Worker: uma linha e uma medida por espera",
+    "projeto": ":run-worker",
+    "testes": "*InterpreterWorkflowAccessOutageTest",
+    "arquivo": "apps/backend/run/worker/src/main/java/dev/processplatform/run/worker/adapters/in/engine/DirectoryConsultation.java",
+    "de": "measures.accessUnavailable(reason);",
+    "para": "measures.accessUnavailable(reason);\n    measures.accessUnavailable(reason);",
+    "cai": ["theWaitLeavesOneLineAndOneMeasureAndNotOnePerAttempt"]
+  },
+  {
+    "nome": "LACUNA: marcador de versão do histórico (access-wait)",
+    "projeto": ":run-worker",
+    "testes": "*RecordedAccessOutageReplayTest",
+    "arquivo": "apps/backend/run/worker/src/main/java/dev/processplatform/run/worker/adapters/in/engine/DirectoryConsultation.java",
+    "de": "WAITS_FOR_ACCESS) >= WAITS_FOR_ACCESS;",
+    "para": "WAITS_FOR_ACCESS) >= Workflow.DEFAULT_VERSION;",
+    "cai": []
+  },
+  {
+    "nome": "LACUNA: recusa definitiva durante a espera não é repetida sem fim",
+    "projeto": ":run-worker",
+    "testes": "*InterpreterWorkflowAccessOutageTest",
+    "arquivo": "apps/backend/run/worker/src/main/java/dev/processplatform/run/worker/adapters/in/engine/DirectoryConsultation.java",
+    "de": ".setDoNotRetry(DirectoryFailures.ANSWERED));",
+    "para": ");",
+    "cai": []
+  },
+  {
+    "nome": "Últimos espaços: teto de 5",
+    "projeto": ":access-core",
+    "testes": "*RecentWorkspaceListTest",
+    "arquivo": "apps/backend/access/core/src/main/java/dev/processplatform/access/core/domain/model/RecentWorkspaceList.java",
+    "de": "int kept = Math.min(reordered.size(), CAPACITY);",
+    "para": "int kept = reordered.size();",
+    "cai": ["keepsOnlyTheFiveNewest"]
+  },
+  {
+    "nome": "Últimos espaços: o 403 responde como 404",
+    "projeto": ":access-core",
+    "testes": "*SaveRecentWorkspaceTest",
+    "arquivo": "apps/backend/access/core/src/main/java/dev/processplatform/access/core/application/service/SaveRecentWorkspace.java",
+    "de": ".onFailure(SaveRecentWorkspace::outOfReach)",
+    "para": ".onFailure(failure -> false)",
+    "cai": ["answersNotFoundForAWorkspaceOfOtherPeople"]
+  },
+  {
+    "nome": "Últimos espaços: só os que a pessoa alcança",
+    "projeto": ":access-core",
+    "testes": "*ListRecentWorkspacesTest",
+    "arquivo": "apps/backend/access/core/src/main/java/dev/processplatform/access/core/domain/model/RecentWorkspaceList.java",
+    "de": "return ids.stream().filter(reachable::contains).toList();",
+    "para": "return ids;",
+    "cai": ["leavesOutWhatThePersonNoLongerReaches"]
+  },
+  {
+    "nome": "Últimos espaços: gravação condicionada à versão lida",
+    "projeto": ":access",
+    "testes": "*DynamoRecentWorkspacesTest",
+    "arquivo": "apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/DynamoRecentWorkspaces.java",
+    "de": ".conditionExpression(stored.version() == 0",
+    "para": ".conditionExpression(stored.version() >= 0 ? null : stored.version() == 0",
+    "cai": ["writesTheListInItsOwnItemTogetherWithTheReceipt"]
+  },
+  {
+    "nome": "Últimos espaços: relê e regrava quando outra aba gravou antes",
+    "projeto": ":access",
+    "testes": "*DynamoRecentWorkspacesTest",
+    "arquivo": "apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/DynamoRecentWorkspaces.java",
+    "de": ".onFailure(DynamoRecentWorkspaces::lostToAnotherWrite).retry()",
+    "para": ".onFailure(failure -> false).retry()",
+    "cai": ["keepsBothWorkspacesWhenAnotherTabWroteFirst"]
+  },
+  {
+    "nome": "Últimos espaços: recibo recusado não é tentado de novo",
+    "projeto": ":access",
+    "testes": "*DynamoRecentWorkspacesTest",
+    "arquivo": "apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/DynamoRecentWorkspaces.java",
+    "de": "return failure instanceof AccessError error\n        && error.code() == AccessError.Code.CONFLICT;",
+    "para": "return true;",
+    "cai": ["readsARefusedReceiptAsAnotherAttemptWithoutTryingAgain"]
+  },
+  {
+    "nome": "Últimos espaços: leitura forte antes de gravar",
+    "projeto": ":access",
+    "testes": "*DynamoRecentWorkspacesTest",
+    "arquivo": "apps/backend/access/src/main/java/dev/processplatform/access/adapters/out/persistence/DynamoRecentWorkspaces.java",
+    "de": ".consistentRead(true).build();",
+    "para": ".consistentRead(false).build();",
+    "cai": ["readsTheListWithAStrongReadBeforeWritingIt"]
+  },
+  {
+    "nome": "Últimos espaços: log e medida só na primeira execução",
+    "projeto": ":access",
+    "testes": "*RecentWorkspacesResourceTest",
+    "arquivo": "apps/backend/access/src/main/java/dev/processplatform/access/adapters/in/rest/MeResource.java",
+    "de": "if (!answer.replayed()) {",
+    "para": "if (true) {",
+    "cai": ["logsAndMeasuresTheChoiceOnceWithoutThePerson"]
+  }
+]
