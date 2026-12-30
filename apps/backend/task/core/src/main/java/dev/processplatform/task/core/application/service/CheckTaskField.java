@@ -118,7 +118,7 @@ public final class CheckTaskField {
     PendingCheck field = task.form().typedCheck(command.fieldId(),
         command.value());
     return receipts.reserve(scope, key.requestHash(), clock.instant())
-        .flatMap(mine -> mine
+        .flatMap(mine -> Boolean.TRUE.equals(mine)
             ? call(command, field, granted.person(), scope, key)
             : taken(scope, key));
   }
