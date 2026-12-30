@@ -330,7 +330,8 @@ class AnswerSuggestionTest {
         Parts.comparison("total", "5000").numbered(1));
     bench.tools.holding("fix", Parts.revision(
         Parts.comparison("valor", "7000").operation(), 1, "dado errado"));
-    model.then(ScriptedTurns.call("c-x", "sumir", "x"), completed())
+    model.then(ScriptedTurns.call("c-x", "sumir", "x"),
+        ScriptedTurns.completedWith(() -> 7))
         .then(completed())
         .then(deliver("fix"), completed())
         .then(completed());
@@ -345,6 +346,10 @@ class AnswerSuggestionTest {
         .flatMap(turn -> turn.exchanges().stream())
         .anyMatch(exchange -> "sumir".equals(exchange.call().name())),
         adjusting.history().toString());
+    assertEquals(7, model.requests().get(1).history().get(0).continuation()
+        .outputTokens());
+    assertTrue(adjusting.history().stream()
+        .allMatch(turn -> turn.continuation() == null));
     assertEquals(List.of(1, 2, 3, 4), bench.reservations.all().stream()
         .map(InMemoryReservations.Reservation::call).toList());
     assertEquals(List.of("7000"), bench.stored(pending).proposal()
