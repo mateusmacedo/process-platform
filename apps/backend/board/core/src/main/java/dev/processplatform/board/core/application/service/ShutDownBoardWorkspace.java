@@ -67,7 +67,7 @@ public final class ShutDownBoardWorkspace {
    * falha no meio.
    */
   public Uni<Report> execute(WorkspaceClosure closure, Progress progress) {
-    return closures.record(closure)
+    return closures.markClosed(closure)
         .chain(() -> boardsFrom(closure.workspace(), null, List.of()))
         .flatMap(found -> RunAutomations.inOrder(found,
             board -> disabledIn(closure, board.id(), progress)))
@@ -94,7 +94,7 @@ public final class ShutDownBoardWorkspace {
             all.stream().filter(ShutDownBoardWorkspace::isLiveSchedule)
                 .toList(),
             automation -> disabled(closure, automation)
-                .invoke(() -> progress.automations.incrementAndGet())));
+                .invoke(progress.automations::incrementAndGet)));
   }
 
   private static boolean isLiveSchedule(Automation automation) {

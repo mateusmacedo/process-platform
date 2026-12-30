@@ -245,14 +245,10 @@ class DeletedWorkspaceReportTest {
               line -> seenByTheNextQuestion.add(line.getFormattedMessage()));
           return Uni.createFrom().item(true);
         });
-    CapturedLines captured = new CapturedLines(lines);
     Logger logger = Logger.getLogger(WorkspaceRefusals.class.getName());
-    logger.addHandler(captured);
-    try {
+    try (CapturedLines captured = CapturedLines.capture(logger, lines)) {
       sweeper(partly, WORKSPACE, slow).handleRequest(scheduled(),
           new ByteArrayOutputStream(), null);
-    } finally {
-      logger.removeHandler(captured);
     }
 
     assertUnansweredLine(seenByTheNextQuestion, "schedule");

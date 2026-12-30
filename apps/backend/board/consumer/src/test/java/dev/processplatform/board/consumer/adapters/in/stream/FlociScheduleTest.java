@@ -246,7 +246,7 @@ class FlociScheduleTest {
             new JsonSchemaCardFieldsValidator()),
         executions, at, NoWorkspaceDeleted.check());
     return new RunScheduledAutomations(boards, cards, automations, runs, at,
-        NoWorkspaceDeleted.check(), (workspace, cause) -> {
+        NoWorkspaceDeleted.check(), (unreadable, cause) -> {
         });
   }
 

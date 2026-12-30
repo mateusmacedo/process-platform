@@ -400,8 +400,9 @@ class DynamoCardsTest {
   void createsNoCardForAWorkspaceMarkedBeforeTheWrite() {
     dynamo.answersTheMarkCheck("ConditionalCheckFailed", 1);
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(cards.create(creation(), MockedDynamo.CONTEXT)));
+    Uni<Card> creating = cards.create(creation(), MockedDynamo.CONTEXT);
+
+    BoardError error = assertThrows(BoardError.class, () -> await(creating));
 
     assertEquals(BoardError.Code.WORKSPACE_DELETED, error.code());
     dynamo.sent(1);
@@ -411,8 +412,9 @@ class DynamoCardsTest {
   void repeatsTheCardCreationThatDisputedTheMark() {
     dynamo.answersTheMarkCheck("TransactionConflict", 2);
 
-    await(cards.create(creation(), MockedDynamo.CONTEXT));
+    Card created = await(cards.create(creation(), MockedDynamo.CONTEXT));
 
+    assertEquals(new Revision(1), created.revision());
     dynamo.sent(3);
   }
 
@@ -420,8 +422,9 @@ class DynamoCardsTest {
   void givesUpTheCardCreationAfterThreeRepetitions() {
     dynamo.answersTheMarkCheck("TransactionConflict", Integer.MAX_VALUE);
 
-    assertThrows(RuntimeException.class,
-        () -> await(cards.create(creation(), MockedDynamo.CONTEXT)));
+    Uni<Card> creating = cards.create(creation(), MockedDynamo.CONTEXT);
+
+    assertThrows(RuntimeException.class, () -> await(creating));
 
     dynamo.sent(4);
   }

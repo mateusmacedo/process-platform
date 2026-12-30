@@ -109,7 +109,7 @@ class FlociWaitingOccurrencesTest {
           new DynamoCapacityWaits(dynamo, enhanced, table, records),
           occurrences, NoWorkspaceDeleted.check()),
       () -> new CardId("card-" + UUID.randomUUID()), clock,
-      (workspace, cause) -> {
+      (unreadable, cause) -> {
       });
   private final WorkspaceId workspace = new WorkspaceId(
       "w-floci-" + UUID.randomUUID());
