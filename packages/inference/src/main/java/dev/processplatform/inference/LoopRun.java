@@ -144,7 +144,7 @@ final class LoopRun {
     if (open.exchanges.isEmpty()) {
       return report(new Stop(LoopEnd.FINISHED, NO_REASON));
     }
-    history.add(new PastTurn(open.exchanges));
+    history.add(new PastTurn(open.exchanges, ended.continuation()));
     return nextTurn();
   }
 

@@ -9,10 +9,11 @@ O build é o Gradle multi-projeto da raiz do repositório, sempre pelo wrapper `
 | Peça                         | Papel                                                                                                                  |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `OutputShape`                | A forma da resposta: texto, escolha, sim ou não, lista e objeto, cada campo com a descrição que o modelo lê.           |
-| `InferenceUsage`             | A versão do modelo, os tokens de entrada e de saída e o custo em milionésimos de dólar.                                |
+| `InferenceUsage`             | A versão do modelo, os tokens de entrada, de saída e de cache e o custo em milionésimos de dólar.                      |
 | `TurnInference`              | A porta de uma volta com ferramentas: entrega as chamadas uma a uma e o fim da volta, e informa o teto de custo dela.  |
 | `ToolLoop`                   | O laço entre o modelo e as ferramentas, com os limites, as recusas e o relatório (`LoopReport`).                       |
 | `InferenceTool`              | A porta de uma ferramenta de leitura ou de parte.                                                                      |
+| `TurnContinuation`           | O que o adaptador recebe de volta na volta seguinte, como o raciocínio do modelo.                                      |
 | `TurnGate`                   | A porta por onde o serviço admite a volta e a chamada, liquida o gasto e interrompe o laço.                            |
 | `TurnInferenceByProvider`    | Entrega a volta ao adaptador do fornecedor e aplica o prazo à volta inteira. Fornecedor sem adaptador fica fora do ar. |
 | `DeterministicTurnInference` | O adaptador de voltas roteirizadas (`ScriptedConversation`), para teste e para o ambiente sem chave.                   |
@@ -48,9 +49,17 @@ Uni<LoopOutcome> outcome = loop.execute(turnRequest);
 
 A reserva de uma volta só é liquidada (`TurnGate.turnEnded`) com o fim que o fornecedor informou. No prazo, na quebra da transmissão, na interrupção e no corte por limite, o teto continua contado. Por isso o adaptador de um fornecedor só emite `TurnEnded` sem consumo quando nada foi gerado.
 
+O `TurnEnded` pode trazer uma `TurnContinuation`, que o laço guarda no `PastTurn` e devolve no pedido da volta seguinte. O conteúdo é opaco e fica só em memória: não vai para o `LoopOutcome`, para a tabela, para a fila, para o log nem para o span, e o `toString` de `PastTurn` e de `TurnEnded` só diz se ela existe. Quem monta um `PastTurn` a partir das trocas do `LoopOutcome` o faz sem continuação.
+
+Em `InferenceUsage`, `inputTokens` é o total da entrada: `cacheReadTokens` e `cacheWriteTokens` já estão nele.
+
 O `LoopOutcome` traz o relatório e as trocas das voltas concluídas, com as chamadas recusadas; as trocas têm texto e não vão para o log.
 
 A lib não registra log: o serviço registra o `LoopReport`, e o adaptador, a causa de uma transmissão quebrada.
+
+## Testes compartilhados
+
+Os test fixtures (`java-test-fixtures`) são o lugar da suíte de contrato da porta, que cada adaptador estende: `testImplementation testFixtures(project(':inference'))`.
 
 ## Comandos
 
