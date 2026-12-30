@@ -100,7 +100,7 @@ function recentView(world: AccessWorld) {
 }
 
 function rememberWorkspace({ world, params }: AccessRequest) {
-  world.rememberWorkspace(params.workspaceId);
+  world.rememberWorkspace(params.id);
   return { status: NO_CONTENT };
 }
 
