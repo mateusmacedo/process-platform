@@ -664,3 +664,9 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **Opções**: 1) esperar o merge do #368 para abrir o PR: diferença limpa desde o início; perde: a esteira e o Sonar só começam depois. 2) abrir já em rascunho para a `main`, com os commits do acesso dentro: a esteira prova as duas partes juntas; perde: até o merge do #368 a diferença mostra as duas, e depois dele o rebase pede mais uma rodada da esteira.
 - **Escolhida**: 2: adianta a leitura do que a esteira e o Sonar reprovam. O PR só vai para o merge depois do #368, e o texto dele diz isso.
 - **Checagens locais**: formatação, Go, instruções, Floci, chaves, contrato, `sync:check`, lint, tipos e a compilação do Java tocado, depois do rebase. A compilação de todos os projetos de uma vez passou dos 4 GB do `heavy-run` e foi dividida, sem mudar o limite.
+
+### 93. Correções da primeira esteira do pacote 2 (#369) (30/12/2026, 15:12)
+
+- **E2e, conclusão com a API de conferência fora do ar**: 1) o simulado solta a chave quando o veredito é indisponível, como o `task` de verdade; 2) afrouxar o teste. **Escolhida**: 1: o defeito era do simulado, que repetia a primeira resposta. O segundo e2e tinha um seletor que casava com dois elementos, e ficou preciso.
+- **Achados do Sonar**: corrigidos na causa, sem marcar nem suprimir. Origem: `GH-313-levantamento/retornos/sonar-369-backend.md`, com as opções de cada um. O recibo de conferência sem a imagem do recurso falhava com `NullPointerException`; agora usa o `keptResult`, como os outros recibos. O recurso de processos, com 8 dependências, passou a receber dois grupos de casos de uso, no molde do `board` (`AutomationUseCases`).
+- **Cobertura do código novo em 89,8%**: 1) testes do núcleo para o histórico e os conjuntos de exemplo, que só tinham teste pela API; 2) só o mínimo para passar de 90%. **Escolhida**: 1: a regra desses casos de uso (posse, limite, revisão velha, repetição) mora no núcleo.
