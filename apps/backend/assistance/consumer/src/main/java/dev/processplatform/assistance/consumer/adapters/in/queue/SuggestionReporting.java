@@ -69,7 +69,8 @@ public class SuggestionReporting {
     LOG.infof(
         "Suggestion answered suggestionId=%s workspaceId=%s intent=%s"
             + " draftRevision=%d outcome=%s provider=%s model=%s"
-            + " inputTokens=%d outputTokens=%d costMicros=%d attempts=%d"
+            + " inputTokens=%d outputTokens=%d cacheReadTokens=%d"
+            + " cacheWriteTokens=%d costMicros=%d attempts=%d"
             + " retriedAfter=%s elapsedMs=%d bypassedApprovals=%d"
             + " changedSteps=%d turns=%d reads=%d parts=%d stopped=%s"
             + " partial=%b overrunMicros=%d loopEnd=%s stage=%s stageTool=%s",
@@ -77,7 +78,8 @@ public class SuggestionReporting {
         report.intent().value(), report.draftRevision(), report.outcome(),
         report.provider() == null ? "" : report.provider().value(),
         report.usage().modelVersion(), report.usage().inputTokens(),
-        report.usage().outputTokens(), report.usage().costMicros(),
+        report.usage().outputTokens(), report.usage().cacheReadTokens(),
+        report.usage().cacheWriteTokens(), report.usage().costMicros(),
         report.attempts(), retried, report.elapsed().toMillis(),
         report.bypassedApprovals(), report.changedSteps(), loop.turns(),
         loop.reads(), loop.parts(), loop.gateReason(), loop.partial(),
