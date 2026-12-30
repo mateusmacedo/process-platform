@@ -2,6 +2,7 @@ import { type RenderResult, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { SessionProvider } from '@/core/session/session-context';
 import { SwitchGuardProvider } from '@/core/session/switch-guards';
+import type { AssistanceApi } from '@/shared/api/assistance-api';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardSummary, CardData } from '@/shared/api/board-contract';
@@ -60,6 +61,7 @@ export function renderRunScreen(params: RunScreenParams): RunScreen {
     webhooks: {} as WebhookApi,
     inboundIntegrations: {} as InboundIntegrationApi,
     migrations: {} as MigrationApi,
+    assistance: {} as AssistanceApi,
   };
   const view = render(
     <SwitchGuardProvider>

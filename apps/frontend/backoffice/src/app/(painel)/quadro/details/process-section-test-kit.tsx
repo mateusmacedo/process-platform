@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { SessionProvider } from '@/core/session/session-context';
+import type { AssistanceApi } from '@/shared/api/assistance-api';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import { fakeBindingApi } from '@/shared/api/binding-api-fake';
 import type { BindingData } from '@/shared/api/binding-contract';
@@ -131,6 +132,7 @@ export function renderProcessScreen(
     webhooks: {} as WebhookApi,
     inboundIntegrations: {} as InboundIntegrationApi,
     migrations: {} as MigrationApi,
+    assistance: {} as AssistanceApi,
   };
   const view = render(
     <SessionProvider value={testSession(TEST_WORKSPACE_ID, permissions)}>

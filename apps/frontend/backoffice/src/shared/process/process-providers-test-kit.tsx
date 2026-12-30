@@ -40,6 +40,7 @@ export function panelApiOf(processes: ProcessApi): PanelApi {
     webhooks: {} as PanelApi['webhooks'],
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
     migrations: {} as PanelApi['migrations'],
+    assistance: {} as PanelApi['assistance'],
   };
 }
 

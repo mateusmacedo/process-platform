@@ -1,4 +1,5 @@
 import { withAccessFailures } from './access-failures';
+import { type AssistanceApi, createAssistanceApi } from './assistance-api';
 import { type AutomationApi, createAutomationApi } from './automation-api';
 import { type BindingApi, createBindingApi } from './binding-api';
 import { type BoardApi, createBoardApi } from './board-api';
@@ -40,6 +41,8 @@ export interface PanelApi {
   readonly inboundIntegrations: InboundIntegrationApi;
   /** As migrações de execuções entre versões (planos, análises e lotes) no serviço `run`. */
   readonly migrations: MigrationApi;
+  /** A operação assistida do espaço (configuração e sugestões) no serviço `assistance`. */
+  readonly assistance: AssistanceApi;
 }
 
 export interface PanelApiConfig {
@@ -80,6 +83,7 @@ export function createPanelApi(config: PanelApiConfig = {}): PanelApi {
     webhooks: createWebhookApi(client),
     inboundIntegrations: createInboundIntegrationApi(client),
     migrations: createMigrationApi(client),
+    assistance: createAssistanceApi(client),
   };
 }
 

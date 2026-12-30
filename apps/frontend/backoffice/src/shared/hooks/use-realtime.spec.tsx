@@ -253,3 +253,14 @@ describe('useRealtime', () => {
     expect(hook.result.current).not.toBe('reconnecting');
   });
 });
+
+describe('useRealtime ao assinar de novo', () => {
+  it('volta a conectando, sem repetir o aberto da assinatura anterior', () => {
+    const { channel, hook } = setup();
+    act(() => channel.listener().status('open'));
+
+    hook.rerender({ enabled: false });
+
+    expect(hook.result.current).toBe('connecting');
+  });
+});

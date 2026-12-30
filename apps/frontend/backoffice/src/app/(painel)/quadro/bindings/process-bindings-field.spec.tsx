@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { SessionProvider } from '@/core/session/session-context';
+import type { AssistanceApi } from '@/shared/api/assistance-api';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import {
   bindingInvalid,
@@ -300,6 +301,7 @@ describe('ProcessBindingsField', () => {
             webhooks: {} as WebhookApi,
             inboundIntegrations: {} as InboundIntegrationApi,
             migrations: {} as MigrationApi,
+            assistance: {} as AssistanceApi,
           }}
         >
           <ProcessBindingsField boardId="b-1" names={NAMES} />

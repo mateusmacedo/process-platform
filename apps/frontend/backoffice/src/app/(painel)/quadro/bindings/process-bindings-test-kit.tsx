@@ -87,6 +87,7 @@ export function renderField(params: RenderParams = {}): Rendered {
     webhooks: {} as PanelApi['webhooks'],
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
     migrations: {} as PanelApi['migrations'],
+    assistance: {} as PanelApi['assistance'],
   };
   render(
     <SessionProvider

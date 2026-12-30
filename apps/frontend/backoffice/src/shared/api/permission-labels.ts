@@ -18,8 +18,22 @@ const PERMISSION_LABELS: Readonly<Record<string, string>> = {
   'tasks:read': 'Ver tarefas',
   'tasks:assign': 'Atribuir tarefas',
   'tasks:complete': 'Concluir tarefas',
+  'suggestions:read': 'Ver sugestões de outras pessoas',
+  'suggestions:manage': 'Cancelar sugestões de outras pessoas',
 };
 
 export function permissionLabel(code: string): string {
   return PERMISSION_LABELS[code] ?? code;
+}
+
+/** O que a permissão deixa fazer, para as que o nome sozinho não explica. */
+const PERMISSION_HINTS: Readonly<Record<string, string>> = {
+  'suggestions:read':
+    'Ver os pedidos à operação assistida feitos por outras pessoas do espaço.',
+  'suggestions:manage':
+    'Cancelar ou parar pedidos de outras pessoas. Pede também a permissão de vê-los.',
+};
+
+export function permissionHint(code: string): string | undefined {
+  return PERMISSION_HINTS[code];
 }
