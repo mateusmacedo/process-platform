@@ -136,7 +136,12 @@ Atenção a dois pontos:
 - A `permission` do item vale também para a **rota**: quem digitar `/clientes` na barra de endereço sem `customers:read` vai para `/sem-acesso`, e o mesmo vale para as rotas abaixo dela (`/clientes/123`), pelo item ativo (`allowsRoute` em `src/layout/nav.ts`, conferido pelo `SessionGate` a cada troca de rota e de workspace). A rota que precisa de uma permissão sem ter item no menu confere `useSession().permissions` na própria tela e mostra o `ErrorState`.
 - A proteção de verdade dos dados é do servidor que os entrega. Esconder um botão ou barrar a rota na interface não é autorização.
 
-A sessão vem sempre do `backoffice-bff` (rule `login-required`), com as permissões do workspace escolhido no cabeçalho. Nos testes, passe a sessão em `value` ao `SessionProvider`.
+A sessão vem sempre do `backoffice-bff` (rule `login-required`), com as permissões do workspace ativo, que a pessoa troca pelo menu do usuário e vê no rodapé. Nos testes, passe a sessão em `value` ao `SessionProvider`.
+
+Duas obrigações da página nova, por causa do espaço de trabalho:
+
+- **Link entre telas do painel** usa `PanelLink` (`src/shared/ui/panel-link.tsx`) ou `usePanelHref`, que levam o espaço no endereço.
+- **Formulário** que perde o preenchido se a tela sair se inscreve com `useFormGuard({ value })` (`src/core/session/use-form-guard.ts`); quando o valor gravado muda com o formulário montado, passe-o em `pristine`. O que grava a cada mudança, filtro e busca não se inscrevem.
 
 ## 5. Estados, toast e modal
 
