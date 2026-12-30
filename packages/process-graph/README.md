@@ -173,6 +173,13 @@ O processo tem um ou mais Inícios alternativos, e cada execução começa por u
 - **Entradas da chamada**: `RunLevel.withInputs` põe no plano o que a chamada mandou, e o canvas principal as lê em `entrada.<dado>`; o canvas de um subprocesso continua lendo as do bloco dele. A execução que ninguém chamou tem entradas vazias.
 - **Saídas da chamada**: a expressão de saída do bloco lê também as entradas que ele recebeu (`Semantics.childOutputsReadInputs`), como a validação oferece e como já era no subprocesso embutido. Antes da semântica 6, essa saída não era calculada.
 
+## Formulário e grupo
+
+- **As linhas** (`GroupRows`, com `RowRules`): o grupo que se repete é lido num lugar só, usado pelo `task`, pelo interpretador e pela simulação. A regra de exibição de um subcampo é avaliada linha a linha, o erro aponta a linha e a célula (`CellAddress`, `<grupo>/<linha>/<subcampo>`), e a linha em que nada visível foi preenchido é recusada.
+- **Tetos**: 50 linhas, 10 subcampos, 200 caracteres no texto de uma linha e 100 KiB no grupo como JSON em UTF-8 (`GroupSize`).
+- **Conferência por API** (`DistinctChecks`): cada valor distinto é perguntado uma vez, até 50.
+- **Opção citada**: o `ExpressionEngine` devolve, além das referências, as comparações com texto escrito (`comparisons`), que o `process` usa para recusar a opção que o campo não tem.
+
 ## Colaboração
 
 - **Catálogo de nós, versão 7**: cada tipo diz de que lado de um fluxo de mensagem pode ficar (`messageFlowSide`), pela Table 7.4 do BPMN ([ADR 0059](../../docs/adr/0059-colaboracao-participantes-fluxos-de-mensagem-e-parceiros.md)).

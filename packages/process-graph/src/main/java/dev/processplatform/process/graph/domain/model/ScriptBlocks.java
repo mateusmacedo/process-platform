@@ -2,12 +2,16 @@ package dev.processplatform.process.graph.domain.model;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * O bloco de script (BPMN 2.0.2, 10.2.3.1): uma expressão CEL que devolve um
  * mapa com os resultados declarados nos campos do bloco.
  */
 public final class ScriptBlocks {
+
+  private static final Set<String> RESULT_TYPES = Set.of(StepField.TEXT,
+      "number", "date", StepField.CHOICE, "checkbox");
 
   /** O único formato que a plataforma executa. */
   public static final String CEL_FORMAT = "text/x-cel";
@@ -29,7 +33,7 @@ public final class ScriptBlocks {
    * ({@link ActivityField.Type}).
    */
   public static boolean returns(String type) {
-    return StepField.SUBFIELD_TYPES.contains(type);
+    return RESULT_TYPES.contains(type);
   }
 
   /** O script está no formato que a plataforma executa. */

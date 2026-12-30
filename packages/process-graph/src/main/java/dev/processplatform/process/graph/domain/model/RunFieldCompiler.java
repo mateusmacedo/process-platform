@@ -86,10 +86,7 @@ final class RunFieldCompiler {
         field.check());
   }
 
-  /**
-   * Os subcampos que dá para preencher, sem repetir id, sem valor inicial e
-   * sem regra de exibição.
-   */
+  /** Os subcampos que dá para preencher, sem repetir id nem valor inicial. */
   private static List<StepField> subfieldsOf(List<StepField> drawn) {
     Map<String, String> keys = OfferedStep.subfieldKeys(drawn);
     Set<String> ids = new HashSet<>();
@@ -99,7 +96,7 @@ final class RunFieldCompiler {
           ? readable(field, keys.get(field.id()))
           : null;
       if (readable != null && ids.add(readable.id())) {
-        subfields.add(readable.withInitial(null).withVisibleWhen(null));
+        subfields.add(readable.withInitial(null));
       }
     }
     return subfields;

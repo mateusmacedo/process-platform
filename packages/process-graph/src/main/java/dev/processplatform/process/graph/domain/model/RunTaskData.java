@@ -194,8 +194,9 @@ final class RunTaskData {
   private static Map<String, Object> rowById(Map<?, ?> cells,
       Map<Object, String> ids) {
     Map<String, Object> row = new LinkedHashMap<>();
-    cells.forEach((key, cell) -> row
-        .put(ids.getOrDefault(key, String.valueOf(key)), cell));
+    cells.forEach((key, cell) -> row.put(
+        ids.getOrDefault(key, String.valueOf(key)),
+        FileReference.asRead(cell)));
     return Collections.unmodifiableMap(row);
   }
 

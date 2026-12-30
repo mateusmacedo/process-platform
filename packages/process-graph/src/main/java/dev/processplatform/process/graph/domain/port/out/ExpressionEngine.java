@@ -37,6 +37,12 @@ public interface ExpressionEngine {
   String FORM_ROOT = "formulario";
 
   /**
+   * Nome, na regra que mostra um subcampo, do grupo com as respostas dos
+   * subcampos anteriores da mesma linha; não existe nas outras expressões.
+   */
+  String ROW_ROOT = "linha";
+
+  /**
    * Nome, na expressão que extrai o valor de uma chave de correlação, da carga
    * da mensagem; não existe nas outras expressões.
    */
@@ -140,7 +146,8 @@ public interface ExpressionEngine {
   /**
    * Os dados que uma expressão enxerga: as etapas do mesmo nível, pela chave
    * da etapa, e as entradas do subprocesso; ou, na regra que mostra um campo,
-   * só as respostas do mesmo formulário, pela chave do campo; ou, na extração
+   * só as respostas do mesmo formulário, pela chave do campo, e, na regra de
+   * um subcampo, também as da mesma linha; ou, na extração
    * do valor de uma chave de correlação, só a carga da mensagem. A atividade
    * que repete soma às etapas e às entradas os dados da repetição, e a
    * expressão de um candidato da tarefa, os da execução.
@@ -150,12 +157,13 @@ public interface ExpressionEngine {
    * vazio no formulário que ainda não tem resposta; {@code message} é
    * {@code null} fora da extração, e vazio na mensagem que não leva dados;
    * {@code repetition} é {@code null} fora da atividade que repete, e
-   * {@code execution}, fora da expressão de um candidato.
+   * {@code execution}, fora da expressão de um candidato; {@code row} é
+   * {@code null} fora da regra de um subcampo.
    */
   record Scope(Map<String, Map<String, Object>> steps,
       Map<String, Object> input, Map<String, Object> form,
       Map<String, Object> message, Map<String, Object> repetition,
-      Map<String, Object> execution) {
+      Map<String, Object> execution, Map<String, Object> row) {
 
     public static final Scope EMPTY = new Scope(Map.of(), Map.of());
 
@@ -166,6 +174,15 @@ public interface ExpressionEngine {
       message = message == null ? null : Map.copyOf(message);
       repetition = repetition == null ? null : Map.copyOf(repetition);
       execution = execution == null ? null : Map.copyOf(execution);
+      row = row == null ? null : Map.copyOf(row);
+    }
+
+    /** O escopo sem linha de grupo. */
+    public Scope(Map<String, Map<String, Object>> steps,
+        Map<String, Object> input, Map<String, Object> form,
+        Map<String, Object> message, Map<String, Object> repetition,
+        Map<String, Object> execution) {
+      this(steps, input, form, message, repetition, execution, null);
     }
 
     /** O escopo sem mensagem, repetição nem execução. */
@@ -184,6 +201,14 @@ public interface ExpressionEngine {
     public static Scope ofForm(Map<String, Object> answers) {
       return new Scope(Map.of(), Map.of(),
           Objects.requireNonNull(answers, "answers"));
+    }
+
+    /** O escopo da regra que mostra um subcampo numa linha do grupo. */
+    public static Scope ofRow(Map<String, Object> answers,
+        Map<String, Object> row) {
+      return new Scope(Map.of(), Map.of(),
+          Objects.requireNonNull(answers, "answers"), null, null, null,
+          Objects.requireNonNull(row, "row"));
     }
 
     /** O escopo da extração: só a carga da mensagem, sem valor nulo. */

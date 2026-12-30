@@ -123,7 +123,7 @@ class GroupRowsTest {
   void ignoresTheSubfieldOfATypeThatARowDoesNotHold() {
     StepField group = partners().withFields(List.of(
         StepField.of("s1", "Nome", "text"),
-        StepField.of("s2", "Outros", StepField.LIST)));
+        StepField.of("s2", "Outros", StepField.GROUP)));
 
     GroupRows read = GroupRows.read(group,
         List.of(Map.of("s1", "Ana", "s2", List.of("x"))));
