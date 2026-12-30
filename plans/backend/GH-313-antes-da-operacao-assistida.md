@@ -1,6 +1,6 @@
 # GH-313: correções que vêm antes da Operação assistida
 
-Estado: rascunho de 29/12/2026, à espera da aprovação do mantenedor; nenhum código começou | Milestone: [Maturidade do produto](https://github.com/mateusmacedo/process-platform/milestone/38) | Pontos: 45, mais a medida da #355, sem estimativa própria | Relatório: [GH-313-relatorio-de-decisoes.md](./GH-313-relatorio-de-decisoes.md)
+Estado: aprovado em 29/12/2026, às 22:34; pacote 1 em preparo, nenhum código começou | Milestone: [Maturidade do produto](https://github.com/mateusmacedo/process-platform/milestone/38) | Pontos: 45, mais a medida da #355, sem estimativa própria | Relatório: [GH-313-relatorio-de-decisoes.md](./GH-313-relatorio-de-decisoes.md)
 
 Ordem dada pelo mantenedor em 29/12/2026, às 19:04: terminar a conferência dos 801 critérios, fazer estas sete correções e só então retomar a Operação assistida ([#275](https://github.com/mateusmacedo/process-platform/issues/275)). O escopo e os critérios de aceite estão em cada issue; aqui ficam a evidência, a ordem, os passos e os riscos.
 
@@ -100,3 +100,7 @@ Passos:
 - **Contrato em cadeia no pacote 3**: o grupo de linhas passa por quatro serviços e pelo painel. Versão publicada antes continua valendo com a semântica gravada nela.
 - **Corrida da exclusão**: o evento leva segundos para chegar. A conferência no momento do efeito cobre o intervalo.
 - **Dois donos no mesmo módulo**: a #332 também muda `infra/terraform/modules/observability-stack/config`, onde fica a lista do coletor (passo 1.6). O `envs/local/data/main.tf` não cruza. A ordem dos merges é combinada antes de cada push.
+
+## Registro
+
+- **29/12/2026, 22:36**: escopo aprovado, com as sete correções. A #331 e a #332 estão na `main`, e o pacote 4 deixou de esperar. Worktree e branch do pacote 1 criadas; #313, #314, #322 e #334 em `In Progress`.
