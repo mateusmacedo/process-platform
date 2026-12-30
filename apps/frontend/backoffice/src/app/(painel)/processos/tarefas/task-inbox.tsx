@@ -1,9 +1,9 @@
 'use client';
 
 import { useMemo } from 'react';
-
 import { useOptionalSession } from '@/core/session/session-context';
 import { useRealtime } from '@/shared/hooks/use-realtime';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import { ReassignDialog } from '@/shared/process/reassign-dialog';
 import { TaskDecisionDialog } from '@/shared/process/task-decision-dialog';
 import { useTaskViewer } from '@/shared/process/use-task-viewer';
@@ -93,6 +93,7 @@ interface TasksContentProps {
 }
 
 function TasksContent({ reading, table }: Readonly<TasksContentProps>) {
+  useScreenReady(reading.phase.kind !== 'ready');
   if (reading.phase.kind === 'loading') {
     return <LoadingState label="Carregando as tarefas…" rows={3} />;
   }

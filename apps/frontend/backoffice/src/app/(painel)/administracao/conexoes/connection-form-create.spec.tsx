@@ -1,5 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 
+import { fakeConnectionApi } from '@/shared/api/connection-api-fake';
+
 import {
   clickIn,
   fillField,
@@ -35,6 +37,7 @@ describe('ConnectionFormDialog: criar', () => {
         idempotencyHeader: 'Idempotency-Key',
         authHeader: 'Authorization',
         secret: 'tok-123',
+        idempotencyKey: expect.any(String),
       },
     ]);
     const row = (await screen.findByText('Pagamentos')).closest('tr');
@@ -75,6 +78,7 @@ describe('ConnectionFormDialog: criar', () => {
         capacity: 5,
         ratePerMinute: 60,
         allowedRecipientDomains: ['exemplo.com', 'Outro.com.br'],
+        idempotencyKey: expect.any(String),
       },
     ]);
   });
@@ -181,6 +185,28 @@ describe('ConnectionFormDialog: criar', () => {
       ),
     ).toBeTruthy();
     expect(connections.creations).toHaveLength(0);
+  });
+
+  it('repete a chave quando a pessoa envia de novo depois da falha', async () => {
+    const api = fakeConnectionApi();
+    api.failNext('createConnection', {
+      ok: false,
+      error: { kind: 'server', message: 'Falhou.' },
+    });
+    renderConnections({ connections: api });
+    const dialog = await openCreation();
+    fillField(dialog, 'Nome', 'Pagamentos');
+    fillField(dialog, 'URL de destino', 'https://pagamentos.exemplo.com');
+
+    clickIn(dialog, 'Criar conexão');
+    await within(dialog).findByRole('alert');
+    clickIn(dialog, 'Criar conexão');
+    expect(
+      await screen.findByText('Conexão "Pagamentos" criada.'),
+    ).toBeTruthy();
+
+    const [first, retry] = api.creations.map((item) => item.idempotencyKey);
+    expect(retry).toBe(first);
   });
 
   it('cancelar não grava nada', async () => {

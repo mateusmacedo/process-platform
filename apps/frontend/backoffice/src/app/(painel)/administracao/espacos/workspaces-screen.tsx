@@ -3,7 +3,6 @@
 import { CButton, CFormInput, CFormLabel, CSpinner } from '@coreui/react';
 import Link from 'next/link';
 import { type SubmitEvent, useId, useState } from 'react';
-
 import { useSession } from '@/core/session/session-context';
 import { useFormGuard } from '@/core/session/use-form-guard';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
@@ -11,7 +10,9 @@ import {
   ACCESS_NAME_MAX_LENGTH,
   type WorkspacesPage,
 } from '@/shared/api/access-contract';
+import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
 import { useIntentKey } from '@/shared/hooks/use-intent-key';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
 import { defaultAccessApi } from '../access-api-default';
@@ -65,6 +66,7 @@ function WorkspaceList({
   onRetry,
   onMore,
 }: Readonly<WorkspaceListProps>) {
+  useScreenReady(state.status !== 'ready');
   if (state.status === 'loading') {
     return <LoadingState label="Carregando os espaços de trabalho…" />;
   }
@@ -148,6 +150,11 @@ function NewWorkspaceForm({ api, onCreated }: Readonly<NewWorkspaceFormProps>) {
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   useFormGuard({ value: name, pristine: '' });
+  const tracking = useAbandonReport({
+    action: 'create_workspace',
+    value: name,
+    pristine: '',
+  });
   const creation = { name: name.trim() };
   const intent = useIntentKey(creation);
 
@@ -165,9 +172,11 @@ function NewWorkspaceForm({ api, onCreated }: Readonly<NewWorkspaceFormProps>) {
     setSaving(false);
     if (!result.ok) {
       setFailure(accessErrorMessage(result.error));
+      tracking.failed();
       return;
     }
     intent.renew();
+    tracking.succeeded();
     setName('');
     toast.success(`Espaço "${result.value.name}" criado.`);
     onCreated();

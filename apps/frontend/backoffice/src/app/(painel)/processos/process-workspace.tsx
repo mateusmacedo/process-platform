@@ -1,8 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-
 import { useOptionalSession } from '@/core/session/session-context';
+import { createIntentKeys } from '@/shared/hooks/use-intent-key';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import {
   type DirectorySource,
   defaultWorkspaceReader,
@@ -19,23 +20,16 @@ import type { BlockCatalog } from './block-catalog';
 import { createCatalogActions } from './catalog-actions';
 import { type CatalogDialog, CatalogDialogs } from './catalog-dialogs';
 import { sampleDocument } from './document-payload';
-import type { OpenedReady } from './load-opened-process';
 import type { Graph } from './model/blocks';
-import { ProcessEditor } from './process-editor';
 import {
   type ProcessPermissions,
   useProcessPermissions,
 } from './process-permissions';
 import { ProcessSwitcher } from './process-switcher';
-import {
-  createPublishKeys,
-  type EditorPublication,
-  type PublishKeys,
-  publishDraft,
-} from './publication';
+import { createPublishKeys } from './publication';
+import { ReadyEditor } from './ready-editor';
 import { useActivityChoices } from './use-activity-choices';
 import { useBlockCatalogReading } from './use-block-catalog';
-import { useEditorServices } from './use-editor-services';
 import {
   useProcessWorkspace,
   type ProcessWorkspace as Workspace,
@@ -54,84 +48,13 @@ export interface ProcessWorkspaceProps {
 const NO_WORKSPACE_MESSAGE =
   'Escolha um espaço de trabalho para ver os processos.';
 
-interface ReadyEditorProps {
-  readonly workspace: Workspace;
-  readonly opened: OpenedReady;
-  readonly sample: Graph;
-  readonly keys: PublishKeys;
-  readonly permissions: ProcessPermissions;
-  readonly blocks: BlockCatalog;
-  readonly onShowVersions: () => void;
-}
-
-/** O editor do processo aberto, remontado a cada troca de processo e a cada rascunho substituído por uma versão. */
-function ReadyEditor({
-  workspace,
-  opened,
-  sample,
-  keys,
-  permissions,
-  blocks,
-  onShowVersions,
-}: Readonly<ReadyEditorProps>) {
-  const { active, generation, catalog } = workspace;
-  const { source, refresh } = catalog;
-  const { validator, simulator, contractReader } = useEditorServices({
-    source,
-    processId: active?.id,
-  });
-  if (active === undefined || source === null) {
-    return null;
-  }
-  const { store } = opened;
-  const publication: EditorPublication = {
-    latest: opened.latest,
-    versionCount: active.lastVersion ?? 0,
-    publish: async (request) => {
-      const outcome = await publishDraft({
-        ...request,
-        ...source,
-        processId: active.id,
-        store,
-        keys,
-      });
-      if (outcome.kind === 'published') {
-        workspace.markPublished({
-          version: outcome.version,
-          sourceRevision: store.revisionId(),
-          documentText: request.documentText,
-        });
-        void refresh();
-      }
-      return outcome;
-    },
-    onShowVersions,
-    canPublish: permissions.publish,
-    callable: opened.callable,
-  };
-  return (
-    <ProcessEditor
-      key={`${active.id}:${generation}`}
-      initial={sample}
-      store={store}
-      publication={publication}
-      guardRef={workspace.guardRef}
-      validator={validator}
-      simulator={simulator}
-      contractReader={contractReader}
-      canSave={permissions.update}
-      catalog={blocks}
-      processName={active.name}
-    />
-  );
-}
-
 interface OpenProcessProps {
   readonly workspace: Workspace;
   readonly sample: Graph;
   readonly permissions: ProcessPermissions;
   readonly blocks: BlockCatalog;
   readonly onShowVersions: () => void;
+  readonly onShowHistory: () => void;
 }
 
 /** O que a área do editor mostra: o vazio, a espera, a falha de abertura ou o editor do processo aberto. */
@@ -141,6 +64,7 @@ function OpenProcess({
   permissions,
   blocks,
   onShowVersions,
+  onShowHistory,
 }: Readonly<OpenProcessProps>) {
   const { active, opened } = workspace;
   const keys = useMemo(createPublishKeys, []);
@@ -177,6 +101,7 @@ function OpenProcess({
       permissions={permissions}
       blocks={blocks}
       onShowVersions={onShowVersions}
+      onShowHistory={onShowHistory}
     />
   );
 }
@@ -217,8 +142,12 @@ function WorkspaceBody({ sample, activeStore }: Readonly<WorkspaceBodyProps>) {
   const blocks = useBlockCatalogReading(workspace.catalog.source);
   const activities = useActivityChoices(workspace.catalog.source);
   const newDocument = useMemo(() => sampleDocument(sample), [sample]);
-  const actions = createCatalogActions({ workspace, newDocument });
+  const [keys] = useState(createIntentKeys);
+  const actions = createCatalogActions({ workspace, newDocument, keys });
   const [dialog, setDialog] = useState<CatalogDialog | null>(null);
+  const openingEditor =
+    workspace.active !== undefined && workspace.opened.kind !== 'ready';
+  useScreenReady(!workspace.ready || openingEditor);
   if (!workspace.ready) {
     return <WorkspaceOpening workspace={workspace} />;
   }
@@ -243,6 +172,7 @@ function WorkspaceBody({ sample, activeStore }: Readonly<WorkspaceBodyProps>) {
           permissions={permissions}
           blocks={blocks}
           onShowVersions={() => setDialog({ kind: 'versions' })}
+          onShowHistory={() => setDialog({ kind: 'history' })}
         />
       </ActivityChoicesProvider>
       <CatalogDialogs

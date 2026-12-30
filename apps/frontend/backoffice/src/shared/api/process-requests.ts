@@ -52,6 +52,7 @@ export function changeRequest(change: ProcessChange): HttpRequest {
     path: processPath(change),
     body: { name: change.name, description: change.description },
     ifMatch: change.revision,
+    idempotencyKey: change.idempotencyKey,
   };
 }
 
@@ -68,6 +69,7 @@ export async function writeDraft(
       path,
       body: { document: writing.document },
       ifMatch: writing.revisionId,
+      idempotencyKey: writing.idempotencyKey,
     },
     read: toProcessDraft,
   });

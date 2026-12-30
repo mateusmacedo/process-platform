@@ -90,10 +90,11 @@ export interface TaskFileUpload extends OnTask {
   readonly content: string;
 }
 
-/** A conferência do valor de um campo, sem chave de intenção: é uma consulta. */
+/** A conferência do valor de um campo; a chave vale para o mesmo campo com o mesmo valor. */
 export interface TaskFieldCheck extends OnTask {
   readonly fieldId: string;
   readonly value: string;
+  readonly idempotencyKey: string;
 }
 
 /** Um arquivo de uma tarefa decidida. */
@@ -244,6 +245,7 @@ export function createTaskApi(client: HttpClient): TaskApi {
           method: 'POST',
           path: `${taskPath(check)}/field-checks`,
           body: { fieldId: check.fieldId, value: check.value },
+          idempotencyKey: check.idempotencyKey,
         },
         read: toFieldCheckVerdict,
       }),

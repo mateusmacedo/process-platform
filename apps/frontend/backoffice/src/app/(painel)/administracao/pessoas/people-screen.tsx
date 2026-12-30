@@ -2,7 +2,6 @@
 
 import { CButton, CSpinner } from '@coreui/react';
 import { useCallback, useMemo } from 'react';
-
 import type { AccessApi } from '@/shared/api/access-api';
 import type { Person } from '@/shared/api/access-contract';
 import {
@@ -10,6 +9,7 @@ import {
   type PeopleSearchControl,
   usePeopleSearch,
 } from '@/shared/hooks/use-people-search';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import { PersonSearchForm } from '@/shared/ui/person-search-form';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
@@ -110,6 +110,7 @@ function Administrators({
   administratorIds,
 }: Readonly<AdministratorsProps>) {
   const { state, reload } = control;
+  useScreenReady(state.status !== 'ready');
   if (state.status === 'loading') {
     return <LoadingState label="Carregando quem administra a plataforma…" />;
   }

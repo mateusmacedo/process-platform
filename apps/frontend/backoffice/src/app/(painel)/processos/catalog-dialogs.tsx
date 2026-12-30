@@ -2,6 +2,7 @@ import type { VersionSummary } from '@/shared/api/process-contract';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
 import type { CatalogActions } from './catalog-actions';
+import { DraftHistoryDialog } from './draft-history-dialog';
 import {
   ArchivedProcessesDialog,
   ProcessVersionsDialog,
@@ -19,7 +20,7 @@ import type { ProcessWorkspace } from './use-process-workspace';
 
 /** Janela aberta na página de processos. */
 export type CatalogDialog =
-  | { readonly kind: CatalogDialogKind | 'versions' }
+  | { readonly kind: CatalogDialogKind | 'versions' | 'history' }
   | { readonly kind: 'open-version'; readonly version: VersionSummary };
 
 export interface CatalogDialogsProps {
@@ -102,6 +103,7 @@ export function CatalogDialogs({
       {dialog?.kind === 'new' ? (
         <ProcessNameDialog
           title="Novo processo"
+          creating
           confirmLabel="Criar processo"
           initialName=""
           onSave={(name) => closeWhenDone(actions.create(name))}
@@ -151,6 +153,16 @@ export function CatalogDialogs({
           archived={workspace.archived}
           canRestore={permissions.update}
           onRestore={actions.restore}
+          onClose={close}
+        />
+      ) : null}
+      {dialog?.kind === 'history' && active && workspace.catalog.source ? (
+        <DraftHistoryDialog
+          source={workspace.catalog.source}
+          processId={active.id}
+          unsaved={() => workspace.guardRef.current?.hasChanges === true}
+          canRestore={permissions.update}
+          onRestored={workspace.reloadFromServer}
           onClose={close}
         />
       ) : null}

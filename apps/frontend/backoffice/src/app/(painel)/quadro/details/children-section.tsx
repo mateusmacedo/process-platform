@@ -66,6 +66,7 @@ export function ChildrenSection({
         buttonLabel="Criar card filho"
         inputLabel={`Título do novo card filho, na coluna ${lane.title}`}
         keepOpen
+        createsCard
         onAdd={(title) =>
           commands.addCard({ laneId: lane.id, title, parentId: card.id })
         }

@@ -12,6 +12,7 @@ import type {
 } from '@/shared/api/automation-contract';
 import { boardErrorMessage } from '@/shared/api/board-errors';
 import { usePanelApi } from '@/shared/api/panel-api-context';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
 import {
@@ -206,7 +207,7 @@ export function AutomationsContent(props: Readonly<AutomationsContentProps>) {
   const [dialog, setDialog] = useState<AutomationDialog | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
+  useScreenReady(state.kind !== 'ready');
   if (state.kind === 'loading') {
     return <LoadingState label="Carregando as automações do quadro…" />;
   }

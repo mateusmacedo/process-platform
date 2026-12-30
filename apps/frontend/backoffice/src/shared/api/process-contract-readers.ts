@@ -106,11 +106,22 @@ function toRevisionSummary(value: unknown): RevisionSummary | null {
   if (revision === null || !isRecord(value) || !isFilledText(value.hash)) {
     return null;
   }
-  return { ...revision, hash: value.hash };
+  const { hash, restoredFrom } = value;
+  return isPositiveInteger(restoredFrom)
+    ? { ...revision, hash, restoredFrom }
+    : { ...revision, hash };
 }
 
 export function toRevisions(value: unknown): readonly RevisionSummary[] | null {
   return isRecord(value) ? listOf(value.items, toRevisionSummary) : null;
+}
+
+export function toRevisionPage(value: unknown): Page<RevisionSummary> | null {
+  const items = toRevisions(value);
+  if (items === null || !isRecord(value)) {
+    return null;
+  }
+  return { items, nextCursor: textOrNull(value.nextCursor) };
 }
 
 function toNodePort(value: unknown): NodePort | null {

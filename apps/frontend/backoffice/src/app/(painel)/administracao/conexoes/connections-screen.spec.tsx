@@ -207,8 +207,28 @@ describe('ConnectionsScreen: remover', () => {
       await screen.findByText('Nenhuma conexão neste espaço.'),
     ).toBeTruthy();
     expect(connections.removals).toEqual([
-      { workspaceId: 'w-1', connectionId: 'c-1', revision: 1 },
+      {
+        workspaceId: 'w-1',
+        connectionId: 'c-1',
+        revision: 1,
+        idempotencyKey: expect.any(String),
+      },
     ]);
+  });
+
+  it('repete a chave quando a pessoa tenta remover de novo', async () => {
+    const connections = fakeConnectionApi([HTTP_WITH_SECRET]);
+    connections.markInUse('c-1');
+    renderConnections({ connections });
+
+    const dialog = await openRemoval('API de pedidos');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remover' }));
+    await within(dialog).findByRole('alert');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remover' }));
+    await waitFor(() => expect(connections.removals).toHaveLength(2));
+
+    const [first, retry] = connections.removals;
+    expect(retry?.idempotencyKey).toBe(first?.idempotencyKey);
   });
 
   it('recusada por estar em uso, explica o motivo, mantém a janela aberta e a conexão na lista', async () => {

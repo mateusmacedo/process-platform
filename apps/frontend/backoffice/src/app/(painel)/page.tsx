@@ -1,10 +1,13 @@
 import type { Metadata } from 'next';
 
+import { ScreenReady } from '@/shared/ui/screen-ready';
+
 export const metadata: Metadata = { title: 'Início' };
 
 export default function HomePage() {
   return (
     <div className="card mb-4">
+      <ScreenReady />
       <div className="card-body">
         <h1 className="h4">Início</h1>
         <p className="text-body-secondary mb-0">

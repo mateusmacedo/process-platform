@@ -92,11 +92,13 @@ describe('createProcessApi: definições', () => {
       workspaceId: WORKSPACE,
       name: 'Pedido de compra',
       document,
+      idempotencyKey: 'k-1',
     });
 
     expect(lastSent()).toMatchObject({
       url: `${BASE}/processes`,
       method: 'POST',
+      headers: { 'idempotency-key': 'k-1' },
       body: { name: 'Pedido de compra', document },
     });
     expect(created).toEqual({ ok: true, value: SUMMARY });
@@ -113,12 +115,13 @@ describe('createProcessApi: definições', () => {
       name: 'Compras',
       description: 'Pedidos',
       revision: 4,
+      idempotencyKey: 'k-2',
     });
 
     expect(lastSent()).toMatchObject({
       url: `${BASE}/processes/p-1`,
       method: 'PATCH',
-      headers: { 'if-match': '"4"' },
+      headers: { 'if-match': '"4"', 'idempotency-key': 'k-2' },
       body: { name: 'Compras', description: 'Pedidos' },
     });
   });
@@ -127,20 +130,25 @@ describe('createProcessApi: definições', () => {
     const { api, lastSent } = apiAnswering(() =>
       apiResponse({ body: SUMMARY }),
     );
-    const on = { workspaceId: WORKSPACE, processId: 'p-1', revision: 5 };
+    const on = {
+      workspaceId: WORKSPACE,
+      processId: 'p-1',
+      revision: 5,
+      idempotencyKey: 'k-3',
+    };
 
     await api.archiveProcess(on);
     expect(lastSent()).toMatchObject({
       url: `${BASE}/processes/p-1/archive`,
       method: 'POST',
-      headers: { 'if-match': '"5"' },
+      headers: { 'if-match': '"5"', 'idempotency-key': 'k-3' },
     });
 
     await api.restoreProcess(on);
     expect(lastSent()).toMatchObject({
       url: `${BASE}/processes/p-1/restore`,
       method: 'POST',
-      headers: { 'if-match': '"5"' },
+      headers: { 'if-match': '"5"', 'idempotency-key': 'k-3' },
     });
   });
 
@@ -174,6 +182,7 @@ describe('createProcessApi: definições', () => {
       workspaceId: WORKSPACE,
       name: 'Compras',
       document: {},
+      idempotencyKey: 'k-1',
     });
 
     expect(created).toMatchObject({
@@ -212,12 +221,13 @@ describe('createProcessApi: rascunho', () => {
       processId: 'p-1',
       document: DRAFT.document,
       revisionId: 'r-1',
+      idempotencyKey: 'k-4',
     });
 
     expect(lastSent()).toMatchObject({
       url: `${BASE}/processes/p-1/draft`,
       method: 'PUT',
-      headers: { 'if-match': '"r-1"' },
+      headers: { 'if-match': '"r-1"', 'idempotency-key': 'k-4' },
       body: { document: DRAFT.document },
     });
     expect(saved).toEqual({ ok: true, value: { kind: 'saved', draft: DRAFT } });
@@ -243,6 +253,7 @@ describe('createProcessApi: rascunho', () => {
       processId: 'p-1',
       document: {},
       revisionId: 'r-1',
+      idempotencyKey: 'k-4',
     });
 
     expect(saved).toEqual({
@@ -267,6 +278,7 @@ describe('createProcessApi: rascunho', () => {
       processId: 'p-1',
       document: {},
       revisionId: 'r-1',
+      idempotencyKey: 'k-4',
     });
 
     expect(saved).toMatchObject({
@@ -653,11 +665,13 @@ describe('createProcessApi: versões', () => {
       workspaceId: WORKSPACE,
       processId: 'p-1',
       version: 2,
+      idempotencyKey: 'k-5',
     });
 
     expect(lastSent()).toMatchObject({
       url: `${BASE}/processes/p-1/versions/2/deactivation`,
       method: 'POST',
+      headers: { 'idempotency-key': 'k-5' },
     });
     expect(deactivated).toEqual({ ok: true, value: undefined });
   });

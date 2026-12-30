@@ -1,51 +1,34 @@
+import { type Batch, createEventQueue } from './client-event-queue';
 import { apiRouteOf } from './client-event-routes';
+import type {
+  ClientErrorEvent,
+  ClientFailure,
+  ClientMeasure,
+  ErrorEventFields,
+} from './client-event-types';
 
 /** A rota do BFF que recebe o relato; o contrato é o OpenAPI dele. */
 export const CLIENT_EVENTS_ROUTE = '/panel-api/v1/client-events';
 
+export { RETRY_DELAY_MS, SEND_DELAY_MS } from './client-event-queue';
+
 export const MAX_EVENTS_PER_REPORT = 10;
 export const MAX_EVENTS_PER_TAB = 20;
+export const MAX_MEASURES_PER_TAB = 60;
 export const REPEAT_INTERVAL_MS = 60_000;
-export const SEND_DELAY_MS = 1_000;
-export const RETRY_DELAY_MS = 30_000;
-const MAX_SEND_ATTEMPTS = 5;
 /** O maior valor que o contrato aceita: um computador suspenso soma horas à espera. */
-const MAX_DURATION_MS = 600_000;
+export const MAX_DURATION_MS = 600_000;
 
 const ERROR_NAME = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
 const DIGEST = /^[A-Za-z0-9@_-]{1,64}$/;
 const UNNAMED_ERROR = 'UnknownError';
 
-interface ErrorEventFields {
-  readonly errorName: string;
-  readonly digest?: string;
-}
-
-interface ClientErrorEvent extends ErrorEventFields {
-  readonly kind: 'screen_error' | 'script_error';
-  readonly route: string;
-}
-
-interface ClientRequestFailedEvent {
-  readonly kind: 'request_failed';
-  readonly route: string;
-  readonly method: string;
-  readonly apiRoute: string;
-  readonly reason: 'network' | 'timeout';
-  readonly durationMs: number;
-}
-
-export type ClientEvent = ClientErrorEvent | ClientRequestFailedEvent;
+export type ClientEvent = ClientFailure | ClientMeasure;
 
 /** O evento com o espaço em uso quando ele aconteceu, que pode não ser o do momento do envio. */
 interface PendingEvent {
   readonly event: ClientEvent;
   readonly workspaceId?: string;
-}
-
-interface Batch {
-  readonly items: readonly PendingEvent[];
-  readonly rest: readonly PendingEvent[];
 }
 
 /** O pedido que não chegou ao BFF ou não teve resposta a tempo. */
@@ -59,8 +42,8 @@ export interface RequestFailure {
 
 export interface ClientEventSource {
   readonly appVersion: string;
-  /** O modelo da rota da tela aberta agora. */
-  readonly screenRoute: () => string;
+  /** O modelo da rota do caminho, ou da tela aberta agora sem ele. */
+  readonly screenRoute: (path?: string) => string;
   /** O workspace em uso, se a sessão já o tem. */
   readonly workspaceId: () => string | undefined;
 }
@@ -68,13 +51,21 @@ export interface ClientEventSource {
 /** O relato de uma aba: junta os eventos, respeita os limites e envia ao BFF. */
 export interface ClientEventReporter {
   readonly report: (event: ClientEvent) => void;
-  readonly screenRoute: () => string;
-  /** Envia já os erros que esperam a vez, porque a página está fechando. */
+  readonly screenRoute: (path?: string) => string;
+  /** Envia já as medidas e os erros que esperam a vez, porque a página está fechando. */
   readonly leave: () => void;
   readonly stop: () => void;
 }
 
-function signatureOf(event: ClientEvent): string {
+function isMeasure(event: ClientEvent): event is ClientMeasure {
+  return (
+    event.kind === 'web_vital' ||
+    event.kind === 'screen_ready' ||
+    event.kind === 'action_abandoned'
+  );
+}
+
+function signatureOf(event: ClientFailure): string {
   const { kind, route } = event;
   return event.kind === 'request_failed'
     ? [kind, route, event.method, event.apiRoute, event.reason].join(' ')
@@ -96,7 +87,7 @@ async function postReport(body: string): Promise<void> {
 }
 
 /** Os primeiros eventos da fila que são do mesmo espaço, porque o relato leva um espaço só. */
-function nextBatch(pending: readonly PendingEvent[]): Batch {
+function nextBatch(pending: readonly PendingEvent[]): Batch<PendingEvent> {
   const workspaceId = pending[0]?.workspaceId;
   const other = pending.findIndex((item) => item.workspaceId !== workspaceId);
   const sameSpace = other === -1 ? pending.length : other;
@@ -104,63 +95,47 @@ function nextBatch(pending: readonly PendingEvent[]): Batch {
   return { items: pending.slice(0, size), rest: pending.slice(size) };
 }
 
+const leaveListeners = new Set<() => void>();
+
+/** Avisa antes de o relato sair com a página, para quem ainda tem o que contar; devolve como desistir do aviso. */
+export function onPageLeave(listener: () => void): () => void {
+  leaveListeners.add(listener);
+  return () => {
+    leaveListeners.delete(listener);
+  };
+}
+
 /**
- * O relato de uma aba: o mesmo erro uma vez por minuto, até 20 por aba e até 10 por envio.
+ * O relato de uma aba, em duas filas: os erros, o mesmo uma vez por minuto e até 20 por aba, e as medidas, todas até 60
+ * por aba. Cada envio leva até 10, de uma fila só.
  *
- * WHY: o pedido falha justamente quando a rede ou o BFF caiu, e o relato dele falha junto; o que não saiu volta para a
- * fila e tenta de novo mais tarde, um número limitado de vezes. Qualquer resposta do BFF, mesmo a recusa, encerra o
- * assunto.
+ * WHY: a cota das medidas é separada para uma navegação intensa não calar os erros; e a medida igual não é descartada,
+ * porque cada abertura de tela é uma observação do percentil.
  */
 export function createClientEventReporter(
   source: ClientEventSource,
 ): ClientEventReporter {
   const lastReportedAt = new Map<string, number>();
-  let pending: readonly PendingEvent[] = [];
-  let accepted = 0;
-  let failedAttempts = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let stopped = false;
-
-  function schedule(delayMs: number): void {
-    if (timer === undefined && !stopped) {
-      timer = setTimeout(flush, delayMs);
-    }
-  }
-
-  function giveBack(items: readonly PendingEvent[]): void {
-    failedAttempts += 1;
-    if (failedAttempts < MAX_SEND_ATTEMPTS) {
-      pending = [...items, ...pending];
-      schedule(RETRY_DELAY_MS);
-    }
-  }
 
   async function send(items: readonly PendingEvent[]): Promise<void> {
     const { appVersion } = source;
     const workspaceId = items[0]?.workspaceId;
     const events = items.map((item) => item.event);
-    try {
-      await postReport(JSON.stringify({ appVersion, workspaceId, events }));
-      failedAttempts = 0;
-    } catch {
-      giveBack(items);
-    }
+    await postReport(JSON.stringify({ appVersion, workspaceId, events }));
   }
 
-  function flush(): void {
-    clearTimeout(timer);
-    timer = undefined;
-    const { items, rest } = nextBatch(pending);
-    pending = rest;
-    if (items.length > 0) {
-      void send(items);
-    }
-    if (pending.length > 0) {
-      schedule(SEND_DELAY_MS);
-    }
-  }
+  const errors = createEventQueue<PendingEvent>({
+    capacity: MAX_EVENTS_PER_TAB,
+    batchOf: nextBatch,
+    send,
+  });
+  const measures = createEventQueue<PendingEvent>({
+    capacity: MAX_MEASURES_PER_TAB,
+    batchOf: nextBatch,
+    send,
+  });
 
-  function repeats(event: ClientEvent): boolean {
+  function repeats(event: ClientFailure): boolean {
     const signature = signatureOf(event);
     const now = Date.now();
     const last = lastReportedAt.get(signature);
@@ -176,25 +151,38 @@ export function createClientEventReporter(
    * caído; o pedido que falhou no último instante é a saída, e não uma falha.
    */
   function leave(): void {
-    pending = pending.filter((item) => item.event.kind !== 'request_failed');
-    flush();
+    for (const listener of [...leaveListeners]) {
+      listener();
+    }
+    errors.discard((item) => item.event.kind === 'request_failed');
+    errors.flush();
+    measures.flushAll();
+  }
+
+  /** WHY: o navegador entrega CLS e INP quando a página se esconde, e pode não haver um segundo depois. */
+  function addMeasure(item: PendingEvent): void {
+    measures.add(item);
+    if (document.visibilityState === 'hidden') {
+      measures.flushAll();
+    }
   }
 
   return {
     report: (event) => {
-      if (stopped || accepted >= MAX_EVENTS_PER_TAB || repeats(event)) {
+      const item = { event, workspaceId: source.workspaceId() };
+      if (isMeasure(event)) {
+        addMeasure(item);
         return;
       }
-      accepted += 1;
-      pending = [...pending, { event, workspaceId: source.workspaceId() }];
-      schedule(SEND_DELAY_MS);
+      if (errors.hasRoom() && !repeats(event)) {
+        errors.add(item);
+      }
     },
     screenRoute: source.screenRoute,
     leave,
     stop: () => {
-      flush();
-      stopped = true;
-      clearTimeout(timer);
+      errors.stop();
+      measures.stop();
     },
   };
 }
@@ -202,26 +190,28 @@ export function createClientEventReporter(
 let active: ClientEventReporter | null = null;
 
 /** O evento ainda sem a rota da tela, que só o relato ligado conhece. */
-type EventOfScreen = (route: string) => ClientEvent;
+type EventOfScreen = (reporter: ClientEventReporter) => ClientEvent;
 
 interface HeldEvent {
   readonly path: string;
   readonly eventOf: EventOfScreen;
+  readonly measure: boolean;
 }
 
 let held: readonly HeldEvent[] = [];
 
 /**
  * WHY: o relato só liga quando a configuração e a sessão chegam, e a tela pede os dados antes disso; o que falha nesse
- * intervalo espera por ele, em vez de sumir.
+ * intervalo espera por ele, em vez de sumir. Medida e erro têm cada um o seu teto de espera.
  */
-function reportOrHold(eventOf: EventOfScreen): void {
+function reportOrHold(eventOf: EventOfScreen, measure = false): void {
   if (active !== null) {
-    active.report(eventOf(active.screenRoute()));
+    active.report(eventOf(active));
     return;
   }
-  if (held.length < MAX_EVENTS_PER_REPORT) {
-    held = [...held, { path: window.location.pathname, eventOf }];
+  const sameKind = held.filter((item) => item.measure === measure);
+  if (sameKind.length < MAX_EVENTS_PER_REPORT) {
+    held = [...held, { path: window.location.pathname, eventOf, measure }];
   }
 }
 
@@ -230,9 +220,9 @@ function reportHeldEvents(reporter: ClientEventReporter): void {
   const { pathname } = window.location;
   const waiting = held;
   held = [];
-  for (const { path, eventOf } of waiting) {
-    if (path === pathname) {
-      reporter.report(eventOf(reporter.screenRoute()));
+  for (const { path, eventOf, measure } of waiting) {
+    if (measure || path === pathname) {
+      reporter.report(eventOf(reporter));
     }
   }
 }
@@ -263,7 +253,11 @@ function errorFields(error: unknown): ErrorEventFields {
 
 function reportError(kind: ClientErrorEvent['kind'], error: unknown): void {
   const fields = errorFields(error);
-  reportOrHold((route) => ({ kind, route, ...fields }));
+  reportOrHold((reporter) => ({
+    kind,
+    route: reporter.screenRoute(),
+    ...fields,
+  }));
 }
 
 /** Relata a tela que quebrou. A mensagem e a pilha do erro ficam no navegador. */
@@ -280,12 +274,20 @@ export function reportScriptError(error: unknown): void {
 export function reportRequestFailure(failure: RequestFailure): void {
   const { method, url, reason, durationMs } = failure;
   const apiRoute = apiRouteOf(url);
-  reportOrHold((route) => ({
+  reportOrHold((reporter) => ({
     kind: 'request_failed',
-    route,
+    route: reporter.screenRoute(),
     method,
     apiRoute,
     reason,
     durationMs: Math.min(durationMs, MAX_DURATION_MS),
   }));
+}
+
+/** Monta a medida com o modelo da rota, que só o relato ligado conhece. */
+export type MeasureOfRoute = (route: string) => ClientMeasure;
+
+/** Relata uma medida do navegador, na rota do caminho em que ela aconteceu. */
+export function reportMeasure(path: string, measureOf: MeasureOfRoute): void {
+  reportOrHold((reporter) => measureOf(reporter.screenRoute(path)), true);
 }

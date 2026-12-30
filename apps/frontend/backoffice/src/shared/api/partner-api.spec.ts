@@ -3,6 +3,7 @@ import { createPartnerApi } from './partner-api';
 import { partnerErrorMessage } from './partner-errors';
 
 const WORKSPACE = { workspaceId: 'ws 1' };
+const WRITING = { ...WORKSPACE, idempotencyKey: 'k-1' };
 
 const PARTNER_BODY = {
   partnerId: 'partner-1',
@@ -147,7 +148,7 @@ describe('createPartnerApi', () => {
     );
 
     const result = await createPartnerApi(client).createPartner({
-      ...WORKSPACE,
+      ...WRITING,
       type: 'entity',
       name: 'Papelaria Aurora',
       description: 'Fornecedora de papel',
@@ -171,7 +172,7 @@ describe('createPartnerApi', () => {
     );
 
     await createPartnerApi(client).createPartner({
-      ...WORKSPACE,
+      ...WRITING,
       type: 'role',
       name: 'Banco',
     });
@@ -185,7 +186,7 @@ describe('createPartnerApi', () => {
     );
 
     await createPartnerApi(client).changePartner({
-      ...WORKSPACE,
+      ...WRITING,
       partnerId: 'partner/1',
       revision: 2,
       name: 'Aurora Papéis',
@@ -207,7 +208,7 @@ describe('createPartnerApi', () => {
     );
 
     const result = await createPartnerApi(client).removePartner({
-      ...WORKSPACE,
+      ...WRITING,
       partnerId: 'partner-1',
       revision: 2,
     });
@@ -229,7 +230,7 @@ describe('createPartnerApi', () => {
     );
 
     const result = await createPartnerApi(client).createPartner({
-      ...WORKSPACE,
+      ...WRITING,
       type: 'entity',
       name: 'Papelaria Aurora',
     });

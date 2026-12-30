@@ -30,6 +30,8 @@ export interface PartnerCreation extends InWorkspace {
   readonly type: PartnerType;
   readonly name: string;
   readonly description?: string;
+  /** A chave da intenção, a mesma em cada nova tentativa. */
+  readonly idempotencyKey: string;
 }
 
 /** Um parceiro do espaço, pelo id. */
@@ -40,6 +42,8 @@ export interface OnPartner extends InWorkspace {
 /** Um parceiro do espaço com a revisão lida em `revision` (vai no `If-Match`). */
 export interface PartnerRemoval extends OnPartner {
   readonly revision: number;
+  /** A chave da intenção, a mesma em cada nova tentativa. */
+  readonly idempotencyKey: string;
 }
 
 /**
@@ -101,7 +105,7 @@ export function createPartnerApi(client: HttpClient): PartnerApi {
         request: { method: 'GET', path: partnerPath(on) },
         read: toPartnerDetails,
       }),
-    createPartner: ({ workspaceId, type, name, description }) =>
+    createPartner: ({ workspaceId, type, name, description, idempotencyKey }) =>
       call({
         client,
         request: {
@@ -112,6 +116,7 @@ export function createPartnerApi(client: HttpClient): PartnerApi {
             name,
             ...(description === undefined ? {} : { description }),
           },
+          idempotencyKey,
         },
         read: toPartner,
       }),
@@ -123,6 +128,7 @@ export function createPartnerApi(client: HttpClient): PartnerApi {
           path: partnerPath(change),
           body: { name: change.name, description: change.description },
           ifMatch: change.revision,
+          idempotencyKey: change.idempotencyKey,
         },
         read: toPartner,
       }),
@@ -133,6 +139,7 @@ export function createPartnerApi(client: HttpClient): PartnerApi {
           method: 'DELETE',
           path: partnerPath(removal),
           ifMatch: removal.revision,
+          idempotencyKey: removal.idempotencyKey,
         },
         read: nothing,
       }),

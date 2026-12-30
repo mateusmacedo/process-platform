@@ -5,6 +5,10 @@ import type {
   ProcessSummary,
 } from '@/shared/api/process-contract';
 import { processErrorMessage } from '@/shared/api/process-errors';
+import {
+  createIntentKeys,
+  type IntentKeys,
+} from '@/shared/hooks/use-intent-key';
 
 import { textOfPayload } from './document-payload';
 import { neighborDefinition } from './open-process';
@@ -46,6 +50,8 @@ export interface CatalogActionsParams {
   readonly workspace: CatalogActionsWorkspace;
   /** O desenho com que um processo novo nasce. */
   readonly newDocument: ProcessDocumentPayload;
+  /** As chaves das gravações; vivem mais que as ações, para a nova tentativa repetir a chave. */
+  readonly keys?: IntentKeys;
 }
 
 interface Transition {
@@ -57,8 +63,11 @@ interface Transition {
       readonly workspaceId: string;
       readonly processId: string;
       readonly revision: number;
+      readonly idempotencyKey: string;
     },
   ) => Promise<ApiResult<ProcessSummary>>;
+  /** O nome da mudança e o que ela manda, que entram na chave junto do alvo. */
+  readonly intent: readonly unknown[];
 }
 
 /**
@@ -72,7 +81,7 @@ interface Transition {
 export function createCatalogActions(
   params: CatalogActionsParams,
 ): CatalogActions {
-  const { workspace, newDocument } = params;
+  const { workspace, newDocument, keys = createIntentKeys() } = params;
   const { active, live, archived, opened, catalog } = workspace;
   const { openProcess, requestGuarded, showNotice, remount } = workspace;
   const { source, refresh } = catalog;
@@ -82,14 +91,19 @@ export function createCatalogActions(
     if (source === null) {
       return null;
     }
-    const created = await source.api.createProcess({
+    const creation = {
       workspaceId: source.workspaceId,
       name,
       document: newDocument,
+    };
+    const created = await source.api.createProcess({
+      ...creation,
+      idempotencyKey: keys.current(['create', creation]),
     });
     if (!created.ok) {
       return processErrorMessage(created.error);
     }
+    keys.renew();
     await refresh();
     openProcess(created.value.id);
     return null;
@@ -101,14 +115,19 @@ export function createCatalogActions(
     }
     const { api, workspaceId } = source;
     const { process } = request;
-    const changed = await request.change(api, {
+    const target = {
       workspaceId,
       processId: process.id,
       revision: process.revision,
+    };
+    const changed = await request.change(api, {
+      ...target,
+      idempotencyKey: keys.current([...request.intent, target]),
     });
     if (!changed.ok) {
       return processErrorMessage(changed.error);
     }
+    keys.renew();
     await refresh();
     return null;
   }
@@ -122,6 +141,7 @@ export function createCatalogActions(
     }
     return transit({
       process: active,
+      intent: ['change', change],
       change: (api, on) => api.changeProcess({ ...on, ...change }),
     });
   }
@@ -151,18 +171,19 @@ export function createCatalogActions(
       return;
     }
     const { api, workspaceId } = source;
+    const target = { workspaceId, processId: activeId };
     requestGuarded(() => {
       void api
         .duplicateProcess({
-          workspaceId,
-          processId: activeId,
-          idempotencyKey: crypto.randomUUID(),
+          ...target,
+          idempotencyKey: keys.current(['duplicate', target]),
         })
         .then(async (result) => {
           if (!result.ok) {
             showNotice(processErrorMessage(result.error));
             return;
           }
+          keys.renew();
           await refresh();
           openProcess(result.value.id);
         });
@@ -177,6 +198,7 @@ export function createCatalogActions(
     requestGuarded(() => {
       void transit({
         process: active,
+        intent: ['archive'],
         change: (api, on) => api.archiveProcess(on),
       }).then((refusal) => {
         reportRefusal(refusal);
@@ -194,6 +216,7 @@ export function createCatalogActions(
     }
     void transit({
       process,
+      intent: ['restore'],
       change: (api, on) => api.restoreProcess(on),
     }).then(reportRefusal);
   }

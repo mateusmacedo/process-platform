@@ -41,6 +41,8 @@ export interface ProcessDraft {
 
 export interface RevisionSummary extends DraftRevision {
   readonly hash: string;
+  /** O número da revisão que esta trouxe de volta. */
+  readonly restoredFrom?: number;
 }
 
 export type PortDirection = 'in' | 'out';

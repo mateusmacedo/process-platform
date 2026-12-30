@@ -9,6 +9,7 @@ import type {
   WebhookData,
 } from '@/shared/api/webhook-contract';
 import { webhookErrorMessage } from '@/shared/api/webhook-errors';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
 import { useWebhookList } from './use-webhook-list';
@@ -60,6 +61,7 @@ function WebhookBody({
   onRemove,
 }: Readonly<WebhookBodyProps>) {
   const { phase, items } = list;
+  useScreenReady(phase.kind !== 'ready');
   if (phase.kind === 'loading') {
     return <LoadingState label="Carregando os webhooks…" />;
   }

@@ -8,6 +8,8 @@ import {
   connectionFailure,
 } from '@/shared/api/connection-errors';
 import { usePanelApi } from '@/shared/api/panel-api-context';
+import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 import {
@@ -63,7 +65,16 @@ export function ConnectionFormDialog({
   const [failure, setFailure] = useState<ConnectionFailure | null>(null);
   const [refused, setRefused] = useState<DraftProblems>({});
   useFormGuard({ value: draft });
+  const intent = useIntentKey([
+    connection?.connectionId,
+    connection?.revision,
+    draft,
+  ]);
   const editing = connection !== null;
+  const tracking = useAbandonReport({
+    action: 'create_connection',
+    value: editing ? null : draft,
+  });
   const own = draftProblems({ draft, connection });
   const problems = attempted ? { ...refused, ...own } : refused;
 
@@ -79,17 +90,27 @@ export function ConnectionFormDialog({
     }
     setSaving(true);
     setFailure(null);
+    const idempotencyKey = intent.current();
     const result =
       connection === null
-        ? await api.createConnection(creationOf({ workspaceId, draft }))
-        : await api.changeConnection(changeOf({ connection, draft }));
+        ? await api.createConnection({
+            ...creationOf({ workspaceId, draft }),
+            idempotencyKey,
+          })
+        : await api.changeConnection({
+            ...changeOf({ connection, draft }),
+            idempotencyKey,
+          });
     setSaving(false);
     if (!result.ok) {
       const refusal = connectionFailure(result.error);
       setFailure(refusal);
       setRefused(refusal.fieldMessages);
+      tracking.failed();
       return;
     }
+    intent.renew();
+    tracking.succeeded();
     const verb = editing ? 'atualizada' : 'criada';
     toast.success(`Conexão "${result.value.name}" ${verb}.`);
     onSaved();

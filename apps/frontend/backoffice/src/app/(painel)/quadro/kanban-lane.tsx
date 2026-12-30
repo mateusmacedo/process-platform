@@ -225,6 +225,7 @@ function LaneContent({
         ) : null}
         {lane.locked || isFull(lane) ? null : (
           <InlineAddForm
+            createsCard
             buttonLabel="Adicionar card"
             inputLabel={`Título do novo card em ${lane.title}`}
             keepOpen

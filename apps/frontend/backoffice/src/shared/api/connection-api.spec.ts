@@ -3,6 +3,7 @@ import { createConnectionApi } from './connection-api';
 import { connectionErrorMessage } from './connection-errors';
 
 const WORKSPACE = { workspaceId: 'ws 1' };
+const WRITING = { ...WORKSPACE, idempotencyKey: 'k-1' };
 
 const CONNECTION_BODY = {
   connectionId: 'conn-1',
@@ -163,7 +164,7 @@ describe('createConnectionApi', () => {
     );
 
     const result = await createConnectionApi(client).createConnection({
-      ...WORKSPACE,
+      ...WRITING,
       name: 'API de pedidos',
       type: 'http',
       destination: 'https://api.exemplo.com',
@@ -197,7 +198,7 @@ describe('createConnectionApi', () => {
       apiResponse({ status: 201, body: CONNECTION_BODY }),
     );
     const email = {
-      ...WORKSPACE,
+      ...WRITING,
       name: 'Avisos',
       type: 'email' as const,
       destination: 'respostas@exemplo.com',
@@ -225,7 +226,7 @@ describe('createConnectionApi', () => {
     );
 
     await createConnectionApi(client).changeConnection({
-      ...WORKSPACE,
+      ...WRITING,
       connectionId: 'conn/1',
       revision: 2,
       name: 'API de pedidos',
@@ -260,7 +261,7 @@ describe('createConnectionApi', () => {
     );
 
     await createConnectionApi(client).changeConnection({
-      ...WORKSPACE,
+      ...WRITING,
       connectionId: 'conn-1',
       revision: 2,
       name: 'Avisos',
@@ -279,7 +280,7 @@ describe('createConnectionApi', () => {
     );
 
     const result = await createConnectionApi(client).removeConnection({
-      ...WORKSPACE,
+      ...WRITING,
       connectionId: 'conn-1',
       revision: 2,
     });
@@ -306,7 +307,7 @@ describe('createConnectionApi', () => {
     );
 
     const result = await createConnectionApi(client).removeConnection({
-      ...WORKSPACE,
+      ...WRITING,
       connectionId: 'conn-1',
       revision: 2,
     });

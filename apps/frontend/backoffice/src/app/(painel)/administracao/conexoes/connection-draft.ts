@@ -122,7 +122,7 @@ export interface CreationOfParams {
 export function creationOf({
   workspaceId,
   draft,
-}: CreationOfParams): ConnectionCreation {
+}: CreationOfParams): Omit<ConnectionCreation, 'idempotencyKey'> {
   const base = {
     workspaceId,
     name: draft.name.trim(),
@@ -156,7 +156,7 @@ export interface ChangeOfParams {
 export function changeOf({
   connection,
   draft,
-}: ChangeOfParams): ConnectionChange {
+}: ChangeOfParams): Omit<ConnectionChange, 'idempotencyKey'> {
   const base = {
     workspaceId: connection.workspaceId,
     connectionId: connection.connectionId,

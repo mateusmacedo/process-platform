@@ -1,5 +1,6 @@
 'use client';
 
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import { BoardLoadState } from './board-load-state';
 import { BoardNotices } from './board-notices';
 import { BoardOverlays } from './board-overlays';
@@ -40,7 +41,7 @@ export function KanbanBoardLayout({
 }: Readonly<KanbanBoardLayoutProps>) {
   const screen = useBoardScreen({ state, feedback, storageKey, boardId });
   const { storage } = screen;
-
+  useScreenReady(storage.phase.kind !== 'ready');
   if (storage.phase.kind !== 'ready') {
     return (
       <div ref={screen.focus.rootRef} className="kanban-board">

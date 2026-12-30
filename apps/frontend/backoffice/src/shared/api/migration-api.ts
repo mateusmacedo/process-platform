@@ -27,12 +27,14 @@ export interface CreatePlan extends InWorkspace {
   readonly fromVersion?: number;
   readonly toVersion?: number;
   readonly nodeMap?: Readonly<Record<string, string>>;
+  readonly idempotencyKey: string;
 }
 
 /** O mapa editado, com a revisão lida do plano: o `run` recusa a gravação se o plano mudou depois. */
 export interface ReplaceNodeMap extends OnPlan {
   readonly nodeMap: Readonly<Record<string, string>>;
   readonly revision: number;
+  readonly idempotencyKey: string;
 }
 
 /** A análise pedida: a chave da intenção vai em `Idempotency-Key`, para repetir sem duplicar. */
@@ -43,6 +45,10 @@ export interface RequestAnalysis extends OnPlan {
 export interface StartBatch extends OnPlan {
   readonly analysisId: string;
   readonly runIds: readonly string[];
+  readonly idempotencyKey: string;
+}
+
+export interface CancelBatch extends OnBatch {
   readonly idempotencyKey: string;
 }
 
@@ -64,7 +70,9 @@ export interface MigrationApi {
     params: StartBatch,
   ) => Promise<ApiResult<MigrationBatch>>;
   readonly viewBatch: (params: OnBatch) => Promise<ApiResult<MigrationBatch>>;
-  readonly cancelBatch: (params: OnBatch) => Promise<ApiResult<MigrationBatch>>;
+  readonly cancelBatch: (
+    params: CancelBatch,
+  ) => Promise<ApiResult<MigrationBatch>>;
 }
 
 function plansPath({ workspaceId }: InWorkspace): string {
@@ -89,6 +97,7 @@ export function createMigrationApi(client: HttpClient): MigrationApi {
           method: 'POST',
           path: plansPath(params),
           body: planBody(params),
+          idempotencyKey: params.idempotencyKey,
         },
         read: readMigrationPlan,
       }),
@@ -106,6 +115,7 @@ export function createMigrationApi(client: HttpClient): MigrationApi {
           path: planPath(params),
           body: { nodeMap: params.nodeMap },
           ifMatch: params.revision,
+          idempotencyKey: params.idempotencyKey,
         },
         read: readMigrationPlan,
       }),
@@ -151,6 +161,7 @@ export function createMigrationApi(client: HttpClient): MigrationApi {
         request: {
           method: 'POST',
           path: `${batchPath(params)}/cancellations`,
+          idempotencyKey: params.idempotencyKey,
         },
         read: readMigrationBatch,
       }),

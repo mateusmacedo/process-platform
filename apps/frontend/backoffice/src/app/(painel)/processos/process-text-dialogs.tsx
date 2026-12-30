@@ -1,6 +1,7 @@
 import { CFormInput, CFormTextarea } from '@coreui/react';
 import { type SubmitEvent, useId, useState } from 'react';
 import { useFormGuard } from '@/core/session/use-form-guard';
+import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import type { ActionRefusal } from './catalog-actions';
 
@@ -10,6 +11,8 @@ export interface ProcessNameDialogProps {
   readonly title: string;
   readonly confirmLabel: string;
   readonly initialName: string;
+  /** A janela cria um processo, e o abandono dela é contado. */
+  readonly creating?: boolean;
   /** Faz a ação com o nome; devolve o motivo da recusa do serviço, que o diálogo mostra, ou `null` quando foi feita. */
   readonly onSave: (name: string) => Promise<ActionRefusal>;
   readonly onCancel: () => void;
@@ -26,6 +29,7 @@ export function ProcessNameDialog({
   initialName,
   onSave,
   onCancel,
+  creating = false,
 }: Readonly<ProcessNameDialogProps>) {
   const inputId = useId();
   const feedbackId = useId();
@@ -33,6 +37,11 @@ export function ProcessNameDialog({
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   useFormGuard({ value: name, pristine: initialName });
+  const tracking = useAbandonReport({
+    action: 'create_process',
+    value: creating ? name : initialName,
+    pristine: initialName,
+  });
   const [serviceRefusal, setServiceRefusal] = useState<ActionRefusal>(null);
   const emptyRefusal = name.trim() === '' ? NAME_REQUIRED : null;
   const refusal = emptyRefusal ?? serviceRefusal;
@@ -48,7 +57,13 @@ export function ProcessNameDialog({
       return;
     }
     setSaving(true);
-    setServiceRefusal(await onSave(name.trim()));
+    const refused = await onSave(name.trim());
+    if (refused === null) {
+      tracking.succeeded();
+    } else {
+      tracking.failed();
+    }
+    setServiceRefusal(refused);
     setSaving(false);
   }
 

@@ -79,7 +79,7 @@ interface DiffViewProps {
 }
 
 /** O que mudou: blocos, conexões e definições, cada um com o tipo da mudança. */
-function DiffView({ view }: Readonly<DiffViewProps>) {
+export function DiffView({ view }: Readonly<DiffViewProps>) {
   if (isUnchanged(view)) {
     return (
       <output className="d-block small mt-3">

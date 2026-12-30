@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
+
 import { parseDocument } from './model/draft';
 import { type EditorPublication, publishBlocker } from './publication';
 import type { EditorValidation } from './use-document-validation';
@@ -37,6 +39,12 @@ export function usePublish(params: UsePublishParams): PublishState {
   const { validation, draft, publication } = params;
   const [publishing, setPublishing] = useState(false);
   const [feedback, setFeedback] = useState<PublishFeedback | null>(null);
+  const [attempted, setAttempted] = useState(false);
+  const tracking = useAbandonReport({
+    action: 'publish_version',
+    value: attempted,
+    pristine: false,
+  });
   const blocker = publishBlocker({
     errors: validation.errors,
     validating: validation.status === 'validating',
@@ -52,20 +60,25 @@ export function usePublish(params: UsePublishParams): PublishState {
     const snapshot = draft.text;
     setPublishing(true);
     setFeedback(null);
+    setAttempted(true);
     const outcome = await publication.publish({ documentText: snapshot });
     setPublishing(false);
     if (outcome.kind === 'published') {
+      tracking.succeeded();
+      setAttempted(false);
       draft.markSaved(snapshot);
       setFeedback({
         tone: 'success',
         text: `Versão ${outcome.version} publicada.`,
       });
     } else if (outcome.kind === 'refused') {
+      tracking.failed();
       setFeedback({ tone: 'danger', text: outcome.message });
       if (outcome.issues !== undefined) {
         validation.adopt({ text: snapshot, issues: outcome.issues });
       }
     } else {
+      tracking.failed();
       setFeedback({
         tone: 'danger',
         text: 'A versão não pôde ser gravada no servidor. A edição continua aqui.',

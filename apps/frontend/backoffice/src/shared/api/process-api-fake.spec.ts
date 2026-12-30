@@ -2,9 +2,10 @@ import { failed } from './api-result';
 import { FAKE_DOCUMENT, fakeProcessApi } from './process-api-fake';
 
 const WS = { workspaceId: 'w-1' };
+const WRITING = { ...WS, idempotencyKey: 'k-1' };
 
 function on(processId: string) {
-  return { ...WS, processId };
+  return { ...WRITING, processId };
 }
 
 describe('fakeProcessApi', () => {
@@ -23,9 +24,13 @@ describe('fakeProcessApi', () => {
   it('recusa o nome vazio e o nome repetido, sem diferenciar maiúsculas e contando arquivados', async () => {
     const api = fakeProcessApi([{ name: 'Compras', archived: true }]);
 
-    const empty = await api.createProcess({ ...WS, name: ' ', document: {} });
+    const empty = await api.createProcess({
+      ...WRITING,
+      name: ' ',
+      document: {},
+    });
     const taken = await api.createProcess({
-      ...WS,
+      ...WRITING,
       name: 'compras',
       document: {},
     });

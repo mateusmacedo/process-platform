@@ -230,6 +230,7 @@ describe('RevisionCompare', () => {
   it('marca no seletor a versão desativada', async () => {
     const api = setup();
     await api.deactivateVersion({
+      idempotencyKey: 'k-1',
       workspaceId: WORKSPACE_ID,
       processId: 'p-1',
       version: 1,

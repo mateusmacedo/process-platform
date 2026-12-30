@@ -2,10 +2,10 @@
 
 import { CButton, CSpinner } from '@coreui/react';
 import { useState } from 'react';
-
 import { useOptionalSession } from '@/core/session/session-context';
 import type { ConnectionData } from '@/shared/api/connection-contract';
 import type { PagedList } from '@/shared/hooks/use-paged-list';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { ConnectionFormDialog } from './connection-form-dialog';
@@ -72,6 +72,7 @@ function ConnectionsBody({
   onRemove,
 }: Readonly<ConnectionsBodyProps>) {
   const { phase, items } = list;
+  useScreenReady(phase.kind !== 'ready');
   if (phase.kind === 'loading') {
     return <LoadingState label="Carregando as conexões…" />;
   }

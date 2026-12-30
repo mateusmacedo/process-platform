@@ -9,6 +9,7 @@ import type {
   TaskValue,
 } from '@/shared/api/task-contract';
 import { taskErrorMessage } from '@/shared/api/task-errors';
+import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
 import { refusedValuesText, validateValues } from './field-validation';
 import {
   type DataValues,
@@ -167,6 +168,10 @@ export function useTaskDecision(
   const [checked, setChecked] = useState(false);
   const [uploading, setUploading] = useState<readonly string[]>([]);
   useFormGuard({ value: [mode, values, exits, exception, note] });
+  const tracking = useAbandonReport({
+    action: 'decide_task',
+    value: [mode, values, exits, exception, note],
+  });
   const many = task.nodeKind === 'inclusive-split';
   const rules = useFormRules(task.fields);
   const fields = rules.visible(values);
@@ -240,9 +245,11 @@ export function useTaskDecision(
     setBusy(false);
     if (!result.ok) {
       setProblem(taskErrorMessage(result.error));
+      tracking.failed();
       checks.refuse({ error: result.error, fields, values });
       return null;
     }
+    tracking.succeeded();
     return result.value;
   }
 

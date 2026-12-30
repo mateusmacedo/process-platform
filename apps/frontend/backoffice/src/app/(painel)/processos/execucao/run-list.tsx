@@ -2,7 +2,6 @@
 
 import { CButton, CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
-
 import { useOptionalSession } from '@/core/session/session-context';
 import {
   RUN_LIFECYCLES,
@@ -10,6 +9,7 @@ import {
   type RunLifecycle,
 } from '@/shared/api/run-contract';
 import type { PagedList } from '@/shared/hooks/use-paged-list';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import { PanelLink } from '@/shared/ui/panel-link';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
@@ -34,6 +34,7 @@ interface RunsContentProps {
 }
 
 function RunsContent({ reading, subjects }: Readonly<RunsContentProps>) {
+  useScreenReady(reading.phase.kind !== 'ready');
   if (reading.phase.kind === 'loading') {
     return <LoadingState label="Carregando as execuções…" rows={3} />;
   }

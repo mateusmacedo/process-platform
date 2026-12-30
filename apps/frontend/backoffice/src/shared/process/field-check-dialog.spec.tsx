@@ -123,6 +123,7 @@ describe('TaskDecisionDialog com campo conferido por API', () => {
         taskId: 'run-1.a-1',
         fieldId: 'f-1',
         value: '123',
+        idempotencyKey: expect.any(String),
       },
     ]);
   });

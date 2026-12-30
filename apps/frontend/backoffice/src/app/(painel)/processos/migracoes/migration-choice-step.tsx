@@ -2,6 +2,7 @@
 
 import { CButton, CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import type { ProcessCatalogAccess } from '@/shared/process/use-process-catalog';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 import type { ProcessVersions } from '../use-process-versions';
@@ -28,6 +29,8 @@ export function MigrationChoiceStep(props: Readonly<MigrationChoiceStepProps>) {
   const selectId = useId();
   const [fromVersion, setFromVersion] = useState<number | null>(null);
   const [toVersion, setToVersion] = useState<number | null>(null);
+
+  useScreenReady(!catalog.loaded);
 
   if (catalog.unavailable === 'no-workspace') {
     return (

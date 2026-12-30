@@ -4,6 +4,7 @@ import { CButton, CFormInput } from '@coreui/react';
 import { type KeyboardEvent, type SubmitEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useFormGuard } from '@/core/session/use-form-guard';
+import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
 
 export interface InlineAddFormProps {
   /** Texto do botão que abre o campo. */
@@ -12,6 +13,8 @@ export interface InlineAddFormProps {
   readonly inputLabel: string;
   /** Mantém o campo aberto depois de incluir, para a próxima inclusão. */
   readonly keepOpen?: boolean;
+  /** O campo cria um cartão, e o abandono dele é contado. */
+  readonly createsCard?: boolean;
   readonly onAdd: (title: string) => void;
 }
 
@@ -24,11 +27,17 @@ export function InlineAddForm({
   buttonLabel,
   inputLabel,
   keepOpen = false,
+  createsCard = false,
   onAdd,
 }: Readonly<InlineAddFormProps>) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
   useFormGuard({ value, pristine: '' });
+  const tracking = useAbandonReport({
+    action: 'create_card',
+    value: createsCard ? value : '',
+    pristine: '',
+  });
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -38,6 +47,7 @@ export function InlineAddForm({
   }
 
   function hide() {
+    tracking.close();
     flushSync(() => {
       setOpen(false);
       setValue('');
@@ -52,6 +62,7 @@ export function InlineAddForm({
       return;
     }
     onAdd(value);
+    tracking.succeeded();
     if (keepOpen) {
       setValue('');
       inputRef.current?.focus();

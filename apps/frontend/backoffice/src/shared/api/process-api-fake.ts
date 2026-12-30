@@ -23,6 +23,7 @@ import type { SchemaConversion } from './schema-conversion-contract';
 export const FAKE_PROCESS_TIME = '2026-12-01T10:00:00.000Z';
 const FAKE_AUTHOR = 'Ana';
 
+import { fakeSampleSets } from './sample-set-fake';
 /** Desenho mínimo com que um processo do falso nasce, quando o teste não dá o dele. */
 export const FAKE_DOCUMENT: ProcessDocumentPayload = { version: 2, graph: {} };
 
@@ -452,6 +453,34 @@ export function fakeProcessApi(
         return refused ?? refusal(404, 'not_found');
       }
       return succeeded([{ ...stored.draft.revision, hash: 'hash-draft' }]);
+    },
+    ...fakeSampleSets(begin, refusal),
+    listRevisionPage: async ({ processId }) => {
+      const stored = find(processId);
+      const refused = begin('listRevisionPage', processId);
+      if (refused || stored === undefined) {
+        return refused ?? refusal(404, 'not_found');
+      }
+      const revision = { ...stored.draft.revision, hash: 'hash-draft' };
+      return succeeded({ items: [revision], nextCursor: null });
+    },
+    readRevision: async ({ processId }) => {
+      const stored = find(processId);
+      const refused = begin('readRevision', processId);
+      if (refused || stored === undefined) {
+        return refused ?? refusal(404, 'not_found');
+      }
+      return succeeded(stored.draft);
+    },
+    restoreRevision: async ({ processId }) => {
+      const stored = find(processId);
+      const refused = begin('restoreRevision', processId);
+      if (refused || stored === undefined) {
+        return refused ?? refusal(404, 'not_found');
+      }
+      const next = stored.draft.revision.number + 1;
+      stored.draft = revisionOf(next, stored.draft.document);
+      return succeeded(stored.draft);
     },
     listNodeTypes: async () => begin('listNodeTypes') ?? succeeded(nodeTypes),
     listActivityTypes: async () =>

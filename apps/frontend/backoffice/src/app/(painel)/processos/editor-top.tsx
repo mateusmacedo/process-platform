@@ -7,6 +7,7 @@ import { PrintDialog } from './print/print-dialog';
 import type { ProcessGraph } from './process-graph';
 import { SimulationDialog } from './simulation-dialog';
 import type { ProcessEditorState } from './use-process-editor';
+import type { SampleSetService } from './use-sample-sets';
 import type { ProcessSimulator } from './use-simulation';
 import { ValidationNotice } from './validation-notice';
 
@@ -22,6 +23,9 @@ export interface EditorTopProps {
   readonly onFitView: () => void;
   /** Simula o desenho pelo serviço; sem ele, o editor não oferece a simulação. */
   readonly simulator?: ProcessSimulator;
+  readonly samples?: SampleSetService;
+  /** Abre o histórico do rascunho, que a página desenha fora do editor para sobreviver à volta. */
+  readonly onShowHistory?: () => void;
 }
 
 /** Barra de ações e o resumo da validação, acima do editor, e a simulação e a impressão que ela abre. */
@@ -30,6 +34,8 @@ export function EditorTop({
   dialogs,
   onFitView,
   simulator,
+  samples,
+  onShowHistory,
 }: Readonly<EditorTopProps>) {
   const { graph } = editor;
   const [simulating, setSimulating] = useState(false);
@@ -53,6 +59,7 @@ export function EditorTop({
         onFitView={onFitView}
         onClear={dialogs.askClear}
         onSimulate={simulator ? () => setSimulating(true) : undefined}
+        onShowHistory={onShowHistory}
         onPrint={() => setPrinting(true)}
       />
       <ValidationNotice validation={editor.validation} />
@@ -60,6 +67,7 @@ export function EditorTop({
         <SimulationDialog
           document={editor.document}
           simulator={simulator}
+          samples={samples}
           onClose={() => setSimulating(false)}
         />
       ) : null}

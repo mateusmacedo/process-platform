@@ -7,6 +7,7 @@ const AURORA = fakePartner({
 });
 const BANK = fakePartner({ partnerId: 'p-2', type: 'role', name: 'Banco' });
 const WORKSPACE = { workspaceId: 'w-1' };
+const WRITING = { ...WORKSPACE, idempotencyKey: 'k-1' };
 
 describe('fakePartnerApi', () => {
   it('lista os parceiros do espaço, todos ou só os de um tipo', async () => {
@@ -23,7 +24,7 @@ describe('fakePartnerApi', () => {
   it('cria com id próprio e na primeira revisão, e guarda o pedido', async () => {
     const api = fakePartnerApi([AURORA]);
     const creation = {
-      ...WORKSPACE,
+      ...WRITING,
       type: 'role',
       name: 'Banco',
       description: 'Paga',
@@ -44,11 +45,11 @@ describe('fakePartnerApi', () => {
     const name = ' papelaria AURORA ';
 
     const same = await api.createPartner({
-      ...WORKSPACE,
+      ...WRITING,
       type: 'entity',
       name,
     });
-    const other = await api.createPartner({ ...WORKSPACE, type: 'role', name });
+    const other = await api.createPartner({ ...WRITING, type: 'role', name });
 
     expect(same).toMatchObject({
       ok: false,
@@ -60,7 +61,7 @@ describe('fakePartnerApi', () => {
   it('altera sobre a revisão lida, guarda as extensões e tira a descrição vazia', async () => {
     const api = fakePartnerApi([{ ...AURORA, description: 'Papel' }]);
     const change = {
-      ...WORKSPACE,
+      ...WRITING,
       partnerId: 'p-1',
       revision: 1,
       name: 'Aurora',
@@ -85,7 +86,7 @@ describe('fakePartnerApi', () => {
 
   it('remove só na revisão lida e responde 404 ao que não existe', async () => {
     const api = fakePartnerApi([AURORA]);
-    const removal = { ...WORKSPACE, partnerId: 'p-1', revision: 1 };
+    const removal = { ...WRITING, partnerId: 'p-1', revision: 1 };
 
     const stale = await api.removePartner({ ...removal, revision: 9 });
     const removed = await api.removePartner(removal);
@@ -107,7 +108,7 @@ describe('fakePartnerApi', () => {
     const free = await api.readPartner({ ...WORKSPACE, partnerId: 'p-2' });
     const missing = await api.readPartner({ ...WORKSPACE, partnerId: 'p-9' });
     const removal = await api.removePartner({
-      ...WORKSPACE,
+      ...WRITING,
       partnerId: 'p-1',
       revision: 1,
     });

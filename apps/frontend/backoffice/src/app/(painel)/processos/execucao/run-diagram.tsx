@@ -5,6 +5,7 @@ import { type ReactNode, useState } from 'react';
 import { useOptionalSession } from '@/core/session/session-context';
 import type { RealtimeStatus } from '@/shared/api/realtime-channel';
 import type { RunData } from '@/shared/api/run-contract';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import { RUNS_HREF } from '@/shared/process/run-links';
 import {
   type LinkedRunVersions,
@@ -134,6 +135,7 @@ function WorkspaceRunDiagram({
     workspaceId,
     runId,
   });
+  useScreenReady(reading.kind !== 'ready');
   const linked = useLinkedRunVersions({
     workspaceId,
     migratedFrom:
