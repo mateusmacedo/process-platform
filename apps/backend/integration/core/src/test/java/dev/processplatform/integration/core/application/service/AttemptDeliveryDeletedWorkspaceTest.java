@@ -73,7 +73,7 @@ class AttemptDeliveryDeletedWorkspaceTest {
 
   @Test
   void doesNotSendForAWorkspaceMarkedAsDeleted() {
-    closures.record(new WorkspaceClosure(WORKSPACE, ACTOR, "evt-1", NOW))
+    closures.markClosed(new WorkspaceClosure(WORKSPACE, ACTOR, "evt-1", NOW))
         .await().indefinitely();
 
     assertNotSent(attempt());

@@ -50,6 +50,7 @@ public class InboxHandler implements RequestStreamHandler {
   private static final Logger LOG = Logger.getLogger(InboxHandler.class);
   private static final String MALFORMED_MESSAGE = "malformed_message";
   private static final String MESSAGE_TYPE = "messageType";
+  private static final String DETAIL = "detail";
   private static final String WORKSPACE_DELETED = "workspace.deleted.v1";
 
   private final ObjectMapper json;
@@ -95,7 +96,7 @@ public class InboxHandler implements RequestStreamHandler {
     try (
         MessageSpan span = MessageSpan.process(
             message.path("detail-type").asText(""),
-            TraceParent.of(message.path("detail")));
+            TraceParent.of(message.path(DETAIL)));
         LogContext scope = LogContext.open(BusEvent.logFieldsOf(message))) {
       return fannedOut(messageId, message, span);
     }
@@ -144,9 +145,9 @@ public class InboxHandler implements RequestStreamHandler {
    */
   private boolean shutDownWorkspace(String messageId, JsonNode message,
       FanOutEvent.InboundEvent event, MessageSpan span) {
-    JsonNode body = message.path("detail").path("body");
+    JsonNode body = message.path(DETAIL).path("body");
     String deletedBy = body.path("deletedBy").asText("");
-    if (!isFromAccess(message.path("detail"))
+    if (!isFromAccess(message.path(DETAIL))
         || !event.workspace().value()
             .equals(body.path("workspaceId").asText(""))
         || deletedBy.isBlank()) {

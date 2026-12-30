@@ -64,7 +64,7 @@ public final class ShutDownWorkspace {
    * falha no meio.
    */
   public Uni<Report> execute(WorkspaceClosure closure, Progress progress) {
-    return closures.record(closure)
+    return closures.markClosed(closure)
         .chain(() -> integrations.listIn(closure.workspace()))
         .chain(found -> oneByOne(found,
             integration -> shut(integration, closure, progress)))
@@ -97,7 +97,7 @@ public final class ShutDownWorkspace {
     Instant now = clock.instant();
     return clients.delete(integration.clientId())
         .chain(() -> integrations.markCredentialErased(integration, now))
-        .invoke(() -> progress.erased.incrementAndGet())
+        .invoke(progress.erased::incrementAndGet)
         .map(done -> integration.withCredentialErased(now));
   }
 
@@ -109,7 +109,7 @@ public final class ShutDownWorkspace {
     InboundIntegration next = integration.disabled(closure.deletedBy(),
         clock.instant());
     return integrations.disable(next, integration.revision())
-        .invoke(() -> progress.integrations.incrementAndGet());
+        .invoke(progress.integrations::incrementAndGet);
   }
 
   private Uni<Void> shut(WebhookSubscription subscription,
@@ -120,6 +120,6 @@ public final class ShutDownWorkspace {
     WebhookSubscription next = subscription.disabled(closure.deletedBy(),
         clock.instant());
     return subscriptions.disable(next, subscription.revision())
-        .invoke(() -> progress.subscriptions.incrementAndGet());
+        .invoke(progress.subscriptions::incrementAndGet);
   }
 }

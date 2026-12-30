@@ -104,7 +104,7 @@ class DeliveriesHandlerTest {
   @Test
   void refusesTheAttemptOfADeletedWorkspaceWithoutSendingIt() throws Exception {
     InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
-    closures.record(new WorkspaceClosure(Scenario.WORKSPACE, Scenario.ACTOR,
+    closures.markClosed(new WorkspaceClosure(Scenario.WORKSPACE, Scenario.ACTOR,
         "evt-9", Scenario.NOW)).await().indefinitely();
     handler = new DeliveriesHandler(json, new AttemptDelivery(scenario.store,
         scenario.store, scenario.store,

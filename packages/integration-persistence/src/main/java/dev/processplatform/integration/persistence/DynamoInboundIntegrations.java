@@ -31,6 +31,8 @@ import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 public class DynamoInboundIntegrations implements InboundIntegrations {
 
   private static final String REVISION = "#revision";
+  private static final String REVISION_UNCHANGED = REVISION + " = "
+      + IntegrationWrites.EXPECTED_REVISION;
   private static final String REMOVAL = "#removal";
   private static final String REMOVAL_PENDING = "removalPending";
   private static final String CLIENT_INDEX = "gsi2";
@@ -145,9 +147,11 @@ public class DynamoInboundIntegrations implements InboundIntegrations {
     List<TransactWriteItem> writes = List.of(
         IntegrationWrites.put(table.value(),
             InboundItems.integration(integration),
-            REVISION + " = :expected AND " + REMOVAL + " = :notMarked",
-            Map.of(REVISION, "revision", REMOVAL, REMOVAL_PENDING),
-            Map.of(":expected", IntegrationTable.number(expectedRevision),
+            REVISION_UNCHANGED + " AND " + REMOVAL + " = :notMarked",
+            Map.of(REVISION, IntegrationWrites.REVISION_ATTRIBUTE, REMOVAL,
+                REMOVAL_PENDING),
+            Map.of(IntegrationWrites.EXPECTED_REVISION,
+                IntegrationTable.number(expectedRevision),
                 ":notMarked", AttributeValue.builder().bool(false).build())),
         IntegrationWrites.receiptWrite(table.value(), receipt));
     return IntegrationWrites.transactWhileOpen(dynamo, table.value(),
@@ -165,13 +169,13 @@ public class DynamoInboundIntegrations implements InboundIntegrations {
             IntegrationTable.workspacePartition(integration.workspace()),
             IntegrationTable.inboundSort(integration.id())))
         .updateExpression("SET " + REMOVAL + " = :marked")
-        .conditionExpression("attribute_exists(pk) AND " + REVISION
-            + " = :expected")
+        .conditionExpression("attribute_exists(pk) AND " + REVISION_UNCHANGED)
         .expressionAttributeNames(Map.of(REMOVAL, REMOVAL_PENDING,
-            REVISION, "revision"))
+            REVISION, IntegrationWrites.REVISION_ATTRIBUTE))
         .expressionAttributeValues(Map.of(
             ":marked", AttributeValue.builder().bool(true).build(),
-            ":expected", IntegrationTable.number(expectedRevision)))
+            IntegrationWrites.EXPECTED_REVISION,
+            IntegrationTable.number(expectedRevision)))
         .build();
     return Uni.createFrom().completionStage(() -> dynamo.updateItem(request))
         .replaceWithVoid()
@@ -188,10 +192,12 @@ public class DynamoInboundIntegrations implements InboundIntegrations {
     PutItemRequest request = PutItemRequest.builder()
         .tableName(table.value())
         .item(InboundItems.integration(next))
-        .conditionExpression(REVISION + " = :expected")
-        .expressionAttributeNames(Map.of(REVISION, "revision"))
+        .conditionExpression(REVISION_UNCHANGED)
+        .expressionAttributeNames(
+            Map.of(REVISION, IntegrationWrites.REVISION_ATTRIBUTE))
         .expressionAttributeValues(Map.of(
-            ":expected", IntegrationTable.number(expectedRevision)))
+            IntegrationWrites.EXPECTED_REVISION,
+            IntegrationTable.number(expectedRevision)))
         .build();
     return Uni.createFrom().completionStage(() -> dynamo.putItem(request))
         .replaceWithVoid()
@@ -208,11 +214,13 @@ public class DynamoInboundIntegrations implements InboundIntegrations {
             IntegrationTable.workspacePartition(expected.workspace()),
             IntegrationTable.inboundSort(expected.id())))
         .updateExpression("SET " + InboundItems.CREDENTIAL_ERASED_AT + " = :at")
-        .conditionExpression(REVISION + " = :expected")
-        .expressionAttributeNames(Map.of(REVISION, "revision"))
+        .conditionExpression(REVISION_UNCHANGED)
+        .expressionAttributeNames(
+            Map.of(REVISION, IntegrationWrites.REVISION_ATTRIBUTE))
         .expressionAttributeValues(Map.of(
             ":at", IntegrationTable.text(IntegrationTable.instant(at)),
-            ":expected", IntegrationTable.number(expected.revision())))
+            IntegrationWrites.EXPECTED_REVISION,
+            IntegrationTable.number(expected.revision())))
         .build();
     return Uni.createFrom().completionStage(() -> dynamo.updateItem(request))
         .replaceWithVoid()

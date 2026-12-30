@@ -13,11 +13,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.integration.core.IntegrationError;
+import dev.processplatform.integration.core.domain.model.InboundAcceptance;
 import dev.processplatform.integration.core.domain.model.InboundDefinition;
 import dev.processplatform.integration.core.domain.model.InboundIntegration;
 import dev.processplatform.integration.core.domain.model.InboundKind;
 import dev.processplatform.integration.core.domain.model.IntegrationId;
 import dev.processplatform.integration.core.domain.model.WorkspaceClosure;
+import io.smallrye.mutiny.Uni;
 
 class AcceptInboundMessageDeletedWorkspaceTest {
 
@@ -43,10 +45,10 @@ class AcceptInboundMessageDeletedWorkspaceTest {
   }
 
   private IntegrationError refusal() {
-    return assertThrows(IntegrationError.class,
-        () -> accept.execute(new AcceptInboundMessage.Command(WORKSPACE,
-            INTEGRATION, CLIENT, "order-1", "req-1",
-            Map.of("title", "Novo contato"))).await().indefinitely());
+    Uni<InboundAcceptance> accepting = accept
+        .execute(new AcceptInboundMessage.Command(WORKSPACE, INTEGRATION,
+            CLIENT, "order-1", "req-1", Map.of("title", "Novo contato")));
+    return assertThrows(IntegrationError.class, () -> await(accepting));
   }
 
   private void assertSameAnswerAsARefusedCredential(IntegrationError refusal) {
@@ -60,7 +62,7 @@ class AcceptInboundMessageDeletedWorkspaceTest {
 
   @Test
   void refusesAMessageForAWorkspaceMarkedAsDeleted() {
-    closures.record(new WorkspaceClosure(WORKSPACE, ACTOR, "evt-1", NOW))
+    closures.markClosed(new WorkspaceClosure(WORKSPACE, ACTOR, "evt-1", NOW))
         .await().indefinitely();
 
     assertSameAnswerAsARefusedCredential(refusal());
@@ -72,7 +74,7 @@ class AcceptInboundMessageDeletedWorkspaceTest {
    */
   @Test
   void refusesAsDeletedAfterTheShutdownDisabledTheIntegration() {
-    closures.record(new WorkspaceClosure(WORKSPACE, ACTOR, "evt-1", NOW))
+    closures.markClosed(new WorkspaceClosure(WORKSPACE, ACTOR, "evt-1", NOW))
         .await().indefinitely();
     integrations.seed(InboundIntegration.create(INTEGRATION, WORKSPACE,
         InboundDefinition.of("Formulário do site", InboundKind.CREATE_CARD,
@@ -98,5 +100,9 @@ class AcceptInboundMessageDeletedWorkspaceTest {
     assertEquals(IntegrationError.Code.WORKSPACE_STATUS_UNAVAILABLE,
         refusal.code());
     assertEquals(0, acceptances.written().size());
+  }
+
+  private static <T> T await(Uni<T> pending) {
+    return pending.await().indefinitely();
   }
 }

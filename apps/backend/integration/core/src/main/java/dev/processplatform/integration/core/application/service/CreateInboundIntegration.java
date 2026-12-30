@@ -61,6 +61,25 @@ public final class CreateInboundIntegration {
     }
   }
 
+  /**
+   * A emissão do client de máquina de uma integração: quem o cria e apaga, o
+   * escopo que ele recebe e o aviso do que ficou órfão.
+   */
+  public record ClientProvisioning(MachineClients clients, String ingestScope,
+      OrphanedMachineClients orphans) {
+
+    public ClientProvisioning {
+      Objects.requireNonNull(clients, "clients");
+      Objects.requireNonNull(ingestScope, "ingestScope");
+      Objects.requireNonNull(orphans, "orphans");
+    }
+
+    public ClientProvisioning(MachineClients clients, String ingestScope) {
+      this(clients, ingestScope, (workspace, clientId, cause) -> {
+      });
+    }
+  }
+
   private final Grants grants;
   private final InboundIntegrations integrations;
   private final Receipts receipts;
@@ -72,25 +91,17 @@ public final class CreateInboundIntegration {
 
   public CreateInboundIntegration(Grants grants,
       InboundIntegrations integrations, Receipts receipts,
-      MachineClients clients, Clock clock, Supplier<IntegrationId> newId,
-      String ingestScope) {
-    this(grants, integrations, receipts, clients, clock, newId, ingestScope,
-        (workspace, clientId, cause) -> {
-        });
-  }
-
-  public CreateInboundIntegration(Grants grants,
-      InboundIntegrations integrations, Receipts receipts,
-      MachineClients clients, Clock clock, Supplier<IntegrationId> newId,
-      String ingestScope, OrphanedMachineClients orphans) {
+      ClientProvisioning provisioning, Clock clock,
+      Supplier<IntegrationId> newId) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.integrations = Objects.requireNonNull(integrations, "integrations");
     this.receipts = Objects.requireNonNull(receipts, "receipts");
-    this.clients = Objects.requireNonNull(clients, "clients");
+    Objects.requireNonNull(provisioning, "provisioning");
+    this.clients = provisioning.clients();
+    this.ingestScope = provisioning.ingestScope();
+    this.orphans = provisioning.orphans();
     this.clock = Objects.requireNonNull(clock, "clock");
     this.newId = Objects.requireNonNull(newId, "newId");
-    this.ingestScope = Objects.requireNonNull(ingestScope, "ingestScope");
-    this.orphans = Objects.requireNonNull(orphans, "orphans");
   }
 
   public Uni<Created> execute(Command command) {

@@ -8,7 +8,7 @@ import io.smallrye.mutiny.Uni;
 public interface WorkspaceClosures {
 
   /** Grava a marca; repetir não muda nada. */
-  Uni<Void> record(WorkspaceClosure closure);
+  Uni<Void> markClosed(WorkspaceClosure closure);
 
   Uni<Boolean> isClosed(WorkspaceId workspace);
 }

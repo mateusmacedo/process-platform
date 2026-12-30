@@ -20,7 +20,7 @@ class DeletedWorkspacesTest {
 
   @Test
   void answersFromTheMarkWithoutAskingTheAccess() {
-    closures.record(new WorkspaceClosure(WORKSPACE, ACTOR, "evt-1", NOW))
+    closures.markClosed(new WorkspaceClosure(WORKSPACE, ACTOR, "evt-1", NOW))
         .await().indefinitely();
 
     assertTrue(deleted.contains(WORKSPACE).await().indefinitely());

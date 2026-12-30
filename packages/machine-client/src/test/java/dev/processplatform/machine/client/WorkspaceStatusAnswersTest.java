@@ -73,8 +73,10 @@ class WorkspaceStatusAnswersTest {
   void keepsTheFailureThatHadNoAnswer() {
     TimeoutException late = new TimeoutException("prazo");
 
+    Uni<Void> unanswered = Uni.createFrom().failure(late);
+
     RuntimeException failure = assertThrows(RuntimeException.class,
-        () -> isDeleted(Uni.createFrom().failure(late)));
+        () -> isDeleted(unanswered));
 
     assertSame(late, failure.getCause());
     assertEquals("prazo", failure.getCause().getMessage());

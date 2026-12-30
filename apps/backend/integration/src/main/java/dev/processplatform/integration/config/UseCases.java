@@ -123,9 +123,10 @@ public class UseCases {
   CreateInboundIntegration createInboundIntegration(Grants grants,
       InboundIntegrations integrations, Receipts receipts,
       MachineClients clients, Clock clock, OrphanedMachineClients orphans) {
-    return new CreateInboundIntegration(grants, integrations, receipts, clients,
-        clock, () -> new IntegrationId(UUID.randomUUID().toString()),
-        config.ingestScope(), orphans);
+    return new CreateInboundIntegration(grants, integrations, receipts,
+        new CreateInboundIntegration.ClientProvisioning(clients,
+            config.ingestScope(), orphans),
+        clock, () -> new IntegrationId(UUID.randomUUID().toString()));
   }
 
   @Produces
