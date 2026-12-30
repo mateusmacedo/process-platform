@@ -27,7 +27,7 @@ describe('toField: grupo', () => {
   it.each([
     ['sem subcampos', undefined],
     ['vazio', []],
-    ['com subcampo de outro tipo', [{ ...FIELD, type: 'long-text' }]],
+    ['com subcampo de outro tipo', [{ ...FIELD, type: 'group' }]],
     ['com subcampo ilegível', [FIELD, { type: 'text' }]],
   ])('recusa o grupo %s', (_name, fields) => {
     expect(toField({ ...group, fields })).toBeNull();

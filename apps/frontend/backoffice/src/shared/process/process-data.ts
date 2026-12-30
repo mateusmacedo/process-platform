@@ -12,6 +12,7 @@ import {
   writtenValues,
 } from './repeated-step-data';
 import type { DataEntry } from './step-marks';
+import { isRecord } from './stored-values';
 import { storedText, type ValueShape } from './value-text';
 import type { VersionStep } from './version-steps';
 
@@ -82,7 +83,7 @@ function fieldsByKey(fields: readonly StepField[]): Map<string, StepField> {
   return byKey;
 }
 
-/** Os arquivos de um valor: o do campo ou, no "para cada", o de cada item que o tem. */
+/** Os arquivos de um valor: o do campo, o de cada item do "para cada" ou o de cada célula de um grupo. */
 function filesOf(value: StepValue): FileReference[] {
   if (isFileReference(value)) {
     return [value];
@@ -94,9 +95,40 @@ function filesOf(value: StepValue): FileReference[] {
   for (const item of value) {
     if (isFileReference(item)) {
       files.push(item);
+    } else if (isRecord(item)) {
+      files.push(...Object.values(item).filter(isFileReference));
     }
   }
   return files;
+}
+
+interface MarkParams {
+  readonly key: string;
+  readonly field?: StepField;
+  readonly unchecked: readonly string[];
+}
+
+/** A marca do campo guardado sem conferência: a do campo inteiro, ou a que nomeia as células de um grupo. */
+function uncheckedMark({
+  key,
+  field,
+  unchecked,
+}: MarkParams): string | undefined {
+  if (unchecked.includes(key)) {
+    return UNCHECKED_MARK;
+  }
+  const cells: string[] = [];
+  for (const address of unchecked) {
+    const [group, row, sub] = address.split('/');
+    if (row === undefined || (group !== key && group !== field?.id)) {
+      continue;
+    }
+    const subfield = field?.fields?.find((one) => one.id === sub);
+    cells.push(`linha ${row}, ${subfield?.label ?? sub}`);
+  }
+  return cells.length > 0
+    ? `${UNCHECKED_MARK}: ${cells.join('; ')}`
+    : undefined;
 }
 
 /** Cada valor com o rótulo do campo que o produziu; sem o campo, o nome dado ou a própria chave. */
@@ -112,11 +144,12 @@ function valueEntries({
   for (const [key, value] of Object.entries(values)) {
     const field = byKey.get(key);
     const files = filesOf(value);
+    const mark = uncheckedMark({ key, field, unchecked: uncheckedFields });
     entries.push({
       label: `${prefix}${field?.label || labels?.get(key) || key}`,
       value: valueText({ value, field }),
       ...(files.length > 0 ? { files } : {}),
-      ...(uncheckedFields.includes(key) ? { mark: UNCHECKED_MARK } : {}),
+      ...(mark === undefined ? {} : { mark }),
     });
   }
   return entries;

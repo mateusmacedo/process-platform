@@ -21,12 +21,12 @@ import {
   resolutionLabel,
 } from '@/shared/process/incident-text';
 import { incidentResolutionHelp } from '@/shared/process/instance-incident-text';
-import { NotCheckedNotice } from '@/shared/process/not-checked-notice';
 import { StepInstanceLine } from '@/shared/process/step-instance-line';
-import { TaskFieldInput } from '@/shared/process/task-field-input';
 import { CheckField } from '@/shared/ui/check-field';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
+import { CheckOverrideChoice, ConfirmField } from './confirm-field';
+import { fileFieldsOf } from './incident-fields';
 import {
   type IncidentResolutionForm,
   keepsTheNote,
@@ -47,9 +47,16 @@ const CONFIRM_LABEL: Readonly<Record<IncidentResolutionKind, string>> = {
  * O rótulo do botão de confirmar; o erro sem captura e o ciclo parado têm o próprio, e na repetição do evento de borda a
  * etapa não é repetida nem pulada.
  */
-function confirmLabelOf({ kind, cause }: ConfirmLabelParams): string {
+function confirmLabelOf({
+  kind,
+  cause,
+  overriding,
+}: ConfirmLabelParams): string {
   if (kind === null) {
     return 'Resolver';
+  }
+  if (kind === 'confirm' && overriding) {
+    return 'Concluir mesmo assim';
   }
   if (kind === 'confirm' && cause === 'unhandled-error') {
     return 'Encerrar caminho';
@@ -63,6 +70,8 @@ function confirmLabelOf({ kind, cause }: ConfirmLabelParams): string {
 interface ConfirmLabelParams {
   readonly kind: IncidentResolutionKind | null;
   readonly cause: IncidentData['cause'];
+  /** A exceção à conferência está confirmada. */
+  readonly overriding: boolean;
 }
 
 interface ResolutionFormProps {
@@ -169,27 +178,15 @@ function ConfirmFields({ incident, form }: Readonly<ResolutionPartProps>) {
       </>
     );
   }
-  const fileFields = form.fields.filter((field) => field.type === 'file');
   return (
     <>
-      <FileNotice fields={fileFields} />
+      <FileNotice fields={fileFieldsOf(form.fields)} />
       {form.fields
         .filter((field) => field.type !== 'file')
         .map((field) => (
-          <div key={field.id}>
-            <TaskFieldInput
-              field={field}
-              checked={form.checked}
-              value={
-                Object.hasOwn(form.values, field.id)
-                  ? form.values[field.id]
-                  : undefined
-              }
-              onChange={(value) => form.setValue({ fieldId: field.id, value })}
-            />
-            <NotCheckedNotice field={field} />
-          </div>
+          <ConfirmField key={field.id} field={field} form={form} />
         ))}
+      {form.refused.length > 0 ? <CheckOverrideChoice form={form} /> : null}
       <FormRuleStatus
         status={form.rules.status}
         fields={incident.fields}
@@ -246,8 +243,16 @@ interface ResolutionModalProps
   readonly incident: IncidentData;
 }
 
+function hasCheck(fields: readonly TaskField[]): boolean {
+  return fields.some(
+    (field) =>
+      field.check !== undefined ||
+      (field.fields?.some((sub) => sub.check !== undefined) ?? false),
+  );
+}
+
 function requiresFile(fields: readonly TaskField[]): boolean {
-  return fields.some((field) => field.type === 'file' && field.required);
+  return fileFieldsOf(fields).some((field) => field.required);
 }
 
 function ResolutionModal({
@@ -270,10 +275,15 @@ function ResolutionModal({
     <ConfirmModal
       visible
       title={`Resolver: ${incident.stepName}`}
-      confirmLabel={confirmLabelOf({
-        kind: form.kind,
-        cause: incident.cause,
-      })}
+      confirmLabel={
+        form.busy && form.kind === 'confirm' && hasCheck(form.fields)
+          ? 'Conferindo…'
+          : confirmLabelOf({
+              kind: form.kind,
+              cause: incident.cause,
+              overriding: form.override.confirmed,
+            })
+      }
       busy={form.busy}
       confirmDisabled={
         form.kind === null ||

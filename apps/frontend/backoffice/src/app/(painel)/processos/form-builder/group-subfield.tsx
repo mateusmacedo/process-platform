@@ -10,8 +10,15 @@ import { CheckField } from '@/shared/ui/check-field';
 import type { ProcessIssue } from '../model/issues';
 import { FIELD_TYPE_OPTIONS, type StepFieldPatch } from '../model/step-fields';
 import type { SubfieldProblems } from '../model/validation-step-fields';
+import { ItemTypeSelect } from '../properties/item-type-select';
+import { CheckSettings } from './check-settings';
 import { KeySetting, NameSetting } from './field-identity-settings';
 import { OptionsSetting, TypeSetting } from './field-type-settings';
+import { FileSettings } from './file-settings';
+import {
+  type FieldRuleChange,
+  VisibilitySettings,
+} from './visibility-settings';
 
 const UNSUPPORTED_TYPE = 'O grupo não aceita este tipo. Escolha outro.';
 
@@ -37,6 +44,11 @@ interface SubfieldItemProps {
   readonly onChange: (patch: StepFieldPatch) => void;
   readonly onMove: (direction: Direction) => void;
   readonly onRemove: () => void;
+  /** Todos os subcampos do grupo: a regra cita os anteriores. */
+  readonly siblings: readonly StepField[];
+  /** Outros campos da etapa que já têm conferência. */
+  readonly otherChecks: number;
+  readonly onRuleChange: (change: FieldRuleChange) => void;
 }
 
 interface SubfieldActionsProps
@@ -91,6 +103,44 @@ function SubfieldActions({
   );
 }
 
+/** O que o tipo do subcampo pede além do nome: itens da lista, regras do arquivo ou conferência. */
+function TypeSettings(props: Readonly<SubfieldItemProps>) {
+  const { nodeId, problems, issues, onChange } = props;
+  const { field, position } = problems;
+  const name = stepFieldName({ field, position });
+  const setting = {
+    nodeId,
+    field,
+    name,
+    issues,
+    onChange,
+    subject: 'subcampo' as const,
+  };
+  if (field.type === 'list') {
+    return <ItemTypeSelect {...setting} />;
+  }
+  if (field.type === 'file') {
+    return (
+      <FileSettings
+        {...setting}
+        lacksTypes={problems.lacksFileTypes}
+        badSize={problems.badFileSize}
+      />
+    );
+  }
+  if (field.type !== 'text') {
+    return null;
+  }
+  return (
+    <CheckSettings
+      {...setting}
+      problems={problems.check}
+      others={props.otherChecks}
+      inRows
+    />
+  );
+}
+
 export function SubfieldItem(props: Readonly<SubfieldItemProps>) {
   const { nodeId, problems, issues, onChange, readOnly } = props;
   const requiredId = useId();
@@ -126,12 +176,22 @@ export function SubfieldItem(props: Readonly<SubfieldItemProps>) {
             <OptionsSetting {...setting} lacksOptions={problems.lacksOptions} />
           </div>
         ) : null}
+        <div>
+          <TypeSettings {...props} />
+        </div>
         <CheckField
           id={requiredId}
           label="Obrigatório"
           accessibleName={`Subcampo ${name} obrigatório`}
           checked={field.required}
           onChange={(required) => onChange({ required })}
+        />
+        <VisibilitySettings
+          key={field.id}
+          {...setting}
+          fields={props.siblings}
+          onRuleChange={props.onRuleChange}
+          row
         />
         <div>
           <KeySetting {...setting} currentKey={props.currentKey} />

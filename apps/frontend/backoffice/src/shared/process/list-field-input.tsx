@@ -32,6 +32,8 @@ export interface ListFieldInputProps {
   readonly initial?: readonly string[];
   /** Texto de ajuda abaixo da lista, como "Obrigatório.". */
   readonly help?: string;
+  /** O nome lido pelo leitor de tela, quando o rótulo visível não basta. */
+  readonly accessibleName?: string;
   readonly onChange: (lines: readonly string[]) => void;
 }
 
@@ -45,7 +47,9 @@ export function ListFieldInput({
   initial,
   help,
   onChange,
+  accessibleName,
 }: Readonly<ListFieldInputProps>) {
+  const name = accessibleName ?? label;
   const baseId = useId();
   const helpId = `${baseId}-help`;
   const created = useRef(0);
@@ -64,7 +68,10 @@ export function ListFieldInput({
   }
 
   return (
-    <fieldset aria-describedby={help ? helpId : undefined}>
+    <fieldset
+      aria-label={accessibleName}
+      aria-describedby={help ? helpId : undefined}
+    >
       <legend className="form-label fs-6 mb-1">{label}</legend>
       {rows.length === 0 ? (
         <p className="small text-body-secondary mb-1">Nenhum item.</p>
@@ -75,7 +82,7 @@ export function ListFieldInput({
               <CFormInput
                 size="sm"
                 type={ITEM_INPUT_TYPE[itemType]}
-                aria-label={`${label}, item ${index + 1}`}
+                aria-label={`${name}, item ${index + 1}`}
                 value={row.text}
                 onChange={(event) =>
                   change(
@@ -88,7 +95,7 @@ export function ListFieldInput({
                 }
               />
               <RemoveItemButton
-                label={label}
+                label={name}
                 position={index + 1}
                 onRemove={() =>
                   change(rows.filter((current) => current.key !== row.key))

@@ -27,9 +27,14 @@ describe('grupo nos formulários', () => {
       />,
     );
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Nome' }), {
-      target: { value: 'Bia' },
-    });
+    fireEvent.change(
+      screen.getByRole('textbox', {
+        name: 'Sócios (obrigatório), linha 1, Nome',
+      }),
+      {
+        target: { value: 'Bia' },
+      },
+    );
 
     expect(
       screen.getByRole('group', { name: 'Sócios (obrigatório)' }),
@@ -53,6 +58,8 @@ describe('grupo nos formulários', () => {
       />,
     );
 
-    expect(screen.getAllByRole('textbox', { name: 'Nome' })).toHaveLength(2);
+    expect(
+      screen.getAllByRole('textbox', { name: /^Sócios, linha \d+, Nome$/ }),
+    ).toHaveLength(2);
   });
 });

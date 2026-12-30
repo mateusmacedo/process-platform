@@ -376,22 +376,30 @@ describe('TaskDecisionDialog: grupo', () => {
   it('cobra o subcampo na linha e envia os números como números', async () => {
     const { tasks, onDecided, dialog } = await renderDialog(task);
     const form = within(dialog);
-    fireEvent.change(form.getByRole('spinbutton', { name: 'Cota' }), {
-      target: { value: '60' },
-    });
+    fireEvent.change(
+      form.getByRole('spinbutton', { name: 'Sócios, linha 1, Cota' }),
+      {
+        target: { value: '60' },
+      },
+    );
 
     conclude(dialog);
 
     expect(
-      form.getByRole('textbox', { name: 'Nome' }).getAttribute('aria-invalid'),
+      form
+        .getByRole('textbox', { name: 'Sócios, linha 1, Nome' })
+        .getAttribute('aria-invalid'),
     ).toBe('true');
     expect(
       await form.findByText('Preencha: Sócios, linha 1: Nome.'),
     ).toBeDefined();
 
-    fireEvent.change(form.getByRole('textbox', { name: 'Nome' }), {
-      target: { value: 'Ana' },
-    });
+    fireEvent.change(
+      form.getByRole('textbox', { name: 'Sócios, linha 1, Nome' }),
+      {
+        target: { value: 'Ana' },
+      },
+    );
     fireEvent.click(form.getByRole('button', { name: 'Adicionar linha' }));
     conclude(dialog);
     await waitFor(() => expect(onDecided).toHaveBeenCalled());

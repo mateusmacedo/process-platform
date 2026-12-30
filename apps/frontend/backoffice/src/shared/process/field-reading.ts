@@ -12,7 +12,8 @@ export interface RowProblem {
   /** Posição da linha na tela, a partir de 0. */
   readonly row: number;
   readonly fieldId: string;
-  readonly kind: 'missing' | 'invalid' | 'too-long';
+  /** `hidden-only`: a linha só tem valor em campo que a regra esconde; vale a linha, sem campo. */
+  readonly kind: 'missing' | 'invalid' | 'too-long' | 'hidden-only';
   /** Como a recusa a nomeia: `Sócios, linha 2: Documento`. */
   readonly label: string;
 }

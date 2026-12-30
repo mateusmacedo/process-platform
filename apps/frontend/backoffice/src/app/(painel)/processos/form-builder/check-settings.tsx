@@ -1,6 +1,5 @@
 import { CButton, CFormInput, CFormSelect } from '@coreui/react';
 import { useId } from 'react';
-
 import { useOptionalSession } from '@/core/session/session-context';
 import {
   type FieldCheck,
@@ -9,6 +8,7 @@ import {
   MAX_CHECKED_FIELDS,
   VALUE_PLACEHOLDER,
 } from '@/shared/process/field-check';
+import { MAX_GROUP_ROWS } from '@/shared/process/fields';
 import { CheckField } from '@/shared/ui/check-field';
 import { PanelLink } from '@/shared/ui/panel-link';
 
@@ -37,6 +37,7 @@ interface CheckPartProps {
   readonly name: string;
   readonly problems: CheckProblems | undefined;
   readonly fieldId: string;
+  readonly inRows?: boolean;
   readonly onChange: (patch: StepFieldPatch, merge: GroupChangeMerge) => void;
 }
 
@@ -46,6 +47,7 @@ function ConnectionChoice({
   name,
   problems,
   onChange,
+  inRows,
 }: Readonly<CheckPartProps>) {
   const id = useId();
   const { connections } = useActivityChoicesContext();
@@ -113,6 +115,14 @@ function ConnectionChoice({
           ))}
         </CFormSelect>
       )}
+      {inRows ? (
+        <RateNotice
+          rate={
+            http.find((item) => item.connectionId === check.connectionId)
+              ?.ratePerMinute
+          }
+        />
+      ) : null}
       {http.length === 0 ? (
         <p className="small mb-0">
           Nenhuma conexão HTTP neste espaço.{' '}
@@ -127,6 +137,24 @@ function ConnectionChoice({
         </p>
       ) : null}
     </div>
+  );
+}
+
+interface RateNoticeProps {
+  /** Conferências por minuto da conexão escolhida. */
+  readonly rate: number | undefined;
+}
+
+/** A conexão que aceita menos conferências por minuto que as linhas do grupo barra o preenchimento grande. */
+function RateNotice({ rate }: Readonly<RateNoticeProps>) {
+  if (rate === undefined || rate >= MAX_GROUP_ROWS) {
+    return null;
+  }
+  return (
+    <p className="small text-body-secondary mb-0">
+      Esta conexão aceita {rate} conferências por minuto. Uma tarefa com mais
+      valores diferentes que isso nas linhas é sempre recusada.
+    </p>
   );
 }
 
@@ -205,6 +233,8 @@ export interface CheckSettingsProps
   readonly problems: CheckProblems | undefined;
   /** Outros campos da etapa que já têm conferência. */
   readonly others: number;
+  /** O campo é um subcampo, conferido em cada linha. */
+  readonly inRows?: boolean;
   readonly onChange: (patch: StepFieldPatch, merge: GroupChangeMerge) => void;
 }
 
@@ -214,6 +244,7 @@ export function CheckSettings({
   name,
   problems,
   others,
+  inRows,
   onChange,
 }: Readonly<CheckSettingsProps>) {
   const id = useId();
@@ -245,6 +276,7 @@ export function CheckSettings({
           name={name}
           problems={problems}
           fieldId={field.id}
+          inRows={inRows}
           onChange={onChange}
         />
       )}

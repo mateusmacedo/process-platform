@@ -1,15 +1,20 @@
 import { CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
 import { useFormGuard } from '@/core/session/use-form-guard';
-import { fieldKeys, stepFieldName } from '@/shared/process/field-keys';
+import {
+  fieldKeys,
+  stepFieldName,
+  subfieldKeys,
+} from '@/shared/process/field-keys';
 import type { StepField } from '@/shared/process/fields';
+import { FORM_ROOT, ROW_ROOT } from '../model/expression-roots';
 import type { RuleState } from '../model/field-visibility';
 import {
   comparisonsFor,
   needsValue,
   type RuleComparison,
   ruleFor,
-  writeFieldRule,
+  writeRootedRule,
 } from '../model/field-visibility-rule';
 import { ConditionValueControl } from '../properties/condition-value';
 import type { FieldRuleChange } from './visibility-settings';
@@ -60,6 +65,8 @@ export interface VisibilityRuleControlsProps {
   readonly expression: string;
   readonly state: RuleState;
   readonly onRuleChange: (change: FieldRuleChange) => void;
+  /** Os campos são os subcampos de um grupo. */
+  readonly row?: boolean;
 }
 
 /** Monta a regra sem escrever: um campo anterior, a comparação e o valor. */
@@ -70,6 +77,7 @@ export function VisibilityRuleControls({
   expression,
   state,
   onRuleChange,
+  row,
 }: Readonly<VisibilityRuleControlsProps>) {
   const hintId = useId();
   const [pending, setPending] = useState<Draft | null>(null);
@@ -86,7 +94,7 @@ export function VisibilityRuleControls({
 
   function apply(next: Draft, discrete: boolean) {
     const target = previous.find((item) => item.id === next.citedId);
-    const key = fieldKeys(fields).get(next.citedId);
+    const key = (row ? subfieldKeys : fieldKeys)(fields).get(next.citedId);
     if (target === undefined || key === undefined) {
       setPending({ ...next, complete: false });
       return;
@@ -101,7 +109,10 @@ export function VisibilityRuleControls({
       setPending({ ...next, complete: false });
       return;
     }
-    const visibleWhen = writeFieldRule(rule);
+    const visibleWhen = writeRootedRule({
+      rule,
+      root: row ? ROW_ROOT : FORM_ROOT,
+    });
     const pinned = target.key?.trim() ? undefined : { fieldId: target.id, key };
     setPending({ ...next, expression: visibleWhen, complete: true });
     onRuleChange({ visibleWhen, pinned, discrete });

@@ -1,6 +1,6 @@
 import { CButton } from '@coreui/react';
 import { useId, useState } from 'react';
-
+import { NOT_CHECKED_HERE } from '@/shared/process/field-check';
 import type { FieldValues, StepField } from '@/shared/process/fields';
 import { NotCheckedNotice } from '@/shared/process/not-checked-notice';
 import { TaskFieldInput } from '@/shared/process/task-field-input';
@@ -103,6 +103,7 @@ export function FormPreview({
                 onChange={(value) =>
                   setValues((current) => ({ ...current, [field.id]: value }))
                 }
+                checkNotice={NOT_CHECKED_HERE}
               />
               <NotCheckedNotice field={field} />
             </div>

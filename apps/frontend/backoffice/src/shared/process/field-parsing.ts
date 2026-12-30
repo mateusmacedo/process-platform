@@ -112,7 +112,7 @@ function withTypeRules({ field, stored }: TypeRulesParams): StepField | null {
   }
 }
 
-// NOTE: o subcampo não tem valor inicial, regra de exibição nem conferência, e o grupo tem um nível só (ADR 0041).
+// NOTE: o subcampo não tem valor inicial, e o grupo tem um nível só (ADR 0041).
 function toSubfield(value: unknown): StepField | null {
   if (
     !isRecord(value) ||
@@ -121,14 +121,7 @@ function toSubfield(value: unknown): StepField | null {
     return null;
   }
   const field = toField(value);
-  return (
-    field && {
-      ...field,
-      initial: undefined,
-      visibleWhen: undefined,
-      check: undefined,
-    }
-  );
+  return field && { ...field, initial: undefined };
 }
 
 function toSubfields(value: unknown): StepField[] | undefined {

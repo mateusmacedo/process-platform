@@ -98,7 +98,7 @@ function confirm(dialog: HTMLElement, name: string): void {
 }
 
 describe('IncidentResolutionDialog', () => {
-  it('diz que a confirmação não confere o valor na API', async () => {
+  it('diz que a confirmação confere o valor na API ao confirmar', async () => {
     const { dialog } = await renderDialog(
       fakeIncident({
         allowedResolutions: ['confirm'],
@@ -120,7 +120,9 @@ describe('IncidentResolutionDialog', () => {
     );
 
     expect(
-      await within(dialog).findByText('Aqui o valor não é conferido na API.'),
+      await within(dialog).findByText(
+        'O valor é conferido na API ao confirmar.',
+      ),
     ).toBeTruthy();
   });
 

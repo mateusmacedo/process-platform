@@ -11,6 +11,8 @@ import { REQUIRED_HELP } from './scalar-field-input';
 import { useFileUpload } from './use-file-upload';
 
 export interface FileFieldInputProps {
+  /** O nome lido pelo leitor de tela, quando o rótulo visível não basta. */
+  readonly accessibleName?: string;
   readonly field: Pick<StepField, 'id' | 'label' | 'required' | 'file'>;
   readonly value: FieldInputValue | undefined;
   readonly onChange: (value: FieldInputValue) => void;
@@ -64,6 +66,7 @@ export function FileFieldInput(props: Readonly<FileFieldInputProps>) {
         id={id}
         type="file"
         label={field.label}
+        aria-label={props.accessibleName}
         accept={acceptedExtensions(rules.types)}
         invalid={failed}
         aria-required={field.required}
@@ -110,7 +113,7 @@ export function FileFieldInput(props: Readonly<FileFieldInputProps>) {
           color="link"
           size="sm"
           className="p-0"
-          aria-label={`Remover o arquivo de ${field.label}`}
+          aria-label={`Remover o arquivo de ${props.accessibleName ?? field.label}`}
           onClick={remove}
         >
           Remover

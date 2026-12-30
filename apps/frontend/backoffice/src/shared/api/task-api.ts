@@ -85,6 +85,8 @@ export interface TaskDecision extends OnTask {
 export interface TaskFileUpload extends OnTask {
   readonly idempotencyKey: string;
   readonly fieldId: string;
+  /** O grupo, quando o campo é o subcampo de uma linha. */
+  readonly groupId?: string;
   readonly name: string;
   /** O conteúdo em base64. */
   readonly content: string;
@@ -93,6 +95,8 @@ export interface TaskFileUpload extends OnTask {
 /** A conferência do valor de um campo; a chave vale para o mesmo campo com o mesmo valor. */
 export interface TaskFieldCheck extends OnTask {
   readonly fieldId: string;
+  /** O grupo, quando o campo é o subcampo de uma linha. */
+  readonly groupId?: string;
   readonly value: string;
   readonly idempotencyKey: string;
 }
@@ -244,7 +248,11 @@ export function createTaskApi(client: HttpClient): TaskApi {
         request: {
           method: 'POST',
           path: `${taskPath(check)}/field-checks`,
-          body: { fieldId: check.fieldId, value: check.value },
+          body: {
+            fieldId: check.fieldId,
+            groupId: check.groupId,
+            value: check.value,
+          },
           idempotencyKey: check.idempotencyKey,
         },
         read: toFieldCheckVerdict,
@@ -257,6 +265,7 @@ export function createTaskApi(client: HttpClient): TaskApi {
           path: `${taskPath(upload)}/files`,
           body: {
             fieldId: upload.fieldId,
+            groupId: upload.groupId,
             name: upload.name,
             content: upload.content,
           },

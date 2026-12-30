@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useFormGuard } from '@/core/session/use-form-guard';
 import { usePanelApi } from '@/shared/api/panel-api-context';
+import type { ProblemField } from '@/shared/api/problem';
 import type { TaskDecision } from '@/shared/api/task-api';
 import type {
   DecisionReceipt,
@@ -62,6 +63,8 @@ export interface TaskDecisionForm {
   /** Há arquivo em envio: concluir espera. */
   readonly sending: boolean;
   readonly sendFile: FileSender;
+  /** O que o serviço recusou na decisão, pelo campo ou pela célula. */
+  readonly refused: readonly ProblemField[];
   /** A conferência por API dos campos que a pedem. */
   readonly checks: FieldChecks;
   /** A decisão em envio tem valor a conferir na API. */
@@ -111,9 +114,26 @@ function noteOf(note: string): string | undefined {
 function sentValues(data: DataValues): Record<string, TaskValue> {
   const sent: Record<string, TaskValue> = {};
   for (const [id, value] of Object.entries(data)) {
-    sent[id] = isFileReference(value) ? value.fileId : value;
+    if (isRows(value as TaskValue)) {
+      const rows = value as readonly Record<string, TaskValue>[];
+      sent[id] = rows.map((row) =>
+        Object.fromEntries(
+          Object.entries(row).map(([key, cell]) => [key, sentCell(cell)]),
+        ),
+      ) as TaskValue;
+    } else {
+      sent[id] = sentCell(value as TaskValue);
+    }
   }
   return sent;
+}
+
+function sentCell(value: TaskValue): TaskValue {
+  return isFileReference(value) ? value.fileId : value;
+}
+
+function isRows(value: TaskValue): boolean {
+  return Array.isArray(value) && value.some((row) => typeof row === 'object');
 }
 
 /** A decisão que o formulário descreve, ou o que falta nela, antes de ir ao serviço. */
@@ -166,6 +186,7 @@ export function useTaskDecision(
   const [problem, setProblem] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(false);
+  const [refused, setRefused] = useState<readonly ProblemField[]>([]);
   const [uploading, setUploading] = useState<readonly string[]>([]);
   useFormGuard({ value: [mode, values, exits, exception, note] });
   const tracking = useAbandonReport({
@@ -180,6 +201,7 @@ export function useTaskDecision(
   function changed() {
     intentKey.current = null;
     setProblem(undefined);
+    setRefused([]);
   }
 
   function changeMode(next: DecisionMode) {
@@ -246,6 +268,7 @@ export function useTaskDecision(
     if (!result.ok) {
       setProblem(taskErrorMessage(result.error));
       tracking.failed();
+      setRefused(result.error.problem?.fields ?? []);
       checks.refuse({ error: result.error, fields, values });
       return null;
     }
@@ -266,11 +289,16 @@ export function useTaskDecision(
     checked,
     sending: uploading.length > 0,
     sendFile: taskFileSender({ tasks, workspaceId, taskId: task.taskId }),
+    refused,
     checks,
     checking:
       busy &&
       mode === 'resolve' &&
-      fields.some((field) => checkableValue({ field, values }) !== null),
+      fields.some(
+        (field) =>
+          checkableValue({ field, values }) !== null ||
+          (field.fields?.some((sub) => sub.check !== undefined) ?? false),
+      ),
     setPending,
     setMode: changeMode,
     setValue: ({ fieldId, value }) => {

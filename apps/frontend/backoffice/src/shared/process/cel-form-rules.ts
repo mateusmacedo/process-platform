@@ -217,14 +217,17 @@ function createCelFormRules(): FormRuleEngine {
     return prepared;
   }
 
-  function matches({ rule, answers }: FormRuleParams): boolean {
+  function matches({ rule, answers, row }: FormRuleParams): boolean {
     if (rule.length > MAX_RULE_LENGTH) {
       return false;
     }
     iterations = 0;
     try {
       const run = prepare(rule);
-      const result = run({ formulario: new Map(Object.entries(answers)) });
+      const result = run({
+        formulario: new Map(Object.entries(answers)),
+        ...(row === undefined ? {} : { linha: new Map(Object.entries(row)) }),
+      });
       return result === true && iterations <= MAX_RULE_ITERATIONS;
     } catch {
       return false;

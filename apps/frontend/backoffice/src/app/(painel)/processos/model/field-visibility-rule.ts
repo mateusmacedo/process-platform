@@ -35,18 +35,29 @@ export type FieldRule =
       readonly filled: boolean;
     };
 
-const COMPARISON = new RegExp(
-  String.raw`^${FORM_ROOT}\.([^=!<>]+)(==|!=|>=|<=|>|<)(.+)$`,
-);
+const COMPARISON_TAIL = String.raw`\.([^=!<>]+)(==|!=|>=|<=|>|<)(.+)$`;
 
 /** Lê a regra no formato que o menu monta; `undefined` para outra expressão. */
 export function readFieldRule(expression: string): FieldRule | undefined {
+  return readRootedRule({ expression, root: FORM_ROOT });
+}
+
+export interface RootedExpression {
+  readonly expression: string;
+  /** `formulario` no topo, `linha` no subcampo. */
+  readonly root: string;
+}
+
+export function readRootedRule({
+  expression,
+  root,
+}: RootedExpression): FieldRule | undefined {
   const text = expression.trim();
-  const presence = readPresence({ expression: text, root: FORM_ROOT });
+  const presence = readPresence({ expression: text, root });
   if (presence !== undefined) {
     return { kind: 'presence', name: presence.path, filled: presence.filled };
   }
-  const match = COMPARISON.exec(text);
+  const match = new RegExp(`^${root}${COMPARISON_TAIL}`).exec(text);
   if (match === null) {
     return undefined;
   }
@@ -61,7 +72,16 @@ export function readFieldRule(expression: string): FieldRule | undefined {
 }
 
 export function writeFieldRule(rule: FieldRule): string {
-  const reference = `${FORM_ROOT}.${rule.name}`;
+  return writeRootedRule({ rule, root: FORM_ROOT });
+}
+
+export interface RootedRule {
+  readonly rule: FieldRule;
+  readonly root: string;
+}
+
+export function writeRootedRule({ rule, root }: RootedRule): string {
+  const reference = `${root}.${rule.name}`;
   if (rule.kind === 'presence') {
     return writePresence({ reference, filled: rule.filled });
   }

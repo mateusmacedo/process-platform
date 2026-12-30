@@ -17,6 +17,8 @@ export interface ScalarFieldInputProps {
   /** Id de um texto de fora que explica a recusa do valor, quando ela não é mostrada aqui. */
   readonly errorId?: string;
   readonly onBlur?: () => void;
+  /** O nome lido pelo leitor de tela, quando o rótulo visível não basta, como na célula de um grupo. */
+  readonly accessibleName?: string;
 }
 
 interface ControlProps extends ScalarFieldInputProps {
@@ -29,6 +31,7 @@ function CheckboxControl({
   field,
   value,
   onChange,
+  accessibleName,
 }: Readonly<ControlProps>) {
   const helpId = useId();
   const described = errorId ?? (field.required ? helpId : undefined);
@@ -37,6 +40,7 @@ function CheckboxControl({
       <CheckField
         id={id}
         label={field.label}
+        accessibleName={accessibleName}
         required={field.required}
         invalid={errorId === undefined ? undefined : true}
         describedBy={described}
@@ -65,6 +69,7 @@ function Control(props: Readonly<ControlProps>) {
     'aria-invalid': errorId === undefined ? undefined : true,
     'aria-describedby': errorId,
     onBlur: props.onBlur,
+    'aria-label': props.accessibleName,
   };
   if (field.type === 'checkbox') {
     return <CheckboxControl {...props} />;

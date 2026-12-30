@@ -31,7 +31,20 @@ describe('campos lidos de um grupo', () => {
     expect(group?.initial).toBeUndefined();
     expect(group?.fields).toEqual([
       { id: 's1', label: 'Nome', type: 'text', required: false, key: 'nome' },
-      { id: 's2', label: 'Apelido', type: 'text', required: false },
+      {
+        id: 's2',
+        label: 'Apelido',
+        type: 'text',
+        required: false,
+        visibleWhen: 'true',
+      },
+      {
+        id: 's3',
+        label: 'Itens',
+        type: 'list',
+        required: false,
+        itemType: 'text',
+      },
     ]);
   });
 

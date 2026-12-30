@@ -102,6 +102,12 @@ export interface IncidentResolution extends OnRun {
   /** O novo responsável da tarefa no `reassign`. */
   readonly assignee?: TaskAssignee;
   readonly note?: string;
+  /** A exceção à conferência por API no `confirm`; pede `executions:override-check`. */
+  readonly override?: CheckOverrideRequest;
+}
+
+export interface CheckOverrideRequest {
+  readonly justification: string;
 }
 
 /** As execuções do serviço `run`, pelo BFF, na própria origem (`/panel-api/v1/workspaces/{ws}/runs`). */
@@ -214,6 +220,7 @@ function resolutionBody(resolution: IncidentResolution): object {
     values: resolution.values,
     assignee: assigneeBody(resolution.assignee),
     note: note === '' ? undefined : note,
+    override: resolution.override,
   };
 }
 

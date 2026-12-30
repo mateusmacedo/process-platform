@@ -183,9 +183,7 @@ describe('grupo que se repete no construtor', () => {
     await openPartners([
       {
         ...partners,
-        fields: [
-          { id: 'x', label: 'Notas', type: 'long-text', required: false },
-        ],
+        fields: [{ id: 'x', label: 'Notas', type: 'group', required: false }],
       },
     ]);
 

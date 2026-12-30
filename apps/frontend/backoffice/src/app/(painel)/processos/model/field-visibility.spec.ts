@@ -158,6 +158,38 @@ describe('troca da chave de um campo citado', () => {
   it('sem mudança, devolve a própria lista', () => {
     expect(withFollowedRules({ before, after: before })).toBe(before);
   });
+
+  it('a condição da linha acompanha a chave do subcampo e a do campo do topo', () => {
+    const group = (key: string): StepField =>
+      field('itens', {
+        type: 'group',
+        fields: [
+          { ...TYPE, id: 'especie', key },
+          field('numero', { visibleWhen: 'linha.especie == "PJ"' }),
+          field('nota', { visibleWhen: 'formulario.tipo == "PJ"' }),
+        ],
+      });
+    const [, followed] = withFollowedRules({
+      before: [TYPE, group('especie')],
+      after: [{ ...TYPE, key: 'pessoa' }, group('modelo')],
+    });
+
+    expect(followed.fields?.map((item) => item.visibleWhen)).toEqual([
+      undefined,
+      'linha.modelo == "PJ"',
+      'formulario.pessoa == "PJ"',
+    ]);
+  });
+
+  it('sem mudança num grupo, devolve a própria lista', () => {
+    const group = field('itens', {
+      type: 'group',
+      fields: [TYPE, field('numero', { visibleWhen: 'linha.tipo == "PJ"' })],
+    });
+    const fields = [group];
+
+    expect(withFollowedRules({ before: fields, after: fields })).toBe(fields);
+  });
 });
 
 describe('frase da regra sobre um grupo', () => {

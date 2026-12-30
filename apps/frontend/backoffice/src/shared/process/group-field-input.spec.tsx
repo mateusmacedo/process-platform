@@ -18,7 +18,7 @@ const PARTNERS: StepField = {
 
 function names(): string[] {
   return screen
-    .getAllByRole('textbox', { name: 'Nome' })
+    .getAllByRole('textbox', { name: /^Sócios, linha \d+, Nome$/ })
     .map((input) => (input as HTMLInputElement).value);
 }
 
@@ -42,7 +42,7 @@ describe('GroupFieldInput', () => {
     expect(names()).toEqual(['Ana', 'Caio']);
     expect(onChange).toHaveBeenLastCalledWith([{ s1: 'Ana' }, { s1: 'Caio' }]);
     expect(document.activeElement).toBe(
-      screen.getAllByRole('textbox', { name: 'Nome' })[1],
+      screen.getByRole('button', { name: 'Remover linha 1' }),
     );
     expect(screen.getByText('Linha 2 removida.')).toBeDefined();
 
@@ -52,7 +52,7 @@ describe('GroupFieldInput', () => {
       screen.getByRole('group', { name: 'Sócios, linha 3' }),
     ).toBeDefined();
     expect(document.activeElement).toBe(
-      screen.getAllByRole('textbox', { name: 'Nome' })[2],
+      screen.getByRole('textbox', { name: 'Sócios, linha 3, Nome' }),
     );
     expect(screen.getByText('Linha 3 adicionada.')).toBeDefined();
   });
@@ -100,10 +100,15 @@ describe('GroupFieldInput', () => {
     const onChange = vi.fn();
     render(<GroupFieldInput field={PARTNERS} onChange={onChange} />);
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Nome' }), {
-      target: { value: 'Ana' },
-    });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Assina' }));
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Sócios, linha 1, Nome' }),
+      {
+        target: { value: 'Ana' },
+      },
+    );
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Sócios, linha 1, Assina' }),
+    );
 
     expect(onChange).toHaveBeenLastCalledWith([{ s1: 'Ana', s3: true }]);
   });
@@ -118,7 +123,7 @@ describe('GroupFieldInput', () => {
       />,
     );
 
-    const [first, second] = screen.getAllByRole('textbox', { name: 'Nome' });
+    const [first, second] = screen.getAllByRole('textbox', { name: /, Nome$/ });
     expect(first?.getAttribute('aria-invalid')).toBeNull();
     expect(second?.getAttribute('aria-invalid')).toBe('true');
     const described = second?.getAttribute('aria-describedby') ?? '';

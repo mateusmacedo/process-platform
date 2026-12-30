@@ -2,8 +2,11 @@ import type { FieldCheck } from './field-check';
 import type { FileReference, FileRules } from './file-reference';
 import type { DataItem, ListItemType } from './item-values';
 
+/** O que uma célula de grupo guarda: um valor simples, os itens de uma lista ou a referência de um arquivo. */
+export type DataCell = DataItem | boolean | readonly DataItem[] | FileReference;
+
 /** Uma linha de um grupo nos dados: os valores pela chave do subcampo; o subcampo sem valor fica ausente. */
-export type DataRow = Readonly<Record<string, DataItem | boolean>>;
+export type DataRow = Readonly<Record<string, DataCell>>;
 
 /**
  * Valor que um campo guarda: texto (a data vai como `AAAA-MM-DD`), número, caixa marcada, os itens de um campo de
@@ -82,6 +85,9 @@ export const SUBFIELD_TYPES = [
   'date',
   'choice',
   'checkbox',
+  'long-text',
+  'list',
+  'file',
 ] as const satisfies readonly FieldType[];
 
 export type SubfieldType = (typeof SUBFIELD_TYPES)[number];
@@ -109,7 +115,7 @@ export interface StepField {
   readonly fields?: readonly StepField[];
   /** O que o campo aceita; só o tipo `file` tem (ADR 0053). */
   readonly file?: FileRules;
-  /** Conferência do valor numa API; só o campo `text` de primeiro nível tem (ADR 0054). */
+  /** Conferência do valor numa API; só o campo `text`, do topo ou de linha de grupo, tem (ADR 0054). */
   readonly check?: FieldCheck;
   /** Nome do campo nas expressões (`etapas.<etapa>.<chave>`); sem ele, vale o id. */
   readonly key?: string;
@@ -117,6 +123,8 @@ export interface StepField {
   readonly initial?: string;
   /** Regra em CEL que diz se o campo aparece, pelas respostas dos anteriores (ADR 0019). */
   readonly visibleWhen?: string;
+  /** Só no grupo já avaliado: os subcampos que aparecem numa linha com esses valores. */
+  readonly rowFields?: (row: GroupRow) => readonly StepField[];
 }
 
 /** Nome do campo nas expressões e nos dados da execução. */
@@ -129,8 +137,15 @@ export function fieldId(field: StepField): string {
   return field.id;
 }
 
+/** O que a pessoa preencheu numa célula de grupo. */
+export type CellInputValue =
+  | string
+  | boolean
+  | readonly string[]
+  | FileReference;
+
 /** O que a pessoa preencheu numa linha de um grupo, pelo id do subcampo. */
-export type GroupRow = Readonly<Record<string, string | boolean>>;
+export type GroupRow = Readonly<Record<string, CellInputValue>>;
 
 /**
  * O que a pessoa preencheu num campo: o texto digitado, a marca da caixa, as linhas da lista, as do grupo ou o arquivo

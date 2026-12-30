@@ -25,6 +25,17 @@ export type LoadFormRules = () => Promise<FormRuleEngine>;
 const loadCelRules: LoadFormRules = () =>
   import('./cel-form-rules').then((module) => module.celFormRules);
 
+/** Sem o cálculo, só o que não tem regra aparece, no topo e em cada linha. */
+function withoutRuled<F extends StepField>(fields: readonly F[]): readonly F[] {
+  return fields
+    .filter((field) => !hasFormRule(field))
+    .map((field) =>
+      field.fields?.some(hasFormRule)
+        ? { ...field, fields: field.fields.filter((sub) => !hasFormRule(sub)) }
+        : field,
+    );
+}
+
 type Load =
   | { readonly status: 'loading' | 'failed' }
   | { readonly status: 'ready'; readonly rules: FormRuleEngine };
@@ -65,7 +76,7 @@ export function useFormRules<F extends StepField>(
     visible: (values) =>
       state.status === 'ready'
         ? visibleFields({ fields, values, rules: state.rules })
-        : fields.filter((field) => !hasFormRule(field)),
+        : withoutRuled(fields),
     retry: () => setState({ status: 'loading' }),
   };
 }
