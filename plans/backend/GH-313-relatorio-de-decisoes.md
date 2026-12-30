@@ -587,3 +587,41 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **O texto de quem perde a disputa**: `409` com "Tente de novo", sem gravar.
 - **Provado**: `process-core` 1.219 testes e `process` 992, sem falha além das duas do espelho de rotas, que esperavam as sete rotas no `serverless.yml`, já escritas. A role ganhou `s3:DeleteObject`, para apagar o documento que sobra de uma disputa.
 - **As gravações do `process`** saíram da lista de pendências do `check-idempotency`: todas têm chave ou dispensa escrita no contrato.
+
+### 75. As cinco gravações sem chave, os avisos do navegador e a tela dos exemplos (30/12/2026, 10:41)
+
+- **Origem**: `GH-313-levantamento/retornos/simulacao-qa-3.md`, com as opções das seis escolhas, aceitas, inclusive os textos de tela que o desenho não trazia.
+- **As cinco gravações**: o ensaio de automação do `board` só calcula (`TestAutomation.java:69-87`) e leva a dispensa escrita no contrato. As três do `run` gravam, e a conferência de campo do `task` chama um serviço de fora: as quatro passam a exigir a chave.
+- **Medida repetida**. **Opções**: 1) descartar a igual, como no erro de script; 2) contar todas. **Escolhida**: 2. Cada abertura de tela é uma observação, e descartar a igual distorceria o tempo do percentil 75. A cota própria limita o volume.
+- **A medida de tela pronta**: um gancho por tela, no ponto em que ela já decide entre carregar e mostrar. O frontend lista as cobertas, e a que ficar de fora é dita no guia.
+- **O histórico do rascunho** abre por um botão na barra do editor: a barra não tem menu, e um botão com nome é achado pelo teclado e pelo leitor de tela.
+
+### 76. O BFF e as chaves de `run`, `task` e `board` (30/12/2026, 10:57)
+
+- **Origem**: `GH-313-levantamento/retornos/simulacao-backend-3.md`, com as opções das treze escolhas, aceitas.
+- **O recibo da conferência de campo**. Ele não guarda o valor, mas o SHA-256 do pedido inclui o valor: um CPF sairia por tentativa enquanto o recibo existisse. **Opções**: 1) aceitar; 2) prazo de 10 minutos; perde: encurta a proteção e só reduz a janela; 3) HMAC com um segredo novo; perde: mais um segredo para guardar e trocar; 4) HMAC com a própria chave de repetição, que é aleatória, e o item guardado sob o hash da chave. **Escolhida**: 4. A tabela não tem a chave, então não há como testar valores, e o prazo segue o da lib.
+- **Falta no painel**: a chave em criar plano, trocar mapa, cancelar lote e conferir campo.
+
+### 77. O que os testes das chaves acharam (30/12/2026, 11:24)
+
+- **Origem**: `GH-313-levantamento/retornos/simulacao-qa-4.md`, com as decisões dele aceitas.
+- **Repetição contada sem haver repetição**: o pedido que falhava depois de gravar o recibo e se recuperava sozinho contava em `ReplayedRequests`. Agora só o conflito com outro pedido conta.
+- **A reserva vencida da conferência de campo**: o erro do banco subia cru. **Opções**: 1) responder `409`, como na migração; perde: joga fora um veredito já obtido; 2) devolver o veredito e deixar valer o recibo do outro. **Escolhida**: 2.
+
+### 78. A infraestrutura e as medidas do pacote 2 (30/12/2026, 11:37)
+
+- **Origem**: `GH-313-levantamento/retornos/simulacao-devops-1.md`, com as opções de cada escolha, aceitas.
+- **Diverge do desenho**: as medidas do navegador ficam no painel "Tempo real e BFF", que já mostra os erros dele, e não num painel "Navegador" novo.
+- **Alertas**: só os dois tempos que a pessoa sente e que têm limite publicado, LCP acima de 4 s e INP acima de 500 ms.
+- **Sem prova ainda**: os roteiros e as consultas, que dependem do Floci (conferência única do fim).
+
+### 79. O painel do pacote 2 (30/12/2026, 11:45)
+
+- **Origem**: `GH-313-levantamento/retornos/simulacao-frontend-1.md`, com as opções das doze escolhas, aceitas. 17 mutações, todas derrubaram o teste esperado.
+- **Fica no pacote**: a chave nas quatro gravações de `run` e `task`, a tela pronta no início e no diagrama da execução, e a divisão dos quatro arquivos que passaram de 300 linhas. **Opções**: 1) deixar para depois; 2) fechar agora. **Escolhida**: 2: sem a chave, as quatro gravações respondem `400`.
+- **Limite aceito**: a recusa do conjunto de exemplo diz a resposta e a etapa; o campo só aparece quando a mensagem do serviço o cita.
+
+### 80. A documentação do pacote 2 e a primeira rodada das chaves (30/12/2026, 11:47)
+
+- **Documentação**: `GH-313-levantamento/retornos/simulacao-arquiteto-docs.md`, com as opções das sete escolhas, aceitas: adendo no ADR 0032 (a chave) e no ADR 0039 (rascunho e conjuntos de exemplo), sem ADR novo.
+- **Testes**: 2.199 rodados; 2 falhas no `run`, as duas do cenário montado pelo teste, e não do código.

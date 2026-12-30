@@ -78,14 +78,15 @@ Os eventos entram por `as unknown as ClientEvent`, porque o tipo ainda não tem 
 
 ### e2e (`process-simulation-history.spec.ts`; nada rodado)
 
-| Teste                                           | Falha esperada hoje     | Sabotagem                                                 |
-| ----------------------------------------------- | ----------------------- | --------------------------------------------------------- |
-| guarda, carrega, atualiza e exclui              | não há o bloco          | não enviar as respostas ao carregar; `PUT` sem `If-Match` |
-| falha ao listar oferece tentar de novo          | não há o bloco          | engolir o erro da lista                                   |
-| sem `processes:update` o bloco não aparece      | **passa hoje** (guarda) | mostrar o bloco a todos                                   |
-| volta a uma revisão anterior                    | não há o botão          | recarregar sem o rascunho novo                            |
-| recusa a volta quando outra pessoa gravou antes | não há o botão          | volta sem `If-Match`                                      |
-| relata o abandono de "Novo processo"            | nenhum aviso            | não relatar; mandar o nome digitado                       |
+| Teste                                                                   | Falha esperada hoje       | Sabotagem                                                 |
+| ----------------------------------------------------------------------- | ------------------------- | --------------------------------------------------------- |
+| guarda, carrega, atualiza e exclui                                      | não há o bloco            | não enviar as respostas ao carregar; `PUT` sem `If-Match` |
+| falha ao listar (só `GET .../sample-sets` falha) oferece tentar de novo | não há o botão (inferido) | engolir o erro da lista                                   |
+| sem `processes:update` o bloco não aparece                              | **passa hoje** (guarda)   | mostrar o bloco a todos                                   |
+| volta a uma revisão anterior                                            | não há o botão            | recarregar sem o rascunho novo                            |
+| recusa a volta quando outra pessoa gravou antes                         | não há o botão            | volta sem `If-Match`                                      |
+| a nova tentativa repete a chave (rascunho)                              | sem cabeçalho             | chave nova a cada envio; chave fixa                       |
+| relata o abandono de "Novo processo"                                    | nenhum aviso              | não relatar; mandar o nome digitado                       |
 
 **Chave de idempotência no e2e:** o contrato do `process` marca `Idempotency-Key` como obrigatória em todas as gravações (conferido no `openapi.yaml`; dispensadas: `contract-readings`, `simulations`, `validations`, `schema-conversions`). O motor do fake (`openapi-service.ts:180`) registra o cabeçalho ausente como desvio e reprova o teste. **Consequência:** specs existentes que gravam rascunho, processo, conexão ou parceiro devem ficar vermelhos até o painel mandar a chave. Não conferido rodando.
 
@@ -115,7 +116,8 @@ Só o que o desenho não define é escolha minha, marcado com (qa).
 - Comparar revisão com a atual, `Carregar mais`, histórico só com a revisão 1, erro do histórico.
 - Alteração local não gravada na volta; foco e anúncio da janela.
 - Conjunto: estado carregando, resposta sem campo correspondente, resposta recusada ao carregar, vencimento na lista, nome repetido, limite de 20.
-- Chave por intenção: o e2e só exige a presença; não há teste de "mesma intenção repete a chave" nem da gravação automática.
+- Chave por intenção: provada só na gravação manual do rascunho; faltam a gravação automática e as demais gravações (presença cobrada pelo contrato).
+- A ordem de `GET .../draft/revisions` no fake passou a ser da mais nova para a mais antiga. O único consumidor no painel é `process-api.ts:195`; se algum spec do e2e depender da ordem antiga por uma tela, não foi conferido.
 - `screen_ready` e `web_vital` no painel; abandono das outras 10 ações.
 - **`screen_ready` (proposta, sem teste):** um hook `useScreenReady(pending: boolean)` em `shared/hooks`, chamado onde a tela já decide entre carregando e conteúdo, que envia uma vez quando `pending` vira `false`. Se existe um ponto único não foi conferido: o frontend levanta.
 
@@ -124,3 +126,9 @@ Só o que o desenho não define é escolha minha, marcado com (qa).
 - **backend:** as 7 rotas em `process_routes.go`; kinds novos em `client_event_report.go` (lista fechada, `value` fracionário, hoje `int64`, cota 120); chave nas 3 rotas do run e na do task; `x-idempotency-exempt` no board; regerar os contratos de run, task e board.
 - **frontend:** a tela pelos rótulos acima; chave com `useIntentKey`; cota de 60 por aba e relatório separado.
 - **devops:** tirar as 5 entradas de `PENDING` depois do backend.
+
+## Não conferido
+
+- O caso "erro de script com ação" passar hoje no BFF é inferência: ele não apareceu na lista de falhas.
+- O motivo da falha dos dois primeiros testes do Vitest é inferido do código (limite e fila únicos); a saída veio cortada. Só o terceiro mostrou a mensagem.
+- Nenhuma falha esperada do e2e foi vista.
