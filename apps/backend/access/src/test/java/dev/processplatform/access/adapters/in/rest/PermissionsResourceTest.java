@@ -24,6 +24,7 @@ class PermissionsResourceTest {
     given().when().get("/permissions").then().statusCode(200)
         .body("$", hasSize(Permission.all().size()))
         .body("$", hasItems("workspace:manage", "processes:publish",
-            "executions:manage", "executions:migrate", "tasks:complete"));
+            "executions:manage", "executions:migrate", "tasks:complete",
+            "suggestions:read", "suggestions:manage"));
   }
 }

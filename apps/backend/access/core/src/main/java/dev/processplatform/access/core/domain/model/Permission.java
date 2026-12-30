@@ -29,7 +29,9 @@ public enum Permission {
   EXECUTIONS_MIGRATE("executions:migrate"),
   TASKS_READ("tasks:read"),
   TASKS_ASSIGN("tasks:assign"),
-  TASKS_COMPLETE("tasks:complete");
+  TASKS_COMPLETE("tasks:complete"),
+  SUGGESTIONS_READ("suggestions:read"),
+  SUGGESTIONS_MANAGE("suggestions:manage");
 
   private final String code;
 

@@ -43,5 +43,13 @@ public interface AccessConfig {
     String scope();
 
     String statusScope();
+
+    /**
+     * WHY: fixo, para o registro que implementa esta interface nos testes da
+     * persistência não depender dele.
+     */
+    default String permissionsScope() {
+      return "process-platform-services/permissions.read";
+    }
   }
 }
