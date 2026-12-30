@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -15,6 +16,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
@@ -30,6 +32,7 @@ import dev.processplatform.idempotency.Receipts;
 import dev.processplatform.task.core.application.service.CheckTaskField;
 import dev.processplatform.task.core.domain.model.FieldVerdict;
 import dev.processplatform.task.core.domain.port.out.FieldCheckReceipts;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.DeleteItemResponse;
@@ -220,5 +223,18 @@ class DynamoFieldCheckReceiptsTest {
     String item = sentPut().item().toString();
     assertFalse(item.contains(RAW_KEY), item);
     assertFalse(item.contains(RAW_HASH), item);
+  }
+
+  @Test
+  void namesTheUnknownKindOfAReceipt() {
+    Map<String, AttributeValue> item = new java.util.HashMap<>(
+        reservation().item());
+    item.put("outcome", AttributeValue.fromS("audit"));
+    dynamo.reads(item);
+
+    IllegalStateException failure = assertThrows(IllegalStateException.class,
+        () -> found(receipts));
+
+    assertTrue(failure.getMessage().endsWith(": audit"), failure.getMessage());
   }
 }

@@ -20,6 +20,7 @@ public class InMemoryFieldCheckReceipts implements FieldCheckReceipts {
   private final Map<ReceiptScope, Instant> reservations = new ConcurrentHashMap<>();
 
   private final Clock clock;
+  private RuntimeException writeFailure;
 
   public InMemoryFieldCheckReceipts() {
     this(Clock.systemUTC());
@@ -27,6 +28,11 @@ public class InMemoryFieldCheckReceipts implements FieldCheckReceipts {
 
   public InMemoryFieldCheckReceipts(Clock clock) {
     this.clock = clock;
+  }
+
+  /** Faz falhar, daqui em diante, a gravação e a liberação do veredito. */
+  public void failWrites(RuntimeException failure) {
+    this.writeFailure = failure;
   }
 
   @Override
@@ -45,6 +51,9 @@ public class InMemoryFieldCheckReceipts implements FieldCheckReceipts {
 
   @Override
   public Uni<Void> complete(NewReceipt receipt, Instant at) {
+    if (writeFailure != null) {
+      return Uni.createFrom().failure(writeFailure);
+    }
     reservations.remove(receipt.scope());
     receipts.put(receipt.scope(),
         new Receipt(receipt.requestHash(), receipt.result()));
@@ -53,6 +62,9 @@ public class InMemoryFieldCheckReceipts implements FieldCheckReceipts {
 
   @Override
   public Uni<Void> release(ReceiptScope scope, String requestHash) {
+    if (writeFailure != null) {
+      return Uni.createFrom().failure(writeFailure);
+    }
     if (receipts.remove(scope, new Receipt(requestHash, new InProgress()))) {
       reservations.remove(scope);
     }
@@ -66,6 +78,7 @@ public class InMemoryFieldCheckReceipts implements FieldCheckReceipts {
   public void clear() {
     receipts.clear();
     reservations.clear();
+    writeFailure = null;
   }
 
   private boolean keep(ReceiptScope scope, String requestHash, Instant at) {

@@ -36,7 +36,18 @@ public class KeyedFieldChecks {
     ConcealedRequest request = ConcealedRequest.of(new IdempotencyKey(key),
         incoming.hash());
     return new CheckTaskField.Key(request.key(), request.requestHash(),
-        () -> recordReplay(route));
+        () -> recordReplay(route), failure -> recordUnkept(route, failure));
+  }
+
+  /** WHY: só o tipo da falha, para nada do pedido chegar ao log. */
+  private static void recordUnkept(Map<String, String> route,
+      Throwable failure) {
+    LogContext.during(route,
+        () -> LOG.warnf(
+            "Field verdict answered without keeping it operation=%s error=%s",
+            OPERATION, failure.getClass().getSimpleName()));
+    METRICS.count(MetricLines.UNKEPT_VERDICTS, 1,
+        Map.of("operation", OPERATION));
   }
 
   private static void recordReplay(Map<String, String> route) {

@@ -110,6 +110,8 @@ public final class MetricLines {
 
   /** Repetição respondida com o resultado guardado, sem gravar de novo. */
   public static final String REPLAYED_REQUESTS = "ReplayedRequests";
+  /** Veredito respondido sem conseguir guardar ou liberar a reserva dele. */
+  public static final String UNKEPT_VERDICTS = "UnkeptFieldVerdicts";
   /** Pedido recusado porque outra tentativa com a mesma chave não terminou. */
   public static final String REQUESTS_IN_PROGRESS = "RequestsInProgress";
   /** Gravação que se repetiu porque outro pedido a disputou. */

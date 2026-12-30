@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,7 @@ import dev.processplatform.task.core.domain.model.CommandRequest;
 import dev.processplatform.task.core.domain.model.FieldVerdict;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.IdempotencyKey;
+import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.TaskDecision;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskDecided;
 import dev.processplatform.task.core.domain.model.TaskForm;
@@ -66,6 +68,7 @@ class FieldCheckUseCasesTest {
       tasks, CLOCK, checks, receipts);
   private final AtomicInteger replays = new AtomicInteger();
   private final AtomicInteger asked = new AtomicInteger();
+  private final List<Throwable> unkept = new ArrayList<>();
 
   @BeforeEach
   void storeTheTaskAndAllowTheDecision() {
@@ -122,7 +125,7 @@ class FieldCheckUseCasesTest {
   private CheckTaskField.Key key(String key, String requestHash) {
     return new CheckTaskField.Key(
         new dev.processplatform.idempotency.IdempotencyKey(key), requestHash,
-        replays::incrementAndGet);
+        replays::incrementAndGet, unkept::add);
   }
 
   private static CheckTaskField.Command typedCnpj(String value) {
@@ -414,6 +417,50 @@ class FieldCheckUseCasesTest {
 
     assertFails(TaskError.Code.FORBIDDEN, keyed("k-1", "hash"));
 
+    assertEquals(0, replays.get());
+  }
+
+  @Test
+  void answersTheVerdictWhenItCannotBeKept() {
+    IllegalStateException failure = new IllegalStateException("put");
+    receipts.failWrites(failure);
+
+    CheckTaskField.Verdict verdict = await(keyed("k-1", "hash"));
+
+    assertEquals(FieldVerdict.ACCEPTED, verdict.result());
+    assertEquals(List.of(failure), unkept);
+  }
+
+  @Test
+  void answersUnavailableWhenTheReservationCannotBeReleased() {
+    checker.answer("f-cnpj", FieldVerdict.UNAVAILABLE);
+    IllegalStateException failure = new IllegalStateException("delete");
+    receipts.failWrites(failure);
+
+    CheckTaskField.Verdict verdict = await(keyed("k-1", "hash"));
+
+    assertEquals(FieldVerdict.UNAVAILABLE, verdict.result());
+    assertEquals(List.of(failure), unkept);
+  }
+
+  @Test
+  void keepsTheFailureOfTheCallWhenTheReleaseAlsoFails() {
+    checker.fail("f-cnpj", TaskError.tooManyChecks("limite"));
+    receipts.failWrites(new IllegalStateException("delete"));
+
+    assertFails(TaskError.Code.TOO_MANY_CHECKS, keyed("k-1", "hash"));
+
+    assertEquals(1, unkept.size());
+  }
+
+  @Test
+  void asksAgainWhenAnotherPersonSendsTheSameKey() {
+    await(keyed("k-1", "hash"));
+    grants.actAs(new PersonId("p-bia"));
+
+    await(keyed("k-1", "hash"));
+
+    assertEquals(2, checker.requests().size());
     assertEquals(0, replays.get());
   }
 

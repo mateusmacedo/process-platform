@@ -11,6 +11,7 @@ import dev.processplatform.task.core.domain.port.out.FieldCheckReceipts;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import dev.processplatform.task.core.domain.model.FieldVerdict;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.PendingCheck;
@@ -50,14 +51,18 @@ public final class CheckTaskField {
     }
   }
 
-  /** A chave do pedido, o resumo dele e o aviso de resposta pelo recibo. */
+  /**
+   * A chave do pedido, o resumo dele e os avisos de resposta pelo recibo e de
+   * recibo que não pôde ser guardado nem liberado.
+   */
   public record Key(IdempotencyKey key, String requestHash,
-      Runnable replayed) {
+      Runnable replayed, Consumer<Throwable> unkept) {
 
     public Key {
       Objects.requireNonNull(key, "key");
       Objects.requireNonNull(requestHash, "requestHash");
       Objects.requireNonNull(replayed, "replayed");
+      Objects.requireNonNull(unkept, "unkept");
     }
   }
 
@@ -119,19 +124,27 @@ public final class CheckTaskField {
   }
 
   // WHY: sem veredito não há o que repetir, e a chave volta a valer para a
-  // próxima tentativa.
+  // próxima tentativa. Com a resposta da API na mão, a falha ao guardar ou
+  // liberar não a troca por um erro: a reserva vence sozinha.
   private Uni<Verdict> call(Command command, PendingCheck field,
       PersonId person, ReceiptScope scope, Key key) {
     return checks.one(command.target(), person, field, Purpose.TYPING)
         .map(result -> new Verdict(result, result == FieldVerdict.REFUSED
             ? Optional.of(field.check().message())
             : Optional.empty()))
-        .onFailure().call(() -> receipts.release(scope, key.requestHash()))
-        .call(verdict -> verdict.result() == FieldVerdict.UNAVAILABLE
+        .onFailure().call(() -> bestEffort(
+            receipts.release(scope, key.requestHash()), key))
+        .call(verdict -> bestEffort(verdict.result() == FieldVerdict.UNAVAILABLE
             ? receipts.release(scope, key.requestHash())
             : receipts.complete(
                 new NewReceipt(scope, key.requestHash(), verdict),
-                clock.instant()));
+                clock.instant()),
+            key));
+  }
+
+  private static Uni<Void> bestEffort(Uni<Void> keeping, Key key) {
+    return keeping.onFailure().invoke(key.unkept()).onFailure()
+        .recoverWithNull();
   }
 
   private Uni<Verdict> taken(ReceiptScope scope, Key key) {
