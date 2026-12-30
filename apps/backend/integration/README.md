@@ -65,6 +65,23 @@ Não prova: a rota da entrada externa, a checagem por pedido do par `client_id` 
 
 O script cria e apaga só os clients que ele mesmo criou (nome com prefixo da execução), inclusive em falha. Sai com código diferente de zero se alguma verificação falhar. Segredos e tokens não aparecem na saída.
 
+## Workspace excluído
+
+O `integration-consumer` recebe `workspace.deleted.v1` ([ADR 0046](../../../docs/adr/0046-exclusao-de-workspace-e-evento-do-access.md)): grava a marca de encerramento, desliga as integrações de entrada e os webhooks do workspace e apaga a credencial de máquina de cada integração. Os itens e as entregas ficam guardados. O que já foi apagado leva `credentialErasedAt`, e a reentrega do evento continua de onde parou.
+
+No intervalo até o evento, a entrada externa e o envio de webhook perguntam ao `access`, com a credencial de máquina do serviço, se o workspace ainda existe:
+
+- Workspace excluído: a entrada responde `403`, com o texto das outras recusas, e a entrega fica em falha, com o resumo `espaco_excluido`.
+- `access` sem resposta: a entrada responde `503`, e a entrega volta à fila sem gastar tentativa.
+
+| Variável                           | Para quê                                                                                  |
+| ---------------------------------- | ----------------------------------------------------------------------------------------- |
+| `INTEGRATION_ACCESS_URL`           | Endereço do `access` (SSM `access/api/base-url`)                                          |
+| `INTEGRATION_OAUTH_BASE_URL`       | Endereço do provedor que emite o token de máquina do serviço                              |
+| `INTEGRATION_MACHINE_CLIENT_ID`    | Client do serviço (SSM `integration/cognito-client/id`)                                   |
+| `INTEGRATION_MACHINE_SECRET_ARN`   | ARN do segredo do client no Secrets Manager (SSM `integration/cognito-client/secret-arn`) |
+| `INTEGRATION_COGNITO_USER_POOL_ID` | Pool dos clients das integrações, onde o consumidor apaga a credencial                    |
+
 ## Persistência
 
 A tabela é `integration/table/name`. Toda chave começa pelo workspace:

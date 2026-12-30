@@ -112,3 +112,54 @@ Decisão do team-lead, com a mensagem dele como fonte: guardar responsável e `v
 | 3. "Antes" do recorte  | Feito. Sem responsável ou regra, a chave fica ausente no `before`; não há estado "indisponível"                                                                                                                                                                                                                           |
 | 4. Contrato de entrada | O `Graph` traz o responsável (`NodeData.assignee()`); nenhum caso ficou recusado por falta dele                                                                                                                                                                                                                           |
 | 5. Log                 | `SuggestionReport` leva só quantidades                                                                                                                                                                                                                                                                                    |
+
+## Acertos do 1.4.4
+
+Nada foi compilado, formatado nem testado; as linhas citadas podem mudar no `spotlessApply`. Caminhos a partir de `apps/backend/assistance/core/src/`, na worktree `GH-276`; `.../` é `dev/processplatform/assistance/core/domain/model/`.
+
+### Arquivos alterados nesta rodada
+
+- `main/java/.../`: `SharedDesign`, `ChangedSteps`, `StepChange` (javadoc) e `ContractFields`.
+- `test/java/.../`: `SharedDesignTest` e `ProposalReviewTest`.
+- `ModelInput` não mudou nesta rodada.
+
+### 1. Candidatos no "antes"
+
+- O recorte sem seleção guarda `candidates` (`SharedDesign.java:52`). O `before` os traz com `kind`, `id`, `expression` e `sameUnitAs` (`ChangedSteps.java:83`). Lista vazia sai como `[]`, e campo ausente não sai.
+- No `after`, o `setAssignee` retira `assignee` e `candidates` e escreve `assigneeText` (`ChangedSteps.java:112-113`).
+- Regra: o `process` recusa os dois juntos (`apps/backend/process/core/.../domain/model/CandidateRules.java:47-48`, `candidates-with-assignee`). O `StepBlocks` existe só no `assistance` e não trata de candidatos (só diz quem aceita responsável).
+- O modelo não consegue mandar `candidates`: campo fora da forma é recusado (`.../ProposalContract.java:67` aplica a forma, e `packages/inference/.../OutputShape.java:166-169` recusa o campo desconhecido).
+- A persistência grava o recorte pelo `GraphDocument` (`packages/assistance-persistence/.../SuggestionItems.java:99` e `:167`), e o `CandidatesDocumentTest` do `process-document` cobre `expression` e `sameUnitAs`. Lista vazia na ida e volta: não conferido.
+
+### 2. Prova do que não sai
+
+- `sendsNothingOfWhatIsOutsideTheListInAnyRequest`: 8 pedidos (`describeProcess` sem seleção, com bloco, ramo e campo; `editBranch` no ramo; `editField` em cada um dos três campos). Procura 26 valores no `toString` do `InferenceRequest` inteiro (instruções, entrada e contrato), montado por `Suggestion.requested(...).modelRequest(...)`. Antes, confere que o desenho do teste tem cada valor. A regra do campo selecionado precisa aparecer, e todo o resto precisa faltar.
+- `editBranch` e `editField` sem seleção não existem: `SuggestionSelection.requireFor` os recusa.
+- Novos também: `keepsTheCandidatesWithoutSendingThemWhenNothingIsSelected`, `showsTheCandidatesBeforeAndDropsThemWithAnAssignee` e `tellsAnEmptyListOfCandidatesFromNone`.
+
+### 3. Lista do que sai
+
+O `ModelInput` monta o pedido só com campos escolhidos: `stepOf` (`ModelInput.java:98`), `branchesOf` (`:119`) e `fieldsOf` (`:132`) partem de um mapa vazio. Não há cópia com retirada, então não precisou inverter. A separação do recorte por nome próprio não é necessária. A retirada de chaves em `ChangedSteps` age no antes e depois mostrado à pessoa, e não no pedido ao fornecedor.
+
+### Decisões
+
+| Questão                          | Opções                                                                     | Escolhida e porquê                                                                                                                                                                                                                                            | Fonte                                                                     |
+| -------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Regra de exibição no `editField` | a de todos os campos do formulário, como estava; só a do campo selecionado | **Só a do selecionado. Muda o comportamento.** Segue a letra do pedido. A entrada 75 diz "na edição do próprio campo, como já era", e o código mandava a de todos os campos do bloco; se a intenção era manter, reverter é uma linha em `SharedDesign.formOf` | pedido `backend-276-nucleo-2.md`, item 2; relatório da GH-275, entrada 75 |
+| Onde cortar as outras regras     | no `ModelInput`; no recorte                                                | No recorte: o que não vai ao modelo nem serve à conferência não é guardado                                                                                                                                                                                    | ADR 0065, "Dados por finalidade"; `ProposalReview` não lê `visibleWhen`   |
+| Lista de candidatos vazia        | omitir; escrever `[]`                                                      | Escrever: vazia vale para ninguém, e ausente, para qualquer membro                                                                                                                                                                                            | `plans/backend/GH-275-partes/03-descrever-processo.md:16`                 |
+
+### Depende de outros
+
+- **Painel:** ao aplicar um `setAssignee`, retirar `candidates` do bloco, como já faz o `assigneePatch` do editor (`apps/frontend/backoffice/src/app/(painel)/processos/properties/assignee-field.tsx:137-141`). A tela do antes e depois precisa mostrar os candidatos.
+- **ADR 0065:** o registro do recorte sem seleção precisa incluir os candidatos.
+
+### Comandos do Gradle (pela trava, um por vez)
+
+```bash
+./gradlew --no-daemon :assistance-core:spotlessApply
+./gradlew --no-daemon :assistance-core:testClasses :assistance-persistence:testClasses :assistance-consumer:testClasses :assistance:testClasses
+./gradlew --no-daemon -Pcoverage :assistance-core:test :assistance-core:jacocoTestCoverageVerification
+```
+
+O último só se for investigar antes da esteira.

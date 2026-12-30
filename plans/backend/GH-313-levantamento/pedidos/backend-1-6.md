@@ -21,3 +21,9 @@ A lista exclusiva está nas linhas 1.6 da seção 7. `go.mod`, `project.json`, D
 ## Conferência e retorno
 
 `go vet` e `go test` das pastas Go tocadas, pelo `heavy-run`. O Gradle é de quem orquestra. Retorno em `../retornos/backend-1-6.md`.
+
+## Onde está a lista (do devops)
+
+- A fonte é `packages/contracts/telemetry/span-attributes.json`.
+- Java: o `processResources` da lib `tracing` a copia para o recurso `dev/processplatform/tracing/span-attributes.json`.
+- Go: `//go:embed span-attributes.json` na raiz de `packages/go-tracing`, cópia ignorada pelo git e feita pelo `contracts:sync-go`.
