@@ -150,8 +150,9 @@ call_access() {
 }
 
 send_access_json() {
-  local method="$1" path="$2" json="$3"
-  call_access "${method}" "${path}" -H 'Content-Type: application/json' --data "${json}"
+  local method="$1" path="$2" key="$3" json="$4"
+  call_access "${method}" "${path}" -H "Idempotency-Key: smoke-${run_id}-access-${key}" \
+    -H 'Content-Type: application/json' --data "${json}"
 }
 
 call_process() {
@@ -231,13 +232,13 @@ expect "com token adulterado, a lista responde 401" \
 expect "o access registra a pessoa no /me" "$(call_access GET /me)" 200
 person_id="$(jq -r .id "${body}")"
 expect "o access cria o workspace do teste" \
-  "$(send_access_json POST /workspaces "{\"name\":\"Smoke process ${run_id}\"}")" 201
+  "$(send_access_json POST /workspaces workspace "{\"name\":\"Smoke process ${run_id}\"}")" 201
 workspace_id="$(jq -r .id "${body}")"
 readonly processes_path="/v1/workspaces/${workspace_id}/processes"
 expect "o access mostra o workspace com o papel inicial" "$(call_access GET "/workspaces/${workspace_id}")" 200
 admin_role="$(jq -r '.roles[] | select(.name == "Administrador") | .id' "${body}")"
 expect "a pessoa entra no workspace como membro" \
-  "$(send_access_json PUT "/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}")" 200
+  "$(send_access_json PUT "/workspaces/${workspace_id}/members/${person_id}" member "{\"roles\":[\"${admin_role}\"]}")" 200
 
 expect "com as permissões lidas do access, a lista responde 200" "$(call_process GET "${processes_path}")" 200
 expect "a lista do workspace novo vem vazia" "$(jq -c .items "${body}")" "[]"

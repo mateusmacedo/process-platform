@@ -3,8 +3,6 @@ package dev.processplatform.process.adapters.in.rest;
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.lang.annotation.ElementType;
@@ -29,7 +27,6 @@ import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
-import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
 
 /**
@@ -527,10 +524,9 @@ class OpenApiResponsesTest extends ResourceTestBase {
   @Test
   void answersTheUnexpectedFailureAsTheContractDeclares()
       throws IOException {
-    when(access.me(anyString())).thenReturn(
-        Uni.createFrom().failure(new RuntimeException("falha do access")));
+    partners.failNextList();
 
-    conforms("GET /v1/workspaces/{workspaceId}/activity-types", 500,
-        given().get(WS + "/activity-types"));
+    conforms("GET /v1/workspaces/{workspaceId}/partners", 500,
+        given().get(WS + "/partners"));
   }
 }
