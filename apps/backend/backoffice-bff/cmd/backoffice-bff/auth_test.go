@@ -140,7 +140,7 @@ func TestSessionDevolveAAutorizacaoQueOAccessInforma(t *testing.T) {
 	newAuthorizedRouter(&stubProvider{profile: ana}, authorizations).ServeHTTP(recorder, sessionRequest())
 
 	want := `{"user":{"displayName":"Ana","email":"ana@example.com","personId":"p-1"},"platformAdmin":true,` +
-		`"workspaces":[{"id":"w-1","name":"Jurídico","permissions":["boards:read"]}]}`
+		`"workspaces":[{"id":"w-1","name":"Jurídico","permissions":["boards:read"]}],"recentWorkspaceIds":[]}`
 	if got := strings.TrimSpace(recorder.Body.String()); got != want {
 		t.Fatalf("corpo esperado %s, recebido %s", want, got)
 	}

@@ -37,9 +37,10 @@ func NewClient(baseURL string, client *http.Client) *Client {
 }
 
 type meResponse struct {
-	ID            string              `json:"id"`
-	PlatformAdmin bool                `json:"platformAdmin"`
-	Workspaces    []workspaceResponse `json:"workspaces"`
+	ID                 string              `json:"id"`
+	PlatformAdmin      bool                `json:"platformAdmin"`
+	Workspaces         []workspaceResponse `json:"workspaces"`
+	RecentWorkspaceIDs []string            `json:"recentWorkspaceIds"`
 }
 
 type workspaceResponse struct {
@@ -48,8 +49,9 @@ type workspaceResponse struct {
 	Permissions []string `json:"permissions"`
 }
 
-// Of lê de GET /me o ID interno da pessoa, se ela administra a plataforma e os
-// workspaces que ela pode usar, com as permissões de cada um.
+// Of lê de GET /me o ID interno da pessoa, se ela administra a plataforma, os
+// workspaces que ela pode usar, com as permissões de cada um, e os últimos que
+// ela abriu.
 //
 // WHY: quem decide a lista é o access: ele já devolve em /me todos os
 // workspaces para quem administra a plataforma. O BFF só repassa, sem juntar
@@ -63,9 +65,10 @@ func (c *Client) Of(ctx context.Context, accessToken string) (core.Authorization
 		return core.Authorization{}, err
 	}
 	return core.Authorization{
-		PersonID:      me.ID,
-		PlatformAdmin: me.PlatformAdmin,
-		Workspaces:    accessOf(me.Workspaces),
+		PersonID:           me.ID,
+		PlatformAdmin:      me.PlatformAdmin,
+		Workspaces:         accessOf(me.Workspaces),
+		RecentWorkspaceIDs: me.RecentWorkspaceIDs,
 	}, nil
 }
 
