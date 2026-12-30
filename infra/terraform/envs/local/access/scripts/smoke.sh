@@ -11,8 +11,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 api_url="$(ssm_value access/api/base-url)"
 target_group="$(output_of target_group_arn)"
 min_instances="$(output_of min_instances)"
-traffic_target="$(output_of traffic_target)"
-readonly api_url target_group min_instances traffic_target
+readonly api_url target_group min_instances
 
 [[ "${api_url}" == "$(output_of api_url)" ]] || fail "o endereço do SSM não é o da API deste ambiente: ${api_url}"
 echo "ok     o SSM traz o endereço da API privada"
@@ -24,7 +23,7 @@ echo "ok     ${healthy} instâncias saudáveis"
 response="$(curl -sS --max-time 10 -D - -o /dev/null "${api_url}/me" | tr -d '\r')"
 grep -qE '^HTTP/[0-9.]+ 401' <<<"${response}" || fail "sem token, GET /me deveria responder 401 e respondeu: $(head -1 <<<"${response}")"
 grep -qi '^www-authenticate: bearer' <<<"${response}" || fail "o 401 não veio do access: falta o WWW-Authenticate"
-echo "ok     sem token, o access recusa (destino: ${traffic_target})"
+echo "ok     sem token, o access recusa"
 
 received="$(status_of "${api_url}/health/ready")"
 [[ "${received}" == "404" ]] || fail "a saúde do container não é da API, e GET /health/ready respondeu ${received}"

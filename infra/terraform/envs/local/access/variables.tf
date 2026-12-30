@@ -21,12 +21,6 @@ variable "image_tag" {
   default     = null
 }
 
-variable "traffic_target" {
-  description = "Quem passa a atender o access: `container` (ECS) ou `lambda`, a volta atrás. Nulo mantém quem está atendendo e, na primeira aplicação, é o container (runbook access-no-ecs)."
-  type        = string
-  default     = null
-}
-
 variable "autoscaling" {
   description = "Mínimo e máximo de instâncias e a CPU média alvo, em %."
   type = object({

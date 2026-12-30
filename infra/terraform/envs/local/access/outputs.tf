@@ -3,11 +3,6 @@ output "api_url" {
   value       = "${local.floci_from_host}/_aws/execute-api/${module.entry.api_id}/$default"
 }
 
-output "traffic_target" {
-  description = "Quem atende o access: container ou lambda."
-  value       = module.entry.traffic_target
-}
-
 output "image_tag" {
   description = "Tag da imagem no ar."
   value       = local.image_tag

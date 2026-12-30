@@ -41,12 +41,11 @@ locals {
     "access/ecr-repository/arn",
     "access/table/name",
     "access/table/arn",
-    "access/function/arn",
   ])
 }
 
-# WHY: o SSM é a única interface com a plataforma, os dados e a função (ADR 0004 e
-# ADR 0009), e o plan falha listando tudo o que falta, em vez de falhar no meio do
+# WHY: o SSM é a única interface com a plataforma e os dados (ADR 0004 e ADR
+# 0009), e o plan falha listando tudo o que falta, em vez de falhar no meio do
 # apply.
 data "aws_ssm_parameters_by_path" "contract" {
   path      = local.ssm_prefix
@@ -59,7 +58,7 @@ data "aws_ssm_parameters_by_path" "contract" {
         [for name in self.names : trimprefix(name, "${local.ssm_prefix}/")],
       )) == 0
       error_message = format(
-        "Contrato SSM incompleto em %s. Faltam: %s. Aplique o infra-local-platform e o infra-local-data e rode pnpm nx deploy access (ordem de implantação).",
+        "Contrato SSM incompleto em %s. Faltam: %s. Aplique o infra-local-platform e o infra-local-data (ordem de implantação).",
         local.ssm_prefix,
         join(", ", sort(setsubtract(
           local.required_parameters,
@@ -129,8 +128,7 @@ locals {
   )
 }
 
-# NOTE: a API de autorização no ECS (ADR 0066), o mesmo código da Lambda no
-# runtime de container (ADR 0008).
+# NOTE: a API de autorização no ECS (ADR 0066).
 module "service" {
   source = "../../../modules/service-ecs"
 
@@ -159,8 +157,7 @@ module "service" {
   tags = local.tags
 }
 
-# WHY: as mesmas ações e os mesmos recursos do papel da Lambda (serverless.yml do
-# access), que segue no ar para a volta atrás.
+# WHY: só as ações que o access usa, e só na tabela e no diretório de pessoas dele.
 data "aws_iam_policy_document" "task" {
   statement {
     sid = "ReadAndWriteTheTable"
