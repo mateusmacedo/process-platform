@@ -1,5 +1,7 @@
 # Retorno do backend: pacote 1, passo 1.6 (limpeza do trace na origem, #334)
 
+> Nota de quem orquestra (30/12/2026): o "Java 11/11" da linha dos casos de conformidade saiu de `javac`, fora do Gradle, e não vale como prova. Os mesmos casos contam só pela rodada do Gradle.
+
 Sem commit, sem container, sem Gradle. Nenhum `_test.go`, `src/test` ou `testFixtures` tocado.
 
 ## Arquivos

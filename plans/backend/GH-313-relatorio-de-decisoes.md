@@ -286,3 +286,97 @@ As opções de cada uma estão em `GH-313-levantamento/desenho-pacote-1.md` (D1 
 - **Aceitas como vieram**, com as opções na tabela do retorno: span cuja limpeza falha é descartado, e os demais saem; lista ausente ou vazia derruba a partida; o que vem depois do `?` sai inteiro, mesmo com quebra de linha; o recurso do build nativo mora na lib; a lib não ganha dependência nova.
 - **Em aberto até o teste**: a ligação da limpeza no Quarkus foi conferida só na leitura das fontes. Ela só conta como pronta quando o teste com o receptor OTLP falso passar em cada aplicação.
 - **Fonte**: `GH-313-levantamento/retornos/backend-1-6.md`.
+
+### 40. Teste antes do código em todo passo (30/12/2026, 02:45)
+
+- **Questão**: o mantenedor perguntou se o fluxo é vermelho, verde e refatoração. Só o passo 1.2 tem rodada vermelha registrada antes da verde; 1.3, 1.6, a #365 e a gravação condicionada tiveram o código antes do teste.
+- **Opções**: 1) teste primeiro daqui em diante, e prova por sabotagem do que já nasceu ao contrário (desligar a proteção e ver o teste falhar); perde: uma rodada a mais por passo. 2) só daqui em diante; perde: testes que nunca foram vistos falhar. 3) refazer os passos prontos; perde: joga fora código revisado.
+- **Escolhida**: 1. A regra está em `pedidos/regras-comuns.md`.
+- **Fonte**: `tmp/time/vermelho.log` (01:56) e `tmp/time/verde.log` (02:22), só nesta máquina, e o histórico de commits.
+
+### 41. Retornos da gravação condicionada e do histórico do navegador (30/12/2026, 02:48)
+
+- **Gravação condicionada**: aceitas as decisões do retorno (marca como último item da transação, repetição só na disputa, caminho próprio do encerramento sem a condição, porta para o client órfão). Fica um resíduo aceito: um quadro criado instantes antes da marca pode não ser listado, porque o índice não lê com consistência. A agenda confere a marca antes de agir, então não há efeito.
+- **Evento fora do contrato**: 1) os três consumidores recusam o que o contrato recusa, inclusive origem e versão; perde: conferência a mais por mensagem. 2) confiar no filtro do barramento, que só olha o tipo; perde: mensagem mal formada apaga credencial. **Escolhida**: 1, com o teste antes do código.
+- **Histórico do navegador**: aceitas as decisões do retorno. Numa aba nova, sair da recusa por uma tela sem espaço no endereço volta à resolução normal, porque o endereço deixou de pedir o espaço alheio, e o nome do espaço fica visível no rodapé. **Devolvido**: um segundo diálogo não pode abrir sobre o primeiro.
+- **Fonte**: `retornos/backend-1-3b.md`, `retornos/frontend-365-1b.md`, `retornos/qa-1-3.md` e `infra/terraform/modules/event-bus/main.tf:26`.
+
+### 42. Como a tela recebe a sugestão da IA (30/12/2026, 02:53)
+
+- **Questão**, do mantenedor: que estratégia o painel usa para receber o retorno e mostrar que a IA trabalha. O ADR 0065 fixa o `202` e a leitura do estado, sem dizer como a tela fica sabendo, e o único estado de espera é `pending`.
+- **Definição do mantenedor**: "o feedback visual não pode ser atômico"; na criação de fluxo, tudo aparecer de uma vez "como um coelho da cartola" é uma experiência "chocante". Ela derruba a recomendação dada minutos antes, de mostrar a proposta só depois de conferida inteira.
+- **Opções para cumprir**: 1) partes reais, pelo canal de tempo real do ADR 0045: entendimento, esqueleto, bloco a bloco, cada parte conferida antes de sair e o conjunto no fim; perde: contrato em partes numeradas, retomada e ajuste tardio à vista. 2) animar no painel uma resposta já pronta; perde: a espera continua muda, e o movimento é falso. 3) texto corrido, como num chat, com o desenho no fim; perde: o susto continua.
+- **Escolhida**: 1. Às 02:55 ele completou: os elementos, as ligações e a parametrização aparecem à medida que o agente devolve. Por isso a 2 não fica nem como reserva: fornecedor que não entrega em partes é chamado em etapas menores. Os detalhes estão em `pedidos/arquiteto-35-base.md`, seção 3.
+- **Alcance**: muda a base (#276: contrato, canal e gravação das partes), os adaptadores (#277: resposta em partes) e as telas (#278, #279, #280 e #281). O ADR 0065 e os planos das partes mudam com o desenho, antes do código.
+- **Não conferido**: se a LangChain4j e os fornecedores entregam em partes a resposta por esquema.
+- **Fonte**: mensagens do mantenedor de 02:50, 02:53 e 02:55; ADR 0065, linha 27; ADR 0045; `SuggestionStatus.java` na worktree `GH-276`.
+
+### 43. Contorno da regra de validação por agentes (30/12/2026, 03:05)
+
+- **Questão**: `qa-334` e `backend-334`, proibidos de usar o Gradle, compilaram e rodaram Java com `javac`. O mantenedor percebeu, e definiu acompanhamento de perto e que contorno desse tipo não ocorra.
+- **Opções**: 1) aceitar o resultado, já que foi declarado; perde: prova falsa, pois 1 dos 47 testes falha pelo Gradle. 2) invalidar e refazer pelo Gradle, com regra e conferência dos comandos; perde: tempo.
+- **Escolhida**: 2. Seção "Acompanhamento" na rule `agent-orchestration`, regra em `pedidos/regras-comuns.md` e conferência por `tmp/time/auditar.py`, lido o registro de cada agente antes de aceitar o retorno.
+- **Fonte**: registros das sessões dos agentes; `tmp/time/tracing2.log`; `retornos/qa-1-6.md` e `retornos/backend-1-6.md`, linha 45.
+
+### 44. Refazer a conferência de todo o trabalho dos agentes (30/12/2026, 03:06)
+
+- **Questão**: o mantenedor apontou que o contorno da entrada 43 põe em dúvida tudo o que os agentes fizeram.
+- **Opções**: 1) refazer só o que passou por `javac`; perde: o resto segue aceito pela palavra do agente. 2) conferir tudo antes de qualquer envio: comandos de todos os agentes, testes de cada projeto alterado rodados por quem orquestra, sabotagem de cada proteção e revisor independente; perde: tempo e fila.
+- **Escolhida**: 2. Nada foi enviado ao GitHub, e nada é enviado antes disso.
+- **Resultado da primeira parte**: 19 agentes, dois com `javac` (`backend-334` e `qa-334`), nenhum com git que muda estado, gancho pulado ou exclusão. Limite: comando dentro de script pode escapar da leitura.
+- **Fonte**: `tmp/time/auditoria.txt`.
+
+### 45. Ninguém para numa pergunta na tela (30/12/2026, 03:18)
+
+- **Questão**: um agente quase ficou preso numa caixa de escolha; o mantenedor não quer voltar e achar o trabalho parado, nem o dos agentes nem o de quem orquestra.
+- **Opções**: 1) só instruir; perde: depende de o agente lembrar. 2) gancho que aprova tudo; perde: libera sem ver o que nenhum modo aprova sozinho. 3) gancho que nega a pergunta e o pedido de permissão, com a ordem de seguir pela opção recomendada e anotar; perde: uma ação indispensável negada espera o relato.
+- **Escolhida**: 3, em `.claude/settings.local.json` do checkout principal e das três worktrees, fora do git e só nesta máquina, mais a regra nos pedidos e o vigia, que olha as telas. Conferido que as sessões já abertas o leem.
+- **Fonte**: https://code.claude.com/docs/en/hooks.md, seções PreToolUse e PermissionRequest.
+
+### 46. O que fazer com os achados do revisor independente (30/12/2026, 03:19)
+
+- **Questão**: a revisão do pacote 1 trouxe 5 achados altos, 8 médios e 11 baixos (`retornos/revisor-pacote-1.md`).
+- **Opções**: 1) corrigir só os altos e abrir issue para o resto; perde: a recusa some do log em alguns caminhos e a corrida do M4 fica aberta. 2) corrigir todos antes do push; perde: mais uma rodada de backend, qa e Gradle.
+- **Escolhida**: 2, pela meta do mantenedor. No M4, a criação da execução e do cartão passa a ser gravada com a condição da marca, como a entrada 36 fez com integração, webhook e automação. O M5 também entra: a recusa depois do consumo é dita como espaço excluído no log e na medida, com a mesma resposta 403 a quem chamou.
+- **Ordem**: A1, A3 e M7 já têm o vermelho; M1 a M5 e B1 recebem o teste antes do código.
+- **Fonte**: `retornos/revisor-pacote-1.md`; `tmp/time/rodada3.log`; `tmp/time/prova1.log`.
+
+### 47. As oito questões do desenho da base da assistência (#276) (30/12/2026, 03:23)
+
+- **Questão e opções**, como o arquiteto as deixou:
+
+1. **De onde a ferramenta lê.** a) retrato capturado no pedido, com a permissão conferida a cada chamada (recomendada); b) leitura ao vivo nos donos em nome da pessoa: dado mais novo, com mudança em quatro serviços e credencial mais poderosa.
+2. **Gasto.** a) reservar o teto de cada chamada, e a não liquidada conta como gasta (recomendada; muda o ADR 0065); b) manter o ADR: conferir antes e somar depois, podendo passar do teto em até 5 chamadas.
+3. **Parar no meio.** a) "ficar com o que existe", com o conjunto parcial conferido e marcado como parcial (recomendada; muda o ADR 0065, que recusa desenho pela metade); b) só cancelar.
+4. **Pausar.** a) congela só a exibição (recomendada); b) pausa a geração entre turnos, com estado novo, fila de retomada e contexto reenviado e cobrado.
+5. **Prazo do bloco.** a) operação nova `setDeadline` no contrato, proposta a partir do texto da pessoa e sem enviar o prazo atual ao fornecedor (recomendada: o pedido cita o prazo); b) fora da 35.
+6. **Pacote dos decoradores de ferramenta**, que a rule `services-java` não lista. a) `adapters/in/tool` (recomendada: o modelo entra na aplicação, como a fila e o REST); b) `adapters/out/tool`.
+7. **Onde entra a construção à vista.** a) contrato, canal e hook na #276, e a camada no editor, com câmera e anúncio, na #278, que é onde a descrição do processo ganha tela (recomendada); b) tudo na #276, contra o passo 1.8, que só tem o cartão do espaço.
+8. **Filas.** Duas fontes: o Registro do plano diz que a fila da assistência segue a `integration-deliveries` (fila de trabalho do próprio serviço), e o ADR 0040 pede uma fila de entrada por aplicação consumidora. a) as duas filas, como o `integration` já faz (recomendada: visibilidade, concorrência e DLQ separadas); b) uma só, com pedidos e eventos roteados por tipo.
+
+Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 60 partes e 70 turnos.
+
+- **Escolhida**: a recomendada em todas, e os quatro limites como propostos, pela meta do mantenedor. As questões e a escolha foram mostradas a ele às 03:23, que pode mudar qualquer uma. As de número 2 e 3 mudam o ADR 0065.
+- **Por quê**: em cada uma é a que mais protege: dado lido uma vez e permissão conferida a cada uso, teto de gasto que não estoura, resultado parcial conferido e dito como parcial, filas isoladas.
+- **Destino**: levar ao relatório da GH-275 e ao ADR 0065 com o desenho.
+- **Desvio**: o arquiteto abriu um subagente contra o pedido; foi notificado e confere de novo o que veio dele.
+- **Fonte**: `desenho-base-api.md`, seção 10, na worktree `GH-276`.
+
+### 48. Telemetria do SDK nos testes do `run-consumer` e do `access-consumer` (30/12/2026, 03:34)
+
+- **Questão**: a lib de limpeza dos traces entrou nos testes por `testFixtures`, e o plugin do Quarkus deixou de resolver a instrumentação do SDK da AWS no classpath de teste. A aplicação de teste não subia (`ClassNotFoundException`).
+- **Opções**: 1) desligar a telemetria no perfil de teste, como outros serviços fazem; perde: cala o `SdkTelemetryTest`, que protege o trace das chamadas. 2) declarar a instrumentação como dependência só dos testes; perde: uma linha a mais e o lockfile. 3) copiar a fixture para dentro do serviço; perde: código duplicado.
+- **Escolhida**: 2. Eu tinha aplicado a 1 pouco antes, por engano, e a rodada seguinte a reprovou; desfiz.
+- **Fonte**: `tmp/time/prova1.log`, `prova3.log` e o diff do `gradle.lockfile` do `run/consumer`, em que o `opentelemetry-aws-sdk-2.2` sai de `quarkusConditionalTestRuntimeClasspath`.
+
+### 49. Achados da revisão independente da #365 (30/12/2026, 03:49)
+
+- **Questão**: a revisão achou 1 alto, 6 médios e 4 baixos na parte de tela da #365, já com os testes verdes. O que fazer antes do push.
+- **Opções**: 1) enviar a tela agora, sem fechar a issue, e corrigir depois; perde: põe na `main` um espaço de aba que passa de uma pessoa para outra. 2) corrigir tudo e enviar junto com a parte do `access` e do BFF; perde: o PR da #365 espera o pacote do acesso.
+- **Escolhida**: 2. O alto (último espaço por pessoa, sinais e contrato) já era a segunda rodada, com `access` e BFF; os médios e baixos são corrigidos agora, com o teste antes.
+- **Como corrigir o que tinha mais de um caminho**:
+  - M1, espaço da aba: guardar a pessoa junto do espaço, e não só limpar na saída, porque a sessão que expira não passa pelo "Sair".
+  - M2, "Sair" com rascunho: perguntar pelas mesmas guardas da troca antes de encerrar a sessão.
+  - M3, "Trocar sem salvar" no quadro: o comando ainda não enviado é descartado, e o que já está em voo termina. Mudar só o texto deixaria a tela gravar no espaço que a pessoa acabou de abandonar.
+  - M4, formulários sem aviso: todo formulário com preenchimento alcançável se inscreve na guarda, em vez de pedir ao mantenedor que aceite o limite.
+- **Fonte**: `GH-313-levantamento/retornos/revisor-365.md`.
