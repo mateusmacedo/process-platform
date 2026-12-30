@@ -1,12 +1,4 @@
 mock_provider "aws" {
-  mock_data "aws_iam_policy_document" {
-    defaults = { json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}" }
-  }
-
-  mock_resource "aws_iam_role" {
-    defaults = { arn = "arn:aws:iam::111122223333:role/mock" }
-  }
-
   mock_resource "aws_lb_listener" {
     defaults = { arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:listener/app/private/0123456789abcdef/0123456789abcdef" }
   }
@@ -25,7 +17,6 @@ variables {
   certificate_arn         = "arn:aws:acm:us-east-1:111122223333:certificate/test"
   certificate_server_name = "private.example.com"
   target_group_arn        = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/access/0123456789abcdef"
-  lambda_function_arn     = "arn:aws:lambda:us-east-1:111122223333:function:access"
 }
 
 run "container_through_the_vpc_link" {
@@ -42,7 +33,7 @@ run "container_through_the_vpc_link" {
 
   assert {
     condition     = alltrue([for route in aws_apigatewayv2_route.this : route.target == "integrations/${aws_apigatewayv2_integration.container.id}"])
-    error_message = "Por padrão, toda rota vai ao container."
+    error_message = "Toda rota vai ao container."
   }
 
   assert {
@@ -83,29 +74,6 @@ run "encrypts_and_verifies_by_default" {
   }
 }
 
-run "goes_back_to_the_lambda_without_a_new_api" {
-  command = apply
-
-  variables {
-    traffic_target = "lambda"
-  }
-
-  assert {
-    condition     = alltrue([for route in aws_apigatewayv2_route.this : route.target == "integrations/${aws_apigatewayv2_integration.lambda[0].id}"])
-    error_message = "Na volta atrás, toda rota vai à função."
-  }
-
-  assert {
-    condition     = output.api_id == run.container_through_the_vpc_link.api_id
-    error_message = "A troca não muda o endereço da API."
-  }
-
-  assert {
-    condition     = aws_apigatewayv2_integration.lambda[0].credentials_arn == aws_iam_role.invoke_lambda[0].arn
-    error_message = "A API chama a função pelo papel dela."
-  }
-}
-
 run "rewrites_the_path_only_when_asked" {
   command = plan
 
@@ -116,19 +84,6 @@ run "rewrites_the_path_only_when_asked" {
   assert {
     condition     = aws_apigatewayv2_integration.container.request_parameters["overwrite:path"] == "$request.path"
     error_message = "O serviço recebe o caminho sem o estágio."
-  }
-}
-
-run "without_the_lambda" {
-  command = plan
-
-  variables {
-    lambda_function_arn = null
-  }
-
-  assert {
-    condition     = length(aws_apigatewayv2_integration.lambda) == 0 && length(aws_iam_role.invoke_lambda) == 0
-    error_message = "Sem a função, não sobra integração nem papel."
   }
 }
 
@@ -147,17 +102,6 @@ run "logs_the_route_and_never_the_path" {
     ])
     error_message = "O registro de acesso não leva o caminho nem quem chamou."
   }
-}
-
-run "refuses_the_lambda_without_the_function" {
-  command = plan
-
-  variables {
-    traffic_target      = "lambda"
-    lambda_function_arn = null
-  }
-
-  expect_failures = [var.traffic_target]
 }
 
 run "refuses_a_catch_all_route" {

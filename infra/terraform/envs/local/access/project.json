@@ -122,32 +122,6 @@
         "command": "terraform apply -input=false -auto-approve"
       }
     },
-    "traffic:lambda": {
-      "executor": "nx:run-commands",
-      "cache": false,
-      "dependsOn": ["init"],
-      "options": {
-        "cwd": "{projectRoot}",
-        "env": {
-          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-access",
-          "TF_VAR_traffic_target": "lambda"
-        },
-        "command": "terraform apply -input=false -auto-approve -target=module.entry -target=module.traffic_record"
-      }
-    },
-    "traffic:container": {
-      "executor": "nx:run-commands",
-      "cache": false,
-      "dependsOn": ["init"],
-      "options": {
-        "cwd": "{projectRoot}",
-        "env": {
-          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-access",
-          "TF_VAR_traffic_target": "container"
-        },
-        "command": "terraform apply -input=false -auto-approve -target=module.entry -target=module.traffic_record"
-      }
-    },
     "destroy": {
       "executor": "nx:run-commands",
       "cache": false,

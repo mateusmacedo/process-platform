@@ -1,11 +1,5 @@
 locals {
-  uses_tls   = var.listener_protocol == "https"
-  has_lambda = var.lambda_function_arn != null
-  integration_id = (
-    var.traffic_target == "lambda"
-    ? one(aws_apigatewayv2_integration.lambda[*].id)
-    : aws_apigatewayv2_integration.container.id
-  )
+  uses_tls = var.listener_protocol == "https"
 }
 
 # NOTE: o listener é só deste serviço, e por isso encaminha tudo ao target group
@@ -54,68 +48,12 @@ resource "aws_apigatewayv2_integration" "container" {
   }
 }
 
-data "aws_iam_policy_document" "assume_by_api" {
-  count = local.has_lambda ? 1 : 0
-
-  statement {
-    actions = ["sts:AssumeRole"]
-
-    principals {
-      type        = "Service"
-      identifiers = ["apigateway.amazonaws.com"]
-    }
-  }
-}
-
-data "aws_iam_policy_document" "invoke_lambda" {
-  count = local.has_lambda ? 1 : 0
-
-  statement {
-    sid       = "InvokeFallback"
-    actions   = ["lambda:InvokeFunction"]
-    resources = [var.lambda_function_arn]
-  }
-}
-
-# WHY: a API chama a função por um papel próprio, e não por uma permissão gravada
-# na função, que é de outro dono (o serverless.yml, ADR 0004).
-resource "aws_iam_role" "invoke_lambda" {
-  count = local.has_lambda ? 1 : 0
-
-  name               = "${var.name}-api-invoke"
-  assume_role_policy = data.aws_iam_policy_document.assume_by_api[0].json
-
-  tags = var.tags
-}
-
-resource "aws_iam_role_policy" "invoke_lambda" {
-  count = local.has_lambda ? 1 : 0
-
-  name   = "invoke"
-  role   = aws_iam_role.invoke_lambda[0].name
-  policy = data.aws_iam_policy_document.invoke_lambda[0].json
-}
-
-# NOTE: a integração com a função fica criada mesmo sem receber pedido, para a
-# volta atrás ser só a troca do destino das rotas.
-resource "aws_apigatewayv2_integration" "lambda" {
-  count = local.has_lambda ? 1 : 0
-
-  api_id                 = aws_apigatewayv2_api.this.id
-  description            = "Lambda, a volta atrás do container"
-  integration_type       = "AWS_PROXY"
-  integration_uri        = var.lambda_function_arn
-  credentials_arn        = aws_iam_role.invoke_lambda[0].arn
-  payload_format_version = "2.0"
-  timeout_milliseconds   = var.integration_timeout_milliseconds
-}
-
 resource "aws_apigatewayv2_route" "this" {
   for_each = var.routes
 
   api_id    = aws_apigatewayv2_api.this.id
   route_key = each.value
-  target    = "integrations/${local.integration_id}"
+  target    = "integrations/${aws_apigatewayv2_integration.container.id}"
 }
 
 resource "aws_cloudwatch_log_group" "access" {

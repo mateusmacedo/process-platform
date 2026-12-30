@@ -66,28 +66,6 @@ variable "target_group_arn" {
   type        = string
 }
 
-variable "traffic_target" {
-  description = "Quem atende a API: `container` ou `lambda`, a função que o container substitui."
-  type        = string
-  default     = "container"
-
-  validation {
-    condition     = contains(["container", "lambda"], var.traffic_target)
-    error_message = "O destino é container ou lambda."
-  }
-
-  validation {
-    condition     = var.traffic_target == "container" || var.lambda_function_arn != null
-    error_message = "Para atender pela Lambda, informe lambda_function_arn."
-  }
-}
-
-variable "lambda_function_arn" {
-  description = "ARN da função que fica pronta para a volta atrás; nulo quando ela não existe mais."
-  type        = string
-  default     = null
-}
-
 variable "integration_timeout_milliseconds" {
   description = "Prazo da resposta do serviço; o limite da HTTP API é 30 s."
   type        = number
