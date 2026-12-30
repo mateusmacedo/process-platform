@@ -90,6 +90,66 @@ async function showRefusal(
   }
 }
 
+interface RevisionDialogsProps extends CatalogDialogsProps {
+  readonly process: NonNullable<ProcessWorkspace['active']>;
+}
+
+/** As janelas do que já foi gravado: o histórico do rascunho, as versões e a troca do rascunho por uma delas. */
+function RevisionDialogs({
+  workspace,
+  actions,
+  permissions,
+  dialog,
+  onDialog,
+  process,
+}: Readonly<RevisionDialogsProps>) {
+  const { source } = workspace.catalog;
+  const close = () => onDialog(null);
+  return (
+    <>
+      {dialog?.kind === 'history' && source ? (
+        <DraftHistoryDialog
+          source={source}
+          processId={process.id}
+          unsaved={() => workspace.guardRef.current?.hasChanges === true}
+          canRestore={permissions.update}
+          onRestored={workspace.reloadFromServer}
+          onClose={close}
+        />
+      ) : null}
+      {dialog?.kind === 'versions' ? (
+        <VersionsDialog
+          workspace={workspace}
+          processId={process.id}
+          processName={process.name}
+          canOpenAsDraft={permissions.update}
+          canDeactivate={permissions.publish}
+          onOpenVersion={(version) =>
+            onDialog({ kind: 'open-version', version })
+          }
+          onClose={close}
+        />
+      ) : null}
+      {dialog?.kind === 'open-version' ? (
+        <ConfirmModal
+          visible
+          title={`Abrir a versão ${dialog.version.number} como rascunho`}
+          confirmLabel="Substituir o rascunho"
+          confirmColor="warning"
+          onConfirm={() => {
+            close();
+            actions.openVersion(dialog.version.number);
+          }}
+          onCancel={() => onDialog({ kind: 'versions' })}
+        >
+          O rascunho atual, inclusive o que não foi salvo, será substituído pelo
+          desenho desta versão. As versões publicadas não mudam.
+        </ConfirmModal>
+      ) : null}
+    </>
+  );
+}
+
 /** As janelas do catálogo: nome, descrição, arquivar, arquivados, versões e a confirmação da troca de processo. */
 export function CatalogDialogs({
   workspace,
@@ -163,44 +223,15 @@ export function CatalogDialogs({
           onClose={close}
         />
       ) : null}
-      {dialog?.kind === 'history' && active && workspace.catalog.source ? (
-        <DraftHistoryDialog
-          source={workspace.catalog.source}
-          processId={active.id}
-          unsaved={() => workspace.guardRef.current?.hasChanges === true}
-          canRestore={permissions.update}
-          onRestored={workspace.reloadFromServer}
-          onClose={close}
-        />
-      ) : null}
-      {dialog?.kind === 'versions' && active ? (
-        <VersionsDialog
+      {active ? (
+        <RevisionDialogs
           workspace={workspace}
-          processId={active.id}
-          processName={active.name}
-          canOpenAsDraft={permissions.update}
-          canDeactivate={permissions.publish}
-          onOpenVersion={(version) =>
-            onDialog({ kind: 'open-version', version })
-          }
-          onClose={close}
+          actions={actions}
+          permissions={permissions}
+          dialog={dialog}
+          onDialog={onDialog}
+          process={active}
         />
-      ) : null}
-      {dialog?.kind === 'open-version' && active ? (
-        <ConfirmModal
-          visible
-          title={`Abrir a versão ${dialog.version.number} como rascunho`}
-          confirmLabel="Substituir o rascunho"
-          confirmColor="warning"
-          onConfirm={() => {
-            close();
-            actions.openVersion(dialog.version.number);
-          }}
-          onCancel={() => onDialog({ kind: 'versions' })}
-        >
-          O rascunho atual, inclusive o que não foi salvo, será substituído pelo
-          desenho desta versão. As versões publicadas não mudam.
-        </ConfirmModal>
       ) : null}
       {workspace.confirmingSwitch && active ? (
         <SwitchConfirmDialog
