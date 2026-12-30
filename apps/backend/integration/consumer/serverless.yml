@@ -67,8 +67,12 @@ provider:
         - Effect: Allow
           Action: secretsmanager:GetSecretValue
           Resource: ${ssm:${self:custom.ssm}/integration/cognito-client/secret-arn}
+        # NOTE: o DescribeUserPool confirma o pool antes de o client contar como
+        # apagado.
         - Effect: Allow
-          Action: cognito-idp:DeleteUserPoolClient
+          Action:
+            - cognito-idp:DeleteUserPoolClient
+            - cognito-idp:DescribeUserPool
           Resource: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/arn}
         - Effect: Allow
           Action:

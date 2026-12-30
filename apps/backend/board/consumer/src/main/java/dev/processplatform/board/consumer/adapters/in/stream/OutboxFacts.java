@@ -1,5 +1,6 @@
 package dev.processplatform.board.consumer.adapters.in.stream;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -10,6 +11,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import dev.processplatform.board.consumer.adapters.in.WorkspaceRefusals;
 import dev.processplatform.board.core.BoardError;
 import dev.processplatform.board.core.application.service.AdmitCapacityWaits;
 import dev.processplatform.board.core.application.service.AdmitWaitingOccurrences;
@@ -198,13 +200,23 @@ public class OutboxFacts implements StreamChanges {
         fact.correlationId(), fact.chainDepth(),
         Optional.ofNullable(fact.automationId()),
         Optional.of(new CardId(fact.aggregateId())));
+    RunAutomations.Refusal refusal = new RunAutomations.Refusal();
     return runAutomations.execute(new RunAutomations.Command(
-        new WorkspaceId(fact.workspaceId()), Optional.empty(), trigger))
+        new WorkspaceId(fact.workspaceId()), Optional.empty(), trigger),
+        refusal)
         .invoke(runs -> loggedWithKeysOf(fact,
-            () -> LOG.infof("Automations ran eventId=%s type=%s"
-                + " executions=%d", fact.eventId(), fact.type(),
-                runs.size())))
+            () -> automationsLogged(fact, refusal, runs.size())))
         .replaceWithVoid();
+  }
+
+  private static void automationsLogged(OutboxFact fact,
+      RunAutomations.Refusal refusal, int executions) {
+    if (refusal.refused()) {
+      WorkspaceRefusals.refused(WorkspaceRefusals.AUTOMATION,
+          fact.workspaceId());
+    }
+    LOG.infof("Automations ran eventId=%s type=%s executions=%d",
+        fact.eventId(), fact.type(), executions);
   }
 
   /**
@@ -242,6 +254,10 @@ public class OutboxFacts implements StreamChanges {
 
   private static void admissionLogged(OutboxFact fact, String column,
       Handling handling) {
+    if (Handling.WORKSPACE_DELETED.equals(handling.detail())) {
+      WorkspaceRefusals.refused(WorkspaceRefusals.CAPACITY,
+          fact.workspaceId());
+    }
     if (handling.kind() == Handling.Kind.APPLIED) {
       LOG.infof("Capacity waits admitted after a slot opened eventId=%s"
           + " type=%s columnId=%s detail=%s", fact.eventId(), fact.type(),

@@ -20,6 +20,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.integration.core.application.service.FanOutEvent;
+import dev.processplatform.integration.core.application.service.ShutDownWorkspace;
+import dev.processplatform.integration.core.domain.model.PersonId;
+import dev.processplatform.integration.core.domain.model.WorkspaceClosure;
 import dev.processplatform.outbox.LogContext;
 import dev.processplatform.outbox.MessageSpan;
 import dev.processplatform.outbox.MetricLines;
@@ -47,19 +50,38 @@ public class InboxHandler implements RequestStreamHandler {
   private static final Logger LOG = Logger.getLogger(InboxHandler.class);
   private static final String MALFORMED_MESSAGE = "malformed_message";
   private static final String MESSAGE_TYPE = "messageType";
+  private static final String WORKSPACE_DELETED = "workspace.deleted.v1";
 
   private final ObjectMapper json;
   private final FanOutEvent fanOut;
+  private final ShutDownWorkspace shutDown;
   private final MetricLines metrics;
   private final Clock clock;
 
   @Inject
+  public InboxHandler(ObjectMapper json, FanOutEvent fanOut,
+      ShutDownWorkspace shutDown) {
+    this(json, fanOut, shutDown, MetricLines.ofThisApplication(),
+        Clock.systemUTC());
+  }
+
+  /**
+   * NOTE: sem o desligamento, a exclusão de workspace volta para a fila em vez
+   * de ser confirmada.
+   */
   public InboxHandler(ObjectMapper json, FanOutEvent fanOut) {
-    this(json, fanOut, MetricLines.ofThisApplication(), Clock.systemUTC());
+    this(json, fanOut, null, MetricLines.ofThisApplication(),
+        Clock.systemUTC());
   }
 
   InboxHandler(ObjectMapper json, FanOutEvent fanOut, MetricLines metrics,
       Clock clock) {
+    this(json, fanOut, null, metrics, clock);
+  }
+
+  InboxHandler(ObjectMapper json, FanOutEvent fanOut,
+      ShutDownWorkspace shutDown, MetricLines metrics, Clock clock) {
+    this.shutDown = shutDown;
     this.json = Objects.requireNonNull(json, "json");
     this.fanOut = Objects.requireNonNull(fanOut, "fanOut");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
@@ -113,6 +135,9 @@ public class InboxHandler implements RequestStreamHandler {
         return false;
       }
       measureAge(event.get());
+      if (WORKSPACE_DELETED.equals(event.get().type())) {
+        return shutDownWorkspace(messageId, message, event.get(), span);
+      }
       int receivers = fanOut.execute(event.get()).await()
           .atMost(MESSAGE_TIMEOUT);
       LOG.infof("Inbox message fanned out messageId=%s eventId=%s type=%s"
@@ -124,6 +149,41 @@ public class InboxHandler implements RequestStreamHandler {
       LOG.warnf(failure, "Inbox message failed; SQS delivers it again"
           + " messageId=%s", messageId);
       return false;
+    }
+  }
+
+  /**
+   * WHY: a exclusão de workspace não vai para o fan-out: o destino dela é este
+   * serviço, que desliga o que recebe e envia.
+   */
+  private boolean shutDownWorkspace(String messageId, JsonNode message,
+      FanOutEvent.InboundEvent event, MessageSpan span) {
+    JsonNode body = message.path("detail").path("body");
+    String deletedBy = body.path("deletedBy").asText("");
+    if (!event.workspace().value().equals(body.path("workspaceId").asText(""))
+        || deletedBy.isBlank()) {
+      span.failed(MALFORMED_MESSAGE);
+      LOG.warnf("Workspace deletion with an unreadable body; it goes back to"
+          + " the queue and then to the DLQ messageId=%s", messageId);
+      return false;
+    }
+    Objects.requireNonNull(shutDown, "shutDown");
+    ShutDownWorkspace.Progress progress = new ShutDownWorkspace.Progress();
+    try {
+      ShutDownWorkspace.Report report = shutDown
+          .execute(new WorkspaceClosure(event.workspace(),
+              new PersonId(deletedBy), event.eventId(), event.occurredAt()),
+              progress)
+          .await().atMost(MESSAGE_TIMEOUT);
+      LOG.infof("Workspace closed workspaceId=%s eventId=%s integrations=%d"
+          + " subscriptions=%d", event.workspace().value(), event.eventId(),
+          report.integrations(), report.subscriptions());
+      return true;
+    } finally {
+      ShutDownWorkspace.Report done = progress.report();
+      LOG.infof("Workspace shutdown progressed workspaceId=%s erased=%d"
+          + " disabled=%d", event.workspace().value(), done.erased(),
+          done.integrations() + done.subscriptions());
     }
   }
 

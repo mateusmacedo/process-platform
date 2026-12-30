@@ -45,12 +45,8 @@ public interface InboundIntegrations {
   Uni<Void> remove(InboundIntegration integration, IdempotencyReceipt receipt);
 
   /** Desliga pelo sistema, com a condição só da revisão e sem recibo. */
-  default Uni<Void> disable(InboundIntegration next, long expectedRevision) {
-    throw new UnsupportedOperationException("GH-322");
-  }
+  Uni<Void> disable(InboundIntegration next, long expectedRevision);
 
-  default Uni<Void> markCredentialErased(InboundIntegration expected,
-      Instant at) {
-    throw new UnsupportedOperationException("GH-322");
-  }
+  /** Anota que o client foi apagado, se a revisão ainda for a esperada. */
+  Uni<Void> markCredentialErased(InboundIntegration expected, Instant at);
 }

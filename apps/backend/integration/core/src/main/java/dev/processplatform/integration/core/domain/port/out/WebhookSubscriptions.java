@@ -38,7 +38,5 @@ public interface WebhookSubscriptions {
       IdempotencyReceipt receipt);
 
   /** Desliga pelo sistema, com a condição só da revisão e sem recibo. */
-  default Uni<Void> disable(WebhookSubscription next, long expectedRevision) {
-    throw new UnsupportedOperationException("GH-322");
-  }
+  Uni<Void> disable(WebhookSubscription next, long expectedRevision);
 }

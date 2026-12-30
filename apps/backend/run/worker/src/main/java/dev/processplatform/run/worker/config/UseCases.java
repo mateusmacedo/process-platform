@@ -11,6 +11,7 @@ import dev.processplatform.run.core.application.service.ApplyEngineResult;
 import dev.processplatform.run.core.application.service.BroadcastSignal;
 import dev.processplatform.run.core.application.service.CancelWorkspaceRuns;
 import dev.processplatform.run.core.application.service.ConfirmMilestone;
+import dev.processplatform.run.core.application.service.DeletedWorkspaces;
 import dev.processplatform.run.core.application.service.DeliverAdHocActivity;
 import dev.processplatform.run.core.application.service.DeliverDecision;
 import dev.processplatform.run.core.application.service.DeliverExternalSignal;
@@ -41,9 +42,6 @@ import dev.processplatform.run.core.domain.port.out.ExecutionEngine;
 import dev.processplatform.run.core.domain.port.out.MessageDelivery;
 import dev.processplatform.run.core.domain.port.out.MessageDestinations;
 import dev.processplatform.run.core.domain.port.out.MessageWaits;
-import dev.processplatform.run.core.domain.port.out.RetainedMessages;
-import dev.processplatform.run.core.domain.port.out.SignalDelivery;
-import dev.processplatform.run.core.domain.port.out.SignalSubscribers;
 import dev.processplatform.run.core.domain.port.out.MigrationAnalyses;
 import dev.processplatform.run.core.domain.port.out.MigrationBatches;
 import dev.processplatform.run.core.domain.port.out.MigrationPlans;
@@ -52,12 +50,17 @@ import dev.processplatform.run.core.domain.port.out.MigrationRecords;
 import dev.processplatform.run.core.domain.port.out.MigrationRequests;
 import dev.processplatform.run.core.domain.port.out.MigrationTargets;
 import dev.processplatform.run.core.domain.port.out.ProcessVersions;
+import dev.processplatform.run.core.domain.port.out.RetainedMessages;
 import dev.processplatform.run.core.domain.port.out.RunTimeline;
 import dev.processplatform.run.core.domain.port.out.Runs;
+import dev.processplatform.run.core.domain.port.out.SignalDelivery;
+import dev.processplatform.run.core.domain.port.out.SignalSubscribers;
 import dev.processplatform.run.core.domain.port.out.StartOccurrences;
 import dev.processplatform.run.core.domain.port.out.StartSubscriptions;
 import dev.processplatform.run.core.domain.port.out.StartTimers;
 import dev.processplatform.run.core.domain.port.out.StartableProcesses;
+import dev.processplatform.run.core.domain.port.out.WorkspaceClosures;
+import dev.processplatform.run.core.domain.port.out.WorkspaceStatusQuery;
 import dev.processplatform.run.persistence.DynamoStartOccurrences;
 import dev.processplatform.run.persistence.TableName;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -90,15 +93,23 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   RecordRunStart recordRunStart(Runs runs, ProcessVersions versions,
-      ExecutionEngine engine, Clock clock) {
-    return new RecordRunStart(runs, versions, engine, clock);
+      ExecutionEngine engine, Clock clock,
+      DeletedWorkspaces deletedWorkspaces) {
+    return new RecordRunStart(runs, versions, engine, clock,
+        deletedWorkspaces);
+  }
+
+  @Produces
+  DeletedWorkspaces deletedWorkspaces(WorkspaceClosures closures,
+      WorkspaceStatusQuery status) {
+    return new DeletedWorkspaces(closures, status);
   }
 
   @Produces
   @ApplicationScoped
   RecordChildRun recordChildRun(Runs runs, ProcessVersions versions,
-      Clock clock) {
-    return new RecordChildRun(runs, versions, clock);
+      Clock clock, DeletedWorkspaces deletedWorkspaces) {
+    return new RecordChildRun(runs, versions, clock, deletedWorkspaces);
   }
 
   @Produces
@@ -133,9 +144,10 @@ public class UseCases {
   @ApplicationScoped
   ActivateStartSubscriptions activateStartSubscriptions(
       StartSubscriptions subscriptions, StartableProcesses processes,
-      StartTimers timers, ExpressionEngine expressions) {
+      StartTimers timers, ExpressionEngine expressions,
+      DeletedWorkspaces deletedWorkspaces) {
     return new ActivateStartSubscriptions(subscriptions, processes, timers,
-        expressions);
+        expressions, deletedWorkspaces);
   }
 
   @Produces
@@ -330,11 +342,12 @@ public class UseCases {
   MigrationConductor migrationConductor(Runs runs, MigrationRecords records,
       MigrationConductor.PlanLookups lookups, ExecutionEngine engine,
       AdvanceMigrationBatch batchAdvance, Clock clock,
-      MigrationSettings settings) {
+      MigrationSettings settings, DeletedWorkspaces deletedWorkspaces) {
     return new MigrationConductor(runs, records, lookups, engine, batchAdvance,
         clock,
         new MigrationConductor.Timings(settings.pauseTimeout(),
-            settings.swapResendAfter()));
+            settings.swapResendAfter()),
+        deletedWorkspaces);
   }
 
   @Produces

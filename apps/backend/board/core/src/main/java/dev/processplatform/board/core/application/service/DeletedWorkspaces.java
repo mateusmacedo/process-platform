@@ -30,12 +30,16 @@ public final class DeletedWorkspaces {
   }
 
   public Uni<Boolean> contains(WorkspaceId workspace) {
-    throw new UnsupportedOperationException("GH-322");
+    return marked(workspace).flatMap(closed -> closed.booleanValue()
+        ? Uni.createFrom().item(true)
+        : status.isDeleted(workspace).onFailure()
+            .transform(failure -> new WorkspaceStatusUnanswered(workspace,
+                failure)));
   }
 
   /** Só pela marca local, sem a consulta. */
   public Uni<Boolean> marked(WorkspaceId workspace) {
-    throw new UnsupportedOperationException("GH-322");
+    return closures.isClosed(workspace);
   }
 
   private static final class NoClosures implements WorkspaceClosures {

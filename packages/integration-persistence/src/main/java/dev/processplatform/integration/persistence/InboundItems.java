@@ -35,6 +35,7 @@ final class InboundItems {
   static final String CLIENT_INDEX_PARTITION = "gsi2pk";
   static final String CLIENT_INDEX_SORT = "gsi2sk";
   static final String CLIENT_PREFIX = "CLIENT#";
+  static final String CREDENTIAL_ERASED_AT = "credentialErasedAt";
 
   private InboundItems() {
   }
@@ -63,6 +64,10 @@ final class InboundItems {
     item.put("updatedBy", text(integration.updatedBy().value()));
     item.put("createdAt", text(instant(integration.createdAt())));
     item.put("updatedAt", text(instant(integration.updatedAt())));
+    if (integration.credentialErasedAt() != null) {
+      item.put(CREDENTIAL_ERASED_AT,
+          text(instant(integration.credentialErasedAt())));
+    }
     item.put(CLIENT_INDEX_PARTITION,
         text(CLIENT_PREFIX + integration.clientId()));
     item.put(CLIENT_INDEX_SORT, text(clientSort(integration.workspace(),
@@ -85,7 +90,12 @@ final class InboundItems {
         new PersonId(item.get("createdBy").s()),
         new PersonId(item.get("updatedBy").s()),
         Instant.parse(item.get("createdAt").s()),
-        Instant.parse(item.get("updatedAt").s()));
+        Instant.parse(item.get("updatedAt").s()), erasedAt(item));
+  }
+
+  private static Instant erasedAt(Map<String, AttributeValue> item) {
+    AttributeValue at = item.get(CREDENTIAL_ERASED_AT);
+    return at == null ? null : Instant.parse(at.s());
   }
 
   static String clientSort(WorkspaceId workspace, IntegrationId integration) {

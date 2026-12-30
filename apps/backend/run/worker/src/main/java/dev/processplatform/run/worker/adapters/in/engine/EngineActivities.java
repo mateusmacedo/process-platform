@@ -6,11 +6,16 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+import org.jboss.logging.Logger;
+
+import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.SubprocessCalls;
 import dev.processplatform.process.graph.domain.model.VersionRef;
+import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.application.service.ApplyEngineResult;
 import dev.processplatform.run.core.application.service.ProjectRunEffects;
 import dev.processplatform.run.core.application.service.RecordChildRun;
@@ -27,6 +32,7 @@ import dev.processplatform.run.worker.adapters.out.rest.DirectoryReferences;
 import dev.processplatform.run.worker.adapters.out.rest.DirectoryResolutions;
 import dev.processplatform.run.worker.adapters.out.rest.ProcessApi;
 import dev.processplatform.run.worker.adapters.out.rest.VersionDocument;
+import io.temporal.failure.ApplicationFailure;
 import jakarta.inject.Singleton;
 
 /**
@@ -62,6 +68,10 @@ public class EngineActivities implements RunActivities {
   private final RecordChildRun recordChildRun;
   private final RetainedDeliveries retainedDeliveries;
   private final AccessApi access;
+
+  static final String WORKSPACE_DELETED_FAILURE = "WorkspaceDeleted";
+  private static final Logger LOG = Logger.getLogger(EngineActivities.class);
+  private static final MetricLines METRICS = MetricLines.ofThisApplication();
 
   public EngineActivities(ProcessApi process,
       ProjectRunEffects projectRunEffects,
@@ -173,10 +183,28 @@ public class EngineActivities implements RunActivities {
         new ParentRun(new RunId(child.parentRunId()),
             new ActivationId(child.parentActivationId())),
         new ProcessRef(child.processId(), child.processVersion()));
-    recordChildRun
-        .execute(new RecordChildRun.Command(start,
-            ActivityContexts.of(child.key(), child.correlationId(), child)))
-        .await().atMost(CALL_TIMEOUT);
+    try {
+      recordChildRun
+          .execute(new RecordChildRun.Command(start,
+              ActivityContexts.of(child.key(), child.correlationId(), child)))
+          .await().atMost(CALL_TIMEOUT);
+    } catch (RunError refusal) {
+      if (refusal.code() != RunError.Code.WORKSPACE_DELETED) {
+        throw refusal;
+      }
+      throw refusedChild(workspace, refusal);
+    }
+  }
+
+  /** WHY: não repetível, porque a exclusão do workspace não se desfaz. */
+  private static ApplicationFailure refusedChild(WorkspaceId workspace,
+      RunError refusal) {
+    LOG.infof("Effect refused: workspace deleted effect=run workspaceId=%s",
+        workspace.value());
+    METRICS.count(MetricLines.DELETED_WORKSPACE_REFUSALS, 1,
+        Map.of("effect", "run"));
+    return ApplicationFailure.newNonRetryableFailure(refusal.getMessage(),
+        WORKSPACE_DELETED_FAILURE);
   }
 
   @Override

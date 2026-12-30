@@ -45,7 +45,10 @@ public record WebhookSubscription(WebhookId id, WorkspaceId workspace,
 
   /** A assinatura desligada pela exclusão do workspace. */
   public WebhookSubscription disabled(PersonId by, Instant at) {
-    throw new UnsupportedOperationException("GH-322");
+    WebhookDefinition off = new WebhookDefinition(definition.name(),
+        definition.url(), definition.events(), false);
+    return new WebhookSubscription(id, workspace, off, secretRef, revision + 1,
+        removalPending, createdBy, by, createdAt, at);
   }
 
   public void requireRevision(long expectedRevision) {

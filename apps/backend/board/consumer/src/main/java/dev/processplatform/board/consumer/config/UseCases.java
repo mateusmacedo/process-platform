@@ -12,6 +12,7 @@ import dev.processplatform.board.core.application.service.CloseCardRun;
 import dev.processplatform.board.core.application.service.CreateCard;
 import dev.processplatform.board.core.application.service.CreateCardForEventStart;
 import dev.processplatform.board.core.application.service.CreateCardFromIntegration;
+import dev.processplatform.board.core.application.service.DeletedWorkspaces;
 import dev.processplatform.board.core.application.service.FinishDelegatedCard;
 import dev.processplatform.board.core.application.service.OccurrencePorts;
 import dev.processplatform.board.core.application.service.ReconcileCapacityWaits;
@@ -20,6 +21,7 @@ import dev.processplatform.board.core.application.service.ReleaseDelegatedSteps;
 import dev.processplatform.board.core.application.service.RunAutomations;
 import dev.processplatform.board.core.application.service.RunScheduledAutomations;
 import dev.processplatform.board.core.application.service.RunStarts;
+import dev.processplatform.board.core.application.service.ShutDownBoardWorkspace;
 import dev.processplatform.board.core.application.service.SwapCardRun;
 import dev.processplatform.board.core.domain.model.CardId;
 import dev.processplatform.board.core.domain.model.RunId;
@@ -35,6 +37,8 @@ import dev.processplatform.board.core.domain.port.out.Columns;
 import dev.processplatform.board.core.domain.port.out.Grants;
 import dev.processplatform.board.core.domain.port.out.RunSwapAnswers;
 import dev.processplatform.board.core.domain.port.out.StartOccurrences;
+import dev.processplatform.board.core.domain.port.out.WorkspaceClosures;
+import dev.processplatform.board.core.domain.port.out.WorkspaceStatusQuery;
 import dev.processplatform.board.persistence.TableName;
 import dev.processplatform.outbox.OutboxSettings;
 import dev.processplatform.process.cel.CelExpressionEngine;
@@ -91,15 +95,19 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   AdmitCapacityWaits admitCapacityWaits(Boards boards, Columns columns,
-      Cards cards, CapacityWaits waits, Clock clock) {
-    return new AdmitCapacityWaits(boards, columns, cards, waits, clock);
+      Cards cards, CapacityWaits waits, Clock clock,
+      DeletedWorkspaces deletedWorkspaces) {
+    return new AdmitCapacityWaits(boards, columns, cards, waits, clock,
+        deletedWorkspaces);
   }
 
   @Produces
   @ApplicationScoped
   ReconcileCapacityWaits reconcileCapacityWaits(Boards boards,
-      Columns columns, Cards cards, CapacityWaits waits, Clock clock) {
-    return new ReconcileCapacityWaits(boards, columns, cards, waits, clock);
+      Columns columns, Cards cards, CapacityWaits waits, Clock clock,
+      DeletedWorkspaces deletedWorkspaces) {
+    return new ReconcileCapacityWaits(boards, columns, cards, waits, clock,
+        deletedWorkspaces);
   }
 
   @Produces
@@ -131,20 +139,35 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   CreateCardFromIntegration createCardFromIntegration(Boards boards,
-      Columns columns, Cards cards, Bindings bindings, Clock clock) {
+      Columns columns, Cards cards, Bindings bindings, Clock clock,
+      DeletedWorkspaces deletedWorkspaces) {
     RunStarts starts = new RunStarts(bindings,
         () -> new RunId(UUID.randomUUID().toString()));
     return new CreateCardFromIntegration(new CreateCard(noPersonGrants(),
         boards, columns, cards, starts,
-        UseCases::newCard, clock));
+        UseCases::newCard, clock), deletedWorkspaces);
   }
 
   /** NOTE: sem escopo próprio, porque um record não aceita proxy. */
   @Produces
   OccurrencePorts occurrencePorts(Boards boards, Columns columns, Cards cards,
-      Bindings bindings, CapacityWaits waits, StartOccurrences occurrences) {
+      Bindings bindings, CapacityWaits waits, StartOccurrences occurrences,
+      DeletedWorkspaces deletedWorkspaces) {
     return new OccurrencePorts(boards, columns, cards, bindings, waits,
-        occurrences);
+        occurrences, deletedWorkspaces);
+  }
+
+  @Produces
+  DeletedWorkspaces deletedWorkspaces(WorkspaceClosures closures,
+      WorkspaceStatusQuery status) {
+    return new DeletedWorkspaces(closures, status);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ShutDownBoardWorkspace shutDownBoardWorkspace(WorkspaceClosures closures,
+      Boards boards, Automations automations, Clock clock) {
+    return new ShutDownBoardWorkspace(closures, boards, automations, clock);
   }
 
   @Produces
@@ -209,16 +232,19 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   RunAutomations runAutomations(AutomationBoardPorts board, Cards cards,
-      AutomationRulePorts rules, AutomationExecutions executions, Clock clock) {
-    return new RunAutomations(board, cards, rules, executions, clock);
+      AutomationRulePorts rules, AutomationExecutions executions, Clock clock,
+      DeletedWorkspaces deletedWorkspaces) {
+    return new RunAutomations(board, cards, rules, executions, clock,
+        deletedWorkspaces);
   }
 
   @Produces
   @ApplicationScoped
   RunScheduledAutomations runScheduledAutomations(Boards boards, Cards cards,
-      Automations automations, RunAutomations runs, Clock clock) {
+      Automations automations, RunAutomations runs, Clock clock,
+      DeletedWorkspaces deletedWorkspaces) {
     return new RunScheduledAutomations(boards, cards, automations, runs,
-        clock);
+        clock, deletedWorkspaces);
   }
 
 }

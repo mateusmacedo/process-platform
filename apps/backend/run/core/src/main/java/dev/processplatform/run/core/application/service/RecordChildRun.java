@@ -68,7 +68,9 @@ public final class RecordChildRun {
     CommandContext context = command.context();
     Authorship by = new Authorship(start.workspace(), context.actor(),
         context.key(), clock.instant());
-    return RunLookup.require(runs, start.workspace(), start.parent().run())
+    return deletedWorkspaces.refuseDeleted(start.workspace())
+        .chain(() -> RunLookup.require(runs, start.workspace(),
+            start.parent().run()))
         .flatMap(mother -> versions
             .find(start.workspace(), start.process(), context.correlationId())
             .map(version -> ProcessRun.startChild(start, mother,

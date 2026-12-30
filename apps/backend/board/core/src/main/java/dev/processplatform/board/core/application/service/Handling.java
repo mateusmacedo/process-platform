@@ -15,6 +15,10 @@ public record Handling(Kind kind, String detail) {
     IGNORED
   }
 
+  /** O detalhe da recusa e do descarte de um workspace excluído. */
+  public static final String WORKSPACE_DELETED = "workspace_deleted";
+  public static final String STATUS_UNANSWERED = "workspace_status_unanswered";
+
   public Handling {
     Objects.requireNonNull(kind, "kind");
     Objects.requireNonNull(detail, "detail");

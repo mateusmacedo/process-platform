@@ -12,13 +12,19 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import dev.processplatform.integration.consumer.adapters.out.http.DestinationGuard;
 import dev.processplatform.integration.consumer.adapters.out.http.VertxWebhookSender;
 import dev.processplatform.integration.core.application.service.AttemptDelivery;
+import dev.processplatform.integration.core.application.service.DeletedWorkspaces;
 import dev.processplatform.integration.core.application.service.FanOutEvent;
+import dev.processplatform.integration.core.application.service.ShutDownWorkspace;
 import dev.processplatform.integration.core.application.service.SweepDueDeliveries;
 import dev.processplatform.integration.core.domain.port.out.DeliveryQueue;
+import dev.processplatform.integration.core.domain.port.out.InboundIntegrations;
+import dev.processplatform.integration.core.domain.port.out.MachineClientRemoval;
 import dev.processplatform.integration.core.domain.port.out.WebhookDeliveries;
 import dev.processplatform.integration.core.domain.port.out.WebhookSecrets;
 import dev.processplatform.integration.core.domain.port.out.WebhookSender;
 import dev.processplatform.integration.core.domain.port.out.WebhookSubscriptions;
+import dev.processplatform.integration.core.domain.port.out.WorkspaceClosures;
+import dev.processplatform.integration.core.domain.port.out.WorkspaceStatusQuery;
 import dev.processplatform.integration.persistence.TableName;
 import dev.processplatform.integration.persistence.WebhookSecretPrefix;
 import dev.processplatform.outbox.OutboxSettings;
@@ -96,9 +102,20 @@ public class UseCases {
   @ApplicationScoped
   public AttemptDelivery attemptDelivery(WebhookDeliveries deliveries,
       WebhookSubscriptions subscriptions, WebhookSecrets secrets,
-      WebhookSender sender, Clock clock) {
+      WebhookSender sender, Clock clock, WorkspaceClosures closures,
+      WorkspaceStatusQuery status) {
     return new AttemptDelivery(deliveries, subscriptions, secrets, sender,
-        clock, () -> ThreadLocalRandom.current().nextDouble());
+        clock, () -> ThreadLocalRandom.current().nextDouble(),
+        new DeletedWorkspaces(closures, status));
+  }
+
+  @Produces
+  @ApplicationScoped
+  public ShutDownWorkspace shutDownWorkspace(WorkspaceClosures closures,
+      InboundIntegrations integrations, MachineClientRemoval clients,
+      WebhookSubscriptions subscriptions, Clock clock) {
+    return new ShutDownWorkspace(closures, integrations, clients,
+        subscriptions, clock);
   }
 
   @Produces

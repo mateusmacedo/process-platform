@@ -1,14 +1,20 @@
 package dev.processplatform.run.worker.adapters.in.queue;
 
+import java.time.Instant;
+
 import org.jboss.logging.Logger;
 
 import dev.processplatform.outbox.LogContext;
 import dev.processplatform.run.core.application.service.CancelWorkspaceRuns;
-import dev.processplatform.run.core.application.service.RemoveStartSubscriptions;
 import dev.processplatform.run.core.application.service.RemoveStartSubscriptions.Removal;
+import dev.processplatform.run.core.application.service.RemoveStartSubscriptions;
+import dev.processplatform.run.core.domain.model.PersonId;
+import dev.processplatform.run.core.domain.model.WorkspaceClosure;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
+import dev.processplatform.run.core.domain.port.out.WorkspaceClosures;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 /**
  * A exclusão do workspace que o {@code access} publicou
@@ -26,9 +32,17 @@ public class WorkspaceDeletedRoute implements InboxRoute {
 
   private final CancelWorkspaceRuns cancelWorkspaceRuns;
   private final RemoveStartSubscriptions removeStarts;
+  private final WorkspaceClosures closures;
 
   public WorkspaceDeletedRoute(CancelWorkspaceRuns cancelWorkspaceRuns,
       RemoveStartSubscriptions removeStarts) {
+    this(cancelWorkspaceRuns, removeStarts, null);
+  }
+
+  @Inject
+  public WorkspaceDeletedRoute(CancelWorkspaceRuns cancelWorkspaceRuns,
+      RemoveStartSubscriptions removeStarts, WorkspaceClosures closures) {
+    this.closures = closures;
     this.cancelWorkspaceRuns = cancelWorkspaceRuns;
     this.removeStarts = removeStarts;
   }
@@ -46,12 +60,25 @@ public class WorkspaceDeletedRoute implements InboxRoute {
           + ") não é o do envelope (" + message.workspaceId() + ")");
     }
     WorkspaceId workspace = new WorkspaceId(message.workspaceId());
-    return removeStarts.ofWorkspace(workspace)
+    return closed(message, workspace)
+        .chain(() -> removeStarts.ofWorkspace(workspace))
         .flatMap(removed -> cancelWorkspaceRuns
             .execute(
                 new CancelWorkspaceRuns.Command(workspace, message.context()))
             .invoke(requested -> register(message, removed, requested)))
         .replaceWith(OWN_LINE);
+  }
+
+  /** WHY: a marca vem antes, para nada nascer durante o cancelamento. */
+  private Uni<Void> closed(InboxMessage message, WorkspaceId workspace) {
+    if (closures == null) {
+      return Uni.createFrom().voidItem();
+    }
+    String deletedBy = new MessageBody(message.body()).text("deletedBy");
+    Instant at = message.occurredAt().orElseThrow(() -> new MalformedMessage(
+        "O evento de exclusão não traz occurredAt"));
+    return closures.record(new WorkspaceClosure(workspace,
+        new PersonId(deletedBy), message.eventId(), at));
   }
 
   private static void register(InboxMessage message, Removal removed,

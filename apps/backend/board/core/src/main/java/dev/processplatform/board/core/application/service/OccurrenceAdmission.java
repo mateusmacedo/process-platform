@@ -79,6 +79,9 @@ final class OccurrenceAdmission {
           }
           List<OccurrenceOutcome> all = new ArrayList<>(done);
           all.add(outcome.get());
+          if (outcome.get().unanswered().isPresent()) {
+            return Uni.createFrom().item(List.copyOf(all));
+          }
           return next(queue, List.copyOf(all));
         });
   }
@@ -90,12 +93,42 @@ final class OccurrenceAdmission {
           if (oldest == null) {
             return nothing();
           }
-          return ports.waits()
-              .oldest(queue.workspace(), queue.board(), queue.column())
-              .flatMap(card -> card == null
-                  ? entered(queue.workspace(), oldest)
-                  : nothing());
+          return situationOf(queue.workspace())
+              .flatMap(deleted -> decided(queue, oldest, deleted))
+              .onFailure(WorkspaceStatusUnanswered.class)
+              .recoverWithItem(failure -> unanswered(queue.workspace(), oldest,
+                  (WorkspaceStatusUnanswered) failure));
         });
+  }
+
+  private Uni<Optional<OccurrenceOutcome>> decided(QueueOf queue,
+      OccurrenceWait oldest, Optional<Boolean> deleted) {
+    if (deleted.isEmpty()) {
+      return nothing();
+    }
+    if (deleted.get().booleanValue()) {
+      return dropped(queue.workspace(), oldest, Handling.WORKSPACE_DELETED);
+    }
+    return ports.waits()
+        .oldest(queue.workspace(), queue.board(), queue.column())
+        .flatMap(card -> card == null
+            ? entered(queue.workspace(), oldest)
+            : nothing());
+  }
+
+  /** A espera fica na fila, para o reconciliador. */
+  private static Optional<OccurrenceOutcome> unanswered(WorkspaceId workspace,
+      OccurrenceWait wait, WorkspaceStatusUnanswered failure) {
+    return Optional.of(new OccurrenceOutcome(workspace, wait,
+        Handling.ignored(Handling.STATUS_UNANSWERED), Optional.of(failure)));
+  }
+
+  /** Vazio quando a marca do workspace não pôde ser lida. */
+  private Uni<Optional<Boolean>> situationOf(WorkspaceId workspace) {
+    return ports.deletedWorkspaces().contains(workspace).map(Optional::of)
+        .onFailure(
+            failure -> !(failure instanceof WorkspaceStatusUnanswered))
+        .recoverWithItem(Optional.empty());
   }
 
   private Uni<Optional<OccurrenceOutcome>> entered(WorkspaceId workspace,
