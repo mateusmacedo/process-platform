@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import static dev.processplatform.access.adapters.out.persistence.FreshReceipts.receipt;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.canceled;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.row;
@@ -22,10 +23,8 @@ import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.Delete;
 import software.amazon.awssdk.services.dynamodb.model.Put;
-import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
@@ -83,10 +82,11 @@ class DynamoGroupsTest {
     DirectoryGroup created = DirectoryGroup.create(new GroupId("g-2"),
         GroupKind.UNIT, "Filial Sul", Set.of());
 
-    assertEquals(created.savedAs(1), await(groups.add(LEGAL, created)));
+    assertEquals(created.savedAs(1),
+        await(groups.add(LEGAL, created, receipt())));
 
     List<Put> written = dynamo.transaction().transactItems().stream()
-        .map(TransactWriteItem::put).toList();
+        .map(TransactWriteItem::put).limit(2).toList();
     assertEquals(List.of("GROUP#g-2", "GROUPNAME#unit#filial sul"),
         written.stream().map(put -> put.item().get("sk").s()).toList());
     assertEquals("1", written.getFirst().item().get("version").n());
@@ -97,11 +97,11 @@ class DynamoGroupsTest {
 
   @Test
   void refusesANameThatIsReserved() {
-    dynamo.refusesWrites(canceled("None", "ConditionalCheckFailed"));
+    dynamo.refusesWrites(canceled("None", "ConditionalCheckFailed", "None"));
 
-    assertRefused(NAME_TAKEN, groups.add(LEGAL, BUYER));
+    assertRefused(NAME_TAKEN, groups.add(LEGAL, BUYER, receipt()));
     assertRefused(NAME_TAKEN, groups.replace(LEGAL, BUYER,
-        BUYER.changedTo("Analista", Set.of())));
+        BUYER.changedTo("Analista", Set.of()), receipt()));
   }
 
   @Test
@@ -110,10 +110,10 @@ class DynamoGroupsTest {
     DirectoryGroup changed = BUYER.changedTo("Analista", Set.of(ANA));
 
     assertEquals(changed.savedAs(3),
-        await(groups.replace(LEGAL, BUYER, changed)));
+        await(groups.replace(LEGAL, BUYER, changed, receipt())));
 
     List<TransactWriteItem> sent = dynamo.transaction().transactItems();
-    assertEquals(3, sent.size());
+    assertEquals(4, sent.size());
     Put group = sent.getFirst().put();
     assertEquals("Analista", group.item().get("name").s());
     assertEquals("3", group.item().get("version").n());
@@ -122,7 +122,7 @@ class DynamoGroupsTest {
     assertEquals("GROUPNAME#position#analista",
         sent.get(1).put().item().get("sk").s());
     assertEquals("GROUPNAME#position#comprador",
-        sent.getLast().delete().key().get("sk").s());
+        sent.get(2).delete().key().get("sk").s());
   }
 
   @Test
@@ -131,9 +131,11 @@ class DynamoGroupsTest {
     DirectoryGroup changed = BUYER.changedTo("COMPRADOR", Set.of(BIA));
 
     assertEquals(changed.savedAs(3),
-        await(groups.replace(LEGAL, BUYER, changed)));
+        await(groups.replace(LEGAL, BUYER, changed, receipt())));
 
-    PutItemRequest sent = dynamo.put();
+    List<TransactWriteItem> written = dynamo.transaction().transactItems();
+    assertEquals(2, written.size());
+    Put sent = written.getFirst().put();
     assertEquals(List.of(AttributeValue.fromS("p-bia")),
         sent.item().get("members").l());
     assertEquals("3", sent.item().get("version").n());
@@ -142,24 +144,25 @@ class DynamoGroupsTest {
   @Test
   void refusesAGroupChangedSinceItWasRead() {
     dynamo.refusesWrites(
-        ConditionalCheckFailedException.builder().message("stale").build());
+        canceled("ConditionalCheckFailed", "None"));
     assertRefused(CONFLICT, groups.replace(LEGAL, BUYER,
-        BUYER.changedTo("Comprador", Set.of())));
+        BUYER.changedTo("Comprador", Set.of()), receipt()));
 
-    dynamo.refusesWrites(canceled("ConditionalCheckFailed", "None", "None"));
+    dynamo.refusesWrites(
+        canceled("ConditionalCheckFailed", "None", "None", "None"));
     assertRefused(CONFLICT, groups.replace(LEGAL, BUYER,
-        BUYER.changedTo("Analista", Set.of())));
-    assertRefused(CONFLICT, groups.delete(LEGAL, BUYER));
+        BUYER.changedTo("Analista", Set.of()), receipt()));
+    assertRefused(CONFLICT, groups.delete(LEGAL, BUYER, receipt()));
   }
 
   @Test
   void deletesTheGroupAndItsReservationTogether() {
     dynamo.acceptsWrites();
 
-    await(groups.delete(LEGAL, BUYER));
+    await(groups.delete(LEGAL, BUYER, receipt()));
 
     List<Delete> deleted = dynamo.transaction().transactItems().stream()
-        .map(TransactWriteItem::delete).toList();
+        .map(TransactWriteItem::delete).limit(2).toList();
     assertEquals(List.of("GROUP#g-1", "GROUPNAME#position#comprador"),
         deleted.stream().map(delete -> delete.key().get("sk").s()).toList());
     assertEquals("#version = :version",
@@ -170,12 +173,12 @@ class DynamoGroupsTest {
 
   @Test
   void letsAnotherFailureThrough() {
-    dynamo.refusesWrites(canceled("None", "ThrottlingError"));
-    Uni<DirectoryGroup> throttled = groups.add(LEGAL, BUYER);
+    dynamo.refusesWrites(canceled("None", "ThrottlingError", "None"));
+    Uni<DirectoryGroup> throttled = groups.add(LEGAL, BUYER, receipt());
     assertThrows(TransactionCanceledException.class, () -> await(throttled));
 
     dynamo.refusesWrites(new IllegalStateException("fora do ar"));
-    Uni<DirectoryGroup> offline = groups.add(LEGAL, BUYER);
+    Uni<DirectoryGroup> offline = groups.add(LEGAL, BUYER, receipt());
     assertThrows(IllegalStateException.class, () -> await(offline));
   }
 }

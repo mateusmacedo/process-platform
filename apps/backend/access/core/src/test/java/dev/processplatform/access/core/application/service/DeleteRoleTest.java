@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ADMIN;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.BIA;
@@ -31,11 +33,11 @@ class DeleteRoleTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final DeleteRole deleteRole = new DeleteRole(legal.resolveGrants,
-      legal.roles, legal.memberships);
+      legal.roles, legal.memberships, legal.receipts);
 
   @Test
   void deletesARoleNobodyHolds() {
-    await(deleteRole.execute(command(actor(ANA), READER)));
+    await(once(deleteRole.execute(command(actor(ANA), READER), fresh())));
 
     assertFalse(hasRole(READER));
     assertTrue(hasRole(ADMIN));
@@ -46,7 +48,7 @@ class DeleteRoleTest {
     legal.join(CAIO, READER);
 
     assertFails(Code.ROLE_IN_USE,
-        deleteRole.execute(command(actor(ANA), READER)));
+        once(deleteRole.execute(command(actor(ANA), READER), fresh())));
 
     assertTrue(hasRole(READER));
   }
@@ -56,7 +58,7 @@ class DeleteRoleTest {
     dropTheManagerRole();
 
     assertFails(Code.LAST_ADMIN_ROLE,
-        deleteRole.execute(command(actor(ANA), ADMIN)));
+        once(deleteRole.execute(command(actor(ANA), ADMIN), fresh())));
 
     assertTrue(hasRole(ADMIN));
   }
@@ -66,7 +68,7 @@ class DeleteRoleTest {
     await(legal.memberships.remove(await(legal.memberships.find(ID, BIA)),
         List.of()));
 
-    await(deleteRole.execute(command(actor(ANA), MANAGER)));
+    await(once(deleteRole.execute(command(actor(ANA), MANAGER), fresh())));
 
     assertFalse(hasRole(MANAGER));
   }
@@ -76,7 +78,7 @@ class DeleteRoleTest {
     legal.join(CAIO, READER);
 
     assertFails(Code.FORBIDDEN,
-        deleteRole.execute(command(actor(CAIO), READER)));
+        once(deleteRole.execute(command(actor(CAIO), READER), fresh())));
 
     assertTrue(hasRole(READER));
   }
@@ -84,18 +86,19 @@ class DeleteRoleTest {
   @Test
   void refusesWhoDoesNotParticipate() {
     assertFails(Code.FORBIDDEN,
-        deleteRole.execute(command(actor(CAIO), READER)));
+        once(deleteRole.execute(command(actor(CAIO), READER), fresh())));
   }
 
   @Test
   void reportsAnUnknownRole() {
     assertFails(Code.NOT_FOUND,
-        deleteRole.execute(command(actor(ANA), new RoleId("r-none"))));
+        once(deleteRole.execute(command(actor(ANA), new RoleId("r-none")),
+            fresh())));
   }
 
   @Test
   void letsAPlatformAdministratorDeleteTheRole() {
-    await(deleteRole.execute(command(ROOT, READER)));
+    await(once(deleteRole.execute(command(ROOT, READER), fresh())));
 
     assertFalse(hasRole(READER));
   }
@@ -108,7 +111,7 @@ class DeleteRoleTest {
     await(legal.roles.save(ID, Role.create(SPARE, "Reserva",
         Set.of(Permission.WORKSPACE_MANAGE, Permission.BOARDS_DELETE))));
 
-    await(deleteRole.execute(command(actor(BIA), SPARE)));
+    await(once(deleteRole.execute(command(actor(BIA), SPARE), fresh())));
 
     assertFalse(hasRole(SPARE));
   }
@@ -116,7 +119,7 @@ class DeleteRoleTest {
   private void dropTheManagerRole() {
     await(legal.memberships.remove(await(legal.memberships.find(ID, BIA)),
         List.of()));
-    await(deleteRole.execute(command(actor(ANA), MANAGER)));
+    await(once(deleteRole.execute(command(actor(ANA), MANAGER), fresh())));
   }
 
   private boolean hasRole(RoleId role) {

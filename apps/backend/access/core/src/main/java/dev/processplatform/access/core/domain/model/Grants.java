@@ -114,8 +114,16 @@ public final class Grants {
     return current;
   }
 
-  public Workspace renamedWorkspace(String name) {
+  public void requireWorkspaceManagement() {
     require(Permission.WORKSPACE_MANAGE);
+  }
+
+  public void requireRoleManagement() {
+    require(Permission.ROLES_MANAGE);
+  }
+
+  public Workspace renamedWorkspace(String name) {
+    requireWorkspaceManagement();
     return workspace.renamedTo(name);
   }
 

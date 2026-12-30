@@ -65,6 +65,8 @@ class PermissionMatrixTest {
   private static final List<Route> MATRIX = List.of(
       Route.get("/me").needs(Requirement.LOGIN),
       Route.get("/permissions").needs(Requirement.LOGIN),
+      Route.put("/me/recent-workspaces/{id}")
+          .needs(Requirement.LOGIN),
       Route.get("/workspaces").needs(Requirement.LOGIN),
       Route.get("/people").query("query", "Matriz")
           .needs(Requirement.MEMBER_MANAGEMENT_ANYWHERE),
@@ -431,6 +433,7 @@ class PermissionMatrixTest {
         request.contentType(ContentType.JSON).body(body);
       }
       String resolved = path.replace("{id}", scene.workspace().value())
+          .replace("{workspaceId}", scene.workspace().value())
           .replace("{groupId}", scene.targetGroup().value())
           .replace("{personId}", scene.target().value())
           .replace("{roleId}", scene.targetRole().value());

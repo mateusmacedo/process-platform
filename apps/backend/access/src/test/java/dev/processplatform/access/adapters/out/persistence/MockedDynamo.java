@@ -101,6 +101,20 @@ final class MockedDynamo {
             GetItemResponse.builder().item(next.next()).build()));
   }
 
+  /** A réplica atrasada: só a leitura forte vê os itens. */
+  @SafeVarargs
+  final void readsOnlyStrongly(Map<String, AttributeValue>... rows) {
+    Iterator<Map<String, AttributeValue>> next = Arrays.asList(rows)
+        .iterator();
+    when(client.getItem(any(GetItemRequest.class))).thenAnswer(call -> {
+      GetItemRequest request = call.getArgument(0);
+      Map<String, AttributeValue> found = Boolean.TRUE
+          .equals(request.consistentRead()) ? next.next() : Map.of();
+      return CompletableFuture
+          .completedFuture(GetItemResponse.builder().item(found).build());
+    });
+  }
+
   void queries(List<Map<String, AttributeValue>> rows) {
     when(client.query(any(QueryRequest.class))).thenReturn(CompletableFuture
         .completedFuture(QueryResponse.builder().items(rows).build()));
@@ -156,11 +170,6 @@ final class MockedDynamo {
             .completedFuture(UpdateItemResponse.builder().build()));
   }
 
-  void refusesUpdates(RuntimeException failure) {
-    when(client.updateItem(any(UpdateItemRequest.class)))
-        .thenReturn(CompletableFuture.failedFuture(failure));
-  }
-
   UpdateItemRequest update() {
     ArgumentCaptor<UpdateItemRequest> sent = ArgumentCaptor
         .forClass(UpdateItemRequest.class);
@@ -188,13 +197,6 @@ final class MockedDynamo {
     ArgumentCaptor<PutItemRequest> sent = ArgumentCaptor
         .forClass(PutItemRequest.class);
     verify(client).putItem(sent.capture());
-    return sent.getValue();
-  }
-
-  DeleteItemRequest delete() {
-    ArgumentCaptor<DeleteItemRequest> sent = ArgumentCaptor
-        .forClass(DeleteItemRequest.class);
-    verify(client).deleteItem(sent.capture());
     return sent.getValue();
   }
 

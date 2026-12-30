@@ -1,6 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.Actor;
@@ -8,6 +9,7 @@ import dev.processplatform.access.core.domain.model.ExternalIdentity;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.port.out.IdentityAdministration;
 import dev.processplatform.access.core.domain.port.out.People;
+import dev.processplatform.idempotency.Receipts;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -33,24 +35,52 @@ public final class DeactivatePerson {
 
   private final IdentityAdministration identities;
   private final People people;
+  private final Receipts receipts;
 
-  public DeactivatePerson(IdentityAdministration identities,
-      People people) {
+  public DeactivatePerson(IdentityAdministration identities, People people,
+      Receipts receipts) {
     this.identities = Objects.requireNonNull(identities, "identities");
     this.people = Objects.requireNonNull(people, "people");
+    this.receipts = Objects.requireNonNull(receipts, "receipts");
   }
 
-  public Uni<Void> execute(Actor actor, PersonId person) {
+  // WHY: o recibo sai na gravação da marca, antes das duas chamadas ao
+  // provedor, então a repetição reconhecida as refaz: sem isso, uma queda
+  // depois da gravação deixaria as sessões abertas para sempre. Só as refaz
+  // quem ainda administra a plataforma; para os demais a repetição não tem
+  // efeito.
+  //
+  // WHY: o recibo achado depois de uma falha do provedor pode ser o da própria
+  // tentativa, que gravou a marca. Ela refaz os passos e responde como primeira
+  // execução, porque ninguém repetiu o pedido.
+  public Uni<Replayable<Void>> execute(Actor actor, PersonId person,
+      CommandKey key) {
     Objects.requireNonNull(actor, "actor");
     Objects.requireNonNull(person, "person");
+    Objects.requireNonNull(key, "key");
+    KeyedCommand keyed = KeyedCommand.of(receipts, actor, key);
+    AtomicBoolean markedHere = new AtomicBoolean();
+    Uni<Replayable<Void>> request = keyed.runWithoutResponse(
+        () -> deactivable(actor, person)
+            .flatMap(identity -> people
+                .changeActive(person, false, keyed.receipt(null))
+                .invoke(markedHere::set)
+                .flatMap(changed -> apply(identity, changed))));
+    return request
+        .call(answer -> reapplied(actor, person, answer.replayed()))
+        .map(answer -> markedHere.get()
+            ? Replayable.executed(answer.value())
+            : answer);
+  }
+
+  private Uni<ExternalIdentity> deactivable(Actor actor, PersonId person) {
     return Uni.createFrom().voidItem()
         .invoke(actor::requirePlatformAdmin)
         .chain(() -> people.find(person)).onItem().ifNull()
         .failWith(() -> AccessError.notFound("Pessoa não encontrada"))
         .chain(() -> PlatformMember.identityAmongTheGroup(identities, people,
             person))
-        .flatMap(identity -> requireNotTheLastAdmin(identity)
-            .chain(() -> deactivate(person, identity)));
+        .call(this::requireNotTheLastAdmin);
   }
 
   private Uni<Void> requireNotTheLastAdmin(ExternalIdentity identity) {
@@ -60,11 +90,24 @@ public final class DeactivatePerson {
         .replaceWithVoid();
   }
 
-  private Uni<Void> deactivate(PersonId person, ExternalIdentity identity) {
-    return people.changeActive(person, false)
-        .flatMap(changed -> identities.deactivate(identity)
-            .chain(() -> identities.endSessions(identity))
-            .chain(() -> requireChanged(changed)));
+  private Uni<Void> apply(ExternalIdentity identity, boolean changed) {
+    return cutOff(identity).chain(() -> requireChanged(changed));
+  }
+
+  private Uni<Void> cutOff(ExternalIdentity identity) {
+    return identities.deactivate(identity)
+        .chain(() -> identities.endSessions(identity));
+  }
+
+  private Uni<Void> reapplied(Actor actor, PersonId person, boolean replayed) {
+    if (!replayed || !actor.platformAdmin()) {
+      return Uni.createFrom().voidItem();
+    }
+    return people.findLatest(person).onItem().ifNotNull().transformToUni(
+        found -> found.active()
+            ? Uni.createFrom().voidItem()
+            : PlatformMember.identityAmongTheGroup(identities, people, person)
+                .flatMap(this::cutOff));
   }
 
   private static Uni<Void> requireChanged(boolean changed) {

@@ -2,8 +2,10 @@ package dev.processplatform.access.adapters.in.rest;
 
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.ResponseStatus;
+import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
 import org.jboss.resteasy.reactive.RestQuery;
 
@@ -52,18 +54,24 @@ public class WorkspacesResource {
   private final ViewWorkspace viewWorkspace;
   private final RenameWorkspace renameWorkspace;
   private final DeleteWorkspace deleteWorkspace;
+  private final KeyedRequests keyed;
 
   WorkspacesResource(Caller caller, CreateWorkspace createWorkspace,
       ListWorkspaces listWorkspaces, ViewWorkspace viewWorkspace,
-      RenameWorkspace renameWorkspace, DeleteWorkspace deleteWorkspace) {
+      RenameWorkspace renameWorkspace, DeleteWorkspace deleteWorkspace,
+      KeyedRequests keyed) {
     this.caller = caller;
     this.createWorkspace = createWorkspace;
     this.listWorkspaces = listWorkspaces;
     this.viewWorkspace = viewWorkspace;
     this.renameWorkspace = renameWorkspace;
     this.deleteWorkspace = deleteWorkspace;
+    this.keyed = keyed;
   }
 
+  @APIResponse(responseCode = "409", description = "Conflito",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "201", description = "Workspace criado",
       content = @Content(
           schema = @Schema(implementation = WorkspaceResponse.class)))
@@ -76,10 +84,14 @@ public class WorkspacesResource {
   @POST
   @ResponseStatus(CREATED)
   public Uni<WorkspaceResponse> create(
-      @NotNull @Valid WorkspaceRequest request) {
-    return caller.actor()
-        .flatMap(actor -> createWorkspace.execute(actor, request.name()))
-        .map(WorkspaceResponse::of);
+      @NotNull @Valid WorkspaceRequest request,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
+    return keyed
+        .run("create_workspace", key,
+            command -> caller.actor().flatMap(actor -> createWorkspace
+                .execute(actor, request.name(), command)))
+        .map(answer -> WorkspaceResponse.of(answer.value()));
   }
 
   @APIResponse(responseCode = "200",
@@ -133,14 +145,22 @@ public class WorkspacesResource {
   @PATCH
   @Path("/{id}")
   public Uni<WorkspaceResponse> rename(@RestPath @NotBlank String id,
-      @NotNull @Valid WorkspaceRequest request) {
-    return caller.actor()
-        .flatMap(actor -> renameWorkspace.execute(
-            new RenameWorkspace.Command(actor, new WorkspaceId(id),
-                request.name())))
-        .map(WorkspaceResponse::of);
+      @NotNull @Valid WorkspaceRequest request,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
+    return keyed
+        .run("rename_workspace", key,
+            command -> caller.actor()
+                .flatMap(actor -> renameWorkspace.execute(
+                    new RenameWorkspace.Command(actor, new WorkspaceId(id),
+                        request.name()),
+                    command)))
+        .map(answer -> WorkspaceResponse.of(answer.value()));
   }
 
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "204", description = "Workspace excluído")
   @APIResponse(responseCode = "403", description = "Sem permissão",
       content = @Content(
@@ -154,10 +174,17 @@ public class WorkspacesResource {
   @DELETE
   @Path("/{id}")
   public Uni<Void> delete(@RestPath @NotBlank String id,
-      HttpHeaders headers) {
+      HttpHeaders headers,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
     String requestId = ErrorReplies.requestId(headers);
-    return caller.actor()
-        .flatMap(actor -> deleteWorkspace.execute(new DeleteWorkspace.Command(
-            actor, new WorkspaceId(id), requestId)));
+    return keyed
+        .run("delete_workspace", key,
+            command -> caller.actor()
+                .flatMap(actor -> deleteWorkspace.execute(
+                    new DeleteWorkspace.Command(actor, new WorkspaceId(id),
+                        requestId),
+                    command)))
+        .replaceWithVoid();
   }
 }

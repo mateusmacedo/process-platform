@@ -42,6 +42,8 @@ public class InMemoryIdentityAdministration
   private final Set<ExternalIdentity> signedOut = ConcurrentHashMap
       .newKeySet();
   private final Map<ExternalIdentity, Integer> reads = new ConcurrentHashMap<>();
+  private final Set<ExternalIdentity> unverified = ConcurrentHashMap
+      .newKeySet();
   private volatile boolean unavailable;
 
   public void enroll(ExternalIdentity identity, Profile profile) {
@@ -76,11 +78,25 @@ public class InMemoryIdentityAdministration
     return signedOut.contains(identity);
   }
 
+  public void unconfirmedEmail(ExternalIdentity identity) {
+    unverified.add(identity);
+  }
+
   public void reset() {
+    unverified.clear();
     platformGroup.clear();
     disabled.clear();
     signedOut.clear();
     unavailable = false;
+  }
+
+  @Override
+  public Uni<ProviderAccount> findByEmail(String email) {
+    return call(() -> known.entrySet().stream()
+        .filter(account -> account.getValue().email().equalsIgnoreCase(email))
+        .map(account -> new ProviderAccount(account.getKey(),
+            !unverified.contains(account.getKey())))
+        .findFirst().orElse(null));
   }
 
   @Override

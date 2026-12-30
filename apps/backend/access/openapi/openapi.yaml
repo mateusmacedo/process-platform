@@ -170,6 +170,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/WorkspaceResponse"
+        recentWorkspaceIds:
+          type: array
+          items:
+            type: string
     MemberAttributesRequest:
       type: object
       required:
@@ -377,6 +381,48 @@ paths:
       - Me Resource
       security:
       - SecurityScheme: []
+  /me/recent-workspaces/{id}:
+    put:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      responses:
+        "404":
+          description: Workspace que não existe ou que a pessoa não alcança
+          content: {}
+        "500":
+          description: Erro interno
+          content: {}
+        "503":
+          description: O provedor de identidade não respondeu no primeiro acesso
+          content: {}
+        "204":
+          description: O workspace passa a ser o último que a pessoa abriu
+        "400":
+          description: Falta a chave de repetição
+          content: {}
+        "409":
+          description: "Chave de repetição usada em outro pedido, pedido ainda em\
+            \ andamento ou lista alterada ao mesmo tempo"
+          content: {}
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Open Workspace
+      tags:
+      - Me Resource
+      security:
+      - SecurityScheme: []
   /people:
     get:
       parameters:
@@ -421,6 +467,12 @@ paths:
       security:
       - SecurityScheme: []
     post:
+      parameters:
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -480,9 +532,17 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       responses:
         "500":
           description: Erro interno
+          content: {}
+        "400":
+          description: Entrada inválida
           content: {}
         "204":
           description: Pessoa desativada
@@ -515,9 +575,17 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       responses:
         "500":
           description: Erro interno
+          content: {}
+        "400":
+          description: Entrada inválida
           content: {}
         "204":
           description: Pessoa reativada
@@ -609,6 +677,11 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       responses:
         "403":
           description: Sem permissão
@@ -624,6 +697,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: O provedor de identidade não respondeu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          description: Entrada inválida
           content:
             application/json:
               schema:
@@ -657,6 +736,11 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       responses:
         "403":
           description: "Sem permissão, ou a pessoa está desativada (person_inactive)"
@@ -672,6 +756,18 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: O provedor de identidade não respondeu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Conflito
           content:
             application/json:
               schema:
@@ -727,6 +823,12 @@ paths:
       security:
       - SecurityScheme: []
     post:
+      parameters:
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -736,6 +838,12 @@ paths:
       responses:
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Conflito
           content:
             application/json:
               schema:
@@ -814,6 +922,11 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -872,9 +985,20 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       responses:
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          description: Entrada inválida
           content:
             application/json:
               schema:
@@ -908,6 +1032,7 @@ paths:
       - SecurityScheme: []
   /workspaces/{id}/directory-resolutions:
     post:
+      x-idempotency-exempt: Só consulta o diretório; não grava nada
       parameters:
       - name: id
         in: path
@@ -930,6 +1055,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: Quem as referências apontam no diretório do workspace
+          x-idempotency-exempt: Só consulta o diretório; não grava nada
           content:
             application/json:
               schema:
@@ -940,18 +1066,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+          x-idempotency-exempt: Só consulta o diretório; não grava nada
         "403":
           description: Token de máquina sem o escopo de leitura do diretório
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+          x-idempotency-exempt: Só consulta o diretório; não grava nada
         "404":
           description: Workspace não encontrado
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+          x-idempotency-exempt: Só consulta o diretório; não grava nada
+        x-idempotency-exempt: Só consulta o diretório; não grava nada
         "401":
           description: Not Authorized
       summary: Resolve
@@ -968,6 +1098,11 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -1033,6 +1168,11 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -1098,9 +1238,20 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       responses:
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          description: Entrada inválida
           content:
             application/json:
               schema:
@@ -1141,6 +1292,11 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -1260,9 +1416,20 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       responses:
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          description: Entrada inválida
           content:
             application/json:
               schema:
@@ -1309,6 +1476,11 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -1318,6 +1490,12 @@ paths:
       responses:
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Conflito
           content:
             application/json:
               schema:
@@ -1368,6 +1546,11 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -1427,6 +1610,11 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -1436,6 +1624,12 @@ paths:
       responses:
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Conflito
           content:
             application/json:
               schema:
@@ -1486,6 +1680,11 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -1551,9 +1750,20 @@ paths:
         schema:
           type: string
           pattern: \S
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
       responses:
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          description: Entrada inválida
           content:
             application/json:
               schema:

@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.BIA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.CAIO;
@@ -29,7 +31,7 @@ class UpdateGroupTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final UpdateGroup updateGroup = new UpdateGroup(legal.resolveGrants,
-      legal.memberships, legal.groups);
+      legal.memberships, legal.groups, legal.receipts);
 
   @BeforeEach
   void createTheGroups() {
@@ -48,8 +50,8 @@ class UpdateGroupTest {
 
   @Test
   void savesTheChangeOverTheVersionThatWasRead() {
-    DirectoryGroup updated = await(updateGroup
-        .execute(command(actor(ANA), SALES, "Comercial", BIA)));
+    DirectoryGroup updated = await(once(updateGroup
+        .execute(command(actor(ANA), SALES, "Comercial", BIA), fresh())));
 
     assertEquals(new DirectoryGroup(SALES, GroupKind.GROUP, "Comercial",
         Set.of(BIA), 2), updated);
@@ -58,8 +60,8 @@ class UpdateGroupTest {
 
   @Test
   void keepsItsOwnNameWhenOnlyThePeopleChange() {
-    DirectoryGroup updated = await(updateGroup
-        .execute(command(actor(ANA), SALES, "VENDAS", ANA, BIA)));
+    DirectoryGroup updated = await(once(updateGroup
+        .execute(command(actor(ANA), SALES, "VENDAS", ANA, BIA), fresh())));
 
     assertEquals("VENDAS", updated.name());
     assertEquals(Set.of(ANA, BIA), updated.members());
@@ -67,32 +69,34 @@ class UpdateGroupTest {
 
   @Test
   void refusesTheNameOfAnotherGroup() {
-    assertFails(Code.GROUP_NAME_TAKEN, updateGroup
-        .execute(command(actor(ANA), SALES, "jurídico", ANA)));
+    assertFails(Code.GROUP_NAME_TAKEN, once(updateGroup
+        .execute(command(actor(ANA), SALES, "jurídico", ANA), fresh())));
 
     assertEquals("Vendas", sales().name());
   }
 
   @Test
   void refusesWhoDoesNotParticipateInTheWorkspace() {
-    assertFails(Code.INVALID_INPUT, updateGroup
-        .execute(command(actor(ANA), SALES, "Vendas", CAIO)));
+    assertFails(Code.INVALID_INPUT, once(updateGroup
+        .execute(command(actor(ANA), SALES, "Vendas", CAIO), fresh())));
 
     assertEquals(Set.of(ANA), sales().members());
   }
 
   @Test
   void reportsAnUnknownGroup() {
-    assertFails(Code.NOT_FOUND, updateGroup
-        .execute(command(actor(ANA), new GroupId("g-unknown"), "Vendas")));
+    assertFails(Code.NOT_FOUND, once(updateGroup
+        .execute(command(actor(ANA), new GroupId("g-unknown"), "Vendas"),
+            fresh())));
   }
 
   @Test
   void refusesWithoutTheAdministrationWhetherTheGroupExistsOrNot() {
-    AccessError existing = failureOf(updateGroup
-        .execute(command(actor(BIA), SALES, "Vendas")));
-    AccessError unknown = failureOf(updateGroup
-        .execute(command(actor(BIA), new GroupId("g-unknown"), "Vendas")));
+    AccessError existing = failureOf(once(updateGroup
+        .execute(command(actor(BIA), SALES, "Vendas"), fresh())));
+    AccessError unknown = failureOf(once(updateGroup
+        .execute(command(actor(BIA), new GroupId("g-unknown"), "Vendas"),
+            fresh())));
 
     assertEquals(Code.FORBIDDEN, existing.code());
     assertEquals(existing.code(), unknown.code());

@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import static dev.processplatform.access.adapters.out.persistence.FreshReceipts.receipt;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -84,35 +85,39 @@ class FlociDirectoryGroupsTest {
 
   @Test
   void keepsTheReservationOfTheNameWithTheGroup() {
-    DirectoryGroup sales = await(groups.add(workspace, group("Vendas", ANA)));
+    DirectoryGroup sales = await(
+        groups.add(workspace, group("Vendas", ANA), receipt()));
     assertRefused(AccessError.Code.GROUP_NAME_TAKEN,
-        groups.add(workspace, group("VENDAS")));
+        groups.add(workspace, group("VENDAS"), receipt()));
 
     DirectoryGroup renamed = await(groups.replace(workspace, sales,
-        sales.changedTo("Comercial", Set.of(ANA, BIA))));
+        sales.changedTo("Comercial", Set.of(ANA, BIA)), receipt()));
     assertEquals(renamed, await(groups.find(workspace, sales.id())));
-    DirectoryGroup another = await(groups.add(workspace, group("Vendas")));
+    DirectoryGroup another = await(
+        groups.add(workspace, group("Vendas"), receipt()));
     assertRefused(AccessError.Code.GROUP_NAME_TAKEN, groups.replace(workspace,
-        another, another.changedTo("comercial", Set.of())));
+        another, another.changedTo("comercial", Set.of()), receipt()));
 
-    await(groups.delete(workspace, renamed));
-    await(groups.delete(workspace, another));
+    await(groups.delete(workspace, renamed, receipt()));
+    await(groups.delete(workspace, another, receipt()));
     assertEquals(List.of(), items());
   }
 
   @Test
   void refusesAStaleChangeWithoutLeavingAReservationBehind() {
-    DirectoryGroup read = await(groups.add(workspace, group("Vendas", ANA)));
+    DirectoryGroup read = await(
+        groups.add(workspace, group("Vendas", ANA), receipt()));
     await(groups.replace(workspace, read,
-        read.changedTo("Vendas", Set.of(BIA))));
+        read.changedTo("Vendas", Set.of(BIA)), receipt()));
 
     assertRefused(AccessError.Code.CONFLICT, groups.replace(workspace, read,
-        read.changedTo("Comercial", Set.of())));
-    assertRefused(AccessError.Code.CONFLICT, groups.delete(workspace, read));
+        read.changedTo("Comercial", Set.of()), receipt()));
+    assertRefused(AccessError.Code.CONFLICT,
+        groups.delete(workspace, read, receipt()));
 
     assertEquals(Set.of(BIA),
         await(groups.find(workspace, read.id())).members());
-    await(groups.add(workspace, group("Comercial")));
+    await(groups.add(workspace, group("Comercial"), receipt()));
   }
 
   @Test
@@ -122,15 +127,15 @@ class FlociDirectoryGroupsTest {
         .withAttributes(new MemberAttributes(Map.of("regiao", "Sul")))));
     assertEquals(ana, await(memberships.find(workspace, ANA)));
     DirectoryGroup sales = await(
-        groups.add(workspace, group("Vendas", ANA, BIA)));
+        groups.add(workspace, group("Vendas", ANA, BIA), receipt()));
     DirectoryGroup changed = await(groups.replace(workspace, sales,
-        sales.changedTo("Vendas", Set.of(ANA))));
+        sales.changedTo("Vendas", Set.of(ANA)), receipt()));
 
     assertRefused(AccessError.Code.CONFLICT,
-        memberships.remove(ana, List.of(sales.without(ANA))));
+        memberships.remove(ana, List.of(sales.without(ANA)), receipt()));
     assertEquals(ana, await(memberships.find(workspace, ANA)));
 
-    await(memberships.remove(ana, List.of(changed.without(ANA))));
+    await(memberships.remove(ana, List.of(changed.without(ANA)), receipt()));
     assertNull(await(memberships.find(workspace, ANA)));
     assertEquals(Set.of(),
         await(groups.find(workspace, sales.id())).members());

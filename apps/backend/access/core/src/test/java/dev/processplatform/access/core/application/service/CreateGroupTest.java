@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.BIA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.CAIO;
@@ -29,7 +31,7 @@ class CreateGroupTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final CreateGroup createGroup = new CreateGroup(legal.resolveGrants,
-      legal.memberships, legal.groups, () -> NEW_ID);
+      legal.memberships, legal.groups, () -> NEW_ID, legal.receipts);
 
   private static CreateGroup.Command command(Actor actor, GroupKind kind,
       String name, PersonId... members) {
@@ -38,8 +40,9 @@ class CreateGroupTest {
 
   @Test
   void savesTheGroupWithItsPeople() {
-    DirectoryGroup created = await(createGroup.execute(
-        command(actor(ANA), GroupKind.POSITION, "Comprador", ANA, BIA)));
+    DirectoryGroup created = await(once(createGroup.execute(
+        command(actor(ANA), GroupKind.POSITION, "Comprador", ANA, BIA),
+        fresh())));
 
     assertEquals(new DirectoryGroup(NEW_ID, GroupKind.POSITION, "Comprador",
         Set.of(ANA, BIA), 1), created);
@@ -48,8 +51,8 @@ class CreateGroupTest {
 
   @Test
   void letsThePlatformAdministratorCreateAnEmptyGroup() {
-    DirectoryGroup created = await(createGroup.execute(
-        command(ROOT, GroupKind.UNIT, "Filial Sul")));
+    DirectoryGroup created = await(once(createGroup.execute(
+        command(ROOT, GroupKind.UNIT, "Filial Sul"), fresh())));
 
     assertEquals(Set.of(), created.members());
   }
@@ -58,8 +61,8 @@ class CreateGroupTest {
   void refusesANameThatAnotherGroupOfTheSameKindHas() {
     legal.group("g-sales", GroupKind.GROUP, "Vendas");
 
-    assertFails(Code.GROUP_NAME_TAKEN, createGroup.execute(
-        command(actor(ANA), GroupKind.GROUP, " VENDAS ")));
+    assertFails(Code.GROUP_NAME_TAKEN, once(createGroup.execute(
+        command(actor(ANA), GroupKind.GROUP, " VENDAS "), fresh())));
 
     assertEquals(1, await(legal.groups.in(ID)).size());
   }
@@ -68,31 +71,31 @@ class CreateGroupTest {
   void acceptsTheNameThatAGroupOfAnotherKindHas() {
     legal.group("g-sales", GroupKind.GROUP, "Vendas");
 
-    assertEquals("Vendas", await(createGroup.execute(
-        command(actor(ANA), GroupKind.UNIT, "Vendas"))).name());
+    assertEquals("Vendas", await(once(createGroup.execute(
+        command(actor(ANA), GroupKind.UNIT, "Vendas"), fresh()))).name());
   }
 
   @Test
   void refusesWhoDoesNotParticipateInTheWorkspace() {
-    assertFails(Code.INVALID_INPUT, createGroup.execute(
-        command(actor(ANA), GroupKind.GROUP, "Vendas", ANA, CAIO)));
+    assertFails(Code.INVALID_INPUT, once(createGroup.execute(
+        command(actor(ANA), GroupKind.GROUP, "Vendas", ANA, CAIO), fresh())));
 
     assertEquals(List.of(), await(legal.groups.in(ID)));
   }
 
   @Test
   void refusesWithoutTheAdministrationOfTheWorkspace() {
-    assertFails(Code.FORBIDDEN, createGroup.execute(
-        command(actor(BIA), GroupKind.GROUP, "Vendas")));
-    assertFails(Code.FORBIDDEN, createGroup.execute(
-        command(actor(CAIO), GroupKind.GROUP, "Vendas")));
+    assertFails(Code.FORBIDDEN, once(createGroup.execute(
+        command(actor(BIA), GroupKind.GROUP, "Vendas"), fresh())));
+    assertFails(Code.FORBIDDEN, once(createGroup.execute(
+        command(actor(CAIO), GroupKind.GROUP, "Vendas"), fresh())));
   }
 
   @Test
   void reportsAnUnknownWorkspaceToThePlatformAdministrator() {
     assertFails(Code.NOT_FOUND,
-        createGroup.execute(new CreateGroup.Command(ROOT,
+        once(createGroup.execute(new CreateGroup.Command(ROOT,
             new WorkspaceId("w-unknown"), GroupKind.GROUP, "Vendas",
-            Set.of())));
+            Set.of()), fresh())));
   }
 }

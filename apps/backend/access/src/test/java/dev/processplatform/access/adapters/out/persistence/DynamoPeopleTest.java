@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import static dev.processplatform.access.adapters.out.persistence.FreshReceipts.receipt;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,9 +23,12 @@ import dev.processplatform.access.core.domain.model.Person;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.Profile;
 import dev.processplatform.access.core.domain.port.out.People;
+import dev.processplatform.idempotency.IdempotencyKey;
+import dev.processplatform.idempotency.NewReceipt;
+import dev.processplatform.idempotency.ReceiptScope;
 import io.smallrye.mutiny.Uni;
+import software.amazon.awssdk.services.dynamodb.model.Update;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
@@ -131,6 +135,39 @@ class DynamoPeopleTest {
   }
 
   @Test
+  void findsThePersonLinkedAtTheSameInstantByAnotherPath() {
+    dynamo.refusesWrites(TransactionCanceledException.builder()
+        .message("ConditionalCheckFailed").build());
+    dynamo.readsOnlyStrongly(
+        row(IdentityLinkItem.class, IdentityLinkItem.of(ANA_LOGIN, ANA.id())),
+        row(PersonItem.class, PersonItem.of(ANA)));
+
+    assertEquals(ANA, await(people.register(ANA, ANA_LOGIN)));
+  }
+
+  @Test
+  void findsThePersonLinkedAtTheSameInstantAsAKeyedRegistration() {
+    dynamo.refusesWrites(MockedDynamo.canceled("None",
+        "ConditionalCheckFailed", "None", "None", "None"));
+    dynamo.readsOnlyStrongly(
+        row(IdentityLinkItem.class, IdentityLinkItem.of(ANA_LOGIN, ANA.id())),
+        row(PersonItem.class, PersonItem.of(ANA)));
+    NewReceipt receipt = new NewReceipt(
+        new ReceiptScope("p-root", new IdempotencyKey("key-1")),
+        "hash", null);
+
+    assertEquals(ANA, await(people.register(ANA, ANA_LOGIN, receipt)));
+  }
+
+  @Test
+  void readsTheLatestStateOfAPersonWithAStrongRead() {
+    dynamo.readsOnlyStrongly(row(PersonItem.class,
+        PersonItem.of(new Person(ANA.id(), ANA.profile(), false))));
+
+    assertFalse(await(people.findLatest(ANA.id())).active());
+  }
+
+  @Test
   void updatesTheProfile() {
     Person renamed = new Person(ANA.id(),
         new Profile("Ana Maria", "ana@example.com"));
@@ -147,11 +184,11 @@ class DynamoPeopleTest {
 
   @Test
   void deactivatesAPersonOnlyWhenTheyAreStillActive() {
-    dynamo.acceptsUpdates();
+    dynamo.acceptsWrites();
 
-    assertTrue(await(people.changeActive(ANA.id(), false)));
+    assertTrue(await(people.changeActive(ANA.id(), false, receipt())));
 
-    UpdateItemRequest sent = dynamo.update();
+    Update sent = dynamo.transaction().transactItems().getFirst().update();
     assertTrue(sent.expressionAttributeNames().containsValue("active"));
     assertTrue(sent.conditionExpression().contains("attribute_exists(pk)"));
     assertTrue(sent.conditionExpression().contains("attribute_not_exists"));
@@ -161,11 +198,11 @@ class DynamoPeopleTest {
 
   @Test
   void reactivatesAPersonOnlyWhenTheyAreInactive() {
-    dynamo.acceptsUpdates();
+    dynamo.acceptsWrites();
 
-    assertTrue(await(people.changeActive(ANA.id(), true)));
+    assertTrue(await(people.changeActive(ANA.id(), true, receipt())));
 
-    UpdateItemRequest sent = dynamo.update();
+    Update sent = dynamo.transaction().transactItems().getFirst().update();
     assertFalse(sent.conditionExpression().contains("attribute_not_exists"));
     assertTrue(sent.expressionAttributeValues().values().stream()
         .anyMatch(value -> Boolean.TRUE.equals(value.bool())));
@@ -173,15 +210,16 @@ class DynamoPeopleTest {
 
   @Test
   void reportsThatThePersonWasAlreadyInTheRequestedState() {
-    dynamo.refusesUpdates(ConditionalCheckFailedException.builder().build());
+    dynamo.refusesWrites(
+        MockedDynamo.canceled("ConditionalCheckFailed", "None"));
 
-    assertFalse(await(people.changeActive(ANA.id(), false)));
+    assertFalse(await(people.changeActive(ANA.id(), false, receipt())));
   }
 
   @Test
   void failsWhenTheChangeOfStateFailsForAnotherReason() {
-    dynamo.refusesUpdates(new IllegalStateException("fora"));
-    Uni<Boolean> changing = people.changeActive(ANA.id(), false);
+    dynamo.refusesWrites(new IllegalStateException("fora"));
+    Uni<Boolean> changing = people.changeActive(ANA.id(), false, receipt());
 
     assertThrows(IllegalStateException.class, () -> await(changing));
   }

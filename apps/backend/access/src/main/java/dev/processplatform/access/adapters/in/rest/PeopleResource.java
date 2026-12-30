@@ -2,8 +2,10 @@ package dev.processplatform.access.adapters.in.rest;
 
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.ResponseStatus;
+import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
 import org.jboss.resteasy.reactive.RestQuery;
 
@@ -36,21 +38,25 @@ import jakarta.ws.rs.core.MediaType;
 public class PeopleResource {
 
   private static final int CREATED = 201;
+  private static final String DEACTIVATION = "deactivate_person";
 
   private final Caller caller;
   private final SearchPeople searchPeople;
   private final CreatePerson createPerson;
   private final DeactivatePerson deactivatePerson;
   private final ReactivatePerson reactivatePerson;
+  private final KeyedRequests keyed;
 
   PeopleResource(Caller caller, SearchPeople searchPeople,
       CreatePerson createPerson, DeactivatePerson deactivatePerson,
-      ReactivatePerson reactivatePerson) {
+      ReactivatePerson reactivatePerson,
+      KeyedRequests keyed) {
     this.caller = caller;
     this.searchPeople = searchPeople;
     this.createPerson = createPerson;
     this.deactivatePerson = deactivatePerson;
     this.reactivatePerson = reactivatePerson;
+    this.keyed = keyed;
   }
 
   @APIResponse(responseCode = "200", description = "Página de pessoas",
@@ -94,13 +100,19 @@ public class PeopleResource {
   @Consumes(MediaType.APPLICATION_JSON)
   @Produces(MediaType.APPLICATION_JSON)
   public Uni<PeopleResponse.PersonResponse> create(
-      @NotNull @Valid PersonRequest request) {
-    return caller.actor()
-        .flatMap(actor -> createPerson.execute(actor, request.name(),
-            request.email()))
-        .map(PeopleResponse.PersonResponse::of);
+      @NotNull @Valid PersonRequest request,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
+    return keyed
+        .run("create_person", key,
+            command -> caller.actor().flatMap(actor -> createPerson
+                .execute(actor, request.name(), request.email(), command)))
+        .map(answer -> PeopleResponse.PersonResponse.of(answer.value()));
   }
 
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "204", description = "Pessoa desativada")
   @APIResponse(responseCode = "403", description = "Sem permissão",
       content = @Content(
@@ -119,11 +131,26 @@ public class PeopleResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST
   @Path("/{personId}/deactivation")
-  public Uni<Void> deactivate(@RestPath @NotBlank String personId) {
-    return caller.actor().flatMap(
-        actor -> deactivatePerson.execute(actor, new PersonId(personId)));
+  public Uni<Void> deactivate(@RestPath @NotBlank String personId,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
+    Runnable skipped = keyed.skippedSteps(DEACTIVATION,
+        "actor_not_platform_admin");
+    return keyed
+        .run(DEACTIVATION, key,
+            command -> caller.actor().flatMap(actor -> deactivatePerson
+                .execute(actor, new PersonId(personId), command)
+                .invoke(answer -> {
+                  if (answer.replayed() && !actor.platformAdmin()) {
+                    skipped.run();
+                  }
+                })))
+        .replaceWithVoid();
   }
 
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "204", description = "Pessoa reativada")
   @APIResponse(responseCode = "403", description = "Sem permissão",
       content = @Content(
@@ -140,8 +167,13 @@ public class PeopleResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST
   @Path("/{personId}/reactivation")
-  public Uni<Void> reactivate(@RestPath @NotBlank String personId) {
-    return caller.actor().flatMap(
-        actor -> reactivatePerson.execute(actor, new PersonId(personId)));
+  public Uni<Void> reactivate(@RestPath @NotBlank String personId,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
+    return keyed
+        .run("reactivate_person", key,
+            command -> caller.actor().flatMap(actor -> reactivatePerson
+                .execute(actor, new PersonId(personId), command)))
+        .replaceWithVoid();
   }
 }

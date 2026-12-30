@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.BIA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.CAIO;
@@ -38,7 +40,7 @@ class DeleteWorkspaceTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final DeleteWorkspace deleteWorkspace = new DeleteWorkspace(
-      legal.resolveGrants, legal.workspaces, CLOCK);
+      legal.resolveGrants, legal.workspaces, CLOCK, legal.receipts);
   private final ListMyWorkspaces listMine = new ListMyWorkspaces(
       legal.workspaces, legal.roles, legal.memberships);
 
@@ -48,7 +50,7 @@ class DeleteWorkspaceTest {
   }
 
   private void deleteAsAna() {
-    await(deleteWorkspace.execute(deletion(actor(ANA), ID)));
+    await(once(deleteWorkspace.execute(deletion(actor(ANA), ID), fresh())));
   }
 
   @Test
@@ -70,7 +72,7 @@ class DeleteWorkspaceTest {
 
   @Test
   void recordsThePlatformAdministratorAsWhoDeleted() {
-    await(deleteWorkspace.execute(deletion(ROOT, ID)));
+    await(once(deleteWorkspace.execute(deletion(ROOT, ID), fresh())));
 
     assertEquals(ROOT.person(),
         legal.workspaces.deletions().get(0).deletedBy());
@@ -79,7 +81,7 @@ class DeleteWorkspaceTest {
   @Test
   void recordsNoDeletionWhenTheRequestIsRefused() {
     assertFails(Code.FORBIDDEN,
-        deleteWorkspace.execute(deletion(actor(BIA), ID)));
+        once(deleteWorkspace.execute(deletion(actor(BIA), ID), fresh())));
 
     assertEquals(List.of(), legal.workspaces.deletions());
   }
@@ -124,8 +126,8 @@ class DeleteWorkspaceTest {
   void reportsAWorkspaceThatWasAlreadyDeletedAsUnknown() {
     deleteAsAna();
 
-    assertFails(Code.NOT_FOUND, deleteWorkspace
-        .execute(deletion(actor(ANA), ID)));
+    assertFails(Code.NOT_FOUND, once(deleteWorkspace
+        .execute(deletion(actor(ANA), ID), fresh())));
   }
 
   @Test
@@ -142,29 +144,29 @@ class DeleteWorkspaceTest {
 
   @Test
   void letsThePlatformAdministratorDeleteAWorkspaceTheyDoNotJoin() {
-    await(deleteWorkspace.execute(deletion(ROOT, ID)));
+    await(once(deleteWorkspace.execute(deletion(ROOT, ID), fresh())));
 
     assertNull(await(legal.workspaces.find(ID)));
   }
 
   @Test
   void refusesWhoDoesNotHoldWorkspaceManageAndDeletesNothing() {
-    assertFails(Code.FORBIDDEN, deleteWorkspace
-        .execute(deletion(actor(BIA), ID)));
+    assertFails(Code.FORBIDDEN, once(deleteWorkspace
+        .execute(deletion(actor(BIA), ID), fresh())));
 
     assertEquals(WORKSPACE, await(legal.workspaces.find(ID)));
   }
 
   @Test
   void refusesWhoDoesNotParticipate() {
-    assertFails(Code.FORBIDDEN, deleteWorkspace
-        .execute(deletion(actor(CAIO), ID)));
+    assertFails(Code.FORBIDDEN, once(deleteWorkspace
+        .execute(deletion(actor(CAIO), ID), fresh())));
   }
 
   @Test
   void reportsAnUnknownWorkspaceToThePlatformAdministrator() {
-    assertFails(Code.NOT_FOUND, deleteWorkspace.execute(
-        deletion(ROOT, new WorkspaceId("w-ghost"))));
+    assertFails(Code.NOT_FOUND, once(deleteWorkspace.execute(
+        deletion(ROOT, new WorkspaceId("w-ghost")), fresh())));
   }
 
   @Test
@@ -179,10 +181,10 @@ class DeleteWorkspaceTest {
     await(stale.save(WORKSPACE));
     DeleteWorkspace outdated = new DeleteWorkspace(
         new ResolveGrants(stale, legal.roles, legal.memberships), stale,
-        CLOCK);
+        CLOCK, legal.receipts);
 
     assertFails(Code.CONFLICT,
-        outdated.execute(deletion(ROOT, ID)));
+        once(outdated.execute(deletion(ROOT, ID), fresh())));
   }
 
   @Test

@@ -2,7 +2,9 @@ package dev.processplatform.access.adapters.in.rest;
 
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
 
 import dev.processplatform.access.core.application.service.AssignMember;
@@ -40,15 +42,18 @@ public class WorkspaceMembersResource {
   private final AssignMember assignMember;
   private final RemoveMember removeMember;
   private final ChangeMemberAttributes changeAttributes;
+  private final KeyedRequests keyed;
 
   WorkspaceMembersResource(Caller caller, ViewMember viewMember,
       AssignMember assignMember, RemoveMember removeMember,
-      ChangeMemberAttributes changeAttributes) {
+      ChangeMemberAttributes changeAttributes,
+      KeyedRequests keyed) {
     this.caller = caller;
     this.viewMember = viewMember;
     this.assignMember = assignMember;
     this.removeMember = removeMember;
     this.changeAttributes = changeAttributes;
+    this.keyed = keyed;
   }
 
   @APIResponse(responseCode = "200", description = "O membro",
@@ -71,6 +76,9 @@ public class WorkspaceMembersResource {
         .map(MemberResponse::of);
   }
 
+  @APIResponse(responseCode = "409", description = "Conflito",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "200", description = "Membro atribuído",
       content = @Content(
           schema = @Schema(implementation = MemberResponse.class)))
@@ -87,11 +95,16 @@ public class WorkspaceMembersResource {
   @Path("/{personId}")
   public Uni<MemberResponse> assignMember(@RestPath @NotBlank String id,
       @RestPath @NotBlank String personId,
-      @NotNull @Valid MemberRequest request) {
-    return caller.actor()
-        .flatMap(actor -> assignMember.execute(new AssignMember.Command(actor,
-            new WorkspaceId(id), new PersonId(personId), request.assigned())))
-        .map(MemberResponse::of);
+      @NotNull @Valid MemberRequest request,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
+    return keyed
+        .run("assign_member", key,
+            command -> caller.actor()
+                .flatMap(actor -> assignMember.execute(new AssignMember.Command(
+                    actor, new WorkspaceId(id), new PersonId(personId),
+                    request.assigned()), command)))
+        .map(answer -> MemberResponse.of(answer.value()));
   }
 
   @APIResponse(responseCode = "200", description = "Atributos alterados",
@@ -113,17 +126,28 @@ public class WorkspaceMembersResource {
   @Path("/{personId}/attributes")
   public Uni<MemberResponse> changeAttributes(@RestPath @NotBlank String id,
       @RestPath @NotBlank String personId,
-      @NotNull @Valid MemberAttributesRequest request, HttpHeaders headers) {
+      @NotNull @Valid MemberAttributesRequest request, HttpHeaders headers,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
     DirectoryLog log = DirectoryLog.of(id, headers);
-    return caller.actor()
-        .flatMap(actor -> changeAttributes
-            .execute(new ChangeMemberAttributes.Command(actor,
-                new WorkspaceId(id), new PersonId(personId),
-                request.described())))
-        .invoke(changed -> log.attributesChanged(changed.keys()))
-        .map(changed -> MemberResponse.of(changed.member()));
+    return keyed
+        .run("change_member_attributes", key,
+            command -> caller.actor()
+                .flatMap(actor -> changeAttributes.execute(
+                    new ChangeMemberAttributes.Command(actor,
+                        new WorkspaceId(id), new PersonId(personId),
+                        request.described()),
+                    command)))
+        .invoke(answer -> {
+          if (!answer.replayed()) {
+            log.attributesChanged(answer.value().keys());
+          }
+        }).map(answer -> MemberResponse.of(answer.value().member()));
   }
 
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "204", description = "Membro removido")
   @APIResponse(responseCode = "403", description = "Sem permissão",
       content = @Content(
@@ -139,11 +163,19 @@ public class WorkspaceMembersResource {
   @DELETE
   @Path("/{personId}")
   public Uni<Void> removeMember(@RestPath @NotBlank String id,
-      @RestPath @NotBlank String personId, HttpHeaders headers) {
+      @RestPath @NotBlank String personId, HttpHeaders headers,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
     DirectoryLog log = DirectoryLog.of(id, headers);
-    return caller.actor()
-        .flatMap(actor -> removeMember.execute(actor, new WorkspaceId(id),
-            new PersonId(personId)))
-        .invoke(left -> left.forEach(log::memberRemoved)).replaceWithVoid();
+    return keyed
+        .run("remove_member", key,
+            command -> caller.actor()
+                .flatMap(actor -> removeMember.execute(actor,
+                    new WorkspaceId(id), new PersonId(personId), command)))
+        .invoke(answer -> {
+          if (!answer.replayed()) {
+            answer.value().forEach(log::memberRemoved);
+          }
+        }).replaceWithVoid();
   }
 }

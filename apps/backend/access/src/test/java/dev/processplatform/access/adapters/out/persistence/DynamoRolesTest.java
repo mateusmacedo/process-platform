@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import static dev.processplatform.access.adapters.out.persistence.FreshReceipts.receipt;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.row;
@@ -17,9 +18,8 @@ import dev.processplatform.access.core.domain.model.Permission;
 import dev.processplatform.access.core.domain.model.Role;
 import dev.processplatform.access.core.domain.model.RoleId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
+import software.amazon.awssdk.services.dynamodb.model.Delete;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
-import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 
 class DynamoRolesTest {
@@ -48,8 +48,9 @@ class DynamoRolesTest {
   void savesARoleBumpingItsVersion() {
     dynamo.acceptsWrites();
 
-    assertEquals(3, await(roles.save(LEGAL, READER)).version());
-    assertEquals("3", dynamo.put().item().get("version").n());
+    assertEquals(3, await(roles.save(LEGAL, READER, receipt())).version());
+    assertEquals("3", dynamo.transaction().transactItems().getFirst().put()
+        .item().get("version").n());
   }
 
   @Test
@@ -58,16 +59,17 @@ class DynamoRolesTest {
         Set.of(Permission.EXECUTIONS_START));
     dynamo.acceptsWrites();
 
-    assertEquals(1, await(roles.save(LEGAL, created)).version());
-    assertEquals("1", dynamo.put().item().get("version").n());
+    assertEquals(1, await(roles.save(LEGAL, created, receipt())).version());
+    assertEquals("1", dynamo.transaction().transactItems().getFirst().put()
+        .item().get("version").n());
   }
 
   @Test
   void refusesARoleChangedSinceItWasRead() {
     dynamo.refusesWrites(
-        ConditionalCheckFailedException.builder().message("stale").build());
+        MockedDynamo.canceled("ConditionalCheckFailed", "None"));
 
-    AccessError refused = assertFails(roles.save(LEGAL, READER));
+    AccessError refused = assertFails(roles.save(LEGAL, READER, receipt()));
     assertEquals(AccessError.Code.CONFLICT, refused.code());
   }
 
@@ -75,9 +77,9 @@ class DynamoRolesTest {
   void deletesARoleOnlyIfItDidNotChange() {
     dynamo.acceptsWrites();
 
-    await(roles.delete(LEGAL, READER));
+    await(roles.delete(LEGAL, READER, receipt()));
 
-    DeleteItemRequest sent = dynamo.delete();
+    Delete sent = dynamo.transaction().transactItems().getFirst().delete();
     assertEquals(AttributeValue.fromS("WORKSPACE#w-1"),
         sent.key().get("pk"));
     assertEquals(AttributeValue.fromS("ROLE#r-1"), sent.key().get("sk"));
@@ -88,9 +90,9 @@ class DynamoRolesTest {
   @Test
   void refusesDeletingARoleChangedSinceItWasRead() {
     dynamo.refusesWrites(
-        ConditionalCheckFailedException.builder().message("stale").build());
+        MockedDynamo.canceled("ConditionalCheckFailed", "None"));
 
-    AccessError refused = assertFails(roles.delete(LEGAL, READER));
+    AccessError refused = assertFails(roles.delete(LEGAL, READER, receipt()));
     assertEquals(AccessError.Code.CONFLICT, refused.code());
   }
 }

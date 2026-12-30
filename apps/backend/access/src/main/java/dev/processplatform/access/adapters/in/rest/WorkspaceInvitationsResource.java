@@ -2,8 +2,10 @@ package dev.processplatform.access.adapters.in.rest;
 
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.ResponseStatus;
+import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
 
 import dev.processplatform.access.core.application.service.InvitePerson;
@@ -34,10 +36,13 @@ public class WorkspaceInvitationsResource {
 
   private final Caller caller;
   private final InvitePerson invitePerson;
+  private final KeyedRequests keyed;
 
-  WorkspaceInvitationsResource(Caller caller, InvitePerson invitePerson) {
+  WorkspaceInvitationsResource(Caller caller, InvitePerson invitePerson,
+      KeyedRequests keyed) {
     this.caller = caller;
     this.invitePerson = invitePerson;
+    this.keyed = keyed;
   }
 
   @APIResponse(responseCode = "201",
@@ -67,11 +72,15 @@ public class WorkspaceInvitationsResource {
   @POST
   @ResponseStatus(CREATED)
   public Uni<MemberResponse> invite(@RestPath @NotBlank String id,
-      @NotNull @Valid InvitationRequest request) {
-    return caller.actor()
-        .flatMap(actor -> invitePerson.execute(new InvitePerson.Command(actor,
-            new WorkspaceId(id), request.name(), request.email(),
-            new RoleId(request.roleId()))))
-        .map(MemberResponse::of);
+      @NotNull @Valid InvitationRequest request,
+      @RestHeader(KeyedRequests.HEADER) @Parameter(
+          required = true) String key) {
+    return keyed
+        .run("invite_person", key,
+            command -> caller.actor()
+                .flatMap(actor -> invitePerson.execute(new InvitePerson.Command(
+                    actor, new WorkspaceId(id), request.name(), request.email(),
+                    new RoleId(request.roleId())), command)))
+        .map(answer -> MemberResponse.of(answer.value()));
   }
 }

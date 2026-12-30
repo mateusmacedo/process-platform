@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ROOT;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.actor;
@@ -24,12 +26,13 @@ class CreateWorkspaceTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final CreateWorkspace createWorkspace = new CreateWorkspace(
-      legal.workspaces, () -> NEW_ID, () -> new RoleId("r-new-admin"));
+      legal.workspaces, () -> NEW_ID, () -> new RoleId("r-new-admin"),
+      legal.receipts);
 
   @Test
   void storesTheWorkspaceWithItsAdministratorRole() {
     WorkspaceAccess created = await(
-        createWorkspace.execute(ROOT, " Financeiro "));
+        once(createWorkspace.execute(ROOT, " Financeiro ", fresh())));
 
     assertEquals(new WorkspaceAccess(new Workspace(NEW_ID, "Financeiro"),
         Permission.all()), created);
@@ -42,11 +45,12 @@ class CreateWorkspaceTest {
   @Test
   void refusesWhoDoesNotAdministerThePlatform() {
     assertFails(Code.FORBIDDEN,
-        createWorkspace.execute(actor(ANA), "Financeiro"));
+        once(createWorkspace.execute(actor(ANA), "Financeiro", fresh())));
   }
 
   @Test
   void rejectsAWorkspaceWithoutAName() {
-    assertFails(Code.INVALID_INPUT, createWorkspace.execute(ROOT, " "));
+    assertFails(Code.INVALID_INPUT,
+        once(createWorkspace.execute(ROOT, " ", fresh())));
   }
 }

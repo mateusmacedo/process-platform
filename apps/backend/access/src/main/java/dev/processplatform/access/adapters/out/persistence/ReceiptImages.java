@@ -1,0 +1,223 @@
+package dev.processplatform.access.adapters.out.persistence;
+
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import dev.processplatform.access.core.application.service.ChangeMemberAttributes;
+import dev.processplatform.access.core.application.service.WorkspaceAccess;
+import dev.processplatform.access.core.application.service.WorkspaceMember;
+import dev.processplatform.access.core.domain.model.DirectoryGroup;
+import dev.processplatform.access.core.domain.model.GroupId;
+import dev.processplatform.access.core.domain.model.GroupKind;
+import dev.processplatform.access.core.domain.model.MemberAttributes;
+import dev.processplatform.access.core.domain.model.Membership;
+import dev.processplatform.access.core.domain.model.MembershipStatus;
+import dev.processplatform.access.core.domain.model.Permission;
+import dev.processplatform.access.core.domain.model.Person;
+import dev.processplatform.access.core.domain.model.PersonId;
+import dev.processplatform.access.core.domain.model.Profile;
+import dev.processplatform.access.core.domain.model.Role;
+import dev.processplatform.access.core.domain.model.RoleId;
+import dev.processplatform.access.core.domain.model.Workspace;
+import dev.processplatform.access.core.domain.model.WorkspaceId;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+
+/**
+ * A imagem do resultado que o recibo guarda: o nome do formato e só os campos
+ * que a resposta usa, para o recibo não reter dado pessoal além dela.
+ *
+ * <p>
+ * WHY: o nome do formato é fixo e não depende do nome da classe, então o recibo
+ * gravado continua legível depois de uma classe mudar de nome. A versão e os
+ * demais campos fora da resposta voltam zerados.
+ */
+final class ReceiptImages {
+
+  static final String NONE = "none";
+
+  private static final String WORKSPACE = "workspace";
+  private static final String PERSON = "person";
+  private static final String ROLE = "role";
+  private static final String GROUP = "group";
+  private static final String MEMBER = "member";
+  private static final String CHANGED_MEMBER = "changed-member";
+
+  record Image(String format, Map<String, AttributeValue> fields) {
+  }
+
+  private ReceiptImages() {
+  }
+
+  static Image of(Object result) {
+    return switch (result) {
+      case null -> new Image(NONE, null);
+      case WorkspaceAccess access -> new Image(WORKSPACE, workspace(access));
+      case Person person -> new Image(PERSON, person(person));
+      case Role role -> new Image(ROLE, role(role));
+      case DirectoryGroup group -> new Image(GROUP, group(group));
+      case WorkspaceMember member -> new Image(MEMBER, member(member));
+      case ChangeMemberAttributes.Changed changed ->
+        new Image(CHANGED_MEMBER, changedMember(changed));
+      default -> throw new IllegalStateException(
+          "Resultado sem formato de recibo: " + result.getClass().getName());
+    };
+  }
+
+  static Object result(String format, Map<String, AttributeValue> fields) {
+    return switch (format) {
+      case NONE -> null;
+      case WORKSPACE -> toWorkspace(fields);
+      case PERSON -> toPerson(fields);
+      case ROLE -> toRole(fields);
+      case GROUP -> toGroup(fields);
+      case MEMBER -> toMember(fields);
+      case CHANGED_MEMBER -> toChangedMember(fields);
+      default -> throw new IllegalStateException(
+          "Formato de recibo desconhecido: " + format);
+    };
+  }
+
+  private static Map<String, AttributeValue> workspace(WorkspaceAccess access) {
+    return Map.of("id", text(access.workspace().id().value()), "name",
+        text(access.workspace().name()), "permissions",
+        texts(access.permissions(), Permission::code));
+  }
+
+  private static WorkspaceAccess toWorkspace(
+      Map<String, AttributeValue> fields) {
+    Workspace workspace = new Workspace(new WorkspaceId(read(fields, "id")),
+        read(fields, "name"));
+    return new WorkspaceAccess(workspace,
+        set(fields, "permissions", Permission::fromCode));
+  }
+
+  private static Map<String, AttributeValue> person(Person person) {
+    return Map.of("id", text(person.id().value()), "name",
+        text(person.profile().name()), "email", text(person.profile().email()),
+        "active", AttributeValue.fromBool(person.active()));
+  }
+
+  private static Person toPerson(Map<String, AttributeValue> fields) {
+    return new Person(new PersonId(read(fields, "id")), profile(fields),
+        fields.get("active").bool());
+  }
+
+  private static Profile profile(Map<String, AttributeValue> fields) {
+    return new Profile(read(fields, "name"), read(fields, "email"));
+  }
+
+  private static Map<String, AttributeValue> role(Role role) {
+    return Map.of("id", text(role.id().value()), "name", text(role.name()),
+        "permissions", texts(role.permissions(), Permission::code));
+  }
+
+  private static Role toRole(Map<String, AttributeValue> fields) {
+    return new Role(new RoleId(read(fields, "id")), read(fields, "name"),
+        set(fields, "permissions", Permission::fromCode), 0);
+  }
+
+  private static Map<String, AttributeValue> group(DirectoryGroup group) {
+    return Map.of("id", text(group.id().value()), "kind",
+        text(group.kind().code()), "name", text(group.name()), "members",
+        texts(group.members(), PersonId::value));
+  }
+
+  private static DirectoryGroup toGroup(Map<String, AttributeValue> fields) {
+    return new DirectoryGroup(new GroupId(read(fields, "id")),
+        GroupKind.fromCode(read(fields, "kind")), read(fields, "name"),
+        set(fields, "members", PersonId::new), 0);
+  }
+
+  private static Map<String, AttributeValue> member(WorkspaceMember member) {
+    Membership membership = member.membership();
+    Map<String, AttributeValue> fields = new HashMap<>();
+    fields.put("workspaceId", text(membership.workspace().value()));
+    fields.put("personId", text(membership.person().value()));
+    fields.put("name", text(member.profile().name()));
+    fields.put("email", text(member.profile().email()));
+    fields.put("roles", texts(membership.roles(), RoleId::value));
+    fields.put("status", text(membership.status().name()));
+    if (membership.invitedAt() != null) {
+      fields.put("invitedAt", text(membership.invitedAt().toString()));
+    }
+    fields.put("groups",
+        AttributeValue.fromL(member.groups().stream()
+            .map(group -> AttributeValue.fromM(Map.of("id",
+                text(group.id().value()), "kind", text(group.kind().code()))))
+            .toList()));
+    fields.put("attributes",
+        AttributeValue.fromM(membership.attributes().values().entrySet()
+            .stream().collect(Collectors.toMap(Map.Entry::getKey,
+                attribute -> text(attribute.getValue())))));
+    return fields;
+  }
+
+  private static WorkspaceMember toMember(Map<String, AttributeValue> fields) {
+    String invitedAt = fields.containsKey("invitedAt")
+        ? read(fields, "invitedAt")
+        : null;
+    Membership membership = new Membership(
+        new WorkspaceId(read(fields, "workspaceId")),
+        new PersonId(read(fields, "personId")),
+        set(fields, "roles", RoleId::new), 0,
+        MembershipStatus.valueOf(read(fields, "status")),
+        invitedAt == null ? null : Instant.parse(invitedAt),
+        attributes(fields));
+    List<DirectoryGroup> groups = fields.get("groups").l().stream()
+        .map(group -> reference(group.m())).toList();
+    return new WorkspaceMember(membership, profile(fields), groups);
+  }
+
+  // WHY: a resposta leva só o tipo e o id do agrupamento; o nome, que o domínio
+  // exige, repete o id.
+  private static DirectoryGroup reference(Map<String, AttributeValue> fields) {
+    return new DirectoryGroup(new GroupId(read(fields, "id")),
+        GroupKind.fromCode(read(fields, "kind")), read(fields, "id"), Set.of(),
+        0);
+  }
+
+  private static MemberAttributes attributes(
+      Map<String, AttributeValue> fields) {
+    return new MemberAttributes(fields.get("attributes").m().entrySet().stream()
+        .collect(Collectors.toMap(Map.Entry::getKey,
+            attribute -> attribute.getValue().s())));
+  }
+
+  private static Map<String, AttributeValue> changedMember(
+      ChangeMemberAttributes.Changed changed) {
+    Map<String, AttributeValue> fields = member(changed.member());
+    fields.put("changedKeys", texts(changed.keys(), Function.identity()));
+    return fields;
+  }
+
+  private static ChangeMemberAttributes.Changed toChangedMember(
+      Map<String, AttributeValue> fields) {
+    return new ChangeMemberAttributes.Changed(toMember(fields),
+        set(fields, "changedKeys", Function.identity()));
+  }
+
+  private static AttributeValue text(String value) {
+    return AttributeValue.fromS(value);
+  }
+
+  private static String read(Map<String, AttributeValue> fields, String name) {
+    return fields.get(name).s();
+  }
+
+  private static <T> AttributeValue texts(Set<T> values,
+      Function<T, String> code) {
+    return AttributeValue.fromL(
+        values.stream().map(value -> text(code.apply(value))).toList());
+  }
+
+  private static <T> Set<T> set(Map<String, AttributeValue> fields, String name,
+      Function<String, T> value) {
+    return fields.get(name).l().stream().map(item -> value.apply(item.s()))
+        .collect(Collectors.toSet());
+  }
+}

@@ -9,6 +9,7 @@ import java.util.function.Supplier;
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.Actor;
 import dev.processplatform.access.core.domain.model.Grants;
+import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.Person;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.Profile;
@@ -17,6 +18,7 @@ import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.IdentityAdministration;
 import dev.processplatform.access.core.domain.port.out.Memberships;
 import dev.processplatform.access.core.domain.port.out.People;
+import dev.processplatform.idempotency.Receipts;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -51,10 +53,12 @@ public final class InvitePerson {
   private final Memberships memberships;
   private final PersonProvisioning provisioning;
   private final Clock clock;
+  private final Receipts receipts;
 
   public InvitePerson(ResolveGrants resolveGrants,
       IdentityAdministration identities, People people,
-      Memberships memberships, Supplier<PersonId> newPersonId, Clock clock) {
+      Memberships memberships, Supplier<PersonId> newPersonId, Clock clock,
+      Receipts receipts) {
     this.resolveGrants = Objects.requireNonNull(resolveGrants,
         "resolveGrants");
     this.people = Objects.requireNonNull(people, "people");
@@ -62,39 +66,64 @@ public final class InvitePerson {
     this.provisioning = new PersonProvisioning(identities, people,
         newPersonId);
     this.clock = Objects.requireNonNull(clock, "clock");
+    this.receipts = Objects.requireNonNull(receipts, "receipts");
   }
 
-  public Uni<WorkspaceMember> execute(Command command) {
-    Objects.requireNonNull(command, "command");
-    Set<RoleId> roles = Set.of(command.role());
-    return resolveGrants.execute(command.actor(), command.workspace())
-        .invoke(grants -> grants.requireAssignable(roles))
-        .flatMap(grants -> {
-          Profile profile = Profile.forInvitation(command.name(),
-              command.email());
+  public Uni<Replayable<WorkspaceMember>> execute(Command command,
+      CommandKey key) {
+    Objects.requireNonNull(key, "key");
+    KeyedCommand keyed = KeyedCommand.of(receipts, command.actor(), key);
+    return keyed.run(() -> memberManager(command),
+        receipt -> receipt.result(WorkspaceMember.class),
+        () -> allowed(command).flatMap(grants -> {
+          Profile profile = profileOf(command);
           return people.findByEmail(profile.email()).map(Optional::ofNullable)
               .flatMap(found -> found
-                  .map(person -> include(grants, person, roles))
-                  .orElseGet(() -> invite(grants, profile, roles)));
-        });
+                  .map(person -> include(grants, person, command, keyed))
+                  .orElseGet(() -> provisioning.invite(profile)
+                      .flatMap(person -> include(grants, person, command,
+                          keyed))));
+        }));
   }
 
+  private Uni<Grants> memberManager(Command command) {
+    return resolveGrants.execute(command.actor(), command.workspace())
+        .invoke(Grants::requireMemberManagement);
+  }
+
+  private Uni<Grants> allowed(Command command) {
+    return resolveGrants.execute(command.actor(), command.workspace())
+        .invoke(grants -> grants.requireAssignable(Set.of(command.role())));
+  }
+
+  private static Profile profileOf(Command command) {
+    return Profile.forInvitation(command.name(), command.email());
+  }
+
+  // WHY: quem ainda não entrou pela primeira vez continua pendente, inclusive a
+  // pessoa que uma tentativa interrompida registrou antes do vínculo.
   private Uni<WorkspaceMember> include(Grants grants, Person person,
-      Set<RoleId> roles) {
+      Command command, KeyedCommand keyed) {
+    return requireNotYetMember(grants, person).flatMap(current -> {
+      Membership added = added(grants, person, Set.of(command.role()));
+      WorkspaceMember kept = WorkspaceMember
+          .joined(added.savedAs(added.version() + 1), person);
+      return memberships.save(added, keyed.receipt(kept))
+          .map(saved -> WorkspaceMember.joined(saved, person));
+    });
+  }
+
+  private Membership added(Grants grants, Person person, Set<RoleId> roles) {
+    if (person.awaitingFirstLogin()) {
+      return grants.invitedMember(person.id(), roles, clock.instant());
+    }
+    return grants.newMember(person.id(), roles);
+  }
+
+  private Uni<Membership> requireNotYetMember(Grants grants, Person person) {
     return memberships.find(grants.workspace().id(), person.id())
         .invoke(current -> requireNotMember(current != null))
-        .invoke(current -> person.requireActive())
-        .flatMap(current -> memberships
-            .save(grants.newMember(person.id(), roles)))
-        .map(saved -> WorkspaceMember.joined(saved, person));
-  }
-
-  private Uni<WorkspaceMember> invite(Grants grants, Profile profile,
-      Set<RoleId> roles) {
-    return provisioning.provision(profile, true)
-        .flatMap(person -> memberships
-            .save(grants.invitedMember(person.id(), roles, clock.instant()))
-            .map(saved -> WorkspaceMember.joined(saved, person)));
+        .invoke(current -> person.requireActive());
   }
 
   private static void requireNotMember(boolean member) {

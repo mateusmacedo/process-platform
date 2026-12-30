@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -59,6 +60,8 @@ public class DirectoryResolutionsResource {
   @APIResponse(responseCode = "404", description = "Workspace não encontrado",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
+  @Extension(name = "x-idempotency-exempt",
+      value = "Só consulta o diretório; não grava nada")
   @POST
   public Uni<DirectoryResolutionsResponse> resolve(
       @RestPath @NotBlank String id,

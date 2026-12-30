@@ -8,12 +8,14 @@ import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.GroupId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Groups;
+import dev.processplatform.idempotency.NewReceipt;
 import dev.processplatform.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
+import software.amazon.awssdk.enhanced.dynamodb.document.EnhancedDocument;
 import software.amazon.awssdk.enhanced.dynamodb.model.GetItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
 import software.amazon.awssdk.enhanced.dynamodb.model.TransactDeleteItemEnhancedRequest;
@@ -37,6 +39,7 @@ public class DynamoGroups implements Groups {
   private final DynamoDbEnhancedAsyncClient client;
   private final DynamoDbAsyncTable<GroupItem> groups;
   private final DynamoDbAsyncTable<GroupNameItem> names;
+  private final DynamoDbAsyncTable<EnhancedDocument> receipts;
 
   DynamoGroups(DynamoDbEnhancedAsyncClient client, AccessConfig config) {
     this.client = client;
@@ -44,6 +47,7 @@ public class DynamoGroups implements Groups {
         TableSchema.fromBean(GroupItem.class));
     this.names = client.table(config.tableName(),
         TableSchema.fromBean(GroupNameItem.class));
+    this.receipts = client.table(config.tableName(), AccessTable.DOCUMENTS);
   }
 
   @Override
@@ -64,49 +68,57 @@ public class DynamoGroups implements Groups {
   }
 
   @Override
-  public Uni<DirectoryGroup> add(WorkspaceId workspace, DirectoryGroup group) {
+  public Uni<DirectoryGroup> add(WorkspaceId workspace, DirectoryGroup group,
+      NewReceipt receipt) {
     Uni<DirectoryGroup> write = Uni.createFrom()
         .completionStage(() -> client.transactWriteItems(request -> request
             .addPutItem(groups, GroupItem.of(workspace, group))
-            .addPutItem(names, reservation(workspace, group))))
+            .addPutItem(names, reservation(workspace, group))
+            .addPutItem(receipts, ReceiptWrites.put(receipt))))
         .replaceWith(saved(group));
-    return refusingTakenName(write);
+    return refusingTakenName(ReceiptWrites.settling(write, 2));
   }
 
   @Override
-  public Uni<DirectoryGroup> replace(WorkspaceId workspace,
-      DirectoryGroup read, DirectoryGroup changed) {
+  public Uni<DirectoryGroup> replace(WorkspaceId workspace, DirectoryGroup read,
+      DirectoryGroup changed, NewReceipt receipt) {
     if (read.normalizedName().equals(changed.normalizedName())) {
-      return overwrite(workspace, changed);
+      return overwrite(workspace, changed, receipt);
     }
     Uni<DirectoryGroup> write = Uni.createFrom()
         .completionStage(() -> client.transactWriteItems(request -> request
             .addPutItem(groups, GroupItem.of(workspace, changed))
             .addPutItem(names, reservation(workspace, changed))
-            .addDeleteItem(names, GroupNameItem.key(workspace, read))))
+            .addDeleteItem(names, GroupNameItem.key(workspace, read))
+            .addPutItem(receipts, ReceiptWrites.put(receipt))))
         .replaceWith(saved(changed));
-    return refusingTakenName(write);
+    return refusingTakenName(ReceiptWrites.settling(write, 3));
   }
 
   @Override
-  public Uni<Void> delete(WorkspaceId workspace, DirectoryGroup group) {
+  public Uni<Void> delete(WorkspaceId workspace, DirectoryGroup group,
+      NewReceipt receipt) {
     TransactDeleteItemEnhancedRequest ifUnchanged = TransactDeleteItemEnhancedRequest
         .builder().key(GroupItem.key(workspace, group.id()))
         .conditionExpression(AccessTable.versionIs(group.version())).build();
     Uni<Void> remove = Uni.createFrom()
         .completionStage(() -> client.transactWriteItems(request -> request
             .addDeleteItem(groups, ifUnchanged)
-            .addDeleteItem(names, GroupNameItem.key(workspace, group))));
-    return AccessTable.refusingStaleTransaction(remove, WHAT);
+            .addDeleteItem(names, GroupNameItem.key(workspace, group))
+            .addPutItem(receipts, ReceiptWrites.put(receipt))));
+    return AccessTable
+        .refusingStaleTransaction(ReceiptWrites.settling(remove, 2), WHAT);
   }
 
   private Uni<DirectoryGroup> overwrite(WorkspaceId workspace,
-      DirectoryGroup changed) {
+      DirectoryGroup changed, NewReceipt receipt) {
     Uni<DirectoryGroup> write = Uni.createFrom()
-        .completionStage(
-            () -> groups.putItem(GroupItem.of(workspace, changed)))
+        .completionStage(() -> client.transactWriteItems(request -> request
+            .addPutItem(groups, GroupItem.of(workspace, changed))
+            .addPutItem(receipts, ReceiptWrites.put(receipt))))
         .replaceWith(saved(changed));
-    return AccessTable.refusingStaleVersion(write, WHAT);
+    return AccessTable
+        .refusingStaleTransaction(ReceiptWrites.settling(write, 1), WHAT);
   }
 
   private static DirectoryGroup saved(DirectoryGroup group) {

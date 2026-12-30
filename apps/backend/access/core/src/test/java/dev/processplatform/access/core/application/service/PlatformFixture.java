@@ -8,6 +8,7 @@ import dev.processplatform.access.core.domain.model.Profile;
 /** Pessoas que já existem no {@code access} e no provedor, ligadas entre si. */
 final class PlatformFixture {
 
+  final InMemoryReceipts receipts = new InMemoryReceipts();
   final InMemoryPeople people;
   final InMemoryIdentityAdministration identities = new InMemoryIdentityAdministration();
 
@@ -17,6 +18,7 @@ final class PlatformFixture {
 
   PlatformFixture(InMemoryPeople people) {
     this.people = people;
+    people.receipts = receipts;
   }
 
   ExternalIdentity enroll(PersonId id, String name, String email) {

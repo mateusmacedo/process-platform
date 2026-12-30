@@ -9,11 +9,13 @@ import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Memberships;
+import dev.processplatform.idempotency.NewReceipt;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
+import software.amazon.awssdk.enhanced.dynamodb.document.EnhancedDocument;
 import software.amazon.awssdk.enhanced.dynamodb.model.GetItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
@@ -30,14 +32,16 @@ import software.amazon.awssdk.enhanced.dynamodb.model.TransactWriteItemsEnhanced
 public class DynamoMemberships implements Memberships {
 
   /**
-   * WHY: a transação do DynamoDB aceita 100 ações, e uma é a do vínculo. Acima
-   * disso a remoção é recusada com o que fazer, em vez de sair pela metade.
+   * WHY: a transação do DynamoDB aceita 100 ações, e duas são a do vínculo e a
+   * do recibo. Acima disso a remoção é recusada com o que fazer, em vez de sair
+   * pela metade.
    */
-  static final int MAX_GROUPS_LEFT = 99;
+  static final int MAX_GROUPS_LEFT = 98;
 
   private final DynamoDbEnhancedAsyncClient client;
   private final DynamoDbAsyncTable<MembershipItem> memberships;
   private final DynamoDbAsyncTable<GroupItem> groups;
+  private final DynamoDbAsyncTable<EnhancedDocument> receipts;
 
   DynamoMemberships(DynamoDbEnhancedAsyncClient client, AccessConfig config) {
     this.client = client;
@@ -45,6 +49,7 @@ public class DynamoMemberships implements Memberships {
         TableSchema.fromBean(MembershipItem.class));
     this.groups = client.table(config.tableName(),
         TableSchema.fromBean(GroupItem.class));
+    this.receipts = client.table(config.tableName(), AccessTable.DOCUMENTS);
   }
 
   // WHY: leitura forte, porque a autorização lê o vínculo logo depois de o
@@ -87,20 +92,6 @@ public class DynamoMemberships implements Memberships {
     return AccessTable.refusingStaleVersion(write, "O membro");
   }
 
-  @Override
-  public Uni<Void> remove(Membership membership, List<DirectoryGroup> left) {
-    if (left.size() > MAX_GROUPS_LEFT) {
-      return Uni.createFrom().failure(AccessError.conflict(
-          "A pessoa está em mais de " + MAX_GROUPS_LEFT + " agrupamentos; "
-              + "tire-a de alguns antes de removê-la do espaço"));
-    }
-    Uni<Void> removal = Uni.createFrom()
-        .completionStage(() -> client.transactWriteItems(
-            request -> addRemoval(request, membership, left)));
-    return AccessTable.refusingStaleTransaction(removal, left.size() + 1,
-        "O membro");
-  }
-
   private void addRemoval(TransactWriteItemsEnhancedRequest.Builder request,
       Membership membership, List<DirectoryGroup> left) {
     request.addDeleteItem(memberships, TransactDeleteItemEnhancedRequest
@@ -112,5 +103,34 @@ public class DynamoMemberships implements Memberships {
       request.addPutItem(groups,
           GroupItem.of(membership.workspace(), group));
     }
+  }
+
+  @Override
+  public Uni<Membership> save(Membership membership, NewReceipt receipt) {
+    Uni<Membership> write = Uni.createFrom()
+        .completionStage(() -> client.transactWriteItems(request -> request
+            .addPutItem(memberships, MembershipItem.of(membership))
+            .addPutItem(receipts, ReceiptWrites.put(receipt))))
+        .replaceWith(membership.savedAs(membership.version() + 1));
+    return AccessTable
+        .refusingStaleTransaction(ReceiptWrites.settling(write, 1), "O membro");
+  }
+
+  @Override
+  public Uni<Void> remove(Membership membership, List<DirectoryGroup> left,
+      NewReceipt receipt) {
+    if (left.size() > MAX_GROUPS_LEFT) {
+      return Uni.createFrom().failure(AccessError.conflict(
+          "A pessoa está em mais de " + MAX_GROUPS_LEFT
+              + " agrupamentos; tire-a de alguns antes de removê-la do espaço"));
+    }
+    Uni<Void> removal = Uni.createFrom()
+        .completionStage(() -> client.transactWriteItems(request -> {
+          addRemoval(request, membership, left);
+          request.addPutItem(receipts, ReceiptWrites.put(receipt));
+        }));
+    return AccessTable.refusingStaleTransaction(
+        ReceiptWrites.settling(removal, left.size() + 1), left.size() + 1,
+        "O membro");
   }
 }

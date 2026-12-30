@@ -19,13 +19,18 @@ public final class CapturedLog implements AutoCloseable {
   private final Handler handler = new InMemory(lines);
   private final Logger logger;
 
-  private CapturedLog(Class<?> source) {
-    logger = Logger.getLogger(source.getName());
+  private CapturedLog(String source) {
+    logger = Logger.getLogger(source);
     logger.addHandler(handler);
   }
 
   public static CapturedLog of(Class<?> source) {
-    return new CapturedLog(source);
+    return new CapturedLog(source.getName());
+  }
+
+  /** As linhas de todas as classes do serviço e das libs dele. */
+  public static CapturedLog ofTheService() {
+    return new CapturedLog("dev.processplatform");
   }
 
   public List<ExtLogRecord> lines() {

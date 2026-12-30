@@ -81,6 +81,19 @@ public class CognitoIdentityAdministration
         .onFailure().transform(failure -> translated("create", failure));
   }
 
+  // NOTE: o nome de usuário do pool é o e-mail, como em {@code creation}.
+  @Override
+  public Uni<ProviderAccount> findByEmail(String email) {
+    AdminGetUserRequest request = AdminGetUserRequest.builder()
+        .userPoolId(identity.userPoolId()).username(email).build();
+    return Uni.createFrom()
+        .completionStage(() -> client.adminGetUser(request))
+        .map(response -> accountOf(response.userAttributes()))
+        .onFailure().transform(failure -> translated("findByEmail", failure))
+        .onFailure(CognitoIdentityAdministration::isIdentityNotFound)
+        .recoverWithNull();
+  }
+
   @Override
   public Uni<Profile> profileOf(ExternalIdentity person) {
     AdminGetUserRequest request = AdminGetUserRequest.builder()
@@ -228,8 +241,17 @@ public class CognitoIdentityAdministration
         && error.code() == AccessError.Code.IDENTITY_NOT_FOUND;
   }
 
+  private ProviderAccount accountOf(List<AttributeType> attributes) {
+    return new ProviderAccount(identityOf(attributes),
+        Boolean.parseBoolean(valueOf(attributes, "email_verified")));
+  }
+
   private ExternalIdentity identityOf(UserType user) {
-    Optional<String> subject = user.attributes().stream()
+    return identityOf(user.attributes());
+  }
+
+  private ExternalIdentity identityOf(List<AttributeType> attributes) {
+    Optional<String> subject = attributes.stream()
         .filter(attribute -> "sub".equals(attribute.name()))
         .map(AttributeType::value).findFirst();
     if (subject.isEmpty()) {

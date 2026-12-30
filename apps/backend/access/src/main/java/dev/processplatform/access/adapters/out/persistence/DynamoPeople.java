@@ -10,19 +10,24 @@ import dev.processplatform.access.core.domain.model.ExternalIdentity;
 import dev.processplatform.access.core.domain.model.Person;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.port.out.People;
+import dev.processplatform.idempotency.NewReceipt;
+import dev.processplatform.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
+import software.amazon.awssdk.enhanced.dynamodb.document.EnhancedDocument;
+import software.amazon.awssdk.enhanced.dynamodb.model.GetItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.IgnoreNullsMode;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.ScanEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.TransactPutItemEnhancedRequest;
+import software.amazon.awssdk.enhanced.dynamodb.model.TransactUpdateItemEnhancedRequest;
+import software.amazon.awssdk.enhanced.dynamodb.model.TransactWriteItemsEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.UpdateItemEnhancedRequest;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
 @ApplicationScoped
@@ -43,6 +48,7 @@ public class DynamoPeople implements People {
   private final DynamoDbAsyncTable<IdentityLinkItem> links;
   private final DynamoDbAsyncTable<PersonIdentityItem> identities;
   private final DynamoDbAsyncTable<EmailLinkItem> emails;
+  private final DynamoDbAsyncTable<EnhancedDocument> receipts;
 
   DynamoPeople(DynamoDbEnhancedAsyncClient client, AccessConfig config) {
     this.client = client;
@@ -54,6 +60,7 @@ public class DynamoPeople implements People {
         TableSchema.fromBean(PersonIdentityItem.class));
     this.emails = client.table(config.tableName(),
         TableSchema.fromBean(EmailLinkItem.class));
+    this.receipts = client.table(config.tableName(), AccessTable.DOCUMENTS);
   }
 
   @Override
@@ -61,6 +68,14 @@ public class DynamoPeople implements People {
     return Uni.createFrom()
         .completionStage(() -> people.getItem(PersonItem.key(id))).onItem()
         .ifNotNull().transform(PersonItem::toPerson);
+  }
+
+  @Override
+  public Uni<Person> findLatest(PersonId id) {
+    GetItemEnhancedRequest strong = GetItemEnhancedRequest.builder()
+        .key(PersonItem.key(id)).consistentRead(true).build();
+    return Uni.createFrom().completionStage(() -> people.getItem(strong))
+        .onItem().ifNotNull().transform(PersonItem::toPerson);
   }
 
   @Override
@@ -105,22 +120,48 @@ public class DynamoPeople implements People {
   @Override
   public Uni<Person> register(Person person, ExternalIdentity identity) {
     return Uni.createFrom()
-        .completionStage(() -> client.transactWriteItems(request -> {
-          request
-              .addPutItem(people, ifAbsent(PersonItem.class,
-                  PersonItem.of(person)))
-              .addPutItem(links, ifAbsent(IdentityLinkItem.class,
-                  IdentityLinkItem.of(identity, person.id())))
-              .addPutItem(identities, ifAbsent(PersonIdentityItem.class,
-                  PersonIdentityItem.of(person.id(), identity)));
-          if (!person.profile().email().isEmpty()) {
-            request.addPutItem(emails, EmailLinkItem
-                .of(person.profile().email(), person.id()));
-          }
-        }))
+        .completionStage(() -> client.transactWriteItems(
+            request -> addRegistration(request, person, identity)))
         .replaceWith(person)
         .onFailure(TransactionCanceledException.class)
         .recoverWithUni(() -> alreadyLinked(identity));
+  }
+
+  // WHY: a recusa do recibo é lida antes da identidade já ligada, porque a
+  // perdedora da mesma chave tem as duas e precisa do recibo da ganhadora.
+  @Override
+  public Uni<Person> register(Person person, ExternalIdentity identity,
+      NewReceipt receipt) {
+    int receiptAction = registrationActions(person);
+    Uni<Person> write = Uni.createFrom()
+        .completionStage(() -> client.transactWriteItems(request -> {
+          addRegistration(request, person, identity);
+          request.addPutItem(receipts, ReceiptWrites.put(receipt));
+        }))
+        .replaceWith(person);
+    return ReceiptWrites.settling(write, receiptAction)
+        .onFailure(TransactionCanceledException.class)
+        .recoverWithUni(() -> alreadyLinked(identity));
+  }
+
+  private static int registrationActions(Person person) {
+    return person.profile().email().isEmpty() ? 3 : 4;
+  }
+
+  private void addRegistration(
+      TransactWriteItemsEnhancedRequest.Builder request,
+      Person person, ExternalIdentity identity) {
+    request
+        .addPutItem(people,
+            ifAbsent(PersonItem.class, PersonItem.of(person)))
+        .addPutItem(links, ifAbsent(IdentityLinkItem.class,
+            IdentityLinkItem.of(identity, person.id())))
+        .addPutItem(identities, ifAbsent(PersonIdentityItem.class,
+            PersonIdentityItem.of(person.id(), identity)));
+    if (!person.profile().email().isEmpty()) {
+      request.addPutItem(emails,
+          EmailLinkItem.of(person.profile().email(), person.id()));
+    }
   }
 
   // WHY: atualização só do perfil, e não a regravação do item: a desativação
@@ -158,15 +199,28 @@ public class DynamoPeople implements People {
   // mudanças iguais ao mesmo tempo mudam uma vez só, e quem perde sabe que a
   // pessoa já estava no estado pedido. A pessoa gravada sem o atributo vale
   // como ativa.
+  //
+  // WHY: a pessoa que já está no estado pedido cancela a transação inteira, e
+  // gravação que não muda nada não guarda recibo.
   @Override
-  public Uni<Boolean> changeActive(PersonId id, boolean active) {
-    UpdateItemEnhancedRequest<PersonItem> request = UpdateItemEnhancedRequest
+  public Uni<Boolean> changeActive(PersonId id, boolean active,
+      NewReceipt receipt) {
+    TransactUpdateItemEnhancedRequest<PersonItem> request = TransactUpdateItemEnhancedRequest
         .builder(PersonItem.class).item(PersonItem.activeOf(id, active))
         .ignoreNullsMode(IgnoreNullsMode.MAPS_ONLY)
         .conditionExpression(activeIs(!active)).build();
-    return Uni.createFrom().completionStage(() -> people.updateItem(request))
-        .replaceWith(true).onFailure(ConditionalCheckFailedException.class)
-        .recoverWithItem(false);
+    Uni<Boolean> write = Uni.createFrom()
+        .completionStage(() -> client.transactWriteItems(
+            transaction -> transaction.addUpdateItem(people, request)
+                .addPutItem(receipts, ReceiptWrites.put(receipt))))
+        .replaceWith(true);
+    return ReceiptWrites.settling(write, 1)
+        .onFailure(DynamoPeople::unchanged).recoverWithItem(false);
+  }
+
+  private static boolean unchanged(Throwable failure) {
+    return failure instanceof TransactionCanceledException canceled
+        && TransactionActions.refusedAt(canceled, 0);
   }
 
   private static Expression activeIs(boolean current) {
@@ -228,9 +282,15 @@ public class DynamoPeople implements People {
         || person.profile().email().toLowerCase(Locale.ROOT).contains(text);
   }
 
+  // WHY: o vínculo pode ter sido gravado neste instante por outro caminho, e a
+  // leitura eventual ainda não o veria.
   private Uni<Person> alreadyLinked(ExternalIdentity identity) {
-    return findByIdentity(identity).onItem().ifNull().failWith(
-        () -> new IllegalStateException(
+    GetItemEnhancedRequest strong = GetItemEnhancedRequest.builder()
+        .key(IdentityLinkItem.key(identity)).consistentRead(true).build();
+    return Uni.createFrom().completionStage(() -> links.getItem(strong))
+        .onItem().ifNotNull()
+        .transformToUni(link -> findLatest(link.person())).onItem().ifNull()
+        .failWith(() -> new IllegalStateException(
             "a transação foi cancelada, mas a identidade continua sem pessoa"));
   }
 

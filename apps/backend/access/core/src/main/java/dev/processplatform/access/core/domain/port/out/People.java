@@ -6,6 +6,7 @@ import java.util.Objects;
 import dev.processplatform.access.core.domain.model.ExternalIdentity;
 import dev.processplatform.access.core.domain.model.Person;
 import dev.processplatform.access.core.domain.model.PersonId;
+import dev.processplatform.idempotency.NewReceipt;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -33,6 +34,9 @@ public interface People {
 
   Uni<Person> find(PersonId id);
 
+  /** NOTE: leitura que nunca devolve uma versão atrasada da pessoa. */
+  Uni<Person> findLatest(PersonId id);
+
   Uni<Person> findByIdentity(ExternalIdentity identity);
 
   Uni<Person> findByEmail(String email);
@@ -43,11 +47,20 @@ public interface People {
 
   Uni<Person> updateProfile(Person person);
 
-  Uni<Boolean> changeActive(PersonId id, boolean active);
-
   Uni<Void> confirmFirstLogin(PersonId id);
 
   Uni<Results> search(Search search);
+
+  /**
+   * NOTE: as formas com {@link NewReceipt} gravam o recibo na mesma gravação
+   * da mudança, ou nenhum dos dois: recibo já gravado ou transação disputada
+   * falham com {@link ReceiptContended}.
+   */
+  Uni<Person> register(Person person, ExternalIdentity identity,
+      NewReceipt receipt);
+
+  Uni<Boolean> changeActive(PersonId id, boolean active,
+      NewReceipt receipt);
 
   /** NOTE: {@code cursor} é {@code null} na primeira página. */
   record Search(String text, String cursor, int limit) {

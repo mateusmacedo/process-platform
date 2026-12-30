@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import static dev.processplatform.access.core.application.service.Keyed.once;
+import static dev.processplatform.access.core.application.service.Keyed.fresh;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ADMIN;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
 import static dev.processplatform.access.core.application.service.LegalWorkspace.BIA;
@@ -25,13 +27,14 @@ class RenameWorkspaceTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final RenameWorkspace renameWorkspace = new RenameWorkspace(
-      legal.resolveGrants, legal.workspaces);
+      legal.resolveGrants, legal.workspaces, legal.receipts);
 
   @Test
   void renamesTheWorkspaceOverTheVersionThatWasRead() {
-    WorkspaceAccess renamed = await(renameWorkspace
+    WorkspaceAccess renamed = await(once(renameWorkspace
         .execute(
-            new RenameWorkspace.Command(actor(ANA), ID, "  Contencioso ")));
+            new RenameWorkspace.Command(actor(ANA), ID, "  Contencioso "),
+            fresh())));
 
     assertEquals(new Workspace(ID, "Contencioso", 1), renamed.workspace());
     assertEquals(Permission.all(), renamed.permissions());
@@ -40,59 +43,65 @@ class RenameWorkspaceTest {
 
   @Test
   void renamesAgainOverTheVersionJustSaved() {
-    await(renameWorkspace
-        .execute(new RenameWorkspace.Command(actor(ANA), ID, "Primeiro")));
+    await(once(renameWorkspace
+        .execute(new RenameWorkspace.Command(actor(ANA), ID, "Primeiro"),
+            fresh())));
 
-    WorkspaceAccess second = await(renameWorkspace
-        .execute(new RenameWorkspace.Command(actor(ANA), ID, "Segundo")));
+    WorkspaceAccess second = await(once(renameWorkspace
+        .execute(new RenameWorkspace.Command(actor(ANA), ID, "Segundo"),
+            fresh())));
 
     assertEquals(new Workspace(ID, "Segundo", 2), second.workspace());
   }
 
   @Test
   void letsThePlatformAdministratorRenameAWorkspaceTheyDoNotJoin() {
-    WorkspaceAccess renamed = await(renameWorkspace
-        .execute(new RenameWorkspace.Command(ROOT, ID, "Da plataforma")));
+    WorkspaceAccess renamed = await(once(renameWorkspace
+        .execute(new RenameWorkspace.Command(ROOT, ID, "Da plataforma"),
+            fresh())));
 
     assertEquals("Da plataforma", renamed.workspace().name());
   }
 
   @Test
   void refusesWhoDoesNotHoldWorkspaceManageAndSavesNothing() {
-    assertFails(Code.FORBIDDEN, renameWorkspace
-        .execute(new RenameWorkspace.Command(actor(BIA), ID, "Outro")));
+    assertFails(Code.FORBIDDEN, once(renameWorkspace
+        .execute(new RenameWorkspace.Command(actor(BIA), ID, "Outro"),
+            fresh())));
 
     assertEquals(WORKSPACE, await(legal.workspaces.find(ID)));
   }
 
   @Test
   void refusesWhoDoesNotParticipate() {
-    assertFails(Code.FORBIDDEN, renameWorkspace
-        .execute(new RenameWorkspace.Command(actor(CAIO), ID, "Outro")));
+    assertFails(Code.FORBIDDEN, once(renameWorkspace
+        .execute(new RenameWorkspace.Command(actor(CAIO), ID, "Outro"),
+            fresh())));
   }
 
   @Test
   void refusesTheForbiddenBeforeTheInvalidName() {
-    assertFails(Code.FORBIDDEN, renameWorkspace
-        .execute(new RenameWorkspace.Command(actor(BIA), ID, " ")));
+    assertFails(Code.FORBIDDEN, once(renameWorkspace
+        .execute(new RenameWorkspace.Command(actor(BIA), ID, " "), fresh())));
   }
 
   @Test
   void refusesABlankName() {
-    assertFails(Code.INVALID_INPUT, renameWorkspace
-        .execute(new RenameWorkspace.Command(actor(ANA), ID, " ")));
+    assertFails(Code.INVALID_INPUT, once(renameWorkspace
+        .execute(new RenameWorkspace.Command(actor(ANA), ID, " "), fresh())));
   }
 
   @Test
   void refusesANameLongerThanTheLimit() {
-    assertFails(Code.INVALID_INPUT, renameWorkspace.execute(
-        new RenameWorkspace.Command(actor(ANA), ID, "x".repeat(81))));
+    assertFails(Code.INVALID_INPUT, once(renameWorkspace.execute(
+        new RenameWorkspace.Command(actor(ANA), ID, "x".repeat(81)), fresh())));
   }
 
   @Test
   void reportsAnUnknownWorkspaceToThePlatformAdministrator() {
-    assertFails(Code.NOT_FOUND, renameWorkspace.execute(
-        new RenameWorkspace.Command(ROOT, new WorkspaceId("w-ghost"), "X")));
+    assertFails(Code.NOT_FOUND, once(renameWorkspace.execute(
+        new RenameWorkspace.Command(ROOT, new WorkspaceId("w-ghost"), "X"),
+        fresh())));
   }
 
   @Test
@@ -106,9 +115,10 @@ class RenameWorkspaceTest {
     await(stale.create(WORKSPACE, Role.administrator(ADMIN)));
     await(stale.save(WORKSPACE));
     RenameWorkspace outdated = new RenameWorkspace(
-        new ResolveGrants(stale, legal.roles, legal.memberships), stale);
+        new ResolveGrants(stale, legal.roles, legal.memberships), stale,
+        legal.receipts);
 
-    assertFails(Code.CONFLICT, outdated
-        .execute(new RenameWorkspace.Command(ROOT, ID, "Atrasado")));
+    assertFails(Code.CONFLICT, once(outdated
+        .execute(new RenameWorkspace.Command(ROOT, ID, "Atrasado"), fresh())));
   }
 }

@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import static dev.processplatform.access.adapters.out.persistence.FreshReceipts.receipt;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -85,7 +86,7 @@ class FlociWorkspaceDeletionTest {
     Workspace read = created();
 
     Workspace deleted = await(workspaces.delete(read.markedDeleted(),
-        fact()));
+        fact(), receipt()));
 
     assertEquals(read.version() + 1, deleted.version());
     Map<String, AttributeValue> meta = item(AccessTable.workspace(workspace),
@@ -105,9 +106,9 @@ class FlociWorkspaceDeletionTest {
   @Test
   void refusesAStaleDeletionWithoutWritingTheEvent() {
     Workspace read = created();
-    await(workspaces.save(read.renamedTo("Renomeado no Floci")));
+    await(workspaces.save(read.renamedTo("Renomeado no Floci"), receipt()));
 
-    Uni<?> pending = workspaces.delete(read.markedDeleted(), fact());
+    Uni<?> pending = workspaces.delete(read.markedDeleted(), fact(), receipt());
     AccessError refused = assertThrows(AccessError.class, () -> await(pending));
 
     assertEquals(AccessError.Code.CONFLICT, refused.code());
@@ -118,7 +119,7 @@ class FlociWorkspaceDeletionTest {
 
   private Workspace created() {
     await(workspaces.create(new Workspace(workspace, "Floci " + eventId),
-        Role.administrator(administrator)));
+        Role.administrator(administrator), receipt()));
     return await(workspaces.find(workspace));
   }
 

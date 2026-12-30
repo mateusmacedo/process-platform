@@ -5,6 +5,7 @@ import java.util.List;
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.GroupId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
+import dev.processplatform.idempotency.NewReceipt;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -23,10 +24,17 @@ public interface Groups {
 
   Uni<DirectoryGroup> find(WorkspaceId workspace, GroupId id);
 
-  Uni<DirectoryGroup> add(WorkspaceId workspace, DirectoryGroup group);
+  /**
+   * NOTE: toda gravação leva o {@link NewReceipt} na mesma gravação da
+   * mudança, ou nenhum dos dois: recibo já gravado ou transação disputada
+   * falham com {@link ReceiptContended}.
+   */
+  Uni<DirectoryGroup> add(WorkspaceId workspace, DirectoryGroup group,
+      NewReceipt receipt);
 
-  Uni<DirectoryGroup> replace(WorkspaceId workspace, DirectoryGroup read,
-      DirectoryGroup changed);
+  Uni<DirectoryGroup> replace(WorkspaceId workspace,
+      DirectoryGroup read, DirectoryGroup changed, NewReceipt receipt);
 
-  Uni<Void> delete(WorkspaceId workspace, DirectoryGroup group);
+  Uni<Void> delete(WorkspaceId workspace, DirectoryGroup group,
+      NewReceipt receipt);
 }

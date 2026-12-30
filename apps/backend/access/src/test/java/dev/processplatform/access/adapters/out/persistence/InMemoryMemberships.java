@@ -10,13 +10,18 @@ import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Memberships;
+import dev.processplatform.idempotency.NewReceipt;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 @Mock
 @ApplicationScoped
 public class InMemoryMemberships implements Memberships {
+
+  @Inject
+  InMemoryReceipts receipts;
 
   private final Map<Key, Membership> stored = new ConcurrentHashMap<>();
   private final InMemoryGroups groups;
@@ -49,7 +54,6 @@ public class InMemoryMemberships implements Memberships {
             .savedAs(requireCurrentVersion(current, membership) + 1)));
   }
 
-  @Override
   public Uni<Void> remove(Membership membership, List<DirectoryGroup> left) {
     return Uni.createFrom().item(() -> {
       stored.compute(keyOf(membership), (key, current) -> {
@@ -75,5 +79,16 @@ public class InMemoryMemberships implements Memberships {
   }
 
   private record Key(WorkspaceId workspace, PersonId person) {
+  }
+
+  @Override
+  public Uni<Membership> save(Membership membership, NewReceipt receipt) {
+    return receipts.commit(receipt, save(membership));
+  }
+
+  @Override
+  public Uni<Void> remove(Membership membership, List<DirectoryGroup> left,
+      NewReceipt receipt) {
+    return receipts.commit(receipt, remove(membership, left));
   }
 }
