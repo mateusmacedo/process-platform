@@ -194,12 +194,12 @@ class CardAssigneeResourceTest {
   }
 
   @Test
-  void answersAnInternalErrorWhenTheAccessFails() {
+  void answersUnavailableWhenTheAccessFails() {
     grantInLegal("boards:update");
     accessAnswers(503);
 
-    command().body(BRUNO).when().put(ASSIGNEE).then().statusCode(500)
-        .body("error.code", is("internal"));
+    command().body(BRUNO).when().put(ASSIGNEE).then().statusCode(503)
+        .body("error.code", is("access_unavailable"));
 
     assertEquals(List.of(), facts());
   }

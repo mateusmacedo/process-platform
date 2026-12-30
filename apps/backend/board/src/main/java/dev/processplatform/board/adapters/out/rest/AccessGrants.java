@@ -11,6 +11,7 @@ import dev.processplatform.board.core.domain.model.PersonId;
 import dev.processplatform.board.core.domain.model.WorkspaceGrants;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.board.core.domain.port.out.Grants;
+import dev.processplatform.rest.errors.AccessFailures;
 import dev.processplatform.rest.errors.UnansweredQueries;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.RequestScoped;
@@ -21,9 +22,9 @@ import jakarta.enterprise.context.RequestScoped;
  * permissão retirada vale no pedido seguinte.
  *
  * <p>
- * WHY: a falha da consulta vira erro interno, com a causa no log. Sem isso, o
- * status que o {@code access} respondeu (um 401, por exemplo) chegaria a quem
- * chamou o board como se fosse dele.
+ * WHY: a falha da consulta é traduzida ({@link AccessFailures}). Sem isso, o
+ * status e o corpo que o {@code access} respondeu chegariam a quem chamou como
+ * se fossem deste serviço.
  */
 @RequestScoped
 public class AccessGrants implements Grants {
@@ -46,8 +47,7 @@ public class AccessGrants implements Grants {
     if (me == null) {
       String caller = "Bearer " + token.getRawToken();
       me = UnansweredQueries.askedAgain("access", () -> access.me(caller))
-          .onFailure().transform(failure -> new IllegalStateException(
-              "o access não respondeu com as permissões da pessoa", failure))
+          .onFailure().transform(AccessFailures::translated)
           .memoize().indefinitely();
     }
     return me;

@@ -477,11 +477,11 @@ class BoardsResourceTest {
   }
 
   @Test
-  void answersAnInternalErrorWhenTheAccessDoesNotAnswer() {
+  void answersUnavailableWhenTheAccessDoesNotAnswer() {
     when(access.me(anyString())).thenReturn(
         Uni.createFrom().failure(new IllegalStateException("access fora")));
 
-    json(Map.of("name", "Compras")).when().post(BOARDS).then().statusCode(500)
-        .body("error.code", is("internal"));
+    json(Map.of("name", "Compras")).when().post(BOARDS).then().statusCode(503)
+        .body("error.code", is("access_unavailable"));
   }
 }
