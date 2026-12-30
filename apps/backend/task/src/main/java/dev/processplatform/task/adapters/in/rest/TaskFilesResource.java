@@ -1,5 +1,6 @@
 package dev.processplatform.task.adapters.in.rest;
 
+import java.util.Optional;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -87,7 +88,8 @@ public class TaskFilesResource {
     return sendTaskFile
         .execute(new SendTaskFile.Command(target(workspaceId, taskId),
             request.fieldId(), request.name(), request.decoded(),
-            commands.request(idempotencyKey)))
+            commands.request(idempotencyKey),
+            Optional.ofNullable(request.groupId())))
         .map(file -> RestResponse.ResponseBuilder
             .create(RestResponse.Status.CREATED, TaskFileResponse.of(file))
             .build());

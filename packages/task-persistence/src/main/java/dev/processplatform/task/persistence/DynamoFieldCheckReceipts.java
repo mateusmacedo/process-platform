@@ -13,7 +13,7 @@ import dev.processplatform.idempotency.ReceiptScope;
 import dev.processplatform.idempotency.Receipts;
 import dev.processplatform.outbox.IdempotencyRecord;
 import dev.processplatform.task.core.application.service.CheckTaskField.Verdict;
-import dev.processplatform.task.core.domain.model.FieldVerdict;
+import dev.processplatform.process.graph.domain.model.FieldVerdict;
 import dev.processplatform.task.core.domain.model.IdempotencyKey;
 import dev.processplatform.task.core.domain.model.WorkspaceId;
 import dev.processplatform.task.core.domain.port.out.FieldCheckReceipts;

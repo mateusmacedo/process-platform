@@ -38,7 +38,8 @@ public final class TaskError extends RuntimeException {
     FILE_TOO_LARGE("file_too_large"),
     FIELD_CHECK_REFUSED("field_check_refused"),
     FIELD_CHECK_UNAVAILABLE("field_check_unavailable"),
-    TOO_MANY_CHECKS("too_many_checks");
+    TOO_MANY_CHECKS("too_many_checks"),
+    TOO_MANY_CHECKED_VALUES("too_many_checked_values");
 
     private final String value;
 
@@ -85,6 +86,14 @@ public final class TaskError extends RuntimeException {
 
   public static TaskError tooManyChecks(String message) {
     return new TaskError(Code.TOO_MANY_CHECKS, message);
+  }
+
+  public static TaskError tooManyCheckedValues(String message) {
+    return new TaskError(Code.TOO_MANY_CHECKED_VALUES, message);
+  }
+
+  public static TaskError invalidInput(String message, List<Field> fields) {
+    return new TaskError(Code.INVALID_INPUT, message, fields);
   }
 
   public List<Field> fields() {

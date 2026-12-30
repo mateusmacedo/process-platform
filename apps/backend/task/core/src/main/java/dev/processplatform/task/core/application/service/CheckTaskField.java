@@ -6,13 +6,13 @@ import dev.processplatform.idempotency.NewReceipt;
 import dev.processplatform.idempotency.Receipt;
 import dev.processplatform.idempotency.ReceiptScope;
 import dev.processplatform.idempotency.Replay;
+import dev.processplatform.process.graph.domain.model.FieldVerdict;
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.domain.port.out.FieldCheckReceipts;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
-import dev.processplatform.task.core.domain.model.FieldVerdict;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.PendingCheck;
 import dev.processplatform.task.core.domain.model.PersonId;
@@ -33,12 +33,19 @@ public final class CheckTaskField {
 
   public static final TaskPermission REQUIRED = DecideTask.REQUIRED;
 
-  public record Command(TaskTarget target, String fieldId, String value) {
+  public record Command(TaskTarget target, String fieldId, String value,
+      Optional<String> groupId) {
 
     public Command {
       Objects.requireNonNull(target, "target");
       Objects.requireNonNull(fieldId, "fieldId");
       Objects.requireNonNull(value, "value");
+      Objects.requireNonNull(groupId, "groupId");
+    }
+
+    /** A conferência de um campo do topo. */
+    public Command(TaskTarget target, String fieldId, String value) {
+      this(target, fieldId, value, Optional.empty());
     }
   }
 
@@ -115,8 +122,8 @@ public final class CheckTaskField {
 
   private Uni<Verdict> reserved(Command command, HumanTask task,
       WorkspaceGrants granted, ReceiptScope scope, Key key) {
-    PendingCheck field = task.form().typedCheck(command.fieldId(),
-        command.value());
+    PendingCheck field = task.form().typedCheck(command.groupId(),
+        command.fieldId(), command.value());
     return receipts.reserve(scope, key.requestHash(), clock.instant())
         .flatMap(mine -> Boolean.TRUE.equals(mine)
             ? call(command, field, granted.person(), scope, key)

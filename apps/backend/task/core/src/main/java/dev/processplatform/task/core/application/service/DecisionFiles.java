@@ -1,14 +1,17 @@
 package dev.processplatform.task.core.application.service;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import dev.processplatform.process.graph.domain.model.FileReference;
 import dev.processplatform.task.core.domain.model.Decided;
@@ -36,6 +39,8 @@ public final class DecisionFiles {
   /** Os envios da tarefa; sem campo de arquivo, nenhum é procurado. */
   Uni<List<TaskFile>> sentTo(HumanTask task) {
     if (task.form().fields().stream()
+        .flatMap(field -> Stream.concat(Stream.of(field),
+            field.fields().stream()))
         .noneMatch(field -> field.type() == FieldType.FILE)) {
       return Uni.createFrom().item(List.of());
     }
@@ -51,12 +56,11 @@ public final class DecisionFiles {
     Map<String, Object> values = new LinkedHashMap<>(decision.values());
     for (FormField field : task.form().fields()) {
       if (field.type() == FieldType.FILE) {
-        sent.stream()
-            .filter(file -> file.fieldId().equals(field.id())
-                && file.id().equals(values.get(field.id()))
-                && !file.isExpired(now))
-            .findFirst().ifPresent(file -> values.put(field.id(),
-                file.reference().toValue()));
+        referenceOf(sent, field.id(), values.get(field.id()), now)
+            .ifPresent(reference -> values.put(field.id(), reference));
+      } else if (field.type() == FieldType.GROUP
+          && values.get(field.id()) instanceof List<?> rows) {
+        values.put(field.id(), referencingRows(field, rows, sent, now));
       }
     }
     return new TaskDecision(decision.action(), decision.exits(), values,
@@ -70,6 +74,38 @@ public final class DecisionFiles {
    * falha nada é solto: uma decisão concorrente pode estar gravando o mesmo
    * arquivo.
    */
+  private static List<Object> referencingRows(FormField group, List<?> rows,
+      List<TaskFile> sent, Instant now) {
+    List<Object> referenced = new ArrayList<>();
+    for (Object row : rows) {
+      referenced.add(row instanceof Map<?, ?> cells
+          ? referencingCells(group, cells, sent, now)
+          : row);
+    }
+    return referenced;
+  }
+
+  private static Map<Object, Object> referencingCells(FormField group,
+      Map<?, ?> cells, List<TaskFile> sent, Instant now) {
+    Map<Object, Object> referenced = new LinkedHashMap<>(cells);
+    for (FormField subfield : group.fields()) {
+      if (subfield.type() == FieldType.FILE) {
+        referenceOf(sent, subfield.id(), cells.get(subfield.id()), now)
+            .ifPresent(
+                reference -> referenced.put(subfield.id(), reference));
+      }
+    }
+    return referenced;
+  }
+
+  private static Optional<Map<String, Object>> referenceOf(
+      List<TaskFile> sent, String fieldId, Object fileId, Instant now) {
+    return sent.stream()
+        .filter(file -> file.fieldId().equals(fieldId)
+            && file.id().equals(fileId) && !file.isExpired(now))
+        .findFirst().map(file -> file.reference().toValue());
+  }
+
   Uni<HumanTask> keepingUsed(HumanTask decided, List<TaskFile> sent,
       Supplier<Uni<HumanTask>> write) {
     Set<String> used = referencedIds(decided);
@@ -107,7 +143,17 @@ public final class DecisionFiles {
   static List<FileReference> referenced(HumanTask task) {
     return task.decided().map(Decided::decision).stream()
         .flatMap(decision -> decision.values().values().stream())
+        .flatMap(DecisionFiles::withCells)
         .flatMap(value -> FileReference.of(value).stream()).toList();
+  }
+
+  private static Stream<Object> withCells(Object value) {
+    if (value instanceof List<?> rows) {
+      return rows.stream().filter(row -> row instanceof Map<?, ?>)
+          .flatMap(row -> ((Map<?, ?>) row).values().stream()
+              .map(Object.class::cast));
+    }
+    return Stream.ofNullable(value);
   }
 
   private static Set<String> referencedIds(HumanTask task) {

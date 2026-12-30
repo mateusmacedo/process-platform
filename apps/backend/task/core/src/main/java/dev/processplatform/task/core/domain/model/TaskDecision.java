@@ -60,6 +60,10 @@ public record TaskDecision(Action action, List<String> exits,
   }
 
   /** A mesma decisão, sem os valores destes campos. */
+  TaskDecision withValues(Map<String, Object> newValues) {
+    return new TaskDecision(action, exits, newValues, note, exception);
+  }
+
   TaskDecision without(Set<String> fieldIds) {
     Map<String, Object> kept = new LinkedHashMap<>(values);
     kept.keySet().removeAll(fieldIds);

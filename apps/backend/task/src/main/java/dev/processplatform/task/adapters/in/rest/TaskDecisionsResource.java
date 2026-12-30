@@ -72,7 +72,8 @@ public class TaskDecisionsResource {
           schema = @Schema(implementation = DecisionReceiptResponse.class)))
   @APIResponse(responseCode = "400",
       description = "Entrada inválida, decisão que a etapa não aceita ou"
-          + " Idempotency-Key ausente",
+          + " Idempotency-Key ausente (invalid_input), ou mais de 50 valores"
+          + " distintos para conferir por API (too_many_checked_values)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",

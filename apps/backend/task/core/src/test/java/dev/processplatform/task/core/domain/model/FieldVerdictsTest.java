@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
+import dev.processplatform.process.graph.domain.model.FieldVerdict;
 
 class FieldVerdictsTest {
 

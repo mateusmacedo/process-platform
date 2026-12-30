@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import dev.processplatform.process.graph.domain.model.FileRules;
@@ -41,12 +42,19 @@ public final class SendTaskFile {
       + " usada em outro pedido.";
 
   public record Command(TaskTarget target, String fieldId, String name,
-      FileContent content, CommandRequest request) {
+      FileContent content, CommandRequest request, Optional<String> groupId) {
 
     public Command {
       Objects.requireNonNull(target, "target");
       Objects.requireNonNull(content, "content");
       Objects.requireNonNull(request, "request");
+      Objects.requireNonNull(groupId, "groupId");
+    }
+
+    /** O arquivo de um campo do topo. */
+    public Command(TaskTarget target, String fieldId, String name,
+        FileContent content, CommandRequest request) {
+      this(target, fieldId, name, content, request, Optional.empty());
     }
   }
 
@@ -84,8 +92,9 @@ public final class SendTaskFile {
 
   private TaskFile accepted(HumanTask task, Command command, PersonId author,
       Instant now) {
-    FileRules rules = task.form().fileRules(command.fieldId()).orElseThrow(
-        () -> TaskError.invalidInput("Este campo não recebe arquivo."));
+    FileRules rules = task.form()
+        .fileRules(command.groupId(), command.fieldId()).orElseThrow(
+            () -> TaskError.invalidInput("Este campo não recebe arquivo."));
     String name = requireName(command.name());
     String mediaType = rules.mediaTypeOf(name)
         .orElseThrow(() -> TaskError.fileTypeNotAccepted(

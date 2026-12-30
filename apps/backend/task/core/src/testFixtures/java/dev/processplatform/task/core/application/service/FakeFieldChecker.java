@@ -1,10 +1,10 @@
 package dev.processplatform.task.core.application.service;
 
+import dev.processplatform.process.graph.domain.model.FieldVerdict;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import dev.processplatform.task.core.domain.model.FieldVerdict;
 import dev.processplatform.task.core.domain.port.out.FieldChecker;
 import io.smallrye.mutiny.Uni;
 

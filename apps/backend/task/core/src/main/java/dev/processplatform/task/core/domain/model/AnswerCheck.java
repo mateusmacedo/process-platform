@@ -1,12 +1,16 @@
 package dev.processplatform.task.core.domain.model;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import dev.processplatform.process.graph.domain.model.GroupRows;
+import dev.processplatform.process.graph.domain.model.RowRules;
 import dev.processplatform.process.graph.domain.model.StepField;
+import dev.processplatform.task.core.TaskError;
 
 /**
  * A conferência dos valores da decisão contra os campos visíveis: o
@@ -23,16 +27,25 @@ final class AnswerCheck {
   private AnswerCheck() {
   }
 
+  /** A recusa, com o endereço de cada célula quando é de um grupo. */
+  record Refusal(String message, List<TaskError.Field> fields) {
+
+    Refusal(String message) {
+      this(message, List.of());
+    }
+  }
+
   /** A recusa do primeiro campo que não serve, na ordem da tela. */
-  static Optional<String> refusal(List<StepField> fields,
-      Map<String, Object> values, Set<String> hidden) {
+  static Optional<Refusal> refusal(List<StepField> fields,
+      Map<String, Object> values, Set<String> hidden,
+      Function<StepField, RowRules> rows) {
     for (StepField field : fields) {
       if (hidden.contains(field.id())) {
         continue;
       }
       Object value = values.get(field.id());
-      Optional<String> refusal = field.isGroup()
-          ? groupRefusal(field, value)
+      Optional<Refusal> refusal = field.isGroup()
+          ? groupRefusal(field, value, rows.apply(field))
           : missingRefusal(field, value);
       if (refusal.isPresent()) {
         return refusal;
@@ -41,27 +54,37 @@ final class AnswerCheck {
     return Optional.empty();
   }
 
-  private static Optional<String> missingRefusal(StepField field,
+  private static Optional<Refusal> missingRefusal(StepField field,
       Object value) {
     return field.required() && isEmpty(value)
-        ? Optional.of(missing(field.label()))
+        ? Optional.of(new Refusal(missing(field.label())))
         : Optional.empty();
   }
 
-  private static Optional<String> groupRefusal(StepField group, Object value) {
-    GroupRows rows = GroupRows.read(group, value);
-    if (!rows.missing().isEmpty()) {
-      return Optional.of(missing(rows.missing().get(0)));
+  private static Optional<Refusal> groupRefusal(StepField group, Object value,
+      RowRules rules) {
+    GroupRows rows = GroupRows.read(group, value, rules);
+    if (rows.ok()) {
+      return Optional.empty();
     }
-    if (!rows.invalid().isEmpty()) {
-      return Optional
-          .of("Corrija o valor do campo " + rows.invalid().get(0) + ".");
+    List<TaskError.Field> problems = new ArrayList<>();
+    for (int at = 0; at < rows.missing().size(); at++) {
+      problems.add(new TaskError.Field(rows.missingAt().get(at),
+          missing(rows.missing().get(at))));
     }
-    return Optional.empty();
+    for (int at = 0; at < rows.invalid().size(); at++) {
+      problems.add(new TaskError.Field(rows.invalidAt().get(at),
+          invalid(rows.invalid().get(at))));
+    }
+    return Optional.of(new Refusal(problems.get(0).message(), problems));
   }
 
   private static String missing(String label) {
     return "Preencha o campo " + label + ".";
+  }
+
+  private static String invalid(String label) {
+    return "Corrija o valor do campo " + label + ".";
   }
 
   private static boolean isEmpty(Object value) {

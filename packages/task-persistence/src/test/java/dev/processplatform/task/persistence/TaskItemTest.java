@@ -511,4 +511,58 @@ class TaskItemTest {
     assertEquals(List.of(), TaskParts.decided(stored).uncheckedFields());
   }
 
+  @Test
+  void readsBackAGroupWithEveryKindOfSubfieldAndItsCells() {
+    FormField names = new FormField("s-names", "Apelidos", FieldType.LIST,
+        false, List.of(), Optional.of(TaskForm.ItemType.TEXT));
+    FormField note = new FormField("s-note", "Nota", FieldType.LONG_TEXT,
+        false, List.of());
+    FormField contract = new FormField("s-doc", "Contrato", FieldType.FILE,
+        false, List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
+        List.of(), Optional.of(new FileRules(List.of("pdf"), 500)));
+    FormField document = new FormField("s-cnpj", "CNPJ", FieldType.TEXT, true,
+        List.of(), Optional.empty(), Optional.of("cnpj"),
+        Optional.of("linha.cnpj != \"\""), List.of(), Optional.empty(),
+        Optional.of(new FieldCheck("c-1", "/v1/{valor}", "não",
+            FieldCheck.ALLOW)));
+    FormField group = new FormField("f-partners", "Sócios", FieldType.GROUP,
+        true, List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
+        List.of(names, note, contract, document));
+    TaskForm form = new TaskForm(TaskForm.StepKind.TASK,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(), List.of(group),
+        Map.of());
+    Map<String, Object> reference = new FileReference("file-1", "r.t",
+        "a.pdf", "application/pdf", 3).toValue();
+    List<Object> rows = List.of(Map.of("s-names", List.of("Ana", "Aninha"),
+        "s-note", "linha 1\nlinha 2", "s-doc", reference, "s-cnpj", "11"));
+    Decided decided = new Decided(
+        new TaskDecision(TaskDecision.Action.COMPLETE, List.of(),
+            Map.of("f-partners", rows), Optional.empty(), Optional.empty()),
+        Actor.system(), Instant.parse("2026-12-10T12:00:00Z"),
+        List.of("f-partners/1/s-cnpj"));
+
+    assertEquals(form, TaskParts.form(TaskParts.form(form)));
+    Decided read = TaskParts.decided(TaskParts.decided(decided));
+    assertEquals(rows, read.decision().values().get("f-partners"));
+    assertEquals(List.of("f-partners/1/s-cnpj"), read.uncheckedFields());
+  }
+
+  @Test
+  void readsAGroupStoredBeforeTheNewKindsOfSubfield() {
+    String stored = "{\"kind\":\"task\",\"resolution\":\"complete\","
+        + "\"choices\":[],\"exceptions\":[],\"fields\":[{\"id\":\"f-g\","
+        + "\"label\":\"Sócios\",\"type\":\"group\",\"required\":true,"
+        + "\"options\":[],\"fields\":[{\"id\":\"s-name\","
+        + "\"label\":\"Nome\",\"type\":\"text\",\"required\":true,"
+        + "\"options\":[]}]}],\"initialValues\":{}}";
+
+    FormField name = new FormField("s-name", "Nome", FieldType.TEXT, true,
+        List.of());
+    assertEquals(
+        List.of(new FormField("f-g", "Sócios", FieldType.GROUP, true,
+            List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
+            List.of(name))),
+        TaskParts.form(stored).fields());
+  }
+
 }

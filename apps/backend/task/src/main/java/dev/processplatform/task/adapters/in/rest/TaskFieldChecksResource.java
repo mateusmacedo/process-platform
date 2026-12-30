@@ -22,6 +22,7 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import java.util.Optional;
 
 /**
  * NOTE: leva Idempotency-Key porque a chamada à API do desenho é um efeito fora
@@ -93,7 +94,8 @@ public class TaskFieldChecksResource {
         new TaskId(taskId));
     return checkTaskField
         .execute(new CheckTaskField.Command(target, request.fieldId(),
-            request.value()), keyed.keyFor(idempotencyKey))
+            request.value(), Optional.ofNullable(request.groupId())),
+            keyed.keyFor(idempotencyKey))
         .map(FieldCheckResponse::of);
   }
 }

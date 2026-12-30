@@ -43,7 +43,8 @@ public record ProcessDataResponse(List<DataField> inputs, List<DataStep> steps,
   /** Um subcampo do grupo, na ordem do desenho. */
   public record DataSubfield(String id, String label,
       @Schema(enumeration = {
-          "text", "number", "date", "choice", "checkbox"}) String type) {
+          "text", "long-text", "number", "date", "choice", "checkbox", "list",
+          "file"}) String type) {
   }
 
   static ProcessDataResponse of(ProcessData data) {

@@ -39,7 +39,8 @@ public class ErrorMapper {
 
   private static int statusOf(TaskError.Code code) {
     return switch (code) {
-      case INVALID_INPUT, FILE_TYPE_NOT_ACCEPTED -> BAD_REQUEST;
+      case INVALID_INPUT, FILE_TYPE_NOT_ACCEPTED, TOO_MANY_CHECKED_VALUES ->
+        BAD_REQUEST;
       case FORBIDDEN, NOT_ELIGIBLE, NOT_ASSIGNEE -> FORBIDDEN;
       case NOT_FOUND -> NOT_FOUND;
       case CONFLICT, TASK_CLOSED, RUN_PAUSED, IDEMPOTENCY_KEY_REUSED,

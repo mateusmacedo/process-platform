@@ -30,7 +30,7 @@ import dev.processplatform.idempotency.Receipt;
 import dev.processplatform.idempotency.ReceiptScope;
 import dev.processplatform.idempotency.Receipts;
 import dev.processplatform.task.core.application.service.CheckTaskField;
-import dev.processplatform.task.core.domain.model.FieldVerdict;
+import dev.processplatform.process.graph.domain.model.FieldVerdict;
 import dev.processplatform.task.core.domain.port.out.FieldCheckReceipts;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
