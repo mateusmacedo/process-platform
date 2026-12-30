@@ -239,7 +239,7 @@ function decide({ world, params, body }: TaskRequest): ServiceAnswer {
   };
 }
 
-/** Confere o valor de um campo na API do workspace: `200` com o veredito, inclusive a recusa. */
+/** Confere o valor de um campo na API do workspace: `200` com o veredito, inclusive a recusa. Sem veredito da API, a chave fica livre, como no `task`. */
 function checkFieldValue({ world, params, body }: TaskRequest): ServiceAnswer {
   const { caller } = world;
   const { taskId } = params;
@@ -247,7 +247,11 @@ function checkFieldValue({ world, params, body }: TaskRequest): ServiceAnswer {
   const asked = fieldCheckAskedOf(body);
   requireResponsible({ world, task: world.task(taskId), caller });
   const verdict = checkField({ world, taskId, asked, by: caller });
-  return { status: OK, body: { ...verdict } };
+  return {
+    status: OK,
+    body: { ...verdict },
+    releasesKey: verdict.result === 'unavailable',
+  };
 }
 
 /** Envia um arquivo de um campo da tarefa: `201` com o que a decisão vai citar. */
