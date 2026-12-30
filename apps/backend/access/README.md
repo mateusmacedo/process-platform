@@ -69,7 +69,7 @@ O corpo de erro é o comum dos serviços (`AGENTS.md` de `apps/backend`): `{"err
 
 O contrato OpenAPI é gerado das rotas no build e fica versionado em [`openapi/openapi.yaml`](./openapi/openapi.yaml): uma mudança de rota aparece no diff.
 
-O serviço atende em container no ECS, com uma a três instâncias, atrás de uma API privada ([ADR 0066](../../../docs/adr/0066-access-no-ecs.md)). A instância nova faz as leituras da primeira consulta antes de receber pedidos (`InstanceWarmUp`): até lá, `/health/ready` responde `DOWN`, e a linha `Instance warmed up` do log traz a duração. O env Terraform `infra-local-access` cria essa API com as rotas do `openapi.yaml`, e o API Gateway responde `404` às outras. É ele que publica o endereço no SSM, em `access/api/base-url`, e o id em `access/api/id` ([ADR 0004](../../../docs/adr/0004-serverless-e-terraform.md)). A Lambda continua implantada, pronta para a volta ([runbook](../../../docs/runbooks/access-no-ecs.md)): o `serverless.yml` declara cada rota como um evento `httpApi` e publica o `access/function/arn`. Rota nova no JAX-RS entra também ali, e o smoke passa por todas. Quem consome hoje são o `backoffice-bff` (as rotas da allowlist dele, todas menos a consulta de um membro) e o `board`, o `process`, o `run` e o `task` (o `GET /me` a cada pedido; o `board` e o `task` também o `GET /workspaces/{id}/members/{personId}`), que por isso são implantados depois do `access`.
+O serviço atende em container no ECS, com uma a três instâncias, atrás de uma API privada ([ADR 0066](../../../docs/adr/0066-access-no-ecs.md)). A instância nova faz as leituras da primeira consulta antes de receber pedidos (`InstanceWarmUp`): até lá, `/health/ready` responde `DOWN`, e a linha `Instance warmed up` do log traz a duração. O env Terraform `infra-local-access` cria essa API com as rotas do `openapi.yaml`, e o API Gateway responde `404` às outras. É ele que publica o endereço no SSM, em `access/api/base-url`, e o id em `access/api/id` ([ADR 0004](../../../docs/adr/0004-serverless-e-terraform.md)). Rota nova no JAX-RS entra na API pelo contrato, e o smoke passa por todas. A volta de versão está no [runbook](../../../docs/runbooks/access-no-ecs.md). Quem consome hoje são o `backoffice-bff` (as rotas da allowlist dele, todas menos a consulta de um membro) e o `board`, o `process`, o `run` e o `task` (o `GET /me` a cada pedido; o `board` e o `task` também o `GET /workspaces/{id}/members/{personId}`), que por isso são implantados depois do `access`.
 
 O `access` publica um evento, pela outbox ([ADR 0046](../../../docs/adr/0046-exclusao-de-workspace-e-evento-do-access.md)): o [`workspace.deleted.v1`](../../../packages/contracts/schemas/workspace.deleted.v1.json), gravado na mesma transação da exclusão do workspace e publicado no barramento de domínio pelo [`access-consumer`](./consumer/README.md). O envelope é o do [ADR 0032](../../../docs/adr/0032-outbox-eventos-e-idempotencia.md): `workspaceId` e `aggregateId` são o workspace, `aggregateVersion` é a versão dele depois da exclusão, `actor` é o ID interno da pessoa que excluiu, `origin` é `access`, e o `correlationId` e o `causationId` são o `requestId` do pedido (a rota não usa `Idempotency-Key`). O corpo leva `workspaceId` e `deletedBy`. A regra do barramento entrega o evento na fila de entrada do `run` (`run-inbox`), o único consumidor previsto, que cancela as execuções abertas do workspace.
 
@@ -122,7 +122,7 @@ A tabela é do Terraform, na camada de dados (`infra-local-data`), e chega ao se
 
 ## Configuração
 
-O container recebe do `infra/terraform/envs/local/access/main.tf`, e a Lambda, do `serverless.yml`, as variáveis abaixo, quase todas lidas do SSM na implantação; as do token e do provedor estão também na seção seguinte.
+O container recebe do `infra/terraform/envs/local/access/main.tf` as variáveis abaixo, quase todas lidas do SSM na implantação; as do token e do provedor estão também na seção seguinte.
 
 | Variável                                                                        | De onde vem                                                                                                          |
 | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -131,8 +131,8 @@ O container recebe do `infra/terraform/envs/local/access/main.tf`, e a Lambda, d
 | `ACCESS_JWT_ISSUER`, `ACCESS_OIDC_URL`                                          | SSM `platform/cognito-user-pool/issuer` e `id`; no Floci, pelo nome `localhost.floci.io`                             |
 | `ACCESS_JWT_CLIENT_ID`                                                          | SSM `backoffice/cognito-client/id`                                                                                   |
 | `ACCESS_MACHINE_CLIENT_ID`                                                      | SSM `run/cognito-client/id`: o client de máquina que consulta o diretório; vazio, a consulta não aceita token nenhum |
-| `ACCESS_JWT_GROUPS_CLAIM_PATH`                                                  | Fixa no `serverless.yml`: `'"cognito:groups"'`, que chega à Lambda com as aspas (conferido no Floci)                 |
-| `ACCESS_JWT_CLIENT_CLAIM`, `ACCESS_JWT_TOKEN_USE_CLAIM`, `ACCESS_JWT_TOKEN_USE` | Fixas no `serverless.yml` (`client_id`, `token_use`, `access`)                                                       |
+| `ACCESS_JWT_GROUPS_CLAIM_PATH`                                                  | Fixa no `main.tf`: `"cognito:groups"`, que chega ao container com as aspas                                           |
+| `ACCESS_JWT_CLIENT_CLAIM`, `ACCESS_JWT_TOKEN_USE_CLAIM`, `ACCESS_JWT_TOKEN_USE` | Fixas no `main.tf` (`client_id`, `token_use`, `access`)                                                              |
 | `ACCESS_PLATFORM_ADMIN_GROUP`                                                   | Opcional, padrão `platform-admins`                                                                                   |
 | `LOG_LEVEL`, `AWS_REGION`, `AWS_ENDPOINT_URL`                                   | Nível do log (padrão `INFO`), região e, no Floci, o endpoint local dos clientes do DynamoDB e do Cognito             |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`                                                   | SSM `observability/otlp/endpoint`, opcional: vazio desliga o trace                                                   |
@@ -164,24 +164,22 @@ Assinatura, emissor e validade são sempre conferidos. O client é conferido pel
 
 O token de máquina tem um tenant próprio do `quarkus-oidc` (`quarkus.oidc.machine.*`), escolhido pelo caminho: ele não é de uma pessoa e é conferido pelo `MachineTokenClaims`. Cada token vale só nas rotas dele. As chaves desse tenant são lidas no primeiro token de máquina, e não na partida.
 
-`ACCESS_OIDC_URL` é o endereço pelo qual o serviço alcança o emissor. Na Lambda do Floci ele usa o nome que o DNS do Floci resolve (`localhost.floci.io`), e o emissor conferido nos tokens continua sendo o do SSM.
+`ACCESS_OIDC_URL` é o endereço pelo qual o serviço alcança o emissor. No ambiente local, ele usa o nome do Floci na rede dos containers (`http://floci:4566`), e o emissor conferido nos tokens continua sendo o do SSM.
 
 ## Comandos
 
 ```bash
 pnpm nx run-many -t test -p access access-core access-consumer
 pnpm nx run-many -t spotlessCheck -p access access-core access-consumer
-pnpm nx build access     # zip JVM, para o Floci
-pnpm nx deploy access    # a Lambda no Floci, pronta para a volta
 pnpm nx docker:run access                    # a imagem no ECR do Floci e o serviço no ECS, que atende
-pnpm nx run infra-local-access:smoke         # instâncias saudáveis e quem atende
+pnpm nx run infra-local-access:smoke         # instâncias saudáveis
 pnpm nx deploy access-consumer               # o publicador da outbox
 pnpm nx smoke access                         # cada rota com um token real do Cognito do Floci
 pnpm nx run access:smoke:workspace-deletion  # a exclusão de workspace cancelando uma execução aberta
-./gradlew -Pruntime=container :access:flociTest   # testes de integração contra o Floci
+./gradlew :access:flociTest                   # testes de integração contra o Floci
 ```
 
-O `deploy` e os smokes precisam do Floci no ar, com a plataforma e a camada de dados aplicadas (`pnpm nx run infra-local:local:provision`). Ordem de implantação: o `run-worker` com a rota `workspace.deleted.v1` (imagem e `apply` do `infra-local-services`, [guia de imagens](../../../docs/guides/imagens-de-container.md)), depois o `access` (o deploy e o `docker:run`) e o `access-consumer`; o consumidor antes do produtor, para nenhum evento ir à DLQ da `run-inbox` por falta de rota.
+O `docker:run`, o `deploy` do consumidor e os smokes precisam do Floci no ar, com a plataforma e a camada de dados aplicadas (`pnpm nx run infra-local:local:provision`). Ordem de implantação: o `run-worker` com a rota `workspace.deleted.v1` (imagem e `apply` do `infra-local-services`, [guia de imagens](../../../docs/guides/imagens-de-container.md)), depois o `access` (o `docker:run`) e o `access-consumer`; o consumidor antes do produtor, para nenhum evento ir à DLQ da `run-inbox` por falta de rota.
 
 ## Smoke
 

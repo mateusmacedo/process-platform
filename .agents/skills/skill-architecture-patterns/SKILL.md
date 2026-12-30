@@ -57,7 +57,7 @@ O mesmo serviço vai para Lambda, ECS, EKS ou EC2 por **opção de deploy**. Cad
 | Stack | Ponte HTTP para a Lambda |
 | ----- | ------------------------ |
 | Go | `aws-lambda-go-api-proxy` (`httpadapter.NewV2`) |
-| Quarkus | `quarkus-amazon-lambda-http`, escolhido no build (`-Pruntime=lambda\|container`; veja `apps/backend/access`) |
+| Quarkus | `quarkus-amazon-lambda-http`, escolhido no build (`-Pruntime=lambda\|container`; veja `apps/backend/board`; o `access` é só container, ADR 0066) |
 
 O `backoffice-bff` é a referência mais próxima: o mesmo `router` atende os dois modos, e o `main` escolhe pela presença de `AWS_LAMBDA_RUNTIME_API` (resumido; o real monta o router com a configuração e falha cedo se ela faltar):
 

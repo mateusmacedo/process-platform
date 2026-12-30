@@ -7,7 +7,7 @@ As imagens OCI dos serviços são o artefato de EC2, ECS e EKS ([ADR 0008](../ad
 | Projeto           | Runtime                                                                                                                      | Usuário | Porta | `GET /health`                                              | Tamanho |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- | ----- | ---------------------------------------------------------- | ------- |
 | `run-worker`      | `fast-jar` em `eclipse-temurin:21-jre-noble` (só container, sem Lambda)                                                      | `10001` | 8080  | `200` com JSON (`worker`, `temporal`, `run-inbox`)         | 357 MB  |
-| `access`          | `fast-jar` em `eclipse-temurin:21-jre-noble` (o mesmo código é a Lambda, em zip)                                             | `10001` | 8080  | `200` com JSON do Quarkus, fora da API publicada           | 348 MB  |
+| `access`          | `fast-jar` em `eclipse-temurin:21-jre-noble`                                                                                 | `10001` | 8080  | `200` com JSON do Quarkus, fora da API publicada           | 348 MB  |
 | `activity-worker` | binário estático em `gcr.io/distroless/static-debian12:nonroot` (o mesmo binário é a Lambda da conferência de campo, em zip) | `65532` | 8080  | `204` sem corpo (e o subcomando `/activity-worker health`) | 35 MB   |
 | `backoffice`      | servidor standalone do Next em `gcr.io/distroless/nodejs24-debian12:nonroot`                                                 | `65532` | 3000  | `200` com `{"status":"ok"}`, sem chamar o BFF              | 192 MB  |
 

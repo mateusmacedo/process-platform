@@ -22,6 +22,18 @@ Plano: [GH-303-access-no-ecs.md](./GH-303-access-no-ecs.md).
 - **Escolhida**: 1.
 - **Fonte**: [levantamento](./GH-303-levantamento.md), "A entrada privada".
 
+### Sem medição nova, e a milestone se conclui (29/12/2026)
+
+- **Pedido**: "chega de medições, concluir" a milestone 37.
+- **O que sai**: a queda abrupta de uma instância medida de novo pela porta de um serviço (critério da #332), a escala com métrica publicada e qualquer nova rodada de carga.
+- **O que fica sem prova**: quanto a repetição da consulta reduz a perda na queda abrupta. Antes dela, com duas instâncias, foram 129 de 916 pedidos.
+
+### Merge dos dois PRs finais (29/12/2026)
+
+- **Questão**: autorizar de uma vez o PR #363 e o da #311, cada um só com a esteira verde e o Sonar em A, sabendo que as #331 e #332 fecham sem a medição da queda abrupta e sem a validação do token no aquecimento.
+- **Opções**: 1) os dois; 2) só o #363; 3) nenhum ainda.
+- **Escolhida**: 1.
+
 ## O que foi escolhido pelo caminho recomendado
 
 ### Milestone aberta com a 35 em andamento (29/12/2026)
@@ -342,7 +354,7 @@ Plano: [GH-303-access-no-ecs.md](./GH-303-access-no-ecs.md).
 - **Por quê**: na troca de versão com quatro clientes autenticados, 1.755 pedidos com limite de 5 s, nenhum se perdeu e o mais lento levou 1,95 s, contra 5,9 s antes. O aquecimento levou 6,2 s. Um token próprio exigiria credencial na instância para ganhar menos de 2 s, uma vez por troca.
 - **O que apareceu**: a primeira tentativa do aquecimento pode estourar os 5 s do cliente do DynamoDB numa máquina disputada; a segunda resolve. O log passou de erro a aviso. Na subida do zero, o balanceador do Floci manda pedidos à instância que ainda aquece, porque não há outra.
 
-- **Diferença em relação à issue**: a #331 pedia que o aquecimento incluísse a validação do token. Ficar sem ela vai ao mantenedor na pergunta do merge.
+- **Diferença em relação à issue**: a #331 pedia que o aquecimento incluísse a validação do token. O mantenedor aceitou ficar sem ela ao autorizar o merge.
 
 ### Rodadas de medição descartadas (#331, 29/12/2026)
 
@@ -354,7 +366,7 @@ Plano: [GH-303-access-no-ecs.md](./GH-303-access-no-ecs.md).
 
 - **Questão**: a #332 pede a queda abrupta medida de novo pela porta de um serviço, e isso exige implantar esse serviço.
 - **Opções**: (a) implantar da branch e medir antes do merge; (b) medir na conferência única da entrega, com o código na `main`.
-- **Escolhida**: (b), como manda a rule `local-ci-first`. O PR fecha a issue; a #303 só fecha com o número registrado aqui.
+- **Escolhida**: (b), como manda a rule `local-ci-first`. No mesmo dia, o mantenedor encerrou as medições, e ela não será feita.
 
 ### Achado do Sonar no PR #363 (29/12/2026)
 
@@ -368,6 +380,26 @@ Plano: [GH-303-access-no-ecs.md](./GH-303-access-no-ecs.md).
 - **Opções**: manter 10 s; usar os 5 s de quem consulta.
 - **Escolhida**: 5 s.
 - **Resultado**: versão nova, 5.044 pedidos, 0 perdidos, recuperado em 21 s; parada de uma de duas instâncias, 4.958 pedidos, 0 perdidos, recuperado em 12 s.
+
+### O build do `access` passa a ser só de container (#311, 29/12/2026)
+
+- **Questão**: sem a função HTTP, o que fazer com a opção `-Pruntime=lambda`, que era o padrão do build e dos testes?
+- **Opções**: (a) manter as duas; (b) só container, como o `run-worker`.
+- **Escolhida**: (b).
+- **Por quê**: com (a), a esteira testaria uma forma que ninguém implanta. Agora os testes rodam sobre o servidor HTTP que atende de verdade. Saem a extensão da Lambda, um dos dois locks, as opções do build nativo e o `GatewayRoutesParityTest`, que comparava as rotas do `serverless.yml` com o contrato; as rotas da API privada já saem do próprio `openapi.yaml`.
+
+### A API privada perde a troca de destino (#311, 29/12/2026)
+
+- **Questão**: manter no módulo `private-http-api` a integração opcional com a Lambda, para o próximo serviço que migrar?
+- **Opções**: (a) manter no módulo e tirar só do `access`; (b) tirar do módulo também.
+- **Escolhida**: (b).
+- **Por quê**: não há outro serviço migrando, e código sem uso não se prova. Quem precisar o recupera do histórico do git.
+
+### A sonda do Floci chama a função do `board` (#311, 29/12/2026)
+
+- **Questão**: a sonda de orquestração chamava a Lambda Java do `access`, que deixa de existir.
+- **Opções**: (a) retirar a verificação; (b) apontar para outra Lambda Java.
+- **Escolhida**: (b), a do `board`, que também publica `/health`.
 
 ## Resultados da prova no Floci (29/12/2026)
 

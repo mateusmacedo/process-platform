@@ -40,12 +40,12 @@ quem chama (fora da VPC)
 
 ### Ajustes antes de a Lambda sair
 
-- [ ] 1.8 #331: aquecer a instância antes de ela receber pedidos, comparar 0,5 com 1 CPU e passar o `access` e o BFF para 1 a 3 instâncias, com alvo de 70%.
-- [ ] 1.9 #332: repetir uma vez a leitura que o `access` não respondeu, nos cinco serviços Java e no BFF.
+- [x] 1.8 #331: aquecer a instância antes de ela receber pedidos, comparar 0,5 com 1 CPU e passar o `access` e o BFF para 1 a 3 instâncias, com alvo de 70%.
+- [x] 1.9 #332: repetir uma vez a leitura que o `access` não respondeu, nos cinco serviços Java e no BFF.
 
 ### Conferência no Floci, uma vez, com o pacote 1 na `main`
 
-- [ ] 2.1 Jornada pelos serviços que consultam o `access`, troca nos dois sentidos, parada de uma instância, versão nova, escala com métrica publicada, alerta e volta de versão.
+- [ ] 2.1 Implantar com o código na `main`, trocar o endereço em quem consulta o `access` e conferir que cada serviço responde. A troca nos dois sentidos, a parada de uma instância e a versão nova foram provadas no pacote 1; por decisão do mantenedor (29/12/2026), não há medição nova.
 
 ### Pacote 2: a Lambda sai
 
