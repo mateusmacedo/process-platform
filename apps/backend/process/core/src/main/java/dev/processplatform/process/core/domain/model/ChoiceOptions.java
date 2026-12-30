@@ -64,6 +64,20 @@ final class ChoiceOptions {
     return new ChoiceOptions(engine, found);
   }
 
+  /**
+   * Os campos que a regra de um subcampo compara: os do formulário e, em
+   * {@code linha}, os subcampos do grupo dele.
+   */
+  static ChoiceOptions ofRow(ExpressionEngine engine, List<StepField> drawn,
+      List<StepField> subfields) {
+    Map<String, ChoiceField> found = new HashMap<>();
+    collect(found, ExpressionEngine.FORM_ROOT, drawn,
+        OfferedStep.fieldKeys(drawn));
+    collect(found, ExpressionEngine.ROW_ROOT, subfields,
+        OfferedStep.subfieldKeys(subfields));
+    return new ChoiceOptions(engine, found);
+  }
+
   private static void collect(Map<String, ChoiceField> found, String prefix,
       List<StepField> fields, Map<String, String> keys) {
     int position = 0;

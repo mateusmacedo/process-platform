@@ -16,6 +16,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -68,9 +69,9 @@ class GroupFieldRulesTest {
         StepField.of("s2", "Nome", "text"),
         StepField.of("s3", "nome ", "text"),
         StepField.of("s4", "Papel", StepField.CHOICE),
-        StepField.of("s5", "Anexos", StepField.LIST).withItemType("text"),
+        StepField.of("s5", "Filiais", StepField.GROUP),
         StepField.of("s6", "Valor", "number").withInitial("1"),
-        StepField.of("s7", "Data", "date").withVisibleWhen("true"))
+        StepField.of("s7", "Anexos", StepField.LIST))
         .withInitial("entrada.x");
 
     List<ValidationIssue> issues = of(drawn);
@@ -78,11 +79,32 @@ class GroupFieldRulesTest {
     assertEquals(List.of("group-initial:g:h", "unnamed-subfield:s1:h",
         "duplicate-subfield:s3:h", "subfield-without-options:s4:h",
         "invalid-subfield-type:s5:h", "subfield-initial:s6:h",
-        "subfield-visibility:s7:h"), keys(issues));
+        "invalid-list-item-type:s7:h"), keys(issues));
     assertEquals("h: o grupo \"Sócios\": o subcampo \"Papel\" não tem "
         + "opções.", issues.get(3).message());
     assertEquals("h: o grupo \"Sócios\" tem o subcampo 1 sem nome.",
         issues.get(1).message());
+  }
+
+  @Test
+  void acceptsLongTextListFileAndARuleInASubfield() {
+    StepField drawn = group(
+        StepField.of("s1", "Resumo", "long-text"),
+        StepField.of("s2", "Telefones", StepField.LIST).withItemType("text"),
+        StepField.of("s3", "Contrato", StepField.FILE_TYPE)
+            .withFile(new FileRules(List.of("pdf"), 1)),
+        StepField.of("s4", "Observação", "text").withVisibleWhen("true"));
+
+    assertEquals(List.of(), of(drawn));
+  }
+
+  @Test
+  void refusesAGroupInsideAGroup() {
+    StepField nested = StepField.of("s1", "Filiais", StepField.GROUP)
+        .withFields(List.of(StepField.of("s2", "Nome", "text")));
+
+    assertEquals(List.of("invalid-subfield-type:s1:h"),
+        keys(of(group(nested))));
   }
 
   @Test

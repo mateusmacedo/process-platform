@@ -109,6 +109,47 @@ class FieldVisibilityRulesTest {
         .startsWith("h: a regra de exibição do campo Campo 3: "));
   }
 
+  private static final StepField ROW_TYPE = StepField.of("s1", "Tipo", "text");
+
+  private static StepField members(StepField... subfields) {
+    return StepField.of("g", "Sócios", StepField.GROUP)
+        .withFields(List.of(subfields));
+  }
+
+  private static StepField quota(String rule) {
+    return StepField.of("s2", "Cota", "text").withVisibleWhen(rule);
+  }
+
+  @Test
+  void acceptsARowRuleThatReadsEarlierSubfieldsAndEarlierFields() {
+    assertEquals(List.of(), issuesOf(TYPE, members(ROW_TYPE,
+        quota("linha.tipo == formulario.tipo"))));
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', textBlock = """
+      linha.cota| a regra só lê os subcampos anteriores da mesma linha
+      linha.observacao| a regra só lê os subcampos anteriores da mesma linha
+      linha.nada| o grupo não tem o subcampo "nada"; use a chave de um \
+      subcampo anterior
+      linha| leia um subcampo da linha como linha.<campo>
+      formulario.socios| a regra não pode ler o próprio grupo; leia um \
+      subcampo anterior como linha.<campo>
+      formulario.cnpj| o campo CNPJ vem depois; use um campo anterior ou \
+      mude a ordem dos campos
+      """, quoteCharacter = '`')
+  void refusesTheRowRuleAndSaysWhatToDo(String rule, String reason) {
+    List<ValidationIssue> issues = issuesOf(TYPE,
+        members(ROW_TYPE, quota(rule),
+            StepField.of("s3", "Observação", "text")),
+        DOCUMENT);
+
+    assertEquals(1, issues.size(), issues.toString());
+    assertEquals("field-visibility:h:s2", issues.get(0).key());
+    assertEquals("h: a regra de exibição do subcampo Cota do grupo Sócios: "
+        + reason + ".", issues.get(0).message());
+  }
+
   private List<ValidationIssue> issuesOf(StepField... fields) {
     Node form = node("h", NodeKind.HUMAN_TASK).with(NodeField.FIELDS,
         List.of(fields));

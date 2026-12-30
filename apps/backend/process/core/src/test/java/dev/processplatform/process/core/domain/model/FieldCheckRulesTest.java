@@ -85,13 +85,51 @@ class FieldCheckRulesTest {
     assertEquals("fields", found.field());
   }
 
-  @Test
-  void refusesACheckInASubfield() {
-    StepField group = StepField.of("g", "Sócios", StepField.GROUP)
-        .withFields(List.of(text("f", CHECK)));
+  private static StepField group(StepField... subfields) {
+    return StepField.of("g", "Sócios", StepField.GROUP)
+        .withFields(List.of(subfields));
+  }
 
-    assertEquals(List.of("field-check-in-group:f:h"),
-        keys(of(NodeKind.TASK, group)));
+  @Test
+  void acceptsACheckedTextInASubfield() {
+    assertEquals(List.of(),
+        of(NodeKind.TASK, group(text("s1", CHECK))));
+  }
+
+  @Test
+  void refusesACheckInASubfieldThatIsNotAText() {
+    StepField number = StepField.of("s1", "Cota", "number").withCheck(CHECK);
+
+    ValidationIssue found = issue(of(NodeKind.TASK, group(number)),
+        "field-check-type:s1:h");
+
+    assertEquals("h: o campo \"Sócios\", subcampo \"Cota\", só pode ser "
+        + "conferido por API se for de texto.", found.message());
+  }
+
+  @Test
+  void theLimitOfAStepSumsFieldsAndSubfields() {
+    StepField[] subfields = {text("s1", CHECK), text("s2", CHECK),
+        text("s3", CHECK)};
+
+    assertEquals(List.of(), of(NodeKind.TASK, text("f1", CHECK),
+        text("f2", CHECK), group(subfields)));
+    List<ValidationIssue> six = of(NodeKind.TASK, text("f1", CHECK),
+        text("f2", CHECK), text("f3", CHECK), group(subfields));
+
+    assertEquals(1, six.size());
+    assertEquals("h passa de 5 campos conferidos por API.",
+        six.get(0).message());
+  }
+
+  @Test
+  void aConnectionCitedOnlyInASubfieldIsUsedAndChecked() {
+    Graph drawing = around(with(NodeKind.TASK, group(text("s1", CHECK))));
+
+    assertEquals(Set.of(new ConnectionId("c-1")),
+        FieldCheckRules.connectionIds(drawing));
+    assertEquals(List.of("field-check-unknown-connection:s1:h"), keys(
+        FieldCheckRules.connectionsOf(drawing, WorkspaceConnections.none())));
   }
 
   @Test

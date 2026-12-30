@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.graph.domain.model.FileReference;
+import dev.processplatform.process.graph.domain.model.GroupSize;
 import dev.processplatform.process.graph.domain.model.RunEscalation;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 import dev.processplatform.process.graph.domain.model.StartPoint;
@@ -170,9 +171,20 @@ final class SimulationReader {
     Iterator<String> ids = object.fieldNames();
     while (ids.hasNext()) {
       String id = ids.next();
-      values.put(id, value(object.get(id), path + "." + id));
+      String at = path + "." + id;
+      values.put(id, bounded(value(object.get(id), at), at));
     }
     return values;
+  }
+
+  private static Object bounded(Object value, String path) {
+    if (value instanceof List<?> rows
+        && rows.stream().anyMatch(Map.class::isInstance)
+        && GroupSize.exceeds(rows)) {
+      throw ProcessError.invalidInput(
+          "O grupo tem dados demais em " + path + ".");
+    }
+    return value;
   }
 
   private static Object value(JsonNode node, String path) {
@@ -199,8 +211,8 @@ final class SimulationReader {
 
   /**
    * O valor de um campo de lista ou de um grupo: cada item é texto, número ou
-   * verdadeiro e falso, e cada linha do grupo é um objeto desses valores;
-   * nulo e lista dentro de lista não têm a forma de um item.
+   * verdadeiro e falso, e cada linha do grupo é um objeto com um valor por
+   * subcampo; nulo não tem a forma de um item.
    */
   private static List<Object> items(JsonNode node, String path) {
     List<Object> items = new ArrayList<>();
@@ -221,9 +233,30 @@ final class SimulationReader {
     while (ids.hasNext()) {
       String id = ids.next();
       JsonNode cell = node.get(id);
-      row.put(id, cell.isNull() ? null : scalar(cell, path + "." + id));
+      row.put(id, cell(cell, path + "." + id));
     }
     return row;
+  }
+
+  private static Object cell(JsonNode node, String path) {
+    if (node.isNull()) {
+      return null;
+    }
+    if (node.isArray()) {
+      return scalars(node, path);
+    }
+    if (node.isObject()) {
+      return file(node, path);
+    }
+    return scalar(node, path);
+  }
+
+  private static List<Object> scalars(JsonNode node, String path) {
+    List<Object> items = new ArrayList<>();
+    for (int index = 0; index < node.size(); index++) {
+      items.add(scalar(node.get(index), path + "[" + index + "]"));
+    }
+    return items;
   }
 
   private static Object scalar(JsonNode node, String path) {

@@ -182,6 +182,34 @@ class SimulationReaderTest {
   }
 
   @Test
+  void refusesAGroupAboveTheSizeLimitInASampleAndInAnAnswer() {
+    String rows = "[{\"s1\":\"" + "a".repeat(100 * 1024) + "\"}]";
+    JsonNode sample = json("{\"a\":{\"g\":" + rows + "}}");
+    JsonNode answer = json("[{\"type\":\"complete\",\"step\":\"a\","
+        + "\"values\":{\"g\":" + rows + "}}]");
+
+    for (ProcessError refusal : List.of(
+        assertThrows(ProcessError.class,
+            () -> SimulationReader.input(sample)),
+        assertThrows(ProcessError.class,
+            () -> SimulationReader.answers(answer)))) {
+      assertEquals(ProcessError.Code.INVALID_INPUT, refusal.code());
+      assertTrue(refusal.getMessage().startsWith("O grupo tem dados demais"),
+          refusal.getMessage());
+    }
+  }
+
+  @Test
+  void theSizeLimitOfAGroupDoesNotReachAListOfValues() {
+    String items = "[\"" + "a".repeat(100 * 1024) + "\"]";
+
+    Map<String, Object> sample = SimulationReader
+        .input(json("{\"a\":{\"f\":" + items + "}}")).get("a");
+
+    assertEquals(1, ((List<?>) sample.get("f")).size());
+  }
+
+  @Test
   void readsTheStartWithoutATrigger() {
     assertEquals(new StartPoint.Plain("s2"),
         SimulationReader.start(json("{\"nodeId\":\"s2\"}")));
@@ -268,7 +296,7 @@ class SimulationReaderTest {
   @CsvSource(delimiter = '|', value = {"[]|input", "{\"a\":1}|input.a",
       "{\"a\":null}|input.a",
       "{\"a\":{\"f\":[{\"x\":{}}]}}|input.a.f[0].x",
-      "{\"a\":{\"f\":[{\"x\":[1]}]}}|input.a.f[0].x"})
+      "{\"a\":{\"f\":[{\"x\":[[1]]}]}}|input.a.f[0].x[0]"})
   void refusesSamplesThatAreNotShapedAsExpected(String input, String path) {
     JsonNode sent = json(input);
     ProcessError refusal = assertThrows(ProcessError.class,

@@ -312,4 +312,21 @@ class ChoiceOptionRulesTest {
         + " \"Troca\", que o campo \"Causa\" não tem"),
         issues.get(0).message());
   }
+
+  @Test
+  void refusesTheMissingOptionComparedInARowRule() {
+    String rule = "linha.causa == \"Troca\"";
+    ComparingExpressions engine = new ComparingExpressions()
+        .comparing(rule, comparison("linha.causa", Operator.EQUALS, "Troca"));
+    Node form = human().with(NodeField.FIELDS,
+        List.of(StepField.of("g", "Itens", StepField.GROUP).withFields(List.of(
+            choice("s1", "Causa", "causa", OPTIONS),
+            StepField.of("s2", "Detalhe", "text").withVisibleWhen(rule)))));
+
+    List<ValidationIssue> issues = citedIn(engine, flow(form));
+
+    assertEquals(List.of("choice-option:h:s2"), TestIssues.keys(issues));
+    assertTrue(issues.get(0).message().contains("a opção \"Troca\""),
+        issues.get(0).message());
+  }
 }
