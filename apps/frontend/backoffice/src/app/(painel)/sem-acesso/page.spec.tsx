@@ -48,7 +48,7 @@ describe('NoAccessPage', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'Seu acesso em Jurídico não inclui a área que você abriu. Escolha outro espaço de trabalho no cabeçalho ou peça o acesso a quem administra o espaço.',
+        'Seu acesso em Jurídico não inclui a área que você abriu. Escolha outro espaço de trabalho no menu do usuário ou peça o acesso a quem administra o espaço.',
       ),
     ).toBeTruthy();
   });

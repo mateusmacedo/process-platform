@@ -1,4 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+
+import {
+  SwitchGuardProvider,
+  type SwitchGuardRegistry,
+  useSwitchGuards,
+} from '@/core/session/switch-guards';
 
 import { createFakeBoardService } from './store/board-service-test-kit';
 import type { BoardCommandStore } from './store/board-store';
@@ -26,6 +33,13 @@ function storeWith(service = createFakeBoardService()): BoardCommandStore {
     workspaceId: 'w-1',
     boardId: 'b-1',
   });
+}
+
+let registry: SwitchGuardRegistry | null = null;
+
+function Probe() {
+  registry = useSwitchGuards();
+  return null;
 }
 
 describe('useBoard', () => {
@@ -98,5 +112,33 @@ describe('useBoard', () => {
 
     expect(result.current.board.config.archiveLaneHidden).toBe(true);
     expect(service.calls).toHaveLength(callsBefore);
+  });
+});
+
+describe('useBoard na troca de espaço', () => {
+  function wrapper({ children }: Readonly<{ children: ReactNode }>) {
+    return createElement(
+      SwitchGuardProvider,
+      null,
+      createElement(Probe),
+      children,
+    );
+  }
+
+  it('só segura a troca enquanto há gravação pendente, sem oferecer salvar', async () => {
+    const store = storeWith();
+    const { result } = renderHook(() => useBoard({ store }), { wrapper });
+    await boardRead(result);
+    expect(registry?.pending()).toEqual([]);
+
+    act(() =>
+      result.current.commands.renameLane({ laneId: 'c-1', title: 'Novo' }),
+    );
+
+    expect(registry?.pending()).toEqual([{ hasChanges: true }]);
+    await act(async () => {
+      await result.current.storage.flush?.();
+    });
+    expect(registry?.pending()).toEqual([]);
   });
 });

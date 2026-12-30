@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { legalWorkspace } from './support/access-seeds';
 import { SIGNED_IN_OTHER_PERSON, test } from './support/session-test';
 import { openUserMenuItem } from './support/user-menu';
+import { inWorkspace } from './support/workspaces';
 
 const OTHER_PERSON_ME = {
   id: 'person-ana',
@@ -24,7 +25,7 @@ test.describe('perfil', () => {
 
     await openUserMenuItem(page, 'Perfil');
 
-    await expect(page).toHaveURL(/\/perfil$/);
+    await expect(page).toHaveURL(inWorkspace('/perfil'));
     await expect(
       page.getByRole('heading', { level: 1, name: 'Perfil' }),
     ).toBeVisible();

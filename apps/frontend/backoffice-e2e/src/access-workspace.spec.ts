@@ -5,6 +5,7 @@ import {
   salesWorkspace,
 } from './support/access-seeds';
 import { SIGNED_IN_OTHER_PERSON, test } from './support/session-test';
+import { inWorkspace } from './support/workspaces';
 
 const OTHER_PERSON_ME = {
   id: 'person-ana',
@@ -134,7 +135,7 @@ test.describe('espaço de trabalho: renomear e excluir', () => {
       .getByRole('button', { name: 'Excluir espaço' })
       .click();
 
-    await expect(page).toHaveURL(/\/administracao\/espacos$/);
+    await expect(page).toHaveURL(inWorkspace('/administracao/espacos'));
     const list = page.getByRole('list', { name: 'Espaços de trabalho' });
     await expect(list.getByRole('link', { name: 'Vendas' })).toBeVisible();
     await expect(list.getByRole('link', { name: 'Jurídico' })).toHaveCount(0);
@@ -149,7 +150,9 @@ test.describe('espaço de trabalho: renomear e excluir', () => {
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
 
     await expect(dialog).toHaveCount(0);
-    await expect(page).toHaveURL(/espaco\?id=w-legal$/);
+    await expect(page).toHaveURL(
+      inWorkspace('/administracao/espacos/espaco?id=w-legal'),
+    );
     expect(access.find('w-legal')).toBeDefined();
   });
 

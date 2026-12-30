@@ -15,6 +15,7 @@ const navigation = vi.hoisted(() => ({ pathname: '/' }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => navigation.pathname,
+  useRouter: () => ({ push: () => undefined }),
 }));
 
 function SidebarState() {
@@ -212,19 +213,49 @@ describe('AppHeader', () => {
   });
 
   describe('workspace', () => {
-    it('mostra o workspace em uso dentro do cabeçalho', () => {
-      const workspace = { id: 'w-1', name: 'Jurídico', permissions: [] };
-      renderHeader(
-        sessionOf({ workspaces: [workspace], activeWorkspace: workspace }),
+    const workspaces = [
+      { id: 'w-1', name: 'Jurídico', permissions: [] },
+      { id: 'w-2', name: 'Vendas', permissions: [] },
+    ];
+    const session = sessionOf({
+      workspaces,
+      activeWorkspace: workspaces[0],
+      selectWorkspace: () => undefined,
+    });
+    const openUserMenu = () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Abrir o menu do usuário' }),
       );
 
+    it('mostra o workspace em uso no menu do usuário, e não num seletor do cabeçalho', () => {
+      renderHeader(session);
+
+      openUserMenu();
+
+      const banner = within(screen.getByRole('banner'));
+      expect(banner.getByText('Espaço de trabalho')).toBeTruthy();
+      expect(banner.getByText('Jurídico')).toBeTruthy();
       expect(
-        within(screen.getByRole('banner')).getByText(/Jurídico/),
+        banner.queryByRole('button', { name: /Espaço de trabalho/ }),
+      ).toBeNull();
+    });
+
+    it('a troca do menu abre o diálogo com os espaços', () => {
+      renderHeader(session);
+      openUserMenu();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Trocar de espaço' }));
+
+      const dialog = screen.getByRole('dialog', { name: 'Trocar de espaço' });
+      expect(
+        within(dialog).getByRole('button', { name: 'Vendas' }),
       ).toBeTruthy();
     });
 
-    it('sem workspace ativo na sessão, não mostra workspace', () => {
+    it('sem workspaces na sessão, o menu não mostra workspace', () => {
       renderHeader();
+
+      openUserMenu();
 
       expect(screen.queryByText(/Espaço de trabalho/)).toBeNull();
     });

@@ -41,12 +41,16 @@ describe('RunList', () => {
     const card = await within(table).findByRole('link', {
       name: 'CP-1 Pedido de compra',
     });
-    expect(card.getAttribute('href')).toBe('/quadro?quadro=board-1&card=CP-1');
+    expect(card.getAttribute('href')).toBe(
+      '/quadro?quadro=board-1&card=CP-1&espaco=w-1',
+    );
     expect(await within(table).findByText('Compras')).toBeTruthy();
     const diagram = within(table).getByRole('link', {
       name: 'Ver o diagrama da execução de Compras, versão 1',
     });
-    expect(diagram.getAttribute('href')).toBe('/processos/execucao?run=run-1');
+    expect(diagram.getAttribute('href')).toBe(
+      '/processos/execucao?run=run-1&espaco=w-1',
+    );
     expect(runs.listings).toMatchObject([
       { workspaceId: 'w-1', state: 'active' },
     ]);
@@ -72,7 +76,7 @@ describe('RunList', () => {
       await screen.findByText('Nenhuma execução com esta situação.'),
     ).toBeTruthy();
     const board = screen.getByRole('link', { name: 'Ir para o quadro' });
-    expect(board.getAttribute('href')).toBe('/quadro');
+    expect(board.getAttribute('href')).toBe('/quadro?espaco=w-1');
   });
 
   it('com a leitura falhando, oferece a nova tentativa', async () => {
@@ -117,6 +121,8 @@ describe('RunList', () => {
     const parent = child.getByRole('link', {
       name: 'Ver a execução mãe de Cobrança, versão 1',
     });
-    expect(parent.getAttribute('href')).toBe('/processos/execucao?run=run-1');
+    expect(parent.getAttribute('href')).toBe(
+      '/processos/execucao?run=run-1&espaco=w-1',
+    );
   });
 });

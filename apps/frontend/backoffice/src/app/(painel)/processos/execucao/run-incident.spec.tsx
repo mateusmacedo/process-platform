@@ -68,7 +68,7 @@ describe('RunDiagram: etapa parada num incidente', () => {
     const notice = screen.getByText(/Há etapas paradas/);
     expect(
       within(notice).getByRole('link', OPEN_LINK).getAttribute('href'),
-    ).toBe('/processos/intervencoes');
+    ).toBe('/processos/intervencoes?espaco=w-1');
   });
 
   it('mostra no painel do bloco a causa do incidente da etapa', async () => {
@@ -91,7 +91,7 @@ describe('RunDiagram: etapa parada num incidente', () => {
     );
     expect(
       within(section).getByRole('link', OPEN_LINK).getAttribute('href'),
-    ).toBe('/processos/intervencoes');
+    ).toBe('/processos/intervencoes?espaco=w-1');
   });
 
   it('não avisa de intervenção quando nenhuma etapa parou', async () => {

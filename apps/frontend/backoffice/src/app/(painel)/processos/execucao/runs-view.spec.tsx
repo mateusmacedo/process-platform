@@ -56,8 +56,12 @@ describe('RunsView', () => {
     const to = screen.getByRole('link', {
       name: 'Migrada para outra execução',
     });
-    expect(from.getAttribute('href')).toBe(runDiagramHref('run-0'));
-    expect(to.getAttribute('href')).toBe(runDiagramHref('run-2'));
+    expect(from.getAttribute('href')).toBe(
+      `${runDiagramHref('run-0')}&espaco=w-1`,
+    );
+    expect(to.getAttribute('href')).toBe(
+      `${runDiagramHref('run-2')}&espaco=w-1`,
+    );
     expect(screen.queryByRole('link', { name: 'Execução mãe' })).toBeNull();
   });
 
@@ -73,7 +77,7 @@ describe('RunsView', () => {
       }),
     ).toBeTruthy();
     const back = screen.getByRole('link', { name: 'Todas as execuções' });
-    expect(back.getAttribute('href')).toBe('/processos/execucao');
+    expect(back.getAttribute('href')).toBe('/processos/execucao?espaco=w-1');
     await waitFor(() =>
       expect(
         screen.getByText(

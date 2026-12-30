@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { Mock } from 'vitest';
 
-import { ACTIVE_WORKSPACE_STORAGE_KEY } from '@/core/session/active-workspace';
+import { TAB_WORKSPACE_STORAGE_KEY } from '@/core/session/active-workspace';
 import type {
   Session,
   SessionAccess,
@@ -133,6 +133,7 @@ async function recheckAfterReady({
 describe('useBffSession', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
   });
 
   afterEach(() => {
@@ -162,8 +163,8 @@ describe('useBffSession', () => {
     expect([...result.current.permissions]).toEqual(['boards:read']);
   });
 
-  it('usa o workspace guardado no navegador', async () => {
-    window.localStorage.setItem(ACTIVE_WORKSPACE_STORAGE_KEY, 'w-2');
+  it('usa o workspace que a aba usava', async () => {
+    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-2');
     const options = harness({ check: WITH_TWO_WORKSPACES });
 
     const { result } = renderHook(() => useBffSession(options));
@@ -174,9 +175,53 @@ describe('useBffSession', () => {
       'boards:read',
       'tasks:read',
     ]);
+    expect(result.current.lostWorkspaceId).toBeUndefined();
   });
 
-  it('escolher um workspace troca as permissões e guarda a escolha', async () => {
+  it('o espaço pedido pelo endereço vale mais que o da aba e passa a ser o dela', async () => {
+    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-1');
+    const options = harness({
+      check: WITH_TWO_WORKSPACES,
+      path: '/quadro?espaco=w-2',
+    });
+
+    const { result } = renderHook(() => useBffSession(options));
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.activeWorkspace).toEqual(SALES);
+    expect(window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBe(
+      'w-2',
+    );
+  });
+
+  it('não lê o espaço que o navegador guardava para todas as abas', async () => {
+    window.localStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-2');
+    const options = harness({ check: WITH_TWO_WORKSPACES });
+
+    const { result } = renderHook(() => useBffSession(options));
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.activeWorkspace).toEqual(LEGAL);
+  });
+
+  it('quando o da aba saiu da lista, abre outro e diz qual se perdeu', async () => {
+    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-removido');
+    const options = harness({
+      check: WITH_TWO_WORKSPACES,
+      path: '/quadro?espaco=w-removido',
+    });
+
+    const { result } = renderHook(() => useBffSession(options));
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.activeWorkspace).toEqual(LEGAL);
+    expect(result.current.lostWorkspaceId).toBe('w-removido');
+    expect(window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBe(
+      'w-1',
+    );
+  });
+
+  it('escolher um workspace troca as permissões e guarda a escolha na aba', async () => {
     const options = harness({ check: WITH_TWO_WORKSPACES });
     const { result } = renderHook(() => useBffSession(options));
     await waitFor(() => expect(result.current.status).toBe('ready'));
@@ -185,9 +230,10 @@ describe('useBffSession', () => {
 
     expect(result.current.activeWorkspace).toEqual(SALES);
     expect(result.current.permissions.has('tasks:read')).toBe(true);
-    expect(window.localStorage.getItem(ACTIVE_WORKSPACE_STORAGE_KEY)).toBe(
+    expect(window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBe(
       'w-2',
     );
+    expect(window.localStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBeNull();
   });
 
   it('com o armazenamento bloqueado, usa o primeiro workspace e a troca vale até recarregar', async () => {

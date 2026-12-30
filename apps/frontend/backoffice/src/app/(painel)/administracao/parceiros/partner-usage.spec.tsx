@@ -61,8 +61,8 @@ describe('PartnersScreen: onde o parceiro é usado', () => {
     ]);
     const links = within(dialog).getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/processos?processo=process-1',
-      '/processos?processo=process%207',
+      '/processos?processo=process-1&espaco=w-1',
+      '/processos?processo=process+7&espaco=w-1',
     ]);
     pressIn(dialog, 'Fechar');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

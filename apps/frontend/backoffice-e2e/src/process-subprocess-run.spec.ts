@@ -27,6 +27,7 @@ import {
   type SessionFixtures,
   test,
 } from './support/session-test';
+import { inWorkspace } from './support/workspaces';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -76,11 +77,7 @@ function startMother(
 }
 
 function runAddress(runId: string): string {
-  return `${RUNS_ADDRESS}?run=${runId}`;
-}
-
-function endsWithRun(runId: string): RegExp {
-  return new RegExp(`run=${runId.replaceAll('.', '\\.')}$`);
+  return inWorkspace(`${RUNS_ADDRESS}?run=${runId}`);
 }
 
 interface InterventionPost {
@@ -139,7 +136,7 @@ test.describe('processos: subprocesso que chama uma versão publicada', () => {
     await expect(waiting).toContainText('Espera a execução filha terminar.');
     await waiting.getByRole('link', { name: 'Abrir a execução filha' }).click();
 
-    await expect(page).toHaveURL(endsWithRun(childRunId));
+    await expect(page).toHaveURL(runAddress(childRunId));
     await expect(
       page.getByRole('heading', { level: 1, name: 'Execução do processo' }),
     ).toBeVisible();
@@ -160,7 +157,7 @@ test.describe('processos: subprocesso que chama uma versão publicada', () => {
 
     await page.getByRole('link', { name: 'Execução mãe' }).click();
 
-    await expect(page).toHaveURL(endsWithRun(runId));
+    await expect(page).toHaveURL(runAddress(runId));
     await expectCurrentStep({ page, step: CALL_STEP });
   });
 
@@ -185,7 +182,7 @@ test.describe('processos: subprocesso que chama uma versão publicada', () => {
       .getByRole('link', { name: `Ver a execução mãe de ${CHILD_PROCESS}` })
       .click();
 
-    await expect(page).toHaveURL(endsWithRun(runId));
+    await expect(page).toHaveURL(runAddress(runId));
     await expectCurrentStep({ page, step: CALL_STEP });
   });
 

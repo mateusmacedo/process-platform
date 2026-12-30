@@ -79,7 +79,9 @@ describe('ProcessSection: etapa que parou e precisa de intervenção', () => {
     const links = screen.getAllByRole('link', OPEN_LINK);
     expect(links.length).toBeGreaterThan(0);
     for (const link of links) {
-      expect(link.getAttribute('href')).toBe('/processos/intervencoes');
+      expect(link.getAttribute('href')).toBe(
+        '/processos/intervencoes?espaco=w-1',
+      );
     }
   });
 
@@ -99,7 +101,7 @@ describe('ProcessSection: etapa que parou e precisa de intervenção', () => {
       ),
     );
     expect(step?.querySelector('a')?.getAttribute('href')).toBe(
-      '/processos/intervencoes',
+      '/processos/intervencoes?espaco=w-1',
     );
   });
 

@@ -47,12 +47,14 @@ describe('IncidentList', () => {
       name: 'CP-1 Pedido de compra',
     });
     expect(card[0]?.getAttribute('href')).toBe(
-      '/quadro?quadro=board-1&card=CP-1',
+      '/quadro?quadro=board-1&card=CP-1&espaco=w-1',
     );
     const run = within(table).getAllByRole('link', {
       name: /Ver o diagrama da execução/,
     });
-    expect(run[0]?.getAttribute('href')).toBe('/processos/execucao?run=run-1');
+    expect(run[0]?.getAttribute('href')).toBe(
+      '/processos/execucao?run=run-1&espaco=w-1',
+    );
   });
 
   it('pede só os incidentes abertos do workspace', async () => {
@@ -79,7 +81,7 @@ describe('IncidentList', () => {
       ),
     ).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Ver as execuções' });
-    expect(link.getAttribute('href')).toBe('/processos/execucao');
+    expect(link.getAttribute('href')).toBe('/processos/execucao?espaco=w-1');
   });
 
   it('mostra a falha da leitura e lê de novo com "Tentar de novo"', async () => {

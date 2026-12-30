@@ -31,6 +31,7 @@ import {
   withMilestone,
 } from './support/process-documents';
 import { test } from './support/session-test';
+import { inWorkspace } from './support/workspaces';
 
 const CARD = 'Item 4';
 const CARD_ID = 'item-4';
@@ -215,7 +216,7 @@ test.describe('quadro kanban: processo vinculado ao quadro', () => {
     );
     await expect(
       bindings.getByRole('link', { name: 'Abrir o editor de processos' }),
-    ).toHaveAttribute('href', '/processos');
+    ).toHaveAttribute('href', inWorkspace('/processos'));
     await expect(
       bindings.getByRole('button', { name: 'Vincular processo' }),
     ).toHaveCount(0);

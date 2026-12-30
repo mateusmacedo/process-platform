@@ -97,7 +97,7 @@ describe('AutomationsScreen', () => {
 
     await waitFor(() =>
       expect(navigation.replace).toHaveBeenCalledWith(
-        '/quadro/automacoes?quadro=board-7',
+        '/quadro/automacoes?quadro=board-7&espaco=w-1',
       ),
     );
   });

@@ -11,6 +11,7 @@ import {
 } from './support/auth-service/fake-auth-service';
 import { test } from './support/session-test';
 import { openUserMenuItem } from './support/user-menu';
+import { inWorkspace } from './support/workspaces';
 
 async function signInWith(page: Page, password: string): Promise<void> {
   await page.getByLabel('Usuário ou e-mail').fill(E2E_ACCOUNT);
@@ -45,7 +46,9 @@ test.describe('entrar pela tela do painel', () => {
 
     await signInWith(page, E2E_PASSWORD);
 
-    await expect(page).toHaveURL('/processos?aba=execucoes');
+    await expect(page).toHaveURL(
+      /\/processos\?aba=execucoes&(.*&)?espaco=ws-e2e(&|$)/,
+    );
   });
 
   test('entra mesmo quando a página demora a ficar ativa', async ({ page }) => {
@@ -54,7 +57,7 @@ test.describe('entrar pela tela do painel', () => {
 
     await signInWith(page, E2E_PASSWORD);
 
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL(inWorkspace('/'));
   });
 
   test('a senha errada mantém o usuário e leva o foco ao erro', async ({
@@ -92,7 +95,7 @@ test.describe('entrar pela tela do painel', () => {
     await page.keyboard.type(E2E_PASSWORD);
     await page.keyboard.press('Enter');
 
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL(inWorkspace('/'));
   });
 
   test('o usuário e a senha só saem no corpo do pedido de entrar', async ({
@@ -114,7 +117,7 @@ test.describe('entrar pela tela do painel', () => {
     await page.goto('/entrar');
 
     await signInWith(page, E2E_PASSWORD);
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL(inWorkspace('/'));
 
     const stored = await page.evaluate(() => JSON.stringify(localStorage));
     expect(stored).not.toContain(E2E_PASSWORD);
@@ -148,7 +151,7 @@ test.describe('primeiro acesso', () => {
       .getByRole('button', { name: 'Definir a senha e entrar' })
       .click();
 
-    await expect(page).toHaveURL('/quadro');
+    await expect(page).toHaveURL(/\/quadro\?(.*&)?espaco=ws-e2e(&|$)/);
   });
 
   test('o passo vencido diz para entrar de novo', async ({ page }) => {
@@ -195,7 +198,7 @@ test.describe('recuperar a senha', () => {
     expect(auth.codeRequests).toBe(2);
     await page.getByRole('link', { name: 'Entrar com a senha nova' }).click();
     await signInWith(page, E2E_NEW_PASSWORD);
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL(inWorkspace('/'));
   });
 
   test('o código errado fica na tela para conferir', async ({ page }) => {
@@ -217,7 +220,7 @@ test.describe('sair', () => {
   test('encerra a sessão no BFF e leva à tela de entrar', async ({ page }) => {
     await page.goto('/entrar');
     await signInWith(page, E2E_PASSWORD);
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL(inWorkspace('/'));
 
     const signOut = page.waitForRequest('**/auth/logout');
 

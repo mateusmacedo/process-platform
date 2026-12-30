@@ -38,7 +38,7 @@ describe('TaskInbox', () => {
           name: 'VD-1 Contrato Alfa',
         })
       ).getAttribute('href'),
-    ).toBe('/quadro?quadro=board-1&card=VD-1');
+    ).toBe('/quadro?quadro=board-1&card=VD-1&espaco=w-1');
     await waitFor(() => expect(contract.textContent).toContain('Contratos'));
     expect(contract.textContent).toContain('Vendas');
     expect(

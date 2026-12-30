@@ -161,7 +161,9 @@ describe('TaskProcessDataSection: corte dos dados', () => {
       ),
     ).toBeDefined();
     const link = screen.getByRole('link', { name: SEE_ALL });
-    expect(link.getAttribute('href')).toBe('/processos/execucao?run=run-7');
+    expect(link.getAttribute('href')).toBe(
+      '/processos/execucao?run=run-7&espaco=w-1',
+    );
     expect(link.getAttribute('target')).toBe('_blank');
   });
 

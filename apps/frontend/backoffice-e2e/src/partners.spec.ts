@@ -22,6 +22,7 @@ import {
   test,
 } from './support/session-test';
 import { menuLink, openByMenu, openMenuGroup } from './support/side-menu';
+import { inWorkspace } from './support/workspaces';
 
 const EMPTY_TEXT = 'Nenhum parceiro cadastrado.';
 const COMPANY_ROW = {
@@ -45,7 +46,7 @@ test.describe('Parceiros', () => {
 
     await openByMenu({ page, group: 'Administração', item: 'Parceiros' });
 
-    await expect(page).toHaveURL(PARTNERS_ADDRESS);
+    await expect(page).toHaveURL(inWorkspace(PARTNERS_ADDRESS));
     await expect(page.getByText(EMPTY_TEXT)).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Novo parceiro' }),
@@ -175,7 +176,7 @@ test.describe('Parceiros', () => {
     await dialog.getByRole('link', { name: EXAMPLE_PROCESS }).click();
 
     await expect(page).toHaveURL(
-      new RegExp(`/processos\\?processo=${MAIN_PROCESS_ID}$`),
+      inWorkspace(`/processos?processo=${MAIN_PROCESS_ID}`),
     );
     await expect(canvas(page)).toBeVisible();
   });
@@ -243,7 +244,10 @@ test.describe('Parceiros', () => {
     ).toHaveText([`${EXAMPLE_PROCESS}, versão 1`]);
     await expect(
       dialog.getByRole('link', { name: EXAMPLE_PROCESS }),
-    ).toHaveAttribute('href', `/processos?processo=${MAIN_PROCESS_ID}`);
+    ).toHaveAttribute(
+      'href',
+      inWorkspace(`/processos?processo=${MAIN_PROCESS_ID}`),
+    );
     expect(processes.partners.list()).toHaveLength(1);
   });
 

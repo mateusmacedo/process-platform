@@ -232,4 +232,24 @@ describe('useRealtime', () => {
     expect(reload).not.toHaveBeenCalled();
     expect(sessionStorage).toHaveLength(0);
   });
+
+  it('descarta o que o canal entrega depois de fechado, na troca de workspace', () => {
+    const { channel, onChange, onResync, recheckSession, hook } = setup();
+    const previous = channel.listener();
+
+    hook.rerender({ workspaceId: 'ws-2' });
+    act(() => {
+      previous.change(changeOf('board', 'b1', 7));
+      previous.reset();
+      previous.ready({ afterDrop: true });
+      previous.status('reconnecting');
+      previous.closed();
+    });
+
+    expect(channel.closed).toEqual([0]);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onResync).not.toHaveBeenCalled();
+    expect(recheckSession).not.toHaveBeenCalled();
+    expect(hook.result.current).not.toBe('reconnecting');
+  });
 });

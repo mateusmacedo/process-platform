@@ -43,6 +43,7 @@ import {
   test,
 } from './support/session-test';
 import { openByMenu } from './support/side-menu';
+import { inWorkspace } from './support/workspaces';
 
 const WAITING_ID = 'order-1';
 const WAITING = 'Pedido 1';
@@ -213,7 +214,7 @@ test.describe('processos: tela "Intervenções"', () => {
     await page.goto('/processos/execucao');
     await openByMenu({ page, group: 'Processos', item: 'Intervenções' });
 
-    await expect(page).toHaveURL(new RegExp(`${INCIDENTS_ADDRESS}$`));
+    await expect(page).toHaveURL(inWorkspace(INCIDENTS_ADDRESS));
     await expect(
       page.getByRole('heading', { level: 1, name: 'Intervenções' }),
     ).toBeVisible();
@@ -298,7 +299,7 @@ test.describe('processos: tela "Intervenções"', () => {
     await expect(page.getByText(EMPTY)).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Ver as execuções' }),
-    ).toHaveAttribute('href', '/processos/execucao');
+    ).toHaveAttribute('href', inWorkspace('/processos/execucao'));
   });
 
   test('o cartão da etapa parada mostra "Precisa de intervenção" e leva à tela', async ({
@@ -321,7 +322,7 @@ test.describe('processos: tela "Intervenções"', () => {
       .getByRole('link', { name: 'Abrir as intervenções' })
       .click();
 
-    await expect(page).toHaveURL(new RegExp(`${INCIDENTS_ADDRESS}$`));
+    await expect(page).toHaveURL(inWorkspace(INCIDENTS_ADDRESS));
     await expect(
       table(page).getByRole('row').filter({ hasText: REVIEW_STEP }),
     ).toHaveCount(1);
