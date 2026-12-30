@@ -13,6 +13,8 @@ import type {
 } from '../service-types';
 
 const OK = 200;
+const CREATED = 201;
+const ACCEPTED = 202;
 const BAD_REQUEST = 400;
 const NOT_FOUND = 404;
 const MIGRATABLE = 'migratable';
@@ -220,7 +222,7 @@ function createPlan({ world, body }: MigrationRequest): ServiceAnswer {
     revision: 1,
   };
   state.plans.set(plan.id, plan);
-  return { status: OK, body: planView(plan), revision: plan.revision };
+  return { status: CREATED, body: planView(plan), revision: plan.revision };
 }
 
 function viewPlan({ world, params }: MigrationRequest): ServiceAnswer {
@@ -279,7 +281,7 @@ function requestAnalysis({ world, params }: MigrationRequest): ServiceAnswer {
     entries,
   };
   state.analyses.set(analysis.id, analysis);
-  return { status: OK, body: analysisView(analysis) };
+  return { status: ACCEPTED, body: analysisView(analysis) };
 }
 
 function viewAnalysis({ world, params }: MigrationRequest): ServiceAnswer {
@@ -362,7 +364,7 @@ function startBatch({ world, params, body }: MigrationRequest): ServiceAnswer {
     })),
   };
   state.batches.set(batch.id, batch);
-  return { status: OK, body: batchView(batch) };
+  return { status: ACCEPTED, body: batchView(batch) };
 }
 
 /**

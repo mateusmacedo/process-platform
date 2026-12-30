@@ -141,6 +141,12 @@ export const SIGNED_IN_OTHER_PERSON: BffSessionBody = memberSession({
 
 const SESSION_ROUTE = '**/auth/session';
 const SIGN_OUT_ROUTE = '**/auth/logout';
+
+/**
+ * WHY: toda tela grava o último espaço da pessoa ao abrir, e só o teste que pede o `access` tem quem responda. O
+ * `access` simulado é ligado depois e vale sobre esta rota.
+ */
+const RECENT_WORKSPACE_ROUTE = '**/access/me/recent-workspaces/*';
 /** WHY: sem sessão o BFF responde 401 antes do serviço; no fake, quem não está logado não tem permissão nenhuma. */
 const SIGNED_OUT_PERSON = 'person-signed-out';
 
@@ -321,6 +327,9 @@ export const test = base.extend<SessionFixtures & HiddenFixtures>({
         await answerSession({ page, baseURL, body: null });
         await route.fulfill({ status: 204 });
       });
+      await page.route(RECENT_WORKSPACE_ROUTE, (route) =>
+        route.fulfill({ status: 204 }),
+      );
       await use(session);
     },
     { auto: true },
