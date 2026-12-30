@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import dev.processplatform.integration.core.IntegrationError;
 import dev.processplatform.integration.core.domain.model.IdempotencyKey;
@@ -30,6 +31,15 @@ public final class InMemoryInboundIntegrations
   private final Map<IntegrationId, InboundIntegration> integrations = new LinkedHashMap<>();
   private final List<IdempotencyReceipt> receipts = new ArrayList<>();
   private boolean failAdd;
+  private Predicate<WorkspaceId> closed = workspace -> false;
+
+  /**
+   * NOTE: espelha a condição da marca na transação do DynamoDB, que só vale
+   * para criar e alterar; as gravações do encerramento passam.
+   */
+  public void refuseWritesWhen(Predicate<WorkspaceId> deleted) {
+    closed = deleted;
+  }
 
   public void failAdd() {
     failAdd = true;
@@ -84,6 +94,10 @@ public final class InMemoryInboundIntegrations
   @Override
   public Uni<Void> add(InboundIntegration integration,
       IdempotencyReceipt receipt) {
+    if (closed.test(integration.workspace())) {
+      return Uni.createFrom()
+          .failure(IntegrationError.workspaceDeletedOnWrite());
+    }
     if (failAdd) {
       return Uni.createFrom()
           .failure(new IllegalStateException("falha ao gravar"));
@@ -103,6 +117,10 @@ public final class InMemoryInboundIntegrations
   @Override
   public Uni<Void> change(InboundIntegration integration,
       long expectedRevision, IdempotencyReceipt receipt) {
+    if (closed.test(integration.workspace())) {
+      return Uni.createFrom()
+          .failure(IntegrationError.workspaceDeletedOnWrite());
+    }
     InboundIntegration stored = integrations.get(integration.id());
     if (stored.revision() != expectedRevision) {
       return Uni.createFrom().failure(IntegrationError.preconditionFailed());

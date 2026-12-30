@@ -66,6 +66,22 @@ class AcceptInboundMessageDeletedWorkspaceTest {
     assertSameAnswerAsARefusedCredential(refusal());
   }
 
+  /**
+   * WHY: o consumo da exclusão desliga a integração e apaga a credencial, e quem
+   * ainda tem um token continua a receber a recusa de workspace excluído.
+   */
+  @Test
+  void refusesAsDeletedAfterTheShutdownDisabledTheIntegration() {
+    closures.record(new WorkspaceClosure(WORKSPACE, ACTOR, "evt-1", NOW))
+        .await().indefinitely();
+    integrations.seed(InboundIntegration.create(INTEGRATION, WORKSPACE,
+        InboundDefinition.of("Formulário do site", InboundKind.CREATE_CARD,
+            "board-1", "column-1", true),
+        CLIENT, ACTOR, NOW).withCredentialErased(NOW).disabled(ACTOR, NOW));
+
+    assertSameAnswerAsARefusedCredential(refusal());
+  }
+
   @Test
   void refusesAMessageForAWorkspaceTheAccessSaysIsDeleted() {
     status.deleted();

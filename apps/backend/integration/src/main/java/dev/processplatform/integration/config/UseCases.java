@@ -26,6 +26,7 @@ import dev.processplatform.integration.core.domain.port.out.InboundAcceptances;
 import dev.processplatform.integration.core.domain.port.out.InboundIntegrations;
 import dev.processplatform.integration.core.domain.port.out.InboundReceptions;
 import dev.processplatform.integration.core.domain.port.out.MachineClients;
+import dev.processplatform.integration.core.domain.port.out.OrphanedMachineClients;
 import dev.processplatform.integration.core.domain.port.out.Receipts;
 import dev.processplatform.integration.core.domain.port.out.WebhookDeliveries;
 import dev.processplatform.integration.core.domain.port.out.WebhookSecrets;
@@ -121,10 +122,10 @@ public class UseCases {
   @ApplicationScoped
   CreateInboundIntegration createInboundIntegration(Grants grants,
       InboundIntegrations integrations, Receipts receipts,
-      MachineClients clients, Clock clock) {
+      MachineClients clients, Clock clock, OrphanedMachineClients orphans) {
     return new CreateInboundIntegration(grants, integrations, receipts, clients,
         clock, () -> new IntegrationId(UUID.randomUUID().toString()),
-        config.ingestScope());
+        config.ingestScope(), orphans);
   }
 
   @Produces

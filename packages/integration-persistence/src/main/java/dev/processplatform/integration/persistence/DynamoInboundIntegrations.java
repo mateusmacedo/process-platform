@@ -53,7 +53,8 @@ public class DynamoInboundIntegrations implements InboundIntegrations {
             ":pk", IntegrationTable.text(
                 IntegrationTable.workspacePartition(workspace)),
             ":prefix", IntegrationTable.text(
-                IntegrationTable.INBOUND_PREFIX)));
+                IntegrationTable.INBOUND_PREFIX)))
+        .consistentRead(true);
     return IntegrationWrites.queryAll(dynamo, query)
         .map(items -> items.stream().map(InboundItems::toIntegration)
             .toList());
@@ -122,40 +123,37 @@ public class DynamoInboundIntegrations implements InboundIntegrations {
       IdempotencyReceipt receipt) {
     String partition = IntegrationTable.workspacePartition(
         integration.workspace());
-    TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
-        .transactItems(
-            IntegrationWrites.counterUpdate(table.value(), partition,
-                IntegrationTable.INBOUND_COUNTER_SORT, 1,
-                IntegrationWrites.NOT_LIMIT_REACHED,
-                Map.of(":limit", IntegrationTable.number(
-                    InboundIntegration.MAX_PER_WORKSPACE))),
-            IntegrationWrites.put(table.value(),
-                InboundItems.integration(integration),
-                IntegrationWrites.RECEIPT_ABSENT, Map.of(), Map.of()),
-            IntegrationWrites.receiptWrite(table.value(), receipt))
-        .build();
-    return IntegrationWrites.transact(dynamo, request, Map.of(
-        0, IntegrationError::inboundIntegrationLimitReached,
-        2, IntegrationError::idempotencyKeyReused));
+    List<TransactWriteItem> writes = List.of(
+        IntegrationWrites.counterUpdate(table.value(), partition,
+            IntegrationTable.INBOUND_COUNTER_SORT, 1,
+            IntegrationWrites.NOT_LIMIT_REACHED,
+            Map.of(":limit", IntegrationTable.number(
+                InboundIntegration.MAX_PER_WORKSPACE))),
+        IntegrationWrites.put(table.value(),
+            InboundItems.integration(integration),
+            IntegrationWrites.RECEIPT_ABSENT, Map.of(), Map.of()),
+        IntegrationWrites.receiptWrite(table.value(), receipt));
+    return IntegrationWrites.transactWhileOpen(dynamo, table.value(),
+        integration.workspace(), writes, Map.of(
+            0, IntegrationError::inboundIntegrationLimitReached,
+            2, IntegrationError::idempotencyKeyReused));
   }
 
   @Override
   public Uni<Void> change(InboundIntegration integration,
       long expectedRevision, IdempotencyReceipt receipt) {
-    TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
-        .transactItems(
-            IntegrationWrites.put(table.value(),
-                InboundItems.integration(integration),
-                REVISION + " = :expected AND " + REMOVAL + " = :notMarked",
-                Map.of(REVISION, "revision", REMOVAL, REMOVAL_PENDING),
-                Map.of(":expected", IntegrationTable.number(expectedRevision),
-                    ":notMarked", AttributeValue.builder().bool(false)
-                        .build())),
-            IntegrationWrites.receiptWrite(table.value(), receipt))
-        .build();
-    return IntegrationWrites.transact(dynamo, request, Map.of(
-        0, IntegrationError::preconditionFailed,
-        1, IntegrationError::idempotencyKeyReused));
+    List<TransactWriteItem> writes = List.of(
+        IntegrationWrites.put(table.value(),
+            InboundItems.integration(integration),
+            REVISION + " = :expected AND " + REMOVAL + " = :notMarked",
+            Map.of(REVISION, "revision", REMOVAL, REMOVAL_PENDING),
+            Map.of(":expected", IntegrationTable.number(expectedRevision),
+                ":notMarked", AttributeValue.builder().bool(false).build())),
+        IntegrationWrites.receiptWrite(table.value(), receipt));
+    return IntegrationWrites.transactWhileOpen(dynamo, table.value(),
+        integration.workspace(), writes, Map.of(
+            0, IntegrationError::preconditionFailed,
+            1, IntegrationError::idempotencyKeyReused));
   }
 
   @Override
@@ -182,8 +180,8 @@ public class DynamoInboundIntegrations implements InboundIntegrations {
   }
 
   /**
-   * WHY: a condição é só a revisão, porque a exclusão do workspace também
-   * desliga a integração marcada para remoção.
+   * WHY: a condição é só a revisão, sem a da marca, porque o desligamento pela
+   * exclusão do workspace é gravado depois dela.
    */
   @Override
   public Uni<Void> disable(InboundIntegration next, long expectedRevision) {

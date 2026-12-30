@@ -1,5 +1,10 @@
 package dev.processplatform.integration.persistence;
 
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsResponse;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
+import org.mockito.ArgumentCaptor;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static dev.processplatform.integration.core.application.service.Scenario.ACTOR;
 import static dev.processplatform.integration.core.application.service.Scenario.KEY;
 import static dev.processplatform.integration.core.application.service.Scenario.NOW;
@@ -77,7 +82,8 @@ class DynamoWebhookSubscriptionsTest {
     adapter.add(subscription, receipt).await().indefinitely();
 
     List<TransactWriteItem> written = dynamo.transacted();
-    assertEquals(3, written.size());
+    assertEquals(4, written.size());
+    assertOpenWorkspaceGuard(written.get(3));
     assertEquals(IntegrationTable.key("WS#w-1", "COUNT#webhooks"),
         written.get(0).update().key());
     assertEquals(WebhookItems.subscription(subscription),
@@ -124,7 +130,8 @@ class DynamoWebhookSubscriptionsTest {
     adapter.change(subscription, 1, receipt).await().indefinitely();
 
     List<TransactWriteItem> written = dynamo.transacted();
-    assertEquals(2, written.size());
+    assertEquals(3, written.size());
+    assertOpenWorkspaceGuard(written.get(2));
     assertEquals(WebhookItems.subscription(subscription),
         written.get(0).put().item());
     assertEquals("1", written.get(0).put().expressionAttributeValues()
@@ -223,4 +230,74 @@ class DynamoWebhookSubscriptionsTest {
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
 
+  private static void assertOpenWorkspaceGuard(TransactWriteItem guard) {
+    assertEquals(IntegrationTable.key("WS#w-1", "CLOSED"),
+        guard.conditionCheck().key());
+    assertEquals("integ", guard.conditionCheck().tableName());
+    assertEquals("attribute_not_exists(pk)",
+        guard.conditionCheck().conditionExpression());
+  }
+
+  @Test
+  void addOfADeletedWorkspaceIsRefusedBeforeAnyOtherRefusal() {
+    dynamo.transactionCanceled(MockedDynamo.CONDITION_FAILED, "None",
+        MockedDynamo.CONDITION_FAILED, MockedDynamo.CONDITION_FAILED);
+
+    var pending = adapter.add(subscription, receipt);
+    IntegrationError error = assertThrows(IntegrationError.class,
+        () -> pending.await().indefinitely());
+
+    assertEquals(IntegrationError.Code.WORKSPACE_DELETED, error.code());
+  }
+
+  @Test
+  void changeOfADeletedWorkspaceIsRefusedBeforeAnyOtherRefusal() {
+    dynamo.transactionCanceled(MockedDynamo.CONDITION_FAILED, "None",
+        MockedDynamo.CONDITION_FAILED);
+
+    var pending = adapter.change(subscription, 1, receipt);
+    IntegrationError error = assertThrows(IntegrationError.class,
+        () -> pending.await().indefinitely());
+
+    assertEquals(IntegrationError.Code.WORKSPACE_DELETED, error.code());
+  }
+
+  @Test
+  void repeatsTheWriteCanceledByAConflict() {
+    when(dynamo.client
+        .transactWriteItems(any(TransactWriteItemsRequest.class)))
+        .thenReturn(CompletableFuture.failedFuture(MockedDynamo
+            .canceled("None", "None", "None", "TransactionConflict")))
+        .thenReturn(CompletableFuture.completedFuture(
+            TransactWriteItemsResponse.builder().build()));
+
+    adapter.add(subscription, receipt).await().indefinitely();
+
+    verify(dynamo.client, times(2))
+        .transactWriteItems(any(TransactWriteItemsRequest.class));
+  }
+
+  @Test
+  void givesUpAfterThreeRepeatsOfAConflict() {
+    dynamo.transactionCanceled("None", "None", "None", "TransactionConflict");
+
+    var pending = adapter.add(subscription, receipt);
+    assertThrows(TransactionCanceledException.class,
+        () -> pending.await().indefinitely());
+
+    verify(dynamo.client, times(4))
+        .transactWriteItems(any(TransactWriteItemsRequest.class));
+  }
+
+  @Test
+  void listsTheWorkspaceWithAConsistentRead() {
+    dynamo.query(List.of(), null);
+
+    adapter.listIn(WORKSPACE).await().indefinitely();
+
+    ArgumentCaptor<QueryRequest> query = ArgumentCaptor
+        .forClass(QueryRequest.class);
+    verify(dynamo.client).query(query.capture());
+    assertTrue(query.getValue().consistentRead());
+  }
 }

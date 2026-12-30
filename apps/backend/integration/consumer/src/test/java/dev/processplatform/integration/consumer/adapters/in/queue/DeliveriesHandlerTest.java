@@ -1,6 +1,15 @@
 package dev.processplatform.integration.consumer.adapters.in.queue;
 
+import dev.processplatform.tracing.fixtures.MeasureLines;
+import dev.processplatform.integration.core.domain.model.WorkspaceClosure;
+import dev.processplatform.integration.core.application.service.StubWorkspaceStatus;
+import dev.processplatform.integration.core.application.service.InMemoryWorkspaceClosures;
+import dev.processplatform.integration.core.application.service.DeletedWorkspaces;
+import dev.processplatform.integration.consumer.CapturedLog;
+import dev.processplatform.integration.core.application.service.NoWorkspaceDeleted;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -62,7 +71,8 @@ class DeliveriesHandlerTest {
       return Uni.createFrom().item(new SendResult.Responded(200, "ok"));
     };
     handler = new DeliveriesHandler(json, new AttemptDelivery(scenario.store,
-        scenario.store, scenario.store, sender, Scenario.CLOCK, () -> 0.5));
+        scenario.store, scenario.store, sender, Scenario.CLOCK, () -> 0.5,
+        NoWorkspaceDeleted.check()));
   }
 
   @Test
@@ -89,6 +99,31 @@ class DeliveriesHandlerTest {
     senderDown = true;
 
     assertEquals(List.of("m-4"), failures(run(sqsRecord("m-4", message(0)))));
+  }
+
+  @Test
+  void refusesTheAttemptOfADeletedWorkspaceWithoutSendingIt() throws Exception {
+    InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
+    closures.record(new WorkspaceClosure(Scenario.WORKSPACE, Scenario.ACTOR,
+        "evt-9", Scenario.NOW)).await().indefinitely();
+    handler = new DeliveriesHandler(json, new AttemptDelivery(scenario.store,
+        scenario.store, scenario.store,
+        request -> Uni.createFrom().failure(new AssertionError("enviou")),
+        Scenario.CLOCK, () -> 0.5,
+        new DeletedWorkspaces(closures, new StubWorkspaceStatus())));
+
+    try (CapturedLog log = CapturedLog.of(DeliveriesHandler.class);
+        MeasureLines measures = MeasureLines.capture()) {
+      assertEquals(List.of(), failures(run(sqsRecord("m-1", message(0)))));
+
+      assertTrue(log.messages().contains("Effect refused: workspace deleted"
+          + " effect=webhook workspaceId=" + Scenario.WORKSPACE.value()));
+      JsonNode refusal = json
+          .readTree(measures.of("DeletedWorkspaceRefusals").getFirst());
+      assertEquals("webhook", refusal.path("effect").asText());
+      assertEquals(1, refusal.path("DeletedWorkspaceRefusals").asInt());
+      assertFalse(String.join("\n", log.messages()).contains(SECRET));
+    }
   }
 
   private String message(int attempts) {

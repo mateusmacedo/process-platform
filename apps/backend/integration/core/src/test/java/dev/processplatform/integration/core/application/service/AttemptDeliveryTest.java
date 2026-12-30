@@ -233,7 +233,7 @@ class AttemptDeliveryTest {
       return Uni.createFrom().item(answer);
     };
     return new AttemptDelivery(scenario.store, scenario.store, scenario.store,
-        sender, Scenario.CLOCK, () -> 0.5);
+        sender, Scenario.CLOCK, () -> 0.5, NoWorkspaceDeleted.check());
   }
 
   private void seedDelivery(int attempts, DeliveryState state, Instant dueAt) {

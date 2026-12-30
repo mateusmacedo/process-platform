@@ -113,7 +113,9 @@ public class InboundEventsResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "503",
-      description = "Falha temporária ao gravar (sem código de domínio)",
+      description = "Falha temporária: ao gravar (sem código de domínio) ou"
+          + " a situação do workspace sem resposta"
+          + " (workspace_status_unavailable)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<Response> accept(@RestPath String workspaceId,

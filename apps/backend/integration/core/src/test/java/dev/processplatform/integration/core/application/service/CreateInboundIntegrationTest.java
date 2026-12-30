@@ -12,7 +12,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -164,4 +166,39 @@ class CreateInboundIntegrationTest {
     assertEquals(1, error.getSuppressed().length);
   }
 
+  @Test
+  void aWriteRefusedByTheDeletedWorkspaceDeletesTheClient() {
+    store.refuseWritesWhen(WORKSPACE::equals);
+
+    var pending = useCase(scenario).execute(cardCommand(KEY));
+    IntegrationError error = assertThrows(IntegrationError.class,
+        () -> awaitResult(pending));
+
+    assertEquals(IntegrationError.Code.WORKSPACE_DELETED, error.code());
+    assertEquals(0, clients.size());
+    assertEquals(0, store.receiptCount());
+  }
+
+  @Test
+  void aClientThatCannotBeDeletedIsHandedOverById() {
+    List<String> left = new ArrayList<>();
+    List<Throwable> causes = new ArrayList<>();
+    store.refuseWritesWhen(WORKSPACE::equals);
+    clients.failDelete();
+    CreateInboundIntegration creating = new CreateInboundIntegration(
+        scenario.grants(), store, store, clients, CLOCK,
+        () -> new IntegrationId("int-1"), "ingest-scope",
+        (workspace, clientId, cause) -> {
+          left.add(workspace.value() + " " + clientId);
+          causes.add(cause);
+        });
+
+    var pending = creating.execute(cardCommand(KEY));
+    IntegrationError error = assertThrows(IntegrationError.class,
+        () -> awaitResult(pending));
+
+    assertEquals(IntegrationError.Code.WORKSPACE_DELETED, error.code());
+    assertEquals(List.of(WORKSPACE.value() + " client-1"), left);
+    assertEquals(List.of(error.getSuppressed()), causes);
+  }
 }

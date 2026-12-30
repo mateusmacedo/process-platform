@@ -57,7 +57,7 @@ public class DynamoWorkspaceClosures implements WorkspaceClosures {
         .map(response -> response.hasItem());
   }
 
-  private static Map<String, AttributeValue> key(WorkspaceId workspace) {
+  static Map<String, AttributeValue> key(WorkspaceId workspace) {
     return IntegrationTable.key(
         IntegrationTable.workspacePartition(workspace), CLOSED_SORT);
   }

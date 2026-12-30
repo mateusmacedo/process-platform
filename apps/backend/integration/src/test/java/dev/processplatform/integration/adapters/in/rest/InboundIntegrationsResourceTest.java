@@ -1,5 +1,9 @@
 package dev.processplatform.integration.adapters.in.rest;
 
+import dev.processplatform.tracing.fixtures.MeasureLines;
+import dev.processplatform.integration.CapturedLog;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.endsWith;
@@ -334,5 +338,43 @@ class InboundIntegrationsResourceTest extends ResourceTestBase {
         .header("Idempotency-Key", key)
         .body(Map.of("name", name, "enabled", enabled))
         .patch(INBOUND + "/" + id);
+  }
+
+  private static void assertRefusalObserved(CapturedLog log,
+      MeasureLines measures) {
+    assertTrue(log.messages().contains("Write refused: workspace deleted"
+        + " effect=inbound_integration workspaceId=w-1"));
+    assertEquals(1, measures.of("DeletedWorkspaceRefusals").size());
+  }
+
+  @Test
+  void refusesToCreateAnIntegrationOfADeletedWorkspace() {
+    inbound.deleteWorkspace(new WorkspaceId("w-1"));
+
+    try (CapturedLog log = CapturedLog.of(RefusedWrites.class);
+        MeasureLines measures = MeasureLines.capture()) {
+      createCard("Entrada de pedidos", "in-key-d1").then().statusCode(403)
+          .body("error.code", is("forbidden"))
+          .body("clientSecret", nullValue());
+
+      assertRefusalObserved(log, measures);
+    }
+    given().get(INBOUND).then().body("items", empty());
+  }
+
+  @Test
+  void refusesToChangeAnIntegrationOfADeletedWorkspace() {
+    String id = createdId("Entrada de pedidos", "in-key-d2");
+    inbound.deleteWorkspace(new WorkspaceId("w-1"));
+
+    try (CapturedLog log = CapturedLog.of(RefusedWrites.class);
+        MeasureLines measures = MeasureLines.capture()) {
+      change(id, "1", "in-key-d3", "Outro", true).then().statusCode(403)
+          .body("error.code", is("forbidden"));
+
+      assertRefusalObserved(log, measures);
+    }
+    given().get(INBOUND).then()
+        .body("items[0].name", is("Entrada de pedidos"));
   }
 }

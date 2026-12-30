@@ -45,7 +45,7 @@ class AcceptInboundMessageTest {
         CLIENT, ACTOR, NOW));
     accept = new AcceptInboundMessage(
         new FindActiveInboundClient(integrations), receptions, acceptances,
-        CLOCK);
+        CLOCK, NoWorkspaceDeleted.check());
   }
 
   private AcceptInboundMessage.Command command(String key,

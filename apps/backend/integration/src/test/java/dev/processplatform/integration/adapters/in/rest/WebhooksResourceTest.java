@@ -1,5 +1,10 @@
 package dev.processplatform.integration.adapters.in.rest;
 
+import dev.processplatform.tracing.fixtures.MeasureLines;
+import dev.processplatform.integration.core.domain.model.WorkspaceId;
+import dev.processplatform.integration.CapturedLog;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
@@ -212,6 +217,43 @@ class WebhooksResourceTest extends ResourceTestBase {
         .header("Idempotency-Key", "key-3")
         .body(body("Novo", HTTPS_URL))
         .patch("/v1/workspaces/w-2/webhooks/" + id).then().statusCode(404);
+    given().get(WEBHOOKS).then().body("items[0].name", is("Financeiro"));
+  }
+
+  private static void assertRefusalObserved(CapturedLog log,
+      MeasureLines measures) {
+    assertTrue(log.messages().contains(
+        "Write refused: workspace deleted effect=webhook workspaceId=w-1"));
+    assertEquals(1, measures.of("DeletedWorkspaceRefusals").size());
+  }
+
+  @Test
+  void refusesToCreateAWebhookOfADeletedWorkspace() {
+    store.fake().refuseWritesWhen(new WorkspaceId("w-1")::equals);
+
+    try (CapturedLog log = CapturedLog.of(RefusedWrites.class);
+        MeasureLines measures = MeasureLines.capture()) {
+      create("Financeiro", "key-d1").then().statusCode(403)
+          .body("error.code", is("forbidden"))
+          .body("error.fields", nullValue());
+
+      assertRefusalObserved(log, measures);
+    }
+    given().get(WEBHOOKS).then().body("items", hasSize(0));
+  }
+
+  @Test
+  void refusesToChangeAWebhookOfADeletedWorkspace() {
+    String id = createdId("Financeiro");
+    store.fake().refuseWritesWhen(new WorkspaceId("w-1")::equals);
+
+    try (CapturedLog log = CapturedLog.of(RefusedWrites.class);
+        MeasureLines measures = MeasureLines.capture()) {
+      change(id, "1", "key-d2", "Outro").then().statusCode(403)
+          .body("error.code", is("forbidden"));
+
+      assertRefusalObserved(log, measures);
+    }
     given().get(WEBHOOKS).then().body("items[0].name", is("Financeiro"));
   }
 }

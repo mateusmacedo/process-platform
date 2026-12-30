@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.BeforeEach;
+import dev.processplatform.integration.core.domain.port.out.WorkspaceClosures;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.integration.core.IntegrationError;
@@ -35,6 +37,14 @@ class ShutDownWorkspaceTest {
   private final InMemoryInboundIntegrations integrations = new InMemoryInboundIntegrations();
   private final InMemoryMachineClients clients = new InMemoryMachineClients();
   private final Scenario scenario = new Scenario();
+
+  @BeforeEach
+  void refuseWritesAfterTheMark() {
+    integrations.refuseWritesWhen(
+        workspace -> closures.stored(workspace) != null);
+    scenario.store.refuseWritesWhen(
+        workspace -> closures.stored(workspace) != null);
+  }
 
   private ShutDownWorkspace shutDown(MachineClients machineClients) {
     return new ShutDownWorkspace(closures, integrations, machineClients,
@@ -191,5 +201,34 @@ class ShutDownWorkspaceTest {
         return deleted;
       }
     };
+  }
+
+  /**
+   * WHY: a gravação que venceu a marca por um instante só é achada se o
+   * encerramento marca antes e lista depois.
+   */
+  @Test
+  void shutsDownWhatWasWrittenJustBeforeTheMark() {
+    WorkspaceClosures writingFirst = new WorkspaceClosures() {
+      @Override
+      public Uni<Void> record(WorkspaceClosure closure) {
+        seedIntegration("int-late", WORKSPACE, true);
+        seedSubscription("sub-late", WORKSPACE);
+        return closures.record(closure);
+      }
+
+      @Override
+      public Uni<Boolean> isClosed(WorkspaceId workspace) {
+        return closures.isClosed(workspace);
+      }
+    };
+
+    new ShutDownWorkspace(writingFirst, integrations, clients, scenario.store,
+        CLOCK).execute(closure()).await().indefinitely();
+
+    assertFalse(storedIntegration("int-late").definition().enabled());
+    assertFalse(
+        storedSubscription("sub-late", WORKSPACE).definition().enabled());
+    assertEquals(0, clients.size());
   }
 }

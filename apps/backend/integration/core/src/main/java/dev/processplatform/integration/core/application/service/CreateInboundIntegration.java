@@ -20,6 +20,7 @@ import dev.processplatform.integration.core.domain.model.WorkspaceId;
 import dev.processplatform.integration.core.domain.port.out.Grants;
 import dev.processplatform.integration.core.domain.port.out.InboundIntegrations;
 import dev.processplatform.integration.core.domain.port.out.MachineClients;
+import dev.processplatform.integration.core.domain.port.out.OrphanedMachineClients;
 import dev.processplatform.integration.core.domain.port.out.Receipts;
 import io.smallrye.mutiny.Uni;
 
@@ -67,11 +68,21 @@ public final class CreateInboundIntegration {
   private final Clock clock;
   private final Supplier<IntegrationId> newId;
   private final String ingestScope;
+  private final OrphanedMachineClients orphans;
 
   public CreateInboundIntegration(Grants grants,
       InboundIntegrations integrations, Receipts receipts,
       MachineClients clients, Clock clock, Supplier<IntegrationId> newId,
       String ingestScope) {
+    this(grants, integrations, receipts, clients, clock, newId, ingestScope,
+        (workspace, clientId, cause) -> {
+        });
+  }
+
+  public CreateInboundIntegration(Grants grants,
+      InboundIntegrations integrations, Receipts receipts,
+      MachineClients clients, Clock clock, Supplier<IntegrationId> newId,
+      String ingestScope, OrphanedMachineClients orphans) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.integrations = Objects.requireNonNull(integrations, "integrations");
     this.receipts = Objects.requireNonNull(receipts, "receipts");
@@ -79,6 +90,7 @@ public final class CreateInboundIntegration {
     this.clock = Objects.requireNonNull(clock, "clock");
     this.newId = Objects.requireNonNull(newId, "newId");
     this.ingestScope = Objects.requireNonNull(ingestScope, "ingestScope");
+    this.orphans = Objects.requireNonNull(orphans, "orphans");
   }
 
   public Uni<Created> execute(Command command) {
@@ -112,7 +124,7 @@ public final class CreateInboundIntegration {
               command.workspace(), definition, client.clientId(), actor, now);
           return integrations.add(integration, receipt)
               .onFailure().recoverWithUni(failure -> deleteClientAndFail(
-                  client, failure))
+                  command.workspace(), client, failure))
               .replaceWith(new Created(integration, client.clientSecret()));
         });
   }
@@ -127,12 +139,13 @@ public final class CreateInboundIntegration {
         .replaceWithVoid();
   }
 
-  private Uni<Void> deleteClientAndFail(MachineClient client,
-      Throwable failure) {
+  private Uni<Void> deleteClientAndFail(WorkspaceId workspace,
+      MachineClient client, Throwable failure) {
     return clients.delete(client.clientId()).onItemOrFailure()
         .transformToUni((deleted, notDeleted) -> {
           if (notDeleted != null) {
             failure.addSuppressed(notDeleted);
+            orphans.left(workspace, client.clientId(), notDeleted);
           }
           return Uni.createFrom().<Void>failure(failure);
         });

@@ -118,11 +118,16 @@ public class InboundIntegrationsResource {
       @Valid @NotNull CreateInboundIntegrationRequest request) {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
     InboundTargetRequest target = request.target();
-    return createIntegration.execute(new CreateInboundIntegration.Command(
-        workspace, RestHeaders.idempotencyKey(idempotencyKey), request.name(),
-        InboundKind.valueOf(request.kind()),
-        target == null ? null : target.boardId(),
-        target == null ? null : target.columnId(), enabledOrDefault(request)))
+    return RefusedWrites
+        .observed(
+            createIntegration.execute(new CreateInboundIntegration.Command(
+                workspace, RestHeaders.idempotencyKey(idempotencyKey),
+                request.name(),
+                InboundKind.valueOf(request.kind()),
+                target == null ? null : target.boardId(),
+                target == null ? null : target.columnId(),
+                enabledOrDefault(request))),
+            "inbound_integration", workspaceId)
         .map(created -> {
           String secret = created.clientSecret();
           String tokenUrl = secret == null ? null : tokenUrl();
@@ -174,10 +179,13 @@ public class InboundIntegrationsResource {
       @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
       @Valid @NotNull ChangeInboundIntegrationRequest request) {
     long expected = RestHeaders.revision(ifMatch);
-    return changeIntegration.execute(new ChangeInboundIntegration.Command(
-        new WorkspaceId(workspaceId), new IntegrationId(integrationId),
-        RestHeaders.idempotencyKey(idempotencyKey), request.name(),
-        request.enabled(), expected))
+    return RefusedWrites
+        .observed(
+            changeIntegration.execute(new ChangeInboundIntegration.Command(
+                new WorkspaceId(workspaceId), new IntegrationId(integrationId),
+                RestHeaders.idempotencyKey(idempotencyKey), request.name(),
+                request.enabled(), expected)),
+            "inbound_integration", workspaceId)
         .map(changed -> Response
             .ok(InboundIntegrationResponse.of(changed, config.ingestScope(),
                 null, null))
