@@ -93,6 +93,17 @@ function detailsView(workspace: WorkspaceRecord) {
   };
 }
 
+/** NOTE: sem espaço lembrado o campo não vai, e a resposta segue como antes. */
+function recentView(world: AccessWorld) {
+  const recentWorkspaceIds = world.recentWorkspaceIds();
+  return recentWorkspaceIds.length > 0 ? { recentWorkspaceIds } : {};
+}
+
+function rememberWorkspace({ world, params }: AccessRequest) {
+  world.rememberWorkspace(params.workspaceId);
+  return { status: NO_CONTENT };
+}
+
 function viewMe({ world }: AccessRequest) {
   const { me } = world;
   return {
@@ -103,6 +114,7 @@ function viewMe({ world }: AccessRequest) {
       email: me.email,
       platformAdmin: me.platformAdmin,
       workspaces: world.workspaces().map(summaryView),
+      ...recentView(world),
     },
   };
 }
@@ -231,6 +243,7 @@ function deleteGroup({ world, params }: AccessRequest) {
  */
 export const ACCESS_HANDLERS: ServiceHandlers<AccessWorld> = {
   'get /me': viewMe,
+  'put /me/recent-workspaces/{id}': rememberWorkspace,
   'get /permissions': listPermissions,
   'get /people': searchPeople,
   'post /people': createPerson,
