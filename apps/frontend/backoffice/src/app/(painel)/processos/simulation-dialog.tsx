@@ -19,7 +19,9 @@ import type { ProcessDocument } from './model/document';
 import { serializeDocument } from './model/draft';
 import { simulationChoices } from './model/simulation-choices';
 import { SimulationRun } from './simulation-run';
+import { SimulationSamples } from './simulation-samples';
 import { SimulationStartForm } from './simulation-start-form';
+import type { SampleSetService } from './use-sample-sets';
 import {
   type ProcessSimulator,
   type SimulationState,
@@ -108,6 +110,8 @@ function SimulationProgress({
 export interface SimulationDialogProps {
   readonly document: ProcessDocument;
   readonly simulator: ProcessSimulator;
+  /** Os conjuntos de exemplo do processo; sem eles, a janela só simula. */
+  readonly samples?: SampleSetService;
   readonly onClose: () => void;
 }
 
@@ -119,6 +123,7 @@ export interface SimulationDialogProps {
 export function SimulationDialog({
   document,
   simulator,
+  samples,
   onClose,
 }: Readonly<SimulationDialogProps>) {
   const titleId = useId();
@@ -161,6 +166,13 @@ export function SimulationDialog({
           card. As tarefas automatizadas e as mensagens não executam: você
           informa o resultado de cada uma.
         </p>
+        {samples === undefined ? null : (
+          <SimulationSamples
+            service={samples}
+            document={document}
+            simulation={simulation}
+          />
+        )}
         {simulation.choosing ? (
           <SimulationStartForm
             choices={choices}

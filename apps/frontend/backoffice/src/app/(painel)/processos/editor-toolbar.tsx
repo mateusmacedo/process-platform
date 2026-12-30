@@ -4,6 +4,7 @@ import {
   cilCheckCircle,
   cilClone,
   cilFullscreen,
+  cilHistory,
   cilMediaPlay,
   cilPrint,
   cilTrash,
@@ -29,6 +30,8 @@ export interface EditorToolbarProps extends ArrangeGroupProps {
   readonly onClear: () => void;
   /** Abre a simulação; o processo com erro não simula, e sem ele (editor sem o serviço) a simulação fica desligada. */
   readonly onSimulate?: () => void;
+  /** Abre o histórico do rascunho; sem ele, o botão não aparece. */
+  readonly onShowHistory?: () => void;
   /** Abre a impressão, inclusive com o nível vazio, que ela mesma avisa; sem ele, a impressão fica desligada. */
   readonly onPrint?: () => void;
 }
@@ -152,9 +155,22 @@ function canvasActions({
   onFitView,
   onClear,
   onSimulate,
+  onShowHistory,
   onPrint,
 }: Readonly<EditorToolbarProps>): ToolbarAction[] {
+  const history: ToolbarAction[] =
+    onShowHistory === undefined
+      ? []
+      : [
+          {
+            label: 'Histórico do rascunho',
+            icon: cilHistory,
+            onClick: onShowHistory,
+            disabled: false,
+          },
+        ];
   return [
+    ...history,
     {
       label: 'Simular',
       icon: cilMediaPlay,

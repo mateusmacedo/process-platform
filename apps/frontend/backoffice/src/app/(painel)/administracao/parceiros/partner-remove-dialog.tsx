@@ -8,6 +8,7 @@ import {
   isPartnerInUse,
   partnerErrorMessage,
 } from '@/shared/api/partner-errors';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 
@@ -33,15 +34,16 @@ export function PartnerRemoveDialog({
   const [failure, setFailure] = useState<string | null>(null);
   const [inUse, setInUse] = useState(false);
   const { workspaceId, partnerId, revision, name } = partner;
+  const removal = { workspaceId, partnerId, revision };
+  const intent = useIntentKey(removal);
 
   const remove = async () => {
     setRemoving(true);
     setFailure(null);
     setInUse(false);
     const result = await api.removePartner({
-      workspaceId,
-      partnerId,
-      revision,
+      ...removal,
+      idempotencyKey: intent.current(),
     });
     setRemoving(false);
     if (!result.ok) {
@@ -49,6 +51,7 @@ export function PartnerRemoveDialog({
       setInUse(isPartnerInUse(result.error));
       return;
     }
+    intent.renew();
     toast.success(`Parceiro "${name}" removido.`);
     onRemoved();
     onClose();

@@ -2,7 +2,6 @@
 
 import { CButton, CFormLabel, CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
-
 import { useOptionalSession } from '@/core/session/session-context';
 import type { PartnerApi } from '@/shared/api/partner-api';
 import { defaultPartnerApi } from '@/shared/api/partner-api-default';
@@ -12,6 +11,7 @@ import {
   type PartnerType,
 } from '@/shared/api/partner-contract';
 import type { PagedList } from '@/shared/hooks/use-paged-list';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import { knownOption } from '@/shared/process/stored-values';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
@@ -90,6 +90,7 @@ function PartnersBody({
   onRemove,
 }: Readonly<PartnersBodyProps>) {
   const { phase, items } = list;
+  useScreenReady(phase.kind !== 'ready');
   if (phase.kind === 'loading') {
     return <LoadingState label="Carregando os parceiros…" />;
   }

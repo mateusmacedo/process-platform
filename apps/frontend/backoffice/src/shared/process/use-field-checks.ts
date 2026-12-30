@@ -1,15 +1,53 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import type { ApiError } from '@/shared/api/api-result';
+import type { ApiError, ApiResult } from '@/shared/api/api-result';
+import type { FieldCheckVerdict } from '@/shared/api/field-check-contract';
 import { usePanelApi } from '@/shared/api/panel-api-context';
+import type { TaskApi, TaskFieldCheck } from '@/shared/api/task-api';
 import type { TaskField } from '@/shared/api/task-contract';
 import { taskErrorMessage } from '@/shared/api/task-errors';
+import {
+  createIntentKeys,
+  type IntentKeys,
+} from '@/shared/hooks/use-intent-key';
 
 import { MAX_CHECK_VALUE } from './field-check';
 import { validateValues } from './field-validation';
 import { type FieldValues, fieldId, fieldKey } from './fields';
 
 const TOO_MANY_STATUS = 429;
+
+/** WHY: o `task` reserva a conferência por 30 s; as esperas somam 15 s antes de a tela desistir. */
+export const FIELD_CHECK_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000] as const;
+
+/** NOTE: o `409` de código `conflict` nesta rota é só o da mesma conferência ainda em andamento. */
+function isInProgress(result: ApiResult<FieldCheckVerdict>): boolean {
+  return !result.ok && result.error.problem?.type === 'conflict';
+}
+
+function wait(delayMs: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, delayMs));
+}
+
+/** O estado que a resposta deixa no campo; a conferência ainda em andamento conta como API indisponível. */
+function stateAfter(
+  value: string,
+  result: ApiResult<FieldCheckVerdict>,
+): FieldCheckState {
+  if (result.ok) {
+    const { result: status, message } = result.value;
+    return { value, status, message: message ?? undefined };
+  }
+  if (isInProgress(result)) {
+    return { value, status: 'unavailable' };
+  }
+  const limited = result.error.status === TOO_MANY_STATUS;
+  return {
+    value,
+    status: limited ? 'limited' : 'failed',
+    message: taskErrorMessage(result.error),
+  };
+}
 
 export type FieldCheckStatus =
   | 'checking'
@@ -94,6 +132,39 @@ function refusedField({ error, fields }: DecisionRefusal): TaskField | null {
   return named ?? only ?? null;
 }
 
+interface SendCheckParams {
+  readonly tasks: TaskApi;
+  readonly check: TaskFieldCheck;
+  /** Falso quando o campo já pede a conferência de outro valor. */
+  readonly isCurrent: () => boolean;
+}
+
+/** Repete com a mesma chave enquanto a conferência está em andamento e o valor é o mesmo. */
+async function sendCheck({ tasks, check, isCurrent }: SendCheckParams) {
+  let result = await tasks.checkField(check);
+  for (const delayMs of FIELD_CHECK_RETRY_DELAYS_MS) {
+    if (!isInProgress(result)) {
+      break;
+    }
+    await wait(delayMs);
+    if (!isCurrent()) {
+      break;
+    }
+    result = await tasks.checkField(check);
+  }
+  return result;
+}
+
+/** As chaves de cada campo, para a conferência de um não trocar a do outro. */
+function useIntentKeysByField(): (fieldId: string) => IntentKeys {
+  const intentKeys = useRef(new Map<string, IntentKeys>());
+  return (id) => {
+    const keys = intentKeys.current.get(id) ?? createIntentKeys();
+    intentKeys.current.set(id, keys);
+    return keys;
+  };
+}
+
 export interface UseFieldChecksParams {
   readonly workspaceId: string;
   readonly taskId: string;
@@ -113,6 +184,12 @@ export function useFieldChecks({
     Readonly<Record<string, FieldCheckState>>
   >({});
   const [focus, setFocus] = useState<CheckFocus | null>(null);
+  const keysOf = useIntentKeysByField();
+
+  useEffect(() => {
+    const turns = latest.current;
+    return () => turns.clear();
+  }, []);
 
   function keep(id: string, state: FieldCheckState) {
     setStates((current) => ({ ...current, [id]: state }));
@@ -136,26 +213,19 @@ export function useFieldChecks({
   async function ask(id: string, value: string) {
     const turn = nextTurn(id);
     keep(id, { value, status: 'checking' });
-    const result = await tasks.checkField({
-      workspaceId,
-      taskId,
-      fieldId: id,
-      value,
+    const intent = { workspaceId, taskId, fieldId: id, value };
+    const result = await sendCheck({
+      tasks,
+      check: { ...intent, idempotencyKey: keysOf(id).current(intent) },
+      isCurrent: () => latest.current.get(id) === turn,
     });
     if (latest.current.get(id) !== turn) {
       return;
     }
-    if (result.ok) {
-      const { result: status, message } = result.value;
-      keep(id, { value, status, message: message ?? undefined });
-      return;
+    if (result.ok && result.value.result !== 'unavailable') {
+      keysOf(id).renew();
     }
-    const limited = result.error.status === TOO_MANY_STATUS;
-    keep(id, {
-      value,
-      status: limited ? 'limited' : 'failed',
-      message: taskErrorMessage(result.error),
-    });
+    keep(id, stateAfter(value, result));
   }
 
   function verify({ field, values, again }: VerifyParams) {

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useFormGuard } from '@/core/session/use-form-guard';
 import type { MigrationApi } from '@/shared/api/migration-api';
 import type { MigrationPlan } from '@/shared/api/migration-contract';
+import { createIntentKeys } from '@/shared/hooks/use-intent-key';
 import { EmptyState } from '@/shared/ui/states';
 import {
   idsWithoutSameId,
@@ -40,6 +41,7 @@ export function MigrationNodeMap(props: Readonly<MigrationNodeMapProps>) {
   );
   const [notice, setNotice] = useState<Notice | null>(null);
   const [saving, setSaving] = useState(false);
+  const [keys] = useState(createIntentKeys);
   useFormGuard({
     value: nodeMapToSave(edit),
     pristine: nodeMapToSave(initialNodeMap(plan.nodeMap, origin, target)),
@@ -55,14 +57,19 @@ export function MigrationNodeMap(props: Readonly<MigrationNodeMapProps>) {
 
   async function save(): Promise<void> {
     setSaving(true);
-    const result = await api.replaceNodeMap({
+    const intent = {
       workspaceId,
       planId: plan.id,
       nodeMap: nodeMapToSave(edit),
       revision: plan.revision,
+    };
+    const result = await api.replaceNodeMap({
+      ...intent,
+      idempotencyKey: keys.current(intent),
     });
     setSaving(false);
     if (result.ok) {
+      keys.renew();
       onPlanChange(result.value);
       setNotice({ tone: 'success', text: 'Mapa gravado.' });
       return;

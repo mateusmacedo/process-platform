@@ -151,6 +151,7 @@ describe('useProcessCatalog', () => {
     const catalog = renderCatalog({ processes: api });
     await waitFor(() => expect(catalog.current().loaded).toBe(true));
     await api.createProcess({
+      idempotencyKey: 'k-1',
       workspaceId: 'w-1',
       name: 'Vendas',
       document: {},

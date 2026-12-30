@@ -110,6 +110,40 @@ describe('ProcessWorkspace: conflito de gravação', () => {
     await waitFor(() => expect(conflictNotice()).toBeNull());
   });
 
+  it('a nova tentativa do manter leva a mesma chave', async () => {
+    const { api } = await editedOverStale();
+    await clickAndSettle('Salvar rascunho');
+    await screen.findByText(/mudou em outro lugar/);
+    const save = vi.spyOn(api, 'saveDraft');
+    api.failNext('saveDraft', failed({ kind: 'network' }));
+
+    await clickAndSettle('Manter a minha versão');
+    await clickAndSettle('Manter a minha versão');
+    await waitFor(() => expect(conflictNotice()).toBeNull());
+
+    const [first, retry] = save.mock.calls.map(
+      ([writing]) => writing.idempotencyKey,
+    );
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(retry).toBe(first);
+  });
+
+  it('salvar de novo depois da falha de rede leva a mesma chave', async () => {
+    const { api } = await renderWorkspace();
+    fireEvent.click(button('Inserir Temporizador'));
+    const save = vi.spyOn(api, 'saveDraft');
+    api.failNext('saveDraft', failed({ kind: 'network' }));
+
+    await clickAndSettle('Salvar rascunho');
+    await clickAndSettle('Tentar novamente');
+
+    const [first, retry] = save.mock.calls.map(
+      ([writing]) => writing.idempotencyKey,
+    );
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(retry).toBe(first);
+  });
+
   it('tira a confirmação de troca da frente e troca depois de manter a versão', async () => {
     const { api } = await editedOverStale();
 
@@ -155,6 +189,7 @@ describe('ProcessWorkspace: volta para a aba', () => {
       processId: 'p-2',
       name: 'Exemplo novo',
       revision: 1,
+      idempotencyKey: 'k-1',
     });
 
     await leaveAndComeBack();
@@ -186,6 +221,7 @@ describe('ProcessWorkspace: volta para a aba', () => {
       workspaceId: 'w-1',
       name: 'Meu processo',
       document: documentOf(sampleProcess),
+      idempotencyKey: 'k-2',
     });
     expect(screen.getByText(/Nenhum processo neste espaço\./)).toBeTruthy();
 

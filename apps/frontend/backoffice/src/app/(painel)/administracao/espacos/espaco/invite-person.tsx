@@ -15,6 +15,7 @@ import {
   ACCESS_NAME_MAX_LENGTH,
   type WorkspaceDetails,
 } from '@/shared/api/access-contract';
+import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
 import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { useToast } from '@/shared/ui/toast';
 
@@ -74,6 +75,10 @@ function InvitationForm({
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   useFormGuard({ value: [email, name, role] });
+  const tracking = useAbandonReport({
+    action: 'invite_person',
+    value: [email, name, role],
+  });
   const invitation = {
     workspaceId: workspace.id,
     email: email.trim(),
@@ -97,9 +102,11 @@ function InvitationForm({
     setSending(false);
     if (!result.ok) {
       setFailure(accessErrorMessage(result.error));
+      tracking.failed();
       return;
     }
     intent.renew();
+    tracking.succeeded();
     toast.success(`Convite enviado a ${result.value.email}.`);
     onInvited();
     onCancel();

@@ -9,6 +9,8 @@ import {
   partnerErrorMessage,
   refusedPartnerName,
 } from '@/shared/api/partner-errors';
+import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 import {
@@ -48,6 +50,7 @@ interface SavingParams {
   readonly workspaceId: string;
   readonly partner: PartnerData | null;
   readonly draft: PartnerDraft;
+  readonly idempotencyKey: string;
 }
 
 function savePartner({
@@ -55,6 +58,7 @@ function savePartner({
   workspaceId,
   partner,
   draft,
+  idempotencyKey,
 }: SavingParams): Promise<ApiResult<PartnerData>> {
   const { type, name, description } = tidyPartnerDraft(draft);
   if (partner === null) {
@@ -63,6 +67,7 @@ function savePartner({
       type,
       name,
       description: description === '' ? undefined : description,
+      idempotencyKey,
     });
   }
   const { partnerId, revision } = partner;
@@ -72,6 +77,7 @@ function savePartner({
     revision,
     name,
     description,
+    idempotencyKey,
   });
 }
 
@@ -95,6 +101,11 @@ export function PartnerFormDialog({
   const [failure, setFailure] = useState<string | null>(null);
   const [refusedName, setRefusedName] = useState<string>();
   useFormGuard({ value: draft });
+  const intent = useIntentKey([partner?.partnerId, partner?.revision, draft]);
+  const tracking = useAbandonReport({
+    action: 'create_partner',
+    value: partner === null ? draft : null,
+  });
   const texts = partner === null ? CREATION_TEXTS : EDITION_TEXTS;
   const own = partnerDraftProblems(draft);
   const shown: PartnerProblems = attempted ? own : {};
@@ -113,13 +124,22 @@ export function PartnerFormDialog({
     }
     setSaving(true);
     setFailure(null);
-    const result = await savePartner({ api, workspaceId, partner, draft });
+    const result = await savePartner({
+      api,
+      workspaceId,
+      partner,
+      draft,
+      idempotencyKey: intent.current(),
+    });
     setSaving(false);
     if (!result.ok) {
       setFailure(partnerErrorMessage(result.error));
       setRefusedName(refusedPartnerName(result.error));
+      tracking.failed();
       return;
     }
+    intent.renew();
+    tracking.succeeded();
     toast.success(`Parceiro "${result.value.name}" ${texts.done}.`);
     onSaved();
     onClose();

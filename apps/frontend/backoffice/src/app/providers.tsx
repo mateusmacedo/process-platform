@@ -12,6 +12,7 @@ import { ToastProvider } from '@/shared/ui/toast';
 
 import { BffSessionProvider } from './bff-session-provider';
 import { ClientEventsListener } from './client-events-listener';
+import { WebVitalsReporter } from './web-vitals-reporter';
 
 export interface AppProvidersProps {
   readonly config: Promise<AppConfig>;
@@ -45,6 +46,7 @@ export function AppProviders({
   return (
     <AppConfigProvider config={config}>
       <BffSessionProvider>
+        <WebVitalsReporter />
         <Suspense fallback={null}>
           <SignedInClientEvents />
         </Suspense>

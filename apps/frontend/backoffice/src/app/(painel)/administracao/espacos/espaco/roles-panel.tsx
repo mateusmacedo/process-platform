@@ -10,6 +10,7 @@ import type {
 } from '@/shared/api/access-contract';
 import type { RoleDraft } from '@/shared/api/access-roles-api';
 import { permissionLabel } from '@/shared/api/permission-labels';
+import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
 import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
@@ -167,6 +168,10 @@ function RoleDialog({
     role: { ...draft, name: draft.name.trim() },
   };
   const intent = useIntentKey(change);
+  const tracking = useAbandonReport({
+    action: 'create_role',
+    value: role === null ? draft : null,
+  });
 
   const save = async () => {
     setSaving(true);
@@ -185,9 +190,11 @@ function RoleDialog({
     setSaving(false);
     if (!result.ok) {
       setFailure(accessErrorMessage(result.error));
+      tracking.failed();
       return;
     }
     intent.renew();
+    tracking.succeeded();
     toast.success(`Papel "${result.value.name}" salvo.`);
     onClose();
     onChanged();

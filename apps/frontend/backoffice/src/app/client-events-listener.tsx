@@ -21,8 +21,8 @@ const UNKNOWN_VERSION = 'unknown';
  */
 let lastKnownVersion = UNKNOWN_VERSION;
 
-function currentScreenRoute(): string {
-  return screenRouteOf(window.location.pathname, PANEL_ROUTES);
+function currentScreenRoute(path = window.location.pathname): string {
+  return screenRouteOf(path, PANEL_ROUTES);
 }
 
 /**

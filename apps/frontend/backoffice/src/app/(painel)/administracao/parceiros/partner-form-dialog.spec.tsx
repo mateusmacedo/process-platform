@@ -48,8 +48,33 @@ describe('PartnerFormDialog: criar', () => {
         type: 'entity',
         name: 'Papelaria Aurora',
         description: 'Fornecedora de papel',
+        idempotencyKey: expect.any(String),
       },
     ]);
+  });
+
+  it('repete a chave na nova tentativa e troca quando o conteúdo muda', async () => {
+    const api = fakePartnerApi();
+    api.failNext('createPartner', refusal(503, 'service_unavailable'));
+    renderPartners({ api });
+
+    const dialog = await openCreation();
+    fillIn(dialog, 'Nome', 'Papelaria Aurora');
+    pressIn(dialog, CREATE);
+    await within(dialog).findByRole('alert');
+    api.failNext('createPartner', refusal(503, 'service_unavailable'));
+    pressIn(dialog, CREATE);
+    await waitFor(() => expect(api.creations).toHaveLength(2));
+    await within(dialog).findByRole('alert');
+    fillIn(dialog, 'Nome', 'Papelaria Boreal');
+    pressIn(dialog, CREATE);
+    await waitFor(() => expect(api.creations).toHaveLength(3));
+
+    const [first, retry, other] = api.creations.map(
+      (creation) => creation.idempotencyKey,
+    );
+    expect(retry).toBe(first);
+    expect(other).not.toBe(first);
   });
 
   it('cria um papel sem descrição pelo Enter do formulário', async () => {
@@ -68,6 +93,7 @@ describe('PartnerFormDialog: criar', () => {
           type: 'role',
           name: 'Banco',
           description: undefined,
+          idempotencyKey: expect.any(String),
         },
       ]),
     );
@@ -179,6 +205,7 @@ describe('PartnerFormDialog: editar', () => {
         revision: 1,
         name: 'Aurora Papéis',
         description: '',
+        idempotencyKey: expect.any(String),
       },
     ]);
     expect(api.partners()[0]).toMatchObject({

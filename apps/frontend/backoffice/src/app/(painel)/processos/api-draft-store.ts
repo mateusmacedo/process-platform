@@ -4,6 +4,7 @@ import {
   PROCESS_ERROR_MESSAGES,
   processErrorMessage,
 } from '@/shared/api/process-errors';
+import { createIntentKeys } from '@/shared/hooks/use-intent-key';
 import { payloadOfText, textOfPayload } from './document-payload';
 import type { DraftStore } from './use-draft';
 
@@ -64,6 +65,7 @@ export function createApiDraftStore(
   let revisionId = draft.revision.id;
   let savedText = textOfPayload(draft.document);
   let waiting: WaitingSave | null = null;
+  const keys = createIntentKeys();
 
   async function write(text: string, onRevision: string) {
     const document = payloadOfText(text);
@@ -75,10 +77,12 @@ export function createApiDraftStore(
       processId,
       document,
       revisionId: onRevision,
+      idempotencyKey: keys.current([onRevision, document]),
     });
     if (!result.ok) {
       throw new Error(processErrorMessage(result.error));
     }
+    keys.renew();
     return result.value;
   }
 

@@ -1,18 +1,20 @@
 import type { ActivityType } from './activity-type-contract';
 import { toActivityTypes } from './activity-type-contract-readers';
 import type { ApiResult } from './api-result';
-import type { Page } from './board-contract';
 import { call, type InWorkspace, nothing, workspacePath } from './board-routes';
 import type {
   ContractReading,
   ContractReadingRequest,
 } from './contract-reading-contract';
 import { toContractReading } from './contract-reading-readers';
+import {
+  createDraftHistoryRequests,
+  type DraftHistoryRequests,
+} from './draft-history-requests';
 import type { HttpClient } from './http-client';
 import type {
   NodeType,
   ProcessDraft,
-  ProcessSummary,
   ProcessVersionRead,
   RevisionComparison,
   RevisionSummary,
@@ -23,33 +25,29 @@ import {
   toComparison,
   toNodeTypes,
   toProcessDraft,
-  toProcessPage,
-  toProcessSummary,
   toRevisions,
   toValidation,
   toVersionRead,
   toVersions,
 } from './process-contract-readers';
+import {
+  createProcessLifecycleRequests,
+  type ProcessLifecycleRequests,
+} from './process-lifecycle-requests';
 import type {
   DocumentCheck,
   DraftWrite,
   DraftWriting,
   OnProcess,
   OnVersion,
-  ProcessChange,
-  ProcessCreation,
-  ProcessDuplication,
-  ProcessesListing,
-  ProcessTransition,
   Publication,
   RevisionsComparing,
   SimulationRun,
+  VersionDeactivation,
   VersionPublication,
 } from './process-params';
 import {
-  changeRequest,
   comparisonPath,
-  listingPath,
   processPath,
   publishRevision,
   versionPath,
@@ -57,6 +55,10 @@ import {
 } from './process-requests';
 import type { SimulationResult } from './process-simulation-contract';
 import { toSimulationResult } from './process-simulation-readers';
+import {
+  createSampleSetRequests,
+  type SampleSetRequests,
+} from './sample-set-requests';
 import type {
   SchemaConversion,
   SchemaConverting,
@@ -67,25 +69,10 @@ import { toSchemaConversion } from './schema-conversion-readers';
  * As rotas de definição, rascunho, validação, comparação e versões do serviço `process`, pelo BFF, na própria origem
  * (`/panel-api/v1/workspaces/{ws}`), e a simulação do desenho, etapa a etapa e sem estado no servidor.
  */
-export interface ProcessApi {
-  readonly listProcesses: (
-    listing: ProcessesListing,
-  ) => Promise<ApiResult<Page<ProcessSummary>>>;
-  readonly createProcess: (
-    creation: ProcessCreation,
-  ) => Promise<ApiResult<ProcessSummary>>;
-  readonly changeProcess: (
-    change: ProcessChange,
-  ) => Promise<ApiResult<ProcessSummary>>;
-  readonly archiveProcess: (
-    transition: ProcessTransition,
-  ) => Promise<ApiResult<ProcessSummary>>;
-  readonly restoreProcess: (
-    transition: ProcessTransition,
-  ) => Promise<ApiResult<ProcessSummary>>;
-  readonly duplicateProcess: (
-    duplication: ProcessDuplication,
-  ) => Promise<ApiResult<ProcessSummary>>;
+export interface ProcessApi
+  extends ProcessLifecycleRequests,
+    SampleSetRequests,
+    DraftHistoryRequests {
   readonly readDraft: (on: OnProcess) => Promise<ApiResult<ProcessDraft>>;
   readonly saveDraft: (writing: DraftWriting) => Promise<ApiResult<DraftWrite>>;
   readonly listRevisions: (
@@ -124,64 +111,17 @@ export interface ProcessApi {
   readonly publishVersion: (
     publication: VersionPublication,
   ) => Promise<ApiResult<Publication>>;
-  readonly deactivateVersion: (on: OnVersion) => Promise<ApiResult<void>>;
+  readonly deactivateVersion: (
+    deactivation: VersionDeactivation,
+  ) => Promise<ApiResult<void>>;
 }
 
 /** O cliente de processos sobre o cliente da API do painel, que já aponta para `/panel-api`. */
 export function createProcessApi(client: HttpClient): ProcessApi {
   return {
-    listProcesses: (listing) =>
-      call({
-        client,
-        request: { method: 'GET', path: listingPath(listing) },
-        read: toProcessPage,
-      }),
-    createProcess: (creation) =>
-      call({
-        client,
-        request: {
-          method: 'POST',
-          path: `${workspacePath(creation)}/processes`,
-          body: {
-            name: creation.name,
-            description: creation.description,
-            document: creation.document,
-          },
-        },
-        read: toProcessSummary,
-      }),
-    changeProcess: (change) =>
-      call({ client, request: changeRequest(change), read: toProcessSummary }),
-    archiveProcess: (transition) =>
-      call({
-        client,
-        request: {
-          method: 'POST',
-          path: `${processPath(transition)}/archive`,
-          ifMatch: transition.revision,
-        },
-        read: toProcessSummary,
-      }),
-    restoreProcess: (transition) =>
-      call({
-        client,
-        request: {
-          method: 'POST',
-          path: `${processPath(transition)}/restore`,
-          ifMatch: transition.revision,
-        },
-        read: toProcessSummary,
-      }),
-    duplicateProcess: (duplication) =>
-      call({
-        client,
-        request: {
-          method: 'POST',
-          path: `${processPath(duplication)}/duplicates`,
-          idempotencyKey: duplication.idempotencyKey,
-        },
-        read: toProcessSummary,
-      }),
+    ...createProcessLifecycleRequests(client),
+    ...createSampleSetRequests(client),
+    ...createDraftHistoryRequests(client),
     readDraft: (on) =>
       call({
         client,
@@ -279,10 +219,14 @@ export function createProcessApi(client: HttpClient): ProcessApi {
         read: toVersionRead,
       }),
     publishVersion: (publication) => publishRevision(client, publication),
-    deactivateVersion: (on) =>
+    deactivateVersion: (deactivation) =>
       call({
         client,
-        request: { method: 'POST', path: `${versionPath(on)}/deactivation` },
+        request: {
+          method: 'POST',
+          path: `${versionPath(deactivation)}/deactivation`,
+          idempotencyKey: deactivation.idempotencyKey,
+        },
         read: nothing,
       }),
   };

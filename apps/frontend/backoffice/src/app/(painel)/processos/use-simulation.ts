@@ -9,6 +9,7 @@ import type {
   SimulationResult,
 } from '@/shared/api/process-simulation-contract';
 import type { SimulationStart } from '@/shared/api/process-simulation-start-contract';
+import type { SampleContent } from '@/shared/api/sample-set-contract';
 
 /** Pede ao serviço a simulação do desenho em edição; o editor não sabe de rota, espaço nem processo. */
 export type ProcessSimulator = (
@@ -43,6 +44,12 @@ export interface SimulationState {
   readonly deliver: (answers: readonly SimulationAnswer[]) => void;
   /** Zera as respostas e começa do Início, ou volta à escolha dele. */
   readonly restart: () => void;
+  /** Começa de novo com o conteúdo de um conjunto de exemplo: o Início, os dados e as respostas dele. */
+  readonly replay: (content: SampleContent) => void;
+  /** Quantas vezes a simulação recomeçou; o que veio de antes já não descreve as respostas. */
+  readonly round: number;
+  /** O que a simulação tem agora, para guardar como conjunto de exemplo. */
+  readonly content: SampleContent;
   readonly retry: () => void;
 }
 
@@ -60,6 +67,8 @@ interface Attempt {
   /** Falso enquanto a pessoa não escolhe por onde começar. */
   readonly begun: boolean;
   readonly start?: SimulationStart;
+  /** Os dados do conjunto carregado; sem eles, os de quem abriu a simulação. */
+  readonly input?: SimulationInput;
   readonly answers: readonly SimulationAnswer[];
   readonly count: number;
 }
@@ -128,6 +137,7 @@ export function useSimulation(params: UseSimulationParams): SimulationState {
     count: 0,
   });
   const [reading, setReading] = useState<Reading>(LOADING);
+  const [round, setRound] = useState(0);
   const latest = useRef(params);
 
   useEffect(() => {
@@ -142,7 +152,7 @@ export function useSimulation(params: UseSimulationParams): SimulationState {
     const { start, answers: sent } = attempt;
     let current = true;
     setReading((before) => ({ ...before, busy: true, failure: null }));
-    const body = { document, input, answers: sent };
+    const body = { document, input: attempt.input ?? input, answers: sent };
     const request = start === undefined ? body : { ...body, start };
     void simulator(request).then((outcome) => {
       if (current) {
@@ -180,10 +190,20 @@ export function useSimulation(params: UseSimulationParams): SimulationState {
   }
 
   function restart() {
+    setRound((before) => before + 1);
     setReading(LOADING);
     setAttempt(({ count }) => ({
       begun: !choosesStart,
       answers: [],
+      count: count + 1,
+    }));
+  }
+
+  function replay(content: SampleContent) {
+    setReading(LOADING);
+    setAttempt(({ count }) => ({
+      ...content,
+      begun: true,
       count: count + 1,
     }));
   }
@@ -204,6 +224,13 @@ export function useSimulation(params: UseSimulationParams): SimulationState {
     act,
     deliver,
     restart,
+    replay,
+    round,
+    content: {
+      ...(attempt.start === undefined ? {} : { start: attempt.start }),
+      input: attempt.input ?? params.input,
+      answers: reading.answers,
+    },
     retry,
   };
 }

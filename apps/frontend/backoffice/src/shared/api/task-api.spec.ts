@@ -95,6 +95,7 @@ describe('createTaskApi', () => {
       taskId: 'run-1.a-1',
       fieldId: 'f-1',
       value: '123',
+      idempotencyKey: 'intent-check',
     });
 
     expect(result).toEqual({
@@ -102,6 +103,7 @@ describe('createTaskApi', () => {
       value: { result: 'refused', message: 'Não encontrado.' },
     });
     expect(lastSent().url).toContain('/tasks/run-1.a-1/field-checks');
+    expect(lastSent().headers['idempotency-key']).toBe('intent-check');
   });
 
   it('lê a conferência do campo de texto e os campos não conferidos', async () => {

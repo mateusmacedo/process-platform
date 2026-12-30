@@ -34,12 +34,14 @@ describe('createMigrationApi', () => {
       processId: 'proc-1',
       fromVersion: 1,
       toVersion: 2,
+      idempotencyKey: 'intent-plan',
     });
 
     expect(result.ok).toBe(true);
     expect(lastSent()).toMatchObject({
       url: '/panel-api/v1/workspaces/w-1/migration-plans',
       method: 'POST',
+      headers: { 'idempotency-key': 'intent-plan' },
       body: { processId: 'proc-1', fromVersion: 1, toVersion: 2 },
     });
   });
@@ -68,11 +70,12 @@ describe('createMigrationApi', () => {
       planId: 'plan-1',
       nodeMap: { 'a-1': 'b-9' },
       revision: 4,
+      idempotencyKey: 'intent-map',
     });
 
     expect(lastSent()).toMatchObject({
       method: 'PATCH',
-      headers: { 'if-match': '"4"' },
+      headers: { 'idempotency-key': 'intent-map', 'if-match': '"4"' },
       body: { nodeMap: { 'a-1': 'b-9' } },
     });
     expect(result).toMatchObject({
@@ -130,11 +133,13 @@ describe('createMigrationApi', () => {
     const result = await createMigrationApi(client).cancelBatch({
       workspaceId: 'w-1',
       batchId: 'batch-1',
+      idempotencyKey: 'intent-cancel',
     });
 
     expect(lastSent()).toMatchObject({
       url: '/panel-api/v1/workspaces/w-1/migration-batches/batch-1/cancellations',
       method: 'POST',
+      headers: { 'idempotency-key': 'intent-cancel' },
     });
     expect(result).toMatchObject({ ok: true, value: { cancelled: true } });
   });

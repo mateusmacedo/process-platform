@@ -2,11 +2,11 @@
 
 import { CButton } from '@coreui/react';
 import { useMemo, useState } from 'react';
-
 import { useOptionalSession } from '@/core/session/session-context';
 import { sessionAllows } from '@/core/session/session-permissions';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
 import type { PagedList } from '@/shared/hooks/use-paged-list';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import {
   type DirectorySource,
   defaultWorkspaceReader,
@@ -36,6 +36,7 @@ function IncidentsContent({
   subjects,
   onResolve,
 }: Readonly<IncidentsContentProps>) {
+  useScreenReady(reading.phase.kind !== 'ready');
   if (reading.phase.kind === 'loading') {
     return <LoadingState label="Carregando as intervenções…" rows={3} />;
   }

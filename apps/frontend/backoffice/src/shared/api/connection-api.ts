@@ -38,6 +38,8 @@ export interface ConnectionCreation extends InWorkspace {
   readonly authHeader?: string;
   /** Só de escrita: o serviço o guarda no Secrets Manager e nunca o devolve. */
   readonly secret?: string;
+  /** A chave da intenção, a mesma em cada nova tentativa. */
+  readonly idempotencyKey: string;
 }
 
 /**
@@ -58,11 +60,15 @@ export interface ConnectionChange extends OnConnection {
   readonly idempotencyHeader?: string;
   readonly authHeader?: string;
   readonly secret?: string;
+  /** A chave da intenção, a mesma em cada nova tentativa. */
+  readonly idempotencyKey: string;
 }
 
 /** A remoção de uma conexão, com a revisão lida em `revision` (vai no `If-Match`). */
 export interface ConnectionRemoval extends OnConnection {
   readonly revision: number;
+  /** A chave da intenção, a mesma em cada nova tentativa. */
+  readonly idempotencyKey: string;
 }
 
 /** As conexões do espaço de trabalho no serviço `process`, pelo BFF. */
@@ -153,6 +159,7 @@ export function createConnectionApi(client: HttpClient): ConnectionApi {
           method: 'POST',
           path: connectionsPath(creation),
           body: creationBody(creation),
+          idempotencyKey: creation.idempotencyKey,
         },
         read: toConnection,
       }),
@@ -164,6 +171,7 @@ export function createConnectionApi(client: HttpClient): ConnectionApi {
           path: connectionPath(change),
           body: changeBody(change),
           ifMatch: change.revision,
+          idempotencyKey: change.idempotencyKey,
         },
         read: toConnection,
       }),
@@ -174,6 +182,7 @@ export function createConnectionApi(client: HttpClient): ConnectionApi {
           method: 'DELETE',
           path: connectionPath(removal),
           ifMatch: removal.revision,
+          idempotencyKey: removal.idempotencyKey,
         },
         read: nothing,
       }),

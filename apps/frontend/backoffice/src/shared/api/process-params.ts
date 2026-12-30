@@ -26,6 +26,8 @@ export interface ProcessCreation extends InWorkspace {
   readonly description?: string;
   /** O desenho com que o processo nasce; vira a primeira revisão do rascunho. */
   readonly document: ProcessDocumentPayload;
+  /** A chave da intenção, a mesma em cada nova tentativa. */
+  readonly idempotencyKey: string;
 }
 
 /** Mudança de nome ou de descrição, feita sobre a revisão da definição lida (`If-Match`). */
@@ -33,11 +35,20 @@ export interface ProcessChange extends OnProcess {
   readonly name?: string;
   readonly description?: string;
   readonly revision: number;
+  /** A chave da intenção, a mesma em cada nova tentativa. */
+  readonly idempotencyKey: string;
 }
 
 /** Arquivar ou restaurar, feito sobre a revisão da definição lida (`If-Match`). */
 export interface ProcessTransition extends OnProcess {
   readonly revision: number;
+  /** A chave da intenção, a mesma em cada nova tentativa. */
+  readonly idempotencyKey: string;
+}
+
+export interface VersionDeactivation extends OnVersion {
+  /** A chave da intenção, a mesma em cada nova tentativa. */
+  readonly idempotencyKey: string;
 }
 
 export interface ProcessDuplication extends OnProcess {
@@ -49,6 +60,8 @@ export interface DraftWriting extends OnProcess {
   readonly document: ProcessDocumentPayload;
   /** O id da revisão que a pessoa leu, enviado em `If-Match`. */
   readonly revisionId: string;
+  /** A chave da intenção, a mesma em cada nova tentativa. */
+  readonly idempotencyKey: string;
 }
 
 /** O resultado de gravar o rascunho: gravado, ou recusado porque a revisão lida já não é a corrente. */

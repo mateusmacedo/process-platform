@@ -13,6 +13,7 @@ import {
   type TaskAssignee,
   type TaskField,
 } from '@/shared/api/task-contract';
+import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
 import { chosenAssignee } from '@/shared/process/assignee-fields';
 import {
   refusedValuesText,
@@ -207,6 +208,10 @@ export function useIncidentResolution(
   const [checked, setChecked] = useState(false);
   const [repeatAcknowledged, setRepeatAcknowledged] = useState(false);
   useFormGuard({ value: [kind, exit, values, assignee, note] });
+  const tracking = useAbandonReport({
+    action: 'resolve_incident',
+    value: [kind, exit, values, assignee, note],
+  });
   const needsRepeatAck = repeatsUncertainEffect(incident, kind);
   const rules = useFormRules(incident.fields);
   const fields = rules.visible(values);
@@ -260,8 +265,10 @@ export function useIncidentResolution(
     setBusy(false);
     if (!result.ok) {
       setProblem(incidentErrorMessage(result.error));
+      tracking.failed();
       return null;
     }
+    tracking.succeeded();
     return result.value;
   }
 

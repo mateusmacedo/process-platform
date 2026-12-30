@@ -2,12 +2,14 @@ import { useMemo } from 'react';
 import type { ContractReader } from '@/shared/api/contract-reading-contract';
 import type { ProcessCatalogAccess } from '@/shared/process/use-process-catalog';
 import type { DocumentValidator } from './use-document-validation';
+import type { SampleSetService } from './use-sample-sets';
 import type { ProcessSimulator } from './use-simulation';
 
 export interface EditorServices {
   readonly validator?: DocumentValidator;
   readonly simulator?: ProcessSimulator;
   readonly contractReader?: ContractReader;
+  readonly samples?: SampleSetService;
 }
 
 export interface UseEditorServicesParams {
@@ -26,7 +28,15 @@ export function useEditorServices({
       return {};
     }
     const { api, workspaceId } = source;
+    const on = { workspaceId, processId };
     return {
+      samples: {
+        list: () => api.listSampleSets(on),
+        read: (sampleSetId) => api.readSampleSet({ ...on, sampleSetId }),
+        create: (write) => api.createSampleSet({ ...on, ...write }),
+        change: (write) => api.changeSampleSet({ ...on, ...write }),
+        remove: (target) => api.removeSampleSet({ ...on, ...target }),
+      },
       validator: (document) =>
         api.validateDocument({ workspaceId, processId, document }),
       simulator: (body) =>

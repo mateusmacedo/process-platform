@@ -135,7 +135,12 @@ describe('PartnersScreen: remover', () => {
     ).toBeTruthy();
     await waitFor(() => expect(listedPartners()).toEqual([ROLE_ROW]));
     expect(api.removals).toEqual([
-      { workspaceId: 'w-1', partnerId: 'p-1', revision: 1 },
+      {
+        workspaceId: 'w-1',
+        partnerId: 'p-1',
+        revision: 1,
+        idempotencyKey: expect.any(String),
+      },
     ]);
   });
 
@@ -153,6 +158,20 @@ describe('PartnersScreen: remover', () => {
     );
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(api.partners()).toHaveLength(2);
+  });
+
+  it('repete a chave quando a pessoa tenta remover de novo', async () => {
+    const { api } = renderPartners();
+    api.failNext('removePartner', refusal(503, 'service_unavailable'));
+
+    const dialog = await openDialog(REMOVE_COMPANY);
+    pressIn(dialog, 'Remover');
+    await screen.findByRole('alert');
+    pressIn(dialog, 'Remover');
+    await waitFor(() => expect(api.removals).toHaveLength(2));
+
+    const [first, retry] = api.removals;
+    expect(retry?.idempotencyKey).toBe(first?.idempotencyKey);
   });
 
   it('cancelar não remove nada', async () => {

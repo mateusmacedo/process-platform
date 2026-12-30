@@ -2,8 +2,8 @@
 
 import { CButton, CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
-
 import type { BindingData } from '@/shared/api/binding-contract';
+import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
 import { useProcessCatalog } from '@/shared/process/use-process-catalog';
 import { BindingStartsNote } from '../bindings/binding-starts-note';
 import { startsText } from '../bindings/binding-text';
@@ -91,6 +91,12 @@ export function ProcessStart({
   const catalog = useProcessCatalog();
   const [chosen, setChosen] = useState('');
   const [busy, setBusy] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const tracking = useAbandonReport({
+    action: 'start_run',
+    value: [chosen, attempted],
+    pristine: ['', false],
+  });
 
   if (reading.kind === 'loading') {
     return (
@@ -135,14 +141,19 @@ export function ProcessStart({
       return;
     }
     setBusy(true);
+    setAttempted(true);
     const started = await commands.startRun({
       cardId: card.id,
       bindingKey: selected.bindingKey,
     });
     setBusy(false);
-    if (started) {
-      onStarted(bindingLabel({ binding: selected, names }));
+    if (!started) {
+      tracking.failed();
+      return;
     }
+    tracking.succeeded();
+    setAttempted(false);
+    onStarted(bindingLabel({ binding: selected, names }));
   }
 
   return (

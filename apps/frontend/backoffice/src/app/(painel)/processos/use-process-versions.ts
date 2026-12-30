@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ProcessApi } from '@/shared/api/process-api';
 import type { VersionSummary } from '@/shared/api/process-contract';
 import { processErrorMessage } from '@/shared/api/process-errors';
+import { createIntentKeys } from '@/shared/hooks/use-intent-key';
 
 /** As versões publicadas de um processo, como a janela de versões as mostra. */
 export type VersionsReading =
@@ -46,6 +47,7 @@ export function useProcessVersions(
   const { source, processId } = params;
   const [state, setState] = useState<VersionsReading>(LOADING);
   const [attempt, setAttempt] = useState(0);
+  const [keys] = useState(createIntentKeys);
 
   const reading = useMemo(
     () => ({ source, processId, attempt }),
@@ -84,14 +86,15 @@ export function useProcessVersions(
         return null;
       }
       const { api, workspaceId } = source;
+      const target = { workspaceId, processId, version };
       const result = await api.deactivateVersion({
-        workspaceId,
-        processId,
-        version,
+        ...target,
+        idempotencyKey: keys.current(target),
       });
       if (!result.ok) {
         return processErrorMessage(result.error);
       }
+      keys.renew();
       setState((before) =>
         before.kind === 'ready'
           ? {
@@ -102,7 +105,7 @@ export function useProcessVersions(
       );
       return null;
     },
-    [source, processId],
+    [source, processId, keys],
   );
 
   return { reading: state, retry, deactivate };

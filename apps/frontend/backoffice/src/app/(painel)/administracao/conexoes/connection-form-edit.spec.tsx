@@ -257,6 +257,7 @@ describe('ConnectionFormDialog: editar', () => {
       capacity: 20,
       ratePerMinute: 90,
       allowedRecipientDomains: ['exemplo.com'],
+      idempotencyKey: expect.any(String),
     });
   });
 

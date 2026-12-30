@@ -9,6 +9,9 @@ import type { ProcessSource } from './use-process-versions';
 /** O lado da comparação que é o rascunho salvo; os outros lados são o número de uma versão. */
 export const DRAFT_SIDE = 'draft';
 
+/** O prefixo do lado que é uma revisão do rascunho, como `r3`. */
+export const REVISION_SIDE = 'r';
+
 export type ComparisonReading =
   | { readonly kind: 'idle' }
   | { readonly kind: 'comparing' }
@@ -47,6 +50,15 @@ async function readSide(
     return null;
   }
   const { api, workspaceId } = source;
+  if (side.startsWith(REVISION_SIDE)) {
+    const number = Number(side.slice(REVISION_SIDE.length));
+    const revision = await api.readRevision({
+      workspaceId,
+      processId,
+      number,
+    });
+    return revision.ok ? revision.value.document : null;
+  }
   if (side === DRAFT_SIDE) {
     const draft = await api.readDraft({ workspaceId, processId });
     return draft.ok ? draft.value.document : null;

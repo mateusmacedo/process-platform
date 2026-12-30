@@ -25,6 +25,9 @@ export type ProcessErrorCode =
   | 'invalid_graph'
   | 'revision_already_published'
   | 'idempotency_key_reused'
+  | 'sample_set_name_taken'
+  | 'sample_set_limit_reached'
+  | 'sample_set_too_large'
   | 'unauthenticated'
   | 'payload_too_large'
   | 'process_unavailable';
@@ -63,6 +66,11 @@ export const PROCESS_ERROR_MESSAGES: Readonly<
     'Esta revisão do rascunho já foi publicada como uma versão.',
   idempotency_key_reused:
     'Esta ação já foi enviada com outros dados. Faça a mudança de novo.',
+  sample_set_name_taken: 'Já existe um conjunto de exemplo com esse nome.',
+  sample_set_limit_reached:
+    'Este processo já tem o máximo de conjuntos de exemplo. Exclua um para guardar outro.',
+  sample_set_too_large:
+    'Este conjunto passa do tamanho aceito. Guarde uma simulação com menos respostas.',
   unauthenticated: SESSION_EXPIRED_MESSAGE,
   payload_too_large: 'O envio passa do tamanho que o painel aceita.',
   process_unavailable:

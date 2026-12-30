@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { ConnectionData } from '@/shared/api/connection-contract';
 import { connectionErrorMessage } from '@/shared/api/connection-errors';
 import { usePanelApi } from '@/shared/api/panel-api-context';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 
@@ -28,20 +29,26 @@ export function ConnectionRemoveDialog({
   const toast = useToast();
   const [removing, setRemoving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const removal = {
+    workspaceId: connection.workspaceId,
+    connectionId: connection.connectionId,
+    revision: connection.revision,
+  };
+  const intent = useIntentKey(removal);
 
   const remove = async () => {
     setRemoving(true);
     setFailure(null);
     const result = await api.removeConnection({
-      workspaceId: connection.workspaceId,
-      connectionId: connection.connectionId,
-      revision: connection.revision,
+      ...removal,
+      idempotencyKey: intent.current(),
     });
     setRemoving(false);
     if (!result.ok) {
       setFailure(connectionErrorMessage(result.error));
       return;
     }
+    intent.renew();
     toast.success(`Conexão "${connection.name}" removida.`);
     onRemoved();
     onClose();

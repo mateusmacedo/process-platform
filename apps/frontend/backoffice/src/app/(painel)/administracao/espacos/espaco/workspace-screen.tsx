@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useId, useState } from 'react';
-
 import type { AccessApi } from '@/shared/api/access-api';
 import type { WorkspaceDetails } from '@/shared/api/access-contract';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { defaultAccessApi } from '../../access-api-default';
@@ -62,6 +62,7 @@ function LoadedWorkspace({ api, workspaceId }: Readonly<LoadedWorkspaceProps>) {
   );
   const { state, reload } = useAccessLoad(loadWorkspace);
 
+  useScreenReady(state.status !== 'ready');
   if (state.status === 'loading') {
     return <LoadingState label="Carregando o espaço de trabalho…" />;
   }

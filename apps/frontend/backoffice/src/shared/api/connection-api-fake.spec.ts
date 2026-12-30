@@ -2,6 +2,7 @@ import type { ApiResult } from './api-result';
 import { fakeConnection, fakeConnectionApi } from './connection-api-fake';
 
 const WORKSPACE = { workspaceId: 'w-1' };
+const WRITING = { ...WORKSPACE, idempotencyKey: 'k-1' };
 
 function codeOf(result: ApiResult<unknown>): string | undefined {
   return result.ok ? undefined : result.error.problem?.type;
@@ -25,7 +26,7 @@ describe('fakeConnectionApi', () => {
     const api = fakeConnectionApi([fakeConnection()]);
 
     const created = await api.createConnection({
-      ...WORKSPACE,
+      ...WRITING,
       name: 'Pagamentos',
       type: 'http',
       destination: 'https://pagamentos.exemplo.com',
@@ -46,7 +47,7 @@ describe('fakeConnectionApi', () => {
       fakeConnection({ connectionId: 'conn-2', name: 'Outra' }),
     ]);
     const base = {
-      ...WORKSPACE,
+      ...WRITING,
       destination: 'https://a.com',
       capacity: 5,
       ratePerMinute: 60,
@@ -78,7 +79,7 @@ describe('fakeConnectionApi', () => {
   it('confere a revisão e a existência da conexão ao alterar e ao remover', async () => {
     const api = fakeConnectionApi([fakeConnection()]);
     const change = {
-      ...WORKSPACE,
+      ...WRITING,
       name: 'API de pedidos',
       destination: 'https://a.com',
       capacity: 5,
@@ -96,12 +97,12 @@ describe('fakeConnectionApi', () => {
       revision: 9,
     });
     const missingRemoval = await api.removeConnection({
-      ...WORKSPACE,
+      ...WRITING,
       connectionId: 'nao-existe',
       revision: 1,
     });
     const staleRemoval = await api.removeConnection({
-      ...WORKSPACE,
+      ...WRITING,
       connectionId: 'conn-1',
       revision: 9,
     });
@@ -117,7 +118,7 @@ describe('fakeConnectionApi', () => {
       fakeConnection({ secretConfigured: true, authHeader: 'Authorization' }),
     ]);
     await api.changeConnection({
-      ...WORKSPACE,
+      ...WRITING,
       connectionId: 'conn-1',
       revision: 1,
       name: 'API de pedidos',
@@ -129,7 +130,7 @@ describe('fakeConnectionApi', () => {
     api.markInUse('conn-1');
 
     const refused = await api.removeConnection({
-      ...WORKSPACE,
+      ...WRITING,
       connectionId: 'conn-1',
       revision: 2,
     });
@@ -141,7 +142,7 @@ describe('fakeConnectionApi', () => {
   it('recusa o segredo sem o cabeçalho dele e o cabeçalho sem segredo, com a mensagem do serviço e sem fields', async () => {
     const api = fakeConnectionApi([fakeConnection()]);
     const base = {
-      ...WORKSPACE,
+      ...WRITING,
       destination: 'https://a.com',
       capacity: 5,
       ratePerMinute: 60,
@@ -181,7 +182,7 @@ describe('fakeConnectionApi', () => {
     api.setSecret('conn-1', 'tok');
 
     const result = await api.changeConnection({
-      ...WORKSPACE,
+      ...WRITING,
       connectionId: 'conn-1',
       revision: 1,
       name: 'API de pedidos',
@@ -204,7 +205,7 @@ describe('fakeConnectionApi', () => {
   it('guarda as chamadas por minuto e os domínios; a alteração sem lista mantém a lista e a lista vazia a esvazia', async () => {
     const api = fakeConnectionApi();
     const base = {
-      ...WORKSPACE,
+      ...WRITING,
       destination: 'respostas@exemplo.com',
       capacity: 5,
       ratePerMinute: 120,

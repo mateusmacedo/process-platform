@@ -1,11 +1,11 @@
 'use client';
 
 import { useCallback } from 'react';
-
 import { RECOVER_PASSWORD_PAGE } from '@/core/session/session-routes';
 import type { AccessApi } from '@/shared/api/access-api';
 import { displayNameOf, type Me } from '@/shared/api/access-contract';
 import { permissionLabel } from '@/shared/api/permission-labels';
+import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { defaultAccessApi } from '../administracao/access-api-default';
@@ -22,6 +22,7 @@ export function ProfileScreen({
   const load = useCallback(() => api.me(), [api]);
   const { state, reload } = useAccessLoad(load);
 
+  useScreenReady(state.status !== 'ready');
   if (state.status === 'loading') {
     return <LoadingState label="Carregando seu perfil…" />;
   }
