@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import type { WorkspaceGroup } from '@/shared/api/access-contract';
 import { GROUP_KIND_LABELS } from '@/shared/api/access-group-labels';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 
@@ -31,11 +32,16 @@ export function GroupDeleteDialog({
   const [deleting, setDeleting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const kindName = GROUP_KIND_LABELS[group.kind].singular.toLowerCase();
+  const removal = { workspaceId, groupId: group.id };
+  const intent = useIntentKey(removal);
 
   const confirm = async () => {
     setDeleting(true);
     setFailure(null);
-    const result = await api.deleteGroup({ workspaceId, groupId: group.id });
+    const result = await api.deleteGroup({
+      ...removal,
+      idempotencyKey: intent.current(),
+    });
     setDeleting(false);
     if (!result.ok) {
       setFailure(accessErrorMessage(result.error));
@@ -44,6 +50,7 @@ export function GroupDeleteDialog({
       }
       return;
     }
+    intent.renew();
     toast.success(deletedText(group));
     onClose();
     onChanged();

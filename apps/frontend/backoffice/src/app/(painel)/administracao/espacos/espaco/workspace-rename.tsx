@@ -7,6 +7,7 @@ import { useSession } from '@/core/session/session-context';
 import { useFormGuard } from '@/core/session/use-form-guard';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import { ACCESS_NAME_MAX_LENGTH } from '@/shared/api/access-contract';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 
@@ -70,13 +71,15 @@ function RenameDialog({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   useFormGuard({ value: draft, pristine: name });
+  const rename = { workspaceId, name: draft.trim() };
+  const intent = useIntentKey(rename);
 
   const save = async () => {
     setSaving(true);
     setFailure(null);
     const result = await api.renameWorkspace({
-      workspaceId,
-      name: draft.trim(),
+      ...rename,
+      idempotencyKey: intent.current(),
     });
     setSaving(false);
     if (!result.ok) {
@@ -86,6 +89,7 @@ function RenameDialog({
       }
       return;
     }
+    intent.renew();
     toast.success(`Espaço renomeado para "${result.value.name}".`);
     onClose();
     onChanged();

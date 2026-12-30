@@ -43,6 +43,8 @@ export interface Session {
   readonly lostWorkspaceId?: string;
   /** Os últimos espaços usados, do mais novo para o mais antigo, para abrirem a lista de troca. */
   readonly recentWorkspaceIds?: readonly string[];
+  /** Marca o espaço como o último da conta, sem gravar; sem ele, a sessão não acompanha o último espaço. */
+  readonly noteRecentWorkspace?: (workspaceId: string) => void;
   /** Texto seguro para mostrar ao usuário: nunca a mensagem crua de uma exceção, nem detalhe interno do servidor. */
   readonly error?: string;
   readonly reload: () => void;

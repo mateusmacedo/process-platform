@@ -82,6 +82,7 @@ describe('InvitePerson', () => {
 
     await waitFor(() => expect(onInvited).toHaveBeenCalledTimes(1));
     expect(api.inviteMember).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       email: 'nova@example.com',
       name: 'Nova',

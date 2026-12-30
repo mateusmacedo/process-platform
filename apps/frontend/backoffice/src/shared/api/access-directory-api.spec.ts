@@ -29,6 +29,7 @@ describe('createAccessApi: diretório do espaço', () => {
     );
 
     const result = await api.createGroup({
+      idempotencyKey: 'chave-1',
       workspaceId: 'w/1',
       kind: 'position',
       group: { name: 'Gerente', members: ['p-1', 'p-2'] },
@@ -46,6 +47,7 @@ describe('createAccessApi: diretório do espaço', () => {
     const { api, fetchMock } = apiAnswering(apiResponse({ body: GROUP }));
 
     const result = await api.updateGroup({
+      idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       groupId: 'g/1',
       group: { name: 'Gerente', members: [] },
@@ -62,6 +64,7 @@ describe('createAccessApi: diretório do espaço', () => {
     const { api, fetchMock } = apiAnswering(apiResponse({ status: 204 }));
 
     const result = await api.deleteGroup({
+      idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       groupId: 'g-1',
     });
@@ -86,6 +89,7 @@ describe('createAccessApi: diretório do espaço', () => {
     const { api, fetchMock } = apiAnswering(apiResponse({ body: member }));
 
     const result = await api.changeMemberAttributes({
+      idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       personId: 'p/1',
       attributes: { regiao: 'Sul' },
@@ -104,6 +108,7 @@ describe('createAccessApi: diretório do espaço', () => {
     );
 
     const result = await api.createGroup({
+      idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       kind: 'group',
       group: { name: 'Fiscal', members: [] },

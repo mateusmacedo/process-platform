@@ -47,7 +47,10 @@ describe('PersonActions: conceder a administração', () => {
     );
 
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
-    expect(api.grantPlatformAdmin).toHaveBeenCalledWith('p-ana');
+    expect(api.grantPlatformAdmin).toHaveBeenCalledWith({
+      personId: 'p-ana',
+      idempotencyKey: expect.any(String),
+    });
     expect(
       await screen.findByText('Ana agora administra a plataforma.'),
     ).toBeTruthy();
@@ -124,7 +127,10 @@ describe('PersonActions: retirar a administração', () => {
     );
 
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
-    expect(api.revokePlatformAdmin).toHaveBeenCalledWith('p-ana');
+    expect(api.revokePlatformAdmin).toHaveBeenCalledWith({
+      personId: 'p-ana',
+      idempotencyKey: expect.any(String),
+    });
     expect(
       await screen.findByText('Ana não administra mais a plataforma.'),
     ).toBeTruthy();

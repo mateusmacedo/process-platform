@@ -238,7 +238,10 @@ describe('PeopleScreen: busca de pessoas', () => {
     );
 
     await waitFor(() =>
-      expect(api.grantPlatformAdmin).toHaveBeenCalledWith('p-bia'),
+      expect(api.grantPlatformAdmin).toHaveBeenCalledWith({
+        personId: 'p-bia',
+        idempotencyKey: expect.any(String),
+      }),
     );
     expect(
       await screen.findByRole('button', {

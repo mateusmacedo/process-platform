@@ -11,6 +11,7 @@ import {
   ACCESS_NAME_MAX_LENGTH,
   type WorkspacesPage,
 } from '@/shared/api/access-contract';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
 import { defaultAccessApi } from '../access-api-default';
@@ -147,21 +148,26 @@ function NewWorkspaceForm({ api, onCreated }: Readonly<NewWorkspaceFormProps>) {
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   useFormGuard({ value: name, pristine: '' });
+  const creation = { name: name.trim() };
+  const intent = useIntentKey(creation);
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmed = name.trim();
-    if (trimmed === '' || saving) {
+    if (creation.name === '' || saving) {
       return;
     }
     setSaving(true);
     setFailure(null);
-    const result = await api.createWorkspace(trimmed);
+    const result = await api.createWorkspace({
+      ...creation,
+      idempotencyKey: intent.current(),
+    });
     setSaving(false);
     if (!result.ok) {
       setFailure(accessErrorMessage(result.error));
       return;
     }
+    intent.renew();
     setName('');
     toast.success(`Espaço "${result.value.name}" criado.`);
     onCreated();

@@ -127,6 +127,7 @@ describe('atributos do membro: editar', () => {
       await screen.findByText('Atributos de Ana atualizados.'),
     ).toBeTruthy();
     expect(api.changeMemberAttributes).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       personId: 'p-ana',
       attributes: { regiao: 'Norte', turno: 'manhã' },
@@ -146,6 +147,7 @@ describe('atributos do membro: editar', () => {
       await screen.findByText('Atributos de Ana atualizados.'),
     ).toBeTruthy();
     expect(api.changeMemberAttributes).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       personId: 'p-ana',
       attributes: {},

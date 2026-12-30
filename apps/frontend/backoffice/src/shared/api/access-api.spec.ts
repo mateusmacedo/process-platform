@@ -157,7 +157,12 @@ describe('createAccessApi', () => {
     const creating = apiAnswering(
       apiResponse({ status: 201, body: WORKSPACE }),
     );
-    expect(await creating.api.createWorkspace('Jurídico')).toEqual({
+    expect(
+      await creating.api.createWorkspace({
+        name: 'Jurídico',
+        idempotencyKey: 'chave-1',
+      }),
+    ).toEqual({
       ok: true,
       value: WORKSPACE,
     });
@@ -182,6 +187,7 @@ describe('createAccessApi', () => {
     const renaming = apiAnswering(apiResponse({ body: renamed }));
 
     const result = await renaming.api.renameWorkspace({
+      idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       name: 'Contencioso',
     });
@@ -198,6 +204,7 @@ describe('createAccessApi', () => {
     const renaming = apiAnswering(apiResponse({ body: { ok: true } }));
 
     const result = await renaming.api.renameWorkspace({
+      idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       name: 'Contencioso',
     });
@@ -208,7 +215,10 @@ describe('createAccessApi', () => {
   it('exclui um workspace por DELETE, com o id escapado no caminho', async () => {
     const deleting = apiAnswering(apiResponse({ status: 204 }));
 
-    const result = await deleting.api.deleteWorkspace('w/1');
+    const result = await deleting.api.deleteWorkspace({
+      workspaceId: 'w/1',
+      idempotencyKey: 'chave-1',
+    });
 
     expect(result).toEqual({ ok: true, value: undefined });
     expect(lastSent(deleting.fetchMock)).toMatchObject({
@@ -221,6 +231,7 @@ describe('createAccessApi', () => {
     const deleting = apiAnswering(apiResponse({ status: 204 }));
 
     const result = await deleting.api.deleteRole({
+      idempotencyKey: 'chave-1',
       workspaceId: 'w/1',
       roleId: 'r/1',
     });
@@ -235,6 +246,7 @@ describe('createAccessApi', () => {
   it('cria e edita papéis', async () => {
     const creating = apiAnswering(apiResponse({ status: 201, body: ROLE }));
     await creating.api.createRole({
+      idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       role: { name: 'Leitor', permissions: ['boards:read'] },
     });
@@ -246,6 +258,7 @@ describe('createAccessApi', () => {
 
     const updating = apiAnswering(apiResponse({ body: ROLE }));
     const result = await updating.api.updateRole({
+      idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       roleId: 'r-1',
       role: { name: 'Leitor', permissions: ['boards:read'] },
@@ -260,6 +273,7 @@ describe('createAccessApi', () => {
   it('inclui e remove membros', async () => {
     const assigning = apiAnswering(apiResponse({ body: MEMBER }));
     const assigned = await assigning.api.assignMember({
+      idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       personId: 'p-1',
       roles: ['r-1'],
@@ -273,6 +287,7 @@ describe('createAccessApi', () => {
 
     const removing = apiAnswering(apiResponse({ status: 204 }));
     const removed = await removing.api.removeMember({
+      idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       personId: 'p-1',
     });

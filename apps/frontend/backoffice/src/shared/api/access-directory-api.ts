@@ -6,7 +6,7 @@ import {
   type WorkspaceGroup,
   type WorkspaceMember,
 } from './access-contract';
-import { call, nothing, segment } from './access-routes';
+import { call, type Keyed, nothing, segment } from './access-routes';
 import type { ApiResult } from './api-result';
 import type { HttpClient } from './http-client';
 
@@ -16,26 +16,26 @@ export interface GroupDraft {
   readonly members: readonly string[];
 }
 
-export interface GroupCreation {
+export interface GroupCreation extends Keyed {
   readonly workspaceId: string;
   readonly kind: GroupKind;
   readonly group: GroupDraft;
 }
 
 /** NOTE: o tipo não muda depois de criado. */
-export interface GroupChange {
+export interface GroupChange extends Keyed {
   readonly workspaceId: string;
   readonly groupId: string;
   readonly group: GroupDraft;
 }
 
-export interface GroupRemoval {
+export interface GroupRemoval extends Keyed {
   readonly workspaceId: string;
   readonly groupId: string;
 }
 
 /** Os atributos do membro, completos: o que não vem sai, e o objeto vazio tira todos. */
-export interface MemberAttributesChange {
+export interface MemberAttributesChange extends Keyed {
   readonly workspaceId: string;
   readonly personId: string;
   readonly attributes: MemberAttributes;
@@ -62,40 +62,49 @@ export function createAccessDirectoryApi(
   client: HttpClient,
 ): AccessDirectoryApi {
   return {
-    createGroup: ({ workspaceId, kind, group }) =>
+    createGroup: ({ workspaceId, kind, group, idempotencyKey }) =>
       call({
         client,
         request: {
           method: 'POST',
+          idempotencyKey,
           path: `/workspaces/${segment(workspaceId)}/groups`,
           body: { kind, name: group.name, members: group.members },
         },
         read: toGroup,
       }),
-    updateGroup: ({ workspaceId, groupId, group }) =>
+    updateGroup: ({ workspaceId, groupId, group, idempotencyKey }) =>
       call({
         client,
         request: {
           method: 'PUT',
+          idempotencyKey,
           path: `/workspaces/${segment(workspaceId)}/groups/${segment(groupId)}`,
           body: { name: group.name, members: group.members },
         },
         read: toGroup,
       }),
-    deleteGroup: ({ workspaceId, groupId }) =>
+    deleteGroup: ({ workspaceId, groupId, idempotencyKey }) =>
       call({
         client,
         request: {
           method: 'DELETE',
+          idempotencyKey,
           path: `/workspaces/${segment(workspaceId)}/groups/${segment(groupId)}`,
         },
         read: nothing,
       }),
-    changeMemberAttributes: ({ workspaceId, personId, attributes }) =>
+    changeMemberAttributes: ({
+      workspaceId,
+      personId,
+      attributes,
+      idempotencyKey,
+    }) =>
       call({
         client,
         request: {
           method: 'PUT',
+          idempotencyKey,
           path: `/workspaces/${segment(workspaceId)}/members/${segment(personId)}/attributes`,
           body: { attributes },
         },

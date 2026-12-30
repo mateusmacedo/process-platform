@@ -18,6 +18,7 @@ import { SIGN_IN_PAGE, signInPageUrl } from '@/core/session/session-routes';
 import type { SessionApi, SessionCheck } from '@/shared/api/session-api';
 
 import { useForbiddenRecheck } from './use-forbidden-recheck';
+import { useSessionExpiryRecheck } from './use-session-expiry-recheck';
 
 /** `navigate` troca o endereço do navegador; `currentPath` devolve o caminho com a query, como `/quadro?x=1`. */
 export interface BffSessionOptions {
@@ -115,6 +116,27 @@ function choiceOf(
   return { addressId: choice.addressId, tabId: null, ownerId: personId };
 }
 
+/** O último espaço que esta aba gravou, com quem o usou: a pessoa que entra depois não o herda. */
+interface NotedWorkspace {
+  readonly workspaceId: string;
+  readonly ownerId: string | null;
+}
+
+/**
+ * WHY: o espaço marcado nesta aba fica à frente do que a leitura da sessão trouxe, para uma releitura atrasada não
+ * fazer o painel pular a gravação do próximo.
+ */
+function withNoted(
+  recentIds: readonly string[] | undefined,
+  notedId: string | undefined,
+): readonly string[] | undefined {
+  if (notedId === undefined) {
+    return recentIds;
+  }
+  const others = (recentIds ?? []).filter((id) => id !== notedId);
+  return [notedId, ...others];
+}
+
 function permissionsOf(
   workspace: WorkspaceAccess | undefined,
 ): ReadonlySet<string> {
@@ -137,6 +159,7 @@ function stateOf(check: SessionCheck): SessionState {
         user: check.user,
         platformAdmin: check.access.platformAdmin,
         workspaces: check.access.workspaces,
+        recentWorkspaceIds: check.recentWorkspaceIds,
       };
     case 'signed-out':
       return SIGNED_OUT;
@@ -166,7 +189,13 @@ export function useBffSession({
 }: BffSessionOptions): Session {
   const [state, setState] = useState<SessionState>(LOADING);
   const [storedChoice, setChoice] = useState(() => initialChoice(currentPath));
+  const [noted, setNoted] = useState<NotedWorkspace>();
   const personId = state.user?.personId ?? null;
+  const notedId = noted?.ownerId === personId ? noted.workspaceId : undefined;
+  const noteRecentWorkspace = useCallback(
+    (workspaceId: string) => setNoted({ workspaceId, ownerId: personId }),
+    [personId],
+  );
   const choice = choiceOf(storedChoice, personId);
 
   const applyCheck = useCallback(
@@ -249,10 +278,13 @@ export function useBffSession({
   }, [storedTabId, storedOwnerId]);
 
   useForbiddenRecheck({ workspaceId: resolvedId, recheck });
+  useSessionExpiryRecheck(recheck);
 
   return useMemo(
     () => ({
       ...state,
+      recentWorkspaceIds: withNoted(state.recentWorkspaceIds, notedId),
+      noteRecentWorkspace,
       permissions: permissionsOf(activeWorkspace),
       activeWorkspace,
       lostWorkspaceId: choice.lostId,
@@ -265,6 +297,8 @@ export function useBffSession({
     }),
     [
       state,
+      notedId,
+      noteRecentWorkspace,
       activeWorkspace,
       choice.lostId,
       refusedId,

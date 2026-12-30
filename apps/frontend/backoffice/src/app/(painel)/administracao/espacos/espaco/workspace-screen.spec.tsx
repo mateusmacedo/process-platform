@@ -169,6 +169,7 @@ describe('WorkspaceScreen: membros', () => {
       cursor: undefined,
     });
     expect(api.assignMember).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       personId: 'p-caio',
       roles: ['r-reader'],
@@ -292,6 +293,7 @@ describe('WorkspaceScreen: membros', () => {
       await screen.findByText('Papéis de bia@example.com atualizados.'),
     ).toBeTruthy();
     expect(api.assignMember).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       personId: 'p-bia',
       roles: ['r-reader', 'r-admin'],
@@ -332,6 +334,7 @@ describe('WorkspaceScreen: membros', () => {
       await screen.findByText('Ana não participa mais de Jurídico.'),
     ).toBeTruthy();
     expect(api.removeMember).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       personId: 'p-ana',
     });
@@ -389,6 +392,7 @@ describe('WorkspaceScreen: papéis', () => {
 
     expect(await screen.findByText('Papel "Auditor" salvo.')).toBeTruthy();
     expect(api.createRole).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       role: { name: 'Auditor', permissions: ['boards:read'] },
     });
@@ -419,6 +423,7 @@ describe('WorkspaceScreen: papéis', () => {
       'Você não pode conceder uma permissão que não tem',
     );
     expect(updateRole).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       roleId: 'r-reader',
       role: { name: 'Leitor', permissions: ['boards:read', 'roles:manage'] },
@@ -450,6 +455,7 @@ describe('WorkspaceScreen: papéis', () => {
       'Este é o último papel que administra papéis neste espaço',
     );
     expect(updateRole).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       roleId: 'r-admin',
       role: { name: 'Gestor', permissions: ['members:manage'] },

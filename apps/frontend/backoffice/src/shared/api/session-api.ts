@@ -12,6 +12,8 @@ export type SessionCheck =
       readonly kind: 'signed-in';
       readonly user: SessionUser;
       readonly access: SessionAccess;
+      /** Os últimos espaços usados pela pessoa, do mais novo para o mais antigo. */
+      readonly recentWorkspaceIds?: readonly string[];
     }
   | { readonly kind: 'signed-out' }
   | { readonly kind: 'unavailable' };
@@ -75,6 +77,11 @@ function accessOf(body: Record<string, unknown>): SessionAccess {
   return { platformAdmin: body.platformAdmin === true, workspaces };
 }
 
+function recentOf(body: Record<string, unknown>): readonly string[] {
+  const ids = body.recentWorkspaceIds;
+  return Array.isArray(ids) ? ids.filter(isText) : [];
+}
+
 function sessionOf(body: unknown): SessionCheck {
   if (!isRecord(body)) {
     return { kind: 'unavailable' };
@@ -83,7 +90,13 @@ function sessionOf(body: unknown): SessionCheck {
   if (user === null) {
     return { kind: 'unavailable' };
   }
-  return { kind: 'signed-in', user, access: accessOf(body) };
+  const recentWorkspaceIds = recentOf(body);
+  return {
+    kind: 'signed-in',
+    user,
+    access: accessOf(body),
+    ...(recentWorkspaceIds.length > 0 ? { recentWorkspaceIds } : {}),
+  };
 }
 
 /** NOTE: falha de rede, tempo esgotado e resposta fora do formato chegam como valor, pelo cliente HTTP do painel. */

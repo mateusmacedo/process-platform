@@ -15,6 +15,7 @@ import {
   ACCESS_NAME_MAX_LENGTH,
   type WorkspaceDetails,
 } from '@/shared/api/access-contract';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { useToast } from '@/shared/ui/toast';
 
 export interface InvitePersonProps {
@@ -73,6 +74,13 @@ function InvitationForm({
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   useFormGuard({ value: [email, name, role] });
+  const invitation = {
+    workspaceId: workspace.id,
+    email: email.trim(),
+    name: name.trim(),
+    roleId: role,
+  };
+  const intent = useIntentKey(invitation);
   const complete = email.trim() !== '' && role !== '';
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -83,16 +91,15 @@ function InvitationForm({
     setSending(true);
     setFailure(null);
     const result = await api.inviteMember({
-      workspaceId: workspace.id,
-      email: email.trim(),
-      name: name.trim(),
-      roleId: role,
+      ...invitation,
+      idempotencyKey: intent.current(),
     });
     setSending(false);
     if (!result.ok) {
       setFailure(accessErrorMessage(result.error));
       return;
     }
+    intent.renew();
     toast.success(`Convite enviado a ${result.value.email}.`);
     onInvited();
     onCancel();

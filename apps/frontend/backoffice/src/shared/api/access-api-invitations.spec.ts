@@ -37,7 +37,10 @@ describe('createAccessApi: convite', () => {
       apiResponse({ status: 201, body: PENDING_MEMBER }),
     );
 
-    const result = await api.inviteMember(INVITATION);
+    const result = await api.inviteMember({
+      ...INVITATION,
+      idempotencyKey: 'chave-1',
+    });
 
     expect(result).toEqual({
       ok: true,
@@ -63,7 +66,10 @@ describe('createAccessApi: convite', () => {
       apiResponse({ status: 201, body: { roles: [] } }),
     );
 
-    const result = await api.inviteMember(INVITATION);
+    const result = await api.inviteMember({
+      ...INVITATION,
+      idempotencyKey: 'chave-1',
+    });
 
     expect(result).toEqual(failed({ kind: 'unexpected', status: 201 }));
   });
@@ -82,7 +88,10 @@ describe('createAccessApi: convite', () => {
         }),
       );
 
-      const result = await api.inviteMember(INVITATION);
+      const result = await api.inviteMember({
+        ...INVITATION,
+        idempotencyKey: 'chave-1',
+      });
 
       expect(result.ok).toBe(false);
       if (!result.ok) {

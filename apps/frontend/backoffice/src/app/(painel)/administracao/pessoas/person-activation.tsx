@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import { displayNameOf, type Person } from '@/shared/api/access-contract';
 import type { ApiError } from '@/shared/api/api-result';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 
@@ -84,17 +85,23 @@ function PersonDeactivationDialog({
   const toast = useToast();
   const [deactivating, setDeactivating] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const target = { personId: person.id };
+  const intent = useIntentKey(target);
   const name = displayNameOf(person);
 
   const confirm = async () => {
     setDeactivating(true);
     setFailure(null);
-    const result = await api.deactivatePerson(person.id);
+    const result = await api.deactivatePerson({
+      ...target,
+      idempotencyKey: intent.current(),
+    });
     setDeactivating(false);
     if (!result.ok && !alreadyThere(result.error, ALREADY_INACTIVE)) {
       setFailure(accessErrorMessage(result.error));
       return;
     }
+    intent.renew();
     toast.success(`${name} foi desativada.`);
     onClose();
     onChanged({ ...person, active: false });
@@ -134,16 +141,22 @@ function PersonReactivation({
 }: Readonly<PersonActivationProps>) {
   const toast = useToast();
   const [saving, setSaving] = useState(false);
+  const target = { personId: person.id };
+  const intent = useIntentKey(target);
   const name = displayNameOf(person);
 
   const reactivate = async () => {
     setSaving(true);
-    const result = await api.reactivatePerson(person.id);
+    const result = await api.reactivatePerson({
+      ...target,
+      idempotencyKey: intent.current(),
+    });
     setSaving(false);
     if (!result.ok && !alreadyThere(result.error, ALREADY_ACTIVE)) {
       toast.danger(accessErrorMessage(result.error));
       return;
     }
+    intent.renew();
     toast.success(`${name} foi reativada e pode entrar de novo.`);
     onChanged({ ...person, active: true });
   };

@@ -8,6 +8,7 @@ import {
   type WorkspaceDetails,
   type WorkspaceMember,
 } from '@/shared/api/access-contract';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 import {
@@ -49,6 +50,12 @@ export function MemberAttributesDialog({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   useFormGuard({ value: rows });
+  const change = {
+    workspaceId: workspace.id,
+    personId: member.personId,
+    attributes: attributesOf(rows),
+  };
+  const intent = useIntentKey(change);
   const name = displayNameOf(member);
   const problems = attributeProblems(rows);
 
@@ -60,9 +67,8 @@ export function MemberAttributesDialog({
     setSaving(true);
     setFailure(null);
     const result = await api.changeMemberAttributes({
-      workspaceId: workspace.id,
-      personId: member.personId,
-      attributes: attributesOf(rows),
+      ...change,
+      idempotencyKey: intent.current(),
     });
     setSaving(false);
     if (!result.ok) {
@@ -72,6 +78,7 @@ export function MemberAttributesDialog({
       }
       return;
     }
+    intent.renew();
     toast.success(`Atributos de ${name} atualizados.`);
     onClose();
     onChanged();
