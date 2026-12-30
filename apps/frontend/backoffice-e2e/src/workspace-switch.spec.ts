@@ -40,6 +40,13 @@ const UNKNOWN_WORKSPACE_ID = 'ws-sem-acesso';
 const REFUSAL_TITLE = 'Você não tem acesso a este espaço de trabalho';
 const NEW_BLOCK = 'Inserir Temporizador';
 const UNSAVED = 'Alterações não salvas';
+
+/**
+ * WHY: recarregar antes de o painel levar o processo ao endereço faz o voltar abrir um documento novo, e aí quem
+ * pergunta é o navegador, e não o painel.
+ */
+const EDITOR_IN_FIRST_WORKSPACE = /[?&]espaco=ws-e2e&processo=process-1$/;
+
 const TAB_WORKSPACE_KEY = 'backoffice-workspace';
 const MANY_WORKSPACES = 60;
 /** O contraste mínimo do WCAG 2 (AA) para texto pequeno. */
@@ -291,6 +298,25 @@ test.describe('espaço de trabalho ativo', () => {
     expect(processes.draftText('process-1')).toBe(saved);
   });
 
+  test('sair do documento com rascunho pede confirmação ao navegador', async ({
+    page,
+    board,
+    signIn,
+  }) => {
+    await enterTwoWorkspaces({ page, board, signIn });
+    await makeUnsavedDraft(page);
+    const asked: string[] = [];
+    page.on('dialog', async (dialog) => {
+      asked.push(dialog.type());
+      await dialog.dismiss();
+    });
+
+    await page.evaluate('location.reload()');
+
+    await expect.poll(() => asked).toEqual(['beforeunload']);
+    await expect(nodes(page)).toHaveCount(4);
+  });
+
   test('o voltar do navegador pergunta antes de descartar o rascunho', async ({
     page,
     board,
@@ -302,6 +328,7 @@ test.describe('espaço de trabalho ativo', () => {
     await openEditor(page);
     await switchWorkspace(page, SECOND_WORKSPACE.name);
     await switchWorkspace(page, E2E_WORKSPACE.name);
+    await expect(page).toHaveURL(EDITOR_IN_FIRST_WORKSPACE);
     await page.reload();
     await expectActiveWorkspace(page, E2E_WORKSPACE.name);
     await insertUnsavedBlock(page);
