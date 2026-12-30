@@ -2183,6 +2183,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "As atividades do catálogo, todas as versões, e as interfaces\
             \ embutidas com as operações"
@@ -2221,6 +2227,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -2267,6 +2279,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -2335,6 +2353,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "A conexão, com a revisão no ETag"
           headers:
@@ -2390,6 +2414,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -2470,6 +2500,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Conexão alterada, com a revisão nova no ETag"
           headers:
@@ -2538,6 +2574,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "O catálogo dos tipos de nó, com portas e campos"
           content:
@@ -2579,6 +2621,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -2626,6 +2674,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -2688,6 +2742,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "O parceiro, com a revisão no ETag e os processos que o usam"
           headers:
@@ -2743,6 +2803,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -2824,6 +2890,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Parceiro alterado, com a revisão nova no ETag"
           headers:
@@ -2901,6 +2973,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Página dos processos por nome, com o cursor da seguinte"
           content:
@@ -2943,6 +3021,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3001,6 +3085,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3066,6 +3156,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3148,6 +3244,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Processo arquivado, com a revisão nova no ETag"
           headers:
@@ -3220,6 +3322,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3297,6 +3405,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "As operações do arquivo ou, com as escolhidas no pedido, a\
             \ proposta pronta para o documento; nos dois casos, com o que não entrou"
@@ -3351,6 +3465,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3426,6 +3546,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "O rascunho corrente, com o id da revisão no ETag"
           headers:
@@ -3478,6 +3604,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3537,6 +3669,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3607,6 +3745,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3685,6 +3829,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "A trilha da simulação, a próxima etapa aberta e os problemas"
           content:
@@ -3740,6 +3890,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3803,6 +3959,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3889,6 +4051,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "As versões, da mais nova para a mais antiga"
           content:
@@ -3945,6 +4113,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -4010,6 +4184,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "204":
           description: Versão fora de novos inícios; ela continua legível e a repetição
             não muda nada
@@ -4056,6 +4236,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:

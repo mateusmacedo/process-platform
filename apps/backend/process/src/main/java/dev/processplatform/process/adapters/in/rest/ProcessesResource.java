@@ -54,6 +54,10 @@ import jakarta.ws.rs.core.UriInfo;
 @Path("/v1/workspaces/{workspaceId}/processes")
 @Authenticated
 @Produces(MediaType.APPLICATION_JSON)
+@APIResponse(responseCode = "503",
+    description = "O access não deu as permissões (access_unavailable)",
+    content = @Content(
+        schema = @Schema(implementation = ErrorResponse.class)))
 public class ProcessesResource {
 
   static final String IDEMPOTENCY_KEY = "Idempotency-Key";
