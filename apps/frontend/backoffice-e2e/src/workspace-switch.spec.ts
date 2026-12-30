@@ -40,6 +40,7 @@ const UNKNOWN_WORKSPACE_ID = 'ws-sem-acesso';
 const REFUSAL_TITLE = 'Você não tem acesso a este espaço de trabalho';
 const NEW_BLOCK = 'Inserir Temporizador';
 const UNSAVED = 'Alterações não salvas';
+const TAB_WORKSPACE_KEY = 'backoffice-workspace';
 const MANY_WORKSPACES = 60;
 /** O contraste mínimo do WCAG 2 (AA) para texto pequeno. */
 const MIN_TEXT_CONTRAST = 4.5;
@@ -116,13 +117,30 @@ async function openOtherTab(page: Page, board: BoardWorld): Promise<Page> {
   return tab;
 }
 
-async function makeUnsavedDraft(page: Page): Promise<void> {
-  await openEditor(page);
+async function insertUnsavedBlock(page: Page): Promise<void> {
+  await expect(nodes(page)).toHaveCount(3);
   const library = page.getByRole('region', { name: 'Blocos' });
   await library.getByRole('searchbox', { name: 'Buscar bloco' }).fill('timer');
   await library.getByRole('button', { name: NEW_BLOCK }).click();
   await expect(nodes(page)).toHaveCount(4);
   await expect(draftStatus(page)).toContainText(UNSAVED);
+}
+
+async function makeUnsavedDraft(page: Page): Promise<void> {
+  await openEditor(page);
+  await insertUnsavedBlock(page);
+}
+
+/**
+ * WHY: o `history.back` na página, e não o `goBack` do Playwright, porque o painel desfaz a travessia segurada e a
+ * navegação que o Playwright esperaria não se completa.
+ */
+async function goBack(page: Page): Promise<void> {
+  await page.evaluate(() => window.history.back());
+}
+
+async function goForward(page: Page): Promise<void> {
+  await page.evaluate(() => window.history.forward());
 }
 
 async function chooseSecondWithUnsaved(page: Page) {
@@ -271,6 +289,89 @@ test.describe('espaço de trabalho ativo', () => {
 
     await expectActiveWorkspace(page, SECOND_WORKSPACE.name);
     expect(processes.draftText('process-1')).toBe(saved);
+  });
+
+  test('o voltar do navegador pergunta antes de descartar o rascunho', async ({
+    page,
+    board,
+    signIn,
+    processes,
+  }) => {
+    await enterTwoWorkspaces({ page, board, signIn });
+    const saved = processes.draftText('process-1');
+    await openEditor(page);
+    await switchWorkspace(page, SECOND_WORKSPACE.name);
+    await switchWorkspace(page, E2E_WORKSPACE.name);
+    await insertUnsavedBlock(page);
+    const question = page.getByRole('dialog', { name: UNSAVED });
+
+    await goBack(page);
+    await question.getByRole('button', { name: 'Cancelar' }).click();
+
+    await expect(question).toHaveCount(0);
+    await expectActiveWorkspace(page, E2E_WORKSPACE.name);
+    await expect(page).toHaveURL(/[?&]espaco=ws-e2e(&|$)/);
+    await expect(nodes(page)).toHaveCount(4);
+
+    await goBack(page);
+    await question.getByRole('button', { name: 'Trocar sem salvar' }).click();
+
+    await expectActiveWorkspace(page, SECOND_WORKSPACE.name);
+    await expect(page).toHaveURL(/[?&]espaco=ws-e2e-2(&|$)/);
+    expect(processes.draftText('process-1')).toBe(saved);
+  });
+
+  test('o avançar do navegador também pergunta, e "Salvar e trocar" grava', async ({
+    page,
+    board,
+    signIn,
+    processes,
+  }) => {
+    await enterTwoWorkspaces({ page, board, signIn });
+    const saved = processes.draftText('process-1');
+    await openEditor(page);
+    await switchWorkspace(page, SECOND_WORKSPACE.name);
+    await goBack(page);
+    await expectActiveWorkspace(page, E2E_WORKSPACE.name);
+    await insertUnsavedBlock(page);
+
+    await goForward(page);
+    const question = page.getByRole('dialog', { name: UNSAVED });
+    await question.getByRole('button', { name: 'Salvar e trocar' }).click();
+
+    await expectActiveWorkspace(page, SECOND_WORKSPACE.name);
+    await expect.poll(() => processes.draftText('process-1')).not.toBe(saved);
+    expect(processes.draftText('process-1')).toContain('timer');
+  });
+
+  test('a recusa não chama a API nem grava o espaço na aba', async ({
+    page,
+    board,
+    signIn,
+  }) => {
+    await enterTwoWorkspaces({ page, board, signIn });
+    const workspaces = workspacesCalled(page);
+    const tabWorkspace = () =>
+      page.evaluate(
+        (key) => window.sessionStorage.getItem(key),
+        TAB_WORKSPACE_KEY,
+      );
+
+    await page.goto(inWorkspace('/quadro', UNKNOWN_WORKSPACE_ID));
+    await expect(
+      page.getByRole('heading', { name: REFUSAL_TITLE }),
+    ).toBeVisible();
+    await page
+      .getByRole('navigation', { name: 'Menu lateral' })
+      .getByRole('link', { name: 'Início' })
+      .click();
+
+    await expect(page).not.toHaveURL(/espaco=/);
+    await expect(page.getByRole('contentinfo')).toContainText(
+      'Nenhum espaço de trabalho aberto',
+    );
+    expect(workspaces).toEqual([]);
+    expect(await tabWorkspace()).toBeNull();
   });
 
   test('quem administra a plataforma acha um espaço na lista longa pela busca', async ({
