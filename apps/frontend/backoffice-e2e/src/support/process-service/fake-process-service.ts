@@ -13,6 +13,7 @@ import { DRAFT_HANDLERS } from './draft-handlers';
 import { PARTNER_HANDLERS } from './partner-handlers';
 import { PROCESS_HANDLERS } from './process-handlers';
 import type { ProcessHandlers } from './request';
+import { SAMPLE_SET_HANDLERS } from './sample-set-handlers';
 import { SCHEMA_CONVERSION_HANDLERS } from './schema-conversion-handlers';
 import { VERSION_HANDLERS } from './version-handlers';
 import type { ProcessWorld } from './world';
@@ -33,6 +34,7 @@ const UNAVAILABLE_CODE = 'process_unavailable';
 const HANDLERS: ProcessHandlers = {
   ...PROCESS_HANDLERS,
   ...DRAFT_HANDLERS,
+  ...SAMPLE_SET_HANDLERS,
   ...VERSION_HANDLERS,
   ...ANALYSIS_HANDLERS,
   ...CONNECTION_HANDLERS,
