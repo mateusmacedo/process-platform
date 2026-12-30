@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 
 import {
+  isAssistanceCall,
   isBoardCall,
   isProcessCall,
   isRunCall,
@@ -44,6 +45,12 @@ const PROCESS_CALLS: readonly CallRow[] = [
   ['DELETE', '/partners/partner-1'],
 ];
 
+const ASSISTANCE_CALLS: readonly CallRow[] = [
+  ['GET', '/assistance/settings'],
+  ['PUT', '/assistance/settings'],
+  ['GET', '/assistance/suggestions?state=open'],
+];
+
 const BOARD_CALLS: readonly CallRow[] = [
   ['POST', '/cards/card-1/runs'],
   ['GET', '/cards/card-1'],
@@ -72,6 +79,18 @@ test.describe('simulação: de quem é cada chamada do painel', () => {
 
       expect(isProcessCall(call)).toBe(true);
       expect(isBoardCall(call)).toBe(false);
+      expect(isRunCall(call)).toBe(false);
+      expect(isTaskCall(call)).toBe(false);
+    });
+  }
+
+  for (const row of ASSISTANCE_CALLS) {
+    test(`${row[0]} ${row[1]} é do assistance, e só dele`, () => {
+      const call = panelCall(row);
+
+      expect(isAssistanceCall(call)).toBe(true);
+      expect(isBoardCall(call)).toBe(false);
+      expect(isProcessCall(call)).toBe(false);
       expect(isRunCall(call)).toBe(false);
       expect(isTaskCall(call)).toBe(false);
     });

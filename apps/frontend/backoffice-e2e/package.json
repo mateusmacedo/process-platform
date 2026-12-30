@@ -9,6 +9,7 @@
   "nx": {
     "implicitDependencies": [
       "access",
+      "assistance",
       "backoffice",
       "backoffice-bff",
       "board",
