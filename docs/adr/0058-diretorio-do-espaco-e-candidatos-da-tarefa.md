@@ -46,7 +46,7 @@ A especificação do BPMN descreve quem executa uma atividade como uma pessoa, u
     - **O que serve de resultado**: na pessoa, o id ou o e-mail; no papel, no grupo, no cargo e na unidade, o id ou o nome, sem diferenciar maiúsculas.
     - **Sem hierarquia**: o diretório não diz quem manda em quem. Vale quem tem o cargo e está na mesma unidade, e quem está em duas unidades conta nas duas.
     - **Quando consulta**: uma vez, na abertura de cada tarefa que tem um candidato desses, por atividade do `run-worker`, com o token de máquina ([ADR 0033](./0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)). A tarefa reaberta no vencimento consulta de novo; a que a migração traz fica com quem tinha. O candidato com `id` e sem recorte segue sem consulta.
-    - **O que falta não para a tarefa**: a consulta tenta 5 vezes. Se o `access` não responde, se a expressão falha ou não dá um texto, se a referência não existe ou se ninguém sobra no recorte, aquele candidato não acrescenta ninguém e os outros valem. O motivo de cada um sai no `WARN` "Candidato incompleto" e no fato `run.candidates-unresolved.v1` da linha do tempo, sem o valor da expressão, que pode ser um e-mail. Sem ninguém no fim, vale o item 13.
+    - **O que falta não para a tarefa**: a consulta tenta 5 vezes. Se o `access` recusa o pedido (a falta de resposta é o adendo de 30/12/2026), se a expressão falha ou não dá um texto, se a referência não existe ou se ninguém sobra no recorte, aquele candidato não acrescenta ninguém e os outros valem. O motivo de cada um sai no `WARN` "Candidato incompleto" e no fato `run.candidates-unresolved.v1` da linha do tempo, sem o valor da expressão, que pode ser um e-mail. Sem ninguém no fim, vale o item 13.
     - **O teto**: os 20 primeiros, na ordem do desenho e do diretório; o corte aparece com o motivo `over_limit`.
     - **Na simulação**: ela não consulta o diretório. Mostra a expressão, os valores que ela deu e a pessoa do recorte, com quem simula no lugar de quem iniciou.
 
@@ -90,3 +90,8 @@ Alternativas que ficaram de fora:
   - A resposta do mantenedor aos pontos que hoje seguem a opção recomendada: grupo, cargo e unidade como tipos, com a organização valendo o espaço inteiro; o atributo como chave e valor em texto, o formato da chave e a leitura por qualquer membro; a mudança do diretório só no log, sem pessoa; os limites de 1000 pessoas por agrupamento, 20 atributos por membro e 200 caracteres por valor; a reatribuição que não confere papel nem agrupamento; e o nome `activityState`.
   - Cada entrega que mudar quem responde por uma tarefa ou quem lê o diretório: este ADR é revisto no mesmo PR.
   - Um p95 da leitura do espaço ou da caixa que cresça com o número de agrupamentos.
+
+## Adendo (30/12/2026): sem resposta do `access`, a etapa espera
+
+- Sem resposta do `access` (rede, prazo, `401`, `429` ou `5xx`), a etapa não desiste nem abre a tarefa sem os candidatos: ela espera o `access` voltar, sem limite de tempo. A recusa que ele responde continua com as 5 tentativas.
+- O `run-worker` repete o `WARN` `Access unavailable` no máximo uma vez a cada 4 minutos por instância, com o número de execuções à espera, e para quando a última sai da espera. O alerta `access-indisponivel` olha os últimos 10 minutos; com 5, ele se apagaria entre duas repetições, com a etapa ainda parada.

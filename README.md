@@ -94,6 +94,7 @@ O painel só funciona com a API: o quadro e as definições de processo vivem no
 ├── packages/                libs compartilhadas
 │   ├── board-persistence/   adaptadores da tabela do board, da API e do consumidor do stream
 │   ├── contracts/           esquemas JSON Schema das mensagens entre serviços (board, run e task) e da carga pública do webhook do integration, que não é mensagem do barramento
+│   ├── idempotency/         chave de idempotência, hash do pedido e recibo da repetição (access)
 │   ├── integration-persistence/  adaptadores da tabela do integration e do Secrets Manager, usados pela API e pelo consumidor
 │   ├── machine-client/      segredo do cliente de máquina dos serviços Java, lido do Secrets Manager
 │   ├── outbox/              forma do item da outbox, publicador e varredura (board, run e task)

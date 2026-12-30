@@ -18,4 +18,5 @@ Padrões completos e exemplos: skill `skill-error-handling`; em Go, veja também
 - Fila: o handler de lote devolve só as mensagens que falharam (`batchItemFailures`); não lance erro para o lote inteiro e não engula a falha. Quem processa precisa ser idempotente.
 - Chamada a serviço externo (inclusive AWS) tem **timeout** explícito.
 - Erro de validação de entrada é **400** (com os campos inválidos); falta de permissão é **403**; autenticação ausente ou inválida é **401**. Não use 500 para erro do cliente.
+- Serviço Java que consulta a autorização responde **503** `access_unavailable` quando o `access` não responde ou falha, e nunca 403 nem 500: a lib `packages/rest-errors` traduz, registra a linha `Access unavailable` e conta a medida (ADR 0033). No `run-worker` não há resposta a dar: a etapa espera.
 - O formato do corpo de erro dos templates está no `AGENTS.md` de `apps/backend` (`{"error":{"code","message","requestId"}}`). Ele não está fixado em ADR: siga-o e, se precisar de outro, registre a decisão.

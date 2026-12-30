@@ -33,3 +33,16 @@ Alternativas que ficaram de fora:
 - **Ganhos**: nenhum evento sem mudança nem mudança sem evento; repetição de comando ou de mensagem sem efeito duplicado; o mesmo envelope em Java e Go.
 - **Custos e riscos**: cada serviço mantém outbox, publicador e varredura; o consumo é eventual, e a tela mostra o estado intermediário (por exemplo, o início pendente no cartão); a TTL do DynamoDB não tem hora exata para apagar (na AWS, até alguns dias), então nada depende dela para correção, só para limpeza.
 - **Gatilho de revisão**: volume de eventos ou latência que o caminho Streams, EventBridge e SQS não sustente, ou necessidade de ordem global entre agregados. Para o banco dos serviços: busca e filtros que índice mais filtro no DynamoDB não sustentem e que uma projeção de leitura não resolva, ou a API de um serviço ir de vez para container, o que tira da Lambda o problema das conexões com um banco relacional.
+
+## Adendo (30/12/2026): chave e recibo no `access`, pela lib `idempotency`
+
+Este adendo estende a regra dos comandos idempotentes e não altera a decisão acima.
+
+- O formato da chave, o hash do pedido (método, caminho e corpo) e a leitura do recibo moram na lib Java `packages/idempotency`, que os núcleos usam sem Quarkus nem SDK da AWS. A gravação do recibo continua no adaptador de persistência do serviço, com o item da lib `outbox`, na mesma `TransactWriteItems` da mudança, com validade de 24 horas.
+- O `access` exige `Idempotency-Key` em toda rota que grava. A rota que só consulta o diretório é dispensada, com o motivo no contrato (`x-idempotency-exempt`).
+- Sem a chave, ou com chave fora do formato, a resposta é `400 invalid_input`; chave reusada com outro pedido, `409 idempotency_key_reused`; outra tentativa da mesma chave ainda não terminada, `409 conflict`.
+- A repetição com resposta só sai depois da permissão atual de quem pede.
+- Limite aceito: o recibo é a única memória da tentativa. Se a concessão da administração cai antes dele, outra pessoa retira a administração e a primeira repete a chave, a repetição concede de novo: sem recibo, ela é um pedido novo de quem tem permissão, e o servidor não tem como saber a ordem das intenções.
+- Limite aceito: a criação de pessoa que valeu no provedor e caiu antes do registro, seguida do primeiro acesso da pessoa e da repetição, responde `409`. A pessoa existe e nada se duplica.
+- A checagem `tools/ai/check-idempotency.mjs` reprova, no `pnpm lint` e no CI, rota de gravação sem a chave obrigatória e sem o motivo da dispensa. As rotas que ainda não cumprem estão nomeadas, uma a uma, na lista `PENDING` dela; a entrada que passa a cumprir também reprova.
+- Os demais serviços continuam com a cópia própria da chave e do recibo; o `process` passa à lib pela issue #325.
