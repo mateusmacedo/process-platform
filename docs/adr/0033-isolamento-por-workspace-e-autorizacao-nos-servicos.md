@@ -39,11 +39,11 @@ Este adendo acrescenta uma exceção e não altera as decisões acima.
 
 ## Adendo (23/12/2026): clientes de máquina da conferência de campo
 
-Este adendo acrescenta dois clientes de máquina e não altera as decisões acima ([ADR 0054](./0054-conferencia-de-campo-por-api-externa.md)).
+Este adendo acrescenta três clientes de máquina e não altera as decisões acima ([ADR 0054](./0054-conferencia-de-campo-por-api-externa.md)).
 
 - O `activity-worker` ganha o próprio cliente de máquina, para ler a conexão no `process`. O `process` passa a aceitar dois clientes de máquina, o do `run` e o do `activity-worker`, cada um só nas rotas de leitura que o escopo dele libera.
-- O `task` ganha um cliente de máquina com um escopo só, `process-platform-services/connections.check`, que libera a rota `POST /v1/workspaces/{workspaceId}/field-checks` do `activity-worker`. A rota recusa qualquer outro cliente e o token de pessoa.
-- Essa rota usa `POST`, mas é de consulta: a permissão da pessoa já foi conferida pelo `task`, e a rota não muda o estado de nenhum serviço. A entrada externa continua a única rota de escrita que aceita credencial de máquina.
+- O `task` ganha um cliente de máquina com um escopo só, `process-platform-services/connections.check`, que libera as rotas `POST /v1/workspaces/{workspaceId}/field-checks` e `field-check-batches` do `activity-worker`. O `run` ganha um cliente próprio, só com esse escopo, para conferir na resolução de um incidente. As rotas recusam qualquer outro cliente e o token de pessoa.
+- Essas rotas usam `POST`, mas são de consulta: a permissão da pessoa já foi conferida pelo `task` ou pelo `run`, e elas não mudam o estado de nenhum serviço. A entrada externa continua a única rota de escrita que aceita credencial de máquina.
 
 ## Adendo (25/12/2026): o `run` consulta o diretório do `access`
 

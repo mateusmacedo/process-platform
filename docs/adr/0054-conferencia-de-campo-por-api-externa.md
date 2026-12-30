@@ -15,11 +15,11 @@ O que já existe não serve como está:
 
 ## Decisão
 
-**O campo de texto declara a conferência**: `check: { connectionId, path, message, whenUnavailable }`. O caminho tem exatamente um `{valor}`, que ocupa um segmento inteiro ou o valor inteiro de um parâmetro. O método é sempre GET. Até 5 campos por etapa, só no primeiro nível do formulário. O campo sem conferência não escreve a propriedade, e o resumo da versão dele não muda.
+**O campo de texto declara a conferência**: `check: { connectionId, path, message, whenUnavailable }`. O caminho tem exatamente um `{valor}`, que ocupa um segmento inteiro ou o valor inteiro de um parâmetro. O método é sempre GET. Até 5 campos por etapa, no primeiro nível do formulário ou como subcampo de um grupo que se repete, e cada subcampo conta como um campo. O campo sem conferência não escreve a propriedade, e o resumo da versão dele não muda.
 
-**O caminho é painel → BFF → `task` → `activity-worker`.** O módulo do `activity-worker` ganha uma entrada HTTP em Lambda, ao lado do worker do Temporal, com o mesmo núcleo: a leitura do segredo, a proteção contra SSRF, a taxa e as vagas da conexão.
+**O caminho é painel → BFF → `task` → `activity-worker`, e, na resolução de um incidente, painel → BFF → `run` → `activity-worker`.** O módulo do `activity-worker` ganha uma entrada HTTP em Lambda, ao lado do worker do Temporal, com o mesmo núcleo: a leitura do segredo, a proteção contra SSRF, a taxa e as vagas da conexão.
 
-**O destino nunca vai no pedido.** O `task` manda o id da conexão, o caminho, o valor e a pessoa, e o `activity-worker` lê a conexão no `process`, com o próprio cliente de máquina. Se o pedido levasse o destino, quem tivesse o token do `task` mandaria o segredo de qualquer conexão para um servidor próprio.
+**O destino nunca vai no pedido.** O `task` ou o `run` manda o id da conexão, o caminho, o valor e a pessoa, e o `activity-worker` lê a conexão no `process`, com o próprio cliente de máquina. Se o pedido levasse o destino, quem tivesse o token do `task` mandaria o segredo de qualquer conexão para um servidor próprio.
 
 **A consulta usa POST.** Ela não grava nem dispara efeito de negócio, então continua sendo uma consulta do [ADR 0024](./0024-consulta-entre-servicos-e-operacoes-por-mensagem.md); o verbo muda para o valor, que pode ser um CPF, não ir na URL nem nos logs de acesso.
 
@@ -31,19 +31,21 @@ O que já existe não serve como está:
 | 400, 404, 410 e 422                                                            | recusado     |
 | Qualquer outra, prazo esgotado, destino bloqueado, segredo ou conexão ausentes | indisponível |
 
-**O `task` é a autoridade.** Ele confere ao preencher, para avisar cedo, e confere de novo ao decidir, antes de gravar. O veredito nunca vem do navegador, e o agregado recusa a decisão que não traz o veredito de cada campo configurado. No interpretador, a recusa chegaria depois do `task.decided.v1`, quando o `board`, o `integration` e os webhooks já teriam reagido.
+**O `task` é a autoridade.** Ele confere ao preencher, para avisar cedo, e confere de novo ao decidir, antes de gravar. O veredito nunca vem do navegador, e o agregado recusa a decisão que não traz o veredito de cada campo configurado, inclusive o de cada célula de um grupo. No interpretador, a recusa chegaria depois do `task.decided.v1`, quando o `board`, o `integration` e os webhooks já teriam reagido.
 
-**API fora do ar**: `allow`, o padrão, conclui e grava os campos não conferidos na decisão, no histórico e no evento `task.decided.v1`; o `run` os guarda junto dos valores da etapa, e o cartão mostra "Não conferido na API" ao lado do valor. `block` não conclui. Limite de chamadas estourado é `429`, e nunca "indisponível": ninguém passa um valor forçando o limite.
+**API fora do ar**: `allow`, o padrão, conclui e grava os campos não conferidos na decisão, no histórico e no evento `task.decided.v1`; o `run` os guarda junto dos valores da etapa, pelo id do campo ou, na célula de um grupo, por `<grupo>/<linha>/<subcampo>`, e junta as marcas das voltas do "para cada" e da tarefa que se repete, e o cartão mostra "Não conferido na API" ao lado do valor. `block` não conclui. Limite de chamadas estourado é `429`, e nunca "indisponível": ninguém passa um valor forçando o limite.
 
 **Limites**: 20 conferências por minuto por pessoa; a conferência ao preencher usa até a metade da taxa e das vagas da conexão, e a da decisão usa o limite inteiro, no mesmo contador das atividades. O resultado fica 5 minutos guardado, e a decisão só o usa quando a API falha. A tabela não guarda o valor: a chave do item é um HMAC do destino, do caminho e do valor.
 
-**Permissões**: confere quem pode concluir a tarefa. O `activity-worker` só atende ao cliente de máquina do `task`, com o escopo `connections.check`, e o `process` passa a aceitar dois clientes de máquina ([ADR 0033](./0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)).
+**Vários valores vão num lote** (`POST .../field-check-batches`), na decisão com grupo e na resolução de um incidente. Cada valor distinto é perguntado uma vez, até 50 por pedido; acima disso, a resposta é `400 too_many_checked_values`. O lote conta 1 no limite da pessoa e 1 por valor distinto chamado na taxa da conexão, e as vagas e a taxa são tomadas antes da primeira chamada: se não couber, o lote inteiro recebe `429`. Uma conexão com taxa por minuto menor que os valores distintos do lote responde sempre `429`: quem opera precisa subir a taxa da conexão.
 
-**A resolução de um incidente não confere.** O `confirm` de uma tarefa vencida é ato de quem tem `executions:manage`, e a tela avisa que os valores não foram conferidos. A migração, a simulação e a prévia também não chamam a API.
+**Permissões**: confere quem pode concluir a tarefa ou resolver o incidente. O `activity-worker` só atende aos clientes de máquina do `task` e do `run`, com o escopo `connections.check`; o do `run` é próprio da conferência, separado do cliente com que o `run` lê os outros serviços. O `process` aceita o cliente de máquina do `activity-worker`, além do do `run` ([ADR 0033](./0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)).
 
-**Traces**: a conferência continua o trace do `task` e o repassa ao `process`, com a política do [ADR 0052](./0052-traces-http-com-opentelemetry-nos-servicos.md); a API externa e o provedor de identidade não recebem contexto de trace, e o valor não entra no span.
+**A resolução de um incidente também confere.** No `confirm`, o `run` confere os campos preenchidos, inclusive os das células, com a mesma regra do `whenUnavailable`. Um valor recusado, ou sem resposta num campo `block`, barra a resolução com `422 field_check_refused`. Só passa por exceção: a pessoa precisa da permissão `executions:override-check`, além de `executions:manage`, e escreve uma justificativa de 10 a 500 caracteres. A justificativa fica registrada na resolução, e os campos que passaram assim ficam marcados como não conferidos. A exceção existe só na resolução do incidente, e não na tarefa. O papel `Administrador` de um workspace que já existe não ganha a permissão sozinho ([ADR 0049](./0049-migracao-de-execucoes-entre-versoes.md)). Depois do primeiro incidente resolvido com exceção, a versão anterior do `run` não lê aquele registro: a correção é sempre para a frente. A migração, a simulação e a prévia não chamam a API.
 
-**Prazos**: 3 s para a API externa e 8 s para a conferência inteira, contados no `task`, para a resposta caber nos 10 s do BFF. Quando a partida a frio estoura os 8 s, o resultado é indisponível: ao preencher, a tela avisa e a pessoa segue; ao decidir, vale o `whenUnavailable` do campo. A conferência ao preencher acorda a cadeia, então a da decisão, segundos depois, encontra tudo quente.
+**Traces**: a conferência continua o trace de quem chamou (`task` ou `run`) e o repassa ao `process`, com a política do [ADR 0052](./0052-traces-http-com-opentelemetry-nos-servicos.md); a API externa e o provedor de identidade não recebem contexto de trace, e o valor não entra no span.
+
+**Prazos**: 3 s para a API externa e 8 s para a conferência inteira, contados no `task` e no `run`, para a resposta caber nos 10 s do BFF. Quando a partida a frio estoura os 8 s, o resultado é indisponível: ao preencher, a tela avisa e a pessoa segue; ao decidir, vale o `whenUnavailable` do campo. A conferência ao preencher acorda a cadeia, então a da decisão, segundos depois, encontra tudo quente.
 
 ### Medição
 
@@ -70,8 +72,8 @@ Alternativas que ficaram de fora:
 
 - **Ganhos**: o erro aparece na hora de preencher, e a decisão recusada não chega à execução; nada de novo sabe ler segredo de conexão.
 - **Custos e riscos**:
-  - Um segundo artefato do mesmo módulo Go e uma cadeia de consultas mais longa: `board` → `task` → `activity-worker` → `process` → `access`. Ela não tem ciclo, e o `process` não pode chamar o `activity-worker`.
+  - Um segundo artefato do mesmo módulo Go e uma cadeia de consultas mais longa: `board` → `task` → `activity-worker` → `process` → `access`, além de `run` → `activity-worker`. Ela não tem ciclo, e o `process` não pode chamar o `activity-worker`.
   - Um valor que faça a API responder fora da tabela (5xx, 403, 414 ou 429) passa com aviso no modo `allow`, e também a decisão que pegue a cadeia inteira a frio. Quem não aceita isso usa `block`, e a tela diz isso ao lado da opção.
   - A API que responde 200 com o erro no corpo não é atendida.
   - O caminho configurado é visível a quem tem `processes:read`: token vai no segredo da conexão, e a tela avisa.
-- **Gatilho de revisão**: uma API que só responda no corpo, a conferência dentro de um grupo de linhas, um p95 acima de 500 ms ou decisões gravadas sem conferência por causa da partida a frio.
+- **Gatilho de revisão**: uma API que só responda no corpo, um p95 acima de 500 ms ou decisões gravadas sem conferência por causa da partida a frio.

@@ -25,6 +25,7 @@ Regras do dialeto, que o adaptador aplica:
 
 - Só existem os grupos `etapas` e, dentro de um subprocesso, `entrada`. No valor inicial dos campos de um bloco que repete existe também o grupo `repeticao` ([ADR 0041](./0041-listas-laco-declarado-e-para-cada.md)). A regra de exibição de um campo lê só o grupo `formulario`, e a expressão que tira da mensagem o valor de uma chave de correlação, só o grupo `mensagem`, a carga dela; nenhum dos dois existe nas outras expressões. O vínculo que liga a chave aos dados do processo lê só o grupo `etapas`. As expressões que dizem quem recebe uma tarefa leem também o grupo `execucao`, com um dado só, `iniciadaPor`: o id da pessoa que iniciou a execução, que falta quando um sistema a iniciou.
 - Todo número inteiro escrito na expressão é tratado como decimal. Os números dos campos são decimais, e o CEL não mistura inteiro com decimal numa conta: sem essa regra, `valor * 2` falharia.
+- Comparar um campo de escolha com um texto que não está entre as opções dele não publica (`choice-option`): a condição nunca seria atendida.
 - Data é texto `AAAA-MM-DD` e compara como texto.
 
 **Onde as expressões entram:**
@@ -44,6 +45,7 @@ Regras do dialeto, que o adaptador aplica:
 **Um campo pode ter uma regra de exibição (`visibleWhen`).** Ela vale nos blocos em que uma pessoa preenche campos e lê as respostas em andamento como `formulario.<chave do campo>`, que ainda não são dados gravados de uma etapa:
 
 - A regra só lê campos que vêm **antes** dela no mesmo formulário. Não existe círculo, e uma passada na ordem da lista resolve todos os campos. A validação aponta a regra que cita o próprio campo, um campo posterior ou um que não existe, e o processo não publica.
+- Num grupo que se repete, a regra de um subcampo vale linha a linha. Ela lê os campos do formulário que vêm antes do grupo, como `formulario.<chave do campo>`, e os subcampos anteriores da mesma linha, como `linha.<chave do subcampo>`. Ela não lê o próprio grupo.
 - O campo aparece só quando a regra resulta em verdadeiro. Resposta que falta, resultado de outro tipo ou erro de cálculo ocultam o campo. A resposta de um campo oculto conta como ausente, e a caixa não marcada conta como falso.
 - Campo oculto não é cobrado, mesmo obrigatório, e o valor dele não é gravado. Valor enviado para um campo oculto é descartado, sem recusa.
 - Quem confere é o backend: o `task` ao concluir a tarefa e o interpretador ao receber a decisão, com o mesmo código da `process-graph`. O interpretador é o mesmo na execução, na simulação, na resolução de um incidente e na migração entre versões.
