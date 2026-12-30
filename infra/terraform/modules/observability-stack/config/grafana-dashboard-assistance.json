@@ -1,0 +1,522 @@
+{
+  "uid": "assistencia",
+  "title": "Operação assistida",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "templating": {
+    "list": []
+  },
+  "links": [],
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Sugestões por desfecho",
+      "description": "Uma por sugestão encerrada pelo consumidor: pronta ou a causa da falha.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (desfecho) (count_over_time({service_name=\"assistance-consumer\"} |= `Suggestion answered` | regexp `outcome=(?P<desfecho>\\w+)` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{desfecho}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 1,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Duração por etapa",
+      "description": "Espera na fila (queue) e resposta (answer), percentil 95.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.95, {service_name=\"assistance-consumer\"} |= `\"Name\":\"SuggestionStageMillis\"` | json etapa=\"Stage\", duracao=\"SuggestionStageMillis\" | unwrap duracao | __error__=`` [$__auto]) by (etapa)",
+          "queryType": "range",
+          "legendFormat": "{{etapa}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "id": 2,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Tempo até a primeira parte",
+      "description": "Do início da resposta à primeira parte gravada, percentil 95.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.95, {service_name=\"assistance-consumer\"} |= `\"Name\":\"SuggestionFirstPartMillis\"` | json duracao=\"SuggestionFirstPartMillis\" | unwrap duracao | __error__=`` [$__auto]) by (service_name)",
+          "queryType": "range",
+          "legendFormat": "primeira parte"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "id": 3,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Chamadas de ferramenta",
+      "description": "Por ferramenta e resultado.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (ferramenta, resultado) (count_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"ToolCalls\"` | json ferramenta=\"Tool\", resultado=\"Outcome\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{ferramenta}} {{resultado}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 4,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Partes recusadas",
+      "description": "Parte que não passou na conferência, por motivo.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (motivo) (count_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"PartsRejected\"` | json motivo=\"Reason\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{motivo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 5,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Gasto",
+      "description": "Pedidos recusados pelo teto, chamadas lançadas pelo máximo reservado e sugestões que custaram mais do que o reservado.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({service_name=~\"assistance|assistance-consumer\"} |= `\"Name\":\"SpendRefusals\"` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "recusados pelo teto"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(count_over_time({service_name=~\"assistance|assistance-consumer\"} |= `\"Name\":\"SpendHeldAtMaximum\"` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "lançados pelo máximo"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(count_over_time({service_name=~\"assistance|assistance-consumer\"} |= `\"Name\":\"SpendOverrun\"` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "acima do máximo reservado"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 6,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Retentativas e recusas no meio",
+      "description": "Voltas repetidas e sugestões encerradas por permissão retirada ou espaço excluído.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (motivo) (count_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"SuggestionRetries\"` | json motivo=\"Reason\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "retentativa {{motivo}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (motivo) (count_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"SuggestionRefusals\"` | json motivo=\"Reason\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "recusa {{motivo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 7,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Cancelamentos e paradas",
+      "description": "Pedidos cancelados ou parados pela pessoa, pela etapa em que estavam.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (etapa, acao) (count_over_time({service_name=\"assistance\"} |= `\"Name\":\"SuggestionCancellations\"` | json etapa=\"Stage\", acao=\"Action\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{etapa}} {{acao}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 8,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 27,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Sem resposta do access",
+      "description": "Pedidos da API recusados com 503, por motivo. No consumidor, a falta de resposta aparece em Sugestões por desfecho (access_unavailable).",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (reason) (count_over_time({service_name=~\"assistance|assistance-consumer\"} |= `\"Name\":\"AccessUnavailable\"` | json reason=\"reason\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{reason}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 9,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Disputas de escrita",
+      "description": "Gravações na tabela que outro pedido disputou e que por isso se repetiram.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({service_name=~\"assistance|assistance-consumer\"} |= `\"Name\":\"WriteDisputes\"` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "disputas"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 10,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Gasto do mês por espaço",
+      "description": "Quanto do teto do mês cada espaço já comprometeu, depois de cada sugestão. O alerta toca acima de 80%.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"SpendCommittedPercent\"` | json espaco=\"workspaceId\", percentual=\"SpendCommittedPercent\" | unwrap percentual | __error__=`` [$__auto]) by (espaco)",
+          "queryType": "range",
+          "legendFormat": "{{espaco}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "spanNulls": true,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 11,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 24,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Mensagens à espera",
+      "description": "Mensagens visíveis nas filas do consumidor, ainda não recebidas. A geração em andamento não conta.",
+      "targets": [
+        {
+          "refId": "A",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "default",
+          "namespace": "AWS/SQS",
+          "metricName": "ApproximateNumberOfMessagesVisible",
+          "dimensions": {
+            "QueueName": ["WAITING_QUEUE_NAMES"]
+          },
+          "matchExact": true,
+          "statistic": "Maximum",
+          "period": "60",
+          "id": "",
+          "expression": "",
+          "label": "${PROP('Dim.QueueName')}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 12,
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "cloudwatch"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Idade da mensagem mais antiga",
+      "description": "Há quanto tempo a mensagem mais antiga de cada fila do consumidor espera, contando a que está em andamento. O alerta de fila parada toca acima do limite de cada fila.",
+      "targets": [
+        {
+          "refId": "A",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "default",
+          "namespace": "AWS/SQS",
+          "metricName": "ApproximateAgeOfOldestMessage",
+          "dimensions": {
+            "QueueName": ["WAITING_QUEUE_NAMES"]
+          },
+          "matchExact": true,
+          "statistic": "Maximum",
+          "period": "60",
+          "id": "",
+          "expression": "",
+          "label": "${PROP('Dim.QueueName')}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 13,
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "cloudwatch"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 54,
+        "w": 12,
+        "h": 9
+      }
+    }
+  ]
+}

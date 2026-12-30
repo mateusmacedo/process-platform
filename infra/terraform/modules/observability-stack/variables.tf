@@ -158,6 +158,8 @@ variable "failure_queues" {
     "run-inbox"              = "process-platform-local-run-inbox-dlq"
     "integration-inbox"      = "process-platform-local-integration-inbox-dlq"
     "integration-deliveries" = "process-platform-local-integration-deliveries-dlq"
+    "assistance-inbox"       = "process-platform-local-assistance-inbox-dlq"
+    "assistance-suggestions" = "process-platform-local-assistance-suggestions-dlq"
     "access-batches"         = "access-consumer-local-failed-batches"
     "board-batches"          = "board-consumer-local-failed-batches"
     "integration-batches"    = "integration-consumer-local-failed-batches"
@@ -168,6 +170,23 @@ variable "failure_queues" {
   validation {
     condition     = alltrue([for name in keys(var.failure_queues) : can(regex("^[a-z0-9-]{1,35}$", name))])
     error_message = "O nome curto tem até 35 minúsculas, dígitos e hífens: ele entra no uid da regra, que o Grafana limita a 40."
+  }
+}
+
+# WHY: o limite fica acima do que uma fila saudável chega a ter. Nas sugestões,
+# 300 s é o dobro do timeout de 150 s da função; no inbox, 900 s passa de duas
+# entregas com a visibilidade de 360 s.
+variable "waiting_queues" {
+  description = "Filas de entrada com alerta de fila parada e gráfico de espera, um nome curto por fila, com a idade em segundos da mensagem mais antiga a partir da qual a fila está parada."
+  type        = map(object({ name = string, stalled_after_seconds = number }))
+  default = {
+    "assistance-suggestions" = { name = "process-platform-local-assistance-suggestions", stalled_after_seconds = 300 }
+    "assistance-inbox"       = { name = "process-platform-local-assistance-inbox", stalled_after_seconds = 900 }
+  }
+
+  validation {
+    condition     = alltrue([for name in keys(var.waiting_queues) : can(regex("^[a-z0-9-]{1,33}$", name))])
+    error_message = "O nome curto tem até 33 minúsculas, dígitos e hífens: ele entra no uid da regra, que o Grafana limita a 40."
   }
 }
 

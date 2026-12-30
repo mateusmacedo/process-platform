@@ -122,7 +122,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (service_name) (count_over_time({service_name=~\".+-(consumer|worker)\", level=~\"WARN|ERROR\"} |~ `(Inbox message|Stream change|Stream record|Outbox record) failed|da run-inbox não concluída|run-inbox, deixada` [$__auto]))",
+          "expr": "sum by (service_name) (count_over_time({service_name=~\".+-(consumer|worker)\", level=~\"WARN|ERROR\"} |~ `(Inbox message|Stream change|Stream record|Outbox record) failed|da run-inbox não concluída|run-inbox, deixada|Suggestion not answered|Workspace not closed` [$__auto]))",
           "queryType": "range",
           "legendFormat": "{{service_name}}"
         }

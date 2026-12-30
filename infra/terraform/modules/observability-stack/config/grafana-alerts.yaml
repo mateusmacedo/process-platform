@@ -225,3 +225,87 @@ groups:
               expression: A
               conditions:
                 - evaluator: { type: gt, params: [500] }
+      # WHY: cancelamento, espaço desligado ou excluído, permissão retirada e
+      # teto de gasto são respostas esperadas, e não falha do serviço. A
+      # entrega repetida de quem ainda está em andamento não é sugestão a mais.
+      - uid: assistencia-falhas
+        title: Operação assistida com falhas
+        condition: B
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: assistencia
+        panelId: 1
+        annotations:
+          summary: 'Mais de 20% das sugestões dos últimos 15 minutos falharam, com 5 ou mais sugestões na janela. O painel Operação assistida mostra a causa; a mensagem que esgotou as tentativas está na DLQ (runbook dlq-da-operacao-assistida).'
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum(count_over_time({service_name="assistance-consumer"} |= `Suggestion answered` | regexp `outcome=(?P<outcome>\w+)` | outcome!~"ready|already_concluded|in_progress|cancelled|permission_revoked|workspace_deleted|assistance_disabled|spend_limit_reached" [15m])) / sum(count_over_time({service_name="assistance-consumer"} |= `Suggestion answered` | regexp `outcome=(?P<outcome>\w+)` | outcome!~"already_concluded|in_progress" [15m])) and sum(count_over_time({service_name="assistance-consumer"} |= `Suggestion answered` | regexp `outcome=(?P<outcome>\w+)` | outcome!~"already_concluded|in_progress" [15m])) >= 5
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.2] }
+      - uid: assistencia-gasto-perto-do-teto
+        title: Gasto da operação assistida perto do teto
+        condition: B
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: assistencia
+        panelId: 11
+        annotations:
+          summary: 'Um espaço de trabalho passou de 80% do teto de gasto do mês da operação assistida. Veja o espaço no painel Operação assistida e decida antes da recusa: esperar o mês virar, desligar a operação nesse espaço ou subir o teto (processplatform.assistance.monthly-limit-micros, no microprofile-config.properties de packages/assistance-persistence) e reimplantar o assistance e o consumidor.'
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 3600, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                max(max_over_time({service_name="assistance-consumer"} |= `"Name":"SpendCommittedPercent"` | json espaco="workspaceId", percentual="SpendCommittedPercent" | unwrap percentual | __error__=`` [1h]) by (espaco))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [80] }
+      - uid: assistencia-teto-de-gasto
+        title: Teto de gasto da operação assistida
+        condition: B
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: assistencia
+        panelId: 6
+        annotations:
+          summary: 'Pedidos de sugestão foram recusados pelo teto de gasto nos últimos 15 minutos. Veja o gasto por espaço no painel Operação assistida; o pedido volta a ser aceito quando o mês virar ou com o teto (processplatform.assistance.monthly-limit-micros) maior e o assistance e o consumidor reimplantados.'
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum(count_over_time({service_name=~"assistance|assistance-consumer"} |= `"Name":"SpendRefusals"` [15m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }

@@ -238,7 +238,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (Service, reason) (count_over_time({service_name=~\"board|integration|process|run|run-worker|task\"} |= `\"Name\":\"AccessUnavailable\"` | json Service=\"Service\", reason=\"reason\" [$__auto]))",
+          "expr": "sum by (Service, reason) (count_over_time({service_name=~\"assistance|assistance-consumer|board|integration|process|run|run-worker|task\"} |= `\"Name\":\"AccessUnavailable\"` | json Service=\"Service\", reason=\"reason\" [$__auto]))",
           "queryType": "range",
           "legendFormat": "{{Service}} {{reason}}"
         }
