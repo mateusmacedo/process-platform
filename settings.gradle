@@ -103,3 +103,6 @@ project(':rest-files').projectDir =
 include ':machine-client'
 project(':machine-client').projectDir =
     file('packages/machine-client')
+include ':idempotency'
+project(':idempotency').projectDir =
+    file('packages/idempotency')
