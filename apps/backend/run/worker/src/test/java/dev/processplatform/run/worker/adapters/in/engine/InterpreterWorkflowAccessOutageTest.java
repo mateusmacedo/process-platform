@@ -92,7 +92,8 @@ class InterpreterWorkflowAccessOutageTest {
               List.of(new Resolution("person", List.of("p-boss"), null))));
     };
     EngineActivities real = new EngineActivities(null, null, null, null, null,
-        null, new AccessApi(access, null), new AccessWaits(workerClock));
+        null, new CandidateLookups(new AccessApi(access, null),
+            new AccessWaits(workerClock)));
     rig.activities().directoryAnsweredBy(real::resolveCandidates);
   }
 
@@ -140,7 +141,7 @@ class InterpreterWorkflowAccessOutageTest {
             () -> new ProcessingException(new ConnectException("recusada"))),
         unavailable("prazo", () -> new TimeoutException("prazo")),
         unavailable("prazo da espera",
-            () -> new io.smallrye.mutiny.TimeoutException()));
+            io.smallrye.mutiny.TimeoutException::new));
   }
 
   private static Named<Supplier<Throwable>> unavailable(String name,

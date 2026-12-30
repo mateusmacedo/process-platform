@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.jboss.logging.Logger;
 
-import jakarta.inject.Singleton;
+import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * As execuções que esta instância vê à espera do {@code access}. Enquanto houver
@@ -20,8 +20,8 @@ import jakarta.inject.Singleton;
  * WHY: a execução cancelada não avisa que saiu; por isso quem passa um
  * {@link #REPEAT} sem tentar deixa a conta.
  */
-@Singleton
-final class AccessWaits {
+@ApplicationScoped
+class AccessWaits {
 
   private static final Duration REPEAT = Duration.ofMinutes(4);
   private static final Logger LOG = Logger.getLogger(AccessWaits.class);
