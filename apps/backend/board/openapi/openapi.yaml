@@ -266,10 +266,6 @@ components:
             $ref: "#/components/schemas/AutomationResponse"
     BindingRequest:
       type: object
-      required:
-      - triggerColumnId
-      - processId
-      - processVersion
       properties:
         trigger:
           type: string
@@ -312,6 +308,10 @@ components:
         onAutomatedMoveAtCapacity:
           type: string
           pattern: wait|exceed
+      required:
+      - triggerColumnId
+      - processId
+      - processVersion
     BindingResponse:
       type: object
       properties:
@@ -1223,6 +1223,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: Os modelos disponíveis
           content:
@@ -1262,6 +1268,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -1314,6 +1326,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -1371,6 +1389,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -1445,6 +1469,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -1529,6 +1559,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "204":
           description: Quadro excluído
         "404":
@@ -1596,6 +1632,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Página do arquivo do quadro, do arquivamento mais recente\
             \ ao mais antigo"
@@ -1654,6 +1696,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -1718,6 +1766,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -1805,6 +1859,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "204":
           description: Automação removida
         "412":
@@ -1861,6 +1921,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -1944,6 +2010,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Automação alterada, com a revisão nova no ETag"
           headers:
@@ -2023,6 +2095,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: Uma página do histórico de execuções da automação
           content:
@@ -2088,6 +2166,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: O que a automação faria com o evento de exemplo
           content:
@@ -2131,6 +2215,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -2196,6 +2286,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -2294,6 +2390,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O serviço de processos não respondeu (process_unavailable);
+            nada foi gravado ou o access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "O vínculo na versão nova, ou na em uso quando nada mudou,\
             \ com a versão no ETag"
@@ -2328,13 +2431,6 @@ paths:
             o do processo não está publicada, foi desativada ou não tem o início que\
             \ o gatilho pede; o processo ou o nome da mensagem já inicia por outro\
             \ vínculo; ou um marco ou uma coluna não servem, cada motivo em fields"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "503":
-          description: O serviço de processos não respondeu (process_unavailable);
-            nada foi gravado
           content:
             application/json:
               schema:
@@ -2406,6 +2502,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -2498,6 +2600,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "204":
           description: Tipo removido
         "401":
@@ -2580,6 +2688,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -2679,6 +2793,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Campos do tipo definidos, com a revisão nova no ETag"
           headers:
@@ -2739,6 +2859,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -2804,6 +2930,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -2908,6 +3040,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: "Coluna acrescentada no fim do quadro, com a revisão no ETag"
           headers:
@@ -2996,6 +3134,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "204":
           description: Coluna removida
         "401":
@@ -3078,6 +3222,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3170,6 +3320,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Coluna oculta, com a revisão nova no ETag"
           headers:
@@ -3252,6 +3408,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3347,6 +3509,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Coluna no lugar novo, com a revisão nova no ETag"
           headers:
@@ -3435,6 +3603,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Coluna visível de novo, com a revisão nova no ETag"
           headers:
@@ -3517,6 +3691,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3613,6 +3793,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Limite de cartões definido, com a revisão nova no ETag"
           headers:
@@ -3698,6 +3884,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Limite de cartões tirado, com a revisão nova no ETag"
           headers:
@@ -3755,6 +3947,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3839,6 +4037,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -3929,6 +4133,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: "Etiqueta no fim do catálogo, com a revisão nova do quadro\
             \ no ETag"
@@ -4007,6 +4217,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -4099,6 +4315,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Etiqueta alterada, com a revisão nova do quadro no ETag"
           headers:
@@ -4176,6 +4398,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -4264,6 +4492,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "A regra desligada, com a revisão nova do quadro no ETag"
           headers:
@@ -4326,6 +4560,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -4397,6 +4637,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão alterado, com a revisão nova no ETag"
           headers:
@@ -4457,6 +4703,12 @@ paths:
         schema:
           type: string
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Página do histórico, do registro mais recente ao mais antigo"
           content:
@@ -4537,6 +4789,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -4642,6 +4900,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão sem responsável, com a revisão nova no ETag"
           headers:
@@ -4728,6 +4992,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão com o responsável, com a revisão nova no ETag"
           headers:
@@ -4774,6 +5044,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -4837,6 +5113,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -4930,6 +5212,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: Link anexado
           content:
@@ -5013,6 +5301,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "204":
           description: Anexo tirado do cartão
         "400":
@@ -5078,6 +5372,12 @@ paths:
           description: Erro interno
           content:
             application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/octet-stream:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
@@ -5162,6 +5462,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -5254,6 +5560,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "O bloqueador passou a bloquear o cartão, com a revisão nova\
             \ no ETag"
@@ -5314,6 +5626,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -5422,6 +5740,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Item no fim do checklist, com a revisão nova do cartão no\
             \ ETag"
@@ -5505,6 +5829,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -5595,6 +5925,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Item feito, com a revisão nova do cartão no ETag"
           headers:
@@ -5678,6 +6014,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -5770,6 +6112,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Item desmarcado, com a revisão nova do cartão no ETag"
           headers:
@@ -5820,6 +6168,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -5884,6 +6238,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -5959,6 +6319,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "204":
           description: Comentário removido
         "400":
@@ -6023,6 +6389,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -6112,6 +6484,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O serviço de tarefas não respondeu (task_unavailable) ou o
+            access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: "O cartão filho, no fim da coluna do dono, com a tarefa em\
             \ delegatedTaskId e a revisão no ETag"
@@ -6134,12 +6513,6 @@ paths:
             \ a coluna do dono está travada (column_locked) ou cheia (column_wip_limit),\
             \ o cartão está arquivado, disputa com outro pedido ou chave de idempotê\
             ncia reaproveitada"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "503":
-          description: O serviço de tarefas não respondeu (task_unavailable)
           content:
             application/json:
               schema:
@@ -6218,6 +6591,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Prazo na data pedida, com a revisão nova no ETag"
           headers:
@@ -6292,6 +6671,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -6375,6 +6760,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Prazo cumprido, com a revisão nova no ETag"
           headers:
@@ -6450,6 +6841,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -6540,6 +6937,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Etiqueta fora do cartão, com a revisão nova no ETag"
           headers:
@@ -6625,6 +7028,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Etiqueta no cartão, com a revisão nova no ETag"
           headers:
@@ -6692,6 +7101,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O serviço de tarefas não respondeu ao levar o cartão filho
+            de uma etapa delegada para a conclusão (task_unavailable) ou o access
+            não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão no lugar novo, com a revisão nova no ETag; na coluna\
             \ de gatilho de um vínculo, com a execução reservada em runId e startPending\
@@ -6723,13 +7140,6 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "412":
           description: O cartão mudou desde a leitura do If-Match
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "503":
-          description: O serviço de tarefas não respondeu ao levar o cartão filho
-            de uma etapa delegada para a conclusão (task_unavailable)
           content:
             application/json:
               schema:
@@ -6808,6 +7218,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -6892,6 +7308,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão sem pai, com a revisão nova no ETag"
           headers:
@@ -6938,6 +7360,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -7003,6 +7431,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -7093,6 +7527,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "O cartão passou a se relacionar com o da outra ponta, que\
             \ também o lista, com a revisão nova no ETag"
@@ -7173,6 +7613,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -7260,6 +7706,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "202":
           description: "O cartão com a execução reservada em runId e startPending\
             \ verdadeiro, e a revisão nova no ETag"
@@ -7340,6 +7792,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -7429,6 +7887,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Cartão no tipo, com os valores dos campos e a revisão nova\
             \ no ETag"
@@ -7494,6 +7958,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:

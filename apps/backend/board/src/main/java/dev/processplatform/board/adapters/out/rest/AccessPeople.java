@@ -7,6 +7,7 @@ import dev.processplatform.board.core.domain.model.PersonId;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.board.core.domain.model.WorkspaceMember;
 import dev.processplatform.board.core.domain.port.out.People;
+import dev.processplatform.rest.errors.AccessFailures;
 import dev.processplatform.rest.errors.UnansweredQueries;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.RequestScoped;
@@ -18,8 +19,8 @@ import jakarta.ws.rs.WebApplicationException;
  *
  * <p>
  * WHY: o {@code 404} do {@code access} é a resposta "não participa"; a outra
- * falha vira erro interno, com a causa no log, para o status do {@code access}
- * não chegar a quem chamou o board como se fosse dele.
+ * falha é traduzida ({@link AccessFailures}), para o que o {@code access}
+ * respondeu não chegar a quem chamou como se fosse deste serviço.
  */
 @RequestScoped
 public class AccessPeople implements People {
@@ -42,9 +43,7 @@ public class AccessPeople implements People {
             () -> access.member(caller, workspace.value(), person.value()))
         .map(found -> new WorkspaceMember(workspace, person, found.name()))
         .onFailure(AccessPeople::isNotAMember).recoverWithNull().onFailure()
-        .transform(failure -> new IllegalStateException(
-            "o access não respondeu se a pessoa participa do workspace",
-            failure));
+        .transform(AccessFailures::translated);
   }
 
   private static boolean isNotAMember(Throwable failure) {

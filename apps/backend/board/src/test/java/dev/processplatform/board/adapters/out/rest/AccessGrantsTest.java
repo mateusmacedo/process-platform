@@ -1,5 +1,6 @@
 package dev.processplatform.board.adapters.out.rest;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -89,15 +90,17 @@ class AccessGrantsTest {
   }
 
   @Test
-  void turnsAFailedQueryIntoAnInternalFailure() {
+  void keepsTheFailureOfTheQueryAsTheCause() {
     WebApplicationException unauthorized = new WebApplicationException(401);
     when(access.me(anyString()))
         .thenReturn(Uni.createFrom().failure(unauthorized));
     Uni<WorkspaceGrants> granting = grants.in(LEGAL);
 
-    IllegalStateException failure = assertThrows(IllegalStateException.class,
+    Throwable failure = assertThrows(
+        Throwable.class,
         () -> await(granting));
 
+    assertNotInternal(failure);
     assertSame(unauthorized, failure.getCause());
   }
 
@@ -119,9 +122,11 @@ class AccessGrantsTest {
         .thenReturn(Uni.createFrom().failure(new WebApplicationException(502)))
         .thenReturn(Uni.createFrom().failure(last));
 
-    IllegalStateException failure = assertThrows(IllegalStateException.class,
+    Throwable failure = assertThrows(
+        Throwable.class,
         this::askTheLegalGrants);
 
+    assertNotInternal(failure);
     assertSame(last, failure.getCause());
     verify(access, times(2)).me("Bearer token-ana");
   }
@@ -131,12 +136,19 @@ class AccessGrantsTest {
     when(access.me(anyString())).thenReturn(
         Uni.createFrom().failure(new WebApplicationException(403)));
 
-    assertThrows(IllegalStateException.class, this::askTheLegalGrants);
+    Throwable failure = assertThrows(Throwable.class,
+        this::askTheLegalGrants);
+    assertNotInternal(failure);
 
     verify(access, times(1)).me("Bearer token-ana");
   }
 
   private void askTheLegalGrants() {
     await(grants.in(LEGAL));
+  }
+
+  private static void assertNotInternal(Throwable failure) {
+    assertFalse(failure instanceof IllegalStateException,
+        "the failure of the access is not an internal one: " + failure);
   }
 }

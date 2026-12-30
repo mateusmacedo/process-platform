@@ -27,6 +27,10 @@ import jakarta.ws.rs.core.MediaType;
 @Path("/v1/workspaces/{workspaceId}/automation-templates")
 @Authenticated
 @Produces(MediaType.APPLICATION_JSON)
+@APIResponse(responseCode = "503",
+    description = "O access não deu as permissões (access_unavailable)",
+    content = @Content(
+        schema = @Schema(implementation = ErrorResponse.class)))
 public class AutomationTemplatesResource {
 
   private final ListAutomationTemplates listAutomationTemplates;

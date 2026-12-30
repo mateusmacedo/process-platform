@@ -44,6 +44,10 @@ import jakarta.ws.rs.core.MediaType;
 @Authenticated
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
+@APIResponse(responseCode = "503",
+    description = "O access não deu as permissões (access_unavailable)",
+    content = @Content(
+        schema = @Schema(implementation = ErrorResponse.class)))
 public class CardDelegationsResource {
 
   private final DelegateTask delegateTask;
@@ -75,7 +79,8 @@ public class CardDelegationsResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "503",
-      description = "O serviço de tarefas não respondeu (task_unavailable)",
+      description = "O serviço de tarefas não respondeu (task_unavailable)"
+          + " ou o access não deu as permissões (access_unavailable)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST
