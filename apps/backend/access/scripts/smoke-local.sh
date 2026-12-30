@@ -259,7 +259,7 @@ inbox_empty() {
   [[ "$(queue_depth "${inbox_url}")" == 0 ]]
 }
 
-[[ -n "${api_url}" ]] || { fail "o access não está no ar no Floci (pnpm nx deploy access e pnpm nx docker:run access)"; exit 1; }
+[[ -n "${api_url}" ]] || { fail "o access não está no ar no Floci (pnpm nx docker:run access)"; exit 1; }
 
 aws_local cognito-idp admin-create-user --user-pool-id "${pool_id}" --username "${email}" --message-action SUPPRESS \
   --user-attributes Name=email,Value="${email}" Name=email_verified,Value=true Name=name,Value='Access Smoke' >/dev/null
