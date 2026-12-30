@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { main, markInProgress } from './issue-progress.mjs';
+import { main, markInProgress, statusDivergences } from './issue-progress.mjs';
 
 // 02:30 UTC de 31/12 ainda é 30/12 em Brasília.
 const NOW = new Date('2026-12-31T02:30:00Z');
@@ -12,14 +12,23 @@ function fakeGitHub(issues) {
       const issue = issues[number];
       if (!issue) throw new Error(`#${number} não existe`);
       return {
+        id: `N_${number}`,
+        number,
         state: 'OPEN',
+        status: 'In progress',
         parent: null,
         item: { id: `I_${number}`, status: 'Todo', startDate: null },
         ...issue,
       };
     }),
+    readOpenIssuesProgress: vi.fn(() => Object.values(issues)),
+    setIssueStatus: vi.fn(),
     setProjectFields: vi.fn(),
   };
+}
+
+function openIssue(number, status, item) {
+  return { number, status, item };
 }
 
 function itemOf(number, fields) {
@@ -46,6 +55,30 @@ describe('markInProgress', () => {
 
     expect(result).toEqual({ changed: [], problems: [] });
     expect(github.setProjectFields).not.toHaveBeenCalled();
+  });
+
+  it('acerta o Status da própria issue quando só o Project está em dia', () => {
+    const github = fakeGitHub({
+      326: { status: 'Todo', ...itemOf(326, STARTED) },
+    });
+
+    const result = markInProgress({ numbers: [326], github, now: NOW });
+
+    expect(result).toEqual({ changed: [326], problems: [] });
+    expect(github.setIssueStatus).toHaveBeenCalledWith('N_326', 'In progress');
+    expect(github.setProjectFields).not.toHaveBeenCalled();
+  });
+
+  it('acerta o Status da issue mesmo fora do Project', () => {
+    const github = fakeGitHub({ 326: { status: 'Todo', item: null } });
+
+    const result = markInProgress({ numbers: [326], github, now: NOW });
+
+    expect(result).toEqual({
+      changed: [326],
+      problems: ['#326 está fora do Project 6'],
+    });
+    expect(github.setIssueStatus).toHaveBeenCalledWith('N_326', 'In progress');
   });
 
   it('guarda a data que já existe', () => {
@@ -94,6 +127,37 @@ describe('markInProgress', () => {
   });
 });
 
+describe('statusDivergences', () => {
+  it('aponta os Status diferentes e a data que falta', () => {
+    const github = fakeGitHub({
+      1: openIssue(1, 'Todo', STARTED),
+      2: openIssue(2, 'In progress', { status: 'Todo', startDate: null }),
+      3: openIssue(3, 'In progress', {
+        status: 'In Progress',
+        startDate: null,
+      }),
+      4: openIssue(4, null, { status: null, startDate: null }),
+    });
+
+    expect(statusDivergences(github)).toEqual([
+      '#1: Status Todo na issue e In Progress no Project',
+      '#2: Status In progress na issue e Todo no Project',
+      '#3: em andamento, sem o Start date',
+      '#4: Status vazio na issue e vazio no Project',
+    ]);
+  });
+
+  it('aceita as que batem e ignora a que está fora do Project', () => {
+    const github = fakeGitHub({
+      1: openIssue(1, 'In progress', STARTED),
+      2: openIssue(2, 'Todo', { status: 'Todo', startDate: null }),
+      3: openIssue(3, 'Todo', null),
+    });
+
+    expect(statusDivergences(github)).toEqual([]);
+  });
+});
+
 describe('issue-progress', () => {
   function run(argv, issues = {}) {
     const output = { log: [], error: [] };
@@ -114,6 +178,28 @@ describe('issue-progress', () => {
 
     expect(code).toBe(0);
     expect(output.log).toEqual(['issues postas em andamento: #326']);
+  });
+
+  it('com --check, devolve 0 quando os dois Status batem', () => {
+    const { code, output } = run(['--check'], {
+      1: openIssue(1, 'In progress', STARTED),
+    });
+
+    expect(code).toBe(0);
+    expect(output.log).toEqual([
+      'issues abertas: o Status da issue e o do Project batem',
+    ]);
+  });
+
+  it('com --check, devolve 1 e diz qual issue diverge', () => {
+    const { code, output } = run(['--check'], {
+      1: openIssue(1, 'Todo', STARTED),
+    });
+
+    expect(code).toBe(1);
+    expect(output.error).toEqual([
+      'issue-progress: #1: Status Todo na issue e In Progress no Project',
+    ]);
   });
 
   it('diz quando não há o que mudar', () => {

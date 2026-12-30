@@ -23,6 +23,14 @@ export const AREA_PREFIX = 'area:';
 export const SURVEY_LABEL = 'survey';
 export const PRIORITIES = ['P0', 'P1', 'P2'];
 export const STATUSES = ['Todo', 'In Progress', 'Done'];
+
+// WHY: a issue tem um Status próprio, separado do campo Status do Project, e
+// nenhuma automação do GitHub copia um para o outro fora do fechamento.
+export const ISSUE_STATUS = {
+  Todo: 'Todo',
+  'In Progress': 'In progress',
+  Done: 'Done',
+};
 export const ISSUE_SECTIONS = ['Contexto', 'Escopo', 'Critérios de aceite'];
 export const BRANCH_TYPES = [
   'feat',

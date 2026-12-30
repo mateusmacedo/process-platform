@@ -235,14 +235,20 @@ describe('createGitHub', () => {
 
     expect(
       progressOf({
+        id: 'I_326',
+        number: 326,
         state: 'OPEN',
+        status: { name: 'Todo' },
         parent: { number: 313 },
         projectItems: {
           nodes: [item(1, 'Done', null), item(6, 'Todo', '2026-12-30')],
         },
       }),
     ).toEqual({
+      id: 'I_326',
+      number: 326,
       state: 'OPEN',
+      status: 'Todo',
       parent: 313,
       item: { id: 'ITEM-6', status: 'Todo', startDate: '2026-12-30' },
     });
@@ -257,6 +263,60 @@ describe('createGitHub', () => {
       progressOf({ state: 'OPEN', parent: null, projectItems: { nodes: [] } })
         .item,
     ).toBeNull();
+  });
+
+  it('grava o Status da própria issue pelo nome', () => {
+    const { run, requests } = fakeGh({
+      planningStatuses: {
+        data: {
+          repository: {
+            planningStatuses: { nodes: [{ id: 'S-4', name: 'In progress' }] },
+          },
+        },
+      },
+      setIssueStatus: { data: { setIssueStatus: { issue: { number: 1 } } } },
+    });
+    const github = createGitHub(run);
+
+    github.setIssueStatus('I_1', 'In progress');
+
+    expect(requests.at(-1).variables.input).toEqual({
+      issueId: 'I_1',
+      statusId: 'S-4',
+    });
+    expect(() => github.setIssueStatus('I_1', 'Parada')).toThrow(
+      'a issue não tem o Status Parada',
+    );
+  });
+
+  it('lê todas as páginas das issues abertas', () => {
+    const pageOf = (number, endCursor) => ({
+      pageInfo: { hasNextPage: endCursor !== null, endCursor },
+      nodes: [
+        {
+          number,
+          status: { name: 'Todo' },
+          parent: null,
+          projectItems: { nodes: [] },
+        },
+      ],
+    });
+    const cursors = [];
+    const run = (_bin, _args, options) => {
+      const { variables } = JSON.parse(options.input);
+      cursors.push(variables.after);
+      const issues = variables.after ? pageOf(2, null) : pageOf(1, 'C1');
+      return {
+        status: 0,
+        stdout: JSON.stringify({ data: { repository: { issues } } }),
+        stderr: '',
+      };
+    };
+
+    const found = createGitHub(run).readOpenIssuesProgress();
+
+    expect(found.map((issue) => issue.number)).toEqual([1, 2]);
+    expect(cursors).toEqual([null, 'C1']);
   });
 
   it('adiciona o item ao Project 6 e preenche campo de opção e numérico', () => {

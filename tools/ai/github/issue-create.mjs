@@ -3,6 +3,7 @@ import { defaultDeps, isMain, isPositiveInteger, parseCli } from './cli.mjs';
 import {
   AREA_PREFIX,
   formatProblems,
+  ISSUE_STATUS,
   issueRefs,
   issueTypeFor,
   missingSections,
@@ -41,7 +42,7 @@ export const USAGE = String.raw`Uso: node tools/ai/github/issue-create.mjs \
 Cria a issue em ${REPO} com tudo o que a rule github-tracking exige, numa
 operação só: responsável (você), label de tipo, labels de área, issue type
 (Feature, Bug ou Task, pela label de tipo), milestone, issue mãe e item no
-Project ${PROJECT.number}; depois preenche Status, Priority e Estimate e liga as
+Project ${PROJECT.number}; depois preenche o Status (na issue e no Project), Priority e Estimate e liga as
 dependências ("bloqueada por"). Recusa, sem criar nada, quando falta campo,
 quando a sub-issue não está na milestone da issue mãe e quando a milestone é de
 entrega (\`NN Nome\`) e outra entrega ainda tem issue aberta.
@@ -231,6 +232,7 @@ function finishIssue(github, issue, plan) {
     issue.projectItems.nodes.find((item) => item.project.id === plan.projectId)
       ?.id ?? github.addProjectItem(issue.id);
   github.setProjectFields(itemId, plan.fields);
+  github.setIssueStatus(issue.id, ISSUE_STATUS[plan.fields.Status]);
   for (const blockingId of plan.blockingIds) {
     github.addBlockedBy(issue.id, blockingId);
   }
