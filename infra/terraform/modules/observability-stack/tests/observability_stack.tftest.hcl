@@ -362,6 +362,22 @@ run "collector_sends_the_measures_of_each_instance" {
   }
 }
 
+run "collector_allows_the_shared_span_attributes" {
+  command = plan
+
+  assert {
+    condition = yamldecode(one([
+      for variable in one([
+        for container in jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions) :
+        container if container.name == "otel-collector"
+      ]).environment : variable.value if variable.name == "OTEL_CONFIG"
+      ])).processors.redaction.allowed_keys == jsondecode(
+      file("${path.module}/../../../../packages/contracts/telemetry/span-attributes.json")
+    ).attributes
+    error_message = "A lista do Collector é a do span-attributes.json, a mesma dos serviços."
+  }
+}
+
 run "grafana_provisions_a_dashboard_per_domain" {
   command = plan
 

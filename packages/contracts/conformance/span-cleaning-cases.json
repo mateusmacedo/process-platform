@@ -1,0 +1,195 @@
+{
+  "description": "Casos de conformidade da limpeza do span na origem (GH-334). A lib Java tracing (SpanCleaning) e a lib Go go-tracing (Cleaned) limpam cada span de cases[].span e precisam chegar a cases[].expected. A lista de atributos permitidos não está aqui: é a de telemetry/span-attributes.json. Em span e expected, atributos são um objeto de chave e valor (texto ou inteiro); o que falta é vazio. status.code é UNSET, OK ou ERROR. traceState e parentTraceState são os do contexto do span e do pai, no formato chave=valor separado por vírgula, e todo link tem o seu. resource, scope (name, version e attributes), events (name e attributes) e links (attributes e traceState) seguem a ordem dada. No span limpo, os contadores de atributos, eventos e links descartados saem em zero.",
+  "cases": [
+    {
+      "name": "pedido HTTP com rota: o nome vira método e rota, e endereço e query saem",
+      "span": {
+        "name": "GET /v1/workspaces/11111111-2222-3333-4444-555555555555/cards?token=abc",
+        "attributes": {
+          "http.request.method": "GET",
+          "http.route": "/v1/workspaces/{workspaceId}/cards",
+          "http.response.status_code": 200,
+          "url.path": "/v1/workspaces/11111111-2222-3333-4444-555555555555/cards",
+          "url.query": "token=abc",
+          "user_agent.original": "curl/8.0"
+        }
+      },
+      "expected": {
+        "name": "GET /v1/workspaces/{workspaceId}/cards",
+        "attributes": {
+          "http.request.method": "GET",
+          "http.route": "/v1/workspaces/{workspaceId}/cards",
+          "http.response.status_code": 200
+        }
+      }
+    },
+    {
+      "name": "método sem rota: o nome vira só o método",
+      "span": {
+        "name": "GET /pessoas/ana@example.com",
+        "attributes": {
+          "http.request.method": "GET",
+          "url.full": "https://api.example.com/pessoas/ana@example.com"
+        }
+      },
+      "expected": {
+        "name": "GET",
+        "attributes": { "http.request.method": "GET" }
+      }
+    },
+    {
+      "name": "span do SDK da AWS: o rpc.method mantém o nome da operação",
+      "span": {
+        "name": "DynamoDb.Query",
+        "attributes": {
+          "http.request.method": "POST",
+          "rpc.method": "Query",
+          "aws.dynamodb.table_names": "cards",
+          "aws.request_id": "ABC123"
+        }
+      },
+      "expected": {
+        "name": "DynamoDb.Query",
+        "attributes": {
+          "http.request.method": "POST",
+          "rpc.method": "Query"
+        }
+      }
+    },
+    {
+      "name": "atributo HTTP antigo com rota: o nome vira método e rota, mesmo com rpc.method",
+      "span": {
+        "name": "HTTP POST",
+        "attributes": {
+          "http.method": "POST",
+          "http.route": "/hooks/{id}",
+          "rpc.method": "Publish"
+        }
+      },
+      "expected": {
+        "name": "POST /hooks/{id}",
+        "attributes": {
+          "http.method": "POST",
+          "http.route": "/hooks/{id}",
+          "rpc.method": "Publish"
+        }
+      }
+    },
+    {
+      "name": "atributo HTTP antigo sem rota: o nome vira o método, mesmo com rpc.method",
+      "span": {
+        "name": "Sns.Publish",
+        "attributes": { "http.method": "POST", "rpc.method": "Publish" }
+      },
+      "expected": {
+        "name": "POST",
+        "attributes": { "http.method": "POST", "rpc.method": "Publish" }
+      }
+    },
+    {
+      "name": "nome sem método: UUID e número viram {id}",
+      "span": {
+        "name": "process /boards/11111111-2222-3333-4444-555555555555/cards/42"
+      },
+      "expected": { "name": "process /boards/{id}/cards/{id}" }
+    },
+    {
+      "name": "query com quebra de linha sai inteira",
+      "span": { "name": "consulta ?q=segredo\nsegunda linha" },
+      "expected": { "name": "consulta " }
+    },
+    {
+      "name": "status sem descrição e contexto sem tracestate",
+      "span": {
+        "name": "executar",
+        "status": {
+          "code": "ERROR",
+          "description": "falha em https://api.example.com/?token=abc"
+        },
+        "traceState": "vendor=ana@example.com",
+        "parentTraceState": "vendor=segredo"
+      },
+      "expected": {
+        "name": "executar",
+        "status": { "code": "ERROR" }
+      }
+    },
+    {
+      "name": "da exceção sobra o tipo, e outro evento perde o nome",
+      "span": {
+        "name": "executar",
+        "events": [
+          {
+            "name": "exception",
+            "attributes": {
+              "exception.type": "java.lang.IllegalStateException",
+              "exception.message": "cartão 42 de ana@example.com",
+              "exception.stacktrace": "em Servico.java",
+              "error.type": "falha"
+            }
+          },
+          {
+            "name": "cartão 42 criado por ana@example.com",
+            "attributes": { "error.type": "timeout", "detalhe": "segredo" }
+          }
+        ]
+      },
+      "expected": {
+        "name": "executar",
+        "events": [
+          {
+            "name": "exception",
+            "attributes": {
+              "exception.type": "java.lang.IllegalStateException"
+            }
+          },
+          { "name": "event", "attributes": { "error.type": "timeout" } }
+        ]
+      }
+    },
+    {
+      "name": "link perde o atributo fora da lista e o tracestate",
+      "span": {
+        "name": "consumir",
+        "links": [
+          {
+            "traceState": "vendor=segredo",
+            "attributes": {
+              "messaging.system": "aws_sqs",
+              "messaging.message.id": "abc-123"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "name": "consumir",
+        "links": [{ "attributes": { "messaging.system": "aws_sqs" } }]
+      }
+    },
+    {
+      "name": "recurso e escopo seguem a mesma lista",
+      "span": {
+        "name": "executar",
+        "resource": {
+          "service.name": "board",
+          "host.name": "maquina-da-ana",
+          "process.command_line": "java -Dtoken=abc"
+        },
+        "scope": {
+          "name": "io.quarkus.opentelemetry",
+          "version": "1.0",
+          "attributes": { "service.version": "2", "owner": "ana@example.com" }
+        }
+      },
+      "expected": {
+        "name": "executar",
+        "resource": { "service.name": "board" },
+        "scope": {
+          "name": "io.quarkus.opentelemetry",
+          "version": "1.0",
+          "attributes": { "service.version": "2" }
+        }
+      }
+    }
+  ]
+}

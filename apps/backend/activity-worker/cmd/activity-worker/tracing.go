@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"time"
 
+	gotracing "packages/go-tracing"
+
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/aws/aws-sdk-go-v2/otelaws"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
@@ -53,7 +55,14 @@ func startTracing(ctx context.Context, endpoint string, logger *slog.Logger) (*t
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
 		logger.Warn("trace_export_failed", "error", err)
 	}))
-	return newTracing(sdktrace.WithBatcher(exporter)), nil
+	logger.Info("trace_cleaning_enabled", "total", gotracing.Attributes())
+	return newTracing(cleanedBatcher(exporter)), nil
+}
+
+// WHY: o span sai do serviço sem endereço, query, identificador nem texto
+// livre, antes de chegar ao Collector.
+func cleanedBatcher(exporter sdktrace.SpanExporter) sdktrace.TracerProviderOption {
+	return sdktrace.WithBatcher(gotracing.Cleaned(exporter))
 }
 
 // WHY: o worker nunca abre um trace. A atividade só é amostrada quando o

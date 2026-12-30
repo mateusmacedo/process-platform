@@ -64,6 +64,8 @@ packages/contracts/
   conformance/file-types.json              o catálogo dos arquivos que um campo do formulário aceita
   conformance/field-check-cases.json       os casos da conferência de um campo por API: caminho, valor e status
   conformance/message-flow-table.json      a Table 7.4 do BPMN: de onde para onde um fluxo de mensagem pode ir
+  conformance/span-cleaning-cases.json     os casos da limpeza do span na origem, em Java e em Go
+  telemetry/span-attributes.json           a lista única dos atributos que um span pode levar
   src/check-contracts.ts                   a conferência do target validate: o relatório e a entrada
   src/contract-sources.ts                  a leitura dos esquemas, dos exemplos e do catálogo
   src/schema-check.ts                      o nome, a identidade e a compilação de cada esquema

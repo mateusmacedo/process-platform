@@ -9,16 +9,23 @@ FROM --platform=$BUILDPLATFORM golang:1.26-alpine@sha256:d8fb4fff81351d1107e8cf6
 ARG TARGETOS
 ARG TARGETARCH
 
-WORKDIR /src
+# WHY: a pasta do serviço fica como no repositório, para o `replace` relativo
+# do go.mod achar a lib.
+WORKDIR /src/apps/backend/backoffice-bff
 
 # WHY: go.mod e go.sum antes do código; o download das dependências só refaz
 # quando elas mudam.
 COPY apps/backend/backoffice-bff/go.* ./
+COPY packages/go-tracing /src/packages/go-tracing
 RUN --mount=type=cache,target=/go/pkg/mod \
     go mod download
 
 COPY apps/backend/backoffice-bff/cmd ./cmd
 COPY apps/backend/backoffice-bff/internal ./internal
+
+# WHY: a lista embutida (go:embed) da lib sai da fonte única, como a cópia do
+# contracts:sync-go faz no host.
+COPY packages/contracts/telemetry/span-attributes.json /src/packages/go-tracing/
 
 # WHY: CGO desligado gera binário estático, que roda no distroless sem libc.
 # GOARCH vem do alvo do build: a arquitetura do host, a menos que o build peça

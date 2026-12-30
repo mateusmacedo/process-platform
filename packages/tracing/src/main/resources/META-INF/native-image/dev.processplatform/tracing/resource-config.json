@@ -1,0 +1,7 @@
+{
+  "resources": {
+    "includes": [
+      { "pattern": "dev/processplatform/tracing/span-attributes\\.json" }
+    ]
+  }
+}

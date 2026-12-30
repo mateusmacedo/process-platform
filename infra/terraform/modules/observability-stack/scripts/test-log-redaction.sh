@@ -20,14 +20,15 @@ trap cleanup EXIT
 
 sed -e "s/__START_NANOS__/$(date +%s)000000000/g" "${module_dir}/tests/fixtures/logs.json" |
   jq -c . >"${work_dir}/logs.json"
+bash "${module_dir}/scripts/render-collector-config.sh" >"${work_dir}/collector.yaml"
 chmod 755 "${work_dir}"
-chmod 644 "${work_dir}/logs.json"
+chmod 644 "${work_dir}/logs.json" "${work_dir}/collector.yaml"
 
 docker run --rm --name "${container}" --network none \
   -e TEMPO_OTLP_ENDPOINT=http://127.0.0.1:1 \
   -e LOKI_OTLP_ENDPOINT=http://127.0.0.1:1 \
   -e PROMETHEUS_OTLP_ENDPOINT=http://127.0.0.1:1 \
-  -v "${module_dir}/config/collector.yaml:/etc/collector.yaml:ro" \
+  -v "${work_dir}/collector.yaml:/etc/collector.yaml:ro" \
   -v "${module_dir}/tests/fixtures/collector-log-test-overlay.yaml:/etc/overlay.yaml:ro" \
   -v "${work_dir}:/fixtures:ro" \
   "${image}" --config=/etc/collector.yaml --config=/etc/overlay.yaml >"${work_dir}/collector.log" 2>&1 &

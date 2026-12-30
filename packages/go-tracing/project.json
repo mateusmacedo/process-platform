@@ -1,0 +1,64 @@
+{
+  "name": "go-tracing",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "tags": ["type:lib", "scope:shared", "stack:go"],
+  "implicitDependencies": ["contracts"],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*.go",
+        "{projectRoot}/go.mod",
+        "{projectRoot}/go.sum",
+        {
+          "runtime": "go version"
+        },
+        "{workspaceRoot}/packages/contracts/telemetry/span-attributes.json",
+        "{workspaceRoot}/packages/contracts/conformance/span-cleaning-cases.json"
+      ],
+      "outputs": ["{projectRoot}/coverage.out"],
+      "metadata": {
+        "description": "Executa os testes Go"
+      },
+      "options": {
+        "cwd": "packages/go-tracing",
+        "command": "go test -race -coverprofile=coverage.out ./..."
+      },
+      "dependsOn": [
+        {
+          "projects": ["contracts"],
+          "target": "sync-go"
+        }
+      ]
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*.go",
+        "{projectRoot}/go.mod",
+        "{projectRoot}/go.sum",
+        {
+          "runtime": "go version"
+        },
+        "{workspaceRoot}/tools/go-fmt-check.sh",
+        "{workspaceRoot}/packages/contracts/telemetry/span-attributes.json"
+      ],
+      "metadata": {
+        "description": "Confere o gofmt e roda o go vet"
+      },
+      "options": {
+        "cwd": "packages/go-tracing",
+        "command": "bash ../../tools/go-fmt-check.sh && go vet ./..."
+      },
+      "dependsOn": [
+        {
+          "projects": ["contracts"],
+          "target": "sync-go"
+        }
+      ]
+    }
+  }
+}

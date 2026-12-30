@@ -54,37 +54,14 @@ processors:
       - statements:
           - set(spanevent.name, "event") where spanevent.name != "exception"
 
-  # NOTE: lista fechada para recurso, escopo, span e evento de span; chave nova
-  # entra aqui antes de chegar ao Tempo, e nenhuma delas carrega id.
+  # NOTE: lista fechada para recurso, escopo, span e evento de span. A lista é a
+  # de packages/contracts/telemetry/span-attributes.json, a mesma que os serviços
+  # aplicam na origem; o main.tf e os scripts de teste a põem no lugar do
+  # marcador. Chave nova entra lá, e nenhuma delas carrega id.
   redaction:
     allow_all_keys: false
     summary: silent
-    allowed_keys:
-      - service.name
-      - service.namespace
-      - service.version
-      - deployment.environment.name
-      - telemetry.sdk.language
-      - telemetry.sdk.name
-      - telemetry.sdk.version
-      - http.request.method
-      - http.response.status_code
-      - http.method
-      - http.status_code
-      - http.route
-      - url.scheme
-      - error.type
-      - exception.type
-      - messaging.system
-      - messaging.operation
-      - messaging.operation.name
-      - messaging.operation.type
-      - messaging.destination.name
-      - messaging.batch.message_count
-      - temporal.namespace
-      - temporal.task_queue
-      - temporal.workflow.type
-      - temporal.activity.type
+    allowed_keys: __SPAN_ATTRIBUTES__
 
   batch: {}
 

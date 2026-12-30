@@ -9,6 +9,8 @@ import (
 	"path"
 	"time"
 
+	gotracing "packages/go-tracing"
+
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -56,7 +58,14 @@ func startTracing(ctx context.Context, endpoint string) (*tracing, error) {
 		return nil, fmt.Errorf("criar o exportador de traces: %w", err)
 	}
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(logTraceFailure))
-	return newTracing(sdktrace.WithBatcher(exporter)), nil
+	slog.Info("trace_cleaning_enabled", "total", gotracing.Attributes())
+	return newTracing(cleanedBatcher(exporter)), nil
+}
+
+// WHY: o span sai do serviço sem endereço, query, identificador nem texto
+// livre, antes de chegar ao Collector.
+func cleanedBatcher(exporter sdktrace.SpanExporter) sdktrace.TracerProviderOption {
+	return sdktrace.WithBatcher(gotracing.Cleaned(exporter))
 }
 
 func newTracing(processor sdktrace.TracerProviderOption) *tracing {

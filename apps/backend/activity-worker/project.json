@@ -8,7 +8,7 @@
     "platform:serverless",
     "scope:activity-worker"
   ],
-  "implicitDependencies": ["contracts"],
+  "implicitDependencies": ["contracts", "go-tracing"],
   "targets": {
     "test": {
       "executor": "nx:run-commands",
@@ -20,7 +20,11 @@
         {
           "runtime": "go version"
         },
-        "{workspaceRoot}/packages/contracts/activities/*.json"
+        "{workspaceRoot}/packages/contracts/activities/*.json",
+        "{workspaceRoot}/packages/go-tracing/**/*.go",
+        "{workspaceRoot}/packages/go-tracing/go.mod",
+        "{workspaceRoot}/packages/go-tracing/go.sum",
+        "{workspaceRoot}/packages/contracts/telemetry/span-attributes.json"
       ],
       "outputs": ["{projectRoot}/coverage.out"],
       "metadata": {
@@ -48,7 +52,11 @@
           "runtime": "go version"
         },
         "{workspaceRoot}/tools/go-fmt-check.sh",
-        "{workspaceRoot}/packages/contracts/activities/*.json"
+        "{workspaceRoot}/packages/contracts/activities/*.json",
+        "{workspaceRoot}/packages/go-tracing/**/*.go",
+        "{workspaceRoot}/packages/go-tracing/go.mod",
+        "{workspaceRoot}/packages/go-tracing/go.sum",
+        "{workspaceRoot}/packages/contracts/telemetry/span-attributes.json"
       ],
       "metadata": {
         "description": "Confere o gofmt e roda o go vet"
@@ -73,7 +81,12 @@
         {
           "runtime": "go version"
         },
-        "{workspaceRoot}/packages/contracts/activities/*.json"
+        "{workspaceRoot}/packages/contracts/activities/*.json",
+        "{workspaceRoot}/packages/go-tracing/**/*.go",
+        "!{workspaceRoot}/packages/go-tracing/**/*_test.go",
+        "{workspaceRoot}/packages/go-tracing/go.mod",
+        "{workspaceRoot}/packages/go-tracing/go.sum",
+        "{workspaceRoot}/packages/contracts/telemetry/span-attributes.json"
       ],
       "dependsOn": [
         "^build",

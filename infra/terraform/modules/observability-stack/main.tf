@@ -41,6 +41,13 @@ locals {
     ]
   }
 
+  # WHY: a lista de atributos de span é a mesma que os serviços aplicam na origem.
+  span_attributes = jsondecode(file("${path.module}/../../../../packages/contracts/telemetry/span-attributes.json")).attributes
+
+  # NOTE: `replace`, e não `templatefile`: o YAML tem `$` e `%` que o modelo
+  # interpretaria.
+  collector_config = replace(file("${path.module}/config/collector.yaml"), "__SPAN_ATTRIBUTES__", jsonencode(local.span_attributes))
+
   log_sources_config = templatefile("${path.module}/config/log-sources.yaml.tftpl", {
     sources = var.log_group_prefixes
     region  = data.aws_region.current.region
@@ -88,7 +95,7 @@ locals {
     dependsOn    = [{ containerName = "disk-guard", condition = "HEALTHY" }]
     portMappings = local.port_mappings["otel-collector"]
     environment = concat([
-      { name = "OTEL_CONFIG", value = file("${path.module}/config/collector.yaml") },
+      { name = "OTEL_CONFIG", value = local.collector_config },
       { name = "LOG_SOURCES_CONFIG", value = local.log_sources_config },
       { name = "LOKI_OTLP_ENDPOINT", value = "http://${local.hosts["loki"]}:3100/otlp" },
       { name = "PROMETHEUS_OTLP_ENDPOINT", value = "http://${local.hosts["prometheus"]}:9090/api/v1/otlp" },

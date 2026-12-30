@@ -18,14 +18,15 @@ cleanup() {
 trap cleanup EXIT
 
 bash "${module_dir}/scripts/render-fixture.sh" 0123456789abcdef0123456789abcdef >"${work_dir}/trace.json"
+bash "${module_dir}/scripts/render-collector-config.sh" >"${work_dir}/collector.yaml"
 chmod 755 "${work_dir}"
-chmod 644 "${work_dir}/trace.json"
+chmod 644 "${work_dir}/trace.json" "${work_dir}/collector.yaml"
 
 docker run --rm --name "${container}" --network none \
   -e TEMPO_OTLP_ENDPOINT=http://127.0.0.1:1 \
   -e LOKI_OTLP_ENDPOINT=http://127.0.0.1:1 \
   -e PROMETHEUS_OTLP_ENDPOINT=http://127.0.0.1:1 \
-  -v "${module_dir}/config/collector.yaml:/etc/collector.yaml:ro" \
+  -v "${work_dir}/collector.yaml:/etc/collector.yaml:ro" \
   -v "${module_dir}/tests/fixtures/collector-test-overlay.yaml:/etc/overlay.yaml:ro" \
   -v "${work_dir}:/fixtures:ro" \
   "${image}" --config=/etc/collector.yaml --config=/etc/overlay.yaml >"${work_dir}/collector.log" 2>&1 &

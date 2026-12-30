@@ -219,6 +219,7 @@ var safeKeys = map[string]bool{
 	"taskQueue":    true,
 	"traceId":      true,
 	"spanId":       true,
+	"total":        true,
 
 	"Namespace":    true,
 	"TaskQueue":    true,

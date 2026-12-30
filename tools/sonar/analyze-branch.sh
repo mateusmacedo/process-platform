@@ -179,7 +179,7 @@ analyze() {
   binaries="$(bash tools/sonar/java-classes.sh main | paste -sd, -)"
   test_binaries="$(bash tools/sonar/java-classes.sh test | paste -sd, -)"
   libraries="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/**/*.jar"
-  go_reports="$(find apps -name coverage.out | sort | paste -sd, -)"
+  go_reports="$(find apps packages -name coverage.out | sort | paste -sd, -)"
   tsconfigs="$(git ls-files -- ':(glob)**/tsconfig.json' | paste -sd, -)"
   SONAR_SCANNER_JAVA_OPTS="${scanner_heap}" sonar-scanner \
     -Dproject.settings="${delta_settings_file}" \
