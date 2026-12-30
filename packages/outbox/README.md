@@ -30,7 +30,7 @@ Os esquemas vêm de `packages/contracts/schemas`, copiados para o classpath da l
 
 ## Log e medidas
 
-- **`LogContext`**: as chaves de correlação no MDC, tiradas da rota (`ofRoute`) ou da mensagem (`ofMessage`), numa lista fechada: `workspaceId`, `operationId`, `cardId`, `runId`, `activationId`, `taskId`, `boardId`, `processId`, `incidentId`, `childRunId`, `partnerId` e `connectionId`. As sete últimas só entram quando a rota ou a mensagem traz o valor. O `during` troca as chaves da thread durante o trabalho e depois as devolve; o `adding` soma chaves às que já estão lá.
+- **`LogContext`**: as chaves de correlação no MDC, tiradas da rota (`ofRoute`) ou da mensagem (`ofMessage`), numa lista fechada: `workspaceId`, `operationId`, `cardId`, `runId`, `activationId`, `taskId`, `boardId`, `processId`, `incidentId`, `childRunId`, `partnerId`, `connectionId` e `suggestionId`. As oito últimas só entram quando a rota ou a mensagem traz o valor. O `during` troca as chaves da thread durante o trabalho e depois as devolve; o `adding` soma chaves às que já estão lá.
 - **`MetricLines`**: a linha EMF de cada medida, com dois conjuntos de dimensões: `Service`, que soma as aplicações do serviço, e `Service` com `Application`, que as separa.
 
 ## Recibo e ações da transação

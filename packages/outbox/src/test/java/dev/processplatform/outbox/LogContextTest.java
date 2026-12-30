@@ -96,7 +96,8 @@ class LogContextTest {
     ObjectNode body = JSON.createObjectNode().put("taskId", "t-1")
         .put("boardId", "b-1").put("processId", "p-1")
         .put("incidentId", "incident-1").put("childRunId", "r-1.a-1")
-        .put("connectionId", "cn-1").put("partnerId", " ");
+        .put("connectionId", "cn-1").put("suggestionId", "sg-1")
+        .put("partnerId", " ");
 
     Map<String, String> fields = LogContext.ofMessage("w-1", "corr-1", body);
 
@@ -106,6 +107,7 @@ class LogContextTest {
     assertEquals("incident-1", fields.get(LogContext.INCIDENT_ID));
     assertEquals("r-1.a-1", fields.get(LogContext.CHILD_RUN_ID));
     assertEquals("cn-1", fields.get(LogContext.CONNECTION_ID));
+    assertEquals("sg-1", fields.get(LogContext.SUGGESTION_ID));
     assertFalse(fields.containsKey(LogContext.PARTNER_ID));
   }
 
