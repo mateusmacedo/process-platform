@@ -51,12 +51,6 @@ public final class RecordRunStart {
   private final DeletedWorkspaces deletedWorkspaces;
 
   public RecordRunStart(Runs runs, ProcessVersions versions,
-      ExecutionEngine engine, Clock clock) {
-    this(runs, versions, engine, clock,
-        DeletedWorkspaces.none());
-  }
-
-  public RecordRunStart(Runs runs, ProcessVersions versions,
       ExecutionEngine engine, Clock clock,
       DeletedWorkspaces deletedWorkspaces) {
     this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,

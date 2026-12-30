@@ -123,7 +123,8 @@ class EngineSpansTest {
     assertEquals(nanosOf(STARTED), span.getStartEpochNanos());
     assertEquals(nanosOf(CLOSED), span.getEndEpochNanos());
     assertEquals(StatusCode.UNSET, span.getStatus().getStatusCode());
-    assertTrue(span.getAttributes().isEmpty(), span.toString());
+    assertTrue(recorded.asProduced(span).getAttributes().isEmpty(),
+        span.toString());
   }
 
   private static long nanosOf(Instant instant) {

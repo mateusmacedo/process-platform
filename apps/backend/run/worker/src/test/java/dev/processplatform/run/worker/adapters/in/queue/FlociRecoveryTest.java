@@ -1,5 +1,6 @@
 package dev.processplatform.run.worker.adapters.in.queue;
 
+import dev.processplatform.run.core.application.service.NoWorkspaceDeleted;
 import static dev.processplatform.run.worker.FlociRuns.MILESTONE;
 import static dev.processplatform.run.worker.FlociRuns.WAIT;
 import static dev.processplatform.run.worker.FlociRuns.command;
@@ -224,12 +225,14 @@ class FlociRecoveryTest {
     TemporalSettings restart = new RestartSettings(settings.address(),
         settings.namespace(), RESTART_QUEUE, settings.drainTimeout());
     return new StartRequestedRoute(new RecordRunStart(runs, versions,
-        new TemporalExecutionEngine(client, restart), Clock.systemUTC()));
+        new TemporalExecutionEngine(client, restart), Clock.systemUTC(),
+        NoWorkspaceDeleted.check()));
   }
 
   private StartRequestedRoute startThatNeverReachesTheEngine() {
     return new StartRequestedRoute(new RecordRunStart(runs, versions,
-        new FakeExecutionEngine(), Clock.systemUTC()));
+        new FakeExecutionEngine(), Clock.systemUTC(),
+        NoWorkspaceDeleted.check()));
   }
 
   private ProcessRun requestCancellation(RunId run) {

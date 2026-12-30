@@ -75,7 +75,8 @@ class TracingTest {
 
     SpanData server = recorded.await(traceId, SpanKind.SERVER);
     assertEquals(PARENT_ID, server.getParentSpanId());
-    assertTrue(server.getParentSpanContext().getTraceState().isEmpty());
+    assertTrue(recorded.asProduced(server).getParentSpanContext()
+        .getTraceState().isEmpty());
     assertEquals("GET /v1/workspaces/{workspaceId}/runs", server.getName());
     SpanData client = recorded.await(traceId, SpanKind.CLIENT);
     assertEquals(
@@ -154,7 +155,8 @@ class TracingTest {
         .body("{\"cardId\":\"segredo-no-corpo\"}").when().post(RUNS);
 
     recorded.await(traceId, SpanKind.SERVER);
-    for (SpanData span : recorded.ofTrace(traceId)) {
+    for (SpanData cleaned : recorded.ofTrace(traceId)) {
+      SpanData span = recorded.asProduced(cleaned);
       String content = span.getName() + span.getAttributes() + span.getEvents()
           + span.getStatus();
       assertFalse(content.contains("segredo"), content);

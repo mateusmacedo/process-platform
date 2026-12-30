@@ -104,7 +104,14 @@ class InterpreterWorkflowChildrenTest {
   }
 
   private static WorkflowRig rigOf(Graph mother) {
-    WorkflowRig rig = WorkflowRig.of(mother, Semantics.CURRENT);
+    return withChildVersion(WorkflowRig.of(mother, Semantics.CURRENT));
+  }
+
+  private static WorkflowRig renewableRigOf(Node subprocess) {
+    return withChildVersion(WorkflowRig.renewable(mother(subprocess)));
+  }
+
+  private static WorkflowRig withChildVersion(WorkflowRig rig) {
     rig.activities().version(CALLED.definitionId(), CALLED.version(),
         new VersionDocuments(WorkflowRig.document(payment()), List.of(),
             Semantics.CURRENT.number()));
@@ -234,6 +241,40 @@ class InterpreterWorkflowChildrenTest {
       assertEquals("cancelled", motherClosed.closingCause());
       assertEquals(List.of(CHILD + " closed", MOTHER + " closed"),
           resultsOf(rig));
+    }
+  }
+
+  @Test
+  void theMotherWhoseChildWasRefusedStaysOpenAndEndsWhenCancelled() {
+    try (WorkflowRig rig = rigOf(called(null))) {
+      rig.activities().refuseChildrenOfTheDeletedWorkspace();
+      rig.start(MOTHER, List.of());
+      ChildRecord refused = rig.activities().nextRefusedChild();
+
+      rig.stub(MOTHER).cancel();
+      EngineResult motherClosed = rig.activities().nextResultOf(MOTHER);
+
+      assertEquals(CHILD, refused.childRunId());
+      assertEquals(List.of(), rig.activities().children());
+      assertEquals("cancelled", motherClosed.closingCause());
+      assertEquals(List.of(MOTHER + " closed"), resultsOf(rig));
+      replay(rig, MOTHER);
+    }
+  }
+
+  @Test
+  void theOpenStepWithoutChildSurvivesTheRenewalOfTheHistory() {
+    try (WorkflowRig rig = renewableRigOf(called(null))) {
+      rig.activities().refuseChildrenOfTheDeletedWorkspace();
+      rig.start(MOTHER, List.of());
+      rig.activities().nextRefusedChild();
+
+      rig.renewAndLoad(MOTHER);
+      rig.stub(MOTHER).cancel();
+      EngineResult motherClosed = rig.activities().nextResultOf(MOTHER);
+
+      assertEquals("cancelled", motherClosed.closingCause());
+      replay(rig, MOTHER);
     }
   }
 

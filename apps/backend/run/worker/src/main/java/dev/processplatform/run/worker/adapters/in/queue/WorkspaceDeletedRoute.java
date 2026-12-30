@@ -1,6 +1,7 @@
 package dev.processplatform.run.worker.adapters.in.queue;
 
 import java.time.Instant;
+import java.util.Objects;
 
 import org.jboss.logging.Logger;
 
@@ -34,17 +35,12 @@ public class WorkspaceDeletedRoute implements InboxRoute {
   private final RemoveStartSubscriptions removeStarts;
   private final WorkspaceClosures closures;
 
-  public WorkspaceDeletedRoute(CancelWorkspaceRuns cancelWorkspaceRuns,
-      RemoveStartSubscriptions removeStarts) {
-    this(cancelWorkspaceRuns, removeStarts, null);
-  }
-
   @Inject
   public WorkspaceDeletedRoute(CancelWorkspaceRuns cancelWorkspaceRuns,
       RemoveStartSubscriptions removeStarts, WorkspaceClosures closures) {
-    this.closures = closures;
     this.cancelWorkspaceRuns = cancelWorkspaceRuns;
     this.removeStarts = removeStarts;
+    this.closures = Objects.requireNonNull(closures, "closures");
   }
 
   @Override
@@ -54,6 +50,7 @@ public class WorkspaceDeletedRoute implements InboxRoute {
 
   @Override
   public Uni<String> deliver(InboxMessage message) {
+    requireContract(message);
     String deleted = new MessageBody(message.body()).text("workspaceId");
     if (!deleted.equals(message.workspaceId())) {
       throw new MalformedMessage("O workspace do corpo (" + deleted
@@ -69,11 +66,16 @@ public class WorkspaceDeletedRoute implements InboxRoute {
         .replaceWith(OWN_LINE);
   }
 
+  /** WHY: a exclusão não se desfaz; só vale a que segue o contrato. */
+  private static void requireContract(InboxMessage message) {
+    if (!"access".equals(message.origin()) || message.aggregateVersion() < 1) {
+      throw new MalformedMessage(
+          "A exclusão de workspace não vem do access ou não traz a versão");
+    }
+  }
+
   /** WHY: a marca vem antes, para nada nascer durante o cancelamento. */
   private Uni<Void> closed(InboxMessage message, WorkspaceId workspace) {
-    if (closures == null) {
-      return Uni.createFrom().voidItem();
-    }
     String deletedBy = new MessageBody(message.body()).text("deletedBy");
     Instant at = message.occurredAt().orElseThrow(() -> new MalformedMessage(
         "O evento de exclusão não traz occurredAt"));

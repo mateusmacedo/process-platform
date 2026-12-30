@@ -126,7 +126,7 @@ public class DynamoRuns implements Runs {
     aggregate.addAll(ChildItems.writes(table, workspace, run, image));
     aggregate.addAll(SignalSubscriptionItems.writes(table, workspace, run));
     aggregate.addAll(MessageSubscriptionItems.writes(table, workspace, run));
-    return records.commit(aggregate,
+    return records.commitWhileOpen(aggregate,
         new CommandRecords.Written(workspace, run.id(), context,
             creation.facts(), stored, Outcome.CREATED, image),
         () -> RunError.conflict(EXISTS));

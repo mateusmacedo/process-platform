@@ -239,9 +239,10 @@ class WorkflowTracingReplayTest {
         names.toString());
     for (SpanData span : spans) {
       assertEquals(trace, span.getTraceId(), span.getName());
-      assertTrue(span.getAttributes().isEmpty(), span.toString());
-      assertTrue(span.getEvents().isEmpty(), span.toString());
-      assertTrue(span.getLinks().isEmpty(), span.toString());
+      SpanData produced = recorded.asProduced(span);
+      assertTrue(produced.getAttributes().isEmpty(), produced.toString());
+      assertTrue(produced.getEvents().isEmpty(), produced.toString());
+      assertTrue(produced.getLinks().isEmpty(), produced.toString());
     }
     Matcher header = TRACE_HEADER
         .matcher(activityHeader(history).getData().toStringUtf8());
@@ -406,7 +407,8 @@ class WorkflowTracingReplayTest {
     List<SpanData> told = spans.stream().filter(span -> span.getName()
         .equals("SignalExternalWorkflow:childEscalated")).toList();
     assertEquals(1, told.size(), spans.toString());
-    assertTrue(told.get(0).getAttributes().isEmpty(), told.toString());
+    assertTrue(recorded.asProduced(told.get(0)).getAttributes().isEmpty(),
+        told.toString());
     for (SpanData span : spans) {
       assertEquals(root.getSpanContext().getTraceId(), span.getTraceId(),
           span.getName());

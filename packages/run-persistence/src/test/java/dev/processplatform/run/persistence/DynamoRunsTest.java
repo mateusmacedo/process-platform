@@ -343,4 +343,44 @@ class DynamoRunsTest {
     assertSame(down,
         assertThrows(IllegalStateException.class, () -> await(saving)));
   }
+
+  @Test
+  void checksTheMarkOfTheWorkspaceWhenItCreatesTheRun() {
+    dynamo.acceptsWrites();
+
+    await(runs.create(WORKSPACE, creation(STARTED), START));
+
+    assertTrue(dynamo.transactions().stream()
+        .anyMatch(actions -> MockedDynamo.markCheckOf(actions) >= 0));
+  }
+
+  @Test
+  void createsNoRunForAWorkspaceMarkedBeforeTheWrite() {
+    dynamo.answersTheMarkCheck("ConditionalCheckFailed", 1);
+
+    RunError error = assertThrows(RunError.class,
+        () -> await(runs.create(WORKSPACE, creation(STARTED), START)));
+
+    assertEquals(RunError.Code.WORKSPACE_DELETED, error.code());
+    dynamo.sent(1);
+  }
+
+  @Test
+  void repeatsTheRunCreationThatDisputedTheMark() {
+    dynamo.answersTheMarkCheck("TransactionConflict", 2);
+
+    await(runs.create(WORKSPACE, creation(STARTED), START));
+
+    dynamo.sent(3);
+  }
+
+  @Test
+  void givesUpTheRunCreationAfterThreeRepetitions() {
+    dynamo.answersTheMarkCheck("TransactionConflict", Integer.MAX_VALUE);
+
+    assertThrows(RuntimeException.class,
+        () -> await(runs.create(WORKSPACE, creation(STARTED), START)));
+
+    dynamo.sent(4);
+  }
 }

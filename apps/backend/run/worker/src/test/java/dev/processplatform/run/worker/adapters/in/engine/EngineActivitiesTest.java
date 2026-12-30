@@ -1,5 +1,7 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
+import dev.processplatform.tracing.fixtures.MeasureLines;
+import dev.processplatform.run.worker.CapturedLog;
 import static dev.processplatform.process.graph.domain.model.RunGraphs.task;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.around;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
@@ -885,10 +887,17 @@ class EngineActivitiesTest {
     ChildRecord recorded = new ChildRecord("w-1", "r-1", "token-4",
         "r-1.token-4", "p-pay", 3, "r-1.token-4/recorded", "corr-1");
 
-    ApplicationFailure failure = assertThrows(ApplicationFailure.class,
-        () -> activities.recordChild(recorded));
+    try (CapturedLog log = CapturedLog.of(EngineActivities.class);
+        MeasureLines measures = MeasureLines.capture()) {
+      ApplicationFailure failure = assertThrows(ApplicationFailure.class,
+          () -> activities.recordChild(recorded));
 
-    assertTrue(failure.isNonRetryable());
-    assertNull(runs.get(WORKSPACE, new RunId("r-1.token-4")));
+      assertTrue(failure.isNonRetryable());
+      assertNull(runs.get(WORKSPACE, new RunId("r-1.token-4")));
+      assertTrue(log.messages().contains(
+          "Effect refused: workspace deleted effect=run workspaceId=w-1"),
+          log.messages()::toString);
+      assertEquals(1, measures.of("DeletedWorkspaceRefusals").size());
+    }
   }
 }
