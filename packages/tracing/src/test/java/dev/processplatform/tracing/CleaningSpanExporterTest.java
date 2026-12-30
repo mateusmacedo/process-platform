@@ -45,7 +45,7 @@ class CleaningSpanExporterTest {
 
     assertTrue(result.isSuccess());
     assertEquals(List.of("GET /pessoas"), delegate.names());
-    assertTrue(lines.written.isEmpty(), () -> lines.written.toString());
+    assertTrue(lines.written.isEmpty(), lines.written::toString);
   }
 
   @Test
