@@ -83,7 +83,7 @@ function servicesIn(root) {
   );
   return [...new Set([...SERVICES, ...withContract])]
     .filter((service) => !OUT_OF_SCOPE.has(service))
-    .sort();
+    .sort((first, second) => first.localeCompare(second));
 }
 
 function readContract(root, service) {
