@@ -530,3 +530,9 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 
 - **Origem**: `retornos/acesso-refatoracao.md` da GH-326. O `execute` sem chave saiu dos 18 casos de uso, com os métodos de porta e de adaptador que só ele usava. Nenhum teste saiu; dois mudaram de afirmação, pela adoção da conta e pelo "pendente até o primeiro acesso" (entrada 35).
 - **Quando enviar**. **Opções**: 1) enviar logo que os testes passarem e desligar as proteções depois; 2) gravar os commits, desligar as 40 proteções uma a uma e só então enviar. **Escolhida**: 2, a promessa feita ao mantenedor em 30/12. O pacote 2 já começa por cima dos commits, sem esperar.
+
+### 72. A prova das proteções do acesso (30/12/2026, 10:07)
+
+- **Como**: cada uma das 40 proteções de `GH-313-levantamento/retornos/acesso-sabotagens.md` foi desligada no código, uma por vez, e os testes do projeto rodaram pelo Gradle.
+- **Resultado**: nas 40, ao menos um teste falhou, inclusive nas três que o revisor tinha marcado como lacuna (14, 31 e 32), que ganharam teste. O código voltou ao que era depois de cada uma.
+- **Os números 72 e 73 do pacote 2** (branch `feat/GH-353-example-sets`) passam a 73 e 74 quando essa branch receber esta.

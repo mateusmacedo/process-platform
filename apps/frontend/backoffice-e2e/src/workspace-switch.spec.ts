@@ -136,11 +136,11 @@ async function makeUnsavedDraft(page: Page): Promise<void> {
  * navegação que o Playwright esperaria não se completa.
  */
 async function goBack(page: Page): Promise<void> {
-  await page.evaluate(() => window.history.back());
+  await page.evaluate('history.back()');
 }
 
 async function goForward(page: Page): Promise<void> {
-  await page.evaluate(() => window.history.forward());
+  await page.evaluate('history.forward()');
 }
 
 async function chooseSecondWithUnsaved(page: Page) {
@@ -354,10 +354,7 @@ test.describe('espaço de trabalho ativo', () => {
     await enterTwoWorkspaces({ page, board, signIn });
     const workspaces = workspacesCalled(page);
     const tabWorkspace = () =>
-      page.evaluate(
-        (key) => window.sessionStorage.getItem(key),
-        TAB_WORKSPACE_KEY,
-      );
+      page.evaluate((key) => sessionStorage.getItem(key), TAB_WORKSPACE_KEY);
 
     await page.goto(inWorkspace('/quadro', UNKNOWN_WORKSPACE_ID));
     await expect(
@@ -383,10 +380,7 @@ test.describe('espaço de trabalho ativo', () => {
   }) => {
     await enterTwoWorkspaces({ page, board, signIn });
     const tabWorkspace = () =>
-      page.evaluate(
-        (key) => window.sessionStorage.getItem(key),
-        TAB_WORKSPACE_KEY,
-      );
+      page.evaluate((key) => sessionStorage.getItem(key), TAB_WORKSPACE_KEY);
     await page.goto(inWorkspace('/quadro', SECOND_WORKSPACE.id));
     await expectActiveWorkspace(page, SECOND_WORKSPACE.name);
     const before = await tabWorkspace();

@@ -1,9 +1,9 @@
+import { expect } from '@playwright/test';
 import { legalWorkspace } from './support/access-seeds';
+import { E2E_PERSON } from './support/board-service/baseline';
 import {
   BOARD_PERMISSIONS,
-  E2E_PERSON,
   E2E_WORKSPACE,
-  expect,
   memberSession,
   test,
 } from './support/session-test';
@@ -42,8 +42,8 @@ test.describe('último espaço por pessoa', () => {
       recentWorkspaceIds: access.recentWorkspaceIds(),
     });
     await page.evaluate(() => {
-      window.sessionStorage.clear();
-      window.localStorage.clear();
+      sessionStorage.clear();
+      localStorage.clear();
     });
     await page.goto('/quadro');
 
