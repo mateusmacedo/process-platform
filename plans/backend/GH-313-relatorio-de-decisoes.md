@@ -525,3 +525,8 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **L2, limite aceito**: conceder a administração, cair antes do recibo, outra pessoa retirar e a primeira repetir concede de novo. Sem recibo, a repetição é um pedido novo de quem tem permissão, e o servidor não tem como saber a ordem das intenções. Fica escrito no código e no ADR 0032.
 - **L3, limite aceito**: a criação que valeu, seguida do primeiro acesso da pessoa e da repetição, responde `409`. A pessoa existe e nada se duplica.
 - A #325 não fecha com este PR: ficam 16 rotas do `process` e 5 de `board`, `run` e `task`, para o pacote 2.
+
+### 71. O fim do caminho sem chave no `access` (30/12/2026, 08:41)
+
+- **Origem**: `retornos/acesso-refatoracao.md` da GH-326. O `execute` sem chave saiu dos 18 casos de uso, com os métodos de porta e de adaptador que só ele usava. Nenhum teste saiu; dois mudaram de afirmação, pela adoção da conta e pelo "pendente até o primeiro acesso" (entrada 35).
+- **Quando enviar**. **Opções**: 1) enviar logo que os testes passarem e desligar as proteções depois; 2) gravar os commits, desligar as 40 proteções uma a uma e só então enviar. **Escolhida**: 2, a promessa feita ao mantenedor em 30/12. O pacote 2 já começa por cima dos commits, sem esperar.
