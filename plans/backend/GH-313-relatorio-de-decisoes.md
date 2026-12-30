@@ -403,3 +403,63 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **Feito**: o agente foi avisado; a checagem entrou no conferidor, e todos os agentes da sessão foram conferidos de novo com ela. Além dele, só o `qa-365c` tinha uma chamada com dois arquivos.
 - **M1 da #365**. **Opções**: 1) sessão sem o id da pessoa aceita o espaço guardado sem dono, como o agente fez para não quebrar testes; perde: duas pessoas sem id na mesma aba herdam o espaço uma da outra. 2) sem id, nada é herdado nem gravado, e o endereço leva o espaço. **Escolhida**: 2, e os testes que semeavam só o espaço passam a semear a pessoa.
 - **Fonte**: `GH-313-levantamento/retornos/frontend-365-3.md`.
+
+### 53. A repetição respeita a permissão atual (30/12/2026, 05:07)
+
+- **Questão**: no passo 2 do acesso, o recibo é lido antes da permissão. Quem perdeu o acesso ao espaço, repetindo o próprio pedido em até 24 h, receberia de novo a resposta guardada.
+- **Opções**: 1) recibo antes de tudo (o que o backend fez); ganha: a exclusão repetida responde `204` mesmo com o recurso sumido; perde: devolve dado a quem não tem mais acesso, e diverge do `board`, que confere a permissão antes. 2) permissão sempre antes; perde: a exclusão repetida vira `404`, o defeito da #325. 3) o recibo com resposta só sai depois da permissão atual; o recibo sem resposta (as exclusões, `204`) sai direto; perde: uma leitura a mais na repetição com corpo.
+- **Escolhida**: 3. Nenhum dado sai sem permissão, e a exclusão continua respondendo.
+- **Fonte**: `retornos/acesso-backend-2.md`; `KeyedCommand.java` da GH-326; `Commands.java` do `board`.
+
+### 54. Ações que faltam na política do `access` (30/12/2026, 05:07)
+
+- **Questão**: a política da tarefa do `access` não tem `dynamodb:UpdateItem` nem `dynamodb:Scan`, e o `DynamoPeople` usa os dois (`updateItem` nas linhas 165, 185 e 199; `scan` na 276). O Floci não cobra a política; numa conta real, reativar, desativar e buscar pessoas falhariam. A falta é anterior a esta entrega.
+- **Opções**: 1) corrigir neste pacote; 2) issue separada.
+- **Escolhida**: 1, porque a ativação com recibo depende de uma delas. As duas entram só no recurso da tabela, com teste do Terraform que compara as ações da política com as que o código usa.
+- **Demais escolhas do backend no passo 2**: adotadas, com as opções em `retornos/acesso-backend-2.md`. A remoção de um membro passa a aceitar 98 agrupamentos em vez de 99, porque o recibo ocupa uma das 100 ações.
+
+### 55. A outra metade do B8 (30/12/2026, 05:07)
+
+- **Questão**: a sabotagem do B8 passou com 972 testes verdes: a proteção existia sem prova. O qa escreveu 6 testes; a parte "uma linha só na falha da varredura" é do `board` e ficou fora do pedido dele.
+- **Escolhida**: um teste no `ScheduleSweepHandlerTest`, depois da rodada de sabotagens do `board`, que altera os mesmos arquivos.
+
+### 56. Repetição que refaz efeito exige a permissão atual (30/12/2026, 05:24)
+
+- **Questão**: pela entrada 53, a repetição sem resposta sai direto. A desativação repetida, porém, refaz os passos no Cognito (desativar e encerrar sessões, D9), e quem perdeu a administração ainda os dispararia.
+- **Opções**: 1) deixar; perde: efeito sem permissão. 2) recusar a repetição inteira; perde: a exclusão repetida volta a falhar para quem só repetiu o próprio pedido. 3) responder `204` sem refazer nada quando a pessoa não tem mais a permissão, e refazer só para quem ainda a tem.
+- **Escolhida**: 3. Nenhum efeito e nenhum dado sem permissão atual. Se a primeira tentativa caiu no meio, quem ainda administra a completa.
+- **Consequência aceita**: quem tira a própria permissão e repete o pedido recebe `403`, embora a primeira tentativa tenha valido.
+- **Fonte**: `retornos/acesso-qa-2.md`, "Lacunas".
+
+### 57. Teste do convite de conta que o provedor já tem (30/12/2026, 05:33)
+
+- **Questão**: `WorkspaceInvitationsResourceTest` esperava `409 identity_exists` para qualquer conta já existente no provedor, e o convite passou a responder `201`.
+- **Opções**: 1) voltar o código ao `409`; perde: o convite que caiu entre o Cognito e o registro nunca termina. 2) atualizar o teste para a regra do desenho: conta com e-mail confirmado é adotada, a não confirmada dá `409`.
+- **Escolhida**: 2. O teste cobria a regra anterior; agora cobra os dois casos.
+- **Fonte**: `desenho-acesso.md` §2.1; rodada de 05:32.
+
+### 58. Como a repetição pede a permissão, e o passo pulado no log (30/12/2026, 05:41)
+
+- **Questão 1**: qual permissão a repetição confere. **Opções**: 1) só a que o comando exige; 2) todas as pré-condições do comando; perde: `404`, `400` ou `409` a quem ainda tem a permissão, porque elas já veem o efeito da primeira tentativa. **Escolhida**: 1.
+- **Questão 2**: como nenhum caso de uso novo esquece. **Opções**: 1) duas entradas em `KeyedCommand`: com resposta, a permissão é parâmetro obrigatório; sem resposta, não há leitor do recibo; 2) uma entrada com permissão opcional; perde: dá para esquecer. **Escolhida**: 1.
+- **Questão 3**: a desativação repetida por quem não administra mais pula os passos no provedor, e o log a conta como repetição comum. **Opções**: 1) deixar; perde: decisão do código escondida; 2) uma linha própria, na entrada REST, que é onde o log do serviço mora. **Escolhida**: 2, com teste antes.
+- **Fonte**: `retornos/acesso-backend-3.md`.
+
+### 59. Falhas do acesso nos cinco serviços (30/12/2026, 05:44)
+
+- **Questão 1**: `AccessPeople` (`board` e `task`), usado ao atribuir cartão e tarefa, também troca a falha do `access` por `500`, e o desenho não o citava. **Opções**: 1) só os `AccessGrants`; perde: a mesma indisponibilidade sai `503` numa rota e `500` na outra; 2) incluir, com a mesma tradução. **Escolhida**: 2.
+- **Questão 2**: `403` com corpo ilegível. **Opções**: 1) `503`; perde: a recusa vira convite a tentar de novo; 2) `403 forbidden`, porque o status já diz a resposta. **Escolhida**: 2.
+- **Questão 3**: os tipos da lib não existem, e um teste que os cite não compila. **Escolhida**: a assinatura proposta pelo qa (`AccessFailures.translated`, `AccessRefused`, `AccessFailureCounter`); os testes dos cinco serviços já cobram o comportamento em vermelho, a tabela inteira pelo `task`, e os testes da lib entram logo depois da assinatura.
+- **Fonte**: `retornos/acesso-qa-3.md`.
+
+### 60. Acesso e espaço ativo num PR só (30/12/2026, 06:15)
+
+- **Questão**: a chave passa a ser obrigatória em 18 rotas do `access`. O painel que não a manda para de gravar, e o e2e confere cada pedido contra o contrato. A #365 mexe nas mesmas telas e espera uma rota do `access`.
+- **Opções**: 1) dois PRs, o servidor primeiro; perde: a `main` fica com o painel quebrado entre os dois, e o e2e reprova o primeiro; 2) chave opcional por um tempo; perde: contrato que aceita o que não quer, e uma segunda mudança para apertar; 3) um PR com as duas issues, o painel da #365 por cima do servidor. **Escolhida**: 3, na branch da #326, com os commits das duas separados.
+
+### 61. A linha e a medida da indisponibilidade saem na resposta (30/12/2026, 06:15)
+
+- **Questão**: o desenho punha o log em `AccessFailures.translated`. Um comando com várias consultas registraria a mesma falha mais de uma vez.
+- **Escolhida**: no mapper da resposta, uma vez por pedido e com o `requestId`. Também: `403` só repassa o código, e no formato de código; falha fora da tabela é `503`; o `503` do contrato é anotado na classe do recurso, para a rota nova já nascer com ele.
+- **Pendência assumida neste pacote**: a espera do `run/worker` pela volta do `access` (entrada 29), que o pedido não incluía.
+- **Fonte**: `retornos/acesso-backend-4.md`, com as opções de cada uma.
