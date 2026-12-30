@@ -8,7 +8,7 @@ Os quatro itens do pedido estão feitos. **Nenhum roteiro de fumaça foi executa
 
 | Serviço   | Chamada nova                                            | Role                                                                                               | Fonte                                                                                  |
 | --------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `process` | transação com o recibo, `DeleteItem`, `s3:DeleteObject` | já cobre (`PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem`, `Query`, `s3:DeleteObject`) | `apps/backend/process/serverless.yml` no `HEAD`; o `s3:DeleteObject` é o da entrada 74 |
+| `process` | transação com o recibo, `DeleteItem`, `s3:DeleteObject` | já cobre (`PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem`, `Query`, `s3:DeleteObject`) | `apps/backend/process/serverless.yml` no `HEAD`; o `s3:DeleteObject` é o da entrada 80 |
 | `run`     | transação de dois `Put` (mudança e recibo)              | já cobre (`GetItem`, `PutItem`)                                                                    | `MigrationWrites.withReceipt`                                                          |
 | `task`    | `PutItem` condicional, `GetItem`, `DeleteItem`          | já cobre                                                                                           | `DynamoFieldCheckReceipts.java:59-95`                                                  |
 

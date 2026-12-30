@@ -11,7 +11,7 @@ Nenhum achado grave. Dois médios e cinco baixos. Não achei caminho em que a re
 ### M1 (média): criar conjunto de exemplo sob disputa responde `412`, e não o `409` decidido
 
 - **Onde**: `apps/backend/process/.../adapters/out/persistence/DynamoTransactions.java`, `disputedOr` (chamado por `settle`), e `DynamoSampleSets.java:85-97` (`add`) e `205-212` (`refuseCreation`).
-- **Cenário**: duas criações simultâneas no mesmo processo mexem no item contador. Quando o DynamoDB cancela a perdedora com `TransactionConflict` (e não `ConditionalCheckFailed`), `ProcessTable.disputed` vale e sai `preconditionFailed` (`412`, "Recarregue e tente de novo"), antes de `refuseCreation`. O `POST` não tem `If-Match`, o contrato (`openapi.yaml`, `POST .../sample-sets`) não declara `412`, e a entrada 74 decidiu `409` "Tente de novo".
+- **Cenário**: duas criações simultâneas no mesmo processo mexem no item contador. Quando o DynamoDB cancela a perdedora com `TransactionConflict` (e não `ConditionalCheckFailed`), `ProcessTable.disputed` vale e sai `preconditionFailed` (`412`, "Recarregue e tente de novo"), antes de `refuseCreation`. O `POST` não tem `If-Match`, o contrato (`openapi.yaml`, `POST .../sample-sets`) não declara `412`, e a entrada 80 decidiu `409` "Tente de novo".
 - **Teste**: `namesTheDisputeOfTheNameAndOfTheCounter` só usa `CONDITION_FAILED`.
 - **Correção**: na criação, traduzir `TransactionConflict` em `conflict(DISPUTED)`; juntar o caso `canceled(NONE, NONE, CONFLICT, NONE)` ao teste.
 

@@ -1,6 +1,6 @@
 # Pedido ao qa: pacote 2, rodada 4
 
-Leia antes `regras-comuns.md`, `../retornos/simulacao-qa-3.md`, `../retornos/simulacao-backend-3.md` e a entrada 76 do relatório.
+Leia antes `regras-comuns.md`, `../retornos/simulacao-qa-3.md`, `../retornos/simulacao-backend-3.md` e a entrada 82 do relatório.
 
 O código das chaves de `run` e `task` está pronto e compila (só o `src/main`). Faça, nesta ordem:
 

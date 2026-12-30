@@ -1,6 +1,6 @@
 # Pedido ao frontend: exemplos, histórico, chave e medidas (pacote 2, passos C1 e C2)
 
-Leia antes `regras-comuns.md`, `../desenho-pacote-2.md` (seções 2, 4, 5, 6 e 7), `../retornos/simulacao-qa-3.md` (os textos de tela que o e2e fixa e os testes vermelhos), a entrada 75 do relatório, o `openapi.yaml` do `process` e o `AGENTS.md` do backoffice.
+Leia antes `regras-comuns.md`, `../desenho-pacote-2.md` (seções 2, 4, 5, 6 e 7), `../retornos/simulacao-qa-3.md` (os textos de tela que o e2e fixa e os testes vermelhos), a entrada 81 do relatório, o `openapi.yaml` do `process` e o `AGENTS.md` do backoffice.
 
 1. **Chave**: toda gravação do `process`, de conexão e de parceiro manda `Idempotency-Key`, pelo gancho de intenção que o acesso já usa (`useIntentKey`). Na gravação automática do rascunho, a intenção é (revisão esperada, documento): a nova tentativa repete a chave, e o documento novo troca.
 2. **Conjuntos de exemplo** na janela da simulação, com todos os estados da seção 4. A resposta recusada ao carregar diz a etapa e o campo; nada é apagado sozinho.
