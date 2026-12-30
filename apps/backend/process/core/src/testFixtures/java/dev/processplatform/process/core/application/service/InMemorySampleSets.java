@@ -57,7 +57,7 @@ public class InMemorySampleSets implements SampleSets {
       }
       requireFreeName(set);
       sets.put(set.id(), added);
-      record(set.workspace(), context, set);
+      keepReceipt(set.workspace(), context, set);
     });
   }
 
@@ -68,7 +68,7 @@ public class InMemorySampleSets implements SampleSets {
       requireRead(read);
       requireFreeName(changed.set());
       sets.put(read.id(), changed);
-      record(read.workspace(), context, changed.set());
+      keepReceipt(read.workspace(), context, changed.set());
     });
   }
 
@@ -77,7 +77,7 @@ public class InMemorySampleSets implements SampleSets {
     return Uni.createFrom().voidItem().invoke(() -> {
       requireRead(read);
       sets.remove(read.id());
-      record(read.workspace(), context, Boolean.TRUE);
+      keepReceipt(read.workspace(), context, Boolean.TRUE);
     });
   }
 
@@ -107,7 +107,7 @@ public class InMemorySampleSets implements SampleSets {
     }
   }
 
-  private void record(WorkspaceId workspace, CommandContext context,
+  private void keepReceipt(WorkspaceId workspace, CommandContext context,
       Object result) {
     if (receipts != null) {
       receipts.store(workspace, context, result);

@@ -33,6 +33,8 @@ import dev.processplatform.process.core.application.service.ListConnections;
 import dev.processplatform.process.core.application.service.ListNodeTypes;
 import dev.processplatform.process.core.application.service.ListPartners;
 import dev.processplatform.process.core.application.service.ListProcesses;
+import dev.processplatform.process.core.application.service.ProcessQueries;
+import dev.processplatform.process.core.application.service.ProcessWriteCases;
 import dev.processplatform.process.core.application.service.ListRevisions;
 import dev.processplatform.process.core.application.service.ListVersions;
 import dev.processplatform.process.core.application.service.PublishVersion;
@@ -210,6 +212,20 @@ public class UseCases {
     return new DuplicateProcess(grants, definitions, drafts, receipts, clock,
         () -> new ProcessId(Ids.newId()),
         () -> new DraftRevisionId(Ids.newId()));
+  }
+
+  @Produces
+  ProcessQueries processQueries(ListProcesses listProcesses,
+      ViewProcess viewProcess) {
+    return new ProcessQueries(listProcesses, viewProcess);
+  }
+
+  @Produces
+  ProcessWriteCases processWriteCases(CreateProcess createProcess,
+      EditProcess editProcess, ArchiveProcess archiveProcess,
+      RestoreProcess restoreProcess, DuplicateProcess duplicateProcess) {
+    return new ProcessWriteCases(createProcess, editProcess, archiveProcess,
+        restoreProcess, duplicateProcess);
   }
 
   @Produces

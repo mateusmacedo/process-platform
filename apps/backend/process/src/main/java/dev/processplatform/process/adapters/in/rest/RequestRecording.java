@@ -17,7 +17,7 @@ public class RequestRecording {
   }
 
   @ServerRequestFilter
-  public void record(ContainerRequestContext request, HttpHeaders headers) {
+  public void remember(ContainerRequestContext request, HttpHeaders headers) {
     incoming.start(request.getMethod(), request.getUriInfo().getPath(),
         LogContext.ofRoute(
             request.getUriInfo().getPathParameters()::getFirst,

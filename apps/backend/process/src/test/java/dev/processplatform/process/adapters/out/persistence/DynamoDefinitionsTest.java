@@ -41,6 +41,7 @@ import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
+import dev.processplatform.process.core.domain.model.ProcessId;
 
 class DynamoDefinitionsTest {
 
@@ -165,6 +166,59 @@ class DynamoDefinitionsTest {
     assertEquals(List.of(second), revisions);
     assertFalse(dynamo.queries().get(0).scanIndexForward());
     assertTrue(dynamo.queries().get(0).consistentRead());
+  }
+
+  private static Map<String, AttributeValue> revisionRow(long number) {
+    return ProcessItems.draftRevision(WS, new ProcessId("p-1"),
+        new DraftRevision(new DraftRevisionId("r-" + number), number, ANA,
+            NOW, GraphHash.of(Graph.empty())));
+  }
+
+  private Page<DraftRevision> pageOfRevisions(String cursor) {
+    return await(
+        definitions.revisions(WS, new ProcessId("p-1"), 1, cursor));
+  }
+
+  @Test
+  void pagesTheRevisionsAskingForOneMoreToKnowIfThereIsANextPage() {
+    dynamo.queryPages(page(List.of(revisionRow(3), revisionRow(2))));
+
+    Page<DraftRevision> found = pageOfRevisions(null);
+
+    assertEquals(List.of(3L),
+        found.items().stream().map(DraftRevision::number).toList());
+    assertEquals("3", found.nextCursor());
+    assertEquals(Integer.valueOf(2), dynamo.queries().get(0).limit());
+    assertFalse(dynamo.queries().get(0).hasExclusiveStartKey());
+  }
+
+  @Test
+  void continuesTheRevisionsFromTheCursorAndEndsWithoutOne() {
+    dynamo.queryPages(page(List.of(revisionRow(2))));
+
+    Page<DraftRevision> found = pageOfRevisions("3");
+
+    assertNull(found.nextCursor());
+    assertEquals(1, found.items().size());
+    assertTrue(dynamo.queries().get(0).hasExclusiveStartKey());
+  }
+
+  @Test
+  void refusesACursorThatIsNotARevisionNumber() {
+    assertEquals(ProcessError.Code.INVALID_INPUT,
+        codeOf(() -> pageOfRevisions("abc")));
+  }
+
+  @Test
+  void findsOneRevisionByItsNumberAndAnswersNullWithoutIt() {
+    dynamo.reads(revisionRow(4));
+    assertEquals(4,
+        await(definitions.revision(WS, new ProcessId("p-1"), 4)).number());
+    assertTrue(dynamo.get().consistentRead());
+
+    dynamo.reads(null);
+
+    assertNull(await(definitions.revision(WS, new ProcessId("p-1"), 9)));
   }
 
   @Test

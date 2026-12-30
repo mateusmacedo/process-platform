@@ -40,6 +40,7 @@ import dev.processplatform.process.adapters.out.persistence.InMemoryPartners;
 import dev.processplatform.process.adapters.out.rest.AccessClient;
 import dev.processplatform.process.core.domain.model.PersonId;
 import dev.processplatform.process.core.domain.model.ProcessId;
+import dev.processplatform.process.core.domain.model.ProcessNames;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.tracing.fixtures.MeasureLines;
 
@@ -353,7 +354,7 @@ class KeyedRequestsTest extends ResourceTestBase {
   private String state() {
     StringBuilder state = new StringBuilder();
     definitions.names(WORKSPACE).await().indefinitely().names()
-        .stream().map(taken -> taken.id())
+        .stream().map(ProcessNames.Taken::id)
         .sorted(java.util.Comparator.comparing(ProcessId::value))
         .forEach(id -> state.append(definitions.get(WORKSPACE, id))
             .append(definitions.revisions(WORKSPACE, id).await()

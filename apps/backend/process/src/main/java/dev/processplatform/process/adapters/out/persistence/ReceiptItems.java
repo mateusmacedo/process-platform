@@ -74,9 +74,8 @@ final class ReceiptItems {
   /** NOTE: o recibo anterior não tem {@code bodyHash} nem {@code kind}. */
   static Receipt toReceipt(Map<String, AttributeValue> item) {
     Map<String, AttributeValue> image = item.get(RESULT).m();
-    String hash = item.containsKey(BODY_HASH)
-        ? Attributes.text(item, BODY_HASH)
-        : Attributes.text(item, REQUEST_HASH);
+    String hash = Attributes.text(item,
+        item.containsKey(BODY_HASH) ? BODY_HASH : REQUEST_HASH);
     String kind = item.containsKey(KIND)
         ? Attributes.text(item, KIND)
         : kindOf(image);

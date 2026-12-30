@@ -14,6 +14,8 @@ import dev.processplatform.process.core.application.service.CreateProcess;
 import dev.processplatform.process.core.application.service.DuplicateProcess;
 import dev.processplatform.process.core.application.service.EditProcess;
 import dev.processplatform.process.core.application.service.ListProcesses;
+import dev.processplatform.process.core.application.service.ProcessQueries;
+import dev.processplatform.process.core.application.service.ProcessWriteCases;
 import dev.processplatform.process.core.application.service.RestoreProcess;
 import dev.processplatform.process.core.application.service.ViewProcess;
 import dev.processplatform.process.core.domain.model.ProcessId;
@@ -67,17 +69,15 @@ public class ProcessesResource {
 
   private final KeyedRequests keyed;
 
-  ProcessesResource(ListProcesses listProcesses, CreateProcess createProcess,
-      ViewProcess viewProcess, EditProcess editProcess,
-      ArchiveProcess archiveProcess, RestoreProcess restoreProcess,
-      DuplicateProcess duplicateProcess, KeyedRequests keyed) {
-    this.listProcesses = listProcesses;
-    this.createProcess = createProcess;
-    this.viewProcess = viewProcess;
-    this.editProcess = editProcess;
-    this.archiveProcess = archiveProcess;
-    this.restoreProcess = restoreProcess;
-    this.duplicateProcess = duplicateProcess;
+  ProcessesResource(ProcessQueries queries, ProcessWriteCases writes,
+      KeyedRequests keyed) {
+    this.listProcesses = queries.listProcesses();
+    this.viewProcess = queries.viewProcess();
+    this.createProcess = writes.createProcess();
+    this.editProcess = writes.editProcess();
+    this.archiveProcess = writes.archiveProcess();
+    this.restoreProcess = writes.restoreProcess();
+    this.duplicateProcess = writes.duplicateProcess();
     this.keyed = keyed;
   }
 
