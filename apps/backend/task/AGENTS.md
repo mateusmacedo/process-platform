@@ -4,4 +4,5 @@ Serviço de tarefas humanas: caixa de tarefas, assumir e decidir, em Java com Qu
 
 ## O que é só deste serviço
 
-- Nenhuma regra própria ainda. A que valer só para o `task` entra aqui; a que valer para todo serviço Java vai para a rule `services-java`.
+- A conferência de campo guarda o recibo com `ConcealedRequest`, e não com o resumo comum do pedido, porque o SHA-256 de um valor curto, como um CPF, sai por tentativa.
+- A que valer só para o `task` entra aqui; a que valer para todo serviço Java vai para a rule `services-java`.

@@ -1,5 +1,6 @@
 package dev.processplatform.task.config;
 
+import dev.processplatform.task.core.domain.port.out.FieldCheckReceipts;
 import java.util.Map;
 import java.time.Clock;
 import dev.processplatform.process.cel.CelExpressionEngine;
@@ -130,8 +131,8 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   CheckTaskField checkTaskField(Grants grants, People people, Tasks tasks,
-      Clock clock, FieldChecks checks) {
-    return new CheckTaskField(grants, people, tasks, clock, checks);
+      Clock clock, FieldChecks checks, FieldCheckReceipts receipts) {
+    return new CheckTaskField(grants, people, tasks, clock, checks, receipts);
   }
 
   @Produces

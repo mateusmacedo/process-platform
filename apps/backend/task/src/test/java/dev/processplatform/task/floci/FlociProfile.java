@@ -14,7 +14,7 @@ public class FlociProfile implements QuarkusTestProfile {
   private static final String FLOCI_CREDENTIAL = "test";
   private static final String FAKES = "InMemoryTasks,InMemoryReceipts,"
       + "InMemoryChanges,InMemoryTaskActivities,InMemoryTaskFiles,"
-      + "InMemoryTaskFileContents";
+      + "InMemoryTaskFileContents,InMemoryFieldCheckReceipts";
 
   @Override
   public Map<String, String> getConfigOverrides() {

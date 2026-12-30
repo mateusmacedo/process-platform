@@ -17,6 +17,7 @@ dependencies {
   api enforcedPlatform(
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
   api 'io.smallrye.reactive:mutiny'
+  api project(':idempotency')
   api project(':process-graph')
   testImplementation project(':process-cel')
 }

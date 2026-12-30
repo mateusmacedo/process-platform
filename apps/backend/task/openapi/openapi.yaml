@@ -1302,6 +1302,12 @@ paths:
         schema:
           type: string
           pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
       requestBody:
         content:
           application/json:
@@ -1341,7 +1347,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "Tarefa fechada, vencida, superada ou pausada"
+          description: "Tarefa fechada, vencida, superada ou pausada, conferência\
+            \ da mesma chave em andamento (conflict) ou chave usada em outro pedido\
+            \ (idempotency_key_reused)"
           content:
             application/json:
               schema:

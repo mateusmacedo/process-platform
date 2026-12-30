@@ -1,5 +1,6 @@
 package dev.processplatform.task.adapters.in.rest;
 
+import java.util.Map;
 import org.jboss.resteasy.reactive.server.ServerRequestFilter;
 import org.jboss.resteasy.reactive.server.ServerResponseFilter;
 
@@ -27,8 +28,10 @@ public class RequestCapture {
     String requestId = ErrorReplies.requestId(headers);
     incoming.start(request.getMethod(), request.getUriInfo().getPath(),
         requestId);
-    LogContext.fill(LogContext.ofRoute(
-        request.getUriInfo().getPathParameters()::getFirst, requestId));
+    Map<String, String> route = LogContext.ofRoute(
+        request.getUriInfo().getPathParameters()::getFirst, requestId);
+    incoming.route(route);
+    LogContext.fill(route);
   }
 
   @ServerResponseFilter

@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
 
 import java.util.Map;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,12 @@ class FieldCheckOverHttpTest extends ResourceTestBase {
   }
 
   private static Response check(String value) {
-    return given().contentType(ContentType.JSON)
+    return check(UUID.randomUUID().toString(), value);
+  }
+
+  private static Response check(String key, String value) {
+    return given().header("Idempotency-Key", key)
+        .contentType(ContentType.JSON)
         .body(Map.of("fieldId", "f-cnpj", "value", value)).when()
         .post(TASK + "/field-checks");
   }

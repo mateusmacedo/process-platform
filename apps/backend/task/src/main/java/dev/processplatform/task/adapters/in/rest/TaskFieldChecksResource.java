@@ -1,5 +1,7 @@
 package dev.processplatform.task.adapters.in.rest;
 
+import jakarta.validation.constraints.Pattern;
+import org.jboss.resteasy.reactive.RestHeader;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
@@ -22,8 +24,8 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
 /**
- * NOTE: é uma consulta, por isso não leva Idempotency-Key; é POST para o valor
- * não ir na URL (ADR 0054).
+ * NOTE: leva Idempotency-Key porque a chamada à API do desenho é um efeito fora
+ * da plataforma; é POST para o valor não ir na URL (ADR 0054).
  */
 @Path("/v1/workspaces/{workspaceId}/tasks/{taskId}/field-checks")
 @Authenticated
@@ -36,9 +38,12 @@ import jakarta.ws.rs.core.MediaType;
 public class TaskFieldChecksResource {
 
   private final CheckTaskField checkTaskField;
+  private final KeyedFieldChecks keyed;
 
-  TaskFieldChecksResource(CheckTaskField checkTaskField) {
+  TaskFieldChecksResource(CheckTaskField checkTaskField,
+      KeyedFieldChecks keyed) {
     this.checkTaskField = checkTaskField;
+    this.keyed = keyed;
   }
 
   @Operation(operationId = "checkTaskField",
@@ -60,7 +65,9 @@ public class TaskFieldChecksResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
-      description = "Tarefa fechada, vencida, superada ou pausada",
+      description = "Tarefa fechada, vencida, superada ou pausada, conferência"
+          + " da mesma chave em andamento (conflict) ou chave usada em outro"
+          + " pedido (idempotency_key_reused)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "429",
@@ -70,12 +77,14 @@ public class TaskFieldChecksResource {
   @POST
   public Uni<FieldCheckResponse> check(@RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String taskId,
+      @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
+          regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid FieldCheckRequest request) {
     TaskTarget target = new TaskTarget(new WorkspaceId(workspaceId),
         new TaskId(taskId));
     return checkTaskField
         .execute(new CheckTaskField.Command(target, request.fieldId(),
-            request.value()))
+            request.value()), keyed.keyFor(idempotencyKey))
         .map(FieldCheckResponse::of);
   }
 }
