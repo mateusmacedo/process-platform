@@ -80,7 +80,7 @@ public record NewReceipt(ReceiptScope scope, String requestHash, Object result) 
 - **Cuidado:** hoje todo cancelamento é lido como versão velha (`AccessTable.refusingStaleTransaction`, linhas 130-143) ou identidade já ligada (`DynamoPeople.alreadyLinked`). A recusa do recibo é conferida **antes**.
 - O `access` usa o cliente Enhanced. O recibo entra como um bean `ReceiptItem` próprio com a condição do `IdempotencyRecord`, ou a transação passa ao cliente de baixo nível. **Não conferido** qual dá menos mudança: o backend decide no passo 1.
 - As portas do núcleo (`Workspaces`, `Roles`, `Groups`, `Memberships`, `People`) recebem um `NewReceipt` na escrita, como o `add(subscription, receipt)` do `integration`.
-- **A leitura do recibo vem antes de tudo no caso de uso**, inclusive da autorização e da busca do alvo: depois de um `DELETE /workspaces/{id}`, o `resolveGrants` da repetição já não acharia o espaço (`DeleteWorkspace.execute` começa por ele). O escopo é a própria pessoa, então ela só recebe a resposta de um pedido dela.
+- **A leitura do recibo vem antes da busca do alvo, mas a resposta guardada só sai depois da permissão atual** (entradas 53 e 56 do relatório de decisões). As exclusões não guardam resposta: a repetição delas responde `204` direto, porque depois de um `DELETE /workspaces/{id}` o `resolveGrants` já não acharia o espaço. Repetição que refaz efeito no provedor exige a permissão atual; sem ela, `204` sem efeito.
 
 ### 1.5.1 Rotas com efeito no Cognito
 
