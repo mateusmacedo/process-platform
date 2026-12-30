@@ -193,6 +193,7 @@ class InterpreterWorkflowDirectoryTest {
           List.of(new CandidateGapView(2, PERSON, "query_failed")),
           gapsOf(effects));
       assertEquals(5, rig.activities().directoryLookups().size());
+      rig.recordHistory(RUN, "candidate-directory-unreachable");
       assertEquals(
           List.of("Candidato incompleto run=r-1 ativação=token-1 etapa=h"
               + " candidato=2 tipo=person motivo=query_failed"

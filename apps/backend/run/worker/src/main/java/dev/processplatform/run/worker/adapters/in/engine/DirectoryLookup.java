@@ -1,5 +1,7 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.List;
 
 import dev.processplatform.run.worker.adapters.out.rest.DirectoryReferences.Reference;
@@ -13,11 +15,23 @@ import dev.processplatform.run.worker.adapters.out.rest.DirectoryReferences.Refe
  * para o log.
  */
 public record DirectoryLookup(String workspaceId, String runId,
-    String correlationId, List<Reference> references)
+    String correlationId, List<Reference> references,
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean waiting)
     implements
       CorrelatedInput {
 
   public DirectoryLookup {
     references = List.copyOf(references);
+  }
+
+  public DirectoryLookup(String workspaceId, String runId,
+      String correlationId, List<Reference> references) {
+    this(workspaceId, runId, correlationId, references, false);
+  }
+
+  /** A mesma consulta, feita por quem já espera o {@code access}. */
+  DirectoryLookup whileWaiting() {
+    return new DirectoryLookup(workspaceId, runId, correlationId, references,
+        true);
   }
 }

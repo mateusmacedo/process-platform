@@ -196,11 +196,11 @@ access_token="$(bash "${repo_root}/infra/terraform/scripts/cognito-password-logi
 
 call 200 GET "${access_url}/me"
 person_id="$(jq -r .id "${body}")"
-send_json 201 POST "${access_url}/workspaces" "{\"name\":\"Smoke atividades ${run_id}\"}"
+send_json 201 POST "${access_url}/workspaces" "{\"name\":\"Smoke atividades ${run_id}\"}" -H "Idempotency-Key: activities-${run_id}-access-workspace"
 workspace_id="$(jq -r .id "${body}")"
 call 200 GET "${access_url}/workspaces/${workspace_id}"
 admin_role="$(jq -r '.roles[] | select(.name == "Administrador") | .id' "${body}")"
-send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}"
+send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}" -H "Idempotency-Key: activities-${run_id}-access-member"
 ok "pessoa e workspace ${workspace_id} com o papel Administrador"
 
 readonly workspace_path="${process_url}/v1/workspaces/${workspace_id}"
