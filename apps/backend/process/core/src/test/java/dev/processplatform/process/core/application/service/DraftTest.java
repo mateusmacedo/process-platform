@@ -38,7 +38,7 @@ class DraftTest {
     StoredDraft saved = await(scenario.saveDraft()
         .execute(new SaveDraft.Command(WS, created.id(),
             created.draftRevision().id(),
-            Scenario.document(Graphs.renamed("Triagem")))));
+            Scenario.document(Graphs.renamed("Triagem")), Scenario.key())));
 
     assertEquals(2, saved.revision().number());
     assertEquals(saved.revision(),
@@ -51,12 +51,12 @@ class DraftTest {
     ProcessSummary created = scenario.create("Admissão");
     await(scenario.saveDraft().execute(new SaveDraft.Command(WS, created.id(),
         created.draftRevision().id(),
-        Scenario.document(Graphs.renamed("Triagem")))));
+        Scenario.document(Graphs.renamed("Triagem")), Scenario.key())));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
         failureOf(scenario.saveDraft().execute(new SaveDraft.Command(WS,
             created.id(), created.draftRevision().id(),
-            Scenario.document(Graphs.renamed("Outra"))))));
+            Scenario.document(Graphs.renamed("Outra")), Scenario.key()))));
     assertEquals(2, scenario.drafts.size());
   }
 
@@ -68,7 +68,7 @@ class DraftTest {
                 new dev.processplatform.process.core.domain.model.ProcessId(
                     "p-9"),
                 new DraftRevisionId("r-1"),
-                Scenario.document(Graphs.valid())))));
+                Scenario.document(Graphs.valid()), Scenario.key()))));
   }
 
   @Test
@@ -77,7 +77,7 @@ class DraftTest {
     StoredDraft second = await(scenario.saveDraft()
         .execute(new SaveDraft.Command(WS, created.id(),
             created.draftRevision().id(),
-            Scenario.document(Graphs.renamed("Triagem")))));
+            Scenario.document(Graphs.renamed("Triagem")), Scenario.key())));
 
     List<DraftRevision> revisions = await(new ListRevisions(scenario.grants,
         scenario.definitions)

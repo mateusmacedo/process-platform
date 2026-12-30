@@ -18,7 +18,9 @@ import io.smallrye.mutiny.Uni;
  * histórico de revisões (ADR 0039).
  *
  * <p>
- * NOTE: toda escrita é condicional. {@code create} e {@code duplicate}
+ * NOTE: toda escrita é condicional e grava, na mesma transação, o recibo da
+ * chave; a recusa do recibo falha com {@code conflict} (menos em
+ * {@code duplicate}, que emite a cópia de quem gravou antes). {@code create} e {@code duplicate}
  * gravam a definição, a reserva do nome e a primeira revisão; {@code save}
  * confere a revisão da definição lida ({@code precondition_failed} se mudou)
  * e, quando o nome muda, troca a reserva ({@code name_taken} se outro o
@@ -38,13 +40,24 @@ public interface Definitions {
   /** As revisões do rascunho, da mais nova para a mais antiga. */
   Uni<List<DraftRevision>> revisions(WorkspaceId workspace, ProcessId id);
 
-  Uni<ProcessSummary> create(ProcessSummary created);
+  /**
+   * Uma página das revisões, da mais nova para a mais antiga; o cursor é o da
+   * página anterior, e o que não for dele recusa com {@code invalid_input}.
+   */
+  Uni<Page<DraftRevision>> revisions(WorkspaceId workspace, ProcessId id,
+      int limit, String cursor);
+
+  /** Emite {@code null} quando a revisão não existe. */
+  Uni<DraftRevision> revision(WorkspaceId workspace, ProcessId id,
+      long number);
+
+  Uni<ProcessSummary> create(ProcessSummary created, CommandContext context);
 
   Uni<ProcessSummary> save(ProcessSummary read, ProcessDefinition changed,
-      Instant at);
+      Instant at, CommandContext context);
 
   Uni<ProcessSummary> saveDraft(ProcessSummary read,
-      ProcessDefinition.DraftSaved saved);
+      ProcessDefinition.DraftSaved saved, CommandContext context);
 
   /**
    * Grava a cópia junto do recibo da chave; emite a cópia da primeira

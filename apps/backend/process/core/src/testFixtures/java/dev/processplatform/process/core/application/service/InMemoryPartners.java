@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 
 import dev.processplatform.process.core.ProcessError;
+import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.Partner;
 import dev.processplatform.process.core.domain.model.PartnerId;
 import dev.processplatform.process.core.domain.model.PartnerType;
@@ -30,6 +31,13 @@ public class InMemoryPartners implements Partners {
 
   private final Map<PartnerId, Partner> partners = new HashMap<>();
   private final Map<PartnerId, List<PartnerUse>> uses = new HashMap<>();
+
+  private InMemoryReceipts receipts = new InMemoryReceipts();
+
+  /** Onde as gravações com chave deixam o recibo, como a transação. */
+  public void recordIn(InMemoryReceipts target) {
+    receipts = target;
+  }
 
   public void clear() {
     partners.clear();
@@ -95,7 +103,6 @@ public class InMemoryPartners implements Partners {
     return Uni.createFrom().item(() -> get(workspace, id));
   }
 
-  @Override
   public Uni<Void> add(Partner partner) {
     return Uni.createFrom().voidItem().invoke(() -> {
       requireNameFree(partner);
@@ -103,7 +110,6 @@ public class InMemoryPartners implements Partners {
     });
   }
 
-  @Override
   public Uni<Void> replace(Partner read, Partner changed) {
     return Uni.createFrom().voidItem().invoke(() -> {
       requireStored(read);
@@ -112,7 +118,6 @@ public class InMemoryPartners implements Partners {
     });
   }
 
-  @Override
   public Uni<Void> remove(Partner read) {
     return Uni.createFrom().voidItem().invoke(() -> {
       requireStored(read);
@@ -121,6 +126,26 @@ public class InMemoryPartners implements Partners {
       }
       partners.remove(read.id());
     });
+  }
+
+  @Override
+  public Uni<Void> add(Partner partner, CommandContext context) {
+    return add(partner).invoke(
+        () -> receipts.store(partner.workspace(), context, partner));
+  }
+
+  @Override
+  public Uni<Void> replace(Partner read, Partner changed,
+      CommandContext context) {
+    return replace(read, changed).invoke(
+        () -> receipts.store(changed.workspace(), context, changed));
+  }
+
+  /** NOTE: a remoção não tem resposta; o resultado só marca a chave. */
+  @Override
+  public Uni<Void> remove(Partner read, CommandContext context) {
+    return remove(read).invoke(
+        () -> receipts.store(read.workspace(), context, Boolean.TRUE));
   }
 
   private List<Partner> sortedOf(WorkspaceId workspace) {

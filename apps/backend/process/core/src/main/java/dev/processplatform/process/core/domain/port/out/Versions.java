@@ -40,5 +40,6 @@ public interface Versions {
       ProcessDefinition.Published published, DraftRevisionId source,
       VersionUses uses, CommandContext context);
 
-  Uni<Void> deactivate(WorkspaceId workspace, ProcessId id, int number);
+  Uni<Void> deactivate(WorkspaceId workspace, ProcessId id, int number,
+      CommandContext context);
 }

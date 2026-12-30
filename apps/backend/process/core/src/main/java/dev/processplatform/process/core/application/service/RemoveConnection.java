@@ -2,11 +2,13 @@ package dev.processplatform.process.core.application.service;
 
 import java.util.Objects;
 
+import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.Connection;
 import dev.processplatform.process.core.domain.model.ConnectionId;
 import dev.processplatform.process.core.domain.model.ConnectionType;
 import dev.processplatform.process.core.domain.model.ProcessPermission;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
+import dev.processplatform.process.core.domain.port.out.CommandReceipts;
 import dev.processplatform.process.core.domain.port.out.ConnectionSecrets;
 import dev.processplatform.process.core.domain.port.out.Connections;
 import dev.processplatform.process.core.domain.port.out.Grants;
@@ -26,33 +28,53 @@ public final class RemoveConnection {
 
   /** NOTE: {@code expected} é a revisão que quem pede leu ({@code If-Match}). */
   public record Command(WorkspaceId workspace, ConnectionId connection,
-      long expected) {
+      long expected,
+      CommandKey key) {
 
     public Command {
       Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(key, "key");
       Objects.requireNonNull(connection, "connection");
     }
   }
 
   private final Grants grants;
+  private final CommandReceipts receipts;
   private final Connections connections;
   private final ConnectionSecrets secrets;
 
   public RemoveConnection(Grants grants, Connections connections,
-      ConnectionSecrets secrets) {
+      ConnectionSecrets secrets,
+      CommandReceipts receipts) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.connections = Objects.requireNonNull(connections, "connections");
     this.secrets = Objects.requireNonNull(secrets, "secrets");
+    this.receipts = Objects.requireNonNull(receipts, "receipts");
   }
 
   public Uni<Void> execute(Command command) {
     return grants.in(command.workspace())
         .invoke(granted -> granted.require(ProcessPermission.MANAGE_WORKSPACE))
-        .flatMap(granted -> ConnectionLookup.require(connections,
-            command.workspace(), command.connection()))
+        .flatMap(granted -> KeyedCommand
+            .of(receipts, command.workspace(), granted.person(), command.key())
+            .run(stored -> removeSecretAgain(command),
+                context -> remove(command, context)));
+  }
+
+  private Uni<Void> remove(Command command, CommandContext context) {
+    return ConnectionLookup
+        .require(connections, command.workspace(), command.connection())
         .invoke(read -> read.requireRevision(command.expected()))
-        .flatMap(read -> connections.remove(read)
+        .flatMap(read -> connections.remove(read, context)
             .flatMap(removed -> removeSecretOf(read)));
+  }
+
+  /**
+   * WHY: a primeira tentativa pode ter tirado a conexão e falhado no cofre. O
+   * id não volta a existir, e tirar um segredo ausente não falha.
+   */
+  private Uni<Void> removeSecretAgain(Command command) {
+    return secrets.remove(command.workspace(), command.connection());
   }
 
   private Uni<Void> removeSecretOf(Connection removed) {

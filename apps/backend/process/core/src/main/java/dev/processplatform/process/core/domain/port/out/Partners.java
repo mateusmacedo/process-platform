@@ -2,6 +2,7 @@ package dev.processplatform.process.core.domain.port.out;
 
 import java.util.List;
 
+import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.Partner;
 import dev.processplatform.process.core.domain.model.PartnerId;
 import dev.processplatform.process.core.domain.model.PartnerType;
@@ -35,9 +36,10 @@ public interface Partners {
   /** As versões publicadas que citam o parceiro; vazia quando nenhuma cita. */
   Uni<List<PartnerUse>> uses(WorkspaceId workspace, PartnerId id);
 
-  Uni<Void> add(Partner partner);
+  /** NOTE: as três escritas gravam o recibo da chave na mesma transação. */
+  Uni<Void> add(Partner partner, CommandContext context);
 
-  Uni<Void> replace(Partner read, Partner changed);
+  Uni<Void> replace(Partner read, Partner changed, CommandContext context);
 
-  Uni<Void> remove(Partner read);
+  Uni<Void> remove(Partner read, CommandContext context);
 }

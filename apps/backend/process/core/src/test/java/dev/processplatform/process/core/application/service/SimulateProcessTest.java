@@ -14,7 +14,6 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.core.ProcessError;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.ProcessPermission;
 import dev.processplatform.process.core.domain.model.ProcessSummary;
@@ -149,8 +148,8 @@ class SimulateProcessTest {
   void readsTheVersionTheSubprocessCallsWhenTheNodeHasNoCopy() {
     ProcessSummary called = scenario.create("Pagamento");
     await(scenario.publishVersion().execute(new PublishVersion.Command(WS,
-        called.id(), called.draftRevision().id(), new IdempotencyKey("k-1"),
-        "hash-1")));
+        called.id(), called.draftRevision().id(),
+        Scenario.key("k-1", "hash-1"))));
     ProcessSummary created = scenario.create("Admissão");
     CalledProcess call = new CalledProcess(called.id().value(), "Pagamento",
         1);
@@ -181,8 +180,8 @@ class SimulateProcessTest {
 
   private void publish(ProcessSummary process, String key) {
     await(scenario.publishVersion().execute(new PublishVersion.Command(WS,
-        process.id(), process.draftRevision().id(), new IdempotencyKey(key),
-        "hash-" + key)));
+        process.id(), process.draftRevision().id(),
+        Scenario.key(key, "hash-" + key))));
   }
 
   @Test

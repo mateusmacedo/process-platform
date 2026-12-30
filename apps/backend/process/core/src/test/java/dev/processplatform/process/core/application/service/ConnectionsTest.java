@@ -44,28 +44,28 @@ class ConnectionsTest {
     return new CreateConnection(scenario.grants, scenario.connections,
         scenario.secrets, CLOCK,
         () -> new ConnectionId("c-" + ids.incrementAndGet()),
-        DestinationPolicy.STRICT);
+        DestinationPolicy.STRICT, scenario.receipts);
   }
 
   private ChangeConnection change() {
     return new ChangeConnection(scenario.grants, scenario.connections,
-        scenario.secrets, CLOCK, DestinationPolicy.STRICT);
+        scenario.secrets, CLOCK, DestinationPolicy.STRICT, scenario.receipts);
   }
 
   private RemoveConnection remove() {
     return new RemoveConnection(scenario.grants, scenario.connections,
-        scenario.secrets);
+        scenario.secrets, scenario.receipts);
   }
 
   private Connection http(String name) {
     return await(create().execute(new CreateConnection.Command(WS, name,
-        "http", API, null, null, null, null, null, null)));
+        "http", API, null, null, null, null, null, null, Scenario.key())));
   }
 
   private Connection authenticated(String name) {
     return await(create().execute(new CreateConnection.Command(WS, name,
         "http", API, 3, "Idempotency-Key", "Authorization", null, null,
-        ConnectionSecret.of(TOKEN))));
+        ConnectionSecret.of(TOKEN), Scenario.key())));
   }
 
   private static ConnectionChanges rename(String name) {
@@ -104,7 +104,7 @@ class ConnectionsTest {
   void createsAnEmailConnection() {
     Connection created = await(create().execute(new CreateConnection.Command(
         WS, "Avisos", "email", "avisos@example.com", 2, null, null, null, null,
-        null)));
+        null, Scenario.key())));
 
     assertEquals("avisos@example.com", created.settings().destination());
   }
@@ -113,7 +113,7 @@ class ConnectionsTest {
   void refusesAnUnknownType() {
     assertEquals(ProcessError.Code.INVALID_INPUT,
         failureOf(create().execute(new CreateConnection.Command(WS, "Fila",
-            "sqs", API, null, null, null, null, null, null))));
+            "sqs", API, null, null, null, null, null, null, Scenario.key()))));
   }
 
   @Test
@@ -123,7 +123,7 @@ class ConnectionsTest {
     assertEquals(ProcessError.Code.CONNECTION_NAME_TAKEN,
         failureOf(create().execute(new CreateConnection.Command(WS,
             " pedidos ", "http", API, null, null, "Authorization", null, null,
-            ConnectionSecret.of(TOKEN)))));
+            ConnectionSecret.of(TOKEN), Scenario.key()))));
     assertEquals(1, scenario.connections.size());
     assertEquals(0, scenario.secrets.size());
   }
@@ -136,7 +136,8 @@ class ConnectionsTest {
 
     ProcessError refused = assertFails(create()
         .execute(new CreateConnection.Command(WS, "Pedidos", "http", API, null,
-            null, "Authorization", null, null, ConnectionSecret.of(TOKEN))));
+            null, "Authorization", null, null, ConnectionSecret.of(TOKEN),
+            Scenario.key())));
 
     assertEquals(ProcessError.Code.CONNECTION_NAME_TAKEN, refused.code());
     assertSame(vaultDown, refused.getSuppressed()[0]);
@@ -147,7 +148,7 @@ class ConnectionsTest {
     scenario.secrets.failNextStore(new IllegalStateException("cofre fora"));
     Uni<Connection> creating = create().execute(new CreateConnection.Command(
         WS, "Pedidos", "http", API, null, null, "Authorization", null, null,
-        ConnectionSecret.of(TOKEN)));
+        ConnectionSecret.of(TOKEN), Scenario.key()));
 
     assertThrows(IllegalStateException.class, () -> await(creating));
     assertEquals(0, scenario.connections.size());
@@ -159,7 +160,7 @@ class ConnectionsTest {
     http("Clientes");
     scenario.grants.allowAll(OTHER);
     await(create().execute(new CreateConnection.Command(OTHER, "Alheia",
-        "http", API, null, null, null, null, null, null)));
+        "http", API, null, null, null, null, null, null, Scenario.key())));
 
     List<Connection> listed = await(new ListConnections(scenario.grants,
         scenario.connections).execute(new ListConnections.Command(WS)));
@@ -244,13 +245,13 @@ class ConnectionsTest {
 
     assertEquals(ProcessError.Code.FORBIDDEN,
         failureOf(create().execute(new CreateConnection.Command(WS, "Outra",
-            "http", API, null, null, null, null, null, null))));
+            "http", API, null, null, null, null, null, null, Scenario.key()))));
     assertEquals(ProcessError.Code.FORBIDDEN, failureOf(change().execute(
         new ChangeConnection.Command(WS, created.id(), null, rename("X"),
-            created.revision()))));
+            created.revision(), Scenario.key()))));
     assertEquals(ProcessError.Code.FORBIDDEN, failureOf(remove()
         .execute(new RemoveConnection.Command(WS, created.id(),
-            created.revision()))));
+            created.revision(), Scenario.key()))));
   }
 
   @Test
@@ -259,7 +260,7 @@ class ConnectionsTest {
 
     Connection changed = await(change().execute(new ChangeConnection.Command(
         WS, created.id(), "http", rename("Pedidos novos"),
-        created.revision())));
+        created.revision(), Scenario.key())));
 
     assertEquals("Pedidos novos", changed.name());
     assertEquals(2, changed.revision());
@@ -272,7 +273,7 @@ class ConnectionsTest {
 
     Connection unchanged = await(change().execute(
         new ChangeConnection.Command(WS, created.id(), null,
-            rename("Pedidos"), created.revision())));
+            rename("Pedidos"), created.revision(), Scenario.key())));
 
     assertEquals(created, unchanged);
   }
@@ -283,7 +284,7 @@ class ConnectionsTest {
 
     assertEquals(ProcessError.Code.INVALID_INPUT, failureOf(change().execute(
         new ChangeConnection.Command(WS, created.id(), "email",
-            rename("Pedidos"), created.revision()))));
+            rename("Pedidos"), created.revision(), Scenario.key()))));
   }
 
   @Test
@@ -293,7 +294,8 @@ class ConnectionsTest {
 
     assertEquals(ProcessError.Code.CONNECTION_NAME_TAKEN,
         failureOf(change().execute(new ChangeConnection.Command(WS,
-            other.id(), null, rename("PEDIDOS"), other.revision()))));
+            other.id(), null, rename("PEDIDOS"), other.revision(),
+            Scenario.key()))));
   }
 
   @Test
@@ -303,7 +305,7 @@ class ConnectionsTest {
     Connection changed = await(change().execute(new ChangeConnection.Command(
         WS, created.id(), null, new ConnectionChanges(null, null, null, null,
             "Authorization", null, null, ConnectionSecret.of(TOKEN), false),
-        created.revision())));
+        created.revision(), Scenario.key())));
 
     assertTrue(changed.secretConfigured());
     assertEquals(Optional.of(TOKEN),
@@ -317,7 +319,7 @@ class ConnectionsTest {
     await(change().execute(new ChangeConnection.Command(WS, created.id(),
         null, new ConnectionChanges(null, null, null, null, null, null, null,
             ConnectionSecret.of("novo"), false),
-        created.revision())));
+        created.revision(), Scenario.key())));
 
     assertEquals(Optional.of("novo"),
         scenario.secrets.valueOf(WS, created.id()));
@@ -330,7 +332,7 @@ class ConnectionsTest {
     Connection changed = await(change().execute(new ChangeConnection.Command(
         WS, created.id(), null, new ConnectionChanges(null, null, null, null,
             "", null, null, null, true),
-        created.revision())));
+        created.revision(), Scenario.key())));
 
     assertFalse(changed.secretConfigured());
     assertEquals(0, scenario.secrets.size());
@@ -346,7 +348,7 @@ class ConnectionsTest {
             other.id(), null, new ConnectionChanges("Pedidos", null, null,
                 null, "Authorization", null, null, ConnectionSecret.of(TOKEN),
                 false),
-            other.revision()))));
+            other.revision(), Scenario.key()))));
     assertEquals(0, scenario.secrets.size());
   }
 
@@ -361,7 +363,7 @@ class ConnectionsTest {
         change().execute(new ChangeConnection.Command(WS, other.id(), null,
             new ConnectionChanges("Pedidos", null, null, null, "Authorization",
                 null, null, ConnectionSecret.of(TOKEN), false),
-            other.revision())));
+            other.revision(), Scenario.key())));
 
     assertEquals(ProcessError.Code.CONNECTION_NAME_TAKEN, refused.code());
     assertSame(vaultDown, refused.getSuppressed()[0]);
@@ -376,7 +378,7 @@ class ConnectionsTest {
         failureOf(change().execute(new ChangeConnection.Command(WS,
             second.id(), null, new ConnectionChanges("Pedidos", null, null,
                 null, null, null, null, ConnectionSecret.of("novo"), false),
-            second.revision()))));
+            second.revision(), Scenario.key()))));
     assertEquals(Optional.of("novo"),
         scenario.secrets.valueOf(WS, second.id()));
     assertEquals(Optional.of(TOKEN), scenario.secrets.valueOf(WS, first.id()));
@@ -387,7 +389,8 @@ class ConnectionsTest {
     Connection created = authenticated("Pedidos");
 
     await(remove().execute(
-        new RemoveConnection.Command(WS, created.id(), created.revision())));
+        new RemoveConnection.Command(WS, created.id(), created.revision(),
+            Scenario.key())));
 
     assertEquals(0, scenario.connections.size());
     assertEquals(0, scenario.secrets.size());
@@ -397,11 +400,12 @@ class ConnectionsTest {
   void removesAnEmailConnectionWithoutTouchingTheVault() {
     Connection created = await(create().execute(new CreateConnection.Command(
         WS, "Avisos", "email", "avisos@example.com", null, null, null, null,
-        null, null)));
+        null, null, Scenario.key())));
     scenario.secrets.failNextRemove(new IllegalStateException("não chame"));
 
     await(remove().execute(
-        new RemoveConnection.Command(WS, created.id(), created.revision())));
+        new RemoveConnection.Command(WS, created.id(), created.revision(),
+            Scenario.key())));
 
     assertEquals(0, scenario.connections.size());
   }
@@ -413,7 +417,7 @@ class ConnectionsTest {
 
     assertEquals(ProcessError.Code.CONNECTION_IN_USE, failureOf(remove()
         .execute(new RemoveConnection.Command(WS, created.id(),
-            created.revision()))));
+            created.revision(), Scenario.key()))));
     assertEquals(1, scenario.connections.size());
     assertEquals(1, scenario.secrets.size());
   }
@@ -422,29 +426,31 @@ class ConnectionsTest {
   void answersNotFoundWhenRemovingAMissingConnection() {
     assertEquals(ProcessError.Code.CONNECTION_NOT_FOUND, failureOf(remove()
         .execute(
-            new RemoveConnection.Command(WS, new ConnectionId("c-9"), 1))));
+            new RemoveConnection.Command(WS, new ConnectionId("c-9"), 1,
+                Scenario.key()))));
   }
 
   @Test
   void refusesAChangeOverAnOldRevision() {
     Connection created = http("Pedidos");
     await(change().execute(new ChangeConnection.Command(WS, created.id(),
-        null, rename("Pedidos novos"), created.revision())));
+        null, rename("Pedidos novos"), created.revision(), Scenario.key())));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
         failureOf(change().execute(new ChangeConnection.Command(WS,
-            created.id(), null, rename("Outro"), created.revision()))));
+            created.id(), null, rename("Outro"), created.revision(),
+            Scenario.key()))));
   }
 
   @Test
   void refusesARemovalOverAnOldRevision() {
     Connection created = http("Pedidos");
     await(change().execute(new ChangeConnection.Command(WS, created.id(),
-        null, rename("Pedidos novos"), created.revision())));
+        null, rename("Pedidos novos"), created.revision(), Scenario.key())));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED, failureOf(remove()
         .execute(new RemoveConnection.Command(WS, created.id(),
-            created.revision()))));
+            created.revision(), Scenario.key()))));
     assertEquals(1, scenario.connections.size());
   }
 
@@ -452,7 +458,7 @@ class ConnectionsTest {
   void createsWithTheDefaultRateLimitAndTheGivenRecipientDomains() {
     Connection created = await(create().execute(new CreateConnection.Command(
         WS, "Avisos", "email", "atendimento@example.com", null, null, null,
-        null, List.of("Example.com"), null)));
+        null, List.of("Example.com"), null, Scenario.key())));
 
     assertEquals(60, created.settings().ratePerMinute());
     assertEquals(List.of("example.com"),
@@ -464,7 +470,7 @@ class ConnectionsTest {
     assertEquals(ProcessError.Code.INVALID_DESTINATION,
         failureOf(create().execute(new CreateConnection.Command(WS,
             "Pedidos", "http", "https://api.example.com:8443", null, null,
-            null, null, null, null))));
+            null, null, null, null, Scenario.key()))));
     assertEquals(0, scenario.connections.size());
   }
 
@@ -473,7 +479,8 @@ class ConnectionsTest {
     assertEquals(ProcessError.Code.INVALID_DESTINATION,
         failureOf(create().execute(new CreateConnection.Command(WS,
             "Pedidos", "http", "http://api.example.com", null, null,
-            "Authorization", null, null, ConnectionSecret.of(TOKEN)))));
+            "Authorization", null, null, ConnectionSecret.of(TOKEN),
+            Scenario.key()))));
     assertEquals(0, scenario.connections.size());
     assertEquals(0, scenario.secrets.size());
   }
@@ -482,11 +489,13 @@ class ConnectionsTest {
   void createsADestinationOfTheLocalEnvironmentWhenTheLocalPolicyAllows() {
     CreateConnection local = new CreateConnection(scenario.grants,
         scenario.connections, scenario.secrets, CLOCK,
-        () -> new ConnectionId("c-local"), DestinationPolicy.LOCAL);
+        () -> new ConnectionId("c-local"), DestinationPolicy.LOCAL,
+        scenario.receipts);
 
     Connection created = await(local.execute(new CreateConnection.Command(WS,
         "Simulado", "http", "http://mock-api:8080", null, null,
-        "Authorization", null, null, ConnectionSecret.of(TOKEN))));
+        "Authorization", null, null, ConnectionSecret.of(TOKEN),
+        Scenario.key())));
 
     assertTrue(created.secretConfigured());
   }
@@ -500,7 +509,7 @@ class ConnectionsTest {
 
     ProcessError refused = assertFails(
         change().execute(new ChangeConnection.Command(WS, created.id(), null,
-            moved, created.revision())));
+            moved, created.revision(), Scenario.key())));
 
     assertEquals(ProcessError.Code.INVALID_INPUT, refused.code());
     assertEquals("secret", refused.fields().get(0).name());
@@ -516,7 +525,7 @@ class ConnectionsTest {
 
     assertEquals(ProcessError.Code.INVALID_DESTINATION,
         failureOf(change().execute(new ChangeConnection.Command(WS,
-            created.id(), null, moved, created.revision()))));
+            created.id(), null, moved, created.revision(), Scenario.key()))));
     assertEquals(created, scenario.connections.get(WS, created.id()));
   }
 }

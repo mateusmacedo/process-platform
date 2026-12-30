@@ -12,7 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.core.ProcessError;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.Page;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.ProcessSummary;
@@ -41,7 +40,8 @@ class CatalogTest {
 
     assertEquals(ProcessError.Code.NAME_TAKEN,
         failureOf(scenario.createProcess().execute(new CreateProcess.Command(
-            WS, "admissão ", null, Scenario.document(Graphs.valid())))));
+            WS, "admissão ", null, Scenario.document(Graphs.valid()),
+            Scenario.key()))));
     assertEquals(1, scenario.drafts.size());
   }
 
@@ -52,9 +52,9 @@ class CatalogTest {
     scenario.create("Gama");
     scenario.create("Delta");
     ArchiveProcess archive = new ArchiveProcess(scenario.grants,
-        scenario.definitions, Scenario.CLOCK);
+        scenario.definitions, Scenario.CLOCK, scenario.receipts);
     await(archive.execute(new ArchiveProcess.Command(WS, alpha.id(),
-        alpha.definition().revision())));
+        alpha.definition().revision(), Scenario.key())));
     ListProcesses list = new ListProcesses(scenario.grants,
         scenario.definitions);
 
@@ -87,11 +87,11 @@ class CatalogTest {
   void renamesAndDescribesOverTheReadRevision() {
     ProcessSummary created = scenario.create("Admissão");
     EditProcess edit = new EditProcess(scenario.grants, scenario.definitions,
-        Scenario.CLOCK);
+        Scenario.CLOCK, scenario.receipts);
 
     ProcessSummary edited = await(edit.execute(new EditProcess.Command(WS,
         created.id(), "Contratação", "Fluxo novo",
-        created.definition().revision())));
+        created.definition().revision(), Scenario.key())));
 
     assertEquals("Contratação", edited.definition().name());
     assertEquals("Fluxo novo", edited.definition().description());
@@ -102,10 +102,11 @@ class CatalogTest {
   void leavesTheProcessAloneWhenNothingChanges() {
     ProcessSummary created = scenario.create("Admissão");
     EditProcess edit = new EditProcess(scenario.grants, scenario.definitions,
-        Scenario.CLOCK);
+        Scenario.CLOCK, scenario.receipts);
 
     ProcessSummary edited = await(edit.execute(new EditProcess.Command(WS,
-        created.id(), "Admissão", null, created.definition().revision())));
+        created.id(), "Admissão", null, created.definition().revision(),
+        Scenario.key())));
 
     assertEquals(created, edited);
   }
@@ -114,32 +115,32 @@ class CatalogTest {
   void refusesAnEditOverAStaleRevision() {
     ProcessSummary created = scenario.create("Admissão");
     EditProcess edit = new EditProcess(scenario.grants, scenario.definitions,
-        Scenario.CLOCK);
+        Scenario.CLOCK, scenario.receipts);
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
         failureOf(edit.execute(new EditProcess.Command(WS, created.id(),
-            "Outro", null, new Revision(7)))));
+            "Outro", null, new Revision(7), Scenario.key()))));
   }
 
   @Test
   void archivesAndRestoresTheProcess() {
     ProcessSummary created = scenario.create("Admissão");
     ArchiveProcess archive = new ArchiveProcess(scenario.grants,
-        scenario.definitions, Scenario.CLOCK);
+        scenario.definitions, Scenario.CLOCK, scenario.receipts);
     RestoreProcess restore = new RestoreProcess(scenario.grants,
-        scenario.definitions, Scenario.CLOCK);
+        scenario.definitions, Scenario.CLOCK, scenario.receipts);
 
     ProcessSummary archived = await(archive.execute(
         new ArchiveProcess.Command(WS, created.id(),
-            created.definition().revision())));
+            created.definition().revision(), Scenario.key())));
     ProcessSummary again = await(archive.execute(new ArchiveProcess.Command(
-        WS, created.id(), archived.definition().revision())));
+        WS, created.id(), archived.definition().revision(), Scenario.key())));
     ProcessSummary restored = await(restore.execute(
         new RestoreProcess.Command(WS, created.id(),
-            again.definition().revision())));
+            again.definition().revision(), Scenario.key())));
     ProcessSummary untouched = await(restore.execute(
         new RestoreProcess.Command(WS, created.id(),
-            restored.definition().revision())));
+            restored.definition().revision(), Scenario.key())));
 
     assertTrue(archived.definition().archived());
     assertEquals(archived, again);
@@ -153,10 +154,10 @@ class CatalogTest {
     DuplicateProcess duplicate = duplicateProcess();
 
     ProcessSummary copy = await(duplicate.execute(new DuplicateProcess.Command(
-        WS, created.id(), new IdempotencyKey("k-1"), "hash-1")));
+        WS, created.id(), Scenario.key("k-1", "hash-1"))));
     ProcessSummary second = await(duplicate.execute(
         new DuplicateProcess.Command(WS, created.id(),
-            new IdempotencyKey("k-2"), "hash-2")));
+            Scenario.key("k-2", "hash-2"))));
 
     assertEquals("Admissão (cópia)", copy.definition().name());
     assertEquals("Admissão (cópia 2)", second.definition().name());
@@ -173,7 +174,7 @@ class CatalogTest {
     ProcessSummary created = scenario.create("Admissão");
     DuplicateProcess duplicate = duplicateProcess();
     DuplicateProcess.Command command = new DuplicateProcess.Command(WS,
-        created.id(), new IdempotencyKey("k-1"), "hash-1");
+        created.id(), Scenario.key("k-1", "hash-1"));
 
     ProcessSummary first = await(duplicate.execute(command));
     ProcessSummary repeated = await(duplicate.execute(command));
@@ -190,18 +191,18 @@ class CatalogTest {
     ProcessSummary created = scenario.create("Admissão");
     DuplicateProcess duplicate = duplicateProcess();
     await(duplicate.execute(new DuplicateProcess.Command(WS, created.id(),
-        new IdempotencyKey("k-1"), "hash-1")));
+        Scenario.key("k-1", "hash-1"))));
 
     assertEquals(ProcessError.Code.IDEMPOTENCY_KEY_REUSED,
         failureOf(duplicate.execute(new DuplicateProcess.Command(WS,
-            created.id(), new IdempotencyKey("k-1"), "hash-other"))));
+            created.id(), Scenario.key("k-1", "hash-other")))));
   }
 
   @Test
   void refusesToDuplicateAMissingProcess() {
     assertEquals(ProcessError.Code.NOT_FOUND,
         failureOf(duplicateProcess().execute(new DuplicateProcess.Command(WS,
-            new ProcessId("p-9"), new IdempotencyKey("k-1"), "hash-1"))));
+            new ProcessId("p-9"), Scenario.key("k-1", "hash-1")))));
   }
 
   private DuplicateProcess duplicateProcess() {

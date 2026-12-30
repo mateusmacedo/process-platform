@@ -22,4 +22,8 @@ public interface DraftDocuments {
 
   Uni<ProcessDocument> find(WorkspaceId workspace, ProcessId id,
       DraftRevisionId revision);
+
+  /** NOTE: só para o documento que nenhuma gravação cita. */
+  Uni<Void> remove(WorkspaceId workspace, ProcessId id,
+      DraftRevisionId revision);
 }

@@ -9,7 +9,7 @@ import java.util.Objects;
  * revisão, guardado pelo adaptador.
  */
 public record DraftRevision(DraftRevisionId id, long number, PersonId author,
-    Instant savedAt, GraphHash graphHash) {
+    Instant savedAt, GraphHash graphHash, Long restoredFrom) {
 
   public DraftRevision {
     Objects.requireNonNull(id, "id");
@@ -20,5 +20,15 @@ public record DraftRevision(DraftRevisionId id, long number, PersonId author,
       throw new IllegalArgumentException(
           "a revisão do rascunho começa em 1: " + number);
     }
+  }
+
+  public DraftRevision(DraftRevisionId id, long number, PersonId author,
+      Instant savedAt, GraphHash graphHash) {
+    this(id, number, author, savedAt, graphHash, null);
+  }
+
+  /** A mesma revisão, marcada como a volta da revisão {@code source}. */
+  public DraftRevision restoring(long source) {
+    return new DraftRevision(id, number, author, savedAt, graphHash, source);
   }
 }

@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.ContractFile;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.ProcessPermission;
 import dev.processplatform.process.core.domain.model.Revision;
@@ -38,31 +37,34 @@ class PermissionsTest {
         .execute(new ViewProcess.Command(WS, ID)));
     commands.put("create", () -> new CreateProcess(grants,
         scenario.definitions, scenario.drafts, Scenario.CLOCK,
-        scenario::nextProcessId, scenario::nextRevisionId)
+        scenario::nextProcessId, scenario::nextRevisionId, scenario.receipts)
         .execute(new CreateProcess.Command(WS, "Nome", null,
-            Scenario.document(Graphs.valid()))));
+            Scenario.document(Graphs.valid()), Scenario.key())));
     commands.put("edit", () -> new EditProcess(grants, scenario.definitions,
-        Scenario.CLOCK).execute(
-            new EditProcess.Command(WS, ID, "Nome", null, new Revision(1))));
+        Scenario.CLOCK, scenario.receipts).execute(
+            new EditProcess.Command(WS, ID, "Nome", null, new Revision(1),
+                Scenario.key())));
     commands.put("archive", () -> new ArchiveProcess(grants,
-        scenario.definitions, Scenario.CLOCK)
-        .execute(new ArchiveProcess.Command(WS, ID, new Revision(1))));
+        scenario.definitions, Scenario.CLOCK, scenario.receipts)
+        .execute(new ArchiveProcess.Command(WS, ID, new Revision(1),
+            Scenario.key())));
     commands.put("restore", () -> new RestoreProcess(grants,
-        scenario.definitions, Scenario.CLOCK)
-        .execute(new RestoreProcess.Command(WS, ID, new Revision(1))));
+        scenario.definitions, Scenario.CLOCK, scenario.receipts)
+        .execute(new RestoreProcess.Command(WS, ID, new Revision(1),
+            Scenario.key())));
     commands.put("duplicate", () -> new DuplicateProcess(grants,
         scenario.definitions, scenario.drafts, scenario.receipts,
         Scenario.CLOCK, scenario::nextProcessId, scenario::nextRevisionId)
         .execute(new DuplicateProcess.Command(WS, ID,
-            new IdempotencyKey("k"), "h")));
+            Scenario.key("k", "h"))));
     commands.put("readDraft", () -> new ReadDraft(grants,
         scenario.definitions, scenario.drafts)
         .execute(new ReadDraft.Command(WS, ID)));
     commands.put("saveDraft", () -> new SaveDraft(grants,
         scenario.definitions, scenario.drafts, Scenario.CLOCK,
-        scenario::nextRevisionId)
+        scenario::nextRevisionId, scenario.receipts)
         .execute(new SaveDraft.Command(WS, ID, new DraftRevisionId("r"),
-            Scenario.document(Graphs.valid()))));
+            Scenario.document(Graphs.valid()), Scenario.key())));
     commands.put("revisions", () -> new ListRevisions(grants,
         scenario.definitions).execute(new ListRevisions.Command(WS, ID)));
     commands.put("nodeTypes", () -> new ListNodeTypes(grants)
@@ -86,7 +88,7 @@ class PermissionsTest {
         scenario.definitions, scenario.drafts, scenario.versions,
         scenario.receipts, scenario.check(), Scenario.CLOCK)
         .execute(new PublishVersion.Command(WS, ID,
-            new DraftRevisionId("r"), new IdempotencyKey("k"), "h")));
+            new DraftRevisionId("r"), Scenario.key("k", "h"))));
     commands.put("versions", () -> new ListVersions(grants,
         scenario.definitions, scenario.versions)
         .execute(new ListVersions.Command(WS, ID)));
@@ -94,8 +96,8 @@ class PermissionsTest {
         scenario.definitions, scenario.versions)
         .execute(new ReadVersion.Command(WS, ID, 1)));
     commands.put("deactivate", () -> new DeactivateVersion(grants,
-        scenario.definitions, scenario.versions)
-        .execute(new DeactivateVersion.Command(WS, ID, 1)));
+        scenario.definitions, scenario.versions, scenario.receipts)
+        .execute(new DeactivateVersion.Command(WS, ID, 1, Scenario.key())));
     return commands;
   }
 

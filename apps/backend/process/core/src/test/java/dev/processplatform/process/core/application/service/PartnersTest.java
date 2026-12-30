@@ -34,16 +34,17 @@ class PartnersTest {
 
   private final FakeGrants grants = new FakeGrants().allowAll(WS);
   private final InMemoryPartners partners = new InMemoryPartners();
+  private final InMemoryReceipts receipts = new InMemoryReceipts();
   private final InMemoryDefinitions definitions = new InMemoryDefinitions(
-      new InMemoryReceipts());
+      receipts);
   private final AtomicInteger ids = new AtomicInteger();
 
   private Uni<Partner> creating(WorkspaceId workspace, String type,
       String name) {
     return new CreatePartner(grants, partners, CLOCK,
-        () -> new PartnerId("p-" + ids.incrementAndGet()))
+        () -> new PartnerId("p-" + ids.incrementAndGet()), receipts)
         .execute(new CreatePartner.Command(workspace, type, name,
-            "Descrição de " + name, TAX_ID));
+            "Descrição de " + name, TAX_ID, Scenario.key()));
   }
 
   private Partner created(String type, String name) {
@@ -52,9 +53,9 @@ class PartnersTest {
 
   private Uni<Partner> changing(Partner read, String type,
       PartnerChanges changes) {
-    return new ChangePartner(grants, partners, CLOCK)
+    return new ChangePartner(grants, partners, CLOCK, receipts)
         .execute(new ChangePartner.Command(WS, read.id(), type, changes,
-            read.revision()));
+            read.revision(), Scenario.key()));
   }
 
   private Uni<List<Partner>> listing(String type) {
@@ -69,8 +70,8 @@ class PartnersTest {
   }
 
   private Uni<Void> removing(PartnerId id, long revision) {
-    return new RemovePartner(grants, partners, definitions)
-        .execute(new RemovePartner.Command(WS, id, revision));
+    return new RemovePartner(grants, partners, definitions, receipts)
+        .execute(new RemovePartner.Command(WS, id, revision, Scenario.key()));
   }
 
   private static PartnerChanges rename(String name) {
