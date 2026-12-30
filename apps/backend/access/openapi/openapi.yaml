@@ -183,6 +183,13 @@ components:
           type: object
           additionalProperties:
             type: string
+    MemberPermissionsResponse:
+      type: object
+      properties:
+        permissions:
+          type: array
+          items:
+            type: string
     MemberRequest:
       type: object
       required:
@@ -1599,6 +1606,59 @@ paths:
       summary: Change Attributes
       tags:
       - Workspace Members Resource
+      security:
+      - SecurityScheme: []
+  /workspaces/{id}/members/{personId}/permissions:
+    get:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "401":
+          description: Token ausente ou inválido
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: Permissões da pessoa no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberPermissionsResponse"
+        "403":
+          description: Token de máquina sem o escopo de permissões
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Workspace excluído ou inexistente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Provedor de identidade indisponível
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      summary: Permissions
+      tags:
+      - Member Permissions Resource
       security:
       - SecurityScheme: []
   /workspaces/{id}/roles:

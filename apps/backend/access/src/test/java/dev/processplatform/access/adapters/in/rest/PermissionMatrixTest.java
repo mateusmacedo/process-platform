@@ -116,7 +116,8 @@ class PermissionMatrixTest {
    */
   private static final Set<String> MACHINE_ONLY = Set.of(
       "POST " + WORKSPACE + "/directory-resolutions",
-      "GET " + WORKSPACE + "/status");
+      "GET " + WORKSPACE + "/status",
+      "GET " + WORKSPACE + "/members/{personId}/permissions");
 
   @Inject
   AccessSeeds seeds;

@@ -6,6 +6,7 @@ import java.util.UUID;
 import dev.processplatform.access.core.application.service.AssignMember;
 import dev.processplatform.access.core.application.service.ChangeMemberAttributes;
 import dev.processplatform.access.core.application.service.CheckWorkspaceStatus;
+import dev.processplatform.access.core.application.service.ListMemberPermissions;
 import dev.processplatform.access.core.application.service.CreateGroup;
 import dev.processplatform.access.core.application.service.CreatePerson;
 import dev.processplatform.access.core.application.service.CreateRole;
@@ -145,6 +146,15 @@ public class UseCases {
   @ApplicationScoped
   CheckWorkspaceStatus checkWorkspaceStatus(Workspaces workspaces) {
     return new CheckWorkspaceStatus(workspaces);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListMemberPermissions listMemberPermissions(Workspaces workspaces,
+      Memberships memberships, Roles roles, People people,
+      IdentityAdministration identities) {
+    return new ListMemberPermissions(workspaces, memberships, roles, people,
+        identities);
   }
 
   @Produces

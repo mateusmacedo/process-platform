@@ -130,8 +130,22 @@ class ValueObjectsTest {
   }
 
   @Test
+  void theCatalogAndTheAdministratorHoldTheSuggestionPermissions() {
+    List<String> suggestions = List.of("suggestions:read",
+        "suggestions:manage");
+
+    assertTrue(codesOf(Permission.all()).containsAll(suggestions));
+    assertTrue(codesOf(Role.administrator(new RoleId("r-admin"))
+        .permissions()).containsAll(suggestions));
+  }
+
+  private static List<String> codesOf(Set<Permission> permissions) {
+    return permissions.stream().map(Permission::code).toList();
+  }
+
+  @Test
   void permissionCodesAreTheContractOfTheCatalog() {
-    assertEquals(18, Permission.all().size());
+    assertEquals(20, Permission.all().size());
     assertEquals("tasks:assign", Permission.TASKS_ASSIGN.code());
     assertEquals(Permission.PROCESSES_PUBLISH,
         Permission.fromCode("processes:publish"));

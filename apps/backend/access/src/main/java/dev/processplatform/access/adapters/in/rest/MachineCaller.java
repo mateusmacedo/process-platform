@@ -22,15 +22,22 @@ public class MachineCaller {
   private final JsonWebToken token;
   private final String directoryScope;
   private final String statusScope;
+  private final String permissionsScope;
 
   MachineCaller(JsonWebToken token, AccessConfig config) {
     this.token = token;
     this.directoryScope = config.machine().scope();
     this.statusScope = config.machine().statusScope();
+    this.permissionsScope = config.machine().permissionsScope();
   }
 
   void requireDirectoryScope() {
     require(directoryScope, "O token não tem o escopo de leitura do diretório");
+  }
+
+  void requirePermissionsScope() {
+    require(permissionsScope,
+        "O token não tem o escopo de permissões de membro");
   }
 
   void requireStatusScope() {
