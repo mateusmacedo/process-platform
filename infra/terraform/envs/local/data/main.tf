@@ -36,6 +36,30 @@ locals {
     ]
   }
 
+  # WHY: o registro de mudanças das sugestões só copia o que a rota de mudanças
+  # decide: a pessoa, a intenção e a revisão. O identificador vem na chave, e o
+  # pedido, as partes e o texto da pessoa ficam só na tabela.
+  assistance_changes_index = {
+    name               = "gsi1"
+    hash_key           = "gsi1pk"
+    range_key          = "gsi1sk"
+    projection_type    = "INCLUDE"
+    non_key_attributes = ["personId", "intent", "revision"]
+  }
+
+  # NOTE: a visibilidade é 6 vezes o timeout de 150 s da função das sugestões
+  # (`apps/backend/AGENTS.md`); o consumidor a encurta por mensagem enquanto
+  # trabalha. A retenção é curta porque a sugestão vale 1 hora.
+  assistance_suggestions_visibility_timeout_seconds = 900
+  assistance_suggestions_retention_seconds          = 86400
+
+  # NOTE: os segredos das chaves dos fornecedores (ADR 0065). O Terraform cria só
+  # o segredo, sem versão: quem grava o valor é o mantenedor.
+  assistance_provider_secrets = {
+    openai    = "process-platform/local/assistance/openai-api-key"
+    anthropic = "process-platform/local/assistance/anthropic-api-key"
+  }
+
   tags = {
     app        = "process-platform"
     stage      = "local"
@@ -258,7 +282,7 @@ module "process_drafts" {
 locals {
   inbox_visibility_timeout_seconds     = 360
   run_inbox_visibility_timeout_seconds = 60
-  inbox_services                       = ["run", "task", "board", "integration"]
+  inbox_services                       = ["run", "task", "board", "integration", "assistance"]
 
   message_destinations = {
     "binding.activated.v1"                    = ["run"]
@@ -297,7 +321,7 @@ locals {
     "card.start-requested.v1"                 = ["board"]
     "card.created.v1"                         = ["integration"]
     "card.moved.v1"                           = ["integration"]
-    "workspace.deleted.v1"                    = ["run", "board", "integration"]
+    "workspace.deleted.v1"                    = ["run", "board", "integration", "assistance"]
   }
 
   inbox_queue_arns = {
@@ -305,6 +329,7 @@ locals {
     task        = module.task_inbox.arn
     board       = module.board_inbox.arn
     integration = module.integration_inbox.arn
+    assistance  = module.assistance_inbox.arn
   }
 
   inbox_rule_arns = {
@@ -365,6 +390,48 @@ module "integration_deliveries" {
 
   name                       = "${local.name}-integration-deliveries"
   visibility_timeout_seconds = local.inbox_visibility_timeout_seconds
+}
+
+# NOTE: dados do serviço assistance (ADR 0065): configuração, gasto do mês,
+# sugestões, partes, chamadas e pedidos abertos numa tabela só. O `gsi1` é o
+# registro de mudanças, esparso, que o canal de avisos lê, e o TTL apaga o que
+# venceu. Sem stream: o pedido vai direto à fila, e não há outbox.
+module "assistance_table" {
+  source = "../../../modules/dynamodb-table"
+
+  name                     = "${local.name}-assistance"
+  deletion_protection      = false
+  point_in_time_recovery   = false
+  ttl_attribute            = "expiresAt"
+  global_secondary_indexes = [local.assistance_changes_index]
+}
+
+# NOTE: fila dos pedidos de sugestão, com a DLQ. Quem envia é o próprio serviço,
+# e não o barramento: sem policy, o envio sai da role da função (ADR 0009).
+module "assistance_suggestions" {
+  source = "../../../modules/sqs-queue"
+
+  name                       = "${local.name}-assistance-suggestions"
+  visibility_timeout_seconds = local.assistance_suggestions_visibility_timeout_seconds
+  message_retention_seconds  = local.assistance_suggestions_retention_seconds
+}
+
+# NOTE: fila de entrada da aplicação do assistance, com a DLQ (ADR 0040). A
+# policy libera o envio só das regras do barramento que apontam para ela.
+module "assistance_inbox" {
+  source = "../../../modules/sqs-queue"
+
+  name                       = "${local.name}-assistance-inbox"
+  visibility_timeout_seconds = local.inbox_visibility_timeout_seconds
+  allowed_event_rule_arns    = local.inbox_rule_arns["assistance"]
+}
+
+resource "aws_secretsmanager_secret" "assistance_provider_key" {
+  for_each = local.assistance_provider_secrets
+
+  name                    = each.value
+  description             = "${each.key} API key used by the assistance consumer, filled by hand"
+  recovery_window_in_days = 0
 }
 
 # NOTE: o barramento de domínio (ADR 0040), com uma regra por tipo de mensagem,
@@ -483,6 +550,18 @@ module "contract" {
     "integration/deliveries-dlq/url"          = module.integration_deliveries.dlq_url
     "integration/deliveries-dlq/arn"          = module.integration_deliveries.dlq_arn
     "integration/webhooks-secret-prefix/name" = local.webhooks_secret_prefix
+    "assistance/table/name"                   = module.assistance_table.name
+    "assistance/table/arn"                    = module.assistance_table.arn
+    "assistance/suggestions-queue/url"        = module.assistance_suggestions.url
+    "assistance/suggestions-queue/arn"        = module.assistance_suggestions.arn
+    "assistance/suggestions-dlq/url"          = module.assistance_suggestions.dlq_url
+    "assistance/suggestions-dlq/arn"          = module.assistance_suggestions.dlq_arn
+    "assistance/inbox-queue/url"              = module.assistance_inbox.url
+    "assistance/inbox-queue/arn"              = module.assistance_inbox.arn
+    "assistance/inbox-dlq/url"                = module.assistance_inbox.dlq_url
+    "assistance/inbox-dlq/arn"                = module.assistance_inbox.dlq_arn
+    "assistance/openai-key/secret-arn"        = aws_secretsmanager_secret.assistance_provider_key["openai"].arn
+    "assistance/anthropic-key/secret-arn"     = aws_secretsmanager_secret.assistance_provider_key["anthropic"].arn
     "temporal/database/address"               = module.temporal_database.address
     "temporal/database/port"                  = tostring(module.temporal_database.port)
     "temporal/database/username"              = module.temporal_database.username

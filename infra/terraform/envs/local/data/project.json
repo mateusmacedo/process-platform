@@ -19,6 +19,7 @@
         "runtime": "terraform version -json"
       }
     ],
+    "terraformEnvTests": ["{projectRoot}/tests/*.tftest.hcl"],
     "terraformModuleTests": [
       "{workspaceRoot}/infra/terraform/modules/dynamodb-table/*.tf",
       "{workspaceRoot}/infra/terraform/modules/dynamodb-table/.terraform.lock.hcl",
@@ -99,10 +100,10 @@
     "test": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["terraformModuleTests"],
+      "inputs": ["terraform", "terraformEnvTests", "terraformModuleTests"],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "for m in dynamodb-table ssm-contract s3-bucket sqs-queue event-bus rds-postgres; do export TF_DATA_DIR=../../../../tmp/terraform/infra-local-data-$m; terraform -chdir=../../../modules/$m init -backend=false -input=false -lockfile=readonly && terraform -chdir=../../../modules/$m test || exit 1; done"
+        "command": "for m in dynamodb-table ssm-contract s3-bucket sqs-queue event-bus rds-postgres; do export TF_DATA_DIR=../../../../tmp/terraform/infra-local-data-$m; terraform -chdir=../../../modules/$m init -backend=false -input=false -lockfile=readonly && terraform -chdir=../../../modules/$m test || exit 1; done; export TF_DATA_DIR=../../../../../tmp/terraform/infra-local-data-env; terraform init -backend=false -input=false -lockfile=readonly && terraform test"
       }
     },
     "plan": {

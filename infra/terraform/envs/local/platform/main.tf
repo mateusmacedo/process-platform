@@ -293,6 +293,8 @@ module "contract" {
       "board/cognito-client/secret-arn"           = aws_secretsmanager_secret.board_cognito_client.arn
       "integration/cognito-client/id"             = module.identity.machine_client_ids["integration"]
       "integration/cognito-client/secret-arn"     = aws_secretsmanager_secret.integration_cognito_client.arn
+      "assistance/cognito-client/id"              = module.identity.machine_client_ids["assistance"]
+      "assistance/cognito-client/secret-arn"      = aws_secretsmanager_secret.assistance_cognito_client.arn
       "platform/ses-identities/arn"               = local.ses_identities_arn
       "platform/ses/sender-address"               = var.ses_sender_address
     },

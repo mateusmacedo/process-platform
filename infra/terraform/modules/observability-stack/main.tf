@@ -288,12 +288,31 @@ locals {
   # WHY: um painel por arquivo `grafana-dashboard-<nome>.json`, que chega ao
   # container em `<NOME>_DASHBOARD`. O JSON vai comprimido, porque a definição da
   # tarefa inteira tem de caber em 64 KiB.
-  grafana_dashboards = ["logs", "services", "service", "stack", "runs", "board", "tasks", "integrations", "access", "realtime", "messages"]
+  grafana_dashboards = ["logs", "services", "service", "stack", "runs", "board", "tasks", "integrations", "access", "realtime", "messages", "assistance"]
+
+  # NOTE: o painel que lê a fila traz `"WAITING_QUEUE_NAMES"` no lugar dos nomes
+  # de `waiting_queues`.
+  grafana_waiting_queue_names = join(",", [for queue in var.waiting_queues : jsonencode(queue.name)])
 
   grafana_dashboard_json = {
     for name in local.grafana_dashboards :
-    name => jsonencode(jsondecode(file("${path.module}/config/grafana-dashboard-${name}.json")))
+    name => jsonencode(jsondecode(replace(
+      file("${path.module}/config/grafana-dashboard-${name}.json"),
+      "\"WAITING_QUEUE_NAMES\"",
+      local.grafana_waiting_queue_names,
+    )))
   }
+
+  grafana_waiting_queue_alerts = jsonencode({
+    apiVersion = 1
+    groups = [
+      for key, queue in var.waiting_queues : yamldecode(replace(replace(replace(
+        file("${path.module}/config/grafana-waiting-queue-alert.yaml"),
+        "QUEUE_KEY", key),
+        "QUEUE_NAME", queue.name),
+      "QUEUE_STALLED_AFTER", tostring(queue.stalled_after_seconds)))
+    ]
+  })
 
   grafana_dashboard_variables = {
     for name, content in local.grafana_dashboard_json : "${upper(name)}_DASHBOARD" => base64gzip(content)
@@ -314,6 +333,7 @@ locals {
 
   grafana_environment = merge(local.grafana_dashboard_variables, {
     ALERT_RULES                           = jsonencode(yamldecode(file("${path.module}/config/grafana-alerts.yaml")))
+    WAITING_QUEUE_ALERTS                  = local.grafana_waiting_queue_alerts
     QUEUE_ALERT                           = jsonencode(yamldecode(file("${path.module}/config/grafana-queue-alert.yaml")))
     FAILURE_QUEUES                        = join(" ", [for name, queue in var.failure_queues : "${name}=${queue}"])
     DATASOURCES                           = local.grafana_datasources
@@ -337,6 +357,7 @@ locals {
       "printf '%s' \"$DATASOURCES\" > /tmp/provisioning/datasources/datasources.yaml",
       "printf '%s' \"$DASHBOARD_PROVIDERS\" > /tmp/provisioning/dashboards/providers.yaml",
       "printf '%s' \"$ALERT_RULES\" > /tmp/provisioning/alerting/rules.yaml",
+      "printf '%s' \"$WAITING_QUEUE_ALERTS\" > /tmp/provisioning/alerting/waiting-queues.yaml",
     ],
     local.grafana_dashboard_commands,
     [local.grafana_queue_alerts_command, "exec /run.sh"],

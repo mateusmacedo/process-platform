@@ -399,6 +399,7 @@ run "grafana_provisions_a_dashboard_per_domain" {
         ACCESS       = ["RequestRefusals", "mdc.code", "directory_", "jvm_cpu_recent_utilization_ratio", "jvm_memory_used_bytes", "AccessUnavailable", "ReplayedRequests", "RequestsInProgress", "UnkeptFieldVerdicts", "WorkspaceSwitches"]
         REALTIME     = ["RealtimeOpenConnections", "RealtimeConnectionDuration", "RealtimeOwnerQueries", "RealtimeEventsSent", "RequestRefusals", "ClientWebVital", "ClientScreenReady", "ClientActionAbandoned", "ClientMeasuresUnrecorded"]
         MESSAGES     = ["MessageAge", "OutboxPending"]
+        ASSISTANCE   = ["SuggestionStageMillis", "SuggestionFirstPartMillis", "ToolCalls", "PartsRejected", "SpendRefusals", "SpendHeldAtMaximum", "SpendOverrun", "SuggestionRetries", "SuggestionRefusals", "SuggestionCancellations", "AccessUnavailable", "WriteDisputes", "SpendCommittedPercent"]
       } :
       alltrue([for measure in measures : strcontains(local.grafana_dashboard_json[lower(name)], measure)])
     ])
@@ -412,12 +413,12 @@ run "grafana_provisions_a_dashboard_per_domain" {
 
   assert {
     condition = alltrue(flatten([
-      for name in ["BOARD", "TASKS", "INTEGRATIONS", "ACCESS", "REALTIME", "MESSAGES"] : [
+      for name in ["BOARD", "TASKS", "INTEGRATIONS", "ACCESS", "REALTIME", "MESSAGES", "ASSISTANCE"] : [
         for panel in jsondecode(local.grafana_dashboard_json[lower(name)]).panels :
-        panel.type == "alertlist" || try(panel.datasource.uid, "") == "loki" || strcontains(try(panel.targets[0].expr, ""), "jvm_")
+        panel.type == "alertlist" || try(panel.datasource.uid, "") == "loki" || strcontains(try(panel.targets[0].expr, ""), "jvm_") || try(panel.targets[0].namespace, "") == "AWS/SQS"
       ]
     ]))
-    error_message = "As medidas de negócio só existem como linha de log: o painel lê o Loki. A exceção é a medida da JVM por instância."
+    error_message = "As medidas de negócio só existem como linha de log: o painel lê o Loki. As exceções são a medida da JVM por instância e a da própria fila."
   }
 
   assert {
@@ -440,7 +441,8 @@ run "grafana_provisions_a_dashboard_per_domain" {
   assert {
     condition = alltrue([
       for name, services in {
-        access       = "=~\"board|integration|process|run|run-worker|task\""
+        access       = "=~\"assistance|assistance-consumer|board|integration|process|run|run-worker|task\""
+        assistance   = "=~\"assistance|assistance-consumer\""
         board        = "=\"board\""
         integrations = "=\"integration\""
         runs         = "=~\"run|run-worker\""
@@ -459,8 +461,8 @@ run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
   command = plan
 
   assert {
-    condition     = toset([for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.uid]) == toset(["outbox-parada", "incidente-aberto", "erro-servidor-painel", "access-instancia-fora", "access-indisponivel", "tela-lenta", "interacao-lenta"])
-    error_message = "A outbox parada, o incidente aberto, o erro no servidor do painel, a falta de instância do access, a falta de resposta dele e a tela lenta para carregar ou responder têm alerta."
+    condition     = toset([for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.uid]) == toset(["outbox-parada", "incidente-aberto", "erro-servidor-painel", "access-instancia-fora", "access-indisponivel", "tela-lenta", "interacao-lenta", "assistencia-falhas", "assistencia-gasto-perto-do-teto", "assistencia-teto-de-gasto"])
+    error_message = "A outbox parada, o incidente aberto, o erro no servidor do painel, a falta de instância do access, a falta de resposta dele, a tela lenta para carregar ou responder e a falha e o gasto da operação assistida têm alerta."
   }
 
   assert {
@@ -486,7 +488,7 @@ run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
     condition = alltrue([
       for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules :
       anytrue([
-        for name in ["runs", "messages", "logs", "access", "realtime"] :
+        for name in ["runs", "messages", "logs", "access", "realtime", "assistance"] :
         jsondecode(local.grafana_dashboard_json[name]).uid == rule.dashboardUid
         && contains([for panel in jsondecode(local.grafana_dashboard_json[name]).panels : panel.id], rule.panelId)
       ])
@@ -500,6 +502,32 @@ run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
       rule.data[0].model.expr if rule.uid == "access-indisponivel"
     ]) == "sum by (service_name) (count_over_time({service_name=~\".+\"} |= `Access unavailable service=` [10m]))"
     error_message = "O alerta lê a linha que os serviços e o worker escrevem quando o access não responde."
+  }
+
+  assert {
+    condition = strcontains(one([
+      for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules :
+      rule.data[0].model.expr if rule.uid == "assistencia-falhas"
+    ]), "and sum(count_over_time({service_name=\"assistance-consumer\"} |= `Suggestion answered` | regexp `outcome=(?P<outcome>\\w+)` | outcome!~\"already_concluded|in_progress\" [15m])) >= 5")
+    error_message = "A taxa de falha da operação assistida só alerta com 5 sugestões ou mais na janela."
+  }
+
+  assert {
+    condition = length(regexall("in_progress", one([
+      for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules :
+      rule.data[0].model.expr if rule.uid == "assistencia-falhas"
+    ]))) == 3
+    error_message = "A entrega repetida em andamento fica fora da falha, do total e do mínimo de sugestões."
+  }
+
+  assert {
+    condition = alltrue([
+      for line in ["Suggestion not answered", "Workspace not closed"] : anytrue([
+        for panel in jsondecode(local.grafana_dashboard_json["messages"]).panels :
+        panel.title == "Mensagens que falharam" && strcontains(panel.targets[0].expr, line)
+      ])
+    ])
+    error_message = "O painel das mensagens que falharam conta as linhas de falha do consumidor do assistance."
   }
 
   # WHY: o run-worker repete a linha no máximo a cada 4 minutos enquanto a etapa
@@ -525,6 +553,8 @@ run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
         "run-inbox=process-platform-local-run-inbox-dlq",
         "integration-inbox=process-platform-local-integration-inbox-dlq",
         "integration-deliveries=process-platform-local-integration-deliveries-dlq",
+        "assistance-inbox=process-platform-local-assistance-inbox-dlq",
+        "assistance-suggestions=process-platform-local-assistance-suggestions-dlq",
         "access-batches=access-consumer-local-failed-batches",
         "board-batches=board-consumer-local-failed-batches",
         "integration-batches=integration-consumer-local-failed-batches",
@@ -539,6 +569,66 @@ run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
     condition     = strcontains(jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].command[0], "> \"/tmp/provisioning/alerting/$${entry%%=*}.yaml\"; done && exec /run.sh")
     error_message = "O container precisa gravar uma regra por fila antes de partir o Grafana."
   }
+}
+
+run "grafana_shows_and_alerts_on_the_waiting_queues_of_the_assistance" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for metric in ["ApproximateNumberOfMessagesVisible", "ApproximateAgeOfOldestMessage"] : anytrue([
+        for panel in jsondecode(local.grafana_dashboard_json["assistance"]).panels :
+        try(panel.datasource.uid, "") == "cloudwatch"
+        && try(panel.targets[0].namespace, "") == "AWS/SQS"
+        && try(panel.targets[0].metricName, "") == metric
+        && try(toset(panel.targets[0].dimensions.QueueName), toset([])) == toset(["process-platform-local-assistance-suggestions", "process-platform-local-assistance-inbox"])
+      ])
+    ])
+    error_message = "O painel mostra as mensagens visíveis e a idade da mais antiga das duas filas do consumidor."
+  }
+
+  assert {
+    condition = { for group in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["WAITING_QUEUE_ALERTS"]).groups : group.rules[0].uid => [
+      group.rules[0].data[0].model.dimensions.QueueName[0],
+      group.rules[0].data[0].model.metricName,
+      tostring(group.rules[0].data[1].model.conditions[0].evaluator.params[0]),
+      ] } == {
+      "parada-assistance-suggestions" = ["process-platform-local-assistance-suggestions", "ApproximateAgeOfOldestMessage", "300"]
+      "parada-assistance-inbox"       = ["process-platform-local-assistance-inbox", "ApproximateAgeOfOldestMessage", "900"]
+    }
+    error_message = "Cada fila do consumidor tem alerta de fila parada, acima do tempo de uma geração e de uma nova entrega."
+  }
+
+  assert {
+    condition = alltrue([
+      for group in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["WAITING_QUEUE_ALERTS"]).groups :
+      group.rules[0].noDataState == "OK" && group.rules[0].execErrState == "Error"
+      && length(group.rules[0].annotations.summary) > 0
+      && group.rules[0].dashboardUid == jsondecode(local.grafana_dashboard_json["assistance"]).uid
+      && contains([for panel in jsondecode(local.grafana_dashboard_json["assistance"]).panels : panel.id if try(panel.targets[0].metricName, "") == "ApproximateAgeOfOldestMessage"], group.rules[0].panelId)
+    ])
+    error_message = "O alerta de fila parada diz o que fazer, leva ao gráfico da idade e não toca sem dado."
+  }
+
+  assert {
+    condition     = strcontains(jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].command[0], "printf '%s' \"$WAITING_QUEUE_ALERTS\" > /tmp/provisioning/alerting/waiting-queues.yaml")
+    error_message = "A regra de fila parada precisa ser gravada antes de o Grafana partir."
+  }
+
+  assert {
+    condition     = length(aws_ecs_task_definition.this["grafana"].container_definitions) < 65536
+    error_message = "A definição da tarefa do Grafana tem de caber em 64 KiB."
+  }
+}
+
+run "rejects_a_waiting_queue_name_longer_than_the_rule_uid" {
+  command = plan
+
+  variables {
+    waiting_queues = { "nome-curto-que-passa-do-limite-do-uid" = { name = "fila", stalled_after_seconds = 1 } }
+  }
+
+  expect_failures = [var.waiting_queues]
 }
 
 run "grafana_reads_the_queue_depth_with_the_task_role" {

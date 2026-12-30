@@ -10,7 +10,9 @@
 # de campo por API (ADR 0054): o do task chama o activity-worker, e o do
 # activity-worker lê a conexão no process. Os do board e do integration só
 # consultam no access a situação do workspace, com um escopo próprio, para não
-# lerem o diretório; o run pede o mesmo escopo antes de um efeito.
+# lerem o diretório; o run pede o mesmo escopo antes de um efeito. O do
+# assistance consulta no access as permissões de quem pediu a sugestão e a
+# situação do workspace.
 module "identity" {
   source = "../../../modules/cognito"
 
@@ -37,6 +39,7 @@ module "identity" {
         "connections.check"   = "Conferir o valor de um campo numa conexão"
         "directory.read"      = "Consultar o diretório de um workspace"
         "workspaces.status"   = "Consultar se um workspace foi excluído"
+        "permissions.read"    = "Consultar as permissões de um membro num workspace"
       }
     }
   }
@@ -53,6 +56,12 @@ module "identity" {
     activity-worker = { scopes = ["process-platform-services/processes.read"] }
     board           = { scopes = ["process-platform-services/workspaces.status"] }
     integration     = { scopes = ["process-platform-services/workspaces.status"] }
+    assistance = {
+      scopes = [
+        "process-platform-services/permissions.read",
+        "process-platform-services/workspaces.status",
+      ]
+    }
   }
 
   groups = {
@@ -146,5 +155,19 @@ resource "aws_secretsmanager_secret_version" "integration_cognito_client" {
   secret_string = jsonencode({
     client_id     = module.identity.machine_client_ids["integration"]
     client_secret = module.identity.machine_client_secrets["integration"]
+  })
+}
+
+resource "aws_secretsmanager_secret" "assistance_cognito_client" {
+  name                    = "process-platform/local/assistance/cognito-client"
+  description             = "Cognito machine client credentials used by the assistance consumer"
+  recovery_window_in_days = 0
+}
+
+resource "aws_secretsmanager_secret_version" "assistance_cognito_client" {
+  secret_id = aws_secretsmanager_secret.assistance_cognito_client.id
+  secret_string = jsonencode({
+    client_id     = module.identity.machine_client_ids["assistance"]
+    client_secret = module.identity.machine_client_secrets["assistance"]
   })
 }

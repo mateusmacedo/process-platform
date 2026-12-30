@@ -1,0 +1,41 @@
+# Grupo da regra de fila parada de uma fila de entrada. O Terraform gera um por
+# entrada da variável `waiting_queues`, com QUEUE_KEY, QUEUE_NAME e
+# QUEUE_STALLED_AFTER trocados.
+#
+# WHY: a condição é a idade da mensagem mais antiga, e não a quantidade: fila
+# cheia que anda não é problema, e uma mensagem só que não sai é.
+orgId: 1
+name: parada-QUEUE_KEY
+folder: Alertas
+interval: 1m
+rules:
+  - uid: parada-QUEUE_KEY
+    title: 'Fila parada QUEUE_KEY'
+    condition: B
+    noDataState: OK
+    execErrState: Error
+    dashboardUid: assistencia
+    panelId: 13
+    annotations:
+      summary: 'A mensagem mais antiga da fila QUEUE_NAME espera há mais de QUEUE_STALLED_AFTER s. Confira se o assistance-consumer está implantado, com o gatilho da fila ativo, e veja as falhas no painel Mensagens. A mensagem que esgotar as entregas vai para a fila de falha: siga o runbook reprocessar-dlq-e-falhas-de-lote.'
+    data:
+      - refId: A
+        datasourceUid: cloudwatch
+        relativeTimeRange: { from: 600, to: 0 }
+        model:
+          refId: A
+          region: default
+          namespace: AWS/SQS
+          metricName: ApproximateAgeOfOldestMessage
+          dimensions: { QueueName: ['QUEUE_NAME'] }
+          statistic: Maximum
+          period: '60'
+      - refId: B
+        datasourceUid: __expr__
+        model:
+          refId: B
+          type: classic_conditions
+          conditions:
+            - evaluator: { type: gt, params: [QUEUE_STALLED_AFTER] }
+              query: { params: [A] }
+              reducer: { type: last }

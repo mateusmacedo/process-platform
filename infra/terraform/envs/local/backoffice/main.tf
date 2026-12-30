@@ -42,6 +42,7 @@ locals {
     "run/api/base-url",
     "task/api/base-url",
     "integration/api/base-url",
+    "assistance/api/base-url",
   ])
 }
 
@@ -131,6 +132,7 @@ locals {
         RUN_BASE_URL         = "run"
         TASK_BASE_URL        = "task"
         INTEGRATION_BASE_URL = "integration"
+        ASSISTANCE_BASE_URL  = "assistance"
       } :
       variable => replace(local.contract["${service}/api/base-url"], local.floci_from_host, local.floci_from_containers)
     },
