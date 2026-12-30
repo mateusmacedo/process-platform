@@ -195,7 +195,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Erros vistos só pelo navegador",
-      "description": "O que o painel relatou ao BFF, por tipo: a tela que quebrou (screen_error), o script que falhou (script_error) e o pedido que ficou sem resposta (request_failed). A série \"sem linha de log\" conta o que passou do teto por pessoa. Cada erro é a linha client_event no dashboard Logs.",
+      "description": "O que o painel relatou ao BFF, por tipo: a tela que quebrou (screen_error), o script que falhou (script_error) e o pedido que ficou sem resposta (request_failed). A série \"sem linha de log\" conta o que passou do teto por pessoa. Cada erro é a linha client_event no dashboard Logs. A série \"sem medida\" conta os avisos de tempo de tela e de abandono que passaram do teto de medidas por pessoa.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -218,6 +218,152 @@
           "expr": "sum(sum_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientEvents\"` | json total=\"ClientEventsUnwritten\" | unwrap total | __error__=`` [$__auto]))",
           "queryType": "range",
           "legendFormat": "sem linha de log"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (tipo) (sum_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientMeasuresUnrecorded\"` | json tipo=\"Kind\", total=\"ClientMeasuresUnrecorded\" | unwrap total | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "sem medida {{tipo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Carga e resposta das telas (p75)",
+      "description": "LCP (maior conteúdo pintado) e INP (resposta à interação) por rota, medidos no navegador. O LCP só mede a carga completa da página; a navegação dentro do painel está no gráfico Tela pronta.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.75, {service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientWebVital\"` | json medida=\"Name\", rota=\"Route\", valor=\"ClientWebVital\" | medida=~\"LCP|INP\" | unwrap valor | __error__=`` [$__auto]) by (medida, rota)",
+          "queryType": "range",
+          "legendFormat": "{{medida}} {{rota}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Estabilidade visual das telas (CLS, p75)",
+      "description": "Quanto o conteúdo se desloca depois de pintado, por rota. É uma razão sem unidade.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.75, {service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientWebVital\"` | json medida=\"Name\", rota=\"Route\", valor=\"ClientWebVital\" | medida=\"CLS\" | unwrap valor | __error__=`` [$__auto]) by (rota)",
+          "queryType": "range",
+          "legendFormat": "{{rota}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 3,
+          "custom": {
+            "drawStyle": "line",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Tela pronta (p75)",
+      "description": "Do clique até os dados da tela chegarem, por rota.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.75, {service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientScreenReady\"` | json rota=\"Route\", valor=\"ClientScreenReady\" | unwrap valor | __error__=`` [$__auto]) by (rota)",
+          "queryType": "range",
+          "legendFormat": "{{rota}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Ações abandonadas",
+      "description": "Ações começadas e não concluídas, por ação e motivo: fechou (closed), navegou para outra tela (navigated), saiu da página (unloaded) ou falhou (failed).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 45,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (acao, motivo) (sum_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientActionAbandoned\"` | json acao=\"Action\", motivo=\"Reason\", total=\"ClientActionAbandoned\" | unwrap total | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{acao}} {{motivo}}"
         }
       ],
       "fieldConfig": {

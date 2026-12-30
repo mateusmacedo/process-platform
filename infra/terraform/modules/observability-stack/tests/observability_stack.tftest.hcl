@@ -397,12 +397,17 @@ run "grafana_provisions_a_dashboard_per_domain" {
         TASKS        = ["HumanWaitTime", "RequestRefusals"]
         INTEGRATIONS = ["Delivery attempt finished", "RequestRefusals", "ConnectorCallDuration", "ConnectorFailures"]
         ACCESS       = ["RequestRefusals", "mdc.code", "directory_", "jvm_cpu_recent_utilization_ratio", "jvm_memory_used_bytes", "AccessUnavailable", "ReplayedRequests", "RequestsInProgress", "WorkspaceSwitches"]
-        REALTIME     = ["RealtimeOpenConnections", "RealtimeConnectionDuration", "RealtimeOwnerQueries", "RealtimeEventsSent", "RequestRefusals"]
+        REALTIME     = ["RealtimeOpenConnections", "RealtimeConnectionDuration", "RealtimeOwnerQueries", "RealtimeEventsSent", "RequestRefusals", "ClientWebVital", "ClientScreenReady", "ClientActionAbandoned", "ClientMeasuresUnrecorded"]
         MESSAGES     = ["MessageAge", "OutboxPending"]
       } :
       alltrue([for measure in measures : strcontains(local.grafana_dashboard_json[lower(name)], measure)])
     ])
     error_message = "Falta uma medida no painel do domínio dela."
+  }
+
+  assert {
+    condition     = strcontains(local.grafana_dashboard_json["access"], "{service_name=~\\\"access|process|run|task\\\"} |= `\\\"Name\\\":\\\"ReplayedRequests")
+    error_message = "As repetições com a mesma chave aparecem para o access, o process, o run e o task."
   }
 
   assert {
@@ -454,8 +459,8 @@ run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
   command = plan
 
   assert {
-    condition     = toset([for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.uid]) == toset(["outbox-parada", "incidente-aberto", "erro-servidor-painel", "access-instancia-fora", "access-indisponivel"])
-    error_message = "A outbox parada, o incidente aberto, o erro no servidor do painel, a falta de instância do access e a falta de resposta dele têm alerta."
+    condition     = toset([for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.uid]) == toset(["outbox-parada", "incidente-aberto", "erro-servidor-painel", "access-instancia-fora", "access-indisponivel", "tela-lenta", "interacao-lenta"])
+    error_message = "A outbox parada, o incidente aberto, o erro no servidor do painel, a falta de instância do access, a falta de resposta dele e a tela lenta para carregar ou responder têm alerta."
   }
 
   assert {
@@ -472,7 +477,7 @@ run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
     condition = alltrue([
       for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules :
       anytrue([
-        for name in ["runs", "messages", "logs", "access"] :
+        for name in ["runs", "messages", "logs", "access", "realtime"] :
         jsondecode(local.grafana_dashboard_json[name]).uid == rule.dashboardUid
         && contains([for panel in jsondecode(local.grafana_dashboard_json[name]).panels : panel.id], rule.panelId)
       ])
