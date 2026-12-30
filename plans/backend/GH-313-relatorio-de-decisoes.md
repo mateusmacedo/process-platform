@@ -452,14 +452,21 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **Questão 3**: os tipos da lib não existem, e um teste que os cite não compila. **Escolhida**: a assinatura proposta pelo qa (`AccessFailures.translated`, `AccessRefused`, `AccessFailureCounter`); os testes dos cinco serviços já cobram o comportamento em vermelho, a tabela inteira pelo `task`, e os testes da lib entram logo depois da assinatura.
 - **Fonte**: `retornos/acesso-qa-3.md`.
 
-### 60. Acesso e espaço ativo num PR só (30/12/2026, 06:15)
+### 60. Acesso e espaço ativo num PR só (30/12/2026, 06:14)
 
 - **Questão**: a chave passa a ser obrigatória em 18 rotas do `access`. O painel que não a manda para de gravar, e o e2e confere cada pedido contra o contrato. A #365 mexe nas mesmas telas e espera uma rota do `access`.
 - **Opções**: 1) dois PRs, o servidor primeiro; perde: a `main` fica com o painel quebrado entre os dois, e o e2e reprova o primeiro; 2) chave opcional por um tempo; perde: contrato que aceita o que não quer, e uma segunda mudança para apertar; 3) um PR com as duas issues, o painel da #365 por cima do servidor. **Escolhida**: 3, na branch da #326, com os commits das duas separados.
 
-### 61. A linha e a medida da indisponibilidade saem na resposta (30/12/2026, 06:15)
+### 61. A linha e a medida da indisponibilidade saem na resposta (30/12/2026, 06:14)
 
 - **Questão**: o desenho punha o log em `AccessFailures.translated`. Um comando com várias consultas registraria a mesma falha mais de uma vez.
 - **Escolhida**: no mapper da resposta, uma vez por pedido e com o `requestId`. Também: `403` só repassa o código, e no formato de código; falha fora da tabela é `503`; o `503` do contrato é anotado na classe do recurso, para a rota nova já nascer com ele.
 - **Pendência assumida neste pacote**: a espera do `run/worker` pela volta do `access` (entrada 29), que o pedido não incluía.
 - **Fonte**: `retornos/acesso-backend-4.md`, com as opções de cada uma.
+
+### 62. A espera do `run/worker` pelo acesso (30/12/2026, 06:17)
+
+- **Questão 1**: onde sai a linha e a medida. O backend propôs na atividade; ela roda a cada tentativa, e a espera não tem limite de tentativas. **Escolhida**: no workflow, uma vez, ao começar a espera, pelos meios que não repetem no replay.
+- **Questão 2**: `401` e `429` do `access` ao worker, que nenhum documento cobre. **Opções**: 1) como recusa, a etapa abre sem candidatos; 2) como "não consegui perguntar", a etapa espera e o alerta toca. **Escolhida**: 2, porque nenhum dos dois responde quem são os candidatos. `400`, `403` e `404` seguem como hoje.
+- **Questão 3**: execução antiga. O histórico do caminho atual é gravado antes da mudança, e o teste de replay o lê.
+- **Fonte**: `retornos/acesso-qa-5.md`.
