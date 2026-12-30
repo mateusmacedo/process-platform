@@ -72,6 +72,15 @@ class DynamoReceiptsTest {
   }
 
   @Test
+  void saysWhichFieldTheStoredReceiptLacks() {
+    IllegalStateException failure = assertThrows(IllegalStateException.class,
+        () -> ReceiptImages.result("role",
+            Map.of("id", AttributeValue.fromS("r-1"))));
+
+    assertEquals("Recibo sem o campo: name", failure.getMessage());
+  }
+
+  @Test
   void ignoresTheExpiredReceiptThatTheTableStillHolds() {
     dynamo.reads(stored(Instant.now().minus(Duration.ofHours(25))));
 
