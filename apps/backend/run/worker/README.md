@@ -54,7 +54,8 @@ Cada mensagem da run-inbox abre o próprio trace, com um link para o de quem a p
 O candidato que sai de uma expressão, ou que é recortado pela unidade de uma pessoa, é resolvido na abertura da tarefa ([ADR 0058](../../../../docs/adr/0058-diretorio-do-espaco-e-candidatos-da-tarefa.md)).
 
 - A regra mora em `CandidateDirectory`: ela calcula as expressões no workflow, pergunta ao `access` numa atividade só por tarefa (`resolveCandidates`) e junta as respostas aos candidatos fixos, na ordem do desenho, até 20.
-- A atividade tenta 5 vezes e desiste. O que faltou a cada candidato sai no `WARN` `Candidato incompleto` e no fato `run.candidates-unresolved.v1`, com a posição, o tipo e o motivo: `expression_failed`, `invalid_result`, `query_failed`, `unknown_reference`, `no_member` ou `over_limit`. O valor da expressão, que pode ser um e-mail, não vai para o log.
+- Enquanto o `access` não responde (rede, prazo, `401`, `429` ou `5xx`), a etapa espera por ele, sem limite de tempo: o `WARN` `Access unavailable` volta no máximo uma vez a cada 4 minutos por instância, com o número de execuções à espera (`waitingRuns`), e o alerta `access-indisponivel` olha os últimos 10 minutos. A recusa que o `access` responde é tentada 5 vezes, e então a etapa segue sem aquelas respostas.
+- O que faltou a cada candidato sai no `WARN` `Candidato incompleto` e no fato `run.candidates-unresolved.v1`, com a posição, o tipo e o motivo: `expression_failed`, `invalid_result`, `query_failed`, `unknown_reference`, `no_member` ou `over_limit`. O valor da expressão, que pode ser um e-mail, não vai para o log.
 - A tarefa que reabre no vencimento pergunta de novo; a que a migração traz fica com quem tinha.
 
 ### Etapas fechadas pelo passo

@@ -161,6 +161,12 @@ public final class FakeActivities implements RunActivities {
     };
   }
 
+  /** O diretório respondido como o teste mandar, a cada consulta. */
+  public void directoryAnsweredBy(
+      Function<DirectoryLookup, DirectoryResolutions> answer) {
+    directory = answer;
+  }
+
   /** Segura a consulta ao diretório até o portão abrir. */
   public void directoryHeldBy(CountDownLatch gate) {
     directory = lookup -> {

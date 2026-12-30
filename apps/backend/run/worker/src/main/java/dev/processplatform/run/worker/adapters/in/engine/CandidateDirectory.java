@@ -91,7 +91,7 @@ final class CandidateDirectory {
 
   /**
    * As respostas do diretório, na ordem dos candidatos que perguntam; sem
-   * nenhuma quando as tentativas se esgotaram.
+   * nenhuma quando as tentativas de uma recusa se esgotaram.
    */
   private Iterator<Resolution> answersTo(List<CandidateLookup> lookups) {
     List<Reference> references = lookups.stream()

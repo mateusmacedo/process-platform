@@ -16,7 +16,7 @@ import io.temporal.workflow.Workflow;
  * As medidas (EMF) do que chega ao workflow e não muda nada: o sinal difundido,
  * a mensagem, a escalação da filha, a resposta de marco e o vencimento da vaga
  * que a execução descarta, com o motivo. O que muda a execução vira fato,
- * medido onde ele é gravado.
+ * medido onde ele é gravado. Sai também a da espera pelo {@code access}.
  *
  * <p>
  * WHY: a linha sai pelo {@code Workflow.getLogger}, que cala no replay, com a
@@ -59,6 +59,12 @@ final class WorkflowMeasures {
   /** NOTE: a escalação sem código sai sem a propriedade dele. */
   void escalationDiscarded(String code, String reason) {
     count(MetricLines.ESCALATION_DISCARDED, "escalationCode", code, reason);
+  }
+
+  /** A espera que começa porque o {@code access} não respondeu. */
+  void accessUnavailable(String reason) {
+    metrics().count(MetricLines.ACCESS_UNAVAILABLE, ONE,
+        Map.of("reason", reason));
   }
 
   /** A ocorrência de um Início por tempo e o quanto ela atrasou. */

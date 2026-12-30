@@ -29,8 +29,6 @@ import dev.processplatform.run.worker.adapters.out.rest.DirectoryReferences.Refe
 import dev.processplatform.run.worker.adapters.out.rest.DirectoryResolutions.Resolution;
 import io.temporal.activity.ActivityOptions;
 import io.temporal.common.RetryOptions;
-import io.temporal.failure.ActivityFailure;
-import io.temporal.failure.CanceledFailure;
 import io.temporal.workflow.CancellationScope;
 import io.temporal.workflow.Promise;
 import io.temporal.workflow.Workflow;
@@ -65,21 +63,11 @@ final class RunActivityCalls {
           .setMaximumInterval(Duration.ofMinutes(1)).build())
       .build();
 
-  // WHY: a consulta ao diretório desiste, porque a tarefa abre mesmo sem ela:
-  // com o access fora do ar, a execução ficaria parada antes de a etapa
-  // aparecer para alguém, e quem distribui as tarefas pode indicar a pessoa.
-  private static final ActivityOptions DIRECTORY_OPTIONS = ActivityOptions
-      .newBuilder(ACTIVITY_OPTIONS)
-      .setRetryOptions(
-          RetryOptions.newBuilder(ACTIVITY_OPTIONS.getRetryOptions())
-              .setMaximumAttempts(5).build())
-      .build();
-
   private final Logger log = Workflow.getLogger(RunActivityCalls.class);
   private final RunActivities activities = Workflow
       .newActivityStub(RunActivities.class, ACTIVITY_OPTIONS);
-  private final RunActivities directory = Workflow
-      .newActivityStub(RunActivities.class, DIRECTORY_OPTIONS);
+  private final DirectoryConsultation directory = new DirectoryConsultation(
+      ACTIVITY_OPTIONS);
   private final UncheckedMarks unchecked = new UncheckedMarks();
   private final Map<String, CancellationScope> scheduled = new HashMap<>();
   private final RunInput input;
@@ -247,21 +235,12 @@ final class RunActivityCalls {
   }
 
   /**
-   * Quem as referências são no diretório, na ordem delas; vazia quando as
-   * tentativas se esgotaram.
+   * Quem as referências são no diretório, na ordem delas, com a espera de
+   * {@link DirectoryConsultation} pelo {@code access}.
    */
   List<Resolution> resolveCandidates(List<Reference> references) {
-    try {
-      return directory
-          .resolveCandidates(new DirectoryLookup(input.workspaceId(),
-              input.runId(), input.correlationId(), references))
-          .resolutions();
-    } catch (ActivityFailure failure) {
-      if (failure.getCause() instanceof CanceledFailure) {
-        throw failure;
-      }
-      return List.of();
-    }
+    return directory.resolve(new DirectoryLookup(input.workspaceId(),
+        input.runId(), input.correlationId(), references));
   }
 
   /** A conexão do bloco, lida no {@code process}; {@code null} sem ela. */
