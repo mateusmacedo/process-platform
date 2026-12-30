@@ -7,7 +7,7 @@
 
 O `access` responde quem é a pessoa e o que ela pode fazer. O BFF e os serviços `board`, `process`, `run`, `task` e `integration` o consultam a cada comando, sem guardar a resposta ([ADR 0033](./0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)): é o serviço mais chamado da plataforma, e a latência dele entra em todos os pedidos.
 
-Numa Lambda, cada pedido simultâneo ocupa um ambiente próprio, e cada ambiente novo paga a partida da JVM. O tráfego constante de um serviço central não aproveita o que a Lambda oferece (escalar a zero) e sofre o que ela cobra (a partida a frio, no caminho de todos).
+Numa Lambda, cada pedido simultâneo ocupa um ambiente próprio, e cada ambiente novo paga a partida da JVM. O tráfego constante de um serviço central não aproveita o que a Lambda oferece (escalar a zero) e sofre o que ela cobra (a partida a frio, para quem abre um ambiente novo).
 
 O código já sobe como servidor HTTP com `-Pruntime=container` ([ADR 0008](./0008-adapters-de-runtime.md)). Faltavam a imagem, o lugar onde rodar e uma entrada que não abrisse o serviço para fora.
 
@@ -35,11 +35,11 @@ Alternativas que ficaram de fora:
 
 ## Consequências
 
-- **Ganhos**: nenhum pedido paga a partida da JVM; uma instância atende muitos pedidos ao mesmo tempo; a versão nova entra sem perda. Medido no Floci 2.7.0 com quatro clientes sem pausa e limite de 5 s por pedido, o dos serviços: 5.044 pedidos durante uma versão nova, com uma instância, e 4.958 durante a parada de uma de duas, nenhum perdido (`pnpm nx run infra-local-access:prove`).
-- **Consumo sob carga**, medido no Floci com `GET /me`, 12 clientes ao mesmo tempo e um destino ligado por vez: a Lambda abriu 12 containers e chegou a 2,0 GB; uma instância de 1 CPU ficou em 251 MB. Com os containers já abertos, a vazão empatou com 8 clientes, e com 1 e 4 a Lambda respondeu mais rápido no p95. O ganho é de memória e de containers, e não de latência com pouca carga. A tabela completa está no [relatório de decisões](../../plans/backend/GH-303-relatorio-de-decisoes.md).
+- **Ganhos**: na troca de versão, nenhum pedido espera a partida da JVM, porque a versão anterior atende até a nova estar aquecida; uma instância atende muitos pedidos ao mesmo tempo; a versão nova entra sem perda. Medido no Floci 2.7.0 com quatro clientes sem pausa e limite de 5 s por pedido, o dos serviços: 5.044 pedidos durante uma versão nova, com uma instância, e 4.958 durante a parada de uma de duas, nenhum perdido (`pnpm nx run infra-local-access:prove`).
+- **Consumo sob carga**, medido no Floci com `GET /me`, 12 clientes ao mesmo tempo e um destino ligado por vez: a Lambda abriu 12 containers e chegou a 2,0 GB; uma instância de 1 CPU ficou em 251 MB. Com os containers já abertos, a vazão empatou com 8 clientes, e com 1 e 4 a Lambda respondeu mais rápido no p95. A partir de 4 clientes, o ECS ocupou cerca de metade da CPU. Com 12, 12 de 1.200 pedidos da Lambda passaram de 5 s, o prazo de quem consulta, à espera da abertura de containers, e nenhum do ECS. O ganho é de memória, de containers e de CPU, e não de latência com pouca carga; parte do consumo da Lambda vem da configuração do Floci. A tabela está no [relatório de decisões](../../plans/backend/GH-303-relatorio-de-decisoes.md), e a leitura de quem não participou da mudança, na [análise imparcial](../../plans/backend/GH-303-analise-imparcial.md).
 - **Custos e riscos**:
   - Uma instância ligada o tempo todo, mais o balanceador interno.
-  - Com uma só no ar, a morte abrupta dela deixa a autorização fora até outra subir, cerca de 16 s no Floci, e a repetição da consulta não cobre esse intervalo.
+  - Com uma só no ar, a morte abrupta dela deixa a autorização fora até outra subir, e a repetição da consulta não cobre esse intervalo. Esse tempo não foi medido; do zero, a primeira resposta levou 16 s no Floci.
   - O balanceador manda pedidos à instância que ainda aquece quando não há outra no ar: nessa subida do zero, a primeira resposta levou 3,0 s. Na troca de versão, com a anterior no ar, a mais lenta levou 2,0 s.
   - A morte abrupta de uma instância (processo morto, sem drenagem) não é coberta pelo balanceador: no Floci, com duas instâncias e antes da repetição da consulta, 129 de 916 pedidos falharam, quase todos nos primeiros 5 s, até ele tirar o alvo.
   - Sem a Lambda, não há segundo destino para o tráfego: se nenhuma versão da imagem subir, a autorização fica fora.
