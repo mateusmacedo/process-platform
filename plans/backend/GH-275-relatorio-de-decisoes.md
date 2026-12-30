@@ -755,3 +755,28 @@ As quinze decisões do contrato, com as opções, estão em `GH-275-levantamento
 - **Questão 4, casos das partes 5 e 6**: 1) entram com as intenções delas, nas #280 e #281; 2) agora, sem contrato definido. **Escolhida**: 1.
 - **Questão 5, retenção no piloto**: 1) a padrão de cada fornecedor, escrita no guia; 2) retenção zero contratada antes. **Escolhida**: 1 para a prova, que usa só dado sintético. **Para o piloto com dado de verdade (#282), a escolha é do mantenedor**, porque envolve contrato.
 - **Depende do mantenedor**: gravar as duas chaves (K1) antes de qualquer rodada paga.
+
+### 107. Cinco issues por PR (30/12/2026, 17:15)
+
+- **O que o mantenedor decidiu**: "esta sendo burlada a regra de 5 issues por PR" (30/12/2026, 17:12). Cada PR fecha pelo menos cinco issues, também nesta entrega.
+- **O que estava errado**: o #367 fechou três issues, o #368 fechou duas, o #369 fecharia duas e o #370, uma. Os dois primeiros já estão na `main`.
+- **Opções**: 1) juntar #353, #325, #276, #352 e #277 num PR só, até 100 commits; perde: o código pronto espera o que falta da #352 e da #277. 2) abrir mais PRs pequenos; perde: contraria a regra. 3) juntar só o que está pronto; perde: fecha três issues.
+- **Escolhida**: 1. A esteira do #369 foi cancelada, a branch da #276 passou para cima da `feat/GH-353-example-sets`, e a esteira roda de novo só com o pacote completo.
+- **Conflitos da junção**: alertas e teste do Terraform, com os dois lados mantidos; a chave de repetição do painel, criada nas duas branches, ficou com a função única `createIntentKeys`; no serviço simulado do e2e valem as duas regras do recibo.
+
+### 108. A quinta issue do pacote é a #278, e não a #277 (30/12/2026, 17:24)
+
+- **Corrige a entrada 107**: a #277 só fecha com a avaliação paga registrada, a escolha do fornecedor pelo mantenedor e o gasto dentro do teto. Isso depende das duas chaves, que só ele grava.
+- **Opções**: 1) #353, #325, #276, #352 e #278, com o código pronto da #277 junto, sem fechá-la; perde: o PR espera a #278 inteira. 2) esperar as chaves com a #277 no pacote; perde: prende quatro issues prontas a uma ação externa. 3) fechar a #277 sem a avaliação; perde: descumpre os critérios dela. 4) trocar por uma issue pequena da milestone 38; perde: sai do escopo aprovado das sete.
+- **Escolhida**: 1. Os critérios da #278 não pedem fornecedor real: ela se prova com o adaptador determinístico, como a #276.
+
+### 109. Desenho de "Descrever processo" (#278) (30/12/2026, 17:44)
+
+- **Origem**: `GH-275-levantamento/desenho-descrever-processo.md`, decisões E1 a E15, cada uma com as opções e o que se perde. Aceitas como vieram. As que mudam contrato ou a experiência:
+- **Ramo padrão (E2)**: 1) operação nova `setDefaultBranch`; 2) o painel deduzir; 3) reaproveitar `required`. **Escolhida**: 1, explícita e conferida pelo servidor.
+- **Resposta às perguntas (E5)**: 1) um pedido novo com as respostas da rodada; 2) responder no meio da geração. **Escolhida**: 1; perde: cada rodada custa uma chamada e conta no teto do mês.
+- **Desfecho da sugestão (E8)**: 1) rota `resolution` no `assistance`; 2) evento de navegador no BFF. **Escolhida**: 1, porque só o dono liga o desfecho ao pedido.
+- **Responsável sem escolha (E13)**: 1) aplicar o bloco com a lista de candidatos vazia, que barra a publicação; 2) não aplicar o bloco; 3) aplicar sem candidatos, o que deixaria qualquer membro responder. **Escolhida**: 1, a falha fechada.
+- **Posição dos blocos (E14)**: 1) cada bloco entra na próxima linha livre e não se move mais; 2) reorganizar no fim; 3) segurar o bloco até a ligação chegar. **Escolhida**: 1, porque bloco que pula contraria o que o mantenedor pediu; perde: os ramos ficam empilhados, e a pessoa organiza depois pelo comando do editor.
+- **Rascunho com propriedade que o editor não conhece (4.6)**: 1) bloquear só o "Aplicar", dizendo o motivo; 2) ensinar o editor a preservar tudo. **Escolhida**: 1; perde: esse rascunho não recebe proposta.
+- **Achados do Sonar no PR da #276**: 97, todos corrigidos na causa pelo backend (retorno `sonar-276-backend.md`), sem marcar nem suprimir.
