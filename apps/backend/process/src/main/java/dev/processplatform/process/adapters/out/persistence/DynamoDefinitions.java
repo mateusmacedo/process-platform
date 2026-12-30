@@ -256,14 +256,13 @@ public class DynamoDefinitions implements Definitions {
         .set(ProcessItems.UPDATED_AT, Attributes.instant(revision.savedAt()))
         .require(ProcessItems.DRAFT_ID,
             Attributes.text(read.draftRevision().id().value()));
-    List<TransactWriteItem> actions = List.of(
+    return List.of(
         TransactWriteItem.builder()
             .update(pointer.toUpdate(table,
                 ProcessTable.definitionKey(read.workspace(), read.id())))
             .build(),
         ProcessTable.putAbsent(table, ProcessItems
             .draftRevision(read.workspace(), read.id(), revision)));
-    return actions;
   }
 
   private Throwable refuseDraft(TransactionCanceledException canceled) {

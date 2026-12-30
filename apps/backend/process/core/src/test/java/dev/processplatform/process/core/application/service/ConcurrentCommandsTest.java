@@ -187,9 +187,11 @@ class ConcurrentCommandsTest {
   @Test
   void keepsTheDocumentWhenTheOutcomeOfTheCreationIsUnknown() {
     IllegalStateException unknown = race.failBeforeWriting(timeout());
+    Uni<ProcessSummary> pending = createProcess()
+        .execute(newProcess(sameKey()));
 
-    assertSame(unknown, assertThrows(IllegalStateException.class,
-        () -> await(createProcess().execute(newProcess(sameKey())))));
+    assertSame(unknown,
+        assertThrows(IllegalStateException.class, () -> await(pending)));
 
     assertEquals(1, drafts.size());
   }
@@ -210,9 +212,9 @@ class ConcurrentCommandsTest {
   void keepsTheDocumentWhenTheOutcomeOfTheDraftIsUnknown() {
     ProcessSummary created = existingProcess();
     race.failBeforeWriting(timeout());
+    Uni<StoredDraft> pending = saveDraft().execute(newDraft(created));
 
-    assertThrows(IllegalStateException.class,
-        () -> await(saveDraft().execute(newDraft(created))));
+    assertThrows(IllegalStateException.class, () -> await(pending));
 
     assertEquals(2, drafts.size());
   }
@@ -221,10 +223,10 @@ class ConcurrentCommandsTest {
   void keepsTheDocumentWhenTheOutcomeOfTheDuplicationIsUnknown() {
     ProcessSummary source = existingProcess();
     race.failBeforeWriting(timeout());
+    Uni<ProcessSummary> pending = duplicateProcess().execute(
+        new DuplicateProcess.Command(WS, source.id(), sameKey()));
 
-    assertThrows(IllegalStateException.class,
-        () -> await(duplicateProcess().execute(
-            new DuplicateProcess.Command(WS, source.id(), sameKey()))));
+    assertThrows(IllegalStateException.class, () -> await(pending));
 
     assertEquals(2, drafts.size());
   }
@@ -232,9 +234,10 @@ class ConcurrentCommandsTest {
   @Test
   void keepsTheSecretWhenTheOutcomeOfTheConnectionIsUnknown() {
     race.failBeforeWriting(timeout());
+    Uni<Connection> pending = createConnection()
+        .execute(newConnection(sameKey()));
 
-    assertThrows(IllegalStateException.class,
-        () -> await(createConnection().execute(newConnection(sameKey()))));
+    assertThrows(IllegalStateException.class, () -> await(pending));
 
     assertEquals(1, secrets.size());
   }
@@ -243,9 +246,9 @@ class ConcurrentCommandsTest {
   void keepsTheNewSecretWhenTheOutcomeOfTheChangeIsUnknown() {
     Connection read = connectionWithoutSecret();
     race.failBeforeWriting(timeout());
+    Uni<Connection> pending = changeConnection().execute(addSecret(read));
 
-    assertThrows(IllegalStateException.class,
-        () -> await(changeConnection().execute(addSecret(read))));
+    assertThrows(IllegalStateException.class, () -> await(pending));
 
     assertEquals(Optional.of(TOKEN), secrets.valueOf(WS, read.id()));
   }
@@ -262,6 +265,20 @@ class ConcurrentCommandsTest {
     assertEquals(ProcessError.Code.CONFLICT,
         failureOf(changeConnection().execute(addSecret(read))));
 
+    assertEquals(Optional.of(TOKEN), secrets.valueOf(WS, read.id()));
+  }
+
+  @Test
+  void keepsTheSecretOfTheChangeThatWonWhenThisOneLosesTheDispute() {
+    Connection read = connectionWithoutSecret();
+    race.winner(() -> await(changeConnection().execute(
+        new ChangeConnection.Command(WS, read.id(), null,
+            new ConnectionChanges(null, null, null, null, "Authorization",
+                null, null, ConnectionSecret.of(TOKEN), false),
+            read.revision(), Scenario.key()))));
+    Uni<Connection> lost = changeConnection().execute(addSecret(read));
+
+    assertEquals(ProcessError.Code.PRECONDITION_FAILED, failureOf(lost));
     assertEquals(Optional.of(TOKEN), secrets.valueOf(WS, read.id()));
   }
 

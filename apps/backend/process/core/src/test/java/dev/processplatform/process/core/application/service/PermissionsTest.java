@@ -18,6 +18,8 @@ import dev.processplatform.process.core.domain.model.DraftRevisionId;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.ProcessPermission;
 import dev.processplatform.process.core.domain.model.Revision;
+import dev.processplatform.process.core.domain.model.SampleData;
+import dev.processplatform.process.core.domain.model.SampleSetId;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
 import dev.processplatform.process.graph.domain.model.SchemaConversion;
 import io.smallrye.mutiny.Uni;
@@ -98,6 +100,44 @@ class PermissionsTest {
     commands.put("deactivate", () -> new DeactivateVersion(grants,
         scenario.definitions, scenario.versions, scenario.receipts)
         .execute(new DeactivateVersion.Command(WS, ID, 1, Scenario.key())));
+    commands.putAll(historyAndSampleCommands(grants));
+    return commands;
+  }
+
+  private Map<String, Supplier<Uni<?>>> historyAndSampleCommands(
+      FakeGrants grants) {
+    InMemorySampleSets sets = new InMemorySampleSets();
+    SampleSetId set = new SampleSetId("s-1");
+    SampleData data = new SampleData("Caso", "{}", 0);
+    Map<String, Supplier<Uni<?>>> commands = new LinkedHashMap<>();
+    commands.put("readRevision", () -> new ReadRevision(grants,
+        scenario.definitions, scenario.drafts)
+        .execute(new ReadRevision.Command(WS, ID, 1)));
+    commands.put("pageRevisions", () -> new PageRevisions(grants,
+        scenario.definitions)
+        .execute(new PageRevisions.Command(WS, ID, 10, null)));
+    commands.put("restoreRevision", () -> new RestoreRevision(grants,
+        scenario.definitions, scenario.drafts, Scenario.CLOCK,
+        scenario::nextRevisionId, scenario.receipts)
+        .execute(new RestoreRevision.Command(WS, ID, 1,
+            new DraftRevisionId("r"), Scenario.key())));
+    commands.put("listSampleSets", () -> new ListSampleSets(grants,
+        scenario.definitions, sets)
+        .execute(new ListSampleSets.Command(WS, ID)));
+    commands.put("readSampleSet", () -> new ReadSampleSet(grants,
+        scenario.definitions, sets)
+        .execute(new ReadSampleSet.Command(WS, ID, set)));
+    commands.put("createSampleSet", () -> new CreateSampleSet(grants,
+        scenario.definitions, sets, Scenario.CLOCK, () -> set,
+        scenario.receipts).execute(
+            new CreateSampleSet.Command(WS, ID, data, Scenario.key())));
+    commands.put("replaceSampleSet", () -> new ReplaceSampleSet(grants,
+        scenario.definitions, sets, Scenario.CLOCK, scenario.receipts)
+        .execute(new ReplaceSampleSet.Command(WS, ID, set, 1, data,
+            Scenario.key())));
+    commands.put("removeSampleSet", () -> new RemoveSampleSet(grants,
+        scenario.definitions, sets, scenario.receipts).execute(
+            new RemoveSampleSet.Command(WS, ID, set, 1, Scenario.key())));
     return commands;
   }
 
@@ -105,6 +145,20 @@ class PermissionsTest {
   void refusesEveryCommandToAPersonWithoutPermissions() {
     commands(nobody).forEach((name, command) -> assertEquals(
         ProcessError.Code.FORBIDDEN, failureOf(command.get()), name));
+  }
+
+  @Test
+  void refusesToChangeHistoryAndSampleSetsToAPersonWhoCanOnlyRead() {
+    FakeGrants reader = new FakeGrants().allow(WS, ProcessPermission.READ);
+
+    Map<String, Supplier<Uni<?>>> commands = commands(reader);
+
+    for (String name : new String[]{"restoreRevision", "listSampleSets",
+        "readSampleSet", "createSampleSet", "replaceSampleSet",
+        "removeSampleSet"}) {
+      assertEquals(ProcessError.Code.FORBIDDEN,
+          failureOf(commands.get(name).get()), name);
+    }
   }
 
   @Test

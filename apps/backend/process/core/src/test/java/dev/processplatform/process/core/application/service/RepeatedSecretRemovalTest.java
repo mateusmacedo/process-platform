@@ -85,6 +85,28 @@ class RepeatedSecretRemovalTest {
     assertEquals(0, scenario.secrets.size());
   }
 
+  /**
+   * WHY: o segredo é guardado antes de a conexão dizer que o tem; o renomear
+   * repetido nesse intervalo não pode apagar o que outra pessoa está gravando.
+   */
+  @Test
+  void keepsTheSecretBeingStoredWhenAChangeThatDoesNotDropItIsRepeated() {
+    Connection dropped = await(
+        change().execute(dropSecret(authenticated())));
+    ChangeConnection.Command rename = new ChangeConnection.Command(WS,
+        dropped.id(), null, new ConnectionChanges("Faturas", null, null, null,
+            null, null, null, null, false),
+        dropped.revision(), Scenario.key("k-rename", "hash"));
+    Connection renamed = await(change().execute(rename));
+    leaveASecret(renamed);
+
+    Connection repeated = await(change().execute(rename));
+
+    assertEquals(renamed, repeated);
+    assertEquals(Optional.of(TOKEN),
+        scenario.secrets.valueOf(WS, dropped.id()));
+  }
+
   private Connection authenticated() {
     return await(new CreateConnection(scenario.grants, scenario.connections,
         scenario.secrets, CLOCK,

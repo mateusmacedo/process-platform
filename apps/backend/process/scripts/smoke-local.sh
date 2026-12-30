@@ -17,6 +17,7 @@ readonly email="${service}-smoke.${run_id}@example.com"
 readonly outsider_email="${service}-smoke-outsider.${run_id}@example.com"
 readonly password='Smoke-Senha-12345'
 readonly expected_node_types=25
+readonly task_label_query='.document.graph.nodes[] | select(.id == "task-1") | .data.label'
 work_dir="$(mktemp -d)"
 readonly work_dir
 readonly body="${work_dir}/body"
@@ -298,7 +299,7 @@ expect "salvar sem If-Match responde 428" \
     -H "Idempotency-Key: smoke-${run_id}-draft-unconditional")" 428
 expect "o 428 diz que a precondição é obrigatória" "$(field .error.code)" precondition_required
 expect "ler o rascunho depois traz a revisão 2" "$(call_process GET "${process_path}/draft")" 200
-expect "o rascunho guarda o documento salvo" "$(field '.document.graph.nodes[] | select(.id == "task-1") | .data.label')" Triagem
+expect "o rascunho guarda o documento salvo" "$(field "${task_label_query}")" Triagem
 expect "o histórico de revisões responde 200" "$(call_process GET "${process_path}/draft/revisions")" 200
 expect "o histórico traz as duas revisões" "$(field '.items | length')" 2
 
@@ -350,7 +351,7 @@ expect "o 422 traz os problemas do grafo" "$(field '.error.issues | length > 0')
 expect "listar as versões responde 200" "$(call_process GET "${process_path}/versions")" 200
 expect "a lista traz só a versão 1" "$(jq -c '[.items[].number]' "${body}")" "[1]"
 expect "ler a versão 1 responde 200" "$(call_process GET "${process_path}/versions/1")" 200
-expect "a versão traz o grafo publicado" "$(field '.document.graph.nodes[] | select(.id == "task-1") | .data.label')" Triagem
+expect "a versão traz o grafo publicado" "$(field "${task_label_query}")" Triagem
 expect "ler uma versão que não existe responde 404" "$(call_process GET "${process_path}/versions/99")" 404
 expect "ver o processo depois traz a última versão" "$(call_process GET "${process_path}")" 200
 expect "a última versão do processo é a 1" "$(field .lastVersion)" 1
@@ -417,14 +418,14 @@ expect "repetir a chave da cópia responde 201" \
 expect "a repetição devolve a mesma cópia" "$(field .id)" "${copy_id}"
 expect "ler o rascunho da cópia responde 200" "$(call_process GET "${processes_path}/${copy_id}/draft")" 200
 expect "a cópia guarda o rascunho corrente da origem" \
-  "$(field '.document.graph.nodes[] | select(.id == "task-1") | .data.label')" Análise
+  "$(field "${task_label_query}")" Análise
 
 expect "ler o rascunho antes de voltar a uma revisão responde 200" "$(call_process GET "${process_path}/draft")" 200
 current_revision="$(field .revision.id)"
 readonly current_revision
 expect "ler a revisão 1 responde 200" "$(call_process GET "${process_path}/draft/revisions/1")" 200
 expect "a revisão 1 traz o documento da criação" \
-  "$(field '.document.graph.nodes[] | select(.id == "task-1") | .data.label')" "Primeira etapa"
+  "$(field "${task_label_query}")" "Primeira etapa"
 expect "voltar à revisão 1 sem If-Match responde 428" \
   "$(call_process POST "${process_path}/draft/revisions/1/restore" -H "Idempotency-Key: smoke-${run_id}-revert-unconditional")" 428
 expect "voltar à revisão 1 responde 200" \
@@ -434,7 +435,7 @@ restored_number="$(field .revision.number)"
 readonly restored_number
 expect "a volta grava uma revisão nova" "${restored_number}" 4
 expect "a revisão nova traz o documento da antiga" \
-  "$(field '.document.graph.nodes[] | select(.id == "task-1") | .data.label')" "Primeira etapa"
+  "$(field "${task_label_query}")" "Primeira etapa"
 expect "repetir a volta responde 200" \
   "$(call_process POST "${process_path}/draft/revisions/1/restore" -H "If-Match: \"${current_revision}\"" \
     -H "Idempotency-Key: smoke-${run_id}-revert")" 200
