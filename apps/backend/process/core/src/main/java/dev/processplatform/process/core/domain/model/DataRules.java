@@ -21,6 +21,7 @@ import dev.processplatform.process.graph.domain.model.EventDefinitions;
 import dev.processplatform.process.graph.domain.model.EventInput;
 import dev.processplatform.process.graph.domain.model.EventOutput;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.GraphPaths;
 import dev.processplatform.process.graph.domain.model.ItemField;
 import dev.processplatform.process.graph.domain.model.MessageTasks;
 import dev.processplatform.process.graph.domain.model.Names;

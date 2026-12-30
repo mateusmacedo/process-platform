@@ -95,6 +95,23 @@ class CandidatesDocumentTest {
   }
 
   @Test
+  void theEmptyListIsNotTheMissingFieldInANewDocument()
+      throws JsonProcessingException {
+    Graph empty = GraphDocument.read(documentWith(",\"candidates\":[]"))
+        .graph();
+    Graph missing = GraphDocument.read(documentWith("")).graph();
+
+    GraphDocument emptyAgain = GraphDocument
+        .read(GraphDocument.newDocument(empty));
+    GraphDocument missingAgain = GraphDocument
+        .read(GraphDocument.newDocument(missing));
+
+    assertTrue(dataOf(emptyAgain).has(NodeField.CANDIDATES));
+    assertEquals(List.of(), dataOf(emptyAgain).candidates());
+    assertFalse(dataOf(missingAgain).has(NodeField.CANDIDATES));
+  }
+
+  @Test
   void keepsWhatItDoesNotKnowOfTheCandidateThatStays()
       throws JsonProcessingException {
     GraphDocument read = GraphDocument.read(documentWith("""

@@ -10,6 +10,7 @@ import java.util.function.Predicate;
 import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.EventDefinitions;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.GraphPaths;
 import dev.processplatform.process.graph.domain.model.IsoTime;
 import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
