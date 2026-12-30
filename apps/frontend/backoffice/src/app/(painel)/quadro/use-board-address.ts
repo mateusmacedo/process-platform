@@ -36,7 +36,9 @@ export interface UseBoardAddressParams {
  *
  * NOTE: o card do endereço é de outro quadro só quando o endereço já apontava para um quadro.
  *
- * WHY: o Next integra o `replaceState` nativo ao roteador; o endereço muda sem recarregar nem criar entrada nova.
+ * WHY: o Next integra o `replaceState` nativo ao roteador; o endereço muda sem recarregar nem criar entrada nova. O
+ * estado é `null` porque, com o `history.state` repassado, o roteador não fica sabendo da escrita e regrava o endereço
+ * antigo quando confirma a próxima atualização dele.
  */
 export function useBoardAddress(params: UseBoardAddressParams): void {
   const { ready, boardId } = params;
@@ -74,6 +76,6 @@ export function useBoardAddress(params: UseBoardAddressParams): void {
       url.searchParams.delete('card');
     }
     synced.current = boardId;
-    window.history.replaceState(window.history.state, '', url.href);
+    window.history.replaceState(null, '', url.href);
   }, [ready, boardId]);
 }
