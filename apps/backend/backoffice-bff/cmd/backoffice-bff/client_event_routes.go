@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"apps/backend/backoffice-bff/internal/core"
 )
@@ -16,18 +17,26 @@ var clientEventRoutePatterns = []string{"POST " + clientEventsPath}
 
 const maxClientEventsBytes = 4 << 10
 
-// clientEventRoutes recebe do painel os erros que só o navegador viu: a tela que
-// quebrou, o script que falhou e o pedido que não chegou ao BFF. Cada um vira uma
-// linha de log e entra na medida; nada é guardado nem repassado a outro serviço.
+// clientEventRoutes recebe do painel o que só o navegador viu. O erro (a tela que
+// quebrou, o script que falhou e o pedido que não chegou ao BFF) vira uma linha de
+// log e entra na medida; o tempo de tela e a ação abandonada viram só medida. Nada
+// é guardado nem repassado a outro serviço.
 type clientEventRoutes struct {
 	sessions *core.Sessions
 	cookies  cookies
 	metrics  *metricsWriter
-	ceiling  *clientEventCeiling
+	lines    *clientEventCeiling
+	measures *clientEventCeiling
 }
 
 func clientEventReports(sessions *core.Sessions, sessionCookies cookies, metrics *metricsWriter) clientEventRoutes {
-	return clientEventRoutes{sessions: sessions, cookies: sessionCookies, metrics: metrics, ceiling: newClientEventCeiling()}
+	return clientEventRoutes{
+		sessions: sessions,
+		cookies:  sessionCookies,
+		metrics:  metrics,
+		lines:    newClientEventCeiling(clientEventLinesPerWindow),
+		measures: newClientEventCeiling(clientEventMeasuresPerWindow),
+	}
 }
 
 func (h clientEventRoutes) register(mux *http.ServeMux) {
@@ -47,18 +56,31 @@ func (h clientEventRoutes) receive(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	written := h.ceiling.take(person, len(report.Events))
-	for _, event := range report.Events[:written] {
+	failures, observations := splitClientEvents(report.Events)
+	written := h.lines.take(person, len(failures))
+	for _, event := range failures[:written] {
 		slog.WarnContext(r.Context(), "client_event", report.logAttributes(event)...)
 	}
-	h.measure(report.Events, written)
+	h.countFailures(failures, written)
+	h.observe(observations, h.measures.take(person, len(observations)))
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func splitClientEvents(events []clientEvent) (failures, observations []clientEvent) {
+	for _, event := range events {
+		if event.isMeasure() {
+			observations = append(observations, event)
+		} else {
+			failures = append(failures, event)
+		}
+	}
+	return failures, observations
 }
 
 // person devolve quem está logado, com os cookies regravados quando a sessão foi
 // renovada.
 //
-// WHY: o relato só vira log, e por isso basta a identidade; consultar a
+// WHY: o relato só vira log e medida, e por isso basta a identidade; consultar a
 // autorização custaria uma chamada ao access por erro de tela.
 func (h clientEventRoutes) person(w http.ResponseWriter, r *http.Request) (string, bool) {
 	session, err := h.sessions.Identified(r.Context(), h.cookies.sessionTokens(r))
@@ -97,29 +119,81 @@ func readClientEventReport(w http.ResponseWriter, r *http.Request) (clientEventR
 
 // Nomes das métricas do relato do navegador.
 const (
-	metricClientEvents          = "ClientEvents"
-	metricClientEventsUnwritten = "ClientEventsUnwritten"
-	clientEventKindDimension    = "Kind"
+	metricClientEvents             = "ClientEvents"
+	metricClientEventsUnwritten    = "ClientEventsUnwritten"
+	metricClientMeasuresUnrecorded = "ClientMeasuresUnrecorded"
+	metricClientWebVital           = "ClientWebVital"
+	metricClientScreenReady        = "ClientScreenReady"
+	metricClientActionAbandoned    = "ClientActionAbandoned"
+	clientEventKindDimension       = "Kind"
+	clientRouteDimension           = "Route"
+	clientVitalDimension           = "Name"
+	clientActionDimension          = "Action"
+	clientReasonDimension          = "Reason"
 )
 
-// measure conta os eventos do envio por tipo, numa linha por tipo: todos os
+// countFailures conta os erros do envio por tipo, numa linha por tipo: todos os
 // recebidos e, à parte, os que passaram do teto e ficaram sem linha de log.
-func (h clientEventRoutes) measure(events []clientEvent, written int) {
-	received := map[clientEventKind]int64{}
-	unwritten := map[clientEventKind]int64{}
-	for index, event := range events {
-		received[event.Kind]++
-		if index >= written {
-			unwritten[event.Kind]++
-		}
-	}
+func (h clientEventRoutes) countFailures(failures []clientEvent, written int) {
+	received := countByKind(failures)
+	unwritten := countByKind(failures[written:])
 	for _, kind := range clientEventKinds {
 		if received[kind] == 0 {
 			continue
 		}
 		h.metrics.emit([]dimension{{name: clientEventKindDimension, value: string(kind)}}, []metric{
-			{name: metricClientEvents, unit: unitCount, value: received[kind]},
-			{name: metricClientEventsUnwritten, unit: unitCount, value: unwritten[kind]},
+			{name: metricClientEvents, unit: unitCount, value: float64(received[kind])},
+			{name: metricClientEventsUnwritten, unit: unitCount, value: float64(unwritten[kind])},
 		}, nil)
 	}
+}
+
+// observe mede cada aviso dentro do teto, sem juntar os iguais, e conta por tipo
+// os que passaram dele.
+func (h clientEventRoutes) observe(observations []clientEvent, recorded int) {
+	for _, event := range observations[:recorded] {
+		h.observeOne(event)
+	}
+	unrecorded := countByKind(observations[recorded:])
+	for _, kind := range clientMeasureKinds {
+		if unrecorded[kind] == 0 {
+			continue
+		}
+		h.metrics.emit([]dimension{{name: clientEventKindDimension, value: string(kind)}}, []metric{
+			{name: metricClientMeasuresUnrecorded, unit: unitCount, value: float64(unrecorded[kind])},
+		}, nil)
+	}
+}
+
+func (h clientEventRoutes) observeOne(event clientEvent) {
+	route := dimension{name: clientRouteDimension, value: event.Route}
+	switch event.Kind {
+	case webVitalEvent:
+		h.metrics.emit([]dimension{route, {name: clientVitalDimension, value: event.Name}},
+			[]metric{{name: metricClientWebVital, unit: webVitalUnit(event.Name), value: *event.Value}}, nil)
+	case screenReadyEvent:
+		h.metrics.emit([]dimension{route},
+			[]metric{{name: metricClientScreenReady, unit: unitMilliseconds, value: float64(*event.DurationMs)}}, nil)
+	case actionAbandonedEvent:
+		h.metrics.emit(
+			[]dimension{{name: clientActionDimension, value: event.Action}, {name: clientReasonDimension, value: event.Reason}},
+			[]metric{{name: metricClientActionAbandoned, unit: unitCount, value: 1}},
+			map[string]string{"route": event.Route, "durationMs": strconv.FormatInt(*event.DurationMs, 10)})
+	}
+}
+
+// WHY: o CLS é uma razão sem unidade; o LCP e o INP são tempo.
+func webVitalUnit(name string) metricUnit {
+	if name == "CLS" {
+		return unitNone
+	}
+	return unitMilliseconds
+}
+
+func countByKind(events []clientEvent) map[clientEventKind]int {
+	counted := map[clientEventKind]int{}
+	for _, event := range events {
+		counted[event.Kind]++
+	}
+	return counted
 }
