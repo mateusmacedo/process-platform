@@ -72,6 +72,15 @@ describe('useSwitchGuard', () => {
     expect(registry?.pending()).toEqual([DIRTY]);
   });
 
+  it('depois de `clear()`, a tela que continua montada volta a ser protegida', () => {
+    const view = render(tree({ guards: [DIRTY] }));
+
+    registry?.clear();
+    view.rerender(tree({ guards: [{ ...DIRTY }] }));
+
+    expect(registry?.pending()).toEqual([DIRTY]);
+  });
+
   it('deixa de valer quando a tela é descartada', () => {
     const view = render(tree({ guards: [DIRTY] }));
 

@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
+import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import { failed, succeeded } from '@/shared/api/api-result';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import type { BindingApi } from '@/shared/api/binding-api';
@@ -140,7 +141,9 @@ export function renderInbox(params: RenderParams = {}): RenderedInbox {
   render(
     <SessionProvider value={sessionWith(permissions)}>
       <PanelApiProvider value={api}>
-        <TaskInbox people={{ workspace }} />
+        <SwitchGuardProvider>
+          <TaskInbox people={{ workspace }} />
+        </SwitchGuardProvider>
       </PanelApiProvider>
     </SessionProvider>,
   );

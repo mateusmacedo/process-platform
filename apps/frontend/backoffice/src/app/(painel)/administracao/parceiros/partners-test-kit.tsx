@@ -6,6 +6,7 @@ import {
   within,
 } from '@testing-library/react';
 import { SessionProvider } from '@/core/session/session-context';
+import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import {
   type FakePartnerApi,
   fakePartner,
@@ -54,7 +55,9 @@ export function renderPartners({
   const view = render(
     <SessionProvider value={testSession(workspaceId, permissions)}>
       <ToastProvider>
-        <PartnersScreen api={api} />
+        <SwitchGuardProvider>
+          <PartnersScreen api={api} />
+        </SwitchGuardProvider>
       </ToastProvider>
     </SessionProvider>,
   );

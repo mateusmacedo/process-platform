@@ -119,7 +119,7 @@ describe('HistorySwitchGuard com um diálogo de troca aberto', () => {
     expect(screen.getAllByRole('dialog')).toEqual([dialog]);
     expect(dialog.textContent).toContain('Trocar de espaço');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await goBackAndReturn();
 

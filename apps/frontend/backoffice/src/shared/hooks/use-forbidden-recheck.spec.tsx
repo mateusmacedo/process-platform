@@ -30,7 +30,10 @@ function renderRecheck(workspaceId: string | undefined) {
 describe('useForbiddenRecheck', () => {
   beforeEach(() => window.sessionStorage.clear());
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it('relê a sessão quando o espaço ativo recusa o acesso', async () => {
     const { recheck } = renderRecheck('w 1');
@@ -84,5 +87,21 @@ describe('useForbiddenRecheck', () => {
 
     expect(without.recheck).not.toHaveBeenCalled();
     expect(gone.recheck).not.toHaveBeenCalled();
+  });
+
+  it('com o armazenamento bloqueado, o 403 continua chegando como valor', async () => {
+    const blocked = () => {
+      throw new DOMException('bloqueado', 'SecurityError');
+    };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
+    renderRecheck('w-1');
+    const api = createPanelApi({
+      fetch: async () => new Response('{}', { status: 403 }),
+    });
+
+    await expect(
+      api.board.listBoards({ workspaceId: 'w-1' }),
+    ).resolves.toMatchObject({ ok: false, error: { status: 403 } });
   });
 });

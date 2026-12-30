@@ -332,7 +332,9 @@ describe('CollaborationTab: parceiros', () => {
 
     const link = await screen.findByRole('link', { name: 'Parceiros' });
 
-    expect(link.getAttribute('href')).toBe('/administracao/parceiros');
+    expect(link.getAttribute('href')).toBe(
+      '/administracao/parceiros?espaco=w-1',
+    );
   });
 
   it('sem parceiros, diz a quem só desenha quem os cadastra', async () => {

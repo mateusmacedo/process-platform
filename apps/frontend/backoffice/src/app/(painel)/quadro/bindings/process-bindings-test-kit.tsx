@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { SessionProvider } from '@/core/session/session-context';
+import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import {
   type FakeBindingApi,
@@ -91,9 +92,11 @@ export function renderField(params: RenderParams = {}): Rendered {
     <SessionProvider
       value={testSession(TEST_WORKSPACE_ID, params.permissions ?? PERMISSIONS)}
     >
-      <PanelApiProvider value={api}>
-        <ProcessBindingsField boardId="b-1" names={NAMES} doneLaneId="done" />
-      </PanelApiProvider>
+      <SwitchGuardProvider>
+        <PanelApiProvider value={api}>
+          <ProcessBindingsField boardId="b-1" names={NAMES} doneLaneId="done" />
+        </PanelApiProvider>
+      </SwitchGuardProvider>
     </SessionProvider>,
   );
   return { processes, bindings, runs };

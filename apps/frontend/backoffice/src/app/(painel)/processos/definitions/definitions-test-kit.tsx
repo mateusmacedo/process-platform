@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useRef, useState } from 'react';
+import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import type { ConnectionData } from '@/shared/api/connection-contract';
 import type { ContractReader } from '@/shared/api/contract-reading-contract';
 
@@ -93,7 +94,11 @@ export function openDefinitionsTab({
   ...params
 }: OpenTabParams): SeenDeclarations {
   const seen: SeenDeclarations = { current: params.initial };
-  render(<Harness {...params} seen={seen} />);
+  render(
+    <SwitchGuardProvider>
+      <Harness {...params} seen={seen} />
+    </SwitchGuardProvider>,
+  );
   fireEvent.click(screen.getByRole('tab', { name: tab }));
   return seen;
 }

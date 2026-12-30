@@ -316,4 +316,28 @@ describe('relato do navegador', () => {
 
     expect(sentEvents(fetchMock)).toHaveLength(1);
   });
+
+  it('o erro ocorrido num espaço sai com ele, mesmo que a troca venha antes do envio', async () => {
+    const fetchMock = stubFetch();
+    let workspaceId = 'ws-a';
+    const reporter = createClientEventReporter({
+      appVersion: '1.4.0',
+      screenRoute: () => '/quadro',
+      workspaceId: () => workspaceId,
+    });
+    deactivate = activateReporter(reporter);
+
+    reportScreenError(errorNamed('TypeError'));
+    workspaceId = 'ws-b';
+    reportScreenError(errorNamed('RangeError'));
+    await vi.advanceTimersByTimeAsync(SEND_DELAY_MS * 3);
+
+    const spaces = sentReports(fetchMock).flatMap((report) =>
+      report.events.map((event) => [event.errorName, report.workspaceId]),
+    );
+    expect(spaces.sort()).toEqual([
+      ['RangeError', 'ws-b'],
+      ['TypeError', 'ws-a'],
+    ]);
+  });
 });

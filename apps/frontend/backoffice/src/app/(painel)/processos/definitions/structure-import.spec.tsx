@@ -6,6 +6,7 @@ import {
   within,
 } from '@testing-library/react';
 
+import { browserWouldAsk } from '@/core/session/leaving-test-kit';
 import { type ApiResult, failed, succeeded } from '@/shared/api/api-result';
 import { fakeProcessApi } from '@/shared/api/process-api-fake';
 import type { SchemaConversion } from '@/shared/api/schema-conversion-contract';
@@ -337,5 +338,18 @@ describe('StructureImport: andamento', () => {
     openItems({ items: [PURCHASE_ITEM], readOnly: true });
 
     expect(screen.queryByRole('button', { name: /Importar/ })).toBeNull();
+  });
+});
+
+describe('StructureImport: saída', () => {
+  it('o arquivo escolhido avisa antes de se perder', async () => {
+    openItems({ items: [{ id: 'pedido' }], processes: servedApi() });
+    press(IN_ITEM);
+    expect(browserWouldAsk()).toBe(false);
+
+    choose(schemaFile());
+
+    await findUseButton();
+    expect(browserWouldAsk()).toBe(true);
   });
 });
