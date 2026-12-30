@@ -59,6 +59,20 @@ function reopenDelayAfterClose(sources: FakeEventSource[]): number {
   return elapsed;
 }
 
+describe('canal de tempo real e as sugestões', () => {
+  it('entrega a mudança de uma sugestão', () => {
+    const { source, listener } = open();
+    const change = {
+      resource: { type: 'suggestion', id: 's-1', revision: 3 },
+      scope: {},
+    };
+
+    source?.emit('change', JSON.stringify(change));
+
+    expect(listener.change).toHaveBeenCalledWith(change);
+  });
+});
+
 describe('realtimeStreamUrl', () => {
   it('monta o endereço na própria origem, com um resource por recurso', () => {
     expect(

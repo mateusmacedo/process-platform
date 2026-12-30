@@ -1,4 +1,10 @@
-export type RealtimeResourceType = 'board' | 'column' | 'card' | 'run' | 'task';
+export type RealtimeResourceType =
+  | 'board'
+  | 'column'
+  | 'card'
+  | 'run'
+  | 'task'
+  | 'suggestion';
 
 export interface RealtimeResourceRevision {
   readonly type: RealtimeResourceType;

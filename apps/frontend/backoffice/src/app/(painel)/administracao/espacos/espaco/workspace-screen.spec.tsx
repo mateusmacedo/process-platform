@@ -7,6 +7,9 @@ import {
 } from '@testing-library/react';
 
 import { failed, succeeded } from '@/shared/api/api-result';
+import { createFakeAssistanceApi } from '@/shared/api/assistance-api-fake';
+import { createPanelApi } from '@/shared/api/panel-api';
+import { PanelApiProvider } from '@/shared/api/panel-api-context';
 
 import {
   AdminProviders,
@@ -515,5 +518,43 @@ describe('WorkspacePage', () => {
 
     expect(screen.getByText('Carregando o espaço de trabalho…')).toBeTruthy();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('WorkspaceScreen e a operação assistida', () => {
+  function renderWith(permissions: readonly string[]) {
+    const assistance = createFakeAssistanceApi();
+    const readSettings = vi.spyOn(assistance, 'readSettings');
+    const api = fakeAccessApi({
+      workspace: async () => succeeded({ ...LEGAL_DETAILS, permissions }),
+    });
+    render(
+      <AdminProviders>
+        <PanelApiProvider value={{ ...createPanelApi(), assistance }}>
+          <WorkspaceScreen api={api} />
+        </PanelApiProvider>
+      </AdminProviders>,
+    );
+    return { readSettings };
+  }
+
+  it('mostra o cartão a quem administra o espaço', async () => {
+    const { readSettings } = renderWith(['workspace:manage']);
+
+    expect(
+      await screen.findByRole('region', { name: 'Operação assistida' }),
+    ).toBeTruthy();
+    expect(readSettings).toHaveBeenCalledWith({ workspaceId: 'w-1' });
+  });
+
+  it('não mostra o cartão nem pede a configuração sem a permissão', async () => {
+    const { readSettings } = renderWith(['boards:read']);
+
+    await screen.findByRole('heading', { name: 'Jurídico' });
+
+    expect(
+      screen.queryByRole('region', { name: 'Operação assistida' }),
+    ).toBeNull();
+    expect(readSettings).not.toHaveBeenCalled();
   });
 });

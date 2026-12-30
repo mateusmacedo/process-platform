@@ -19,6 +19,7 @@ const RESOURCE_TYPES: ReadonlySet<string> = new Set([
   'card',
   'run',
   'task',
+  'suggestion',
 ]);
 
 /** O que o adaptador usa do `EventSource` do navegador; o teste entrega um falso. */

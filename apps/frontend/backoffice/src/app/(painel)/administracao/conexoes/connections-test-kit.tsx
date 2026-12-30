@@ -62,6 +62,7 @@ export function renderConnections(
     webhooks: {} as PanelApi['webhooks'],
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
     migrations: {} as PanelApi['migrations'],
+    assistance: {} as PanelApi['assistance'],
   };
   const view = render(
     <SessionProvider value={testSession(workspaceId, MANAGER_PERMISSIONS)}>

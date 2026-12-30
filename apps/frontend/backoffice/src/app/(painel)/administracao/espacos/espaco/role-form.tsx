@@ -4,7 +4,10 @@ import { CFormInput, CFormLabel } from '@coreui/react';
 import { useId } from 'react';
 import { ACCESS_NAME_MAX_LENGTH } from '@/shared/api/access-contract';
 import type { RoleDraft } from '@/shared/api/access-roles-api';
-import { permissionLabel } from '@/shared/api/permission-labels';
+import {
+  permissionHint,
+  permissionLabel,
+} from '@/shared/api/permission-labels';
 import { CheckField } from '@/shared/ui/check-field';
 
 export interface RoleFormProps {
@@ -49,10 +52,19 @@ export function RoleForm({
             <div className="col" key={code}>
               <CheckField
                 checked={draft.permissions.includes(code)}
+                describedBy={permissionHint(code) && `${baseId}-${code}-hint`}
                 id={`${baseId}-${code}`}
                 label={permissionLabel(code)}
                 onChange={(checked) => toggle(code, checked)}
               />
+              {permissionHint(code) && (
+                <p
+                  className="small text-body-secondary mb-2"
+                  id={`${baseId}-${code}-hint`}
+                >
+                  {permissionHint(code)}
+                </p>
+              )}
             </div>
           ))}
         </div>

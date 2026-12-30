@@ -87,6 +87,7 @@ export function renderIntegrations(
     webhooks,
     inboundIntegrations: inbound,
     migrations: {} as PanelApi['migrations'],
+    assistance: {} as PanelApi['assistance'],
   };
   const view = render(
     <FakeAppConfigProvider config={{ integrationEventsOrigin }}>

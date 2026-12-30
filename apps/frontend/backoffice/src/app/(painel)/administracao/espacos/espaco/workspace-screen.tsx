@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { defaultAccessApi } from '../../access-api-default';
 import { useAccessLoad } from '../../use-access-load';
+import { AssistanceCard } from './assistance-card';
 import { DirectoryPanel } from './directory-panel';
 import { MembersPanel } from './members-panel';
 import { RolesPanel } from './roles-panel';
@@ -133,6 +134,9 @@ function WorkspaceTabs({
           </>
         )}
       </div>
+      {can('workspace:manage') && (
+        <AssistanceCard key={workspace.id} workspaceId={workspace.id} />
+      )}
       <div className="nav nav-tabs mb-3" role="tablist">
         {TABS.map((which) => (
           <button

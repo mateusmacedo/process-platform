@@ -108,6 +108,7 @@ export function useRealtime(params: UseRealtimeParams): RealtimeStatus {
     return () => {
       closed = true;
       subscription.close();
+      setStatus('connecting');
     };
   }, [channel, workspaceId, resourcesKey, enabled]);
 

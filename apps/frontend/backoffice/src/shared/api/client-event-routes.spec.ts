@@ -30,3 +30,22 @@ describe('screenRouteOf', () => {
     expect(screenRouteOf('/quadro/ana', known)).toBe(UNKNOWN_SCREEN_ROUTE);
   });
 });
+
+describe('apiRouteOf na operação assistida', () => {
+  it.each([
+    [
+      '/panel-api/v1/workspaces/w-1/assistance/settings',
+      '/panel-api/v1/workspaces/{id}/assistance/settings',
+    ],
+    [
+      '/panel-api/v1/workspaces/w-1/assistance/suggestions/s-1/cancel',
+      '/panel-api/v1/workspaces/{id}/assistance/suggestions/{id}/cancel',
+    ],
+    [
+      '/panel-api/v1/workspaces/w-1/assistance/suggestions/s-1/stop',
+      '/panel-api/v1/workspaces/{id}/assistance/suggestions/{id}/stop',
+    ],
+  ])('mantém as palavras de %s', (url, route) => {
+    expect(apiRouteOf(url)).toBe(route);
+  });
+});
