@@ -177,7 +177,8 @@ public class DynamoDefinitions implements Definitions {
       CommandContext context) {
     ProcessSummary stored = firstRevision(created);
     return transactions
-        .writeOnce(creation(stored), imageOf(stored), stored.workspace(),
+        .writeOnceWithoutRevision(creation(stored), imageOf(stored),
+            stored.workspace(),
             context, this::refuseCreation)
         .replaceWith(stored);
   }
@@ -192,7 +193,8 @@ public class DynamoDefinitions implements Definitions {
             stored.definition().revision()),
         clock.instant());
     return transactions
-        .writeWithReceipt(creation(stored), receipt, copy.workspace(),
+        .writeWithReceiptWithoutRevision(creation(stored), receipt,
+            copy.workspace(),
             context, this::refuseCreation)
         .map(winner -> winner == null
             ? stored

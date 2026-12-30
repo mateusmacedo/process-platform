@@ -2,6 +2,7 @@ package dev.processplatform.process.adapters.out.persistence;
 
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.CLOCK;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.CONDITION_FAILED;
+import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.CONFLICT;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.NONE;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.NOW;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.TABLE;
@@ -108,6 +109,15 @@ class DynamoConnectionsTest {
   @Test
   void refusesAConnectionThatAlreadyExists() {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE));
+
+    assertEquals(ProcessError.Code.CONFLICT,
+        codeOf(() -> await(
+            connections.add(authenticated(), MockedDynamo.CONTEXT))));
+  }
+
+  @Test
+  void answersConflictWhenTheCreationOfTheConnectionIsDisputed() {
+    dynamo.refusesWrites(canceled(NONE, CONFLICT));
 
     assertEquals(ProcessError.Code.CONFLICT,
         codeOf(() -> await(

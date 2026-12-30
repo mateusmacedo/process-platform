@@ -75,7 +75,7 @@ public class DynamoConnections implements Connections {
 
   @Override
   public Uni<Void> add(Connection connection, CommandContext context) {
-    return transactions.writeOnce(creation(connection),
+    return transactions.writeOnceWithoutRevision(creation(connection),
         ConnectionItems.connection(connection), connection.workspace(),
         context, DynamoConnections::refuseCreation);
   }

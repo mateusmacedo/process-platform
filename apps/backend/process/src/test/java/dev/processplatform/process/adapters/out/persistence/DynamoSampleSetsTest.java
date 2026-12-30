@@ -3,6 +3,7 @@ package dev.processplatform.process.adapters.out.persistence;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.ANA;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.CLOCK;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.CONDITION_FAILED;
+import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.CONFLICT;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.CONTEXT;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.NONE;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.NOW;
@@ -162,6 +163,43 @@ class DynamoSampleSetsTest {
 
     assertEquals(ProcessError.sampleSetNameTaken("x").code(), name.code());
     assertEquals(ProcessError.conflict("x").code(), counter.code());
+  }
+
+  @Test
+  void answersConflictWhenTheCreationOfTheSetIsDisputed() {
+    existing(List.of(), null);
+    dynamo.refusesWrites(canceled(NONE, NONE, CONFLICT, NONE));
+
+    ProcessError error = assertFails(
+        sets.add(stored(set("s-new", "Novo", NOW, 1)), CONTEXT));
+
+    assertEquals(ProcessError.conflict("x").code(), error.code());
+  }
+
+  @Test
+  void reportsADisputedReplacementAsAStaleRead() {
+    dynamo.refusesWrites(canceled(CONFLICT, NONE, NONE));
+
+    ProcessError error = assertFails(sets.replace(set("s-1", "Um", NOW, 1),
+        stored(set("s-1", "Um", NOW, 2)), CONTEXT));
+
+    assertEquals(ProcessError.preconditionFailed("x").code(), error.code());
+  }
+
+  @Test
+  void letsTheSetWriteItsOwnNameReservationAgain() {
+    dynamo.acceptsWrites();
+
+    await(sets.replace(set("s-1", "Um", NOW, 1),
+        stored(set("s-1", "Um", NOW, 2)), CONTEXT));
+
+    var reservation = written().get(1).put();
+    assertEquals(
+        "attribute_not_exists(pk) OR #expiresAt <= :now OR #id = :id",
+        reservation.conditionExpression());
+    assertEquals("s-1", reservation.expressionAttributeValues().get(":id").s());
+    assertEquals(SampleSetItems.ID,
+        reservation.expressionAttributeNames().get("#id"));
   }
 
   @Test

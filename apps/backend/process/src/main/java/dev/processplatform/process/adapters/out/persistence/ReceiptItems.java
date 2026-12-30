@@ -109,7 +109,7 @@ final class ReceiptItems {
       case SAMPLE_SET -> SampleSetItems.toSet(image);
       case EMPTY -> Boolean.TRUE;
       default -> throw new IllegalStateException(
-          "tipo de recibo desconhecido no item gravado");
+          "tipo de recibo desconhecido no item gravado: " + kind);
     };
   }
 }

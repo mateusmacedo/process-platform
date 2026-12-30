@@ -92,7 +92,7 @@ public class DynamoPartners implements Partners {
 
   @Override
   public Uni<Void> add(Partner partner, CommandContext context) {
-    return transactions.writeOnce(creation(partner),
+    return transactions.writeOnceWithoutRevision(creation(partner),
         PartnerItems.partner(partner), partner.workspace(), context,
         DynamoPartners::refuseCreation);
   }

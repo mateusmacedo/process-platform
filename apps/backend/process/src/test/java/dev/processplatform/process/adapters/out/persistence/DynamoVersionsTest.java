@@ -329,6 +329,15 @@ class DynamoVersionsTest {
   }
 
   @Test
+  void answersConflictWhenTheDeactivationIsDisputed() {
+    dynamo.refusesWrites(canceled(CONFLICT, NONE));
+
+    assertEquals(ProcessError.Code.CONFLICT,
+        codeOf(
+            () -> await(versions.deactivate(WS, ID, 1, MockedDynamo.CONTEXT))));
+  }
+
+  @Test
   void readsADeactivatedVersionAsInactive() {
     ProcessSummary read = read(0);
     var item = new java.util.HashMap<>(VersionItems.version(WS, ID,

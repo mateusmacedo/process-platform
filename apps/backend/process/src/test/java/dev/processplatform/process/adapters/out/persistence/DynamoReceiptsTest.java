@@ -9,6 +9,7 @@ import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.summary;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
@@ -81,5 +82,19 @@ class DynamoReceiptsTest {
     Receipt receipt = find();
 
     assertTrue("hash-with-body".equals(receipt.requestHash()));
+  }
+
+  @Test
+  void namesTheUnknownKindOfAReceipt() {
+    Map<String, AttributeValue> item = new java.util.HashMap<>(
+        ReceiptItems.write(TABLE.value(), WS, CONTEXT, Map.of(), NOW).put()
+            .item());
+    item.put("kind", Attributes.text("audit"));
+    dynamo.reads(item);
+
+    IllegalStateException failure = assertThrows(IllegalStateException.class,
+        () -> find());
+
+    assertTrue(failure.getMessage().endsWith(": audit"), failure.getMessage());
   }
 }
