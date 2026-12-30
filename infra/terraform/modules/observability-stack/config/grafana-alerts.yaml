@@ -158,3 +158,65 @@ groups:
               expression: A
               conditions:
                 - evaluator: { type: gt, params: [0] }
+      # WHY: o limite é o que o web.dev classifica como ruim no percentil 75;
+      # acima dele quem usa o painel sente a espera.
+      - uid: tela-lenta
+        title: Tela do painel lenta para carregar
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: tempo-real
+        panelId: 7
+        annotations:
+          summary: 'A rota {{ $labels.rota }} do painel leva mais de 4 segundos para pintar o conteúdo principal (LCP, percentil 75 de 15 minutos).'
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                quantile_over_time(0.75, {service_name="backoffice-bff"} |= `"Name":"ClientWebVital"`
+                | json medida="Name", rota="Route", valor="ClientWebVital" | medida="LCP"
+                | unwrap valor | __error__=`` [15m]) by (rota)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [4000] }
+      - uid: interacao-lenta
+        title: Tela do painel lenta para responder
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: tempo-real
+        panelId: 7
+        annotations:
+          summary: 'A rota {{ $labels.rota }} do painel leva mais de 500 ms para responder a um clique ou tecla (INP, percentil 75 de 15 minutos).'
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                quantile_over_time(0.75, {service_name="backoffice-bff"} |= `"Name":"ClientWebVital"`
+                | json medida="Name", rota="Route", valor="ClientWebVital" | medida="INP"
+                | unwrap valor | __error__=`` [15m]) by (rota)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [500] }

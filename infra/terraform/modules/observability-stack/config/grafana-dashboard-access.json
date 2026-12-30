@@ -259,7 +259,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "Repetições com a mesma chave",
-      "description": "Respondidas com o resultado guardado, sem gravar de novo, e recusadas porque a primeira tentativa não tinha terminado, por operation.",
+      "description": "Respondidas com o resultado guardado, sem gravar de novo (access, process, run e task, por operation), e, no access, recusadas porque a primeira tentativa não tinha terminado.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -273,9 +273,9 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (operation) (count_over_time({service_name=\"access\"} |= `\"Name\":\"ReplayedRequests\"` | json operation=\"operation\" [$__auto]))",
+          "expr": "sum by (service_name, operation) (count_over_time({service_name=~\"access|process|run|task\"} |= `\"Name\":\"ReplayedRequests\"` | json operation=\"operation\" [$__auto]))",
           "queryType": "range",
-          "legendFormat": "repetida {{operation}}"
+          "legendFormat": "repetida {{service_name}} {{operation}}"
         },
         {
           "refId": "B",
