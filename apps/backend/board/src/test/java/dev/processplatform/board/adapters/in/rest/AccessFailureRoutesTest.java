@@ -152,8 +152,7 @@ class AccessFailureRoutesTest {
    * WHY: o cliente de verdade lê o corpo da recusa pelo {@code readEntity}; o
    * falso entrega o mesmo corpo como texto ou no tipo que for pedido.
    */
-  private static WebApplicationException refusal(int status, String body)
-      throws Exception {
+  private static WebApplicationException refusal(int status, String body) {
     jakarta.ws.rs.core.Response answered = mock(
         jakarta.ws.rs.core.Response.class);
     when(answered.getStatus()).thenReturn(status);

@@ -7,6 +7,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -25,10 +26,9 @@ import com.sun.net.httpserver.HttpServer;
  */
 final class FailingAccessServer {
 
-  private static final long SLOWER_THAN_THE_CLIENT_MILLIS = 2_000;
-
   private final AtomicReference<String> scenario = new AtomicReference<>("401");
   private final List<String> asked = new CopyOnWriteArrayList<>();
+  private final CountDownLatch closed = new CountDownLatch(1);
 
   private FailingAccessServer() {
   }
@@ -51,10 +51,17 @@ final class FailingAccessServer {
         return thread;
       }));
       server.start();
+      Runtime.getRuntime()
+          .addShutdownHook(new Thread(() -> access.close(server)));
       return "http://localhost:" + server.getAddress().getPort();
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }
+  }
+
+  private void close(HttpServer server) {
+    closed.countDown();
+    server.stop(0);
   }
 
   private void choose(HttpExchange exchange) throws IOException {
@@ -70,10 +77,7 @@ final class FailingAccessServer {
     switch (chosen) {
       case "dropped" -> exchange.close();
       case "unreadable" -> reply(exchange, 200, "<html>segredo-do-access");
-      case "slow" -> {
-        pause();
-        reply(exchange, 200, "{}");
-      }
+      case "slow" -> leaveUnanswered(exchange);
       case "refused-unreadable" ->
         reply(exchange, 403, "<html>segredo-do-access");
       case "inactive" -> reply(exchange, 403, error("person_inactive"));
@@ -88,12 +92,15 @@ final class FailingAccessServer {
         + "\"segredo-do-access\",\"requestId\":\"req-access\"}}";
   }
 
-  private static void pause() {
+  // WHY: a resposta que nunca chega estoura o prazo de leitura do cliente, por
+  // mais lenta que a máquina esteja.
+  private void leaveUnanswered(HttpExchange exchange) {
     try {
-      Thread.sleep(SLOWER_THAN_THE_CLIENT_MILLIS);
+      closed.await();
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
     }
+    exchange.close();
   }
 
   private static void reply(HttpExchange exchange, int status, String body)

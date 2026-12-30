@@ -31,7 +31,7 @@ function contractsIn(root) {
   return services
     .map(contractFile)
     .filter((file) => existsSync(path.join(root, file)))
-    .sort();
+    .sort((first, second) => first.localeCompare(second));
 }
 
 const declaresSuccess = (operation) =>
