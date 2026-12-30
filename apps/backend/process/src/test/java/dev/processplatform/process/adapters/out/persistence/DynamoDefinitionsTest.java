@@ -208,12 +208,21 @@ class DynamoDefinitionsTest {
   }
 
   @Test
-  void reportsADisputedTransactionAsAStaleRead() {
+  void answersConflictWhenTheCreationIsDisputed() {
     dynamo.refusesWrites(canceled(CONFLICT, NONE, NONE));
 
-    assertEquals(ProcessError.Code.PRECONDITION_FAILED, codeOf(
+    assertEquals(ProcessError.Code.CONFLICT, codeOf(
         () -> await(definitions.create(summary("p-1", "Admissão", 0, 0),
             MockedDynamo.CONTEXT))));
+  }
+
+  @Test
+  void answersConflictWhenTheCopyIsDisputed() {
+    dynamo.refusesWrites(canceled(CONFLICT, NONE, NONE, NONE));
+
+    assertEquals(ProcessError.Code.CONFLICT, codeOf(
+        () -> await(definitions.duplicate(
+            summary("p-2", "Admissão (cópia)", 0, 0), CONTEXT))));
   }
 
   @Test

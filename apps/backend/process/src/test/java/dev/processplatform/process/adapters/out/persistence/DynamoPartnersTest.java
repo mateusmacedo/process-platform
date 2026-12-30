@@ -141,6 +141,16 @@ class DynamoPartnersTest {
   }
 
   @Test
+  void answersConflictWhenTheCreationOfThePartnerIsDisputed() {
+    dynamo.refusesWrites(canceled(NONE, CONFLICT));
+
+    ProcessError refused = assertFails(
+        partners.add(acme(), MockedDynamo.CONTEXT));
+
+    assertEquals(ProcessError.Code.CONFLICT, refused.code());
+  }
+
+  @Test
   void readsBackTheIdTheDescriptionAndTheExtensions() {
     Partner stored = acme();
     dynamo.reads(PartnerItems.partner(stored));

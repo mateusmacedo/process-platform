@@ -160,7 +160,8 @@ public class DynamoVersions implements Versions {
         .update(deactivation().toUpdate(table,
             versionKey(workspace, id, number)))
         .build();
-    return transactions.writeOnce(List.of(state), Map.of(), workspace, context,
+    return transactions.writeOnceWithoutRevision(List.of(state), Map.of(),
+        workspace, context,
         canceled -> ProcessError.notFound(MISSING));
   }
 

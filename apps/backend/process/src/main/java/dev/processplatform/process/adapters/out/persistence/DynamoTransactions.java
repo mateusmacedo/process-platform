@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import dev.processplatform.idempotency.Receipt;
 import dev.processplatform.process.core.ProcessError;
@@ -33,6 +34,8 @@ class DynamoTransactions {
       + " usada em outro pedido.";
   private static final String DISPUTED = "Outro pedido mudava os mesmos dados"
       + " ao mesmo tempo. Recarregue e tente de novo.";
+  private static final String DISPUTED_WITHOUT_REVISION = "Outro pedido mudava"
+      + " os mesmos dados ao mesmo tempo. Tente de novo.";
   private static final String RUNNING = "O mesmo pedido ainda está em"
       + " andamento. Tente de novo.";
   private static final String REPEATED = "Este pedido já foi gravado.";
@@ -48,7 +51,8 @@ class DynamoTransactions {
   Uni<Void> write(List<TransactWriteItem> actions,
       Function<TransactionCanceledException, Throwable> refusal) {
     return send(actions).onFailure(TransactionCanceledException.class)
-        .transform(canceled -> disputedOr(canceled, refusal));
+        .transform(canceled -> disputedOr(canceled, refusal,
+            DynamoTransactions::staleRead));
   }
 
   /**
@@ -59,13 +63,33 @@ class DynamoTransactions {
       TransactWriteItem receipt, WorkspaceId workspace,
       CommandContext context,
       Function<TransactionCanceledException, Throwable> refusal) {
+    return commit(aggregate, receipt, workspace, context, refusal,
+        DynamoTransactions::staleRead);
+  }
+
+  /**
+   * Como {@code writeWithReceipt}, para o pedido sem revisão ({@code If-Match}):
+   * a disputa é {@code conflict}, porque não há o que recarregar.
+   */
+  Uni<Receipt> writeWithReceiptWithoutRevision(
+      List<TransactWriteItem> aggregate, TransactWriteItem receipt,
+      WorkspaceId workspace, CommandContext context,
+      Function<TransactionCanceledException, Throwable> refusal) {
+    return commit(aggregate, receipt, workspace, context, refusal,
+        DynamoTransactions::busy);
+  }
+
+  private Uni<Receipt> commit(List<TransactWriteItem> aggregate,
+      TransactWriteItem receipt, WorkspaceId workspace, CommandContext context,
+      Function<TransactionCanceledException, Throwable> refusal,
+      Supplier<Throwable> dispute) {
     List<TransactWriteItem> actions = new ArrayList<>(aggregate);
     int receiptAction = actions.size();
     actions.add(receipt);
     return send(actions).<Receipt>map(done -> null)
         .onFailure(TransactionCanceledException.class)
         .recoverWithUni(canceled -> settle(canceled, receiptAction, workspace,
-            context, refusal));
+            context, refusal, dispute));
   }
 
   /**
@@ -77,12 +101,23 @@ class DynamoTransactions {
       Map<String, AttributeValue> image, WorkspaceId workspace,
       CommandContext context,
       Function<TransactionCanceledException, Throwable> refusal) {
-    return writeWithReceipt(aggregate,
-        receipts.item(workspace, context, image), workspace, context, refusal)
-        .flatMap(winner -> winner == null
-            ? Uni.createFrom().voidItem()
-            : Uni.createFrom()
-                .<Void>failure(ProcessError.conflict(REPEATED)));
+    return once(writeWithReceipt(aggregate,
+        receipts.item(workspace, context, image), workspace, context, refusal));
+  }
+
+  /** Como {@code writeOnce}, para o pedido sem revisão ({@code If-Match}). */
+  Uni<Void> writeOnceWithoutRevision(List<TransactWriteItem> aggregate,
+      Map<String, AttributeValue> image, WorkspaceId workspace,
+      CommandContext context,
+      Function<TransactionCanceledException, Throwable> refusal) {
+    return once(writeWithReceiptWithoutRevision(aggregate,
+        receipts.item(workspace, context, image), workspace, context, refusal));
+  }
+
+  private static Uni<Void> once(Uni<Receipt> written) {
+    return written.flatMap(winner -> winner == null
+        ? Uni.createFrom().voidItem()
+        : Uni.createFrom().<Void>failure(ProcessError.conflict(REPEATED)));
   }
 
   private Uni<Void> send(List<TransactWriteItem> actions) {
@@ -95,12 +130,13 @@ class DynamoTransactions {
 
   private Uni<Receipt> settle(TransactionCanceledException canceled,
       int receiptAction, WorkspaceId workspace, CommandContext context,
-      Function<TransactionCanceledException, Throwable> refusal) {
+      Function<TransactionCanceledException, Throwable> refusal,
+      Supplier<Throwable> dispute) {
     if (!ProcessTable.refusedAt(canceled, receiptAction)) {
       return Uni.createFrom()
           .failure(ProcessTable.disputedAt(canceled, receiptAction)
               ? ProcessError.conflict(RUNNING)
-              : disputedOr(canceled, refusal));
+              : disputedOr(canceled, refusal, dispute));
     }
     return receipts.find(context.scope(workspace))
         .map(found -> sameRequest(found, context, canceled));
@@ -119,10 +155,19 @@ class DynamoTransactions {
   }
 
   private static Throwable disputedOr(TransactionCanceledException canceled,
-      Function<TransactionCanceledException, Throwable> refusal) {
+      Function<TransactionCanceledException, Throwable> refusal,
+      Supplier<Throwable> dispute) {
     if (ProcessTable.disputed(canceled)) {
-      return ProcessError.preconditionFailed(DISPUTED);
+      return dispute.get();
     }
     return refusal.apply(canceled);
+  }
+
+  private static Throwable staleRead() {
+    return ProcessError.preconditionFailed(DISPUTED);
+  }
+
+  private static Throwable busy() {
+    return ProcessError.conflict(DISPUTED_WITHOUT_REVISION);
   }
 }

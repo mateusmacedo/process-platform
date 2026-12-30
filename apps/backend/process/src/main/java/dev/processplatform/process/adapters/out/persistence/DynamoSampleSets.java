@@ -90,7 +90,7 @@ public class DynamoSampleSets implements SampleSets {
           if (found.size() >= SampleSet.MAX_PER_PROCESS) {
             throw ProcessError.sampleSetLimitReached(LIMIT);
           }
-          return transactions.writeOnce(creation(added, counter),
+          return transactions.writeOnceWithoutRevision(creation(added, counter),
               SampleSetItems.summary(set), set.workspace(), context,
               DynamoSampleSets::refuseCreation);
         }));
