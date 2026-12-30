@@ -140,3 +140,18 @@ As opções completas de cada item estão em `GH-313-levantamento/desenho-espaco
 - **Questão**: a regra de nome do coletor preserva `DynamoDb.Query` quando existe `rpc.method`, e essa chave não está na lista das 25. Limpando na origem, ela some antes de chegar ao coletor, e o span vira `POST`.
 - **Opções**: 1) `rpc.method` entra na lista única, a 26ª chave, e a regra de nome da origem ganha a mesma exceção do coletor: ganha que o nome da operação continua no trace; perde que mais uma chave passa a ser guardada, com o nome da operação do SDK, sem dado de pessoa. 2) mudar a condição nos dois lados, sem a chave: perde, porque sobra só o nome do span para distinguir a chamada da AWS de um pedido HTTP comum. 3) aceitar o nome `POST`: perde, porque o trace deixa de dizer qual operação foi feita.
 - **Escolhida**: 1. **Fonte**: `GH-313-levantamento/retornos/conferencia-pacote-1-3.md` (`collector.yaml`, `transform/scrub`).
+
+### 20. O que mais o `run` recusa num espaço excluído (30/12/2026, 01:32)
+
+- **Questão**: além do início pedido (entrada 16), o `run` cria execução ou efeito por três caminhos: subprocesso (`RecordChildRun`), migração (`MigrationConductor`) e ativação de início por agenda ou evento (`ActivateStartSubscriptions`). É a D20 do desenho.
+- **Opções**: 1) conferir nos quatro: ganha que nada nasce depois do cancelamento; perde três pontos a mais a mudar e testar. 2) só no início pedido: perde, porque um subprocesso ou uma ativação que chegue depois do cancelamento fica vivo, sem ninguém para cancelar.
+- **Escolhida**: 1, porque a #322 pede que o espaço excluído deixe de ter efeito em todos os serviços. Condição: antes de recusar o subprocesso, conferir no workflow como a execução mãe reage; a recusa não pode virar repetição sem fim nem prender o cancelamento dela. **Fonte**: `desenho-pacote-1.md`, seção 1.8, e o pedido de aval do backend.
+
+### 21. Decisões do desenho do pacote 1 adotadas (30/12/2026, 01:32)
+
+As opções de cada uma estão em `GH-313-levantamento/desenho-pacote-1.md` (D1 a D21).
+
+- **Adotadas**: D1 a D19 e D21, como o arquiteto recomendou. Os manifestos ficam com o devops (D16), menos os do passo 0, que foram com o backend para o código compilar, e as travas, que ficam com quem orquestra.
+- **A consulta ao `access`** (D1) segue o critério da #322, que pede a conferência no momento do efeito. O mantenedor aceitou o intervalo só para a automação por fato, com processo novo, webhook e evento externo barrados mesmo nele (01:23).
+- **Desvio do plano no passo 1.5** (D7): a checagem reconhece o serviço por três sinais e não infere "saída para fora". O limite vai escrito no ADR.
+- **Escapam, a relatar ao mantenedor**: uma execução já aberta pode chamar atividades até o evento chegar, e um pedido de integração em voo no instante da exclusão pode deixar uma credencial de máquina órfã, cujas mensagens são recusadas.
