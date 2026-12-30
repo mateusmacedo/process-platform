@@ -72,6 +72,9 @@ public class CommandRecords {
   static final Duration RECEIPT_LIFETIME = Duration.ofDays(30);
   static final Duration OUTBOX_LIFETIME = Duration.ofDays(7);
   static final String ORIGIN = "board";
+  private static final Duration CONFLICT_BACKOFF = Duration.ofMillis(50);
+  private static final Duration CONFLICT_MAX_BACKOFF = Duration.ofMillis(400);
+  private static final int CONFLICT_RETRIES = 3;
   private static final Messages MESSAGES = Messages.withSchemas();
   private static final String KEY_REUSED = "A chave de idempotência já foi"
       + " usada em outro pedido.";
@@ -169,14 +172,67 @@ public class CommandRecords {
     List<TransactWriteItem> actions = new ArrayList<>(aggregate);
     int receiptAction = actions.size();
     actions.addAll(records(written));
+    return settled(transact(actions), receiptAction, written, refusal);
+  }
+
+  /**
+   * Como {@link #commit}, e só enquanto o workspace não tem a marca de excluído.
+   *
+   * <p>
+   * WHY: a conferência trava o item da marca, e duas gravações simultâneas do
+   * mesmo workspace podem se cancelar por esse item. O cancelamento não grava
+   * nada, então a transação é repetida; a disputa dos demais itens segue como
+   * em {@link #commit}.
+   */
+  Uni<Receipt> commitWhileOpen(List<TransactWriteItem> aggregate,
+      Written written,
+      Function<TransactionCanceledException, Throwable> refusal) {
+    List<TransactWriteItem> actions = new ArrayList<>(aggregate);
+    int receiptAction = actions.size();
+    actions.addAll(records(written));
+    int markAction = actions.size();
+    actions.add(openWorkspace(written.workspace()));
+    Uni<Receipt> attempt = transact(actions)
+        .onFailure(failure -> markDisputed(failure, markAction))
+        .retry().withBackOff(CONFLICT_BACKOFF, CONFLICT_MAX_BACKOFF)
+        .atMost(CONFLICT_RETRIES);
+    return settled(attempt, receiptAction, written,
+        canceled -> TransactionActions.refusedAt(canceled, markAction)
+            ? BoardError.workspaceDeleted()
+            : refusal.apply(canceled));
+  }
+
+  private Uni<Receipt> transact(List<TransactWriteItem> actions) {
     TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
         .transactItems(actions).build();
     return Uni.createFrom()
         .completionStage(() -> dynamo.transactWriteItems(request))
-        .onItem().<Receipt>transform(done -> null)
+        .onItem().<Receipt>transform(done -> null);
+  }
+
+  private Uni<Receipt> settled(Uni<Receipt> attempt, int receiptAction,
+      Written written,
+      Function<TransactionCanceledException, Throwable> refusal) {
+    return attempt
         .onFailure(TransactionCanceledException.class)
-        .recoverWithUni(
-            failure -> settle(failure, receiptAction, written, refusal));
+        .recoverWithUni(failure -> settle(
+            (TransactionCanceledException) failure, receiptAction, written,
+            refusal));
+  }
+
+  private TransactWriteItem openWorkspace(WorkspaceId workspace) {
+    return TransactWriteItem.builder()
+        .conditionCheck(check -> check.tableName(table)
+            .key(DynamoWorkspaceClosures.key(workspace))
+            .conditionExpression("attribute_not_exists(pk)"))
+        .build();
+  }
+
+  private static boolean markDisputed(Throwable failure, int markAction) {
+    return failure instanceof TransactionCanceledException canceled
+        && markAction < canceled.cancellationReasons().size()
+        && "TransactionConflict"
+            .equals(canceled.cancellationReasons().get(markAction).code());
   }
 
   private List<TransactWriteItem> records(Written written) {

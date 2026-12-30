@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.board.consumer.AutomationRunsStub;
+import dev.processplatform.board.consumer.ShutDownStub;
 import dev.processplatform.board.core.application.service.ApplyMilestone;
 import dev.processplatform.board.core.application.service.CloseCardRun;
 import dev.processplatform.board.core.application.service.Delivery;
@@ -43,7 +44,7 @@ class InboxCommandsSwapTest {
   private final InboxCommands inbox = new InboxCommands(
       mock(ApplyMilestone.class), mock(CloseCardRun.class),
       mock(ReleaseDelegatedSteps.class), mock(FinishDelegatedCard.class),
-      AutomationRunsStub.none(), null, swapCardRun);
+      AutomationRunsStub.none(), null, swapCardRun, ShutDownStub.none());
 
   private static InboxMessage swapRequest(String toVersion) {
     ObjectNode body = JSON.createObjectNode().put("cardId", "card-7")

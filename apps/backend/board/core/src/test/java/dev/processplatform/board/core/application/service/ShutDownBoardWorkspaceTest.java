@@ -18,6 +18,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
+import dev.processplatform.board.core.domain.port.out.WorkspaceClosures;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.board.core.domain.model.Automation;
@@ -49,6 +51,12 @@ class ShutDownBoardWorkspaceTest {
   private final FailingAutomations automations = new FailingAutomations(
       purchases.log);
   private final InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
+
+  @BeforeEach
+  void refuseWritesAfterTheMark() {
+    automations.refuseWritesWhen(
+        workspace -> closures.stored(workspace) != null);
+  }
 
   private ShutDownBoardWorkspace.Report shutDown() {
     return await(new ShutDownBoardWorkspace(closures, purchases.boards,
@@ -150,6 +158,37 @@ class ShutDownBoardWorkspaceTest {
     assertTrue(enabled(OTHER_WORKSPACE, "a-2"));
   }
 
+  /**
+   * WHY: a gravação que venceu a marca por um instante só é achada se o
+   * encerramento marca antes e lista depois.
+   */
+  @Test
+  void disablesTheScheduleWrittenJustBeforeTheMark() {
+    BoardId late = new BoardId("b-late");
+    WorkspaceClosures writingFirst = new WorkspaceClosures() {
+      @Override
+      public Uni<Void> record(WorkspaceClosure closure) {
+        purchases.boards.put(new Board(late, WORKSPACE, "Tardio",
+            CodePrefix.standard(), BoardRules.none(), Optional.empty(),
+            BoardLabels.none(), 1, 0, new Revision(1)));
+        storeSchedule(WORKSPACE, late, "a-late");
+        return closures.record(closure);
+      }
+
+      @Override
+      public Uni<Boolean> isClosed(WorkspaceId workspace) {
+        return closures.isClosed(workspace);
+      }
+    };
+
+    await(new ShutDownBoardWorkspace(writingFirst, purchases.boards,
+        automations, CLOCK).execute(
+            new WorkspaceClosure(WORKSPACE, new PersonId("p-9"), "evt-1",
+                NOW)));
+
+    assertFalse(enabled(WORKSPACE, "a-late"));
+  }
+
   private static final class FailingAutomations extends InMemoryAutomations {
 
     private int savesLeft = Integer.MAX_VALUE;
@@ -163,13 +202,13 @@ class ShutDownBoardWorkspaceTest {
     }
 
     @Override
-    public Uni<Automation> save(WorkspaceId workspace,
+    public Uni<Automation> saveForShutdown(WorkspaceId workspace,
         Change<Automation> change, CommandContext context) {
       if (savesLeft-- <= 0) {
         return Uni.createFrom()
             .failure(new IllegalStateException("store down"));
       }
-      return super.save(workspace, change, context);
+      return super.saveForShutdown(workspace, change, context);
     }
   }
 }

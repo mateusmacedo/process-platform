@@ -174,7 +174,7 @@ class OutboxFactsTest {
 
     apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
 
-    verify(runs).execute(any());
+    verify(runs).execute(any(), any());
   }
 
   @Test

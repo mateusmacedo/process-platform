@@ -1,6 +1,27 @@
 package dev.processplatform.board.consumer.adapters.in.stream;
 
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
+import java.time.Instant;
+import java.time.Clock;
+import dev.processplatform.tracing.fixtures.MeasureLines;
+import dev.processplatform.board.core.domain.model.PersonId;
+import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WorkspaceClosure;
+import dev.processplatform.board.core.application.service.StubWorkspaceStatus;
+import dev.processplatform.board.core.application.service.InMemoryWorkspaceClosures;
+import dev.processplatform.board.core.application.service.DeletedWorkspaces;
+import dev.processplatform.board.core.application.service.AutomationRulePorts;
+import dev.processplatform.board.core.application.service.AutomationBoardPorts;
+import dev.processplatform.board.core.domain.port.out.AutomationExecutions;
+import dev.processplatform.board.core.domain.port.out.CardFieldsValidator;
+import dev.processplatform.board.core.domain.port.out.Automations;
+import dev.processplatform.board.core.domain.port.out.Cards;
+import dev.processplatform.board.core.domain.port.out.Bindings;
+import dev.processplatform.board.core.domain.port.out.CardTypes;
+import dev.processplatform.board.core.domain.port.out.Columns;
+import dev.processplatform.board.core.domain.port.out.Boards;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -44,7 +65,7 @@ class OutboxFactsAutomationTest {
   void answerWithNothingToDo() {
     when(admit.execute(any())).thenReturn(
         Uni.createFrom().item(new Handling(Handling.Kind.IGNORED, "none")));
-    when(runs.execute(any())).thenReturn(
+    when(runs.execute(any(), any())).thenReturn(
         Uni.createFrom().item(List.<AutomationExecution>of()));
   }
 
@@ -65,6 +86,33 @@ class OutboxFactsAutomationTest {
     assertEquals(Optional.of("card-c"),
         command.trigger().card().map(CardId::value));
     assertEquals(Optional.empty(), command.board());
+  }
+
+  @Test
+  void aFactOfADeletedWorkspaceRunsNothingAndIsMeasured() throws Exception {
+    InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
+    ObjectNode image = outbox("card.created.v1", "{}");
+    closures.record(new WorkspaceClosure(
+        new WorkspaceId(image.path("workspaceId").path("S").asText()),
+        new PersonId("p-9"), "evt-9", Instant.parse("2026-12-17T01:00:00Z")))
+        .await().atMost(TIMEOUT);
+    RunAutomations real = new RunAutomations(
+        new AutomationBoardPorts(mock(Boards.class), mock(Columns.class),
+            mock(CardTypes.class), mock(Bindings.class)),
+        mock(Cards.class),
+        new AutomationRulePorts(mock(Automations.class),
+            mock(ExpressionEngine.class), mock(CardFieldsValidator.class)),
+        mock(AutomationExecutions.class), Clock.systemUTC(),
+        new DeletedWorkspaces(closures, new StubWorkspaceStatus()));
+
+    try (MeasureLines measures = MeasureLines.capture()) {
+      new OutboxFacts(admit, WaitingOccurrencesStub.none(), real, JSON)
+          .apply(inserted(image)).await().atMost(TIMEOUT);
+
+      assertEquals(1, measures.of("DeletedWorkspaceRefusals").size());
+      assertTrue(measures.of("DeletedWorkspaceRefusals").getFirst()
+          .contains("\"automation\""));
+    }
   }
 
   @Test
@@ -139,12 +187,12 @@ class OutboxFactsAutomationTest {
         Uni.createFrom().item(new Handling(Handling.Kind.IGNORED, "recusada")));
     facts.apply(inserted(outbox(OutboxFacts.MOVED, "{\"fromColumnId\":\"c-a\","
         + "\"toColumnId\":\"c-b\"}"))).await().atMost(TIMEOUT);
-    verify(runs).execute(any());
+    verify(runs).execute(any(), any());
   }
 
   @Test
   void aFailedRunFailsTheRecordSoTheStreamRetriesIt() {
-    when(runs.execute(any())).thenReturn(Uni.createFrom()
+    when(runs.execute(any(), any())).thenReturn(Uni.createFrom()
         .failure(new IllegalStateException("tabela indisponível")));
     var pending = facts.apply(inserted(outbox("card.created.v1", "{}")));
     assertThrows(RuntimeException.class, () -> awaitWithin(pending));
@@ -157,7 +205,7 @@ class OutboxFactsAutomationTest {
   private RunAutomations.Command captured() {
     ArgumentCaptor<RunAutomations.Command> captor = ArgumentCaptor
         .forClass(RunAutomations.Command.class);
-    verify(runs).execute(captor.capture());
+    verify(runs).execute(captor.capture(), any());
     return captor.getValue();
   }
 

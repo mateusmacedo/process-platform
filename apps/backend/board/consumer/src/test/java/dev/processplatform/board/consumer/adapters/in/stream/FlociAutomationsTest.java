@@ -1,5 +1,6 @@
 package dev.processplatform.board.consumer.adapters.in.stream;
 
+import dev.processplatform.board.core.application.service.NoWorkspaceDeleted;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -170,10 +171,11 @@ class FlociAutomationsTest {
       new AutomationBoardPorts(boards, columns, cardTypes, bindings), cards,
       new AutomationRulePorts(automations, engine,
           new JsonSchemaCardFieldsValidator()),
-      executions, clock);
+      executions, clock, NoWorkspaceDeleted.check());
   private final StreamHandler handler = new StreamHandler(JSON,
       new OutboxFacts(
-          new AdmitCapacityWaits(boards, columns, cards, waits, clock),
+          new AdmitCapacityWaits(boards, columns, cards, waits, clock,
+              NoWorkspaceDeleted.check()),
           WaitingOccurrencesStub.none(), runs, JSON));
 
   /** Apaga os itens do workspace do teste, como o FlociParentFollowsChildrenTest. */

@@ -5,6 +5,8 @@ import java.util.Map;
 import org.jboss.logging.Logger;
 
 import dev.processplatform.board.core.application.service.WorkspaceStatusUnanswered;
+import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.port.out.WorkspaceStatusNotices;
 import dev.processplatform.outbox.MetricLines;
 
 /** A linha e a medida do efeito recusado porque o workspace foi excluído. */
@@ -24,9 +26,19 @@ public final class WorkspaceRefusals {
   /** A consulta ao {@code access} ficou sem resposta para o efeito. */
   public static void unanswered(String effect,
       WorkspaceStatusUnanswered failure) {
-    LOG.warnf(failure.getCause(),
-        "Workspace status unavailable effect=%s workspaceId=%s", effect,
-        failure.workspaceId());
+    unanswered(effect, failure.workspaceId(), failure.getCause());
+  }
+
+  /** O aviso que os casos de uso dão na hora, para o efeito deles. */
+  public static WorkspaceStatusNotices noticesOf(String effect) {
+    return (WorkspaceId workspace, Throwable cause) -> unanswered(effect,
+        workspace.value(), cause);
+  }
+
+  private static void unanswered(String effect, String workspaceId,
+      Throwable cause) {
+    LOG.warnf(cause, "Workspace status unavailable effect=%s workspaceId=%s",
+        effect, workspaceId);
     METRICS.count(MetricLines.WORKSPACE_STATUS_UNAVAILABLE, 1,
         Map.of("effect", effect));
   }

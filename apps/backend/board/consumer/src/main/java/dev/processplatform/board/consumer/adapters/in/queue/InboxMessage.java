@@ -41,7 +41,8 @@ public record InboxMessage(String messageId, String type, String eventId,
 
   /**
    * Lê o evento do barramento no corpo da mensagem; vazio quando falta o tipo,
-   * o envelope ou um campo dele.
+   * o envelope ou um campo dele, e quando a exclusão de workspace não segue o
+   * contrato.
    */
   static Optional<InboxMessage> of(String messageId, JsonNode event) {
     String type = event.path("detail-type").asText("");
@@ -53,7 +54,7 @@ public record InboxMessage(String messageId, String type, String eventId,
     boolean complete = !type.isBlank() && !eventId.isBlank()
         && !workspaceId.isBlank() && !correlationId.isBlank()
         && body.isObject();
-    if (!complete) {
+    if (!complete || !followsDeletionContract(type, detail)) {
       return Optional.empty();
     }
     return Optional.of(new InboxMessage(messageId, type, eventId, workspaceId,
@@ -61,6 +62,16 @@ public record InboxMessage(String messageId, String type, String eventId,
         instantOf(detail.path("occurredAt").asText("")), body,
         Math.max(0, detail.path("chainDepth").asInt(0)),
         automationIdOf(detail)));
+  }
+
+  /** WHY: a exclusão não se desfaz; só vale a que segue o contrato. */
+  private static boolean followsDeletionContract(String type, JsonNode detail) {
+    if (!InboxCommands.WORKSPACE_DELETED.equals(type)) {
+      return true;
+    }
+    JsonNode version = detail.path("aggregateVersion");
+    return "access".equals(detail.path("origin").asText(""))
+        && version.isIntegralNumber() && version.asLong() >= 1;
   }
 
   private static Optional<String> automationIdOf(JsonNode detail) {

@@ -62,7 +62,7 @@ class ApplyMilestoneCapacityTest {
       purchases.waits, TIMEOUT, CLOCK);
   private final AdmitCapacityWaits admitCapacityWaits = new AdmitCapacityWaits(
       purchases.boards, purchases.columns, purchases.cards, purchases.waits,
-      CLOCK);
+      CLOCK, NoWorkspaceDeleted.check());
 
   @BeforeEach
   void storeTheRunningContract() {

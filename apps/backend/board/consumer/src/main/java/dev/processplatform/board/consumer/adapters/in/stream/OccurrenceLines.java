@@ -30,8 +30,6 @@ final class OccurrenceLines {
   static void handled(List<OccurrenceOutcome> outcomes) {
     for (OccurrenceOutcome outcome : outcomes) {
       LogContext.during(keysOf(outcome), () -> written(outcome));
-      outcome.unanswered().ifPresent(failure -> WorkspaceRefusals
-          .unanswered(WorkspaceRefusals.CARD, failure));
       if (Handling.WORKSPACE_DELETED.equals(outcome.handling().detail())) {
         WorkspaceRefusals.refused(WorkspaceRefusals.CARD,
             outcome.workspace().value());

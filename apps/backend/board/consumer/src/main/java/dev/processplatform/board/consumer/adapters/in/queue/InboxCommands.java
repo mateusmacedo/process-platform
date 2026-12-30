@@ -64,40 +64,13 @@ public class InboxCommands implements Inbox {
   private final SwapCardRun swapCardRun;
   private final ShutDownBoardWorkspace shutDown;
 
-  /**
-   * WHY: os testes de outras mensagens montam o comando sem a criação de
-   * cartão, que fica nula; o construtor injetado recebe a dependência.
-   */
-  public InboxCommands(ApplyMilestone applyMilestone,
-      CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
-      FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations) {
-    this(applyMilestone, closeCardRun, releaseDelegatedSteps,
-        finishDelegatedCard, runAutomations, null);
-  }
-
-  public InboxCommands(ApplyMilestone applyMilestone,
-      CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
-      FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations,
-      CardCreations cardCreations) {
-    this(applyMilestone, closeCardRun, releaseDelegatedSteps,
-        finishDelegatedCard, runAutomations, cardCreations, null);
-  }
-
-  public InboxCommands(ApplyMilestone applyMilestone,
-      CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
-      FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations,
-      CardCreations cardCreations, SwapCardRun swapCardRun) {
-    this(applyMilestone, closeCardRun, releaseDelegatedSteps,
-        finishDelegatedCard, runAutomations, cardCreations, swapCardRun, null);
-  }
-
   @Inject
   public InboxCommands(ApplyMilestone applyMilestone,
       CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
       FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations,
       CardCreations cardCreations, SwapCardRun swapCardRun,
       ShutDownBoardWorkspace shutDown) {
-    this.shutDown = shutDown;
+    this.shutDown = Objects.requireNonNull(shutDown, "shutDown");
     this.cardCreations = cardCreations;
     this.swapCardRun = swapCardRun;
     this.runAutomations = Objects.requireNonNull(runAutomations,
@@ -145,12 +118,22 @@ public class InboxCommands implements Inbox {
 
   private Uni<Handling> workspaceDeleted(InboxMessage message) {
     return Uni.createFrom().item(() -> closureOf(message))
-        .flatMap(closure -> shutDown.execute(closure))
+        .flatMap(closure -> shutDownBoards(message, closure))
+        .map(report -> new Handling(Handling.Kind.APPLIED,
+            "automações desligadas: " + report.automations()));
+  }
+
+  /** NOTE: o andamento sai também na entrega que falha no meio. */
+  private Uni<ShutDownBoardWorkspace.Report> shutDownBoards(
+      InboxMessage message, WorkspaceClosure closure) {
+    ShutDownBoardWorkspace.Progress progress = new ShutDownBoardWorkspace.Progress();
+    return shutDown.execute(closure, progress)
         .invoke(report -> LOG.infof("Workspace closed workspaceId=%s"
             + " eventId=%s automations=%d", message.workspaceId(),
             message.eventId(), report.automations()))
-        .map(report -> new Handling(Handling.Kind.APPLIED,
-            "automações desligadas: " + report.automations()));
+        .onTermination().invoke(() -> LOG.infof(
+            "Workspace shutdown progressed workspaceId=%s disabled=%d",
+            message.workspaceId(), progress.report().automations()));
   }
 
   private static WorkspaceClosure closureOf(InboxMessage message) {

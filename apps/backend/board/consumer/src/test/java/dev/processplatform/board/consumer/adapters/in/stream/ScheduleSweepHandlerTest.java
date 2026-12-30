@@ -1,5 +1,7 @@
 package dev.processplatform.board.consumer.adapters.in.stream;
 
+import dev.processplatform.tracing.fixtures.MeasureLines;
+import dev.processplatform.board.core.domain.model.WorkspaceId;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -50,6 +52,29 @@ class ScheduleSweepHandlerTest {
     assertEquals(1, body.get("failed").asInt());
     assertEquals(1, body.get("truncated").asInt());
     assertFalse(body.get("stopped").asBoolean());
+  }
+
+  @Test
+  void countsAndMeasuresTheScheduleOfADeletedWorkspace()
+      throws IOException {
+    WorkspaceId deleted = new WorkspaceId("w-1");
+    when(sweep.execute(ScheduleSweepHandler.SCHEDULES_PER_RUN)).thenReturn(
+        Uni.createFrom().item(new Report(List.of(
+            new ScheduleRun(new AutomationId("a-1"),
+                Instant.parse("2026-12-17T16:00:00Z"),
+                Outcome.WORKSPACE_DELETED, 0, false, List.of(),
+                Optional.empty(), Optional.of(deleted)),
+            new ScheduleRun(new AutomationId("a-2"),
+                Instant.parse("2026-12-17T16:00:00Z"), Outcome.FAILED, 0,
+                false, List.of(), Optional.empty())))));
+
+    try (MeasureLines measures = MeasureLines.capture()) {
+      JsonNode body = handled();
+
+      assertEquals(1, body.get("workspaceDeleted").asInt());
+      assertEquals("schedule", JSON.readTree(measures
+          .of("DeletedWorkspaceRefusals").getFirst()).path("effect").asText());
+    }
   }
 
   @Test

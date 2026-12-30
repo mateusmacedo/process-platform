@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.board.consumer.AutomationRunsStub;
+import dev.processplatform.board.consumer.ShutDownStub;
 import dev.processplatform.board.core.application.service.ApplyMilestone;
 import dev.processplatform.board.core.application.service.CloseCardRun;
 import dev.processplatform.board.core.application.service.CreateCardForEventStart;
@@ -40,7 +41,8 @@ class InboxCommandsCreateCardTest {
       mock(ApplyMilestone.class), mock(CloseCardRun.class),
       mock(ReleaseDelegatedSteps.class), mock(FinishDelegatedCard.class),
       AutomationRunsStub.none(), new CardCreations(createCard,
-          mock(CreateCardForEventStart.class)));
+          mock(CreateCardForEventStart.class)),
+      null, ShutDownStub.none());
 
   @BeforeEach
   void wireTheUseCase() {

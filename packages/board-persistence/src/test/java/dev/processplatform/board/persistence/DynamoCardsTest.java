@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verify;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -54,9 +55,11 @@ import dev.processplatform.board.core.domain.model.Position;
 import dev.processplatform.board.core.domain.model.Revision;
 import dev.processplatform.board.core.domain.port.out.Cards;
 import io.smallrye.mutiny.Uni;
+import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 import software.amazon.awssdk.services.dynamodb.model.Update;
 
@@ -111,7 +114,7 @@ class DynamoCardsTest {
 
     assertEquals(new Revision(1), created.revision());
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(6, actions.size());
+    assertEquals(7, actions.size());
     assertEquals(actions.get(0).put().item(),
         actions.get(3).put().item().get("result").m());
     assertEquals("card.created.v1",
@@ -359,7 +362,7 @@ class DynamoCardsTest {
     await(cards.create(child, MockedDynamo.CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(10, actions.size());
+    assertEquals(11, actions.size());
     Map<String, AttributeValue> stored = actions.get(3).put().item();
     assertEquals("WS#w-1#CARD#card-9", stored.get("pk").s());
     assertEquals("3", stored.get("revision").n());
@@ -378,5 +381,48 @@ class DynamoCardsTest {
     assertEquals("3", fromParent.get("aggregateVersion").n());
     assertEquals("WS#w-1#CARD#card-9",
         actions.get(9).put().item().get("pk").s());
+  }
+
+  @Test
+  void checksTheMarkOfTheWorkspaceWhenItCreatesTheCard() {
+    dynamo.acceptsWrites();
+
+    await(cards.create(creation(), MockedDynamo.CONTEXT));
+
+    ArgumentCaptor<TransactWriteItemsRequest> sent = ArgumentCaptor
+        .forClass(TransactWriteItemsRequest.class);
+    verify(dynamo.client).transactWriteItems(sent.capture());
+    assertTrue(
+        MockedDynamo.markCheckOf(sent.getValue().transactItems()) >= 0);
+  }
+
+  @Test
+  void createsNoCardForAWorkspaceMarkedBeforeTheWrite() {
+    dynamo.answersTheMarkCheck("ConditionalCheckFailed", 1);
+
+    BoardError error = assertThrows(BoardError.class,
+        () -> await(cards.create(creation(), MockedDynamo.CONTEXT)));
+
+    assertEquals(BoardError.Code.WORKSPACE_DELETED, error.code());
+    dynamo.sent(1);
+  }
+
+  @Test
+  void repeatsTheCardCreationThatDisputedTheMark() {
+    dynamo.answersTheMarkCheck("TransactionConflict", 2);
+
+    await(cards.create(creation(), MockedDynamo.CONTEXT));
+
+    dynamo.sent(3);
+  }
+
+  @Test
+  void givesUpTheCardCreationAfterThreeRepetitions() {
+    dynamo.answersTheMarkCheck("TransactionConflict", Integer.MAX_VALUE);
+
+    assertThrows(RuntimeException.class,
+        () -> await(cards.create(creation(), MockedDynamo.CONTEXT)));
+
+    dynamo.sent(4);
   }
 }

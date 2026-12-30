@@ -44,4 +44,12 @@ public interface Automations {
    * {@code false} quando outra tentativa avançou antes, e não grava nada.
    */
   Uni<Boolean> advanceSchedule(ScheduledAutomation due, Instant nextFireAt);
+
+  /**
+   * Grava o desligamento feito pelo encerramento do workspace, a única gravação
+   * que vale depois da marca de excluído: {@link #create} e {@link #save} são
+   * recusados com ela.
+   */
+  Uni<Automation> saveForShutdown(WorkspaceId workspace,
+      Change<Automation> change, CommandContext context);
 }

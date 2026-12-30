@@ -124,7 +124,7 @@ public class DynamoCards implements Cards {
     creation.claim().ifPresent(claim -> writes
         .add(actions.delegationClaim(workspace, claim, card.id())));
     return records
-        .commit(writes,
+        .commitWhileOpen(writes,
             new CommandRecords.Written(workspace, context, facts, cardStored,
                 Outcome.CREATED, image, versions).on(card.board()),
             canceled -> BoardError.preconditionFailed(BOARD_CHANGED))

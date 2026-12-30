@@ -1,5 +1,7 @@
 package dev.processplatform.board.adapters.in.rest;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import dev.processplatform.tracing.fixtures.MeasureLines;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
@@ -265,6 +267,49 @@ class AutomationsResourceTest {
     json(startsTheProcess("sumiu")).when().post(RULES).then()
         .statusCode(422)
         .body("error.fields.name", hasItem("actions[0]"));
+  }
+
+  private static void assertRefusalObserved(CapturedLog log,
+      MeasureLines measures) {
+    assertEquals(List.of("Write refused: workspace deleted"
+        + " effect=automation workspaceId=w-legal"), log.messages());
+    assertEquals(1, measures.of("DeletedWorkspaceRefusals").size());
+    String measure = measures.of("DeletedWorkspaceRefusals").getFirst();
+    assertTrue(measure.contains("\"effect\":\"automation\""), measure);
+  }
+
+  @Test
+  void refusesToCreateAnAutomationOfADeletedWorkspaceWith403() {
+    grantInLegal("boards:update", "boards:read");
+    automations.refuseWritesWhen(LEGAL::equals);
+
+    try (CapturedLog log = CapturedLog.of(RefusedWrites.class);
+        MeasureLines measures = MeasureLines.capture()) {
+      json(regra()).when().post(RULES).then().statusCode(403)
+          .body("error.code", is("forbidden"));
+
+      assertRefusalObserved(log, measures);
+    }
+    given().when().get(RULES).then().statusCode(200)
+        .body("items", hasSize(0));
+  }
+
+  @Test
+  void refusesToChangeAnAutomationOfADeletedWorkspaceWith403() {
+    createRegra();
+    automations.refuseWritesWhen(LEGAL::equals);
+
+    try (CapturedLog log = CapturedLog.of(RefusedWrites.class);
+        MeasureLines measures = MeasureLines.capture()) {
+      json(Map.of("name", "Outro nome", "enabled", true, "trigger", MOVED,
+          "actions", List.of(MOVE_TO_DOING))).header("If-Match", "\"1\"").when()
+          .patch(rule).then().statusCode(403)
+          .body("error.code", is("forbidden"));
+
+      assertRefusalObserved(log, measures);
+    }
+    given().when().get(RULES).then().statusCode(200)
+        .body("items[0].name", is("Move ao fazer"));
   }
 
   private static Map<String, Object> startsTheProcess(String binding) {

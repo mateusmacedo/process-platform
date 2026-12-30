@@ -29,6 +29,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.board.consumer.AutomationRunsStub;
+import dev.processplatform.board.consumer.ShutDownStub;
 import dev.processplatform.board.core.application.service.ApplyMilestone;
 import dev.processplatform.board.core.application.service.CloseCardRun;
 import dev.processplatform.board.core.application.service.FinishDelegatedCard;
@@ -166,7 +167,8 @@ class CommandsHandlerObservabilityTest {
         .item(new Handling(Handling.Kind.APPLIED, "moved")));
     InboxCommands inbox = new InboxCommands(applyMilestone,
         mock(CloseCardRun.class), mock(ReleaseDelegatedSteps.class),
-        mock(FinishDelegatedCard.class), AutomationRunsStub.none());
+        mock(FinishDelegatedCard.class), AutomationRunsStub.none(), null, null,
+        ShutDownStub.none());
 
     inbox.apply(InboxMessage.of("msg-1", event(MILESTONE, null))
         .orElseThrow()).await().indefinitely();

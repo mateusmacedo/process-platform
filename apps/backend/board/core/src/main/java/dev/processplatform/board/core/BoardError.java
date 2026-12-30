@@ -19,6 +19,7 @@ public final class BoardError extends RuntimeException {
   public enum Code {
     INVALID_INPUT("invalid_input"),
     FORBIDDEN("forbidden"),
+    WORKSPACE_DELETED("forbidden"),
     NOT_FOUND("not_found"),
     CONFLICT("conflict"),
     PRECONDITION_FAILED("precondition_failed"),
@@ -96,6 +97,15 @@ public final class BoardError extends RuntimeException {
   public static BoardError invalidInput(String message,
       List<FieldRefusal> fields) {
     return new BoardError(Code.INVALID_INPUT, message, Map.of(), fields);
+  }
+
+  /**
+   * WHY: a resposta é a da falta de permissão, que quem pede já recebe de um
+   * workspace excluído; o código interno separa o motivo no log e na medida.
+   */
+  public static BoardError workspaceDeleted() {
+    return new BoardError(Code.WORKSPACE_DELETED,
+        "Você não tem permissão para fazer isso neste espaço de trabalho");
   }
 
   public static BoardError forbidden(String message) {

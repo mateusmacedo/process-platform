@@ -6,7 +6,9 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
+import dev.processplatform.board.core.BoardError;
 import dev.processplatform.board.core.domain.model.Automation;
 import dev.processplatform.board.core.domain.model.AutomationId;
 import dev.processplatform.board.core.domain.model.AutomationTrigger;
@@ -29,6 +31,7 @@ public class InMemoryAutomations implements Automations {
   private final Map<WorkspaceId, Map<AutomationId, Automation>> stored = new LinkedHashMap<>();
   private final Map<WorkspaceId, Map<AutomationId, ScheduledAutomation>> schedules = new LinkedHashMap<>();
   private final WriteRecorder recorder;
+  private Predicate<WorkspaceId> closed = workspace -> false;
 
   public InMemoryAutomations(WriteRecorder recorder) {
     this.recorder = recorder;
@@ -37,6 +40,15 @@ public class InMemoryAutomations implements Automations {
   public void clear() {
     stored.clear();
     schedules.clear();
+    closed = workspace -> false;
+  }
+
+  /**
+   * NOTE: espelha a condição da marca na transação do DynamoDB, que vale para
+   * criar e alterar; {@code saveForShutdown} passa.
+   */
+  public void refuseWritesWhen(Predicate<WorkspaceId> deleted) {
+    closed = deleted;
   }
 
   public void put(WorkspaceId workspace, Automation automation) {
@@ -81,6 +93,7 @@ public class InMemoryAutomations implements Automations {
   public Uni<Automation> create(WorkspaceId workspace,
       Change<Automation> creation, CommandContext context) {
     return Uni.createFrom().item(() -> {
+      requireOpen(workspace);
       Automation saved = revised(creation.state(), 1);
       put(workspace, saved);
       recorder.commit(workspace, context, WriteRecorder.Effect.CREATED, saved,
@@ -94,13 +107,32 @@ public class InMemoryAutomations implements Automations {
       CommandContext context) {
     return Uni.createFrom().item(() -> {
       Automation current = requireUnchanged(workspace, change.state());
-      Automation saved = revised(change.state(),
-          current.revision().value() + 1);
-      put(workspace, saved);
-      recorder.commit(workspace, context, WriteRecorder.Effect.CHANGED, saved,
-          change.facts());
-      return saved;
+      requireOpen(workspace);
+      return changed(workspace, current, change, context);
     });
+  }
+
+  @Override
+  public Uni<Automation> saveForShutdown(WorkspaceId workspace,
+      Change<Automation> change, CommandContext context) {
+    return Uni.createFrom().item(() -> changed(workspace,
+        requireUnchanged(workspace, change.state()), change, context));
+  }
+
+  private Automation changed(WorkspaceId workspace, Automation current,
+      Change<Automation> change, CommandContext context) {
+    Automation saved = revised(change.state(),
+        current.revision().value() + 1);
+    put(workspace, saved);
+    recorder.commit(workspace, context, WriteRecorder.Effect.CHANGED, saved,
+        change.facts());
+    return saved;
+  }
+
+  private void requireOpen(WorkspaceId workspace) {
+    if (closed.test(workspace)) {
+      throw BoardError.workspaceDeleted();
+    }
   }
 
   @Override

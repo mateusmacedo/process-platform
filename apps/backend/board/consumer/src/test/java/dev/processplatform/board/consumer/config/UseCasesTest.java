@@ -1,5 +1,6 @@
 package dev.processplatform.board.consumer.config;
 
+import dev.processplatform.board.core.application.service.NoWorkspaceDeleted;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -74,7 +75,7 @@ class UseCasesTest {
     if (type == OccurrencePorts.class) {
       return new OccurrencePorts(mock(Boards.class), mock(Columns.class),
           mock(Cards.class), mock(Bindings.class), mock(CapacityWaits.class),
-          mock(StartOccurrences.class));
+          mock(StartOccurrences.class), NoWorkspaceDeleted.check());
     }
     return mock(type);
   }

@@ -41,7 +41,9 @@ class AdmitWaitingOccurrencesTest {
   private final AtomicInteger born = new AtomicInteger();
   private final AdmitWaitingOccurrences admit = new AdmitWaitingOccurrences(
       purchases.occurrencePorts(),
-      () -> new CardId("card-new-" + born.incrementAndGet()), CLOCK);
+      () -> new CardId("card-new-" + born.incrementAndGet()), CLOCK,
+      (workspace, cause) -> {
+      });
 
   @BeforeEach
   void bound() {

@@ -159,9 +159,10 @@ public class AutomationsResource {
       @NotNull @Valid AutomationBody request) {
     return commands.run(workspaceId, CreateAutomation.REQUIRED,
         idempotencyKey,
-        command -> createAutomation
-            .execute(new CreateAutomation.Command(new WorkspaceId(workspaceId),
-                new BoardId(boardId), request.toDefinition(), command))
+        command -> RefusedWrites
+            .observed(createAutomation.execute(new CreateAutomation.Command(
+                new WorkspaceId(workspaceId), new BoardId(boardId),
+                request.toDefinition(), command)), "automation", workspaceId)
             .map(automation -> reply(Outcome.CREATED, automation)),
         AutomationsResource::replay);
   }
@@ -191,11 +192,12 @@ public class AutomationsResource {
           regexp = Commands.KEY_FORMAT) String idempotencyKey,
       @NotNull @Valid AutomationBody request) {
     return commands.run(workspaceId, EditAutomation.REQUIRED, idempotencyKey,
-        command -> editAutomation
-            .execute(new EditAutomation.Command(new WorkspaceId(workspaceId),
-                new BoardId(boardId), new AutomationId(automationId),
+        command -> RefusedWrites
+            .observed(editAutomation.execute(new EditAutomation.Command(
+                new WorkspaceId(workspaceId), new BoardId(boardId),
+                new AutomationId(automationId),
                 Revisions.fromIfMatch(ifMatch), request.toDefinition(),
-                command))
+                command)), "automation", workspaceId)
             .map(automation -> reply(Outcome.CHANGED, automation)),
         AutomationsResource::replay);
   }

@@ -25,6 +25,7 @@ import org.mockito.ArgumentCaptor;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.board.consumer.AutomationRunsStub;
+import dev.processplatform.board.consumer.ShutDownStub;
 import dev.processplatform.board.core.application.service.ApplyMilestone;
 import dev.processplatform.board.core.application.service.CloseCardRun;
 import dev.processplatform.board.core.application.service.CreateCardForEventStart;
@@ -52,7 +53,8 @@ class InboxCommandsCardStartTest {
       mock(ApplyMilestone.class), mock(CloseCardRun.class),
       mock(ReleaseDelegatedSteps.class), mock(FinishDelegatedCard.class),
       AutomationRunsStub.none(),
-      new CardCreations(fromIntegration, createCard));
+      new CardCreations(fromIntegration, createCard), null,
+      ShutDownStub.none());
 
   @BeforeEach
   void wireTheUseCase() {

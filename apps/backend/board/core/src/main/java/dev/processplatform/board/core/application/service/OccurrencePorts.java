@@ -14,12 +14,6 @@ public record OccurrencePorts(Boards boards, Columns columns, Cards cards,
     Bindings bindings, CapacityWaits waits, StartOccurrences occurrences,
     DeletedWorkspaces deletedWorkspaces) {
 
-  public OccurrencePorts(Boards boards, Columns columns, Cards cards,
-      Bindings bindings, CapacityWaits waits, StartOccurrences occurrences) {
-    this(boards, columns, cards, bindings, waits, occurrences,
-        DeletedWorkspaces.none());
-  }
-
   public OccurrencePorts {
     Objects.requireNonNull(boards, "boards");
     Objects.requireNonNull(columns, "columns");

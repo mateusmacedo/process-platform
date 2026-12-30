@@ -98,10 +98,14 @@ public class DynamoStartOccurrences implements StartOccurrences {
         actions.numbering(creation.board(), card.number(), 1),
         actions.columnOverRevision(workspace, creation.column())));
     left.ifPresent(wait -> writes.add(leaving(workspace, wait)));
-    return first(writes,
-        new CommandRecords.Written(workspace, context,
-            creation.card().facts(), stored, Outcome.CREATED, image)
-            .on(card.board()));
+    int count = writes.size();
+    return records
+        .commitWhileOpen(writes,
+            new CommandRecords.Written(workspace, context,
+                creation.card().facts(), stored, Outcome.CREATED, image)
+                .on(card.board()),
+            canceled -> refusedAmong(canceled, count, CHANGED))
+        .map(Objects::isNull);
   }
 
   @Override

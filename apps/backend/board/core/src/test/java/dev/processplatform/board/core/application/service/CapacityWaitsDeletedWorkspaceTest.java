@@ -49,8 +49,9 @@ class CapacityWaitsDeletedWorkspaceTest {
 
   private ReconcileCapacityWaits.Report reconcile() {
     return await(new ReconcileCapacityWaits(purchases.boards,
-        purchases.columns, purchases.cards, purchases.waits, CLOCK, deleted)
-        .execute());
+        purchases.columns, purchases.cards, purchases.waits, CLOCK, deleted,
+        (workspace, cause) -> {
+        }).execute());
   }
 
   private void assertStillWaiting() {

@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import dev.processplatform.board.core.BoardError;
 import dev.processplatform.board.core.domain.model.Automation;
@@ -91,7 +92,7 @@ public class DynamoAutomations implements Automations {
     Automation automation = creation.state();
     Revision stored = automation.revision().next();
     Map<String, AttributeValue> image = imageOf(workspace, automation, stored);
-    return commit(workspace,
+    return commit(records::commitWhileOpen, workspace,
         BoardTable.put(table, image, BoardTable.ABSENT), creation, context,
         Outcome.CREATED, image);
   }
@@ -99,10 +100,21 @@ public class DynamoAutomations implements Automations {
   @Override
   public Uni<Automation> save(WorkspaceId workspace,
       Change<Automation> change, CommandContext context) {
+    return saved(records::commitWhileOpen, workspace, change, context);
+  }
+
+  @Override
+  public Uni<Automation> saveForShutdown(WorkspaceId workspace,
+      Change<Automation> change, CommandContext context) {
+    return saved(records::commit, workspace, change, context);
+  }
+
+  private Uni<Automation> saved(Commit commit, WorkspaceId workspace,
+      Change<Automation> change, CommandContext context) {
     Automation automation = change.state();
     Revision stored = automation.revision().next();
     Map<String, AttributeValue> image = imageOf(workspace, automation, stored);
-    return commit(workspace, BoardTable.put(table, image,
+    return commit(commit, workspace, BoardTable.put(table, image,
         BoardTable.revisionIs(automation.revision().value())), change, context,
         Outcome.CHANGED, image);
   }
@@ -169,14 +181,22 @@ public class DynamoAutomations implements Automations {
         .toList();
   }
 
-  private Uni<Automation> commit(WorkspaceId workspace,
+  /** {@code CommandRecords.commit} ou {@code commitWhileOpen}. */
+  @FunctionalInterface
+  private interface Commit {
+    Uni<Receipt> apply(List<TransactWriteItem> aggregate,
+        CommandRecords.Written written,
+        Function<TransactionCanceledException, Throwable> refusal);
+  }
+
+  private Uni<Automation> commit(Commit commit, WorkspaceId workspace,
       TransactWriteItem write, Change<Automation> change,
       CommandContext context, Outcome outcome,
       Map<String, AttributeValue> image) {
     Automation automation = change.state();
     Revision stored = automation.revision().next();
-    return records
-        .commit(List.of(write),
+    return commit
+        .apply(List.of(write),
             new CommandRecords.Written(workspace, context, change.facts(),
                 stored, outcome, image).on(automation.board()),
             DynamoAutomations::refusal)

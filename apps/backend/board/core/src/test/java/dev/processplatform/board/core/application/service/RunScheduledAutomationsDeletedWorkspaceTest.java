@@ -72,10 +72,11 @@ class RunScheduledAutomationsDeletedWorkspaceTest {
         purchases.cards,
         new AutomationRulePorts(automations, new FakeExpressionEngine(),
             purchases.validator),
-        new InMemoryAutomationExecutions(), clock);
+        new InMemoryAutomationExecutions(), clock, NoWorkspaceDeleted.check());
     return await(new RunScheduledAutomations(purchases.boards, purchases.cards,
-        automations, runs, clock, new DeletedWorkspaces(closures, status))
-        .execute(50));
+        automations, runs, clock, new DeletedWorkspaces(closures, status),
+        (workspace, cause) -> {
+        }).execute(50));
   }
 
   private void assertNeitherRanNorAdvanced(Report report, Outcome expected) {

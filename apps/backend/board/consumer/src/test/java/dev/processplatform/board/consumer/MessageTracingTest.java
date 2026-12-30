@@ -155,7 +155,8 @@ class MessageTracingTest {
         spans.stream().map(span -> span.getLinks().size()).toList());
     assertEquals(TRACE_ID,
         spans.get(0).getLinks().get(0).getSpanContext().getTraceId());
-    for (SpanData span : spans) {
+    for (SpanData cleaned : spans) {
+      SpanData span = recorded.asProduced(cleaned);
       String content = span.getName() + span.getAttributes()
           + span.getLinks().stream()
               .map(link -> link.getAttributes().toString())

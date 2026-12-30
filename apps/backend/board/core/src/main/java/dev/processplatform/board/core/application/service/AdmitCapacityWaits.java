@@ -73,12 +73,6 @@ public final class AdmitCapacityWaits {
   private final DeletedWorkspaces deletedWorkspaces;
 
   public AdmitCapacityWaits(Boards boards, Columns columns, Cards cards,
-      CapacityWaits waits, Clock clock) {
-    this(boards, columns, cards, waits, clock,
-        DeletedWorkspaces.none());
-  }
-
-  public AdmitCapacityWaits(Boards boards, Columns columns, Cards cards,
       CapacityWaits waits, Clock clock,
       DeletedWorkspaces deletedWorkspaces) {
     this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,

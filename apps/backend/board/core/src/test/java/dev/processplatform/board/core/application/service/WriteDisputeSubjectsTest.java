@@ -139,7 +139,8 @@ class WriteDisputeSubjectsTest {
     CapacitySamples.waiting(purchases, "card-1", 1, NOW.minusSeconds(60),
         "evt-a");
     AdmitCapacityWaits admit = new AdmitCapacityWaits(purchases.boards,
-        purchases.columns, purchases.cards, purchases.waits, CLOCK);
+        purchases.columns, purchases.cards, purchases.waits, CLOCK,
+        NoWorkspaceDeleted.check());
     AdmitCapacityWaits.Command opened = AdmitCapacityWaits.Command
         .inBoard(WORKSPACE, ID, DOING);
     once(purchases.waits::interfere, () -> await(admit.execute(opened)));
@@ -160,7 +161,9 @@ class WriteDisputeSubjectsTest {
     once(purchases.waits::interfere, () -> purchases.touchCard(COFFEE));
 
     await(new ReconcileCapacityWaits(purchases.boards, purchases.columns,
-        purchases.cards, purchases.waits, CLOCK).execute());
+        purchases.cards, purchases.waits, CLOCK, NoWorkspaceDeleted.check(),
+        (workspace, cause) -> {
+        }).execute());
 
     assertEquals(
         List.of(settled(WriteSubject.Kind.CARD, "card-1",

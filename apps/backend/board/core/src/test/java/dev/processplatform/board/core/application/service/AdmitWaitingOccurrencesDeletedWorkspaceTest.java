@@ -34,7 +34,8 @@ class AdmitWaitingOccurrencesDeletedWorkspaceTest {
         new OccurrencePorts(purchases.boards, purchases.columns,
             purchases.cards, purchases.bindings, purchases.waits,
             purchases.occurrences, new DeletedWorkspaces(closures, status)),
-        () -> new CardId("card-new-1"), CLOCK);
+        () -> new CardId("card-new-1"), CLOCK, (workspace, cause) -> {
+        });
     await(admit.execute(
         AdmitCapacityWaits.Command.inBoard(WORKSPACE, ID, DOING)));
   }

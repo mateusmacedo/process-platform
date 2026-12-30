@@ -2,7 +2,6 @@ package dev.processplatform.board.core.application.service;
 
 import java.util.Objects;
 
-import dev.processplatform.board.core.domain.model.WorkspaceClosure;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.board.core.domain.port.out.WorkspaceClosures;
 import dev.processplatform.board.core.domain.port.out.WorkspaceStatusQuery;
@@ -20,15 +19,6 @@ public final class DeletedWorkspaces {
     this.status = Objects.requireNonNull(status, "status");
   }
 
-  /**
-   * NOTE: não conhece exclusão nenhuma; mantém o comportamento de quem ainda usa
-   * o construtor sem a conferência.
-   */
-  static DeletedWorkspaces none() {
-    return new DeletedWorkspaces(new NoClosures(),
-        workspace -> Uni.createFrom().item(false));
-  }
-
   public Uni<Boolean> contains(WorkspaceId workspace) {
     return marked(workspace).flatMap(closed -> closed.booleanValue()
         ? Uni.createFrom().item(true)
@@ -40,18 +30,5 @@ public final class DeletedWorkspaces {
   /** Só pela marca local, sem a consulta. */
   public Uni<Boolean> marked(WorkspaceId workspace) {
     return closures.isClosed(workspace);
-  }
-
-  private static final class NoClosures implements WorkspaceClosures {
-
-    @Override
-    public Uni<Void> record(WorkspaceClosure closure) {
-      return Uni.createFrom().voidItem();
-    }
-
-    @Override
-    public Uni<Boolean> isClosed(WorkspaceId workspace) {
-      return Uni.createFrom().item(false);
-    }
   }
 }

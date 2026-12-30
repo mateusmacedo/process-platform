@@ -1,5 +1,6 @@
 package dev.processplatform.board.consumer.adapters.in.stream;
 
+import dev.processplatform.board.core.application.service.NoWorkspaceDeleted;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -106,8 +107,10 @@ class FlociWaitingOccurrencesTest {
           new DynamoCards(enhanced, table, records),
           new DynamoBindings(enhanced, table, records),
           new DynamoCapacityWaits(dynamo, enhanced, table, records),
-          occurrences),
-      () -> new CardId("card-" + UUID.randomUUID()), clock);
+          occurrences, NoWorkspaceDeleted.check()),
+      () -> new CardId("card-" + UUID.randomUUID()), clock,
+      (workspace, cause) -> {
+      });
   private final WorkspaceId workspace = new WorkspaceId(
       "w-floci-" + UUID.randomUUID());
   private final Grants grants = requested -> Uni.createFrom()

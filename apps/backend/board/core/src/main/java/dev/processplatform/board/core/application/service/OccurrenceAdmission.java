@@ -59,12 +59,12 @@ final class OccurrenceAdmission {
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
-  Uni<List<OccurrenceOutcome>> admit(QueueOf queue) {
-    return next(queue, List.of());
+  Uni<List<OccurrenceOutcome>> admit(QueueOf queue, WorkspaceRound round) {
+    return next(queue, round, List.of());
   }
 
   private Uni<List<OccurrenceOutcome>> next(QueueOf queue,
-      List<OccurrenceOutcome> done) {
+      WorkspaceRound round, List<OccurrenceOutcome> done) {
     if (done.size() == MOST_PER_PASS) {
       return Uni.createFrom().item(done);
     }
@@ -72,41 +72,39 @@ final class OccurrenceAdmission {
         queue.board());
     return WriteAttempts
         .<Optional<OccurrenceOutcome>>retrying(ports.cards(), subject,
-            () -> oldestOf(queue), BUSY)
+            () -> oldestOf(queue, round), BUSY)
         .flatMap(outcome -> {
           if (outcome.isEmpty()) {
             return Uni.createFrom().item(done);
           }
           List<OccurrenceOutcome> all = new ArrayList<>(done);
           all.add(outcome.get());
-          if (outcome.get().unanswered().isPresent()) {
+          if (Handling.STATUS_UNANSWERED
+              .equals(outcome.get().handling().detail())) {
             return Uni.createFrom().item(List.copyOf(all));
           }
-          return next(queue, List.copyOf(all));
+          return next(queue, round, List.copyOf(all));
         });
   }
 
-  private Uni<Optional<OccurrenceOutcome>> oldestOf(QueueOf queue) {
+  private Uni<Optional<OccurrenceOutcome>> oldestOf(QueueOf queue,
+      WorkspaceRound round) {
     return ports.occurrences()
         .oldest(queue.workspace(), queue.board(), queue.column())
         .flatMap(oldest -> {
           if (oldest == null) {
             return nothing();
           }
-          return situationOf(queue.workspace())
-              .flatMap(deleted -> decided(queue, oldest, deleted))
-              .onFailure(WorkspaceStatusUnanswered.class)
-              .recoverWithItem(failure -> unanswered(queue.workspace(), oldest,
-                  (WorkspaceStatusUnanswered) failure));
+          return round.contains(queue.workspace()).onItemOrFailure()
+              .transformToUni((deleted, failure) -> failure == null
+                  ? decided(queue, oldest, deleted)
+                  : blocked(queue.workspace(), oldest, failure));
         });
   }
 
   private Uni<Optional<OccurrenceOutcome>> decided(QueueOf queue,
-      OccurrenceWait oldest, Optional<Boolean> deleted) {
-    if (deleted.isEmpty()) {
-      return nothing();
-    }
-    if (deleted.get().booleanValue()) {
+      OccurrenceWait oldest, Boolean deleted) {
+    if (deleted.booleanValue()) {
       return dropped(queue.workspace(), oldest, Handling.WORKSPACE_DELETED);
     }
     return ports.waits()
@@ -116,19 +114,19 @@ final class OccurrenceAdmission {
             : nothing());
   }
 
-  /** A espera fica na fila, para o reconciliador. */
-  private static Optional<OccurrenceOutcome> unanswered(WorkspaceId workspace,
-      OccurrenceWait wait, WorkspaceStatusUnanswered failure) {
-    return Optional.of(new OccurrenceOutcome(workspace, wait,
-        Handling.ignored(Handling.STATUS_UNANSWERED), Optional.of(failure)));
-  }
-
-  /** Vazio quando a marca do workspace não pôde ser lida. */
-  private Uni<Optional<Boolean>> situationOf(WorkspaceId workspace) {
-    return ports.deletedWorkspaces().contains(workspace).map(Optional::of)
-        .onFailure(
-            failure -> !(failure instanceof WorkspaceStatusUnanswered))
-        .recoverWithItem(Optional.empty());
+  /**
+   * A espera fica na fila, para o reconciliador. A marca que não pôde ser lida
+   * sai como {@link MarkUnreadable}, para quem chamou contar a falha.
+   */
+  private static Uni<Optional<OccurrenceOutcome>> blocked(WorkspaceId workspace,
+      OccurrenceWait wait, Throwable failure) {
+    if (failure instanceof WorkspaceStatusUnanswered) {
+      return Uni.createFrom()
+          .item(Optional.of(new OccurrenceOutcome(workspace, wait,
+              Handling.ignored(Handling.STATUS_UNANSWERED))));
+    }
+    return Uni.createFrom().failure(new MarkUnreadable(workspace, wait,
+        new WorkspaceStatusUnanswered(workspace, failure)));
   }
 
   private Uni<Optional<OccurrenceOutcome>> entered(WorkspaceId workspace,
