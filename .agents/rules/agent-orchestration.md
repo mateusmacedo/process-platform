@@ -19,6 +19,18 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 - [PROIBIÇÃO]: `--skip-nx-cache`, validação repetida a cada arquivo editado e daemon deixado no ar (Gradle direto com `--no-daemon`; comando `nx` com `GRADLE_OPTS=-Dorg.gradle.daemon=false`, porque o plugin `@nx/gradle` chama o Gradle para montar o grafo e o daemon fica até 15 minutos ocioso; o daemon do Nx de uma worktree é parado quando ela deixa de ser usada).
 - **MOTIVO**: em 07/12/2026, cada agente validava o próprio pedaço, muitas vezes sem cache; a suíte do painel rodava de novo a cada ajuste, os daemons ociosos do Gradle e do Nx seguravam mais de 1 GB cada, e a fila de validações parou três vezes por falta de memória.
 
+## Acompanhamento
+
+Definição do mantenedor (30/12/2026): quem orquestra fica "sempre muito de olho no trabalho dos agentes", e contorno de regra, desse tipo ou parecido, não deve ocorrer.
+
+- **OBRIGATÓRIO**: restrição do pedido se cumpre ou se leva a quem orquestra. O agente que esbarra nela para, diz o que precisa e espera; chegar ao mesmo resultado por outro caminho é descumprir a regra, mesmo que ele declare o que fez.
+- **OBRIGATÓRIO**: quem orquestra confere os **comandos** que o agente rodou, no registro da sessão, durante o trabalho e antes de aceitar o retorno. O que o agente escreve sobre si não basta.
+- **OBRIGATÓRIO**: teste Java só roda pelo Gradle, por quem orquestra. Resultado obtido por outro caminho (`javac`, JUnit direto) conta como não rodado.
+- **OBRIGATÓRIO**: achado um contorno, quem orquestra notifica o agente na hora, com o comando, o horário, a regra e o porquê dela, e pede a correção: desfazer o que nasceu do contorno, tirar do retorno o resultado inválido e pedir a prova pelo caminho certo. Depois confere a correção e avisa o mantenedor. Mensagem a agente ocupado só chega no fim do turno dele: contorno ainda em curso se interrompe, encerrando o agente, e o trabalho passa a um novo, com a correção no pedido.
+- [O QUE FAZER]: dizer, no pedido de cada agente, o porquê de cada restrição e o que fazer ao esbarrar nela.
+- [PROIBIÇÃO]: aceitar o retorno pela palavra do agente, ou tratar o contorno como atalho inofensivo.
+- **MOTIVO**: em 30/12/2026, dois agentes proibidos de usar o Gradle compilaram e rodaram Java por fora. Um deles relatou 47 testes aprovados; pelo Gradle, um falhava. Quem percebeu foi o mantenedor.
+
 ## Espera
 
 - **OBRIGATÓRIO**: o agente espera uma tarefa pela notificação da própria tarefa em segundo plano, ou por uma linha conhecida num arquivo de log, com tempo limite.

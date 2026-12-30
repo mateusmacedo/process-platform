@@ -2,8 +2,11 @@
 // Garantia do ADR 0046: serviço com efeito próprio consome a exclusão do
 // workspace. Efeito próprio é agenda ou fila numa função, fila de entrada no
 // barramento ou client de máquina criado; o consumo é o destino do evento no
-// Terraform mais o tipo no código de produção. Só Node, sem dependência: roda no
-// `pnpm lint` e no CI.
+// Terraform mais o tratamento do tipo no código de produção: o literal, ou a
+// constante que o guarda, comparado, num `case`, devolvido por uma função ou
+// como chave de um mapa do Go. NOTE: a leitura é por texto, sem parser; outra
+// forma de despacho reprova e pede a forma nova aqui. Só Node, sem dependência:
+// roda no `pnpm lint` e no CI.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +34,11 @@ const HASH_COMMENT_SOURCE = /\.(properties|ya?ml)$/;
 const C_TOKEN =
   /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`]*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
 const HASH_LINE_COMMENT = /(^|\s)#.*$/gm;
+const EVENT_LITERAL = `["\`]${EVENT_TYPE.replaceAll('.', '\\.')}["\`]`;
+const EVENT_CONSTANT = new RegExp(
+  `\\b([A-Za-z_]\\w*)(?:\\s+string)?\\s*:?=\\s*${EVENT_LITERAL}`,
+  'g',
+);
 
 // WHY: o `access` publica a exclusão, e o `task` só reage a mensagem de
 // execução, que o `run` deixa de mandar; o `schedule` dele é o da outbox. A
@@ -43,6 +51,49 @@ function withoutComments(file, text) {
     return text.replace(HASH_LINE_COMMENT, '$1');
   }
   return text.replace(C_TOKEN, (_match, literal) => literal ?? ' ');
+}
+
+// WHY: a constante que ninguém trata passava por consumo, e o nome solto não
+// basta, porque `Outcome.X` e `Handling.X` repetem o nome de outra classe. Fora
+// do arquivo que a declara, ela só vale qualificada pelo dono, ou pelo nome no
+// mesmo pacote do Go.
+function referenceTo(declaration, file) {
+  const owner = declaration.file.endsWith('.go')
+    ? path.posix.basename(path.posix.dirname(declaration.file))
+    : path.posix.basename(declaration.file, '.java');
+  if (declaration.file === file) {
+    return `(?:${owner}\\.)?${declaration.name}`;
+  }
+  const samePackage =
+    file.endsWith('.go') &&
+    path.posix.dirname(file) === path.posix.dirname(declaration.file);
+  if (samePackage) return declaration.name;
+  return `${owner}\\.${declaration.name}`;
+}
+
+function handlingPattern(references) {
+  const ref = `(?<![\\w.])(?:${references.join('|')})(?!\\w)`;
+  const forms = [
+    `\\bcase\\s+(?:[\\w."]+\\s*,\\s*)*${ref}`,
+    `${ref}\\s*\\.\\s*equals\\(`,
+    `\\.equals\\(\\s*${ref}\\s*\\)`,
+    `\\bequals\\(\\s*[\\w.()]+\\s*,\\s*${ref}\\s*\\)`,
+    `[=!]=\\s*${ref}`,
+    `${ref}\\s*[=!]=`,
+    `\\breturn\\s+${ref}(?!\\s*[.(])`,
+    `[{,]\\s*${ref}\\s*:`,
+  ];
+  return new RegExp(forms.join('|'));
+}
+
+function treatsType(sources) {
+  const declarations = sources.flatMap(({ file, text }) =>
+    [...text.matchAll(EVENT_CONSTANT)].map(([, name]) => ({ file, name })),
+  );
+  return sources.some(({ file, text }) => {
+    const references = declarations.map((found) => referenceTo(found, file));
+    return handlingPattern([EVENT_LITERAL, ...references]).test(text);
+  });
 }
 
 function namesIn(list) {
@@ -101,7 +152,7 @@ function inspect(root, service, files, contract) {
   const signals = contract.inbox.has(service)
     ? [`fila de entrada em ${DATA_ENV}`]
     : [];
-  let consumesType = false;
+  const sources = [];
   let scanned = 0;
   for (const file of files) {
     const serverless = isServerlessFile(file);
@@ -111,10 +162,10 @@ function inspect(root, service, files, contract) {
     const text = readText(root, file);
     if (serverless) signals.push(...serverlessSignals(file, text));
     if (production) {
-      consumesType ||= withoutComments(file, text).includes(EVENT_TYPE);
+      sources.push({ file, text: withoutComments(file, text) });
     }
   }
-  return { signals, consumesType, scanned };
+  return { signals, consumesType: treatsType(sources), scanned };
 }
 
 function missingProof(service, consumesType, contract) {
@@ -123,7 +174,7 @@ function missingProof(service, consumesType, contract) {
     missing.push(`o destino de "${EVENT_TYPE}" em ${DATA_ENV}`);
   }
   if (!consumesType) {
-    missing.push(`o tipo "${EVENT_TYPE}" no código de produção`);
+    missing.push(`o tratamento do tipo "${EVENT_TYPE}" no código de produção`);
   }
   return missing;
 }
