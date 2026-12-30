@@ -52,7 +52,8 @@ func runFunction(ctx context.Context, lookup lookupFunc, stdout io.Writer) int {
 		logger.Error("worker_failed", "error", err)
 		return exitError
 	}
-	router, err := buildCheckRouter(ctx, cfg, checkObservers{logger: logger, traces: traces})
+	observers := checkObservers{logger: logger, metrics: newMetricsWriter(stdout, metricsService), traces: traces}
+	router, err := buildCheckRouter(ctx, cfg, observers)
 	if err != nil {
 		logger.Error("worker_failed", "error", err)
 		return exitError
@@ -62,8 +63,9 @@ func runFunction(ctx context.Context, lookup lookupFunc, stdout io.Writer) int {
 }
 
 type checkObservers struct {
-	logger *slog.Logger
-	traces *tracing
+	logger  *slog.Logger
+	metrics *metricsWriter
+	traces  *tracing
 }
 
 // buildCheckRouter monta a conferência com os clientes de verdade.
@@ -111,7 +113,13 @@ func buildCheckRouter(ctx context.Context, cfg checkConfig, observers checkObser
 		JWKSURL:  strings.TrimSuffix(cfg.oidcURL, "/") + "/.well-known/jwks.json",
 		ClientID: cfg.taskClientID,
 	})
-	router := newCheckRouter(checkHandler{verifier: verifier, checker: checker, logger: observers.logger})
+	router := newCheckRouter(checkHandler{
+		verifier: verifier,
+		checker:  checker,
+		batches:  checker,
+		metrics:  observers.metrics,
+		logger:   observers.logger,
+	})
 	return observers.traces.handler(router), nil
 }
 

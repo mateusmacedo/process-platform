@@ -37,6 +37,8 @@ type fieldChecker interface {
 type checkHandler struct {
 	verifier tokenVerifier
 	checker  fieldChecker
+	batches  batchChecker
+	metrics  *metricsWriter
 	logger   *slog.Logger
 }
 
@@ -44,6 +46,7 @@ func newCheckRouter(handler checkHandler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+healthPath, health)
 	mux.Handle("POST /v1/workspaces/{workspaceId}/field-checks", handler)
+	mux.HandleFunc("POST /v1/workspaces/{workspaceId}/field-check-batches", handler.serveBatch)
 	return otelhttp.RouteMiddleware(mux)
 }
 

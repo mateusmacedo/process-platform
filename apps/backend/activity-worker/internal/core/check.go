@@ -230,13 +230,7 @@ func (c *Checker) connection(ctx context.Context, request CheckRequest) (Connect
 }
 
 func (c *Checker) checkAgainst(ctx context.Context, request CheckRequest, call CheckCall) (CheckOutcome, error) {
-	key := CacheKey{
-		WorkspaceID:  request.WorkspaceID,
-		ConnectionID: request.ConnectionID,
-		Destination:  call.Connection.Destination,
-		Path:         request.Path,
-		Value:        request.Value,
-	}
+	key := cacheKeyFor(request, call)
 	if request.Purpose == PurposeTyping {
 		if outcome, found := c.cached(ctx, key); found {
 			return outcome, nil
@@ -246,15 +240,30 @@ func (c *Checker) checkAgainst(ctx context.Context, request CheckRequest, call C
 	if err != nil {
 		return CheckOutcome{}, err
 	}
-	if outcome.Verdict != VerdictUnavailable {
-		return c.remember(ctx, key, outcome), nil
+	return c.settle(ctx, request.Purpose, key, outcome), nil
+}
+
+func cacheKeyFor(request CheckRequest, call CheckCall) CacheKey {
+	return CacheKey{
+		WorkspaceID:  request.WorkspaceID,
+		ConnectionID: request.ConnectionID,
+		Destination:  call.Connection.Destination,
+		Path:         request.Path,
+		Value:        request.Value,
 	}
-	if request.Purpose == PurposeDeciding {
+}
+
+// settle guarda o veredito da API e, ao concluir com ela fora, usa o guardado.
+func (c *Checker) settle(ctx context.Context, purpose CheckPurpose, key CacheKey, outcome CheckOutcome) CheckOutcome {
+	if outcome.Verdict != VerdictUnavailable {
+		return c.remember(ctx, key, outcome)
+	}
+	if purpose == PurposeDeciding {
 		if cached, found := c.cached(ctx, key); found {
-			return CheckOutcome{Verdict: cached.Verdict, Code: outcome.Code}, nil
+			return CheckOutcome{Verdict: cached.Verdict, Code: outcome.Code}
 		}
 	}
-	return outcome, nil
+	return outcome
 }
 
 func (c *Checker) cached(ctx context.Context, key CacheKey) (CheckOutcome, bool) {
@@ -275,14 +284,7 @@ func (c *Checker) remember(ctx context.Context, key CacheKey, outcome CheckOutco
 // limitedCall ocupa a vaga, conta a chamada e só então chama a API; a ordem é
 // a do Runner, para a falta de vaga não gastar a taxa.
 func (c *Checker) limitedCall(ctx context.Context, purpose CheckPurpose, call CheckCall) (CheckOutcome, error) {
-	now := c.deps.Clock.Now()
-	lease, acquired, err := c.deps.Slots.Acquire(ctx, SlotClaim{
-		Key:      SlotKey{WorkspaceID: call.WorkspaceID, ConnectionID: call.Connection.ID},
-		Capacity: shareFor(purpose, max(call.Connection.Capacity, minCapacity)),
-		Holder:   "check#" + c.deps.NewHolderID(),
-		Now:      now,
-		Until:    now.Add(checkLeaseDuration),
-	})
+	lease, acquired, err := c.takeSlot(ctx, purpose, call)
 	if err != nil {
 		return unavailable(CheckSlotFailed), nil
 	}
@@ -298,22 +300,41 @@ func (c *Checker) limitedCall(ctx context.Context, purpose CheckPurpose, call Ch
 	return outcome, err
 }
 
-func (c *Checker) countedCall(ctx context.Context, purpose CheckPurpose, call CheckCall) (CheckOutcome, error) {
-	taken, err := c.deps.Rates.Take(ctx, RateClaim{
-		WorkspaceID:  call.WorkspaceID,
-		ConnectionID: call.Connection.ID,
-		Window:       c.deps.Clock.Now().Truncate(rateWindow),
-		Limit:        shareFor(purpose, call.Connection.CallsPerMinute()),
+func (c *Checker) takeSlot(ctx context.Context, purpose CheckPurpose, call CheckCall) (Lease, bool, error) {
+	now := c.deps.Clock.Now()
+	return c.deps.Slots.Acquire(ctx, SlotClaim{
+		Key:      SlotKey{WorkspaceID: call.WorkspaceID, ConnectionID: call.Connection.ID},
+		Capacity: shareFor(purpose, max(call.Connection.Capacity, minCapacity)),
+		Holder:   "check#" + c.deps.NewHolderID(),
+		Now:      now,
+		Until:    now.Add(checkLeaseDuration),
 	})
+}
+
+func (c *Checker) countedCall(ctx context.Context, purpose CheckPurpose, call CheckCall) (CheckOutcome, error) {
+	taken, err := c.takeRate(ctx, purpose, call)
 	if err != nil {
 		return unavailable(CheckRateFailed), nil
 	}
 	if !taken {
 		return CheckOutcome{}, ErrCheckLimited
 	}
+	return c.callAPI(ctx, call), nil
+}
+
+func (c *Checker) takeRate(ctx context.Context, purpose CheckPurpose, call CheckCall) (bool, error) {
+	return c.deps.Rates.Take(ctx, RateClaim{
+		WorkspaceID:  call.WorkspaceID,
+		ConnectionID: call.Connection.ID,
+		Window:       c.deps.Clock.Now().Truncate(rateWindow),
+		Limit:        shareFor(purpose, call.Connection.CallsPerMinute()),
+	})
+}
+
+func (c *Checker) callAPI(ctx context.Context, call CheckCall) CheckOutcome {
 	callCtx, cancel := context.WithTimeout(ctx, CheckCallTimeout)
 	defer cancel()
-	return c.deps.Caller.Check(callCtx, call), nil
+	return c.deps.Caller.Check(callCtx, call)
 }
 
 // shareFor é a parte das vagas ou da taxa que a finalidade pode usar: ao

@@ -206,6 +206,13 @@ var safeKeys = map[string]bool{
 	"personId":     true,
 	"requestId":    true,
 	"result":       true,
+	"purpose":      true,
+	"cells":        true,
+	"distinct":     true,
+	"accepted":     true,
+	"refused":      true,
+	"unavailable":  true,
+	"codes":        true,
 
 	"activity":     true,
 	"operationRef": true,
