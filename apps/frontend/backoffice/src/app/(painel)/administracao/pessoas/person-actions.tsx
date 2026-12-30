@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import { displayNameOf, type Person } from '@/shared/api/access-contract';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 
@@ -44,16 +45,22 @@ function PlatformAdminGrant({
 }: Readonly<PlatformAdminActionProps>) {
   const toast = useToast();
   const [saving, setSaving] = useState(false);
+  const target = { personId: person.id };
+  const intent = useIntentKey(target);
   const name = displayNameOf(person);
 
   const grant = async () => {
     setSaving(true);
-    const result = await api.grantPlatformAdmin(person.id);
+    const result = await api.grantPlatformAdmin({
+      ...target,
+      idempotencyKey: intent.current(),
+    });
     setSaving(false);
     if (!result.ok) {
       toast.danger(accessErrorMessage(result.error));
       return;
     }
+    intent.renew();
     toast.success(`${name} agora administra a plataforma.`);
     onChanged(person);
   };
@@ -119,17 +126,23 @@ function PlatformAdminRevokeDialog({
   const toast = useToast();
   const [revoking, setRevoking] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const target = { personId: person.id };
+  const intent = useIntentKey(target);
   const name = displayNameOf(person);
 
   const confirm = async () => {
     setRevoking(true);
     setFailure(null);
-    const result = await api.revokePlatformAdmin(person.id);
+    const result = await api.revokePlatformAdmin({
+      ...target,
+      idempotencyKey: intent.current(),
+    });
     setRevoking(false);
     if (!result.ok) {
       setFailure(accessErrorMessage(result.error));
       return;
     }
+    intent.renew();
     toast.success(`${name} não administra mais a plataforma.`);
     onClose();
     onChanged(person);

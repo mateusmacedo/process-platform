@@ -8,6 +8,7 @@ import {
   type WorkspaceDetails,
   type WorkspaceMember,
 } from '@/shared/api/access-contract';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 import { MemberAttributesDialog } from './member-attributes-dialog';
@@ -70,20 +71,26 @@ function ChangeRolesDialog({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const name = displayNameOf(member);
+  const assignment = {
+    workspaceId: workspace.id,
+    personId: member.personId,
+    roles: [...roles],
+  };
+  const intent = useIntentKey(assignment);
 
   const save = async () => {
     setSaving(true);
     setFailure(null);
     const result = await api.assignMember({
-      workspaceId: workspace.id,
-      personId: member.personId,
-      roles: [...roles],
+      ...assignment,
+      idempotencyKey: intent.current(),
     });
     setSaving(false);
     if (!result.ok) {
       setFailure(accessErrorMessage(result.error));
       return;
     }
+    intent.renew();
     toast.success(`Papéis de ${name} atualizados.`);
     onClose();
     onChanged();
@@ -125,13 +132,15 @@ function RemoveMemberDialog({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const name = displayNameOf(member);
+  const removal = { workspaceId: workspace.id, personId: member.personId };
+  const intent = useIntentKey(removal);
 
   const remove = async () => {
     setSaving(true);
     setFailure(null);
     const result = await api.removeMember({
-      workspaceId: workspace.id,
-      personId: member.personId,
+      ...removal,
+      idempotencyKey: intent.current(),
     });
     setSaving(false);
     if (!result.ok) {
@@ -141,6 +150,7 @@ function RemoveMemberDialog({
       }
       return;
     }
+    intent.renew();
     toast.success(`${name} não participa mais de ${workspace.name}.`);
     onClose();
     onChanged();

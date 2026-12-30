@@ -82,6 +82,7 @@ describe('excluir o papel', () => {
 
     await waitFor(() =>
       expect(api.deleteRole).toHaveBeenCalledWith({
+        idempotencyKey: expect.any(String),
         workspaceId: 'w-1',
         roleId: 'r-reader',
       }),

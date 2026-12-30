@@ -133,8 +133,13 @@ export function ToastProvider({ children }: Readonly<ToastProviderProps>) {
   );
 }
 
+/** WHY: o que só avisa não pode exigir o provider de quem o usa; sem ele, o aviso some e o resto segue. */
+export function useOptionalToast(): ToastApi | null {
+  return useContext(ToastContext);
+}
+
 export function useToast(): ToastApi {
-  const api = useContext(ToastContext);
+  const api = useOptionalToast();
   if (!api) {
     throw new Error('useToast precisa estar dentro do ToastProvider.');
   }

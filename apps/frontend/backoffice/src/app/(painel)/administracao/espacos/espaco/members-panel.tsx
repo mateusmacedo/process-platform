@@ -10,6 +10,7 @@ import {
   type WorkspaceDetails,
   type WorkspaceMember,
 } from '@/shared/api/access-contract';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { PersonPicker } from '@/shared/ui/person-picker';
 import { EmptyState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
@@ -193,6 +194,12 @@ function AddMember({ api, workspace, onAdded }: Readonly<AddMemberProps>) {
   const alreadyMember = workspace.members.some(
     (member) => member.personId === person?.id,
   );
+  const assignment = {
+    workspaceId: workspace.id,
+    personId: person?.id ?? '',
+    roles: [...roles],
+  };
+  const intent = useIntentKey(assignment);
 
   const add = async () => {
     if (person === null || roles.size === 0 || saving) {
@@ -201,15 +208,15 @@ function AddMember({ api, workspace, onAdded }: Readonly<AddMemberProps>) {
     setSaving(true);
     setFailure(null);
     const result = await api.assignMember({
-      workspaceId: workspace.id,
-      personId: person.id,
-      roles: [...roles],
+      ...assignment,
+      idempotencyKey: intent.current(),
     });
     setSaving(false);
     if (!result.ok) {
       setFailure(accessErrorMessage(result.error));
       return;
     }
+    intent.renew();
     toast.success(
       `${displayNameOf(person)} agora participa de ${workspace.name}.`,
     );

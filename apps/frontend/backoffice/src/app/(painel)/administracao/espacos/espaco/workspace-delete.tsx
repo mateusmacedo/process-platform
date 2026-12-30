@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { useSession } from '@/core/session/session-context';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 
@@ -63,16 +64,22 @@ function DeleteDialog({
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const removal = { workspaceId };
+  const intent = useIntentKey(removal);
 
   const confirm = async () => {
     setDeleting(true);
     setFailure(null);
-    const result = await api.deleteWorkspace(workspaceId);
+    const result = await api.deleteWorkspace({
+      ...removal,
+      idempotencyKey: intent.current(),
+    });
     setDeleting(false);
     if (!result.ok) {
       setFailure(accessErrorMessage(result.error));
       return;
     }
+    intent.renew();
     toast.success(`Espaço "${name}" excluído.`);
     onClose();
     router.push(WORKSPACES_HREF);

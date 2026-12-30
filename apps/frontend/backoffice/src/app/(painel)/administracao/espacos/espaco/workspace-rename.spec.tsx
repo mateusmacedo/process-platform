@@ -86,6 +86,7 @@ describe('renomear o espaço', () => {
 
     await waitFor(() =>
       expect(api.renameWorkspace).toHaveBeenCalledWith({
+        idempotencyKey: expect.any(String),
         workspaceId: 'w-1',
         name: 'Contencioso',
       }),

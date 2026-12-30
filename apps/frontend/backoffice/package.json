@@ -13,7 +13,8 @@
       "test": {
         "inputs": [
           "...",
-          "{workspaceRoot}/apps/backend/backoffice-bff/openapi/openapi.yaml"
+          "{workspaceRoot}/apps/backend/backoffice-bff/openapi/openapi.yaml",
+          "{workspaceRoot}/apps/backend/access/openapi/openapi.yaml"
         ]
       },
       "dev": {

@@ -179,7 +179,10 @@ describe('WorkspacesScreen', () => {
     fireEvent.click(create);
 
     expect(await screen.findByText('Espaço "Vendas" criado.')).toBeTruthy();
-    expect(api.createWorkspace).toHaveBeenCalledWith('Vendas');
+    expect(api.createWorkspace).toHaveBeenCalledWith({
+      name: 'Vendas',
+      idempotencyKey: expect.any(String),
+    });
     expect(await screen.findByRole('link', { name: 'Vendas' })).toBeTruthy();
     expect(workspaces).toHaveBeenCalledTimes(2);
     expect(workspaces).toHaveBeenLastCalledWith();

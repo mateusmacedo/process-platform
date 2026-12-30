@@ -86,6 +86,7 @@ const API_WORDS: ReadonlySet<string> = new Set([
   'processes',
   'reactivation',
   'receptions',
+  'recent-workspaces',
   'redeliveries',
   'relations',
   'reopen',

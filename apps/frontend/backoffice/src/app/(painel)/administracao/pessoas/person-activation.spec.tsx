@@ -80,7 +80,10 @@ describe('PersonActivation: desativar', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Desativar' }));
 
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
-    expect(api.deactivatePerson).toHaveBeenCalledWith('p-ana');
+    expect(api.deactivatePerson).toHaveBeenCalledWith({
+      personId: 'p-ana',
+      idempotencyKey: expect.any(String),
+    });
     expect(await screen.findByText('Ana foi desativada.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
@@ -167,7 +170,10 @@ describe('PersonActivation: reativar', () => {
     );
 
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
-    expect(api.reactivatePerson).toHaveBeenCalledWith('p-dora');
+    expect(api.reactivatePerson).toHaveBeenCalledWith({
+      personId: 'p-dora',
+      idempotencyKey: expect.any(String),
+    });
     expect(
       await screen.findByText(
         'Dora Souza foi reativada e pode entrar de novo.',

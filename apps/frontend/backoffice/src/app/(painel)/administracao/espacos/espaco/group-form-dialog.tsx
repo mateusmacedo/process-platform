@@ -10,10 +10,13 @@ import {
 import {
   GROUP_KINDS,
   GROUP_MAX_MEMBERS,
+  type GroupKind,
   type WorkspaceDetails,
   type WorkspaceGroup,
 } from '@/shared/api/access-contract';
+import type { GroupDraft } from '@/shared/api/access-directory-api';
 import type { ApiError, ApiResult } from '@/shared/api/api-result';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 import { savedText, withArticle } from './directory-view';
@@ -36,39 +39,56 @@ function draftOf(group: WorkspaceGroup | null): GroupFormDraft {
   return { kind: group.kind, name: group.name, people: new Set(group.members) };
 }
 
-interface SaveGroupParams {
-  readonly api: AccessApi;
+interface GroupRequestParams {
   readonly workspace: WorkspaceDetails;
   readonly group: WorkspaceGroup | null;
   readonly draft: GroupFormDraft;
 }
 
+interface GroupRequest {
+  readonly workspaceId: string;
+  /** Sem ele, o pedido cria o agrupamento. */
+  readonly groupId?: string;
+  readonly kind: GroupKind;
+  readonly group: GroupDraft;
+}
+
 /** WHY: só vai quem ainda participa do espaço: o `access` recusa o pedido inteiro por uma pessoa que já saiu. */
-function saveGroup({
-  api,
+function groupRequestOf({
   workspace,
   group,
   draft,
-}: SaveGroupParams): Promise<ApiResult<WorkspaceGroup>> {
+}: GroupRequestParams): GroupRequest {
   const people = workspace.members.filter((member) =>
     draft.people.has(member.personId),
   );
-  const content = {
-    name: draft.name.trim(),
-    members: people.map((member) => member.personId),
-  };
-  if (group === null) {
-    return api.createGroup({
-      workspaceId: workspace.id,
-      kind: draft.kind,
-      group: content,
-    });
-  }
-  return api.updateGroup({
+  return {
     workspaceId: workspace.id,
-    groupId: group.id,
-    group: content,
-  });
+    groupId: group?.id,
+    kind: draft.kind,
+    group: {
+      name: draft.name.trim(),
+      members: people.map((member) => member.personId),
+    },
+  };
+}
+
+interface SaveGroupParams {
+  readonly api: AccessApi;
+  readonly request: GroupRequest;
+  readonly idempotencyKey: string;
+}
+
+function saveGroup({
+  api,
+  request,
+  idempotencyKey,
+}: SaveGroupParams): Promise<ApiResult<WorkspaceGroup>> {
+  const { workspaceId, groupId, kind, group } = request;
+  if (groupId === undefined) {
+    return api.createGroup({ workspaceId, kind, group, idempotencyKey });
+  }
+  return api.updateGroup({ workspaceId, groupId, group, idempotencyKey });
 }
 
 /** Criar ou alterar um grupo, cargo ou unidade. O nome repetido é recusado no próprio campo; o resto, num aviso. */
@@ -84,6 +104,8 @@ export function GroupFormDialog({
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<ApiError | null>(null);
   useFormGuard({ value: draft });
+  const request = groupRequestOf({ workspace, group, draft });
+  const intent = useIntentKey(request);
   const editing = group !== null;
   const incomplete =
     draft.name.trim() === '' || draft.people.size > GROUP_MAX_MEMBERS;
@@ -101,7 +123,11 @@ export function GroupFormDialog({
     }
     setSaving(true);
     setRefusal(null);
-    const result = await saveGroup({ api, workspace, group, draft });
+    const result = await saveGroup({
+      api,
+      request,
+      idempotencyKey: intent.current(),
+    });
     setSaving(false);
     if (!result.ok) {
       setRefusal(result.error);
@@ -110,6 +136,7 @@ export function GroupFormDialog({
       }
       return;
     }
+    intent.renew();
     toast.success(savedText(result.value));
     onClose();
     onChanged();

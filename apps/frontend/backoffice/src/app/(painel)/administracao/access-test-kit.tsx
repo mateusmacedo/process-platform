@@ -153,7 +153,7 @@ export function fakeAccessApi(overrides: Partial<AccessApi> = {}): AccessApi {
     workspaces: vi.fn(() =>
       Promise.resolve(succeeded({ items: [LEGAL], nextCursor: null })),
     ),
-    createWorkspace: vi.fn((name: string) =>
+    createWorkspace: vi.fn(({ name }) =>
       Promise.resolve(succeeded({ id: 'w-new', name, permissions: [] })),
     ),
     workspace: vi.fn(() => Promise.resolve(succeeded(LEGAL_DETAILS))),

@@ -7,6 +7,7 @@ import {
   ACCESS_NAME_MAX_LENGTH,
   type Person,
 } from '@/shared/api/access-contract';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { useToast } from '@/shared/ui/toast';
 
 export interface PersonCreateFormProps {
@@ -27,6 +28,8 @@ export function PersonCreateForm({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   useFormGuard({ value: [email, name] });
+  const creation = { email: email.trim(), name: name.trim() };
+  const intent = useIntentKey(creation);
   const complete = email.trim() !== '' && name.trim() !== '';
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -37,14 +40,15 @@ export function PersonCreateForm({
     setSaving(true);
     setFailure(null);
     const result = await api.createPerson({
-      email: email.trim(),
-      name: name.trim(),
+      ...creation,
+      idempotencyKey: intent.current(),
     });
     setSaving(false);
     if (!result.ok) {
       setFailure(accessErrorMessage(result.error));
       return;
     }
+    intent.renew();
     setEmail('');
     setName('');
     toast.success(

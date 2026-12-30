@@ -137,6 +137,7 @@ describe('diretório do espaço: criar', () => {
 
     expect(await screen.findByText('Unidade "Norte" salva.')).toBeTruthy();
     expect(api.createGroup).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       kind: 'unit',
       group: { name: 'Norte', members: ['p-bia'] },
@@ -173,6 +174,7 @@ describe('diretório do espaço: criar', () => {
 
     expect(await screen.findByText('Grupo "Contratos" salvo.')).toBeTruthy();
     expect(api.createGroup).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       kind: 'group',
       group: { name: 'Contratos', members: [] },
@@ -230,6 +232,7 @@ describe('diretório do espaço: alterar', () => {
 
     expect(await screen.findByText('Grupo "Suprimentos" salvo.')).toBeTruthy();
     expect(api.updateGroup).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       groupId: 'g-buy',
       group: { name: 'Suprimentos', members: ['p-bia'] },
@@ -249,6 +252,7 @@ describe('diretório do espaço: alterar', () => {
 
     expect(await screen.findByText('Grupo "Fiscal" salvo.')).toBeTruthy();
     expect(api.updateGroup).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       groupId: 'g-tax',
       group: { name: 'Fiscal', members: ['p-ana'] },
@@ -314,6 +318,7 @@ describe('diretório do espaço: excluir', () => {
 
     expect(await screen.findByText('Unidade "Sul" excluída.')).toBeTruthy();
     expect(api.deleteGroup).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       groupId: 'u-south',
     });

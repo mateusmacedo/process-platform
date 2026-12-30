@@ -21,6 +21,7 @@ import { LoadingState } from '@/shared/ui/states';
 
 import { isWorkspaceFreeRoute } from './nav';
 import { switchTarget } from './switch-target';
+import { useRememberWorkspace } from './use-remember-workspace';
 import { WorkspaceDialog } from './workspace-dialog';
 
 const SWITCHING_LABEL = 'Abrindo o espaço de trabalho…';
@@ -100,6 +101,27 @@ function AddressWriter({
       writeWorkspaceAddress(workspaceId);
     }
   }, [pathname, requested, workspaceId]);
+  return null;
+}
+
+/**
+ * Grava o espaço que acabou de abrir como o último da conta, venha a troca de um link, do voltar ou do avançar.
+ *
+ * WHY: decide uma vez por montagem. Uma releitura da sessão com o último espaço de outra aba não é troca nesta.
+ */
+function ActiveWorkspaceRecorder({
+  workspaceId,
+}: Readonly<{ workspaceId: string }>) {
+  const { noteRecentWorkspace } = useSession();
+  const rememberWorkspace = useRememberWorkspace({ announcesFailure: false });
+  const decided = useRef(false);
+  useEffect(() => {
+    if (decided.current || !noteRecentWorkspace) {
+      return;
+    }
+    decided.current = true;
+    rememberWorkspace(workspaceId);
+  }, [noteRecentWorkspace, rememberWorkspace, workspaceId]);
   return null;
 }
 
@@ -216,12 +238,13 @@ function AddressedContent({
     );
   }
   return (
-    <Fragment key={active.id}>
+    <Fragment key={screensOwner(session.user?.personId, active.id)}>
       <AddressWriter
         pathname={pathname}
         requested={requested}
         workspaceId={active.id}
       />
+      <ActiveWorkspaceRecorder workspaceId={active.id} />
       <LostWorkspaceNotice />
       {chosenId === active.id && <ChosenWorkspaceFocus name={active.name} />}
       {children}
@@ -231,6 +254,17 @@ function AddressedContent({
 
 export interface WorkspaceGateProps {
   readonly children: ReactNode;
+}
+
+/**
+ * WHY: outra pessoa pode entrar no mesmo navegador, em outra aba, e a sessão desta passa a ser a dela. As telas
+ * remontam, para ninguém ver nem gravar o que a pessoa de antes carregou ou digitou.
+ */
+function screensOwner(
+  personId: string | undefined,
+  workspaceId: string,
+): string {
+  return `${personId ?? ''}:${workspaceId}`;
 }
 
 /**

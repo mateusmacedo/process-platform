@@ -24,6 +24,7 @@ import {
   type UnsavedSwitch,
   useUnsavedAnswer,
 } from './unsaved-changes';
+import { useRememberWorkspace } from './use-remember-workspace';
 import { workspaceChoices } from './workspace-choices';
 
 const LABELS: UnsavedLabels = {
@@ -131,12 +132,14 @@ export function WorkspaceDialog({
   const { activeWorkspace } = useSession();
   const [chosen, setChosen] = useState<UnsavedSwitch>();
   const answer = useUnsavedAnswer();
+  const rememberWorkspace = useRememberWorkspace({ announcesFailure: true });
   const question = interrupted ?? chosen;
 
   useEffect(() => guards?.openDialog(), [guards]);
 
   function switchTo(workspaceId: string) {
     guards?.clear();
+    rememberWorkspace(workspaceId);
     const { search } = window.location;
     router.push(switchTarget({ pathname, search, workspaceId }));
     onClose();

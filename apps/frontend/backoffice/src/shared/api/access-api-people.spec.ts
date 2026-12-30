@@ -29,6 +29,7 @@ describe('createAccessApi: pessoas e administradores da plataforma', () => {
     );
 
     const result = await api.createPerson({
+      idempotencyKey: 'chave-1',
       email: 'ana@example.com',
       name: 'Ana',
     });
@@ -46,7 +47,11 @@ describe('createAccessApi: pessoas e administradores da plataforma', () => {
       apiResponse({ status: 201, body: { name: 'Ana' } }),
     );
 
-    const result = await api.createPerson({ email: 'a@b.co', name: 'Ana' });
+    const result = await api.createPerson({
+      idempotencyKey: 'chave-1',
+      email: 'a@b.co',
+      name: 'Ana',
+    });
 
     expect(result).toEqual(failed({ kind: 'unexpected', status: 201 }));
   });
@@ -86,7 +91,10 @@ describe('createAccessApi: pessoas e administradores da plataforma', () => {
   it('concede a administração por PUT, com o id escapado no caminho', async () => {
     const { api, fetchMock } = apiAnswering(apiResponse({ status: 204 }));
 
-    const result = await api.grantPlatformAdmin('p/1');
+    const result = await api.grantPlatformAdmin({
+      personId: 'p/1',
+      idempotencyKey: 'chave-1',
+    });
 
     expect(result).toEqual({ ok: true, value: undefined });
     expect(lastSent(fetchMock)).toMatchObject({
@@ -98,7 +106,10 @@ describe('createAccessApi: pessoas e administradores da plataforma', () => {
   it('retira a administração por DELETE', async () => {
     const { api, fetchMock } = apiAnswering(apiResponse({ status: 204 }));
 
-    const result = await api.revokePlatformAdmin('p-1');
+    const result = await api.revokePlatformAdmin({
+      personId: 'p-1',
+      idempotencyKey: 'chave-1',
+    });
 
     expect(result).toEqual({ ok: true, value: undefined });
     expect(lastSent(fetchMock)).toMatchObject({
@@ -115,7 +126,10 @@ describe('createAccessApi: pessoas e administradores da plataforma', () => {
     async (_acao, method, path) => {
       const { api, fetchMock } = apiAnswering(apiResponse({ status: 204 }));
 
-      const result = await api[method]('p/1');
+      const result = await api[method]({
+        personId: 'p/1',
+        idempotencyKey: 'chave-1',
+      });
 
       expect(result).toEqual({ ok: true, value: undefined });
       expect(lastSent(fetchMock)).toMatchObject({
@@ -138,7 +152,10 @@ describe('createAccessApi: pessoas e administradores da plataforma', () => {
       }),
     );
 
-    const result = await api.deactivatePerson('p-1');
+    const result = await api.deactivatePerson({
+      personId: 'p-1',
+      idempotencyKey: 'chave-1',
+    });
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -162,7 +179,10 @@ describe('createAccessApi: pessoas e administradores da plataforma', () => {
       }),
     );
 
-    const result = await api.revokePlatformAdmin('p-1');
+    const result = await api.revokePlatformAdmin({
+      personId: 'p-1',
+      idempotencyKey: 'chave-1',
+    });
 
     expect(result.ok).toBe(false);
     if (!result.ok) {

@@ -3,16 +3,14 @@
 import { CButton } from '@coreui/react';
 import { useCallback, useState } from 'react';
 import { useFormGuard } from '@/core/session/use-form-guard';
-import {
-  type AccessApi,
-  accessErrorMessage,
-  type RoleDraft,
-} from '@/shared/api/access-api';
+import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import type {
   WorkspaceDetails,
   WorkspaceRole,
 } from '@/shared/api/access-contract';
+import type { RoleDraft } from '@/shared/api/access-roles-api';
 import { permissionLabel } from '@/shared/api/permission-labels';
+import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
@@ -163,24 +161,33 @@ function RoleDialog({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   useFormGuard({ value: draft });
+  const change = {
+    workspaceId: workspace.id,
+    roleId: role?.id,
+    role: { ...draft, name: draft.name.trim() },
+  };
+  const intent = useIntentKey(change);
 
   const save = async () => {
     setSaving(true);
     setFailure(null);
-    const cleaned = { ...draft, name: draft.name.trim() };
+    const idempotencyKey = intent.current();
+    const { workspaceId, role: cleaned } = change;
     const result =
       role === null
-        ? await api.createRole({ workspaceId: workspace.id, role: cleaned })
+        ? await api.createRole({ workspaceId, role: cleaned, idempotencyKey })
         : await api.updateRole({
-            workspaceId: workspace.id,
+            workspaceId,
             roleId: role.id,
             role: cleaned,
+            idempotencyKey,
           });
     setSaving(false);
     if (!result.ok) {
       setFailure(accessErrorMessage(result.error));
       return;
     }
+    intent.renew();
     toast.success(`Papel "${result.value.name}" salvo.`);
     onClose();
     onChanged();

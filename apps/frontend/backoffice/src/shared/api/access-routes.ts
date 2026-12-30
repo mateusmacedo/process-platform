@@ -8,6 +8,11 @@ export function segment(value: string): string {
   return encodeURIComponent(value);
 }
 
+/** O que toda gravação do `access` leva: a chave da intenção, a mesma em cada nova tentativa. */
+export interface Keyed {
+  readonly idempotencyKey: string;
+}
+
 export interface AccessCall<T> {
   readonly client: HttpClient;
   /** O pedido com o caminho do `access`, sem o prefixo do BFF. */

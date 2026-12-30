@@ -1,11 +1,11 @@
-import { type ApiResult, SESSION_EXPIRED_MESSAGE } from './api-result';
+import { withAccessFailures } from './access-failures';
 import { type AutomationApi, createAutomationApi } from './automation-api';
 import { type BindingApi, createBindingApi } from './binding-api';
 import { type BoardApi, createBoardApi } from './board-api';
 import { type CardApi, createCardApi } from './card-api';
 import { type ConnectionApi, createConnectionApi } from './connection-api';
 import { withForbiddenReport } from './forbidden-responses';
-import { createHttpClient, type HttpClient } from './http-client';
+import { createHttpClient } from './http-client';
 import {
   createInboundIntegrationApi,
   type InboundIntegrationApi,
@@ -60,35 +60,11 @@ export const PANEL_API_TIMEOUT_MS = 15_000;
  * `Bearer` de quem está logado, e o navegador nunca chama o serviço direto nem guarda token.
  */
 export const PANEL_API_ROUTE = '/panel-api';
-const UNAUTHORIZED = 401;
-
-/**
- * O 401 do BFF é a sessão que acabou; as telas mostram a mensagem do erro, então ela já sai com o texto de sessão
- * expirada, o mesmo da administração de acesso.
- */
-function withExpiryMessage<T>(result: ApiResult<T>): ApiResult<T> {
-  if (result.ok || result.error.status !== UNAUTHORIZED) {
-    return result;
-  }
-  return {
-    ok: false,
-    error: { ...result.error, message: SESSION_EXPIRED_MESSAGE },
-  };
-}
-
-function withSessionExpiry(client: HttpClient): HttpClient {
-  return {
-    request: async (request) =>
-      withExpiryMessage(await client.request(request)),
-    download: async (path) => withExpiryMessage(await client.download(path)),
-  };
-}
-
 /** A API do painel pelo BFF. */
 export function createPanelApi(config: PanelApiConfig = {}): PanelApi {
   const { timeoutMs = PANEL_API_TIMEOUT_MS, fetch } = config;
   const client = withForbiddenReport(
-    withSessionExpiry(
+    withAccessFailures(
       createHttpClient({ baseUrl: PANEL_API_ROUTE, timeoutMs, fetch }),
     ),
   );

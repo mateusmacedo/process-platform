@@ -104,7 +104,10 @@ describe('excluir o espaço', () => {
     confirm(await openDeleteDialog());
 
     await waitFor(() =>
-      expect(api.deleteWorkspace).toHaveBeenCalledWith('w-1'),
+      expect(api.deleteWorkspace).toHaveBeenCalledWith({
+        workspaceId: 'w-1',
+        idempotencyKey: expect.any(String),
+      }),
     );
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith('/administracao/espacos'),
@@ -129,7 +132,10 @@ describe('excluir o espaço', () => {
     confirm(await openDeleteDialog());
 
     await waitFor(() =>
-      expect(api.deleteWorkspace).toHaveBeenCalledWith('w-1'),
+      expect(api.deleteWorkspace).toHaveBeenCalledWith({
+        workspaceId: 'w-1',
+        idempotencyKey: expect.any(String),
+      }),
     );
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith('/administracao/espacos'),

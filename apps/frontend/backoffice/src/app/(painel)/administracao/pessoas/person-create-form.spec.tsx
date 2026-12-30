@@ -63,6 +63,7 @@ describe('PersonCreateForm', () => {
       }),
     );
     expect(api.createPerson).toHaveBeenCalledWith({
+      idempotencyKey: expect.any(String),
       email: 'bia@example.com',
       name: 'Bia Lima',
     });
