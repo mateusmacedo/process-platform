@@ -27,6 +27,7 @@ public enum Permission {
   EXECUTIONS_START("executions:start"),
   EXECUTIONS_MANAGE("executions:manage"),
   EXECUTIONS_MIGRATE("executions:migrate"),
+  EXECUTIONS_OVERRIDE_CHECK("executions:override-check"),
   TASKS_READ("tasks:read"),
   TASKS_ASSIGN("tasks:assign"),
   TASKS_COMPLETE("tasks:complete"),
