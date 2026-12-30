@@ -42,7 +42,8 @@ const C_TOKEN = new RegExp(
   'g',
 );
 const HASH_LINE_COMMENT = /(^|\s)#.*$/gm;
-const EVENT_LITERAL = `["\`]${EVENT_TYPE.replaceAll('.', String.raw`\.`)}["\`]`;
+const ESCAPED_EVENT_TYPE = EVENT_TYPE.replaceAll('.', String.raw`\.`);
+const EVENT_LITERAL = `["\`]${ESCAPED_EVENT_TYPE}["\`]`;
 const EVENT_CONSTANT = new RegExp(
   String.raw`\b([A-Za-z_]\w*)(?:\s+string)?\s*:?=\s*${EVENT_LITERAL}`,
   'g',
