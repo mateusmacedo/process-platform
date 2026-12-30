@@ -514,3 +514,14 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **Questão 1**: a checagem achou sete rotas do `integration` que recusam o pedido sem a chave e não o dizem no contrato. **Opções**: 1) dispensa com motivo (proposta do devops); 2) declarar no contrato agora. **Escolhida**: 2; o serviço já cumpre, e o contrato passa a dizer a verdade a quem integra.
 - **Questão 2**: cinco rotas de `board`, `run` e `task` sem chave. **Escolhida**: ficam na lista pendente com a #325, que já as cita, para a decisão rota a rota no pacote 2.
 - **Questão 3**: duas trocas de espaço muito rápidas saíam em dois pedidos sem ordem garantida, e a conta podia guardar o espaço de antes. **Opções**: 1) aceitar como limite; 2) cancelar o pedido anterior; perde: o cancelado pode já ter chegado; 3) uma gravação por vez, na ordem. **Escolhida**: 3; teste escrito antes e visto vermelho.
+
+### 70. A revisão independente do pacote do acesso (30/12/2026, 07:55)
+
+- **Origem**: `retornos/acesso-revisor.md` da GH-326: nenhum achado grave, três médios e sete leves. **Corrigidos, com teste antes**: M1, M2, M3, L1, L4, L5, L6 e L7.
+- **M1 e L4, leitura atrasada**. **Opções**: 1) leitura forte em toda leitura de pessoa; perde: custo dobrado em cada pedido; 2) leitura forte só onde a decisão depende dela (refazer os passos do provedor e a corrida do registro). **Escolhida**: 2.
+- **M2 e L5, outra pessoa na mesma aba**. **Opções**: 1) recarregar a página; 2) remontar as telas e esquecer o último espaço anotado quando a pessoa da sessão muda. **Escolhida**: 2, no mesmo lugar que já remonta na troca de espaço.
+- **M3, o alerta que se apaga com a etapa parada**. **Opções**: 1) alerta sem janela, fechado à mão; 2) o worker repete a linha enquanto espera, no máximo uma a cada 4 minutos por instância, com quantas execuções esperam, e o alerta olha 10 minutos; 3) uma linha por tentativa; perde: enche o log. **Escolhida**: 2. Revê a linha única da entrada 62.
+- **L6, contrato atrasado**. **Escolhida**: a esteira reprova quando o `openapi.yaml` gerado no build difere do que está no git, no job que já compila, sem compilar de novo.
+- **L2, limite aceito**: conceder a administração, cair antes do recibo, outra pessoa retirar e a primeira repetir concede de novo. Sem recibo, a repetição é um pedido novo de quem tem permissão, e o servidor não tem como saber a ordem das intenções. Fica escrito no código e no ADR 0032.
+- **L3, limite aceito**: a criação que valeu, seguida do primeiro acesso da pessoa e da repetição, responde `409`. A pessoa existe e nada se duplica.
+- A #325 não fecha com este PR: ficam 16 rotas do `process` e 5 de `board`, `run` e `task`, para o pacote 2.
