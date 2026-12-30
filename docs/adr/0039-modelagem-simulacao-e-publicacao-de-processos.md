@@ -33,3 +33,13 @@ Alternativas que ficaram de fora:
 - **Ganhos**: uma semântica só para a simulação e a execução; a simulação é rápida, sem custo de motor e testável sem I/O; a publicação é uma gravação condicional no próprio serviço, sem dependência do motor no `process`.
 - **Custos e riscos**: o interpretador não pode usar relógio, aleatório nem I/O, e isso precisa de teste; a extração para a lib, na entrega de execução, mexe também no `process`; a versão guarda o grafo inteiro, e o hash depende de uma serialização canônica estável.
 - **Gatilho de revisão**: um tipo de nó cuja semântica peça I/O durante a interpretação; o grafo passar dos limites do S3 ou do DynamoDB; o primeiro consumidor da publicação (aí entra o evento pela outbox do ADR 0032).
+
+## Adendo (30/12/2026): volta a uma revisão anterior e conjuntos de exemplo
+
+Este adendo estende as revisões imutáveis e a simulação e não altera a decisão acima.
+
+- **Histórico**: a lista é paginada (até 50 por página, com `nextCursor`), e uma revisão é lida com o documento dela. A comparação aceita a revisão como lado, na forma `r<número>`, além de `draft` e do número de uma versão.
+- **Volta**: não apaga nem reescreve. `POST .../draft/revisions/{number}/restore`, com `If-Match` e `Idempotency-Key`, grava uma revisão nova com o documento antigo e a marca `restoredFrom`. A revisão que cita o que não existe mais é aceita, porque o rascunho pode estar inválido; a validação mostra o problema e a publicação continua barrada.
+- **Conjuntos de exemplo**: o caminho percorrido numa simulação (nome, Início, dados de entrada e respostas) pode ser guardado no `process`, com o mesmo formato que a simulação recebe, que não muda. O valor pode ser dado pessoal: ler e gravar pede `processes:update`, a listagem não traz os valores, e nome e valores não vão para log, medida nem trace.
+- **Limites**: até 20 conjuntos vivos por processo, 64 KiB e 200 respostas por conjunto, e nome de 1 a 80 caracteres, único no processo sem diferenciar maiúsculas. O conjunto vence 90 dias depois da última gravação, pelo TTL, e a leitura já pula o vencido. O limite conta os conjuntos vivos; o contador gravado na transação só impede duas criações simultâneas de passarem dele, porque o vencimento apaga o item sem baixar contador.
+- **Exclusão do espaço**: o `process` não a consome. Ninguém lê o conjunto de um espaço excluído, porque o `access` não concede permissão nele, e o prazo de 90 dias o remove.

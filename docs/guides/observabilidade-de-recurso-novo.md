@@ -584,7 +584,8 @@ Se uma linha não aparece no Loki, confira o grupo no CloudWatch do Floci antes 
 
 O que a base não cobre hoje. O plano de um recurso que passa por ela diz isso.
 
-- **Lentidão e ação abandonada no navegador.** O painel relata erro, e não tempo de tela nem desistência: quem opera só vê a demora do lado do servidor, na `request_completed` do BFF.
+- **Lentidão e ação abandonada no navegador, só no que foi ligado.** As medidas `ClientScreenReady` e `ClientActionAbandoned` não saem sozinhas: tela nova chama `useScreenReady`, e formulário novo chama `useAbandonReport`, com a ação acrescentada à lista fechada do painel e do BFF. A rota nova também entra na lista de rotas das medidas, que é duplicada entre os dois. A tela que não chama nenhum dos dois só aparece em `ClientWebVital`.
+- **Navegação interna.** O navegador mede `LCP`, `INP` e `CLS` por documento, e as três ficam na rota em que ele abriu; a navegação dentro do painel só é medida pelo `screen_ready`.
 
 ## O que foi visto na pilha local
 
@@ -599,6 +600,8 @@ Conferido em 27/12/2026, com a pilha no ar e execuções feitas pela tela:
 - **Consultas da seção [Conferir no ambiente local](#conferir-no-ambiente-local).** Todas rodaram; a da execução com mais de uma hora não achou nenhuma.
 
 ## O que não foi conferido
+
+- **Medidas do navegador e repetições (30/12/2026).** Os gráficos de `ClientWebVital`, `ClientScreenReady` e `ClientActionAbandoned` no dashboard **Tempo real e BFF**, o de `ReplayedRequests` no **Autorização** e os alertas `tela-lenta` e `interacao-lenta` ainda não foram vistos com a pilha no ar.
 
 - Os spans do SDK da AWS na API do `integration`, as chamadas ao SES e as execuções que terminam como `run failed` e `run cancelled`: não apareceram na amostra lida.
 - Na maioria dos serviços Java, o teste desliga a propriedade do SDK da AWS (`%test.quarkus.<serviço>.telemetry.enabled=false`). Quem prova o span por teste é o `run-consumer`.
