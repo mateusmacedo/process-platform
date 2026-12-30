@@ -67,14 +67,16 @@ class AccessGrantsTest {
   }
 
   @Test
-  void aFailureOfAccessBecomesAnInternalFailure() {
+  void aFailureOfAccessIsNotAnInternalFailure() {
     AccessClient client = authorization -> Uni.createFrom()
         .failure(new IllegalArgumentException("fora do ar"));
 
     var pending = new AccessGrants(client, token()).in(WORKSPACE);
-    Throwable failure = assertThrows(IllegalStateException.class,
+    Throwable failure = assertThrows(
+        Throwable.class,
         () -> awaitResult(pending));
 
+    assertNotInternal(failure);
     assertInstanceOf(IllegalArgumentException.class, failure.getCause());
   }
 
@@ -118,10 +120,17 @@ class AccessGrantsTest {
     };
 
     var pending = new AccessGrants(client, token()).in(WORKSPACE);
-    Throwable failure = assertThrows(IllegalStateException.class,
+    Throwable failure = assertThrows(
+        Throwable.class,
         () -> awaitResult(pending));
 
+    assertNotInternal(failure);
     assertSame(refused, failure.getCause());
     assertEquals(asked, calls.get());
+  }
+
+  private static void assertNotInternal(Throwable failure) {
+    assertFalse(failure instanceof IllegalStateException,
+        "the failure of the access is not an internal one: " + failure);
   }
 }
