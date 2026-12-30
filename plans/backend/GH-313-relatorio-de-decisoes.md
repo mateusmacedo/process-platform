@@ -563,3 +563,27 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 
 - **Origem**: terceira análise do Sonar no PR #368: E2E e testes verdes, 2 achados. O conserto da entrada 76 tratava um campo ausente; o caminho apontado é o do resultado inteiro ausente num recibo que diz ter um.
 - **Opções**: 1) devolver nulo, como no comando sem resposta; 2) recusar com erro que diz o formato. **Escolhida**: 2: a repetição não pode responder vazio como se nada houvesse a devolver.
+
+### 72. A chave, as revisões e os conjuntos de exemplo do `process` (30/12/2026, 09:22)
+
+- **Origem**: `GH-313-levantamento/retornos/simulacao-qa-1.md`, com as opções das sete escolhas, aceitas.
+- **De onde vem o recibo**. **Opções**: 1) manter o `CommandContext` próprio do serviço, com um segundo resumo; perde: duas implementações da mesma regra; 2) a lib `packages/idempotency`, como o `access`. **Escolhida**: 2. O recibo gravado antes da troca continua sendo aceito.
+- **O nome do conjunto com maiúsculas e minúsculas**. **Opções**: 1) diferenciar; 2) a mesma chave de nome do processo (`Names.key`). **Escolhida**: 2, a convenção do serviço.
+- **A resposta de um campo que não existe mais**: a simulação a ignora em silêncio; a tela lista essas respostas, como o desenho pede.
+- **O espaço excluído**: barrado pela permissão do `access`, com o resíduo já aceito no pacote 1.
+
+### 73. A chave nas gravações do `process` (30/12/2026, 10:00)
+
+- **Origem**: `GH-313-levantamento/retornos/simulacao-backend-1.md`, com as opções das treze escolhas, aceitas.
+- **Provado**: `process-core` 1.203 testes sem falha; no `process`, os testes da chave passam nas 14 rotas. Das 47 falhas, 33 são das rotas de revisão e de conjunto de exemplo, ainda não escritas, e 14 são contagens de ações que mudam porque o recibo entrou na transação.
+- **O risco do `ClientRequestToken`**: fechado. O `TransactWriteItemsRequest` do SDK 2.54.13 declara o campo com `DefaultValueTrait.idempotencyToken`, e o SDK o preenche.
+- **A disputa nos itens do agregado**. **Opções**: 1) `409`, como o desenho; 2) `412`, como os testes atuais fixam; o painel já sabe recarregar. **Escolhida**: 2. O `409` fica para a disputa no recibo.
+- **Os dois tipos sem uso no núcleo** (`IdempotencyKey` e `Receipt` do serviço): saem, com os casos de teste deles; a lib já os cobre.
+
+### 74. As revisões e os conjuntos de exemplo no `process` (30/12/2026, 10:26)
+
+- **Origem**: `GH-313-levantamento/retornos/simulacao-backend-2.md` e `simulacao-qa-2.md`, com as opções de cada escolha, aceitas.
+- **O limite de 20 conjuntos**. **Opções**: 1) contador com a condição `< 20`, como o desenho; perde: o vencimento apaga o conjunto sem baixar o contador, e o processo travaria depois de 20 criações; 2) contar os conjuntos vivos, com o contador só como trava entre criações simultâneas. **Escolhida**: 2.
+- **O texto de quem perde a disputa**: `409` com "Tente de novo", sem gravar.
+- **Provado**: `process-core` 1.219 testes e `process` 992, sem falha além das duas do espelho de rotas, que esperavam as sete rotas no `serverless.yml`, já escritas. A role ganhou `s3:DeleteObject`, para apagar o documento que sobra de uma disputa.
+- **As gravações do `process`** saíram da lista de pendências do `check-idempotency`: todas têm chave ou dispensa escrita no contrato.
