@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import dev.processplatform.integration.core.IntegrationError;
@@ -57,13 +58,6 @@ public final class AcceptInboundMessage {
 
   public AcceptInboundMessage(FindActiveInboundClient findActiveClient,
       InboundReceptions receptions, InboundAcceptances acceptances,
-      Clock clock) {
-    this(findActiveClient, receptions, acceptances, clock,
-        DeletedWorkspaces.none());
-  }
-
-  public AcceptInboundMessage(FindActiveInboundClient findActiveClient,
-      InboundReceptions receptions, InboundAcceptances acceptances,
       Clock clock, DeletedWorkspaces deletedWorkspaces) {
     this.findActiveClient = Objects.requireNonNull(findActiveClient,
         "findActiveClient");
@@ -78,12 +72,28 @@ public final class AcceptInboundMessage {
     SenderKey senderKey = new SenderKey(command.senderKey());
     return findActiveClient.execute(command.clientId())
         .chain(found -> {
-          ActiveInboundClient active = found
-              .filter(integration -> belongsTo(integration, command))
-              .orElseThrow(IntegrationError::inboundMessageRefused);
+          Optional<ActiveInboundClient> active = found
+              .filter(integration -> belongsTo(integration, command));
+          if (active.isEmpty()) {
+            return refused(command.workspace());
+          }
           return refuseDeleted(command.workspace())
-              .chain(() -> accept(command, active, senderKey));
+              .chain(() -> accept(command, active.get(), senderKey));
         });
+  }
+
+  /**
+   * WHY: a exclusão do workspace desliga a integração, e a recusa continua a
+   * dizer no log e na medida que o motivo é a exclusão; a resposta a quem
+   * chamou é a mesma. Só a marca local é lida, para uma credencial qualquer
+   * não provocar consulta ao {@code access}.
+   */
+  private Uni<InboundAcceptance> refused(WorkspaceId workspace) {
+    return deletedWorkspaces.marked(workspace)
+        .flatMap(deleted -> Uni.createFrom()
+            .failure(Boolean.TRUE.equals(deleted)
+                ? IntegrationError.workspaceDeleted()
+                : IntegrationError.inboundMessageRefused()));
   }
 
   private Uni<Void> refuseDeleted(WorkspaceId workspace) {

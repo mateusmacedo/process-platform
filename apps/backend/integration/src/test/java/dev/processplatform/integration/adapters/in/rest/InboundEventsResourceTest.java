@@ -4,12 +4,18 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.tracing.fixtures.MeasureLines;
+import dev.processplatform.integration.CapturedLog;
 import dev.processplatform.integration.core.domain.model.InboundDefinition;
 import dev.processplatform.integration.core.domain.model.InboundIntegration;
 import dev.processplatform.integration.core.domain.model.InboundKind;
@@ -47,8 +53,22 @@ class InboundEventsResourceTest {
   @Inject
   InMemoryInboundAcceptanceStore acceptances;
 
+  @Inject
+  InMemoryWorkspaceClosureStore closures;
+
+  @Inject
+  StubbedWorkspaceStatus workspaceStatus;
+
+  @AfterEach
+  void leaveTheWorkspaceActive() {
+    closures.clear();
+    workspaceStatus.clear();
+  }
+
   @BeforeEach
   void startWithAnActiveCardIntegration() {
+    closures.clear();
+    workspaceStatus.clear();
     store.clear();
     acceptances.clear();
     store.seed(InboundIntegration.create(new IntegrationId("int-1"),
@@ -72,6 +92,40 @@ class InboundEventsResourceTest {
         .header("Idempotency-Key", "evt-1").body(VALID_CARD)
         .post(EVENTS).then().statusCode(202)
         .body("messageId", equalTo(messageId));
+  }
+
+  @Test
+  void refusesTheEventOfADeletedWorkspaceWithTheBodyOfAnyOtherForbidden() {
+    String usual = given().contentType(ContentType.JSON)
+        .header("Idempotency-Key", "evt-d1").body(VALID_CARD)
+        .post(EVENTS.replace("int-1", "int-404")).then().statusCode(403)
+        .extract().path("error.message");
+    workspaceStatus.deleted();
+
+    try (CapturedLog log = CapturedLog.of(InboundEventsResource.class);
+        MeasureLines measures = MeasureLines.capture()) {
+      given().contentType(ContentType.JSON)
+          .header("Idempotency-Key", "evt-d2").body(VALID_CARD)
+          .post(EVENTS).then().statusCode(403)
+          .body("error.code", equalTo("forbidden"))
+          .body("error.message", equalTo(usual))
+          .body("error.fields", nullValue());
+
+      assertTrue(log.messages().contains(
+          "Effect refused: workspace deleted effect=inbound workspaceId=w-1"));
+      assertEquals(1,
+          measures.of("DeletedWorkspaceRefusals").size());
+    }
+  }
+
+  @Test
+  void answersUnavailableWhenTheSituationOfTheWorkspaceIsUnknown() {
+    workspaceStatus.unavailable();
+
+    given().contentType(ContentType.JSON)
+        .header("Idempotency-Key", "evt-u1").body(VALID_CARD)
+        .post(EVENTS).then().statusCode(503)
+        .body("error.code", equalTo("workspace_status_unavailable"));
   }
 
   @Test

@@ -48,6 +48,10 @@ public class InMemoryInboundStore
     identityDown = false;
   }
 
+  public void deleteWorkspace(WorkspaceId deleted) {
+    integrations.refuseWritesWhen(deleted::equals);
+  }
+
   public void identityDown(boolean down) {
     identityDown = down;
   }

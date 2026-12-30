@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import dev.processplatform.integration.core.IntegrationError;
 import dev.processplatform.integration.core.domain.model.DeliveryId;
@@ -47,6 +48,15 @@ public final class InMemoryWebhooks
   private boolean failSecretStore;
   private boolean failSecretRemove;
   private boolean failAdd;
+  private Predicate<WorkspaceId> closed = workspace -> false;
+
+  /**
+   * NOTE: espelha a condição da marca na transação do DynamoDB, que só vale
+   * para criar e alterar; as gravações do encerramento passam.
+   */
+  public void refuseWritesWhen(Predicate<WorkspaceId> deleted) {
+    closed = deleted;
+  }
 
   public void failSecretStore() {
     failSecretStore = true;
@@ -69,6 +79,7 @@ public final class InMemoryWebhooks
     deliveries.clear();
     receipts.clear();
     secrets.clear();
+    closed = workspace -> false;
     limit = WebhookSubscription.MAX_PER_WORKSPACE;
     stopFailing();
   }
@@ -131,6 +142,10 @@ public final class InMemoryWebhooks
   @Override
   public Uni<Void> add(WebhookSubscription subscription,
       IdempotencyReceipt receipt) {
+    if (closed.test(subscription.workspace())) {
+      return Uni.createFrom()
+          .failure(IntegrationError.workspaceDeletedOnWrite());
+    }
     if (failAdd) {
       return Uni.createFrom().failure(new IllegalStateException("add"));
     }
@@ -145,6 +160,10 @@ public final class InMemoryWebhooks
   @Override
   public Uni<Void> change(WebhookSubscription subscription,
       long expectedRevision, IdempotencyReceipt receipt) {
+    if (closed.test(subscription.workspace())) {
+      return Uni.createFrom()
+          .failure(IntegrationError.workspaceDeletedOnWrite());
+    }
     WebhookSubscription current = subscriptions.get(
         key(subscription.workspace(), subscription.id()));
     if (current == null) {

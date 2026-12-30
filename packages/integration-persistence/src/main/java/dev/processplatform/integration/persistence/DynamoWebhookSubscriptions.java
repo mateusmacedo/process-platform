@@ -53,7 +53,8 @@ public class DynamoWebhookSubscriptions implements WebhookSubscriptions {
             ":pk", IntegrationTable.text(
                 IntegrationTable.workspacePartition(workspace)),
             ":prefix", IntegrationTable.text(
-                IntegrationTable.SUBSCRIPTION_PREFIX)));
+                IntegrationTable.SUBSCRIPTION_PREFIX)))
+        .consistentRead(true);
     return queryAll(query, null, new ArrayList<>())
         .map(items -> items.stream().map(WebhookItems::toSubscription)
             .toList());
@@ -80,39 +81,36 @@ public class DynamoWebhookSubscriptions implements WebhookSubscriptions {
   @Override
   public Uni<Void> add(WebhookSubscription subscription,
       IdempotencyReceipt receipt) {
-    TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
-        .transactItems(
-            counterUpdate(subscription.workspace(), 1,
-                IntegrationWrites.NOT_LIMIT_REACHED,
-                Map.of(":limit", IntegrationTable.number(
-                    WebhookSubscription.MAX_PER_WORKSPACE))),
-            put(WebhookItems.subscription(subscription),
-                IntegrationWrites.RECEIPT_ABSENT,
-                Map.of(), Map.of()),
-            receiptWrite(receipt))
-        .build();
-    return transact(request, Map.of(
-        0, () -> IntegrationError.limitReached(
-            WebhookSubscription.MAX_PER_WORKSPACE),
-        2, IntegrationError::idempotencyKeyReused));
+    List<TransactWriteItem> writes = List.of(
+        counterUpdate(subscription.workspace(), 1,
+            IntegrationWrites.NOT_LIMIT_REACHED,
+            Map.of(":limit", IntegrationTable.number(
+                WebhookSubscription.MAX_PER_WORKSPACE))),
+        put(WebhookItems.subscription(subscription),
+            IntegrationWrites.RECEIPT_ABSENT, Map.of(), Map.of()),
+        receiptWrite(receipt));
+    return IntegrationWrites.transactWhileOpen(dynamo, table.value(),
+        subscription.workspace(), writes, Map.of(
+            0, () -> IntegrationError.limitReached(
+                WebhookSubscription.MAX_PER_WORKSPACE),
+            2, IntegrationError::idempotencyKeyReused));
   }
 
   @Override
   public Uni<Void> change(WebhookSubscription subscription,
       long expectedRevision, IdempotencyReceipt receipt) {
-    TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
-        .transactItems(
-            put(WebhookItems.subscription(subscription),
-                REVISION + " = :expected AND " + REMOVAL + " = :notMarked",
-                Map.of(REVISION, "revision", REMOVAL, REMOVAL_PENDING),
-                Map.of(":expected", IntegrationTable.number(expectedRevision),
-                    ":notMarked",
-                    AttributeValue.builder().bool(false).build())),
-            receiptWrite(receipt))
-        .build();
-    return transact(request, Map.of(
-        0, IntegrationError::preconditionFailed,
-        1, IntegrationError::idempotencyKeyReused));
+    List<TransactWriteItem> writes = List.of(
+        put(WebhookItems.subscription(subscription),
+            REVISION + " = :expected AND " + REMOVAL + " = :notMarked",
+            Map.of(REVISION, "revision", REMOVAL, REMOVAL_PENDING),
+            Map.of(":expected", IntegrationTable.number(expectedRevision),
+                ":notMarked",
+                AttributeValue.builder().bool(false).build())),
+        receiptWrite(receipt));
+    return IntegrationWrites.transactWhileOpen(dynamo, table.value(),
+        subscription.workspace(), writes, Map.of(
+            0, IntegrationError::preconditionFailed,
+            1, IntegrationError::idempotencyKeyReused));
   }
 
   @Override

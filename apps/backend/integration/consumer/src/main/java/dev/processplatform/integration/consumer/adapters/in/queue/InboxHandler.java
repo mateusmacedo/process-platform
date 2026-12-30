@@ -65,24 +65,10 @@ public class InboxHandler implements RequestStreamHandler {
         Clock.systemUTC());
   }
 
-  /**
-   * NOTE: sem o desligamento, a exclusão de workspace volta para a fila em vez
-   * de ser confirmada.
-   */
-  public InboxHandler(ObjectMapper json, FanOutEvent fanOut) {
-    this(json, fanOut, null, MetricLines.ofThisApplication(),
-        Clock.systemUTC());
-  }
-
-  InboxHandler(ObjectMapper json, FanOutEvent fanOut, MetricLines metrics,
-      Clock clock) {
-    this(json, fanOut, null, metrics, clock);
-  }
-
   InboxHandler(ObjectMapper json, FanOutEvent fanOut,
       ShutDownWorkspace shutDown, MetricLines metrics, Clock clock) {
-    this.shutDown = shutDown;
     this.json = Objects.requireNonNull(json, "json");
+    this.shutDown = Objects.requireNonNull(shutDown, "shutDown");
     this.fanOut = Objects.requireNonNull(fanOut, "fanOut");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
     this.clock = Objects.requireNonNull(clock, "clock");
@@ -160,14 +146,15 @@ public class InboxHandler implements RequestStreamHandler {
       FanOutEvent.InboundEvent event, MessageSpan span) {
     JsonNode body = message.path("detail").path("body");
     String deletedBy = body.path("deletedBy").asText("");
-    if (!event.workspace().value().equals(body.path("workspaceId").asText(""))
+    if (!isFromAccess(message.path("detail"))
+        || !event.workspace().value()
+            .equals(body.path("workspaceId").asText(""))
         || deletedBy.isBlank()) {
       span.failed(MALFORMED_MESSAGE);
-      LOG.warnf("Workspace deletion with an unreadable body; it goes back to"
-          + " the queue and then to the DLQ messageId=%s", messageId);
+      LOG.warnf("Workspace deletion outside the contract; it goes back to the"
+          + " queue and then to the DLQ messageId=%s", messageId);
       return false;
     }
-    Objects.requireNonNull(shutDown, "shutDown");
     ShutDownWorkspace.Progress progress = new ShutDownWorkspace.Progress();
     try {
       ShutDownWorkspace.Report report = shutDown
@@ -185,6 +172,13 @@ public class InboxHandler implements RequestStreamHandler {
           + " disabled=%d", event.workspace().value(), done.erased(),
           done.integrations() + done.subscriptions());
     }
+  }
+
+  /** WHY: a exclusão não se desfaz; só vale a que segue o contrato. */
+  private static boolean isFromAccess(JsonNode detail) {
+    JsonNode version = detail.path("aggregateVersion");
+    return "access".equals(detail.path("origin").asText(""))
+        && version.isIntegralNumber() && version.asLong() >= 1;
   }
 
   /** A idade do evento ao chegar: o tempo entre o fato e este consumo. */

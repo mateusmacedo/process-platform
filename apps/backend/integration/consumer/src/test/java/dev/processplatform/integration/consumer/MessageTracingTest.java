@@ -1,5 +1,6 @@
 package dev.processplatform.integration.consumer;
 
+import java.time.Clock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -12,6 +13,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.processplatform.integration.core.application.service.ShutDownWorkspace;
+import dev.processplatform.integration.core.application.service.InMemoryWorkspaceClosures;
+import dev.processplatform.integration.core.application.service.InMemoryWebhooks;
+import dev.processplatform.integration.core.application.service.InMemoryMachineClients;
+import dev.processplatform.integration.core.application.service.InMemoryInboundIntegrations;
 import dev.processplatform.integration.consumer.adapters.in.queue.DeliveriesHandler;
 import dev.processplatform.integration.consumer.adapters.in.queue.InboxHandler;
 import dev.processplatform.integration.consumer.adapters.out.queue.DeliveryMessages;
@@ -73,7 +79,10 @@ class MessageTracingTest {
     FanOutEvent fanOut = mock(FanOutEvent.class);
     when(fanOut.execute(any())).thenReturn(Uni.createFrom().item(1),
         Uni.createFrom().failure(new IllegalStateException("down")));
-    InboxHandler handler = new InboxHandler(JSON, fanOut);
+    InboxHandler handler = new InboxHandler(JSON, fanOut,
+        new ShutDownWorkspace(new InMemoryWorkspaceClosures(),
+            new InMemoryInboundIntegrations(), new InMemoryMachineClients(),
+            new InMemoryWebhooks(), Clock.systemUTC()));
     int before = recorded.all().size();
 
     JsonNode response = batch(handler::handleRequest,

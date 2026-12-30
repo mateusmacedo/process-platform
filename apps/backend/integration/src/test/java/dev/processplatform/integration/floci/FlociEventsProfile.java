@@ -20,6 +20,7 @@ public class FlociEventsProfile extends FlociIntegrationProfile {
     config.put("quarkus.oidc.ingest.token.issuer", issuer);
     config.put("quarkus.arc.exclude-types", String.join(",",
         "dev.processplatform.integration.adapters.in.rest.InMemoryInboundStore",
+        "dev.processplatform.integration.adapters.in.rest.InMemoryWorkspaceClosureStore",
         "dev.processplatform.integration.adapters.in.rest.InMemoryInboundAcceptanceStore",
         "dev.processplatform.integration.adapters.in.rest.InMemoryWebhookStore",
         "dev.processplatform.integration.adapters.in.rest.InMemoryGrants"));

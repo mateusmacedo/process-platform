@@ -8,6 +8,10 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.integration.consumer.adapters.out.http.DestinationGuard;
+import dev.processplatform.integration.core.application.service.InMemoryInboundIntegrations;
+import dev.processplatform.integration.core.application.service.InMemoryMachineClients;
+import dev.processplatform.integration.core.application.service.InMemoryWorkspaceClosures;
+import dev.processplatform.integration.core.application.service.StubWorkspaceStatus;
 import dev.processplatform.integration.core.application.service.Scenario;
 import io.smallrye.mutiny.Uni;
 import io.vertx.core.Vertx;
@@ -33,7 +37,11 @@ class UseCasesTest {
           attempt -> Uni.createFrom().voidItem(), Scenario.CLOCK));
       assertNotNull(useCases.attemptDelivery(scenario.store, scenario.store,
           scenario.store, request -> Uni.createFrom().nullItem(),
-          Scenario.CLOCK));
+          Scenario.CLOCK, new InMemoryWorkspaceClosures(),
+          new StubWorkspaceStatus()));
+      assertNotNull(useCases.shutDownWorkspace(
+          new InMemoryWorkspaceClosures(), new InMemoryInboundIntegrations(),
+          new InMemoryMachineClients(), scenario.store, Scenario.CLOCK));
       assertNotNull(useCases.sweepDueDeliveries(scenario.store,
           attempt -> Uni.createFrom().voidItem(), Scenario.CLOCK));
     } finally {

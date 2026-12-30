@@ -63,13 +63,6 @@ public final class AttemptDelivery {
 
   public AttemptDelivery(WebhookDeliveries deliveries,
       WebhookSubscriptions subscriptions, WebhookSecrets secrets,
-      WebhookSender sender, Clock clock, DoubleSupplier random) {
-    this(deliveries, subscriptions, secrets, sender, clock, random,
-        DeletedWorkspaces.none());
-  }
-
-  public AttemptDelivery(WebhookDeliveries deliveries,
-      WebhookSubscriptions subscriptions, WebhookSecrets secrets,
       WebhookSender sender, Clock clock, DoubleSupplier random,
       DeletedWorkspaces deletedWorkspaces) {
     this.deliveries = Objects.requireNonNull(deliveries, "deliveries");

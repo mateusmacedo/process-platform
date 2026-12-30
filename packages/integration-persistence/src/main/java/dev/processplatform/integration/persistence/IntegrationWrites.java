@@ -1,5 +1,6 @@
 package dev.processplatform.integration.persistence;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import dev.processplatform.integration.core.IntegrationError;
+import dev.processplatform.integration.core.domain.model.WorkspaceId;
 import dev.processplatform.integration.core.domain.model.IdempotencyReceipt;
 import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
@@ -26,6 +28,11 @@ final class IntegrationWrites {
   static final String RECEIPT_ABSENT = "attribute_not_exists(pk)";
   static final String NOT_LIMIT_REACHED = "attribute_not_exists(#count) OR #count < :limit";
 
+  private static final String CONFLICT = "TransactionConflict";
+  private static final Duration CONFLICT_BACKOFF = Duration.ofMillis(50);
+  private static final Duration CONFLICT_MAX_BACKOFF = Duration.ofMillis(400);
+  private static final int CONFLICT_RETRIES = 3;
+
   private IntegrationWrites() {
   }
 
@@ -38,6 +45,56 @@ final class IntegrationWrites {
         .onFailure(TransactionCanceledException.class)
         .transform(failure -> DynamoRefusals.refusal(
             failure, byPosition));
+  }
+
+  /**
+   * Grava só enquanto o workspace não tem a marca de excluído. A marca ausente
+   * entra como o último item, e a recusa dela vale antes de qualquer outra.
+   *
+   * <p>
+   * WHY: a conferência trava o item da marca, e duas gravações simultâneas do
+   * mesmo workspace podem se cancelar por conflito. O cancelamento não grava
+   * nada, então a transação é repetida.
+   */
+  static Uni<Void> transactWhileOpen(DynamoDbAsyncClient dynamo, String table,
+      WorkspaceId workspace, List<TransactWriteItem> writes,
+      Map<Integer, Supplier<IntegrationError>> byPosition) {
+    List<TransactWriteItem> guarded = new ArrayList<>(writes);
+    guarded.add(openWorkspace(table, workspace));
+    TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
+        .transactItems(guarded).build();
+    return Uni.createFrom().completionStage(
+        () -> dynamo.transactWriteItems(request))
+        .replaceWithVoid()
+        .onFailure(IntegrationWrites::conflicted)
+        .retry().withBackOff(CONFLICT_BACKOFF, CONFLICT_MAX_BACKOFF)
+        .atMost(CONFLICT_RETRIES)
+        .onFailure(TransactionCanceledException.class)
+        .transform(failure -> openRefusal(
+            (TransactionCanceledException) failure, writes.size(), byPosition));
+  }
+
+  private static TransactWriteItem openWorkspace(String table,
+      WorkspaceId workspace) {
+    return TransactWriteItem.builder()
+        .conditionCheck(check -> check.tableName(table)
+            .key(DynamoWorkspaceClosures.key(workspace))
+            .conditionExpression(RECEIPT_ABSENT))
+        .build();
+  }
+
+  private static boolean conflicted(Throwable failure) {
+    return failure instanceof TransactionCanceledException canceled
+        && canceled.cancellationReasons().stream()
+            .anyMatch(reason -> CONFLICT.equals(reason.code()));
+  }
+
+  private static Throwable openRefusal(TransactionCanceledException canceled,
+      int markPosition, Map<Integer, Supplier<IntegrationError>> byPosition) {
+    if (DynamoRefusals.conditionFailed(canceled, markPosition)) {
+      return IntegrationError.workspaceDeletedOnWrite();
+    }
+    return DynamoRefusals.refusal(canceled, byPosition);
   }
 
   static TransactWriteItem receiptWrite(String table,

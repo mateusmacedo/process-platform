@@ -24,6 +24,8 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.CreateUserP
 import software.amazon.awssdk.services.cognitoidentityprovider.model.DeleteUserPoolClientRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.DeleteUserPoolClientResponse;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.OAuthFlowType;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.DescribeUserPoolRequest;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.DescribeUserPoolResponse;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.ResourceNotFoundException;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.UserPoolClientType;
 
@@ -108,6 +110,9 @@ class CognitoMachineClientsTest {
 
   @Test
   void deleteSucceedsWhenTheClientIsAlreadyGone() {
+    when(cognito.describeUserPool(any(DescribeUserPoolRequest.class)))
+        .thenReturn(CompletableFuture.completedFuture(
+            DescribeUserPoolResponse.builder().build()));
     when(cognito.deleteUserPoolClient(any(DeleteUserPoolClientRequest.class)))
         .thenReturn(CompletableFuture.failedFuture(
             ResourceNotFoundException.builder().message("sumiu").build()));
@@ -127,11 +132,32 @@ class CognitoMachineClientsTest {
 
   @Test
   void deleteSucceedsWhenTheMissingClientIsWrappedInACompletionException() {
+    when(cognito.describeUserPool(any(DescribeUserPoolRequest.class)))
+        .thenReturn(CompletableFuture.completedFuture(
+            DescribeUserPoolResponse.builder().build()));
     when(cognito.deleteUserPoolClient(any(DeleteUserPoolClientRequest.class)))
         .thenReturn(CompletableFuture.failedFuture(new CompletionException(
             ResourceNotFoundException.builder().message("sumiu").build())));
 
     clients.delete("client-1").await().indefinitely();
+  }
+
+  @Test
+  void deleteFailsWhenThePoolThatWouldHoldTheClientIsMissing() {
+    when(cognito.deleteUserPoolClient(any(DeleteUserPoolClientRequest.class)))
+        .thenReturn(CompletableFuture.failedFuture(
+            ResourceNotFoundException.builder().message("sumiu").build()));
+    when(cognito.describeUserPool(any(DescribeUserPoolRequest.class)))
+        .thenReturn(CompletableFuture.failedFuture(
+            ResourceNotFoundException.builder().message("sem pool").build()));
+
+    Uni<?> pending = clients.delete("client-1");
+
+    assertThrows(IntegrationError.class, () -> awaitResult(pending));
+    ArgumentCaptor<DescribeUserPoolRequest> captor = ArgumentCaptor
+        .forClass(DescribeUserPoolRequest.class);
+    verify(cognito).describeUserPool(captor.capture());
+    assertEquals(POOL, captor.getValue().userPoolId());
   }
 
   @Test

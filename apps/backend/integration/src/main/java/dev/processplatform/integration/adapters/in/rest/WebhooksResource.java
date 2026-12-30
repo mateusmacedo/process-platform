@@ -93,9 +93,11 @@ public class WebhooksResource {
       @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
       @Valid @NotNull CreateWebhookRequest request) {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
-    return createWebhook.execute(new CreateWebhook.Command(workspace,
-        RestHeaders.idempotencyKey(idempotencyKey), request.name(),
-        request.url(), request.events(), request.enabled()))
+    return RefusedWrites
+        .observed(createWebhook.execute(new CreateWebhook.Command(workspace,
+            RestHeaders.idempotencyKey(idempotencyKey), request.name(),
+            request.url(), request.events(), request.enabled())),
+            "webhook", workspaceId)
         .map(created -> Response
             .status(Response.Status.CREATED)
             .header(RestHeaders.LOCATION,
@@ -143,11 +145,13 @@ public class WebhooksResource {
       @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
       @Valid @NotNull ChangeWebhookRequest request) {
     long expected = RestHeaders.revision(ifMatch);
-    return changeWebhook.execute(new ChangeWebhook.Command(
-        new WorkspaceId(workspaceId), new WebhookId(webhookId),
-        RestHeaders.idempotencyKey(idempotencyKey), expected,
-        request.name(), request.url(), request.events(),
-        request.enabled()))
+    return RefusedWrites
+        .observed(changeWebhook.execute(new ChangeWebhook.Command(
+            new WorkspaceId(workspaceId), new WebhookId(webhookId),
+            RestHeaders.idempotencyKey(idempotencyKey), expected,
+            request.name(), request.url(), request.events(),
+            request.enabled())),
+            "webhook", workspaceId)
         .map(changed -> Response.ok(WebhookResponse.of(changed))
             .header(RestHeaders.ETAG,
                 RestHeaders.revisionEtag(changed.revision()))

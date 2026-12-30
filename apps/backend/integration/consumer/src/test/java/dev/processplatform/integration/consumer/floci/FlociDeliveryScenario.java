@@ -1,5 +1,12 @@
 package dev.processplatform.integration.consumer.floci;
 
+import java.time.Clock;
+import dev.processplatform.integration.core.application.service.ShutDownWorkspace;
+import dev.processplatform.integration.core.application.service.InMemoryWorkspaceClosures;
+import dev.processplatform.integration.core.application.service.InMemoryWebhooks;
+import dev.processplatform.integration.core.application.service.InMemoryMachineClients;
+import dev.processplatform.integration.core.application.service.InMemoryInboundIntegrations;
+import dev.processplatform.integration.core.application.service.NoWorkspaceDeleted;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -160,7 +167,10 @@ public abstract class FlociDeliveryScenario {
       clock);
   protected final FanOutEvent fanOut = new FanOutEvent(subscriptions,
       storedDeliveries, queue, clock);
-  protected final InboxHandler inboxHandler = new InboxHandler(JSON, fanOut);
+  protected final InboxHandler inboxHandler = new InboxHandler(JSON, fanOut,
+      new ShutDownWorkspace(new InMemoryWorkspaceClosures(),
+          new InMemoryInboundIntegrations(), new InMemoryMachineClients(),
+          new InMemoryWebhooks(), Clock.systemUTC()));
   private final List<WebhookId> webhooks = new ArrayList<>();
 
   /** A janela da varredura vê só as entregas do workspace deste teste. */
@@ -225,7 +235,7 @@ public abstract class FlociDeliveryScenario {
     AttemptDelivery attempt = new AttemptDelivery(storedDeliveries,
         subscriptions, secrets, new VertxWebhookSender(vertx,
             DestinationGuard.of(vertx, "local", allowlist)),
-        clock, () -> 0.5);
+        clock, () -> 0.5, NoWorkspaceDeleted.check());
     return new DeliveriesHandler(JSON, attempt);
   }
 

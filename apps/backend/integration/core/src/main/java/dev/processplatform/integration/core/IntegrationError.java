@@ -107,6 +107,15 @@ public final class IntegrationError extends RuntimeException {
         inboundMessageRefused().getMessage(), List.of());
   }
 
+  /**
+   * WHY: quem administra um workspace excluído já recebe a recusa de permissão;
+   * a gravação recusada pela marca responde igual.
+   */
+  public static IntegrationError workspaceDeletedOnWrite() {
+    return new IntegrationError(Code.WORKSPACE_DELETED,
+        forbidden().getMessage(), List.of());
+  }
+
   public static IntegrationError workspaceStatusUnavailable(Throwable cause) {
     return new IntegrationError(Code.WORKSPACE_STATUS_UNAVAILABLE,
         "Não foi possível conferir o workspace. Tente de novo em instantes.",

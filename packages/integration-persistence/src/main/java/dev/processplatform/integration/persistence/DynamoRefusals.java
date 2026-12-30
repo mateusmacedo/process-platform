@@ -24,6 +24,13 @@ final class DynamoRefusals {
   private DynamoRefusals() {
   }
 
+  static boolean conditionFailed(TransactionCanceledException canceled,
+      int position) {
+    List<CancellationReason> reasons = canceled.cancellationReasons();
+    return position < reasons.size()
+        && CONDITION_FAILED.equals(reasons.get(position).code());
+  }
+
   static Throwable refusal(TransactionCanceledException canceled,
       Map<Integer, Supplier<IntegrationError>> byPosition) {
     List<CancellationReason> reasons = canceled.cancellationReasons();
