@@ -180,9 +180,46 @@ export function createClientEventReporter(
 
 let active: ClientEventReporter | null = null;
 
-/** Liga o relato da aba; a função devolvida o desliga. Sem ele ligado, nada é relatado. */
+/** O evento ainda sem a rota da tela, que só o relato ligado conhece. */
+type EventOfScreen = (route: string) => ClientEvent;
+
+interface HeldEvent {
+  readonly path: string;
+  readonly eventOf: EventOfScreen;
+}
+
+let held: readonly HeldEvent[] = [];
+
+/**
+ * WHY: o relato só liga quando a configuração e a sessão chegam, e a tela pede os dados antes disso; o que falha nesse
+ * intervalo espera por ele, em vez de sumir.
+ */
+function reportOrHold(eventOf: EventOfScreen): void {
+  if (active !== null) {
+    active.report(eventOf(active.screenRoute()));
+    return;
+  }
+  if (held.length < MAX_EVENTS_PER_REPORT) {
+    held = [...held, { path: window.location.pathname, eventOf }];
+  }
+}
+
+/** NOTE: a falha de outra tela, como a de entrar, não tinha a quem ser contada e não sai com a rota errada. */
+function reportHeldEvents(reporter: ClientEventReporter): void {
+  const { pathname } = window.location;
+  const waiting = held;
+  held = [];
+  for (const { path, eventOf } of waiting) {
+    if (path === pathname) {
+      reporter.report(eventOf(reporter.screenRoute()));
+    }
+  }
+}
+
+/** Liga o relato da aba; a função devolvida o desliga. O que falha sem ele ligado espera o próximo, na mesma tela. */
 export function activateReporter(reporter: ClientEventReporter): () => void {
   active = reporter;
+  reportHeldEvents(reporter);
   return () => {
     reporter.stop();
     if (active === reporter) {
@@ -204,11 +241,8 @@ function errorFields(error: unknown): ErrorEventFields {
 }
 
 function reportError(kind: ClientErrorEvent['kind'], error: unknown): void {
-  active?.report({
-    kind,
-    route: active.screenRoute(),
-    ...errorFields(error),
-  });
+  const fields = errorFields(error);
+  reportOrHold((route) => ({ kind, route, ...fields }));
 }
 
 /** Relata a tela que quebrou. A mensagem e a pilha do erro ficam no navegador. */
@@ -224,12 +258,13 @@ export function reportScriptError(error: unknown): void {
 /** Relata o pedido que nem teve resposta: o BFF não o viu, e só o navegador pode contar. */
 export function reportRequestFailure(failure: RequestFailure): void {
   const { method, url, reason, durationMs } = failure;
-  active?.report({
+  const apiRoute = apiRouteOf(url);
+  reportOrHold((route) => ({
     kind: 'request_failed',
-    route: active.screenRoute(),
+    route,
     method,
-    apiRoute: apiRouteOf(url),
+    apiRoute,
     reason,
     durationMs: Math.min(durationMs, MAX_DURATION_MS),
-  });
+  }));
 }
