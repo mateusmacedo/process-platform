@@ -8,6 +8,8 @@ plugins {
 // o núcleo do serviço do qual faz parte, e nunca a aplicação HTTP dele. O
 // publicador e a varredura da outbox vêm da lib outbox, com o cliente do
 // DynamoDB dela e o do EventBridge da extensão (ADR 0040).
+// WHY: com fixtures de outro projeto nos testes, o plugin do Quarkus deixa de resolver sozinho a instrumentação do
+// SDK da AWS no classpath de teste; o de produção não muda.
 dependencies {
   implementation enforcedPlatform(
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
@@ -25,6 +27,7 @@ dependencies {
 
   testImplementation 'io.quarkus:quarkus-junit'
   testImplementation testFixtures(project(':tracing'))
+  testRuntimeOnly 'io.quarkiverse.amazonservices:quarkus-amazon-opentelemetry-internal'
 }
 
 // WHY: o teste marcado com a tag floci grava na tabela do Floci e fica fora do

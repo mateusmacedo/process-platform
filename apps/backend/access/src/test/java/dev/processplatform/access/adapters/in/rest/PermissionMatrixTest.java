@@ -110,10 +110,11 @@ class PermissionMatrixTest {
 
   /**
    * As rotas só do token de máquina, que recusam a pessoa antes de olhar a
-   * permissão ({@link MachineTokenTest}).
+   * permissão ({@link MachineTokenTest} e {@link WorkspaceStatusResourceTest}).
    */
-  private static final Set<String> MACHINE_ONLY = Set
-      .of("POST " + WORKSPACE + "/directory-resolutions");
+  private static final Set<String> MACHINE_ONLY = Set.of(
+      "POST " + WORKSPACE + "/directory-resolutions",
+      "GET " + WORKSPACE + "/status");
 
   @Inject
   AccessSeeds seeds;

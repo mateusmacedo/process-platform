@@ -241,8 +241,14 @@ table_item() {
     --key "{\"pk\":{\"S\":\"WS#${workspace_id}\"},\"sk\":{\"S\":\"${sort}\"}}" | jq -c '.Item // empty'
 }
 
+# WHY: o integration guarda a marca na partição do espaço, e o board e o run, numa partição só dela.
 workspace_marked() {
-  [[ -n "$(table_item "$1" CLOSED)" ]]
+  local table="$1" partition="WS#${workspace_id}#CLOSED"
+  if [[ "${table}" == "${integration_table}" ]]; then
+    partition="WS#${workspace_id}"
+  fi
+  [[ -n "$(aws_local dynamodb get-item --table-name "${table}" --consistent-read \
+    --key "{\"pk\":{\"S\":\"${partition}\"},\"sk\":{\"S\":\"CLOSED\"}}" | jq -c '.Item // empty')" ]]
 }
 
 integration_item_disabled() {
