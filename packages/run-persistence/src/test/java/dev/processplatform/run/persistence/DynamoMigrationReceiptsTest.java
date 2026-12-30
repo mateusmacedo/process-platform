@@ -10,6 +10,7 @@ import static dev.processplatform.run.persistence.MockedDynamo.await;
 import static dev.processplatform.run.persistence.MockedDynamo.canceled;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -39,6 +40,7 @@ import dev.processplatform.run.core.domain.model.ProcessRef;
 import dev.processplatform.run.core.domain.model.Revision;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
@@ -223,5 +225,18 @@ class DynamoMigrationReceiptsTest {
     assertEquals("conflict",
         assertFails(plans.save(WORKSPACE, PLAN, receipt(PLAN), NOW)).code()
             .value());
+  }
+
+  @Test
+  void namesTheUnknownKindOfAReceipt() {
+    Map<String, AttributeValue> item = new java.util.HashMap<>(
+        recorded(VIEW).item());
+    item.put("outcome", AttributeValue.fromS("audit"));
+    dynamo.reads(item);
+
+    IllegalStateException failure = assertThrows(IllegalStateException.class,
+        () -> found());
+
+    assertTrue(failure.getMessage().endsWith(": audit"), failure.getMessage());
   }
 }
