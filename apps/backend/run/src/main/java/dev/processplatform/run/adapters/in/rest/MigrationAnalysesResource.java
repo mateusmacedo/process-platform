@@ -55,6 +55,10 @@ public class MigrationAnalysesResource {
   }
 
   @POST
+  @APIResponse(responseCode = "202",
+      description = "A análise pedida",
+      content = @Content(
+          schema = @Schema(implementation = AnalysisResponse.class)))
   public Uni<RestResponse<AnalysisResponse>> request(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String planId,
@@ -68,6 +72,10 @@ public class MigrationAnalysesResource {
 
   @GET
   @Path("/{analysisId}")
+  @APIResponse(responseCode = "200",
+      description = "A análise",
+      content = @Content(
+          schema = @Schema(implementation = AnalysisResponse.class)))
   public Uni<RestResponse<AnalysisResponse>> read(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String planId,

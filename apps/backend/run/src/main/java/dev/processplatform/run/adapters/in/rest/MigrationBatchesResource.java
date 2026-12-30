@@ -69,6 +69,10 @@ public class MigrationBatchesResource {
   @POST
   @Path("/migration-plans/{planId}/batches")
   @Consumes(MediaType.APPLICATION_JSON)
+  @APIResponse(responseCode = "202",
+      description = "O lote pedido",
+      content = @Content(
+          schema = @Schema(implementation = BatchResponse.class)))
   public Uni<RestResponse<BatchResponse>> start(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String planId,
@@ -87,6 +91,10 @@ public class MigrationBatchesResource {
 
   @GET
   @Path("/migration-batches/{batchId}")
+  @APIResponse(responseCode = "200",
+      description = "O lote e o relatório dele",
+      content = @Content(
+          schema = @Schema(implementation = BatchResponse.class)))
   public Uni<RestResponse<BatchResponse>> read(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String batchId) {
@@ -98,6 +106,10 @@ public class MigrationBatchesResource {
 
   @POST
   @Path("/migration-batches/{batchId}/cancellations")
+  @APIResponse(responseCode = "200",
+      description = "O lote cancelado",
+      content = @Content(
+          schema = @Schema(implementation = BatchResponse.class)))
   public Uni<RestResponse<BatchResponse>> cancel(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String batchId) {
