@@ -2,7 +2,7 @@ package dev.processplatform.tracing;
 
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdkBuilder;
 import io.quarkus.opentelemetry.runtime.AutoConfiguredOpenTelemetrySdkBuilderCustomizer;
-import jakarta.inject.Singleton;
+import jakarta.enterprise.context.ApplicationScoped;
 import org.jboss.logging.Logger;
 
 /**
@@ -13,7 +13,7 @@ import org.jboss.logging.Logger;
  * WHY: decora o exportador em vez de produzir outro, porque um bean
  * {@code SpanExporter} próprio desligaria o OTLP padrão do Quarkus.
  */
-@Singleton
+@ApplicationScoped
 public class TraceCleaning
     implements
       AutoConfiguredOpenTelemetrySdkBuilderCustomizer {
