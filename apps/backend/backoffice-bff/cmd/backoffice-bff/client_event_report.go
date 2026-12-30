@@ -25,6 +25,8 @@ const (
 	maxClientEventsPerReport   = 10
 	maxClientEventRouteLength  = 120
 	maxClientRequestDurationMs = 600_000
+	maxClientLayoutShift       = 10
+	layoutShiftVital           = "CLS"
 )
 
 // WHY: os formatos só aceitam o que o painel escreve no próprio código (modelo de
@@ -124,10 +126,19 @@ func (e clientEvent) valid() bool {
 	}
 }
 
+// NOTE: o CLS é uma pontuação sem unidade, ruim acima de 0,25; o LCP e o INP
+// são milissegundos.
+func maxWebVital(name string) float64 {
+	if name == layoutShiftVital {
+		return maxClientLayoutShift
+	}
+	return maxClientRequestDurationMs
+}
+
 func (e clientEvent) describesMeasure() bool {
 	switch e.Kind {
 	case webVitalEvent:
-		return clientWebVitalNames[e.Name] && e.Value != nil && *e.Value >= 0 && *e.Value <= maxClientRequestDurationMs &&
+		return clientWebVitalNames[e.Name] && e.Value != nil && *e.Value >= 0 && *e.Value <= maxWebVital(e.Name) &&
 			e.Action == "" && e.Reason == "" && e.DurationMs == nil
 	case screenReadyEvent:
 		return e.hasValidDuration() && !e.hasMeasureFields() && e.Reason == ""
