@@ -14,9 +14,14 @@ import (
 	"apps/backend/activity-worker/internal/machineauth"
 )
 
-type stubVerifier struct{ err error }
+type stubVerifier struct {
+	err    error
+	caller machineauth.Caller
+}
 
-func (s stubVerifier) Verify(context.Context, string) error { return s.err }
+func (s stubVerifier) Verify(context.Context, string) (machineauth.Caller, error) {
+	return s.caller, s.err
+}
 
 type stubChecker struct {
 	outcome core.CheckOutcome
@@ -81,9 +86,9 @@ func TestRotaDaConferenciaRecusa(t *testing.T) {
 		code          string
 	}{
 		"sem token":      {stubVerifier{}, nil, "", checkBodyJSON, http.StatusUnauthorized, "unauthenticated"},
-		"token inválido": {stubVerifier{machineauth.ErrUnauthenticated}, nil, "Bearer t", checkBodyJSON, http.StatusUnauthorized, "unauthenticated"},
-		"outro cliente":  {stubVerifier{machineauth.ErrForbidden}, nil, "Bearer t", checkBodyJSON, http.StatusForbidden, "forbidden"},
-		"sem chaves":     {stubVerifier{machineauth.ErrKeysUnavailable}, nil, "Bearer t", checkBodyJSON, http.StatusServiceUnavailable, "keys_unavailable"},
+		"token inválido": {stubVerifier{err: machineauth.ErrUnauthenticated}, nil, "Bearer t", checkBodyJSON, http.StatusUnauthorized, "unauthenticated"},
+		"outro cliente":  {stubVerifier{err: machineauth.ErrForbidden}, nil, "Bearer t", checkBodyJSON, http.StatusForbidden, "forbidden"},
+		"sem chaves":     {stubVerifier{err: machineauth.ErrKeysUnavailable}, nil, "Bearer t", checkBodyJSON, http.StatusServiceUnavailable, "keys_unavailable"},
 		"corpo ruim":     {stubVerifier{}, nil, "Bearer t", "{", http.StatusBadRequest, "invalid_input"},
 		"corpo grande":   {stubVerifier{}, nil, "Bearer t", `{"value":"` + strings.Repeat("a", 5000) + `"}`, http.StatusBadRequest, "invalid_input"},
 		"inválido":       {stubVerifier{}, core.ErrInvalidCheck, "Bearer t", checkBodyJSON, http.StatusBadRequest, "invalid_input"},

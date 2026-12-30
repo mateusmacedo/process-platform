@@ -14,6 +14,7 @@ type checkConfig struct {
 	issuer           string
 	oidcURL          string
 	taskClientID     string
+	runClientID      string
 	tableName        string
 	secretPrefix     string
 	processBaseURL   string
@@ -25,7 +26,7 @@ type checkConfig struct {
 }
 
 var checkRequiredKeys = []string{
-	"OIDC_ISSUER", "OIDC_URL", "TASK_CLIENT_ID", "ACTIVITY_TABLE_NAME", "CONNECTION_SECRET_PREFIX",
+	"OIDC_ISSUER", "OIDC_URL", "TASK_CLIENT_ID", "RUN_CLIENT_ID", "ACTIVITY_TABLE_NAME", "CONNECTION_SECRET_PREFIX",
 	"PROCESS_BASE_URL", "OAUTH_BASE_URL", "WORKER_CLIENT_ID", "WORKER_CLIENT_SECRET_ARN",
 }
 
@@ -41,6 +42,9 @@ func loadCheckConfig(lookup lookupFunc) (checkConfig, error) {
 			problems = append(problems, fmt.Errorf("%s ausente", key))
 		}
 	}
+	if values["RUN_CLIENT_ID"] != "" && values["RUN_CLIENT_ID"] == values["TASK_CLIENT_ID"] {
+		problems = append(problems, errors.New("RUN_CLIENT_ID igual a TASK_CLIENT_ID"))
+	}
 	if err := errors.Join(problems...); err != nil {
 		return checkConfig{}, err
 	}
@@ -49,6 +53,7 @@ func loadCheckConfig(lookup lookupFunc) (checkConfig, error) {
 		issuer:           values["OIDC_ISSUER"],
 		oidcURL:          values["OIDC_URL"],
 		taskClientID:     values["TASK_CLIENT_ID"],
+		runClientID:      values["RUN_CLIENT_ID"],
 		tableName:        values["ACTIVITY_TABLE_NAME"],
 		secretPrefix:     values["CONNECTION_SECRET_PREFIX"],
 		processBaseURL:   values["PROCESS_BASE_URL"],

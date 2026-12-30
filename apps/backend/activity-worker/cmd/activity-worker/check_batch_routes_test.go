@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"apps/backend/activity-worker/internal/core"
+	"apps/backend/activity-worker/internal/machineauth"
 )
 
 type stubBatchChecker struct {
@@ -42,7 +43,7 @@ func postBatch(t *testing.T, checker *stubBatchChecker, authorization, body stri
 	t.Helper()
 	var logs, metrics bytes.Buffer
 	router := newCheckRouter(checkHandler{
-		verifier: stubVerifier{},
+		verifier: stubVerifier{caller: machineauth.CallerRun},
 		batches:  checker,
 		metrics:  newMetricsWriter(&metrics, metricsService),
 		logger:   newLogger(&logs, slog.LevelInfo),
@@ -98,7 +99,7 @@ func TestRotaDoLoteRespondeUmResultadoPorItemEmOrdem(t *testing.T) {
 	if strings.Count(posted.logs, "\n") != 1 {
 		t.Errorf("uma linha por lote: %s", posted.logs)
 	}
-	assertContains(t, posted.logs, `"message":"field_check_batch"`, `"workspaceId":"w1"`, `"personId":"p1"`, `"purpose":"deciding"`,
+	assertContains(t, posted.logs, `"message":"field_check_batch"`, `"caller":"run"`, `"workspaceId":"w1"`, `"personId":"p1"`, `"purpose":"deciding"`,
 		`"connectionId":"c1,c2"`, `"cells":3`, `"distinct":2`, `"accepted":1`, `"refused":0`, `"unavailable":1`,
 		`"codes":"call_failed=1"`, `"result":"ok"`, `"durationMs":`)
 	assertContains(t, posted.metrics, `"FieldCheckBatchAccepted":1`, `"FieldCheckBatchRefused":0`, `"FieldCheckBatchUnavailable":1`,

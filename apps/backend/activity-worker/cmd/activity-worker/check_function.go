@@ -109,9 +109,10 @@ func buildCheckRouter(ctx context.Context, cfg checkConfig, observers checkObser
 		return nil, fmt.Errorf("montar a conferência: %w", err)
 	}
 	verifier := machineauth.New(machineauth.Config{
-		Issuer:   cfg.issuer,
-		JWKSURL:  strings.TrimSuffix(cfg.oidcURL, "/") + "/.well-known/jwks.json",
-		ClientID: cfg.taskClientID,
+		Issuer:       cfg.issuer,
+		JWKSURL:      strings.TrimSuffix(cfg.oidcURL, "/") + "/.well-known/jwks.json",
+		TaskClientID: cfg.taskClientID,
+		RunClientID:  cfg.runClientID,
 	})
 	router := newCheckRouter(checkHandler{
 		verifier: verifier,

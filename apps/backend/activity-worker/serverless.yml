@@ -2,8 +2,9 @@ service: activity-worker
 
 frameworkVersion: '4'
 
-# NOTE: esta função é a entrada HTTP do módulo, a conferência de campo por API
-# (ADR 0054); o worker do Temporal é o mesmo módulo, em container.
+# NOTE: esta função é a entrada HTTP do módulo, a conferência de campo por API,
+# de um valor ou em lote (ADR 0054); o worker do Temporal é o mesmo módulo, em
+# container. Quem chama são as APIs do task e do run, cada uma com o seu client.
 # NOTE: `oidcUrl`, `oauthUrl` e `processBaseUrl` são os endereços pelos quais a
 # função alcança o provedor e o process. Dentro da Lambda do Floci, `localhost`
 # é o próprio container, então o stage local usa o nome que o DNS do Floci
@@ -65,6 +66,7 @@ provider:
     OIDC_URL: ${param:oidcUrl}
     OAUTH_BASE_URL: ${param:oauthUrl}
     TASK_CLIENT_ID: ${ssm:${self:custom.ssm}/task/cognito-client/id}
+    RUN_CLIENT_ID: ${ssm:${self:custom.ssm}/run/field-check-client/id}
     WORKER_CLIENT_ID: ${ssm:${self:custom.ssm}/activity-worker/cognito-client/id}
     WORKER_CLIENT_SECRET_ARN: ${ssm:${self:custom.ssm}/activity-worker/cognito-client/secret-arn}
     PROCESS_BASE_URL: ${param:processBaseUrl}
@@ -107,6 +109,9 @@ functions:
           method: get
       - httpApi:
           path: /v1/workspaces/{workspaceId}/field-checks
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/field-check-batches
           method: post
 
 # WHY: o task lê o endereço da conferência do SSM, o contrato entre as camadas

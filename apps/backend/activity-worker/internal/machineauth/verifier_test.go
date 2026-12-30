@@ -67,14 +67,21 @@ func (s signing) token(t *testing.T, changes map[string]any) string {
 }
 
 func (s signing) verifier() *Verifier {
-	return New(Config{Issuer: issuer, JWKSURL: s.server.URL, ClientID: "task"})
+	return New(Config{Issuer: issuer, JWKSURL: s.server.URL, TaskClientID: "task", RunClientID: "run"})
 }
 
-func TestVerifyAceitaOTokenDoTask(t *testing.T) {
+func TestVerifyDizQualServicoChamou(t *testing.T) {
 	keys := newSigning(t)
+	verifier := keys.verifier()
 
-	if err := keys.verifier().Verify(context.Background(), keys.token(t, nil)); err != nil {
-		t.Fatalf("Verify: %v", err)
+	for client, want := range map[string]Caller{"task": CallerTask, "run": CallerRun} {
+		t.Run(client, func(t *testing.T) {
+			caller, err := verifier.Verify(context.Background(), keys.token(t, map[string]any{"client_id": client}))
+
+			if err != nil || caller != want {
+				t.Fatalf("caller = %q, err = %v", caller, err)
+			}
+		})
 	}
 }
 
@@ -92,14 +99,15 @@ func TestVerifyRecusa(t *testing.T) {
 		"id token":        {keys.token(t, map[string]any{"token_use": "id"}), ErrUnauthenticated},
 		"claim sem forma": {keys.token(t, map[string]any{"scope": 1}), ErrUnauthenticated},
 		"token de pessoa": {keys.token(t, map[string]any{"client_id": "backoffice", "scope": "openid"}), ErrForbidden},
-		"outro cliente":   {keys.token(t, map[string]any{"client_id": "run"}), ErrForbidden},
+		"outro cliente":   {keys.token(t, map[string]any{"client_id": "worker"}), ErrForbidden},
+		"sem cliente":     {keys.token(t, map[string]any{"client_id": ""}), ErrForbidden},
 		"sem o escopo":    {keys.token(t, map[string]any{"scope": "process-platform-services/processes.read"}), ErrForbidden},
 	}
 	verifier := keys.verifier()
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			if err := verifier.Verify(context.Background(), c.token); !errors.Is(err, c.want) {
-				t.Fatalf("err = %v, quero %v", err, c.want)
+			if caller, err := verifier.Verify(context.Background(), c.token); !errors.Is(err, c.want) || caller != "" {
+				t.Fatalf("caller = %q, err = %v, quero %v", caller, err, c.want)
 			}
 		})
 	}
@@ -116,9 +124,9 @@ func TestVerifySeparaOProvedorForaDoAr(t *testing.T) {
 	gone.Close()
 	for name, address := range map[string]string{"erro do provedor": broken.URL, "sem conexão": gone.URL} {
 		t.Run(name, func(t *testing.T) {
-			verifier := New(Config{Issuer: issuer, JWKSURL: address, ClientID: "task"})
+			verifier := New(Config{Issuer: issuer, JWKSURL: address, TaskClientID: "task", RunClientID: "run"})
 
-			if err := verifier.Verify(context.Background(), token); !errors.Is(err, ErrKeysUnavailable) {
+			if _, err := verifier.Verify(context.Background(), token); !errors.Is(err, ErrKeysUnavailable) {
 				t.Fatalf("err = %v", err)
 			}
 		})

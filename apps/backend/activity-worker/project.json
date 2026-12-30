@@ -121,6 +121,16 @@
         "cwd": "{workspaceRoot}",
         "command": "bash tools/container/image.sh push-floci {projectName}"
       }
+    },
+    "smoke": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "metadata": {
+        "description": "Prova no Floci a conferência de campo em lote já implantada"
+      },
+      "options": {
+        "command": "bash {projectRoot}/scripts/smoke-check-batch.sh"
+      }
     }
   }
 }

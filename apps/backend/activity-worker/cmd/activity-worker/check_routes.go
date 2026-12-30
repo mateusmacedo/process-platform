@@ -27,7 +27,7 @@ const (
 )
 
 type tokenVerifier interface {
-	Verify(ctx context.Context, rawToken string) error
+	Verify(ctx context.Context, rawToken string) (machineauth.Caller, error)
 }
 
 type fieldChecker interface {
@@ -94,7 +94,7 @@ func (h checkHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), checkDeadline)
 	defer cancel()
 
-	if failure, failed := h.authorize(ctx, r); failed {
+	if _, failure, failed := h.authorize(ctx, r); failed {
 		h.deny(ctx, w, requestID, failure)
 		return
 	}
@@ -150,21 +150,21 @@ func (h checkHandler) record(ctx context.Context, requestID string, request core
 	)
 }
 
-func (h checkHandler) authorize(ctx context.Context, r *http.Request) (checkFailure, bool) {
+func (h checkHandler) authorize(ctx context.Context, r *http.Request) (machineauth.Caller, checkFailure, bool) {
 	token, found := strings.CutPrefix(r.Header.Get("Authorization"), bearerPrefix)
 	if !found || token == "" {
-		return failureUnauthenticated, true
+		return "", failureUnauthenticated, true
 	}
-	err := h.verifier.Verify(ctx, token)
+	caller, err := h.verifier.Verify(ctx, token)
 	switch {
 	case err == nil:
-		return checkFailure{}, false
+		return caller, checkFailure{}, false
 	case errors.Is(err, machineauth.ErrForbidden):
-		return failureForbidden, true
+		return "", failureForbidden, true
 	case errors.Is(err, machineauth.ErrKeysUnavailable):
-		return failureKeys, true
+		return "", failureKeys, true
 	default:
-		return failureUnauthenticated, true
+		return "", failureUnauthenticated, true
 	}
 }
 
