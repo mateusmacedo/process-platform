@@ -333,6 +333,18 @@ class DynamoDefinitionsTest {
   }
 
   @Test
+  void answersConflictWhileTheSameChangeIsStillWritingItsReceipt() {
+    dynamo.refusesWrites(canceled(NONE, NONE, CONFLICT));
+    ProcessSummary read = summary("p-1", "Admissão", 3, 0);
+    ProcessDefinition.DraftSaved saved = read.definition().saveDraft(2,
+        new DraftRevisionId("r-new"), Graph.empty(), ANA, NOW);
+
+    assertEquals(ProcessError.Code.CONFLICT,
+        codeOf(() -> await(
+            definitions.saveDraft(read, saved, MockedDynamo.CONTEXT))));
+  }
+
+  @Test
   void duplicatesWithTheReceiptOfTheKeyInTheSameTransaction() {
     dynamo.acceptsWrites();
     ProcessSummary copy = summary("p-2", "Admissão (cópia)", 0, 0);
