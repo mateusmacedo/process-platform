@@ -67,8 +67,7 @@ public class EngineActivities implements RunActivities {
   private final EngineRejections rejections;
   private final RecordChildRun recordChildRun;
   private final RetainedDeliveries retainedDeliveries;
-  private final AccessApi access;
-  private final AccessWaits waits;
+  private final CandidateLookups candidates;
 
   static final String WORKSPACE_DELETED_FAILURE = "WorkspaceDeleted";
   private static final Logger LOG = Logger.getLogger(EngineActivities.class);
@@ -78,15 +77,14 @@ public class EngineActivities implements RunActivities {
       ProjectRunEffects projectRunEffects,
       ApplyEngineResult applyEngineResult, EngineRejections rejections,
       RecordChildRun recordChildRun, RetainedDeliveries retainedDeliveries,
-      AccessApi access, AccessWaits waits) {
+      CandidateLookups candidates) {
     this.process = process;
     this.projectRunEffects = projectRunEffects;
     this.applyEngineResult = applyEngineResult;
     this.rejections = rejections;
     this.recordChildRun = recordChildRun;
     this.retainedDeliveries = retainedDeliveries;
-    this.access = access;
-    this.waits = waits;
+    this.candidates = candidates;
   }
 
   /**
@@ -224,29 +222,7 @@ public class EngineActivities implements RunActivities {
 
   @Override
   public DirectoryResolutions resolveCandidates(DirectoryLookup lookup) {
-    try {
-      DirectoryResolutions answer = access
-          .resolve(lookup.workspaceId(),
-              new DirectoryReferences(lookup.references()),
-              lookup.correlationId())
-          .await().atMost(CALL_TIMEOUT);
-      waits.answered(lookup.runId());
-      return answer;
-    } catch (RuntimeException failure) {
-      ApplicationFailure classified = DirectoryFailures.of(failure);
-      noteWait(lookup, classified);
-      throw classified;
-    }
-  }
-
-  // WHY: só a execução que o workflow decidiu esperar entra na conta; a de
-  // histórico antigo tenta uma vez, desiste e abre a etapa.
-  private void noteWait(DirectoryLookup lookup, ApplicationFailure failure) {
-    if (DirectoryFailures.ANSWERED.equals(failure.getType())) {
-      waits.answered(lookup.runId());
-    } else if (lookup.waiting()) {
-      waits.unanswered(lookup.runId(), failure.getOriginalMessage());
-    }
+    return candidates.resolve(lookup);
   }
 
   private VersionDocument read(VersionRequest request, String processId,

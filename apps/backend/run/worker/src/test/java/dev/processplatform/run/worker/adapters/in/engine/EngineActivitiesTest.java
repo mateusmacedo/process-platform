@@ -126,8 +126,8 @@ class EngineActivitiesTest {
               (run, message) -> Uni.createFrom()
                   .item(new MessageVerdict.Accepted(List.of())),
               new CelExpressionEngine(), CLOCK)),
-      new AccessApi(access, UNTRACED),
-      new AccessWaits(CLOCK));
+      new CandidateLookups(new AccessApi(access, UNTRACED),
+          new AccessWaits(CLOCK)));
 
   private void publish(String processId, int number, Graph graph) {
     process.publish("w-1", processId, FakeProcess.version(number, true,
