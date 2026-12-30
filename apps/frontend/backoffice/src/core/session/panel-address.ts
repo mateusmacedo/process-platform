@@ -1,7 +1,7 @@
 /** Parâmetro do endereço com o espaço de trabalho (`?espaco=<id>`), em todas as telas do painel. */
 export const WORKSPACE_PARAM = 'espaco';
 
-const PARSING_ORIGIN = 'http://painel.invalid';
+const PARSING_ORIGIN = 'https://painel.invalid';
 
 /** O endereço de uma tela do painel com o espaço; sem espaço, o endereço como veio. */
 export function withWorkspace(

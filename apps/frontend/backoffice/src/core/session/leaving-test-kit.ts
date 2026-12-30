@@ -7,16 +7,25 @@ export function browserWouldAsk(): boolean {
   return event.defaultPrevented;
 }
 
-/** Preenche um campo de um formulário ainda limpo e confere que só então há o que perder. */
-export function expectAsksOnceFilled(field: HTMLElement, value: string): void {
-  expect(browserWouldAsk()).toBe(false);
-  fireEvent.change(field, { target: { value } });
-  expect(browserWouldAsk()).toBe(true);
+/** O que o navegador responderia antes e depois de a pessoa mexer no formulário. */
+export interface Asking {
+  readonly before: boolean;
+  readonly after: boolean;
 }
 
-/** Marca ou escolhe com um clique num formulário ainda limpo e confere que só então há o que perder. */
-export function expectAsksOnceClicked(control: HTMLElement): void {
-  expect(browserWouldAsk()).toBe(false);
+/** Formulário limpo sai sem pergunta, e preenchido só sai perguntando. */
+export const ASKS_ONLY_AFTER: Asking = { before: false, after: true };
+
+/** Preenche um campo de um formulário ainda limpo. */
+export function askingAroundFilling(field: HTMLElement, value: string): Asking {
+  const before = browserWouldAsk();
+  fireEvent.change(field, { target: { value } });
+  return { before, after: browserWouldAsk() };
+}
+
+/** Marca ou escolhe com um clique num formulário ainda limpo. */
+export function askingAroundClick(control: HTMLElement): Asking {
+  const before = browserWouldAsk();
   fireEvent.click(control);
-  expect(browserWouldAsk()).toBe(true);
+  return { before, after: browserWouldAsk() };
 }

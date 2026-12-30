@@ -53,6 +53,10 @@ interface MemberDialogProps extends MemberDialogsProps {
   readonly member: WorkspaceMember;
 }
 
+function sortedByName(names: Iterable<string>): string[] {
+  return [...names].sort((first, second) => first.localeCompare(second));
+}
+
 function ChangeRolesDialog({
   api,
   workspace,
@@ -65,8 +69,8 @@ function ChangeRolesDialog({
     new Set(member.roles),
   );
   useFormGuard({
-    value: [...roles].sort(),
-    pristine: [...member.roles].sort(),
+    value: sortedByName(roles),
+    pristine: sortedByName(member.roles),
   });
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);

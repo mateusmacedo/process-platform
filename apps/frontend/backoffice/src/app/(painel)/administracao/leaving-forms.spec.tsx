@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import {
+  ASKS_ONLY_AFTER,
+  askingAroundClick,
+  askingAroundFilling,
   browserWouldAsk,
-  expectAsksOnceClicked,
-  expectAsksOnceFilled,
 } from '@/core/session/leaving-test-kit';
 import type { PanelApi } from '@/shared/api/panel-api';
 
@@ -71,7 +72,9 @@ describe('formulários da administração avisam antes de se perder', () => {
       button: 'Trocar os papéis de bia@example.com',
     });
 
-    expectAsksOnceClicked(within(dialog).getByLabelText('Gestor'));
+    expect(askingAroundClick(within(dialog).getByLabelText('Gestor'))).toEqual(
+      ASKS_ONLY_AFTER,
+    );
   });
 
   it('pessoa escolhida para entrar no espaço', async () => {
@@ -104,7 +107,9 @@ describe('formulários da administração avisam antes de se perder', () => {
       name: 'Pessoas encontradas',
     });
 
-    expectAsksOnceClicked(within(found).getByRole('button', { name: /Caio/ }));
+    expect(
+      askingAroundClick(within(found).getByRole('button', { name: /Caio/ })),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('nova conexão', async () => {
@@ -112,7 +117,9 @@ describe('formulários da administração avisam antes de se perder', () => {
 
     const dialog = await openConnectionCreation();
 
-    expectAsksOnceFilled(within(dialog).getByLabelText('Nome'), 'ERP');
+    expect(
+      askingAroundFilling(within(dialog).getByLabelText('Nome'), 'ERP'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('novo parceiro', async () => {
@@ -120,7 +127,9 @@ describe('formulários da administração avisam antes de se perder', () => {
 
     const dialog = await openDialog('Novo parceiro');
 
-    expectAsksOnceFilled(within(dialog).getByLabelText('Nome'), 'Aurora');
+    expect(
+      askingAroundFilling(within(dialog).getByLabelText('Nome'), 'Aurora'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('novo webhook', async () => {
@@ -128,7 +137,9 @@ describe('formulários da administração avisam antes de se perder', () => {
 
     const dialog = await openDialog('Novo webhook');
 
-    expectAsksOnceFilled(within(dialog).getByLabelText('Nome'), 'Pedidos');
+    expect(
+      askingAroundFilling(within(dialog).getByLabelText('Nome'), 'Pedidos'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('nova integração de entrada', async () => {
@@ -137,7 +148,9 @@ describe('formulários da administração avisam antes de se perder', () => {
 
     const dialog = await openDialog('Nova integração');
 
-    expectAsksOnceFilled(within(dialog).getByLabelText('Nome'), 'ERP');
+    expect(
+      askingAroundFilling(within(dialog).getByLabelText('Nome'), 'ERP'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('novo espaço de trabalho', async () => {
@@ -149,16 +162,18 @@ describe('formulários da administração avisam antes de se perder', () => {
 
     const field = await screen.findByLabelText('Novo espaço de trabalho');
 
-    expectAsksOnceFilled(field, 'Compras');
+    expect(askingAroundFilling(field, 'Compras')).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('renomear o espaço', async () => {
     const dialog = await openInWorkspace({ button: 'Renomear espaço' });
 
-    expectAsksOnceFilled(
-      within(dialog).getByLabelText('Nome do espaço'),
-      'Jurídico e contratos',
-    );
+    expect(
+      askingAroundFilling(
+        within(dialog).getByLabelText('Nome do espaço'),
+        'Jurídico e contratos',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('convite de uma pessoa', () => {
@@ -173,7 +188,9 @@ describe('formulários da administração avisam antes de se perder', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Convidar pessoa' }));
 
-    expectAsksOnceFilled(screen.getByLabelText('E-mail'), 'bia@example.com');
+    expect(
+      askingAroundFilling(screen.getByLabelText('E-mail'), 'bia@example.com'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('novo papel', async () => {
@@ -182,10 +199,12 @@ describe('formulários da administração avisam antes de se perder', () => {
       tab: 'Papéis',
     });
 
-    expectAsksOnceFilled(
-      within(dialog).getByLabelText('Nome do papel'),
-      'Revisor',
-    );
+    expect(
+      askingAroundFilling(
+        within(dialog).getByLabelText('Nome do papel'),
+        'Revisor',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('novo grupo, cargo ou unidade', async () => {
@@ -194,7 +213,9 @@ describe('formulários da administração avisam antes de se perder', () => {
       tab: 'Diretório',
     });
 
-    expectAsksOnceFilled(within(dialog).getByLabelText('Nome'), 'Fiscal');
+    expect(
+      askingAroundFilling(within(dialog).getByLabelText('Nome'), 'Fiscal'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('atributos de um membro', async () => {
@@ -218,6 +239,8 @@ describe('formulários da administração avisam antes de se perder', () => {
       </AdminProviders>,
     );
 
-    expectAsksOnceFilled(screen.getByLabelText('E-mail'), 'bia@example.com');
+    expect(
+      askingAroundFilling(screen.getByLabelText('E-mail'), 'bia@example.com'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 });

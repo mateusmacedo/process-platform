@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import {
-  expectAsksOnceClicked,
-  expectAsksOnceFilled,
+  ASKS_ONLY_AFTER,
+  askingAroundClick,
+  askingAroundFilling,
 } from '@/core/session/leaving-test-kit';
 import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import type { PanelApi } from '@/shared/api/panel-api';
@@ -42,7 +43,7 @@ describe('pedidos à execução e à tarefa avisam antes de se perder', () => {
       within(dialog).queryByRole('combobox') ??
       within(dialog).getByRole('textbox');
 
-    expectAsksOnceFilled(field, 'recusado');
+    expect(askingAroundFilling(field, 'recusado')).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('candidatos escolhidos na reatribuição', async () => {
@@ -79,9 +80,11 @@ describe('pedidos à execução e à tarefa avisam antes de se perder', () => {
       </SwitchGuardProvider>,
     );
 
-    expectAsksOnceClicked(
-      await screen.findByRole('checkbox', { name: 'Comprador' }),
-    );
+    expect(
+      askingAroundClick(
+        await screen.findByRole('checkbox', { name: 'Comprador' }),
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('motivo do cancelamento de uma execução', async () => {
@@ -98,9 +101,11 @@ describe('pedidos à execução e à tarefa avisam antes de se perder', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar processo' }));
     const dialog = await screen.findByRole('dialog');
 
-    expectAsksOnceFilled(
-      within(dialog).getByRole('textbox'),
-      'Pedido duplicado',
-    );
+    expect(
+      askingAroundFilling(
+        within(dialog).getByRole('textbox'),
+        'Pedido duplicado',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 });

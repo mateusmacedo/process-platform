@@ -3,7 +3,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { AdminProviders } from '../access-test-kit';
 import {
   accessWithFailingWrites,
-  expectSameKeyOnRetry,
+  keysSentByRetry,
+  SOME_KEY,
 } from '../wire-access-test-kit';
 import { ANA, DORA } from './people-test-kit';
 import { PersonActions } from './person-actions';
@@ -58,19 +59,21 @@ describe('pessoas: a nova tentativa repete a chave', () => {
       target: { value: 'Bia' },
     });
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: button(/Criar pessoa|Criando/),
       sentKeys: wire.sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao conceder a administração da plataforma', async () => {
     const { sentKeys } = renderActions(false);
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: button('Conceder a administração da plataforma a Ana'),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao retirar a administração da plataforma', async () => {
@@ -80,10 +83,11 @@ describe('pessoas: a nova tentativa repete a chave', () => {
     );
     const dialog = await screen.findByRole('dialog');
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: () => within(dialog).getByRole('button', { name: /^Retira/ }),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao desativar', async () => {
@@ -92,10 +96,11 @@ describe('pessoas: a nova tentativa repete a chave', () => {
       'Desativar Ana',
     );
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: () => within(dialog).getByRole('button', { name: /^Desativa/ }),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao reativar', async () => {
@@ -108,12 +113,13 @@ describe('pessoas: a nova tentativa repete a chave', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Reativar/ }));
     const dialog = screen.queryByRole('dialog');
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: () =>
         dialog
           ? within(dialog).getByRole('button', { name: /^Reativa/ })
           : screen.getByRole('button', { name: /^Reativa/ }),
       sentKeys: wire.sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 });

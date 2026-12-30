@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import {
+  ASKS_ONLY_AFTER,
+  askingAroundClick,
+  askingAroundFilling,
   browserWouldAsk,
-  expectAsksOnceClicked,
-  expectAsksOnceFilled,
 } from '@/core/session/leaving-test-kit';
 import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import { fakeAutomation } from '@/shared/api/automation-api-fake';
@@ -70,55 +71,67 @@ describe('formulários do quadro avisam antes de se perder', () => {
       within(lane).getByRole('button', { name: 'Adicionar card' }),
     );
 
-    expectAsksOnceFilled(
-      within(lane).getByRole('textbox', {
-        name: 'Título do novo card em A fazer',
-      }),
-      'Rascunho',
-    );
+    expect(
+      askingAroundFilling(
+        within(lane).getByRole('textbox', {
+          name: 'Título do novo card em A fazer',
+        }),
+        'Rascunho',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('nova coluna', async () => {
     await openBoard();
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar coluna' }));
 
-    expectAsksOnceFilled(
-      screen.getByRole('textbox', { name: 'Nome da nova coluna' }),
-      'Revisão',
-    );
+    expect(
+      askingAroundFilling(
+        screen.getByRole('textbox', { name: 'Nome da nova coluna' }),
+        'Revisão',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('título do card aberto, que grava a cada tecla', async () => {
     const panel = await openCardPanel();
 
-    expectAsksOnceFilled(
-      within(panel).getByLabelText('Título'),
-      'Contrato revisado',
-    );
+    expect(
+      askingAroundFilling(
+        within(panel).getByLabelText('Título'),
+        'Contrato revisado',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('comentário do card', async () => {
     const panel = await openCardPanel();
 
-    expectAsksOnceFilled(
-      within(panel).getByLabelText('Novo comentário'),
-      'Falta a assinatura',
-    );
+    expect(
+      askingAroundFilling(
+        within(panel).getByLabelText('Novo comentário'),
+        'Falta a assinatura',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('link anexado ao card', async () => {
     const panel = await openCardPanel();
 
-    expectAsksOnceFilled(
-      within(panel).getByLabelText('Endereço do link'),
-      'https://exemplo.com/minuta',
-    );
+    expect(
+      askingAroundFilling(
+        within(panel).getByLabelText('Endereço do link'),
+        'https://exemplo.com/minuta',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('bloqueador do card', async () => {
     const panel = await openCardPanel();
 
-    expectAsksOnceFilled(within(panel).getByLabelText('Novo bloqueador'), 'y');
+    expect(
+      askingAroundFilling(within(panel).getByLabelText('Novo bloqueador'), 'y'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('item novo do checklist', async () => {
@@ -128,41 +141,49 @@ describe('formulários do quadro avisam antes de se perder', () => {
       within(panel).getByRole('button', { name: 'Adicionar item' }),
     );
 
-    expectAsksOnceFilled(
-      within(panel).getByRole('textbox', {
-        name: 'Texto do novo item do checklist',
-      }),
-      'Conferir anexos',
-    );
+    expect(
+      askingAroundFilling(
+        within(panel).getByRole('textbox', {
+          name: 'Texto do novo item do checklist',
+        }),
+        'Conferir anexos',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('etiqueta nova no card', async () => {
     const panel = await openCardPanel();
 
-    expectAsksOnceFilled(
-      within(panel).getByRole('textbox', { name: 'Nome da nova etiqueta' }),
-      'Urgente',
-    );
+    expect(
+      askingAroundFilling(
+        within(panel).getByRole('textbox', { name: 'Nome da nova etiqueta' }),
+        'Urgente',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('novo quadro', async () => {
     await openBoard();
     const dialog = await openDialogFrom('Novo quadro');
 
-    expectAsksOnceFilled(
-      within(dialog).getByLabelText('Nome do quadro'),
-      'Contratos',
-    );
+    expect(
+      askingAroundFilling(
+        within(dialog).getByLabelText('Nome do quadro'),
+        'Contratos',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('configuração do quadro', async () => {
     await openBoard();
     const dialog = await openDialogFrom('Configurar quadro');
 
-    expectAsksOnceFilled(
-      within(dialog).getByLabelText('Nome do quadro'),
-      'Contratos',
-    );
+    expect(
+      askingAroundFilling(
+        within(dialog).getByLabelText('Nome do quadro'),
+        'Contratos',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('limite de cards da coluna', async () => {
@@ -172,17 +193,24 @@ describe('formulários do quadro avisam antes de se perder', () => {
       name: 'Limite da coluna A fazer',
     });
 
-    expectAsksOnceFilled(within(dialog).getByLabelText('Máximo de cards'), '3');
+    expect(
+      askingAroundFilling(
+        within(dialog).getByLabelText('Máximo de cards'),
+        '3',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('nova automação', async () => {
     renderAutomations();
     const dialog = await openDialogFrom('Nova automação');
 
-    expectAsksOnceFilled(
-      await within(dialog).findByLabelText('Nome'),
-      'Avisar atraso',
-    );
+    expect(
+      askingAroundFilling(
+        await within(dialog).findByLabelText('Nome'),
+        'Avisar atraso',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('teste a seco de uma automação', () => {
@@ -200,9 +228,11 @@ describe('formulários do quadro avisam antes de se perder', () => {
       </SwitchGuardProvider>,
     );
 
-    expectAsksOnceClicked(
-      screen.getByLabelText('O cartão de exemplo tem cartão pai'),
-    );
+    expect(
+      askingAroundClick(
+        screen.getByLabelText('O cartão de exemplo tem cartão pai'),
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('campo de um tipo de card', () => {
@@ -217,7 +247,9 @@ describe('formulários do quadro avisam antes de se perder', () => {
       </SwitchGuardProvider>,
     );
 
-    expectAsksOnceFilled(screen.getByLabelText('Rótulo'), 'Nota fiscal');
+    expect(
+      askingAroundFilling(screen.getByLabelText('Rótulo'), 'Nota fiscal'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('valor de um campo do card ainda não gravado', () => {
@@ -236,7 +268,9 @@ describe('formulários do quadro avisam antes de se perder', () => {
       </SwitchGuardProvider>,
     );
 
-    expectAsksOnceFilled(screen.getByLabelText('Nota fiscal'), 'NF-2');
+    expect(
+      askingAroundFilling(screen.getByLabelText('Nota fiscal'), 'NF-2'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('card escolhido para uma relação', async () => {
@@ -264,7 +298,9 @@ describe('formulários do quadro avisam antes de se perder', () => {
       target: { value: 'b-2' },
     });
 
-    expectAsksOnceFilled(await screen.findByLabelText('Card'), 'c-9');
+    expect(
+      askingAroundFilling(await screen.findByLabelText('Card'), 'c-9'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('vínculo de um processo em rascunho', async () => {
@@ -277,7 +313,9 @@ describe('formulários do quadro avisam antes de se perder', () => {
       (option) => option.value !== '' && option.value !== column.value,
     );
 
-    expectAsksOnceFilled(column, other?.value ?? '');
+    expect(askingAroundFilling(column, other?.value ?? '')).toEqual(
+      ASKS_ONLY_AFTER,
+    );
   });
 
   it('rascunho desfeito deixa de pedir confirmação', async () => {
