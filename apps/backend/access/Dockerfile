@@ -24,10 +24,8 @@ COPY apps/backend ./apps/backend
 
 # NOTE: o cache do Gradle (distribuição do wrapper e dependências) fica num
 # cache mount, fora das camadas da imagem. Os testes rodam no Nx, não aqui.
-# WHY: o runtime container tira a extensão da Lambda; com ela, o mesmo código só
-# roda dentro da Lambda.
 RUN --mount=type=cache,target=/root/.gradle \
-    ./gradlew :access:quarkusBuild -Pruntime=container --no-daemon --console=plain
+    ./gradlew :access:quarkusBuild --no-daemon --console=plain
 
 FROM eclipse-temurin:21-jre-noble@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443
 
