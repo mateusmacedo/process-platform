@@ -1,11 +1,19 @@
 // NOTE: lib Java compartilhada (ADR 0034) com a porta de inferência, a forma da
 // resposta e o adaptador determinístico (ADR 0065). O build.gradle da raiz já
 // aplica o java-library, o Spotless, o JaCoCo e o lock.
+plugins {
+  id 'java-test-fixtures'
+}
+
 // WHY: o Mutiny é a única dependência (ADR 0022). Sem cliente de fornecedor no
 // classpath, o núcleo que usa a porta não alcança um adaptador real; cada
-// aplicação escolhe os adaptadores dela.
+// aplicação escolhe os adaptadores dela. Os test fixtures (a suíte de contrato
+// da porta) são reaproveitados pelos testes dos adaptadores.
 dependencies {
   api enforcedPlatform(
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
   api 'io.smallrye.reactive:mutiny'
+  testFixturesImplementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  testFixturesImplementation 'org.junit.jupiter:junit-jupiter-api'
 }
