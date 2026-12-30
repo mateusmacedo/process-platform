@@ -155,3 +155,43 @@ As opções de cada uma estão em `GH-313-levantamento/desenho-pacote-1.md` (D1 
 - **A consulta ao `access`** (D1) segue o critério da #322, que pede a conferência no momento do efeito. O mantenedor aceitou o intervalo só para a automação por fato, com processo novo, webhook e evento externo barrados mesmo nele (01:23).
 - **Desvio do plano no passo 1.5** (D7): a checagem reconhece o serviço por três sinais e não infere "saída para fora". O limite vai escrito no ADR.
 - **Escapam, a relatar ao mantenedor**: uma execução já aberta pode chamar atividades até o evento chegar, e um pedido de integração em voo no instante da exclusão pode deixar uma credencial de máquina órfã, cujas mensagens são recusadas.
+
+### 22. A consulta ao `access` nos consumidores não repete na hora (30/12/2026, 01:33)
+
+- **Questão**: o desenho mandava usar o `UnansweredQueries` nos consumidores, e ele mora na `rest-errors`, que traz o servidor REST e o validador para Lambdas sem HTTP.
+- **Opções**: 1) tirar a repetição dos consumidores: ganha pacote menor e uma peça a menos; perde uma segunda tentativa imediata, e a mensagem espera a reentrega. 2) mover o `UnansweredQueries` para a `machine-client`: perde, porque cinco serviços HTTP o usam e a `machine-client` exige na partida um segredo que `board`, `run` e `process` não têm. 3) aceitar o servidor REST nos consumidores: perde, porque aumenta o pacote e a partida a frio.
+- **Escolhida**: 1. A fila reentrega, a varredura e o reconciliador repetem na rodada seguinte, e a entrega de webhook volta sem gastar tentativa. Na API do `integration` a repetição continua. **Fonte**: `retornos/backend-1-0.md`, item 1, `packages/rest-errors/build.gradle` e a busca dos usos do `UnansweredQueries`.
+
+### 23. Desenho do pacote do acesso (30/12/2026, 01:37)
+
+- **Questão**: D1 a D9 e as dúvidas Q1, Q3 e Q4 do `GH-313-levantamento/desenho-acesso.md`. As opções de cada uma estão no desenho.
+- **Validade do recibo (Q1)**: 24 horas, como `process` e `integration`. A alternativa, 30 dias, guardaria nome e e-mail por mais tempo sem reentrega de fila que a justifique.
+- **Outros serviços na lib (Q3)**: ficam fora deste pacote, porque o escopo aprovado da #325 aqui é a parte do `access`; a checagem os lista como pendentes. Abrir ou não a issue é decisão do mantenedor.
+- **BFF na checagem (Q4)**: fora, porque as cinco rotas são de login, senha e telemetria. A alternativa, marcá-las como dispensadas no contrato, só acrescentaria anotação.
+- **D1 a D9**: adotadas como estão, sujeitas ao que o desenho marca como não conferido.
+- **Em aberto com o mantenedor**: Q2 (conta criada no provedor e não registrada) e Q5 (o que o `run/worker` faz com o `access` fora). Nenhuma trava o pacote 1.
+- **Fonte**: `desenho-acesso.md`, seções 1, 2, 4, 5 e 8.
+
+### 24. Reação do `run` à recusa por espaço excluído (30/12/2026, 01:40)
+
+- **Questão**: como está, a execução mãe repetiria sem fim o início de um filho recusado, e as filas do `run` levariam a recusa até a DLQ.
+- **Opções**: 1) falha não repetível na atividade, tratada pela mãe sem criar o filho, e as filas confirmando a mensagem recusada. 2) deixar repetir até o cancelamento chegar, com ruído na DLQ e no log por um caso esperado.
+- **Escolhida**: 1, no passo 1.3. **Fonte**: `retornos/backend-1-0.md`, "Leitura para o 1.3" (`InterpreterWorkflow.java:2863`, `RunActivityCalls.java:61-66`, `InboxPoller.java:247-251` e `320-326`).
+
+### 25. Menu e rodapé durante a recusa de um endereço alheio, na #365 (30/12/2026, 01:40)
+
+- **Questão**: na recusa, o menu e o rodapé continuam no espaço da aba ou no primeiro; o desenho dizia que o painel não cai no primeiro.
+- **Opções**: 1) manter: a área de conteúdo mostra só a recusa, e a pessoa sai dela pelo menu. 2) esvaziar menu e rodapé: segue o desenho à letra, mas tira a saída da tela.
+- **Escolhida**: 1. Nenhum dado aparece, e o que o desenho queria evitar, abrir outro espaço como se fosse o pedido, não acontece. **Fonte**: `retornos/frontend-365-1.md`.
+
+### 26. Onde a perda de acesso é percebida, na #365 (30/12/2026, 01:43)
+
+- **Questão**: a releitura da sessão num 403 cobre `/panel-api`, mas não a leitura do diretório em `/access/workspaces/{id}`.
+- **Opções**: 1) só `/panel-api`, num ponto único do cliente. 2) incluir `/access`: cobre também o diretório, mas esse cliente atende a administração de outros espaços, em que o 403 é esperado.
+- **Escolhida**: 1. Quadro, processos, execuções e tarefas passam por `/panel-api`. **Fonte**: `retornos/frontend-365-1.md`, "Releitura no 403".
+
+### 27. Quem apaga o client do provedor na exclusão do espaço (30/12/2026, 02:00)
+
+- **Questão**: a D15 do desenho movia o `CognitoMachineClients` da API para a `integration-persistence`, o que quebraria três classes de teste e levaria a extensão do Cognito para a lib.
+- **Opções**: 1) um adaptador só de apagar no `integration-consumer`, que já declara o Cognito; perde: duas classes falam com o mesmo provedor. 2) mover para a lib, com mudança de testes e manifestos; perde: a API e o consumidor passam a levar as operações um do outro.
+- **Escolhida**: 1. O consumidor fica só com a operação que a permissão dele concede (`cognito-idp:DeleteUserPoolClient`). **Fonte**: aviso do backend no passo 1.2 e `apps/backend/integration/consumer/serverless.yml`.
