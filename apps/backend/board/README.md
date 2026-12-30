@@ -150,6 +150,15 @@ A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces
 
 O `serverless.yml` lê os valores do SSM; no Floci, os endereços do `access` e do `process` são montados com o id da API de cada um e o nome que o DNS do Floci resolve, e por isso os dois são implantados antes do `board`. A role da função tem `GetItem`, `PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem` (a conferência dos bloqueadores no movimento) e `Query` na tabela e nos índices e só `PutObject`, `GetObject` e `DeleteObject` nos objetos do bucket dos anexos, com o ARN do SSM (`board/attachments-bucket/arn`), sem listar o bucket. O stage `local` liga o `BOARD_S3_PATH_STYLE`.
 
+O `board-consumer` usa também a credencial de máquina do serviço, para conferir no `access` se o workspace ainda existe antes de agir sem o pedido de uma pessoa ([ADR 0046](../../../docs/adr/0046-exclusao-de-workspace-e-evento-do-access.md)):
+
+| Variável                   | Para quê                                                                            |
+| -------------------------- | ----------------------------------------------------------------------------------- |
+| `BOARD_ACCESS_URL`         | Endereço do `access` (SSM `access/api/base-url`)                                    |
+| `BOARD_OAUTH_BASE_URL`     | Endereço do provedor que emite o token de máquina                                   |
+| `BOARD_MACHINE_CLIENT_ID`  | Client do serviço (SSM `board/cognito-client/id`)                                   |
+| `BOARD_MACHINE_SECRET_ARN` | ARN do segredo do client no Secrets Manager (SSM `board/cognito-client/secret-arn`) |
+
 ## Estrutura
 
 São três projetos Gradle nesta pasta, que viram projetos do Nx, com os pacotes da rule `services-java` de `apps/backend`, e a lib dos adaptadores da tabela:

@@ -233,3 +233,39 @@ As opções de cada uma estão em `GH-313-levantamento/desenho-pacote-1.md` (D1 
 - **Escolhida**: 3, pelo critério de escolha do mantenedor. A criação de issue também grava os dois.
 - **Falha reconhecida**: o assistente disse que as issues estavam corrigidas tendo olhado só o Project. A rule passa a exigir a conferência dos dois antes de dizer que estão em dia.
 - **Fonte**: `issue-progress.mjs --check` sem divergência nas issues abertas; campo `status` da issue na API do GitHub.
+
+### 33. Voltar e avançar do navegador com rascunho não salvo, na #365 (30/12/2026, 02:25)
+
+- **Questão**: voltar ou avançar para um endereço de outro espaço troca sem perguntar, e o rascunho se perde.
+- **Opções**: 1) manter e documentar a limitação; perde: trabalho da pessoa. 2) a mesma pergunta da troca pelo diálogo (Cancelar, Salvar e trocar, Trocar sem salvar), com a tela atual montada até a resposta e o endereço devolvido no cancelamento; perde: mais código no tratamento do histórico.
+- **Escolhida**: 2, pelo critério de escolha do mantenedor: perder trabalho em silêncio não é aceitável.
+- **Fonte**: `GH-313-levantamento/retornos/frontend-365-1.md`, linha 56.
+
+### 34. O que a sessão mostra quando o endereço pede um espaço sem acesso, na #365 (30/12/2026, 02:25)
+
+- **Questão**: na recusa, o menu, o rodapé e a aba assumem outro espaço da pessoa.
+- **Opções**: 1) manter; ganha: menu utilizável; perde: o rodapé diz um espaço que a pessoa não escolheu, e o próximo clique age nele. 2) sessão sem espaço ativo na recusa: a tela de recusa oferece a escolha, o menu do usuário e a saída continuam, e nada é gravado na aba; perde: um estado a mais na sessão.
+- **Escolhida**: 2, contra a recomendação do frontend, pelo critério de escolha do mantenedor: o espaço é o contexto dos dados e nunca muda sem a pessoa escolher.
+- **Fonte**: `GH-313-levantamento/retornos/frontend-365-1.md`, linha 47.
+
+### 35. Ordem de implantação da chave de repetição no `access` (30/12/2026, 02:29)
+
+- **Questão**: o `access` novo exige a chave, e o painel antigo não a manda; o desenho pede que os três subam juntos.
+- **Opções**: 1) subir juntos; perde: toda gravação falha enquanto a troca não termina, e voltar um obriga a voltar os três. 2) painel e BFF primeiro, já com a chave, e depois o `access` que a exige; perde: um passo a mais. 3) `access` que aceita sem chave por um tempo; perde: caminho sem proteção em produção e mais um passo para retirá-lo.
+- **Escolhida**: 2, pelo critério de escolha do mantenedor. O qa prova que o `access` atual aceita o pedido com a chave sem mudar de resultado. Voltar atrás é na ordem inversa: primeiro o `access`. A aba aberta com o painel antigo recebe a mensagem que pede para recarregar.
+- **Fonte**: `GH-313-levantamento/desenho-acesso.md`, seção 7, "Implantação".
+
+### 36. O pedido em voo na hora da exclusão do espaço (30/12/2026, 02:32)
+
+- **Questão**: um pedido já autorizado quando o espaço é excluído pode gravar uma integração ligada, com uma credencial de máquina viva. O desenho propunha aceitar o resíduo e só registrá-lo no ADR 0046.
+- **Opções**: 1) aceitar; perde: credencial ativa de um espaço que não existe, sem ninguém para apagar. 2) varredura que procura credenciais órfãs; perde: mais um agendamento, e a credencial vive até a rodada. 3) a gravação exige, na mesma transação, que a marca de encerramento não exista, e o encerramento lê com consistência forte depois de gravar a marca; perde: uma condição a mais por gravação.
+- **Escolhida**: 3, pelo critério de escolha do mantenedor. Ou a gravação entra antes da marca, e o encerramento a encontra, ou é recusada, e a criação já apaga a credencial na falha.
+- **Fonte**: `CreateInboundIntegration.create` e `deleteClientAndFail`; `GH-313-levantamento/desenho-pacote-1.md`, seção 1.5.
+
+### 37. Desenho do pacote 2: exemplo da simulação, revisões, chave e medida (30/12/2026, 02:34)
+
+- **Questão 1, validade do conjunto de exemplo**: 1) 90 dias desde a última gravação, com exclusão à mão; perde: o exemplo parado some. 2) sem validade; perde: dado pessoal de espaço excluído guardado para sempre. 3) sem validade, com consumidor da exclusão no `process`; perde: fila e função a mais, e ainda sem prazo para o espaço vivo. **Escolhida**: 1, porque dado que pode ser pessoal precisa de prazo; a tela avisa.
+- **Questão 2, pedido repetido com o primeiro em andamento**: 1) sem reserva: uma transação ganha, e a outra devolve o mesmo resultado; perde: segredo e documento gravados duas vezes e desfeitos. 2) reserva com prazo; perde: chave presa depois de uma queda, e recibo fora da transação, contra o ADR 0032. **Escolhida**: 1, porque registro e recibo nunca se separam. Falha ao desfazer sai em nível de erro, com o id e sem o segredo.
+- **Questão 3, restante da #355**: 1) fica na #355, aberta; 2) entra agora; perde: o escopo confirmado pelo mantenedor. **Escolhida**: 1.
+- **Aceitas como vieram**: as decisões P1 a P8 do desenho, inclusive BFF antes do painel, e o painel antes do `process` que exige a chave.
+- **Fonte**: `GH-313-levantamento/desenho-pacote-2.md`, seções 9 e 10.

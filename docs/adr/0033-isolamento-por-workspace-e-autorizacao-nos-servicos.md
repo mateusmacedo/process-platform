@@ -53,3 +53,12 @@ Este adendo acrescenta uma rota de leitura com credencial de máquina e não alt
 - A rota usa `POST` porque o e-mail da pessoa vai no corpo, e não no caminho, que sai no trace e no log do gateway. Ela não muda nada e só devolve ids, do workspace do pedido.
 - No `access`, o token de máquina tem um tenant próprio do `quarkus-oidc`, escolhido pelo caminho, porque os claims conferidos são outros: o client e o escopo de leitura, e não uma pessoa. Cada token vale só nas rotas dele: o da pessoa é recusado nessa, e o de máquina, em todas as outras.
 - **Alternativa recusada**: tirar a exigência do perfil do tenant padrão e filtrar as rotas por anotação, como no `process`. O perfil passaria a ser lido em cada rota da pessoa, e uma rota nova sem a anotação certa ficaria aberta ao token errado.
+
+## Adendo (30/12/2026): situação do workspace com credencial de máquina
+
+Este adendo acrescenta uma rota de leitura com credencial de máquina e não altera as decisões acima.
+
+- O efeito que roda sem pessoa (entrada externa, webhook, agenda, cartão por evento, início de execução) confere, na hora de acontecer, se o workspace ainda existe ([ADR 0046](./0046-exclusao-de-workspace-e-evento-do-access.md)). Quem pergunta é o próprio serviço, em `GET /workspaces/{id}/status` do `access`.
+- O `board` e o `integration` ganham, cada um, o próprio cliente de máquina, só com o escopo `process-platform-services/workspaces.status`. O do `run` ganha esse escopo além dos que já tem. O escopo é novo, e não o `directory.read`, para que quem só precisa da situação não leia o diretório.
+- O `access` passa a aceitar uma lista de clientes de máquina (`ACCESS_MACHINE_CLIENT_IDS`) e confere o escopo por rota.
+- A resposta diz só se o workspace existe: `204` ou `404` com o código `not_found`. Um `404` sem esse código é falha da consulta, e não exclusão.

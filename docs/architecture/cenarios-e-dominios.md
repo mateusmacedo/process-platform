@@ -46,7 +46,7 @@ Um serviço só muda outro por mensagem ([ADR 0024](../adr/0024-consulta-entre-s
 | Receber um evento de fora                       | integração → quadro ou execução                   | `card.create-requested`, `run.external-signal-requested`, `run.signal-publication-requested`, `run.message-publication-requested` |
 | Avisar um sistema de fora                       | execução → integração → sistema que assina        | `run.message-sent`, `integration.webhook-event`                                                                                   |
 | Chamar um serviço ou enviar e-mail              | execução → conectores                             | atividades `http.request.v1` e `email.send.v1`                                                                                    |
-| Excluir um espaço                               | acesso → execução                                 | `workspace.deleted`                                                                                                               |
+| Excluir um espaço                               | acesso → execução, quadro e integração            | `workspace.deleted`                                                                                                               |
 
 ## Cenários que os testes percorrem
 
