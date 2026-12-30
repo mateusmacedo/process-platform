@@ -101,6 +101,7 @@ function runHandler<World>({
       body,
       ifMatch: ifMatchOf(request),
       ifMatchText: ifMatchTextOf(request),
+      idempotencyKey: request.headers()['idempotency-key'] ?? null,
     });
   } catch (error) {
     if (!(error instanceof ServiceRefusal)) {

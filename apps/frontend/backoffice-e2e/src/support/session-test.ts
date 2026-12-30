@@ -47,6 +47,7 @@ export interface BffSessionBody {
     readonly name: string;
     readonly permissions: readonly string[];
   }[];
+  readonly recentWorkspaceIds?: readonly string[];
 }
 
 /** O workspace ativo do e2e, onde moram os quadros do `board` simulado. */

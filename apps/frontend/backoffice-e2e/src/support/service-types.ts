@@ -25,6 +25,8 @@ export interface ServiceRequest<World> {
   readonly ifMatch: number | null;
   /** O valor de `If-Match` sem as aspas, ou `null` sem o cabeçalho: a revisão que é um id usa este. */
   readonly ifMatchText: string | null;
+  /** O valor de `Idempotency-Key`, ou `null` sem o cabeçalho. */
+  readonly idempotencyKey: string | null;
 }
 
 export type ServiceHandler<World> = (

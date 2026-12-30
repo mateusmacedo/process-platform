@@ -56,6 +56,8 @@ export const DEFAULT_ME: MeRecord = {
   platformAdmin: true,
 };
 
+const RECENT_WORKSPACES_LIMIT = 5;
+
 function refuse(status: number, code: string, message: string): ServiceRefusal {
   return new ServiceRefusal({ status, code, message });
 }
@@ -79,6 +81,7 @@ export class AccessWorld {
   private readonly changedElsewhere = new Set<string>();
   private readonly failures = new Map<string, InjectedFailure>();
   private sequence = 0;
+  private recentIds: readonly string[] = [];
 
   constructor(me: MeRecord = DEFAULT_ME) {
     this.me = me;
@@ -136,6 +139,19 @@ export class AccessWorld {
    * Toda chamada da operação recebe esta recusa até `recover`. WHY: em desenvolvimento o React chama o efeito duas
    * vezes, e uma recusa de uma chamada só seria vencida pela segunda.
    */
+  /** Os espaços usados por último pela pessoa logada, do mais recente ao mais antigo. */
+  recentWorkspaceIds(): readonly string[] {
+    return this.recentIds;
+  }
+
+  rememberWorkspace(workspaceId: string): void {
+    if (this.find(workspaceId) === undefined) {
+      throw refuse(404, 'not_found', 'Espaço não encontrado');
+    }
+    const others = this.recentIds.filter((id) => id !== workspaceId);
+    this.recentIds = [workspaceId, ...others].slice(0, RECENT_WORKSPACES_LIMIT);
+  }
+
   failOperation(failure: InjectedFailure): void {
     this.failures.set(failure.operation, failure);
   }
