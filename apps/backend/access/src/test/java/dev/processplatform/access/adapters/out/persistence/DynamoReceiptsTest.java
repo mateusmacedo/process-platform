@@ -73,11 +73,21 @@ class DynamoReceiptsTest {
 
   @Test
   void saysWhichFieldTheStoredReceiptLacks() {
+    Map<String, AttributeValue> withoutTheName = Map.of("id",
+        AttributeValue.fromS("r-1"));
+
     IllegalStateException failure = assertThrows(IllegalStateException.class,
-        () -> ReceiptImages.result("role",
-            Map.of("id", AttributeValue.fromS("r-1"))));
+        () -> ReceiptImages.result("role", withoutTheName));
 
     assertEquals("Recibo sem o campo: name", failure.getMessage());
+  }
+
+  @Test
+  void refusesAReceiptWhoseResultWasNotStored() {
+    IllegalStateException failure = assertThrows(IllegalStateException.class,
+        () -> ReceiptImages.result("role", null));
+
+    assertEquals("Recibo sem o resultado: role", failure.getMessage());
   }
 
   @Test
