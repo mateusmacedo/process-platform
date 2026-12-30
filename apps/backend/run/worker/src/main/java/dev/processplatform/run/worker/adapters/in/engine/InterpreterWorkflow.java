@@ -2864,9 +2864,9 @@ public class InterpreterWorkflow implements RunWorkflow {
         new ActivationId(step.token())).value();
     try {
       calls.recordChild(step.token(), childRunId, called);
-    } catch (ActivityFailure failure) {
-      if (!isDeletedWorkspace(failure)) {
-        throw failure;
+    } catch (ActivityFailure refusal) {
+      if (!isDeletedWorkspace(refusal)) {
+        throw refusal;
       }
       return List.of();
     }
