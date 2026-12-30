@@ -289,7 +289,8 @@ ok "workspace ${workspace_id} criado pelo access"
 
 readonly processes_url="${process_url}${ws_path}/${workspace_id}/processes"
 send_json 201 POST "${processes_url}" \
-  "$(jq -cn --argjson document "${process_document}" '{name: "Exclusão smoke", document: $document}')"
+  "$(jq -cn --argjson document "${process_document}" '{name: "Exclusão smoke", document: $document}')" \
+  -H "Idempotency-Key: deletion-${suffix}-process"
 process_id="$(jq -r .id "${body}")"
 revision="$(jq -r .draftRevision.id "${body}")"
 call 201 POST "${processes_url}/${process_id}/versions" -H "Idempotency-Key: deletion-${suffix}-publish" \
