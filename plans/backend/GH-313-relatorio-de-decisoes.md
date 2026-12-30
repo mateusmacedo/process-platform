@@ -388,3 +388,18 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **Escolhida**: 2. O resultado foi conferido contra os modelos do gerador, e a diferença são só as classes de exemplo.
 - **Junto**: a lib não depende da `outbox`. O desenho (1.1) diz que ela a usa, mas 1.2 e 1.3 a querem sem AWS: quem usa a `outbox` é o adaptador do `access`.
 - **Fonte**: `GH-313-levantamento/retornos/acesso-devops-0.md`.
+
+### 51. Lacunas do contrato da chave no `access` (30/12/2026, 04:30)
+
+- **Corrida perdida numa regra de negócio**. Duas requisições com a mesma chave: a segunda pode falhar antes de gravar, por já ver o efeito da primeira (`404`, `already_member`, nome repetido, versão velha). **Opções**: 1) devolver o erro de negócio; perde: quem repetiu por queda de rede recebe erro de algo que deu certo. 2) reler o recibo em qualquer falha do comando antes de responder. **Escolhida**: 2.
+- **O que o recibo guarda**. **Opções**: 1) o objeto do núcleo inteiro, que leva os ids de todos os membros de cada grupo; 2) só os campos que a resposta usa. **Escolhida**: 2, para o recibo não reter dado pessoal além do que já foi devolvido.
+- **Pedido ainda em andamento**. O desenho não previa sinal. **Escolhida**: linha INFO e medida próprias (`RequestsInProgress`), porque sem elas a disputa some entre os conflitos comuns.
+- **Andaime**. As sobrecargas `default` das portas existem só neste passo, para os testes compilarem. No passo 2 elas saem, e todo adaptador é obrigado a tratar o recibo.
+- **Fonte**: `GH-313-levantamento/retornos/acesso-backend-1.md`.
+
+### 52. Achado sobre a conferência dos agentes e a segunda rodada da #365 (30/12/2026, 04:31)
+
+- **O que houve**: o `frontend-365c` rodou 95 arquivos de teste numa chamada, contra o limite de um, e contou isso no retorno. A conferência automática de comandos não acusou, porque não tinha essa checagem.
+- **Feito**: o agente foi avisado; a checagem entrou no conferidor, e todos os agentes da sessão foram conferidos de novo com ela. Além dele, só o `qa-365c` tinha uma chamada com dois arquivos.
+- **M1 da #365**. **Opções**: 1) sessão sem o id da pessoa aceita o espaço guardado sem dono, como o agente fez para não quebrar testes; perde: duas pessoas sem id na mesma aba herdam o espaço uma da outra. 2) sem id, nada é herdado nem gravado, e o endereço leva o espaço. **Escolhida**: 2, e os testes que semeavam só o espaço passam a semear a pessoa.
+- **Fonte**: `GH-313-levantamento/retornos/frontend-365-3.md`.
