@@ -625,3 +625,29 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 
 - **Documentação**: `GH-313-levantamento/retornos/simulacao-arquiteto-docs.md`, com as opções das sete escolhas, aceitas: adendo no ADR 0032 (a chave) e no ADR 0039 (rascunho e conjuntos de exemplo), sem ADR novo.
 - **Testes**: 2.199 rodados; 2 falhas no `run`, as duas do cenário montado pelo teste, e não do código.
+
+### 81. O fecho do painel e os testes da simulação (30/12/2026, 12:34)
+
+- **Origem**: `retornos/simulacao-frontend-2.md` e `simulacao-qa-5.md`, com as opções das escolhas, aceitas.
+- **Defeito achado pelo teste**: depois de um `412`, atualizar um conjunto de exemplo repetia a revisão velha para sempre. Corrigido relendo a lista.
+- **Texto do `412` e tipos dos specs**: fechados numa rodada final, com as sabotagens da tabela do qa rodadas de fato, e não só descritas.
+
+### 82. A revisão independente do pacote da simulação (30/12/2026, 12:42)
+
+- **Origem**: `retornos/simulacao-revisor.md`: nenhum achado grave, 2 médios, 5 baixos e 31 sabotagens. **Opções**: 1) só os médios; 2) todos. **Escolhida**: 2, menos o B3, que fica como limite registrado.
+- **M1**: criar conjunto sob disputa responde `409`, como a entrada 74 decidiu. **M2**: os alertas de tela lenta exigem um mínimo de amostras.
+- **B1 (chave previsível na conferência de campo)**. **Opções**: 1) exigir UUID; 2) exigir pelo menos 22 caracteres (128 bits em base64). **Escolhida**: 2: o resumo guardado só é seguro com chave imprevisível, e o formato fica livre.
+- **B2**: a falha ao guardar o veredito devolve o veredito, e não um `500`. **B4**: recibo de tipo desconhecido falha com erro que o nomeia. **B5**: o CLS ganha teto próprio.
+- **B3 (`If-Match` fora do resumo)**. **Opções**: 1) incluir; 2) deixar e registrar no ADR 0032. **Escolhida**: 2: quando a resposta de uma gravação se perde, a pessoa recarrega, a revisão já é a nova, e a mesma intenção com a mesma chave tem de receber o próprio resultado; incluir responderia "chave usada em outro pedido".
+
+### 83. Acabamento do painel da simulação (30/12/2026, 12:52)
+
+- **Origem**: `retornos/simulacao-painel-final.md`, com as opções das seis escolhas, aceitas. O `typecheck` achou um defeito real: a última página do histórico ainda oferecia "Carregar mais". Corrigido no leitor do contrato, com teste.
+- **Provado**: 25 sabotagens de tela, todas derrubaram o teste delas. **Sem prova até a esteira**: o e2e no navegador.
+- **Os dois specs do espaço ativo**: ficam na versão da branch do acesso, que é a dona deles.
+
+### 84. As correções da revisão (30/12/2026, 12:55)
+
+- **Origem**: `retornos/simulacao-backend-4.md`, com as opções das sete escolhas, aceitas. A disputa numa criação responde `409` também em conexão, parceiro, processo, cópia e desativação de versão, que tinham o mesmo defeito.
+- **Exclusão do espaço**: os conjuntos de exemplo seguem o ADR 0046 (exclusão lógica) e ainda vencem em 90 dias. Nada a mudar.
+- **CLS no painel**: o envio passa a limitar o valor ao teto do BFF, para um valor absurdo não derrubar as outras medidas do mesmo envio.
