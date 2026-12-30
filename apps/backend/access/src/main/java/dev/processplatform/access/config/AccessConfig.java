@@ -1,5 +1,6 @@
 package dev.processplatform.access.config;
 
+import java.util.List;
 import java.util.Optional;
 
 import io.smallrye.config.ConfigMapping;
@@ -31,14 +32,16 @@ public interface AccessConfig {
   Machine machine();
 
   /**
-   * O client de máquina do {@code run} e o escopo que o Cognito dá a ele, para
-   * a consulta ao diretório (ADR 0033).
+   * Os clients de máquina aceitos e o escopo que cada consulta exige: a do
+   * diretório (ADR 0033) e a da situação do workspace (ADR 0046).
    */
   interface Machine {
 
     /** Vazio quando nenhum client de máquina é aceito. */
-    Optional<String> clientId();
+    Optional<List<String>> clientIds();
 
     String scope();
+
+    String statusScope();
   }
 }

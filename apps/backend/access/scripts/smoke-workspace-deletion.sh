@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Smoke da exclusão de workspace com uma execução aberta, pela cadeia real no
-# Floci (README do access, "Smoke"): abre a execução pelo board, exclui o
-# workspace pelo access e confere a execução cancelada pelo run-worker, na
-# tabela do run e no Temporal, sem mensagem na DLQ da run-inbox. Na saída, apaga
-# o que criou nas tabelas, no bucket e no provedor.
+# Smoke da exclusão de workspace, pela cadeia real no Floci (README do access,
+# "Smoke"): abre uma execução pelo board, liga uma automação agendada, um webhook
+# e uma entrada externa, exclui o workspace pelo access e confere o evento
+# externo recusado, a execução cancelada, a marca local no board, no integration
+# e no run, o que tem efeito próprio desligado, a credencial de máquina apagada e
+# nenhuma mensagem nova nas DLQs. Na saída, apaga o que criou nas tabelas, no
+# bucket e no provedor.
 set -euo pipefail
 
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -47,16 +49,25 @@ access_url="$(ssm_value access/api/base-url)"
 process_url="$(ssm_value process/api/base-url)"
 board_url="$(ssm_value board/api/base-url)"
 run_url="$(ssm_value run/api/base-url)"
+integration_url="$(ssm_value integration/api/base-url)"
 pool_id="$(ssm_value platform/cognito-user-pool/id)"
 access_table="$(ssm_value access/table/name)"
 process_table="$(ssm_value process/table/name)"
 board_table="$(ssm_value board/table/name)"
 run_table="$(ssm_value run/table/name)"
 task_table="$(ssm_value task/table/name)"
+integration_table="$(ssm_value integration/table/name)"
+webhooks_secret_prefix="$(ssm_value integration/webhooks-secret-prefix/name)"
+status_client_id="$(ssm_value board/cognito-client/id)"
+status_secret_arn="$(ssm_value board/cognito-client/secret-arn)"
+board_dlq_url="$(ssm_value board/inbox-dlq/url)"
+integration_dlq_url="$(ssm_value integration/inbox-dlq/url)"
 drafts_bucket="$(ssm_value process/drafts-bucket/name)"
 inbox_url="$(ssm_value run/inbox-queue/url)"
 dlq_url="$(ssm_value run/inbox-dlq/url)"
 readonly access_url process_url board_url run_url pool_id access_table process_table board_table run_table task_table
+readonly integration_url integration_table webhooks_secret_prefix status_client_id status_secret_arn
+readonly board_dlq_url integration_dlq_url
 readonly drafts_bucket inbox_url dlq_url
 work_dir="$(mktemp -d)"
 readonly work_dir
@@ -65,6 +76,8 @@ access_token=""
 person_id=""
 workspace_id=""
 run=""
+webhook_id=""
+inbound_client_id=""
 
 delete_items() {
   local table="$1"
@@ -76,8 +89,9 @@ delete_items() {
 delete_workspace_items() {
   local table="$1"
   aws_local dynamodb scan --table-name "${table}" --consistent-read --projection-expression 'pk, sk' \
-    --filter-expression 'begins_with(pk, :prefix)' \
-    --expression-attribute-values "{\":prefix\":{\"S\":\"WS#${workspace_id}#\"}}" | delete_items "${table}"
+    --filter-expression 'pk = :workspace OR begins_with(pk, :prefix)' \
+    --expression-attribute-values "{\":workspace\":{\"S\":\"WS#${workspace_id}\"},\":prefix\":{\"S\":\"WS#${workspace_id}#\"}}" |
+    delete_items "${table}"
 }
 
 # WHY: cada gravação de revisão deixa um objeto no bucket, que pode ser versionado;
@@ -106,6 +120,7 @@ cleanup() {
     delete_workspace_items "${board_table}" || true
     delete_workspace_items "${run_table}" || true
     delete_workspace_items "${task_table}" || true
+    delete_workspace_items "${integration_table}" || true
     delete_workspace_items "${access_table}" || true
     delete_object_versions || true
     aws_local dynamodb query --table-name "${access_table}" --key-condition-expression 'pk = :pk' \
@@ -113,6 +128,10 @@ cleanup() {
       delete_items "${access_table}" || true
   fi
   [[ -z "${person_id}" || "${person_id}" == null ]] || delete_person || true
+  [[ -z "${webhook_id}" ]] || aws_local secretsmanager delete-secret \
+    --secret-id "${webhooks_secret_prefix}${workspace_id}/${webhook_id}" --force-delete-without-recovery >/dev/null 2>&1 || true
+  [[ -z "${inbound_client_id}" ]] || aws_local cognito-idp delete-user-pool-client --user-pool-id "${pool_id}" \
+    --client-id "${inbound_client_id}" >/dev/null 2>&1 || true
   trash "${work_dir}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -197,6 +216,51 @@ inbox_empty() {
   [[ "$(queue_depth "${inbox_url}")" == 0 ]]
 }
 
+machine_token() {
+  local client_id="$1" client_secret="$2" scope="$3" token_url="$4"
+  curl -sS --max-time 30 -X POST "${token_url}" -u "${client_id}:${client_secret}" \
+    -d grant_type=client_credentials -d "scope=${scope}" | jq -r '.access_token // empty'
+}
+
+status_is() {
+  local expected="$1" status
+  status="$(curl -sS -o "${body}" -w '%{http_code}' --max-time 60 \
+    -H "Authorization: Bearer ${status_token}" "${access_url}/workspaces/${workspace_id}/status")"
+  [[ "${status}" == "${expected}" ]] || fail "situação do workspace: esperado ${expected}, veio ${status} $(head -c 300 "${body}")"
+}
+
+send_external_event() {
+  curl -sS -o "${body}" -w '%{http_code}' --max-time 60 -X POST "${events_url}" \
+    -H "Authorization: Bearer ${inbound_token}" -H 'Content-Type: application/json' \
+    -H "Idempotency-Key: deletion-${suffix}-$1" --data '{"title":"Pedido depois da exclusão"}'
+}
+
+table_item() {
+  local table="$1" sort="$2"
+  aws_local dynamodb get-item --table-name "${table}" --consistent-read \
+    --key "{\"pk\":{\"S\":\"WS#${workspace_id}\"},\"sk\":{\"S\":\"${sort}\"}}" | jq -c '.Item // empty'
+}
+
+workspace_marked() {
+  [[ -n "$(table_item "$1" CLOSED)" ]]
+}
+
+integration_item_disabled() {
+  [[ "$(table_item "${integration_table}" "$1" | jq -r '.enabled.BOOL')" == false ]]
+}
+
+automation_disabled() {
+  aws_local dynamodb scan --table-name "${board_table}" --consistent-read \
+    --filter-expression 'automationId = :id AND attribute_exists(enabled)' \
+    --expression-attribute-values "{\":id\":{\"S\":\"${automation_id}\"}}" |
+    jq -e '[.Items[].enabled.BOOL] | length > 0 and all(. == false)' >/dev/null
+}
+
+inbound_client_erased() {
+  ! aws_local cognito-idp describe-user-pool-client --user-pool-id "${pool_id}" \
+    --client-id "${inbound_client_id}" >/dev/null 2>&1
+}
+
 aws_local cognito-idp admin-create-user --user-pool-id "${pool_id}" --username "${email}" --message-action SUPPRESS \
   --user-attributes Name=email,Value="${email}" Name=email_verified,Value=true Name=name,Value="Exclusão smoke" >/dev/null
 aws_local cognito-idp admin-set-user-password --user-pool-id "${pool_id}" --username "${email}" \
@@ -246,13 +310,52 @@ call 200 GET "${run_url}${ws_path}/${workspace_id}/runs/${run}"
 [[ "$(jq -r .lifecycle "${body}")" == active ]] || fail "o run respondeu a execução como $(jq -r .lifecycle "${body}")"
 ok "execução ${run} ativa no run e no Temporal ($(workflow_status))"
 
+board_command 201 POST "${board_path}/automations" automation "$(jq -cn --arg column "${inbox_column}" \
+  '{name: "Varredura da exclusão", enabled: true,
+    trigger: {kind: "schedule", intervalSeconds: 3600, sourceColumnId: $column},
+    actions: [{type: "move_card", subject: "EVENT_CARD", target: {kind: "fixed", id: $column}}]}')"
+automation_id="$(jq -r .id "${body}")"
+readonly integrations_path="${integration_url}${ws_path}/${workspace_id}"
+# WHY: nada decide tarefa neste roteiro, então a inscrição nunca envia para fora.
+send_json 201 POST "${integrations_path}/webhooks" \
+  '{"name":"Exclusão smoke","url":"https://example.com/hook","events":["task.decided.v1"],"enabled":true}' \
+  -H "Idempotency-Key: deletion-${suffix}-webhook"
+webhook_id="$(jq -r .id "${body}")"
+send_json 201 POST "${integrations_path}/inbound-integrations" "$(jq -cn --arg board "${board_id}" \
+  --arg column "${inbox_column}" \
+  '{name: "Entrada da exclusão", kind: "CREATE_CARD", target: {boardId: $board, columnId: $column}, enabled: true}')" \
+  -H "Idempotency-Key: deletion-${suffix}-inbound"
+inbound_id="$(jq -r .id "${body}")"
+inbound_client_id="$(jq -r .clientId "${body}")"
+readonly events_url="${integrations_path}/inbound-integrations/${inbound_id}/events"
+inbound_token="$(machine_token "${inbound_client_id}" "$(jq -r .clientSecret "${body}")" \
+  process-platform-services/integrations.ingest "$(jq -r .tokenUrl "${body}")")"
+[[ -n "${inbound_token}" ]] || fail "o Cognito não emitiu o token da integração de entrada"
+ok "automação agendada, webhook e entrada externa ligados"
+
+status_token="$(machine_token "${status_client_id}" \
+  "$(aws_local secretsmanager get-secret-value --secret-id "${status_secret_arn}" \
+    --query SecretString --output text | jq -r .client_secret)" \
+  process-platform-services/workspaces.status "${endpoint}/cognito-idp/oauth2/token")"
+[[ -n "${status_token}" ]] || fail "o Cognito não emitiu o token de máquina do board"
+status_is 204
+ok "o access responde o workspace ativo ao client de máquina do board"
+
 log_group="$(aws_local ecs describe-task-definition --task-definition run-worker \
   --query 'taskDefinition.containerDefinitions[0].logConfiguration.options."awslogs-group"' --output text)"
 dlq_before="$(queue_depth "${dlq_url}")"
+board_dlq_before="$(queue_depth "${board_dlq_url}")"
+integration_dlq_before="$(queue_depth "${integration_dlq_url}")"
 deleted_at_ms="$((($(date +%s) - 5) * 1000))"
 deleted_at="${SECONDS}"
 call 204 DELETE "${access_url}/workspaces/${workspace_id}"
 ok "workspace excluído pelo access"
+status_is 404
+[[ "$(jq -r .error.code "${body}")" == not_found ]] || fail "o 404 da situação veio sem o código not_found: $(head -c 300 "${body}")"
+ok "o access responde o workspace excluído como not_found"
+status="$(send_external_event before-consumption)"
+[[ "${status}" == 403 ]] || fail "o evento externo logo após a exclusão: esperado 403, veio ${status} $(head -c 300 "${body}")"
+ok "o evento externo é recusado logo depois da exclusão"
 
 wait_until outbox_published || fail "o workspace.deleted.v1 não foi publicado em ${wait_seconds} s"
 ok "o access-consumer publicou o workspace.deleted.v1 ($((SECONDS - deleted_at)) s depois da exclusão)"
@@ -268,3 +371,20 @@ wait_until inbox_empty || fail "a run-inbox ainda tem $(queue_depth "${inbox_url
 ok "a run-inbox ficou vazia"
 [[ "$(queue_depth "${dlq_url}")" == "${dlq_before}" ]] || fail "a DLQ da run-inbox ganhou mensagem"
 ok "nenhuma mensagem nova na DLQ da run-inbox"
+
+for table in "${board_table}" "${integration_table}" "${run_table}"; do
+  wait_until workspace_marked "${table}" || fail "a tabela ${table} ficou sem a marca do workspace excluído"
+done
+ok "board, integration e run gravaram a marca do workspace excluído"
+wait_until automation_disabled || fail "a automação agendada ${automation_id} continua ligada"
+ok "a automação agendada ficou desligada"
+wait_until integration_item_disabled "SUB#${webhook_id}" || fail "o webhook ${webhook_id} continua ligado"
+wait_until integration_item_disabled "IN#${inbound_id}" || fail "a entrada externa ${inbound_id} continua ligada"
+wait_until inbound_client_erased || fail "o app client ${inbound_client_id} continua no Cognito"
+ok "webhook e entrada externa desligados e a credencial de máquina apagada"
+status="$(send_external_event after-consumption)"
+[[ "${status}" == 401 || "${status}" == 403 ]] || fail "o evento externo depois do consumo: veio ${status}"
+ok "o evento externo continua recusado (${status})"
+[[ "$(queue_depth "${board_dlq_url}")" == "${board_dlq_before}" ]] || fail "a DLQ da board-inbox ganhou mensagem"
+[[ "$(queue_depth "${integration_dlq_url}")" == "${integration_dlq_before}" ]] || fail "a DLQ da integration-inbox ganhou mensagem"
+ok "nenhuma mensagem nova nas DLQs da board-inbox e da integration-inbox"

@@ -18,6 +18,11 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.run.core.application.service.DeletedWorkspaces;
+import dev.processplatform.run.core.application.service.InMemoryWorkspaceClosures;
+import dev.processplatform.run.core.application.service.StubWorkspaceStatus;
+import dev.processplatform.run.core.domain.model.PersonId;
+import dev.processplatform.run.core.domain.model.WorkspaceClosure;
 import dev.processplatform.process.graph.domain.model.StartPoint;
 import dev.processplatform.run.core.application.service.FakeExecutionEngine;
 import dev.processplatform.run.core.application.service.InMemoryProcessVersions;
@@ -55,9 +60,12 @@ class StartRequestedRouteTest {
       return super.startAt(run, cause, start);
     }
   };
+  private final InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
+  private final StubWorkspaceStatus status = new StubWorkspaceStatus();
   private final StartRequestedRoute route = new StartRequestedRoute(
       new RecordRunStart(runs, versions, engine,
-          Clock.fixed(Instant.parse("2026-12-10T12:00:00Z"), ZoneOffset.UTC)));
+          Clock.fixed(Instant.parse("2026-12-10T12:00:00Z"), ZoneOffset.UTC),
+          new DeletedWorkspaces(closures, status)));
 
   private static ObjectNode body(String trigger) {
     ObjectNode body = JSON.createObjectNode().put("runId", RUN.value())
@@ -150,5 +158,17 @@ class StartRequestedRouteTest {
       InboxMessage message = messageOf(wrong);
       assertThrows(MalformedMessage.class, () -> route.deliver(message));
     }
+  }
+
+  @Test
+  void theRequestForADeletedWorkspaceIsConfirmedWithoutARun() {
+    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+        "evt-9", Instant.parse("2026-12-10T11:00:00Z")))
+        .await().indefinitely();
+
+    delivered(byMessage(Optional.of("def-pedido")));
+
+    assertTrue(runs.facts().isEmpty());
+    assertTrue(points.isEmpty());
   }
 }

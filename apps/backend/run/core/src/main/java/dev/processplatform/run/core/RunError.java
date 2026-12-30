@@ -35,7 +35,8 @@ public final class RunError extends RuntimeException {
     MIGRATION_IN_PROGRESS("migration_in_progress"),
     RUN_NOT_MIGRATABLE("run_not_migratable"),
     PRECONDITION_FAILED("precondition_failed"),
-    PRECONDITION_REQUIRED("precondition_required");
+    PRECONDITION_REQUIRED("precondition_required"),
+    WORKSPACE_DELETED("forbidden");
 
     private final String value;
 
@@ -69,6 +70,14 @@ public final class RunError extends RuntimeException {
 
   public static RunError conflict(String message) {
     return new RunError(Code.CONFLICT, message);
+  }
+
+  /**
+   * WHY: o código interno separa a recusa no log e na medida; o valor que sai é
+   * o de uma recusa comum.
+   */
+  public static RunError workspaceDeleted() {
+    return new RunError(Code.WORKSPACE_DELETED, "O workspace foi excluído.");
   }
 
   public static RunError runClosed(String message) {

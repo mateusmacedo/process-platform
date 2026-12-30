@@ -11,7 +11,14 @@ import dev.processplatform.board.core.domain.port.out.StartOccurrences;
 
 /** As portas que a criação do cartão de uma ocorrência lê ou grava. */
 public record OccurrencePorts(Boards boards, Columns columns, Cards cards,
-    Bindings bindings, CapacityWaits waits, StartOccurrences occurrences) {
+    Bindings bindings, CapacityWaits waits, StartOccurrences occurrences,
+    DeletedWorkspaces deletedWorkspaces) {
+
+  public OccurrencePorts(Boards boards, Columns columns, Cards cards,
+      Bindings bindings, CapacityWaits waits, StartOccurrences occurrences) {
+    this(boards, columns, cards, bindings, waits, occurrences,
+        DeletedWorkspaces.none());
+  }
 
   public OccurrencePorts {
     Objects.requireNonNull(boards, "boards");
@@ -20,5 +27,6 @@ public record OccurrencePorts(Boards boards, Columns columns, Cards cards,
     Objects.requireNonNull(bindings, "bindings");
     Objects.requireNonNull(waits, "waits");
     Objects.requireNonNull(occurrences, "occurrences");
+    Objects.requireNonNull(deletedWorkspaces, "deletedWorkspaces");
   }
 }

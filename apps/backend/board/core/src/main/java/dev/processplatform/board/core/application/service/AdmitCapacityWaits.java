@@ -70,9 +70,19 @@ public final class AdmitCapacityWaits {
   private final Cards cards;
   private final CapacityWaits waits;
   private final CapacityAdmission admission;
+  private final DeletedWorkspaces deletedWorkspaces;
 
   public AdmitCapacityWaits(Boards boards, Columns columns, Cards cards,
       CapacityWaits waits, Clock clock) {
+    this(boards, columns, cards, waits, clock,
+        DeletedWorkspaces.none());
+  }
+
+  public AdmitCapacityWaits(Boards boards, Columns columns, Cards cards,
+      CapacityWaits waits, Clock clock,
+      DeletedWorkspaces deletedWorkspaces) {
+    this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,
+        "deletedWorkspaces");
     this.boards = Objects.requireNonNull(boards, "boards");
     this.cards = Objects.requireNonNull(cards, "cards");
     this.waits = Objects.requireNonNull(waits, "waits");

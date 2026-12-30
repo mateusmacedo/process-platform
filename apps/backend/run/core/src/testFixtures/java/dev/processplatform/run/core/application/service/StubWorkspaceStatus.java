@@ -1,0 +1,35 @@
+package dev.processplatform.run.core.application.service;
+
+import dev.processplatform.run.core.domain.model.WorkspaceId;
+import dev.processplatform.run.core.domain.port.out.WorkspaceStatusQuery;
+import io.smallrye.mutiny.Uni;
+
+/** A consulta da situação do workspace: ativo, excluído ou sem resposta. */
+public final class StubWorkspaceStatus implements WorkspaceStatusQuery {
+
+  private boolean deleted;
+  private boolean unavailable;
+  private int questions;
+
+  public void deleted() {
+    deleted = true;
+  }
+
+  public void unavailable() {
+    unavailable = true;
+  }
+
+  public int questions() {
+    return questions;
+  }
+
+  @Override
+  public Uni<Boolean> isDeleted(WorkspaceId workspace) {
+    questions++;
+    if (unavailable) {
+      return Uni.createFrom()
+          .failure(new IllegalStateException("access indisponível"));
+    }
+    return Uni.createFrom().item(deleted);
+  }
+}

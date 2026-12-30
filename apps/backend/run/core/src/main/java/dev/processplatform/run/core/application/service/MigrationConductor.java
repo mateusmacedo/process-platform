@@ -130,10 +130,21 @@ public final class MigrationConductor {
   private final Clock clock;
   private final Duration pauseTimeout;
   private final Duration swapResendAfter;
+  private final DeletedWorkspaces deletedWorkspaces;
 
   public MigrationConductor(Runs runs, MigrationRecords records,
       PlanLookups lookups, ExecutionEngine engine,
       AdvanceMigrationBatch batchAdvance, Clock clock, Timings timings) {
+    this(runs, records, lookups, engine, batchAdvance, clock, timings,
+        DeletedWorkspaces.none());
+  }
+
+  public MigrationConductor(Runs runs, MigrationRecords records,
+      PlanLookups lookups, ExecutionEngine engine,
+      AdvanceMigrationBatch batchAdvance, Clock clock, Timings timings,
+      DeletedWorkspaces deletedWorkspaces) {
+    this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,
+        "deletedWorkspaces");
     this.runs = Objects.requireNonNull(runs, "runs");
     this.records = Objects.requireNonNull(records, "records");
     Objects.requireNonNull(lookups, "lookups");

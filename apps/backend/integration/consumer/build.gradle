@@ -29,6 +29,13 @@ dependencies {
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-eventbridge'
   implementation 'software.amazon.awssdk:netty-nio-client'
 
+  implementation project(':machine-client')
+  implementation 'io.quarkus:quarkus-rest-client-jackson'
+  implementation 'io.quarkus:quarkus-oidc-client'
+  implementation 'io.quarkus:quarkus-rest-client-oidc-filter'
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-secretsmanager'
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-cognito-user-pools'
+
   testImplementation testFixtures(project(':integration-core'))
   testImplementation 'io.quarkus:quarkus-junit'
   testImplementation testFixtures(project(':tracing'))

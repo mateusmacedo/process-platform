@@ -109,6 +109,9 @@ jobs:
       - name: Nada sobe no host
         run: node tools/ai/check-floci-only.mjs
 
+      - name: Exclusão de workspace consumida
+        run: node tools/ai/check-workspace-deletion.mjs
+
       - name: Nome do projeto
         run: node tools/ai/check-legacy-name.mjs
 

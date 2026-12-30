@@ -1,5 +1,6 @@
 package dev.processplatform.integration.core.domain.port.out;
 
+import java.time.Instant;
 import java.util.List;
 
 import dev.processplatform.integration.core.domain.model.IdempotencyReceipt;
@@ -42,4 +43,14 @@ public interface InboundIntegrations {
    * revogação, para que a repetição devolva sucesso sem apagar de novo.
    */
   Uni<Void> remove(InboundIntegration integration, IdempotencyReceipt receipt);
+
+  /** Desliga pelo sistema, com a condição só da revisão e sem recibo. */
+  default Uni<Void> disable(InboundIntegration next, long expectedRevision) {
+    throw new UnsupportedOperationException("GH-322");
+  }
+
+  default Uni<Void> markCredentialErased(InboundIntegration expected,
+      Instant at) {
+    throw new UnsupportedOperationException("GH-322");
+  }
 }

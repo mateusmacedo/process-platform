@@ -53,15 +53,25 @@ public final class AcceptInboundMessage {
   private final InboundReceptions receptions;
   private final InboundAcceptances acceptances;
   private final Clock clock;
+  private final DeletedWorkspaces deletedWorkspaces;
 
   public AcceptInboundMessage(FindActiveInboundClient findActiveClient,
       InboundReceptions receptions, InboundAcceptances acceptances,
       Clock clock) {
+    this(findActiveClient, receptions, acceptances, clock,
+        DeletedWorkspaces.none());
+  }
+
+  public AcceptInboundMessage(FindActiveInboundClient findActiveClient,
+      InboundReceptions receptions, InboundAcceptances acceptances,
+      Clock clock, DeletedWorkspaces deletedWorkspaces) {
     this.findActiveClient = Objects.requireNonNull(findActiveClient,
         "findActiveClient");
     this.receptions = Objects.requireNonNull(receptions, "receptions");
     this.acceptances = Objects.requireNonNull(acceptances, "acceptances");
     this.clock = Objects.requireNonNull(clock, "clock");
+    this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,
+        "deletedWorkspaces");
   }
 
   public Uni<InboundAcceptance> execute(Command command) {

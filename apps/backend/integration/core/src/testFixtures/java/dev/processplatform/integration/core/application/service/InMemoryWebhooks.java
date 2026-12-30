@@ -176,6 +176,21 @@ public final class InMemoryWebhooks
   }
 
   @Override
+  public Uni<Void> disable(WebhookSubscription next, long expectedRevision) {
+    WebhookSubscription current = subscriptions.get(
+        key(next.workspace(), next.id()));
+    if (current == null) {
+      return Uni.createFrom().failure(IntegrationError.notFound());
+    }
+    if (current.revision() != expectedRevision) {
+      return Uni.createFrom()
+          .failure(IntegrationError.preconditionFailed());
+    }
+    seed(next);
+    return Uni.createFrom().voidItem();
+  }
+
+  @Override
   public Uni<Void> remove(WebhookSubscription subscription,
       IdempotencyReceipt receipt) {
     String key = key(subscription.workspace(), subscription.id());

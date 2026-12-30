@@ -28,6 +28,12 @@ dependencies {
   implementation 'io.quarkus:quarkus-jackson'
   implementation 'io.quarkus:quarkus-logging-json'
 
+  implementation project(':machine-client')
+  implementation 'io.quarkus:quarkus-rest-client-jackson'
+  implementation 'io.quarkus:quarkus-oidc-client'
+  implementation 'io.quarkus:quarkus-rest-client-oidc-filter'
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-secretsmanager'
+
   testImplementation 'io.quarkus:quarkus-junit'
   testImplementation testFixtures(project(':board-core'))
   testImplementation testFixtures(project(':tracing'))

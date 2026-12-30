@@ -27,6 +27,7 @@ params:
     lambdaRuntime: provided.al2023
     oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
+    oauthUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}
     webhookPlainHttp: 'false'
     apiUrlPrefix: https://
     apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
@@ -34,6 +35,7 @@ params:
     lambdaRuntime: java21
     oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
     accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
+    oauthUrl: http://localhost.floci.io:4566/cognito-idp
     webhookPlainHttp: 'true'
     apiUrlPrefix: http://localhost:4566/_aws/execute-api/
     apiUrlSuffix: /$default
@@ -43,6 +45,9 @@ params:
 # máquinas de hoje.
 # NOTE: o endereço do Collector é opcional (ADR 0052): sem o parâmetro, a
 # variável fica vazia e o SDK do OpenTelemetry nasce desligado.
+# WHY: o token com que o serviço consulta o workspace no access; o
+# `INTEGRATION_COGNITO_OAUTH_BASE_URL` é o endereço mostrado a quem envia, e
+# no stage local não é alcançado de dentro da Lambda.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
@@ -64,6 +69,9 @@ provider:
     INTEGRATION_COGNITO_USER_POOL_ID: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
     INTEGRATION_COGNITO_OAUTH_BASE_URL: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}
     INTEGRATION_INGEST_SCOPE: process-platform-services/integrations.ingest
+    INTEGRATION_OAUTH_BASE_URL: ${param:oauthUrl}
+    INTEGRATION_MACHINE_CLIENT_ID: ${ssm:${self:custom.ssm}/integration/cognito-client/id}
+    INTEGRATION_MACHINE_SECRET_ARN: ${ssm:${self:custom.ssm}/integration/cognito-client/secret-arn}
     OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
   # NOTE: a transação do DynamoDB pede a permissão de cada ação que ela grava
   # (PutItem, UpdateItem, DeleteItem e ConditionCheckItem), e o serviço só lê
@@ -91,6 +99,9 @@ provider:
             - secretsmanager:GetSecretValue
           Resource:
             - ${ssm:${self:custom.ssm}/integration/webhooks-secret-prefix/arn}
+        - Effect: Allow
+          Action: secretsmanager:GetSecretValue
+          Resource: ${ssm:${self:custom.ssm}/integration/cognito-client/secret-arn}
         # NOTE: o app client de máquina de cada integração de entrada é criado e
         # apagado no pool de L1, e só nele (menor privilégio).
         - Effect: Allow

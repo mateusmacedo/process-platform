@@ -57,6 +57,10 @@ public final class MetricLines {
   public static final String ERROR_THROWN = "ErrorThrown";
   /** Erro BPMN que uma borda capturou. */
   public static final String ERROR_CAUGHT = "ErrorCaught";
+  /** Efeito recusado porque o workspace foi excluído. */
+  public static final String DELETED_WORKSPACE_REFUSALS = "DeletedWorkspaceRefusals";
+  /** Consulta da situação do workspace que ficou sem resposta. */
+  public static final String WORKSPACE_STATUS_UNAVAILABLE = "WorkspaceStatusUnavailable";
   /** Erro BPMN que a execução filha entregou à mãe. */
   public static final String ERROR_PROPAGATED = "ErrorPropagated";
   /** Erro BPMN sem captura, que abriu um incidente. */

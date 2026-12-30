@@ -124,6 +124,30 @@ public final class InMemoryInboundIntegrations
   }
 
   @Override
+  public Uni<Void> disable(InboundIntegration next, long expectedRevision) {
+    InboundIntegration stored = integrations.get(next.id());
+    if (stored.revision() != expectedRevision) {
+      return Uni.createFrom().failure(IntegrationError.preconditionFailed());
+    }
+    integrations.put(next.id(), next);
+    return Uni.createFrom().voidItem();
+  }
+
+  @Override
+  public Uni<Void> markCredentialErased(InboundIntegration expected,
+      Instant at) {
+    InboundIntegration stored = integrations.get(expected.id());
+    if (stored.revision() != expected.revision()) {
+      return Uni.createFrom().failure(IntegrationError.preconditionFailed());
+    }
+    integrations.put(stored.id(), new InboundIntegration(stored.id(),
+        stored.workspace(), stored.definition(), stored.clientId(),
+        stored.revision(), stored.removalPending(), stored.createdBy(),
+        stored.updatedBy(), stored.createdAt(), stored.updatedAt(), at));
+    return Uni.createFrom().voidItem();
+  }
+
+  @Override
   public Uni<Void> remove(InboundIntegration integration,
       IdempotencyReceipt receipt) {
     integrations.remove(integration.id());

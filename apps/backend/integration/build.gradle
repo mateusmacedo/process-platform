@@ -47,6 +47,10 @@ dependencies {
     implementation 'io.quarkus:quarkus-amazon-lambda-http'
   }
 
+  implementation project(':machine-client')
+  implementation 'io.quarkus:quarkus-oidc-client'
+  implementation 'io.quarkus:quarkus-rest-client-oidc-filter'
+
   testImplementation testFixtures(project(':integration-core'))
   testImplementation 'io.quarkus:quarkus-junit'
   testImplementation 'io.quarkus:quarkus-junit-mockito'

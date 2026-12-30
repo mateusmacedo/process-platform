@@ -15,6 +15,11 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.run.core.application.service.DeletedWorkspaces;
+import dev.processplatform.run.core.application.service.InMemoryWorkspaceClosures;
+import dev.processplatform.run.core.application.service.StubWorkspaceStatus;
+import dev.processplatform.run.core.domain.model.PersonId;
+import dev.processplatform.run.core.domain.model.WorkspaceClosure;
 import dev.processplatform.process.graph.domain.model.FlowEventGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeKind;
@@ -50,9 +55,11 @@ class BindingRoutesTest {
   private final InMemoryStartableProcesses processes = new InMemoryStartableProcesses();
   private final FakeStartTimers timers = new FakeStartTimers();
   private final ScriptedExpressions expressions = new ScriptedExpressions();
+  private final InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
+  private final StubWorkspaceStatus status = new StubWorkspaceStatus();
   private final BindingActivatedRoute activated = new BindingActivatedRoute(
       new ActivateStartSubscriptions(subscriptions, processes, timers,
-          expressions));
+          expressions, new DeletedWorkspaces(closures, status)));
   private final BindingRemovedRoute removed = new BindingRemovedRoute(
       new RemoveStartSubscriptions(subscriptions, timers));
 
@@ -253,5 +260,17 @@ class BindingRoutesTest {
           + " eventId=evt-10"), log.messages());
     }
     assertEquals(1, active().size());
+  }
+
+  @Test
+  void theActivationOfADeletedWorkspaceIsConfirmedWithoutStartsOrTimers() {
+    publish(byCycle("s-1", "R/PT1H"), bySignal("s-2", "parada"));
+    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+        "evt-8", StartSamples.ACTIVATED)).await().indefinitely();
+
+    consume(activated, activation(3, BY_EVENT));
+
+    assertEquals(List.of(), active());
+    assertEquals(List.of(), timers.taken());
   }
 }

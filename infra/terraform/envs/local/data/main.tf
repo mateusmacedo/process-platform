@@ -297,7 +297,7 @@ locals {
     "card.start-requested.v1"                 = ["board"]
     "card.created.v1"                         = ["integration"]
     "card.moved.v1"                           = ["integration"]
-    "workspace.deleted.v1"                    = ["run"]
+    "workspace.deleted.v1"                    = ["run", "board", "integration"]
   }
 
   inbox_queue_arns = {

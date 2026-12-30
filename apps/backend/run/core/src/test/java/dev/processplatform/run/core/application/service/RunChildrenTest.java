@@ -18,6 +18,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.run.core.domain.model.PersonId;
+import dev.processplatform.run.core.domain.model.WorkspaceClosure;
 import dev.processplatform.run.core.RunError.Code;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;
@@ -40,8 +42,10 @@ class RunChildrenTest {
   private final FakeGrants grants = new FakeGrants();
   private final InMemoryRuns runs = new InMemoryRuns();
   private final InMemoryProcessVersions versions = new InMemoryProcessVersions();
+  private final InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
+  private final StubWorkspaceStatus status = new StubWorkspaceStatus();
   private final RecordChildRun recordChildRun = new RecordChildRun(runs,
-      versions, CLOCK);
+      versions, CLOCK, new DeletedWorkspaces(closures, status));
   private final ListChildRuns listChildRuns = new ListChildRuns(grants, runs);
 
   private static ChildStart startOf(ActivationId activation) {
@@ -129,5 +133,34 @@ class RunChildrenTest {
 
     assertFails(Code.FORBIDDEN, listChildRuns.execute(
         new ListChildRuns.Command(new RunTarget(WORKSPACE, RUN), null)));
+  }
+
+  private void deleteWorkspace() {
+    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+        "evt-9", CLOCK.instant())).await().indefinitely();
+  }
+
+  private void assertChildRefused() {
+    runs.put(WORKSPACE, activeRun());
+
+    assertFails(Code.WORKSPACE_DELETED, recordChildRun.execute(
+        new RecordChildRun.Command(startOf(TOKEN_1),
+            context(Actor.system(), "k"))));
+
+    assertNull(runs.get(WORKSPACE, RunId.childOf(RUN, TOKEN_1)));
+  }
+
+  @Test
+  void recordsNoChildInAMarkedWorkspace() {
+    deleteWorkspace();
+
+    assertChildRefused();
+  }
+
+  @Test
+  void recordsNoChildInAWorkspaceTheAccessSaysIsDeleted() {
+    status.deleted();
+
+    assertChildRefused();
   }
 }

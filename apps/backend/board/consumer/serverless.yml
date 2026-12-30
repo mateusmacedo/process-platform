@@ -7,8 +7,12 @@ frameworkVersion: '4'
 params:
   default:
     lambdaRuntime: provided.al2023
+    accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
+    oauthUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}
   local:
     lambdaRuntime: java21
+    accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
+    oauthUrl: http://localhost.floci.io:4566/cognito-idp
 
 # WHY: em custom.logRetentionInDays, sem retenção o grupo de logs da função
 # nunca expira e o custo de armazenamento só cresce; prod guarda mais para
@@ -51,9 +55,16 @@ provider:
     BOARD_TABLE_NAME: ${ssm:${self:custom.ssm}/board/table/name}
     DOMAIN_BUS_ARN: ${ssm:${self:custom.ssm}/events/domain-bus/arn}
     OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
+    BOARD_ACCESS_URL: ${param:accessUrl}
+    BOARD_OAUTH_BASE_URL: ${param:oauthUrl}
+    BOARD_MACHINE_CLIENT_ID: ${ssm:${self:custom.ssm}/board/cognito-client/id}
+    BOARD_MACHINE_SECRET_ARN: ${ssm:${self:custom.ssm}/board/cognito-client/secret-arn}
   iam:
     role:
       statements:
+        - Effect: Allow
+          Action: secretsmanager:GetSecretValue
+          Resource: ${ssm:${self:custom.ssm}/board/cognito-client/secret-arn}
         - Effect: Allow
           Action:
             - dynamodb:GetItem

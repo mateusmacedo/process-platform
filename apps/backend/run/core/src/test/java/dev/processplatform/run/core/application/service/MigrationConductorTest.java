@@ -1,5 +1,6 @@
 package dev.processplatform.run.core.application.service;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -17,6 +18,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.run.core.domain.model.PersonId;
+import dev.processplatform.run.core.domain.model.WorkspaceClosure;
+import dev.processplatform.run.core.RunError;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
 import dev.processplatform.run.core.RunSamples;
 import dev.processplatform.run.core.domain.model.Actor;
@@ -58,6 +62,8 @@ class MigrationConductorTest {
   private static final Duration PAUSE_TIMEOUT = Duration.ofMinutes(5);
   private static final Duration SWAP_RESEND_AFTER = Duration.ofSeconds(30);
 
+  private final InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
+  private final StubWorkspaceStatus status = new StubWorkspaceStatus();
   private InMemoryRuns runs;
   private FlakyRecords records;
   private InMemoryMigrationPlans plans;
@@ -400,7 +406,8 @@ class MigrationConductorTest {
     return new MigrationConductor(runs, store,
         new MigrationConductor.PlanLookups(plans, targets, reanalysis), engine,
         advancerOn(store), clock,
-        new MigrationConductor.Timings(PAUSE_TIMEOUT, SWAP_RESEND_AFTER));
+        new MigrationConductor.Timings(PAUSE_TIMEOUT, SWAP_RESEND_AFTER),
+        new DeletedWorkspaces(closures, status));
   }
 
   private AdvanceMigrationBatch advancerOn(MigrationRecords store) {
@@ -578,5 +585,33 @@ class MigrationConductorTest {
       }
       return super.save(workspace, migrationRecord);
     }
+  }
+
+  private void assertNoNewRunAfterTheSwap() {
+    try {
+      advance();
+      advance();
+    } catch (RunError refusal) {
+      assertEquals(RunError.Code.WORKSPACE_DELETED, refusal.code());
+    }
+
+    assertNull(runs.get(WORKSPACE, NEW));
+  }
+
+  @Test
+  void createsNoRunForTheMigrationOfAMarkedWorkspace() {
+    runThroughSwapAndSwapped();
+    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+        "evt-9", RunSamples.NOW)).await().indefinitely();
+
+    assertNoNewRunAfterTheSwap();
+  }
+
+  @Test
+  void createsNoRunForTheMigrationOfAWorkspaceTheAccessSaysIsDeleted() {
+    runThroughSwapAndSwapped();
+    status.deleted();
+
+    assertNoNewRunAfterTheSwap();
   }
 }

@@ -1,5 +1,7 @@
 package dev.processplatform.run.core.application.service;
 
+import static dev.processplatform.run.core.RunSamples.assertFails;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static dev.processplatform.run.core.RunSamples.BRUNO;
 import static dev.processplatform.run.core.RunSamples.CLOCK;
 import static dev.processplatform.run.core.RunSamples.RUN;
@@ -22,6 +24,9 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.run.core.domain.model.PersonId;
+import dev.processplatform.run.core.domain.model.WorkspaceClosure;
+import dev.processplatform.run.core.RunError.Code;
 import dev.processplatform.process.graph.domain.model.StartPoint;
 import dev.processplatform.run.core.domain.model.Activation;
 import dev.processplatform.run.core.domain.model.Actor;
@@ -40,8 +45,10 @@ class RecordRunStartTest {
   private final InMemoryRuns runs = new InMemoryRuns();
   private final InMemoryProcessVersions versions = new InMemoryProcessVersions();
   private final FakeExecutionEngine engine = new FakeExecutionEngine();
+  private final InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
+  private final StubWorkspaceStatus status = new StubWorkspaceStatus();
   private final RecordRunStart recordRunStart = new RecordRunStart(runs,
-      versions, engine, CLOCK);
+      versions, engine, CLOCK, new DeletedWorkspaces(closures, status));
   private final RecordRunStart.Command start = new RecordRunStart.Command(
       startRequest(), context(Actor.of(BRUNO), START_EVENT));
 
@@ -188,5 +195,44 @@ class RecordRunStartTest {
     assertEquals(Revision.unsaved(), run.revision());
     assertTrue(runs.facts().isEmpty());
     assertEquals(List.of("start r-1 " + OPENING), engine.calls());
+  }
+
+  private void deleteWorkspace() {
+    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+        "evt-9", CLOCK.instant())).await().indefinitely();
+  }
+
+  private void assertNoRunNorTimer(Code expected) {
+    versions.publish(WORKSPACE, VERSION);
+
+    assertFails(expected, recordRunStart.execute(start));
+
+    assertEquals(0, runs.writes());
+    assertTrue(engine.calls().isEmpty());
+  }
+
+  @Test
+  void createsNoRunForAMarkedWorkspace() {
+    deleteWorkspace();
+
+    assertNoRunNorTimer(Code.WORKSPACE_DELETED);
+  }
+
+  @Test
+  void createsNoRunForAWorkspaceTheAccessSaysIsDeleted() {
+    status.deleted();
+
+    assertNoRunNorTimer(Code.WORKSPACE_DELETED);
+  }
+
+  @Test
+  void createsNoRunWhileTheStatusIsNotAnswered() {
+    status.unavailable();
+    versions.publish(WORKSPACE, VERSION);
+
+    assertThrows(IllegalStateException.class,
+        () -> await(recordRunStart.execute(start)));
+    assertEquals(0, runs.writes());
+    assertTrue(engine.calls().isEmpty());
   }
 }

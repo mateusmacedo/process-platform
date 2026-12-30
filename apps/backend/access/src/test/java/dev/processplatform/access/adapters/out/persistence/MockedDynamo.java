@@ -67,7 +67,8 @@ final class MockedDynamo {
   /** A configuração do serviço com outra tabela, como a do Floci. */
   static AccessConfig onTable(String tableName) {
     return new Config(tableName, "platform-admins", new TokenConfig(),
-        new MachineConfig(Optional.empty(), "directory.read"));
+        new MachineConfig(Optional.empty(), "directory.read",
+            "workspaces.status"));
   }
 
   static <T> Map<String, AttributeValue> row(Class<T> type, T item) {
@@ -208,8 +209,8 @@ final class MockedDynamo {
       Token token, Machine machine) implements AccessConfig {
   }
 
-  private record MachineConfig(Optional<String> clientId,
-      String scope) implements AccessConfig.Machine {
+  private record MachineConfig(Optional<List<String>> clientIds, String scope,
+      String statusScope) implements AccessConfig.Machine {
   }
 
   private record TokenConfig() implements AccessConfig.Token {
