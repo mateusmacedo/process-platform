@@ -2784,6 +2784,137 @@
         "missing": ["Contrato"],
         "invalid": []
       }
+    },
+    {
+      "name": "a regra lê o nome do arquivo na célula de um grupo",
+      "fields": [
+        {
+          "id": "g1",
+          "label": "Notas",
+          "type": "group",
+          "required": true,
+          "key": "notas",
+          "fields": [
+            {
+              "id": "s1",
+              "label": "Anexo",
+              "type": "file",
+              "required": true,
+              "key": "anexo",
+              "file": {
+                "types": ["pdf", "image"],
+                "maxBytes": 512000
+              }
+            }
+          ]
+        },
+        {
+          "id": "c1",
+          "label": "Observação",
+          "type": "text",
+          "required": false,
+          "key": "observacao",
+          "visibleWhen": "has(formulario.notas) && formulario.notas.exists(n, has(n.anexo) && n.anexo.endsWith('.pdf'))"
+        }
+      ],
+      "values": {
+        "g1": [
+          {
+            "s1": {
+              "fileId": "5b1d7c3e-2a4f-4e6b-9c8d-0f1e2d3c4b5a",
+              "taskId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+              "name": "nota.pdf",
+              "mediaType": "application/pdf",
+              "size": 183204
+            }
+          }
+        ],
+        "c1": "conferida"
+      },
+      "result": {
+        "visible": ["g1", "c1"],
+        "values": {
+          "notas": [
+            {
+              "anexo": {
+                "fileId": "5b1d7c3e-2a4f-4e6b-9c8d-0f1e2d3c4b5a",
+                "taskId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+                "name": "nota.pdf",
+                "mediaType": "application/pdf",
+                "size": 183204
+              }
+            }
+          ],
+          "observacao": "conferida"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra não acha na célula de um grupo o arquivo de outro tipo",
+      "fields": [
+        {
+          "id": "g1",
+          "label": "Notas",
+          "type": "group",
+          "required": true,
+          "key": "notas",
+          "fields": [
+            {
+              "id": "s1",
+              "label": "Anexo",
+              "type": "file",
+              "required": true,
+              "key": "anexo",
+              "file": {
+                "types": ["pdf", "image"],
+                "maxBytes": 512000
+              }
+            }
+          ]
+        },
+        {
+          "id": "c1",
+          "label": "Observação",
+          "type": "text",
+          "required": false,
+          "key": "observacao",
+          "visibleWhen": "has(formulario.notas) && formulario.notas.exists(n, has(n.anexo) && n.anexo.endsWith('.pdf'))"
+        }
+      ],
+      "values": {
+        "g1": [
+          {
+            "s1": {
+              "fileId": "5b1d7c3e-2a4f-4e6b-9c8d-0f1e2d3c4b5a",
+              "taskId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+              "name": "nota.png",
+              "mediaType": "image/png",
+              "size": 183204
+            }
+          }
+        ],
+        "c1": "conferida"
+      },
+      "result": {
+        "visible": ["g1"],
+        "values": {
+          "notas": [
+            {
+              "anexo": {
+                "fileId": "5b1d7c3e-2a4f-4e6b-9c8d-0f1e2d3c4b5a",
+                "taskId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+                "name": "nota.png",
+                "mediaType": "image/png",
+                "size": 183204
+              }
+            }
+          ]
+        },
+        "missing": [],
+        "invalid": []
+      }
     }
   ]
 }

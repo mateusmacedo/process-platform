@@ -74,6 +74,38 @@
             "type": "checkbox",
             "required": false,
             "key": "assina_pela_empresa"
+          },
+          {
+            "id": "summary",
+            "label": "Resumo",
+            "type": "long-text",
+            "required": false,
+            "key": "resumo"
+          },
+          {
+            "id": "contract",
+            "label": "Contrato",
+            "type": "file",
+            "required": false,
+            "key": "contrato",
+            "file": {
+              "types": ["pdf"],
+              "maxBytes": 512000
+            }
+          },
+          {
+            "id": "cnpj",
+            "label": "CNPJ",
+            "type": "text",
+            "required": true,
+            "key": "cnpj",
+            "visibleWhen": "linha.papel == \"Administrador\"",
+            "check": {
+              "connectionId": "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a",
+              "path": "/cnpj/{valor}",
+              "message": "CNPJ não encontrado.",
+              "whenUnavailable": "block"
+            }
           }
         ]
       },

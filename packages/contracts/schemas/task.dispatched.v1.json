@@ -261,7 +261,7 @@
                 "enum": ["text", "number", "date"]
               },
               "fields": {
-                "description": "Subcampos do grupo, que se repetem em cada linha, na ordem da tela (ADR 0041); obrigatório no tipo group. É um nível só: o subcampo não é lista, texto longo nem outro grupo.",
+                "description": "Subcampos do grupo, que se repetem em cada linha, na ordem da tela (ADR 0041); obrigatório no tipo group. É um nível só: o subcampo não é outro grupo.",
                 "type": "array",
                 "minItems": 1,
                 "maxItems": 10,
@@ -281,7 +281,16 @@
                     },
                     "type": {
                       "description": "Tipo do subcampo.",
-                      "enum": ["text", "number", "date", "choice", "checkbox"]
+                      "enum": [
+                        "text",
+                        "long-text",
+                        "number",
+                        "date",
+                        "choice",
+                        "checkbox",
+                        "list",
+                        "file"
+                      ]
                     },
                     "required": {
                       "description": "O subcampo precisa de valor em cada linha.",
@@ -298,8 +307,113 @@
                       "description": "Nome do subcampo em cada linha, nas regras de exibição do formulário. Só vem no formulário em que algum campo tem regra; sem ele, a regra cita o subcampo pelo id.",
                       "type": "string",
                       "minLength": 1
+                    },
+                    "itemType": {
+                      "description": "Tipo dos itens do campo de lista (ADR 0041); obrigatório no tipo list.",
+                      "enum": ["text", "number", "date"]
+                    },
+                    "file": {
+                      "description": "O que o campo de arquivo aceita (ADR 0053); obrigatório no tipo file.",
+                      "type": "object",
+                      "required": ["types", "maxBytes"],
+                      "properties": {
+                        "types": {
+                          "description": "Tipos de arquivo aceitos, do catálogo fechado por extensão.",
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "enum": [
+                              "pdf",
+                              "image",
+                              "document",
+                              "spreadsheet",
+                              "text"
+                            ]
+                          }
+                        },
+                        "maxBytes": {
+                          "description": "Tamanho máximo do arquivo, em bytes, até 500 KB.",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 512000
+                        }
+                      }
+                    },
+                    "check": {
+                      "description": "Conferência do valor do campo por API (ADR 0054); só no campo ou subcampo text. Sem ela, o campo não é conferido.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "connectionId",
+                        "path",
+                        "message",
+                        "whenUnavailable"
+                      ],
+                      "properties": {
+                        "connectionId": {
+                          "description": "Conexão HTTP do workspace chamada na conferência.",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "path": {
+                          "description": "Caminho relativo à conexão, com {valor} onde o valor do campo entra.",
+                          "type": "string",
+                          "maxLength": 200,
+                          "pattern": "^/.*\\{valor\\}"
+                        },
+                        "message": {
+                          "description": "O que a pessoa vê quando a API recusa o valor.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "whenUnavailable": {
+                          "description": "Sem resposta da API, allow conclui e registra que o campo não foi conferido; block não conclui.",
+                          "enum": ["allow", "block"]
+                        }
+                      }
+                    },
+                    "visibleWhen": {
+                      "description": "Regra de exibição do campo ou subcampo, uma expressão CEL sobre as respostas dos campos anteriores do mesmo formulário (ADR 0019): o campo aparece só quando ela resulta em verdadeiro. O campo oculto não é cobrado, e o valor dele é descartado. Sem ela, o campo aparece sempre.",
+                      "type": "string",
+                      "minLength": 1
                     }
-                  }
+                  },
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "list"
+                          }
+                        },
+                        "required": ["type"]
+                      },
+                      "then": {
+                        "required": ["itemType"],
+                        "properties": {
+                          "itemType": {}
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "file"
+                          }
+                        },
+                        "required": ["type"]
+                      },
+                      "then": {
+                        "required": ["file"],
+                        "properties": {
+                          "file": {}
+                        }
+                      }
+                    }
+                  ]
                 }
               },
               "key": {
@@ -336,7 +450,7 @@
                 }
               },
               "check": {
-                "description": "Conferência do valor do campo por API (ADR 0054); só no campo text de primeiro nível. Sem ela, o campo não é conferido.",
+                "description": "Conferência do valor do campo por API (ADR 0054); só no campo ou subcampo text. Sem ela, o campo não é conferido.",
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
@@ -671,7 +785,10 @@
                             "number",
                             "date",
                             "choice",
-                            "checkbox"
+                            "checkbox",
+                            "long-text",
+                            "list",
+                            "file"
                           ]
                         }
                       }
@@ -777,7 +894,10 @@
                                   "number",
                                   "date",
                                   "choice",
-                                  "checkbox"
+                                  "checkbox",
+                                  "long-text",
+                                  "list",
+                                  "file"
                                 ]
                               }
                             }

@@ -18,10 +18,22 @@
     "values": {
       "f-partners": [
         {
-          "name": ["Ana", "Bruno"]
+          "name": ["Ana Souza", "Ana S."],
+          "contract": {
+            "fileId": "3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+            "taskId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+            "name": "contrato.pdf",
+            "mediaType": "application/pdf",
+            "size": 1024
+          },
+          "document": "111.222.333-44"
+        },
+        {
+          "document": "555.666.777-88"
         }
       ]
     },
-    "note": "Contrato conferido com o jurídico."
+    "note": "Contrato conferido com o jurídico.",
+    "uncheckedFields": ["f-partners/1/document", "f-partners/2/document"]
   }
 }

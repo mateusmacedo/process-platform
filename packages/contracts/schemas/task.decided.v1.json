@@ -121,7 +121,7 @@
           "uniqueItems": true
         },
         "uncheckedFields": {
-          "description": "Ids dos campos com conferência que passaram sem resposta da API, na ordem do formulário (ADR 0054); ausente quando todos foram conferidos.",
+          "description": "Ids dos campos, e endereços grupo/linha/subcampo das células, com conferência que passaram sem resposta da API, na ordem do formulário (ADR 0054); ausente quando todos foram conferidos.",
           "type": "array",
           "items": {
             "description": "Id do campo.",
@@ -204,7 +204,7 @@
                 "minItems": 1,
                 "maxItems": 50,
                 "items": {
-                  "description": "Uma linha: os valores pelo id do subcampo; o subcampo sem valor fica de fora.",
+                  "description": "Uma linha: os valores pelo id do subcampo, que no subcampo de lista é a lista dos itens e no de arquivo é a referência do arquivo; o subcampo sem valor ou oculto fica de fora.",
                   "type": "object",
                   "minProperties": 1,
                   "maxProperties": 10,
@@ -218,6 +218,62 @@
                       },
                       {
                         "type": "boolean"
+                      },
+                      {
+                        "description": "Itens de um subcampo de lista.",
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "description": "Referência de um arquivo que o task guarda: o conteúdo se baixa por ele, e o bucket e a chave não aparecem aqui.",
+                        "type": "object",
+                        "required": [
+                          "fileId",
+                          "taskId",
+                          "name",
+                          "mediaType",
+                          "size"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "fileId": {
+                            "description": "Id do arquivo.",
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "taskId": {
+                            "description": "Tarefa em que o arquivo foi enviado; pode ser de outra execução, depois de uma migração.",
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "description": "Nome do arquivo, com a extensão.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 255
+                          },
+                          "mediaType": {
+                            "description": "Tipo do conteúdo, tirado da extensão pelo catálogo.",
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "size": {
+                            "description": "Tamanho em bytes.",
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 512000
+                          }
+                        }
                       }
                     ]
                   }
