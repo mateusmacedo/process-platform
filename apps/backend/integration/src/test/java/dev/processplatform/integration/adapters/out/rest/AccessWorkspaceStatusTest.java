@@ -84,9 +84,10 @@ class AccessWorkspaceStatusTest {
 
   @Test
   void logsAndMeasuresTheQueryThatHadNoAnswer() throws Exception {
+    WorkspaceStatusClient unavailable = answering(503);
+
     try (MeasureLines measures = MeasureLines.capture()) {
-      assertThrows(RuntimeException.class,
-          () -> isDeleted(answering(503)));
+      assertThrows(RuntimeException.class, () -> isDeleted(unavailable));
 
       List<String> lines = measures.of("WorkspaceStatusUnavailable");
       assertEquals(1, lines.size());

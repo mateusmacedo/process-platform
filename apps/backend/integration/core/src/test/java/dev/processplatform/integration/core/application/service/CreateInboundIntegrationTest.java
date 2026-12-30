@@ -35,8 +35,10 @@ class CreateInboundIntegrationTest {
   private int nextId = 1;
 
   private CreateInboundIntegration useCase(Scenario from) {
-    return new CreateInboundIntegration(from.grants(), store, store, clients,
-        CLOCK, () -> new IntegrationId("int-" + nextId++), "ingest-scope");
+    return new CreateInboundIntegration(from.grants(), store, store,
+        new CreateInboundIntegration.ClientProvisioning(clients,
+            "ingest-scope"),
+        CLOCK, () -> new IntegrationId("int-" + nextId++));
   }
 
   private static CreateInboundIntegration.Command cardCommand(
@@ -186,12 +188,13 @@ class CreateInboundIntegrationTest {
     store.refuseWritesWhen(WORKSPACE::equals);
     clients.failDelete();
     CreateInboundIntegration creating = new CreateInboundIntegration(
-        scenario.grants(), store, store, clients, CLOCK,
-        () -> new IntegrationId("int-1"), "ingest-scope",
-        (workspace, clientId, cause) -> {
-          left.add(workspace.value() + " " + clientId);
-          causes.add(cause);
-        });
+        scenario.grants(), store, store,
+        new CreateInboundIntegration.ClientProvisioning(clients, "ingest-scope",
+            (workspace, clientId, cause) -> {
+              left.add(workspace.value() + " " + clientId);
+              causes.add(cause);
+            }),
+        CLOCK, () -> new IntegrationId("int-1"));
 
     var pending = creating.execute(cardCommand(KEY));
     IntegrationError error = assertThrows(IntegrationError.class,

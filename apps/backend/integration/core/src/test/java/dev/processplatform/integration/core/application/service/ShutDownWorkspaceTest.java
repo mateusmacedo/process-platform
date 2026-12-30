@@ -150,8 +150,9 @@ class ShutDownWorkspaceTest {
     seedIntegration("int-2", WORKSPACE, true);
     seedSubscription("sub-1", WORKSPACE);
 
-    assertThrows(IntegrationError.class,
-        () -> execute(failingAfterOneDeletion()));
+    MachineClients failing = failingAfterOneDeletion();
+
+    assertThrows(IntegrationError.class, () -> execute(failing));
 
     assertEquals("evt-1", closures.stored(WORKSPACE).eventId());
 
@@ -211,10 +212,10 @@ class ShutDownWorkspaceTest {
   void shutsDownWhatWasWrittenJustBeforeTheMark() {
     WorkspaceClosures writingFirst = new WorkspaceClosures() {
       @Override
-      public Uni<Void> record(WorkspaceClosure closure) {
+      public Uni<Void> markClosed(WorkspaceClosure closure) {
         seedIntegration("int-late", WORKSPACE, true);
         seedSubscription("sub-late", WORKSPACE);
-        return closures.record(closure);
+        return closures.markClosed(closure);
       }
 
       @Override

@@ -1,5 +1,6 @@
 package dev.processplatform.integration.persistence;
 
+import static dev.processplatform.integration.persistence.MockedDynamo.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -20,6 +21,7 @@ import org.mockito.ArgumentCaptor;
 import dev.processplatform.integration.core.domain.model.PersonId;
 import dev.processplatform.integration.core.domain.model.WorkspaceClosure;
 import dev.processplatform.integration.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
@@ -58,7 +60,7 @@ class DynamoWorkspaceClosuresTest {
     putAnswers(CompletableFuture
         .completedFuture(PutItemResponse.builder().build()));
 
-    closures.record(closure()).await().atMost(PATIENCE);
+    closures.markClosed(closure()).await().atMost(PATIENCE);
 
     ArgumentCaptor<PutItemRequest> put = ArgumentCaptor
         .forClass(PutItemRequest.class);
@@ -76,7 +78,7 @@ class DynamoWorkspaceClosuresTest {
     putAnswers(CompletableFuture.failedFuture(
         ConditionalCheckFailedException.builder().message("já há").build()));
 
-    closures.record(closure()).await().atMost(PATIENCE);
+    closures.markClosed(closure()).await().atMost(PATIENCE);
   }
 
   @Test
@@ -84,8 +86,9 @@ class DynamoWorkspaceClosuresTest {
     putAnswers(CompletableFuture
         .failedFuture(new IllegalStateException("sem resposta")));
 
-    assertThrows(IllegalStateException.class,
-        () -> closures.record(closure()).await().atMost(PATIENCE));
+    Uni<Void> writing = closures.markClosed(closure());
+
+    assertThrows(IllegalStateException.class, () -> await(writing));
   }
 
   @Test

@@ -67,7 +67,7 @@ public class CognitoMachineClients implements MachineClients {
         () -> client.deleteUserPoolClient(request))
         .replaceWithVoid()
         .onFailure(CognitoMachineClients::isMissing)
-        .recoverWithUni(() -> confirmedPool())
+        .recoverWithUni(this::confirmedPool)
         .onFailure().transform(CognitoMachineClients::unavailable);
   }
 

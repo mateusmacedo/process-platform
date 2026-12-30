@@ -5,6 +5,7 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsResponse
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import org.mockito.ArgumentCaptor;
 import java.util.concurrent.CompletableFuture;
+import static dev.processplatform.integration.persistence.MockedDynamo.await;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
@@ -95,7 +96,7 @@ class DynamoInboundIntegrationsTest {
 
     adapter.findByClientId(CLIENT_ID).await().indefinitely();
 
-    org.mockito.Mockito.verify(dynamo.client).query(
+    verify(dynamo.client).query(
         org.mockito.ArgumentMatchers.argThat(
             (QueryRequest request) -> "gsi2".equals(request.indexName())
                 && "CLIENT#client-1".equals(request.expressionAttributeValues()
@@ -276,7 +277,7 @@ class DynamoInboundIntegrationsTest {
 
     var pending = adapter.add(integration, receipt);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> pending.await().indefinitely());
+        () -> await(pending));
 
     assertEquals(IntegrationError.Code.WORKSPACE_DELETED, error.code());
   }
@@ -288,7 +289,7 @@ class DynamoInboundIntegrationsTest {
 
     var pending = adapter.change(integration, 1, receipt);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> pending.await().indefinitely());
+        () -> await(pending));
 
     assertEquals(IntegrationError.Code.WORKSPACE_DELETED, error.code());
   }
@@ -314,7 +315,7 @@ class DynamoInboundIntegrationsTest {
 
     var pending = adapter.add(integration, receipt);
     assertThrows(TransactionCanceledException.class,
-        () -> pending.await().indefinitely());
+        () -> await(pending));
 
     verify(dynamo.client, times(4))
         .transactWriteItems(any(TransactWriteItemsRequest.class));

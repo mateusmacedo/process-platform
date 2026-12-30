@@ -42,7 +42,7 @@ public class CognitoClientRemoval implements MachineClientRemoval {
         () -> client.deleteUserPoolClient(request))
         .replaceWithVoid()
         .onFailure(ResourceNotFoundException.class)
-        .recoverWithUni(() -> confirmedPool())
+        .recoverWithUni(this::confirmedPool)
         .onFailure()
         .transform(IntegrationError::identityProviderUnavailable);
   }

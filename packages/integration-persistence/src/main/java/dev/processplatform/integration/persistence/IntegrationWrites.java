@@ -26,6 +26,8 @@ final class IntegrationWrites {
 
   static final String COUNT = "#count";
   static final String RECEIPT_ABSENT = "attribute_not_exists(pk)";
+  static final String REVISION_ATTRIBUTE = "revision";
+  static final String EXPECTED_REVISION = ":expected";
   static final String NOT_LIMIT_REACHED = "attribute_not_exists(#count) OR #count < :limit";
 
   private static final String CONFLICT = "TransactionConflict";
@@ -71,7 +73,7 @@ final class IntegrationWrites {
         .atMost(CONFLICT_RETRIES)
         .onFailure(TransactionCanceledException.class)
         .transform(failure -> openRefusal(
-            (TransactionCanceledException) failure, writes.size(), byPosition));
+            failure, writes.size(), byPosition));
   }
 
   private static TransactWriteItem openWorkspace(String table,

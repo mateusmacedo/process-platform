@@ -3,6 +3,7 @@ package dev.processplatform.integration.persistence;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import org.mockito.ArgumentCaptor;
+import static dev.processplatform.integration.persistence.MockedDynamo.await;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
 import static dev.processplatform.integration.core.application.service.Scenario.ACTOR;
@@ -245,7 +246,7 @@ class DynamoWebhookSubscriptionsTest {
 
     var pending = adapter.add(subscription, receipt);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> pending.await().indefinitely());
+        () -> await(pending));
 
     assertEquals(IntegrationError.Code.WORKSPACE_DELETED, error.code());
   }
@@ -257,7 +258,7 @@ class DynamoWebhookSubscriptionsTest {
 
     var pending = adapter.change(subscription, 1, receipt);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> pending.await().indefinitely());
+        () -> await(pending));
 
     assertEquals(IntegrationError.Code.WORKSPACE_DELETED, error.code());
   }
@@ -283,7 +284,7 @@ class DynamoWebhookSubscriptionsTest {
 
     var pending = adapter.add(subscription, receipt);
     assertThrows(TransactionCanceledException.class,
-        () -> pending.await().indefinitely());
+        () -> await(pending));
 
     verify(dynamo.client, times(4))
         .transactWriteItems(any(TransactWriteItemsRequest.class));

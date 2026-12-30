@@ -20,8 +20,8 @@ public class InMemoryWorkspaceClosureStore implements WorkspaceClosures {
   }
 
   @Override
-  public Uni<Void> record(WorkspaceClosure closure) {
-    return closures.record(closure);
+  public Uni<Void> markClosed(WorkspaceClosure closure) {
+    return closures.markClosed(closure);
   }
 
   @Override
