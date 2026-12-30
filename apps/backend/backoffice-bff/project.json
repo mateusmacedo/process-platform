@@ -20,6 +20,7 @@
         "{workspaceRoot}/apps/backend/run/openapi/openapi.yaml",
         "{workspaceRoot}/apps/backend/task/openapi/openapi.yaml",
         "{workspaceRoot}/apps/backend/integration/openapi/openapi.yaml",
+        "{workspaceRoot}/apps/backend/assistance/openapi/openapi.yaml",
         "{workspaceRoot}/packages/go-tracing/**/*.go",
         "{workspaceRoot}/packages/go-tracing/go.mod",
         "{workspaceRoot}/packages/go-tracing/go.sum",

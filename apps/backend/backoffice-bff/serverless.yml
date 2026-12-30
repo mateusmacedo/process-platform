@@ -5,10 +5,10 @@ frameworkVersion: '4'
 # WHY: dentro da Lambda do Floci, `localhost` é o próprio container; o BFF
 # alcança o provedor pelo nome que o DNS do Floci resolve, e o navegador
 # continua indo por `localhost:4566`. Fora do stage local não há troca.
-# NOTE: os endereços do access, do board, do process, do run, do task e do
-# integration vêm do contrato que cada um publica no SSM, então os seis são
-# implantados antes do BFF; no stage local, o endereço é montado com o id da API
-# e o nome que o DNS do Floci resolve.
+# NOTE: os endereços do access, do board, do process, do run, do task, do
+# integration e do assistance vêm do contrato que cada um publica no SSM, então
+# os sete são implantados antes do BFF; no stage local, o endereço é montado com
+# o id da API e o nome que o DNS do Floci resolve.
 params:
   default:
     oidcBackchannelBaseUrl: ''
@@ -18,6 +18,7 @@ params:
     runBaseUrl: ${ssm:${self:custom.ssm}/run/api/base-url}
     taskBaseUrl: ${ssm:${self:custom.ssm}/task/api/base-url}
     integrationBaseUrl: ${ssm:${self:custom.ssm}/integration/api/base-url}
+    assistanceBaseUrl: ${ssm:${self:custom.ssm}/assistance/api/base-url}
   local:
     oidcBackchannelBaseUrl: http://localhost.floci.io:4566
     accessBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
@@ -26,6 +27,7 @@ params:
     runBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/run/api/id}/$default
     taskBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/task/api/id}/$default
     integrationBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/integration/api/id}/$default
+    assistanceBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/assistance/api/id}/$default
 
 # WHY: sem `logRetentionInDays` o grupo de logs da função nunca expira e o
 # custo de armazenamento só cresce; prod guarda mais para investigação.
@@ -70,6 +72,7 @@ provider:
     RUN_BASE_URL: ${param:runBaseUrl}
     TASK_BASE_URL: ${param:taskBaseUrl}
     INTEGRATION_BASE_URL: ${param:integrationBaseUrl}
+    ASSISTANCE_BASE_URL: ${param:assistanceBaseUrl}
     OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
   iam:
     role:

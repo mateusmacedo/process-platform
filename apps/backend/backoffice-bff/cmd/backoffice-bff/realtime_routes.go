@@ -119,6 +119,7 @@ const (
 	maxWatchedResources = 20
 	maxIdentifierLength = 128
 	myTasksResource     = "tasks:mine"
+	suggestionsResource = "suggestions"
 )
 
 var watchedKinds = map[string]core.WatchedKind{
@@ -164,6 +165,9 @@ func parseWatched(resources []string) ([]core.WatchedResource, bool) {
 func parseResource(resource string) (core.WatchedResource, bool) {
 	if resource == myTasksResource {
 		return core.WatchedResource{Kind: core.WatchedMyTasks}, true
+	}
+	if resource == suggestionsResource {
+		return core.WatchedResource{Kind: core.WatchedSuggestions}, true
 	}
 	kindName, id, _ := strings.Cut(resource, ":")
 	kind, known := watchedKinds[kindName]

@@ -16,7 +16,7 @@ const maxConsecutiveFailures = 5
 
 // WHY: uma consulta por dono ao mesmo tempo; o teto explícito impede que um
 // dono novo multiplique as consultas simultâneas de cada conexão.
-const changeQueryConcurrency = 3
+const changeQueryConcurrency = 4
 
 type NoticeKind int
 

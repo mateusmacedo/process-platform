@@ -242,3 +242,11 @@ func TestResumePointInvalidoValeComoAusente(t *testing.T) {
 		})
 	}
 }
+
+func TestParseResourceAceitaAsSugestoesSemID(t *testing.T) {
+	watched, ok := parseResource("suggestions")
+
+	if !ok || watched != (core.WatchedResource{Kind: core.WatchedSuggestions}) {
+		t.Fatalf("esperava o recurso das sugestões, recebido %+v (%v)", watched, ok)
+	}
+}

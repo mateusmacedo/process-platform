@@ -25,6 +25,10 @@ const directoryResolutionShape = "POST /workspaces/{}/directory-resolutions"
 // deles; a sessão do painel não tem esse escopo.
 const workspaceStatusShape = "GET /workspaces/{}/status"
 
+// WHY: as permissões de outra pessoa são lidas pelo assistance, com o token de
+// máquina dele; a sessão do painel não tem esse escopo.
+const memberPermissionsShape = "GET /workspaces/{}/members/{}/permissions"
+
 var directoryRoutePatterns = []string{
 	"POST /access/workspaces/{workspaceId}/groups",
 	"PUT /access/workspaces/{workspaceId}/groups/{groupId}",
@@ -48,7 +52,7 @@ func routeShapes(operations []string, prefix string) []string {
 func TestAccessRoutesSeguemOContratoDoAccess(t *testing.T) {
 	operations := routeShapes(contractOperations(t, accessContractPath), panelAPIPrefix)
 	contract := relayedOperations(t, operations, memberQueryShape, directoryResolutionShape,
-		workspaceStatusShape)
+		workspaceStatusShape, memberPermissionsShape)
 	if len(contract) == 0 {
 		t.Fatal("nenhuma operação lida do contrato do access: o formato do arquivo mudou")
 	}

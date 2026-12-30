@@ -70,17 +70,18 @@ func (f *fakeChangeLog) asked() []changeQuery {
 }
 
 type changeLogs struct {
-	board *fakeChangeLog
-	run   *fakeChangeLog
-	task  *fakeChangeLog
+	board      *fakeChangeLog
+	run        *fakeChangeLog
+	task       *fakeChangeLog
+	assistance *fakeChangeLog
 }
 
 func newChangeLogs() changeLogs {
-	return changeLogs{board: &fakeChangeLog{}, run: &fakeChangeLog{}, task: &fakeChangeLog{}}
+	return changeLogs{board: &fakeChangeLog{}, run: &fakeChangeLog{}, task: &fakeChangeLog{}, assistance: &fakeChangeLog{}}
 }
 
 func (l changeLogs) ports() map[ChangeOwner]ChangeLog {
-	return map[ChangeOwner]ChangeLog{OwnerBoard: l.board, OwnerRun: l.run, OwnerTask: l.task}
+	return map[ChangeOwner]ChangeLog{OwnerBoard: l.board, OwnerRun: l.run, OwnerTask: l.task, OwnerAssistance: l.assistance}
 }
 
 func watching(logs changeLogs, resumeFrom map[ChangeOwner]string, watched ...WatchedResource) *Watch {
@@ -497,5 +498,30 @@ func TestWatchDevolveOErroDoContextoSemMudarNada(t *testing.T) {
 	}
 	if !slices.Equal(kindsOf(round.Notices), []NoticeKind{NoticeChange}) {
 		t.Fatalf("a rodada cancelada não consumiu o item: %v", kindsOf(round.Notices))
+	}
+}
+
+func TestWatchSugestoesConsultaSoOAssistanceEAvisaCadaMudanca(t *testing.T) {
+	logs := newChangeLogs()
+	watch := watching(logs, map[ChangeOwner]string{OwnerAssistance: "0"}, WatchedResource{Kind: WatchedSuggestions})
+	logs.assistance.record(Change{Resource: ChangedResource{Type: "suggestion", ID: "s-1", Revision: 3}})
+
+	round, err := watch.Open(context.Background(), "token-da-ana")
+
+	if err != nil {
+		t.Fatalf("erro inesperado: %v", err)
+	}
+	var announced []ChangedResource
+	for _, notice := range round.Notices {
+		if notice.Kind == NoticeChange {
+			announced = append(announced, notice.Change.Resource)
+		}
+	}
+	want := ChangedResource{Type: "suggestion", ID: "s-1", Revision: 3}
+	if len(announced) != 1 || announced[0] != want {
+		t.Fatalf("esperava o aviso da sugestão, recebido %+v", announced)
+	}
+	if len(logs.board.asked())+len(logs.run.asked())+len(logs.task.asked()) != 0 {
+		t.Fatal("só o assistance deveria ser consultado")
 	}
 }

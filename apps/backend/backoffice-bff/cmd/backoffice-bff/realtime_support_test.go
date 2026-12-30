@@ -83,17 +83,18 @@ func failingAlways(err error) func(string, string) error {
 }
 
 type realtimeOwners struct {
-	board *fakeChangeLog
-	run   *fakeChangeLog
-	task  *fakeChangeLog
+	board      *fakeChangeLog
+	run        *fakeChangeLog
+	task       *fakeChangeLog
+	assistance *fakeChangeLog
 }
 
 func newRealtimeOwners() realtimeOwners {
-	return realtimeOwners{board: &fakeChangeLog{}, run: &fakeChangeLog{}, task: &fakeChangeLog{}}
+	return realtimeOwners{board: &fakeChangeLog{}, run: &fakeChangeLog{}, task: &fakeChangeLog{}, assistance: &fakeChangeLog{}}
 }
 
 func (o realtimeOwners) logs() map[core.ChangeOwner]core.ChangeLog {
-	return map[core.ChangeOwner]core.ChangeLog{core.OwnerBoard: o.board, core.OwnerRun: o.run, core.OwnerTask: o.task}
+	return map[core.ChangeOwner]core.ChangeLog{core.OwnerBoard: o.board, core.OwnerRun: o.run, core.OwnerTask: o.task, core.OwnerAssistance: o.assistance}
 }
 
 func realtimeRouter(provider sessionStub, owners realtimeOwners) http.Handler {

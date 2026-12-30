@@ -16,7 +16,8 @@ import (
 // accessBaseURL é o endereço da API de autorização; boardBaseURL, o do serviço
 // de quadros; processBaseURL, o do serviço de processos; runBaseURL, o do
 // serviço de execuções; taskBaseURL, o do serviço de tarefas; integrationBaseURL,
-// o do serviço de integrações; tracesEndpoint, o do Collector, que é opcional e,
+// o do serviço de integrações; assistanceBaseURL, o da operação assistida;
+// tracesEndpoint, o do Collector, que é opcional e,
 // vazio, desliga o tracing; signIn, o login por senha.
 type config struct {
 	publicBaseURL      string
@@ -29,6 +30,7 @@ type config struct {
 	runBaseURL         string
 	taskBaseURL        string
 	integrationBaseURL string
+	assistanceBaseURL  string
 	tracesEndpoint     string
 	oidc               oidc.Config
 	signIn             signInConfig
@@ -46,6 +48,7 @@ const (
 	envRunBase         = "RUN_BASE_URL"
 	envTaskBase        = "TASK_BASE_URL"
 	envIntegrationBase = "INTEGRATION_BASE_URL"
+	envAssistanceBase  = "ASSISTANCE_BASE_URL"
 	envTracesEndpoint  = "OTEL_EXPORTER_OTLP_ENDPOINT"
 )
 
@@ -64,6 +67,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 	runBase := environment.requiredURL(envRunBase)
 	taskBase := environment.requiredURL(envTaskBase)
 	integrationBase := environment.requiredURL(envIntegrationBase)
+	assistanceBase := environment.requiredURL(envAssistanceBase)
 	secureCookies := environment.checkOrigin(envPublicBase, publicBase)
 	environment.checkOrigin(envIssuer, issuer)
 
@@ -77,6 +81,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		runBaseURL:         runBase,
 		taskBaseURL:        taskBase,
 		integrationBaseURL: integrationBase,
+		assistanceBaseURL:  assistanceBase,
 		tracesEndpoint:     environment.optionalURL(envTracesEndpoint),
 		oidc: oidc.Config{
 			Issuer:             issuer,

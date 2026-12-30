@@ -359,7 +359,8 @@ paths:
       description: "Avisa que um recurso da tela mudou de revisão; o painel relê\
         \ a visão autorizada por HTTP. A sessão vem do cookie e é conferida e renovada\
         \ na abertura, antes do primeiro byte. O BFF lê o registro de mudanças do\
-        \ board, do run e do task com o Bearer da pessoa a cada 2 s, filtra pelos\
+        \ board, do run, do task e do assistance com o Bearer da pessoa a cada 2 s,\
+        \ filtra pelos\
         \ recursos pedidos e não guarda nada entre conexões. O fluxo termina limpo\
         \ no prazo máximo de 10 minutos, quando um dono recusa o token (401) e\
         \ quando um dono falha cinco vezes seguidas, com uma pausa maior depois de\
@@ -386,7 +387,8 @@ paths:
           \ as mudanças do quadro registradas pelo board; card:<id>, as do cartão\
           \ registradas pelo board, pelo run e pelo task; run:<id>, as da execução\
           \ registradas pelo run e pelo task; tasks:mine, todo o registro do task,\
-          \ que o task já recorta para a pessoa."
+          \ que o task já recorta para a pessoa; suggestions, o das sugestões da\
+          \ operação assistida, que o assistance já recorta para a pessoa."
         style: form
         explode: true
         schema:
@@ -395,7 +397,7 @@ paths:
           maxItems: 20
           items:
             type: string
-            pattern: "^((board|card|run):[A-Za-z0-9._~-]{1,128}|tasks:mine)$"
+            pattern: "^((board|card|run):[A-Za-z0-9._~-]{1,128}|tasks:mine|suggestions)$"
       - name: Last-Event-ID
         in: header
         description: "O id do último evento recebido, que o EventSource devolve ao\
@@ -981,6 +983,7 @@ components:
               - card
               - run
               - task
+              - suggestion
             id:
               type: string
             revision:

@@ -21,6 +21,7 @@ func localEnvironment() map[string]string {
 		envRunBase:         "http://localhost:4566/_aws/execute-api/api-4/$default",
 		envTaskBase:        "http://localhost:4566/_aws/execute-api/api-5/$default",
 		envIntegrationBase: "http://localhost:4566/_aws/execute-api/api-6/$default",
+		envAssistanceBase:  "http://localhost:4566/_aws/execute-api/api-7/$default",
 
 		envUserPoolID:         "us-east-1_pool",
 		envAccountEmailDomain: "process-platform.local",
@@ -62,6 +63,9 @@ func TestLoadConfigMontaAConfiguracaoLocal(t *testing.T) {
 	if settings.taskBaseURL != "http://localhost:4566/_aws/execute-api/api-5/$default" {
 		t.Fatalf("endereço do task inesperado: %q", settings.taskBaseURL)
 	}
+	if settings.assistanceBaseURL != "http://localhost:4566/_aws/execute-api/api-7/$default" {
+		t.Fatalf("endereço do assistance inesperado: %q", settings.assistanceBaseURL)
+	}
 	if settings.integrationBaseURL != "http://localhost:4566/_aws/execute-api/api-6/$default" {
 		t.Fatalf("endereço do integration inesperado: %q", settings.integrationBaseURL)
 	}
@@ -85,7 +89,7 @@ func TestLoadConfigListaTodosOsProblemasDeUmaVez(t *testing.T) {
 	if err == nil {
 		t.Fatal("esperava erro")
 	}
-	for _, name := range []string{envPublicBase, envIssuer, envClientID, envSecretARN, envAccessBase, envBoardBase, envProcessBase, envRunBase, envTaskBase, envIntegrationBase, envBackchannel} {
+	for _, name := range []string{envPublicBase, envIssuer, envClientID, envSecretARN, envAccessBase, envBoardBase, envProcessBase, envRunBase, envTaskBase, envIntegrationBase, envAssistanceBase, envBackchannel} {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("o erro deveria citar %s: %v", name, err)
 		}
@@ -108,6 +112,7 @@ func TestLoadConfigRecusaEnderecoInseguro(t *testing.T) {
 		"process sem host":                  {envProcessBase, "process", "não é um endereço válido"},
 		"run sem host":                      {envRunBase, "run", "não é um endereço válido"},
 		"task sem host":                     {envTaskBase, "task", "não é um endereço válido"},
+		"assistance sem host":               {envAssistanceBase, "assistance", "não é um endereço válido"},
 		"integration sem host":              {envIntegrationBase, "integration", "não é um endereço válido"},
 	}
 	for label, test := range cases {
