@@ -103,6 +103,21 @@ project(':rest-files').projectDir =
 include ':machine-client'
 project(':machine-client').projectDir =
     file('packages/machine-client')
+include ':inference'
+project(':inference').projectDir =
+    file('packages/inference')
+include ':assistance'
+project(':assistance').projectDir =
+    file('apps/backend/assistance')
+include ':assistance-core'
+project(':assistance-core').projectDir =
+    file('apps/backend/assistance/core')
+include ':assistance-persistence'
+project(':assistance-persistence').projectDir =
+    file('packages/assistance-persistence')
+include ':assistance-consumer'
+project(':assistance-consumer').projectDir =
+    file('apps/backend/assistance/consumer')
 include ':idempotency'
 project(':idempotency').projectDir =
     file('packages/idempotency')
