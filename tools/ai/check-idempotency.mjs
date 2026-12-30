@@ -22,7 +22,15 @@ const EXEMPTION = 'x-idempotency-exempt';
 
 // WHY: a lista é explícita para um contrato apagado ou movido reprovar, em vez
 // de a checagem passar por não ter o que ler.
-const SERVICES = ['access', 'board', 'integration', 'process', 'run', 'task'];
+const SERVICES = [
+  'access',
+  'assistance',
+  'board',
+  'integration',
+  'process',
+  'run',
+  'task',
+];
 
 // WHY: as rotas do BFF são de login, senha e telemetria do navegador, e não
 // gravam registro de domínio.
