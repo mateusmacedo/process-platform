@@ -1,9 +1,19 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
+import {
+  SwitchGuardProvider,
+  type SwitchGuardRegistry,
+  useSwitchGuards,
+} from '@/core/session/switch-guards';
 import { failed, succeeded } from '@/shared/api/api-result';
 import { fakeProcessApi } from '@/shared/api/process-api-fake';
-import { TEST_WORKSPACE_ID } from '@/shared/process/process-providers-test-kit';
-
+import {
+  ProcessProviders,
+  TEST_WORKSPACE_ID,
+} from '@/shared/process/process-providers-test-kit';
+import { panelNodeTypes } from './block-catalog-test-kit';
+import { sampleProcess } from './model/sample-process';
+import { ProcessWorkspace } from './process-workspace';
 import { mockReactFlow } from './react-flow-test-setup';
 import {
   button,
@@ -13,6 +23,7 @@ import {
   PUBLISHED_NAME,
   processSelect,
   renderWorkspace,
+  settleValidation,
   twoProcesses,
 } from './workspace-test-kit';
 
@@ -21,6 +32,13 @@ mockReactFlow();
 afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
+
+let registry: SwitchGuardRegistry | null = null;
+
+function Probe() {
+  registry = useSwitchGuards();
+  return null;
+}
 
 describe('ProcessWorkspace: abertura', () => {
   it('abre o primeiro processo do serviço, sem criar nenhum na primeira carga', async () => {
@@ -228,6 +246,36 @@ describe('ProcessWorkspace: troca de processo', () => {
     expect(draftStatus()).toBe(
       'Falha ao salvar o rascunho. A edição continua aqui.',
     );
+  });
+});
+
+describe('ProcessWorkspace: rascunho na troca de espaço', () => {
+  it('segura a troca enquanto o rascunho não está salvo e sabe salvá-lo', async () => {
+    const api = fakeProcessApi(twoProcesses());
+    api.setNodeTypes(panelNodeTypes());
+    render(
+      <SwitchGuardProvider>
+        <Probe />
+        <ProcessProviders processes={api}>
+          <ProcessWorkspace sample={sampleProcess} />
+        </ProcessProviders>
+      </SwitchGuardProvider>,
+    );
+    await screen.findByRole('button', { name: 'Inserir Temporizador' });
+    await findCanvasText('Etapa de compras');
+    await settleValidation();
+    expect(registry?.pending()).toEqual([]);
+
+    fireEvent.click(button('Inserir Temporizador'));
+    const [pending] = registry?.pending() ?? [];
+    expect(pending?.hasChanges).toBe(true);
+
+    await act(async () => {
+      expect(await pending?.save?.()).toBe(true);
+    });
+
+    expect(JSON.stringify(api.draftOf('p-1'))).toContain('timer');
+    expect(registry?.pending()).toEqual([]);
   });
 });
 

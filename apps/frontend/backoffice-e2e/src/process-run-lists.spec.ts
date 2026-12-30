@@ -12,6 +12,7 @@ import {
 import { expectCurrentStep } from './support/run-diagram-screen';
 import { test } from './support/session-test';
 import { menuLink, openByMenu, sideMenu } from './support/side-menu';
+import { inWorkspace } from './support/workspaces';
 
 const CARD = 'Item 4';
 const CARD_ID = 'item-4';
@@ -100,7 +101,7 @@ test.describe('processos: lista de execuções', () => {
     });
     await expect(cardLink).toHaveAttribute(
       'href',
-      '/quadro?quadro=board-1&card=QD-4',
+      inWorkspace('/quadro?quadro=board-1&card=QD-4'),
     );
     await cardLink.click();
     await expect(
@@ -134,7 +135,9 @@ test.describe('processos: lista de execuções', () => {
       .getByRole('link', { name: CARD_LINK, exact: true })
       .click();
 
-    await expect(page).toHaveURL(/\/quadro\?quadro=board-1&card=QD-4$/);
+    await expect(page).toHaveURL(
+      inWorkspace('/quadro?quadro=board-1&card=QD-4'),
+    );
     await expect(page.getByLabel('Quadro', { exact: true })).toHaveValue(
       'board-1',
     );
@@ -160,7 +163,7 @@ test.describe('processos: lista de execuções vazia ou com falha', () => {
     ).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Ir para o quadro' }),
-    ).toHaveAttribute('href', '/quadro');
+    ).toHaveAttribute('href', inWorkspace('/quadro'));
     await expect(runsTable(page)).toHaveCount(0);
     await expect(
       sideMenu(page).getByRole('link', { name: 'Execuções', exact: true }),

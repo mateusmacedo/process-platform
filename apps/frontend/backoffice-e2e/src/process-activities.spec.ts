@@ -10,6 +10,7 @@ import {
 import type { JsonObject } from './support/process-service/records';
 import type { ProcessWorld } from './support/process-service/world';
 import { test } from './support/session-test';
+import { inWorkspace } from './support/workspaces';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -172,7 +173,7 @@ test.describe('Atividades no editor de processos', () => {
     );
     await expect(panel.getByRole('link', { name: 'Conexões' })).toHaveAttribute(
       'href',
-      '/administracao/conexoes',
+      inWorkspace('/administracao/conexoes'),
     );
     await expect(connectionSelect(panel)).toHaveCount(0);
   });

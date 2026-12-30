@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { card, cardTitles, openBoard } from './support/board-screen';
 import { boardOf, E2E_PERSON } from './support/board-service/baseline';
 import type { BoardWorld } from './support/board-service/world';
+import { answerSecondWorkspaceDirectory } from './support/second-workspace-directory';
 import {
   type BffSessionBody,
   BOARD_PERMISSIONS,
@@ -12,14 +13,18 @@ import {
   test,
 } from './support/session-test';
 import { menuLink, openByMenu, openMenuGroup } from './support/side-menu';
+import {
+  inWorkspace,
+  SECOND_WORKSPACE,
+  switchWorkspace,
+  workspacesCalled,
+} from './support/workspaces';
 
-const SECOND_WORKSPACE = { id: 'ws-e2e-2', name: 'Segundo espaço do e2e' };
 const SECOND_BOARD_ID = 'board-second';
 const SECOND_LANE = 'Fila do segundo espaço';
 const SECOND_CARD = 'Pedido do segundo espaço';
 const MAIN_TODO = ['Item 1', 'Item 2', 'Item 3'];
-const ACTIVE_WORKSPACE_STORAGE_KEY = 'backoffice-workspace';
-const WORKSPACE_IN_API_PATH = /^\/panel-api\/v1\/workspaces\/([^/]+)\//;
+const TAB_WORKSPACE_STORAGE_KEY = 'backoffice-workspace';
 
 /**
  * A pessoa participa dos dois espaços com papéis diferentes: no do e2e, lê e edita quadros e processos; no segundo, só
@@ -54,50 +59,6 @@ function seedSecondWorkspaceBoard(board: BoardWorld): void {
   });
 }
 
-interface DirectoryAnswer {
-  readonly page: Page;
-  readonly board: BoardWorld;
-  /** A pessoa ainda participa do segundo espaço; sem isso, o `access` recusa a leitura das pessoas dele. */
-  readonly participates: boolean;
-}
-
-/**
- * WHY: o quadro lê as pessoas do workspace ativo pelo `access` (`GET /access/workspaces/{id}`), e a fixture só responde
- * o do e2e; as rotas `/access/*` que a tela usa são simuladas no próprio spec.
- */
-async function answerSecondWorkspaceDirectory({
-  page,
-  board,
-  participates,
-}: DirectoryAnswer): Promise<void> {
-  const path = `/access/workspaces/${SECOND_WORKSPACE.id}`;
-  await page.route(
-    (url) => url.pathname === path,
-    (route) => {
-      if (!participates) {
-        return route.fulfill({
-          status: 403,
-          json: {
-            error: {
-              code: 'forbidden',
-              message: 'Você não participa deste espaço de trabalho.',
-              requestId: 'e2e',
-            },
-          },
-        });
-      }
-      return route.fulfill({
-        json: {
-          ...SECOND_WORKSPACE,
-          permissions: [],
-          roles: [],
-          members: board.members,
-        },
-      });
-    },
-  );
-}
-
 /** A lista dos espaços de quem não administra a plataforma: só o do e2e. */
 async function answerWorkspaceList(page: Page): Promise<void> {
   await page.route(
@@ -107,46 +68,6 @@ async function answerWorkspaceList(page: Page): Promise<void> {
         json: { items: [{ ...E2E_WORKSPACE, permissions: [] }] },
       }),
   );
-}
-
-/** Os workspaces de cada chamada da página à API dos serviços, na ordem. */
-function workspacesCalled(page: Page): string[] {
-  const workspaces: string[] = [];
-  page.on('request', (request) => {
-    const found = WORKSPACE_IN_API_PATH.exec(new URL(request.url()).pathname);
-    if (found !== null) {
-      workspaces.push(found[1]);
-    }
-  });
-  return workspaces;
-}
-
-interface WorkspaceSwitch {
-  readonly page: Page;
-  readonly from: string;
-  readonly to: string;
-}
-
-/**
- * Troca o workspace ativo pelo seletor do cabeçalho.
- *
- * WHY: o clique que chega antes da hidratação se perde; repete a abertura do seletor até a opção aparecer.
- */
-async function switchWorkspace({ page, from, to }: WorkspaceSwitch) {
-  const toggle = page.getByRole('button', {
-    name: `Espaço de trabalho: ${from}`,
-  });
-  const option = page.getByRole('button', { name: to, exact: true });
-  await expect(async () => {
-    if (!(await option.isVisible())) {
-      await toggle.click();
-    }
-    await expect(option).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  await option.click();
-  await expect(
-    page.getByRole('button', { name: `Espaço de trabalho: ${to}` }),
-  ).toBeVisible();
 }
 
 test.describe('acesso entre espaços de trabalho', () => {
@@ -164,11 +85,7 @@ test.describe('acesso entre espaços de trabalho', () => {
     await expect(menuLink(page, 'Processos')).toBeVisible();
     await realtime.waitUntilWatching('board:board-1');
 
-    await switchWorkspace({
-      page,
-      from: E2E_WORKSPACE.name,
-      to: SECOND_WORKSPACE.name,
-    });
+    await switchWorkspace(page, SECOND_WORKSPACE.name);
 
     await expect(cardTitles(page, SECOND_LANE)).toHaveText([SECOND_CARD]);
     await expect(card(page, 'Item 1')).toHaveCount(0);
@@ -189,11 +106,7 @@ test.describe('acesso entre espaços de trabalho', () => {
     await answerSecondWorkspaceDirectory({ page, board, participates: true });
     await signIn(IN_TWO_WORKSPACES);
     await openBoard(page);
-    await switchWorkspace({
-      page,
-      from: E2E_WORKSPACE.name,
-      to: SECOND_WORKSPACE.name,
-    });
+    await switchWorkspace(page, SECOND_WORKSPACE.name);
     await expect(cardTitles(page, SECOND_LANE)).toHaveText([SECOND_CARD]);
 
     await page.goto('/processos');
@@ -230,13 +143,13 @@ test.describe('acesso entre espaços de trabalho', () => {
       group: 'Administração',
       item: 'Espaços de trabalho',
     });
-    await expect(page).toHaveURL(/\/administracao\/espacos$/);
+    await expect(page).toHaveURL(inWorkspace('/administracao/espacos'));
     await expect(
       page.getByRole('heading', { level: 1, name: 'Espaços de trabalho' }),
     ).toBeVisible();
   });
 
-  test('quem não participa do outro espaço não o vê nem abre o quadro dele pelo endereço', async ({
+  test('o espaço guardado na aba que a pessoa não alcança é avisado, e o quadro dele não abre', async ({
     page,
     board,
     signIn,
@@ -245,7 +158,7 @@ test.describe('acesso entre espaços de trabalho', () => {
     seedSecondWorkspaceBoard(board);
     const workspaces = workspacesCalled(page);
     await page.addInitScript(
-      `localStorage.setItem('${ACTIVE_WORKSPACE_STORAGE_KEY}', '${SECOND_WORKSPACE.id}')`,
+      `sessionStorage.setItem('${TAB_WORKSPACE_STORAGE_KEY}', '${SECOND_WORKSPACE.id}')`,
     );
     await signIn(ONLY_IN_E2E_WORKSPACE);
 
@@ -253,6 +166,12 @@ test.describe('acesso entre espaços de trabalho', () => {
 
     await expect(cardTitles(page, 'A fazer')).toHaveText(MAIN_TODO);
     await expect(page).toHaveURL(/[?&]quadro=board-1(&|$)/);
+    await expect(page).toHaveURL(/[?&]espaco=ws-e2e(&|$)/);
+    await expect(
+      page.getByRole('alert').filter({
+        hasText: `O espaço de trabalho que você usava não está mais disponível. Você está em ${E2E_WORKSPACE.name}.`,
+      }),
+    ).toBeVisible();
     await expect(card(page, SECOND_CARD)).toHaveCount(0);
     await expect(page.getByText(SECOND_WORKSPACE.name)).toHaveCount(0);
     await realtime.waitUntilWatching('board:board-1');
@@ -279,11 +198,7 @@ test.describe('acesso entre espaços de trabalho', () => {
     });
     await openBoard(page);
 
-    await switchWorkspace({
-      page,
-      from: E2E_WORKSPACE.name,
-      to: SECOND_WORKSPACE.name,
-    });
+    await switchWorkspace(page, SECOND_WORKSPACE.name);
 
     const failure = page
       .getByRole('alert')

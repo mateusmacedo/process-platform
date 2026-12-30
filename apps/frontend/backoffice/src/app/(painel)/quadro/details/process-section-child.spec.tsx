@@ -53,7 +53,9 @@ describe('ProcessSection: etapa que espera a execução filha', () => {
     });
     expect(links).toHaveLength(2);
     for (const link of links) {
-      expect(link.getAttribute('href')).toBe('/processos/execucao?run=run-2');
+      expect(link.getAttribute('href')).toBe(
+        '/processos/execucao?run=run-2&espaco=w-1',
+      );
     }
   });
 
@@ -68,7 +70,7 @@ describe('ProcessSection: etapa que espera a execução filha', () => {
       step
         .getByRole('link', { name: 'Abrir a execução filha' })
         .getAttribute('href'),
-    ).toBe('/processos/execucao?run=run-2');
+    ).toBe('/processos/execucao?run=run-2&espaco=w-1');
   });
 
   it('com duas filhas, diz de qual etapa é cada link', async () => {
@@ -90,10 +92,10 @@ describe('ProcessSection: etapa que espera a execução filha', () => {
       name: 'Abrir a execução filha de "Cadastro"',
     });
     expect(first[0]?.getAttribute('href')).toBe(
-      '/processos/execucao?run=run-2',
+      '/processos/execucao?run=run-2&espaco=w-1',
     );
     expect(second[0]?.getAttribute('href')).toBe(
-      '/processos/execucao?run=run-3',
+      '/processos/execucao?run=run-3&espaco=w-1',
     );
   });
 

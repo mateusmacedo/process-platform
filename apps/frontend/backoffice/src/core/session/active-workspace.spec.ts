@@ -1,40 +1,96 @@
-import { activeWorkspaceOf } from './active-workspace';
+import { resolveActiveWorkspace } from './active-workspace';
 import type { WorkspaceAccess } from './session';
 
 const LEGAL: WorkspaceAccess = { id: 'w-1', name: 'Jurídico', permissions: [] };
 const SALES: WorkspaceAccess = { id: 'w-2', name: 'Vendas', permissions: [] };
+const PEOPLE: WorkspaceAccess = { id: 'w-3', name: 'Pessoas', permissions: [] };
 
-describe('activeWorkspaceOf', () => {
-  it('devolve o workspace escolhido quando a pessoa participa dele', () => {
-    const active = activeWorkspaceOf({
-      workspaces: [LEGAL, SALES],
-      preferredId: 'w-2',
+const ALL = [LEGAL, SALES, PEOPLE];
+
+describe('resolveActiveWorkspace', () => {
+  it('usa o espaço do endereço antes do da aba e do da conta', () => {
+    const resolved = resolveActiveWorkspace({
+      workspaces: ALL,
+      addressId: 'w-3',
+      tabId: 'w-2',
+      accountIds: ['w-1'],
     });
 
-    expect(active).toBe(SALES);
+    expect(resolved).toEqual({ workspace: PEOPLE });
   });
 
-  it('sem escolha, devolve o primeiro da lista', () => {
-    const active = activeWorkspaceOf({
-      workspaces: [LEGAL, SALES],
-      preferredId: null,
+  it('sem pedido no endereço, usa o espaço da aba antes do da conta', () => {
+    const resolved = resolveActiveWorkspace({
+      workspaces: ALL,
+      addressId: null,
+      tabId: 'w-2',
+      accountIds: ['w-3'],
     });
 
-    expect(active).toBe(LEGAL);
+    expect(resolved).toEqual({ workspace: SALES });
   });
 
-  it('com uma escolha que não está mais na lista, devolve o primeiro', () => {
-    const active = activeWorkspaceOf({
-      workspaces: [LEGAL, SALES],
-      preferredId: 'w-removido',
+  it('em uma aba nova, usa o último da conta que a pessoa ainda alcança', () => {
+    const resolved = resolveActiveWorkspace({
+      workspaces: ALL,
+      addressId: null,
+      tabId: null,
+      accountIds: ['w-removido', 'w-3', 'w-2'],
     });
 
-    expect(active).toBe(LEGAL);
+    expect(resolved).toEqual({ workspace: PEOPLE });
   });
 
-  it('sem workspaces, não devolve nenhum', () => {
-    const active = activeWorkspaceOf({ workspaces: [], preferredId: 'w-1' });
+  it('sem endereço, aba nem conta, usa o primeiro da lista', () => {
+    const resolved = resolveActiveWorkspace({
+      workspaces: ALL,
+      addressId: null,
+      tabId: null,
+    });
 
-    expect(active).toBeUndefined();
+    expect(resolved).toEqual({ workspace: LEGAL });
+  });
+
+  it('pula o endereço que a pessoa não alcança, sem marcar perda', () => {
+    const resolved = resolveActiveWorkspace({
+      workspaces: ALL,
+      addressId: 'w-alheio',
+      tabId: 'w-2',
+    });
+
+    expect(resolved).toEqual({ workspace: SALES });
+  });
+
+  it('quando o da aba saiu da lista, abre o da conta e diz qual se perdeu', () => {
+    const resolved = resolveActiveWorkspace({
+      workspaces: ALL,
+      addressId: null,
+      tabId: 'w-removido',
+      accountIds: ['w-2'],
+    });
+
+    expect(resolved).toEqual({ workspace: SALES, lostId: 'w-removido' });
+  });
+
+  it('quando o da aba saiu da lista e a conta não tem outro, abre o primeiro', () => {
+    const resolved = resolveActiveWorkspace({
+      workspaces: ALL,
+      addressId: 'w-removido',
+      tabId: 'w-removido',
+    });
+
+    expect(resolved).toEqual({ workspace: LEGAL, lostId: 'w-removido' });
+  });
+
+  it('sem espaços, não devolve nenhum nem marca perda', () => {
+    const resolved = resolveActiveWorkspace({
+      workspaces: [],
+      addressId: 'w-1',
+      tabId: 'w-1',
+      accountIds: ['w-1'],
+    });
+
+    expect(resolved.workspace).toBeUndefined();
+    expect(resolved.lostId).toBeUndefined();
   });
 });

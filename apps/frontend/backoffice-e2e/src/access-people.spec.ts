@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { BRUNO, CARLA } from './support/access-seeds';
 import { SIGNED_IN_OTHER_PERSON, test } from './support/session-test';
 import { menuLink, openByMenu, openMenuGroup } from './support/side-menu';
+import { inWorkspace } from './support/workspaces';
 
 const ADMINISTRATORS = 'Pessoas que administram a plataforma';
 const LAST_ADMINISTRATOR = 'Esta é a última pessoa que administra a plataforma';
@@ -41,7 +42,7 @@ test.describe('administração: quem entra', () => {
 
     await expect(menuLink(page, 'Pessoas')).toHaveAttribute(
       'href',
-      '/administracao/pessoas',
+      inWorkspace('/administracao/pessoas'),
     );
     await openPeople(page);
     await expect(
@@ -61,7 +62,7 @@ test.describe('administração: quem entra', () => {
 
     await page.goto('/administracao/pessoas');
 
-    await expect(page).toHaveURL(/\/sem-acesso$/);
+    await expect(page).toHaveURL(inWorkspace('/sem-acesso'));
     await expect(
       page.getByRole('heading', {
         level: 1,

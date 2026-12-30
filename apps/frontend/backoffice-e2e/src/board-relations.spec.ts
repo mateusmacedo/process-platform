@@ -9,6 +9,7 @@ import {
 import { boardOf } from './support/board-service/baseline';
 import { savedCard } from './support/board-setup';
 import { test } from './support/session-test';
+import { inWorkspace } from './support/workspaces';
 
 const SECTION = 'Relações com outros quadros';
 
@@ -44,7 +45,7 @@ test.describe('quadro kanban: relações com cards de outros quadros', () => {
     const link = relations.getByRole('link', { name: /Admissão da Marina/ });
     await expect(link).toHaveAttribute(
       'href',
-      '/quadro?quadro=board-2&card=QD-1',
+      inWorkspace('/quadro?quadro=board-2&card=QD-1'),
     );
     await expect(card(page, 'Item 4')).toContainText(
       '1 relação com outro quadro',

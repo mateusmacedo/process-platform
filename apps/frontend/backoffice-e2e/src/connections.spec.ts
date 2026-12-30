@@ -18,6 +18,7 @@ import {
   test,
 } from './support/session-test';
 import { menuLink, openByMenu, openMenuGroup } from './support/side-menu';
+import { inWorkspace } from './support/workspaces';
 
 const EMPTY_TEXT = 'Nenhuma conexão neste espaço.';
 const NEW_SECRET = 'Bearer s3gr3d0-novo';
@@ -36,7 +37,7 @@ test.describe('Conexões', () => {
 
     await openByMenu({ page, group: 'Administração', item: 'Conexões' });
 
-    await expect(page).toHaveURL(CONNECTIONS_ADDRESS);
+    await expect(page).toHaveURL(inWorkspace(CONNECTIONS_ADDRESS));
     await expect(page.getByText(EMPTY_TEXT)).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Nova conexão' }),

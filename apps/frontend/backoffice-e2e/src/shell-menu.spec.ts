@@ -8,6 +8,7 @@ import {
   openMenuGroup,
   sideMenu,
 } from './support/side-menu';
+import { inWorkspace } from './support/workspaces';
 
 /** Os itens do menu marcados como a página atual; o menu marca um só. */
 function currentItems(page: Page): Locator {
@@ -32,11 +33,11 @@ test.describe('menu lateral: grupo Processos', () => {
 
     await expect(menuLink(page, 'Editor')).toHaveAttribute(
       'href',
-      '/processos',
+      inWorkspace('/processos'),
     );
     await expect(menuLink(page, 'Execuções', true)).toHaveAttribute(
       'href',
-      '/processos/execucao',
+      inWorkspace('/processos/execucao'),
     );
   });
 
@@ -67,7 +68,7 @@ test.describe('menu lateral: grupo Processos', () => {
     await expect(crumbs).toHaveText(['Início', 'Processos', 'Execuções']);
     await expect(
       crumbs.getByRole('link', { name: 'Processos' }),
-    ).toHaveAttribute('href', '/processos');
+    ).toHaveAttribute('href', inWorkspace('/processos'));
     await expect(crumbs.last()).toHaveAttribute('aria-current', 'page');
   });
 
@@ -76,7 +77,7 @@ test.describe('menu lateral: grupo Processos', () => {
   }) => {
     await page.goto('/');
     await openByMenu({ page, group: 'Processos', item: 'Execuções' });
-    await expect(page).toHaveURL(/\/processos\/execucao$/);
+    await expect(page).toHaveURL(inWorkspace('/processos/execucao'));
     await expect(pageTitle(page, 'Execuções')).toBeVisible();
     await expect(currentItems(page)).toHaveText(['Execuções']);
 

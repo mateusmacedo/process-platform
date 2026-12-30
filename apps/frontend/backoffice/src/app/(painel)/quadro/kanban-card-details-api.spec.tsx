@@ -103,7 +103,9 @@ describe('detalhes do card com a API ligada', () => {
       name: /Notebooks/,
     });
     expect(link.textContent).toContain('Compras');
-    expect(link.getAttribute('href')).toBe('/quadro?quadro=b-2&card=CP-2');
+    expect(link.getAttribute('href')).toBe(
+      '/quadro?quadro=b-2&card=CP-2&espaco=w-1',
+    );
   });
 
   it('marca a etiqueta do quadro no card pelo serviço', async () => {

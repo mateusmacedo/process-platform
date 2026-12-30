@@ -293,7 +293,9 @@ describe('ProcessSection', () => {
     const diagram = screen.getByRole('link', {
       name: 'Ver diagrama da execução',
     });
-    expect(diagram.getAttribute('href')).toBe('/processos/execucao?run=run-1');
+    expect(diagram.getAttribute('href')).toBe(
+      '/processos/execucao?run=run-1&espaco=w-1',
+    );
   });
 
   it('mostra a última execução encerrada do cartão, com o desfecho', async () => {

@@ -109,7 +109,7 @@ describe('RunsView: execução mãe, com a etapa que espera a filha', () => {
       within(section)
         .getByRole('link', { name: 'Abrir a execução filha' })
         .getAttribute('href'),
-    ).toBe('/processos/execucao?run=run-2');
+    ).toBe('/processos/execucao?run=run-2&espaco=w-1');
   });
 
   it('sem conseguir ler a filha, diz só que a etapa a espera e mantém o link', async () => {
@@ -152,7 +152,9 @@ describe('RunsView: execução filha', () => {
 
     const mother = await screen.findByRole('link', { name: 'Execução mãe' });
 
-    expect(mother.getAttribute('href')).toBe('/processos/execucao?run=run-1');
+    expect(mother.getAttribute('href')).toBe(
+      '/processos/execucao?run=run-1&espaco=w-1',
+    );
     expect(
       screen.getByRole('link', { name: 'Todas as execuções' }),
     ).toBeTruthy();
@@ -201,6 +203,6 @@ describe('RunsView: execução filha', () => {
       (await screen.findByRole('link', { name: 'Execução mãe' })).getAttribute(
         'href',
       ),
-    ).toBe('/processos/execucao?run=run-1');
+    ).toBe('/processos/execucao?run=run-1&espaco=w-1');
   });
 });

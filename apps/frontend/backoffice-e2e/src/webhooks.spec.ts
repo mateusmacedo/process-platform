@@ -6,6 +6,7 @@ import {
   test,
 } from './support/session-test';
 import { menuLink, openByMenu, openMenuGroup } from './support/side-menu';
+import { inWorkspace } from './support/workspaces';
 
 const INTEGRATIONS_ADDRESS = '/administracao/integracoes';
 const SEED_ID = 'wh-seed';
@@ -33,7 +34,7 @@ test.describe('Integrações: webhooks', () => {
     await page.goto('/');
     await openByMenu({ page, group: 'Administração', item: 'Integrações' });
 
-    await expect(page).toHaveURL(INTEGRATIONS_ADDRESS);
+    await expect(page).toHaveURL(inWorkspace(INTEGRATIONS_ADDRESS));
     const row = page.getByRole('row', { name: /Pedidos/ });
     await expect(row.getByText(SEED_URL)).toBeVisible();
     await expect(row.getByText('Ligado')).toBeVisible();

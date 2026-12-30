@@ -8,6 +8,7 @@ import { PURCHASE_PROCESS, purchaseProcess } from './support/process-documents';
 import { completePurchaseRequest } from './support/purchase-flow';
 import { expectCurrentStep, runDiagram } from './support/run-diagram-screen';
 import { test } from './support/session-test';
+import { inWorkspace } from './support/workspaces';
 
 const CARD = 'Item 4';
 const CARD_ID = 'item-4';
@@ -51,7 +52,7 @@ test.describe('processos: diagrama da execução', () => {
       .getByRole('link', { name: 'Ver diagrama da execução' })
       .click();
 
-    await expect(page).toHaveURL(new RegExp(`${RUNS_ADDRESS}\\?run=${runId}$`));
+    await expect(page).toHaveURL(inWorkspace(`${RUNS_ADDRESS}?run=${runId}`));
     await expect(runHeading(page)).toBeVisible();
     await expect(
       page.getByRole('heading', { level: 2, name: PURCHASE_PROCESS }),
@@ -62,7 +63,7 @@ test.describe('processos: diagrama da execução', () => {
     ).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Todas as execuções' }),
-    ).toHaveAttribute('href', RUNS_ADDRESS);
+    ).toHaveAttribute('href', inWorkspace(RUNS_ADDRESS));
   });
 
   test('no diagrama, organizar separa os blocos, o selecionado mostra os registros da etapa e arrastar só arruma a tela', async ({
@@ -126,7 +127,7 @@ test.describe('processos: diagrama da execução', () => {
     ).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Ver todas as execuções' }),
-    ).toHaveAttribute('href', RUNS_ADDRESS);
+    ).toHaveAttribute('href', inWorkspace(RUNS_ADDRESS));
   });
 
   test('com a leitura falhando, o diagrama avisa e mostra a execução em "Tentar de novo"', async ({

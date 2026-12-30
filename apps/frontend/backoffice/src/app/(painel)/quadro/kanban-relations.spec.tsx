@@ -73,7 +73,9 @@ describe('ServiceKanbanBoard: relações com outros quadros', () => {
     const link = await within(detailsPanel()).findByRole('link', {
       name: /PES-3/,
     });
-    expect(link.getAttribute('href')).toBe('/quadro?quadro=board-2&card=PES-3');
+    expect(link.getAttribute('href')).toBe(
+      '/quadro?quadro=board-2&card=PES-3&espaco=w-1',
+    );
   });
 
   it('lê os cards do outro quadro no serviço para escolher a relação', async () => {

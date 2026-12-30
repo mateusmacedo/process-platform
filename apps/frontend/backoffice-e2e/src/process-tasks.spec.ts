@@ -15,6 +15,7 @@ import {
   test,
 } from './support/session-test';
 import { openByMenu } from './support/side-menu';
+import { inWorkspace } from './support/workspaces';
 
 const PURCHASE_ID = 'process-purchase';
 const OTHER_BOARD = 'Pessoas';
@@ -305,7 +306,7 @@ test.describe('processos: tela "Minhas tarefas" vazia', () => {
     ).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Ir para o quadro' }),
-    ).toHaveAttribute('href', '/quadro');
+    ).toHaveAttribute('href', inWorkspace('/quadro'));
     await expect(tasksTable(page)).toHaveCount(0);
   });
 });
