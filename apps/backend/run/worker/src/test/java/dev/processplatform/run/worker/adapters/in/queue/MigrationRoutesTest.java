@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.run.core.application.service.AdvanceMigrationBatch;
 import dev.processplatform.run.core.application.service.AnalyzeMigrationPlan;
+import dev.processplatform.run.core.application.service.DeletedWorkspaces;
 import dev.processplatform.run.core.application.service.FakeExecutionEngine;
 import dev.processplatform.run.core.application.service.InMemoryMigrationAnalyses;
 import dev.processplatform.run.core.application.service.InMemoryMigrationBatches;
@@ -26,20 +28,26 @@ import dev.processplatform.run.core.application.service.InMemoryMigrationPlans;
 import dev.processplatform.run.core.application.service.InMemoryMigrationRecords;
 import dev.processplatform.run.core.application.service.InMemoryMigrationRequests;
 import dev.processplatform.run.core.application.service.InMemoryRuns;
+import dev.processplatform.run.core.application.service.InMemoryWorkspaceClosures;
 import dev.processplatform.run.core.application.service.MigrationConductor;
+import dev.processplatform.run.core.application.service.StubWorkspaceStatus;
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.Authorship;
 import dev.processplatform.run.core.domain.model.BindingRef;
 import dev.processplatform.run.core.domain.model.BoardId;
 import dev.processplatform.run.core.domain.model.CardId;
+import dev.processplatform.run.core.domain.model.Closing;
+import dev.processplatform.run.core.domain.model.EngineState;
 import dev.processplatform.run.core.domain.model.IdempotencyKey;
 import dev.processplatform.run.core.domain.model.Intervention.Kind;
 import dev.processplatform.run.core.domain.model.MigrationAnalysis;
 import dev.processplatform.run.core.domain.model.MigrationAnalysisId;
 import dev.processplatform.run.core.domain.model.MigrationError;
+import dev.processplatform.run.core.domain.model.MigrationPlan;
 import dev.processplatform.run.core.domain.model.MigrationPlanId;
 import dev.processplatform.run.core.domain.model.MigrationRecord;
 import dev.processplatform.run.core.domain.model.MigrationStage;
+import dev.processplatform.run.core.domain.model.MigrationTarget;
 import dev.processplatform.run.core.domain.model.ProcessRef;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.PublishedVersion;
@@ -49,6 +57,7 @@ import dev.processplatform.run.core.domain.model.StartRequest;
 import dev.processplatform.run.core.domain.model.Trigger;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import dev.processplatform.run.worker.CapturedLog;
+import dev.processplatform.tracing.fixtures.MeasureLines;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.groups.UniAwait;
 
@@ -214,6 +223,79 @@ class MigrationRoutesTest {
     assertEquals(Optional.of("board_refused:milestones_unmapped"),
         records.find(WORKSPACE, PLAN, OLD).await().indefinitely()
             .orElseThrow().reason());
+  }
+
+  @Test
+  void migrateRouteCountsTheRefusalOnlyInTheDeliveryThatEndsTheMigration() {
+    saveAt(MigrationStage.SWAPPED);
+    closeOldRun();
+    MigrateRunRoute route = new MigrateRunRoute(conductorOfADeletedWorkspace());
+    InboxMessage message = message("run.migrate-requested.v1",
+        "{\"planId\":\"plan-1\",\"runId\":\"r-1\"}");
+
+    assertRefusalCountedOnce(route, message);
+  }
+
+  @Test
+  void swapRouteCountsTheRefusalOnlyInTheDeliveryThatEndsTheMigration() {
+    saveAt(MigrationStage.SWAP_REQUESTED);
+    closeOldRun();
+    RunSwappedRoute route = new RunSwappedRoute(conductorOfADeletedWorkspace());
+    InboxMessage message = message("card.run-swapped.v1",
+        "{\"migrationId\":\"plan-1\",\"fromRunId\":\"r-1\",\"result\":\"swapped\"}");
+
+    assertRefusalCountedOnce(route, message);
+  }
+
+  private void assertRefusalCountedOnce(InboxRoute route,
+      InboxMessage message) {
+    List<String> refusal = List.of(
+        "Effect refused: workspace deleted effect=run workspaceId=w-1");
+    try (CapturedLog log = CapturedLog.of(DeletedWorkspaceMessages.class);
+        MeasureLines measures = MeasureLines.capture()) {
+      route.deliver(message).await().indefinitely();
+
+      assertEquals(MigrationStage.FAILED, stage());
+      assertEquals(refusal, log.messages());
+      assertEquals(1, measures.of("DeletedWorkspaceRefusals").size());
+
+      route.deliver(message).await().indefinitely();
+
+      assertEquals(refusal, log.messages());
+      assertEquals(1, measures.of("DeletedWorkspaceRefusals").size());
+    }
+  }
+
+  private void closeOldRun() {
+    Authorship by = new Authorship(WORKSPACE, Actor.system(),
+        new IdempotencyKey("evt-closed"), AT);
+    runs.put(WORKSPACE, activeRun().reconcile(
+        new EngineState.Closed(Closing.Cause.FAILED, Optional.empty(),
+            Optional.of("motor")),
+        by).state());
+  }
+
+  private MigrationConductor conductorOfADeletedWorkspace() {
+    ProcessRef from = new ProcessRef("p-buy", 2);
+    ProcessRef to = new ProcessRef("p-buy", 3);
+    InMemoryMigrationPlans plans = new InMemoryMigrationPlans();
+    plans.save(WORKSPACE, new MigrationPlan(PLAN, WORKSPACE, from, to,
+        Map.of(), Revision.unsaved(), Actor.system(), AT))
+        .await().indefinitely();
+    StubWorkspaceStatus status = new StubWorkspaceStatus();
+    status.deleted();
+    return new MigrationConductor(runs, records,
+        new MigrationConductor.PlanLookups(plans,
+            (workspace, plan, correlation) -> Uni.createFrom().item(
+                new MigrationTarget(to,
+                    Optional.of(new PublishedVersion(to, "Compras", true)),
+                    List.of("ativo"))),
+            (workspace, plan, run, phase, correlation) -> Uni.createFrom()
+                .failure(new IllegalStateException())),
+        engine, advancerOn(records), Clock.fixed(AT, ZoneOffset.UTC),
+        new MigrationConductor.Timings(Duration.ofMinutes(5),
+            Duration.ofSeconds(30)),
+        new DeletedWorkspaces(new InMemoryWorkspaceClosures(), status));
   }
 
   private MigrationStage stage() {

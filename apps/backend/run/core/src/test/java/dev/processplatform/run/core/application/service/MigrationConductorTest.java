@@ -636,4 +636,44 @@ class MigrationConductorTest {
     assertEquals(0, report.checked());
     assertNull(runs.get(WORKSPACE, NEW));
   }
+
+  @Test
+  void saysTheMigrationThatStoppedByTheDeletionWasAlreadyAbandoned() {
+    runThroughSwapAndSwapped();
+    status.deleted();
+    advance();
+    advance();
+    assertEquals(MigrationStage.FAILED, stage());
+
+    assertTrue(abandonedByDeletion(step()));
+  }
+
+  @Test
+  void doesNotSayAbandonedForAMigrationThatStoppedForAnotherReason() {
+    runThroughSwapRequested();
+    answerSwap(false, "milestones_unmapped");
+    assertEquals(MigrationStage.ABORTED, stage());
+
+    assertFalse(abandonedByDeletion(step()));
+  }
+
+  @Test
+  void doesNotSayAbandonedForAMigrationThatIsStillGoing() {
+    advance();
+    assertEquals(MigrationStage.PAUSING, stage());
+
+    assertFalse(abandonedByDeletion(step()));
+  }
+
+  @Test
+  void doesNotSayAbandonedForAMigrationWithoutARecord() {
+    MigrationConductor.Step unknown = new MigrationConductor.Step(WORKSPACE,
+        OTHER_PLAN, OLD, "corr-1");
+
+    assertFalse(abandonedByDeletion(unknown));
+  }
+
+  private boolean abandonedByDeletion(MigrationConductor.Step step) {
+    return conductor.abandonedByDeletion(step).await().indefinitely();
+  }
 }
