@@ -162,6 +162,25 @@ class TaskFieldChecksResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void refusesAKeyShortEnoughToBeGuessedWithoutAsking() {
+    check("k".repeat(21), "11").then().statusCode(400)
+        .body("error.code", equalTo("invalid_input"))
+        .body("error.fields[0].message",
+            equalTo("Envie uma Idempotency-Key aleatória, de 22 a 128"
+                + " caracteres."));
+
+    verifyNoInteractions(checker);
+  }
+
+  @Test
+  void acceptsAKeyOfTheMinimumLength() {
+    answer(FieldVerdict.ACCEPTED);
+
+    check("k".repeat(22), "11").then().statusCode(200).body("result",
+        equalTo("accepted"));
+  }
+
+  @Test
   void aRepeatedCheckAsksOnceAndAnswersTheFirstVerdict() {
     String key = UUID.randomUUID().toString();
     answer(FieldVerdict.ACCEPTED);
@@ -208,6 +227,29 @@ class TaskFieldChecksResourceTest extends ResourceTestBase {
           log.text());
     } finally {
       log.stop();
+    }
+  }
+
+  @Test
+  void logsAndMeasuresTheVerdictItCouldNotKeepWithoutKeyOrValue() {
+    String key = UUID.randomUUID().toString();
+    answer(FieldVerdict.ACCEPTED);
+    fieldCheckReceipts.failWrites(new IllegalStateException("put"));
+    CapturedLog log = CapturedLog.start();
+    try (MeasureLines measures = MeasureLines.capture()) {
+      check(key, "11222333000181").then().statusCode(200).body("result",
+          equalTo("accepted"));
+
+      assertEquals(1, measures.of("UnkeptFieldVerdicts").size());
+      assertTrue(log.text().contains(
+          "Field verdict answered without keeping it operation=checkTaskField"),
+          log.text());
+      assertFalse(
+          log.text().contains(key) || log.text().contains("11222333000181"),
+          log.text());
+    } finally {
+      log.stop();
+      fieldCheckReceipts.clear();
     }
   }
 

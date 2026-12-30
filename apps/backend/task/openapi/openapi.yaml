@@ -1306,7 +1306,7 @@ paths:
         in: header
         schema:
           type: string
-          pattern: "[\\x21-\\x7E]{1,128}"
+          pattern: "[\\x21-\\x7E]{22,128}"
         required: true
       requestBody:
         content:
@@ -1328,7 +1328,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/FieldCheckResponse"
         "400":
-          description: "Campo sem conferência, ou valor vazio ou grande demais (invalid_input)"
+          description: "Campo sem conferência, valor vazio ou grande demais, ou Idempotency-Key\
+            \ ausente ou com menos de 22 caracteres (invalid_input)"
           content:
             application/json:
               schema:

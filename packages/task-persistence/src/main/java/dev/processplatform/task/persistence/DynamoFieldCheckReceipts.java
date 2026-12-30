@@ -127,8 +127,13 @@ public class DynamoFieldCheckReceipts implements FieldCheckReceipts {
 
   private static Receipt toReceipt(Map<String, AttributeValue> item) {
     String requestHash = IdempotencyRecord.requestHash(item);
-    if (RESERVED.equals(IdempotencyRecord.outcome(item))) {
+    String outcome = IdempotencyRecord.outcome(item);
+    if (RESERVED.equals(outcome)) {
       return new Receipt(requestHash, new InProgress());
+    }
+    if (!CHECKED.equals(outcome)) {
+      throw new IllegalStateException(
+          "tipo de recibo desconhecido no item gravado: " + outcome);
     }
     Map<String, AttributeValue> image = IdempotencyRecord.result(item);
     return new Receipt(requestHash, new Verdict(

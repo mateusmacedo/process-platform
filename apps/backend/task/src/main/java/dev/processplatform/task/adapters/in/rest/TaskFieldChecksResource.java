@@ -37,6 +37,14 @@ import jakarta.ws.rs.core.MediaType;
         schema = @Schema(implementation = ErrorResponse.class)))
 public class TaskFieldChecksResource {
 
+  /**
+   * WHY: o resumo guardado desta rota é calculado com a chave, e só protege o
+   * valor se ela não puder ser tentada: 22 caracteres cabem 128 bits em base64.
+   */
+  private static final String KEY_FORMAT = "[\\x21-\\x7E]{22,128}";
+  private static final String KEY_REFUSED = "Envie uma Idempotency-Key"
+      + " aleatória, de 22 a 128 caracteres.";
+
   private final CheckTaskField checkTaskField;
   private final KeyedFieldChecks keyed;
 
@@ -52,7 +60,8 @@ public class TaskFieldChecksResource {
       content = @Content(
           schema = @Schema(implementation = FieldCheckResponse.class)))
   @APIResponse(responseCode = "400",
-      description = "Campo sem conferência, ou valor vazio ou grande demais"
+      description = "Campo sem conferência, valor vazio ou grande demais, ou"
+          + " Idempotency-Key ausente ou com menos de 22 caracteres"
           + " (invalid_input)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
@@ -78,7 +87,7 @@ public class TaskFieldChecksResource {
   public Uni<FieldCheckResponse> check(@RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String taskId,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
-          regexp = Commands.KEY_FORMAT) String idempotencyKey,
+          regexp = KEY_FORMAT, message = KEY_REFUSED) String idempotencyKey,
       @NotNull @Valid FieldCheckRequest request) {
     TaskTarget target = new TaskTarget(new WorkspaceId(workspaceId),
         new TaskId(taskId));
