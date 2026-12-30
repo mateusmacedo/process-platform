@@ -400,6 +400,11 @@ final class EventBodies {
     body.set("values", JsonText.tree(requested.values()));
     requested.assignee().ifPresent(assignee -> assignee(body, assignee));
     requested.note().ifPresent(note -> body.put("note", note));
+    if (!requested.notChecked().isEmpty()) {
+      body.set("notChecked", JsonText.tree(requested.notChecked()));
+    }
+    requested.override()
+        .ifPresent(used -> body.set("override", JsonText.tree(used)));
     return body;
   }
 

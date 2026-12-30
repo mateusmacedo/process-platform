@@ -12,6 +12,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 import dev.processplatform.run.core.domain.model.Activation;
 import dev.processplatform.run.core.domain.model.ActivationId;
+import dev.processplatform.run.core.domain.model.CheckOverride;
 import dev.processplatform.run.core.domain.model.Closing;
 import dev.processplatform.run.core.domain.model.IdempotencyKey;
 import dev.processplatform.run.core.domain.model.Incident;
@@ -95,7 +96,12 @@ final class RunParts {
   /** NOTE: sem {@code assignee}, a reatribuição é para qualquer membro. */
   record ResolutionEntry(String kind, String exit, Map<String, Object> values,
       AssigneeEntry assignee, String note, String by, String request,
-      String at) {
+      String at,
+      @JsonInclude(JsonInclude.Include.NON_NULL) List<String> notChecked,
+      @JsonInclude(JsonInclude.Include.NON_NULL) OverrideEntry override) {
+  }
+
+  record OverrideEntry(String justification, List<String> fields) {
   }
 
   record AssigneeEntry(String kind, String id) {
@@ -315,7 +321,12 @@ final class RunParts {
                 assignee.id()))
             .orElse(null),
         resolution.note().orElse(null), resolution.by().value(),
-        resolution.request().value(), resolution.at().toString());
+        resolution.request().value(), resolution.at().toString(),
+        resolution.notChecked().isEmpty() ? null : resolution.notChecked(),
+        resolution.override()
+            .map(used -> new OverrideEntry(used.justification(),
+                used.fields()))
+            .orElse(null));
   }
 
   private static IncidentResolution resolutionOf(ResolutionEntry entry) {
@@ -329,7 +340,11 @@ final class RunParts {
                     TaskAssignee.Kind::value, assignee.kind()),
                 assignee.id())),
         Optional.ofNullable(entry.note()), RunTable.actor(entry.by()),
-        new IdempotencyKey(entry.request()), Instant.parse(entry.at()));
+        new IdempotencyKey(entry.request()), Instant.parse(entry.at()),
+        entry.notChecked() == null ? List.of() : entry.notChecked(),
+        Optional.ofNullable(entry.override())
+            .map(used -> new CheckOverride(used.justification(),
+                used.fields())));
   }
 
   static String steps(StepStates steps) {

@@ -33,6 +33,7 @@ import dev.processplatform.run.core.domain.model.Closing;
 import dev.processplatform.run.core.domain.model.IdempotencyKey;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.IncidentId;
+import dev.processplatform.run.core.domain.model.CheckOverride;
 import dev.processplatform.run.core.domain.model.IncidentResolution;
 import dev.processplatform.run.core.domain.model.Lifecycle;
 import dev.processplatform.run.core.domain.model.ListedIncident;
@@ -135,6 +136,37 @@ class IncidentItemsTest {
         "deliver", "Entregar", Incident.Cause.CAPACITY_EXPIRED,
         Incident.State.RESOLVED, OPENED, Optional.of("delivered"),
         Optional.empty(), Optional.of(resolution));
+  }
+
+  private static Incident confirmedWithoutTheChecks() {
+    IncidentResolution resolution = new IncidentResolution(
+        ResolutionKind.CONFIRM, Optional.empty(), Map.of("cnpj", "1"),
+        Optional.empty(), Optional.empty(), ANA, new IdempotencyKey("k-2"),
+        Instant.parse("2026-12-10T11:41:00Z"), List.of("socios/1/doc"),
+        Optional.of(new CheckOverride("Conferido por telefone",
+            List.of("cnpj"))));
+    return new Incident(MILESTONE, new ActivationId("milestone-1"),
+        "deliver", "Entregar", Incident.Cause.CAPACITY_EXPIRED,
+        Incident.State.RESOLVED, OPENED, Optional.of("delivered"),
+        Optional.empty(), Optional.of(resolution));
+  }
+
+  @Test
+  void keepsWhatTheResolutionPassedWithoutTheCheck() {
+    ProcessRun run = withIncidents(Lifecycle.ACTIVE, Optional.empty(),
+        confirmedWithoutTheChecks());
+
+    assertEquals(List.of(confirmedWithoutTheChecks()),
+        RunItem.toRun(RunItem.of(WORKSPACE, run, STORED)).incidents());
+  }
+
+  @Test
+  void leavesTheCheckOutOfAResolutionWithoutIt() {
+    String plain = RunItem.of(WORKSPACE, withIncidents(Lifecycle.ACTIVE,
+        Optional.empty(), resolvedMilestone()), STORED).toString();
+
+    assertFalse(plain.contains("notChecked"), plain);
+    assertFalse(plain.contains("override"), plain);
   }
 
   private static ProcessRun withIncidents(Lifecycle lifecycle,
@@ -343,6 +375,36 @@ class IncidentItemsTest {
     assertFalse(RunItem.of(WORKSPACE, withIncidents(Lifecycle.ACTIVE,
         Optional.empty(), openTask(groupForm())), STORED).toString()
         .contains("\"file\""));
+  }
+
+  @Test
+  void keepsEveryKindOfSubfieldOfAGroup() {
+    TaskForm.FormField names = new TaskForm.FormField("apelidos", "Apelidos",
+        TaskForm.FieldType.LIST, false, List.of(),
+        Optional.of(TaskForm.ItemType.TEXT));
+    TaskForm.FormField note = new TaskForm.FormField("nota", "Nota",
+        TaskForm.FieldType.LONG_TEXT, false, List.of());
+    TaskForm.FormField contract = new TaskForm.FormField("contrato",
+        "Contrato", TaskForm.FieldType.FILE, false, List.of(),
+        Optional.empty(), Optional.empty(), Optional.empty(), List.of(),
+        Optional.of(new FileRules(List.of("pdf"), 1000)));
+    TaskForm.FormField document = new TaskForm.FormField("cnpj", "CNPJ",
+        TaskForm.FieldType.TEXT, true, List.of(), Optional.empty(),
+        Optional.of("cnpj"), Optional.of("linha.nota != \"\""), List.of(),
+        Optional.empty(), Optional.of(new FieldCheck("c-1", "/v1/{valor}",
+            "não", FieldCheck.ALLOW)));
+    Incident asking = openTask(new TaskForm(TaskForm.StepKind.TASK,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(),
+        List.of(new TaskForm.FormField("socios", "Sócios",
+            TaskForm.FieldType.GROUP, true, List.of(), Optional.empty(),
+            Optional.empty(), Optional.empty(),
+            List.of(names, note, contract, document))),
+        Map.of()));
+    ProcessRun run = withIncidents(Lifecycle.ACTIVE, Optional.empty(),
+        asking);
+
+    assertEquals(List.of(asking),
+        RunItem.toRun(RunItem.of(WORKSPACE, run, STORED)).incidents());
   }
 
   @Test

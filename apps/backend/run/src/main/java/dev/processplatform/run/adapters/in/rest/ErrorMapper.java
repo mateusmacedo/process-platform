@@ -3,6 +3,7 @@ package dev.processplatform.run.adapters.in.rest;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 import dev.processplatform.rest.errors.ErrorReplies;
+import dev.processplatform.rest.errors.ErrorResponse;
 import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.domain.model.MigrationError;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -25,11 +26,20 @@ public class ErrorMapper {
   private static final int PRECONDITION_FAILED = 412;
   private static final int PRECONDITION_REQUIRED = 428;
   private static final int UNPROCESSABLE = 422;
+  private static final int TOO_MANY_REQUESTS = 429;
 
   @ServerExceptionMapper
   public Response domain(RunError error, HttpHeaders headers) {
+    if (error.fields().isEmpty()) {
+      return ErrorReplies.reply(statusOf(error.code()), error.code().value(),
+          error.getMessage(), headers);
+    }
     return ErrorReplies.reply(statusOf(error.code()), error.code().value(),
-        error.getMessage(), headers);
+        error.getMessage(), error.fields().stream()
+            .map(field -> new ErrorResponse.Field(field.name(),
+                field.message()))
+            .toList(),
+        headers);
   }
 
   @ServerExceptionMapper
@@ -40,7 +50,8 @@ public class ErrorMapper {
 
   private static int statusOf(RunError.Code code) {
     return switch (code) {
-      case INVALID_INPUT -> BAD_REQUEST;
+      case INVALID_INPUT, TOO_MANY_CHECKED_VALUES -> BAD_REQUEST;
+      case TOO_MANY_CHECKS -> TOO_MANY_REQUESTS;
       case FORBIDDEN, WORKSPACE_DELETED -> FORBIDDEN;
       case NOT_FOUND -> NOT_FOUND;
       case CONFLICT, RUN_CLOSED, RUN_PAUSED, RUN_NOT_PAUSED,
@@ -49,7 +60,7 @@ public class ErrorMapper {
         CONFLICT;
       case PRECONDITION_FAILED -> PRECONDITION_FAILED;
       case PRECONDITION_REQUIRED -> PRECONDITION_REQUIRED;
-      case RESOLUTION_NOT_ALLOWED -> UNPROCESSABLE;
+      case RESOLUTION_NOT_ALLOWED, FIELD_CHECK_REFUSED -> UNPROCESSABLE;
       case CHANGES_CURSOR_EXPIRED -> GONE;
     };
   }

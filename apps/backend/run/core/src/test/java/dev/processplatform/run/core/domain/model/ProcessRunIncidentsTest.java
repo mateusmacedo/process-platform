@@ -22,6 +22,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.graph.domain.model.FileRules;
+import dev.processplatform.process.graph.domain.model.GroupSize;
 import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.domain.model.EngineState.Closed;
 import dev.processplatform.run.core.domain.model.EngineState.Paused;
@@ -436,7 +437,8 @@ class ProcessRunIncidentsTest {
   @Test
   void theIncidentKeepsItsRules() {
     IncidentResolution resolution = IncidentResolution.of(
-        request(ResolutionKind.RETRY, Optional.empty()), byAna("k"));
+        request(ResolutionKind.RETRY, Optional.empty()), byAna("k"), List.of(),
+        Optional.empty());
     Optional<IncidentResolution> recorded = Optional.of(resolution);
     Optional<IncidentId> incident = Optional.of(INCIDENT);
 
@@ -499,5 +501,60 @@ class ProcessRunIncidentsTest {
   private static ResolutionRequest confirmation(Map<String, Object> values) {
     return new ResolutionRequest(ResolutionKind.CONFIRM, Optional.empty(),
         values, Optional.empty(), Optional.empty());
+  }
+
+  private static ProcessRun withGroupIncident(TaskForm form) {
+    return activeRun()
+        .project(new StepOpened(TOKEN_1, "n-ok", "Aprovar", form,
+            Optional.empty(), Optional.of(NOW)), bySystem("evt-open"))
+        .state()
+        .project(new IncidentOpened(INCIDENT, TOKEN_1, "n-ok", "Aprovar",
+            Incident.Cause.TASK_EXPIRED, Optional.empty(), Optional.of(form)),
+            bySystem("evt-expired"))
+        .state();
+  }
+
+  private static TaskForm formWithAGroup() {
+    TaskForm.FormField note = new TaskForm.FormField("s-note", "Nota",
+        TaskForm.FieldType.LONG_TEXT, false, List.of());
+    TaskForm.FormField document = new TaskForm.FormField("s-doc", "Contrato",
+        TaskForm.FieldType.FILE, false, List.of(), Optional.empty(),
+        Optional.empty(), Optional.empty(), List.of(),
+        Optional.of(new FileRules(List.of("pdf"), 1000)));
+    return new TaskForm(TaskForm.StepKind.TASK, TaskForm.Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(new TaskForm.FormField("g-members", "Sócios",
+            TaskForm.FieldType.GROUP, false, List.of(), Optional.empty(),
+            Optional.empty(), Optional.empty(), List.of(note, document))),
+        Map.of());
+  }
+
+  private static ResolutionRequest rows(String subfield, Object value) {
+    return confirmation(
+        Map.of("g-members", List.of(Map.of(subfield, value))));
+  }
+
+  @Test
+  void theConfirmationDoesNotTakeAFileInACell() {
+    ProcessRun run = withGroupIncident(formWithAGroup());
+
+    assertInvalid("A confirmação não recebe arquivo. Repita a etapa para "
+        + "reabrir a tarefa e enviar o arquivo nela.",
+        () -> run.requestResolution(INCIDENT, rows("s-doc", "f-1"),
+            byAna("k-cell-file")));
+  }
+
+  @Test
+  void theConfirmationRefusesAGroupAboveTheSizeLimit() {
+    ProcessRun run = withGroupIncident(formWithAGroup());
+
+    assertInvalid("O grupo Sócios tem dados demais.",
+        () -> run.requestResolution(INCIDENT,
+            rows("s-note", "a".repeat(GroupSize.MAX_BYTES)),
+            byAna("k-big")));
+    assertEquals(Incident.State.RESOLVED,
+        run.requestResolution(INCIDENT, rows("s-note", "a".repeat(1000)),
+            byAna("k-fits")).state().incident(INCIDENT).orElseThrow()
+            .state());
   }
 }

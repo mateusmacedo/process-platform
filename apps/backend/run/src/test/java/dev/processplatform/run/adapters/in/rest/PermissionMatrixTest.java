@@ -61,6 +61,7 @@ class PermissionMatrixTest {
       "boards:update", "boards:delete", "processes:read", "processes:create",
       "processes:update", "processes:publish", "executions:read",
       "executions:start", "executions:manage", "executions:migrate",
+      "executions:override-check",
       "tasks:read", "tasks:assign",
       "tasks:complete");
 

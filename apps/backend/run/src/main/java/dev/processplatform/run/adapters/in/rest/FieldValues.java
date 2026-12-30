@@ -152,12 +152,10 @@ final class FieldValues {
   private static Map<String, Object> rowOf(String field, JsonNode row) {
     Map<String, Object> read = new LinkedHashMap<>();
     for (Map.Entry<String, JsonNode> cell : row.properties()) {
-      Object value = cell.getValue().isBoolean()
-          ? cell.getValue().booleanValue()
-          : itemOf(cell.getValue());
+      Object value = cellOf(field, cell.getValue());
       if (value == null) {
         throw RunError.invalidInput("Cada valor das linhas do campo " + field
-            + " precisa ser texto, número ou booleano.");
+            + " precisa ser texto, número, booleano ou lista.");
       }
       read.put(cell.getKey(), value);
     }
@@ -165,6 +163,13 @@ final class FieldValues {
   }
 
   /** O texto ou o número, ou {@code null} para outro tipo de valor. */
+  private static Object cellOf(String field, JsonNode value) {
+    if (value.isBoolean()) {
+      return value.booleanValue();
+    }
+    return value.isArray() ? itemsOf(field, value) : itemOf(value);
+  }
+
   private static Object itemOf(JsonNode value) {
     if (value.isTextual()) {
       return value.textValue();

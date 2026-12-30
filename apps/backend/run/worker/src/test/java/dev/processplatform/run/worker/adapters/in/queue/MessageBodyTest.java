@@ -81,7 +81,8 @@ class MessageBodyTest {
   @Test
   void refusesARowWithAnotherShape() throws JsonProcessingException {
     for (String rows : List.of("[{\"nome\":\"Ana\"},\"Beto\"]",
-        "[\"Beto\",{\"nome\":\"Ana\"}]", "[{\"nomes\":[\"Ana\"]}]",
+        "[\"Beto\",{\"nome\":\"Ana\"}]", "[{\"nomes\":[true]}]",
+        "[{\"nomes\":[[\"Ana\"]]}]", "[{\"nome\":{\"first\":\"Ana\"}}]",
         "[{\"nome\":null}]", "{\"nome\":\"Ana\"}")) {
       MessageBody body = new MessageBody(
           JSON.readTree("{\"values\":{\"socios\":" + rows + "}}"));
@@ -150,6 +151,21 @@ class MessageBodyTest {
     assertEquals(Map.of("contrato",
         Map.of("fileId", "f-1", "taskId", "t-1", "name", "contrato.pdf",
             "mediaType", "application/pdf", "size", 1500)),
+        new MessageBody(node).values("values"));
+  }
+
+  @Test
+  void readsTheListAndTheFileOfACellWithoutLosingThem()
+      throws JsonProcessingException {
+    JsonNode node = JSON.readTree("{\"values\":{\"socios\":[{"
+        + "\"apelidos\":[\"Ana\",2],\"contrato\":{\"fileId\":\"f-1\","
+        + "\"taskId\":\"t-1\",\"name\":\"contrato.pdf\","
+        + "\"mediaType\":\"application/pdf\",\"size\":1500}}]}}");
+
+    assertEquals(Map.of("socios", List.of(Map.of("apelidos",
+        List.of("Ana", 2.0), "contrato",
+        Map.of("fileId", "f-1", "taskId", "t-1", "name", "contrato.pdf",
+            "mediaType", "application/pdf", "size", 1500)))),
         new MessageBody(node).values("values"));
   }
 }

@@ -15,9 +15,11 @@ import dev.processplatform.process.graph.domain.model.RunStepData;
 import dev.processplatform.process.graph.domain.model.StepField;
 
 /**
- * Os campos que passaram sem a conferência da API (ADR 0054), pela chave do
- * dado, em cada etapa que uma pessoa concluiu; no "para cada" e no Laço, a
- * união das voltas.
+ * Os campos que passaram sem a conferência da API (ADR 0054), em cada etapa que
+ * uma pessoa concluiu, na decisão da tarefa ou no {@code confirm} do
+ * incidente; no "para cada" e na tarefa que se repete, a união das voltas. O
+ * campo do topo é marcado pela chave do dado, e a célula, por
+ * {@code <chaveDoGrupo>/<linha>/<subcampo>}.
  *
  * <p>
  * WHY: a marca fica presa ao próprio dado que a decisão criou, por identidade
@@ -62,16 +64,38 @@ final class UncheckedMarks {
   /** Anota a decisão aceita; {@code state} é o estado depois dela. */
   void decided(DecisionInput decision, RunOpenStep step, RunState state) {
     String ref = decision.step();
-    boolean collecting = state.collections().containsKey(ref);
     if (DecisionInput.RAISE.equals(decision.action())) {
-      if (!collecting) {
-        collected.remove(ref);
-      }
+      abandoned(ref, state);
       return;
     }
-    collected.computeIfAbsent(ref, any -> new LinkedHashSet<>())
-        .addAll(keysOf(decision.uncheckedFields(), step.fields()));
-    if (!collecting) {
+    concluded(ref, keysOf(decision.uncheckedFields(), step.fields()), state);
+  }
+
+  /**
+   * Anota a resolução aceita de um incidente; {@code state} é o estado depois
+   * dela. O {@code skip} da última volta também conclui a etapa, com o dado das
+   * voltas anteriores; o erro capturado encerra a etapa sem dado.
+   */
+  void resolved(ResolutionInput resolution, RunOpenStep step, RunState state) {
+    if (ResolutionInput.FAIL.equals(resolution.kind())) {
+      abandoned(step.step(), state);
+      return;
+    }
+    List<String> passed = ResolutionInput.CONFIRM.equals(resolution.kind())
+        ? resolution.uncheckedFields()
+        : List.of();
+    concluded(step.step(), keysOf(passed, step.fields()), state);
+  }
+
+  private void abandoned(String ref, RunState state) {
+    if (!state.collections().containsKey(ref)) {
+      collected.remove(ref);
+    }
+  }
+
+  private void concluded(String ref, List<String> keys, RunState state) {
+    collected.computeIfAbsent(ref, any -> new LinkedHashSet<>()).addAll(keys);
+    if (!state.collections().containsKey(ref)) {
       mark(state.data().get(ref), collected.remove(ref));
     }
   }
@@ -87,8 +111,23 @@ final class UncheckedMarks {
     }
   }
 
-  private static List<String> keysOf(List<String> ids, List<StepField> fields) {
-    return fields.stream().filter(field -> ids.contains(field.id()))
-        .map(field -> field.key() == null ? field.id() : field.key()).toList();
+  private static List<String> keysOf(List<String> addresses,
+      List<StepField> fields) {
+    return fields.stream()
+        .flatMap(field -> addresses.stream()
+            .filter(address -> addresses(field, address))
+            .map(address -> keyOf(field)
+                + address.substring(field.id().length())))
+        .toList();
+  }
+
+  /** O endereço do campo, ou o de uma célula dele. */
+  private static boolean addresses(StepField field, String address) {
+    return address.equals(field.id())
+        || address.startsWith(field.id() + "/");
+  }
+
+  private static String keyOf(StepField field) {
+    return field.key() == null ? field.id() : field.key();
   }
 }

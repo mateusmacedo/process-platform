@@ -469,6 +469,18 @@ class RunIncidentsResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void theConfirmationTakesAListInACell() {
+    storeTaskIncident();
+
+    confirmRows("k-1", "[{\"nome\":[\"Ana\",2]}]").then().statusCode(202);
+
+    RunFact.IncidentResolutionRequested fact = (RunFact.IncidentResolutionRequested) runs
+        .facts().get(0);
+    assertEquals(List.of(Map.of("nome", List.of("Ana", 2.0))),
+        fact.values().get("socios"));
+  }
+
+  @Test
   void refusesTheRowsOutOfTheRules() {
     storeTaskIncident();
     String row = "{\"nome\":\"Ana\"}";
@@ -482,7 +494,7 @@ class RunIncidentsResourceTest extends ResourceTestBase {
         is("O grupo do campo socios aceita até 50 linhas."));
     for (String refused : List.of("[" + row + ",\"Beto\"]",
         "[\"Beto\"," + row + "]", "[{}]", "[" + cells + "]",
-        "[{\"nome\":null}]", "[{\"nome\":[\"Ana\"]}]",
+        "[{\"nome\":null}]", "[{\"nome\":[true]}]",
         "[{\"nome\":" + row + "}]")) {
       confirmRows("k-2", refused).then().statusCode(400).body("error.code",
           is("invalid_input"));

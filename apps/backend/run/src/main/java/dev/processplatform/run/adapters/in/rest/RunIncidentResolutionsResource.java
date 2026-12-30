@@ -61,11 +61,14 @@ public class RunIncidentResolutionsResource {
       content = @Content(
           schema = @Schema(implementation = ResolutionReceiptResponse.class)))
   @APIResponse(responseCode = "400",
-      description = "Tipo, saída, valores, responsável ou observação fora da"
-          + " regra, ou Idempotency-Key ausente",
+      description = "Tipo, saída, valores, responsável, observação ou exceção"
+          + " fora da regra, exceção sem campo barrado (invalid_input), mais de"
+          + " 50 valores diferentes a conferir (too_many_checked_values) ou"
+          + " Idempotency-Key ausente",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "403", description = "Sem permissão",
+  @APIResponse(responseCode = "403",
+      description = "Sem permissão, inclusive a da exceção",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "404",
@@ -84,7 +87,12 @@ public class RunIncidentResolutionsResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "422",
       description = "O incidente não aceita essa resolução"
-          + " (resolution_not_allowed)",
+          + " (resolution_not_allowed) ou a API de um campo o barrou"
+          + " (field_check_refused, com os campos em fields)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "429",
+      description = "Muitas conferências por API (too_many_checks)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "500", description = "Erro interno",

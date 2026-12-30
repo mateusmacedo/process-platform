@@ -19,12 +19,14 @@ import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.run.core.domain.model.BoundaryFiring;
 import dev.processplatform.run.core.domain.model.BoundaryRef;
+import dev.processplatform.run.core.domain.model.CheckOverride;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.Occurrence;
 import dev.processplatform.run.core.domain.model.Outcome;
 import dev.processplatform.run.core.domain.model.RunFact;
 import dev.processplatform.run.core.domain.model.RunFact.CancellationRequested;
 import dev.processplatform.run.core.domain.model.RunFact.DecisionRejected;
+import dev.processplatform.run.core.domain.model.RunFact.IncidentResolutionRequested;
 import dev.processplatform.run.core.domain.model.RunFact.MilestoneRequested;
 import dev.processplatform.run.core.domain.model.RunFact.MilestoneSettled;
 import dev.processplatform.run.core.domain.model.RunFact.PauseRequested;
@@ -761,6 +763,20 @@ class EventBodiesTest {
         + "\"path\":\"/v1/{valor}\",\"message\":\"não\","
         + "\"whenUnavailable\":\"allow\"}"),
         body.get("fields").get(0).get("check"));
+  }
+
+  @Test
+  void writesWhatPassedWithoutTheCheckInTheRequestedResolution()
+      throws JsonProcessingException {
+    assertBody("{'runId':'r-1','incidentId':'incident-1',"
+        + "'activationId':'token-1','kind':'confirm','values':{},"
+        + "'notChecked':['socios/1/doc'],'override':{"
+        + "'justification':'Conferido por telefone','fields':['cnpj']}}",
+        new IncidentResolutionRequested(BY_SYSTEM, "incident-1", "token-1",
+            "confirm", Optional.empty(), Map.of(), Optional.empty(),
+            Optional.empty(), List.of("socios/1/doc"),
+            Optional.of(new CheckOverride("Conferido por telefone",
+                List.of("cnpj")))));
   }
 
 }

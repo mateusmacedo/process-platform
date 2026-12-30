@@ -32,6 +32,7 @@ import io.smallrye.mutiny.Uni;
 public class FakeExecutionEngine implements ExecutionEngine {
 
   private final List<String> calls = new ArrayList<>();
+  private final List<Resolution> resolutions = new ArrayList<>();
   private IdempotencyKey openingKey;
   private DecisionVerdict verdict = new DecisionVerdict.Accepted();
   private SignalVerdict signalVerdict = new SignalVerdict.Accepted();
@@ -42,6 +43,10 @@ public class FakeExecutionEngine implements ExecutionEngine {
 
   public List<String> calls() {
     return List.copyOf(calls);
+  }
+
+  public List<Resolution> resolutions() {
+    return List.copyOf(resolutions);
   }
 
   public void answer(DecisionVerdict next) {
@@ -154,6 +159,7 @@ public class FakeExecutionEngine implements ExecutionEngine {
   @Override
   public Uni<ResolutionVerdict> resolve(ProcessRun run, Resolution resolution,
       IdempotencyKey delivery) {
+    resolutions.add(resolution);
     return called("resolve " + run.id().value() + " "
         + resolution.incident().value() + " "
         + resolution.request().kind().value() + " " + delivery.value())

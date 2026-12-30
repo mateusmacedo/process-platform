@@ -95,6 +95,23 @@ class MigrationItemsTest {
   }
 
   @Test
+  void readsBackTheRowsWithAListAndAFileThatARunCarries() {
+    Map<String, Object> file = Map.of("fileId", "f-1", "taskId", "t-1",
+        "name", "contrato.pdf", "mediaType", "application/pdf", "size", 100);
+    List<Object> rows = List.of(Map.of("apelidos",
+        List.of("Ana", "Aninha"), "contrato", file));
+    ResumeEntry entry = new ResumeEntry("aprovar", "act-1", 2, List.of("sim"),
+        Map.of("aprovar", new RunStepData(Map.of("socios", rows), "sim",
+            "anotado", Map.of())),
+        Map.of("aprovar", 1), null, AT, "aprovado",
+        Map.of("aprovar", List.of("socios")));
+    MigrationRecord carried = migrationRecord(Optional.of(entry));
+
+    assertEquals(carried, MigrationItems.recordOf(
+        MigrationItems.recordImage(WORKSPACE, carried)));
+  }
+
+  @Test
   void anOpenRecordCarriesTheOpenIndexKeysAndATerminalOneDoesNot() {
     MigrationRecord open = new MigrationRecord(PLAN, Optional.empty(), OLD,
         NEW, MigrationStage.REQUESTED, Optional.empty(), false,

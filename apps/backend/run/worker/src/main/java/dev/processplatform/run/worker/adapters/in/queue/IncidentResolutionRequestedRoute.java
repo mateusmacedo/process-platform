@@ -12,7 +12,9 @@ import dev.processplatform.run.core.domain.model.TaskAssignee;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * A resolução de incidente que a API do {@code run} gravou
@@ -48,7 +50,8 @@ public class IncidentResolutionRequestedRoute implements InboxRoute {
         body.optionalText("note"));
     Resolution resolution = new Resolution(
         new IncidentId(body.text("incidentId")),
-        new ActivationId(body.text("activationId")), request);
+        new ActivationId(body.text("activationId")), request,
+        uncheckedOf(body));
     return deliverResolution
         .execute(new DeliverResolution.Command(
             new WorkspaceId(message.workspaceId()),
@@ -59,6 +62,17 @@ public class IncidentResolutionRequestedRoute implements InboxRoute {
           case ResolutionVerdict.Rejected rejected ->
             HandledMessage.refused(rejected.reason().value());
         });
+  }
+
+  /**
+   * O que passou sem resposta da API e o que passou por exceção, sem repetir; a
+   * justificativa fica na mensagem.
+   */
+  private static List<String> uncheckedOf(MessageBody body) {
+    Stream<String> unanswered = body.texts("notChecked").stream();
+    Stream<String> overridden = body.object("override").stream()
+        .flatMap(override -> override.texts("fields").stream());
+    return Stream.concat(unanswered, overridden).distinct().toList();
   }
 
   /** O responsável da reatribuição; sem ele, a de qualquer membro. */

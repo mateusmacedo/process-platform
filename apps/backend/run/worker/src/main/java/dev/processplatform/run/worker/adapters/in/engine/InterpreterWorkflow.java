@@ -1688,6 +1688,9 @@ public class InterpreterWorkflow implements RunWorkflow {
       remember(step.step());
     }
     adopt(accepted);
+    if (completesStep || endsStep(resolution)) {
+      calls.keepUnchecked(resolution, step, state);
+    }
     List<EffectView> start = new ArrayList<>();
     start.add(new EffectView.IncidentResolved(step.token(), id,
         resolution.kind()));
@@ -3071,6 +3074,11 @@ public class InterpreterWorkflow implements RunWorkflow {
       return true;
     }
     return false;
+  }
+
+  private static boolean endsStep(ResolutionInput resolution) {
+    return ResolutionInput.SKIP.equals(resolution.kind())
+        || ResolutionInput.FAIL.equals(resolution.kind());
   }
 
   private static boolean handled(InterpreterResult.Accepted accepted) {

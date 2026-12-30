@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import dev.processplatform.process.graph.domain.model.StepField;
+import dev.processplatform.run.core.domain.model.CheckOverride;
 import dev.processplatform.run.core.domain.model.ResolutionKind;
 import dev.processplatform.run.core.domain.model.ResolutionRequest;
 import dev.processplatform.run.core.domain.model.TaskForm;
@@ -21,7 +22,9 @@ import jakarta.validation.constraints.Size;
  * ({@code reassign}) ou registrar o efeito incerto como falha
  * ({@code fail}); a saída escolhida ({@code exit}, uma das
  * {@code choices} do incidente), os valores pelo id do campo, o responsável
- * da reatribuição e a observação.
+ * da reatribuição, a observação e, no {@code confirm}, a exceção
+ * ({@code override}) à conferência por API, que pede também
+ * {@code executions:override-check} (ADR 0054).
  *
  * <p>
  * NOTE: cada valor é texto, número, booleano, nulo, uma lista de até
@@ -39,13 +42,21 @@ public record ResolutionBody(
     @Schema(nullable = true) @Size(min = 1, max = 200) String exit,
     @Schema(nullable = true) Map<String, FieldValue> values,
     @Schema(nullable = true) @Valid ResolutionAssignee assignee,
-    @Schema(nullable = true) @Size(max = 500) String note) {
+    @Schema(nullable = true) @Size(max = 500) String note,
+    @Schema(nullable = true) @Valid CheckOverrideBody override) {
+
+  public record CheckOverrideBody(
+      @NotNull @Size(min = CheckOverride.MIN_JUSTIFICATION,
+          max = CheckOverride.MAX_JUSTIFICATION) String justification) {
+  }
 
   ResolutionRequest toRequest() {
     ResolutionKind resolution = ResolutionKind.fromValue(kind).orElseThrow();
     return new ResolutionRequest(resolution, Optional.ofNullable(exit),
         FieldValues.of(values),
         assignee == null ? Optional.empty() : assignee.toAssignee(),
-        Optional.ofNullable(note));
+        Optional.ofNullable(note),
+        Optional.ofNullable(override)
+            .map(CheckOverrideBody::justification));
   }
 }

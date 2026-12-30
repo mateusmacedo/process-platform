@@ -4,10 +4,11 @@ frameworkVersion: '4'
 
 # WHY: no Floci o zip é o build JVM, rápido e leve para o ciclo de dev; nos
 # stages da AWS é o executável nativo, com cold start curto.
-# NOTE: `oidcUrl` é o endereço pelo qual o serviço alcança o provedor de
-# identidade. Dentro da Lambda do Floci, `localhost` é o próprio container, então
-# o stage local usa o nome que o DNS do Floci resolve; o emissor que os tokens
-# trazem em `iss` continua sendo o do SSM.
+# NOTE: `oidcUrl`, `oauthUrl` e `activityWorkerUrl` são os endereços pelos quais
+# o serviço alcança o provedor de identidade e a conferência de campo do
+# activity-worker, que por isso é implantado antes. Dentro da Lambda do Floci,
+# `localhost` é o próprio container, então o stage local usa o nome que o DNS do
+# Floci resolve; o emissor que os tokens trazem em `iss` continua sendo o do SSM.
 # NOTE: `apiUrlPrefix` e `apiUrlSuffix` cercam o id da API no endereço que o
 # serviço publica no SSM; no Floci, a API responde num caminho do endpoint local.
 params:
@@ -16,6 +17,8 @@ params:
     oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
     processUrl: ${ssm:${self:custom.ssm}/process/api/base-url}
+    oauthUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}
+    activityWorkerUrl: ${ssm:${self:custom.ssm}/activity-worker/api/base-url}
     apiUrlPrefix: https://
     apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
   local:
@@ -23,6 +26,8 @@ params:
     oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
     accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
     processUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/process/api/id}/$default
+    oauthUrl: http://localhost.floci.io:4566/cognito-idp
+    activityWorkerUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/activity-worker/api/id}/$default
     apiUrlPrefix: http://localhost:4566/_aws/execute-api/
     apiUrlSuffix: /$default
 
@@ -41,6 +46,9 @@ custom:
 # cross-compile: o executável tem a arquitetura da máquina do build.
 # NOTE: os parâmetros dos contratos da plataforma (L1) não têm valor padrão: o
 # deploy falha se eles ainda não estiverem no SSM.
+# WHY: só o ARN do segredo do client de máquina vem pelo ambiente; o segredo é
+# lido do Secrets Manager na partida (ADR 0004). O client é só da conferência, e
+# não o do worker.
 # NOTE: o endereço do Collector é opcional (ADR 0052): sem o parâmetro, a
 # variável fica vazia e o SDK do OpenTelemetry nasce desligado.
 # NOTE: a projeção grava com TransactWriteItems só de Put com condição (a
@@ -63,6 +71,10 @@ provider:
     RUN_TABLE_NAME: ${ssm:${self:custom.ssm}/run/table/name}
     RUN_ACCESS_URL: ${param:accessUrl}
     RUN_PROCESS_URL: ${param:processUrl}
+    RUN_ACTIVITY_WORKER_URL: ${param:activityWorkerUrl}
+    RUN_OAUTH_BASE_URL: ${param:oauthUrl}
+    RUN_MACHINE_CLIENT_ID: ${ssm:${self:custom.ssm}/run/field-check-client/id}
+    RUN_MACHINE_SECRET_ARN: ${ssm:${self:custom.ssm}/run/field-check-client/secret-arn}
     OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
   iam:
     role:
@@ -78,6 +90,9 @@ provider:
             - ${ssm:${self:custom.ssm}/run/table/arn}/index/gsi1
             - ${ssm:${self:custom.ssm}/run/table/arn}/index/gsi2
             - ${ssm:${self:custom.ssm}/run/table/arn}/index/gsi4
+        - Effect: Allow
+          Action: secretsmanager:GetSecretValue
+          Resource: ${ssm:${self:custom.ssm}/run/field-check-client/secret-arn}
 
 package:
   individually: true
