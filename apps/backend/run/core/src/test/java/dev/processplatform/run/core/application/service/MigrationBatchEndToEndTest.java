@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,6 +83,12 @@ class MigrationBatchEndToEndTest {
   private int contexts;
   private int maxSeenInFlight;
 
+  private static MigrationKey newKey() {
+    return new MigrationKey(new dev.processplatform.idempotency.IdempotencyKey(
+        UUID.randomUUID().toString()), "hash", () -> {
+        });
+  }
+
   @BeforeEach
   void setUp() {
     clock = Clock.fixed(RunSamples.NOW, ZoneOffset.UTC);
@@ -132,8 +139,9 @@ class MigrationBatchEndToEndTest {
   @Test
   void cancellingBeforeTheItemsStartLeavesThemUntouched() {
     MigrationBatch batch = startBatch(analysedAll());
-    new CancelMigrationBatch(grants, batches, records, clock)
-        .execute(WORKSPACE, batch.id()).await().indefinitely();
+    new CancelMigrationBatch(grants, batches, records,
+        batches.receipts(), clock)
+        .execute(WORKSPACE, batch.id(), newKey()).await().indefinitely();
     for (RunId run : requests.sent()) {
       conductor.advanceUntilWait(step(run), 16).await().indefinitely();
     }

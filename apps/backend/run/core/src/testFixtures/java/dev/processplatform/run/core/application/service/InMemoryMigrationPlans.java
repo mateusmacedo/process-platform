@@ -1,5 +1,7 @@
 package dev.processplatform.run.core.application.service;
 
+import java.time.Instant;
+import dev.processplatform.idempotency.NewReceipt;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -12,7 +14,20 @@ import io.smallrye.mutiny.Uni;
 
 public class InMemoryMigrationPlans implements MigrationPlans {
 
+  private final InMemoryMigrationReceipts receipts;
   private final Map<MigrationPlanId, MigrationPlan> plans = new ConcurrentHashMap<>();
+
+  public InMemoryMigrationPlans() {
+    this(new InMemoryMigrationReceipts());
+  }
+
+  public InMemoryMigrationPlans(InMemoryMigrationReceipts receipts) {
+    this.receipts = receipts;
+  }
+
+  public InMemoryMigrationReceipts receipts() {
+    return receipts;
+  }
 
   @Override
   public Uni<Optional<MigrationPlan>> find(WorkspaceId workspace,
@@ -26,7 +41,15 @@ public class InMemoryMigrationPlans implements MigrationPlans {
     return Uni.createFrom().item(plan);
   }
 
+  @Override
+  public Uni<MigrationPlan> save(WorkspaceId workspace, MigrationPlan plan,
+      NewReceipt receipt, Instant at) {
+    return receipts.record(receipt, at)
+        .flatMap(ignored -> save(workspace, plan));
+  }
+
   public void clear() {
     plans.clear();
+    receipts.clear();
   }
 }

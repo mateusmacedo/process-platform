@@ -304,7 +304,8 @@ ok "papéis Aprovadores e Conferentes (tasks:read e tasks:complete); A ${approve
 readonly document="${document_template/"${approvers_placeholder}"/${approvers_role}}"
 readonly processes_url="${process_url}${ws_path_suffix}/${workspace_id}/processes"
 send_json 201 POST "${processes_url}" \
-  "$(jq -cn --argjson document "${document}" '{name: "Percurso do run", document: $document}')"
+  "$(jq -cn --argjson document "${document}" '{name: "Percurso do run", document: $document}')" \
+  -H "Idempotency-Key: journey-${run_id}-process"
 process_id="$(jq -r .id "${body}")"
 revision="$(jq -r .draftRevision.id "${body}")"
 call 201 POST "${processes_url}/${process_id}/versions" -H "Idempotency-Key: journey-${run_id}-publish" \
@@ -559,7 +560,8 @@ published_process_id=""
 publish_process() {
   local name="$1" graph_document="$2" key="$3" revision
   send_json 201 POST "${processes_url}" \
-    "$(jq -cn --arg name "${name}" --argjson document "${graph_document}" '{name: $name, document: $document}')"
+    "$(jq -cn --arg name "${name}" --argjson document "${graph_document}" '{name: $name, document: $document}')" \
+    -H "Idempotency-Key: journey-${run_id}-process-${key}"
   published_process_id="$(jq -r .id "${body}")"
   revision="$(jq -r .draftRevision.id "${body}")"
   call 201 POST "${processes_url}/${published_process_id}/versions" -H "Idempotency-Key: journey-${run_id}-publish-${key}" \

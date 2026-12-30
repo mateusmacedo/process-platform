@@ -1,5 +1,7 @@
 package dev.processplatform.run.persistence;
 
+import java.time.Instant;
+import dev.processplatform.idempotency.NewReceipt;
 import java.util.Optional;
 
 import dev.processplatform.run.core.domain.model.MigrationBatch;
@@ -51,5 +53,13 @@ public class DynamoMigrationBatches implements MigrationBatches {
     return MigrationWrites.conditional(dynamo, MigrationWrites.over(table,
         MigrationItems.batchImage(workspace, batch),
         batch.revision().value())).replaceWith(batch);
+  }
+
+  @Override
+  public Uni<MigrationBatch> save(WorkspaceId workspace, MigrationBatch batch,
+      NewReceipt receipt, Instant at) {
+    return MigrationWrites.withReceipt(dynamo, MigrationWrites.over(table,
+        MigrationItems.batchImage(workspace, batch),
+        batch.revision().value()), receipt, at).replaceWith(batch);
   }
 }

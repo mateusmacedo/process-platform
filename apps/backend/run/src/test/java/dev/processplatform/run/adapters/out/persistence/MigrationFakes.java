@@ -3,6 +3,7 @@ package dev.processplatform.run.adapters.out.persistence;
 import dev.processplatform.run.core.application.service.InMemoryMigrationAnalyses;
 import dev.processplatform.run.core.application.service.InMemoryMigrationBatches;
 import dev.processplatform.run.core.application.service.InMemoryMigrationPlans;
+import dev.processplatform.run.core.application.service.InMemoryMigrationReceipts;
 import dev.processplatform.run.core.application.service.InMemoryMigrationRecords;
 import dev.processplatform.run.core.application.service.InMemoryMigrationRequests;
 import dev.processplatform.run.core.application.service.InMemoryProcessGraphs;
@@ -23,8 +24,19 @@ public final class MigrationFakes {
   }
 
   @Mock
-  @ApplicationScoped
+  @Singleton
+  public static class Receipts extends InMemoryMigrationReceipts {
+  }
+
+  /** NOTE: {@code Singleton}, para os fakes dividirem os mesmos recibos. */
+  @Mock
+  @Singleton
   public static class Plans extends InMemoryMigrationPlans {
+
+    @Inject
+    public Plans(Receipts receipts) {
+      super(receipts);
+    }
   }
 
   @Mock
@@ -33,8 +45,13 @@ public final class MigrationFakes {
   }
 
   @Mock
-  @ApplicationScoped
+  @Singleton
   public static class Batches extends InMemoryMigrationBatches {
+
+    @Inject
+    public Batches(Receipts receipts) {
+      super(receipts);
+    }
   }
 
   @Mock

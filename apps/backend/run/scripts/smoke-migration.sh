@@ -371,7 +371,8 @@ fi
 readonly migration_plans_url="${run_url}${ws_path_suffix}/${workspace_id}/migration-plans"
 send_json 201 POST "${migration_plans_url}" \
   "$(jq -cn --arg process "${process_id}" '{processId: $process, fromVersion: 1, toVersion: 2,
-    nodeMap: {start: "start", review: "review", end: "end"}}')"
+    nodeMap: {start: "start", review: "review", end: "end"}}')" \
+  -H "Idempotency-Key: migration-${run_id}-plan"
 plan_id="$(jq -r .id "${body}")"
 ok "plano ${plan_id} da versão 1 para a 2 (o nó Aprovar pedido fica sem mapeamento)"
 

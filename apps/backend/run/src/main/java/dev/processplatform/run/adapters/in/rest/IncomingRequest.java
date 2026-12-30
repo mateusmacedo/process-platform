@@ -1,5 +1,6 @@
 package dev.processplatform.run.adapters.in.rest;
 
+import java.util.Map;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -20,6 +21,7 @@ public class IncomingRequest {
   private String method = "";
   private String path = "";
   private String requestId = "";
+  private Map<String, String> route = Map.of();
   private byte[] body = new byte[0];
 
   public void start(String method, String path, String requestId) {
@@ -30,6 +32,14 @@ public class IncomingRequest {
 
   public void body(byte[] received) {
     this.body = received.clone();
+  }
+
+  public void route(Map<String, String> routeFields) {
+    this.route = routeFields;
+  }
+
+  Map<String, String> route() {
+    return route;
   }
 
   public String requestId() {

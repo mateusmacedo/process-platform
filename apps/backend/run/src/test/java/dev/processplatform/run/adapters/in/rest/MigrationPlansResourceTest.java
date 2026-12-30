@@ -1,15 +1,20 @@
 package dev.processplatform.run.adapters.in.rest;
 
 import static io.restassured.RestAssured.given;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.hamcrest.Matchers.is;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.tracing.fixtures.MeasureLines;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.run.adapters.out.persistence.MigrationFakes;
@@ -22,6 +27,7 @@ import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
 import io.restassured.http.ContentType;
+import io.restassured.response.Response;
 import jakarta.inject.Inject;
 
 @QuarkusTest
@@ -61,9 +67,25 @@ class MigrationPlansResourceTest extends ResourceTestBase {
         .await().indefinitely();
   }
 
+  private static String newKey() {
+    return UUID.randomUUID().toString();
+  }
+
+  private static Response create(String key, String body) {
+    return given().header("Idempotency-Key", key)
+        .contentType(ContentType.JSON).body(body).when().post(PLANS);
+  }
+
+  private static Response replaceMap(String key, Map<String, String> map) {
+    return given().header("Idempotency-Key", key).header("If-Match", "\"0\"")
+        .contentType(ContentType.JSON).body(Map.of("nodeMap", map)).when()
+        .patch(PLANS + "/" + PLAN_ID);
+  }
+
   @Test
   void createsThePlanAndAnswersWithLocationAndRevisionEtag() {
-    given().contentType(ContentType.JSON).body(CREATE).when().post(PLANS)
+    given().header("Idempotency-Key", newKey())
+        .contentType(ContentType.JSON).body(CREATE).when().post(PLANS)
         .then().statusCode(201)
         .header("ETag", "\"0\"")
         .body("processId", is("p-buy"))
@@ -76,7 +98,8 @@ class MigrationPlansResourceTest extends ResourceTestBase {
   void refusesToCreateWithoutTheMigratePermission() {
     grant(List.of("executions:read"));
 
-    given().contentType(ContentType.JSON).body(CREATE).when().post(PLANS)
+    given().header("Idempotency-Key", newKey())
+        .contentType(ContentType.JSON).body(CREATE).when().post(PLANS)
         .then().statusCode(403);
   }
 
@@ -84,7 +107,8 @@ class MigrationPlansResourceTest extends ResourceTestBase {
   void replacingTheMapWithoutIfMatchNeedsAPreconditionAnswer() {
     savedPlan();
 
-    given().contentType(ContentType.JSON)
+    given().header("Idempotency-Key", newKey())
+        .contentType(ContentType.JSON)
         .body(Map.of("nodeMap", Map.of("t1", "t1"))).when()
         .patch(PLANS + "/" + PLAN_ID)
         .then().statusCode(428)
@@ -95,7 +119,8 @@ class MigrationPlansResourceTest extends ResourceTestBase {
   void replacingTheMapWithAStaleRevisionIsRefused() {
     savedPlan();
 
-    given().contentType(ContentType.JSON).header("If-Match", "\"7\"")
+    given().header("Idempotency-Key", newKey())
+        .contentType(ContentType.JSON).header("If-Match", "\"7\"")
         .body(Map.of("nodeMap", Map.of("t1", "t1"))).when()
         .patch(PLANS + "/" + PLAN_ID)
         .then().statusCode(412)
@@ -106,7 +131,8 @@ class MigrationPlansResourceTest extends ResourceTestBase {
   void replacingTheMapWithTheReadRevisionAdvancesIt() {
     savedPlan();
 
-    given().contentType(ContentType.JSON).header("If-Match", "\"0\"")
+    given().header("Idempotency-Key", newKey())
+        .contentType(ContentType.JSON).header("If-Match", "\"0\"")
         .body(Map.of("nodeMap", Map.of("t1", "t1"))).when()
         .patch(PLANS + "/" + PLAN_ID)
         .then().statusCode(200)
@@ -117,10 +143,119 @@ class MigrationPlansResourceTest extends ResourceTestBase {
   void refusesAMapWithAnUnknownNode() {
     savedPlan();
 
-    given().contentType(ContentType.JSON).header("If-Match", "\"0\"")
+    given().header("Idempotency-Key", newKey())
+        .contentType(ContentType.JSON).header("If-Match", "\"0\"")
         .body(Map.of("nodeMap", Map.of("nao-existe", "t1"))).when()
         .patch(PLANS + "/" + PLAN_ID)
         .then().statusCode(422)
         .body("error.code", is("migration_plan_invalid"));
+  }
+
+  @Test
+  void refusesToCreateOrReplaceWithoutTheIdempotencyKey() {
+    savedPlan();
+
+    given().contentType(ContentType.JSON).body(CREATE).when().post(PLANS)
+        .then().statusCode(400).body("error.code", is("invalid_input"));
+    given().header("If-Match", "\"0\"").contentType(ContentType.JSON)
+        .body(Map.of("nodeMap", Map.of("t1", "t1"))).when()
+        .patch(PLANS + "/" + PLAN_ID)
+        .then().statusCode(400).body("error.code", is("invalid_input"));
+  }
+
+  @Test
+  void aRepeatedCreationAnswersTheFirstPlan() {
+    String key = newKey();
+    String first = create(key, CREATE).then().statusCode(201).extract()
+        .path("id");
+
+    create(key, CREATE).then().statusCode(201)
+        .header("ETag", "\"0\"")
+        .body("id", is(first));
+  }
+
+  @Test
+  void theSameKeyToCreateAnotherPlanIsRefused() {
+    String key = newKey();
+    create(key, CREATE).then().statusCode(201);
+
+    create(key, "{\"processId\":\"p-buy\",\"fromVersion\":2,"
+        + "\"toVersion\":1}").then().statusCode(409)
+        .body("error.code", is("idempotency_key_reused"));
+  }
+
+  @Test
+  void aRepeatedMapReplacementAnswersTheFirstResult() {
+    savedPlan();
+    String key = newKey();
+    replaceMap(key, Map.of("t1", "t1")).then().statusCode(200)
+        .header("ETag", "\"1\"");
+
+    replaceMap(key, Map.of("t1", "t1")).then().statusCode(200)
+        .header("ETag", "\"1\"");
+  }
+
+  @Test
+  void theSameKeyWithAnotherMapIsRefused() {
+    savedPlan();
+    String key = newKey();
+    replaceMap(key, Map.of("t1", "t1")).then().statusCode(200);
+
+    replaceMap(key, Map.of()).then().statusCode(409)
+        .body("error.code", is("idempotency_key_reused"));
+  }
+
+  @Test
+  void logsAndMeasuresTheRecognisedRepetition() {
+    String key = newKey();
+    create(key, CREATE).then().statusCode(201);
+    CapturedLog log = CapturedLog.start();
+    try (MeasureLines measures = MeasureLines.capture()) {
+      create(key, CREATE).then().statusCode(201);
+
+      List<String> replayed = measures.of("ReplayedRequests");
+      assertEquals(1, replayed.size());
+      assertFalse(replayed.getFirst().contains(key), replayed.getFirst());
+      assertTrue(log.text().contains("Request replayed operation="),
+          log.text());
+      assertTrue(log.text().contains("createMigrationPlan"), log.text());
+      assertFalse(log.text().contains(key) || log.text().contains("p-buy"),
+          log.text());
+    } finally {
+      log.stop();
+    }
+  }
+
+  @Test
+  void neitherLogsNorMeasuresTheFirstRequest() {
+    CapturedLog log = CapturedLog.start();
+    try (MeasureLines measures = MeasureLines.capture()) {
+      create(newKey(), CREATE).then().statusCode(201);
+      log.mark("captured");
+
+      assertTrue(measures.of("ReplayedRequests").isEmpty());
+      assertFalse(log.text().contains("Request replayed"), log.text());
+      assertTrue(log.text().contains("captured"), log.text());
+    } finally {
+      log.stop();
+    }
+  }
+
+  @Test
+  void logsAndMeasuresTheRepeatedMapReplacement() {
+    savedPlan();
+    String key = newKey();
+    replaceMap(key, Map.of("t1", "t1")).then().statusCode(200);
+    CapturedLog log = CapturedLog.start();
+    try (MeasureLines measures = MeasureLines.capture()) {
+      replaceMap(key, Map.of("t1", "t1")).then().statusCode(200);
+
+      assertEquals(1, measures.of("ReplayedRequests").size());
+      assertTrue(log.text().contains("Request replayed operation="),
+          log.text());
+      assertTrue(log.text().contains("replaceMigrationNodeMap"), log.text());
+    } finally {
+      log.stop();
+    }
   }
 }

@@ -34,6 +34,7 @@ import dev.processplatform.run.core.domain.port.out.Incidents;
 import dev.processplatform.run.core.domain.port.out.MigrationAnalyses;
 import dev.processplatform.run.core.domain.port.out.MigrationBatches;
 import dev.processplatform.run.core.domain.port.out.MigrationPlans;
+import dev.processplatform.run.core.domain.port.out.MigrationReceipts;
 import dev.processplatform.run.core.domain.port.out.MigrationRecords;
 import dev.processplatform.run.core.domain.port.out.MigrationRequests;
 import dev.processplatform.run.core.domain.port.out.ProcessGraphs;
@@ -179,15 +180,17 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   CreateMigrationPlan createMigrationPlan(Grants grants, MigrationPlans plans,
-      ProcessGraphs graphs, Clock clock) {
-    return new CreateMigrationPlan(grants, plans, graphs, clock);
+      ProcessGraphs graphs, Clock clock, MigrationReceipts receipts) {
+    return new CreateMigrationPlan(grants, plans, graphs, receipts,
+        clock);
   }
 
   @Produces
   @ApplicationScoped
   UpdateMigrationPlan updateMigrationPlan(Grants grants, MigrationPlans plans,
-      ProcessGraphs graphs, Clock clock) {
-    return new UpdateMigrationPlan(grants, plans, graphs, clock);
+      ProcessGraphs graphs, Clock clock, MigrationReceipts receipts) {
+    return new UpdateMigrationPlan(grants, plans, graphs, receipts,
+        clock);
   }
 
   @Produces
@@ -231,7 +234,9 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   CancelMigrationBatch cancelMigrationBatch(Grants grants,
-      MigrationBatches batches, MigrationRecords records, Clock clock) {
-    return new CancelMigrationBatch(grants, batches, records, clock);
+      MigrationBatches batches, MigrationRecords records,
+      MigrationReceipts receipts, Clock clock) {
+    return new CancelMigrationBatch(grants, batches, records, receipts,
+        clock);
   }
 }
