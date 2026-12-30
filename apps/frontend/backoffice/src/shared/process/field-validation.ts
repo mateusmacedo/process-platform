@@ -90,7 +90,9 @@ function collect(params: FieldOutcome): void {
   const { field, reading, name, outcome } = params;
   if (reading.problems !== undefined) {
     for (const problem of reading.problems) {
-      const list = problem.kind === 'missing' ? 'missing' : 'invalid';
+      const absent =
+        problem.kind === 'missing' || problem.kind === 'hidden-only';
+      const list = absent ? 'missing' : 'invalid';
       outcome[list].push(problem.label);
     }
   } else if (reading.state === 'filled') {

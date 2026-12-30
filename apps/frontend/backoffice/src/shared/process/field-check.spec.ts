@@ -51,7 +51,7 @@ describe('toFieldCheck', () => {
 });
 
 describe('parseFields com conferência', () => {
-  it('mantém a conferência só no texto de primeiro nível', () => {
+  it('mantém a conferência no texto do topo e no do grupo', () => {
     const field = { id: 'f', label: 'CNPJ', type: 'text', check: CHECK };
 
     const [text, group] =
@@ -61,6 +61,6 @@ describe('parseFields com conferência', () => {
       ]) ?? [];
 
     expect(text.check).toEqual(CHECK);
-    expect(group.fields?.[0]?.check).toBeUndefined();
+    expect(group.fields?.[0]?.check).toEqual(CHECK);
   });
 });

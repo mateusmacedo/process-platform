@@ -48,8 +48,8 @@ describe('conferência por API no desenho', () => {
     expect(changed({ type: 'number' })?.check).toBeUndefined();
   });
 
-  it('não passa ao subcampo nem ao campo novo', () => {
-    expect(asSubfield(checked('a')).check).toBeUndefined();
+  it('passa ao subcampo e não ao campo novo', () => {
+    expect(asSubfield(checked('a')).check).toEqual(CHECK);
     const fresh = newStepField({ id: 'n', label: 'N', type: 'text' });
     expect(fresh.check).toBeUndefined();
   });

@@ -11,20 +11,55 @@ import {
 
 /** O que dá para mudar num subcampo (ADR 0041). */
 export type SubfieldPatch = Partial<
-  Pick<StepField, 'label' | 'type' | 'required' | 'options' | 'key'>
+  Pick<
+    StepField,
+    | 'label'
+    | 'type'
+    | 'required'
+    | 'options'
+    | 'key'
+    | 'itemType'
+    | 'file'
+    | 'visibleWhen'
+    | 'check'
+  >
 >;
 
+/** O que só um tipo de subcampo tem. */
+function ownAttributes(field: StepField): Partial<StepField> {
+  if (field.type === 'choice') {
+    return { options: field.options ?? [] };
+  }
+  if (field.type === 'list') {
+    return { itemType: field.itemType };
+  }
+  if (field.type === 'file') {
+    return { file: field.file };
+  }
+  return field.type === 'text' ? { check: field.check } : {};
+}
+
+/** Tira o que ficou sem valor, para não gravar atributo vazio. */
+function defined(attributes: Partial<StepField>): Partial<StepField> {
+  return Object.fromEntries(
+    Object.entries(attributes).filter(([, value]) => Boolean(value)),
+  );
+}
+
 /**
- * O subcampo só com o que ele pode ter: sem valor inicial, regra de exibição, tipo dos itens ou subcampos. Só a lista
- * de opções tem opções, e a chave apagada sai, em vez de ficar como texto vazio.
+ * O subcampo só com o que ele pode ter: sem valor inicial nem subcampos. Cada tipo leva os próprios atributos, e a chave
+ * ou a regra apagada sai, em vez de ficar como texto vazio.
  */
 export function asSubfield(field: StepField): StepField {
-  const { id, label, type, required, key, options } = field;
-  let subfield: StepField = { id, label, type, required };
-  if (key) {
-    subfield = { ...subfield, key };
-  }
-  return type === 'choice' ? { ...subfield, options: options ?? [] } : subfield;
+  const { id, label, type, required, key, visibleWhen } = field;
+  return {
+    id,
+    label,
+    type,
+    required,
+    ...defined({ key, visibleWhen }),
+    ...defined(ownAttributes(field)),
+  };
 }
 
 /** O grupo não começa com um valor calculado (ADR 0041). */

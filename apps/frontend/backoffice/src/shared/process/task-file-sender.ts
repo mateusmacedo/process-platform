@@ -35,7 +35,7 @@ function isPassing(error: ApiError): boolean {
 /** O envio de um arquivo da tarefa ao `task`, pelo BFF. */
 export function taskFileSender(params: TaskFileSenderParams): FileSender {
   const { tasks, workspaceId, taskId } = params;
-  return async ({ fieldId, file, key }) => {
+  return async ({ fieldId, groupId, file, key }) => {
     let content: string;
     try {
       content = await readAsBase64(file);
@@ -51,6 +51,7 @@ export function taskFileSender(params: TaskFileSenderParams): FileSender {
       taskId,
       idempotencyKey: key,
       fieldId,
+      groupId,
       name: file.name,
       content,
     });

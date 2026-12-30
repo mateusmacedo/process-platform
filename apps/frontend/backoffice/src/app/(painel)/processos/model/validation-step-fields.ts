@@ -102,6 +102,16 @@ function isBrokenCheck(check: CheckProblems | undefined): boolean {
   return check !== undefined && Object.values(check).includes(true);
 }
 
+/** Quantos campos, do topo e de linha, pedem conferência. */
+export function countChecks(fields: readonly StepField[]): number {
+  let count = 0;
+  for (const field of fields) {
+    count += field.check === undefined ? 0 : 1;
+    count += countChecks(field.fields ?? []);
+  }
+  return count;
+}
+
 function groupSize(count: number): GroupSizeProblem | null {
   if (count === 0) {
     return 'empty';
@@ -109,16 +119,21 @@ function groupSize(count: number): GroupSizeProblem | null {
   return count > MAX_GROUP_FIELDS ? 'too-many' : null;
 }
 
-function groupProblems(field: StepField): GroupProblems | undefined {
+function groupProblems(
+  field: StepField,
+  checkedBefore: number,
+): GroupProblems | undefined {
   if (field.type !== 'group') {
     return undefined;
   }
   const fields = field.fields ?? [];
   const accepted: readonly string[] = SUBFIELD_TYPES;
-  const subfields = stepFieldProblems(fields).map((problems) => ({
-    ...problems,
-    unsupported: !accepted.includes(problems.field.type),
-  }));
+  const subfields = stepFieldProblems(fields, checkedBefore).map(
+    (problems) => ({
+      ...problems,
+      unsupported: !accepted.includes(problems.field.type),
+    }),
+  );
   return { size: groupSize(fields.length), subfields };
 }
 
@@ -149,9 +164,10 @@ export function isIncomplete(problems: StepFieldProblems): boolean {
  */
 export function stepFieldProblems(
   fields: readonly StepField[],
+  checkedBefore = 0,
 ): StepFieldProblems[] {
   const seen = new Set<string>();
-  let checked = 0;
+  let checked = checkedBefore;
   const problems: StepFieldProblems[] = [];
   for (const [index, field] of fields.entries()) {
     const key = nameKey(field.label);
@@ -166,6 +182,8 @@ export function stepFieldProblems(
     if (check !== undefined) {
       checked += 1;
     }
+    const group = groupProblems(field, checked);
+    checked += countChecks(field.fields ?? []);
     problems.push({
       field,
       position: index + 1,
@@ -174,7 +192,7 @@ export function stepFieldProblems(
       lacksFileTypes: lacksFileTypes(field),
       badFileSize: badFileSize(field),
       check,
-      group: groupProblems(field),
+      group,
     });
   }
   return problems;

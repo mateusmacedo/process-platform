@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useFormGuard } from '@/core/session/use-form-guard';
 import { usePanelApi } from '@/shared/api/panel-api-context';
+import type { ProblemField } from '@/shared/api/problem';
 import type { IncidentResolution } from '@/shared/api/run-api';
 import { incidentErrorMessage } from '@/shared/api/run-errors';
 import type {
@@ -23,6 +24,14 @@ import { type FieldValues, fieldId } from '@/shared/process/fields';
 import { type FormRules, useFormRules } from '@/shared/process/use-form-rules';
 import type { FieldChange } from '@/shared/process/use-task-decision';
 
+import {
+  isJustified,
+  MAX_JUSTIFICATION,
+  MIN_JUSTIFICATION,
+  NO_OVERRIDE,
+  type Override,
+} from './override-block';
+
 export interface IncidentResolutionForm {
   /** A resolução escolhida; `null` quando o serviço não permite nenhuma. */
   readonly kind: IncidentResolutionKind | null;
@@ -43,6 +52,10 @@ export interface IncidentResolutionForm {
   readonly needsRepeatAck: boolean;
   readonly repeatAcknowledged: boolean;
   readonly setRepeatAcknowledged: (acknowledged: boolean) => void;
+  /** Os campos que a conferência barrou na confirmação; vazio enquanto não barrou ou depois de um valor mudar. */
+  readonly refused: readonly ProblemField[];
+  readonly override: Override;
+  readonly setOverride: (override: Override) => void;
   readonly setKind: (kind: IncidentResolutionKind) => void;
   readonly setExit: (exit: string) => void;
   readonly setValue: (change: FieldChange) => void;
@@ -75,6 +88,8 @@ interface DraftParams {
   readonly values: FieldValues;
   readonly assignee: TaskAssignee;
   readonly note: string;
+  /** A exceção confirmada; sem ela, a confirmação é conferida. */
+  readonly override: Override;
 }
 
 /**
@@ -99,6 +114,8 @@ function noteOf(note: string): string | undefined {
 const EXIT_PROBLEM = 'Escolha o caminho por onde o processo segue.';
 const REPEAT_PROBLEM =
   'Marque que você entende que o efeito pode acontecer duas vezes.';
+
+const JUSTIFICATION_PROBLEM = `Escreva a justificativa, de ${MIN_JUSTIFICATION} a ${MAX_JUSTIFICATION} caracteres.`;
 
 /** Repetir a atividade de um efeito incerto pode fazer o efeito acontecer duas vezes. */
 function repeatsUncertainEffect(
@@ -147,7 +164,10 @@ function confirmDraft(params: DraftParams): Drafted {
   if (problem !== null) {
     return { ok: false, problem };
   }
-  const { exit } = params;
+  const { exit, override } = params;
+  if (override.confirmed && !isJustified(override.justification)) {
+    return { ok: false, problem: JUSTIFICATION_PROBLEM };
+  }
   return {
     ok: true,
     body: {
@@ -155,6 +175,9 @@ function confirmDraft(params: DraftParams): Drafted {
       exit: exit === '' ? undefined : exit,
       values: check.data,
       note: noteOf(params.note),
+      ...(override.confirmed
+        ? { override: { justification: override.justification.trim() } }
+        : {}),
     },
   };
 }
@@ -207,6 +230,8 @@ export function useIncidentResolution(
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(false);
   const [repeatAcknowledged, setRepeatAcknowledged] = useState(false);
+  const [refused, setRefused] = useState<readonly ProblemField[]>([]);
+  const [override, setOverride] = useState<Override>(NO_OVERRIDE);
   useFormGuard({ value: [kind, exit, values, assignee, note] });
   const tracking = useAbandonReport({
     action: 'resolve_incident',
@@ -216,12 +241,21 @@ export function useIncidentResolution(
   const rules = useFormRules(incident.fields);
   const fields = rules.visible(values);
 
+  function renewIntent() {
+    intentKey.current = null;
+    setProblem(undefined);
+  }
+
   function changed<T>(set: (value: T) => void): (value: T) => void {
     return (value) => {
-      intentKey.current = null;
-      setProblem(undefined);
+      renewIntent();
       set(value);
     };
+  }
+
+  function dropRefusal() {
+    setRefused([]);
+    setOverride(NO_OVERRIDE);
   }
 
   function chooseKind(chosen: IncidentResolutionKind) {
@@ -246,6 +280,7 @@ export function useIncidentResolution(
       values,
       assignee,
       note,
+      override,
     });
     if (!drafted.ok) {
       setProblem(drafted.problem);
@@ -265,6 +300,10 @@ export function useIncidentResolution(
     setBusy(false);
     if (!result.ok) {
       setProblem(incidentErrorMessage(result.error));
+      if (result.error.problem?.type === 'field_check_refused') {
+        setRefused(result.error.problem.fields ?? []);
+        setChecked(true);
+      }
       tracking.failed();
       return null;
     }
@@ -286,11 +325,21 @@ export function useIncidentResolution(
     needsRepeatAck,
     repeatAcknowledged,
     setRepeatAcknowledged: changed(setRepeatAcknowledged),
-    setKind: changed(chooseKind),
+    refused,
+    override,
+    setOverride: (next) => {
+      renewIntent();
+      setOverride(next);
+    },
+    setKind: changed((chosen) => {
+      dropRefusal();
+      chooseKind(chosen);
+    }),
     setExit: changed(setExit),
-    setValue: changed(({ fieldId, value }) =>
-      setValues((current) => ({ ...current, [fieldId]: value })),
-    ),
+    setValue: changed(({ fieldId, value }: FieldChange) => {
+      dropRefusal();
+      setValues((current) => ({ ...current, [fieldId]: value }));
+    }),
     setAssignee: changed(setAssignee),
     setNote: changed(setNote),
     submit,

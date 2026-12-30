@@ -5,7 +5,7 @@ import type { TaskField } from '@/shared/api/task-contract';
 
 import type { FieldCheck } from './field-check';
 import type { FieldInputValue } from './fields';
-import { TaskFieldInput } from './task-field-input';
+import { ScalarFieldInput } from './scalar-field-input';
 import type { FieldCheckState } from './use-field-checks';
 
 const CHECKING_TEXT = 'Conferindo na API…';
@@ -67,6 +67,9 @@ export interface CheckedFieldInputProps {
   /** Saiu do campo. */
   readonly onLeave: () => void;
   readonly onRetry: () => void;
+  /** A recusa que a decisão trouxe, mostrada abaixo do campo. */
+  readonly error?: string;
+  readonly accessibleName?: string;
 }
 
 /**
@@ -81,6 +84,8 @@ export function CheckedFieldInput({
   onChange,
   onLeave,
   onRetry,
+  error,
+  accessibleName,
 }: Readonly<CheckedFieldInputProps>) {
   const statusId = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -94,11 +99,13 @@ export function CheckedFieldInput({
 
   return (
     <div ref={box}>
-      <TaskFieldInput
+      <ScalarFieldInput
         field={field}
         value={value}
         onChange={onChange}
         onBlur={onLeave}
+        error={error}
+        accessibleName={accessibleName}
         errorId={state?.status === 'refused' ? statusId : undefined}
       />
       <output

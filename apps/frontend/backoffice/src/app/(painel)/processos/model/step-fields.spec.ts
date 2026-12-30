@@ -502,7 +502,10 @@ describe('grupo que se repete', () => {
       },
     ]);
 
-    expect(read).toEqual(group);
+    expect(read).toEqual({
+      ...group,
+      fields: [{ ...group.fields?.[0], visibleWhen: 'has(formulario.a)' }],
+    });
   });
 
   it('lê o grupo sem subcampos para a validação apontar', () => {

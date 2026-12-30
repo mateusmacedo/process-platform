@@ -24,6 +24,8 @@ export interface VisibilitySettingsProps {
   readonly name: string;
   readonly issues: readonly ProcessIssue[];
   readonly onRuleChange: (change: FieldRuleChange) => void;
+  /** Os campos são os subcampos de um grupo, e a regra vale em cada linha. */
+  readonly row?: boolean;
 }
 
 interface ModeOptionProps {
@@ -72,10 +74,11 @@ export function VisibilitySettings({
   name,
   issues,
   onRuleChange,
+  row,
 }: Readonly<VisibilitySettingsProps>) {
   const groupName = useId();
   const expression = field.visibleWhen ?? '';
-  const state = ruleState({ fields, fieldId: field.id });
+  const state = ruleState({ fields, fieldId: field.id, row });
   const [open, setOpen] = useState(false);
   const [startedWithRule] = useState(expression !== '');
   const [advanced, setAdvanced] = useState(state.kind === 'custom');
@@ -86,7 +89,7 @@ export function VisibilitySettings({
   const conditional = open || expression !== '';
   const issue = itemIssue({
     issues,
-    codes: ['field-visibility'],
+    codes: ['field-visibility', 'choice-option'],
     nodeId,
     itemId: field.id,
   });
@@ -140,6 +143,7 @@ export function VisibilitySettings({
             expression={expression}
             state={state}
             onRuleChange={onRuleChange}
+            row={row}
           />
           <details
             open={advanced || issue !== undefined}
@@ -148,7 +152,7 @@ export function VisibilitySettings({
             <summary className="small">Escrever a expressão</summary>
             <ExpressionInput
               name={`Expressão que mostra o campo ${name}`}
-              placeholder={'Por exemplo: formulario.tipo == "PJ"'}
+              placeholder={`Por exemplo: ${row ? 'linha' : 'formulario'}.tipo == "PJ"`}
               value={expression}
               issue={issue}
               onChange={write}

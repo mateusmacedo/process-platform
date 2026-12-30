@@ -109,11 +109,6 @@ function ruleOf(
 }
 
 /** Lê um subcampo; `null` quando sai do formato ou é de um tipo que a linha não aceita. */
-/** O subcampo não tem conferência por API. */
-function withoutCheck({ check, ...field }: TaskField): TaskField {
-  return field;
-}
-
 function toSubfield(value: unknown): TaskField | null {
   if (
     !isRecord(value) ||
@@ -121,8 +116,7 @@ function toSubfield(value: unknown): TaskField | null {
   ) {
     return null;
   }
-  const field = toField(value);
-  return field === null ? null : withoutCheck(field);
+  return toField(value);
 }
 
 /** Os subcampos do grupo; o campo de outro tipo não tem, e o grupo sem eles fica fora do contrato. */

@@ -1,9 +1,7 @@
 import { useId } from 'react';
-
 import { stepFieldName } from '@/shared/process/field-keys';
 import type { StepField } from '@/shared/process/fields';
 import { CheckField } from '@/shared/ui/check-field';
-
 import type { BlockKind } from '../model/blocks';
 import { addSubfield } from '../model/group-fields';
 import type { ProcessIssue } from '../model/issues';
@@ -15,6 +13,7 @@ import {
   hasPerson,
   type StepFieldPatch,
 } from '../model/step-fields';
+import { countChecks } from '../model/validation-step-fields';
 import { ExpressionInput, itemIssue } from '../properties/expression-input';
 import { fieldRuleIssue, ItemTypeSelect } from '../properties/item-type-select';
 import { CheckSettings } from './check-settings';
@@ -126,6 +125,7 @@ export function FieldSettings({
         <GroupSettings
           {...setting}
           problems={review.group}
+          checks={countChecks(fields)}
           readOnly={readOnly}
           createId={createId}
         />
@@ -134,9 +134,7 @@ export function FieldSettings({
         <CheckSettings
           {...setting}
           problems={review.check}
-          others={
-            fields.filter(({ id, check }) => check && id !== field.id).length
-          }
+          others={countChecks(fields) - (field.check ? 1 : 0)}
         />
       ) : null}
       {returnsResults(kind) ? null : (
@@ -171,7 +169,9 @@ export function FieldSettings({
           value={field.initial ?? ''}
           issue={itemIssue({
             issues,
-            codes: ['field-initial'],
+            codes: field.initial
+              ? ['field-initial', 'choice-option']
+              : ['field-initial'],
             nodeId,
             itemId: field.id,
           })}

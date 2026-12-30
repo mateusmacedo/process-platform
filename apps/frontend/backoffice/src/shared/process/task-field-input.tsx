@@ -1,3 +1,4 @@
+import type { ProblemField } from '@/shared/api/problem';
 import type { TaskField } from '@/shared/api/task-contract';
 
 import type { FieldInputValue } from './fields';
@@ -6,6 +7,7 @@ import { type FileSender, sampleFile } from './file-sender';
 import { GroupFieldInput, groupRows } from './group-field-input';
 import { ListFieldInput, listLines } from './list-field-input';
 import { REQUIRED_HELP, ScalarFieldInput } from './scalar-field-input';
+import type { FieldChecks } from './use-field-checks';
 
 export interface TaskFieldInputProps {
   readonly field: TaskField;
@@ -16,7 +18,12 @@ export interface TaskFieldInputProps {
   readonly checked?: boolean;
   /** Envio do campo de arquivo; sem ele, nada é enviado (simulação e prévia). */
   readonly sendFile?: FileSender;
-  readonly onPendingChange?: (pending: boolean) => void;
+  /** `cell` é o nome da célula, quando o envio é de uma linha de grupo. */
+  readonly onPendingChange?: (pending: boolean, cell?: string) => void;
+  /** Só o grupo: a conferência ao preencher, o aviso e o que o serviço recusou nas linhas. */
+  readonly checks?: FieldChecks;
+  readonly checkNotice?: string;
+  readonly refused?: readonly ProblemField[];
   /** Só o campo simples: avisa a saída do controle e aponta o texto que explica a recusa. */
   readonly onBlur?: () => void;
   readonly errorId?: string;
@@ -46,6 +53,11 @@ export function TaskFieldInput(props: Readonly<TaskFieldInputProps>) {
         help={help}
         checked={checked}
         onChange={onChange}
+        sendFile={props.sendFile}
+        onPendingChange={props.onPendingChange}
+        checks={props.checks}
+        checkNotice={props.checkNotice}
+        refused={props.refused}
       />
     );
   }

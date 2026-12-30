@@ -53,6 +53,7 @@ export function FieldInput({
           initial={groupRows(value)}
           checked={checked}
           onChange={onChange}
+          checkNotice={NOT_CHECKED_HERE}
         />
       );
     case 'file':

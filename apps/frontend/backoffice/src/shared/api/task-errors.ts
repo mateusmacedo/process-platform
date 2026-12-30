@@ -23,6 +23,7 @@ export type TaskErrorCode =
   | 'field_check_refused'
   | 'field_check_unavailable'
   | 'too_many_checks'
+  | 'too_many_checked_values'
   | 'idempotency_key_reused'
   | 'assignee_not_member'
   | 'unauthenticated';
@@ -58,7 +59,9 @@ export const TASK_ERROR_MESSAGES: Readonly<Record<TaskErrorCode, string>> = {
   field_check_unavailable:
     'A API que confere um dos valores não respondeu. Tente de novo daqui a pouco.',
   too_many_checks:
-    'Muitas conferências seguidas. Espere um minuto e tente de novo.',
+    'Muitas conferências seguidas. Espere um minuto e tente de novo. Se a conexão aceita menos conferências por minuto que os valores diferentes enviados, diminua as linhas.',
+  too_many_checked_values:
+    'Há valores demais para conferir de uma vez: o máximo é de 50 diferentes. Reduza as linhas.',
   idempotency_key_reused:
     'Esta ação já foi enviada com outros dados. Faça a decisão de novo.',
   assignee_not_member:

@@ -10,13 +10,14 @@ import { MAX_GROUP_FIELDS, type StepField } from '@/shared/process/fields';
 
 import {
   addSubfield,
+  asSubfield,
   moveSubfield,
   patchSubfield,
   removeSubfield,
 } from '../model/group-fields';
 import type { ProcessIssue } from '../model/issues';
 import { stepFieldIssues } from '../model/step-field-review';
-import type { StepFieldPatch } from '../model/step-fields';
+import { DEFAULT_FILE_RULES, type StepFieldPatch } from '../model/step-fields';
 import type {
   GroupProblems,
   GroupSizeProblem,
@@ -24,6 +25,7 @@ import type {
 } from '../model/validation-step-fields';
 import { type Direction, SubfieldItem } from './group-subfield';
 import { focusFirst } from './use-focus-recovery';
+import type { FieldRuleChange } from './visibility-settings';
 
 const SIZE_PROBLEM_TEXT: Readonly<Record<GroupSizeProblem, string>> = {
   empty: 'Acrescente ao menos um subcampo.',
@@ -44,6 +46,7 @@ const SHOWN_ELSEWHERE: ReadonlySet<string> = new Set([
   'field-key-reserved',
   'field-key-repeated',
   'field-visibility',
+  'choice-option',
   'for-each-list-field',
   'group-without-fields',
   'too-many-group-fields',
@@ -51,6 +54,8 @@ const SHOWN_ELSEWHERE: ReadonlySet<string> = new Set([
   'duplicate-subfield',
   'subfield-without-options',
   'invalid-subfield-type',
+  'invalid-file-types',
+  'invalid-file-size',
 ]);
 
 interface GroupIssuesParams {
@@ -68,7 +73,17 @@ function unshownIssues(params: GroupIssuesParams): readonly ProcessIssue[] {
 
 const OWN_STEP: GroupChangeMerge = { discrete: true };
 
+/** O que o tipo novo do subcampo pede para já valer, como no campo do topo. */
+function typeDefaults(type: StepFieldPatch['type']): StepFieldPatch {
+  if (type === 'list') {
+    return { itemType: 'text' };
+  }
+  return type === 'file' ? { file: DEFAULT_FILE_RULES } : {};
+}
+
 export interface GroupSettingsProps {
+  /** Quantos campos da etapa, do topo e de linha, já têm conferência. */
+  readonly checks: number;
   readonly nodeId: string;
   readonly field: StepField;
   /** Nome do grupo, para o leitor de tela. */
@@ -90,6 +105,7 @@ export function GroupSettings({
   readOnly,
   createId,
   onChange,
+  checks,
 }: Readonly<GroupSettingsProps>) {
   const baseId = useId();
   const headingId = `${baseId}-heading`;
@@ -116,7 +132,19 @@ export function GroupSettings({
 
   function patch(id: string, changed: StepFieldPatch) {
     const mergeKey = `${id}:${Object.keys(changed).join(',')}`;
-    commit(patchSubfield({ fields, id, patch: changed }), { mergeKey });
+    const next = { ...typeDefaults(changed.type), ...changed };
+    commit(patchSubfield({ fields, id, patch: next }), { mergeKey });
+  }
+
+  function changeRule(id: string, change: FieldRuleChange) {
+    const { visibleWhen, pinned, discrete } = change;
+    const next = fields.map((one) => {
+      if (one.id === id) {
+        return asSubfield({ ...one, visibleWhen });
+      }
+      return one.id === pinned?.fieldId ? { ...one, key: pinned.key } : one;
+    });
+    commit(next, discrete ? OWN_STEP : { mergeKey: `${id}:visibleWhen` });
   }
 
   function move(subfield: SubfieldProblems, direction: Direction) {
@@ -170,6 +198,9 @@ export function GroupSettings({
             rowId={rowId(subfield.field.id)}
             buttonId={(direction) => buttonId(subfield.field.id, direction)}
             onChange={(changed) => patch(subfield.field.id, changed)}
+            siblings={fields}
+            otherChecks={checks - (subfield.field.check ? 1 : 0)}
+            onRuleChange={(change) => changeRule(subfield.field.id, change)}
             onMove={(direction) => move(subfield, direction)}
             onRemove={() => remove(subfield)}
           />

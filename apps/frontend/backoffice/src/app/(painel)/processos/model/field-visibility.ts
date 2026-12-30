@@ -1,27 +1,30 @@
-import { fieldKeys, stepFieldName } from '@/shared/process/field-keys';
+import {
+  fieldKeys,
+  stepFieldName,
+  subfieldKeys,
+} from '@/shared/process/field-keys';
 import type { FieldType, StepField } from '@/shared/process/fields';
 
-import { FORM_ROOT } from './expression-roots';
+import { FORM_ROOT, ROW_ROOT } from './expression-roots';
 import {
   comparisonOf,
   type FieldRule,
   needsValue,
   type RuleComparison,
-  readFieldRule,
+  readRootedRule,
   valueSuits,
-  writeFieldRule,
+  writeRootedRule,
 } from './field-visibility-rule';
 
 const STRING_LITERAL = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
 
-const REFERENCE = new RegExp(
-  String.raw`(?<![\w.])${FORM_ROOT}\.([A-Za-z_]\w*)`,
-  'g',
-);
-
-function citedNames(expression: string): readonly string[] {
+function citedNames(expression: string, root: string): readonly string[] {
   const code = expression.replace(STRING_LITERAL, '""');
-  return Array.from(code.matchAll(REFERENCE), ([, name = '']) => name);
+  const reference = new RegExp(
+    String.raw`(?<![\w.])${root}\.([A-Za-z_]\w*)`,
+    'g',
+  );
+  return Array.from(code.matchAll(reference), ([, name = '']) => name);
 }
 
 /** O nome do campo na tela, pela posição dele no formulário. */
@@ -77,42 +80,50 @@ function referenceProblem(params: ReferenceParams): string | undefined {
 }
 
 /** A chave de cada campo, na ordem do formulário: a escrita ou, sem ela, a sugerida pelo nome, como no backend. */
-function keysOf(fields: readonly StepField[]): readonly string[] {
-  const keys = fieldKeys(fields);
+function keysOf(fields: readonly StepField[], row: boolean): readonly string[] {
+  const keys = row ? subfieldKeys(fields) : fieldKeys(fields);
   return fields.map((field) => keys.get(field.id) ?? '');
 }
 
 export interface RuleStateParams {
   readonly fields: readonly StepField[];
   readonly fieldId: string;
+  /** Os campos são os subcampos de um grupo, e a regra cita os anteriores da linha. */
+  readonly row?: boolean;
 }
 
 /** Como a regra do campo está no formulário: sem regra, no menu, escrita à mão ou já sem valer. */
-export function ruleState({ fields, fieldId }: RuleStateParams): RuleState {
+export function ruleState({
+  fields,
+  fieldId,
+  row = false,
+}: RuleStateParams): RuleState {
+  const root = row ? ROW_ROOT : FORM_ROOT;
   const index = fields.findIndex((item) => item.id === fieldId);
   const expression = fields[index]?.visibleWhen?.trim() ?? '';
   if (expression === '') {
     return { kind: 'always' };
   }
-  const keys = keysOf(fields);
-  for (const name of citedNames(expression)) {
+  const keys = keysOf(fields, row);
+  for (const name of citedNames(expression, root)) {
     const message = referenceProblem({ name, fields, keys, index });
     if (message !== undefined) {
       return { kind: 'broken', message };
     }
   }
-  return menuState({ expression, fields, keys });
+  return menuState({ expression, fields, keys, root });
 }
 
 interface MenuStateParams {
   readonly expression: string;
   readonly fields: readonly StepField[];
   readonly keys: readonly string[];
+  readonly root: string;
 }
 
 function menuState(params: MenuStateParams): RuleState {
-  const { expression, fields, keys } = params;
-  const rule = readFieldRule(expression);
+  const { expression, fields, keys, root } = params;
+  const rule = readRootedRule({ expression, root });
   const position = rule === undefined ? -1 : keys.indexOf(rule.name);
   if (rule === undefined || position === -1) {
     return { kind: 'custom' };
@@ -210,22 +221,49 @@ export interface FollowedRulesParams {
   readonly after: readonly StepField[];
 }
 
+interface FollowedRuleParams extends FollowedRulesParams {
+  readonly row: boolean;
+}
+
 function followedRule(
   field: StepField,
-  { before, after }: FollowedRulesParams,
+  { before, after, row }: FollowedRuleParams,
 ): StepField {
-  const rule = readFieldRule(field.visibleWhen ?? '');
+  const root = row ? ROW_ROOT : FORM_ROOT;
+  const rule = readRootedRule({ expression: field.visibleWhen ?? '', root });
   if (rule === undefined) {
     return field;
   }
-  const position = keysOf(before).indexOf(rule.name);
+  const position = keysOf(before, row).indexOf(rule.name);
   if (position === -1) {
     return field;
   }
-  const name = fieldKeys(after).get(before[position].id);
+  const keys = row ? subfieldKeys(after) : fieldKeys(after);
+  const name = keys.get(before[position].id);
   return name === undefined || name === rule.name
     ? field
-    : { ...field, visibleWhen: writeFieldRule({ ...rule, name }) };
+    : {
+        ...field,
+        visibleWhen: writeRootedRule({ rule: { ...rule, name }, root }),
+      };
+}
+
+/** O grupo com as condições dos subcampos acompanhando os subcampos e os campos do topo que elas citam. */
+function followedGroup(
+  group: StepField,
+  params: FollowedRulesParams,
+): StepField {
+  const { fields = [] } = group;
+  if (fields.length === 0) {
+    return group;
+  }
+  const earlier = params.before.find((field) => field.id === group.id);
+  const rows = { before: earlier?.fields ?? [], after: fields, row: true };
+  const followed = fields.map((subfield) =>
+    followedRule(followedRule(subfield, rows), { ...params, row: false }),
+  );
+  const unchanged = followed.every((item, index) => item === fields[index]);
+  return unchanged ? group : { ...group, fields: followed };
 }
 
 /**
@@ -235,7 +273,9 @@ function followedRule(
 export function withFollowedRules(
   params: FollowedRulesParams,
 ): readonly StepField[] {
-  const followed = params.after.map((field) => followedRule(field, params));
+  const followed = params.after.map((field) =>
+    followedGroup(followedRule(field, { ...params, row: false }), params),
+  );
   const unchanged = followed.every(
     (item, index) => item === params.after[index],
   );

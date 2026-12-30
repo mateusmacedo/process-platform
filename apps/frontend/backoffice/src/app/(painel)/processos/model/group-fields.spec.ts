@@ -115,6 +115,9 @@ describe('subcampos', () => {
       fields: [],
     });
 
-    expect(read).toEqual(text('a', 'Nome', 'n'));
+    expect(read).toEqual({
+      ...text('a', 'Nome', 'n'),
+      visibleWhen: 'has(formulario.a)',
+    });
   });
 });

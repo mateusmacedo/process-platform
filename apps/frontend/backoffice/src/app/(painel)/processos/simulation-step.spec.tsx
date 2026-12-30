@@ -248,8 +248,10 @@ describe('SimulationStep com grupo', () => {
     );
     expect(screen.getByText('Preencha este campo.')).toBeDefined();
 
-    const second = screen.getAllByRole('textbox', { name: 'Nome' })[1];
-    fireEvent.change(second as HTMLElement, { target: { value: 'Ana' } });
+    const second = screen.getByRole('textbox', {
+      name: 'Sócios (obrigatório), linha 2, Nome',
+    });
+    fireEvent.change(second, { target: { value: 'Ana' } });
     expect(screen.queryByRole('alert')).toBeNull();
     fireEvent.click(button('Concluir'));
 

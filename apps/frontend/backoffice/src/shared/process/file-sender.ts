@@ -4,6 +4,8 @@ import { FILE_TYPES, mediaTypeOf } from './file-types';
 /** Uma escolha de arquivo: a chave é a da intenção, repetida em cada nova tentativa da mesma escolha. */
 export interface FileAttempt {
   readonly fieldId: string;
+  /** O grupo, quando o campo é o subcampo de uma linha. */
+  readonly groupId?: string;
   readonly file: File;
   readonly key: string;
 }

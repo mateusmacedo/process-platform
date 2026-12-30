@@ -212,13 +212,36 @@ function incidentResolvedText(entry: TimelineEntry): string {
 
 const INCIDENT_ASKED: Readonly<Record<string, string>> = RESOLUTION_ASKED_TEXT;
 
+/** O endereço de um campo como a pessoa lê; o do subcampo diz também a linha e o grupo. */
+function addressText(address: string): string {
+  const [group, row, sub] = address.split('/');
+  if (row === undefined) {
+    return group;
+  }
+  const line = `linha ${row} de ${group}`;
+  return sub === undefined ? line : `${sub} (${line})`;
+}
+
+/** A exceção à conferência, com os campos que ela deixou passar e a justificativa; vazio sem exceção. */
+function overrideDetail(override: unknown): string {
+  if (!isRecord(override)) {
+    return '';
+  }
+  const fields = Array.isArray(override.fields)
+    ? override.fields.map((field) => addressText(textOf(field))).join(', ')
+    : '';
+  return `. Concluída sem a conferência por API em ${fields}. Justificativa: ${textOf(override.justification)}`;
+}
+
 function incidentResolutionRequestedText(entry: TimelineEntry): string {
   const asked =
     recordedClockResolution(entry.body)?.asked ??
     INCIDENT_ASKED[textOf(entry.body.kind)];
-  return asked === undefined
-    ? 'Resolução da intervenção pedida'
-    : `Resolução da intervenção pedida: ${asked}`;
+  const request =
+    asked === undefined
+      ? 'Resolução da intervenção pedida'
+      : `Resolução da intervenção pedida: ${asked}`;
+  return `${request}${overrideDetail(entry.body.override)}`;
 }
 
 const INCIDENT_REJECTIONS: Readonly<Record<string, string>> = {

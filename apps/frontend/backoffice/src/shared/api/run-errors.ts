@@ -7,6 +7,9 @@ import {
 /** Os `code` que o serviço `run` e o BFF devolvem nas rotas de execuções. */
 export type RunErrorCode =
   | 'invalid_input'
+  | 'field_check_refused'
+  | 'too_many_checks'
+  | 'too_many_checked_values'
   | 'forbidden'
   | 'not_found'
   | 'conflict'
@@ -29,6 +32,12 @@ export const RUN_ERROR_MESSAGES: Readonly<Record<RunErrorCode, string>> = {
   invalid_input:
     'O serviço de execuções recusou o pedido. Confira e tente de novo.',
   forbidden: 'Você não tem permissão para fazer isso neste espaço.',
+  field_check_refused:
+    'A conferência por API barrou um ou mais valores, e nada foi gravado.',
+  too_many_checks:
+    'Muitas conferências seguidas. Espere um minuto e tente de novo. Se a conexão aceita menos conferências por minuto que os valores diferentes enviados, diminua as linhas.',
+  too_many_checked_values:
+    'Há valores demais para conferir de uma vez: o máximo é de 50 diferentes. Reduza as linhas.',
   not_found:
     'Esta execução não está no espaço, ou o início dela ainda não chegou.',
   conflict:

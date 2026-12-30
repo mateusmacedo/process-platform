@@ -96,7 +96,7 @@ describe('problemas de um grupo', () => {
         text('b', 'Nome'),
         text('c', 'Nome'),
         { id: 'd', label: 'Perfil', type: 'choice', required: false },
-        { id: 'e', label: 'Itens', type: 'list', required: false },
+        { id: 'e', label: 'Itens', type: 'group', required: false },
       ]),
     ]);
 

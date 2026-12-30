@@ -187,9 +187,11 @@ function DecisionField({ field, form }: Readonly<FieldPartProps>) {
       value={value}
       onChange={change}
       sendFile={form.sendFile}
-      onPendingChange={(pending) =>
-        form.setPending({ fieldId: field.id, pending })
+      onPendingChange={(pending, cell) =>
+        form.setPending({ fieldId: cell ?? field.id, pending })
       }
+      checks={checks}
+      refused={form.refused}
     />
   );
 }

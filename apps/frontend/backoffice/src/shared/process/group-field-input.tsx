@@ -1,9 +1,9 @@
-import { cilPlus, cilTrash } from '@coreui/icons';
+import { cilPlus } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 import { CButton } from '@coreui/react';
-import { type Ref, useEffect, useId, useRef, useState } from 'react';
+import { type Ref, useEffect, useId, useRef } from 'react';
 
-import { useAnnouncement } from '@/shared/hooks/use-announcement';
+import type { ProblemField } from '@/shared/api/problem';
 
 import type { RowProblem } from './field-reading';
 import {
@@ -14,13 +14,24 @@ import {
   MAX_ROW_TEXT,
   type StepField,
 } from './fields';
-import { readGroup } from './group-rows';
-import { ScalarFieldInput } from './scalar-field-input';
+import type { FileSender } from './file-sender';
+import { type GroupErrors, readGroupErrors } from './group-errors';
+import { GroupRowFields } from './group-row';
+import { checkStatesOf, useRowActions } from './group-row-actions';
+import {
+  CONTROLS,
+  type ScreenRow,
+  useRowFocus,
+  useRows,
+} from './group-row-state';
+import { readGroup, sentRowPositions, subfieldsIn } from './group-rows';
+import type { FieldChecks } from './use-field-checks';
 
 const PROBLEM_TEXT: Readonly<Record<RowProblem['kind'], string>> = {
   missing: 'Preencha este campo.',
   invalid: 'Confira o valor.',
   'too-long': `Use até ${MAX_ROW_TEXT} caracteres.`,
+  'hidden-only': 'Preencha ou remova esta linha.',
 };
 
 const NO_ROWS_TEXT = 'Adicione ao menos uma linha preenchida.';
@@ -30,155 +41,6 @@ export function groupRows(
   value: FieldInputValue | undefined,
 ): readonly GroupRow[] | undefined {
   return isRowList(value) ? value : undefined;
-}
-
-interface ScreenRow {
-  /** Identidade da linha na tela, que não muda quando outra linha sai. */
-  readonly key: string;
-  readonly values: GroupRow;
-}
-
-/** Onde o foco vai depois de acrescentar ou tirar uma linha: a linha da chave ou o botão de acrescentar. */
-type FocusTarget = { readonly row: string } | 'add' | null;
-
-interface UseRowsParams {
-  readonly initial?: readonly GroupRow[];
-  readonly onChange: (rows: readonly GroupRow[]) => void;
-}
-
-function useRows({ initial, onChange }: UseRowsParams) {
-  const baseId = useId();
-  const created = useRef(0);
-  const newRow = (values: GroupRow): ScreenRow => {
-    created.current += 1;
-    return { key: `${baseId}-${created.current}`, values };
-  };
-  const [rows, setRows] = useState<readonly ScreenRow[]>(() => {
-    const start = initial && initial.length > 0 ? initial : [{}];
-    return start.map(newRow);
-  });
-  const { announcement, announce } = useAnnouncement();
-  const focus = useRef<FocusTarget>(null);
-
-  function change(next: readonly ScreenRow[]) {
-    setRows(next);
-    onChange(next.map((row) => row.values));
-  }
-
-  function add() {
-    const row = newRow({});
-    focus.current = { row: row.key };
-    announce(`Linha ${rows.length + 1} adicionada.`);
-    change([...rows, row]);
-  }
-
-  function remove(position: number) {
-    const next = rows.filter((_, index) => index !== position);
-    const follower = next[position];
-    focus.current = follower ? { row: follower.key } : 'add';
-    announce(`Linha ${position + 1} removida.`);
-    change(next);
-  }
-
-  function edit(edited: ScreenRow) {
-    change(rows.map((row) => (row.key === edited.key ? edited : row)));
-  }
-
-  return { rows, announcement, focus, add, remove, edit };
-}
-
-interface RowFieldsetProps {
-  readonly field: StepField;
-  readonly row: ScreenRow;
-  readonly position: number;
-  readonly problems: readonly RowProblem[];
-  readonly register: (element: HTMLFieldSetElement | null) => void;
-  readonly onEdit: (values: GroupRow) => void;
-  readonly onRemove: () => void;
-}
-
-function RowFieldset({
-  field,
-  row,
-  position,
-  problems,
-  register,
-  onEdit,
-  onRemove,
-}: Readonly<RowFieldsetProps>) {
-  return (
-    <fieldset ref={register} className="border rounded p-2">
-      <legend className="float-none w-auto px-1 fs-6 mb-0">
-        {field.label}, linha {position + 1}
-      </legend>
-      <div className="row g-2">
-        {(field.fields ?? []).map((sub) => {
-          const problem = problems.find(
-            (one) => one.row === position && one.fieldId === sub.id,
-          );
-          return (
-            <div key={sub.id} className="col-12 col-md-6">
-              <ScalarFieldInput
-                field={sub}
-                value={row.values[sub.id]}
-                error={problem && PROBLEM_TEXT[problem.kind]}
-                onChange={(value) =>
-                  onEdit({
-                    ...row.values,
-                    [sub.id]: value as GroupRow[string],
-                  })
-                }
-              />
-            </div>
-          );
-        })}
-      </div>
-      <CButton
-        color="danger"
-        variant="ghost"
-        size="sm"
-        className="mt-2"
-        onClick={onRemove}
-      >
-        <CIcon icon={cilTrash} aria-hidden="true" className="me-1" />
-        Remover linha {position + 1}
-      </CButton>
-    </fieldset>
-  );
-}
-
-/** Leva o foco ao primeiro controle da linha nova ou seguinte, ou ao botão de acrescentar. */
-function useRowFocus(focus: { current: FocusTarget }) {
-  const elements = useRef(new Map<string, HTMLFieldSetElement>());
-  const addButton = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    const target = focus.current;
-    if (target === null) {
-      return;
-    }
-    focus.current = null;
-    if (target === 'add') {
-      addButton.current?.focus();
-      return;
-    }
-    elements.current
-      .get(target.row)
-      ?.querySelector<HTMLElement>('input, select, textarea')
-      ?.focus();
-  });
-
-  function register(key: string) {
-    return (element: HTMLFieldSetElement | null) => {
-      if (element) {
-        elements.current.set(key, element);
-      } else {
-        elements.current.delete(key);
-      }
-    };
-  }
-
-  return { addButton, register };
 }
 
 interface AddRowButtonProps {
@@ -221,28 +83,119 @@ export interface GroupFieldInputProps {
   /** Mostra o que falta ou está errado em cada linha. */
   readonly checked?: boolean;
   readonly onChange: (rows: readonly GroupRow[]) => void;
+  /** Envio do arquivo de uma célula; sem ele, nada é enviado (simulação e prévia). */
+  readonly sendFile?: FileSender;
+  /** Há envio em curso na célula de nome `cell`. */
+  readonly onPendingChange?: (pending: boolean, cell: string) => void;
+  /** A conferência ao preencher; sem ela, o subcampo conferido só avisa. */
+  readonly checks?: FieldChecks;
+  readonly checkNotice?: string;
+  /** O que o serviço recusou nas linhas, pelo endereço da célula. */
+  readonly refused?: readonly ProblemField[];
+}
+
+interface RefusalFocusParams {
+  readonly errors: GroupErrors;
+  readonly rows: readonly ScreenRow[];
+  readonly elements: { current: Map<string, HTMLElement> };
+}
+
+/** Leva o foco à primeira célula que o serviço recusou. */
+function useRefusalFocus({ errors, rows, elements }: RefusalFocusParams) {
+  const latest = useRef({ errors, rows });
+  latest.current = { errors, rows };
+  const signature = errors.list.map((one) => one.name).join(' ');
+
+  useEffect(() => {
+    const first = latest.current.errors.list[0];
+    if (signature === '' || first === undefined) {
+      return;
+    }
+    const key = latest.current.rows[first.position]?.key ?? '';
+    const row = elements.current.get(key);
+    const cell =
+      first.fieldId === ''
+        ? row
+        : row?.querySelector(`[data-cell="${CSS.escape(first.fieldId)}"]`);
+    cell?.querySelector<HTMLElement>(CONTROLS)?.focus();
+  }, [signature, elements]);
+}
+
+interface RefusedListProps {
+  readonly errors: GroupErrors;
+}
+
+function RefusedList({ errors }: Readonly<RefusedListProps>) {
+  if (errors.list.length === 0) {
+    return null;
+  }
+  return (
+    <ul role="alert" className="small text-danger mb-2">
+      {errors.list.map((one) => (
+        <li key={one.name}>{one.text}</li>
+      ))}
+    </ul>
+  );
+}
+
+interface RowErrors {
+  readonly errors: Readonly<Record<string, string>>;
+  readonly rowError?: string;
+}
+
+interface RowErrorsParams {
+  readonly position: number;
+  readonly reading: ReturnType<typeof readGroup> | undefined;
+  readonly refused: GroupErrors;
+}
+
+/** O que a conferência da tela e a do serviço apontam numa linha; a do serviço vale mais. */
+function errorsOfRow({
+  position,
+  reading,
+  refused,
+}: RowErrorsParams): RowErrors {
+  const errors: Record<string, string> = {};
+  let rowError: string | undefined;
+  for (const problem of reading?.problems ?? []) {
+    if (problem.row !== position) {
+      continue;
+    }
+    if (problem.fieldId === '') {
+      rowError = PROBLEM_TEXT[problem.kind];
+    } else {
+      errors[problem.fieldId] = PROBLEM_TEXT[problem.kind];
+    }
+  }
+  return {
+    errors: { ...errors, ...refused.cells.get(position) },
+    rowError: refused.rows.get(position) ?? rowError,
+  };
 }
 
 /**
  * As linhas de um grupo, uma por bloco, com o controle de cada subcampo: acrescentar e tirar linhas, até 50. A linha em
  * branco fica enquanto a pessoa preenche e sai no envio, que o formulário confere.
  */
-export function GroupFieldInput({
-  field,
-  initial,
-  help,
-  checked,
-  onChange,
-}: Readonly<GroupFieldInputProps>) {
+export function GroupFieldInput(props: Readonly<GroupFieldInputProps>) {
+  const { field, initial, help, checked, onChange, checks } = props;
   const baseId = useId();
-  const { rows, announcement, focus, add, remove, edit } = useRows({
-    initial,
-    onChange,
+  const store = useRows({ initial, onChange });
+  const { rows, announcement, focus, add } = store;
+  const { addButton, elements } = useRowFocus(focus);
+  const actions = useRowActions({ props, store, elements });
+  const value = rows.map((row) => row.values);
+  const reading = checked ? readGroup({ field, value }) : undefined;
+  const refused = readGroupErrors({
+    groupId: field.id,
+    groupLabel: field.label,
+    subfields: field.fields ?? [],
+    sentRows: props.refused?.length
+      ? sentRowPositions({ field, rows: value })
+      : [],
+    refused: props.refused ?? [],
   });
-  const { addButton, register } = useRowFocus(focus);
-  const reading = checked
-    ? readGroup({ field, value: rows.map((row) => row.values) })
-    : undefined;
+  useRefusalFocus({ errors: refused, rows, elements });
   const withoutRows = field.required && reading?.state === 'empty';
   const helpId = `${baseId}-help`;
   const errorId = `${baseId}-error`;
@@ -251,19 +204,35 @@ export function GroupFieldInput({
   return (
     <fieldset aria-describedby={described.join(' ').trim() || undefined}>
       <legend className="form-label fs-6 mb-1">{field.label}</legend>
+      <RefusedList errors={refused} />
       <div className="d-grid gap-2 mb-2">
-        {rows.map((row, position) => (
-          <RowFieldset
-            key={row.key}
-            field={field}
-            row={row}
-            position={position}
-            problems={reading?.problems ?? []}
-            register={register(row.key)}
-            onEdit={(values) => edit({ key: row.key, values })}
-            onRemove={() => remove(position)}
-          />
-        ))}
+        {rows.map((row, position) => {
+          const subfields = subfieldsIn(field, row.values);
+          const focused = checks?.focus?.fieldId.startsWith(
+            `${field.id}/${row.key}/`,
+          )
+            ? checks.focus
+            : undefined;
+          return (
+            <GroupRowFields
+              key={row.key}
+              label={field.label}
+              rowKey={row.key}
+              position={position}
+              values={row.values}
+              subfields={subfields}
+              {...errorsOfRow({ position, reading, refused })}
+              checkStates={
+                checks &&
+                checkStatesOf({ checks, subfields, row, groupId: field.id })
+              }
+              focusedField={focused?.fieldId.split('/').at(-1)}
+              focusSignal={focused?.signal ?? 0}
+              checkNotice={props.checkNotice}
+              actions={actions}
+            />
+          );
+        })}
       </div>
       <AddRowButton
         buttonRef={addButton}

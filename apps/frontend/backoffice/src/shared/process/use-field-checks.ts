@@ -71,9 +71,27 @@ export interface CheckFocus {
   readonly signal: number;
 }
 
+/** A célula de grupo que está sendo conferida: a linha é a da tela, que não muda quando outra sai. */
+export interface CheckCell {
+  readonly groupId: string;
+  readonly rowKey: string;
+}
+
+export interface CheckKeyParams {
+  readonly fieldId: string;
+  readonly cell?: CheckCell;
+}
+
+/** Sob qual nome a conferência de um campo, do topo ou de uma célula, é guardada. */
+export function checkKeyOf({ fieldId, cell }: CheckKeyParams): string {
+  return cell ? `${cell.groupId}/${cell.rowKey}/${fieldId}` : fieldId;
+}
+
 export interface VerifyParams {
   readonly field: TaskField;
   readonly values: FieldValues;
+  /** Só na célula de grupo; os `values` são então os dela. */
+  readonly cell?: CheckCell;
   /** Confere de novo o mesmo valor, a pedido da pessoa. */
   readonly again?: boolean;
 }
@@ -90,6 +108,7 @@ export interface FieldChecks {
   readonly stateOf: (
     field: TaskField,
     values: FieldValues,
+    cell?: CheckCell,
   ) => FieldCheckState | undefined;
   readonly verify: (params: VerifyParams) => void;
   /** Leva ao campo a recusa da conferência que a decisão fez. */
@@ -101,7 +120,7 @@ export interface FieldChecks {
 export function checkableValue({
   field,
   values,
-}: Omit<VerifyParams, 'again'>): string | null {
+}: Pick<VerifyParams, 'field' | 'values'>): string | null {
   if (field.check === undefined) {
     return null;
   }
@@ -117,12 +136,20 @@ const REFUSALS: Readonly<Record<string, FieldCheckStatus>> = {
   field_check_unavailable: 'unavailable',
 };
 
+/** A célula de grupo, `grupo/linha/subcampo`, é mostrada pelo próprio grupo. */
+function isCellAddress(name: string | undefined): boolean {
+  return name?.includes('/') === true;
+}
+
 /**
  * O campo que o serviço apontou na recusa, pelo id, pela chave ou pelo nome; sem apontar e com um só campo conferido,
  * é ele.
  */
 function refusedField({ error, fields }: DecisionRefusal): TaskField | null {
   const name = error.problem?.fields?.[0]?.name;
+  if (isCellAddress(name)) {
+    return null;
+  }
   const checked = fields.filter((field) => field.check !== undefined);
   const named = checked.find(
     (field) =>
@@ -165,6 +192,13 @@ function useIntentKeysByField(): (fieldId: string) => IntentKeys {
   };
 }
 
+interface CheckTarget {
+  /** O nome sob o qual o estado e a chave de intenção são guardados. */
+  readonly id: string;
+  readonly fieldId: string;
+  readonly groupId?: string;
+}
+
 export interface UseFieldChecksParams {
   readonly workspaceId: string;
   readonly taskId: string;
@@ -204,16 +238,24 @@ export function useFieldChecks({
   function stateOf(
     field: TaskField,
     values: FieldValues,
+    cell?: CheckCell,
   ): FieldCheckState | undefined {
     const value = checkableValue({ field, values });
-    const state = states[field.id];
+    const state = states[checkKeyOf({ fieldId: field.id, cell })];
     return state?.value === value ? state : undefined;
   }
 
-  async function ask(id: string, value: string) {
+  async function ask(target: CheckTarget, value: string) {
+    const { id, fieldId: checkedId, groupId } = target;
     const turn = nextTurn(id);
     keep(id, { value, status: 'checking' });
-    const intent = { workspaceId, taskId, fieldId: id, value };
+    const intent = {
+      workspaceId,
+      taskId,
+      fieldId: checkedId,
+      ...(groupId === undefined ? {} : { groupId }),
+      value,
+    };
     const result = await sendCheck({
       tasks,
       check: { ...intent, idempotencyKey: keysOf(id).current(intent) },
@@ -228,12 +270,13 @@ export function useFieldChecks({
     keep(id, stateAfter(value, result));
   }
 
-  function verify({ field, values, again }: VerifyParams) {
+  function verify({ field, values, again, cell }: VerifyParams) {
     const value = checkableValue({ field, values });
-    if (value === null || (!again && states[field.id]?.value === value)) {
+    const id = checkKeyOf({ fieldId: field.id, cell });
+    if (value === null || (!again && states[id]?.value === value)) {
       return;
     }
-    void ask(field.id, value);
+    void ask({ id, fieldId: field.id, groupId: cell?.groupId }, value);
   }
 
   function refuse(refusal: DecisionRefusal) {
