@@ -558,3 +558,8 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
   - **Opções**: 1) repetir o teste até passar; 2) o teste esperar o endereço completo antes de recarregar, e um teste novo provar o aviso nativo no editor. **Escolhida**: 2: o caminho do documento novo existe para quem usa e não tinha prova.
 - **O último espaço**: o painel grava também o espaço da abertura, de propósito; a expectativa do teste, que só listava o da troca, foi corrigida.
 - **Recibo sem um campo** (`S2259`): **opções**: 1) devolver nulo; 2) erro que diz o campo. **Escolhida**: 2: um nulo viraria resposta errada na repetição. Com teste.
+
+### 77. O nulo que sobrou no recibo (30/12/2026, 12:39)
+
+- **Origem**: terceira análise do Sonar no PR #368: E2E e testes verdes, 2 achados. O conserto da entrada 76 tratava um campo ausente; o caminho apontado é o do resultado inteiro ausente num recibo que diz ter um.
+- **Opções**: 1) devolver nulo, como no comando sem resposta; 2) recusar com erro que diz o formato. **Escolhida**: 2: a repetição não pode responder vazio como se nada houvesse a devolver.
