@@ -387,6 +387,18 @@ jobs:
         if: steps.affected.outputs.run == 'true'
         run: pnpm exec nx affected -t e2e
 
+      # WHY: o teste que falha e passa no reenvio deixa o job verde; sem isto, a
+      # evidência da primeira tentativa se perde.
+      - name: Guardar o que falhou no e2e
+        if: ${{ !cancelled() && steps.affected.outputs.run == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-failures-${{ github.run_attempt }}
+          path: apps/frontend/backoffice-e2e/test-output/playwright/output
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true
+
       # WHY: o e2e já construiu a imagem e abriu o navegador contra ela; aqui
       # ela é conferida como roda em produção (usuário, disco só de leitura,
       # /health, cabeçalhos, log de erro e SIGTERM), sem construir de novo.

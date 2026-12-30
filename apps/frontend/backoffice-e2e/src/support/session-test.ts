@@ -21,6 +21,7 @@ import { ExecutionWorld } from './execution/world';
 import { installWebhookService } from './integration-service/webhook-service';
 import { WebhookWorld } from './integration-service/webhook-world';
 import { createScenarioSwitch, type ScenarioSwitch } from './mock-scenario';
+import { recordNavigations } from './navigation-log';
 import type { ServiceFake } from './openapi-service';
 import { initialProcess } from './process-documents';
 import { installProcessService } from './process-service/fake-process-service';
@@ -223,6 +224,7 @@ class SignedInSession {
 }
 
 interface HiddenFixtures {
+  readonly navigations: undefined;
   readonly session: SignedInSession;
 }
 
@@ -318,6 +320,14 @@ async function stopRoutes(page: Page): Promise<void> {
  * `run` e o `task` simulados em memória.
  */
 export const test = base.extend<SessionFixtures & HiddenFixtures>({
+  navigations: [
+    async ({ page }, use, testInfo) => {
+      const attachWhenFailed = await recordNavigations(page, testInfo);
+      await use(undefined);
+      await attachWhenFailed();
+    },
+    { auto: true },
+  ],
   session: [
     async ({ page, baseURL }, use) => {
       const session = new SignedInSession(SIGNED_IN_ADMIN);
