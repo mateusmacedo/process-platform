@@ -18,7 +18,7 @@ const LOCK_FOLDER = path.join('.remember', 'tmp', 'session-note.lock');
 const SESSION_HEADING = '# Sessão ';
 const LEGACY_SESSION = 'anterior';
 const SESSION_NAME = /^[a-z0-9][a-z0-9-]{0,30}$/;
-const ISSUES_LINE = /^(?:- )?Issues em andamento: *(.+)$/m;
+const ISSUES_LINE = /^(?:- )?Issues em andamento:(.+)$/m;
 const NO_ISSUES = /^nenhuma\.?$/i;
 const ISSUE_NUMBER = /#(\d+)/g;
 const ISSUE_BRANCH = /^branch refs\/heads\/[a-z]+\/GH-(\d+)-/gm;
@@ -268,9 +268,8 @@ function trackIssues({ body, root, now, track, issuesOf, log, logError }) {
     now,
   });
   if (changed.length > 0) {
-    log(
-      `issues postas em andamento: ${changed.map((n) => `#${n}`).join(', ')}`,
-    );
+    const references = changed.map((number) => `#${number}`);
+    log(`issues postas em andamento: ${references.join(', ')}`);
   }
   for (const problem of problems) {
     logError(`session-note: Status das issues: ${problem}`);

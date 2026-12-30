@@ -26,17 +26,25 @@ const EVENT_TYPE = 'workspace.deleted.v1';
 
 const FUNCTION_EVENT = /^\s*-\s+(schedule|sqs)\s*:(\s|$)/;
 const MACHINE_CLIENT = 'cognito-idp:CreateUserPoolClient';
-const INBOX_SERVICES = /^\s*inbox_services\s*=\s*\[([^\]]*)\]/m;
-const DESTINATIONS = /^\s*"workspace\.deleted\.v1"\s*=\s*\[([^\]]*)\]/m;
+const INBOX_SERVICES = /^[ \t]*inbox_services\s*=\s*\[([^\]]*)\]/m;
+const DESTINATIONS = /^[ \t]*"workspace\.deleted\.v1"\s*=\s*\[([^\]]*)\]/m;
 const QUOTED = /"([^"]*)"/g;
-const PRODUCTION_SOURCE = /\/src\/main\/|(?<!_test)\.go$/;
+const PRODUCTION_SOURCE = /(?:\/src\/main\/)|(?:(?<!_test)\.go$)/;
 const HASH_COMMENT_SOURCE = /\.(properties|ya?ml)$/;
-const C_TOKEN =
-  /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`]*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+const DOUBLE_QUOTED = /"(?:[^"\\\n]|\\.)*"/.source;
+const SINGLE_QUOTED = /'(?:[^'\\\n]|\\.)*'/.source;
+const RAW_STRING = /`[^`]*`/.source;
+const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//.source;
+const LINE_COMMENT = /\/\/[^\n]*/.source;
+const LITERAL = [DOUBLE_QUOTED, SINGLE_QUOTED, RAW_STRING].join('|');
+const C_TOKEN = new RegExp(
+  `(${LITERAL})|${BLOCK_COMMENT}|${LINE_COMMENT}`,
+  'g',
+);
 const HASH_LINE_COMMENT = /(^|\s)#.*$/gm;
-const EVENT_LITERAL = `["\`]${EVENT_TYPE.replaceAll('.', '\\.')}["\`]`;
+const EVENT_LITERAL = `["\`]${EVENT_TYPE.replaceAll('.', String.raw`\.`)}["\`]`;
 const EVENT_CONSTANT = new RegExp(
-  `\\b([A-Za-z_]\\w*)(?:\\s+string)?\\s*:?=\\s*${EVENT_LITERAL}`,
+  String.raw`\b([A-Za-z_]\w*)(?:\s+string)?\s*:?=\s*${EVENT_LITERAL}`,
   'g',
 );
 
@@ -62,26 +70,26 @@ function referenceTo(declaration, file) {
     ? path.posix.basename(path.posix.dirname(declaration.file))
     : path.posix.basename(declaration.file, '.java');
   if (declaration.file === file) {
-    return `(?:${owner}\\.)?${declaration.name}`;
+    return String.raw`(?:${owner}\.)?${declaration.name}`;
   }
   const samePackage =
     file.endsWith('.go') &&
     path.posix.dirname(file) === path.posix.dirname(declaration.file);
   if (samePackage) return declaration.name;
-  return `${owner}\\.${declaration.name}`;
+  return String.raw`${owner}\.${declaration.name}`;
 }
 
 function handlingPattern(references) {
-  const ref = `(?<![\\w.])(?:${references.join('|')})(?!\\w)`;
+  const ref = String.raw`(?<![\w.])(?:${references.join('|')})(?!\w)`;
   const forms = [
-    `\\bcase\\s+(?:[\\w."]+\\s*,\\s*)*${ref}`,
-    `${ref}\\s*\\.\\s*equals\\(`,
-    `\\.equals\\(\\s*${ref}\\s*\\)`,
-    `\\bequals\\(\\s*[\\w.()]+\\s*,\\s*${ref}\\s*\\)`,
-    `[=!]=\\s*${ref}`,
-    `${ref}\\s*[=!]=`,
-    `\\breturn\\s+${ref}(?!\\s*[.(])`,
-    `[{,]\\s*${ref}\\s*:`,
+    String.raw`\bcase\s+(?:[\w."]+\s*,\s*)*${ref}`,
+    String.raw`${ref}\s*\.\s*equals\(`,
+    String.raw`\.equals\(\s*${ref}\s*\)`,
+    String.raw`\bequals\(\s*[\w.()]+\s*,\s*${ref}\s*\)`,
+    String.raw`[=!]=\s*${ref}`,
+    String.raw`${ref}\s*[=!]=`,
+    String.raw`\breturn\s+${ref}(?!\s*[.(])`,
+    String.raw`[{,]\s*${ref}\s*:`,
   ];
   return new RegExp(forms.join('|'));
 }

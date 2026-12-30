@@ -124,10 +124,11 @@ export function main(argv, deps = defaultDeps(), now = new Date()) {
     github: deps.github,
     now,
   });
+  const references = changed.map((number) => `#${number}`);
   deps.log(
     changed.length === 0
       ? 'issues em andamento: nada a mudar'
-      : `issues postas em andamento: ${changed.map((n) => `#${n}`).join(', ')}`,
+      : `issues postas em andamento: ${references.join(', ')}`,
   );
   for (const problem of problems) deps.error(`issue-progress: ${problem}`);
   return problems.length === 0 ? 0 : 1;
