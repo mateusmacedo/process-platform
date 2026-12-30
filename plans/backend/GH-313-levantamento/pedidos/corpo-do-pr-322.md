@@ -17,6 +17,10 @@ Primeiro pacote das correções que vêm antes da operação assistida.
 
 - O campo da issue e o do Project andam juntos, conferidos quando a nota da sessão é gravada.
 
+### Painel
+
+- A falha que acontece antes de o relato do navegador ligar (configuração e sessão ainda a caminho) deixa de se perder: até dez são guardadas e relatadas quando ele liga, se a tela ainda é a mesma. O E2E deste PR mostrou o defeito.
+
 ## Limites conhecidos
 
 - A criação de uma execução com mais de 100 ações grava registros derivados antes da transação que confere a marca do espaço. É o corte que já existia, e a execução em si não nasce.

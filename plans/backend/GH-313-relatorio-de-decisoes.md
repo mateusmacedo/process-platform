@@ -470,3 +470,47 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **Questão 2**: `401` e `429` do `access` ao worker, que nenhum documento cobre. **Opções**: 1) como recusa, a etapa abre sem candidatos; 2) como "não consegui perguntar", a etapa espera e o alerta toca. **Escolhida**: 2, porque nenhum dos dois responde quem são os candidatos. `400`, `403` e `404` seguem como hoje.
 - **Questão 3**: execução antiga. O histórico do caminho atual é gravado antes da mudança, e o teste de replay o lê.
 - **Fonte**: `retornos/acesso-qa-5.md`.
+
+### 63. A falha do navegador que se perdia antes de o relato ligar (30/12/2026, 06:49)
+
+- **Questão**: o E2E do PR #367 reprovou num teste do painel, que este pacote não toca, nas três tentativas. A causa é do painel: o relato só liga quando a configuração e a sessão chegam, e o pedido que falha antes disso sumia sem rastro.
+- **Opções**: 1) repetir o E2E até passar; perde: o defeito fica, e o teste volta a cair; 2) esperar o relato ligar dentro do teste; perde: cala o teste, e a pessoa com a rede ruim na entrada continua invisível a quem opera; 3) guardar o que falha antes, até dez, e relatar quando ele liga, só se a tela ainda é a mesma. **Escolhida**: 3, no próprio PR, porque achado de verificação do PR se corrige na causa. Teste vermelho antes da correção. **Fonte**: `client-events.ts`, `providers.tsx` e o log do E2E.
+
+### 64. Os 102 achados do Sonar no pacote 1 (30/12/2026, 06:49)
+
+- **Questão**: a nota de confiabilidade caiu para C por uma expressão regular ambígua numa checagem; os outros 101 são de estilo e não derrubam nota.
+- **Opções**: 1) corrigir só o que derruba a nota; 2) corrigir todos. **Escolhida**: 2, porque a rule `local-ci-first` pede nenhum achado aberto. Código com o backend, testes com o qa, scripts comigo.
+
+### 65. Uma suíte por Gradle na worktree do acesso (30/12/2026, 06:49)
+
+- **Questão**: nove projetos numa chamada só passaram do teto de 4 GB, e o kernel encerrou a rodada (06:41).
+- **Opções**: 1) subir o teto; proibido pela rule; 2) um projeto por chamada. **Escolhida**: 2.
+- O teste do contrato do `process` provocava o erro inesperado pela falha do `access`, que agora responde `503`; passou a provocá-lo pelo banco.
+
+### 66. A chave no painel (30/12/2026, 06:52)
+
+- **Questão 1**: a recusa definitiva (4xx) libera a chave quando o conteúdo não muda? O desenho não diz. **Opções**: 1) troca a chave; perde: uma recusa seguida de resposta perdida poderia gravar duas vezes; 2) mantém. **Escolhida**: 2. O recibo é gravado na mesma transação do efeito, então a recusa não fica guardada, e a nova tentativa com a mesma chave é avaliada de novo. A chave troca só com sucesso ou conteúdo novo.
+- **Questão 2**: forma das escritas do painel. **Escolhida** (qa, aceita): um objeto com `idempotencyKey`, pela rule `typescript` e pelo molde do `run-api.ts`; hook `useIntentKey(conteúdo)` com `current` e `renew`.
+- **Questão 3**: os testes conferem a chave no cabeçalho enviado, e não nos argumentos do falso.
+- **Fonte**: `desenho-acesso.md` §1, `retornos/acesso-qa-6.md`.
+
+### 67. Os últimos espaços da pessoa (30/12/2026, 07:24)
+
+- **Origem**: seis decisões do qa e seis do backend, aceitas; opções e porquês em `retornos/recentes-qa.md` e `recentes-backend.md` da worktree GH-326. As que mudam o comportamento: teto de 5 e ordem no modelo do domínio; item próprio da pessoa com retentativa (até 10 transações, pausa com sorteio) quando duas abas gravam juntas; espaço fora do alcance responde `404`, igual ao inexistente; a repetição depois de perder o acesso responde `204` sem efeito.
+- **Questão**: nome do parâmetro. O desenho diz `{workspaceId}`; o `AGENTS.md` do `access` pede `{id}` em toda rota de um espaço. **Escolhida**: `{id}`, pela convenção.
+- **Limite aceito**: a plataforma não apaga pessoa, só desativa; o item da lista fica, como o cadastro, e não é lido enquanto ela está inativa.
+
+### 68. O painel com a chave e o último espaço usado (30/12/2026, 07:25)
+
+- **Origem**: nove decisões do frontend; oito aceitas (`retornos/acesso-frontend.md` da GH-326). A 8 muda.
+- **Questão**: quando gravar o último espaço. **Opções**: 1) só na escolha pelo diálogo; perde: quem trabalha o dia inteiro num espaço aberto por link volta, em outro navegador, ao de antes; 2) sempre que o espaço ativo muda, por diálogo, link, voltar ou avançar. **Escolhida**: 2, porque o mantenedor pediu o último **usado**. O aviso na tela sai só na escolha pelo diálogo; nos outros casos, a falha vai no relato do navegador, para não interromper quem só abriu um link.
+- **Sem teste que prenda** (o frontend achou, com sabotagem): troca da chave depois do sucesso em cada tela, limite de releitura no 401, relato da recusa e texto do `503` no cliente do acesso. Voltam ao qa antes de seguir.
+- **Limite aceito**: fechar e reabrir o diálogo é uma intenção nova e gera chave nova.
+- `access-api.ts` com 418 linhas: dividir por recurso na refatoração deste pacote, com os testes verdes.
+
+### 69. A checagem da chave, o alerta do acesso e a ordem das gravações (30/12/2026, 07:46)
+
+- **Origem**: sete decisões do devops e sete do frontend, aceitas (`acesso-devops-2.md` e `acesso-frontend-2.md` da GH-326).
+- **Questão 1**: a checagem achou sete rotas do `integration` que recusam o pedido sem a chave e não o dizem no contrato. **Opções**: 1) dispensa com motivo (proposta do devops); 2) declarar no contrato agora. **Escolhida**: 2; o serviço já cumpre, e o contrato passa a dizer a verdade a quem integra.
+- **Questão 2**: cinco rotas de `board`, `run` e `task` sem chave. **Escolhida**: ficam na lista pendente com a #325, que já as cita, para a decisão rota a rota no pacote 2.
+- **Questão 3**: duas trocas de espaço muito rápidas saíam em dois pedidos sem ordem garantida, e a conta podia guardar o espaço de antes. **Opções**: 1) aceitar como limite; 2) cancelar o pedido anterior; perde: o cancelado pode já ter chegado; 3) uma gravação por vez, na ordem. **Escolhida**: 3; teste escrito antes e visto vermelho.
