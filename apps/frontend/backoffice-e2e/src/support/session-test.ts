@@ -1,6 +1,8 @@
 import { test as base, type Page } from '@playwright/test';
 import { AccessWorld } from './access-service/access-world';
 import { installAccessService } from './access-service/fake-access-service';
+import { AssistanceWorld } from './assistance-service/assistance-world';
+import { installAssistanceService } from './assistance-service/fake-assistance-service';
 import {
   AuthWorld,
   installAuthService,
@@ -206,6 +208,11 @@ export interface SessionFixtures {
    */
   readonly access: AccessWorld;
   readonly integration: WebhookWorld;
+  /**
+   * O `assistance` simulado no navegador, com todo espaço nunca configurado: semeie e leia por ele. Liga sozinho em
+   * todo teste, e o teste falha se a tela pedir ou o fake responder algo fora do OpenAPI do `assistance`.
+   */
+  readonly assistance: AssistanceWorld;
   /**
    * As rotas de entrar e de recuperar a senha do BFF (`/auth/sign-in*` e `/auth/password-reset*`). Liga sozinho em
    * todo teste, e o teste falha se a tela pedir ou o fake responder algo fora do OpenAPI do BFF. Quem entra por ela
@@ -458,6 +465,19 @@ export const test = base.extend<SessionFixtures & HiddenFixtures>({
       });
       await use(world);
       requireContract({ service: 'integration', fake: service });
+    },
+    { auto: true },
+  ],
+  assistance: [
+    async ({ page, grants }, use) => {
+      const world = new AssistanceWorld();
+      const service = await installAssistanceService({
+        page,
+        world,
+        admits: (workspaceId) => grants.admits(workspaceId),
+      });
+      await use(world);
+      requireContract({ service: 'assistance', fake: service });
     },
     { auto: true },
   ],

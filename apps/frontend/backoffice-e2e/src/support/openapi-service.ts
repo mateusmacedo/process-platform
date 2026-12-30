@@ -24,6 +24,7 @@ const SLOW_ANSWER_MS = 1500;
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const FORBIDDEN = 403;
 const ERROR_STATUS = 400;
+const CONFLICT = 409;
 const ETAG_QUOTES = /^(W\/)?"|"$/g;
 
 function ifMatchTextOf(request: Request): string | null {
@@ -57,6 +58,17 @@ function handlerKey(operation: MatchedOperation): string {
   return `${method} ${template.slice(WORKSPACE_TEMPLATE.length)}`;
 }
 
+/** A resposta guardada de uma chave e o pedido que a gerou. */
+interface Receipt {
+  readonly asked: string;
+  readonly delivery: Delivery;
+}
+
+/** O que distingue dois pedidos com a mesma chave: o corpo e a revisão. */
+function askedOf(request: Request): string {
+  return `${ifMatchTextOf(request)} ${request.postData()}`;
+}
+
 /** Um serviço simulado numa página: o contrato, o estado e o que a conferência achou no caminho. */
 interface ServiceState<World> {
   readonly contract: OpenApiContract;
@@ -65,7 +77,8 @@ interface ServiceState<World> {
   /** Os desvios do contrato achados até agora. */
   readonly violations: string[];
   /** A primeira resposta de cada `Idempotency-Key`, que a repetição devolve. */
-  readonly receipts: Map<string, Delivery>;
+  readonly receipts: Map<string, Receipt>;
+  readonly refusesReusedKey: boolean;
   readonly admits: (workspaceId: string) => boolean;
   /** O prefixo do endereço do painel que o BFF tira antes de chegar ao serviço. */
   readonly prefix: string;
@@ -212,11 +225,14 @@ function answerOnce<World>({
       ? state.receipts.get(receiptKey)
       : undefined;
   if (repeated !== undefined) {
-    return repeated;
+    if (state.refusesReusedKey && repeated.asked !== askedOf(request)) {
+      return failure({ status: CONFLICT, code: 'idempotency_key_reused' });
+    }
+    return repeated.delivery;
   }
   const delivery = answer({ state, operation, request });
   if (key !== undefined && delivery.status < 300 && !delivery.releasesKey) {
-    state.receipts.set(receiptKey, delivery);
+    state.receipts.set(receiptKey, { asked: askedOf(request), delivery });
   }
   return delivery;
 }
@@ -275,6 +291,8 @@ export interface ServiceFakeParams<World> {
    * (`content: {}`); sem ele, esse corpo é desvio.
    */
   readonly undeclaredErrorSchema?: string;
+  /** A mesma `Idempotency-Key` com outro corpo ou outra revisão recebe `409 idempotency_key_reused`. */
+  readonly refusesReusedKey?: boolean;
 }
 
 /** Um serviço simulado na página: os desvios do contrato achados no caminho. */
@@ -301,6 +319,7 @@ export async function installServiceFake<World>({
   listensTo = isPanelApiCall,
   undeclaredErrorSchema,
   settle,
+  refusesReusedKey = false,
 }: ServiceFakeParams<World>): Promise<ServiceFake> {
   const state: ServiceState<World> = {
     contract,
@@ -308,6 +327,7 @@ export async function installServiceFake<World>({
     handlers,
     violations: [],
     receipts: new Map(),
+    refusesReusedKey,
     admits,
     prefix,
     undeclaredErrorSchema,

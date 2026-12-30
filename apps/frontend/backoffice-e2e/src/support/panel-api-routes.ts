@@ -9,6 +9,7 @@ const CARD_RUNS = /^cards\/[^/]+\/runs$/;
 const START_SUBSCRIPTIONS = /^boards\/[^/]+\/start-subscriptions$/;
 const TASK_AREA = /^(tasks(\/|$)|me\/tasks$)/;
 const INTEGRATION_AREA = /^(webhooks|inbound-integrations)(\/|$)/;
+const ASSISTANCE_AREA = /^assistance(\/|$)/;
 const READ_METHOD = 'GET';
 
 /** Uma chamada do painel à API dele: o endereço e o método, que juntos dizem o serviço dono. */
@@ -61,8 +62,15 @@ export function isBoardCall(call: PanelCall): boolean {
     isProcessCall(call) ||
     isRunCall(call) ||
     isTaskCall(call) ||
-    isIntegrationCall(call);
+    isIntegrationCall(call) ||
+    isAssistanceCall(call);
   return workspaceAreaOf(call.url) !== null && !owned;
+}
+
+/** As chamadas do painel ao serviço `assistance`: a configuração e as sugestões da operação assistida. */
+export function isAssistanceCall({ url }: PanelCall): boolean {
+  const area = workspaceAreaOf(url);
+  return area !== null && ASSISTANCE_AREA.test(area);
 }
 
 /** As chamadas do painel ao serviço `integration`: as inscrições de webhook do workspace e as entregas delas. */
