@@ -1,6 +1,6 @@
 # GH-303: o `access` em container no ECS
 
-Milestone `Access no ECS`. Fatos e fontes: [levantamento](./GH-303-levantamento.md). Decisões: [relatório](./GH-303-relatorio-de-decisoes.md).
+Milestone `Access no ECS`. Fatos e fontes: [levantamento](./GH-303-levantamento.md). Decisões: [relatório](./GH-303-relatorio-de-decisoes.md). Efeitos: [análise imparcial](./GH-303-analise-imparcial.md).
 
 ## Objetivo
 
@@ -45,11 +45,11 @@ quem chama (fora da VPC)
 
 ### Conferência no Floci, uma vez, com o pacote 1 na `main`
 
-- [ ] 2.1 Implantar com o código na `main`, trocar o endereço em quem consulta o `access` e conferir que cada serviço responde. A troca nos dois sentidos, a parada de uma instância e a versão nova foram provadas no pacote 1; por decisão do mantenedor (29/12/2026), não há medição nova.
+- [x] 2.1 Implantar com o código na `main`, trocar o endereço em quem consulta o `access` e conferir que cada serviço responde. A troca nos dois sentidos, a parada de uma instância e a versão nova foram provadas no pacote 1; por decisão do mantenedor (29/12/2026), não há medição nova.
 
 ### Pacote 2: a Lambda sai
 
-- [ ] 3.1 #311: remover a função, a API antiga, a integração com a Lambda e a variável da troca.
+- [x] 3.1 #311: remover a função, a API antiga, a integração com a Lambda e a variável da troca.
 
 ## Observabilidade
 

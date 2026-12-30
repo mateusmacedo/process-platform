@@ -265,6 +265,7 @@ Plano: [GH-303-access-no-ecs.md](./GH-303-access-no-ecs.md).
 | 8        | 81,0 e 216,4    | 104,6 e 170,6 | 189,2 e 353,9    |
 
 - **Leitura**: a mediana é inconclusiva, porque o ECS variou de 1,4 a 3 vezes entre as duas partes; o p95 foi melhor na Lambda em todas as cargas. A Lambda parada levou de 6,4 a 7,3 s na primeira resposta.
+- **Substituída** pela medição de "Carga e consumo", feita depois com o tamanho escolhido.
 - **Limites**: o ECS tinha 2 instâncias de 0,5 CPU, e a Lambda, 8 containers sem limite de CPU no Floci. Fora dos containers, a máquina usou de 1,0 a 1,8 processador.
 
 ### Como repetir a consulta (#332, 29/12/2026)
@@ -318,7 +319,7 @@ Plano: [GH-303-access-no-ecs.md](./GH-303-access-no-ecs.md).
 
 ### Carga e consumo, Lambda e ECS, um destino por vez (#331, 29/12/2026)
 
-`GET /me`, 1.200 pedidos por linha, nenhum erro, das 19:39 às 20:10, com a máquina ociosa e a ordem 0,5 CPU, Lambda, 2 x 0,5, 1 CPU, 0,5 CPU, Lambda. As linhas com dois números são as duas partes de controle.
+`GET /me`, 1.200 pedidos por linha, nenhum erro com limite de 60 s por pedido, das 19:39 às 20:10, com a máquina ociosa e a ordem 0,5 CPU, Lambda, 2 x 0,5, 1 CPU, 0,5 CPU, Lambda. As linhas com dois números são as duas partes de controle. Os 4 containers da Lambda com 1 cliente vêm do aquecimento, feito com 4 clientes, e não da carga da linha.
 
 | Destino          | Clientes | Mediana (ms) | p95 (ms)  | Máximo (ms)     | Pedidos/s   | Containers | Memória no pico (MB) |
 | ---------------- | -------- | ------------ | --------- | --------------- | ----------- | ---------- | -------------------- |
@@ -339,10 +340,10 @@ Plano: [GH-303-access-no-ecs.md](./GH-303-access-no-ecs.md).
 | ECS, 1 x 1 CPU   | 8        | 112          | 202       | 396             | 61,2        | 1          | 247                  |
 | ECS, 1 x 1 CPU   | 12       | 177          | 260       | 365             | 73,4        | 1          | 251                  |
 
-- **CPU dos containers e do Floci por pedido**, em ms, com 1, 4, 8 e 12 clientes: Lambda, 79, 84, 148 e 273; ECS com 1 CPU, 90, 59, 49 e 42. Parados, os dois ficam entre 1,35 e 1,46 processador, quase tudo do próprio Floci.
+- **CPU dos containers e do Floci por pedido**, em ms, com 1, 4, 8 e 12 clientes: Lambda (primeira parte), 79, 84, 148 e 273; ECS com 1 CPU, 90, 59, 49 e 42. Com 1 cliente, o ECS gastou mais. Os valores incluem o gasto do Floci parado. Parados, os dois ficam entre 1,35 e 1,46 processador, quase tudo do próprio Floci.
 - **Depois da carga, parado**: a Lambda manteve 8 containers e 1,4 GB; o ECS, 1 container e 249 MB.
 - **Primeira resposta**: Lambda parada, 5,9 e 6,2 s.
-- **Os máximos de 16 a 18 s da Lambda são a abertura dos containers**, e não a resposta normal: 4 de 400 pedidos por rodada. Com 8 clientes, só na primeira rodada; nas outras duas, de 59 a 72 pedidos por segundo e no máximo 309 ms, empatada com o ECS de 1 CPU (de 60 a 62 por segundo). Com 12, em todas, porque o ambiente local guarda no máximo 8 containers por função (`FLOCI_LAMBDA_WARM_POOL_MAX_PER_FUNCTION`): os 22 pedidos por segundo e os 273 ms de CPU dessa linha vêm desse limite.
+- **Os máximos de 16 a 18 s da Lambda são a abertura dos containers**, e não a resposta normal: 4 de 400 pedidos por rodada. Com o prazo de 5 s dos serviços, eles seriam perdidos: 16 em cada parte da Lambda, 32 no total, e nenhum no ECS. Com 8 clientes, só na primeira rodada; nas outras duas, de 59 a 72 pedidos por segundo e no máximo 309 ms, empatada com o ECS de 1 CPU (de 60 a 62 por segundo). Com 12, em todas, porque o ambiente local guarda no máximo 8 containers por função (`FLOCI_LAMBDA_WARM_POOL_MAX_PER_FUNCTION`): os 22 pedidos por segundo e os 273 ms de CPU dessa linha vêm desse limite.
 - **O que ficou no ar depois da carga** também segue a configuração local: até 8 containers por uma hora (`FLOCI_LAMBDA_IDLE_TIMEOUT`).
 - **Limites**: no Floci, a Lambda não tem limite de CPU, e o ECS tem. Só o `GET /me` foi medido, e não a carga vinda dos serviços. Com 8 e 12 clientes, o total de pedidos por segundo da Lambda inclui a abertura dos containers. Os números são do emulador, e não da AWS.
 
@@ -401,7 +402,24 @@ Plano: [GH-303-access-no-ecs.md](./GH-303-access-no-ecs.md).
 - **Opções**: (a) retirar a verificação; (b) apontar para outra Lambda Java.
 - **Escolhida**: (b), a do `board`, que também publica `/health`.
 
+### A pilha antiga sai antes de a #311 entrar na `main` (#311, 29/12/2026)
+
+- **Questão**: o `pnpm nx remove access` depende do `serverless.yml` do `access`, que a #311 apaga.
+- **Opções**: (a) remover a pilha com o código que ainda tem o arquivo, depois de os leitores trocarem de endereço, e só então fazer o merge; (b) fazer o merge e apagar os recursos um a um, pela API.
+- **Escolhida**: (a).
+- **Por quê**: o alvo do repositório apaga a pilha inteira de uma vez, sem esquecer recurso. Antes, conferiu-se que ela só tinha a função, a API com as rotas, a role, o grupo de log e o parâmetro do ARN, e que nenhum container da função tinha sido aberto desde a subida do ambiente.
+
+### Quem faz a análise imparcial, e o que se fez com os achados (29/12/2026)
+
+- **Pedido do mantenedor**: uma análise imparcial dos efeitos de migrar o `access` e do dimensionamento do painel e do BFF, sem medição nova.
+- **Opções**: (a) a própria sessão que fez a mudança; (b) um revisor que não participou, com os dados brutos e sem as conclusões prontas.
+- **Escolhida**: (b), para quem julga não ser quem construiu. O texto está em [GH-303-analise-imparcial.md](./GH-303-analise-imparcial.md).
+- **Conferência**: os pedidos acima de 5 s e a CPU ocupada foram recalculados a partir dos dados brutos e bateram.
+- **Achados**: dez trechos do ADR 0066 e deste relatório diziam mais do que foi medido ou omitiam o que favorecia a Lambda. Todos foram corrigidos.
+
 ## Resultados da prova no Floci (29/12/2026)
+
+Prova do pacote 1, com a configuração daquele momento: de 2 a 6 instâncias de 0,5 CPU e 1 GiB, antes do aquecimento e da repetição da consulta. O tamanho atual é de 1 a 3 instâncias de 1 CPU e 2 GiB.
 
 | Situação                              | Pedidos    | Perdidos                                   | Tempo                                        |
 | ------------------------------------- | ---------- | ------------------------------------------ | -------------------------------------------- |
@@ -419,3 +437,13 @@ Plano: [GH-303-access-no-ecs.md](./GH-303-access-no-ecs.md).
 - Smoke completo do `access` pela entrada nova: 116 de 116, o que prova as permissões no DynamoDB e no Cognito.
 - Memória por instância: de 155 a 183 MiB, de 1 GiB.
 - Primeiros pedidos depois da partida: a JVM fria segurou a fila por cerca de 3,4 s, com 0,5 vCPU.
+
+## Conferência final no Floci (29/12/2026, 21:08 a 21:46)
+
+Sem medição, por decisão do mantenedor. Código da `main` em `3405ed3f2`.
+
+- **Leitores no endereço novo**: `process`, `task`, `board`, `run`, `integration` e `backoffice-bff` implantados de novo; `run-worker` e o BFF em container aplicados pelo Terraform. Todos passaram a ler a API privada.
+- **Dimensionamento aplicado**: `access` e `backoffice-bff` de 1 a 3 instâncias. O BFF mudou de recurso no Terraform sem ser recriado: só a definição da tarefa foi trocada.
+- **Smokes, 343 verificações e nenhuma falha**: `process` 117, `backoffice-bff` 66, `integration` 61, `board` 55, `run` 24 e `task` 20.
+- **`integration`**: o smoke dele pede o `integration-consumer` com o destino local liberado. Ele foi implantado com a liberação e, no fim, devolvido à configuração original.
+- **Lambda retirada**: a pilha `access-local` foi removida, e a API privada continuou a responder.
