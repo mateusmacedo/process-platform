@@ -1,6 +1,6 @@
 # Regras comuns do time (GH-313)
 
-- Pasta de trabalho: `/home/mateus/work/Projects/estudos/playground/.claude/worktrees/GH-322`. Todo comando do Bash começa com `cd` absoluto para ela. Nunca editar o checkout principal nem outra worktree.
+- Pasta de trabalho: `.claude/worktrees/GH-322`. Todo comando do Bash começa com `cd` absoluto para ela. Nunca editar o checkout principal nem outra worktree.
 - Ler antes: o `AGENTS.md` da raiz e o do escopo, as rules que eles citam, `plans/backend/GH-313-antes-da-operacao-assistida.md` (pacote 1) e as issues #322 e #334 (`gh issue view <n> -R mateusmacedo/process-platform`).
 - Escopo de escrita, sem exceção:
   - **arquiteto**: `plans/backend/GH-313-levantamento/` e, quando o pedido disser, `docs/`.

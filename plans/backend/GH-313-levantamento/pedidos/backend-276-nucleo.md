@@ -2,7 +2,7 @@
 
 Objetivo: o núcleo do `assistance` seguir três decisões do mantenedor que mudaram o que já está escrito.
 
-Pasta de trabalho: `/home/mateus/work/Projects/estudos/playground/.claude/worktrees/GH-276`, branch `feat/GH-276-assistance-base`. Valem as `regras-comuns.md`, trocando a pasta. Escrita: `apps/backend/assistance/core/src/**`, inclusive os testes, que neste pedido são seus, e o arquivo de retorno.
+Pasta de trabalho: `.claude/worktrees/GH-276`, branch `feat/GH-276-assistance-base`. Valem as `regras-comuns.md`, trocando a pasta. Escrita: `apps/backend/assistance/core/src/**`, inclusive os testes, que neste pedido são seus, e o arquivo de retorno.
 
 ## Ler antes
 
@@ -20,4 +20,4 @@ A persistência (`packages/assistance-persistence`), a permissão nova (1.4.3), 
 
 ## Conferência e retorno
 
-Não rode Gradle: diga o comando no retorno. Retorno em `/home/mateus/work/Projects/estudos/playground/.claude/worktrees/GH-322/plans/backend/GH-313-levantamento/retornos/backend-276-nucleo.md`.
+Não rode Gradle: diga o comando no retorno. Retorno em `.claude/worktrees/GH-322/plans/backend/GH-313-levantamento/retornos/backend-276-nucleo.md`.

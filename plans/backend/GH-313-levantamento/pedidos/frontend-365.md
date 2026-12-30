@@ -4,7 +4,7 @@ Objetivo: o painel troca de espaço pelo menu do usuário, leva o espaço no end
 
 ## Onde trabalhar
 
-- Pasta: `/home/mateus/work/Projects/estudos/playground/.claude/worktrees/GH-365`, branch `feat/GH-365-active-workspace`, com as dependências instaladas. Todo comando do Bash começa com `cd` absoluto para ela. Não edite nenhuma outra pasta, com uma exceção: o arquivo de retorno.
+- Pasta: `.claude/worktrees/GH-365`, branch `feat/GH-365-active-workspace`, com as dependências instaladas. Todo comando do Bash começa com `cd` absoluto para ela. Não edite nenhuma outra pasta, com uma exceção: o arquivo de retorno.
 - As regras de `regras-comuns.md`, nesta mesma pasta de pedidos, valem todas, trocando a pasta de trabalho pela de cima.
 - Escrita: `apps/frontend/backoffice/src/**`, menos os testes (`*.spec.*`), que são do qa. Se um teste que já existe quebrar por uma mudança pedida, não o edite: liste no retorno o arquivo, a asserção e o motivo.
 
@@ -33,4 +33,4 @@ Biome nos arquivos alterados (`./node_modules/.bin/biome check <arquivos>`) e, p
 
 ## Retorno
 
-`/home/mateus/work/Projects/estudos/playground/.claude/worktrees/GH-322/plans/backend/GH-313-levantamento/retornos/frontend-365-1.md`, com o que `regras-comuns.md` pede e, para o qa, a lista de comportamentos a testar, com o arquivo e o nome acessível de cada controle.
+`.claude/worktrees/GH-322/plans/backend/GH-313-levantamento/retornos/frontend-365-1.md`, com o que `regras-comuns.md` pede e, para o qa, a lista de comportamentos a testar, com o arquivo e o nome acessível de cada controle.
