@@ -41,9 +41,14 @@ const queued = lines(
   '          arn: x',
 );
 
+const declaration = '  static final String TYPE = "workspace.deleted.v1";';
+
+const unused = lines('class Route {', declaration, '}');
+
 const route = lines(
   'class Route {',
-  '  static final String TYPE = "workspace.deleted.v1";',
+  declaration,
+  '  boolean handles(String type) { return TYPE.equals(type); }',
   '}',
 );
 
@@ -125,13 +130,99 @@ describe('checkWorkspaceDeletion', () => {
     const errors = errorsIn(
       {
         [serverlessFile]: queued,
-        [`${assistance}/internal/core/route.go`]:
+        [`${assistance}/internal/core/route.go`]: lines(
           'const deleted = "workspace.deleted.v1"',
+          'func handles(t string) bool { return t == deleted }',
+        ),
       },
       consuming,
     );
 
     expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ['a constante Java sem uso', 'Route.java', unused],
+    [
+      'a constante Go sem uso',
+      'route.go',
+      'const deleted = "workspace.deleted.v1"',
+    ],
+    [
+      'o homônimo de outra classe',
+      'Route.java',
+      lines(
+        'class Route {',
+        '  static final String TYPE = "workspace.deleted.v1";',
+        '  boolean done(String detail) { return Handling.TYPE.equals(detail); }',
+        '}',
+      ),
+    ],
+    [
+      'a constante só escrita no log',
+      'Route.java',
+      lines(
+        'class Route {',
+        '  static final String TYPE = "workspace.deleted.v1";',
+        '  void start() { LOG.info(TYPE); }',
+        '}',
+      ),
+    ],
+  ])('reprova %s', (_case, name, content) => {
+    const errors = errorsIn(
+      { [serverlessFile]: queued, [`${assistance}/src/main/${name}`]: content },
+      consuming,
+    );
+
+    expect(errors).toEqual([expect.stringContaining('tratamento do tipo')]);
+  });
+
+  it.each([
+    [
+      'o literal devolvido pela rota',
+      {
+        'Route.java':
+          'class R { String type() { return "workspace.deleted.v1"; } }',
+      },
+    ],
+    [
+      'a constante num case',
+      {
+        'Route.java': lines(
+          'class Route {',
+          '  static final String TYPE = "workspace.deleted.v1";',
+          '  void on(String t) { switch (t) { case TYPE -> close(); } }',
+          '}',
+        ),
+      },
+    ],
+    [
+      'a constante comparada em outra classe',
+      {
+        'Route.java': unused,
+        'Message.java': lines(
+          'class Message {',
+          '  boolean other(String t) { return !Route.TYPE.equals(t); }',
+          '}',
+        ),
+      },
+    ],
+    [
+      'a constante Go como chave do mapa de rotas',
+      {
+        'route.go': lines(
+          'const deleted = "workspace.deleted.v1"',
+          'var routes = map[string]handler{deleted: closeWorkspace}',
+        ),
+      },
+    ],
+  ])('aprova %s', (_case, sources) => {
+    const files = { [serverlessFile]: queued };
+    for (const [name, content] of Object.entries(sources)) {
+      files[`${assistance}/src/main/${name}`] = content;
+    }
+
+    expect(errorsIn(files, consuming)).toEqual([]);
   });
 
   it('não toma a ação do IAM nem a fila de falhas por evento', () => {
