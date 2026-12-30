@@ -51,7 +51,41 @@ A atividade continua o trace que veio no cabeçalho do Temporal e nunca começa 
 | `503 keys_unavailable`                                     | O provedor não entregou as chaves que conferem o token                                                                                                                                                                                     |
 | `429 rate_limited`                                         | 20 conferências por minuto da pessoa, ou a taxa ou as vagas da conexão                                                                                                                                                                     |
 
-O `GET /health` responde 204. A ordem da conferência é: limite da pessoa, leitura da conexão no `process` (com o client de máquina do `activity-worker`), vaga, taxa e chamada `GET` pelo mesmo cliente protegido das atividades, sem seguir redirecionamento e sem ler o corpo. Ao preencher (`typing`), usa o resultado guardado por 5 minutos e só metade das vagas e da taxa (no mínimo 1); ao concluir (`deciding`), sempre chama a API e usa o guardado só se ela falhar. O prazo é de 3 s na API e 7,5 s na função. O log leva workspace, conexão, pessoa (o id interno), resultado, código do passo que falhou e duração, nunca o valor, o endereço nem o segredo; o pedido recusado antes da conferência deixa a linha `field_check_denied`, com o código.
+### Lote
+
+`POST /v1/workspaces/{workspaceId}/field-check-batches`, com o mesmo token, confere vários valores de uma vez, como as células de um grupo:
+
+```json
+{
+  "personId": "p1",
+  "purpose": "deciding",
+  "items": [
+    {
+      "connectionId": "c1",
+      "path": "/cnpj/v1/{valor}",
+      "value": "12345678000190"
+    },
+    {
+      "connectionId": "c1",
+      "path": "/cnpj/v1/{valor}",
+      "value": "98765432000110"
+    }
+  ]
+}
+```
+
+A resposta traz um resultado por item, na ordem do pedido:
+
+```json
+{ "results": [{ "result": "accepted" }, { "result": "unavailable" }] }
+```
+
+- De 1 a 500 itens, com até 50 valores distintos (conexão, caminho e valor); o repetido é conferido uma vez. Acima de 50, `400 too_many_checked_values`, com a contagem na mensagem. Um item inválido recusa o lote inteiro, com `400 invalid_input`, sem gastar limite.
+- O lote conta 1 no limite da pessoa e 1 por valor chamado na taxa da conexão. As vagas e a taxa são tomadas antes da primeira chamada: se não couber, `429 rate_limited` para o lote inteiro, sem chamada nenhuma. A taxa já contada não é devolvida.
+- As chamadas saem em paralelo, uma por vaga ocupada (a capacidade da conexão; ao preencher, a metade). O prazo é o mesmo de 7,5 s: o valor que não voltou é `unavailable`, e ao concluir vale o resultado guardado, quando houver.
+- O log é uma linha `field_check_batch` por lote, com itens (`cells`), distintos, contagens por veredito, códigos dos passos que falharam e duração; a medida EMF leva `FieldCheckBatchDuration`, `FieldCheckBatchFailures` e as contagens `FieldCheckBatchAccepted`, `Refused` e `Unavailable`.
+
+O `GET /health` responde 204. A ordem da conferência de um valor é: limite da pessoa, leitura da conexão no `process` (com o client de máquina do `activity-worker`), vaga, taxa e chamada `GET` pelo mesmo cliente protegido das atividades, sem seguir redirecionamento e sem ler o corpo. Ao preencher (`typing`), usa o resultado guardado por 5 minutos e só metade das vagas e da taxa (no mínimo 1); ao concluir (`deciding`), sempre chama a API e usa o guardado só se ela falhar. O prazo é de 3 s na API e 7,5 s na função. O log leva workspace, conexão, pessoa (o id interno), resultado, código do passo que falhou e duração, nunca o valor, o endereço nem o segredo; o pedido recusado antes da conferência deixa a linha `field_check_denied`, com o código.
 
 Variáveis da função (o `serverless.yml` as lê do SSM): `OIDC_ISSUER`, `OIDC_URL`, `OAUTH_BASE_URL`, `TASK_CLIENT_ID`, `WORKER_CLIENT_ID`, `WORKER_CLIENT_SECRET_ARN`, `PROCESS_BASE_URL`, `ACTIVITY_TABLE_NAME`, `CONNECTION_SECRET_PREFIX`, `LOG_LEVEL` e, opcional, `OTEL_EXPORTER_OTLP_ENDPOINT`. A URL base é publicada em `activity-worker/api/base-url`. Na tabela do worker, o cache é `CHECK#<workspaceId>#<connectionId>`, com o HMAC-SHA-256 do destino, do caminho e do valor (a chave sai do segredo do client de máquina), e o limite por pessoa é `RATE#PERSON#<personId>`, os dois com TTL. O deploy é `pnpm nx deploy activity-worker`, depois do `process`.
 
