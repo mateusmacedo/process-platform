@@ -9,6 +9,7 @@ import java.util.Set;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
+import dev.processplatform.rest.errors.AccessFailures;
 import dev.processplatform.rest.errors.UnansweredQueries;
 import dev.processplatform.task.core.domain.model.GroupId;
 import dev.processplatform.task.core.domain.model.GroupKind;
@@ -30,10 +31,10 @@ import jakarta.ws.rs.WebApplicationException;
  *
  * <p>
  * WHY: o {@code 404} do {@code access} é a resposta "não participa"; a outra
- * falha vira erro interno, com a causa no log, para o status do {@code access}
- * não chegar a quem chamou o task como se fosse dele. A mesma pessoa é lida uma
- * vez por requisição, porque a gravação que perde a disputa relê a tarefa e
- * confere de novo quem responde por ela.
+ * falha é traduzida ({@link AccessFailures}), para o que o {@code access}
+ * respondeu não chegar a quem chamou como se fosse deste serviço. A mesma
+ * pessoa é lida uma vez por requisição, porque a gravação que perde a disputa
+ * relê a tarefa e confere de novo quem responde por ela.
  */
 @RequestScoped
 public class AccessPeople implements People {
@@ -67,9 +68,7 @@ public class AccessPeople implements People {
         .map(found -> new WorkspaceMember(workspace, person,
             rolesOf(found.roles()), groupsOf(found.groups())))
         .onFailure(AccessPeople::isNotAMember).recoverWithNull().onFailure()
-        .transform(failure -> new IllegalStateException(
-            "o access não respondeu se a pessoa participa do workspace",
-            failure));
+        .transform(AccessFailures::translated);
   }
 
   private static Set<RoleId> rolesOf(List<String> roles) {

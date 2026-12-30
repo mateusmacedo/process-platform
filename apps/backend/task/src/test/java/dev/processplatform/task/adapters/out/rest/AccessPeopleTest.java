@@ -1,5 +1,6 @@
 package dev.processplatform.task.adapters.out.rest;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -113,26 +114,30 @@ class AccessPeopleTest {
   }
 
   @Test
-  void turnsAnyOtherFailureIntoAnInternalFailure() {
+  void turnsAnyOtherFailureAsTheCause() {
     WebApplicationException unauthorized = new WebApplicationException(401);
     answer(Uni.createFrom().failure(unauthorized));
     Uni<WorkspaceMember> lookup = people.member(LEGAL, BRUNO);
 
-    IllegalStateException failure = assertThrows(IllegalStateException.class,
+    Throwable failure = assertThrows(
+        Throwable.class,
         () -> await(lookup));
 
+    assertNotInternal(failure);
     assertSame(unauthorized, failure.getCause());
   }
 
   @Test
-  void turnsAFailureWithoutResponseIntoAnInternalFailure() {
+  void keepsAFailureWithoutResponseAsTheCause() {
     IllegalArgumentException broken = new IllegalArgumentException("rede");
     answer(Uni.createFrom().failure(broken));
     Uni<WorkspaceMember> lookup = people.member(LEGAL, BRUNO);
 
-    IllegalStateException failure = assertThrows(IllegalStateException.class,
+    Throwable failure = assertThrows(
+        Throwable.class,
         () -> await(lookup));
 
+    assertNotInternal(failure);
     assertSame(broken, failure.getCause());
   }
 
@@ -145,5 +150,10 @@ class AccessPeopleTest {
 
     assertEquals(BRUNO, await(people.member(LEGAL, BRUNO)).person());
     verify(access, times(2)).member("Bearer token-ana", "w-legal", "p-bruno");
+  }
+
+  private static void assertNotInternal(Throwable failure) {
+    assertFalse(failure instanceof IllegalStateException,
+        "the failure of the access is not an internal one: " + failure);
   }
 }

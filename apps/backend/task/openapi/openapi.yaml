@@ -664,6 +664,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Até 100 mudanças depois do cursor, mais velhas que 1 s, em\
             \ ordem, com o cursor da última; sem cursor, nenhuma mudança e a posiç\
@@ -726,6 +732,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -794,6 +806,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Uma página das tarefas, pelo estado e, dentro dele, da aberta\
             \ há mais tempo para a mais nova"
@@ -842,6 +860,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "A tarefa, com os dados do processo quando ela abriu"
           content:
@@ -882,6 +906,12 @@ paths:
         schema:
           type: string
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Página do histórico, do registro mais recente ao mais antigo"
           content:
@@ -965,6 +995,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: A tarefa reatribuída
           content:
@@ -1039,6 +1075,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: A tarefa assumida
           content:
@@ -1105,6 +1147,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:
@@ -1185,6 +1233,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "202":
           description: "O recibo: a decisão gravada, a caminho do processo"
           headers:
@@ -1255,6 +1309,12 @@ paths:
               $ref: "#/components/schemas/FieldCheckRequest"
         required: true
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: Veredito da conferência
           content:
@@ -1328,6 +1388,12 @@ paths:
               $ref: "#/components/schemas/TaskFileRequest"
         required: true
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: Arquivo guardado
           content:
@@ -1397,6 +1463,12 @@ paths:
           type: string
           pattern: \S
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/octet-stream:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: O conteúdo do arquivo
           content:
@@ -1466,6 +1538,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O access não deu as permissões (access_unavailable)
           content:
             application/json:
               schema:

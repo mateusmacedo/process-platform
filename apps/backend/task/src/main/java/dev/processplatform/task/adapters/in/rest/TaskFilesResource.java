@@ -31,6 +31,10 @@ import jakarta.ws.rs.core.MediaType;
 
 @Path("/v1/workspaces/{workspaceId}/tasks/{taskId}/files")
 @Authenticated
+@APIResponse(responseCode = "503",
+    description = "O access não deu as permissões (access_unavailable)",
+    content = @Content(
+        schema = @Schema(implementation = ErrorResponse.class)))
 public class TaskFilesResource {
 
   private final SendTaskFile sendTaskFile;

@@ -1,5 +1,6 @@
 package dev.processplatform.task.adapters.out.rest;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -78,12 +79,14 @@ class AccessGrantsTest {
   }
 
   @Test
-  void turnsTheFailureOfTheAccessIntoAnInternalError() {
+  void keepsTheFailureOfTheAccessAsTheCause() {
     when(access.me(anyString())).thenReturn(
         Uni.createFrom().failure(new RuntimeException("401 do access")));
 
-    IllegalStateException failure = assertThrows(IllegalStateException.class,
+    Throwable failure = assertThrows(
+        Throwable.class,
         () -> in(LEGAL));
+    assertNotInternal(failure);
     assertEquals("401 do access", failure.getCause().getMessage());
   }
 
@@ -105,9 +108,11 @@ class AccessGrantsTest {
         .thenReturn(Uni.createFrom().failure(new WebApplicationException(502)))
         .thenReturn(Uni.createFrom().failure(last));
 
-    IllegalStateException failure = assertThrows(IllegalStateException.class,
+    Throwable failure = assertThrows(
+        Throwable.class,
         this::askTheLegalGrants);
 
+    assertNotInternal(failure);
     assertSame(last, failure.getCause());
     verify(access, times(2)).me("Bearer token-1");
   }
@@ -117,12 +122,19 @@ class AccessGrantsTest {
     when(access.me(anyString())).thenReturn(
         Uni.createFrom().failure(new WebApplicationException(403)));
 
-    assertThrows(IllegalStateException.class, this::askTheLegalGrants);
+    Throwable failure = assertThrows(Throwable.class,
+        this::askTheLegalGrants);
+    assertNotInternal(failure);
 
     verify(access, times(1)).me("Bearer token-1");
   }
 
   private void askTheLegalGrants() {
     in(LEGAL);
+  }
+
+  private static void assertNotInternal(Throwable failure) {
+    assertFalse(failure instanceof IllegalStateException,
+        "the failure of the access is not an internal one: " + failure);
   }
 }

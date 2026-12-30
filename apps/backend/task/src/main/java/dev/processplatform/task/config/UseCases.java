@@ -1,5 +1,6 @@
 package dev.processplatform.task.config;
 
+import java.util.Map;
 import java.time.Clock;
 import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
@@ -29,6 +30,7 @@ import dev.processplatform.task.core.domain.port.out.TaskFiles;
 import dev.processplatform.task.core.domain.port.out.Tasks;
 import dev.processplatform.task.persistence.TableName;
 import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.rest.errors.AccessFailureCounter;
 import dev.processplatform.rest.errors.RefusalCounter;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
@@ -42,6 +44,15 @@ import jakarta.inject.Singleton;
  */
 @ApplicationScoped
 public class UseCases {
+
+  /** A medida dos pedidos parados porque o access não respondeu. */
+  @Produces
+  @ApplicationScoped
+  AccessFailureCounter accessFailures() {
+    MetricLines metrics = MetricLines.ofThisApplication();
+    return reason -> metrics.count(MetricLines.ACCESS_UNAVAILABLE, 1,
+        Map.of("reason", reason));
+  }
 
   /** A medida dos pedidos que a API responde com erro, por código. */
   @Produces
