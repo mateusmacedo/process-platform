@@ -1,6 +1,7 @@
 package dev.processplatform.tracing.fixtures;
 
 import io.opentelemetry.api.trace.SpanKind;
+import dev.processplatform.tracing.SpanCleaning;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.sdk.trace.ReadWriteSpan;
 import io.opentelemetry.sdk.trace.ReadableSpan;
@@ -14,7 +15,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.awaitility.Awaitility;
 
 /**
- * Guarda em memória cada span encerrado, para o teste de uma API os ler.
+ * Guarda em memória cada span encerrado, já limpo como sai do serviço, para o
+ * teste de uma API os ler.
  *
  * <p>
  * WHY: é um processador, e não um exportador, para o envio ao Collector seguir
@@ -26,6 +28,7 @@ public class RecordedSpans implements SpanProcessor {
   private static final Duration ARRIVAL_LIMIT = Duration.ofSeconds(5);
 
   private final List<SpanData> spans = new CopyOnWriteArrayList<>();
+  private final List<SpanData> produced = new CopyOnWriteArrayList<>();
 
   @Override
   public void onStart(Context parent, ReadWriteSpan span) {
@@ -39,7 +42,9 @@ public class RecordedSpans implements SpanProcessor {
 
   @Override
   public void onEnd(ReadableSpan span) {
-    spans.add(span.toSpanData());
+    SpanData original = span.toSpanData();
+    produced.add(original);
+    spans.add(SpanCleaning.clean(original));
   }
 
   @Override
@@ -78,5 +83,24 @@ public class RecordedSpans implements SpanProcessor {
 
   public List<SpanData> all() {
     return List.copyOf(spans);
+  }
+
+  /**
+   * Os spans como a instrumentação os produziu, antes da limpeza.
+   *
+   * <p>
+   * WHY: a afirmação de que um dado não foi posto no span passaria sempre sobre
+   * o span limpo.
+   */
+  public List<SpanData> asProduced() {
+    return List.copyOf(produced);
+  }
+
+  /** O span dado, como a instrumentação o produziu, antes da limpeza. */
+  public SpanData asProduced(SpanData cleaned) {
+    return produced.stream()
+        .filter(span -> span.getSpanContext().getSpanId()
+            .equals(cleaned.getSpanId()))
+        .findFirst().orElseThrow();
   }
 }
