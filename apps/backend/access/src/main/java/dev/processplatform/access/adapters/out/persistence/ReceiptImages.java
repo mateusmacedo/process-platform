@@ -71,9 +71,20 @@ final class ReceiptImages {
     };
   }
 
+  // NOTE: o recibo de um comando sem resposta não tem resultado gravado.
   static Object result(String format, Map<String, AttributeValue> fields) {
+    if (NONE.equals(format)) {
+      return null;
+    }
+    if (fields == null) {
+      throw new IllegalStateException("Recibo sem o resultado: " + format);
+    }
+    return stored(format, fields);
+  }
+
+  private static Object stored(String format,
+      Map<String, AttributeValue> fields) {
     return switch (format) {
-      case NONE -> null;
       case WORKSPACE -> toWorkspace(fields);
       case PERSON -> toPerson(fields);
       case ROLE -> toRole(fields);
