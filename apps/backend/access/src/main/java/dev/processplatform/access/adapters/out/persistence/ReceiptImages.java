@@ -107,7 +107,7 @@ final class ReceiptImages {
 
   private static Person toPerson(Map<String, AttributeValue> fields) {
     return new Person(new PersonId(read(fields, "id")), profile(fields),
-        fields.get("active").bool());
+        required(fields, "active").bool());
   }
 
   private static Profile profile(Map<String, AttributeValue> fields) {
@@ -168,7 +168,7 @@ final class ReceiptImages {
         MembershipStatus.valueOf(read(fields, "status")),
         invitedAt(fields),
         attributes(fields));
-    List<DirectoryGroup> groups = fields.get("groups").l().stream()
+    List<DirectoryGroup> groups = required(fields, "groups").l().stream()
         .map(group -> reference(group.m())).toList();
     return new WorkspaceMember(membership, profile(fields), groups);
   }
@@ -189,9 +189,10 @@ final class ReceiptImages {
 
   private static MemberAttributes attributes(
       Map<String, AttributeValue> fields) {
-    return new MemberAttributes(fields.get("attributes").m().entrySet().stream()
-        .collect(Collectors.toMap(Map.Entry::getKey,
-            attribute -> attribute.getValue().s())));
+    return new MemberAttributes(
+        required(fields, "attributes").m().entrySet().stream()
+            .collect(Collectors.toMap(Map.Entry::getKey,
+                attribute -> attribute.getValue().s())));
   }
 
   private static Map<String, AttributeValue> changedMember(
@@ -212,7 +213,18 @@ final class ReceiptImages {
   }
 
   private static String read(Map<String, AttributeValue> fields, String name) {
-    return fields.get(name).s();
+    return required(fields, name).s();
+  }
+
+  // WHY: recibo sem um campo é dado que esta versão não sabe ler; o erro diz
+  // qual falta, em vez de um nulo sem nome no log.
+  private static AttributeValue required(Map<String, AttributeValue> fields,
+      String name) {
+    AttributeValue value = fields.get(name);
+    if (value == null) {
+      throw new IllegalStateException("Recibo sem o campo: " + name);
+    }
+    return value;
   }
 
   private static <T> AttributeValue texts(Set<T> values,
@@ -223,7 +235,8 @@ final class ReceiptImages {
 
   private static <T> Set<T> set(Map<String, AttributeValue> fields, String name,
       Function<String, T> value) {
-    return fields.get(name).l().stream().map(item -> value.apply(item.s()))
+    return required(fields, name).l().stream()
+        .map(item -> value.apply(item.s()))
         .collect(Collectors.toSet());
   }
 }
