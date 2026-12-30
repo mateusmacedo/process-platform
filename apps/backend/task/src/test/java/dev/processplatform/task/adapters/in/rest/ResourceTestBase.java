@@ -13,6 +13,7 @@ import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.junit.jupiter.api.BeforeEach;
 
 import dev.processplatform.process.graph.domain.model.FieldCheck;
+import dev.processplatform.task.adapters.out.persistence.InMemoryFieldCheckReceipts;
 import dev.processplatform.task.adapters.out.persistence.InMemoryReceipts;
 import dev.processplatform.task.adapters.out.persistence.InMemoryTasks;
 import dev.processplatform.task.adapters.out.rest.AccessClient;
@@ -69,12 +70,16 @@ abstract class ResourceTestBase {
   @Inject
   InMemoryReceipts receipts;
 
+  @Inject
+  InMemoryFieldCheckReceipts fieldCheckReceipts;
+
   private String person = "p-ana";
 
   @BeforeEach
   void startEmpty() {
     tasks.clear();
     receipts.clear();
+    fieldCheckReceipts.clear();
     person = "p-ana";
     grant(ALL);
     when(access.member(anyString(), anyString(), anyString()))

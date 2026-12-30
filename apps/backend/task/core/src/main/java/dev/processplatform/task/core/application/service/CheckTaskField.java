@@ -1,5 +1,13 @@
 package dev.processplatform.task.core.application.service;
 
+import dev.processplatform.idempotency.IdempotencyKey;
+import dev.processplatform.idempotency.IdempotencyRefusal;
+import dev.processplatform.idempotency.NewReceipt;
+import dev.processplatform.idempotency.Receipt;
+import dev.processplatform.idempotency.ReceiptScope;
+import dev.processplatform.idempotency.Replay;
+import dev.processplatform.task.core.TaskError;
+import dev.processplatform.task.core.domain.port.out.FieldCheckReceipts;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
@@ -8,6 +16,7 @@ import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.PendingCheck;
 import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.TaskPermission;
+import dev.processplatform.task.core.domain.model.WorkspaceGrants;
 import dev.processplatform.task.core.domain.port.out.FieldChecker.Purpose;
 import dev.processplatform.task.core.domain.port.out.Grants;
 import dev.processplatform.task.core.domain.port.out.People;
@@ -41,14 +50,32 @@ public final class CheckTaskField {
     }
   }
 
+  /** A chave do pedido, o resumo dele e o aviso de resposta pelo recibo. */
+  public record Key(IdempotencyKey key, String requestHash,
+      Runnable replayed) {
+
+    public Key {
+      Objects.requireNonNull(key, "key");
+      Objects.requireNonNull(requestHash, "requestHash");
+      Objects.requireNonNull(replayed, "replayed");
+    }
+  }
+
+  private static final String KEY_REUSED = "A chave de idempotência já foi"
+      + " usada em outro pedido.";
+  private static final String IN_PROGRESS = "Esta conferência já está em"
+      + " andamento.";
+
   private final Grants grants;
   private final Callers callers;
   private final Tasks tasks;
   private final Clock clock;
   private final FieldChecks checks;
+  private final FieldCheckReceipts receipts;
 
   public CheckTaskField(Grants grants, People people, Tasks tasks, Clock clock,
-      FieldChecks checks) {
+      FieldChecks checks, FieldCheckReceipts receipts) {
+    this.receipts = Objects.requireNonNull(receipts, "receipts");
     this.grants = Objects.requireNonNull(grants, "grants");
     this.callers = new Callers(people);
     this.tasks = Objects.requireNonNull(tasks, "tasks");
@@ -56,25 +83,74 @@ public final class CheckTaskField {
     this.checks = Objects.requireNonNull(checks, "checks");
   }
 
-  public Uni<Verdict> execute(Command command) {
+  public Uni<Verdict> execute(Command command, Key key) {
     Objects.requireNonNull(command, "command");
+    Objects.requireNonNull(key, "key");
     TaskTarget target = command.target();
     return grants.in(target.workspace()).flatMap(granted -> {
       granted.require(REQUIRED);
-      return TaskLookup.require(tasks, target.workspace(), target.task())
-          .flatMap(task -> callers.actingOn(granted, task).flatMap(caller -> {
-            task.requireAnswerableBy(caller, clock.instant());
-            return check(command, task, granted.person());
-          }));
+      ReceiptScope scope = new ReceiptScope(
+          target.workspace().value() + "/" + granted.person().value(),
+          key.key());
+      return receipt(scope, key).flatMap(found -> found == null
+          ? answerable(command, granted)
+              .flatMap(task -> reserved(command, task, granted, scope, key))
+          : replay(key, found));
     });
   }
 
-  private Uni<Verdict> check(Command command, HumanTask task, PersonId person) {
+  private Uni<HumanTask> answerable(Command command, WorkspaceGrants granted) {
+    TaskTarget target = command.target();
+    return TaskLookup.require(tasks, target.workspace(), target.task())
+        .flatMap(task -> callers.actingOn(granted, task).map(caller -> {
+          task.requireAnswerableBy(caller, clock.instant());
+          return task;
+        }));
+  }
+
+  private Uni<Verdict> reserved(Command command, HumanTask task,
+      WorkspaceGrants granted, ReceiptScope scope, Key key) {
     PendingCheck field = task.form().typedCheck(command.fieldId(),
         command.value());
+    return receipts.reserve(scope, key.requestHash(), clock.instant())
+        .flatMap(mine -> mine
+            ? call(command, field, granted.person(), scope, key)
+            : taken(scope, key));
+  }
+
+  // WHY: sem veredito não há o que repetir, e a chave volta a valer para a
+  // próxima tentativa.
+  private Uni<Verdict> call(Command command, PendingCheck field,
+      PersonId person, ReceiptScope scope, Key key) {
     return checks.one(command.target(), person, field, Purpose.TYPING)
         .map(result -> new Verdict(result, result == FieldVerdict.REFUSED
             ? Optional.of(field.check().message())
-            : Optional.empty()));
+            : Optional.empty()))
+        .onFailure().call(() -> receipts.release(scope, key.requestHash()))
+        .call(verdict -> verdict.result() == FieldVerdict.UNAVAILABLE
+            ? receipts.release(scope, key.requestHash())
+            : receipts.complete(
+                new NewReceipt(scope, key.requestHash(), verdict),
+                clock.instant()));
+  }
+
+  private Uni<Verdict> taken(ReceiptScope scope, Key key) {
+    return receipt(scope, key).flatMap(found -> found == null
+        ? Uni.createFrom().failure(TaskError.conflict(IN_PROGRESS))
+        : replay(key, found));
+  }
+
+  private Uni<Verdict> replay(Key key, Receipt found) {
+    if (found.result() instanceof FieldCheckReceipts.InProgress) {
+      return Uni.createFrom().failure(TaskError.conflict(IN_PROGRESS));
+    }
+    key.replayed().run();
+    return Uni.createFrom().item(found.result(Verdict.class));
+  }
+
+  private Uni<Receipt> receipt(ReceiptScope scope, Key key) {
+    return Replay.find(receipts, scope, key.requestHash())
+        .onFailure(IdempotencyRefusal.class)
+        .transform(refusal -> TaskError.idempotencyKeyReused(KEY_REUSED));
   }
 }

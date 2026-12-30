@@ -1,17 +1,28 @@
 package dev.processplatform.task.adapters.in.rest;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import dev.processplatform.tracing.fixtures.MeasureLines;
+import dev.processplatform.idempotency.Receipt;
+import dev.processplatform.idempotency.ReceiptScope;
 import dev.processplatform.task.adapters.out.rest.HttpFieldChecker;
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.domain.model.FieldVerdict;
@@ -45,7 +56,12 @@ class TaskFieldChecksResourceTest extends ResourceTestBase {
   }
 
   private static Response check(String value) {
-    return given().contentType(ContentType.JSON)
+    return check(UUID.randomUUID().toString(), value);
+  }
+
+  private static Response check(String key, String value) {
+    return given().header("Idempotency-Key", key)
+        .contentType(ContentType.JSON)
         .body(Map.of("fieldId", "f-cnpj", "value", value)).when()
         .post(TASK + "/field-checks");
   }
@@ -133,5 +149,88 @@ class TaskFieldChecksResourceTest extends ResourceTestBase {
         .when().post(TASK + "/decisions").then().statusCode(409)
         .body("error.code", equalTo("field_check_unavailable"))
         .body("error.fields[0].name", equalTo("f-code"));
+  }
+
+  @Test
+  void refusesACheckWithoutTheIdempotencyKeyWithoutAsking() {
+    given().contentType(ContentType.JSON)
+        .body(Map.of("fieldId", "f-cnpj", "value", "11")).when()
+        .post(TASK + "/field-checks").then().statusCode(400)
+        .body("error.code", equalTo("invalid_input"));
+
+    verifyNoInteractions(checker);
+  }
+
+  @Test
+  void aRepeatedCheckAsksOnceAndAnswersTheFirstVerdict() {
+    String key = UUID.randomUUID().toString();
+    answer(FieldVerdict.ACCEPTED);
+    check(key, "11").then().statusCode(200).body("result",
+        equalTo("accepted"));
+
+    answer(FieldVerdict.REFUSED);
+    check(key, "11").then().statusCode(200)
+        .body("result", equalTo("accepted"))
+        .body("message", nullValue());
+
+    verify(checker, times(1)).check(any());
+  }
+
+  @Test
+  void theSameKeyWithAnotherValueIsRefusedWithoutAsking() {
+    String key = UUID.randomUUID().toString();
+    answer(FieldVerdict.ACCEPTED);
+    check(key, "11").then().statusCode(200);
+
+    check(key, "22").then().statusCode(409).body("error.code",
+        equalTo("idempotency_key_reused"));
+
+    verify(checker, times(1)).check(any());
+  }
+
+  @Test
+  void logsAndMeasuresTheRecognisedRepetitionWithoutKeyOrValue() {
+    String key = UUID.randomUUID().toString();
+    answer(FieldVerdict.ACCEPTED);
+    check(key, "11222333000181").then().statusCode(200);
+    CapturedLog log = CapturedLog.start();
+    try (MeasureLines measures = MeasureLines.capture()) {
+      check(key, "11222333000181").then().statusCode(200);
+
+      List<String> replayed = measures.of("ReplayedRequests");
+      assertEquals(1, replayed.size());
+      assertFalse(replayed.getFirst().contains(key), replayed.getFirst());
+      assertTrue(log.text().contains("Request replayed operation="),
+          log.text());
+      assertTrue(log.text().contains("checkTaskField"), log.text());
+      assertFalse(
+          log.text().contains(key) || log.text().contains("11222333000181"),
+          log.text());
+    } finally {
+      log.stop();
+    }
+  }
+
+  @Test
+  void keepsTheReceiptUnderSomethingElseThanTheSentKey() {
+    String key = UUID.randomUUID().toString();
+    answer(FieldVerdict.ACCEPTED);
+
+    check(key, "11").then().statusCode(200);
+
+    assertEquals(1, fieldCheckReceipts.kept().size());
+    ReceiptScope kept = fieldCheckReceipts.kept().keySet().iterator().next();
+    assertNotEquals(key, kept.key().value());
+  }
+
+  @Test
+  void keepsTheRequestHashBoundToTheSentKey() {
+    answer(FieldVerdict.ACCEPTED);
+
+    check(UUID.randomUUID().toString(), "11").then().statusCode(200);
+    check(UUID.randomUUID().toString(), "11").then().statusCode(200);
+
+    assertEquals(2, fieldCheckReceipts.kept().values().stream()
+        .map(Receipt::requestHash).distinct().count());
   }
 }
