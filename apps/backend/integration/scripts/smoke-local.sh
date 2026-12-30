@@ -67,7 +67,7 @@ api_url="$(ssm_value "${service}/api/base-url" 2>/dev/null)" ||
   { fail "o ${service} não está implantado no Floci (pnpm nx deploy ${service})"; exit 1; }
 readonly api_url
 access_url="$(ssm_value access/api/base-url 2>/dev/null)" ||
-  { fail "o access não está no ar no Floci (pnpm nx deploy access e pnpm nx docker:run access)"; exit 1; }
+  { fail "o access não está no ar no Floci (pnpm nx docker:run access)"; exit 1; }
 readonly access_url
 board_url="$(ssm_value board/api/base-url 2>/dev/null)" ||
   { fail "o board não está implantado no Floci (pnpm nx deploy board)"; exit 1; }
