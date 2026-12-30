@@ -42,16 +42,18 @@ public final class LogContext implements AutoCloseable {
   public static final String CHILD_RUN_ID = "childRunId";
   public static final String PARTNER_ID = "partnerId";
   public static final String CONNECTION_ID = "connectionId";
+  public static final String SUGGESTION_ID = "suggestionId";
 
   /**
    * As chaves que a rota ou a mensagem pode citar. WHY: só entram no mapa com
    * valor, para o de quem não as cita ficar como sempre foi.
    */
   private static final List<String> CITED = List.of(TASK_ID, BOARD_ID,
-      PROCESS_ID, INCIDENT_ID, CHILD_RUN_ID, PARTNER_ID, CONNECTION_ID);
+      PROCESS_ID, INCIDENT_ID, CHILD_RUN_ID, PARTNER_ID, CONNECTION_ID,
+      SUGGESTION_ID);
   static final List<String> KEYS = List.of(WORKSPACE_ID, CARD_ID, RUN_ID,
       ACTIVATION_ID, OPERATION_ID, TASK_ID, BOARD_ID, PROCESS_ID, INCIDENT_ID,
-      CHILD_RUN_ID, PARTNER_ID, CONNECTION_ID);
+      CHILD_RUN_ID, PARTNER_ID, CONNECTION_ID, SUGGESTION_ID);
 
   private LogContext() {
   }

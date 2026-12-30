@@ -8,6 +8,11 @@ import org.junit.jupiter.api.Test;
 class IdempotencyKeyTest {
 
   @Test
+  void refusesAMissingKey() {
+    assertInvalid(null);
+  }
+
+  @Test
   void refusesAnEmptyKey() {
     assertInvalid("");
   }
