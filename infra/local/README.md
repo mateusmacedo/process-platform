@@ -44,7 +44,7 @@ curl -s http://localhost:4566/_floci/health
 
 `AWS_ENDPOINT_URL` é lido pelo AWS CLI v2 e pelos SDKs atuais (JS v3, Java v2, Go v2, boto3), então os apps não precisam de configuração de endpoint no código.
 
-A sonda (`scripts/probe-orchestration.sh`) cria recursos de prefixo `probe-`, confere o que o Floci de fato executa, e não só aceita, e apaga tudo no fim, inclusive sobras de uma rodada interrompida. Cada verificação sai como `executa`, `responde` ou `falha`, e qualquer falha devolve código diferente de zero. Rode de novo a cada atualização da imagem do Floci. Ela só aceita endpoint local (`localhost`, `127.0.0.1` ou `floci`). A verificação de `Task` com Lambda Java chama a função do `access` (variável `PROBE_JAVA_FUNCTION`, padrão `access-local-handler`): sem o `access` implantado (`pnpm nx deploy access`), ela falha.
+A sonda (`scripts/probe-orchestration.sh`) cria recursos de prefixo `probe-`, confere o que o Floci de fato executa, e não só aceita, e apaga tudo no fim, inclusive sobras de uma rodada interrompida. Cada verificação sai como `executa`, `responde` ou `falha`, e qualquer falha devolve código diferente de zero. Rode de novo a cada atualização da imagem do Floci. Ela só aceita endpoint local (`localhost`, `127.0.0.1` ou `floci`). A verificação de `Task` com Lambda Java chama a função do `board` (variável `PROBE_JAVA_FUNCTION`, padrão `board-local-handler`): sem o `board` implantado (`pnpm nx deploy board`), ela falha.
 
 A interface web fica em `http://localhost:4566/_floci/ui`. Na primeira visita o Floci sobe o container `floci/floci-ui` (porta 4500, só em loopback, imagem fixada por `tag@digest` no compose) e redireciona quando ele estiver pronto.
 

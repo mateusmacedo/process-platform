@@ -58,7 +58,7 @@ readonly PARALLEL_EXPECTED_OUTPUT='{"left":"left","right":"right"}'
 readonly MAP_ITEMS=10
 readonly MAP_MAX_CONCURRENCY=2
 readonly MAP_ROUNDS=20
-readonly PROBE_JAVA_FUNCTION="${PROBE_JAVA_FUNCTION:-access-local-handler}"
+readonly PROBE_JAVA_FUNCTION="${PROBE_JAVA_FUNCTION:-board-local-handler}"
 # WHY: "$default" é o nome da rota do API Gateway, e não uma variável.
 # shellcheck disable=SC2016
 readonly HEALTH_EVENT='{"version":"2.0","routeKey":"$default","rawPath":"/health","rawQueryString":"","headers":{"host":"localhost"},"requestContext":{"http":{"method":"GET","path":"/health","protocol":"HTTP/1.1","sourceIp":"127.0.0.1","userAgent":"probe"},"requestId":"probe","routeKey":"$default","stage":"$default","timeEpoch":0},"isBase64Encoded":false}'
@@ -782,7 +782,7 @@ probe_stepfunctions_lambda() {
     }}
   }')
   if ! awsl lambda get-function --function-name "$PROBE_JAVA_FUNCTION" >/dev/null 2>&1; then
-    record "stepfunctions: Task com Lambda Java" "$OUTCOME_FAILS" "função ${PROBE_JAVA_FUNCTION} ausente; rode pnpm nx deploy access"
+    record "stepfunctions: Task com Lambda Java" "$OUTCOME_FAILS" "função ${PROBE_JAVA_FUNCTION} ausente; rode pnpm nx deploy board"
     return
   fi
   machine=$(awsl stepfunctions create-state-machine --name "${PROBE_PREFIX}lambda" --type STANDARD \
