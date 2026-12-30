@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type RefObject,
   useContext,
+  useEffect,
   useId,
   useInsertionEffect,
   useRef,
@@ -22,6 +23,10 @@ export interface SwitchGuardRegistry {
   readonly register: (id: string, guard: RefObject<SwitchGuard>) => () => void;
   /** As telas com alteração pendente agora. */
   readonly pending: () => readonly SwitchGuard[];
+  /** Marca um diálogo de troca como aberto e devolve quem desmarca. */
+  readonly openDialog: () => () => void;
+  readonly hasOpenDialog: () => boolean;
+  /** Esquece as telas e os diálogos, para a troca confirmada não ser segurada. */
   readonly clear: () => void;
 }
 
@@ -29,6 +34,7 @@ const SwitchGuardContext = createContext<SwitchGuardRegistry | null>(null);
 
 function createRegistry(): SwitchGuardRegistry {
   const guards = new Map<string, RefObject<SwitchGuard>>();
+  const dialogs = new Set<symbol>();
   return {
     register: (id, guard) => {
       guards.set(id, guard);
@@ -40,8 +46,33 @@ function createRegistry(): SwitchGuardRegistry {
       Array.from(guards.values(), (guard) => guard.current).filter(
         (guard) => guard.hasChanges,
       ),
-    clear: () => guards.clear(),
+    openDialog: () => {
+      const dialog = Symbol();
+      dialogs.add(dialog);
+      return () => {
+        dialogs.delete(dialog);
+      };
+    },
+    hasOpenDialog: () => dialogs.size > 0,
+    clear: () => {
+      guards.clear();
+      dialogs.clear();
+    },
   };
+}
+
+// WHY: um ouvinte só, sobre o registro, também vale para o rascunho da tela que o Next mantém escondida.
+function useLeavingWarning(registry: SwitchGuardRegistry): void {
+  useEffect(() => {
+    function warn(event: BeforeUnloadEvent): void {
+      if (registry.pending().length > 0) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    }
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [registry]);
 }
 
 export interface SwitchGuardProviderProps {
@@ -52,6 +83,7 @@ export function SwitchGuardProvider({
   children,
 }: Readonly<SwitchGuardProviderProps>) {
   const [registry] = useState(createRegistry);
+  useLeavingWarning(registry);
   return <SwitchGuardContext value={registry}>{children}</SwitchGuardContext>;
 }
 

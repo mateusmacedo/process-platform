@@ -18,7 +18,12 @@ import { BrandLogo, BrandSignet } from '@/icons/brand';
 import { PanelLink } from '@/shared/ui/panel-link';
 
 import { AppSidebarNav } from './app-sidebar-nav';
-import { buildNav, type NavItem, navItems } from './nav';
+import {
+  buildNav,
+  buildNavWithoutWorkspace,
+  type NavItem,
+  navItems,
+} from './nav';
 import { useShell } from './shell-context';
 
 /**
@@ -39,6 +44,9 @@ function focusedByKeyboard(target: Element): boolean {
 function navFor(session: Session): readonly NavItem[] {
   if (lacksWorkspace(session)) {
     return [];
+  }
+  if (session.refusedWorkspaceId !== undefined) {
+    return buildNavWithoutWorkspace(navItems, session.platformAdmin);
   }
   return buildNav(navItems, session.permissions, session.platformAdmin);
 }

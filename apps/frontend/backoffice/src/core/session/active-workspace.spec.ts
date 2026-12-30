@@ -51,14 +51,36 @@ describe('resolveActiveWorkspace', () => {
     expect(resolved).toEqual({ workspace: LEGAL });
   });
 
-  it('pula o endereço que a pessoa não alcança, sem marcar perda', () => {
+  it('recusa o endereço que a pessoa não alcança, sem escolher outro espaço', () => {
     const resolved = resolveActiveWorkspace({
       workspaces: ALL,
       addressId: 'w-alheio',
       tabId: 'w-2',
     });
 
-    expect(resolved).toEqual({ workspace: SALES });
+    expect(resolved).toEqual({ refusedId: 'w-alheio' });
+  });
+
+  it('recusa o endereço alheio também em uma aba nova', () => {
+    const resolved = resolveActiveWorkspace({
+      workspaces: ALL,
+      addressId: 'w-alheio',
+      tabId: null,
+      accountIds: ['w-2'],
+    });
+
+    expect(resolved).toEqual({ refusedId: 'w-alheio' });
+  });
+
+  it('sem espaços, um endereço diferente do da aba não é recusa', () => {
+    const resolved = resolveActiveWorkspace({
+      workspaces: [],
+      addressId: 'w-alheio',
+      tabId: 'w-1',
+    });
+
+    expect(resolved.refusedId).toBeUndefined();
+    expect(resolved.workspace).toBeUndefined();
   });
 
   it('quando o da aba saiu da lista, abre o da conta e diz qual se perdeu', () => {

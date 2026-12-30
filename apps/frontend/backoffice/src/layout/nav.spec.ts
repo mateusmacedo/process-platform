@@ -2,6 +2,8 @@ import {
   ANY_SESSION,
   allowsRoute,
   buildNav,
+  buildNavWithoutWorkspace,
+  isWorkspaceFreeRoute,
   type NavItem,
   navItems,
   PLATFORM_ADMIN_ONLY,
@@ -382,5 +384,68 @@ describe('buildNav', () => {
     expect(buildNav([group], new Set())).toEqual([
       { ...group, items: [group.items[1]] },
     ]);
+  });
+});
+
+function namesOf(items: readonly NavItem[]): string[] {
+  return items.flatMap((item) =>
+    item.kind === 'group' ? item.items.map((link) => link.name) : [item.name],
+  );
+}
+
+describe('buildNavWithoutWorkspace', () => {
+  it('deixa só as telas que não são de um espaço', () => {
+    expect(namesOf(buildNavWithoutWorkspace(navItems))).toEqual([
+      'Início',
+      'Espaços de trabalho',
+    ]);
+  });
+
+  it('soma Pessoas para quem administra, sem as telas de um espaço', () => {
+    expect(namesOf(buildNavWithoutWorkspace(navItems, true))).toEqual([
+      'Início',
+      'Espaços de trabalho',
+      'Pessoas',
+    ]);
+  });
+});
+
+describe('buildNavWithoutWorkspace com link solto de um espaço', () => {
+  it('tira o link, mesmo de quem administra a plataforma', () => {
+    const items: readonly NavItem[] = [
+      {
+        kind: 'link',
+        name: 'Relatórios',
+        href: '/r',
+        permission: 'boards:read',
+      },
+      { kind: 'link', name: 'Início', href: '/', permission: ANY_SESSION },
+    ];
+
+    expect(namesOf(buildNavWithoutWorkspace(items, true))).toEqual(['Início']);
+  });
+});
+
+describe('isWorkspaceFreeRoute', () => {
+  it.each([
+    '/',
+    '/perfil',
+    '/administracao/espacos',
+    '/administracao/espacos/espaco',
+    '/administracao/pessoas',
+  ])('%s abre sem espaço', (pathname) => {
+    expect(isWorkspaceFreeRoute(pathname)).toBe(true);
+  });
+
+  it.each([
+    '/quadro',
+    '/quadro/automacoes',
+    '/processos',
+    '/processos/execucao',
+    '/processos/tarefas',
+    '/administracao/conexoes',
+    '/administracao/integracoes',
+  ])('%s é de um espaço', (pathname) => {
+    expect(isWorkspaceFreeRoute(pathname)).toBe(false);
   });
 });

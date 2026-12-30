@@ -57,6 +57,17 @@ describe('AppFooter', () => {
     expect(screen.getByText('Espaço: Jurídico')).toBeTruthy();
   });
 
+  it('na recusa, diz que nenhum espaço está aberto, sem o nome de nenhum', () => {
+    renderFooter({
+      ...SESSION,
+      activeWorkspace: undefined,
+      refusedWorkspaceId: 'w-alheio',
+    });
+
+    expect(screen.getByText('Nenhum espaço de trabalho aberto')).toBeTruthy();
+    expect(screen.queryByText(/Espaço:/)).toBeNull();
+  });
+
   it.each<[string, Session]>([
     ['enquanto a sessão carrega', { ...SESSION, status: 'loading' }],
     ['sem espaço ativo', { ...SESSION, activeWorkspace: undefined }],

@@ -299,4 +299,44 @@ describe('WorkspaceGate no shell do painel', () => {
     expect(screen.getByText(LOSS)).toBeTruthy();
     expect(session.current).toHaveBeenCalledTimes(2);
   });
+
+  it('a recusa persiste nas telas sem espaço, sem gravar na aba, até a pessoa escolher', async () => {
+    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-2');
+    await open({ path: '/quadro?espaco=w-alheio' });
+    await screen.findByRole('heading', REFUSAL);
+
+    await act(async () => window.history.pushState(null, '', '/perfil'));
+
+    expect(screen.queryByRole('heading', REFUSAL)).toBeNull();
+    expect(currentPath()).toBe('/perfil');
+    expect(
+      within(footer()).getByText('Nenhum espaço de trabalho aberto'),
+    ).toBeTruthy();
+    expect(window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBe(
+      'w-2',
+    );
+
+    await act(async () => window.history.pushState(null, '', '/quadro'));
+
+    expect(screen.getByRole('heading', REFUSAL)).toBeTruthy();
+    expect(currentPath()).toBe('/quadro');
+    expect(window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBe(
+      'w-2',
+    );
+  });
+
+  it('a recusa de um link para espaço alheio também persiste nas telas sem espaço', async () => {
+    await open({ path: '/quadro?espaco=w-1' });
+    await screen.findByRole('button', { name: 'Abrir link de Vendas' });
+
+    await act(async () =>
+      window.history.pushState(null, '', '/quadro?espaco=w-alheio'),
+    );
+    await act(async () => window.history.pushState(null, '', '/perfil'));
+
+    expect(currentPath()).toBe('/perfil');
+    expect(
+      within(footer()).getByText('Nenhum espaço de trabalho aberto'),
+    ).toBeTruthy();
+  });
 });

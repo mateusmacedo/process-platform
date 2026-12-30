@@ -236,6 +236,47 @@ describe('useBffSession', () => {
     expect(window.localStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBeNull();
   });
 
+  it('um endereço alheio deixa a sessão sem espaço, sem permissões e sem gravar na aba', async () => {
+    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, 'w-1');
+    const options = harness({
+      check: WITH_TWO_WORKSPACES,
+      path: '/quadro?espaco=w-alheio',
+    });
+
+    const { result } = renderHook(() => useBffSession(options));
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.refusedWorkspaceId).toBe('w-alheio');
+    expect(result.current.activeWorkspace).toBeUndefined();
+    expect(result.current.permissions.size).toBe(0);
+    expect(result.current.lostWorkspaceId).toBeUndefined();
+    expect(window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBe(
+      'w-1',
+    );
+  });
+
+  it('escolher um espaço alheio recusa, e escolher um alcançável encerra a recusa', async () => {
+    const options = harness({ check: WITH_TWO_WORKSPACES });
+    const { result } = renderHook(() => useBffSession(options));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    act(() => result.current.selectWorkspace?.('w-alheio'));
+
+    expect(result.current.refusedWorkspaceId).toBe('w-alheio');
+    expect(result.current.activeWorkspace).toBeUndefined();
+    expect(window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBe(
+      'w-1',
+    );
+
+    act(() => result.current.selectWorkspace?.('w-2'));
+
+    expect(result.current.refusedWorkspaceId).toBeUndefined();
+    expect(result.current.activeWorkspace).toEqual(SALES);
+    expect(window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY)).toBe(
+      'w-2',
+    );
+  });
+
   it('com o armazenamento bloqueado, usa o primeiro workspace e a troca vale até recarregar', async () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('bloqueado');

@@ -304,4 +304,19 @@ describe('AppSidebar', () => {
       expect(sidebar.className).not.toContain(NARROW);
     });
   });
+
+  it('na recusa, mostra só o que não é de um espaço, mesmo a quem administra', () => {
+    renderSidebar({
+      session: {
+        ...SIGNED_IN_SESSION,
+        platformAdmin: true,
+        refusedWorkspaceId: 'w-alheio',
+      },
+    });
+
+    expect(screen.getByRole('link', { name: 'Início' })).toBeTruthy();
+    expect(screen.queryByText('Quadro')).toBeNull();
+    expect(screen.queryByText('Processos')).toBeNull();
+    expect(screen.queryByText('Conexões')).toBeNull();
+  });
 });

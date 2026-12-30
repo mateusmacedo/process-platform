@@ -185,10 +185,14 @@ export function useBffSession({
   }, [api, navigate]);
 
   const selectWorkspace = useCallback((workspaceId: string) => {
-    setChoice({ addressId: workspaceId, tabId: workspaceId });
+    setChoice(({ tabId }) => ({ addressId: workspaceId, tabId }));
   }, []);
 
-  const { workspace: activeWorkspace, lostId } = resolveActiveWorkspace({
+  const {
+    workspace: activeWorkspace,
+    lostId,
+    refusedId,
+  } = resolveActiveWorkspace({
     workspaces: state.workspaces,
     accountIds: state.recentWorkspaceIds,
     ...choice,
@@ -217,6 +221,7 @@ export function useBffSession({
       permissions: permissionsOf(activeWorkspace),
       activeWorkspace,
       lostWorkspaceId: choice.lostId,
+      refusedWorkspaceId: refusedId,
       reload,
       recheck,
       signIn,
@@ -227,6 +232,7 @@ export function useBffSession({
       state,
       activeWorkspace,
       choice.lostId,
+      refusedId,
       reload,
       recheck,
       signIn,

@@ -206,6 +206,33 @@ export function buildNav(
   );
 }
 
+function isWorkspaceFree(link: NavLink): boolean {
+  return (
+    link.permission === ANY_SESSION || link.permission === PLATFORM_ADMIN_ONLY
+  );
+}
+
+/** A rota abre sem espaço: não é de item nenhum do menu, ou é de um que não pertence a um espaço. */
+export function isWorkspaceFreeRoute(pathname: string): boolean {
+  const link = activeLink({ pathname, items: navItems });
+  return link === undefined || isWorkspaceFree(link);
+}
+
+/** O menu de quem está sem espaço aberto: só as telas que não são de um espaço. */
+export function buildNavWithoutWorkspace(
+  items: readonly NavItem[],
+  platformAdmin = false,
+): NavItem[] {
+  const independent = items
+    .map((item) =>
+      item.kind === 'group'
+        ? { ...item, items: item.items.filter(isWorkspaceFree) }
+        : item,
+    )
+    .filter((item) => item.kind !== 'link' || isWorkspaceFree(item));
+  return buildNav(independent, new Set(), platformAdmin);
+}
+
 function hasEntryBeforeNextTitle(
   items: readonly NavItem[],
   titleIndex: number,

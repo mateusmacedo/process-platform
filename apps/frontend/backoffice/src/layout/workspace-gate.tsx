@@ -12,6 +12,7 @@ import type { Session, WorkspaceAccess } from '@/core/session/session';
 import { useSession } from '@/core/session/session-context';
 import { LoadingState } from '@/shared/ui/states';
 
+import { isWorkspaceFreeRoute } from './nav';
 import { switchTarget } from './switch-target';
 import { WorkspaceDialog } from './workspace-dialog';
 
@@ -100,14 +101,15 @@ function LostWorkspaceExit({
 
 interface AddressedContentProps {
   readonly session: Session;
-  readonly active: WorkspaceAccess;
+  readonly active?: WorkspaceAccess;
   readonly children: ReactNode;
 }
 
 /**
  * O endereço manda no espaço: se ele pede outro que a pessoa alcança, a sessão troca antes de qualquer tela montar; se
- * pede um que ela não alcança, aparece a recusa; sem pedido, o espaço em uso vai para o endereço. A `key` descarta na
- * troca tudo o que as telas tinham, inclusive as que o Next mantém escondidas.
+ * pede um que ela não alcança, aparece a recusa e a sessão fica sem espaço até a escolha, abrindo só as telas que não
+ * são de um espaço; sem pedido, o espaço em uso vai para o endereço. A `key` descarta na troca tudo o que as telas
+ * tinham, inclusive as que o Next mantém escondidas.
  */
 function AddressedContent({
   session,
@@ -118,23 +120,30 @@ function AddressedContent({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const requested = searchParams.get(WORKSPACE_PARAM);
-  const differs = requested !== null && requested !== active.id;
+  const differs = requested !== null && requested !== active?.id;
   const reachable =
     differs && workspaces.some((workspace) => workspace.id === requested);
-  const leavingLost = differs && !reachable && requested === lostWorkspaceId;
+  const leavingLost =
+    active !== undefined &&
+    differs &&
+    !reachable &&
+    requested === lostWorkspaceId;
   const refused = differs && !reachable && !leavingLost;
 
   useEffect(() => {
-    if (reachable && requested !== null) {
+    if (differs && !leavingLost && requested !== null) {
       selectWorkspace?.(requested);
     }
-  }, [reachable, requested, selectWorkspace]);
+  }, [differs, leavingLost, requested, selectWorkspace]);
 
   if (refused) {
     return <WorkspaceRefusal />;
   }
   if (reachable) {
     return <LoadingState label={SWITCHING_LABEL} />;
+  }
+  if (!active) {
+    return isWorkspaceFreeRoute(pathname) ? children : <WorkspaceRefusal />;
   }
   if (leavingLost) {
     return (
@@ -162,11 +171,15 @@ export interface WorkspaceGateProps {
   readonly children: ReactNode;
 }
 
-/** NOTE: sem espaço ativo (sessão ainda sem resposta, ou pessoa sem espaço), quem decide é o `SessionGate`. */
+/**
+ * NOTE: sem espaço ativo nem recusa (sessão ainda sem resposta, ou pessoa sem espaço), quem decide é o `SessionGate`.
+ */
 export function WorkspaceGate({ children }: Readonly<WorkspaceGateProps>) {
   const session = useSession();
-  const { status, activeWorkspace } = session;
-  if (status !== 'ready' || !activeWorkspace) {
+  const { status, activeWorkspace, refusedWorkspaceId } = session;
+  const addressed =
+    activeWorkspace !== undefined || refusedWorkspaceId !== undefined;
+  if (status !== 'ready' || !addressed) {
     return children;
   }
   return (

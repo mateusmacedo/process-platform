@@ -11,13 +11,20 @@ export interface WorkspaceMenuProps {
   readonly onSwitch: () => void;
 }
 
-/** O trecho do menu do usuário com o espaço em uso e, com dois ou mais, a troca. */
+/** O trecho do menu do usuário com o espaço em uso e a troca, quando há outro para escolher. */
 export function WorkspaceMenu({ onSwitch }: Readonly<WorkspaceMenuProps>) {
-  const { status, workspaces, activeWorkspace, selectWorkspace } = useSession();
+  const {
+    status,
+    workspaces,
+    activeWorkspace,
+    refusedWorkspaceId,
+    selectWorkspace,
+  } = useSession();
   if (status !== 'ready' || !workspaces) {
     return null;
   }
-  const canSwitch = workspaces.length > 1 && selectWorkspace !== undefined;
+  const hasAnother = workspaces.length > 1 || refusedWorkspaceId !== undefined;
+  const canSwitch = hasAnother && selectWorkspace !== undefined;
   return (
     <>
       <div className="px-3 py-2">

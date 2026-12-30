@@ -11,10 +11,10 @@ import { NO_ACCESS_PAGE } from '@/core/session/session-routes';
 import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import { SESSION_EXPIRED_MESSAGE } from '@/shared/api/api-result';
 import { ErrorState, LoadingState } from '@/shared/ui/states';
-
 import { AppFooter } from './app-footer';
 import { AppHeader } from './app-header';
 import { AppSidebar } from './app-sidebar';
+import { HistorySwitchGuard } from './history-switch-guard';
 import { allowsRoute, navItems } from './nav';
 import { ShellProvider } from './shell-context';
 import { WorkspaceGate } from './workspace-gate';
@@ -130,6 +130,7 @@ export function DefaultLayout({ children }: Readonly<DefaultLayoutProps>) {
         >
           Pular para o conteúdo
         </a>
+        <HistorySwitchGuard />
         <AppSidebar />
         <div className="wrapper d-flex flex-column min-vh-100">
           <AppHeader />
