@@ -19,9 +19,8 @@ import dev.processplatform.process.graph.domain.model.StepField;
  * que a pessoa lê ao resolver a etapa), quando são lista de opções, de ao
  * menos uma opção ({@code validation-step-fields.ts}) e, quando são lista, do
  * tipo dos itens: texto, número ou data (ADR 0041). O grupo precisa de 1 a 10
- * subcampos, com as mesmas regras de nome e de opções dentro dele, sem valor
- * inicial no grupo nem no subcampo e sem regra de exibição no subcampo. No
- * "para cada" e na etapa que se repete, o campo não pode ser lista nem grupo,
+ * subcampos, com as mesmas regras de nome, de opções, de itens e de arquivo
+ * dentro dele e sem valor inicial no grupo nem no subcampo. No "para cada" e na etapa que se repete, o campo não pode ser lista nem grupo,
  * porque o resultado de cada campo já é a lista dos itens. O campo de arquivo
  * precisa dos tipos e do tamanho que aceita, não tem valor inicial e só existe
  * na etapa que uma pessoa resolve (ADR 0053). Tipo de nó sem campos fica de
@@ -87,14 +86,14 @@ final class StepFieldRules {
       issues.addAll(groupIssues(node, field, fieldName));
     }
     if (field.isFile()) {
-      issues.addAll(fileIssues(node, field, fieldName));
+      issues.addAll(fileIssues(node, field,
+          node.name() + ": o campo de arquivo \"" + fieldName + "\""));
     }
     return issues;
   }
 
   private static List<ValidationIssue> fileIssues(Node node, StepField field,
-      String fieldName) {
-    String where = node.name() + ": o campo de arquivo \"" + fieldName + "\"";
+      String where) {
     FileRules rules = field.file();
     List<ValidationIssue> issues = new ArrayList<>();
     if (WITHOUT_A_PERSON.contains(node.kind())) {
@@ -174,15 +173,21 @@ final class StepFieldRules {
     if (!StepField.SUBFIELD_TYPES.contains(subfield.type())) {
       issues.add(fieldIssue("invalid-subfield-type", node, subfield,
           where + ": " + subfieldName
-              + " precisa ser texto, número, data, escolha ou caixa."));
+              + " precisa ser texto, texto longo, número, data, escolha, caixa,"
+              + " lista ou arquivo."));
+    }
+    if (subfield.lacksItemType()) {
+      issues.add(fieldIssue("invalid-list-item-type", node, subfield,
+          where + ": " + subfieldName
+              + " precisa do tipo dos itens: texto, número ou data."));
+    }
+    if (subfield.isFile()) {
+      issues.addAll(
+          fileIssues(node, subfield, where + ": " + subfieldName));
     }
     if (!Names.isBlank(subfield.initial())) {
       issues.add(fieldIssue("subfield-initial", node, subfield,
           where + ": " + subfieldName + NO_INITIAL_VALUE));
-    }
-    if (subfield.hasVisibilityRule()) {
-      issues.add(fieldIssue("subfield-visibility", node, subfield,
-          where + ": " + subfieldName + " não pode ter regra de exibição."));
     }
     return issues;
   }

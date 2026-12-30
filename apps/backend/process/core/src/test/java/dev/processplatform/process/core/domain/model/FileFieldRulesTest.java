@@ -7,7 +7,6 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
@@ -87,12 +86,14 @@ class FileFieldRulesTest {
   }
 
   @Test
-  void aFileDoesNotEnterAGroup() {
+  void aFileEntersAGroupWithTheSameRules() {
     StepField group = StepField.of("g", "Sócios", StepField.GROUP)
         .withFields(List.of(file(PDF)));
+    StepField untyped = group.withFields(List.of(file(null)));
 
-    assertTrue(keys(of(NodeKind.TASK, group))
-        .contains("invalid-subfield-type:f:h"));
+    assertEquals(List.of(), of(NodeKind.TASK, group));
+    assertEquals(List.of("invalid-file-types:f:h"),
+        keys(of(NodeKind.TASK, untyped)));
   }
 
   @Test

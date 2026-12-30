@@ -14,9 +14,9 @@ import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.StepField;
 
 /**
- * As regras da conferência de um campo por API (ADR 0054): só o campo de
- * texto de primeiro nível, numa etapa que uma pessoa resolve, com caminho e
- * mensagem válidos e uma conexão HTTP do workspace.
+ * As regras da conferência de um campo por API (ADR 0054): só o campo ou
+ * subcampo de texto, numa etapa que uma pessoa resolve, com caminho e mensagem
+ * válidos e uma conexão HTTP do workspace. O teto por etapa soma os dois.
  */
 final class FieldCheckRules {
 
@@ -25,19 +25,18 @@ final class FieldCheckRules {
   private FieldCheckRules() {
   }
 
+  /** Um campo ou subcampo e como a mensagem o chama. */
+  private record Named(StepField field, String where) {
+  }
+
   /** O que dá para conferir só com o bloco. */
   static List<ValidationIssue> of(Node node) {
     List<ValidationIssue> issues = new ArrayList<>();
     int checked = 0;
-    int position = 0;
-    for (StepField field : node.data().fields()) {
-      position++;
-      String where = node.name() + ": o campo \"" + field.nameAt(position)
-          + "\"";
-      issues.addAll(subfieldIssues(node, field, where));
-      if (field.hasCheck()) {
+    for (Named named : named(node, node.data().fields())) {
+      if (named.field().hasCheck()) {
         checked++;
-        issues.addAll(checkIssues(node, field, where));
+        issues.addAll(checkIssues(node, named.field(), named.where()));
       }
     }
     if (checked > MAX_PER_STEP) {
@@ -54,12 +53,9 @@ final class FieldCheckRules {
       WorkspaceConnections connections) {
     List<ValidationIssue> issues = new ArrayList<>();
     for (Node node : level.nodes()) {
-      int position = 0;
-      for (StepField field : fieldsOf(node)) {
-        position++;
-        if (field.hasCheck()) {
-          connectionIssue(node, field, node.name() + ": o campo \""
-              + field.nameAt(position) + "\"", connections)
+      for (Named named : named(node, fieldsOf(node))) {
+        if (named.field().hasCheck()) {
+          connectionIssue(node, named.field(), named.where(), connections)
               .ifPresent(issues::add);
         }
       }
@@ -71,7 +67,8 @@ final class FieldCheckRules {
   static Set<ConnectionId> connectionIds(Graph graph) {
     Set<ConnectionId> used = new HashSet<>();
     for (Node node : graph.nodes()) {
-      for (StepField field : fieldsOf(node)) {
+      for (Named named : named(node, fieldsOf(node))) {
+        StepField field = named.field();
         if (field.hasCheck() && field.check().hasConnection()) {
           used.add(new ConnectionId(field.check().connectionId()));
         }
@@ -92,16 +89,22 @@ final class FieldCheckRules {
     return node.data().fields();
   }
 
-  private static List<ValidationIssue> subfieldIssues(Node node,
-      StepField group, String where) {
-    List<ValidationIssue> issues = new ArrayList<>();
-    for (StepField subfield : group.subfields()) {
-      if (subfield.hasCheck()) {
-        issues.add(issue("field-check-in-group", node, subfield,
-            where + " não pode conferir um subcampo por API."));
+  private static List<Named> named(Node node, List<StepField> fields) {
+    List<Named> named = new ArrayList<>();
+    int position = 0;
+    for (StepField field : fields) {
+      position++;
+      String where = node.name() + ": o campo \"" + field.nameAt(position)
+          + "\"";
+      named.add(new Named(field, where));
+      int subposition = 0;
+      for (StepField subfield : field.subfields()) {
+        subposition++;
+        named.add(new Named(subfield, where + ", subcampo \""
+            + subfield.nameAt(subposition) + "\","));
       }
     }
-    return issues;
+    return named;
   }
 
   private static List<ValidationIssue> checkIssues(Node node, StepField field,
