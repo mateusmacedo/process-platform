@@ -184,6 +184,76 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Recusas por espaço excluído",
+      "description": "Efeitos que o quadro recusou porque o espaço foi excluído, na API e nos consumidores, por effect. A recusa é esperada.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (effect) (count_over_time({service_name=~\"board|board-consumer\"} |= `\"Name\":\"DeletedWorkspaceRefusals\"` | json effect=\"effect\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{effect}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Situação do espaço sem resposta",
+      "description": "Consultas ao access sobre o espaço que ficaram sem resposta nos consumidores do quadro, por effect.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (effect) (count_over_time({service_name=\"board-consumer\"} |= `\"Name\":\"WorkspaceStatusUnavailable\"` | json effect=\"effect\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{effect}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
     }
   ]
 }

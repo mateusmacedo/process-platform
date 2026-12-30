@@ -893,6 +893,76 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Recusas por espaço excluído",
+      "description": "Efeitos que a execução recusou porque o espaço foi excluído, por effect. A recusa é esperada.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 96,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (effect) (count_over_time({service_name=\"run-worker\"} |= `\"Name\":\"DeletedWorkspaceRefusals\"` | json effect=\"effect\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{effect}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Situação do espaço sem resposta",
+      "description": "Consultas ao access sobre o espaço que ficaram sem resposta no worker da execução, por effect.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 96,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (effect) (count_over_time({service_name=\"run-worker\"} |= `\"Name\":\"WorkspaceStatusUnavailable\"` | json effect=\"effect\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{effect}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
     }
   ]
 }
