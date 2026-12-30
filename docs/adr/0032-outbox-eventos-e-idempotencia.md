@@ -44,5 +44,17 @@ Este adendo estende a regra dos comandos idempotentes e não altera a decisão a
 - A repetição com resposta só sai depois da permissão atual de quem pede.
 - Limite aceito: o recibo é a única memória da tentativa. Se a concessão da administração cai antes dele, outra pessoa retira a administração e a primeira repete a chave, a repetição concede de novo: sem recibo, ela é um pedido novo de quem tem permissão, e o servidor não tem como saber a ordem das intenções.
 - Limite aceito: a criação de pessoa que valeu no provedor e caiu antes do registro, seguida do primeiro acesso da pessoa e da repetição, responde `409`. A pessoa existe e nada se duplica.
-- A checagem `tools/ai/check-idempotency.mjs` reprova, no `pnpm lint` e no CI, rota de gravação sem a chave obrigatória e sem o motivo da dispensa. As rotas que ainda não cumprem estão nomeadas, uma a uma, na lista `PENDING` dela; a entrada que passa a cumprir também reprova.
-- Os demais serviços continuam com a cópia própria da chave e do recibo; o `process` passa à lib pela issue #325.
+- A checagem `tools/ai/check-idempotency.mjs` reprova, no `pnpm lint` e no CI, rota de gravação sem a chave obrigatória e sem o motivo da dispensa. A rota que ainda não cumpre só passa se for nomeada na lista `PENDING` dela, hoje vazia; a entrada que passa a cumprir também reprova.
+- O `process` também usa a lib, e o `run` e o `task` a usam nas gravações do adendo seguinte; as demais gravações mantêm o código de cada serviço.
+
+## Adendo (30/12/2026): chave nas gravações do `process`, do `run` e do `task`
+
+Este adendo estende a regra dos comandos idempotentes e não altera a decisão acima.
+
+- **`process`**: toda rota que grava exige `Idempotency-Key`, inclusive as da volta a uma revisão e dos conjuntos de exemplo ([ADR 0039](./0039-modelagem-simulacao-e-publicacao-de-processos.md)). Ficam dispensadas, com `x-idempotency-exempt`, a validação, a simulação, a leitura de contrato e a conversão de schema, que não gravam. A ordem no caso de uso é permissão, recibo e só então o alvo e a precondição, para a repetição de um pedido que deu certo não receber `412` nem `404`.
+- **Recibo do `process`**: `requestHash` continua com o resumo de método e caminho, que o código anterior lê, e `bodyHash` leva o de método, caminho e corpo; o recibo sem `bodyHash` é comparado pelo primeiro. `kind` diz o tipo da resposta guardada. Assim a implantação e a volta não transformam uma repetição em `409`.
+- **Disputa no `process`**: sem reserva. Uma das transações ganha, e quem perde relê o recibo. Sem recibo ainda, a disputa nos itens do agregado sai como `412 precondition_failed`, e a disputa no próprio recibo, como `409 conflict`. O documento do rascunho que sobra no S3 de uma transação recusada é apagado; a falha da limpeza vira `WARN`.
+- **`run`**: criar plano de migração, trocar o mapa de nós e cancelar lote passam a exigir a chave, com o recibo na mesma transação da mudança.
+- **`task`**: a conferência de campo, que chama um serviço de fora, exige a chave. Ela reserva a chave por 30 segundos antes da chamada e guarda o veredito por 24 horas; sem veredito (`unavailable` ou falha), a chave é solta. Outra tentativa enquanto a primeira roda recebe `409 conflict`. Se a reserva vence e outra tentativa grava primeiro, quem já tem o veredito o devolve, e vale o recibo do outro.
+- **Valor digitado fora do recibo**: o recibo da conferência não guarda o valor, e o resumo do pedido é um HMAC com a própria chave de repetição, guardado sob o SHA-256 dela (`ConcealedRequest`, na lib), porque o SHA-256 comum de um valor curto, como um CPF, sai por tentativa.
+- A repetição respondida pelo recibo conta na medida `ReplayedRequests`, por serviço e operação.
