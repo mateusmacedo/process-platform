@@ -79,6 +79,17 @@ function VersionsDialog({
   );
 }
 
+/** A janela já fechou: a recusa da gravação aparece como aviso na tela. */
+async function showRefusal(
+  workspace: CatalogDialogsProps['workspace'],
+  refusal: Promise<string | null>,
+): Promise<void> {
+  const message = await refusal;
+  if (message !== null) {
+    workspace.showNotice(message);
+  }
+}
+
 /** As janelas do catálogo: nome, descrição, arquivar, arquivados, versões e a confirmação da troca de processo. */
 export function CatalogDialogs({
   workspace,
@@ -124,11 +135,7 @@ export function CatalogDialogs({
           initialDescription={active.description ?? ''}
           onSave={(description) => {
             close();
-            void actions.describe(description).then((refusal) => {
-              if (refusal !== null) {
-                workspace.showNotice(refusal);
-              }
-            });
+            void showRefusal(workspace, actions.describe(description));
           }}
           onCancel={close}
         />
