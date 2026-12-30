@@ -670,7 +670,6 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **E2e, conclusão com a API de conferência fora do ar**: 1) o simulado solta a chave quando o veredito é indisponível, como o `task` de verdade; 2) afrouxar o teste. **Escolhida**: 1: o defeito era do simulado, que repetia a primeira resposta. O segundo e2e tinha um seletor que casava com dois elementos, e ficou preciso.
 - **Achados do Sonar**: corrigidos na causa, sem marcar nem suprimir. Origem: `GH-313-levantamento/retornos/sonar-369-backend.md`, com as opções de cada um. O recibo de conferência sem a imagem do recurso falhava com `NullPointerException`; agora usa o `keptResult`, como os outros recibos. O recurso de processos, com 8 dependências, passou a receber dois grupos de casos de uso, no molde do `board` (`AutomationUseCases`).
 - **Cobertura do código novo em 89,8%**: 1) testes do núcleo para o histórico e os conjuntos de exemplo, que só tinham teste pela API; 2) só o mínimo para passar de 90%. **Escolhida**: 1: a regra desses casos de uso (posse, limite, revisão velha, repetição) mora no núcleo.
-||||||| parent of fdb860673 (docs(docs): record the decisions of the cited option)
 
 ### 94. A opção citada na expressão (passos A e B do pacote 3, #352) (30/12/2026, 15:21)
 
@@ -687,3 +686,57 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **Uma linha de log por lote**, com as contagens por veredito, e não uma por valor, como dizia o desenho: 50 linhas por decisão seriam ruído.
 - **Limite conhecido**: conexão com taxa por minuto menor que os valores distintos do lote responde sempre `429`. A mensagem ao usuário e o aviso no editor entram no passo das telas (E).
 - **Testes reforçados na conferência**: a ordem dos resultados e o pedido inválido fora da medida não tinham teste que os segurasse; agora têm. As sete sabotagens da rota caem.
+
+### 96. Grupo com todos os tipos, condição e conferência na célula (passo C1 do pacote 3, #352) (30/12/2026, 16:13)
+
+- **Origem**: `GH-313-levantamento/retornos/formularios-grupo-1.md`, com as onze decisões e as opções de cada uma, aceitas como vieram.
+- **A regra da linha existe num lugar só** (`RowRules`, em `process-graph`), usada por `task`, `run` e simulação.
+- **Lote só quando há célula a conferir**: a decisão sem grupo age como antes. Com célula, os campos do topo entram no mesmo lote e contam nos 50 valores distintos.
+- **Histórico antigo do Temporal**: sem mudança no interpretador. O teto de 100 KiB fica nas bordas do pedido, e nenhuma versão publicada antes tem os atributos novos, porque a publicação os recusava.
+
+### 97. Infraestrutura do lote, testes do grupo e duas divergências (passos C3 e D1 do pacote 3, #352) (30/12/2026, 16:30)
+
+- **Origem**: `retornos/formularios-infra-1.md` (seis decisões) e `retornos/formularios-grupo-qa.md` (seis decisões), aceitas como vieram. O teste novo do alerta foi visto falhar com a regra trocada.
+- **Linha em que tudo que foi preenchido ficou oculto. Opções**: 1) recusar como linha vazia, com o endereço da linha; perde: a pessoa precisa tirar a linha; 2) descartar a linha em silêncio; perde: os números das linhas seguintes mudam, e os erros apontam para a linha errada. **Escolhida**: a 1. O painel passa a aceitar o endereço só com o grupo e a linha.
+- **Tamanho do grupo**: quebra de linha e tabulação contam 2 bytes, como o JSON as escreve. Contavam 6, e um texto longo com muitas quebras era recusado antes dos 100 KiB.
+- **Compatibilidade**: o qa não escreveu o caso de definição, versão e execução no formato antigo, porque os mapeadores não mudaram. A tarefa tem o caso. Aceito, com a prova real na conferência do Floci.
+
+### 98. Exceção no incidente: o que foi aceito e o que muda (passo D2 do pacote 3, #352) (30/12/2026, 16:36)
+
+- **Origem**: `retornos/formularios-excecao-backend.md`, com nove decisões. Sete aceitas como vieram, duas mudadas abaixo.
+- **Reuso com o `task`. Opções**: 1) duplicar o cliente e a regra dos 50 valores em cada serviço (a do agente); perde: a rule `services-java` manda para uma lib o código que dois serviços usam, e as cópias se afastam; 2) regra comum no `process-graph` e adaptador na lib nova `field-check-client`; perde: mais um projeto. **Escolhida**: a 2.
+- **Marca no dado da execução. Opções**: 1) só no histórico (a do agente); perde: o valor que passou sem conferência aparece na etapa como conferido; 2) levar a marca ao dado, em campo opcional que o histórico antigo lê como vazio. **Escolhida**: a 2.
+- **Espaço que já existe**: o papel `Administrador` não ganha sozinho a `executions:override-check`; a administração da plataforma a inclui. É o mesmo limite do ADR 0049, e vai ao mantenedor no relato.
+- **Volta atrás**: depois do primeiro incidente resolvido com exceção, a versão anterior do `run` não lê aquele registro. A correção é para a frente, e o texto do PR diz isso.
+
+### 99. Lib da conferência, marca no incidente e telas (passos D2b e E do pacote 3, #352) (30/12/2026, 17:17)
+
+- **Origem**: `GH-313-levantamento/retornos/formularios-lib-backend.md` e `formularios-telas.md`, com as opções de cada decisão, aceitas como vieram, salvo o que está abaixo.
+- **Célula sem conferência na decisão da tarefa**: 1) aceitar o endereço da célula na marca, também na tarefa; 2) manter o filtro por campo do topo; perde: a célula sumia do dado sem aviso. **Escolhida**: 1.
+- **Nome acessível da célula**: 1) o grupo e a linha no `fieldset`, com o rótulo do subcampo no controle; 2) o caminho inteiro em `aria-label`, como o desenho dizia; perde: o nome falado deixa de ser igual ao rótulo visível. **Escolhida**: 1, com teste por papel e nome.
+- **Foco ao remover uma linha**: 1) a linha seguinte ou, sem ela, o botão de acrescentar, como já era; 2) o botão da linha anterior, como o desenho dizia; perde: muda um comportamento já testado, sem ganho para quem usa teclado. **Escolhida**: 1.
+- **Telas sem medida nova no navegador**: 1) a recusa e a exceção ficam no log e na medida do servidor, e a base já registra erro e lentidão de tela; 2) um evento próprio do grupo; perde: repete o que o servidor já diz. **Escolhida**: 1.
+- **Um PR com cinco issues** (definição do mantenedor, 30/12/2026, 17:12): a #352 sai no mesmo PR da #353, da #325, da #276 e da #277. Registro completo na entrada 107 do `GH-275-relatorio-de-decisoes.md`.
+
+### 100. Marcas do "para cada" quando o incidente termina sem conclusão (passo D3 do pacote 3, #352) (30/12/2026, 17:34)
+
+- **Origem**: `GH-313-levantamento/retornos/formularios-excecao-qa.md`, seção "Defeito achado". O `skip` da última volta gravava o dado das voltas anteriores sem dizer quais campos passaram sem conferência.
+- **Opções**: 1) o `skip` conclui a etapa com as marcas já juntadas, sem aceitar marca nova da própria mensagem, e o `fail` descarta as marcas que sobram; 2) tratar só o `skip`; perde: a marca que sobra do `fail` poderia aparecer numa passada seguinte da mesma etapa, dentro de um Laço. 3) deixar como estava e documentar; perde: o dado parece conferido sem ter sido.
+- **Escolhida**: 1, no `UncheckedMarks`, o mesmo lugar que já trata a decisão da tarefa.
+- **Texto do Laço**: o nó Laço não junta as voltas, porque o dado de uma volta substitui o da anterior. O comentário dizia o contrário e foi corrigido; o código já estava certo.
+- **Aceitos como estão**: a justificativa é medida no REST com os espaços das pontas e no núcleo sem eles (o REST pode recusar um texto de 500 caracteres mais espaços, e nunca aceita um inválido).
+
+### 101. Fechamento das telas e do contrato dos formulários (passo F do pacote 3, #352) (30/12/2026, 19:15)
+
+- **Condição do subcampo quando a chave citada muda**: a verificação de tipos acusou a chamada, e a leitura mostrou o defeito: no topo a regra do menu acompanhava a chave nova, e na linha do grupo não. **Opções**: 1) a regra da linha acompanha a chave do subcampo e a do campo do topo; 2) só acertar o tipo e deixar a regra quebrada, com o aviso da tela; perde: a pessoa refaz cada condição à mão. **Escolhida**: 1, com teste que falhou antes da correção (`field-visibility.spec.ts`).
+- **Tipos do subcampo no contrato do `task`**: o `DataSubfield` não dizia `long-text`, `list` nem `file`, que a resposta já traz. **Opções**: 1) completar a lista; 2) tirar a lista e deixar texto livre; perde: o cliente não sabe o que esperar. **Escolhida**: 1.
+- **Exceção no incidente sem painel**: **Opções**: 1) painel próprio no quadro das integrações, com o teste do Terraform; 2) só a medida. **Escolhida**: 1, pela rule `observability-delivery`.
+- **Provas das telas**: 13 sabotagens de uma linha, e as 13 derrubaram o teste. A de número 8 rodou primeiro contra o arquivo de teste errado e não caiu; refeita contra `group-records.spec.ts`, caiu.
+- **Montagem do grafo do Nx travada**: em 30/12, das 18:15 às 18:38, o leitor de Java do `@nx/gradle` ficou parado num arquivo de teste do `integration`; o mesmo arquivo, lido à parte com a mesma biblioteca, levou menos de meio segundo, e a repetição passou. A causa não foi achada. **Opções**: 1) prazo de 15 minutos nas chamadas do Nx dos roteiros locais; 2) desligar a leitura dos testes no plugin; perde: muda a esteira por uma falha vista uma vez. **Escolhida**: 1.
+
+### 102. Nome do arquivo na célula de um grupo, lido pela regra de exibição (30/12/2026, 20:20)
+
+A conferência de tipos do painel apontou que a linha de um grupo pode trazer arquivo e a regra o recebia cru, enquanto a definição (ADR 0053) é ler o nome. O caso comum novo falhou também no Java: a resposta de um grupo não passava pelo `FileReference.asRead`. O defeito estava dos dois lados.
+
+- **Correção**: 1) calar o tipo com uma conversão; 2) trocar o arquivo pelo nome também dentro da linha. **Escolhida**: 2, com dois casos novos no arquivo comum aos dois lados (`form-visibility-cases.json`); o primeiro falhou no painel e no Java antes das correções.
+- **Sabotagem 45**: a primeira versão não compilava, porque o `switch` cobra todos os códigos. Refeita trocando a resposta, e o teste caiu.

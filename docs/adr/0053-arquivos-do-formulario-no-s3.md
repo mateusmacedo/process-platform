@@ -18,7 +18,7 @@ O [ADR 0036](./0036-anexos-do-cartao-no-s3-pelo-bff.md) já resolveu o caso do c
 
 **O `task` guarda o arquivo e responde por ele.** O bucket é do Terraform, em L2, pelo módulo `s3-bucket`, com nome e ARN no SSM (`task/files-bucket/{name,arn}`). A chave do objeto é `<workspace>/<tarefa>/<arquivo>`. O navegador fala só com o BFF, e a URL pré-assinada continua fora, como no ADR 0036.
 
-**O campo é do tipo `file`.** O desenho declara os tipos aceitos e o tamanho máximo, até 500 KB. Os tipos vêm de um catálogo fechado por extensão (PDF, imagem, documento, planilha e texto); SVG e HTML ficam de fora, porque o navegador os executa. O campo aceita um arquivo só, não tem valor inicial e não entra em grupo de linhas, em tarefa automatizada nem em envio de mensagem.
+**O campo é do tipo `file`.** O desenho declara os tipos aceitos e o tamanho máximo, até 500 KB. Os tipos vêm de um catálogo fechado por extensão (PDF, imagem, documento, planilha e texto); SVG e HTML ficam de fora, porque o navegador os executa. O campo aceita um arquivo só, não tem valor inicial e não entra em tarefa automatizada nem em envio de mensagem. Ele pode ser subcampo de um grupo que se repete, com um arquivo por linha, e o envio diz o grupo e o subcampo.
 
 **O valor é uma referência, montada pelo `task`.** Ao decidir, a pessoa manda o id do arquivo. O `task` confere que ele é desta tarefa e deste campo e grava `{ fileId, taskId, name, mediaType, size }`. O `taskId` na referência acha o arquivo depois da migração. Bucket e chave nunca aparecem nela.
 
@@ -50,4 +50,4 @@ Alternativas que ficaram de fora:
   - Não há antivírus. O download seguro protege o navegador, e não a máquina de quem abre o arquivo.
   - O nome do arquivo vai no `task.decided.v1` e chega aos webhooks do `integration`, como os textos do formulário.
   - O contrato `v1` passa a levar um objeto como valor, com produtor e consumidores mudando juntos, como o [ADR 0041](./0041-listas-laco-declarado-e-para-cada.md) fez com a lista e o grupo.
-- **Gatilho de revisão**: arquivo acima de 500 KB, mais de um arquivo por campo, arquivo dentro de um grupo de linhas, exigência de antivírus ou uma política de expurgo da execução.
+- **Gatilho de revisão**: arquivo acima de 500 KB, mais de um arquivo por campo, exigência de antivírus ou uma política de expurgo da execução.
