@@ -2116,6 +2116,8 @@ paths:
     post:
       tags:
       - Automations Resource
+      x-idempotency-exempt: Só ensaia a automação sobre o evento de exemplo; não grava
+        nada
       parameters:
       - name: automationId
         in: path
@@ -2174,6 +2176,8 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: O que a automação faria com o evento de exemplo
+          x-idempotency-exempt: Só ensaia a automação sobre o evento de exemplo; não
+            grava nada
           content:
             application/json:
               schema:

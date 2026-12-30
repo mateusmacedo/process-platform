@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Optional;
 
+import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
@@ -232,6 +233,8 @@ public class AutomationsResource {
       description = "O que a automação faria com o evento de exemplo",
       content = @Content(schema = @Schema(
           implementation = AutomationTestBody.AutomationRunResponse.class)))
+  @Extension(name = "x-idempotency-exempt",
+      value = "Só ensaia a automação sobre o evento de exemplo; não grava nada")
   @POST
   @Path("/{automationId}/test-runs")
   public Uni<AutomationTestBody.AutomationRunResponse> testRun(
