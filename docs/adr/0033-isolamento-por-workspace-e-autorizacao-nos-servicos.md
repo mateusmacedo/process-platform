@@ -62,3 +62,11 @@ Este adendo acrescenta uma rota de leitura com credencial de máquina e não alt
 - O `board` e o `integration` ganham, cada um, o próprio cliente de máquina, só com o escopo `process-platform-services/workspaces.status`. O do `run` ganha esse escopo além dos que já tem. O escopo é novo, e não o `directory.read`, para que quem só precisa da situação não leia o diretório.
 - O `access` passa a aceitar uma lista de clientes de máquina (`ACCESS_MACHINE_CLIENT_IDS`) e confere o escopo por rota.
 - A resposta diz só se o workspace existe: `204` ou `404` com o código `not_found`. Um `404` sem esse código é falha da consulta, e não exclusão.
+
+## Adendo (30/12/2026): falha da consulta ao `access`
+
+Este adendo define o que o serviço responde quando a consulta falha e não altera as decisões acima.
+
+- Depois da repetição, a falha é traduzida num ponto só (`packages/rest-errors`): `401` continua `401 unauthenticated`; `403` sai `403` com o código que o `access` mandou; `404` sai `403 forbidden`; todo o resto (outro erro, `5xx`, rede, prazo, corpo ilegível) sai `503 access_unavailable`. O `503` separa a falta de resposta da recusa: o painel pede para tentar de novo, em vez de dizer que não há permissão.
+- A indisponibilidade deixa a linha `Access unavailable` (`WARN`) e a medida `AccessUnavailable`, uma vez por pedido, e tem o alerta `access-indisponivel` no Grafana local.
+- O `run-worker`, que consulta o diretório sem pessoa, não recusa: sem resposta (`401`, `429`, `5xx`, rede ou prazo), a etapa espera o `access` voltar, com a linha e a medida no começo da espera. A recusa (`400`, `403`, `404`) continua esgotando as tentativas e abrindo a etapa sem candidatos.
