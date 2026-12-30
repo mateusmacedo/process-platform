@@ -31,6 +31,17 @@ As regras do barramento de domínio que entregam na `integration-inbox` são as 
 
 As mensagens da migração de execuções entre versões seguem a mesma ordem: os consumidores (`run`, `board` e `task`) são implantados antes do roteamento, e o roteamento antes do produtor. `run.migrate-requested.v1` e `card.run-swapped.v1` entregam na `run-inbox`; `card.run-swap-requested.v1` entrega na `board-inbox`; `run.migrated.v1` entrega na `task-inbox`. A `integration` fica de fora dessas mensagens. Quem lê a tabela do `run` (a API, o `run-consumer` e o `run-worker`) é implantado antes de quem grava o ciclo de vida `closed` com a causa `migrated` e o pedido pendente `MIGRATE`: o `RunTable` recusa valor desconhecido na leitura, então desfazer o escritor depois da primeira migração derruba a listagem do espaço, e o caminho de volta é voltar o leitor junto.
 
+### Recursos de L2 do `assistance` (ADR 0065)
+
+| Recurso                                                                                        | Nome no ambiente local                                                   |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Tabela, com TTL `expiresAt` e `gsi1` (registro de mudanças das sugestões, esparso), sem stream | `process-platform-local-assistance`                                      |
+| Fila dos pedidos de sugestão, com DLQ; sem policy, porque só o próprio serviço envia           | `process-platform-local-assistance-suggestions`                          |
+| Fila de entrada da exclusão do espaço (`workspace.deleted.v1`), com DLQ                        | `process-platform-local-assistance-inbox`                                |
+| Segredos das chaves dos fornecedores, criados vazios; o mantenedor grava o valor               | `process-platform/local/assistance/openai-api-key` e `anthropic-api-key` |
+
+O L1 cria o cliente de máquina do `assistance`, e o `infra-local-access` o aceita: a ordem é `platform`, `data` e `access`, antes do deploy do `assistance` e do `assistance-consumer`. O BFF lê `assistance/api/base-url` do SSM: implante o `assistance` antes dele.
+
 ## A ordem
 
 ```text

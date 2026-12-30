@@ -1,0 +1,757 @@
+# GH-275: relatório de decisões
+
+Relatório da milestone `Operação assistida` (issue mãe [#275](https://github.com/mateusmacedo/process-platform/issues/275) e as partes #276 a #282), no formato do [relatório da entrega 01](./01-relatorio-de-decisoes.md). O plano é o [GH-275-operacao-assistida.md](./GH-275-operacao-assistida.md), e a origem é a [proposta de operação assistida](./ai-assistant/proposta-operacao-assistida.md).
+
+## Decididas pelo mantenedor
+
+| Data e hora      | Questão                | Escolha                                                                                                                                                                                      |
+| ---------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 29/12/2026       | Pedido                 | "projetar e planejar um milestone, issues e planos para a proposta contida em:" `plans/backend/ai-assistant/proposta-operacao-assistida.md`                                                  |
+| 29/12/2026 09:30 | Fornecedores de modelo | "deve inicialmente suportar os modelos as openai e anthropic, isso que dizer que novos providers entram evolutivamente em cima da mesma abstração, especializando para o provider concreto." |
+| 29/12/2026 09:46 | Nome da milestone      | "nome do milestone sem o numero"                                                                                                                                                             |
+| 29/12/2026 09:49 | Plano e escopo         | "Plano aprovado somente corrigir o nome do milestone que não deve haver ao numero 14; criar o milestone, issues e plano no projeto então aguardar para iniciar"                              |
+| 29/12/2026 10:58 | LangChain4j            | "de forma alguma vamos criar algo proprio para o papel do langchain4j", dita ao rever o plano dos agentes operadores e válida para as duas frentes                                           |
+| 29/12/2026 11:32 | Abstração              | "TEMOS A DEFINIÇÃO DE ABSTRAÇÃO EM CIMA DO LANGCHAIN ISSO NÃO MUDA" e, às 11:34, "PEGUEI QUE PELA SUA DEFINIÇÃO NÃO VAMOS TER PORTAS DE ADAPTADORES"                                         |
+| 29/12/2026 11:47 | Lib de inferência      | "Uma lib só": a porta e os adaptadores ficam em `packages/`, usados pelos dois recursos, entre as duas opções apresentadas                                                                   |
+
+O plano aprovado às 09:49 é o que estava em revisão naquela hora: uma milestone, a issue mãe e sete partes, com 73 pontos, o que fica fora e as recomendações abaixo. A aprovação veio com uma correção só, a do nome da milestone. O trabalho não começa antes de o mantenedor mandar.
+
+O que só o mantenedor fornece (contas e chaves dos fornecedores, tetos de gasto, autorização de envio de dados e o piloto) não foi decidido pela aprovação: está no plano, com o momento em que cada item é preciso.
+
+### Recomendações do plano, aprovadas em 29/12/2026 às 09:49
+
+#### 1. Ordem em relação à segunda etapa do BPMN
+
+- **Opções**: 1) esta frente primeiro; 2) a segunda etapa do BPMN primeiro, que o plano da entrega 13 chama de "a entrega seguinte"; 3) as duas ao mesmo tempo; perde: duas frentes disputam a máquina e a esteira.
+- **Escolhida**: 1.
+- **Por quê**: esta frente não depende do BPMN.
+- **Fonte**: `13-catalogo-de-nos-bpmn.md`, seção do escopo reduzido. O texto aprovado dizia "como 14"; com a milestone sem número, ela é de tema e não ocupa o 14.
+
+#### 2. Tamanho
+
+- **Opções**: 1) os cinco itens da proposta (OA-01 a OA-05) numa milestone só; 2) só OA-01 a OA-03, que a proposta chama de primeira entrega útil de modelagem.
+- **Escolhida**: 1.
+- **Por quê**: o piloto da proposta inclui os cinco itens, e o recurso inteiro tem uma milestone só (rule `scope-confirmation`).
+
+#### 3. "Explicar caminho" sem modelo
+
+- **Opções**: 1) montar a explicação só com os registros da execução; ganha: nenhum dado do cartão sai e nada é inventado; perde: o texto é menos livre; 2) pedir a explicação ao modelo, com os registros como contexto; perde: o dado do cartão vai ao fornecedor.
+- **Escolhida**: 1.
+- **Por quê**: a proposta pede a resposta "quando demonstrada pelos registros". A execução guarda a versão, a saída e os dados por etapa; a linha do tempo guarda a saída, e não o motivo.
+- **Fonte**: `apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/StepStates.java` e o OpenAPI do `run`.
+
+#### 4. Começo sem esperar as chaves
+
+- **Opções**: 1) a base e as telas com respostas determinísticas, e os adaptadores reais em paralelo com a parte 3; perde: a prova pode mudar um contrato já em uso; 2) a prova dos fornecedores antes de tudo; perde: nada começa sem as chaves.
+- **Escolhida**: 1.
+- **Por quê**: a proposta manda começar com respostas determinísticas de teste e trazer o fornecedor real no piloto.
+
+#### 5. Pedido em dois passos
+
+- **Opções**: 1) o pedido devolve um identificador, a geração roda por fila e o painel lê o resultado depois; custa uma fila e uma tabela de validade curta; ganha cancelamento e controle de gasto; 2) resposta na mesma chamada, como a rota da proposta; perde: a geração precisa caber no prazo do BFF.
+- **Escolhida**: 1.
+- **Por quê**: o BFF espera 10 s por serviço, e a função da API tem 29 s.
+- **Fonte**: `apps/backend/backoffice-bff/cmd/backoffice-bff/main.go` e o `serverless.yml` dos serviços.
+
+#### 6. Quem escolhe o fornecedor
+
+- **Opções**: 1) cada espaço, na tela da chave, com o modelo fixo na configuração do serviço; 2) um fornecedor por ambiente; ganha: é mais simples; 3) a pessoa, a cada pedido.
+- **Escolhida**: 1.
+- **Por quê**: mandar dados a uma empresa é escolha de quem administra o espaço.
+
+#### 7. Queda de um fornecedor
+
+- **Opções**: 1) avisar e manter a edição manual; 2) passar sozinho para o outro fornecedor.
+- **Escolhida**: 1.
+- **Por quê**: na opção 2, o dado iria a uma empresa que o espaço não escolheu.
+
+#### 8. Onde fica a configuração do espaço
+
+- **Opções**: 1) no serviço `assistance`; 2) no `access`, como atributo do espaço.
+- **Escolhida**: 1.
+- **Por quê**: o `access` não guarda configuração de produto; o `PATCH /workspaces/{id}` só renomeia.
+- **Fonte**: `apps/backend/access/openapi/openapi.yaml`.
+
+#### 9. Biblioteca dos adaptadores
+
+- **Opções**: 1) decidir na parte 2, pela comparação nos mesmos casos; 2) fixar já o LangChain4j, que está no BOM do Quarkus; 3) fixar já os SDKs oficiais.
+- **Escolhida**: 1, com o critério de alcançar o que é próprio de cada fornecedor, que hoje favorece os SDKs oficiais.
+- **Por quê**: a proposta pede a comparação. A documentação do LangChain4j não lista a Anthropic na resposta por esquema, e a extensão do Quarkus usa `temperature` 0.7 por padrão, que os modelos atuais da Anthropic recusam.
+- **Fonte**: BOM `quarkus-langchain4j-bom` do Quarkus 3.40.1.2, documentação do LangChain4j e dos dois fornecedores, lidos em 29/12/2026.
+- **Substituída em 29/12/2026, às 10:58**: o mantenedor definiu que nada próprio faz o papel do LangChain4j. A biblioteca é o LangChain4j, e a comparação com cliente direto, que a proposta citava, sai. Ficam para a parte 2 o empacotamento (a extensão do Quarkus do BOM ou os módulos puros) e a escolha dos modelos. Às 11:32, ele reafirmou que a porta e os adaptadores, um por fornecedor, continuam, em cima da biblioteca.
+
+#### 10. Convenções novas
+
+- **Opções**: 1) pasta `adapters/out/inference/` e label `area:assistance`, criadas na parte 1; 2) pôr o adaptador de modelo em `adapters/out/rest/` e usar as labels que existem.
+- **Escolhida**: 1. As issues e o ADR citam IA, OpenAI e Anthropic como assunto do produto.
+- **Por quê**: a lista de pastas da rule `services-java` é fechada e nenhuma descreve um adaptador de modelo; a área de um serviço novo entra na tabela da rule `github-tracking` e no `.github/labeler.yml`.
+
+#### 11. Issue mãe com as partes como sub-issues
+
+- **Opções**: 1) issue mãe e sete sub-issues, como o plano aprovado dizia; 2) sete issues sem mãe, como nas milestones de tema `Painel em modo produção` e `Login e acesso ao painel`.
+- **Escolhida**: 1.
+- **Por quê**: valeu o texto aprovado. As duas rules divergem neste caso: a `scope-confirmation` pede a issue da entrega com as partes como sub-issues para um recurso inteiro, e a `github-tracking` diz que o trabalho transversal fica só com a milestone, sem issue mãe. A opção 2 não estava no texto aprovado: apareceu depois, ao conferir as milestones 33 e 34.
+
+### Decisões trazidas antes do começo (29/12/2026)
+
+#### 23. Autorizações no Git e no GitHub (29/12/2026, 14:04)
+
+- **Questão**: até onde seguir nesta milestone sem perguntar de novo. As autorizações registradas valiam para a entrega 13 e para os temas GH-254 e GH-262.
+- **Opções**: 1) commit, push, PR em rascunho e merge por rebase, só com os checks verdes e o Sonar em A; perde: o mantenedor não revisa cada PR antes da `main`; 2) até o PR pronto, com o merge dele; perde: as partes que dependem do PR esperam; 3) só commits locais; perde: a esteira não roda, e a parte 1 não fecha.
+- **Escolhida**: 1, pelo mantenedor.
+- **Fonte das opções**: "Autorizações no Git e no GitHub", em [GH-254-relatorio-de-decisoes.md](./GH-254-relatorio-de-decisoes.md).
+
+#### 24. A lib de inferência em dois projetos do build (29/12/2026, 14:11)
+
+- **Questão**: como a porta fica separada dos adaptadores dentro da lib única. Três fontes tratavam do assunto: a definição "uma lib só" (entrada 22), o critério da #276 e do passo 1.4, que pede o núcleo sem o LangChain4j, e a rule `services-java`, que separa a lib de domínio da lib de adaptador de biblioteca.
+- **Opções**: 1) dois projetos em `packages/`, `inference` (a porta e o adaptador determinístico, Java puro) e `inference-langchain4j` (os adaptadores da OpenAI e da Anthropic); ganha: o núcleo só enxerga a porta; perde: são duas pastas; 2) um projeto só; ganha: uma pasta; perde: o LangChain4j entra na execução dos testes do núcleo, e o critério da #276 precisa mudar; 3) um projeto com duas variantes do Gradle; ganha: uma pasta com a separação feita pelo compilador; perde: o gerador `lib-java` não cria esse formato, e ele não foi provado com os plugins do Quarkus e do Nx.
+- **Escolhida**: 1, pelo mantenedor. A lib continua uma só para os dois recursos: são dois projetos do build, e não duas abstrações.
+- **Fonte**: `packages/process-graph` (a porta `ExpressionEngine`) e `packages/process-cel` (o adaptador), usados assim por `board`, `process`, `run-worker` e `task`.
+
+#### 25. Teto de gasto da prova dos fornecedores (29/12/2026, 14:12)
+
+- **Questão**: quanto a prova da parte 2 pode gastar.
+- **Opções**: 1) US$ 50; cobre os quatro modelos candidatos (estimativa de US$ 35 em 480 chamadas) e a repetição de casos; 2) US$ 20; cobre só os dois modelos mais baratos, um por fornecedor; perde: a escolha sai sem comparar os modelos mais fortes; 3) US$ 100; cobre duas rodadas inteiras com os quatro; 4) decidir depois; perde: a parte 2 e o piloto esperam.
+- **Escolhida**: 2, pelo mantenedor. A recomendação era a 1.
+- **O que muda**: a prova compara `claude-sonnet-5-6` e `gpt-6.2-sol`, e não quatro modelos. A estimativa cai para US$ 9 em 240 chamadas (40 casos, 3 repetições e 2 modelos), e uma segunda rodada inteira cabe no teto. `claude-opus-5-6` e `gpt-6.3-astra` saem da prova. As chaves continuam a cargo do mantenedor, gravadas no Secrets Manager do ambiente quando a parte 2 começar.
+
+#### 65. Teto de gasto por espaço (29/12/2026, 22:42)
+
+- **Questão**: quanto cada espaço de trabalho pode gastar por mês com sugestões; confirma ou troca o valor provisório das entradas 43 e 63.
+- **Opções**: 1) US$ 10, cerca de 270 sugestões; ganha: gasto baixo e previsível; perde: um espaço muito ativo pode parar antes do fim do mês. 2) US$ 5, cerca de 135; perde: o piloto pode parar no meio. 3) US$ 25, cerca de 675; perde: o custo máximo por espaço cresce duas vezes e meia.
+- **Escolhida**: 1, pelo mantenedor.
+- **Fonte**: a estimativa de US$ 0,037 por chamada, na entrada 43.
+
+#### 66. Limites de cada sugestão (30/12/2026, 00:15)
+
+- **Questão**: os valores que a entrada 43 deixou como iniciais.
+- **Opções**: 1) manter: texto de até 4.000 caracteres, desenho de até 60.000, 45 s por chamada, 2 min no total, 2 tentativas, 5 processadas ao mesmo tempo e validade de 1 h; perde: processo muito grande é recusado, com aviso. 2) texto de até 8.000, desenho de até 120.000 e 4 min no total; perde: custo de cerca do dobro e espera maior. 3) manter os limites, com validade de 24 h; perde: mais sugestões vencidas por mudança do rascunho.
+- **Escolhida**: 1, pelo mantenedor.
+- **Fonte**: entrada 43.
+
+#### 67. Guarda da sugestão e do gasto (30/12/2026, 00:30)
+
+- **Questão**: por quanto tempo a tabela guarda cada item; confirma ou troca a entrada 62.
+- **Opções**: 1) sugestão por 1 dia depois da validade e gasto do mês por 400 dias; perde: depois de um dia, só o log para investigar. 2) sugestão por 7 dias; perde: conteúdo do processo guardado por mais tempo. 3) apagar a sugestão ao vencer; perde: a leitura diz "não encontrada" em vez de "expirou".
+- **Escolhida**: 1, pelo mantenedor.
+- **Fonte**: entrada 62.
+
+#### 68. O que cada pedido manda ao fornecedor (30/12/2026, 00:37)
+
+- **Questão**: o recorte da entrada 48.
+- **Opções**: 1) o mínimo por tipo de pedido, como na entrada 48; perde: a sugestão não compara dado de atividade, evento ou subprocesso. 2) o nível inteiro nos três tipos; perde: manda blocos que a pergunta não usa e custa mais. 3) o mínimo mais as instruções das tarefas e as descrições dos ramos; ganha: a IA entende melhor o propósito de cada etapa; perde: texto livre pode levar nome de pessoa ou dado interno ao fornecedor.
+- **Escolhida**: 3, pelo mantenedor. A recomendação era a 1. Muda a entrada 48: as instruções e as descrições dos ramos passam a sair; responsável, candidatos, prazo, valor inicial, conferência por API, raias e declarações continuam fora.
+- **Fonte**: entrada 48.
+
+#### 69. Proposta que contorna uma aprovação (30/12/2026, 00:37)
+
+- **Questão**: o que fazer com a proposta em que um caminho novo passa por fora de uma aprovação que continua no desenho (entrada 31).
+- **Opções**: 1) recusar; ganha: a IA nunca enfraquece um controle; perde: o atalho legítimo é desenhado à mão. 2) permitir com aviso: a proposta mostra o contorno em destaque, e a pessoa confirma; perde: o controle depende de a pessoa ler o aviso. 3) recusar só a remoção; perde: o contorno passa sem aviso.
+- **Escolhida**: 2, pelo mantenedor. A recomendação era a 1. Muda a entrada 31: o contorno deixa de ser recusa e vira aviso com confirmação da pessoa. A remoção da aprovação continua recusada.
+- **Fonte**: entrada 31 e o escopo da #276 ("remoção implícita de aprovação").
+
+#### 70. Quem vê e cancela a sugestão (30/12/2026, 00:40)
+
+- **Questão**: quem lê e cancela a sugestão de outra pessoa (entradas 37 e 38), e com qual permissão.
+- **Opções**: 1) só quem pediu; 2) quem tem a permissão, inclusive a administração; 3) quem pediu e a administração. Escolhida a 2, a segunda pergunta foi o controle: a) criar uma permissão própria; ganha: tira de uma pessoa a visão das sugestões sem tirar a edição do processo; perde: amplia o escopo da #275 e muda o serviço de acesso e a tela de papéis; b) usar as que já existem; perde: as duas coisas ficam presas.
+- **Escolhida**: 2, com a permissão própria (a), pelo mantenedor: "o modelo de rbac com montagem dinamica de perfil é um requisito que já deveria ter sido cumprido". Cada pessoa sempre vê e cancela as próprias. Qualquer membro vê se a assistência está ligada e com qual fornecedor, e só `workspace:manage` altera, como na entrada 39, que ele não mudou. A linha "permissão nova" sai do "Fora" da #275.
+- **Fonte**: `Permission.java` do `access`, `role-form.tsx` e as rotas `/workspaces/{id}/roles` do OpenAPI: o papel já é montado pela tela, com as permissões do catálogo; faltava esta permissão no catálogo.
+
+#### 71. Alcance da proposta sem seleção (30/12/2026, 00:42)
+
+- **Questão**: se a proposta pode mudar por dentro um bloco que já existe quando a pessoa não selecionou nenhum (entrada 50).
+- **Opções**: 1) só com o bloco selecionado; ganha: nenhuma regra muda sem a pessoa apontar; perde: é preciso selecionar antes. 2) pode, com cada bloco alterado em destaque, antes e depois, e a confirmação da pessoa; perde: uma alteração indesejada pode passar na revisão.
+- **Escolhida**: 2, pelo mantenedor. A recomendação era a 1. Muda a entrada 50 só para o pedido sem seleção: com um bloco, ramo ou campo selecionado, a mudança continua restrita a ele, como pede a #276 ("alteração fora da seleção").
+- **Fonte**: entrada 50 e o escopo da #276.
+
+#### 72. O núcleo do assistance usa a process-graph (30/12/2026, 00:43)
+
+- **Questão**: a leitura do critério da #276 "depende só da porta da lib" (entrada 42).
+- **Opções**: 1) da lib de inferência, só a porta, com a `process-graph` para o desenho do processo; perde: mudança nela também afeta a assistência. 2) ao pé da letra, com um modelo próprio de bloco, ligação e campo; perde: duas definições do mesmo desenho.
+- **Escolhida**: 1, pelo mantenedor. O texto do critério na #276 é ajustado.
+- **Fonte**: entrada 42.
+
+#### 73. Convergência entre os blocos que a IA cria (30/12/2026, 00:45)
+
+- **Questão**: como a proposta reúne dois caminhos na mesma tarefa (entrada 59).
+- **Opções**: 1) acrescentar a Convergência aos cinco blocos; ganha: uma tarefa só; perde: amplia o escopo da #278. 2) repetir a tarefa em cada caminho; perde: dois lugares para manter. 3) avisar e deixar um caminho sem ligar; perde: o primeiro desenho sai incompleto no exemplo de referência.
+- **Escolhida**: 1, pelo mantenedor. O "Fora" da #278 passa a dizer seis blocos.
+- **Fonte**: entrada 59.
+
+#### 74. Ferramentas da IA já na operação assistida, e o aceite do ADR 0065 (30/12/2026, 00:46)
+
+- **Questão**: como aceitar o ADR 0065, depois da orientação do mantenedor: "tambem pode decorar os resources ou serviços de aplicação para contruir recursos de tools e outros elementos que a AI usa".
+- **Opções**: 1) aceitar com a regra das ferramentas, criando a primeira quando um pedido precisar; perde: a IA ainda recebe o contexto pronto. 2) ferramentas já na 35: a IA busca o contexto por ferramentas de leitura, com a permissão da pessoa; ganha: pede só o que precisa; perde: mais chamadas e custo por sugestão, e a base é refeita nesse ponto. 3) aceitar como está; perde: o ADR é revisto quando os agentes operadores começarem.
+- **Escolhida**: 2, pelo mantenedor. A recomendação era a 1. O ADR 0065 muda antes do aceite: ferramenta é um decorador do serviço de aplicação, no adaptador, sem LangChain4j no núcleo. O recorte da entrada 68 passa a valer para o que cada ferramenta devolve, e os limites da entrada 66 valem para a sugestão inteira, com todas as chamadas. A estimativa de US$ 0,037 por sugestão era de uma chamada só e precisa ser refeita na #277.
+- **Fonte**: as respostas do mantenedor e a documentação do LangChain4j, pelo Context7: `@Tool` no método, ou `ToolSpecification` com `ToolExecutor`, sem anotar a classe.
+
+## Escolhidas pelo caminho recomendado
+
+### 12. Arquivos do plano pelo número da issue mãe
+
+- **Opções**: 1) `14-operacao-assistida.md`, `14-relatorio-de-decisoes.md` e `14-partes/`, como estava no texto aprovado; 2) `GH-275-...`.
+- **Escolhida**: 2.
+- **Por quê**: sem número, a milestone é de tema, e o plano e o relatório levam o nome da issue (rule `decision-report`). Manter o 14 nos arquivos traria de volta o número que o mantenedor tirou.
+
+### 13. Um arquivo por parte
+
+- **Opções**: 1) plano único, com uma seção por issue, como no GH-254 e no GH-262; 2) plano geral e um arquivo por parte, em `GH-275-partes/`.
+- **Escolhida**: 2.
+- **Por quê**: é o que o plano aprovado dizia ("um arquivo por issue").
+
+### 14. Milestone sem prazo até o começo
+
+- **Opções**: 1) prazo de três dias a partir de hoje; 2) sem prazo por enquanto.
+- **Escolhida**: 2.
+- **Por quê**: o mantenedor mandou aguardar, e o prazo proposto conta a partir do começo. As milestones 32 e 33 também estão sem prazo.
+
+### 15. Índice do programa só no primeiro commit do trabalho
+
+- **Opções**: 1) editar agora o `README.md` do programa no checkout principal; 2) incluir a linha e o registro no primeiro commit da branch do trabalho.
+- **Escolhida**: 2.
+- **Por quê**: o arquivo é versionado, e outra sessão atualizou o checkout principal hoje, às 09:36, e mantém a worktree `GH-254`. Uma alteração local nele pode travar a atualização dela.
+- **Fonte**: `git reflog` e `git worktree list`, em 29/12/2026.
+
+### 16. Dependências entre as partes como "bloqueada por"
+
+- **Opções**: 1) só no texto de cada issue; 2) também como relação entre issues.
+- **Escolhida**: 2.
+- **Por quê**: o `issue-create.mjs` grava a relação, e o Project mostra o que está travado.
+
+### 17. Áreas da issue mãe
+
+- **Opções**: 1) a união das áreas das partes; 2) uma área só.
+- **Escolhida**: 1.
+- **Por quê**: é o padrão da issue mãe da entrega 13 (#151).
+
+### 18. Sem status update do Project agora
+
+- **Opções**: 1) publicar um status update ao abrir a milestone; 2) publicar quando o trabalho começar e houver datas.
+- **Escolhida**: 2.
+- **Por quê**: a rule `github-tracking` pede o status update a cada entrega fechada e a cada mudança de cronograma, e ainda não há cronograma.
+
+### 19. O contexto é lido no pedido, e a fila leva só o identificador
+
+- **Opções**: 1) o consumidor da fila lê os outros serviços com o token da pessoa, guardado com o pedido; 2) a API lê o contexto autorizado na hora do pedido e guarda só o recorte necessário.
+- **Escolhida**: 2, a confirmar no ADR 0065.
+- **Por quê**: token guardado em fila ou tabela é credencial fora do lugar (rule `security`), e a consulta entre serviços usa o token da pessoa (ADR 0033).
+
+### 20. Nome da sessão na nota de continuidade
+
+- **Opções**: 1) perguntar o nome ao mantenedor; 2) `assistida`, pelo tema, como a sessão `login`.
+- **Escolhida**: 2.
+- **Por quê**: a rule `session-continuity` pede o bloco antes do fim do turno, e o nome pode ser trocado sem perda.
+
+### 21. O que a definição do LangChain4j mudou nesta milestone
+
+- **Opções**: 1) aplicar a definição de 10:58 a tudo o que nasceu da leitura anterior; 2) corrigir só o plano dos agentes operadores, em que ela foi dita.
+- **Escolhida**: 1.
+- **O que mudou**: os adaptadores da #277 passam a ser escritos em cima do LangChain4j, sem a comparação com cliente direto e sem escolha de biblioteca; a #275 ganhou a definição; o plano da parte 2 foi reescrito; e a estimativa da prova caiu de US$ 70 em 960 chamadas para US$ 35 em 480, com a sugestão de teto de US$ 100 para US$ 50, porque sai uma das duas bibliotecas.
+- **O que ficou**: a porta de inferência no núcleo, com um adaptador por fornecedor (OpenAI e Anthropic) e o determinístico dos testes; a pasta `adapters/out/inference/`; os casos de avaliação e a suíte de contrato, que medem os modelos; e a escolha do fornecedor por espaço, sem troca automática.
+- **Por quê**: a entrada 9 pendia para os SDKs oficiais, o que deixaria cada adaptador falando direto com o fornecedor. Isso é fazer o papel do LangChain4j.
+- **Correção de 11:32**: entre 11:23 e 11:32, o plano geral desta milestone chegou a dizer "um adaptador só, com os fornecedores por configuração". O mantenedor apontou o erro: a abstração por porta e adaptadores fica em cima do LangChain4j e não muda. O texto voltou a um adaptador por fornecedor.
+
+### 22. Uma abstração para os dois recursos, numa lib só
+
+- **Opções**: 1) uma lib em `packages/`, com a porta de inferência e os adaptadores da OpenAI e da Anthropic em cima do LangChain4j, usada pelo `assistance` e pelo `agent-worker` dos agentes operadores; ganha: fornecedor novo entra uma vez só; perde: as duas frentes passam a depender do mesmo código; 2) cada serviço com a porta e os adaptadores dele; ganha: frentes independentes; perde: cada adaptador é escrito duas vezes.
+- **Escolhida**: 1, pelo mantenedor, em 29/12/2026, às 11:47.
+- **Por que a decisão é dele**: as fontes divergem. A seção 7 das duas propostas pede que uma frente não dependa de biblioteca da outra, e o ADR 0024 manda o código que dois serviços compartilham ir para `packages/`.
+- **O que mudou**: a #276 cria a lib, com a porta e o adaptador determinístico, e a #277 põe nela os adaptadores da OpenAI e da Anthropic. As duas ganharam a área `area:shared`. A pasta `adapters/out/inference/`, da entrada 10, deixa de ser pedida, porque os adaptadores moram na lib. A #291 e a #293, dos agentes operadores, passam a usá-la.
+
+### 26. O fornecedor do espaço é a empresa, e o determinístico é do ambiente (29/12/2026, passo 1.2)
+
+- **Questão**: a #276 pede o fornecedor por espaço e diz que o determinístico "é o padrão no ambiente local, nos testes e no CI". Faltava dizer se ele é uma opção da tela.
+- **Opções**: 1) o determinístico como mais um valor do fornecedor do espaço; ganha: um registro só; perde: um dublê de teste entra no contrato do produto, e na parte 1 a tela teria uma opção só no Floci; 2) o espaço escolhe `openai` ou `anthropic`, e um parâmetro do ambiente diz se quem responde é o adaptador do fornecedor escolhido ou o determinístico; ganha: a troca se prova já na parte 1, e o contrato não muda na parte 2; perde: a tela precisa dizer que as respostas são de teste.
+- **Escolhida**: 2. A leitura da configuração traz a marca de respostas de teste, e o cartão a mostra. A linha da sugestão registra o fornecedor escolhido e a versão do modelo que respondeu, que no determinístico é a dele.
+- **Por quê**: a entrada 6 define a escolha do espaço como "mandar dados a uma empresa", e o plano geral põe o determinístico no ambiente. Cada fornecedor continua com o adaptador dele, e o parâmetro só decide se os adaptadores reais estão ligados.
+- **Fonte**: entrada 6, "Como funciona" do plano geral, escopo da #276 e passo 7.4 (conferência no ambiente local com o fornecedor real).
+
+### 27. A porta recebe um pedido e devolve um desfecho (29/12/2026, passo 1.2)
+
+- **Opções**: 1) um pedido com a entrada já reduzida e a forma da saída, e um desfecho tipado (concluída, recusada, cortada, fora da forma, limite do fornecedor ou fora do ar), com a versão do modelo, os tokens e o custo; 2) uma conversa, com vários turnos e ferramentas; ganha: serve a um agente que usa ferramentas; perde: nada do escopo das duas milestones pede isso; 3) texto na entrada e na saída, com cada serviço lendo o JSON; perde: a leitura estruturada, que é papel da biblioteca, passa a ser nossa.
+- **Escolhida**: 1. O custo vem do adaptador, porque é ele que conhece o preço do modelo (#277), e o determinístico também informa uso e custo, escritos no caso.
+- **Por quê**: é a definição da porta no plano geral, e a triagem dos agentes pede "entrada e saída estruturadas" e deixa outras ferramentas fora.
+- **Fonte**: "Como funciona" do plano geral; `ai-operator/proposta-agentes-operadores.md` (executor técnico e o que fica para expansões); passo 6.6 da #291.
+
+### 28. A edição não salva vai no pedido (29/12/2026, passo 1.2)
+
+- **Questão**: a proposta pede o "recorte da edição local", e a #278, que o serviço "combina a edição não salva com as referências autorizadas". Conferir só contra o rascunho salvo recusaria um bloco que a pessoa acabou de criar e calcularia a regra da aprovação no desenho errado.
+- **Opções**: 1) o pedido leva o documento em edição, opcional, no mesmo formato que o painel já manda à validação e à simulação; 2) obrigar a salvar o rascunho antes de pedir; perde: a ajuda passa a gravar por conta própria ou a travar a edição; 3) deixar o campo para a parte 3; perde: a prova paga da parte 2 roda sobre um contrato que ainda vai mudar.
+- **Escolhida**: 1. O documento é entrada não confiável: passa pela mesma redução por intenção e pelo mesmo limite de tamanho. O rascunho salvo continua sendo lido, para conferir a permissão e a revisão.
+- **Fonte**: proposta, seção 3 ("Assistir a modelagem" e "Cliente de processo"); escopo da #278.
+
+### 29. Cada pedido é completo, sem conversa guardada (29/12/2026, passo 1.2)
+
+- **Questão**: a #278 pergunta uma lacuna por vez, e o texto do pedido é apagado no desfecho.
+- **Opções**: 1) o painel reenvia a descrição e as respostas já dadas, e cada pedido se basta; ganha: nada da pessoa fica guardado depois do desfecho; perde: o corpo cresce a cada rodada; 2) o serviço guarda a conversa e o pedido cita a sugestão anterior; perde: texto da pessoa guardado por mais tempo e uma cadeia para expirar e cancelar.
+- **Escolhida**: 1, com o campo de respostas já no contrato.
+- **Por quê**: guardar menos é a regra dos dados por finalidade da #276.
+
+### 30. A lista fechada de operações entra inteira (29/12/2026, passo 1.2)
+
+- **Opções**: 1) a lista inteira na parte 1 (criar bloco, ligar, inserir etapa, criar ramo, criar campo, comparação do ramo, regra do campo e responsável pendente); 2) cada parte acrescenta as suas; ganha: menos código agora; perde: a forma muda depois da prova paga, que avalia as intenções de todas as partes.
+- **Escolhida**: 1. A aplicação no editor continua nas partes 3 e 4. Não existe operação de remover nem de religar.
+- **Por quê**: a #276 pede a "lista fechada de operações de edição", e a proposta a descreve: criar e conectar blocos, inserir uma etapa, definir campos e alterar regras.
+
+### 31. O que conta como remoção implícita de aprovação (29/12/2026, passo 1.2)
+
+- **Opções**: 1) alcance: a aprovação continua alcançável a partir do início; perde: um caminho novo que contorna a aprovação passa; 2) passagem obrigatória: o que antes só se alcançava passando pela aprovação continua só se alcançando por ela, além do alcance; ganha: pega o contorno.
+- **Escolhida**: 2.
+- **Limite**: uma condição que nunca deixa o ramo da aprovação ser escolhido não é percebida por esta regra. A tabela de expectativas da parte 5 e a simulação cobrem esse caso.
+- **Por quê**: a proposta manda recusar "remoção implícita de aprovação", e contornar tem o mesmo efeito de remover.
+
+### 32. Uma operação inválida recusa a proposta inteira (29/12/2026, passo 1.2)
+
+- **Opções**: 1) recusar a proposta, tentar de novo dentro do limite de tentativas e, sem sucesso, dizer o motivo; 2) descartar só a operação inválida e devolver o resto; perde: as operações dependem umas das outras, e a pessoa conferiria um desenho pela metade sem saber.
+- **Escolhida**: 1.
+- **Por quê**: a proposta trata as operações como dependentes ("aplicar as operações dependentes em um único `changeDocument`").
+
+### 33. O pedido vai direto à fila do serviço, sem outbox (29/12/2026, passo 1.2)
+
+- **Opções**: 1) a API grava a sugestão e envia o identificador à fila; 2) outbox, publicador, barramento e regra, como os fatos de domínio (ADR 0032); perde: mais duas funções, um esquema e de 1 a 3 s na espera da pessoa, para uma mensagem que nenhum outro serviço consome; 3) o consumidor no stream da tabela; perde: sai da fila com DLQ que o plano aprovou.
+- **Escolhida**: 1.
+- **O que cobre a falha entre gravar e enviar**: a repetição do pedido com a mesma chave envia de novo, e o prazo da sugestão a encerra na leitura quando ninguém repete.
+- **Por quê**: não é fato de domínio, é trabalho interno. O `integration` já manda as entregas de webhook direto à fila dele, com a mesma recuperação ("a primeira tentativa pode ter morrido antes de sair, e a repetição a recupera"). A diferença é que lá quem envia é o consumidor, e aqui é a API.
+- **Fonte**: `FanOutEvent.java` e `SqsDeliveryQueue.java` do `integration`; ADRs 0032 e 0048.
+
+### 34. `Idempotency-Key` obrigatória, com o identificador tirado dela (29/12/2026, passo 1.2)
+
+- **Opções**: 1) chave obrigatória, e o identificador da sugestão sai do espaço, da pessoa e da chave; repetir com o mesmo corpo devolve a mesma sugestão e, se ela ainda espera, envia de novo à fila; com outro corpo, `409 idempotency_key_reused`; 2) chave com recibo gravado à parte, como nos comandos do `task`; perde: um item e uma porta a mais para a mesma garantia; 3) sem chave; perde: a repetição da rede custa outra chamada paga.
+- **Escolhida**: 1.
+- **Por quê**: o ADR 0032 pede a chave no comando, e o identificador tirado da origem já é o padrão da entrega de webhook (`DeliveryId.forEvent`).
+
+### 35. O gasto é somado por tentativa, depois da chamada (29/12/2026, passo 1.2)
+
+- **Opções**: 1) conferir o teto antes de aceitar o pedido e antes de cada chamada, e somar o custo real logo depois de cada tentativa, com condição só de aquela tentativa ainda não ter sido somada; perde: o teto pode ser passado pelas chamadas já em andamento; 2) reservar o custo máximo antes e acertar depois; ganha: o teto nunca é passado; perde: reserva presa quando o consumidor cai e mais estados para testar.
+- **Escolhida**: 1, com a concorrência da fila limitada: o estouro é, no máximo, o número de consumidores em paralelo vezes o custo máximo de uma chamada.
+- **Por quê**: a resposta recusada, cortada ou fora da forma também custa, e a sugestão cancelada no meio também. Por isso o gasto não depende do desfecho.
+
+### 36. A tentativa conta quando o consumidor toma a sugestão (29/12/2026, passo 1.2)
+
+- **Opções**: 1) contar antes da chamada, na tomada, com a posse valendo por tempo curto; 2) contar depois da resposta; perde: uma queda no meio da chamada vira repetição paga sem teto.
+- **Escolhida**: 1. A posse cabe no tempo de visibilidade da fila, e o limite de tentativas é menor que o de entregas da fila.
+
+### 37. Quem lê e cancela a sugestão (29/12/2026, passo 1.2)
+
+- **Opções**: 1) só quem pediu; para outra pessoa, a mesma resposta de item que não existe; 2) qualquer membro com a permissão da intenção; perde: o contexto foi lido com a permissão de uma pessoa, e outra o veria pelo identificador.
+- **Escolhida**: 1. A leitura confere de novo a permissão da intenção e a chave do espaço.
+
+### 38. Permissão por intenção (29/12/2026, passo 1.2)
+
+- **Opções**: 1) `describeProcess` com `processes:create`, e `editBranch` e `editField` com `processes:update`; 2) `processes:update` para todas; perde: a #278 pede a recusa de quem não tem `processes:create`.
+- **Escolhida**: 1. A leitura do rascunho, feita com o token da pessoa, já exige `processes:read` no `process`. Permissão nova está fora da milestone.
+- **Fonte**: critérios das #278 e #279; escopo da #275.
+
+### 39. Quem lê a configuração do espaço (29/12/2026, passo 1.2)
+
+- **Opções**: 1) qualquer membro lê, e só `workspace:manage` altera; 2) só `workspace:manage` lê; perde: o editor e a tarefa não saberiam se mostram a ação de assistência.
+- **Escolhida**: 1. Ligar a chave exige um fornecedor escolhido, porque mandar dados a uma empresa é escolha explícita (entrada 6). A alteração leva `If-Match`, como nos outros recursos.
+
+### 40. O fornecedor vale na hora da chamada (29/12/2026, passo 1.2)
+
+- **Opções**: 1) o consumidor lê a configuração do espaço antes de cada chamada e usa o fornecedor atual; 2) usar o fornecedor gravado no pedido; perde: um pedido na fila iria à empresa que o espaço acabou de deixar.
+- **Escolhida**: 1. Com a chave desligada nesse intervalo, a sugestão termina sem chamada.
+- **Por quê**: critério da #277, "o espaço que escolheu um fornecedor nunca tem dado enviado ao outro".
+
+### 41. O alcance do grafo passa para a lib `process-graph` (29/12/2026, passo 1.2)
+
+- **Opções**: 1) mover `GraphPaths` do `process-core` para `packages/process-graph`, num commit de refatoração; 2) escrever o passeio de novo no `assistance-core`; perde: a cópia perderia a regra das exceções presas ao nó, e o rascunho editado pode ter qualquer um dos 25 tipos de bloco.
+- **Escolhida**: 1.
+- **Por quê**: rule `file-organization` (o que dois projetos usam vira lib em `packages/`) e `AGENTS.md` de `apps/backend` (serviço não importa outro serviço). A branch da GH-301 não toca nessa classe nem em quem a usa.
+- **Fonte**: `apps/backend/process/core/src/main/java/dev/processplatform/process/core/domain/model/GraphPaths.java` e `git diff --name-only origin/main...fix/GH-301-sonar-java-test-types`.
+
+### 42. O núcleo usa também a `process-graph` (29/12/2026, passo 1.2)
+
+- **Questão**: o critério da #276 diz que o núcleo "depende só da porta da lib".
+- **Opções**: 1) ler o critério como "da lib de inferência, só a porta": sem LangChain4j e sem adaptador de fornecedor no núcleo, com a `process-graph` para o desenho do processo; 2) ler ao pé da letra e criar um modelo próprio de bloco, ligação e campo; perde: duas definições do mesmo desenho, contra a rule `process-enforcement` ("não reinvente a roda").
+- **Escolhida**: 1.
+- **Por quê**: `board`, `process`, `run` e `task` já usam a `process-graph` no núcleo, e o critério nasceu da separação entre a porta e os adaptadores (entrada 24).
+
+### 43. Valores iniciais dos limites (29/12/2026, passo 1.2)
+
+- **Opções**: 1) valores na configuração do serviço, iguais para todos os espaços e contados por espaço; 2) valores por espaço, na tela; perde: tela e regra que a issue não pede.
+- **Escolhida**: 1. Texto de até 4.000 caracteres; contexto reduzido de até 60.000; uma chamada de até 45 s e a sugestão inteira de até 2 min; 2 tentativas; US$ 10 por espaço e por mês; até 5 consumidores ao mesmo tempo; validade de 1 h.
+- **Por quê**: com US$ 0,037 por chamada típica (6 mil tokens de entrada e 2,5 mil de saída), US$ 10 dão umas 270 sugestões por mês. O teto do piloto é decisão do mantenedor e troca o valor na configuração.
+
+### 44. Expirada e vencida saem do relógio, na leitura (29/12/2026, passo 1.2)
+
+- **Opções**: 1) a leitura compara o instante com a validade e com o prazo, e o TTL só limpa, um dia depois da validade; 2) confiar na exclusão pelo TTL; perde: na AWS ela atrasa dias, e a pessoa veria uma sugestão velha ou um "não encontrada" no lugar de "expirou".
+- **Escolhida**: 1.
+- **Fonte**: ADR 0032 ("nada depende dela para correção, só para limpeza").
+
+### 45. Pedido sem processo ao descrever (29/12/2026, passo 1.3)
+
+- **Opções**: 1) na intenção `describeProcess`, o pedido pode vir sem processo e sem revisão, com o desenho em edição ou vazio, e só exige `processes:create`; 2) exigir um rascunho salvo antes do pedido; perde: quem começa um processo teria de criar um rascunho vazio só para descrever, e ele sobraria se a pessoa desistisse.
+- **Escolhida**: 1. As outras duas intenções mudam um item que já existe e exigem o processo e a revisão.
+- **Fonte**: `plans/backend/GH-275-partes/03-descrever-processo.md` (a tela cria o rascunho quando a pessoa aplica).
+
+### 46. Operação numa forma plana só, com a regra de cada tipo na conferência (29/12/2026, passo 1.3)
+
+- **Opções**: 1) um registro plano, com todos os campos sempre presentes, igual ao que o modelo devolve e ao que o OpenAPI descreve, e a conferência diz quais campos cada tipo usa; 2) um tipo selado por operação, com a conversão nos dois lados; perde: oito tipos e duas conversões para o mesmo dado, e a união na raiz que a OpenAI não aceita na saída estruturada (ADR 0065).
+- **Escolhida**: 1. Os tipos selados que o desenho previa só para a conferência também saíram: a conferência lê o registro plano direto.
+
+### 47. Dado citado pelo bloco e pela chave (29/12/2026, passo 1.3)
+
+- **Opções**: 1) a comparação traz o id do bloco que deixa o dado e a chave do dado; 2) traz a expressão pronta, como `etapas.pedido.valor > 1000`; perde: o modelo escreveria a linguagem de expressão, e conferir a chave pediria interpretar o texto.
+- **Escolhida**: 1. Quem escreve a expressão é o editor, com o construtor que já existe. A regra de campo usa só a chave, porque lê o próprio formulário.
+
+### 48. O recorte de cada intenção (29/12/2026, passo 1.3)
+
+- **Opções**: 1) `describeProcess` leva o nível aberto (blocos, ligações, ramos e formulários); `editBranch`, só a decisão e os blocos por onde o fluxo pode passar antes dela; `editField`, só o formulário do bloco; 2) o nível inteiro nas três; perde: mandaria a um fornecedor blocos que a pergunta não usa.
+- **Escolhida**: 1. Em nenhuma saem responsável, candidatos, prazo, instruções, descrição do ramo, valor inicial, conferência por API, raias nem declarações.
+- **Limite aceito**: o dado que vem de uma atividade do catálogo, da carga de um evento ou da saída de um subprocesso não vai ao modelo, e a proposta não pode compará-lo. Ficam os dados dos formulários, o caminho seguido (`saida`) e o parecer.
+
+### 49. Etapa que se repete não serve de comparação (29/12/2026, passo 1.3)
+
+- **Opções**: 1) o recorte leva a marca da repetição, sem a expressão dela, e a conferência recusa a comparação que lê essa etapa; 2) tirar a marca do recorte; perde: a conferência aceitaria comparar uma lista com um valor e ligar uma saída que a etapa não tem.
+- **Escolhida**: 1.
+- **Fonte**: `RepeatedSteps` e `Ports.outputsOf` da `process-graph` (a etapa repetida tem uma saída só) e `repeated-data.ts` do editor (cada dado é uma lista).
+
+### 50. O alcance da seleção (29/12/2026, passo 1.3)
+
+- **Opções**: 1) com um bloco selecionado, a proposta muda por dentro só esse bloco e os que ela mesma criou, e toda ligação nova toca um deles; sem seleção, liga em qualquer ponto do nível, mas não muda por dentro um bloco que já existia; 2) sem seleção, mudar qualquer bloco; perde: a pessoa pediria uma etapa nova e receberia a condição de outra decisão trocada.
+- **Escolhida**: 1. Com um ramo ou um campo selecionado, só ele muda.
+
+### 51. A referência da explicação é um item do desenho (29/12/2026, passo 1.3)
+
+- **Opções**: 1) a referência cita um bloco, um ramo ou um campo, pelo identificador, e a conferência recusa o que não existe; o trecho do texto que originou a operação vai no campo `source` dela; 2) aceitar também um trecho de texto como referência; perde: o núcleo não teria como conferir a citação pelo identificador.
+- **Escolhida**: 1. Achar o trecho de `source` no texto da pessoa, e virar pergunta quando ele não está lá, fica na parte 3 (critério da #278).
+
+### 52. O determinístico e o registro por fornecedor ficam na raiz da lib (29/12/2026, passo 1.4)
+
+- **Opções**: 1) `DeterministicInference` e `InferenceByProvider` direto no pacote da lib, e a porta e os valores nas camadas `domain`; 2) uma pasta `adapters` na lib; perde: nome de pasta que a rule `services-java` não prevê para lib.
+- **Escolhida**: 1.
+- **Por quê**: a rule `services-java` mantém as camadas na lib de domínio e aceita a lib de adaptador plana; esta tem as duas coisas.
+- **Junto**: o prazo da chamada é aplicado uma vez, no `InferenceByProvider`, e vale para qualquer adaptador.
+
+### 53. A nova tentativa é na mesma execução (29/12/2026, passo 1.4)
+
+- **Opções**: 1) o consumidor tenta de novo dentro da mesma execução, com uma pausa curta; 2) devolver a mensagem à fila para ela voltar; perde: a fila esconde a mensagem por minutos, e a pessoa espera no máximo 2.
+- **Escolhida**: 1. Repetem: resposta fora do contrato, proposta recusada na conferência, limite do fornecedor e fornecedor fora do ar. Não repetem: recusa do modelo e resposta cortada pelo teto de tokens, que dariam o mesmo resultado com o mesmo pedido.
+- **Junto**: cada tentativa é contada antes da chamada, para uma queda no meio não virar repetição paga sem limite.
+
+### 54. Mensagem repetida não encerra a tentativa de outra execução (29/12/2026, passo 1.4)
+
+- **Opções**: 1) a tentativa grava até quando pertence a quem a começou, e a execução que chega nesse intervalo sai sem mexer; 2) só a contagem de tentativas na escrita condicional; perde: na última tentativa, a segunda entrega acharia o limite atingido e encerraria a sugestão que a primeira ainda estava respondendo.
+- **Escolhida**: 1.
+- **Fonte**: entrega ao menos uma vez do SQS (rule global `senior-engineering`, seção 3).
+
+### 55. Limites do pedido e da resposta separados (29/12/2026, passo 1.4)
+
+- **Opções**: 1) `RequestLimits` para a API (texto, contexto, prazo da sugestão e validade) e `AnswerLimits` para o consumidor (tentativas, prazo da chamada, pausa e tokens de saída), com o teto do mês num lugar só, na lib de persistência que os dois usam; 2) um registro único nos dois; perde: cada aplicação carregaria configuração que não usa, e o teto poderia divergir entre elas.
+- **Escolhida**: 1.
+
+### 56. Ligar a chave de novo não traz a sugestão antiga de volta (29/12/2026, passo 1.4)
+
+- **Opções**: 1) a configuração guarda desde quando a chave está ligada, e a sugestão pedida antes disso aparece como expirada; 2) olhar só se a chave está ligada agora; perde: desligar e ligar ressuscitaria a proposta que o desligamento invalidou.
+- **Escolhida**: 1.
+- **Fonte**: ADR 0065 (desligar a chave invalida o que ainda não foi aplicado).
+
+### 57. O que a intenção não aceita é fora do contrato (29/12/2026, passo 1.3)
+
+- **Opções**: 1) a operação que a intenção não permite, como criar um bloco ao editar um ramo, é recusada como `out_of_contract`; 2) recusá-la como `out_of_selection`; perde: quem opera não separaria o modelo que erra o tipo de resposta do que mexe no lugar errado.
+- **Escolhida**: 1. O exemplo junto da descrição de um processo inteiro também é `out_of_contract`, porque ele não diz a qual decisão se refere.
+
+### 58. A repetição do pedido chama de novo quem responde (29/12/2026, passo 1.4)
+
+- **Opções**: gravar a sugestão e, com a fila fora do ar, responder que deu certo (a pessoa espera dois minutos por nada); apagar a sugestão quando o envio falha (duas escritas que podem ficar pela metade, e a repetição paga de novo a leitura do desenho); gravar, responder `queue_unavailable` e, na repetição com a mesma chave, reenviar enquanto a sugestão aguarda.
+- **Escolhida**: gravar e reenviar na repetição.
+- **Por quê**: a sugestão fica gravada antes do envio, então a repetição com a mesma chave acha o mesmo registro e só repete o que faltou. Mensagem a mais não tem efeito, porque quem responde toma a sugestão com escrita condicional (entrada 54). A outbox do repositório não serve aqui: ela é para fato de domínio (ADR 0032).
+- **Fonte**: `RequestSuggestion` e o teste dele; ADR 0032.
+
+### 59. Reunir caminhos numa tarefa pede um bloco fora dos cinco (29/12/2026, passo 1.4)
+
+- **Opções**: propor duas tarefas iguais, uma em cada caminho; acrescentar a Convergência aos cinco blocos que a proposta pode criar; aceitar na proposta duas ligações para a mesma tarefa.
+- **Escolhida**: nenhuma por enquanto. É escopo confirmado da parte 3 (#278, "Fora: gerar blocos além dos cinco"), e vai ao mantenedor antes do passo 3.2, com a recomendação de acrescentar a Convergência.
+- **Por quê**: tarefa humana, aprovação e decisão aceitam uma entrada só, e o `process` recusa a segunda com a orientação de usar uma Convergência. O exemplo de referência ("a aprovação segue para Compras" e "os demais vão para Compras") não cabe nos cinco blocos sem repetir a tarefa. O núcleo da parte 1 não muda com a escolha: os blocos que a proposta cria são uma lista fechada num lugar só (`StepBlocks`).
+- **Fonte**: `InputLimit` da `process-graph`; `ConnectionProblem.INPUT_TAKEN` do `process-core`; teste do núcleo que falhou com o exemplo ligado direto.
+
+### 60. A proposta é guardada na forma do contrato (29/12/2026, passo 1.4)
+
+- **Opções**: a persistência com o próprio mapeamento de cada campo da proposta (cerca de 30 campos em sete registros, repetidos em dois lugares); o Jackson lendo os registros do núcleo por reflexão (o build nativo pediria o registro de cada classe, e o nome do campo viraria formato gravado); o núcleo escrever a proposta na forma do contrato, que ele já sabe ler.
+- **Escolhida**: o núcleo escreve e lê (`Proposal.toValues` e `Proposal.ofValues`).
+- **Por quê**: a forma do contrato já existe e já é conferida na leitura. Campo novo no contrato muda um lugar só, e a persistência guarda o texto JSON sem conhecer os campos.
+- **Fonte**: `ProposalContract` e `ProposalWriter` do `assistance-core`; `ProposalTest`.
+
+### 61. A soma do gasto em disputa espera um pouco e tenta de novo (29/12/2026, passo 1.4)
+
+- **Opções**: somar sem transação, com a marca da tentativa em outra escrita (uma queda no meio soma duas vezes ou nenhuma); transação sem repetição (duas respostas do mesmo espaço ao mesmo tempo, e uma falha); transação repetida em seguida, como no contador de arquivos do `task`; transação repetida com uma pausa curta que cresce (50 a 800 ms, quatro repetições).
+- **Escolhida**: transação repetida com a pausa.
+- **Por quê**: todas as respostas de um espaço somam no mesmo item, com até cinco em paralelo, e a repetição sem pausa tende a colidir de novo. A disputa sai na linha e na medida que a `outbox` já escreve para as outras gravações (`WriteDisputeLines`), e o custo continua certo porque a tentativa já marcada não soma outra vez.
+- **Fonte**: `DynamoTaskFiles` da `task-persistence`; `WriteDisputeLines` da `outbox`; regra de retentativa da rule `performance`.
+
+### 62. Quanto cada item fica na tabela (29/12/2026, passo 1.4)
+
+- **Opções**: apagar a sugestão na hora em que ela vence; guardar por um dia depois da validade; guardar enquanto o processo existir. Para o gasto: só o mês corrente, ou mais de um ano.
+- **Escolhida**: a sugestão fica um dia depois da validade, já sem o texto da pessoa e sem o desenho quando teve desfecho; o gasto do mês fica 400 dias.
+- **Por quê**: um dia basta para investigar uma falha pelo identificador que está no log, e a leitura depois da validade ainda diz que expirou, em vez de "não encontrada". O gasto é um número por mês, sem dado de pessoa, e 400 dias deixam comparar com o mesmo mês do ano anterior. Nada depende da limpeza da tabela para estar certo: o item vencido já não existe para a leitura nem para a criação.
+- **Fonte**: ADR 0032 (a tabela apaga com atraso); `AssistanceTable` e `DynamoSuggestionsTest`.
+
+### 63. O teto de gasto é definido na lib da tabela (29/12/2026, passo 1.4)
+
+- **Opções**: a mesma variável no `serverless.yml` das duas aplicações; um parâmetro no SSM; um valor padrão na lib que as duas usam, que cada aplicação pode trocar.
+- **Escolhida**: o valor padrão na `assistance-persistence`.
+- **Por quê**: a API recusa o pedido e o consumidor recusa a chamada pelo mesmo teto; definido em dois lugares, um dia divergem. É como a `rest-errors` e a `tracing` já entregam a configuração comum. O valor (US$ 10 por espaço por mês) segue provisório até o mantenedor escolher.
+- **Fonte**: `META-INF/microprofile-config.properties` da `rest-errors` e da `tracing`.
+
+### 64. A sugestão entra na lista de chaves do log (29/12/2026, passo 1.4)
+
+- **Opções**: escrever o identificador só no texto da linha; uma lista própria do `assistance`; acrescentar `suggestionId` à lista fechada do `LogContext`.
+- **Escolhida**: acrescentar à lista fechada.
+- **Por quê**: chave fora da lista é descartada em silêncio, e quem investiga procura pelo campo, e não pelo texto. O identificador não diz nada sobre o pedido nem sobre a pessoa. O README da `outbox` e o guia de observabilidade mudaram junto.
+- **Fonte**: `LogContext` e `LogContextTest`; `docs/guides/observabilidade-de-recurso-novo.md`.
+
+### 75. Responsável e regra de exibição no antes e depois (30/12/2026, 01:47)
+
+- **Questão**: Sem seleção, a proposta pode mudar um bloco existente mostrando antes e depois (entrada 71), mas o desenho guardado não tem o responsável nem, fora da edição de campo, a regra de exibição.
+- **Opções**: 1) guardar os dois no recorte, sem enviá-los ao fornecedor; ganha: a decisão vale para toda mudança; perde: o recorte guarda mais um dado, pela retenção de 1 dia. 2) recusar a mudança dos dois; perde: reduz o que foi aprovado. 3) mostrar o "antes" como indisponível; perde: a pessoa confirma sem ver o que muda.
+- **Escolhida**: 1, com teste de que nenhum dos dois sai no pedido, salvo a regra de exibição na edição do próprio campo, como já era. Com seleção, nada muda.
+- **Fonte**: aviso do backend no passo 1.4.4; entrada 71; `ModelInput.java:132` e `SharedDesign.java:140`
+
+### 76. Na edição de um campo, só a regra de exibição dele vai ao fornecedor (30/12/2026, 02:05)
+
+- **Questão**: o pedido de edição de um campo levava a regra de exibição de todos os campos do bloco.
+- **Opções**: 1) só a do campo selecionado; perde: o modelo não vê as regras vizinhas. 2) manter a de todos; perde: sai dado que a edição não usa.
+- **Escolhida**: 1, pela regra de dados por finalidade do ADR 0065. Muda o comportamento que a entrada 75 descrevia "como já era". Os candidatos seguem o responsável: aparecem no antes e depois e nunca saem.
+- **Fonte**: `SharedDesign.formOf`, `ProposalReview` (não lê a regra) e o teste `sendsNothingOfWhatIsOutsideTheListInAnyRequest`.
+
+### 77. Nome e alcance das permissões sobre sugestões de outras pessoas (30/12/2026, 02:11)
+
+- **Questão**: a entrada 70 pede permissão própria, sem dizer o nome nem se ver e cancelar ficam juntos.
+- **Opções**: 1) uma só, `suggestions:manage`, para ver e cancelar; perde: quem só audita ganha também o poder de cancelar. 2) duas, `suggestions:read` para ver e `suggestions:manage` para cancelar; perde: mais uma linha na tela de papéis.
+- **Escolhida**: 2, pelo privilégio mínimo. Às 02:07 eu tinha escolhido a 1, por simplicidade; troquei quando o mantenedor definiu que simplicidade não justifica a opção mais fraca (relatório da GH-313, "Critério de escolha até o fim da entrega"). Nenhuma das duas dispensa a permissão da intenção: quem não lê o processo não vê a sugestão sobre ele. Quem cancela precisa também poder ver.
+- **Fonte**: `Permission` do `access`, e `ReadSuggestion` e `CancelSuggestion` do `assistance`.
+
+### 78. A sugestão aparece na tela à medida que é feita (30/12/2026, 02:55, definição do mantenedor)
+
+- **Definição**: "o feedback visual não pode ser atômico" e "à medida que o agente for devolvendo é para ir aparecendo os elementos e ligações, bem como a parametrização".
+- **Opções para cumprir**: 1) uma resposta estruturada lida aos pedaços; perde: na Anthropic, a lista de operações fica retida até completar, e exigiria leitor próprio de JSON. 2) geração em etapas; perde: o esqueleto engessa o resto e o contexto é reenviado a cada etapa. 3) uma parte por chamada de ferramenta; perde: na OpenAI cada parte sai quando a seguinte começa.
+- **Escolhida**: 3. Cada parte chega completa, é conferida na hora e é real, sem intervalo inventado na tela.
+- **Fonte**: `GH-275-levantamento/desenho-base-api.md`, seção 3. O efeito com os fornecedores reais será medido na #277.
+
+### 79. As oito questões do desenho da base e os limites iniciais (30/12/2026, 03:28)
+
+1. **De onde a ferramenta lê.** a) retrato capturado no pedido, com a permissão conferida a cada chamada (recomendada); b) leitura ao vivo nos donos em nome da pessoa: dado mais novo, com mudança em quatro serviços e credencial mais poderosa.
+2. **Gasto.** a) reservar o teto de cada chamada, e a não liquidada conta como gasta (recomendada; muda o ADR 0065); b) manter o ADR: conferir antes e somar depois, podendo passar do teto em até 5 chamadas.
+3. **Parar no meio.** a) "ficar com o que existe", com o conjunto parcial conferido e marcado como parcial (recomendada; muda o ADR 0065, que recusa desenho pela metade); b) só cancelar.
+4. **Pausar.** a) congela só a exibição (recomendada); b) pausa a geração entre turnos, com estado novo, fila de retomada e contexto reenviado e cobrado.
+5. **Prazo do bloco.** a) operação nova `setDeadline` no contrato, proposta a partir do texto da pessoa e sem enviar o prazo atual ao fornecedor (recomendada: o pedido cita o prazo); b) fora da 35.
+6. **Pacote dos decoradores de ferramenta**, que a rule `services-java` não lista. a) `adapters/in/tool` (recomendada: o modelo entra na aplicação, como a fila e o REST); b) `adapters/out/tool`.
+7. **Onde entra a construção à vista.** a) contrato, canal e hook na #276, e a camada no editor, com câmera e anúncio, na #278, que é onde a descrição do processo ganha tela (recomendada); b) tudo na #276, contra o passo 1.8, que só tem o cartão do espaço.
+8. **Filas.** Duas fontes: o Registro do plano diz que a fila da assistência segue a `integration-deliveries` (fila de trabalho do próprio serviço), e o ADR 0040 pede uma fila de entrada por aplicação consumidora. a) as duas filas, como o `integration` já faz (recomendada: visibilidade, concorrência e DLQ separadas); b) uma só, com pedidos e eventos roteados por tipo.
+
+Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 60 partes e 70 turnos.
+
+- **Escolhida**: a recomendada em todas, pela meta do mantenedor; mostradas a ele, que pode mudar qualquer uma. O ADR 0065 já diz o novo estado.
+- **Fonte**: a mesma, seção 10, e entrada 47 do relatório da GH-313.
+
+### 80. Quem registra o cancelamento feito por outra pessoa (30/12/2026, 03:41)
+
+- **Questão**: a entrada 70 pede que o cancelamento por outra pessoa fique registrado, e o núcleo não escreve log.
+- **Opções**: 1) porta de log no núcleo (`CancellationLog`), proposta do qa; perde: traz log para dentro do núcleo, o que nenhum caso de uso do serviço faz. 2) o caso de uso devolve um relatório que diz se foi outra pessoa e quem foi, e a borda registra, como `AnswerSuggestion` faz com `SuggestionReport`; perde: muda o retorno do `CancelSuggestion`. 3) log só na borda, sem o núcleo dizer; perde: a borda teria de repetir a regra.
+- **Escolhida**: 2, a convenção que o serviço já tem. A linha de log e o teste dela entram com a borda REST, no passo 1.6; até lá, a prova é a do relatório.
+- **Fonte**: `retornos/qa-276-permissao.md` e `core/application/service/AnswerSuggestion.java`.
+
+### 81. Assinaturas das ferramentas de leitura (30/12/2026, 04:43)
+
+- **Questão**: como a lib de inferência ganha ferramentas sem quebrar o que já funciona, e o que cada caso difícil faz.
+- **Opções e escolhas**: as 14 decisões do backend, com as opções de cada uma, estão em `GH-275-levantamento/retornos/backend-276-ferramentas.md` e foram adotadas. As que mudam o produto:
+  - porta nova da volta (`TurnInference`) ao lado da atual, em vez de trocar a assinatura ou esconder com `default`; a antiga sai quando o núcleo migrar;
+  - toda chamada pedida conta no limite, atendida ou recusada, para o modelo não repetir de graça;
+  - prazo estourado nunca informa consumo zero: a reserva fica contada como gasta, e só o que comprovadamente não gerou nada a devolve.
+- **Por quê**: o teto de US$ 10 por espaço não pode passar, nem quando o fornecedor cai no meio.
+
+### 82. Como o modelo corrige um conjunto recusado (30/12/2026, 04:43)
+
+- **Questão**: quando o conjunto das partes não passa na conferência final, por onde o motivo volta ao modelo.
+- **Opções**: 1) uma ferramenta de fechamento, que recusa com o motivo; perde: depende de o modelo chamá-la, e quem esquece entrega sem conferência. 2) o serviço confere sempre no fim e, se recusar, roda o laço de novo com o histórico e o motivo como dado, dentro dos limites que sobraram; perde: uma volta a mais. 3) mudar o `TurnGate` para devolver a continuação; perde: põe regra do serviço dentro da lib.
+- **Escolhida**: 2. A conferência fica no servidor e não depende do modelo.
+- **Fonte**: desenho da base, seção 3.2, e o retorno do backend, "Lacuna em aberto".
+
+### 83. O que o contrato das ferramentas não dizia (30/12/2026, 04:52)
+
+- **Questão**: quatro pontos que o qa encontrou ao escrever os testes.
+- **Limite zero em leituras e partes**. Opções: recusar; aceitar. **Escolhida**: aceitar 0 nesses dois. A segunda execução do ajuste (entrada 82) recebe o que sobrou, que pode ser zero; recusar derrubaria um caso previsto.
+- **Transmissão que quebra com erro**. Opções: terminar em `PROVIDER`; deixar o erro atravessar. **Escolhida**: terminar em `PROVIDER`, com `UNAVAILABLE`, sem liquidar. O relatório sai completo e o serviço registra a causa; se o erro atravessasse, a mensagem voltaria à fila e gastaria de novo sem necessidade.
+- **`PART_LIMIT` e `REPEATED_REFUSALS`**. Opções: cortar a volta na hora, sem liquidar; ouvir a volta até o fim e liquidar o gasto real. **Escolhida**: cortar, sem liquidar. O teto fica contado e o fornecedor para de gerar.
+- **Contagem do relatório**. Opções: só atendidas; todas. **Escolhida**: todas as pedidas, como no limite; a recusa aparece pelo código em cada registro.
+- **Fonte**: `GH-275-levantamento/retornos/qa-276-ferramentas.md`.
+
+### 84. Quem registra por que a volta quebrou (30/12/2026, 05:03)
+
+- **Questão**: a entrada 83 termina a volta quebrada em `PROVIDER` e pede a causa em log, mas o `LoopReport` não a carrega e a lib não tem logger.
+- **Opções**: 1) campo com o erro no `LoopReport`; perde: texto do fornecedor entraria num relatório que promete não ter texto. 2) um decorador da `TurnInference` no serviço, que registra a causa uma vez, já reduzida ao que pode sair, e deixa o erro seguir; perde: mais uma peça. 3) log na lib; perde: a lib passa a decidir o que é seguro registrar.
+- **Escolhida**: 2. É o padrão dos traces do repositório (decorador na borda), e o relatório continua sem texto. Entra no passo 1.6, com teste.
+- **Demais escolhas do backend no laço**: adotadas, com as opções em `GH-275-levantamento/retornos/backend-276-laco.md`.
+
+### 85. Parada já pedida e estado sem volta concluída (30/12/2026, 05:11)
+
+- **Questão**: o qa mostrou que, com a parada já respondida quando a volta começa, o modelo ainda era chamado e podia entregar partes; e que `lastStatus` vale `COMPLETED` quando nenhuma volta terminou.
+- **Opções para a parada**: 1) aceitar, porque a consulta real responde depois; perde: parte entregue após o cancelamento. 2) não assinar a volta se a parada já respondeu. **Escolhida**: 2.
+- **Opções para o estado**: 1) valor novo "nenhuma"; perde: mais um caso em todo `switch`, para algo que `end` já diz. 2) documentar no `LoopReport` que `lastStatus` só vale com o fim `PROVIDER`, e o serviço decide por `end`. **Escolhida**: 2.
+- **Fonte**: `GH-275-levantamento/retornos/qa-276-lacunas.md`.
+
+### 86. O prazo não cancelava o pedido ao fornecedor (30/12/2026, 05:16)
+
+- **Questão**: os testes do qa mostraram que, vencido o prazo da volta, o laço seguia, mas o pedido ao fornecedor continuava vivo, gerando e cobrando. O `select().first(prazo)` do Mutiny 3.3.0 conclui para quem ouve sem cancelar a origem (`MultiSelectFirstUntilOtherOp.onOtherCompletion`), apesar de o javadoc dizer o contrário.
+- **Opções**: 1) `ifNoItem().after()`; perde: é prazo por item, e uma transmissão lenta nunca vence. 2) emissor próprio, que assina o adaptador, encerra no prazo e cancela a origem em todo término; perde: código nosso no lugar de um operador.
+- **Escolhida**: 2, com o motivo no comentário. A origem é cancelada no prazo e na desistência.
+- **Fonte**: rodada de 05:12, fontes do jar do Mutiny.
+
+### 87. O núcleo da sugestão sobre o laço (30/12/2026, 05:50)
+
+As quinze decisões do contrato, com as opções, estão em `GH-275-levantamento/retornos/backend-276-nucleo.md`. Adotadas como estão, menos a 5. As que mudam o desenho:
+
+- **Portas novas ao lado de `Spending` e `Suggestions`** (decisão 1): a persistência migra depois, e `Spending.add` sai com ela.
+- **Sexto tipo de parte, `EXAMPLE`** (decisão 10): o desenho listava cinco e perderia os exemplos de `editBranch` e `editField`, que já existem e têm teste. O painel e o OpenAPI passam a ter o tipo.
+- **Motivos novos**: `access_unavailable` e `context_too_large` (decisões 6 e 7), separados de `provider_error`, para quem opera saber de quem é a falha.
+- **Teto atingido no meio** (decisão 8): falha com o motivo; as partes ficam visíveis e nada é aplicável, porque o conjunto não foi conferido.
+- **`TurnGate` em `application/service`** (decisão 12): a rule `services-java` não cobre a porta que uma lib pede ao núcleo. Lacuna a propor ao mantenedor no relato.
+- **Histórico para o ajuste** (decisão 5). **Opções**: 1) o serviço o reconstrói pelas chamadas da porta; perde: a chamada recusada pela lib fica fora, e o modelo a repete; 2) o laço o devolve num `LoopOutcome` ao lado do `LoopReport`; perde: uma mudança na lib. **Escolhida**: 2, e não a do agente. O `LoopReport` continua sem texto nenhum, para poder ir ao log.
+
+### 88. Lacunas do contrato do núcleo que os testes mostraram (30/12/2026, 06:02)
+
+- **Decisão nova que já liga uma porta de ramo ainda não criado**: a ordem das partes põe os ramos por último, e a conferência parte a parte a recusaria. **Opções**: 1) mudar a ordem; perde: o ramo precisa da decisão, que já nasce ligada; 2) aceitar qualquer referência futura; perde: a tela mostra ligação para o nada; 3) aceitar só a porta de ramo da decisão criada na própria parte, e exigir o ramo na conferência do conjunto. **Escolhida**: 3.
+- **Parar antes de qualquer parte**: `cancelled`, e não falha. A pessoa parou, e nada deu errado.
+- **`retryAfter` que não cabe no prazo**: não repete; encerra com o motivo do fornecedor. Repetir antes do tempo pedido só gasta tentativa.
+- **Trecho citado que não está no texto da pessoa**: motivo próprio, `unknown_source`, para o modelo corrigir a citação e a medida separar o caso.
+- **Esboço**: o pedido leva só o esboço. O que os testes antigos liam no `ModelInput` passa a ser provado nas leituras.
+- **Dublês das portas**: vão para `src/testFixtures`, como o `build.gradle` do núcleo já manda, porque a persistência e o consumidor vão usá-los.
+- **Fonte**: `GH-275-levantamento/retornos/qa-276-nucleo.md`.
+
+### 89. O comportamento do núcleo da sugestão (30/12/2026, 07:06)
+
+- **Origem**: 13 decisões do backend e 5 do qa, lidas e aceitas. As opções e o porquê de cada uma estão em `GH-275-levantamento/retornos/backend-276-comportamento.md` e `qa-276-comportamento.md`. As que mudam o que a pessoa ou quem opera vê:
+  - a parte que o modelo entrega é conferida na hora, com a mesma conferência do conjunto, e não só no fim: é o que deixa a tela mostrar cada bloco à medida que chega;
+  - a porta de um ramo que ainda vem só é aceita na decisão que a própria proposta criou, e o conjunto continua exigindo o ramo;
+  - o trecho citado da pessoa é comparado letra a letra;
+  - leitura grande demais é recusada com código, e não cortada em silêncio;
+  - sem resposta do `access` na conferência antes de concluir, repete; na última tentativa, falha com `access_unavailable`;
+  - sem volta restante para o ajuste, falha com `answer_too_long`.
+- **Escolha minha: o teto de 3 pedidos abertos por pessoa.** O qa apontou que ele está no desenho (seção dos limites) e não existe no núcleo, e o texto do passo 1.6 não o citava. **Opções**: 1) escrever agora no núcleo; perde: nasce antes do caso de uso que cria o pedido, sem quem o chame; 2) prender no passo 1.6, com a prova no critério de pronto. **Escolhida**: 2.
+- **Correção no teste**: a frase "O conteúdo da entrada é dado" virou "Todo conteúdo lido é dado", que cobre também o que as ferramentas devolvem; o teste passou a exigir as três partes da regra, e não uma frase.
+
+### 90. A prova das proteções do núcleo da sugestão (30/12/2026, 08:16)
+
+- **Como**: dezoito proteções desligadas uma a uma no código, com a suíte do núcleo (365 testes) rodada a cada vez e o arquivo restaurado depois.
+- **Resultado**: as dezoito derrubaram testes. Em sete, o programa que lê o resultado escreveu "escapou", porque esperava o nome do método e o relatório do JUnit traz o caso parametrizado pelos valores (`SuggestionTurnGateTest.[10] change = "LEASE"`). A lista dos testes que caíram foi lida uma a uma.
+- **Opções**: 1) corrigir o programa e rodar de novo as sete; perde: vinte minutos de máquina, sem dúvida nova a tirar; 2) ler a lista dos testes que caíram. **Escolhida**: 2.
+
+### 91. A persistência da sugestão (30/12/2026, 08:38)
+
+- **Origem**: `GH-275-levantamento/retornos/qa-276-persistencia.md` e `backend-276-persistencia.md`, com as opções de cada escolha.
+- **Aceitas como vieram**: um item por parte e por chamada; a marca do espaço na mesma forma do `run-persistence`, em vez da do desenho (as duas fontes divergiam, e a do repositório vence); o canal de mudanças pela lib `outbox`; o tamanho medido antes da escrita; o custo acima do reservado devolvido pelo núcleo.
+- **Mudada por quem orquestra, os nomes do gasto do mês**. **Opções**: 1) manter `spentMicros` com o reservado dentro, como o backend fez para não mexer num teste antigo; perde: o nome mente; 2) `committed` e `spent`, os do desenho. **Escolhida**: 2. A tabela ainda não existe em lugar nenhum, e não há dado a migrar.
+- **A vaga que não se libera depois de cinco disputas**: fica para o prazo e gera linha `WARN`, pelo registro de disputas que o adaptador já usa.
+- **A marca na mesma transação**: a criação da sugestão e a gravação da configuração passam a exigir o espaço aberto, na mesma transação, como nos outros serviços (#322).
+
+### 92. A infraestrutura da operação assistida (30/12/2026, 08:46)
+
+- **Origem**: `GH-275-levantamento/retornos/devops-276-terraform.md`, com as opções das onze escolhas, aceitas.
+- **Uma diverge do costume**: o teste do Terraform do env `data` (até aqui só módulo tinha teste). **Opções**: 1) testar o módulo com uma cópia dos valores; perde: a cópia não prova a configuração real; 2) testar o env; 3) módulo próprio; perde: estrutura a mais. **Escolhida**: 2.
+- **O consumidor ainda aponta para um stream que a tabela não tem**: o gatilho passa a ser as duas filas no passo 1.6, antes de qualquer implantação.
+
+### 93. A ligação da vaga e da marca do espaço (30/12/2026, 09:19)
+
+- **Origem**: `GH-275-levantamento/retornos/qa-276-persistencia-2.md`, com as opções das oito escolhas, aceitas.
+- **Onde nasce a linha das cinco disputas**. **Opções**: 1) uma porta `gaveUp`, e o adaptador grava; 2) o laço de tentativas desce para o adaptador; perde: muda a porta e os dois casos de uso; 3) o caso de uso devolve o fato e o entrypoint registra; perde: o entrypoint ainda não existe. **Escolhida**: 1.
+- **O nome no núcleo, `MonthlySpend.spentMicros`, que inclui o reservado**. **Opções**: 1) manter; perde: o nome mente, como na tabela (entrada 91); 2) `committedMicros` no núcleo, com o gasto de verdade à parte. **Escolhida**: 2, porque o limite compara o comprometido, e a tela mostra o gasto.
+- **A vaga ao excluir o espaço**: não é liberada; o espaço excluído não recebe pedido, e o item vence pelo prazo.
+
+### 94. A liberação da vaga que falha depois do desfecho (30/12/2026, 09:27)
+
+- **Origem**: `GH-275-levantamento/retornos/backend-276-persistencia-2.md`, com as opções das dez escolhas; nove aceitas.
+- **Mudada por quem orquestra, a 7**. **Opções**: 1) propagar a falha, como veio; perde: a pessoa recebe erro num cancelamento que valeu, e o consumidor perde o relatório da sugestão pronta; 2) seguir em silêncio; perde: ninguém vê; 3) o desfecho vale, a falha é avisada pela porta da vaga, o adaptador grava a linha `WARN`, e a vaga vence pelo prazo. **Escolhida**: 3.
+- **Limite aceito**: dois pedidos iguais ao mesmo tempo usam a mesma vaga; se a gravação de um falhar, ele a devolve, e a pessoa pode ter um pedido a mais que o limite até o prazo.
+
+### 95. A API e o consumidor da operação assistida: contrato dos testes (30/12/2026, 10:01)
+
+- **Origem**: `GH-275-levantamento/retornos/qa-276-api.md`, com as opções das onze escolhas, aceitas.
+- **Espaço excluído na rota de permissões do `access`**: `404`, como o desenho; o pedido dizia "sem permissão nenhuma". Quem pergunta trata os dois como "não pode", e o `404` separa os motivos.
+- **As partes de uma sugestão cancelada**: não são mais entregues, como o desenho. A regra entra no núcleo (`ReadSuggestionParts`), para nenhuma entrada a esquecer.
+- **Listar os pedidos abertos**: falta o caso de uso; entra `ListOpenSuggestions`, no molde de `ListSuggestionChanges`.
+- **Repetir a gravação da configuração com a mesma chave**. **Opções**: 1) `412`, porque a revisão já mudou; perde: quem repete por falta de rede lê uma recusa de algo que valeu; 2) recibo da lib `packages/idempotency`, na mesma transação. **Escolhida**: 2. Pedir usa o identificador que sai da chave; cancelar e parar já têm o mesmo resultado na repetição.
+- **O aviso de resposta de teste**: campo `testAnswer`, verdadeiro quando quem respondeu foi o adaptador determinístico.
+
+### 96. A API da operação assistida: revisão do que o backend escolheu (30/12/2026, 10:24)
+
+- **Origem**: `GH-275-levantamento/retornos/backend-276-api.md`, com as opções de cada escolha. Aceitas, menos as três abaixo.
+- **O recibo como método `default` da porta**. **Opções**: 1) `default`, que grava sem o recibo quando o adaptador não o conhece; 2) método abstrato. **Escolhida**: 2. Com o `default`, um adaptador que esquecesse o recibo compilaria e perderia a proteção sem aviso.
+- **A pessoa que administra a plataforma e não é membro do espaço**. A API aceitava o pedido (o grupo vem no token) e o consumidor o encerrava como permissão retirada. **Opções**: 1) recusar na API; perde: ela pode tudo no espaço pelas outras telas; 2) gravar na sugestão que ela administrava a plataforma; perde: a retirada do grupo no meio não é vista; 3) a rota do `access` conferir o grupo no provedor quando a pessoa não é membro. **Escolhida**: 3. Vê a retirada, e a consulta ao provedor só acontece para quem não é membro.
+- **`IdempotencyKey` próprio do núcleo**: sai, como o desenho previa; vale o da lib.
+- **`editing` nulo**: aceito na base. O painel o preenche na #278, com o contrato.
+- **O roteiro determinístico**: responde com entendimento e uma pergunta, marcado como teste. A construção parte a parte é provada pelas ferramentas de parte e, na tela, pelo roteiro da #278.
+
+### 97. A API, o consumidor e a infraestrutura da operação assistida (30/12/2026, 11:08)
+
+- **Origem**: `GH-275-levantamento/retornos/backend-276-api-2.md` e `devops-276-api.md`, com as opções de cada uma das 21 escolhas, todas aceitas.
+- **O que os testes acharam**: o contrato saía sem o formato das respostas (faltava `@Produces`) e sem o `403` de quem não tem a permissão. **Opções**: 1) afrouxar o teste; 2) declarar os dois. **Escolhida**: 2, porque o cliente do painel nasce do contrato.
+- **Provado**: 428 testes no núcleo, 92 na persistência, 50 na API, 32 no consumidor, 427 e 544 no `access`, 15 na chave de repetição, com a compilação de tudo verde.
+- **Ainda sem prova**: as roles por função, as filas e o roteiro de fumaça, que dependem do Floci e ficam para a conferência única do fim.
+- **Pendente, com dono**: a medida do gasto acumulado do mês (o alerta "perto do teto" hoje só vê a recusa) e a linha no padrão `Access unavailable service=` no consumidor.
+
+### 98. O BFF da operação assistida (30/12/2026, 11:44)
+
+- **Origem**: `GH-275-levantamento/retornos/backend-276-bff.md`, com as opções das oito escolhas. Sete aceitas.
+- **Mudada: o formato de `/changes`**. O agente fez o cliente do BFF aceitar duas formas, a plana do `assistance` e a aninhada dos outros três donos. **Opções**: 1) o cliente aceita as duas; perde: a exceção fica no BFF para sempre; 2) o `assistance` aninha, como os vizinhos; perde: muda um contrato já testado, mas que ninguém consome ainda. **Escolhida**: 2, e o cliente voltou ao que era.
+- **O gasto do mês** virou a medida `SpendCommittedPercent`, emitida depois de cada sugestão, com o espaço como propriedade e não como dimensão. O alerta "perto do teto" passa a usá-la.
+- **Implantação**: a base do `assistance` é obrigatória no BFF, como a dos vizinhos; ele sobe antes.
+
+### 99. O painel da base e as lacunas do contrato (30/12/2026, 12:30)
+
+- **Origem**: `GH-275-levantamento/retornos/frontend-276.md`, com as opções das vinte escolhas. Dezoito aceitas; duas mudadas:
+  - **Partes que chegam juntas** (escolha 3). **Opções**: 1) aparecem juntas, como o desenho 3.4; 2) o gancho as entrega uma a uma, com intervalo curto e limite para alcançar o que já chegou. **Escolhida**: 2: o mantenedor definiu que nada aparece de uma vez, e uma releitura com vinte partes seria isso. O desenho 3.4 muda.
+  - **Desligar com a lista de pedidos indisponível** (escolha 7). **Opções**: 1) não desligar; 2) desligar com uma confirmação que diz que pode haver pedidos em andamento. **Escolhida**: 2: desligar é a saída num incidente e não pode depender de outra leitura.
+- **Contrato**: a configuração passa a trazer o teto e o gasto do mês, e a sugestão, a etapa e o prazo, como o desenho 3.3 e 3.4 pedem. **Opções**: 1) o painel omite; 2) o serviço informa. **Escolhida**: 2: quem administra precisa ver o gasto que limita o uso.
+- **Medidas do navegador** (tempo até a primeira parte, até o desfecho): entram depois que a branch receber o pacote da simulação, que cria os avisos de medida no BFF. O tempo do lado do serviço já é medido.
+
+### 100. O contrato com gasto, etapa e prazo (30/12/2026, 12:54)
+
+- **Origem**: `GH-275-levantamento/retornos/backend-276-contrato.md`, com as opções das catorze escolhas. Treze aceitas; uma mudada:
+  - **Quem vê o gasto** (escolha 3). **Opções**: 1) todo membro que lê a configuração; 2) só quem administra o espaço. **Escolhida**: 2: é dado financeiro do espaço, e quem só usa a IA não decide sobre ele. Para os demais, os campos ficam ausentes, e o gasto nem é lido.
+- **A etapa** segue o que acontece: pode voltar de montar para consultar dentro da mesma tentativa, e uma tentativa nova começa de onde a anterior parou. A forma aninhada da parte fica, e o desenho 3.2 passa a dizê-la.
+- **Provado**: os testes dos quatro projetos do `assistance` e o contrato regravado.
+
+### 101. A segunda rodada do painel da base (30/12/2026, 13:22)
+
+- **Origem**: `GH-275-levantamento/retornos/frontend-276-2.md`, com as opções das dezessete escolhas, aceitas: 250 ms entre as partes, até 3 s para alcançar o que já chegou, o desfecho só depois da última parte.
+- **Retomada da pausa**. **Opções**: 1) tudo de uma vez, como o desenho 3.6; 2) uma a uma. **Escolhida**: 2: o mantenedor definiu que nada aparece de uma vez. Os trechos 3.4 e 3.6 do desenho mudam.
+- **Provado**: 135 testes e 60 mutações, com cinco testes melhorados porque a mutação deles sobreviveu.
+
+### 102. A observabilidade da base (30/12/2026, 13:22)
+
+- **Origem**: `GH-275-levantamento/retornos/observabilidade-276.md`, com as opções das sete escolhas, aceitas. O inventário achou um painel que procurava uma medida que nada emite, alertas sem mínimo de amostras e a medida prometida pelo ADR 0065 que não existia.
+- **Etapa em que a sugestão parou**. **Opções**: 1) o núcleo levar a etapa ao relatório; 2) aceitar só o motivo da parada. **Escolhida**: 1: sem a etapa, quem opera não sabe se a falha foi lendo, montando ou conferindo.
+- **Mensagens à espera na fila**. **Opções**: 1) gráfico e alerta pela medida da própria fila; 2) medida emitida pelo serviço; 3) só a espera medida no consumo. **Escolhida**: 1: com o consumidor parado, nada é consumido e a opção 3 fica muda justamente no incidente; a 2 pede permissão e código novos.
+
+### 103. O e2e do cartão e o resto da observabilidade (30/12/2026, 13:37)
+
+- **Origem**: `GH-275-levantamento/retornos/e2e-276.md` e `observabilidade-276-2.md`, com as opções das escolhas, aceitas. O serviço simulado entra sozinho em todo teste do e2e, porque a página do espaço já pede a configuração.
+- **Alerta de fila parada**. **Opções**: 1) pela quantidade de mensagens; 2) pela idade da mais antiga. **Escolhida**: 2, com 300 s nas sugestões e 900 s na exclusão do espaço: fila que anda não é problema, mensagem presa é.
+- **Sem prova até a esteira**: os dezesseis testes novos no navegador. **Sem prova até o Floci**: os gráficos e as regras no Grafana.
+
+### 104. As correções da revisão independente da base (30/12/2026, 14:01)
+
+- **Origem**: `GH-275-levantamento/retornos/revisor-276.md`: 2 graves, 6 médias e 11 baixas. Todas são corrigidas antes do PR.
+- **Aviso de aprovação contornada (G1)**. **Opções**: 1) devolver, na sugestão pronta, a proposta conferida com o aviso e a diferença por bloco; 2) devolver só o aviso e a diferença; 3) deixar para a #278. **Escolhida**: 1: a pessoa decide pelo que foi conferido, e quem lê não refaz a troca das partes revistas.
+- **Condições de gasto e de posse sem prova (G2)**. **Opções**: 1) comparar o texto inteiro da condição; 2) o dublê avaliar a condição; 3) só a prova no Floci. **Escolhida**: 1, mais a prova com duas reservas simultâneas na conferência final: é o padrão que o repositório já usa.
+- **Revisão de parte sem ferramenta (M1)**. **Opções**: 1) criar a ferramenta; 2) tirar a instrução e a rodada de ajuste. **Escolhida**: 1: sem ela, a rodada de ajuste gasta sem poder consertar.
+- **Limites por tentativa (M2)**. **Opções**: 1) descontar as partes gravadas e contar as leituras na gravação da etapa, que já existe; 2) descontar só as partes. **Escolhida**: 1: não acrescenta escrita e fecha os dois limites.
+- **Texto que fica na tabela (M3)**. **Opções**: 1) apagar as partes em todo desfecho; 2) apagar quando a pessoa cancela, perde a permissão ou o espaço é excluído, e manter até a validade na pronta e na que falhou; 3) só mudar o ADR. **Escolhida**: 2: quem recebe a sugestão precisa ver as partes e o motivo da falha, e quem cancela pediu para apagar. O ADR 0065 passa a dizer isso.
+- **Branch da IA sobre a do acesso**. **Opções**: 1) rebase agora; 2) merge agora e histórico linear uma vez, antes do PR. **Escolhida**: 2, depois de tentar a 1: o rebase repetia commits que já estão na `main`, e o merge não tem conflito.
+
+### 105. O que as correções da revisão escolheram (30/12/2026, 14:24)
+
+- **Origem**: `GH-275-levantamento/retornos/backend-276-revisao.md`, com as opções das doze escolhas, aceitas. Três suspeitas do revisor eram defeito e foram corrigidas: o prazo por volta que ninguém exigia, a falha passageira que derrubava a tentativa e a parte gravada depois do pedido de parar.
+- **Sugestão pronta de um espaço excluído**. **Opções**: 1) apagar também as prontas e as que falharam; 2) só as pendentes, e o resto pela validade. **Escolhida**: 2: ninguém mais lê o espaço excluído, e a validade é de um dia. Fica como limite no relato.
+- **Mensagem repetida que chega com outra execução em andamento**: pode ir à fila de falhas sem perda real. Só o Floci mostra o tempo de verdade: entra na conferência final.
+
+### 106. Desenho dos adaptadores da OpenAI e da Anthropic (#277) (30/12/2026, 15:01)
+
+- **Origem**: `GH-275-levantamento/desenho-adaptadores.md`, com as decisões A1 a A15 e as opções de cada uma, aceitas como vieram, salvo o que está abaixo. As cinco questões do arquiteto foram respondidas pela regra de seguir sem parar (30/12/2026), e o mantenedor pode mudar qualquer uma.
+- **Questão 1, versão da biblioteca**: 1) `langchain4j` 1.26.0, a única que devolve o raciocínio da Anthropic como veio e cancela antes da resposta; perde: foi publicada hoje, usa uma API marcada como experimental e pede um Jackson mais novo que o do Quarkus. 2) 1.19.3, a do BOM; perde: descarta o raciocínio entre as voltas e só cancela depois do primeiro retorno. **Escolhida**: 1, por último na ordem: primeiro andam os passos que valem nas duas (P1, P3 e P4), e a 1.26.0 só entra se a suíte de contrato e o build nativo passarem com o Jackson do Quarkus. Se não passarem, vale a 2.
+- **Questão 2, recusa do modelo**: 1) ler o motivo nos eventos crus que a biblioteca entrega; 2) deixar a recusa parecer resposta normal. **Escolhida**: 1: a #277 exige o estado, e a leitura usa a superfície pública da biblioteca.
+- **Questão 3, disjuntor por fornecedor**: 1) SmallRye Fault Tolerance, do BOM do Quarkus; 2) nenhum; perde: um fornecedor fora do ar segura todas as sugestões até o prazo. 3) próprio; perde: reinventa. **Escolhida**: 1.
+- **Questão 4, casos das partes 5 e 6**: 1) entram com as intenções delas, nas #280 e #281; 2) agora, sem contrato definido. **Escolhida**: 1.
+- **Questão 5, retenção no piloto**: 1) a padrão de cada fornecedor, escrita no guia; 2) retenção zero contratada antes. **Escolhida**: 1 para a prova, que usa só dado sintético. **Para o piloto com dado de verdade (#282), a escolha é do mantenedor**, porque envolve contrato.
+- **Depende do mantenedor**: gravar as duas chaves (K1) antes de qualquer rodada paga.
