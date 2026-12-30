@@ -679,3 +679,11 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **Observabilidade**: a publicação recusada ganha uma linha por código (`Publication refused code= count=`) e a medida `PublicationRefusals`, sem a expressão nem o valor.
 - **Dublê do motor no núcleo**: um novo, com comparações registradas, e não o falso comum, para não mudar os testes antigos.
 - **Fica para o passo 3.2**: a condição de um subcampo que lê `linha.<campo>`, porque esse caminho ainda não existe.
+
+### 95. A conferência em lote no worker (passo C2 do pacote 3, #352) (30/12/2026, 15:49)
+
+- **Origem**: `GH-313-levantamento/retornos/formularios-lote-1.md`, com o contrato de `POST /v1/workspaces/{workspaceId}/field-check-batches` e as opções de cada escolha.
+- **Limite por pessoa e por conexão**: 1) a pessoa gasta 1 por lote, e a conexão gasta 1 por valor distinto; 2) a pessoa também gasta 1 por valor; perde: com 20 por minuto, um lote de 50 nunca passaria. **Escolhida**: 1, como no desenho. O meu pedido dizia "conta valores" para os dois; o agente apontou a diferença.
+- **Uma linha de log por lote**, com as contagens por veredito, e não uma por valor, como dizia o desenho: 50 linhas por decisão seriam ruído.
+- **Limite conhecido**: conexão com taxa por minuto menor que os valores distintos do lote responde sempre `429`. A mensagem ao usuário e o aviso no editor entram no passo das telas (E).
+- **Testes reforçados na conferência**: a ordem dos resultados e o pedido inválido fora da medida não tinham teste que os segurasse; agora têm. As sete sabotagens da rota caem.
