@@ -39,12 +39,12 @@ Evidência na `main` em `dd53f8073`:
 Passos:
 
 - [x] 1.1 Reproduzir: espaço excluído com evento externo aceito, agenda disparada e webhook enviado. Pronto quando os três testes falham pelo motivo certo.
-- [ ] 1.2 `integration`: consumir a exclusão, desligar as integrações e as assinaturas do espaço, remover a credencial de máquina e recusar entrega pendente. Pronto quando a mensagem repetida não muda nada e os três testes passam.
-- [ ] 1.3 `board`: consumir a exclusão, desligar as automações agendadas e recusar o cartão pedido por evento de espaço excluído. Pronto quando a agenda vencida no intervalo não dispara.
+- [x] 1.2 `integration`: consumir a exclusão, desligar as integrações e as assinaturas do espaço, remover a credencial de máquina e recusar entrega pendente. Pronto quando a mensagem repetida não muda nada e os três testes passam.
+- [x] 1.3 `board`: consumir a exclusão, desligar as automações agendadas e recusar o cartão pedido por evento de espaço excluído. Pronto quando a agenda vencida no intervalo não dispara.
 - [x] 1.4 Terraform: os destinos novos do evento, com o teste do módulo. Pronto quando o `validate` e o `test` passam.
-- [ ] 1.5 Checagem da esteira: serviço com função agendada, entrada de máquina ou saída para fora, sem consumo da exclusão, reprova. Pronto quando a checagem acusa um caso de teste e aprova o repositório.
-- [ ] 1.6 Trace: a lista de atributos permitidos num arquivo só, lida pelo Java, pelo Go e pelo coletor, com a limpeza antes da exportação. Pronto quando o span em memória não tem endereço, query nem identificador, e a divergência entre as listas reprova.
-- [ ] 1.7 Observabilidade, adendo ao ADR 0046 e guias. Pronto quando a recusa por espaço excluído aparece em log e medida, com teste.
+- [x] 1.5 Checagem da esteira: serviço com função agendada, entrada de máquina ou saída para fora, sem consumo da exclusão, reprova. Pronto quando a checagem acusa um caso de teste e aprova o repositório.
+- [x] 1.6 Trace: a lista de atributos permitidos num arquivo só, lida pelo Java, pelo Go e pelo coletor, com a limpeza antes da exportação. Pronto quando o span em memória não tem endereço, query nem identificador, e a divergência entre as listas reprova.
+- [x] 1.7 Observabilidade, adendo ao ADR 0046 e guias. Pronto quando a recusa por espaço excluído aparece em log e medida, com teste.
 
 ## Pacote 2: simulação, criação de processo e medida
 
@@ -112,3 +112,4 @@ Acrescentado pelo mantenedor em 30/12/2026, com a issue [#365](https://github.co
 - **29/12/2026, 22:36**: escopo aprovado, com as sete correções. A #331 e a #332 estão na `main`, e o pacote 4 deixou de esperar. Worktree e branch do pacote 1 criadas; #313, #314, #322 e #334 em `In Progress`.
 - **30/12/2026, 01:03**: as dez decisões da Operação assistida foram fechadas (relatório da GH-275). Pacote 1 começou pelo desenho, com o arquiteto. A #365 entrou como pacote 5.
 - **30/12/2026, 01:56**: passos 1.1 e 1.4 prontos. Os 53 testes novos de `integration`, `board` e `run` falham pelo motivo previsto (`GH-313-levantamento/retornos/qa-1-1.md`), e a rota de situação do `access` está escrita. A checagem do 1.5 existe e reprova `board` e `integration` até o 1.2 e o 1.3 entrarem. Da #365, as telas têm commit local, e os testes estão em andamento. O desenho do pacote do acesso está pronto.
+- **30/12/2026, 06:06**: passos 1.2, 1.3, 1.5, 1.6 e 1.7 prontos; a #366, achada no caminho, vai no mesmo pacote. Os testes de `integration`, `board`, `run`, `access` e das libs passam pelo Gradle. Um revisor independente leu o pacote, e os achados foram corrigidos com teste antes. Cada proteção foi desligada, uma por vez, e o teste dela caiu; a única que não caía (a contagem única na troca de versão, B8) ganhou sete testes. Falta a esteira e a conferência no Floci, que roda no fim com os pacotes na `main`.
