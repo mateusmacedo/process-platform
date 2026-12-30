@@ -8,7 +8,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { checkIdempotency, runCli } from './check-idempotency.mjs';
 
 const REPOSITORY = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const SERVICES = ['access', 'board', 'integration', 'process', 'run', 'task'];
+const SERVICES = [
+  'access',
+  'assistance',
+  'board',
+  'integration',
+  'process',
+  'run',
+  'task',
+];
 
 const key = { name: 'Idempotency-Key', in: 'header', required: true };
 
@@ -140,10 +148,10 @@ describe('checkIdempotency', () => {
 
   it('checks a service that appears later', () => {
     const errors = errorsIn({
-      [contractFile('assistance')]: contract({ '/new': { post: {} } }),
+      [contractFile('reporting')]: contract({ '/new': { post: {} } }),
     });
 
-    expect(errors).toEqual([expect.stringContaining('assistance')]);
+    expect(errors).toEqual([expect.stringContaining('reporting')]);
   });
 
   it('leaves the BFF out', () => {

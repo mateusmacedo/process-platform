@@ -32,6 +32,12 @@
           - 'apps/backend/integration/**'
           - 'packages/integration-*/**'
 
+'area:assistance':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'apps/backend/assistance/**'
+          - 'packages/assistance-*/**'
+
 'area:access':
   - changed-files:
       - any-glob-to-any-file: 'apps/backend/access/**'
@@ -61,6 +67,7 @@
           - '!packages/run-*/**'
           - '!packages/task-*/**'
           - '!packages/integration-*/**'
+          - '!packages/assistance-*/**'
 
 'area:infra':
   - changed-files:
