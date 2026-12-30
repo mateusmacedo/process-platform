@@ -396,7 +396,7 @@ run "grafana_provisions_a_dashboard_per_domain" {
         BOARD        = ["CardMoveLatency", "MilestoneToCardDelay", "RequestRefusals", "card.start-requested.v1", "Waiting occurrence handled"]
         TASKS        = ["HumanWaitTime", "RequestRefusals"]
         INTEGRATIONS = ["Delivery attempt finished", "RequestRefusals", "ConnectorCallDuration", "ConnectorFailures"]
-        ACCESS       = ["RequestRefusals", "mdc.code", "directory_", "jvm_cpu_recent_utilization_ratio", "jvm_memory_used_bytes", "AccessUnavailable", "ReplayedRequests", "RequestsInProgress", "WorkspaceSwitches"]
+        ACCESS       = ["RequestRefusals", "mdc.code", "directory_", "jvm_cpu_recent_utilization_ratio", "jvm_memory_used_bytes", "AccessUnavailable", "ReplayedRequests", "RequestsInProgress", "UnkeptFieldVerdicts", "WorkspaceSwitches"]
         REALTIME     = ["RealtimeOpenConnections", "RealtimeConnectionDuration", "RealtimeOwnerQueries", "RealtimeEventsSent", "RequestRefusals", "ClientWebVital", "ClientScreenReady", "ClientActionAbandoned", "ClientMeasuresUnrecorded"]
         MESSAGES     = ["MessageAge", "OutboxPending"]
       } :
@@ -471,6 +471,15 @@ run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
       ) : rule.noDataState == "OK" && rule.execErrState == "Error"
     ])
     error_message = "A falta de dado não é alerta, porque os serviços podem não estar no ar; a consulta que falha é."
+  }
+
+  assert {
+    condition = alltrue([
+      for uid, vital in { "tela-lenta" = "LCP", "interacao-lenta" = "INP" } : one([
+        for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.data[0].model.expr if rule.uid == uid
+      ]) == "quantile_over_time(0.75, {service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientWebVital\"` | json medida=\"Name\", rota=\"Route\", valor=\"ClientWebVital\" | medida=\"${vital}\" | unwrap valor | __error__=`` [15m]) by (rota) and sum by (rota) (count_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientWebVital\"` | json medida=\"Name\", rota=\"Route\" | medida=\"${vital}\" | __error__=`` [15m])) >= 10"
+    ])
+    error_message = "A tela lenta só alerta com pelo menos 10 amostras da rota em 15 minutos."
   }
 
   assert {

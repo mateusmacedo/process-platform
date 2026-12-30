@@ -159,7 +159,8 @@ groups:
               conditions:
                 - evaluator: { type: gt, params: [0] }
       # WHY: o limite é o que o web.dev classifica como ruim no percentil 75;
-      # acima dele quem usa o painel sente a espera.
+      # acima dele quem usa o painel sente a espera. Com menos de 10 amostras da
+      # rota na janela, o percentil é a própria amostra e não alerta.
       - uid: tela-lenta
         title: Tela do painel lenta para carregar
         condition: B
@@ -182,6 +183,8 @@ groups:
                 quantile_over_time(0.75, {service_name="backoffice-bff"} |= `"Name":"ClientWebVital"`
                 | json medida="Name", rota="Route", valor="ClientWebVital" | medida="LCP"
                 | unwrap valor | __error__=`` [15m]) by (rota)
+                and sum by (rota) (count_over_time({service_name="backoffice-bff"} |= `"Name":"ClientWebVital"`
+                | json medida="Name", rota="Route" | medida="LCP" | __error__=`` [15m])) >= 10
           - refId: B
             datasourceUid: __expr__
             model:
@@ -212,6 +215,8 @@ groups:
                 quantile_over_time(0.75, {service_name="backoffice-bff"} |= `"Name":"ClientWebVital"`
                 | json medida="Name", rota="Route", valor="ClientWebVital" | medida="INP"
                 | unwrap valor | __error__=`` [15m]) by (rota)
+                and sum by (rota) (count_over_time({service_name="backoffice-bff"} |= `"Name":"ClientWebVital"`
+                | json medida="Name", rota="Route" | medida="INP" | __error__=`` [15m])) >= 10
           - refId: B
             datasourceUid: __expr__
             model:

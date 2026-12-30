@@ -259,7 +259,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "Repetições com a mesma chave",
-      "description": "Respondidas com o resultado guardado, sem gravar de novo (access, process, run e task, por operation), e, no access, recusadas porque a primeira tentativa não tinha terminado.",
+      "description": "Respondidas com o resultado guardado, sem gravar de novo (access, process, run e task, por operation), e, no access, recusadas porque a primeira tentativa não tinha terminado. Inclui os vereditos da conferência de campo respondidos sem conseguir guardar a chave.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -282,6 +282,12 @@
           "expr": "sum by (operation) (count_over_time({service_name=\"access\"} |= `\"Name\":\"RequestsInProgress\"` | json operation=\"operation\" [$__auto]))",
           "queryType": "range",
           "legendFormat": "em andamento {{operation}}"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (operation) (count_over_time({service_name=\"task\"} |= `\"Name\":\"UnkeptFieldVerdicts\"` | json operation=\"operation\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "veredito não guardado {{operation}}"
         }
       ],
       "fieldConfig": {
