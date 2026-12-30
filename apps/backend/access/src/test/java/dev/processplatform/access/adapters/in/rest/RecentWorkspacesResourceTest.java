@@ -29,6 +29,7 @@ import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
 import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
+import org.jboss.logmanager.ExtLogRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -200,7 +201,7 @@ class RecentWorkspacesResourceTest {
       List<String> saved = log.lines().stream()
           .filter(line -> line.getFormattedMessage().startsWith(SAVED))
           .peek(line -> assertEquals("INFO", line.getLevel().getName()))
-          .map(line -> line.getFormattedMessage()).toList();
+          .map(ExtLogRecord::getFormattedMessage).toList();
       assertEquals(List.of(SAVED + workspace), saved);
       List<String> switches = measures.of("WorkspaceSwitches");
       assertEquals(1, switches.size());

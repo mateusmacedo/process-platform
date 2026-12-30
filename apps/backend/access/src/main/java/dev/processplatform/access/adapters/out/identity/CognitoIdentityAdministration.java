@@ -52,6 +52,7 @@ public class CognitoIdentityAdministration
 
   static final int GROUP_PAGE_SIZE = 60;
   static final int MAX_GROUP_PAGES = 20;
+  private static final String EMAIL_VERIFIED = "email_verified";
 
   private static final Logger LOG = Logger
       .getLogger(CognitoIdentityAdministration.class);
@@ -197,7 +198,7 @@ public class CognitoIdentityAdministration
   private AdminCreateUserRequest creation(Profile profile) {
     List<AttributeType> attributes = new ArrayList<>();
     attributes.add(attribute("email", profile.email()));
-    attributes.add(attribute("email_verified", "true"));
+    attributes.add(attribute(EMAIL_VERIFIED, "true"));
     if (!profile.name().isEmpty()) {
       attributes.add(attribute("name", profile.name()));
     }
@@ -222,7 +223,7 @@ public class CognitoIdentityAdministration
       List<AttributeType> attributes) {
     String email = valueOf(attributes, "email");
     if (email.isEmpty()
-        || Boolean.parseBoolean(valueOf(attributes, "email_verified"))) {
+        || Boolean.parseBoolean(valueOf(attributes, EMAIL_VERIFIED))) {
       return email;
     }
     LOG.warnf("Ignored an unconfirmed email operation=profileOf subject=%s",
@@ -243,7 +244,7 @@ public class CognitoIdentityAdministration
 
   private ProviderAccount accountOf(List<AttributeType> attributes) {
     return new ProviderAccount(identityOf(attributes),
-        Boolean.parseBoolean(valueOf(attributes, "email_verified")));
+        Boolean.parseBoolean(valueOf(attributes, EMAIL_VERIFIED)));
   }
 
   private ExternalIdentity identityOf(UserType user) {

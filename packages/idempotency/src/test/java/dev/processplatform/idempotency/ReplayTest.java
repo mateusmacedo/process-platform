@@ -44,7 +44,7 @@ class ReplayTest {
 
   @Test
   void keepsAReceiptForADay() {
-    assertEquals(Duration.ofHours(24), Receipts.DEFAULT_LIFETIME);
+    assertEquals("PT24H", Receipts.DEFAULT_LIFETIME.toString());
   }
 
   private Receipt find(ReceiptScope scope, String requestHash) {

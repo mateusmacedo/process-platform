@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -260,8 +259,9 @@ class DynamoReceiptWritesTest {
     MockedDynamo dynamo = new MockedDynamo();
     dynamo.refusesWrites(canceled(codes));
 
-    assertThrows(ReceiptContended.class,
-        () -> await(write.call().apply(dynamo)));
+    Uni<?> attempt = write.call().apply(dynamo);
+
+    assertThrows(ReceiptContended.class, () -> await(attempt));
   }
 
   private static List<Integer> receiptPositions(List<TransactWriteItem> sent) {
@@ -291,7 +291,7 @@ class DynamoReceiptWritesTest {
     return IntStream.range(0, count)
         .mapToObj(index -> new DirectoryGroup(new GroupId("g-" + index),
             GroupKind.GROUP, "Grupo " + index, Set.of(), 1))
-        .collect(Collectors.toList());
+        .toList();
   }
 
   private static Person person(String email) {

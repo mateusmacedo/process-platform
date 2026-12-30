@@ -15,7 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * <p>
  * WHY: só a sessão que não vale ({@code 401}) e a recusa da pessoa
  * ({@code 403} e o {@code 404} de quem o {@code access} não conhece) são de quem
- * chamou. Todo o resto, até um erro do cliente que o serviço montou mal, é o
+ * chamou. Qualquer outra falha, até um erro do cliente que o serviço montou mal, é o
  * serviço sem conseguir perguntar, e sai como indisponível.
  */
 public final class AccessFailures {

@@ -142,8 +142,9 @@ class DynamoRecentWorkspacesTest {
     dynamo.reads(Map.of());
     dynamo.refusesWrites(canceled(list, "ConditionalCheckFailed"));
 
-    assertThrows(ReceiptContended.class,
-        () -> await(recents(dynamo).open(ANA, LEGAL, RECEIPT)));
+    var attempt = recents(dynamo).open(ANA, LEGAL, RECEIPT);
+
+    assertThrows(ReceiptContended.class, () -> await(attempt));
 
     verify(dynamo.client, times(1))
         .transactWriteItems(any(TransactWriteItemsRequest.class));

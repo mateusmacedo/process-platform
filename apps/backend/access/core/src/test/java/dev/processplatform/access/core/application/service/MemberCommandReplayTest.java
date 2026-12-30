@@ -80,7 +80,8 @@ class MemberCommandReplayTest {
     var command = new DeleteGroup.Command(actor(ANA), ID, TEAM);
     answered(delete.execute(command, KEY));
 
-    replayed(delete.execute(command, KEY));
+    var repeated = answered(delete.execute(command, KEY));
+    assertTrue(repeated.replayed(), "the answer comes from the receipt");
   }
 
   @Test
@@ -103,7 +104,8 @@ class MemberCommandReplayTest {
         legal.memberships, legal.groups, legal.receipts);
     answered(remove.execute(actor(BIA), ID, CAIO, KEY));
 
-    replayed(remove.execute(actor(BIA), ID, CAIO, KEY));
+    var repeated = answered(remove.execute(actor(BIA), ID, CAIO, KEY));
+    assertTrue(repeated.replayed(), "the answer comes from the receipt");
   }
 
   @Test
