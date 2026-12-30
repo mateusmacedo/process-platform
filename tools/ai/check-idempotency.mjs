@@ -28,14 +28,10 @@ const SERVICES = ['access', 'board', 'integration', 'process', 'run', 'task'];
 // gravam registro de domínio.
 const OUT_OF_SCOPE = new Set(['backoffice-bff']);
 
-const PROCESS = '#325: o process ainda não usa a chave nesta rota';
 const UNDECIDED =
   '#325: decidir entre a chave e a dispensa escrita no contrato';
 
 const WORKSPACE = '/v1/workspaces/{workspaceId}';
-const CONNECTION = `${WORKSPACE}/connections/{connectionId}`;
-const PARTNER = `${WORKSPACE}/partners/{partnerId}`;
-const DEFINITION = `${WORKSPACE}/processes/{processId}`;
 
 const pendingWith = (reason, routes) =>
   Object.fromEntries(routes.map((route) => [route, reason]));
@@ -44,24 +40,6 @@ const pendingWith = (reason, routes) =>
 export const PENDING = {
   board: pendingWith(UNDECIDED, [
     `POST ${WORKSPACE}/boards/{boardId}/automations/{automationId}/test-runs`,
-  ]),
-  process: pendingWith(PROCESS, [
-    `POST ${WORKSPACE}/connections`,
-    `PATCH ${CONNECTION}`,
-    `DELETE ${CONNECTION}`,
-    `POST ${WORKSPACE}/partners`,
-    `PATCH ${PARTNER}`,
-    `DELETE ${PARTNER}`,
-    `POST ${WORKSPACE}/processes`,
-    `PATCH ${DEFINITION}`,
-    `POST ${DEFINITION}/archive`,
-    `POST ${DEFINITION}/contract-readings`,
-    `PUT ${DEFINITION}/draft`,
-    `POST ${DEFINITION}/restore`,
-    `POST ${DEFINITION}/simulations`,
-    `POST ${DEFINITION}/validations`,
-    `POST ${DEFINITION}/versions/{number}/deactivation`,
-    `POST ${WORKSPACE}/schema-conversions`,
   ]),
   run: pendingWith(UNDECIDED, [
     `POST ${WORKSPACE}/migration-batches/{batchId}/cancellations`,
