@@ -250,7 +250,8 @@ expect "o catálogo traz a propagação do cancelamento no subprocesso" \
   "$(field '[.items[] | select(.kind == "subprocess") | .fields[].name] | index("cancelPropagation") != null')" true
 
 expect "criar o processo com o documento válido responde 201" \
-  "$(send_process_json POST "${processes_path}" "$(create_body Admissão "${valid_document}")")" 201
+  "$(send_process_json POST "${processes_path}" "$(create_body Admissão "${valid_document}")" \
+    -H "Idempotency-Key: smoke-${run_id}-create")" 201
 process_id="$(field .id)"
 readonly process_id
 readonly process_path="${processes_path}/${process_id}"
@@ -259,10 +260,12 @@ expect "o processo nasce com a revisão 1 do rascunho" "$(field .draftRevision.n
 expect "o processo volta com a revisão da definição no ETag" "$(header_value etag)" "\"$(field .revision)\""
 expect "o processo volta com o endereço no Location" "$(header_value location)" "${process_path}"
 expect "repetir o nome responde 409" \
-  "$(send_process_json POST "${processes_path}" "$(create_body admissão "${valid_document}")")" 409
+  "$(send_process_json POST "${processes_path}" "$(create_body admissão "${valid_document}")" \
+    -H "Idempotency-Key: smoke-${run_id}-create-same-name")" 409
 expect "o 409 diz que o nome já existe" "$(field .error.code)" name_taken
 expect "criar o processo com o documento com problema responde 201" \
-  "$(send_process_json POST "${processes_path}" "$(create_body Reembolso "${broken_document}")")" 201
+  "$(send_process_json POST "${processes_path}" "$(create_body Reembolso "${broken_document}")" \
+    -H "Idempotency-Key: smoke-${run_id}-create-broken")" 201
 broken_id="$(field .id)"
 readonly broken_path="${processes_path}/${broken_id}"
 
@@ -281,15 +284,18 @@ readonly first_revision
 expect "o rascunho está na revisão 1" "$(field .revision.number)" 1
 expect "o rascunho volta com o id da revisão no ETag" "$(header_value etag)" "\"${first_revision}\""
 expect "salvar o rascunho com If-Match responde 200" \
-  "$(send_process_json PUT "${process_path}/draft" "$(document_body "${renamed_document}")" -H "If-Match: \"${first_revision}\"")" 200
+  "$(send_process_json PUT "${process_path}/draft" "$(document_body "${renamed_document}")" -H "If-Match: \"${first_revision}\"" \
+    -H "Idempotency-Key: smoke-${run_id}-draft")" 200
 second_revision="$(field .revision.id)"
 readonly second_revision
 expect "o rascunho salvo está na revisão 2" "$(field .revision.number)" 2
 expect "salvar com a revisão velha responde 412" \
-  "$(send_process_json PUT "${process_path}/draft" "$(document_body "${valid_document}")" -H "If-Match: \"${first_revision}\"")" 412
+  "$(send_process_json PUT "${process_path}/draft" "$(document_body "${valid_document}")" -H "If-Match: \"${first_revision}\"" \
+    -H "Idempotency-Key: smoke-${run_id}-draft-stale")" 412
 expect "o 412 diz que a precondição falhou" "$(field .error.code)" precondition_failed
 expect "salvar sem If-Match responde 428" \
-  "$(send_process_json PUT "${process_path}/draft" "$(document_body "${valid_document}")")" 428
+  "$(send_process_json PUT "${process_path}/draft" "$(document_body "${valid_document}")" \
+    -H "Idempotency-Key: smoke-${run_id}-draft-unconditional")" 428
 expect "o 428 diz que a precondição é obrigatória" "$(field .error.code)" precondition_required
 expect "ler o rascunho depois traz a revisão 2" "$(call_process GET "${process_path}/draft")" 200
 expect "o rascunho guarda o documento salvo" "$(field '.document.graph.nodes[] | select(.id == "task-1") | .data.label')" Triagem
@@ -350,7 +356,8 @@ expect "ver o processo depois traz a última versão" "$(call_process GET "${pro
 expect "a última versão do processo é a 1" "$(field .lastVersion)" 1
 
 expect "salvar uma revisão nova depois da publicação responde 200" \
-  "$(send_process_json PUT "${process_path}/draft" "$(document_body "${final_document}")" -H "If-Match: \"${second_revision}\"")" 200
+  "$(send_process_json PUT "${process_path}/draft" "$(document_body "${final_document}")" -H "If-Match: \"${second_revision}\"" \
+    -H "Idempotency-Key: smoke-${run_id}-draft-final")" 200
 expect "comparar o rascunho com a versão 1 responde 200" \
   "$(call_process GET "${process_path}/comparisons?from=draft&to=1")" 200
 expect "a comparação traz um nó mudado" "$(field '.nodes.changed | length')" 1
@@ -358,27 +365,35 @@ expect "a comparação traz o nome do nó mudado" "$(field '.nodes.changed[0].no
 expect "comparar um lado inválido responde 400" \
   "$(call_process GET "${process_path}/comparisons?from=draft&to=zero")" 400
 
-expect "desativar a versão 1 responde 204" "$(call_process POST "${process_path}/versions/1/deactivation")" 204
-expect "repetir a desativação responde 204" "$(call_process POST "${process_path}/versions/1/deactivation")" 204
+expect "desativar a versão 1 responde 204" "$(call_process POST "${process_path}/versions/1/deactivation" \
+    -H "Idempotency-Key: smoke-${run_id}-deactivate")" 204
+expect "repetir a desativação responde 204" "$(call_process POST "${process_path}/versions/1/deactivation" \
+    -H "Idempotency-Key: smoke-${run_id}-deactivate-again")" 204
 expect "a versão desativada continua legível" "$(call_process GET "${process_path}/versions/1")" 200
 expect "a versão desativada sai de novos inícios" "$(field .active)" false
-expect "desativar uma versão que não existe responde 404" "$(call_process POST "${process_path}/versions/99/deactivation")" 404
+expect "desativar uma versão que não existe responde 404" "$(call_process POST "${process_path}/versions/99/deactivation" \
+    -H "Idempotency-Key: smoke-${run_id}-deactivate-missing")" 404
 
 expect "ver o processo antes de editar responde 200" "$(call_process GET "${process_path}")" 200
 read_revision="$(field .revision)"
 readonly read_revision
 expect "editar a descrição com If-Match responde 200" \
-  "$(send_process_json PATCH "${process_path}" '{"description":"Descrição nova"}' -H "If-Match: \"${read_revision}\"")" 200
+  "$(send_process_json PATCH "${process_path}" '{"description":"Descrição nova"}' -H "If-Match: \"${read_revision}\"" \
+    -H "Idempotency-Key: smoke-${run_id}-edit")" 200
 expect "o processo guarda a descrição nova" "$(field .description)" "Descrição nova"
 edited_revision="$(field .revision)"
 readonly edited_revision
 expect "editar muda a revisão da definição" "$([[ "${edited_revision}" != "${read_revision}" ]] && echo true || echo false)" true
 expect "editar com a revisão velha responde 412" \
-  "$(send_process_json PATCH "${process_path}" '{"description":"Outra"}' -H "If-Match: \"${read_revision}\"")" 412
-expect "editar sem If-Match responde 428" "$(send_process_json PATCH "${process_path}" '{"description":"Outra"}')" 428
-expect "arquivar sem If-Match responde 428" "$(call_process POST "${process_path}/archive")" 428
+  "$(send_process_json PATCH "${process_path}" '{"description":"Outra"}' -H "If-Match: \"${read_revision}\"" \
+    -H "Idempotency-Key: smoke-${run_id}-edit-stale")" 412
+expect "editar sem If-Match responde 428" "$(send_process_json PATCH "${process_path}" '{"description":"Outra"}' \
+    -H "Idempotency-Key: smoke-${run_id}-edit-unconditional")" 428
+expect "arquivar sem If-Match responde 428" "$(call_process POST "${process_path}/archive" \
+    -H "Idempotency-Key: smoke-${run_id}-archive-unconditional")" 428
 expect "arquivar com If-Match responde 200" \
-  "$(call_process POST "${process_path}/archive" -H "If-Match: \"${edited_revision}\"")" 200
+  "$(call_process POST "${process_path}/archive" -H "If-Match: \"${edited_revision}\"" \
+    -H "Idempotency-Key: smoke-${run_id}-archive")" 200
 expect "o processo volta arquivado" "$(field .archived)" true
 archived_revision="$(field .revision)"
 readonly archived_revision
@@ -387,7 +402,8 @@ expect "só o outro processo está ativo" "$(jq -c '[.items[].name]' "${body}")"
 expect "a lista de arquivados traz o processo" "$(call_process GET "${processes_path}?archived=true")" 200
 expect "só o processo arquivado aparece" "$(jq -c '[.items[].name]' "${body}")" '["Admissão"]'
 expect "restaurar com If-Match responde 200" \
-  "$(call_process POST "${process_path}/restore" -H "If-Match: \"${archived_revision}\"")" 200
+  "$(call_process POST "${process_path}/restore" -H "If-Match: \"${archived_revision}\"" \
+    -H "Idempotency-Key: smoke-${run_id}-restore")" 200
 expect "o processo volta ativo" "$(field .archived)" false
 
 expect "copiar o processo com Idempotency-Key responde 201" \
@@ -403,6 +419,56 @@ expect "ler o rascunho da cópia responde 200" "$(call_process GET "${processes_
 expect "a cópia guarda o rascunho corrente da origem" \
   "$(field '.document.graph.nodes[] | select(.id == "task-1") | .data.label')" Análise
 
+expect "ler o rascunho antes de voltar a uma revisão responde 200" "$(call_process GET "${process_path}/draft")" 200
+current_revision="$(field .revision.id)"
+readonly current_revision
+expect "ler a revisão 1 responde 200" "$(call_process GET "${process_path}/draft/revisions/1")" 200
+expect "a revisão 1 traz o documento da criação" \
+  "$(field '.document.graph.nodes[] | select(.id == "task-1") | .data.label')" "Primeira etapa"
+expect "voltar à revisão 1 sem If-Match responde 428" \
+  "$(call_process POST "${process_path}/draft/revisions/1/restore" -H "Idempotency-Key: smoke-${run_id}-revert-unconditional")" 428
+expect "voltar à revisão 1 responde 200" \
+  "$(call_process POST "${process_path}/draft/revisions/1/restore" -H "If-Match: \"${current_revision}\"" \
+    -H "Idempotency-Key: smoke-${run_id}-revert")" 200
+restored_number="$(field .revision.number)"
+readonly restored_number
+expect "a volta grava uma revisão nova" "${restored_number}" 4
+expect "a revisão nova traz o documento da antiga" \
+  "$(field '.document.graph.nodes[] | select(.id == "task-1") | .data.label')" "Primeira etapa"
+expect "repetir a volta responde 200" \
+  "$(call_process POST "${process_path}/draft/revisions/1/restore" -H "If-Match: \"${current_revision}\"" \
+    -H "Idempotency-Key: smoke-${run_id}-revert")" 200
+expect "a repetição não grava outra revisão" "$(field .revision.number)" "${restored_number}"
+expect "o histórico depois da volta responde 200" "$(call_process GET "${process_path}/draft/revisions")" 200
+expect "o histórico diz de qual revisão a nova veio" \
+  "$(jq -r --argjson number "${restored_number}" '.items[] | select(.number == $number) | .restoredFrom' "${body}")" 1
+
+readonly sample_sets_path="${process_path}/sample-sets"
+sample_set_body="$(jq -cn --argjson answers "${answers}" '{name: "Pedido aprovado", input: {}, answers: $answers}')"
+readonly sample_set_body
+expect "criar o conjunto de exemplo responde 201" \
+  "$(send_process_json POST "${sample_sets_path}" "${sample_set_body}" -H "Idempotency-Key: smoke-${run_id}-sample")" 201
+sample_set_id="$(field .sampleSetId)"
+readonly sample_set_id
+sample_set_etag="$(header_value etag)"
+readonly sample_set_etag
+expect "repetir a criação do conjunto responde 201" \
+  "$(send_process_json POST "${sample_sets_path}" "${sample_set_body}" -H "Idempotency-Key: smoke-${run_id}-sample")" 201
+expect "a repetição devolve o mesmo conjunto" "$(field .sampleSetId)" "${sample_set_id}"
+expect "listar os conjuntos responde 200" "$(call_process GET "${sample_sets_path}")" 200
+expect "a lista traz o conjunto pelo nome" "$(jq -c '[.items[].name]' "${body}")" '["Pedido aprovado"]'
+expect "a lista não traz os valores" "$(field '.items[0] | has("answers") or has("input")')" false
+expect "abrir o conjunto responde 200" "$(call_process GET "${sample_sets_path}/${sample_set_id}")" 200
+expect "o conjunto traz a resposta guardada" "$(field '.answers[0].step')" task-1
+expect "apagar o conjunto sem If-Match responde 428" \
+  "$(call_process DELETE "${sample_sets_path}/${sample_set_id}" -H "Idempotency-Key: smoke-${run_id}-sample-unconditional")" 428
+expect "apagar o conjunto responde 204" \
+  "$(call_process DELETE "${sample_sets_path}/${sample_set_id}" -H "If-Match: ${sample_set_etag}" \
+    -H "Idempotency-Key: smoke-${run_id}-sample-removal")" 204
+expect "o conjunto apagado responde 404" "$(call_process GET "${sample_sets_path}/${sample_set_id}")" 404
+expect "a lista volta vazia" "$(call_process GET "${sample_sets_path}")" 200
+expect "nenhum conjunto sobrou" "$(jq -c .items "${body}")" "[]"
+
 expect "quem não tem papel no workspace é registrado no access" \
   "$(request GET "${access_url}/me" -H "Authorization: Bearer ${outsider_token}")" 200
 outsider_id="$(field .id)"
@@ -410,9 +476,11 @@ expect "sem papel, a lista responde 403" "$(call_outsider GET "${processes_path}
 expect "sem papel, o catálogo responde 403" "$(call_outsider GET "/v1/workspaces/${workspace_id}/node-types")" 403
 expect "sem papel, ver o processo responde 403" "$(call_outsider GET "${process_path}")" 403
 expect "sem papel, criar responde 403" \
-  "$(send_outsider_json POST "${processes_path}" "$(create_body Intruso "${valid_document}")")" 403
+  "$(send_outsider_json POST "${processes_path}" "$(create_body Intruso "${valid_document}")" \
+    -H "Idempotency-Key: smoke-${run_id}-intruder-create")" 403
 expect "sem papel, salvar o rascunho responde 403" \
-  "$(send_outsider_json PUT "${process_path}/draft" "$(document_body "${valid_document}")" -H "If-Match: \"${second_revision}\"")" 403
+  "$(send_outsider_json PUT "${process_path}/draft" "$(document_body "${valid_document}")" -H "If-Match: \"${second_revision}\"" \
+    -H "Idempotency-Key: smoke-${run_id}-intruder-draft")" 403
 expect "sem papel, publicar responde 403" \
   "$(call_outsider POST "${process_path}/versions" -H "Idempotency-Key: smoke-${run_id}-intruder" -H "If-Match: \"${second_revision}\"")" 403
 expect "o 403 traz o código forbidden" "$(field .error.code)" forbidden
