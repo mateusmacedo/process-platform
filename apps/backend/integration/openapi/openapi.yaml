@@ -307,6 +307,12 @@ paths:
         schema:
           type: string
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: Lista
           content:
@@ -333,7 +339,8 @@ paths:
         required: true
         schema:
           type: string
-      - name: Idempotency-Key
+      - required: true
+        name: Idempotency-Key
         in: header
         schema:
           type: string
@@ -344,6 +351,13 @@ paths:
               $ref: "#/components/schemas/CreateInboundIntegrationRequest"
         required: true
       responses:
+        "503":
+          description: O provedor de identidade não respondeu (identity_provider_unavailable)
+            ou o access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: "Integração criada; o segredo e o endereço de token saem só\
             \ nesta resposta, e a repetição com a mesma chave não os devolve"
@@ -381,12 +395,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-        "503":
-          description: O provedor de identidade não respondeu (identity_provider_unavailable)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
       summary: Create
@@ -407,7 +415,8 @@ paths:
         required: true
         schema:
           type: string
-      - name: Idempotency-Key
+      - required: true
+        name: Idempotency-Key
         in: header
         schema:
           type: string
@@ -416,6 +425,14 @@ paths:
         schema:
           type: string
       responses:
+        "503":
+          description: O provedor de identidade não respondeu (identity_provider_unavailable);
+            a integração fica marcada e a revogação pode ser repetida ou o access
+            não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "204":
           description: Integração revogada
         "403":
@@ -448,13 +465,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-        "503":
-          description: O provedor de identidade não respondeu (identity_provider_unavailable);
-            a integração fica marcada e a revogação pode ser repetida
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
       summary: Remove
@@ -474,7 +484,8 @@ paths:
         required: true
         schema:
           type: string
-      - name: Idempotency-Key
+      - required: true
+        name: Idempotency-Key
         in: header
         schema:
           type: string
@@ -489,6 +500,12 @@ paths:
               $ref: "#/components/schemas/ChangeInboundIntegrationRequest"
         required: true
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Integração alterada, com a revisão nova no ETag"
           headers:
@@ -621,7 +638,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
-          description: Falha temporária ao gravar (sem código de domínio)
+          description: "Falha temporária: ao gravar (sem código de domínio) ou a situaç\
+            ão do workspace sem resposta (workspace_status_unavailable)"
           content:
             application/json:
               schema:
@@ -654,6 +672,12 @@ paths:
           format: int32
           default: 20
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Página das recepções, da mais recente"
           content:
@@ -694,6 +718,12 @@ paths:
         schema:
           type: string
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: Lista
           content:
@@ -720,7 +750,8 @@ paths:
         required: true
         schema:
           type: string
-      - name: Idempotency-Key
+      - required: true
+        name: Idempotency-Key
         in: header
         schema:
           type: string
@@ -731,6 +762,12 @@ paths:
               $ref: "#/components/schemas/CreateWebhookRequest"
         required: true
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: "Inscrição criada; o segredo sai só nesta resposta, e a repetiç\
             ão com a mesma chave não o devolve"
@@ -788,7 +825,8 @@ paths:
         required: true
         schema:
           type: string
-      - name: Idempotency-Key
+      - required: true
+        name: Idempotency-Key
         in: header
         schema:
           type: string
@@ -797,6 +835,12 @@ paths:
         schema:
           type: string
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "204":
           description: Inscrição removida
         "403":
@@ -855,7 +899,8 @@ paths:
         required: true
         schema:
           type: string
-      - name: Idempotency-Key
+      - required: true
+        name: Idempotency-Key
         in: header
         schema:
           type: string
@@ -870,6 +915,12 @@ paths:
               $ref: "#/components/schemas/ChangeWebhookRequest"
         required: true
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Inscrição alterada, com a revisão nova no ETag"
           headers:
@@ -946,6 +997,12 @@ paths:
         schema:
           type: string
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "Uma página das entregas, das mais novas"
           content:
@@ -995,11 +1052,18 @@ paths:
         required: true
         schema:
           type: string
-      - name: Idempotency-Key
+      - required: true
+        name: Idempotency-Key
         in: header
         schema:
           type: string
       responses:
+        "503":
+          description: O access não deu as permissões (access_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "202":
           description: "Tentativa agendada para já, com o mesmo webhook-id"
           content:

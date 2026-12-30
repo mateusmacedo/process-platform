@@ -1,5 +1,6 @@
 package dev.processplatform.integration.config;
 
+import java.util.Map;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.UUID;
@@ -36,6 +37,7 @@ import dev.processplatform.integration.core.domain.port.out.WorkspaceStatusQuery
 import dev.processplatform.integration.persistence.TableName;
 import dev.processplatform.integration.persistence.WebhookSecretPrefix;
 import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.rest.errors.AccessFailureCounter;
 import dev.processplatform.rest.errors.RefusalCounter;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
@@ -68,6 +70,15 @@ public class UseCases {
   @Produces
   Clock clock() {
     return Clock.systemUTC();
+  }
+
+  /** A medida dos pedidos parados porque o access não respondeu. */
+  @Produces
+  @ApplicationScoped
+  AccessFailureCounter accessFailures() {
+    MetricLines metrics = MetricLines.ofThisApplication();
+    return reason -> metrics.count(MetricLines.ACCESS_UNAVAILABLE, 1,
+        Map.of("reason", reason));
   }
 
   /** A medida dos pedidos que a API responde com erro, por código. */

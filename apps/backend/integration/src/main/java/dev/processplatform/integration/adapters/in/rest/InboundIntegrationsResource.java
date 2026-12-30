@@ -3,6 +3,7 @@ package dev.processplatform.integration.adapters.in.rest;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
@@ -41,6 +42,10 @@ import jakarta.ws.rs.core.Response;
 @Path("/v1/workspaces/{workspaceId}/inbound-integrations")
 @Authenticated
 @Produces(MediaType.APPLICATION_JSON)
+@APIResponse(responseCode = "503",
+    description = "O access não deu as permissões (access_unavailable)",
+    content = @Content(
+        schema = @Schema(implementation = ErrorResponse.class)))
 public class InboundIntegrationsResource {
 
   /** WHY: o caminho de token é o do Cognito, o mesmo que a prova do Floci usa. */
@@ -110,11 +115,13 @@ public class InboundIntegrationsResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "503",
       description = "O provedor de identidade não respondeu"
-          + " (identity_provider_unavailable)",
+          + " (identity_provider_unavailable)"
+          + " ou o access não deu as permissões (access_unavailable)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<Response> create(@RestPath String workspaceId,
-      @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
+      @Parameter(
+          required = true) @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
       @Valid @NotNull CreateInboundIntegrationRequest request) {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
     InboundTargetRequest target = request.target();
@@ -176,7 +183,8 @@ public class InboundIntegrationsResource {
   public Uni<Response> change(@RestPath String workspaceId,
       @RestPath String integrationId,
       @RestHeader(RestHeaders.IF_MATCH) String ifMatch,
-      @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
+      @Parameter(
+          required = true) @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
       @Valid @NotNull ChangeInboundIntegrationRequest request) {
     long expected = RestHeaders.revision(ifMatch);
     return RefusedWrites
@@ -215,13 +223,15 @@ public class InboundIntegrationsResource {
   @APIResponse(responseCode = "503",
       description = "O provedor de identidade não respondeu"
           + " (identity_provider_unavailable); a integração fica marcada e a"
-          + " revogação pode ser repetida",
+          + " revogação pode ser repetida"
+          + " ou o access não deu as permissões (access_unavailable)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<Response> remove(@RestPath String workspaceId,
       @RestPath String integrationId,
       @RestHeader(RestHeaders.IF_MATCH) String ifMatch,
-      @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey) {
+      @Parameter(
+          required = true) @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey) {
     long expected = RestHeaders.revision(ifMatch);
     return removeIntegration.execute(new RemoveInboundIntegration.Command(
         new WorkspaceId(workspaceId), new IntegrationId(integrationId),

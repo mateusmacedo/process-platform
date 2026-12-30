@@ -3,6 +3,7 @@ package dev.processplatform.integration.adapters.in.rest;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
@@ -37,6 +38,10 @@ import jakarta.ws.rs.core.Response;
 @Path("/v1/workspaces/{workspaceId}/webhooks")
 @Authenticated
 @Produces(MediaType.APPLICATION_JSON)
+@APIResponse(responseCode = "503",
+    description = "O access não deu as permissões (access_unavailable)",
+    content = @Content(
+        schema = @Schema(implementation = ErrorResponse.class)))
 public class WebhooksResource {
 
   private final ListWebhooks listWebhooks;
@@ -90,7 +95,8 @@ public class WebhooksResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<Response> create(@RestPath String workspaceId,
-      @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
+      @Parameter(
+          required = true) @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
       @Valid @NotNull CreateWebhookRequest request) {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
     return RefusedWrites
@@ -142,7 +148,8 @@ public class WebhooksResource {
   public Uni<Response> change(@RestPath String workspaceId,
       @RestPath String webhookId,
       @RestHeader(RestHeaders.IF_MATCH) String ifMatch,
-      @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
+      @Parameter(
+          required = true) @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
       @Valid @NotNull ChangeWebhookRequest request) {
     long expected = RestHeaders.revision(ifMatch);
     return RefusedWrites
@@ -184,7 +191,8 @@ public class WebhooksResource {
   public Uni<Response> remove(@RestPath String workspaceId,
       @RestPath String webhookId,
       @RestHeader(RestHeaders.IF_MATCH) String ifMatch,
-      @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey) {
+      @Parameter(
+          required = true) @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey) {
     long expected = RestHeaders.revision(ifMatch);
     return removeWebhook.execute(new RemoveWebhook.Command(
         new WorkspaceId(workspaceId), new WebhookId(webhookId),

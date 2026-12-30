@@ -2,6 +2,7 @@ package dev.processplatform.integration.adapters.in.rest;
 
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
@@ -27,6 +28,10 @@ import jakarta.ws.rs.core.Response;
 @Path("/v1/workspaces/{workspaceId}/webhooks/{webhookId}")
 @Authenticated
 @Produces(MediaType.APPLICATION_JSON)
+@APIResponse(responseCode = "503",
+    description = "O access não deu as permissões (access_unavailable)",
+    content = @Content(
+        schema = @Schema(implementation = ErrorResponse.class)))
 public class WebhookDeliveriesResource {
 
   private final ListDeliveries listDeliveries;
@@ -82,7 +87,8 @@ public class WebhookDeliveriesResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<Response> redeliver(@RestPath String workspaceId,
       @RestPath String webhookId, @RestPath String deliveryId,
-      @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey) {
+      @Parameter(
+          required = true) @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey) {
     return redeliverDelivery.execute(new RedeliverDelivery.Command(
         new WorkspaceId(workspaceId), new WebhookId(webhookId),
         new DeliveryId(deliveryId),

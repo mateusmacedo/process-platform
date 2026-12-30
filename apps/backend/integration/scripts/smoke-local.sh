@@ -148,8 +148,9 @@ call_access() {
 }
 
 send_access_json() {
-  local method="$1" path="$2" json="$3"
-  call_access "${method}" "${path}" -H "${json_content_type}" --data "${json}"
+  local method="$1" path="$2" key="$3" json="$4"
+  call_access "${method}" "${path}" -H "Idempotency-Key: smoke-${run_id}-access-${key}" \
+    -H "${json_content_type}" --data "${json}"
 }
 
 call_board() {
@@ -267,13 +268,13 @@ access_token="$(bash "${repo_root}/infra/terraform/scripts/cognito-password-logi
 expect "o access registra a pessoa no /me" "$(call_access GET /me)" 200
 person_id="$(jq -r .id "${body}")"
 expect "o access cria o workspace do teste" \
-  "$(send_access_json POST /workspaces "{\"name\":\"Smoke integration ${run_id}\"}")" 201
+  "$(send_access_json POST /workspaces workspace "{\"name\":\"Smoke integration ${run_id}\"}")" 201
 workspace_id="$(jq -r .id "${body}")"
 readonly ws_path="/v1/workspaces/${workspace_id}"
 expect "o access mostra o workspace com o papel inicial" "$(call_access GET "/workspaces/${workspace_id}")" 200
 admin_role="$(jq -r '.roles[] | select(.name == "Administrador") | .id' "${body}")"
 expect "a pessoa entra no workspace como administradora" \
-  "$(send_access_json PUT "/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}")" 200
+  "$(send_access_json PUT "/workspaces/${workspace_id}/members/${person_id}" member "{\"roles\":[\"${admin_role}\"]}")" 200
 
 expect "criar o quadro responde 201" \
   "$(send_board_json POST "${ws_path}/boards" board '{"name":"Quadro integration"}')" 201
