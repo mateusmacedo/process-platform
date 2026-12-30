@@ -21,6 +21,10 @@ Milestone "Maturidade do produto": correções da revisão do projeto inteiro de
 - **30/12/2026, 01:23, git da #365**: entre commit, push e PR e só commit local, a resposta foi: "Commit, push e PR". O merge continua com ele.
 - **30/12/2026, 01:23, o intervalo da automação por fato**: entre aceitar que um cartão do espaço excluído ainda mude até o aviso chegar e consultar o `access` a cada automação, a resposta foi: "Aceitar o intervalo" (entrada 17).
 
+### Critério de escolha até o fim da entrega (30/12/2026, 02:11)
+
+- **Decisão do mantenedor**: seguir até concluir a Operação assistida e o que ela precisa da Maturidade do produto, adotando sempre o caminho de maior maturidade, robustez, desempenho, qualidade e segurança. Velocidade de entrega, simplicidade e facilidade de manter não justificam a opção mais fraca. Cada escolha é registrada. O merge continua pedindo autorização.
+
 ## O que foi escolhido pelo caminho recomendado
 
 ### 1. Divisão por propósito (29/12/2026, 18:39)
@@ -195,3 +199,21 @@ As opções de cada uma estão em `GH-313-levantamento/desenho-pacote-1.md` (D1 
 - **Questão**: a D15 do desenho movia o `CognitoMachineClients` da API para a `integration-persistence`, o que quebraria três classes de teste e levaria a extensão do Cognito para a lib.
 - **Opções**: 1) um adaptador só de apagar no `integration-consumer`, que já declara o Cognito; perde: duas classes falam com o mesmo provedor. 2) mover para a lib, com mudança de testes e manifestos; perde: a API e o consumidor passam a levar as operações um do outro.
 - **Escolhida**: 1. O consumidor fica só com a operação que a permissão dele concede (`cognito-idp:DeleteUserPoolClient`). **Fonte**: aviso do backend no passo 1.2 e `apps/backend/integration/consumer/serverless.yml`.
+
+### 28. Convite interrompido no meio, no pacote do acesso (30/12/2026, 02:11)
+
+- **Questão**: Q2 do desenho. A conta foi criada no provedor, e o registro no `access` falhou.
+- **Opções**: 1) a repetição adota a conta que já existe, se o e-mail estiver confirmado; perde: mais um caminho a testar. 2) responder `409` e resolver à mão no provedor; perde: depende de uma pessoa com acesso ao provedor.
+- **Escolhida**: 1, pelo critério de escolha acima. A adoção exige e-mail confirmado e conta sem pessoa registrada, e fica no log. **Fonte**: `GH-313-levantamento/desenho-acesso.md`, seção das questões.
+
+### 29. O `run/worker` com o `access` fora do ar (30/12/2026, 02:11)
+
+- **Questão**: Q5 do desenho. Hoje o worker desiste depois de 5 tentativas e abre a etapa sem candidatos.
+- **Opções**: 1) distinguir a indisponibilidade e esperar só por ela, com as 5 tentativas para o resto; perde: a etapa demora enquanto o `access` não volta. 2) manter como está; perde: tarefa aberta sem ninguém para responder.
+- **Escolhida**: 1, pelo critério de escolha acima. A espera precisa de intervalo crescente com teto, e de medida e alerta, para não ficar parada em silêncio. **Fonte**: a mesma seção e o critério de aceite da #326.
+
+### 30. Como o Status das issues deixa de depender de lembrança (30/12/2026, 02:14)
+
+- **Questão**: a #325, a #326 e a #320 estavam em trabalho e seguiam em `Todo`. O mantenedor apontou, e não era a primeira vez.
+- **Opções**: 1) corrigir à mão e reforçar a rule; perde: é o que já falhou. 2) marcar por gancho do git, no commit; perde: não alcança o levantamento e o desenho, que foi o caso agora. 3) marcar na gravação da nota de continuidade, obrigatória a cada marco, com as issues declaradas e as das worktrees; perde: a gravação passa a depender do GitHub.
+- **Escolhida**: 3, com a nota gravada antes de falar com o GitHub e a falha visível no fim. Issue #366, no PR do pacote 1. **Fonte**: `tools/ai/session-note.mjs` e a rule `github-tracking`.

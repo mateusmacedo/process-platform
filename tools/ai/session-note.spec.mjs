@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   blocksOf,
+  declaredIssues,
   main,
   mainCheckout,
   pluginWriter,
@@ -20,9 +21,14 @@ import {
   SessionNoteError,
   saveBlock,
   withBlock,
+  worktreeIssues,
 } from './session-note.mjs';
 
 const WRITTEN_AT = '2026-12-24 16:00';
+
+function nothingToTrack() {
+  return { changed: [], problems: [] };
+}
 
 function emptyRoot() {
   return mkdtempSync(join(tmpdir(), 'session-note-'));
@@ -326,6 +332,41 @@ describe('mainCheckout', () => {
   });
 });
 
+describe('declaredIssues', () => {
+  it.each([
+    ['Issues em andamento: #322, #334', [322, 334]],
+    ['estado\n- Issues em andamento: #365\nfim', [365]],
+    ['Issues em andamento: nenhuma', []],
+    ['Issues em andamento: a combinar', null],
+    ['sem a linha, só #322', null],
+  ])('lê %j', (body, expected) => {
+    expect(declaredIssues(body)).toEqual(expected);
+  });
+});
+
+describe('worktreeIssues', () => {
+  it('acha a issue da branch de cada worktree', () => {
+    const root = emptyRoot();
+    const git = (...args) => execFileSync('git', args, { cwd: root });
+    git('init', '--quiet', '--initial-branch', 'main');
+    git(
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'commit',
+      '--quiet',
+      '--allow-empty',
+      '-m',
+      'x',
+    );
+    git('worktree', 'add', '--quiet', join(root, 'a'), '-b', 'fix/GH-12-nome');
+    git('worktree', 'add', '--quiet', join(root, 'b'), '-b', 'outra');
+
+    expect(worktreeIssues(root)).toEqual([12]);
+  });
+});
+
 describe('main', () => {
   function run(overrides) {
     const out = [];
@@ -333,6 +374,8 @@ describe('main', () => {
     const code = main({
       script: null,
       now: new Date(2026, 11, 24, 16, 5),
+      track: nothingToTrack,
+      issuesOf: () => [],
       log: (line) => out.push(line),
       logError: (line) => errors.push(line),
       ...overrides,
@@ -345,13 +388,61 @@ describe('main', () => {
 
     const { code, out } = run({
       args: ['--session', 'jarvis'],
-      readBody: () => 'estado',
+      readBody: () => 'Issues em andamento: nenhuma',
       root,
     });
 
     expect(code).toBe(0);
     expect(out[1]).toBe('sessões na nota: jarvis');
     expect(noteOf(root)).toContain('Gravado em 2026-12-24 16:05.');
+  });
+
+  it('põe em andamento as issues do bloco e as das worktrees, sem repetir', () => {
+    const asked = [];
+
+    const { code, out } = run({
+      args: ['--session', 'jarvis'],
+      readBody: () => 'Issues em andamento: #322, #334',
+      root: emptyRoot(),
+      issuesOf: () => [322, 365],
+      track: ({ numbers }) => {
+        asked.push(...numbers);
+        return { changed: [334], problems: [] };
+      },
+    });
+
+    expect(code).toBe(0);
+    expect(asked).toEqual([322, 334, 365]);
+    expect(out[2]).toBe('issues postas em andamento: #334');
+  });
+
+  it('grava a nota e devolve 1 quando falta a linha das issues', () => {
+    const root = emptyRoot();
+
+    const { code, errors } = run({
+      args: ['--session', 'jarvis'],
+      readBody: () => 'estado',
+      root,
+    });
+
+    expect(code).toBe(1);
+    expect(noteOf(root)).toContain('estado');
+    expect(errors[0]).toContain('falta no bloco a linha');
+  });
+
+  it('grava a nota e devolve 1 quando o GitHub falha', () => {
+    const root = emptyRoot();
+
+    const { code, errors } = run({
+      args: ['--session', 'jarvis'],
+      readBody: () => 'Issues em andamento: #322',
+      root,
+      track: () => ({ changed: [], problems: ['#322: sem rede'] }),
+    });
+
+    expect(code).toBe(1);
+    expect(noteOf(root)).toContain('#322');
+    expect(errors[0]).toContain('#322: sem rede');
   });
 
   it('mostra o uso sem o nome da sessão', () => {

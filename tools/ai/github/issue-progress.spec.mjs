@@ -1,0 +1,151 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { main, markInProgress } from './issue-progress.mjs';
+
+// 02:30 UTC de 31/12 ainda é 30/12 em Brasília.
+const NOW = new Date('2026-12-31T02:30:00Z');
+const STARTED = { status: 'In Progress', startDate: '2026-12-01' };
+
+function fakeGitHub(issues) {
+  return {
+    readIssueProgress: vi.fn((number) => {
+      const issue = issues[number];
+      if (!issue) throw new Error(`#${number} não existe`);
+      return {
+        state: 'OPEN',
+        parent: null,
+        item: { id: `I_${number}`, status: 'Todo', startDate: null },
+        ...issue,
+      };
+    }),
+    setProjectFields: vi.fn(),
+  };
+}
+
+function itemOf(number, fields) {
+  return { item: { id: `I_${number}`, ...fields } };
+}
+
+describe('markInProgress', () => {
+  it('põe em andamento a issue e a mãe, com a data de Brasília', () => {
+    const github = fakeGitHub({ 326: { parent: 313 }, 313: {} });
+
+    const result = markInProgress({ numbers: [326], github, now: NOW });
+
+    expect(result).toEqual({ changed: [326, 313], problems: [] });
+    expect(github.setProjectFields.mock.calls).toEqual([
+      ['I_326', { Status: 'In Progress', 'Start date': '2026-12-30' }],
+      ['I_313', { Status: 'In Progress', 'Start date': '2026-12-30' }],
+    ]);
+  });
+
+  it('não muda nada na segunda vez', () => {
+    const github = fakeGitHub({ 326: itemOf(326, STARTED) });
+
+    const result = markInProgress({ numbers: [326], github, now: NOW });
+
+    expect(result).toEqual({ changed: [], problems: [] });
+    expect(github.setProjectFields).not.toHaveBeenCalled();
+  });
+
+  it('guarda a data que já existe', () => {
+    const github = fakeGitHub({
+      326: itemOf(326, { status: 'Todo', startDate: '2026-12-01' }),
+    });
+
+    markInProgress({ numbers: [326], github, now: NOW });
+
+    expect(github.setProjectFields).toHaveBeenCalledWith('I_326', {
+      Status: 'In Progress',
+    });
+  });
+
+  it('não mexe em issue fechada nem na mãe dela', () => {
+    const github = fakeGitHub({ 326: { state: 'CLOSED', parent: 313 } });
+
+    const result = markInProgress({ numbers: [326], github, now: NOW });
+
+    expect(result).toEqual({ changed: [], problems: [] });
+    expect(github.readIssueProgress).toHaveBeenCalledTimes(1);
+  });
+
+  it('lê uma vez só a mãe de duas issues', () => {
+    const github = fakeGitHub({
+      325: { parent: 313 },
+      326: { parent: 313 },
+      313: {},
+    });
+
+    markInProgress({ numbers: [325, 326], github, now: NOW });
+
+    expect(github.readIssueProgress).toHaveBeenCalledTimes(3);
+  });
+
+  it('relata a issue fora do Project e a que falha, e segue nas outras', () => {
+    const github = fakeGitHub({ 325: { item: null }, 326: {} });
+
+    const result = markInProgress({ numbers: [1, 325, 326], github, now: NOW });
+
+    expect(result.changed).toEqual([326]);
+    expect(result.problems).toEqual([
+      '#1: #1 não existe',
+      '#325 está fora do Project 6',
+    ]);
+  });
+});
+
+describe('issue-progress', () => {
+  function run(argv, issues = {}) {
+    const output = { log: [], error: [] };
+    const code = main(
+      argv,
+      {
+        github: fakeGitHub(issues),
+        log: (text) => output.log.push(text),
+        error: (text) => output.error.push(text),
+      },
+      NOW,
+    );
+    return { code, output };
+  }
+
+  it('diz o que mudou', () => {
+    const { code, output } = run(['--issue', '326'], { 326: {} });
+
+    expect(code).toBe(0);
+    expect(output.log).toEqual(['issues postas em andamento: #326']);
+  });
+
+  it('diz quando não há o que mudar', () => {
+    const { code, output } = run(['--issue', '326'], {
+      326: itemOf(326, STARTED),
+    });
+
+    expect(code).toBe(0);
+    expect(output.log).toEqual(['issues em andamento: nada a mudar']);
+  });
+
+  it('devolve 1 quando alguma não pôde ser marcada', () => {
+    const { code, output } = run(['--issue', '9']);
+
+    expect(code).toBe(1);
+    expect(output.error).toEqual(['issue-progress: #9: #9 não existe']);
+  });
+
+  it.each([[[]], [['--issue', 'abc']], [['--outra']]])(
+    'mostra o uso com os argumentos %j',
+    (argv) => {
+      const { code, output } = run(argv);
+
+      expect(code).toBe(2);
+      expect(output.error[0]).toContain('Uso: node tools/ai/github/issue-prog');
+    },
+  );
+
+  it('mostra a ajuda', () => {
+    const { code, output } = run(['--help']);
+
+    expect(code).toBe(0);
+    expect(output.log[0]).toContain('Uso:');
+  });
+});
