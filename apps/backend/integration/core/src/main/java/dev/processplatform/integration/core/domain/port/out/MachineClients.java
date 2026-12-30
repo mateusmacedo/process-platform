@@ -9,13 +9,10 @@ import io.smallrye.mutiny.Uni;
  * nenhum
  * além da resposta da criação.
  */
-public interface MachineClients {
+public interface MachineClients extends MachineClientRemoval {
 
   /**
    * Cria o client com o nome e o escopo de ingestão, e devolve o segredo uma vez.
    */
   Uni<MachineClient> create(String name, String scope);
-
-  /** Apaga o client; não falha quando ele já não existe. */
-  Uni<Void> delete(String clientId);
 }

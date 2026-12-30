@@ -4,8 +4,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -56,13 +58,66 @@ public final class ReconcileCapacityWaits {
 
   /**
    * O que a execução fez: quantas esperas leu, admitiu, encerrou e venceu,
-   * quantas falharam e quantas colunas e vencimentos ficaram para a seguinte.
+   * quantas falharam e quantas colunas e vencimentos ficaram para a seguinte,
+   * e os workspaces excluídos que ela pulou.
    */
   public record Report(int found, int admitted, int settled, int expired,
-      int failed, int deferred) {
+      int failed, int deferred, List<WorkspaceId> closed,
+      List<WorkspaceStatusUnanswered> unanswered) {
+
+    public Report {
+      closed = List.copyOf(closed);
+      unanswered = List.copyOf(unanswered);
+    }
+
+    public Report(int found, int admitted, int settled, int expired,
+        int failed, int deferred) {
+      this(found, admitted, settled, expired, failed, deferred, List.of(),
+          List.of());
+    }
   }
 
   /** Uma coluna com espera na fila. */
+  /**
+   * A situação de cada workspace, perguntada uma vez por rodada, para um
+   * {@code access} lento não consumir o tempo dela fila a fila.
+   */
+  private static final class Closures {
+
+    private final DeletedWorkspaces deletedWorkspaces;
+    private final Map<WorkspaceId, Uni<Boolean>> asked = new HashMap<>();
+    private final Set<WorkspaceId> deleted = new LinkedHashSet<>();
+
+    private final List<WorkspaceStatusUnanswered> unanswered = new ArrayList<>();
+
+    private Closures(DeletedWorkspaces deletedWorkspaces) {
+      this.deletedWorkspaces = deletedWorkspaces;
+    }
+
+    private Uni<Boolean> contains(WorkspaceId workspace) {
+      return asked.computeIfAbsent(workspace, this::ask);
+    }
+
+    private Uni<Boolean> ask(WorkspaceId workspace) {
+      return deletedWorkspaces.contains(workspace).invoke(found -> {
+        if (found.booleanValue()) {
+          deleted.add(workspace);
+        }
+      }).onFailure(WorkspaceStatusUnanswered.class)
+          .invoke(failure -> unanswered
+              .add((WorkspaceStatusUnanswered) failure))
+          .memoize().indefinitely();
+    }
+
+    private List<WorkspaceId> found() {
+      return List.copyOf(deleted);
+    }
+
+    private List<WorkspaceStatusUnanswered> unanswered() {
+      return List.copyOf(unanswered);
+    }
+  }
+
   private record QueueOf(WorkspaceId workspace, BoardId board,
       ColumnId column) {
   }
@@ -106,10 +161,11 @@ public final class ReconcileCapacityWaits {
       List<CapacityWaits.Queued> late = overdue(found);
       int deferred = beyond(queues.size(), MOST_COLUMNS)
           + beyond(late.size(), MOST_EXPIRIES);
-      return admitted(firstOf(queues, MOST_COLUMNS))
-          .flatMap(tally -> expired(firstOf(late, MOST_EXPIRIES))
+      Closures closed = new Closures(deletedWorkspaces);
+      return admitted(firstOf(queues, MOST_COLUMNS), closed)
+          .flatMap(tally -> expired(firstOf(late, MOST_EXPIRIES), closed)
               .map(expiries -> reportOf(found.size(), tally, expiries,
-                  deferred)));
+                  deferred, closed)));
     });
   }
 
@@ -145,9 +201,11 @@ public final class ReconcileCapacityWaits {
     return Math.max(0, size - most);
   }
 
-  private Uni<CapacityAdmission.Tally> admitted(List<QueueOf> queues) {
+  private Uni<CapacityAdmission.Tally> admitted(List<QueueOf> queues,
+      Closures closed) {
     return Multi.createFrom().iterable(queues).onItem()
-        .transformToUniAndConcatenate(this::admittedIn).collect().asList()
+        .transformToUniAndConcatenate(queue -> admittedIn(queue, closed))
+        .collect().asList()
         .map(tallies -> {
           CapacityAdmission.Tally total = CapacityAdmission.Tally.none();
           for (CapacityAdmission.Tally tally : tallies) {
@@ -157,21 +215,41 @@ public final class ReconcileCapacityWaits {
         });
   }
 
-  private Uni<CapacityAdmission.Tally> admittedIn(QueueOf queue) {
+  private Uni<CapacityAdmission.Tally> admittedIn(QueueOf queue,
+      Closures closed) {
+    return closed.contains(queue.workspace())
+        .flatMap(deleted -> deleted.booleanValue()
+            ? Uni.createFrom().item(CapacityAdmission.Tally.none())
+            : admittedLive(queue))
+        .onFailure().recoverWithItem(CapacityAdmission.Tally::failure);
+  }
+
+  private Uni<CapacityAdmission.Tally> admittedLive(QueueOf queue) {
     return boards.find(queue.workspace(), queue.board()).flatMap(board -> {
       if (board == null) {
         return Uni.createFrom().item(CapacityAdmission.Tally.none());
       }
       return admission.admit(queue.workspace(), board, queue.column());
-    }).onFailure().recoverWithItem(CapacityAdmission.Tally::failure);
+    });
   }
 
-  private Uni<List<Expiry>> expired(List<CapacityWaits.Queued> late) {
+  private Uni<List<Expiry>> expired(List<CapacityWaits.Queued> late,
+      Closures closed) {
     return Multi.createFrom().iterable(late).onItem()
-        .transformToUniAndConcatenate(this::expiredOne).collect().asList();
+        .transformToUniAndConcatenate(queued -> expiredOne(queued, closed))
+        .collect().asList();
   }
 
-  private Uni<Expiry> expiredOne(CapacityWaits.Queued queued) {
+  private Uni<Expiry> expiredOne(CapacityWaits.Queued queued,
+      Closures closed) {
+    return closed.contains(queued.workspace())
+        .flatMap(deleted -> deleted.booleanValue()
+            ? Uni.createFrom().item(Expiry.SKIPPED)
+            : expiredLive(queued))
+        .onFailure().recoverWithItem(Expiry.FAILED);
+  }
+
+  private Uni<Expiry> expiredLive(CapacityWaits.Queued queued) {
     CapacityWait wait = queued.capacityWait();
     WriteSubject subject = WriteSubject.ofCard(queued.workspace(), wait.card())
         .within(WaitContexts.of(WaitContexts.EXPIRY, wait));
@@ -217,7 +295,8 @@ public final class ReconcileCapacityWaits {
   }
 
   private static Report reportOf(int found, CapacityAdmission.Tally tally,
-      List<Expiry> expiries, int deferred) {
+      List<Expiry> expiries, int deferred,
+      Closures closed) {
     int admittedCount = tally.admitted();
     int expiredCount = 0;
     int failed = tally.failed();
@@ -233,6 +312,6 @@ public final class ReconcileCapacityWaits {
       }
     }
     return new Report(found, admittedCount, tally.settled(), expiredCount,
-        failed, deferred);
+        failed, deferred, closed.found(), closed.unanswered());
   }
 }

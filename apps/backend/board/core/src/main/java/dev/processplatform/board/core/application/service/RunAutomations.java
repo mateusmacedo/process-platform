@@ -31,10 +31,10 @@ import dev.processplatform.board.core.domain.port.out.AutomationExecutions;
 import dev.processplatform.board.core.domain.port.out.Automations;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.Cards;
-import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Evaluated;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.NotEvaluated;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Scope;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -141,6 +141,33 @@ public final class RunAutomations {
 
   /** As execuções gravadas agora; as que já existiam não entram na lista. */
   public Uni<List<AutomationExecution>> execute(Command command) {
+    return execute(command, new Refusal());
+  }
+
+  /** O mesmo, anotando em {@code refusal} a recusa do workspace excluído. */
+  public Uni<List<AutomationExecution>> execute(Command command,
+      Refusal refusal) {
+    return deletedWorkspaces.marked(command.workspace())
+        .flatMap(closed -> {
+          if (closed.booleanValue()) {
+            refusal.refused = true;
+            return Uni.createFrom().item(List.<AutomationExecution>of());
+          }
+          return run(command);
+        });
+  }
+
+  /** Se o gatilho foi recusado porque o workspace foi excluído. */
+  public static final class Refusal {
+
+    private boolean refused;
+
+    public boolean refused() {
+      return refused;
+    }
+  }
+
+  private Uni<List<AutomationExecution>> run(Command command) {
     WorkspaceId workspace = command.workspace();
     return eventCard(command).flatMap(eventCard -> {
       Optional<BoardId> boardId = command.board()

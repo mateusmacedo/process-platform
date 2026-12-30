@@ -91,6 +91,14 @@ public final class AdmitCapacityWaits {
 
   public Uni<Handling> execute(Command command) {
     Objects.requireNonNull(command, "command");
+    return deletedWorkspaces.marked(command.workspace())
+        .flatMap(closed -> closed.booleanValue()
+            ? Uni.createFrom()
+                .item(Handling.refused(Handling.WORKSPACE_DELETED))
+            : admitted(command));
+  }
+
+  private Uni<Handling> admitted(Command command) {
     WorkspaceId workspace = command.workspace();
     if (command.board().isPresent()) {
       return admittedIn(workspace, command.board().get(), command.column(),

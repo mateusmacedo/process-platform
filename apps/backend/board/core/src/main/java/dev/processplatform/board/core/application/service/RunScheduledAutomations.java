@@ -15,6 +15,7 @@ import dev.processplatform.board.core.domain.model.Card;
 import dev.processplatform.board.core.domain.model.CardId;
 import dev.processplatform.board.core.domain.model.CardSearch;
 import dev.processplatform.board.core.domain.model.ScheduledAutomation;
+import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.board.core.domain.port.out.Automations;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.Cards;
@@ -67,7 +68,16 @@ public final class RunScheduledAutomations {
    */
   public record ScheduleRun(AutomationId automation, Instant scheduledAt,
       Outcome outcome, int cardsRead,
-      boolean truncated, List<CardRun> cards, Optional<String> failure) {
+      boolean truncated, List<CardRun> cards, Optional<String> failure,
+      Optional<WorkspaceId> closed,
+      Optional<WorkspaceStatusUnanswered> unanswered) {
+
+    public ScheduleRun(AutomationId automation, Instant scheduledAt,
+        Outcome outcome, int cardsRead, boolean truncated, List<CardRun> cards,
+        Optional<String> failure) {
+      this(automation, scheduledAt, outcome, cardsRead, truncated, cards,
+          failure, Optional.empty(), Optional.empty());
+    }
   }
 
   /** O resumo da varredura, um resultado por agenda vencida. */
@@ -109,6 +119,14 @@ public final class RunScheduledAutomations {
   }
 
   private Uni<ScheduleRun> runDue(ScheduledAutomation due, Instant now) {
+    return deletedWorkspaces.contains(due.workspace())
+        .flatMap(deleted -> deleted.booleanValue()
+            ? Uni.createFrom().item(closed(due))
+            : runLive(due, now))
+        .onFailure().recoverWithItem(failure -> failed(due, failure));
+  }
+
+  private Uni<ScheduleRun> runLive(ScheduledAutomation due, Instant now) {
     return automations.find(due.workspace(), due.board(), due.id())
         .flatMap(automation -> {
           Optional<AutomationTrigger.Schedule> schedule = scheduleOf(
@@ -126,8 +144,7 @@ public final class RunScheduledAutomations {
                     .flatMap(found -> advance(due, now, automation, board,
                         schedule.get(), found));
               });
-        })
-        .onFailure().recoverWithItem(failure -> failed(due, failure));
+        });
   }
 
   private static Optional<AutomationTrigger.Schedule> scheduleOf(
@@ -190,10 +207,24 @@ public final class RunScheduledAutomations {
         List.of(), Optional.empty());
   }
 
+  private static ScheduleRun closed(ScheduledAutomation due) {
+    return new ScheduleRun(due.id(), due.nextFireAt(),
+        Outcome.WORKSPACE_DELETED, 0, false, List.of(), Optional.empty(),
+        Optional.of(due.workspace()), Optional.empty());
+  }
+
   private static ScheduleRun failed(ScheduledAutomation due,
       Throwable failure) {
     return new ScheduleRun(due.id(), due.nextFireAt(), Outcome.FAILED, 0,
-        false, List.of(), Optional.of(messageOf(failure)));
+        false, List.of(), Optional.of(messageOf(failure)), Optional.empty(),
+        unansweredBy(failure));
+  }
+
+  private static Optional<WorkspaceStatusUnanswered> unansweredBy(
+      Throwable failure) {
+    return failure instanceof WorkspaceStatusUnanswered unanswered
+        ? Optional.of(unanswered)
+        : Optional.empty();
   }
 
   private static String messageOf(Throwable failure) {

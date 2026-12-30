@@ -81,8 +81,16 @@ public final class AcceptInboundMessage {
           ActiveInboundClient active = found
               .filter(integration -> belongsTo(integration, command))
               .orElseThrow(IntegrationError::inboundMessageRefused);
-          return accept(command, active, senderKey);
+          return refuseDeleted(command.workspace())
+              .chain(() -> accept(command, active, senderKey));
         });
+  }
+
+  private Uni<Void> refuseDeleted(WorkspaceId workspace) {
+    return deletedWorkspaces.contains(workspace)
+        .flatMap(deleted -> Boolean.TRUE.equals(deleted)
+            ? Uni.createFrom().failure(IntegrationError.workspaceDeleted())
+            : Uni.createFrom().voidItem());
   }
 
   private Uni<InboundAcceptance> accept(Command command,

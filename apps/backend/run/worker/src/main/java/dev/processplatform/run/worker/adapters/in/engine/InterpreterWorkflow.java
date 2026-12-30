@@ -53,6 +53,7 @@ import io.temporal.api.enums.v1.ParentClosePolicy;
 import io.temporal.api.enums.v1.WorkflowIdReusePolicy;
 import io.temporal.common.SearchAttributeKey;
 import io.temporal.common.SearchAttributes;
+import io.temporal.failure.ActivityFailure;
 import io.temporal.failure.ApplicationFailure;
 import io.temporal.failure.CanceledFailure;
 import io.temporal.failure.ChildWorkflowFailure;
@@ -2772,7 +2773,7 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   private List<EffectView> dispatch(RunOpenStep step) {
     if (step.waiting() == RunStep.Waiting.CHILD) {
-      return List.of(startChild(step));
+      return startChild(step);
     }
     if (runsActivity(step)) {
       return startActivity(step);
@@ -2852,15 +2853,23 @@ public class InterpreterWorkflow implements RunWorkflow {
    * Inicia a execução filha da etapa (ADR 0043): grava a filha pela
    * atividade, antes de qualquer projeção que a cite, e inicia o workflow
    * filho no próprio escopo de cancelamento, com as opções da política do
-   * bloco; o fim dela entra na fila da mãe.
+   * bloco; o fim dela entra na fila da mãe. No workspace excluído a filha não
+   * nasce, e a etapa fica aberta até o cancelamento da mãe.
    */
-  private EffectView startChild(RunOpenStep step) {
+  private List<EffectView> startChild(RunOpenStep step) {
     RunStep drawn = plan.stepAt(step.step()).orElseThrow();
     CalledProcess called = drawn.child();
     CancelPropagation policy = drawn.cancelPropagation();
     String childRunId = RunId.childOf(new RunId(input.runId()),
         new ActivationId(step.token())).value();
-    calls.recordChild(step.token(), childRunId, called);
+    try {
+      calls.recordChild(step.token(), childRunId, called);
+    } catch (ActivityFailure failure) {
+      if (!isDeletedWorkspace(failure)) {
+        throw failure;
+      }
+      return List.of();
+    }
     RunWorkflow stub = Workflow.newChildWorkflowStub(RunWorkflow.class,
         childOptions(childRunId, policy));
     RunInput childInput = new RunInput(input.workspaceId(), childRunId,
@@ -2879,9 +2888,14 @@ public class InterpreterWorkflow implements RunWorkflow {
         .add(new ChildEnded(activation, view, failure)));
     children.put(activation, new OpenChild(activation, childRunId, step,
         policy, scope, result, stub));
-    return new EffectView.ChildStarted(activation, step.step(),
+    return List.of(new EffectView.ChildStarted(activation, step.step(),
         EffectViews.nameOr(step.name(), step.step()), childRunId,
-        called.definitionId(), called.version());
+        called.definitionId(), called.version()));
+  }
+
+  private static boolean isDeletedWorkspace(ActivityFailure failure) {
+    return failure.getCause() instanceof ApplicationFailure refusal
+        && EngineActivities.WORKSPACE_DELETED_FAILURE.equals(refusal.getType());
   }
 
   /**

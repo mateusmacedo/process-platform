@@ -13,6 +13,7 @@ import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.board.consumer.adapters.in.WorkspaceRefusals;
 import dev.processplatform.board.core.application.service.Handling;
 import dev.processplatform.board.core.application.service.ReconcileCapacityWaits;
 import dev.processplatform.board.core.application.service.ReconcileWaitingOccurrences;
@@ -68,6 +69,10 @@ public class ReconcilerHandler implements RequestStreamHandler {
       ReconcileCapacityWaits.Report report = reconcile.execute().await()
           .atMost(RUN_TIMEOUT);
       logged(report);
+      report.closed().forEach(workspace -> WorkspaceRefusals
+          .refused(WorkspaceRefusals.CAPACITY, workspace.value()));
+      report.unanswered().forEach(failure -> WorkspaceRefusals
+          .unanswered(WorkspaceRefusals.CAPACITY, failure));
       response.put("found", report.found())
           .put("admitted", report.admitted())
           .put("settled", report.settled()).put("expired", report.expired())

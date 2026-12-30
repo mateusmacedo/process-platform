@@ -1,5 +1,6 @@
 package dev.processplatform.run.core.application.service;
 
+import dev.processplatform.run.core.RunError;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -446,10 +447,24 @@ public final class MigrationConductor {
         .flatMap(target -> loadRun(step)
             .flatMap(old -> engine
                 .terminate(old, MIGRATED, context(step, "TERMINATE"))
-                .flatMap(
-                    ignored -> createNew(step, migrationRecord, old, target)))
-            .flatMap(ignored -> save(step,
-                migrationRecord.advance(MigrationStage.STARTED, now())))));
+                .flatMap(ignored -> opened(step, migrationRecord, old,
+                    target)))));
+  }
+
+  private Uni<MigrationRecord> opened(Step step,
+      MigrationRecord migrationRecord, ProcessRun old,
+      MigrationTarget target) {
+    return createNew(step, migrationRecord, old, target)
+        .map(created -> migrationRecord.advance(MigrationStage.STARTED, now()))
+        .onFailure(MigrationConductor::isDeletedWorkspace)
+        .recoverWithItem(
+            () -> migrationRecord.abandonedByWorkspaceDeletion(now()))
+        .flatMap(after -> save(step, after));
+  }
+
+  private static boolean isDeletedWorkspace(Throwable failure) {
+    return failure instanceof RunError error
+        && error.code() == RunError.Code.WORKSPACE_DELETED;
   }
 
   private Uni<ProcessRun> createNew(Step step, MigrationRecord migrationRecord,
@@ -458,11 +473,12 @@ public final class MigrationConductor {
         .map(Optional::ofNullable)
         .flatMap(existing -> existing.isPresent()
             ? Uni.createFrom().item(existing.get())
-            : runs.create(step.workspace(), ProcessRun.startMigrated(
-                migrationRecord.newRun(), old, target.to(), target.version(),
-                target.milestones(),
-                authorship(step, migrationRecord, "CREATE")),
-                context(step, "CREATE")));
+            : deletedWorkspaces.refuseDeleted(step.workspace())
+                .chain(() -> runs.create(step.workspace(),
+                    ProcessRun.startMigrated(migrationRecord.newRun(), old,
+                        target.to(), target.version(), target.milestones(),
+                        authorship(step, migrationRecord, "CREATE")),
+                    context(step, "CREATE"))));
   }
 
   /**

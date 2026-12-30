@@ -2,6 +2,7 @@ package dev.processplatform.run.core.application.service;
 
 import java.util.Objects;
 
+import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.domain.model.WorkspaceClosure;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import dev.processplatform.run.core.domain.port.out.WorkspaceClosures;
@@ -30,7 +31,17 @@ public final class DeletedWorkspaces {
   }
 
   public Uni<Boolean> contains(WorkspaceId workspace) {
-    throw new UnsupportedOperationException("GH-322");
+    return closures.isClosed(workspace)
+        .flatMap(closed -> closed.booleanValue()
+            ? Uni.createFrom().item(true)
+            : status.isDeleted(workspace));
+  }
+
+  /** Falha com a recusa quando o workspace foi excluído. */
+  Uni<Void> refuseDeleted(WorkspaceId workspace) {
+    return contains(workspace).flatMap(deleted -> deleted.booleanValue()
+        ? Uni.createFrom().failure(RunError.workspaceDeleted())
+        : Uni.createFrom().voidItem());
   }
 
   private static final class NoClosures implements WorkspaceClosures {

@@ -174,6 +174,12 @@ public final class ActivateStartSubscriptions {
 
   private Uni<Activation> subscribe(Optional<StartBinding> earlier,
       StartableProcess published, Command command) {
+    return deletedWorkspaces.refuseDeleted(command.workspace())
+        .chain(() -> subscribeLive(earlier, published, command));
+  }
+
+  private Uni<Activation> subscribeLive(Optional<StartBinding> earlier,
+      StartableProcess published, Command command) {
     StartBinding fresh = StartBinding.activated(command.workspace(),
         command.board(), command.binding(), command.process(), published,
         expressions, command.activatedAt());

@@ -11,6 +11,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.logging.Logger;
 import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
 
@@ -22,6 +23,7 @@ import dev.processplatform.integration.core.application.service.AcceptInboundMes
 import dev.processplatform.integration.core.domain.model.InboundAcceptance;
 import dev.processplatform.integration.core.domain.model.IntegrationId;
 import dev.processplatform.integration.core.domain.model.WorkspaceId;
+import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -49,11 +51,15 @@ public class InboundEventsResource {
 
   private static final String REQUEST_ID_HEADER = "X-Request-Id";
   private static final String CLIENT_ID_CLAIM = "client_id";
+  private static final String EFFECT = "inbound";
+  private static final Logger LOG = Logger
+      .getLogger(InboundEventsResource.class);
 
   private final SecurityIdentity identity;
   private final ObjectMapper json;
   private final AcceptInboundMessage acceptMessage;
   private final JsonWebToken token;
+  private final MetricLines metrics = MetricLines.ofThisApplication();
 
   @Inject
   public InboundEventsResource(SecurityIdentity identity, ObjectMapper json,
@@ -121,7 +127,21 @@ public class InboundEventsResource {
     return acceptMessage.execute(new AcceptInboundMessage.Command(
         new WorkspaceId(workspaceId), new IntegrationId(integrationId),
         clientId, senderKey, requestId, objectBody(rawBody)))
+        .onFailure(InboundEventsResource::isDeletedWorkspace)
+        .invoke(() -> refusedDeletedWorkspace(workspaceId))
         .map(acceptance -> accepted(acceptance, requestId));
+  }
+
+  private static boolean isDeletedWorkspace(Throwable failure) {
+    return failure instanceof IntegrationError refusal
+        && refusal.code() == IntegrationError.Code.WORKSPACE_DELETED;
+  }
+
+  private void refusedDeletedWorkspace(String workspaceId) {
+    LOG.infof("Effect refused: workspace deleted effect=%s workspaceId=%s",
+        EFFECT, workspaceId);
+    metrics.count(MetricLines.DELETED_WORKSPACE_REFUSALS, 1,
+        Map.of("effect", EFFECT));
   }
 
   private void requireIngestScope() {

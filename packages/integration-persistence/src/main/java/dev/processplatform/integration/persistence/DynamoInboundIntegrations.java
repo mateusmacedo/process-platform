@@ -1,5 +1,6 @@
 package dev.processplatform.integration.persistence;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -15,6 +16,7 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
@@ -172,6 +174,47 @@ public class DynamoInboundIntegrations implements InboundIntegrations {
         .expressionAttributeValues(Map.of(
             ":marked", AttributeValue.builder().bool(true).build(),
             ":expected", IntegrationTable.number(expectedRevision)))
+        .build();
+    return Uni.createFrom().completionStage(() -> dynamo.updateItem(request))
+        .replaceWithVoid()
+        .onFailure(ConditionalCheckFailedException.class)
+        .transform(failure -> IntegrationError.preconditionFailed());
+  }
+
+  /**
+   * WHY: a condição é só a revisão, porque a exclusão do workspace também
+   * desliga a integração marcada para remoção.
+   */
+  @Override
+  public Uni<Void> disable(InboundIntegration next, long expectedRevision) {
+    PutItemRequest request = PutItemRequest.builder()
+        .tableName(table.value())
+        .item(InboundItems.integration(next))
+        .conditionExpression(REVISION + " = :expected")
+        .expressionAttributeNames(Map.of(REVISION, "revision"))
+        .expressionAttributeValues(Map.of(
+            ":expected", IntegrationTable.number(expectedRevision)))
+        .build();
+    return Uni.createFrom().completionStage(() -> dynamo.putItem(request))
+        .replaceWithVoid()
+        .onFailure(ConditionalCheckFailedException.class)
+        .transform(failure -> IntegrationError.preconditionFailed());
+  }
+
+  @Override
+  public Uni<Void> markCredentialErased(InboundIntegration expected,
+      Instant at) {
+    UpdateItemRequest request = UpdateItemRequest.builder()
+        .tableName(table.value())
+        .key(IntegrationTable.key(
+            IntegrationTable.workspacePartition(expected.workspace()),
+            IntegrationTable.inboundSort(expected.id())))
+        .updateExpression("SET " + InboundItems.CREDENTIAL_ERASED_AT + " = :at")
+        .conditionExpression(REVISION + " = :expected")
+        .expressionAttributeNames(Map.of(REVISION, "revision"))
+        .expressionAttributeValues(Map.of(
+            ":at", IntegrationTable.text(IntegrationTable.instant(at)),
+            ":expected", IntegrationTable.number(expected.revision())))
         .build();
     return Uni.createFrom().completionStage(() -> dynamo.updateItem(request))
         .replaceWithVoid()

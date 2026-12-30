@@ -83,8 +83,9 @@ public final class RecordRunStart {
     CommandContext context = command.context();
     Authorship by = new Authorship(request.workspace(), context.actor(),
         context.key(), clock.instant());
-    return versions
-        .find(request.workspace(), request.process(), context.correlationId())
+    return deletedWorkspaces.refuseDeleted(request.workspace())
+        .chain(() -> versions.find(request.workspace(), request.process(),
+            context.correlationId()))
         .map(version -> ProcessRun.start(request, Optional.ofNullable(version),
             by))
         .flatMap(start -> runs.create(request.workspace(), start, context))

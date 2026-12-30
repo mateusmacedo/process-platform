@@ -9,6 +9,7 @@ import dev.processplatform.integration.core.application.service.ChangeInboundInt
 import dev.processplatform.integration.core.application.service.ChangeWebhook;
 import dev.processplatform.integration.core.application.service.CreateInboundIntegration;
 import dev.processplatform.integration.core.application.service.CreateWebhook;
+import dev.processplatform.integration.core.application.service.DeletedWorkspaces;
 import dev.processplatform.integration.core.application.service.FindActiveInboundClient;
 import dev.processplatform.integration.core.application.service.ListDeliveries;
 import dev.processplatform.integration.core.application.service.ListInboundIntegrations;
@@ -29,6 +30,8 @@ import dev.processplatform.integration.core.domain.port.out.Receipts;
 import dev.processplatform.integration.core.domain.port.out.WebhookDeliveries;
 import dev.processplatform.integration.core.domain.port.out.WebhookSecrets;
 import dev.processplatform.integration.core.domain.port.out.WebhookSubscriptions;
+import dev.processplatform.integration.core.domain.port.out.WorkspaceClosures;
+import dev.processplatform.integration.core.domain.port.out.WorkspaceStatusQuery;
 import dev.processplatform.integration.persistence.TableName;
 import dev.processplatform.integration.persistence.WebhookSecretPrefix;
 import dev.processplatform.outbox.MetricLines;
@@ -174,8 +177,9 @@ public class UseCases {
   @ApplicationScoped
   AcceptInboundMessage acceptInboundMessage(
       FindActiveInboundClient findActiveClient, InboundReceptions receptions,
-      InboundAcceptances acceptances, Clock clock) {
+      InboundAcceptances acceptances, Clock clock, WorkspaceClosures closures,
+      WorkspaceStatusQuery status) {
     return new AcceptInboundMessage(findActiveClient, receptions, acceptances,
-        clock);
+        clock, new DeletedWorkspaces(closures, status));
   }
 }

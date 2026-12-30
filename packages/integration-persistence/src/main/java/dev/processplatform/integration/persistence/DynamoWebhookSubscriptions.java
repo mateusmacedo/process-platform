@@ -17,6 +17,7 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
@@ -112,6 +113,22 @@ public class DynamoWebhookSubscriptions implements WebhookSubscriptions {
     return transact(request, Map.of(
         0, IntegrationError::preconditionFailed,
         1, IntegrationError::idempotencyKeyReused));
+  }
+
+  @Override
+  public Uni<Void> disable(WebhookSubscription next, long expectedRevision) {
+    PutItemRequest request = PutItemRequest.builder()
+        .tableName(table.value())
+        .item(WebhookItems.subscription(next))
+        .conditionExpression(REVISION + " = :expected")
+        .expressionAttributeNames(Map.of(REVISION, "revision"))
+        .expressionAttributeValues(Map.of(
+            ":expected", IntegrationTable.number(expectedRevision)))
+        .build();
+    return Uni.createFrom().completionStage(() -> dynamo.putItem(request))
+        .replaceWithVoid()
+        .onFailure(ConditionalCheckFailedException.class)
+        .transform(failure -> IntegrationError.preconditionFailed());
   }
 
   @Override

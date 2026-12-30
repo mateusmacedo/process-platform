@@ -103,11 +103,13 @@ provider:
           Action: secretsmanager:GetSecretValue
           Resource: ${ssm:${self:custom.ssm}/integration/cognito-client/secret-arn}
         # NOTE: o app client de máquina de cada integração de entrada é criado e
-        # apagado no pool de L1, e só nele (menor privilégio).
+        # apagado no pool de L1, e só nele (menor privilégio). O DescribeUserPool
+        # confirma o pool antes de o client contar como apagado.
         - Effect: Allow
           Action:
             - cognito-idp:CreateUserPoolClient
             - cognito-idp:DeleteUserPoolClient
+            - cognito-idp:DescribeUserPool
           Resource:
             - ${ssm:${self:custom.ssm}/platform/cognito-user-pool/arn}
 

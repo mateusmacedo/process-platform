@@ -9,6 +9,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderAsyncClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.CreateUserPoolClientRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.DeleteUserPoolClientRequest;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.DescribeUserPoolRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.OAuthFlowType;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.ResourceNotFoundException;
 
@@ -65,11 +66,25 @@ public class CognitoMachineClients implements MachineClients {
     return Uni.createFrom().completionStage(
         () -> client.deleteUserPoolClient(request))
         .replaceWithVoid()
-        .onFailure(CognitoMachineClients::isMissingClient).recoverWithNull()
+        .onFailure(CognitoMachineClients::isMissing)
+        .recoverWithUni(() -> confirmedPool())
         .onFailure().transform(CognitoMachineClients::unavailable);
   }
 
-  private static boolean isMissingClient(Throwable failure) {
+  /**
+   * WHY: "não encontrado" também é a resposta para um pool ausente ou um id de
+   * pool errado, e aí o client pode continuar vivo.
+   */
+  private Uni<Void> confirmedPool() {
+    DescribeUserPoolRequest request = DescribeUserPoolRequest.builder()
+        .userPoolId(config.identity().userPoolId())
+        .build();
+    return Uni.createFrom().completionStage(
+        () -> client.describeUserPool(request))
+        .replaceWithVoid();
+  }
+
+  private static boolean isMissing(Throwable failure) {
     return failure instanceof ResourceNotFoundException;
   }
 

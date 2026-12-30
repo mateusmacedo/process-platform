@@ -3,6 +3,9 @@ package dev.processplatform.board.consumer.adapters.in.queue;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.jboss.logging.Logger;
+
+import dev.processplatform.board.consumer.adapters.in.WorkspaceRefusals;
 import dev.processplatform.board.core.application.service.ApplyMilestone;
 import dev.processplatform.board.core.application.service.CloseCardRun;
 import dev.processplatform.board.core.application.service.Delivery;
@@ -10,15 +13,19 @@ import dev.processplatform.board.core.application.service.FinishDelegatedCard;
 import dev.processplatform.board.core.application.service.Handling;
 import dev.processplatform.board.core.application.service.ReleaseDelegatedSteps;
 import dev.processplatform.board.core.application.service.RunAutomations;
+import dev.processplatform.board.core.application.service.ShutDownBoardWorkspace;
 import dev.processplatform.board.core.application.service.SwapCardRun;
+import dev.processplatform.board.core.application.service.WorkspaceStatusUnanswered;
 import dev.processplatform.board.core.domain.model.CardId;
 import dev.processplatform.board.core.domain.model.CardRunning;
 import dev.processplatform.board.core.domain.model.IdempotencyKey;
+import dev.processplatform.board.core.domain.model.PersonId;
 import dev.processplatform.board.core.domain.model.ProcessVersionRef;
 import dev.processplatform.board.core.domain.model.RunCause;
 import dev.processplatform.board.core.domain.model.RunId;
 import dev.processplatform.board.core.domain.model.TaskAction;
 import dev.processplatform.board.core.domain.model.TaskId;
+import dev.processplatform.board.core.domain.model.WorkspaceClosure;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -37,12 +44,15 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class InboxCommands implements Inbox {
 
+  private static final Logger LOG = Logger.getLogger(InboxCommands.class);
+
   static final String MILESTONE_REQUESTED = "card.milestone-requested.v1";
   static final String CARD_CREATE_REQUESTED = "card.create-requested.v1";
   static final String CARD_START_REQUESTED = "card.start-requested.v1";
   static final String RUN_CLOSED = "run.closed.v1";
   static final String TASK_DECIDED = "task.decided.v1";
   static final String RUN_SWAP_REQUESTED = "card.run-swap-requested.v1";
+  static final String WORKSPACE_DELETED = "workspace.deleted.v1";
   private static final String CARD_ID = "cardId";
 
   private final ApplyMilestone applyMilestone;
@@ -52,6 +62,7 @@ public class InboxCommands implements Inbox {
   private final RunAutomations runAutomations;
   private final CardCreations cardCreations;
   private final SwapCardRun swapCardRun;
+  private final ShutDownBoardWorkspace shutDown;
 
   /**
    * WHY: os testes de outras mensagens montam o comando sem a criação de
@@ -72,11 +83,21 @@ public class InboxCommands implements Inbox {
         finishDelegatedCard, runAutomations, cardCreations, null);
   }
 
-  @Inject
   public InboxCommands(ApplyMilestone applyMilestone,
       CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
       FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations,
       CardCreations cardCreations, SwapCardRun swapCardRun) {
+    this(applyMilestone, closeCardRun, releaseDelegatedSteps,
+        finishDelegatedCard, runAutomations, cardCreations, swapCardRun, null);
+  }
+
+  @Inject
+  public InboxCommands(ApplyMilestone applyMilestone,
+      CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
+      FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations,
+      CardCreations cardCreations, SwapCardRun swapCardRun,
+      ShutDownBoardWorkspace shutDown) {
+    this.shutDown = shutDown;
     this.cardCreations = cardCreations;
     this.swapCardRun = swapCardRun;
     this.runAutomations = Objects.requireNonNull(runAutomations,
@@ -94,14 +115,53 @@ public class InboxCommands implements Inbox {
   public Uni<Handling> apply(InboxMessage message) {
     return switch (message.type()) {
       case MILESTONE_REQUESTED -> milestone(message);
-      case CARD_CREATE_REQUESTED -> cardCreations.fromIntegration(message);
-      case CARD_START_REQUESTED -> cardCreations.forEventStart(message);
+      case CARD_CREATE_REQUESTED -> cardCreations.fromIntegration(message)
+          .invoke(handling -> cardRefused(message, handling))
+          .onFailure(WorkspaceStatusUnanswered.class)
+          .invoke(InboxCommands::cardUnanswered);
+      case CARD_START_REQUESTED -> cardCreations.forEventStart(message)
+          .invoke(handling -> cardRefused(message, handling))
+          .onFailure(WorkspaceStatusUnanswered.class)
+          .invoke(InboxCommands::cardUnanswered);
+      case WORKSPACE_DELETED -> workspaceDeleted(message);
       case RUN_CLOSED -> closed(message);
       case TASK_DECIDED -> decided(message);
       case RUN_SWAP_REQUESTED -> swapRun(message);
       default -> Uni.createFrom().failure(new MalformedMessage(
           "o board não consome o tipo " + message.type()));
     };
+  }
+
+  private static void cardRefused(InboxMessage message, Handling handling) {
+    if (Handling.WORKSPACE_DELETED.equals(handling.detail())) {
+      WorkspaceRefusals.refused(WorkspaceRefusals.CARD, message.workspaceId());
+    }
+  }
+
+  private static void cardUnanswered(Throwable failure) {
+    WorkspaceRefusals.unanswered(WorkspaceRefusals.CARD,
+        (WorkspaceStatusUnanswered) failure);
+  }
+
+  private Uni<Handling> workspaceDeleted(InboxMessage message) {
+    return Uni.createFrom().item(() -> closureOf(message))
+        .flatMap(closure -> shutDown.execute(closure))
+        .invoke(report -> LOG.infof("Workspace closed workspaceId=%s"
+            + " eventId=%s automations=%d", message.workspaceId(),
+            message.eventId(), report.automations()))
+        .map(report -> new Handling(Handling.Kind.APPLIED,
+            "automações desligadas: " + report.automations()));
+  }
+
+  private static WorkspaceClosure closureOf(InboxMessage message) {
+    String deletedBy = required(message, "deletedBy");
+    if (!message.workspaceId().equals(required(message, "workspaceId"))) {
+      throw new MalformedMessage("o corpo traz outro workspace");
+    }
+    return new WorkspaceClosure(new WorkspaceId(message.workspaceId()),
+        new PersonId(deletedBy), message.eventId(),
+        message.occurredAt().orElseThrow(
+            () -> new MalformedMessage("o evento não traz occurredAt")));
   }
 
   private Uni<Handling> swapRun(InboxMessage message) {
@@ -199,9 +259,21 @@ public class InboxCommands implements Inbox {
     RunAutomations.Trigger trigger = new RunAutomations.Trigger(
         message.eventId(), name, 1, message.correlationId(),
         message.chainDepth(), message.automationId(), card, cause);
-    return runAutomations.execute(new RunAutomations.Command(
-        new WorkspaceId(message.workspaceId()), Optional.empty(), trigger))
+    WorkspaceId workspace = new WorkspaceId(message.workspaceId());
+    RunAutomations.Refusal refusal = new RunAutomations.Refusal();
+    return runAutomations.execute(
+        new RunAutomations.Command(workspace, Optional.empty(), trigger),
+        refusal)
+        .invoke(() -> automationRefused(refusal, workspace))
         .replaceWith(handled);
+  }
+
+  private static void automationRefused(RunAutomations.Refusal refusal,
+      WorkspaceId workspace) {
+    if (refusal.refused()) {
+      WorkspaceRefusals.refused(WorkspaceRefusals.AUTOMATION,
+          workspace.value());
+    }
   }
 
   static Delivery deliveryOf(InboxMessage message) {

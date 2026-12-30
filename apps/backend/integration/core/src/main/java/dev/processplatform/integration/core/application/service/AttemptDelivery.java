@@ -87,6 +87,18 @@ public final class AttemptDelivery {
         attempt.delivery())
         .flatMap(current -> current == null || !expects(current, attempt)
             ? Uni.createFrom().item(Outcome.SKIPPED)
+            : unlessDeleted(current));
+  }
+
+  /**
+   * WHY: a conferência vem antes da reserva, para a consulta sem resposta não
+   * gastar tentativa.
+   */
+  private Uni<Outcome> unlessDeleted(WebhookDelivery current) {
+    return deletedWorkspaces.contains(current.workspace())
+        .flatMap(deleted -> Boolean.TRUE.equals(deleted)
+            ? finish(current, current.failed(null, "espaco_excluido"),
+                Outcome.WORKSPACE_DELETED)
             : claim(current, clock.instant()));
   }
 

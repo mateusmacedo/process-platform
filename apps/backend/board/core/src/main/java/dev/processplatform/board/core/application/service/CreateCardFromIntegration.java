@@ -77,6 +77,15 @@ public final class CreateCardFromIntegration {
     CreateCard.Command create = new CreateCard.Command(command.workspace(),
         command.board(), command.column(), command.title(),
         command.description(), request);
+    return deletedWorkspaces.contains(command.workspace())
+        .flatMap(deleted -> deleted.booleanValue()
+            ? Uni.createFrom()
+                .item(Handling.refused(Handling.WORKSPACE_DELETED))
+            : created(create, context));
+  }
+
+  private Uni<Handling> created(CreateCard.Command create,
+      CommandContext context) {
     return createCard.createFor(create, context)
         .map(view -> Handling.applied("cartão " + view.card().id().value()))
         .onFailure(CreateCardFromIntegration::isRefusal)

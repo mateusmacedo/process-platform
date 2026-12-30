@@ -52,7 +52,16 @@ public record InboundIntegration(IntegrationId id, WorkspaceId workspace,
 
   /** A integração desligada pela exclusão do workspace. */
   public InboundIntegration disabled(PersonId by, Instant at) {
-    throw new UnsupportedOperationException("GH-322");
+    InboundDefinition off = new InboundDefinition(definition.name(),
+        definition.kind(), definition.target(), false);
+    return new InboundIntegration(id, workspace, off, clientId, revision + 1,
+        removalPending, createdBy, by, createdAt, at, credentialErasedAt);
+  }
+
+  public InboundIntegration withCredentialErased(Instant at) {
+    return new InboundIntegration(id, workspace, definition, clientId,
+        revision, removalPending, createdBy, updatedBy, createdAt, updatedAt,
+        at);
   }
 
   public void requireRevision(long expectedRevision) {

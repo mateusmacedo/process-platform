@@ -59,11 +59,12 @@ public class StartRequestedRoute implements InboxRoute {
     }
     StartPoint point = start.map(StartedAt::point)
         .orElseGet(StartPoint::unchosen);
-    return recordRunStart
+    Uni<String> recorded = recordRunStart
         .execute(new RecordRunStart.Command(requestOf(message, point),
             message.context()))
         .map(run -> "lifecycle=" + run.lifecycle().value()
             + start.map(at -> at.described(body)).orElse(""));
+    return DeletedWorkspaceMessages.confirmed(recorded, message);
   }
 
   /**

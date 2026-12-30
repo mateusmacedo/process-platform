@@ -1,5 +1,6 @@
 package dev.processplatform.run.core.application.service;
 
+import java.util.ArrayList;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,7 +32,16 @@ public final class ReconcileMigrations {
   /**
    * Quantos registros abertos foram vistos, avançados e falharam nesta rodada.
    */
-  public record Report(int checked, int advanced, int failed) {
+  public record Report(int checked, int advanced, int failed,
+      List<WorkspaceId> closed) {
+
+    public Report {
+      closed = List.copyOf(closed);
+    }
+
+    public Report(int checked, int advanced, int failed) {
+      this(checked, advanced, failed, List.of());
+    }
   }
 
   private final MigrationRecords records;
@@ -55,9 +65,11 @@ public final class ReconcileMigrations {
       List<OpenMigration> quiet = open.stream()
           .filter(this::quiet)
           .toList();
-      return advanceAll(quiet, 0, 0)
+      List<WorkspaceId> closed = new ArrayList<>();
+      return advanceAll(quiet, 0, 0, closed)
           .flatMap(result -> advanceBatches(open)
-              .replaceWith(new Report(open.size(), result[0], result[1])));
+              .replaceWith(new Report(open.size(), result[0], result[1],
+                  closed)));
     });
   }
 
@@ -91,21 +103,27 @@ public final class ReconcileMigrations {
   }
 
   private Uni<int[]> advanceAll(List<OpenMigration> pending, int advanced,
-      int failed) {
+      int failed, List<WorkspaceId> closed) {
     if (pending.isEmpty()) {
       return Uni.createFrom().item(new int[]{advanced, failed});
     }
-    return advanceOne(pending.get(0)).flatMap(outcome -> advanceAll(
+    return advanceOne(pending.get(0), closed).flatMap(outcome -> advanceAll(
         pending.subList(1, pending.size()),
         advanced + (outcome == Outcome.ADVANCED ? 1 : 0),
-        failed + (outcome == Outcome.FAILED ? 1 : 0)));
+        failed + (outcome == Outcome.FAILED ? 1 : 0), closed));
   }
 
-  private Uni<Outcome> advanceOne(OpenMigration open) {
+  private Uni<Outcome> advanceOne(OpenMigration open,
+      List<WorkspaceId> closed) {
     MigrationRecord migrationRecord = open.migrationRecord();
     MigrationConductor.Step step = new MigrationConductor.Step(open.workspace(),
         migrationRecord.plan(), migrationRecord.run(), CORRELATION);
     return conductor.advance(step)
+        .invoke(after -> {
+          if (after.failedByWorkspaceDeletion()) {
+            closed.add(open.workspace());
+          }
+        })
         .map(after -> after.stage() == migrationRecord.stage()
             ? Outcome.WAITING
             : Outcome.ADVANCED)

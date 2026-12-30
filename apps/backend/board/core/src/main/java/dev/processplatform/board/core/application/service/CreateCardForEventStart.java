@@ -83,6 +83,14 @@ public final class CreateCardForEventStart {
 
   public Uni<Handling> execute(Command command) {
     Objects.requireNonNull(command, "command");
+    return ports.deletedWorkspaces().contains(command.delivery().workspace())
+        .flatMap(deleted -> deleted.booleanValue()
+            ? Uni.createFrom()
+                .item(Handling.refused(Handling.WORKSPACE_DELETED))
+            : arrived(command));
+  }
+
+  private Uni<Handling> arrived(Command command) {
     CommandContext context = OccurrenceContexts.arrival(command);
     WriteSubject subject = WriteSubject.ofBoard(command.delivery().workspace(),
         command.request().board()).within(context);

@@ -145,6 +145,29 @@ public record MigrationRecord(MigrationPlanId plan,
         moved.analysedRevision, moved.runRevision);
   }
 
+  private static final String WORKSPACE_DELETED = "workspace_deleted";
+
+  /**
+   * Encerra como falha a tentativa cuja execução nova não pode nascer porque o
+   * workspace foi excluído, mesmo depois do ponto sem volta: a exclusão não se
+   * desfaz, e o registro não pode ser retomado para sempre.
+   */
+  public MigrationRecord abandonedByWorkspaceDeletion(Instant at) {
+    if (stage.terminal()) {
+      return this;
+    }
+    MigrationRecord moved = moveTo(MigrationStage.FAILED, at);
+    return new MigrationRecord(moved.plan, moved.batch, moved.run, moved.newRun,
+        moved.stage, moved.resume, moved.pausedByMigration, moved.requestedBy,
+        Optional.of(WORKSPACE_DELETED), moved.revision, moved.requestedAt,
+        moved.updatedAt, moved.analysedRevision, moved.runRevision);
+  }
+
+  public boolean failedByWorkspaceDeletion() {
+    return stage == MigrationStage.FAILED
+        && reason.filter(WORKSPACE_DELETED::equals).isPresent();
+  }
+
   /**
    * Aborta sem pausa a desfazer: a execução pausada pelo outro registro segue
    * com a pausa dela, e esta tentativa não pede retomada.

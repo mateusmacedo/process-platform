@@ -5,6 +5,8 @@ import java.util.Map;
 
 import org.jboss.logging.Logger;
 
+import dev.processplatform.board.consumer.adapters.in.WorkspaceRefusals;
+import dev.processplatform.board.core.application.service.Handling;
 import dev.processplatform.board.core.application.service.OccurrenceOutcome;
 import dev.processplatform.board.core.domain.model.EventStartRequest;
 import dev.processplatform.outbox.LogContext;
@@ -28,6 +30,12 @@ final class OccurrenceLines {
   static void handled(List<OccurrenceOutcome> outcomes) {
     for (OccurrenceOutcome outcome : outcomes) {
       LogContext.during(keysOf(outcome), () -> written(outcome));
+      outcome.unanswered().ifPresent(failure -> WorkspaceRefusals
+          .unanswered(WorkspaceRefusals.CARD, failure));
+      if (Handling.WORKSPACE_DELETED.equals(outcome.handling().detail())) {
+        WorkspaceRefusals.refused(WorkspaceRefusals.CARD,
+            outcome.workspace().value());
+      }
     }
   }
 

@@ -47,10 +47,14 @@ public class RunSwappedRoute implements InboxRoute {
     return conductor.answerSwap(new MigrationConductor.SwapAnswer(workspace,
         plan, run, SWAPPED.equals(body.text("result")),
         body.optionalText("reason"), correlation))
-        .flatMap(answered -> conductor.advanceUntilWait(
-            new MigrationConductor.Step(workspace, plan, run, correlation),
-            MigrateRunRoute.MAX_STEPS_PER_DELIVERY)
-            .map(HandledMessage::ofMigration)
+        .flatMap(answered -> DeletedWorkspaceMessages.confirmed(
+            conductor.advanceUntilWait(new MigrationConductor.Step(workspace,
+                plan, run, correlation),
+                MigrateRunRoute.MAX_STEPS_PER_DELIVERY)
+                .invoke(migration -> DeletedWorkspaceMessages
+                    .abandoned(migration, message))
+                .map(HandledMessage::ofMigration),
+            message)
             .onFailure()
             .invoke(failure -> LogContext.during(message.logFields(),
                 () -> LOG.warnf(failure,

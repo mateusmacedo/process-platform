@@ -14,9 +14,10 @@ import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import dev.processplatform.board.core.application.service.RunScheduledAutomations;
+import dev.processplatform.board.consumer.adapters.in.WorkspaceRefusals;
 import dev.processplatform.board.core.application.service.RunScheduledAutomations.Outcome;
 import dev.processplatform.board.core.application.service.RunScheduledAutomations.ScheduleRun;
+import dev.processplatform.board.core.application.service.RunScheduledAutomations;
 import dev.processplatform.outbox.MessageSpan;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
@@ -72,6 +73,7 @@ public class ScheduleSweepHandler implements RequestStreamHandler {
           .put("disabled", count(runs, Outcome.DISABLED))
           .put("boardMissing", count(runs, Outcome.BOARD_MISSING))
           .put("failed", count(runs, Outcome.FAILED))
+          .put("workspaceDeleted", count(runs, Outcome.WORKSPACE_DELETED))
           .put("truncated", truncated(runs))
           .put("stopped", false);
     } catch (RuntimeException failure) {
@@ -97,6 +99,10 @@ public class ScheduleSweepHandler implements RequestStreamHandler {
             run.automation().value(),
             run.failure().orElse("sem detalhe"));
       }
+      run.closed().ifPresent(workspace -> WorkspaceRefusals
+          .refused(WorkspaceRefusals.SCHEDULE, workspace.value()));
+      run.unanswered().ifPresent(failure -> WorkspaceRefusals
+          .unanswered(WorkspaceRefusals.SCHEDULE, failure));
       if (run.truncated()) {
         LOG.warnf(
             "Scheduled automation %s read the first %d cards of its column;"

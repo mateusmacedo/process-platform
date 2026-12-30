@@ -49,10 +49,11 @@ public class BindingActivatedRoute implements InboxRoute {
   @Override
   public Uni<String> deliver(InboxMessage message) {
     ActivateStartSubscriptions.Command command = commandOf(message);
-    return activate.execute(command)
+    Uni<String> activated = activate.execute(command)
         .invoke(activation -> LogContext.during(message.logFields(),
             () -> register(message, command, activation)))
         .replaceWith(OWN_LINE);
+    return DeletedWorkspaceMessages.confirmed(activated, message);
   }
 
   private static ActivateStartSubscriptions.Command commandOf(
