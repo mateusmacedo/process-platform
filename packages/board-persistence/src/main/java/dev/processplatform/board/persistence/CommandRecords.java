@@ -216,7 +216,7 @@ public class CommandRecords {
     return attempt
         .onFailure(TransactionCanceledException.class)
         .recoverWithUni(failure -> settle(
-            (TransactionCanceledException) failure, receiptAction, written,
+            failure, receiptAction, written,
             refusal));
   }
 

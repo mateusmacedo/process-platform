@@ -20,7 +20,7 @@ class DeletedWorkspacesTest {
       status);
 
   private void mark() {
-    await(closures.record(new WorkspaceClosure(WORKSPACE,
+    await(closures.markClosed(new WorkspaceClosure(WORKSPACE,
         new PersonId("p-9"), "evt-1", NOW)));
   }
 

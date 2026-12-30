@@ -89,10 +89,10 @@ class OutboxFactsAutomationTest {
   }
 
   @Test
-  void aFactOfADeletedWorkspaceRunsNothingAndIsMeasured() throws Exception {
+  void aFactOfADeletedWorkspaceRunsNothingAndIsMeasured() {
     InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
     ObjectNode image = outbox("card.created.v1", "{}");
-    closures.record(new WorkspaceClosure(
+    closures.markClosed(new WorkspaceClosure(
         new WorkspaceId(image.path("workspaceId").path("S").asText()),
         new PersonId("p-9"), "evt-9", Instant.parse("2026-12-17T01:00:00Z")))
         .await().atMost(TIMEOUT);

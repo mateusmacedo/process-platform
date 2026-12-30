@@ -15,7 +15,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -80,7 +79,7 @@ class DeletedWorkspaceWiringTest {
       .deletedWorkspaces(closures, status);
 
   private void mark() {
-    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+    closures.markClosed(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
         "evt-9", NOW)).await().atMost(WAIT);
   }
 

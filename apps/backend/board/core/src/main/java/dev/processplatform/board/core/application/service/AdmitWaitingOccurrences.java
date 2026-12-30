@@ -56,8 +56,7 @@ public final class AdmitWaitingOccurrences {
             new OccurrenceAdmission.QueueOf(command.workspace(), board,
                 command.column()),
             new WorkspaceRound(ports.deletedWorkspaces(), notices))
-        .onFailure(MarkUnreadable.class).recoverWithItem(failure -> {
-          MarkUnreadable unreadable = (MarkUnreadable) failure;
+        .onFailure(MarkUnreadable.class).recoverWithItem(unreadable -> {
           unreadable.tell(notices);
           return List.of(unreadable.outcome());
         });

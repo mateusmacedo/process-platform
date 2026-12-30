@@ -425,8 +425,10 @@ class DynamoStartOccurrencesTest {
   void createsNoOccurrenceCardForAWorkspaceMarkedBeforeTheWrite() {
     dynamo.answersTheMarkCheck("ConditionalCheckFailed", 1);
 
-    BoardError error = assertThrows(BoardError.class,
-        () -> await(occurrences.create(creation(), Optional.empty(), ARRIVAL)));
+    Uni<Boolean> creating = occurrences.create(creation(), Optional.empty(),
+        ARRIVAL);
+
+    BoardError error = assertThrows(BoardError.class, () -> await(creating));
 
     assertEquals(BoardError.Code.WORKSPACE_DELETED, error.code());
     dynamo.sent(1);
@@ -436,8 +438,10 @@ class DynamoStartOccurrencesTest {
   void repeatsTheOccurrenceCardCreationThatDisputedTheMark() {
     dynamo.answersTheMarkCheck("TransactionConflict", 2);
 
-    await(occurrences.create(creation(), Optional.empty(), ARRIVAL));
+    boolean created = await(
+        occurrences.create(creation(), Optional.empty(), ARRIVAL));
 
+    assertTrue(created);
     dynamo.sent(3);
   }
 
@@ -445,8 +449,10 @@ class DynamoStartOccurrencesTest {
   void givesUpTheOccurrenceCardCreationAfterThreeRepetitions() {
     dynamo.answersTheMarkCheck("TransactionConflict", Integer.MAX_VALUE);
 
-    assertThrows(RuntimeException.class,
-        () -> await(occurrences.create(creation(), Optional.empty(), ARRIVAL)));
+    Uni<Boolean> creating = occurrences.create(creation(), Optional.empty(),
+        ARRIVAL);
+
+    assertThrows(RuntimeException.class, () -> await(creating));
 
     dynamo.sent(4);
   }

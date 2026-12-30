@@ -113,8 +113,9 @@ class CreateCardFromIntegrationTest {
 
   @Test
   void createsNoCardForAMarkedWorkspace() {
-    await(closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
-        "evt-9", CLOCK.instant())));
+    await(
+        closures.markClosed(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+            "evt-9", CLOCK.instant())));
 
     Handling handling = run(command(ID, "pedido-8", "Título", null));
 

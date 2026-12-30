@@ -84,8 +84,7 @@ class ScheduleSweepHandlerTest {
   }
 
   @Test
-  void logsTheScheduleOfADeletedWorkspaceOnceAndNotAsAFailure()
-      throws IOException {
+  void logsTheScheduleOfADeletedWorkspaceOnceAndNotAsAFailure() {
     when(sweep.execute(ScheduleSweepHandler.SCHEDULES_PER_RUN)).thenReturn(
         Uni.createFrom().item(new Report(List.of(
             new ScheduleRun(new AutomationId("a-1"),

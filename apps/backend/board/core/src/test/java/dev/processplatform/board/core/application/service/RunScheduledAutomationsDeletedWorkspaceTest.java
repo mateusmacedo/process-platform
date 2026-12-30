@@ -88,8 +88,9 @@ class RunScheduledAutomationsDeletedWorkspaceTest {
 
   @Test
   void doesNotFireForAMarkedWorkspace() {
-    await(closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
-        "evt-1", FIRE)));
+    await(
+        closures.markClosed(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+            "evt-1", FIRE)));
 
     assertNeitherRanNorAdvanced(run(), Outcome.WORKSPACE_DELETED);
   }

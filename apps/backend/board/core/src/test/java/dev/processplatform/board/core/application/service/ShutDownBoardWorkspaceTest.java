@@ -167,12 +167,12 @@ class ShutDownBoardWorkspaceTest {
     BoardId late = new BoardId("b-late");
     WorkspaceClosures writingFirst = new WorkspaceClosures() {
       @Override
-      public Uni<Void> record(WorkspaceClosure closure) {
+      public Uni<Void> markClosed(WorkspaceClosure closure) {
         purchases.boards.put(new Board(late, WORKSPACE, "Tardio",
             CodePrefix.standard(), BoardRules.none(), Optional.empty(),
             BoardLabels.none(), 1, 0, new Revision(1)));
         storeSchedule(WORKSPACE, late, "a-late");
-        return closures.record(closure);
+        return closures.markClosed(closure);
       }
 
       @Override

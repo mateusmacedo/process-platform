@@ -63,10 +63,14 @@ class InboxCommandsRefusalTest {
       Uni<Handling> handled = inbox.apply(REQUEST);
 
       assertThrows(WorkspaceStatusUnanswered.class,
-          () -> handled.await().atMost(PATIENCE));
+          () -> await(handled));
       assertEquals(1, measures.of("WorkspaceStatusUnavailable").size());
       assertTrue(measures.of("WorkspaceStatusUnavailable").getFirst()
           .contains("\"card\""));
     }
+  }
+
+  private static <T> T await(Uni<T> pending) {
+    return pending.await().atMost(PATIENCE);
   }
 }

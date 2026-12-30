@@ -32,8 +32,9 @@ class CapacityWaitsDeletedWorkspaceTest {
       status);
 
   private void mark() {
-    await(closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
-        "evt-9", NOW)));
+    await(
+        closures.markClosed(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+            "evt-9", NOW)));
   }
 
   private void waitingWithAFreeSlot(Instant since) {

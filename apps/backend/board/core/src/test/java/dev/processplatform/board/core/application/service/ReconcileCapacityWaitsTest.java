@@ -228,7 +228,7 @@ class ReconcileCapacityWaitsTest {
 
   private ReconcileCapacityWaits reconcilerThatKnowsTheDeletedWorkspace() {
     InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
-    await(closures.record(
+    await(closures.markClosed(
         new WorkspaceClosure(GONE, new PersonId("p-9"), "evt-9", NOW)));
     return new ReconcileCapacityWaits(purchases.boards, purchases.columns,
         purchases.cards, purchases.waits, CLOCK,

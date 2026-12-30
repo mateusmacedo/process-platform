@@ -46,8 +46,9 @@ class AdmitWaitingOccurrencesDeletedWorkspaceTest {
 
   @Test
   void dropsTheOccurrenceOfAMarkedWorkspaceWithoutACard() {
-    await(closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
-        "evt-9", NOW)));
+    await(
+        closures.markClosed(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+            "evt-9", NOW)));
 
     admit();
 
