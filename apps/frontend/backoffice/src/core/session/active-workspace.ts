@@ -17,14 +17,16 @@ export interface ResolvedWorkspace {
   readonly workspace?: WorkspaceAccess;
   /** O espaço que a aba usava e que a pessoa deixou de alcançar. */
   readonly lostId?: string;
+  /** O espaço que o endereço pede e a pessoa não alcança; nenhum outro toma o lugar dele. */
+  readonly refusedId?: string;
 }
 
 /**
- * O espaço em uso, nesta ordem: o do endereço, o da aba, o último da conta e o primeiro da lista. Id que a pessoa não
- * alcança é pulado.
+ * O espaço em uso, nesta ordem: o do endereço, o da aba, o último da conta e o primeiro da lista. Id da aba ou da
+ * conta que a pessoa não alcança é pulado.
  *
- * WHY: a recusa de um endereço alheio é decidida por quem lê o endereço; aqui a sessão sempre fica num espaço que a
- * pessoa alcança, para o menu e o rodapé continuarem valendo.
+ * WHY: o espaço é o contexto dos dados e nunca muda sem a pessoa escolher; um endereço alheio deixa a sessão sem espaço.
+ * O endereço com o espaço que a aba usava é perda de acesso, e não recusa.
  */
 export function resolveActiveWorkspace({
   workspaces,
@@ -37,6 +39,10 @@ export function resolveActiveWorkspace({
   const fromAddress = reachable(addressId);
   if (fromAddress) {
     return { workspace: fromAddress };
+  }
+  const foreignAddress = addressId !== null && addressId !== tabId;
+  if (foreignAddress && workspaces.length > 0) {
+    return { refusedId: addressId };
   }
   const fromTab = reachable(tabId);
   if (fromTab) {

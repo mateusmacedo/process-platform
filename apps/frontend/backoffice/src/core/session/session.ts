@@ -35,7 +35,10 @@ export interface Session {
   readonly workspaces?: readonly WorkspaceAccess[];
   /** O workspace em uso; as `permissions` são as dele. */
   readonly activeWorkspace?: WorkspaceAccess;
+  /** Com um id fora da lista, a sessão fica sem espaço até a escolha de um da lista. */
   readonly selectWorkspace?: (workspaceId: string) => void;
+  /** O espaço que o endereço pede e a pessoa não alcança; enquanto vale, não há `activeWorkspace`. */
+  readonly refusedWorkspaceId?: string;
   /** O espaço que a pessoa usava e deixou de alcançar; a tela avisa que abriu outro. */
   readonly lostWorkspaceId?: string;
   /** Os últimos espaços usados, do mais novo para o mais antigo, para abrirem a lista de troca. */

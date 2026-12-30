@@ -19,7 +19,13 @@ function PanelIdentity() {
 
 function ActiveWorkspaceName() {
   const session = useOptionalSession();
-  if (session?.status !== 'ready' || !session.activeWorkspace) {
+  if (session?.status !== 'ready') {
+    return null;
+  }
+  if (session.refusedWorkspaceId !== undefined) {
+    return <div className="ms-3">Nenhum espaço de trabalho aberto</div>;
+  }
+  if (!session.activeWorkspace) {
     return null;
   }
   return <div className="ms-3">Espaço: {session.activeWorkspace.name}</div>;

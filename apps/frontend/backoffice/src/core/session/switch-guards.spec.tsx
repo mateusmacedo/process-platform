@@ -97,3 +97,64 @@ describe('useSwitchGuard', () => {
     expect(result.current).toBeNull();
   });
 });
+
+function leave(): Event {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event;
+}
+
+describe('aviso ao fechar ou recarregar', () => {
+  it('pede a confirmação do navegador quando há alteração pendente', () => {
+    render(tree({ guards: [CLEAN, DIRTY] }));
+
+    expect(leave().defaultPrevented).toBe(true);
+  });
+
+  it('não pede quando nada está pendente', () => {
+    render(tree({ guards: [CLEAN] }));
+
+    expect(leave().defaultPrevented).toBe(false);
+  });
+
+  it('vale para o rascunho da tela escondida', () => {
+    const view = render(tree({ guards: [DIRTY] }));
+
+    view.rerender(tree({ guards: [DIRTY], hidden: true }));
+
+    expect(leave().defaultPrevented).toBe(true);
+  });
+
+  it('para de pedir quando o provedor sai', () => {
+    const view = render(tree({ guards: [DIRTY] }));
+    const spy = vi.spyOn(window, 'removeEventListener');
+
+    view.unmount();
+
+    expect(spy).toHaveBeenCalledWith('beforeunload', expect.any(Function));
+    spy.mockRestore();
+  });
+});
+
+describe('diálogos de troca abertos', () => {
+  it('sabe se há um aberto até quem o abriu fechar', () => {
+    render(tree({ guards: [] }));
+    const close = registry?.openDialog();
+    const other = registry?.openDialog();
+
+    close?.();
+    expect(registry?.hasOpenDialog()).toBe(true);
+
+    other?.();
+    expect(registry?.hasOpenDialog()).toBe(false);
+  });
+
+  it('limpar esquece também os diálogos', () => {
+    render(tree({ guards: [] }));
+    registry?.openDialog();
+
+    registry?.clear();
+
+    expect(registry?.hasOpenDialog()).toBe(false);
+  });
+});

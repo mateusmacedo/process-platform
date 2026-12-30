@@ -15,7 +15,7 @@ import {
   CSpinner,
 } from '@coreui/react';
 import { usePathname, useRouter } from 'next/navigation';
-import { type FocusEvent, useId, useState } from 'react';
+import { type FocusEvent, useEffect, useId, useState } from 'react';
 
 import { WORKSPACE_PARAM } from '@/core/session/panel-address';
 import { useSession } from '@/core/session/session-context';
@@ -142,8 +142,16 @@ function UnsavedFooter({
   );
 }
 
+/** Uma troca de espaço à espera da resposta sobre o que não foi salvo. */
+export interface UnsavedSwitch {
+  readonly pending: readonly SwitchGuard[];
+  readonly proceed: () => void;
+}
+
 export interface WorkspaceDialogProps {
   readonly onClose: () => void;
+  /** A troca pedida fora do diálogo, como pelo voltar do navegador: ele abre direto na pergunta. */
+  readonly interrupted?: UnsavedSwitch;
 }
 
 /**
@@ -152,16 +160,21 @@ export interface WorkspaceDialogProps {
  *
  * WHY: na recusa, o endereço ainda pede o espaço alheio; escolher o que está em uso também precisa navegar.
  */
-export function WorkspaceDialog({ onClose }: Readonly<WorkspaceDialogProps>) {
+export function WorkspaceDialog({
+  onClose,
+  interrupted,
+}: Readonly<WorkspaceDialogProps>) {
   const titleId = useId();
   const router = useRouter();
   const pathname = usePathname();
   const guards = useSwitchGuards();
   const { activeWorkspace } = useSession();
-  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<UnsavedSwitch>();
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [unsaved, setUnsaved] = useState<readonly SwitchGuard[]>([]);
+  const question = interrupted ?? chosen;
+
+  useEffect(() => guards?.openDialog(), [guards]);
 
   function switchTo(workspaceId: string) {
     guards?.clear();
@@ -183,23 +196,29 @@ export function WorkspaceDialog({ onClose }: Readonly<WorkspaceDialogProps>) {
       switchTo(workspaceId);
       return;
     }
-    setUnsaved(pending);
-    setChosenId(workspaceId);
+    setChosen({ pending, proceed: () => switchTo(workspaceId) });
   }
 
-  async function saveAndSwitch(workspaceId: string) {
+  function discardAndProceed({ proceed }: UnsavedSwitch) {
+    guards?.clear();
+    proceed();
+  }
+
+  async function saveAndProceed(answered: UnsavedSwitch) {
     setSaving(true);
     setSaveFailed(false);
-    const results = await Promise.all(unsaved.map((guard) => guard.save?.()));
+    const results = await Promise.all(
+      answered.pending.map((guard) => guard.save?.()),
+    );
     setSaving(false);
     if (results.every(Boolean)) {
-      switchTo(workspaceId);
+      discardAndProceed(answered);
       return;
     }
     setSaveFailed(true);
   }
 
-  const canSave = unsaved.every((guard) => guard.save !== undefined);
+  const canSave = question?.pending.every((guard) => guard.save !== undefined);
   return (
     <CModal
       aria-labelledby={titleId}
@@ -212,13 +231,11 @@ export function WorkspaceDialog({ onClose }: Readonly<WorkspaceDialogProps>) {
     >
       <CModalHeader closeButton={!saving}>
         <CModalTitle id={titleId}>
-          {chosenId === null ? 'Trocar de espaço' : 'Alterações não salvas'}
+          {question ? 'Alterações não salvas' : 'Trocar de espaço'}
         </CModalTitle>
       </CModalHeader>
       <CModalBody>
-        {chosenId === null ? (
-          <WorkspaceList onChoose={choose} />
-        ) : (
+        {question ? (
           <>
             <p className="mb-0">
               Há alterações que ainda não foram salvas neste espaço. Se trocar
@@ -230,16 +247,18 @@ export function WorkspaceDialog({ onClose }: Readonly<WorkspaceDialogProps>) {
               </CAlert>
             )}
           </>
+        ) : (
+          <WorkspaceList onChoose={choose} />
         )}
       </CModalBody>
-      {chosenId !== null && (
+      {question && (
         <UnsavedFooter
           onCancel={onClose}
-          onDiscard={() => switchTo(chosenId)}
+          onDiscard={() => discardAndProceed(question)}
           onSave={
             canSave
               ? () => {
-                  void saveAndSwitch(chosenId);
+                  void saveAndProceed(question);
                 }
               : undefined
           }

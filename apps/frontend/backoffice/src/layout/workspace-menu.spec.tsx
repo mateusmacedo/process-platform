@@ -76,6 +76,19 @@ describe('WorkspaceMenu', () => {
     expect(screen.queryByRole('button', SWITCH)).toBeNull();
   });
 
+  it('na recusa, oferece a troca mesmo a quem tem um espaço só', () => {
+    renderMenu(
+      sessionOf({
+        workspaces: [LEGAL],
+        refusedWorkspaceId: 'w-alheio',
+        selectWorkspace: vi.fn(),
+      }),
+    );
+
+    expect(screen.getByText('Nenhum espaço de trabalho')).toBeTruthy();
+    expect(screen.getByRole('button', SWITCH)).toBeTruthy();
+  });
+
   it('sem como trocar, mostra só o nome mesmo com dois ou mais', () => {
     renderMenu(
       sessionOf({ workspaces: [LEGAL, SALES], activeWorkspace: LEGAL }),
