@@ -1,0 +1,30 @@
+package dev.processplatform.run.core.application.service;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import dev.processplatform.run.core.domain.model.WorkspaceClosure;
+import dev.processplatform.run.core.domain.model.WorkspaceId;
+import dev.processplatform.run.core.domain.port.out.WorkspaceClosures;
+import io.smallrye.mutiny.Uni;
+
+/** As marcas de exclusão em memória: a primeira gravação vale. */
+public final class InMemoryWorkspaceClosures implements WorkspaceClosures {
+
+  private final Map<WorkspaceId, WorkspaceClosure> closures = new LinkedHashMap<>();
+
+  public WorkspaceClosure stored(WorkspaceId workspace) {
+    return closures.get(workspace);
+  }
+
+  @Override
+  public Uni<Void> record(WorkspaceClosure closure) {
+    closures.putIfAbsent(closure.workspace(), closure);
+    return Uni.createFrom().voidItem();
+  }
+
+  @Override
+  public Uni<Boolean> isClosed(WorkspaceId workspace) {
+    return Uni.createFrom().item(closures.containsKey(workspace));
+  }
+}

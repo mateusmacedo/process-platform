@@ -20,6 +20,8 @@ import dev.processplatform.board.core.domain.model.Board;
 import dev.processplatform.board.core.domain.model.BoardId;
 import dev.processplatform.board.core.domain.model.Card;
 import dev.processplatform.board.core.domain.model.CardId;
+import dev.processplatform.board.core.domain.model.PersonId;
+import dev.processplatform.board.core.domain.model.WorkspaceClosure;
 import dev.processplatform.board.core.domain.model.CommandContext;
 import io.smallrye.mutiny.Uni;
 
@@ -31,6 +33,8 @@ class CreateCardFromIntegrationTest {
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final ReceiptedCards cards = new ReceiptedCards(purchases);
   private final AtomicInteger nextCard = new AtomicInteger();
+  private final InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
+  private final StubWorkspaceStatus status = new StubWorkspaceStatus();
   private CreateCardFromIntegration useCase;
 
   @BeforeEach
@@ -38,7 +42,8 @@ class CreateCardFromIntegrationTest {
     useCase = new CreateCardFromIntegration(new CreateCard(purchases.grants,
         purchases.boards, purchases.columns, cards,
         new RunStarts(purchases.bindings, PurchasesBoard::nextRun),
-        () -> new CardId("card-" + nextCard.incrementAndGet()), CLOCK));
+        () -> new CardId("card-" + nextCard.incrementAndGet()), CLOCK),
+        new DeletedWorkspaces(closures, status));
   }
 
   @Test
@@ -104,6 +109,38 @@ class CreateCardFromIntegrationTest {
     CreateCardFromIntegration.Command command = command(ID, "pedido-7",
         "Título", null);
     assertThrows(BoardError.class, () -> run(command));
+  }
+
+  @Test
+  void createsNoCardForAMarkedWorkspace() {
+    await(closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+        "evt-9", CLOCK.instant())));
+
+    Handling handling = run(command(ID, "pedido-8", "Título", null));
+
+    assertEquals(Handling.refused("workspace_deleted"), handling);
+    assertEquals(0, cards.created());
+  }
+
+  @Test
+  void createsNoCardForAWorkspaceTheAccessSaysIsDeleted() {
+    status.deleted();
+
+    Handling handling = run(command(ID, "pedido-9", "Título", null));
+
+    assertEquals(Handling.refused("workspace_deleted"), handling);
+    assertEquals(0, cards.created());
+  }
+
+  @Test
+  void failsSoTheQueueDeliversAgainWhenTheStatusIsNotAnswered() {
+    status.unavailable();
+
+    CreateCardFromIntegration.Command command = command(ID, "pedido-10",
+        "Título", null);
+
+    assertThrows(IllegalStateException.class, () -> run(command));
+    assertEquals(0, cards.created());
   }
 
   private Handling run(CreateCardFromIntegration.Command command) {

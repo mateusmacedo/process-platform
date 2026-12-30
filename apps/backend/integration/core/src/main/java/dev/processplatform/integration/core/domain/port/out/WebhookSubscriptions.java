@@ -36,4 +36,9 @@ public interface WebhookSubscriptions {
   /** Apaga a inscrição marcada e libera a vaga do limite. */
   Uni<Void> remove(WebhookSubscription subscription,
       IdempotencyReceipt receipt);
+
+  /** Desliga pelo sistema, com a condição só da revisão e sem recibo. */
+  default Uni<Void> disable(WebhookSubscription next, long expectedRevision) {
+    throw new UnsupportedOperationException("GH-322");
+  }
 }

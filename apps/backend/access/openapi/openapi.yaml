@@ -1586,6 +1586,43 @@ paths:
       - Workspace Roles Resource
       security:
       - SecurityScheme: []
+  /workspaces/{id}/status:
+    get:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: Workspace ativo
+        "403":
+          description: Token de máquina sem o escopo de situação do workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Workspace excluído ou inexistente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Status
+      tags:
+      - Workspace Status Resource
+      security:
+      - SecurityScheme: []
 info:
   title: access
   version: 0.1.0-SNAPSHOT

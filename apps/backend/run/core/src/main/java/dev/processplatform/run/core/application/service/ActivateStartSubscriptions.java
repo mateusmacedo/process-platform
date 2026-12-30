@@ -113,10 +113,21 @@ public final class ActivateStartSubscriptions {
   private final StartableProcesses processes;
   private final StartTimers timers;
   private final ExpressionEngine expressions;
+  private final DeletedWorkspaces deletedWorkspaces;
 
   public ActivateStartSubscriptions(StartSubscriptions subscriptions,
       StartableProcesses processes, StartTimers timers,
       ExpressionEngine expressions) {
+    this(subscriptions, processes, timers, expressions,
+        DeletedWorkspaces.none());
+  }
+
+  public ActivateStartSubscriptions(StartSubscriptions subscriptions,
+      StartableProcesses processes, StartTimers timers,
+      ExpressionEngine expressions,
+      DeletedWorkspaces deletedWorkspaces) {
+    this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,
+        "deletedWorkspaces");
     this.subscriptions = Objects.requireNonNull(subscriptions,
         "subscriptions");
     this.processes = Objects.requireNonNull(processes, "processes");

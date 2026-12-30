@@ -80,9 +80,19 @@ public final class ReconcileCapacityWaits {
   private final CapacityWaits waits;
   private final CapacityAdmission admission;
   private final Clock clock;
+  private final DeletedWorkspaces deletedWorkspaces;
 
   public ReconcileCapacityWaits(Boards boards, Columns columns, Cards cards,
       CapacityWaits waits, Clock clock) {
+    this(boards, columns, cards, waits, clock,
+        DeletedWorkspaces.none());
+  }
+
+  public ReconcileCapacityWaits(Boards boards, Columns columns, Cards cards,
+      CapacityWaits waits, Clock clock,
+      DeletedWorkspaces deletedWorkspaces) {
+    this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,
+        "deletedWorkspaces");
     this.boards = Objects.requireNonNull(boards, "boards");
     this.cards = Objects.requireNonNull(cards, "cards");
     this.waits = Objects.requireNonNull(waits, "waits");

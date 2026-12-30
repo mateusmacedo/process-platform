@@ -21,18 +21,28 @@ public class MachineCaller {
 
   private final JsonWebToken token;
   private final String directoryScope;
+  private final String statusScope;
 
   MachineCaller(JsonWebToken token, AccessConfig config) {
     this.token = token;
     this.directoryScope = config.machine().scope();
+    this.statusScope = config.machine().statusScope();
   }
 
   void requireDirectoryScope() {
+    require(directoryScope, "O token não tem o escopo de leitura do diretório");
+  }
+
+  void requireStatusScope() {
+    require(statusScope,
+        "O token não tem o escopo de situação do workspace");
+  }
+
+  private void require(String scope, String refusal) {
     List<String> granted = List
         .of(textOf(token.getClaim(SCOPE_CLAIM)).split(SEPARATOR));
-    if (!granted.contains(directoryScope)) {
-      throw AccessError
-          .forbidden("O token não tem o escopo de leitura do diretório");
+    if (!granted.contains(scope)) {
+      throw AccessError.forbidden(refusal);
     }
   }
 

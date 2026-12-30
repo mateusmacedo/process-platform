@@ -41,7 +41,7 @@ public class ErrorMapper {
   private static int statusOf(RunError.Code code) {
     return switch (code) {
       case INVALID_INPUT -> BAD_REQUEST;
-      case FORBIDDEN -> FORBIDDEN;
+      case FORBIDDEN, WORKSPACE_DELETED -> FORBIDDEN;
       case NOT_FOUND -> NOT_FOUND;
       case CONFLICT, RUN_CLOSED, RUN_PAUSED, RUN_NOT_PAUSED,
           ACTIVATION_NOT_WAITING, INCIDENT_RESOLVED, RUN_IS_CHILD,

@@ -43,6 +43,11 @@ public record WebhookSubscription(WebhookId id, WorkspaceId workspace,
         revision, true, createdBy, updatedBy, createdAt, updatedAt);
   }
 
+  /** A assinatura desligada pela exclusão do workspace. */
+  public WebhookSubscription disabled(PersonId by, Instant at) {
+    throw new UnsupportedOperationException("GH-322");
+  }
+
   public void requireRevision(long expectedRevision) {
     if (revision != expectedRevision) {
       throw IntegrationError.preconditionFailed();

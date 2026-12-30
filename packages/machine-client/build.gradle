@@ -9,6 +9,9 @@ dependencies {
   api 'io.quarkus:quarkus-arc'
   api 'io.quarkus:quarkus-credentials'
   api 'io.quarkiverse.amazonservices:quarkus-amazon-secretsmanager'
+  api 'io.quarkus:quarkus-rest-client-jackson'
+  api 'io.quarkus:quarkus-oidc-client'
+  api 'io.quarkus:quarkus-rest-client-oidc-filter'
   implementation 'io.quarkus:quarkus-jackson'
 }
 

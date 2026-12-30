@@ -1,5 +1,7 @@
 package dev.processplatform.run.core.application.service;
 
+import static dev.processplatform.run.core.RunSamples.CLOCK;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static dev.processplatform.process.graph.domain.model.StartGraphs.alternatives;
 import static dev.processplatform.process.graph.domain.model.StartGraphs.byCycle;
 import static dev.processplatform.process.graph.domain.model.StartGraphs.byMessage;
@@ -21,6 +23,9 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.run.core.domain.model.PersonId;
+import dev.processplatform.run.core.domain.model.WorkspaceClosure;
+import dev.processplatform.run.core.RunError;
 import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.FlowEventGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -40,6 +45,9 @@ import io.smallrye.mutiny.Uni;
 
 /** As inscrições que cada ativação de vínculo deixa e os tempos que ela arma. */
 class ActivateStartSubscriptionsTest {
+
+  private final InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
+  private final StubWorkspaceStatus status = new StubWorkspaceStatus();
 
   private static final Instant LATER = ACTIVATED.plusSeconds(3600);
 
@@ -61,7 +69,7 @@ class ActivateStartSubscriptionsTest {
   private Activation activate(InMemoryStartSubscriptions stored,
       int bindingVersion, int processVersion, boolean byEvent, Instant at) {
     return await(new ActivateStartSubscriptions(stored, processes, timers,
-        expressions)
+        expressions, new DeletedWorkspaces(closures, status))
         .execute(new ActivateStartSubscriptions.Command(WORKSPACE, BOARD,
             new BindingRef(BINDING.key(), bindingVersion),
             new ProcessRef(PROCESS.processId(), processVersion), byEvent, at,
@@ -238,5 +246,35 @@ class ActivateStartSubscriptionsTest {
     List<String> armed = timers.taken();
     assertEquals(2, armed.size());
     assertTrue(armed.contains("arm k-buy@3 s-past depois de 0"));
+  }
+
+  private void deleteWorkspace() {
+    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+        "evt-9", CLOCK.instant())).await().indefinitely();
+  }
+
+  private void assertNothingSubscribedNorArmed() {
+    publish(2, byCycle("s-time", "R/PT1H"), bySignal("s-signal", "parada"));
+
+    RunError refusal = assertThrows(RunError.class,
+        () -> activate(3, 2, true, ACTIVATED));
+
+    assertEquals(RunError.Code.WORKSPACE_DELETED, refusal.code());
+    assertEquals(Optional.empty(), stored());
+    assertEquals(List.of(), timers.taken());
+  }
+
+  @Test
+  void subscribesNothingInAMarkedWorkspace() {
+    deleteWorkspace();
+
+    assertNothingSubscribedNorArmed();
+  }
+
+  @Test
+  void subscribesNothingInAWorkspaceTheAccessSaysIsDeleted() {
+    status.deleted();
+
+    assertNothingSubscribedNorArmed();
   }
 }

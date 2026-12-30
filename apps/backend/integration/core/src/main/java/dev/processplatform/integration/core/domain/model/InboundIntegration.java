@@ -15,9 +15,17 @@ import java.time.Instant;
 public record InboundIntegration(IntegrationId id, WorkspaceId workspace,
     InboundDefinition definition, String clientId, long revision,
     boolean removalPending, PersonId createdBy, PersonId updatedBy,
-    Instant createdAt, Instant updatedAt) {
+    Instant createdAt, Instant updatedAt, Instant credentialErasedAt) {
 
   public static final int MAX_PER_WORKSPACE = 20;
+
+  public InboundIntegration(IntegrationId id, WorkspaceId workspace,
+      InboundDefinition definition, String clientId, long revision,
+      boolean removalPending, PersonId createdBy, PersonId updatedBy,
+      Instant createdAt, Instant updatedAt) {
+    this(id, workspace, definition, clientId, revision, removalPending,
+        createdBy, updatedBy, createdAt, updatedAt, null);
+  }
 
   public static InboundIntegration create(IntegrationId id,
       WorkspaceId workspace, InboundDefinition definition, String clientId,
@@ -33,12 +41,18 @@ public record InboundIntegration(IntegrationId id, WorkspaceId workspace,
     }
     requireRevision(expectedRevision);
     return new InboundIntegration(id, workspace, next, clientId, revision + 1,
-        false, createdBy, actor, createdAt, now);
+        false, createdBy, actor, createdAt, now, credentialErasedAt);
   }
 
   public InboundIntegration markedForRemoval() {
     return new InboundIntegration(id, workspace, definition, clientId,
-        revision, true, createdBy, updatedBy, createdAt, updatedAt);
+        revision, true, createdBy, updatedBy, createdAt, updatedAt,
+        credentialErasedAt);
+  }
+
+  /** A integração desligada pela exclusão do workspace. */
+  public InboundIntegration disabled(PersonId by, Instant at) {
+    throw new UnsupportedOperationException("GH-322");
   }
 
   public void requireRevision(long expectedRevision) {

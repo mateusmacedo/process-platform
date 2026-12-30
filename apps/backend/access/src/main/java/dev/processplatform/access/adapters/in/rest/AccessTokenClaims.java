@@ -1,6 +1,6 @@
 package dev.processplatform.access.adapters.in.rest;
 
-import java.util.Optional;
+import java.util.List;
 
 import org.jose4j.jwt.consumer.JwtContext;
 import org.jose4j.jwt.consumer.Validator;
@@ -32,7 +32,7 @@ public class AccessTokenClaims implements Validator {
 
   public AccessTokenClaims(AccessConfig config) {
     AccessConfig.Token token = config.token();
-    this.accepted = AcceptedToken.from(token, Optional.of(token.clientId()));
+    this.accepted = AcceptedToken.from(token, List.of(token.clientId()));
   }
 
   @Override

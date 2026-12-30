@@ -49,7 +49,8 @@ public final class AttemptDelivery {
     CONFLICT,
     DELIVERED,
     RETRY_SCHEDULED,
-    FAILED
+    FAILED,
+    WORKSPACE_DELETED
   }
 
   private final WebhookDeliveries deliveries;
@@ -58,16 +59,27 @@ public final class AttemptDelivery {
   private final WebhookSender sender;
   private final Clock clock;
   private final DoubleSupplier random;
+  private final DeletedWorkspaces deletedWorkspaces;
 
   public AttemptDelivery(WebhookDeliveries deliveries,
       WebhookSubscriptions subscriptions, WebhookSecrets secrets,
       WebhookSender sender, Clock clock, DoubleSupplier random) {
+    this(deliveries, subscriptions, secrets, sender, clock, random,
+        DeletedWorkspaces.none());
+  }
+
+  public AttemptDelivery(WebhookDeliveries deliveries,
+      WebhookSubscriptions subscriptions, WebhookSecrets secrets,
+      WebhookSender sender, Clock clock, DoubleSupplier random,
+      DeletedWorkspaces deletedWorkspaces) {
     this.deliveries = Objects.requireNonNull(deliveries, "deliveries");
     this.subscriptions = Objects.requireNonNull(subscriptions, "subscriptions");
     this.secrets = Objects.requireNonNull(secrets, "secrets");
     this.sender = Objects.requireNonNull(sender, "sender");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.random = Objects.requireNonNull(random, "random");
+    this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,
+        "deletedWorkspaces");
   }
 
   public Uni<Outcome> execute(DeliveryAttempt attempt) {

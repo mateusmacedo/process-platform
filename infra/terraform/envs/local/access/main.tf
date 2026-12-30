@@ -37,6 +37,8 @@ locals {
     "platform/cognito-user-pool/issuer",
     "backoffice/cognito-client/id",
     "run/cognito-client/id",
+    "board/cognito-client/id",
+    "integration/cognito-client/id",
     "access/ecr-repository/url",
     "access/ecr-repository/arn",
     "access/table/name",
@@ -114,11 +116,13 @@ locals {
       AWS_ACCESS_KEY_ID     = "test"
       AWS_SECRET_ACCESS_KEY = "test"
 
-      ACCESS_TABLE_NAME            = local.contract["access/table/name"]
-      ACCESS_COGNITO_USER_POOL_ID  = local.contract["platform/cognito-user-pool/id"]
-      ACCESS_JWT_ISSUER            = local.contract["platform/cognito-user-pool/issuer"]
-      ACCESS_JWT_CLIENT_ID         = local.contract["backoffice/cognito-client/id"]
-      ACCESS_MACHINE_CLIENT_ID     = local.contract["run/cognito-client/id"]
+      ACCESS_TABLE_NAME           = local.contract["access/table/name"]
+      ACCESS_COGNITO_USER_POOL_ID = local.contract["platform/cognito-user-pool/id"]
+      ACCESS_JWT_ISSUER           = local.contract["platform/cognito-user-pool/issuer"]
+      ACCESS_JWT_CLIENT_ID        = local.contract["backoffice/cognito-client/id"]
+      ACCESS_MACHINE_CLIENT_IDS = join(",", [
+        for service in ["run", "board", "integration"] : local.contract["${service}/cognito-client/id"]
+      ])
       ACCESS_JWT_GROUPS_CLAIM_PATH = "\"cognito:groups\""
       ACCESS_JWT_CLIENT_CLAIM      = "client_id"
       ACCESS_JWT_TOKEN_USE_CLAIM   = "token_use"

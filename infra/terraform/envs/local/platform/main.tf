@@ -289,6 +289,10 @@ module "contract" {
       "task/cognito-client/secret-arn"            = aws_secretsmanager_secret.task_cognito_client.arn
       "activity-worker/cognito-client/id"         = module.identity.machine_client_ids["activity-worker"]
       "activity-worker/cognito-client/secret-arn" = aws_secretsmanager_secret.activity_worker_cognito_client.arn
+      "board/cognito-client/id"                   = module.identity.machine_client_ids["board"]
+      "board/cognito-client/secret-arn"           = aws_secretsmanager_secret.board_cognito_client.arn
+      "integration/cognito-client/id"             = module.identity.machine_client_ids["integration"]
+      "integration/cognito-client/secret-arn"     = aws_secretsmanager_secret.integration_cognito_client.arn
       "platform/ses-identities/arn"               = local.ses_identities_arn
       "platform/ses/sender-address"               = var.ses_sender_address
     },

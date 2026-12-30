@@ -102,9 +102,19 @@ public final class RunAutomations {
   private final ExpressionEngine engine;
   private final AutomationActions actions;
   private final Clock clock;
+  private final DeletedWorkspaces deletedWorkspaces;
 
   public RunAutomations(AutomationBoardPorts board, Cards cards,
       AutomationRulePorts rules, AutomationExecutions executions, Clock clock) {
+    this(board, cards, rules, executions, clock,
+        DeletedWorkspaces.none());
+  }
+
+  public RunAutomations(AutomationBoardPorts board, Cards cards,
+      AutomationRulePorts rules, AutomationExecutions executions, Clock clock,
+      DeletedWorkspaces deletedWorkspaces) {
+    this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,
+        "deletedWorkspaces");
     this.boards = Objects.requireNonNull(board.boards(), "boards");
     this.cards = Objects.requireNonNull(cards, "cards");
     this.automations = Objects.requireNonNull(rules.automations(),

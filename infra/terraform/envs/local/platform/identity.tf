@@ -8,7 +8,9 @@
 # worker do Temporal carregar o grafo (ADR 0030 e ADR 0033), e consulta o
 # diretório no access, para achar o candidato que sai de uma expressão. Os da conferência
 # de campo por API (ADR 0054): o do task chama o activity-worker, e o do
-# activity-worker lê a conexão no process.
+# activity-worker lê a conexão no process. Os do board e do integration só
+# consultam no access a situação do workspace, com um escopo próprio, para não
+# lerem o diretório; o run pede o mesmo escopo antes de um efeito.
 module "identity" {
   source = "../../../modules/cognito"
 
@@ -34,6 +36,7 @@ module "identity" {
         "integrations.ingest" = "Enviar eventos de entrada de uma integração"
         "connections.check"   = "Conferir o valor de um campo numa conexão"
         "directory.read"      = "Consultar o diretório de um workspace"
+        "workspaces.status"   = "Consultar se um workspace foi excluído"
       }
     }
   }
@@ -43,10 +46,13 @@ module "identity" {
       scopes = [
         "process-platform-services/processes.read",
         "process-platform-services/directory.read",
+        "process-platform-services/workspaces.status",
       ]
     }
     task            = { scopes = ["process-platform-services/connections.check"] }
     activity-worker = { scopes = ["process-platform-services/processes.read"] }
+    board           = { scopes = ["process-platform-services/workspaces.status"] }
+    integration     = { scopes = ["process-platform-services/workspaces.status"] }
   }
 
   groups = {
@@ -112,5 +118,33 @@ resource "aws_secretsmanager_secret_version" "activity_worker_cognito_client" {
   secret_string = jsonencode({
     client_id     = module.identity.machine_client_ids["activity-worker"]
     client_secret = module.identity.machine_client_secrets["activity-worker"]
+  })
+}
+
+resource "aws_secretsmanager_secret" "board_cognito_client" {
+  name                    = "process-platform/local/board/cognito-client"
+  description             = "Cognito machine client credentials used by the board consumer"
+  recovery_window_in_days = 0
+}
+
+resource "aws_secretsmanager_secret_version" "board_cognito_client" {
+  secret_id = aws_secretsmanager_secret.board_cognito_client.id
+  secret_string = jsonencode({
+    client_id     = module.identity.machine_client_ids["board"]
+    client_secret = module.identity.machine_client_secrets["board"]
+  })
+}
+
+resource "aws_secretsmanager_secret" "integration_cognito_client" {
+  name                    = "process-platform/local/integration/cognito-client"
+  description             = "Cognito machine client credentials used by the integration API and consumer"
+  recovery_window_in_days = 0
+}
+
+resource "aws_secretsmanager_secret_version" "integration_cognito_client" {
+  secret_id = aws_secretsmanager_secret.integration_cognito_client.id
+  secret_string = jsonencode({
+    client_id     = module.identity.machine_client_ids["integration"]
+    client_secret = module.identity.machine_client_secrets["integration"]
   })
 }

@@ -1,0 +1,178 @@
+#!/usr/bin/env node
+// Garantia do ADR 0046: serviço com efeito próprio consome a exclusão do
+// workspace. Efeito próprio é agenda ou fila numa função, fila de entrada no
+// barramento ou client de máquina criado; o consumo é o destino do evento no
+// Terraform mais o tipo no código de produção. Só Node, sem dependência: roda no
+// `pnpm lint` e no CI.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { isEntryPoint, report } from './check-cli.mjs';
+import { listFiles } from './check-floci-only.mjs';
+import { systemGit } from './check-instructions.mjs';
+
+const ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../..',
+);
+
+const BACKEND = 'apps/backend/';
+const DATA_ENV = 'infra/terraform/envs/local/data/main.tf';
+const EVENT_TYPE = 'workspace.deleted.v1';
+
+const FUNCTION_EVENT = /^\s*-\s+(schedule|sqs)\s*:(\s|$)/;
+const MACHINE_CLIENT = 'cognito-idp:CreateUserPoolClient';
+const INBOX_SERVICES = /^\s*inbox_services\s*=\s*\[([^\]]*)\]/m;
+const DESTINATIONS = /^\s*"workspace\.deleted\.v1"\s*=\s*\[([^\]]*)\]/m;
+const QUOTED = /"([^"]*)"/g;
+const PRODUCTION_SOURCE = /\/src\/main\/|(?<!_test)\.go$/;
+const HASH_COMMENT_SOURCE = /\.(properties|ya?ml)$/;
+const C_TOKEN =
+  /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`]*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+const HASH_LINE_COMMENT = /(^|\s)#.*$/gm;
+
+// WHY: o `access` publica a exclusão, e o `task` só reage a mensagem de
+// execução, que o `run` deixa de mandar; o `schedule` dele é o da outbox. A
+// exceção de um serviço que perdeu o efeito próprio também reprova, para a
+// lista não guardar o que já não vale.
+const EXCEPTIONS = new Set(['access', 'task']);
+
+function withoutComments(file, text) {
+  if (HASH_COMMENT_SOURCE.test(file)) {
+    return text.replace(HASH_LINE_COMMENT, '$1');
+  }
+  return text.replace(C_TOKEN, (_match, literal) => literal ?? ' ');
+}
+
+function namesIn(list) {
+  return new Set([...list.matchAll(QUOTED)].map(([, name]) => name));
+}
+
+function isServerlessFile(file) {
+  return path.posix.basename(file) === 'serverless.yml';
+}
+
+function serverlessSignals(file, text) {
+  const signals = [];
+  for (const line of withoutComments(file, text).split('\n')) {
+    const event = FUNCTION_EVENT.exec(line);
+    if (event) signals.push(`evento ${event[1]} em ${file}`);
+    if (line.includes(MACHINE_CLIENT)) {
+      signals.push(`client de máquina criado em ${file}`);
+    }
+  }
+  return signals;
+}
+
+function servicesIn(files) {
+  const services = new Map();
+  for (const file of files) {
+    if (!file.startsWith(BACKEND)) continue;
+    const [service, ...rest] = file.slice(BACKEND.length).split('/');
+    if (rest.length === 0) continue;
+    if (!services.has(service)) services.set(service, []);
+    services.get(service).push(file);
+  }
+  return services;
+}
+
+function readText(root, file) {
+  const target = path.join(root, file);
+  return fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
+}
+
+function terraformContract(root) {
+  const text = withoutComments('main.tf.yaml', readText(root, DATA_ENV));
+  const inbox = INBOX_SERVICES.exec(text);
+  const destinations = DESTINATIONS.exec(text);
+  if (!inbox || !destinations) {
+    return {
+      error: `${DATA_ENV}: sem \`inbox_services\` ou sem o destino de "${EVENT_TYPE}"`,
+    };
+  }
+  return {
+    inbox: namesIn(inbox[1]),
+    destinations: namesIn(destinations[1]),
+  };
+}
+
+function inspect(root, service, files, contract) {
+  const signals = contract.inbox.has(service)
+    ? [`fila de entrada em ${DATA_ENV}`]
+    : [];
+  let consumesType = false;
+  let scanned = 0;
+  for (const file of files) {
+    const serverless = isServerlessFile(file);
+    const production = PRODUCTION_SOURCE.test(file);
+    if (!serverless && !production) continue;
+    scanned += 1;
+    const text = readText(root, file);
+    if (serverless) signals.push(...serverlessSignals(file, text));
+    if (production) {
+      consumesType ||= withoutComments(file, text).includes(EVENT_TYPE);
+    }
+  }
+  return { signals, consumesType, scanned };
+}
+
+function missingProof(service, consumesType, contract) {
+  const missing = [];
+  if (!contract.destinations.has(service)) {
+    missing.push(`o destino de "${EVENT_TYPE}" em ${DATA_ENV}`);
+  }
+  if (!consumesType) {
+    missing.push(`o tipo "${EVENT_TYPE}" no código de produção`);
+  }
+  return missing;
+}
+
+export function checkWorkspaceDeletion({ root, git = systemGit() }) {
+  const base = path.resolve(root);
+  const listed = listFiles(base, git);
+  if (listed.error !== undefined) return { errors: [listed.error], scanned: 0 };
+  const contract = terraformContract(base);
+  if (contract.error !== undefined) {
+    return { errors: [contract.error], scanned: 0 };
+  }
+
+  const errors = [];
+  const withEffect = new Set();
+  let scanned = 0;
+  for (const [service, files] of servicesIn(listed.files)) {
+    const found = inspect(base, service, files, contract);
+    scanned += found.scanned;
+    if (found.signals.length === 0) continue;
+    withEffect.add(service);
+    if (EXCEPTIONS.has(service)) continue;
+    const missing = missingProof(service, found.consumesType, contract);
+    if (missing.length > 0) {
+      errors.push(
+        `${BACKEND}${service}: tem efeito próprio (${found.signals[0]}) e não consome a exclusão do workspace: falta ${missing.join(' e ')}`,
+      );
+    }
+  }
+  for (const service of EXCEPTIONS) {
+    if (!withEffect.has(service)) {
+      errors.push(
+        `tools/ai/check-workspace-deletion.mjs: a exceção "${service}" não tem mais efeito próprio; remova-a`,
+      );
+    }
+  }
+  return { errors, scanned };
+}
+
+export function runCli({ root, git, log, logError }) {
+  const result = checkWorkspaceDeletion({ root, git });
+  return report({
+    name: 'check-workspace-deletion',
+    ...result,
+    log,
+    logError,
+  });
+}
+
+if (isEntryPoint(import.meta.url)) {
+  process.exitCode = runCli({ root: ROOT });
+}

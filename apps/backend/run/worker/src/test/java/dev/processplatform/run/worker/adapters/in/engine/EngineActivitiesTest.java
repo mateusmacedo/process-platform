@@ -24,6 +24,12 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import io.temporal.failure.ApplicationFailure;
+import dev.processplatform.run.core.application.service.DeletedWorkspaces;
+import dev.processplatform.run.core.application.service.InMemoryWorkspaceClosures;
+import dev.processplatform.run.core.application.service.StubWorkspaceStatus;
+import dev.processplatform.run.core.domain.model.PersonId;
+import dev.processplatform.run.core.domain.model.WorkspaceClosure;
 import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.document.GraphDocument;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
@@ -101,6 +107,8 @@ class EngineActivitiesTest {
   private final FakeAccess access = new FakeAccess();
   private final InMemoryRuns runs = new InMemoryRuns();
   private final InMemoryRetainedMessages retained = new InMemoryRetainedMessages();
+  private final InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
+  private final StubWorkspaceStatus status = new StubWorkspaceStatus();
   private final EngineActivities activities = new EngineActivities(
       new ProcessApi(process, UNTRACED), new ProjectRunEffects(runs, CLOCK),
       new ApplyEngineResult(runs, CLOCK),
@@ -108,7 +116,8 @@ class EngineActivitiesTest {
           new RejectSignal(runs, CLOCK), new RejectMessage(runs, CLOCK),
           new RejectResolution(runs, CLOCK),
           new RejectAdHocActivity(runs, CLOCK)),
-      new RecordChildRun(runs, new ProcessApi(process, UNTRACED), CLOCK),
+      new RecordChildRun(runs, new ProcessApi(process, UNTRACED), CLOCK,
+          new DeletedWorkspaces(closures, status)),
       new RetainedDeliveries(
           new DeliverRetainedMessages(retained,
               new InMemoryMessageDestinations(),
@@ -865,5 +874,21 @@ class EngineActivitiesTest {
         "incident-1", "lost", null, "evt-14", "corr-1");
     assertThrows(IllegalArgumentException.class,
         () -> activities.rejectResolution(lost));
+  }
+
+  @Test
+  void refusesTheChildOfADeletedWorkspaceWithoutRetrying() {
+    started();
+    publish("p-pay", 3, around(node("pagar", NodeKind.TASK)));
+    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+        "evt-9", CLOCK.instant())).await().indefinitely();
+    ChildRecord recorded = new ChildRecord("w-1", "r-1", "token-4",
+        "r-1.token-4", "p-pay", 3, "r-1.token-4/recorded", "corr-1");
+
+    ApplicationFailure failure = assertThrows(ApplicationFailure.class,
+        () -> activities.recordChild(recorded));
+
+    assertTrue(failure.isNonRetryable());
+    assertNull(runs.get(WORKSPACE, new RunId("r-1.token-4")));
   }
 }

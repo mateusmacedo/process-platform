@@ -29,7 +29,9 @@ public final class IntegrationError extends RuntimeException {
     INBOUND_INTEGRATION_LIMIT_REACHED("inbound_integration_limit_reached"),
     INBOUND_INTEGRATION_REMOVAL_PENDING("inbound_integration_removal_pending"),
     INBOUND_MESSAGE_INVALID("inbound_message_invalid"),
-    IDENTITY_PROVIDER_UNAVAILABLE("identity_provider_unavailable");
+    IDENTITY_PROVIDER_UNAVAILABLE("identity_provider_unavailable"),
+    WORKSPACE_DELETED("forbidden"),
+    WORKSPACE_STATUS_UNAVAILABLE("workspace_status_unavailable");
 
     private final String value;
 
@@ -94,6 +96,21 @@ public final class IntegrationError extends RuntimeException {
       List<FieldRefusal> fields) {
     return new IntegrationError(Code.INBOUND_INTEGRATION_INVALID,
         "A integração de entrada tem campos inválidos.", fields);
+  }
+
+  /**
+   * WHY: o código interno separa a recusa no log e na medida; o valor, o status
+   * e o texto são os da recusa comum, para a resposta não revelar o motivo.
+   */
+  public static IntegrationError workspaceDeleted() {
+    return new IntegrationError(Code.WORKSPACE_DELETED,
+        inboundMessageRefused().getMessage(), List.of());
+  }
+
+  public static IntegrationError workspaceStatusUnavailable(Throwable cause) {
+    return new IntegrationError(Code.WORKSPACE_STATUS_UNAVAILABLE,
+        "Não foi possível conferir o workspace. Tente de novo em instantes.",
+        List.of(), cause);
   }
 
   /**

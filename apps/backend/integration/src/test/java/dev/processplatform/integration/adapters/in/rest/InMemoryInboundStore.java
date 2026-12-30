@@ -89,6 +89,17 @@ public class InMemoryInboundStore
   }
 
   @Override
+  public Uni<Void> disable(InboundIntegration next, long expectedRevision) {
+    return integrations.disable(next, expectedRevision);
+  }
+
+  @Override
+  public Uni<Void> markCredentialErased(InboundIntegration expected,
+      Instant at) {
+    return integrations.markCredentialErased(expected, at);
+  }
+
+  @Override
   public Uni<Void> markRemoval(InboundIntegration integration,
       long expectedRevision) {
     return integrations.markRemoval(integration, expectedRevision);

@@ -80,6 +80,11 @@ public class InMemoryWebhookStore
   }
 
   @Override
+  public Uni<Void> disable(WebhookSubscription next, long expectedRevision) {
+    return store.disable(next, expectedRevision);
+  }
+
+  @Override
   public Uni<Void> markRemoval(WebhookSubscription subscription,
       long expectedRevision) {
     return store.markRemoval(subscription, expectedRevision);

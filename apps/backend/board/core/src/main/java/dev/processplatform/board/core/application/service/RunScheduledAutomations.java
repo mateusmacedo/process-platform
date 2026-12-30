@@ -47,7 +47,9 @@ public final class RunScheduledAutomations {
     /** O quadro sumiu; a agenda fica para a próxima varredura. */
     BOARD_MISSING,
     /** Uma leitura falhou; a agenda não avançou e a próxima varredura tenta. */
-    FAILED
+    FAILED,
+    /** O workspace foi excluído; a agenda não avançou. */
+    WORKSPACE_DELETED
   }
 
   /**
@@ -77,9 +79,19 @@ public final class RunScheduledAutomations {
   private final Automations automations;
   private final RunAutomations runs;
   private final Clock clock;
+  private final DeletedWorkspaces deletedWorkspaces;
 
   public RunScheduledAutomations(Boards boards, Cards cards,
       Automations automations, RunAutomations runs, Clock clock) {
+    this(boards, cards, automations, runs, clock,
+        DeletedWorkspaces.none());
+  }
+
+  public RunScheduledAutomations(Boards boards, Cards cards,
+      Automations automations, RunAutomations runs, Clock clock,
+      DeletedWorkspaces deletedWorkspaces) {
+    this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,
+        "deletedWorkspaces");
     this.boards = Objects.requireNonNull(boards, "boards");
     this.cards = Objects.requireNonNull(cards, "cards");
     this.automations = Objects.requireNonNull(automations, "automations");

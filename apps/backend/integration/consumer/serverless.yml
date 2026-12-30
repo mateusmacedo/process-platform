@@ -8,8 +8,12 @@ params:
   default:
     lambdaRuntime: provided.al2023
     webhookLocalAllowlist: ''
+    accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
+    oauthUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}
   local:
     lambdaRuntime: java21
+    accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
+    oauthUrl: http://localhost.floci.io:4566/cognito-idp
     webhookLocalAllowlist: ${env:WEBHOOK_LOCAL_ALLOWLIST, ''}
 
 # WHY: em custom.logRetentionInDays, sem retenção o grupo de logs da função
@@ -30,6 +34,8 @@ custom:
 # do stream no contrato SSM, e o deploy falha se ele ainda não existir. A role
 # lê o stream e manda para a fila de falhas; o acesso à tabela entra com o que
 # o consumidor grava.
+# NOTE: na exclusão do workspace, o consumidor apaga o app client de cada
+# integração de entrada, no pool de L1 e só nele.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
@@ -50,9 +56,20 @@ provider:
     WEBHOOK_LOCAL_ALLOWLIST: ${param:webhookLocalAllowlist}
     DOMAIN_BUS_ARN: ${ssm:${self:custom.ssm}/events/domain-bus/arn}
     OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
+    INTEGRATION_ACCESS_URL: ${param:accessUrl}
+    INTEGRATION_OAUTH_BASE_URL: ${param:oauthUrl}
+    INTEGRATION_MACHINE_CLIENT_ID: ${ssm:${self:custom.ssm}/integration/cognito-client/id}
+    INTEGRATION_MACHINE_SECRET_ARN: ${ssm:${self:custom.ssm}/integration/cognito-client/secret-arn}
+    INTEGRATION_COGNITO_USER_POOL_ID: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
   iam:
     role:
       statements:
+        - Effect: Allow
+          Action: secretsmanager:GetSecretValue
+          Resource: ${ssm:${self:custom.ssm}/integration/cognito-client/secret-arn}
+        - Effect: Allow
+          Action: cognito-idp:DeleteUserPoolClient
+          Resource: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/arn}
         - Effect: Allow
           Action:
             - dynamodb:DescribeStream
