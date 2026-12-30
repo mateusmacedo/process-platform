@@ -3,6 +3,7 @@ import { expect, type Page, type Request } from '@playwright/test';
 import { openBoard } from './support/board-screen';
 import {
   BUYERS_ROLE,
+  E2E_PERSON,
   MAIN_BOARD_ID,
   MAIN_BOARD_NAME,
 } from './support/board-service/baseline';
@@ -12,6 +13,7 @@ import {
   runStep,
   situationTitle,
 } from './support/card-process-screen';
+import { ERP_CONNECTION } from './support/connection-seeds';
 import type { ScriptStop } from './support/execution/run-scripts';
 import {
   initialProcess,
@@ -38,8 +40,11 @@ import {
   REVIEW_STEP,
 } from './support/process-expiry';
 import {
+  type BffSessionBody,
   E2E_WORKSPACE,
+  memberSession,
   type SessionFixtures,
+  SIGNED_IN_ADMIN,
   test,
 } from './support/session-test';
 import { openByMenu } from './support/side-menu';
@@ -63,6 +68,17 @@ const ALREADY_RESOLVED =
 const EMPTY = 'Nenhuma intervenção aberta.';
 const MISSING_EXIT = 'Escolha o caminho por onde o processo segue.';
 const PROTOCOL = '2026-0042';
+const PROTOCOL_REFUSED = 'Protocolo não encontrado.';
+const REASON = 'API fora do contrato, conferido no sistema de origem';
+
+/** Quem resolve intervenções sem administrar a plataforma, que passaria por qualquer permissão. */
+function operator(...extra: readonly string[]): BffSessionBody {
+  const [workspace] = SIGNED_IN_ADMIN.workspaces;
+  return memberSession({
+    person: E2E_PERSON,
+    permissions: [...(workspace?.permissions ?? []), ...extra],
+  });
+}
 
 type Fixtures = Pick<SessionFixtures, 'board' | 'processes' | 'runs'>;
 
@@ -571,6 +587,106 @@ test.describe('processos: resolver a intervenção da tarefa vencida', () => {
         .timelineTypes(runId)
         .filter((type) => type === 'run.incident-resolution-requested.v1'),
     ).toHaveLength(1);
+  });
+});
+
+const CHECKED_PROTOCOL_FIELDS: readonly object[] = [
+  {
+    id: 'protocol',
+    label: PROTOCOL_LABEL,
+    type: 'text',
+    required: true,
+    check: {
+      connectionId: ERP_CONNECTION.connectionId,
+      path: '/protocolos/{valor}',
+      message: PROTOCOL_REFUSED,
+      whenUnavailable: 'block',
+    },
+  },
+];
+
+test.describe('processos: concluir sem a conferência por API', () => {
+  test('pede justificativa e confirmação, pelo teclado, a quem tem a permissão', async ({
+    page,
+    board,
+    processes,
+    runs,
+    signIn,
+  }) => {
+    await signIn(operator('executions:override-check'));
+    processes.connections.seed(ERP_CONNECTION);
+    runs.world.fieldApi.refuse(PROTOCOL);
+    const runId = expireTaskOfOrder(
+      { board, processes, runs },
+      {
+        stops: [[REFUND_ID], [CONCLUDE_ID]],
+        stepName: REFUND_STEP,
+        refundFields: CHECKED_PROTOCOL_FIELDS,
+      },
+    );
+    const dialog = await openResolution(page, REFUND_STEP);
+    await dialog.getByLabel('O que fazer').selectOption({
+      label: 'Confirmar o resultado',
+    });
+    await dialog.getByLabel(PROTOCOL_LABEL).fill(PROTOCOL);
+    await dialog.getByRole('button', { name: 'Confirmar resultado' }).click();
+    await expect(dialog.getByRole('alert').first()).toContainText(
+      PROTOCOL_REFUSED,
+    );
+
+    const override = dialog.getByRole('group', {
+      name: 'Concluir mesmo assim',
+    });
+    await override.getByRole('textbox', { name: 'Justificativa' }).fill(REASON);
+    await override
+      .getByRole('checkbox', {
+        name: 'Confirmo concluir sem a conferência por API',
+      })
+      .press('Space');
+    await dialog
+      .getByRole('button', { name: 'Concluir mesmo assim' })
+      .press('Enter');
+
+    await expect(page.getByText(ACCEPTED)).toBeVisible();
+    const requested = runs.world
+      .timeline(runId)
+      .find((entry) => entry.type === 'run.incident-resolution-requested.v1');
+    expect(requested?.body).toMatchObject({
+      override: { fields: ['protocol'], justification: REASON },
+    });
+  });
+
+  test('quem não tem a permissão fica sabendo a quem pedir', async ({
+    page,
+    board,
+    processes,
+    runs,
+    signIn,
+  }) => {
+    await signIn(operator());
+    processes.connections.seed(ERP_CONNECTION);
+    runs.world.fieldApi.refuse(PROTOCOL);
+    expireTaskOfOrder(
+      { board, processes, runs },
+      {
+        stops: [[REFUND_ID], [CONCLUDE_ID]],
+        stepName: REFUND_STEP,
+        refundFields: CHECKED_PROTOCOL_FIELDS,
+      },
+    );
+    const dialog = await openResolution(page, REFUND_STEP);
+    await dialog.getByLabel('O que fazer').selectOption({
+      label: 'Confirmar o resultado',
+    });
+    await dialog.getByLabel(PROTOCOL_LABEL).fill(PROTOCOL);
+    await dialog.getByRole('button', { name: 'Confirmar resultado' }).click();
+
+    await expect(dialog).toContainText(
+      'Só quem tem a permissão "Concluir sem a conferência por API"',
+    );
+    await expect(
+      dialog.getByRole('group', { name: 'Concluir mesmo assim' }),
+    ).toHaveCount(0);
   });
 });
 

@@ -4,10 +4,12 @@ import { extname, join } from 'node:path';
 import { workspaceRoot } from '@nx/devkit';
 
 import { notFound, ServiceRefusal } from '../service-refusal';
+import { fieldOf } from './field-checks';
 import type {
   FieldRecord,
   FileReferenceRecord,
   JsonObject,
+  SubfieldRecord,
   TaskFileRecord,
   TaskRecord,
 } from './records';
@@ -43,6 +45,8 @@ export const FILE_TYPES: readonly string[] = CATALOG.types.map(
 /** O pedido de envio, no formato do corpo do `task`. */
 export interface SendFileAsked {
   readonly fieldId: string;
+  /** O grupo do subcampo do arquivo. */
+  readonly groupId?: string;
   readonly name: string;
   readonly content: Buffer;
 }
@@ -53,6 +57,7 @@ export function sendFileAskedOf(body: unknown): SendFileAsked {
     fieldId: String(fields.fieldId),
     name: String(fields.name),
     content: Buffer.from(String(fields.content), 'base64'),
+    ...(typeof fields.groupId === 'string' ? { groupId: fields.groupId } : {}),
   };
 }
 
@@ -65,7 +70,7 @@ function refuseInput(message: string): never {
 }
 
 interface NamedFile {
-  readonly field: FieldRecord;
+  readonly field: FieldRecord | SubfieldRecord;
   readonly name: string;
 }
 
@@ -104,7 +109,7 @@ export function sendTaskFile({
 }: SendFileParams): TaskFileRecord {
   const task = world.task(taskId);
   requireAccepting(task, by);
-  const field = task.fields.find(({ id }) => id === asked.fieldId);
+  const field = fieldOf({ fields: task.fields, ...asked });
   if (field?.file === undefined) {
     refuseInput('O campo não recebe arquivo.');
   }
@@ -142,29 +147,58 @@ export interface SentValues {
   readonly values: JsonObject;
 }
 
-/** Os valores com a referência do arquivo no lugar do `fileId` que a pessoa mandou. */
+interface SentFile {
+  readonly world: ExecutionWorld;
+  readonly task: TaskRecord;
+  readonly field: FieldRecord | SubfieldRecord;
+  readonly sent: unknown;
+}
+
+/** A referência do arquivo enviado; o valor de outro tipo de campo passa como veio. */
+function fileValueOf({ world, task, field, sent }: SentFile): unknown {
+  if (field.type !== 'file' || sent === undefined || sent === null) {
+    return sent;
+  }
+  const file = world.files.find(
+    (candidate) =>
+      candidate.fileId === sent &&
+      candidate.taskId === task.taskId &&
+      candidate.fieldId === field.id,
+  );
+  if (file === undefined) {
+    refuseInput(
+      `O arquivo do campo ${field.label} não está mais disponível. Envie de novo.`,
+    );
+  }
+  return referenceOf(file);
+}
+
+/** Os valores com a referência do arquivo no lugar do `fileId` que a pessoa mandou, também nas linhas dos grupos. */
 export function withFileReferences({
   world,
   task,
   values,
 }: SentValues): JsonObject {
   const resolved: Record<string, unknown> = { ...values };
-  for (const { id, label, type } of task.fields) {
-    const sent = values[id];
-    if (type === 'file' && sent !== undefined && sent !== null) {
-      const file = world.files.find(
-        (candidate) =>
-          candidate.fileId === sent &&
-          candidate.taskId === task.taskId &&
-          candidate.fieldId === id,
-      );
-      if (file === undefined) {
-        refuseInput(
-          `O arquivo do campo ${label} não está mais disponível. Envie de novo.`,
-        );
-      }
-      resolved[id] = referenceOf(file);
+  for (const field of task.fields) {
+    const value = values[field.id];
+    if (value === undefined) {
+      continue;
     }
+    if (field.fields === undefined || !Array.isArray(value)) {
+      resolved[field.id] = fileValueOf({ world, task, field, sent: value });
+      continue;
+    }
+    resolved[field.id] = (value as readonly JsonObject[]).map((row) => {
+      const cells: Record<string, unknown> = { ...row };
+      for (const inner of field.fields ?? []) {
+        if (inner.id in cells) {
+          const sent = cells[inner.id];
+          cells[inner.id] = fileValueOf({ world, task, field: inner, sent });
+        }
+      }
+      return cells;
+    });
   }
   return resolved;
 }
@@ -185,7 +219,12 @@ export function decidedFileOf({
   task,
   fileId,
 }: DecidedFile): TaskFileRecord {
-  const used = Object.values(task.decision?.values ?? {}).some(
+  const stored = Object.values(task.decision?.values ?? {}).flatMap((value) =>
+    Array.isArray(value)
+      ? value.flatMap((row) => Object.values((row ?? {}) as JsonObject))
+      : [value],
+  );
+  const used = stored.some(
     (value) => isFileReference(value) && value.fileId === fileId,
   );
   const file = world.files.find((candidate) => candidate.fileId === fileId);

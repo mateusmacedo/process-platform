@@ -104,10 +104,10 @@ interface FilledGroup {
 function dataRowsOf({ subfields, rows }: FilledGroup): DataRow[] {
   const keys = dataKeysOf({ fields: subfields, reserved: [] });
   return rows.map((row) => {
-    const kept: Record<string, DataItem | boolean> = {};
+    const kept: Record<string, DataRow[string]> = {};
     for (const { id, type } of subfields) {
       const value = type === 'checkbox' ? row[id] === true : row[id];
-      if (isDataItem(value) || typeof value === 'boolean') {
+      if (isDataValue(value) || isFileReference(value)) {
         kept[keys.get(id) ?? id] = value;
       }
     }

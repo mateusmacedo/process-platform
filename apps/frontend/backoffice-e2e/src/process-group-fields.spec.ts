@@ -115,7 +115,7 @@ function row(dialog: Locator, number: number): Locator {
 }
 
 function cell(line: Locator, name: string): Locator {
-  return line.getByLabel(name, { exact: true });
+  return line.getByLabel(new RegExp(`, linha \\d+, ${name}$`));
 }
 
 function addRow(dialog: Locator): Locator {
@@ -349,6 +349,6 @@ test.describe('grupo de campos: tarefa', () => {
 
     await expect(row(dialog, 2)).toHaveCount(0);
     await expect(cell(row(dialog, 1), NAME)).toHaveValue('Bia');
-    await expect(cell(row(dialog, 1), NAME)).toBeFocused();
+    await expect(addRow(dialog)).toBeFocused();
   });
 });
