@@ -17,6 +17,7 @@ const PROJECT_DATA = {
             ],
           },
           { id: 'F-estimate', name: 'Estimate' },
+          { id: 'F-start', name: 'Start date', dataType: 'DATE' },
         ],
       },
     },
@@ -204,6 +205,58 @@ describe('createGitHub', () => {
     expect(() =>
       github.openPullRequest({ base: 'main', head: 'x', bodyFile: 'f' }),
     ).toThrow('gh pr create falhou: a branch não existe no remoto');
+  });
+
+  it('grava campo de data no Project', () => {
+    const { run, requests } = fakeGh({
+      'fields(first': { data: PROJECT_DATA },
+    });
+    createGitHub(run).setProjectFields('ITEM', { 'Start date': '2026-12-30' });
+    expect(requests.at(-1).variables.input).toEqual({
+      projectId: 'PROJ',
+      itemId: 'ITEM',
+      fieldId: 'F-start',
+      value: { date: '2026-12-30' },
+    });
+  });
+
+  it('lê o andamento da issue só no Project do repositório', () => {
+    const issueWith = (issue) => ({ data: { repository: { issue } } });
+    const progressOf = (issue) =>
+      createGitHub(
+        fakeGh({ 'issue(number': issueWith(issue) }).run,
+      ).readIssueProgress(326);
+    const item = (number, status, date) => ({
+      id: `ITEM-${number}`,
+      project: { number },
+      status: status && { name: status },
+      startDate: date && { date },
+    });
+
+    expect(
+      progressOf({
+        state: 'OPEN',
+        parent: { number: 313 },
+        projectItems: {
+          nodes: [item(1, 'Done', null), item(6, 'Todo', '2026-12-30')],
+        },
+      }),
+    ).toEqual({
+      state: 'OPEN',
+      parent: 313,
+      item: { id: 'ITEM-6', status: 'Todo', startDate: '2026-12-30' },
+    });
+    expect(
+      progressOf({
+        state: 'OPEN',
+        parent: null,
+        projectItems: { nodes: [item(6, null, null)] },
+      }).item,
+    ).toEqual({ id: 'ITEM-6', status: null, startDate: null });
+    expect(
+      progressOf({ state: 'OPEN', parent: null, projectItems: { nodes: [] } })
+        .item,
+    ).toBeNull();
   });
 
   it('adiciona o item ao Project 6 e preenche campo de opção e numérico', () => {

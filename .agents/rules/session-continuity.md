@@ -26,6 +26,7 @@ Observado na troca de 24/12/2026 (`/login` com duas sessões abertas): as duas c
 - **OBRIGATÓRIO**: o bloco é regravado a cada marco (pacote enviado, agente aberto ou encerrado, decisão do mantenedor, validação que passou ou falhou) e sempre antes de encerrar um turno.
 - **OBRIGATÓRIO**: o bloco basta sozinho para uma sessão nova. Ele traz:
   - o nome da sessão, as partes dela e as da outra sessão;
+  - a linha `Issues em andamento: #<n>, #<n>` (ou `nenhuma`), com toda issue que já teve algum passo, inclusive só o desenho: ao gravar, o programa a soma às issues das worktrees e acerta o Status e o `Start date` no Project. Sem a linha, ou com o GitHub fora, a nota é gravada e o programa termina com erro, que se resolve na hora;
   - a worktree (caminho a partir da raiz do checkout principal), a branch, o último commit local, o último enviado e o que está sem commit, com o comando que lista os arquivos;
   - para cada trabalho pela metade: o que está pronto e o que falta em cada tarefa, o que já foi conferido (compila, quais testes passaram) e o que rodar antes do commit;
   - os agentes e as tarefas em andamento, com a lista de arquivos de cada agente, o arquivo do pedido feito a ele e o caminho do retorno;

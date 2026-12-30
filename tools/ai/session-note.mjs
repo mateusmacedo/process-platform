@@ -9,6 +9,8 @@ import path from 'node:path';
 
 import { isEntryPoint } from './check-cli.mjs';
 import { systemGit } from './check-instructions.mjs';
+import { createGitHub } from './github/gh.mjs';
+import { markInProgress } from './github/issue-progress.mjs';
 
 const NOTE_FILE = path.join('.remember', 'remember.md');
 const PREVIOUS_FILE = path.join('.remember', 'tmp', 'remember.previous.md');
@@ -16,6 +18,10 @@ const LOCK_FOLDER = path.join('.remember', 'tmp', 'session-note.lock');
 const SESSION_HEADING = '# Sessão ';
 const LEGACY_SESSION = 'anterior';
 const SESSION_NAME = /^[a-z0-9][a-z0-9-]{0,30}$/;
+const ISSUES_LINE = /^(?:- )?Issues em andamento: *(.+)$/m;
+const NO_ISSUES = /^nenhuma\.?$/i;
+const ISSUE_NUMBER = /#(\d+)/g;
+const ISSUE_BRANCH = /^branch refs\/heads\/[a-z]+\/GH-(\d+)-/gm;
 const WRITTEN_PREFIX = 'Wrote handoff to: ';
 const LOCK_ATTEMPTS = 50;
 const LOCK_PAUSE_MS = 200;
@@ -100,6 +106,27 @@ export function mainCheckout(cwd = process.cwd()) {
     { cwd, encoding: 'utf8' },
   ).trim();
   return path.dirname(commonDir);
+}
+
+/** As issues da linha `Issues em andamento:` do bloco, ou `null` quando ela falta ou não diz nenhuma. */
+export function declaredIssues(body) {
+  const line = ISSUES_LINE.exec(body)?.[1].trim();
+  if (line === undefined) return null;
+  if (NO_ISSUES.test(line)) return [];
+  const numbers = [...line.matchAll(ISSUE_NUMBER)].map((found) =>
+    Number(found[1]),
+  );
+  return numbers.length === 0 ? null : numbers;
+}
+
+/** As issues das branches `tipo/GH-<n>-descricao` que têm worktree. */
+export function worktreeIssues(root) {
+  const listed = execFileSync(
+    systemGit(),
+    ['worktree', 'list', '--porcelain'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  return [...listed.matchAll(ISSUE_BRANCH)].map((found) => Number(found[1]));
 }
 
 function versionParts(folder) {
@@ -225,12 +252,44 @@ function sessionArgument(args) {
   return index === -1 ? undefined : args[index + 1];
 }
 
+/**
+ * WHY: a nota é regravada a cada marco, inclusive antes de existir branch; é o
+ * ponto em que o Status da issue deixa de depender de alguém lembrar.
+ */
+function trackIssues({ body, root, now, track, issuesOf, log, logError }) {
+  const declared = declaredIssues(body);
+  if (declared === null) {
+    logError(
+      'session-note: a nota foi gravada, mas falta no bloco a linha "Issues em andamento: #<n>, #<n>" (ou "nenhuma")',
+    );
+  }
+  const { changed, problems } = track({
+    numbers: [...new Set([...(declared ?? []), ...issuesOf(root)])],
+    now,
+  });
+  if (changed.length > 0) {
+    log(
+      `issues postas em andamento: ${changed.map((n) => `#${n}`).join(', ')}`,
+    );
+  }
+  for (const problem of problems) {
+    logError(`session-note: o Status não foi conferido: ${problem}`);
+  }
+  return declared !== null && problems.length === 0 ? 0 : 1;
+}
+
+function trackOnGitHub(work) {
+  return markInProgress({ ...work, github: createGitHub() });
+}
+
 export function main({
   args = process.argv.slice(2),
   readBody = () => fs.readFileSync(0, 'utf8'),
   root = mainCheckout(),
   script = pluginWriter(),
   now = new Date(),
+  track = trackOnGitHub,
+  issuesOf = worktreeIssues,
   log = console.log,
   logError = console.error,
 } = {}) {
@@ -243,16 +302,17 @@ export function main({
     return 2;
   }
   try {
+    const body = readBody();
     const saved = saveBlock({
       root,
       session,
-      body: readBody(),
+      body,
       writtenAt: writtenNow(now),
       script,
     });
     log(`bloco da sessão ${session} gravado em ${saved.file}`);
     log(`sessões na nota: ${saved.sessions.join(', ')}`);
-    return 0;
+    return trackIssues({ body, root, now, track, issuesOf, log, logError });
   } catch (error) {
     if (!(error instanceof SessionNoteError)) throw error;
     logError(`session-note: ${error.message}`);

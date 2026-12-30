@@ -44,6 +44,13 @@ const QUERIES = {
     id state issueType{name} milestone{id title}
     labels(first:50){nodes{id name}} assignees(first:20){nodes{login}} comments(first:100){nodes{id body}}
   }}}`,
+  issueProgress: `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){
+    state parent{number}
+    projectItems(first:20){nodes{id project{number}
+      status:fieldValueByName(name:"Status"){...on ProjectV2ItemFieldSingleSelectValue{name}}
+      startDate:fieldValueByName(name:"Start date"){...on ProjectV2ItemFieldDateValue{date}}
+    }}
+  }}}`,
   pullRequest: `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
     id title body headRefName author{login __typename} milestone{title}
     labels(first:50){nodes{name}} assignees(first:20){nodes{login}}
@@ -60,7 +67,7 @@ const QUERIES = {
     user(login:$projectOwner){projectV2(number:$project){id}}
   }`,
   project: `query($projectOwner:String!,$project:Int!){user(login:$projectOwner){projectV2(number:$project){
-    id fields(first:50){nodes{...on ProjectV2FieldCommon{id name} ...on ProjectV2SingleSelectField{options{id name}}}}
+    id fields(first:50){nodes{...on ProjectV2FieldCommon{id name dataType} ...on ProjectV2SingleSelectField{options{id name}}}}
   }}}`,
 };
 
@@ -138,6 +145,7 @@ function findField(fields, name) {
 }
 
 function fieldValue(field, value) {
+  if (field.dataType === 'DATE') return { date: value };
   if (!field.options) return { number: Number(value) };
   const option = field.options.find((candidate) => candidate.name === value);
   if (!option) {
@@ -190,8 +198,29 @@ function repositoryQuery(graphql, query, number, kind) {
   return node;
 }
 
+function progressOf(issue) {
+  const item = issue.projectItems.nodes.find(
+    (candidate) => candidate.project.number === PROJECT.number,
+  );
+  return {
+    state: issue.state,
+    parent: issue.parent?.number ?? null,
+    item: item
+      ? {
+          id: item.id,
+          status: item.status?.name ?? null,
+          startDate: item.startDate?.date ?? null,
+        }
+      : null,
+  };
+}
+
 function readOperations(graphql) {
   return {
+    readIssueProgress: (number) =>
+      progressOf(
+        repositoryQuery(graphql, QUERIES.issueProgress, number, 'issue'),
+      ),
     issueNodeId: (number) =>
       repositoryQuery(graphql, QUERIES.issueId, number, 'issue').id,
     readIssue: (number) =>
