@@ -98,7 +98,8 @@ class MigrationBatchEndToEndTest {
     conductor = new MigrationConductor(runs, records,
         new MigrationConductor.PlanLookups(plans, targets(), reanalysis()),
         engine, advance, clock,
-        new MigrationConductor.Timings(PAUSE_TIMEOUT, SWAP_RESEND_AFTER));
+        new MigrationConductor.Timings(PAUSE_TIMEOUT, SWAP_RESEND_AFTER),
+        NoWorkspaceDeleted.check());
     for (int index = 1; index <= RUN_COUNT; index++) {
       RunId run = new RunId(String.format("run-%02d", index));
       runIds.add(run);

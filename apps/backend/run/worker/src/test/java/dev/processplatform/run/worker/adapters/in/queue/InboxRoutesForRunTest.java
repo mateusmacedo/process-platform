@@ -1,5 +1,6 @@
 package dev.processplatform.run.worker.adapters.in.queue;
 
+import dev.processplatform.run.core.application.service.NoWorkspaceDeleted;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -91,7 +92,8 @@ class InboxRoutesForRunTest {
 
   private StartRequestedRoute startRoute() {
     return new StartRequestedRoute(
-        new RecordRunStart(runs, versions, engine, CLOCK));
+        new RecordRunStart(runs, versions, engine, CLOCK,
+            NoWorkspaceDeleted.check()));
   }
 
   private ProcessRun waitingRun() {

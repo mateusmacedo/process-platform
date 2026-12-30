@@ -1,5 +1,20 @@
 package dev.processplatform.run.worker.adapters.in.queue;
 
+import io.smallrye.mutiny.Uni;
+import dev.processplatform.run.core.domain.port.out.Runs;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import java.util.stream.Stream;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import java.io.IOException;
+import dev.processplatform.run.core.application.service.InMemoryWorkspaceClosures;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.any;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -51,12 +66,16 @@ class WorkspaceDeletedRouteTest {
   private static final Clock CLOCK = Clock.fixed(
       Instant.parse("2026-12-17T12:00:00Z"), ZoneOffset.UTC);
 
+  private static final Path DELETIONS = Path
+      .of("../../../../packages/contracts/examples/workspace.deleted.v1");
+
+  private final InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
   private final InMemoryRuns runs = new InMemoryRuns();
   private final InMemoryStartSubscriptions subscriptions = new InMemoryStartSubscriptions();
   private final FakeStartTimers timers = new FakeStartTimers();
   private final WorkspaceDeletedRoute route = new WorkspaceDeletedRoute(
       new CancelWorkspaceRuns(runs, CLOCK),
-      new RemoveStartSubscriptions(subscriptions, timers));
+      new RemoveStartSubscriptions(subscriptions, timers), closures);
 
   private static InboxMessage deleted(String eventId, String envelope,
       String body) {
@@ -65,19 +84,24 @@ class WorkspaceDeletedRouteTest {
     return InboxMessage.parse(JSON,
         InboxSamples.event("workspace.deleted.v1",
             InboxSamples.envelope("workspace.deleted.v1", eventId, "p-ana")
-                .put("workspaceId", envelope).set("body", content)));
+                .put("workspaceId", envelope).put("origin", "access")
+                .set("body", content)));
   }
 
   private void storeActiveRun(String id) {
-    StartRequest request = new StartRequest(WORKSPACE, new RunId(id),
+    storeActiveRun(WORKSPACE, id);
+  }
+
+  private void storeActiveRun(WorkspaceId workspace, String id) {
+    StartRequest request = new StartRequest(workspace, new RunId(id),
         new CardId("c-1"), new BoardId("b-1"), new BindingRef("k-buy", 3),
         PROCESS, List.of("Em análise"), Trigger.COLUMN, Optional.empty());
     ProcessRun run = ProcessRun.start(request,
         Optional.of(new PublishedVersion(PROCESS, "Compras", true)),
-        new Authorship(WORKSPACE, Actor.system(),
+        new Authorship(workspace, Actor.system(),
             new IdempotencyKey("evt-start-" + id), CLOCK.instant()))
         .state();
-    runs.put(WORKSPACE, run);
+    runs.put(workspace, run);
   }
 
   @Test
@@ -148,6 +172,90 @@ class WorkspaceDeletedRouteTest {
     InboxMessage foreign = deleted("evt-del", "ws-1", "ws-2");
     assertThrows(MalformedMessage.class, () -> route.deliver(foreign));
 
+    assertEquals(0, runs.writes());
+  }
+
+  private static InboxMessage example(String name) throws IOException {
+    ObjectNode detail = (ObjectNode) JSON
+        .readTree(Files.readString(DELETIONS.resolve(name)));
+    return InboxMessage.parse(JSON,
+        InboxSamples.event("workspace.deleted.v1", detail));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"deleted-by-person.json",
+      "deleted-without-fraction.json", "with-traceparent.json"})
+  void marksTheWorkspaceOfEveryValidDeletion(String name) throws IOException {
+    InboxMessage message = example("valid/" + name);
+
+    route.deliver(message).await().atMost(WAIT);
+
+    assertNotNull(
+        closures.stored(new WorkspaceId(message.workspaceId())));
+  }
+
+  /**
+   * WHY: a pasta inteira é o contrato recusado; um exemplo novo entra no teste
+   * sem ninguém lembrar de listá-lo.
+   */
+  static Stream<String> invalidDeletions() throws IOException {
+    try (Stream<Path> files = Files.list(DELETIONS.resolve("invalid"))) {
+      return files.map(file -> file.getFileName().toString()).sorted().toList()
+          .stream();
+    }
+  }
+
+  @ParameterizedTest
+  @MethodSource("invalidDeletions")
+  void refusesEveryInvalidDeletionWithoutAnyEffect(String name)
+      throws IOException {
+    WorkspaceId workspace = new WorkspaceId(JSON
+        .readTree(Files.readString(DELETIONS.resolve("invalid/" + name)))
+        .path("workspaceId").asText());
+    storeActiveRun(workspace, "r-1");
+    subscriptions.put(StartSamples.bindingIn(workspace,
+        StartSamples.byCycle("s-1", "R/PT1H")));
+
+    assertThrows(MalformedMessage.class,
+        () -> route.deliver(example("invalid/" + name)).await()
+            .atMost(WAIT));
+
+    assertNull(closures.stored(workspace));
+    assertEquals(0, runs.writes());
+    assertEquals(List.of(), timers.taken());
+    assertEquals(1, subscriptions.activeIn(workspace).await().atMost(WAIT)
+        .size());
+  }
+
+  @Test
+  void marksTheWorkspaceBeforeCancellingAndFinishesOnTheNextDelivery() {
+    storeActiveRun("r-1");
+    Runs down = mock(Runs.class);
+    when(down.list(any(), any())).thenReturn(Uni.createFrom()
+        .failure(new IllegalStateException("tabela")));
+    WorkspaceDeletedRoute broken = new WorkspaceDeletedRoute(
+        new CancelWorkspaceRuns(down, CLOCK),
+        new RemoveStartSubscriptions(subscriptions, timers), closures);
+    InboxMessage message = deleted("evt-del", "ws-1", "ws-1");
+
+    assertThrows(IllegalStateException.class,
+        () -> broken.deliver(message).await().atMost(WAIT));
+    assertNotNull(closures.stored(WORKSPACE));
+    assertEquals(0, runs.writes());
+
+    route.deliver(message).await().atMost(WAIT);
+
+    assertEquals(Lifecycle.CANCELLING,
+        runs.get(WORKSPACE, new RunId("r-1")).lifecycle());
+  }
+
+  @Test
+  void leavesTheOtherWorkspacesOpen() {
+    storeActiveRun("r-1");
+
+    route.deliver(deleted("evt-del", "ws-2", "ws-2")).await().atMost(WAIT);
+
+    assertNull(closures.stored(WORKSPACE));
     assertEquals(0, runs.writes());
   }
 }

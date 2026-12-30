@@ -117,13 +117,6 @@ public final class ActivateStartSubscriptions {
 
   public ActivateStartSubscriptions(StartSubscriptions subscriptions,
       StartableProcesses processes, StartTimers timers,
-      ExpressionEngine expressions) {
-    this(subscriptions, processes, timers, expressions,
-        DeletedWorkspaces.none());
-  }
-
-  public ActivateStartSubscriptions(StartSubscriptions subscriptions,
-      StartableProcesses processes, StartTimers timers,
       ExpressionEngine expressions,
       DeletedWorkspaces deletedWorkspaces) {
     this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,

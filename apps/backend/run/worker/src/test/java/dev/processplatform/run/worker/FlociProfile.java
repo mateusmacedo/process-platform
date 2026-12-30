@@ -55,6 +55,8 @@ public class FlociProfile implements QuarkusTestProfile {
     config.put("quarkus.rest-client.process.url",
         required("PROCESS_BASE_URL"));
     config.put("quarkus.rest-client.access.url", required("ACCESS_BASE_URL"));
+    config.put("quarkus.rest-client.access-status.url",
+        required("ACCESS_BASE_URL"));
     config.put("quarkus.oidc-client.enabled", "true");
     config.put("quarkus.oidc-client.auth-server-url",
         required("OAUTH_BASE_URL"));

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import dev.processplatform.outbox.ChangeLog;
@@ -49,6 +50,9 @@ public class CommandRecords {
   static final Duration RECEIPT_LIFETIME = Duration.ofDays(30);
   private static final String KEY_REUSED = "A chave de idempotência já foi"
       + " usada em outro pedido.";
+  private static final Duration CONFLICT_BACKOFF = Duration.ofMillis(50);
+  private static final Duration CONFLICT_MAX_BACKOFF = Duration.ofMillis(400);
+  private static final int CONFLICT_RETRIES = 3;
   private static final String DISPUTED = "Outro pedido mudava a execução"
       + " ao mesmo tempo. Recarregue e tente de novo.";
 
@@ -92,15 +96,66 @@ public class CommandRecords {
   Uni<ProcessRun> commit(List<TransactWriteItem> aggregate, Written written,
       Supplier<RunError> refusal) {
     FittedWrites writes = FittedWrites.of(aggregate, records(written));
+    return settled(before(writes).chain(() -> write(writes.run())), writes,
+        written, canceled -> refusal.get());
+  }
+
+  /**
+   * Como {@link #commit}, e só enquanto o workspace não tem a marca de excluído.
+   *
+   * <p>
+   * WHY: a conferência trava o item da marca, e duas gravações simultâneas do
+   * mesmo workspace podem se cancelar por esse item. O cancelamento não grava
+   * nada, então a transação é repetida. A marca ausente entra como o último
+   * item, que conta no corte do {@link FittedWrites}.
+   */
+  Uni<ProcessRun> commitWhileOpen(List<TransactWriteItem> aggregate,
+      Written written, Supplier<RunError> refusal) {
+    List<TransactWriteItem> records = new ArrayList<>(records(written));
+    records.add(openWorkspace(written.workspace()));
+    FittedWrites writes = FittedWrites.of(aggregate, records);
+    int markAction = writes.run().size() - 1;
+    Uni<Void> attempt = before(writes).chain(() -> write(writes.run())
+        .onFailure(failure -> markDisputed(failure, markAction))
+        .retry().withBackOff(CONFLICT_BACKOFF, CONFLICT_MAX_BACKOFF)
+        .atMost(CONFLICT_RETRIES));
+    return settled(attempt, writes, written,
+        canceled -> TransactionActions.refusedAt(canceled, markAction)
+            ? RunError.workspaceDeleted()
+            : refusal.get());
+  }
+
+  private Uni<Void> before(FittedWrites writes) {
     Uni<Void> early = Uni.createFrom().voidItem();
     for (List<TransactWriteItem> transaction : writes.before()) {
       early = early.chain(() -> write(transaction));
     }
-    return early.chain(() -> write(writes.run()))
-        .map(done -> RunItem.toRun(written.image()))
+    return early;
+  }
+
+  private Uni<ProcessRun> settled(Uni<Void> attempt, FittedWrites writes,
+      Written written,
+      Function<TransactionCanceledException, RunError> refusal) {
+    return attempt.map(done -> RunItem.toRun(written.image()))
         .onFailure(TransactionCanceledException.class)
-        .recoverWithUni(
-            failure -> settle(failure, writes.receipt(), written, refusal));
+        .recoverWithUni(failure -> settle(
+            (TransactionCanceledException) failure, writes.receipt(), written,
+            refusal));
+  }
+
+  private TransactWriteItem openWorkspace(WorkspaceId workspace) {
+    return TransactWriteItem.builder()
+        .conditionCheck(check -> check.tableName(table)
+            .key(DynamoWorkspaceClosures.key(workspace))
+            .conditionExpression("attribute_not_exists(pk)"))
+        .build();
+  }
+
+  private static boolean markDisputed(Throwable failure, int markAction) {
+    return failure instanceof TransactionCanceledException canceled
+        && markAction < canceled.cancellationReasons().size()
+        && "TransactionConflict"
+            .equals(canceled.cancellationReasons().get(markAction).code());
   }
 
   private Uni<Void> write(List<TransactWriteItem> actions) {
@@ -149,7 +204,8 @@ public class CommandRecords {
    * da revisão velha, e o caso de uso lê de novo e tenta outra vez.
    */
   private Uni<ProcessRun> settle(TransactionCanceledException canceled,
-      int receiptAction, Written written, Supplier<RunError> refusal) {
+      int receiptAction, Written written,
+      Function<TransactionCanceledException, RunError> refusal) {
     if (!TransactionActions.refusedAt(canceled, receiptAction)) {
       return Uni.createFrom().failure(disputedOr(canceled, refusal));
     }
@@ -161,11 +217,11 @@ public class CommandRecords {
   }
 
   private static RunError disputedOr(TransactionCanceledException canceled,
-      Supplier<RunError> refusal) {
+      Function<TransactionCanceledException, RunError> refusal) {
     if (TransactionActions.disputed(canceled)) {
       return RunError.conflict(DISPUTED);
     }
-    return refusal.get();
+    return refusal.apply(canceled);
   }
 
   private static ProcessRun sameRequest(Receipt receipt,

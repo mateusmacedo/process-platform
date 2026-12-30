@@ -40,11 +40,6 @@ public final class RecordChildRun {
   private final Clock clock;
   private final DeletedWorkspaces deletedWorkspaces;
 
-  public RecordChildRun(Runs runs, ProcessVersions versions, Clock clock) {
-    this(runs, versions, clock,
-        DeletedWorkspaces.none());
-  }
-
   public RecordChildRun(Runs runs, ProcessVersions versions, Clock clock,
       DeletedWorkspaces deletedWorkspaces) {
     this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,

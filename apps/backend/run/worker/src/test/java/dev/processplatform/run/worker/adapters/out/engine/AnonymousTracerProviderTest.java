@@ -56,7 +56,7 @@ class AnonymousTracerProviderTest {
       span.end();
       parent.end(1, TimeUnit.SECONDS);
 
-      SpanData data = recorded.all().get(0);
+      SpanData data = recorded.asProduced().get(0);
       assertEquals("kept", data.getName());
       assertEquals(span.getSpanContext(), data.getSpanContext());
       assertEquals(parent.getSpanContext().getSpanId(),

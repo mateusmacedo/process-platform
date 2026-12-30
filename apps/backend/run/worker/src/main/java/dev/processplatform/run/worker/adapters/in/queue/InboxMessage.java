@@ -33,10 +33,14 @@ import dev.processplatform.run.core.domain.model.PersonId;
  * descarta a repetição (ADR 0040). O resumo do pedido é o do {@code detail},
  * igual em toda reentrega do mesmo evento. O instante do fato
  * ({@code occurredAt}) só é exigido por quem o usa: ausente ou ilegível, ele
- * fica vazio, e a mensagem segue para a rota dela.
+ * fica vazio, e a mensagem segue para a rota dela. O serviço que publicou
+ * ({@code origin}) e a revisão do agregado ({@code aggregateVersion}) também só
+ * são conferidos por quem os usa: ausentes ou fora do formato, ficam vazio e
+ * zero.
  */
 public record InboxMessage(String eventId, String type, String workspaceId,
-    JsonNode body, CommandContext context, Optional<Instant> occurredAt) {
+    JsonNode body, CommandContext context, Optional<Instant> occurredAt,
+    String origin, long aggregateVersion) {
 
   private static final String SYSTEM_ACTOR = "system";
 
@@ -47,12 +51,13 @@ public record InboxMessage(String eventId, String type, String workspaceId,
     Objects.requireNonNull(body, "body");
     Objects.requireNonNull(context, "context");
     Objects.requireNonNull(occurredAt, "occurredAt");
+    Objects.requireNonNull(origin, "origin");
   }
 
-  /** A mensagem sem o instante do fato, que a maior parte das rotas não usa. */
+  /** A mensagem sem o que a maior parte das rotas não usa. */
   public InboxMessage(String eventId, String type, String workspaceId,
       JsonNode body, CommandContext context) {
-    this(eventId, type, workspaceId, body, context, Optional.empty());
+    this(eventId, type, workspaceId, body, context, Optional.empty(), "", 0);
   }
 
   /** As chaves de correlação que as linhas de log da mensagem levam. */
@@ -77,8 +82,8 @@ public record InboxMessage(String eventId, String type, String workspaceId,
           digest(mapper, detail), text(detail, "correlationId"),
           CausalChain.of(chainDepthOf(detail), automationOf(detail)));
       return new InboxMessage(eventId, type, text(detail, "workspaceId"),
-          object(detail, "body"), context,
-          occurredAtOf(detail));
+          object(detail, "body"), context, occurredAtOf(detail),
+          detail.path("origin").asText(""), aggregateVersionOf(detail));
     } catch (RunError invalid) {
       throw new MalformedMessage(invalid.getMessage());
     }
@@ -91,6 +96,11 @@ public record InboxMessage(String eventId, String type, String workspaceId,
     } catch (DateTimeParseException unreadable) {
       return Optional.empty();
     }
+  }
+
+  private static long aggregateVersionOf(JsonNode detail) {
+    JsonNode version = detail.path("aggregateVersion");
+    return version.isIntegralNumber() ? version.asLong() : 0;
   }
 
   private static JsonNode tree(ObjectMapper mapper, String raw) {

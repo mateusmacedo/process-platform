@@ -1,5 +1,6 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
+import io.temporal.failure.ApplicationFailure;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.List;
@@ -48,6 +49,8 @@ public final class FakeActivities implements RunActivities {
   private final List<Object> calls = new CopyOnWriteArrayList<>();
   private final Map<String, VersionDocuments> versions = new ConcurrentHashMap<>();
   private final List<ChildRecord> children = new CopyOnWriteArrayList<>();
+  private volatile boolean childrenRefused;
+  private final BlockingQueue<ChildRecord> refusedChildren = new LinkedBlockingQueue<>();
   private final Map<String, BlockingQueue<Projection>> projectionsByRun = new ConcurrentHashMap<>();
   private final Map<String, BlockingQueue<EngineResult>> resultsByRun = new ConcurrentHashMap<>();
   private final Map<String, CountDownLatch> versionGates = new ConcurrentHashMap<>();
@@ -102,10 +105,25 @@ public final class FakeActivities implements RunActivities {
     return processId + "@" + version;
   }
 
+  /** O registro de filha passa a recusar, como no workspace excluído. */
+  public void refuseChildrenOfTheDeletedWorkspace() {
+    childrenRefused = true;
+  }
+
   @Override
   public void recordChild(ChildRecord child) {
+    if (childrenRefused) {
+      refuseBeforeTheTestSees();
+      refusedChildren.add(child);
+      return;
+    }
     children.add(child);
     calls.add(child);
+  }
+
+  /** A próxima filha que o workspace excluído não deixou nascer. */
+  public ChildRecord nextRefusedChild() {
+    return next(refusedChildren);
   }
 
   public List<ChildRecord> children() {
@@ -293,6 +311,15 @@ public final class FakeActivities implements RunActivities {
           + " para o teste workflow=%s atividade=%s", info.getWorkflowId(),
           info.getActivityType());
     }
+  }
+
+  /** Recusa a filha antes de o teste agir, pelo mesmo motivo da conclusão. */
+  private void refuseBeforeTheTestSees() {
+    ActivityExecutionContext context = Activity.getExecutionContext();
+    context.doNotCompleteOnReturn();
+    completions.completeExceptionally(context.getTaskToken(),
+        ApplicationFailure.newNonRetryableFailure("workspace excluído",
+            EngineActivities.WORKSPACE_DELETED_FAILURE));
   }
 
   /**

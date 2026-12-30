@@ -48,12 +48,8 @@ public class RunSwappedRoute implements InboxRoute {
         plan, run, SWAPPED.equals(body.text("result")),
         body.optionalText("reason"), correlation))
         .flatMap(answered -> DeletedWorkspaceMessages.confirmed(
-            conductor.advanceUntilWait(new MigrationConductor.Step(workspace,
-                plan, run, correlation),
-                MigrateRunRoute.MAX_STEPS_PER_DELIVERY)
-                .invoke(migration -> DeletedWorkspaceMessages
-                    .abandoned(migration, message))
-                .map(HandledMessage::ofMigration),
+            MigrateRunRoute.advanced(conductor, new MigrationConductor.Step(
+                workspace, plan, run, correlation), message),
             message)
             .onFailure()
             .invoke(failure -> LogContext.during(message.logFields(),

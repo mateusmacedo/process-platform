@@ -1,5 +1,6 @@
 package dev.processplatform.run.worker.adapters.in.queue;
 
+import dev.processplatform.run.core.application.service.NoWorkspaceDeleted;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -83,7 +84,8 @@ class MigrationRoutesTest {
                 .failure(new IllegalStateException())),
         engine, advancerOn(records), clock,
         new MigrationConductor.Timings(Duration.ofMinutes(5),
-            Duration.ofSeconds(30)));
+            Duration.ofSeconds(30)),
+        NoWorkspaceDeleted.check());
     runs.put(WORKSPACE, activeRun());
   }
 

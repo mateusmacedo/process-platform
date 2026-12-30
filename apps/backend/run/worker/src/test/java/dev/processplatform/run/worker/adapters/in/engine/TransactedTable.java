@@ -13,6 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
+import software.amazon.awssdk.services.dynamodb.model.ConditionCheck;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.Put;
@@ -69,7 +70,7 @@ final class TransactedTable {
           "a transação tem " + actions.size() + " ações"));
     }
     List<String> codes = actions.stream()
-        .map(action -> accepts(action.put()) ? ACCEPTED : REFUSED).toList();
+        .map(action -> accepts(action) ? ACCEPTED : REFUSED).toList();
     if (codes.contains(REFUSED)) {
       return CompletableFuture.failedFuture(canceled(codes));
     }
@@ -79,8 +80,16 @@ final class TransactedTable {
         .completedFuture(TransactWriteItemsResponse.builder().build());
   }
 
+  /** A conferência pura só pede que o item falte, como a da marca. */
+  private boolean accepts(TransactWriteItem action) {
+    ConditionCheck check = action.conditionCheck();
+    return check == null
+        ? acceptsPut(action.put())
+        : !items.containsKey(keyOf(check.key()));
+  }
+
   /** A condição de o item faltar ou a de ele estar na revisão lida. */
-  private boolean accepts(Put put) {
+  private boolean acceptsPut(Put put) {
     if (put == null || put.conditionExpression() == null) {
       return true;
     }
@@ -93,10 +102,11 @@ final class TransactedTable {
   }
 
   private void apply(TransactWriteItem action) {
-    if (action.put() == null) {
-      items.remove(keyOf(action.delete().key()));
-    } else {
+    if (action.put() != null) {
       items.put(keyOf(action.put().item()), action.put().item());
+    }
+    if (action.delete() != null) {
+      items.remove(keyOf(action.delete().key()));
     }
   }
 

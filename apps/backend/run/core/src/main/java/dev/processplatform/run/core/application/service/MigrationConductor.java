@@ -135,13 +135,6 @@ public final class MigrationConductor {
 
   public MigrationConductor(Runs runs, MigrationRecords records,
       PlanLookups lookups, ExecutionEngine engine,
-      AdvanceMigrationBatch batchAdvance, Clock clock, Timings timings) {
-    this(runs, records, lookups, engine, batchAdvance, clock, timings,
-        DeletedWorkspaces.none());
-  }
-
-  public MigrationConductor(Runs runs, MigrationRecords records,
-      PlanLookups lookups, ExecutionEngine engine,
       AdvanceMigrationBatch batchAdvance, Clock clock, Timings timings,
       DeletedWorkspaces deletedWorkspaces) {
     this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,
@@ -196,6 +189,16 @@ public final class MigrationConductor {
                 .failure(MigrationError.transitionRefused(NO_RECORD))
             : chain(step, found.get(), maxSteps))
         .flatMap(after -> advancingBatch(step, after));
+  }
+
+  /**
+   * Se o registro já tinha parado por causa do workspace excluído, para a
+   * reentrega não ser contada como uma nova recusa.
+   */
+  public Uni<Boolean> abandonedByDeletion(Step step) {
+    return records.find(step.workspace(), step.plan(), step.run())
+        .map(found -> found
+            .filter(MigrationRecord::failedByWorkspaceDeletion).isPresent());
   }
 
   /** Leva a resposta do board ao registro; a repetida não muda nada. */

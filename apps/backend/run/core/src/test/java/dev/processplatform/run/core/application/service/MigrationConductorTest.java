@@ -614,4 +614,26 @@ class MigrationConductorTest {
 
     assertNoNewRunAfterTheSwap();
   }
+
+  @Test
+  void failsTheMigrationOfADeletedWorkspaceAfterTheSwapAndNeverResumesIt() {
+    runThroughSwapAndSwapped();
+    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+        "evt-9", RunSamples.NOW)).await().indefinitely();
+
+    advance();
+    advance();
+
+    assertEquals(MigrationStage.FAILED, stage());
+    assertEquals(Optional.of("workspace_deleted"), storedRecord().reason());
+
+    ReconcileMigrations reconcile = new ReconcileMigrations(records, conductor,
+        advancerOn(records), clock, Duration.ofSeconds(30));
+    clock.advance(Duration.ofMinutes(1));
+    ReconcileMigrations.Report report = reconcile.execute().await()
+        .indefinitely();
+
+    assertEquals(0, report.checked());
+    assertNull(runs.get(WORKSPACE, NEW));
+  }
 }

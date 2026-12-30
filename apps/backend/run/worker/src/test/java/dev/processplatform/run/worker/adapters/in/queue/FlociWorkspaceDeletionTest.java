@@ -10,7 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Tag;
@@ -75,7 +77,8 @@ class FlociWorkspaceDeletionTest {
     return new InboxMessage(eventId, "workspace.deleted.v1", workspaceId, body,
         new CommandContext(Actor.of(new PersonId(FlociRuns.PERSON)),
             new IdempotencyKey(eventId), "prove-hash-" + eventId,
-            "prove-" + eventId));
+            "prove-" + eventId),
+        Optional.of(Instant.now()), "access", 2L);
   }
 
   private void deliver(InboxMessage message) {
