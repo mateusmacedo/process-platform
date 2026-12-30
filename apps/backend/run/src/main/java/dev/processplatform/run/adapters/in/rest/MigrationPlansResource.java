@@ -63,6 +63,10 @@ public class MigrationPlansResource {
   }
 
   @POST
+  @APIResponse(responseCode = "201",
+      description = "O plano criado",
+      content = @Content(
+          schema = @Schema(implementation = PlanResponse.class)))
   public Uni<RestResponse<PlanResponse>> create(
       @RestPath @NotBlank String workspaceId,
       @NotNull @Valid PlanBody body) {
@@ -76,6 +80,10 @@ public class MigrationPlansResource {
 
   @GET
   @Path("/{planId}")
+  @APIResponse(responseCode = "200",
+      description = "O plano",
+      content = @Content(
+          schema = @Schema(implementation = PlanResponse.class)))
   public Uni<RestResponse<PlanResponse>> read(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String planId) {
@@ -86,6 +94,10 @@ public class MigrationPlansResource {
 
   @PATCH
   @Path("/{planId}")
+  @APIResponse(responseCode = "200",
+      description = "O plano com o mapa novo",
+      content = @Content(
+          schema = @Schema(implementation = PlanResponse.class)))
   public Uni<RestResponse<PlanResponse>> replaceMap(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String planId,
