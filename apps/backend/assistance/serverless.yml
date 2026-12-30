@@ -1,0 +1,146 @@
+service: assistance
+
+frameworkVersion: '4'
+
+# WHY: no Floci o zip é o build JVM, rápido e leve para o ciclo de dev; nos
+# stages da AWS é o executável nativo, com cold start curto.
+# NOTE: `oidcUrl` é o endereço pelo qual o serviço alcança o provedor de
+# identidade. Dentro da Lambda do Floci, `localhost` é o próprio container, então
+# o stage local usa o nome que o DNS do Floci resolve; o emissor que os tokens
+# trazem em `iss` continua sendo o do SSM.
+# NOTE: `apiUrlPrefix` e `apiUrlSuffix` cercam o id da API no endereço que o
+# serviço publica no SSM; no Floci, a API responde num caminho do endpoint local.
+params:
+  default:
+    lambdaRuntime: provided.al2023
+    oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
+    accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
+    processUrl: ${ssm:${self:custom.ssm}/process/api/base-url}
+    apiUrlPrefix: https://
+    apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
+  local:
+    lambdaRuntime: java21
+    oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
+    accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
+    processUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/process/api/id}/$default
+    apiUrlPrefix: http://localhost:4566/_aws/execute-api/
+    apiUrlSuffix: /$default
+
+# WHY: em custom.logRetentionInDays, sem retenção o grupo de logs da função
+# nunca expira e o custo de armazenamento só cresce; prod guarda mais para
+# investigação.
+custom:
+  logRetentionInDays:
+    prod: 30
+  nxServerless:
+    language: java
+    type: http
+    gradleProject: assistance
+  ssm: /process-platform/${sls:stage}/${aws:region}
+
+# WHY: em provider.architecture, o native-image não faz cross-compile; o
+# executável tem a arquitetura da máquina do build, x86_64 nos runners e nas
+# máquinas de hoje.
+# NOTE: o endereço do Collector é opcional (ADR 0052): sem o parâmetro, a
+# variável fica vazia e o SDK do OpenTelemetry nasce desligado.
+provider:
+  name: aws
+  stage: ${opt:stage, 'local'}
+  region: ${env:AWS_REGION, 'us-east-1'}
+  runtime: ${param:lambdaRuntime}
+  architecture: ${env:SLS_ARCH, 'x86_64'}
+  memorySize: 256
+  timeout: 29
+  logRetentionInDays: ${self:custom.logRetentionInDays.${sls:stage}, 7}
+  environment:
+    LOG_LEVEL: ${ssm:${self:custom.ssm}/assistance/config/log-level, 'info'}
+    ASSISTANCE_OIDC_URL: ${param:oidcUrl}
+    ASSISTANCE_JWT_ISSUER: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
+    ASSISTANCE_JWT_CLIENT_ID: ${ssm:${self:custom.ssm}/backoffice/cognito-client/id}
+    ASSISTANCE_ACCESS_URL: ${param:accessUrl}
+    ASSISTANCE_PROCESS_URL: ${param:processUrl}
+    ASSISTANCE_TABLE_NAME: ${ssm:${self:custom.ssm}/assistance/table/name}
+    ASSISTANCE_SUGGESTIONS_QUEUE_URL: ${ssm:${self:custom.ssm}/assistance/suggestions-queue/url}
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
+  # NOTE: a transação do DynamoDB pede a permissão de cada ação que ela grava, e a
+  # conferência de condição tem a sua (ConditionCheckItem). A API não lê segredo:
+  # ela consulta o access e o process com o token de quem chama.
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:ConditionCheckItem
+            - dynamodb:DeleteItem
+            - dynamodb:Query
+          Resource:
+            - ${ssm:${self:custom.ssm}/assistance/table/arn}
+            - ${ssm:${self:custom.ssm}/assistance/table/arn}/index/gsi1
+        - Effect: Allow
+          Action: sqs:SendMessage
+          Resource: ${ssm:${self:custom.ssm}/assistance/suggestions-queue/arn}
+
+package:
+  individually: true
+
+# NOTE: em functions.handler.handler, o runtime provided.al2023 ignora o handler
+# e executa o bootstrap.
+functions:
+  handler:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    package:
+      artifact: build/function.zip
+    events:
+      - httpApi:
+          path: /health
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/assistance/suggestions
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/assistance/suggestions
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/assistance/suggestions/{suggestionId}
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/assistance/suggestions/{suggestionId}/cancel
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/assistance/suggestions/{suggestionId}/stop
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/assistance/settings
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/assistance/settings
+          method: put
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/changes
+          method: get
+
+# NOTE: o endereço e o id da API vão para o SSM, para o BFF e os testes do Floci
+# acharem a API sem ler o state do CloudFormation.
+resources:
+  Resources:
+    ApiBaseUrlParameter:
+      Type: AWS::SSM::Parameter
+      Properties:
+        Name: ${self:custom.ssm}/assistance/api/base-url
+        Type: String
+        Value:
+          Fn::Join:
+            - ''
+            - - ${param:apiUrlPrefix}
+              - Ref: HttpApi
+              - ${param:apiUrlSuffix}
+    ApiIdParameter:
+      Type: AWS::SSM::Parameter
+      Properties:
+        Name: ${self:custom.ssm}/assistance/api/id
+        Type: String
+        Value:
+          Ref: HttpApi

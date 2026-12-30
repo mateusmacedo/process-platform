@@ -1,0 +1,188 @@
+package dev.processplatform.assistance.core.application.service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+
+import dev.processplatform.assistance.core.AssistanceError;
+import dev.processplatform.assistance.core.domain.model.AssistancePermission;
+import dev.processplatform.assistance.core.domain.model.AssistanceSettings;
+import dev.processplatform.assistance.core.domain.model.MonthlySpend;
+import dev.processplatform.assistance.core.domain.model.PersonId;
+import dev.processplatform.assistance.core.domain.model.RequestLimits;
+import dev.processplatform.assistance.core.domain.model.Suggestion;
+import dev.processplatform.assistance.core.domain.model.SuggestionBase;
+import dev.processplatform.assistance.core.domain.model.SuggestionId;
+import dev.processplatform.assistance.core.domain.model.SuggestionRequest;
+import dev.processplatform.assistance.core.domain.model.WorkspaceId;
+import dev.processplatform.assistance.core.domain.port.out.Grants;
+import dev.processplatform.assistance.core.domain.port.out.OpenRequestStore;
+import dev.processplatform.assistance.core.domain.port.out.ProcessDrafts;
+import dev.processplatform.assistance.core.domain.port.out.SettingsStore;
+import dev.processplatform.assistance.core.domain.port.out.Spending;
+import dev.processplatform.assistance.core.domain.port.out.SuggestionQueue;
+import dev.processplatform.assistance.core.domain.port.out.Suggestions;
+import dev.processplatform.idempotency.IdempotencyKey;
+import dev.processplatform.process.graph.domain.model.Graph;
+import io.smallrye.mutiny.Uni;
+
+/**
+ * Aceita o pedido de uma sugestão: confere a permissão, a chave do espaço e o
+ * gasto, lê o contexto com a permissão da pessoa, toma uma vaga dos pedidos
+ * abertos dela e deixa a resposta para a fila.
+ *
+ * <p>
+ * NOTE: a repetição com a mesma chave devolve a mesma sugestão e, enquanto ela
+ * aguarda, chama a fila de novo. É assim que se recupera o pedido que foi
+ * gravado e não chegou à fila.
+ */
+public final class RequestSuggestion {
+
+  /**
+   * O pedido de uma sugestão.
+   *
+   * @param editing
+   *          o desenho em edição, com o que a pessoa ainda não salvou, ou nulo
+   */
+  public record Command(WorkspaceId workspace, IdempotencyKey key,
+      String requestHash, SuggestionRequest request, Graph editing) {
+
+    public Command {
+      Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(key, "key");
+      Objects.requireNonNull(requestHash, "requestHash");
+      Objects.requireNonNull(request, "request");
+    }
+  }
+
+  /** O que o caso de uso guarda e de quem ele lê, além das permissões. */
+  public record Ports(SettingsStore settings, ProcessDrafts drafts,
+      Suggestions suggestions, Spending spending, SuggestionQueue queue,
+      OpenRequestStore openRequests) {
+
+    public Ports {
+      Objects.requireNonNull(settings, "settings");
+      Objects.requireNonNull(drafts, "drafts");
+      Objects.requireNonNull(suggestions, "suggestions");
+      Objects.requireNonNull(spending, "spending");
+      Objects.requireNonNull(queue, "queue");
+      Objects.requireNonNull(openRequests, "openRequests");
+    }
+  }
+
+  private final Grants grants;
+  private final Ports ports;
+  private final RequestLimits limits;
+  private final Clock clock;
+  private final ReserveRequestSlot reserveSlot;
+  private final ReleaseRequestSlot releaseSlot;
+
+  public RequestSuggestion(Grants grants, Ports ports, RequestLimits limits,
+      Clock clock) {
+    this.grants = Objects.requireNonNull(grants, "grants");
+    this.ports = Objects.requireNonNull(ports, "ports");
+    this.limits = Objects.requireNonNull(limits, "limits");
+    this.clock = Objects.requireNonNull(clock, "clock");
+    this.reserveSlot = new ReserveRequestSlot(ports.openRequests(), clock);
+    this.releaseSlot = new ReleaseRequestSlot(ports.openRequests(), clock);
+  }
+
+  public Uni<Suggestion> execute(Command command) {
+    command.request().requireTextUpTo(limits.textLength());
+    return grants.in(command.workspace())
+        .invoke(granted -> {
+          granted.require(AssistancePermission.READ_PROCESSES);
+          granted.require(command.request().intent().permission());
+        })
+        .flatMap(granted -> ports.settings().of(command.workspace())
+            .invoke(AssistanceSettings::requireEnabled)
+            .flatMap(settings -> accept(command, granted.person(),
+                settings)));
+  }
+
+  private Uni<Suggestion> accept(Command command, PersonId person,
+      AssistanceSettings settings) {
+    Suggestion.Origin origin = new Suggestion.Origin(
+        SuggestionId.of(command.workspace(), person, command.key()),
+        command.workspace(), person, command.requestHash());
+    return ports.suggestions().find(command.workspace(), origin.id())
+        .flatMap(found -> found == null
+            ? create(command, origin, settings)
+            : repeat(found, command, settings));
+  }
+
+  private Uni<Suggestion> create(Command command, Suggestion.Origin origin,
+      AssistanceSettings settings) {
+    Instant now = clock.instant();
+    return ports.spending().of(command.workspace(), now)
+        .invoke(MonthlySpend::requireRoom)
+        .flatMap(spend -> designOf(command))
+        .map(design -> Suggestion.requested(origin, command.request(),
+            design, limits, now))
+        .call(this::takeSlot)
+        .flatMap(suggestion -> ports.suggestions().create(suggestion)
+            .onFailure()
+            .recoverWithUni(failure -> freeSlot(suggestion, failure))
+            .flatMap(created -> created
+                ? enqueue(suggestion)
+                : repeatConcurrent(command, origin, settings)));
+  }
+
+  private Uni<Void> takeSlot(Suggestion suggestion) {
+    return reserveSlot.execute(new ReserveRequestSlot.Command(
+        suggestion.workspace(), suggestion.person(), suggestion.id(),
+        suggestion.deadline()));
+  }
+
+  private Uni<Boolean> freeSlot(Suggestion suggestion, Throwable failure) {
+    return releaseSlot
+        .execute(new ReleaseRequestSlot.Command(suggestion.workspace(),
+            suggestion.person(), suggestion.id()))
+        .onItem().transformToUni(
+            freed -> Uni.createFrom().failure(failure));
+  }
+
+  /** Dois pedidos iguais chegaram juntos: vale o que gravou primeiro. */
+  private Uni<Suggestion> repeatConcurrent(Command command,
+      Suggestion.Origin origin, AssistanceSettings settings) {
+    return ports.suggestions().find(command.workspace(), origin.id())
+        .onItem().ifNull().failWith(AssistanceError::notFound)
+        .flatMap(found -> repeat(found, command, settings));
+  }
+
+  private Uni<Suggestion> repeat(Suggestion found, Command command,
+      AssistanceSettings settings) {
+    found.requireSameRequest(command.requestHash());
+    Suggestion seen = found.seenAt(clock.instant(), settings);
+    return seen.isPending() ? enqueue(seen) : Uni.createFrom().item(seen);
+  }
+
+  private Uni<Suggestion> enqueue(Suggestion suggestion) {
+    return ports.queue().send(suggestion.workspace(), suggestion.id())
+        .onFailure().transform(AssistanceError::queueUnavailable)
+        .replaceWith(suggestion);
+  }
+
+  /**
+   * O desenho sobre o qual a pessoa pediu.
+   *
+   * <p>
+   * NOTE: o rascunho salvo é lido mesmo quando o pedido traz o desenho em
+   * edição, porque é a leitura dele que confere o acesso ao processo e a
+   * revisão.
+   */
+  private Uni<Graph> designOf(Command command) {
+    SuggestionBase base = command.request().base();
+    if (base.processId() == null) {
+      Graph described = command.editing() == null
+          ? Graph.empty()
+          : command.editing();
+      return Uni.createFrom().item(described);
+    }
+    return ports.drafts().read(command.workspace(), base.processId())
+        .invoke(draft -> draft.requireRevision(base.draftRevision()))
+        .map(draft -> command.editing() == null
+            ? draft.design()
+            : command.editing());
+  }
+}

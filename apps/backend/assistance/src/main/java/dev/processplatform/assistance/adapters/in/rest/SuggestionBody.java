@@ -1,0 +1,64 @@
+package dev.processplatform.assistance.adapters.in.rest;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import dev.processplatform.assistance.core.AssistanceError;
+import dev.processplatform.assistance.core.domain.model.GivenAnswer;
+import dev.processplatform.assistance.core.domain.model.SuggestionBase;
+import dev.processplatform.assistance.core.domain.model.SuggestionIntent;
+import dev.processplatform.assistance.core.domain.model.SuggestionRequest;
+import dev.processplatform.assistance.core.domain.model.SuggestionSelection;
+
+/** O corpo do pedido de uma sugestão. */
+public record SuggestionBody(String intent, String text, List<Answer> answers,
+    Base base, Selection selection) {
+
+  public record Answer(String question, String answer) {
+  }
+
+  public record Base(String processId, long draftRevision, long editorChange,
+      List<String> levelPath) {
+  }
+
+  public record Selection(String nodeId, String branchId, String fieldId) {
+  }
+
+  SuggestionRequest toRequest() {
+    SuggestionIntent asked = SuggestionIntent.of(intent)
+        .orElseThrow(() -> AssistanceError.invalidField("intent",
+            "Intenção desconhecida."));
+    if (base == null) {
+      throw AssistanceError.invalidField("base",
+          "Informe de onde o pedido foi feito.");
+    }
+    return new SuggestionRequest(asked, text, givenAnswers(),
+        new SuggestionBase(base.processId(), base.draftRevision(),
+            base.editorChange(), orEmpty(base.levelPath())),
+        selected());
+  }
+
+  private List<GivenAnswer> givenAnswers() {
+    List<GivenAnswer> given = new ArrayList<>();
+    for (Answer item : orEmpty(answers)) {
+      if (item == null) {
+        throw AssistanceError.invalidField("answers",
+            "Cada resposta leva a pergunta e o que a pessoa respondeu.");
+      }
+      given.add(new GivenAnswer(item.question(), item.answer()));
+    }
+    return given;
+  }
+
+  private SuggestionSelection selected() {
+    if (selection == null) {
+      return SuggestionSelection.nothing();
+    }
+    return new SuggestionSelection(selection.nodeId(), selection.branchId(),
+        selection.fieldId());
+  }
+
+  private static <T> List<T> orEmpty(List<T> given) {
+    return given == null ? List.of() : given;
+  }
+}

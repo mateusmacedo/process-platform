@@ -1,0 +1,53 @@
+package dev.processplatform.assistance.consumer.adapters.out.inference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import dev.processplatform.assistance.core.domain.model.PartKind;
+import dev.processplatform.assistance.core.domain.model.PartTool;
+import dev.processplatform.assistance.core.domain.model.SuggestionIntent;
+import dev.processplatform.assistance.core.domain.model.SuggestionPart;
+import dev.processplatform.inference.ScriptedCall;
+import dev.processplatform.inference.ScriptedConversation;
+
+class TestConversationsTest {
+
+  @Test
+  void hasOneScriptForEachIntent() {
+    List<Map<String, String>> expected = Arrays
+        .stream(SuggestionIntent.values())
+        .map(intent -> Map.of("intent", intent.value())).toList();
+
+    assertEquals(expected, TestConversations.all().stream()
+        .map(ScriptedConversation::when).toList());
+  }
+
+  @ParameterizedTest
+  @EnumSource(SuggestionIntent.class)
+  void saysItIsATestAndAsksWithoutProposingAChange(SuggestionIntent intent) {
+    List<SuggestionPart> parts = TestConversations.all().stream()
+        .filter(script -> script.when().get("intent").equals(intent.value()))
+        .flatMap(script -> script.turns().stream())
+        .flatMap(turn -> turn.calls().stream())
+        .map(call -> partOf(intent, call)).toList();
+
+    assertEquals(List.of(PartKind.UNDERSTANDING, PartKind.QUESTION),
+        parts.stream().map(SuggestionPart::kind).toList());
+    assertEquals("Resposta de teste: sem fornecedor de IA.",
+        parts.get(0).understanding());
+  }
+
+  private static SuggestionPart partOf(SuggestionIntent intent,
+      ScriptedCall call) {
+    return PartTool.offeredTo(intent).stream()
+        .filter(tool -> tool.definition().name().equals(call.name()))
+        .findFirst().orElseThrow().partOf(call.arguments());
+  }
+}

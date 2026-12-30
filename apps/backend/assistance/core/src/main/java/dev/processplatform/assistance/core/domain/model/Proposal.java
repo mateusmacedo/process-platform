@@ -1,0 +1,77 @@
+package dev.processplatform.assistance.core.domain.model;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * O que o modelo propôs: operações no desenho, perguntas em aberto, exemplos e
+ * a explicação. Nada aqui muda o processo: quem aplica é a pessoa.
+ *
+ * <p>
+ * NOTE: as operações ficam na ordem em que se aplicam, a de
+ * {@link OperationType}, qualquer que seja a ordem da resposta.
+ *
+ * <p>
+ * INVARIANT: {@code bypassedApprovals} e {@code changedSteps} são da
+ * conferência, e nunca da resposta do modelo: a aprovação que a proposta
+ * contorna, que a pessoa precisa confirmar, e o antes e o depois de cada bloco
+ * que já existia e muda num pedido sem seleção.
+ *
+ * <p>
+ * NOTE: {@code partial} é a proposta que a pessoa quis manter ao parar: o
+ * conjunto passou na conferência, mas a geração não terminou.
+ */
+public record Proposal(List<ProposedOperation> operations,
+    List<OpenQuestion> openQuestions, List<ProposedExample> examples,
+    Explanation explanation, List<String> bypassedApprovals,
+    List<StepChange> changedSteps, boolean partial) {
+
+  public Proposal {
+    Objects.requireNonNull(explanation, "explanation");
+    operations = operations.stream()
+        .sorted(Comparator.comparing(ProposedOperation::type)).toList();
+    openQuestions = List.copyOf(openQuestions);
+    examples = List.copyOf(examples);
+    bypassedApprovals = List.copyOf(bypassedApprovals);
+    changedSteps = List.copyOf(changedSteps);
+  }
+
+  /** A proposta como o modelo a escreveu, antes da conferência. */
+  Proposal(List<ProposedOperation> operations,
+      List<OpenQuestion> openQuestions, List<ProposedExample> examples,
+      Explanation explanation) {
+    this(operations, openQuestions, examples, explanation, List.of(),
+        List.of(), false);
+  }
+
+  Proposal reviewed(List<String> bypassed, List<StepChange> changes) {
+    return new Proposal(operations, openQuestions, examples, explanation,
+        bypassed, changes, partial);
+  }
+
+  /** A mesma proposta, marcada como parcial. */
+  public Proposal asPartial() {
+    return new Proposal(operations, openQuestions, examples, explanation,
+        bypassedApprovals, changedSteps, true);
+  }
+
+  /**
+   * A proposta em valores comuns, para ser guardada: a forma do contrato e, só
+   * quando existem, o que a conferência acrescentou.
+   */
+  public Map<String, Object> toValues() {
+    return ProposalWriter.write(this);
+  }
+
+  /** A proposta que {@link #toValues()} escreveu. */
+  public static Proposal ofValues(Map<String, Object> values) {
+    return ProposalContract.readStored(values);
+  }
+
+  boolean saysNothing() {
+    return operations.isEmpty() && openQuestions.isEmpty()
+        && explanation.text().isBlank();
+  }
+}
