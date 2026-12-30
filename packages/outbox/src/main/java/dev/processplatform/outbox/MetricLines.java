@@ -61,6 +61,8 @@ public final class MetricLines {
   public static final String DELETED_WORKSPACE_REFUSALS = "DeletedWorkspaceRefusals";
   /** Consulta da situação do workspace que ficou sem resposta. */
   public static final String WORKSPACE_STATUS_UNAVAILABLE = "WorkspaceStatusUnavailable";
+  /** Pedido que ficou sem resposta porque o access não deu as permissões. */
+  public static final String ACCESS_UNAVAILABLE = "AccessUnavailable";
   /** Erro BPMN que a execução filha entregou à mãe. */
   public static final String ERROR_PROPAGATED = "ErrorPropagated";
   /** Erro BPMN sem captura, que abriu um incidente. */
@@ -106,6 +108,10 @@ public final class MetricLines {
   /** Pedido que a API respondeu com erro, com o código da resposta. */
   public static final String REQUEST_REFUSALS = "RequestRefusals";
 
+  /** Repetição respondida com o resultado guardado, sem gravar de novo. */
+  public static final String REPLAYED_REQUESTS = "ReplayedRequests";
+  /** Pedido recusado porque outra tentativa com a mesma chave não terminou. */
+  public static final String REQUESTS_IN_PROGRESS = "RequestsInProgress";
   /** Gravação que se repetiu porque outro pedido a disputou. */
   public static final String WRITE_DISPUTES = "WriteDisputes";
   /** Tarefa criada: 1 na que ninguém pode assumir e 0 nas outras. */
