@@ -168,13 +168,18 @@ data "aws_iam_policy_document" "task" {
     actions = [
       "dynamodb:GetItem",
       "dynamodb:PutItem",
+      "dynamodb:UpdateItem",
       "dynamodb:DeleteItem",
       "dynamodb:Query",
+      "dynamodb:Scan",
     ]
-    resources = [
-      local.contract["access/table/arn"],
-      "${local.contract["access/table/arn"]}/index/*",
-    ]
+    resources = [local.contract["access/table/arn"]]
+  }
+
+  statement {
+    sid       = "QueryTheIndex"
+    actions   = ["dynamodb:Query"]
+    resources = ["${local.contract["access/table/arn"]}/index/gsi1"]
   }
 
   statement {

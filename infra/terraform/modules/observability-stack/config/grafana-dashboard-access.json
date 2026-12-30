@@ -219,6 +219,117 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Sem resposta do access, por serviço",
+      "description": "O que os chamadores sentem (prazo, 5xx, rede), por serviço e motivo. O run-worker conta esperas, e não pedidos recusados.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (Service, reason) (count_over_time({service_name=~\"board|integration|process|run|run-worker|task\"} |= `\"Name\":\"AccessUnavailable\"` | json Service=\"Service\", reason=\"reason\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{Service}} {{reason}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Repetições com a mesma chave",
+      "description": "Respondidas com o resultado guardado, sem gravar de novo, e recusadas porque a primeira tentativa não tinha terminado, por operation.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (operation) (count_over_time({service_name=\"access\"} |= `\"Name\":\"ReplayedRequests\"` | json operation=\"operation\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "repetida {{operation}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (operation) (count_over_time({service_name=\"access\"} |= `\"Name\":\"RequestsInProgress\"` | json operation=\"operation\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "em andamento {{operation}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Trocas de espaço",
+      "description": "Espaço gravado como o último usado pela pessoa.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({service_name=\"access\"} |= `\"Name\":\"WorkspaceSwitches\"` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "trocas"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
     }
   ]
 }
