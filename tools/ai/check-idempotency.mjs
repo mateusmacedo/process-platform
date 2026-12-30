@@ -28,28 +28,8 @@ const SERVICES = ['access', 'board', 'integration', 'process', 'run', 'task'];
 // gravam registro de domínio.
 const OUT_OF_SCOPE = new Set(['backoffice-bff']);
 
-const UNDECIDED =
-  '#325: decidir entre a chave e a dispensa escrita no contrato';
-
-const WORKSPACE = '/v1/workspaces/{workspaceId}';
-
-const pendingWith = (reason, routes) =>
-  Object.fromEntries(routes.map((route) => [route, reason]));
-
 /** Rotas que ainda não cumprem; a que passa a cumprir sai daqui. */
-export const PENDING = {
-  board: pendingWith(UNDECIDED, [
-    `POST ${WORKSPACE}/boards/{boardId}/automations/{automationId}/test-runs`,
-  ]),
-  run: pendingWith(UNDECIDED, [
-    `POST ${WORKSPACE}/migration-batches/{batchId}/cancellations`,
-    `POST ${WORKSPACE}/migration-plans`,
-    `PATCH ${WORKSPACE}/migration-plans/{planId}`,
-  ]),
-  task: pendingWith(UNDECIDED, [
-    `POST ${WORKSPACE}/tasks/{taskId}/field-checks`,
-  ]),
-};
+export const PENDING = {};
 
 const contractFile = (service) => `${BACKEND}/${service}/openapi/openapi.yaml`;
 
