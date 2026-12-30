@@ -651,3 +651,9 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **Origem**: `retornos/simulacao-backend-4.md`, com as opções das sete escolhas, aceitas. A disputa numa criação responde `409` também em conexão, parceiro, processo, cópia e desativação de versão, que tinham o mesmo defeito.
 - **Exclusão do espaço**: os conjuntos de exemplo seguem o ADR 0046 (exclusão lógica) e ainda vencem em 90 dias. Nada a mudar.
 - **CLS no painel**: o envio passa a limitar o valor ao teto do BFF, para um valor absurdo não derrubar as outras medidas do mesmo envio.
+
+### 85. As sabotagens do pacote 2 e dois testes que faltavam (30/12/2026, 14:17)
+
+- **O que foi feito**: cada uma das 31 proteções centrais foi desligada, uma por vez, com os testes do projeto rodando.
+- **Achado**: duas não derrubavam teste nenhum: a disputa no recibo ao gravar o rascunho e a segunda conferência com a mesma chave que chega entre a leitura e a reserva. **Opções**: 1) escrever os testes; 2) aceitar, porque o código está certo. **Escolhida**: 1: sem o teste, uma mudança futura reabre a falha em silêncio.
+- **Correção do próprio roteiro**: sete sabotagens rodaram primeiro no projeto errado (o núcleo, e não a aplicação, onde os testes moram) e foram repetidas.
