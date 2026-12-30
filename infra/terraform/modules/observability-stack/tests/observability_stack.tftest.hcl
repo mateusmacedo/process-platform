@@ -439,6 +439,14 @@ run "grafana_provisions_a_dashboard_per_domain" {
   }
 
   assert {
+    condition = anytrue([
+      for panel in jsondecode(local.grafana_dashboard_json["integrations"]).panels :
+      strcontains(try(panel.targets[0].expr, ""), "{service_name=\"run\"} |= `\"Name\":\"FieldCheckOverrides\"`")
+    ])
+    error_message = "O painel das integrações precisa mostrar as exceções da conferência no incidente."
+  }
+
+  assert {
     condition = alltrue([
       for name, services in {
         access       = "=~\"assistance|assistance-consumer|board|integration|process|run|run-worker|task\""
@@ -457,12 +465,43 @@ run "grafana_provisions_a_dashboard_per_domain" {
   }
 }
 
+run "grafana_shows_the_field_check_batch" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for measure in ["FieldCheckBatchDuration", "FieldCheckBatchAccepted", "FieldCheckBatchRefused", "FieldCheckBatchUnavailable"] : anytrue(flatten([
+        for panel in jsondecode(local.grafana_dashboard_json["integrations"]).panels : [
+          for target in panel.targets : strcontains(try(target.expr, ""), "{service_name=\"activity-worker\"} |= `\"Name\":\"${measure}\"`")
+        ]
+      ]))
+    ])
+    error_message = "O painel de integrações mostra os lotes por resultado, os valores por veredito e a duração da conferência em lote."
+  }
+
+  assert {
+    condition = anytrue([
+      for panel in jsondecode(local.grafana_dashboard_json["integrations"]).panels :
+      strcontains(try(panel.targets[0].expr, ""), "|= `field_check_batch`") && strcontains(try(panel.targets[0].expr, ""), "sum by (codes)")
+    ])
+    error_message = "O painel mostra os motivos que a linha field_check_batch registra."
+  }
+
+  assert {
+    condition = one([
+      for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules :
+      strcontains(rule.data[0].model.expr, "result!~\"rate_limited|too_many_checked_values\"") if rule.uid == "conferencia-lote-falhando"
+    ])
+    error_message = "O limite estourado e o teto de valores não alertam."
+  }
+}
+
 run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
   command = plan
 
   assert {
-    condition     = toset([for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.uid]) == toset(["outbox-parada", "incidente-aberto", "erro-servidor-painel", "access-instancia-fora", "access-indisponivel", "tela-lenta", "interacao-lenta", "assistencia-falhas", "assistencia-gasto-perto-do-teto", "assistencia-teto-de-gasto"])
-    error_message = "A outbox parada, o incidente aberto, o erro no servidor do painel, a falta de instância do access, a falta de resposta dele, a tela lenta para carregar ou responder e a falha e o gasto da operação assistida têm alerta."
+    condition     = toset([for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.uid]) == toset(["outbox-parada", "incidente-aberto", "erro-servidor-painel", "access-instancia-fora", "access-indisponivel", "tela-lenta", "interacao-lenta", "assistencia-falhas", "assistencia-gasto-perto-do-teto", "assistencia-teto-de-gasto", "conferencia-lote-falhando", "conferencia-lote-indisponivel"])
+    error_message = "A outbox parada, o incidente aberto, o erro no servidor do painel, a falta de instância do access, a falta de resposta dele, a tela lenta para carregar ou responder, a falha e o gasto da operação assistida e a conferência em lote que falha ou fica sem resposta têm alerta."
   }
 
   assert {
@@ -488,7 +527,7 @@ run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
     condition = alltrue([
       for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules :
       anytrue([
-        for name in ["runs", "messages", "logs", "access", "realtime", "assistance"] :
+        for name in ["runs", "messages", "logs", "access", "realtime", "assistance", "integrations"] :
         jsondecode(local.grafana_dashboard_json[name]).uid == rule.dashboardUid
         && contains([for panel in jsondecode(local.grafana_dashboard_json[name]).panels : panel.id], rule.panelId)
       ])

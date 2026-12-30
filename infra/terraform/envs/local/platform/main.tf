@@ -285,6 +285,8 @@ module "contract" {
       "backoffice/cognito-client/secret-arn"      = aws_secretsmanager_secret.backoffice_cognito_client.arn
       "run/cognito-client/id"                     = module.identity.machine_client_ids["run"]
       "run/cognito-client/secret-arn"             = aws_secretsmanager_secret.run_cognito_client.arn
+      "run/field-check-client/id"                 = module.identity.machine_client_ids["run-field-check"]
+      "run/field-check-client/secret-arn"         = aws_secretsmanager_secret.run_field_check_client.arn
       "task/cognito-client/id"                    = module.identity.machine_client_ids["task"]
       "task/cognito-client/secret-arn"            = aws_secretsmanager_secret.task_cognito_client.arn
       "activity-worker/cognito-client/id"         = module.identity.machine_client_ids["activity-worker"]

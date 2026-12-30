@@ -7,8 +7,10 @@
 # NOTE: o client de máquina do run lê as versões publicadas no process, para o
 # worker do Temporal carregar o grafo (ADR 0030 e ADR 0033), e consulta o
 # diretório no access, para achar o candidato que sai de uma expressão. Os da conferência
-# de campo por API (ADR 0054): o do task chama o activity-worker, e o do
-# activity-worker lê a conexão no process. Os do board e do integration só
+# de campo por API (ADR 0054): o do task e o run-field-check, da API do run,
+# chamam o activity-worker, cada um com o seu segredo, e o do activity-worker lê a
+# conexão no process. O run-field-check é separado do client do worker do run para a
+# API não herdar os escopos dele. Os do board e do integration só
 # consultam no access a situação do workspace, com um escopo próprio, para não
 # lerem o diretório; o run pede o mesmo escopo antes de um efeito. O do
 # assistance consulta no access as permissões de quem pediu a sugestão e a
@@ -53,6 +55,7 @@ module "identity" {
       ]
     }
     task            = { scopes = ["process-platform-services/connections.check"] }
+    run-field-check = { scopes = ["process-platform-services/connections.check"] }
     activity-worker = { scopes = ["process-platform-services/processes.read"] }
     board           = { scopes = ["process-platform-services/workspaces.status"] }
     integration     = { scopes = ["process-platform-services/workspaces.status"] }
@@ -113,6 +116,20 @@ resource "aws_secretsmanager_secret_version" "task_cognito_client" {
   secret_string = jsonencode({
     client_id     = module.identity.machine_client_ids["task"]
     client_secret = module.identity.machine_client_secrets["task"]
+  })
+}
+
+resource "aws_secretsmanager_secret" "run_field_check_client" {
+  name                    = "process-platform/local/run/field-check-client"
+  description             = "Cognito machine client credentials used by the run API to check fields"
+  recovery_window_in_days = 0
+}
+
+resource "aws_secretsmanager_secret_version" "run_field_check_client" {
+  secret_id = aws_secretsmanager_secret.run_field_check_client.id
+  secret_string = jsonencode({
+    client_id     = module.identity.machine_client_ids["run-field-check"]
+    client_secret = module.identity.machine_client_secrets["run-field-check"]
   })
 }
 

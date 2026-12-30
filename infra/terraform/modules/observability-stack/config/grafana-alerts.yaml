@@ -301,6 +301,56 @@ groups:
               queryType: instant
               expr: >-
                 sum(count_over_time({service_name=~"assistance|assistance-consumer"} |= `"Name":"SpendRefusals"` [15m]))
+      # WHY: o limite estourado e o teto de valores são recusas de quem pede, e
+      # não falha da conferência.
+      - uid: conferencia-lote-falhando
+        title: Conferência em lote falhando
+        condition: B
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: integracoes
+        panelId: 10
+        annotations:
+          summary: 'Um lote de conferência falhou nos últimos 10 minutos (resultado {{ $labels.result }}). A linha field_check_batch, com o requestId, está no Logs do activity-worker.'
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum by (result) (count_over_time({service_name="activity-worker"} |= `"Name":"FieldCheckBatchFailures"` | json falhas="FieldCheckBatchFailures", result="result" | falhas > 0 | result!~"rate_limited|too_many_checked_values" [10m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      # WHY: uma indisponibilidade isolada é do destino; o alerta espera ela durar.
+      - uid: conferencia-lote-indisponivel
+        title: Conferência em lote sem resposta do destino
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: integracoes
+        panelId: 11
+        annotations:
+          summary: 'Há mais de 5 minutos os lotes de conferência têm valor sem resposta do destino. O motivo está no campo codes da linha field_check_batch.'
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum(sum_over_time({service_name="activity-worker"} |= `"Name":"FieldCheckBatchUnavailable"` | json valor="FieldCheckBatchUnavailable" | unwrap valor | __error__=`` [10m]))
           - refId: B
             datasourceUid: __expr__
             model:

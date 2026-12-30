@@ -331,6 +331,193 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Conferência em lote: lotes",
+      "description": "Lotes conferidos pela função, por resultado: ok ou o código da recusa (rate_limited, too_many_checked_values e as falhas).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (result) (count_over_time({service_name=\"activity-worker\"} |= `\"Name\":\"FieldCheckBatchDuration\"` | json result=\"result\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{result}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Conferência em lote: valores por veredito",
+      "description": "Valores distintos aceitos, recusados e indisponíveis nos lotes.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 45,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(sum_over_time({service_name=\"activity-worker\"} |= `\"Name\":\"FieldCheckBatchAccepted\"` | json valor=\"FieldCheckBatchAccepted\" | unwrap valor | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "aceitos"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(sum_over_time({service_name=\"activity-worker\"} |= `\"Name\":\"FieldCheckBatchRefused\"` | json valor=\"FieldCheckBatchRefused\" | unwrap valor | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "recusados"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(sum_over_time({service_name=\"activity-worker\"} |= `\"Name\":\"FieldCheckBatchUnavailable\"` | json valor=\"FieldCheckBatchUnavailable\" | unwrap valor | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "indisponíveis"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Conferência em lote: duração",
+      "description": "Percentil 95 do lote inteiro; o prazo da função para responder é de 7,5 s.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.95, {service_name=\"activity-worker\"} |= `\"Name\":\"FieldCheckBatchDuration\"` | json valor=\"FieldCheckBatchDuration\" | unwrap valor | __error__=`` [$__auto]) by (Service)",
+          "queryType": "range",
+          "legendFormat": "p95"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Conferência em lote: motivos",
+      "description": "Linhas field_check_batch com motivo de indisponibilidade ou de vaga não liberada, pelos códigos e suas contagens.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 54,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (codes) (count_over_time({service_name=\"activity-worker\"} |= `field_check_batch` | json codes=\"codes\" | codes!=\"\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{codes}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Exceções da conferência no incidente",
+      "description": "Incidentes concluídos com um valor que a API recusou ou não respondeu, por uma pessoa com a permissão da exceção (medida FieldCheckOverrides do run).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({service_name=\"run\"} |= `\"Name\":\"FieldCheckOverrides\"` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "exceções"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
     }
   ]
 }
