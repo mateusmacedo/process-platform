@@ -1,5 +1,6 @@
 import { CFormInput, CFormTextarea } from '@coreui/react';
 import { type KeyboardEvent, useId, useState } from 'react';
+import { useFormGuard } from '@/core/session/use-form-guard';
 
 export interface CommittedFieldProps {
   readonly label: string;
@@ -31,6 +32,7 @@ export function CommittedField({
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
+  useFormGuard({ value: draft, pristine: value });
   if (seen !== value) {
     setSeen(value);
     setDraft(value);

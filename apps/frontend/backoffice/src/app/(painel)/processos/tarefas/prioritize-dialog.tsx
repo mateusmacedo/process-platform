@@ -1,9 +1,8 @@
 import { CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { TaskData } from '@/shared/api/task-contract';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
-
 import { PriorityOptions } from './priority-options';
 
 export interface PrioritizeDialogProps {
@@ -31,6 +30,7 @@ function PrioritizeForm({
   const selectId = useId();
   const helpId = useId();
   const [priority, setPriority] = useState(task.priority);
+  useFormGuard({ value: priority });
   return (
     <ConfirmModal
       visible

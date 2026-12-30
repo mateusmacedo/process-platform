@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { type SubmitEvent, useId, useState } from 'react';
 
 import { useSession } from '@/core/session/session-context';
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import {
   ACCESS_NAME_MAX_LENGTH,
@@ -12,7 +13,6 @@ import {
 } from '@/shared/api/access-contract';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
-
 import { defaultAccessApi } from '../access-api-default';
 import type { AccessLoad } from '../use-access-load';
 import { workspaceHref } from './espaco/workspace-screen';
@@ -146,6 +146,7 @@ function NewWorkspaceForm({ api, onCreated }: Readonly<NewWorkspaceFormProps>) {
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  useFormGuard({ value: name, pristine: '' });
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();

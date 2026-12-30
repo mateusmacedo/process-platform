@@ -1,6 +1,7 @@
 'use client';
 
 import { type SubmitEvent, useState } from 'react';
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { ApiError } from '@/shared/api/api-result';
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import type {
@@ -69,6 +70,7 @@ export function WebhookFormDialog({
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  useFormGuard({ value: draft });
   const editing = webhook !== null;
   const problems: DraftProblems = attempted ? draftProblems(draft) : {};
 

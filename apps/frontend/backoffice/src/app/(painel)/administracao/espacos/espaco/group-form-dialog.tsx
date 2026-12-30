@@ -1,7 +1,7 @@
 'use client';
 
 import { type SubmitEvent, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import {
   type AccessApi,
   accessErrorMessage,
@@ -16,7 +16,6 @@ import {
 import type { ApiError, ApiResult } from '@/shared/api/api-result';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
-
 import { savedText, withArticle } from './directory-view';
 import { type GroupFormDraft, GroupFormFields } from './group-form-fields';
 import { changedSinceReading } from './stale-reading';
@@ -84,6 +83,7 @@ export function GroupFormDialog({
   const [draft, setDraft] = useState<GroupFormDraft>(() => draftOf(group));
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<ApiError | null>(null);
+  useFormGuard({ value: draft });
   const editing = group !== null;
   const incomplete =
     draft.name.trim() === '' || draft.people.size > GROUP_MAX_MEMBERS;

@@ -53,6 +53,11 @@ export interface IntentQueue {
   /** Tira a primeira intenção da fila e encerra a espera dela com o desfecho. */
   readonly settleFirst: (outcome: IntentOutcome) => void;
   readonly markSent: (entry: QueuedIntent) => void;
+  /**
+   * Tira da fila o que não está sendo enviado. A espera dos retirados não termina: quem pediu está saindo da tela, e um
+   * desfecho dispararia aviso ou continuação do que a pessoa mandou descartar.
+   */
+  readonly discardWaiting: (inFlight: boolean) => void;
   /** A falha passageira que parou a fila; `null` a libera. */
   readonly stallWith: (message: string | null) => void;
   readonly stalled: () => boolean;
@@ -86,6 +91,13 @@ export function createIntentQueue(): IntentQueue {
     },
     markSent: (entry) => {
       sent.add(entry);
+    },
+    discardWaiting(inFlight) {
+      queue.splice(inFlight ? 1 : 0);
+      if (!inFlight) {
+        stall = null;
+        retrying = false;
+      }
     },
     stallWith: (message) => {
       stall = message;

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
   resolveActiveWorkspace,
+  TAB_OWNER_STORAGE_KEY,
   TAB_WORKSPACE_STORAGE_KEY,
 } from '@/core/session/active-workspace';
 import { requestedWorkspaceOf } from '@/core/session/panel-address';
@@ -37,6 +38,8 @@ interface SessionState {
 interface WorkspaceChoice {
   readonly addressId: string | null;
   readonly tabId: string | null;
+  /** A pessoa que usou o `tabId`; `null` enquanto não há espaço guardado com pessoa ou a sessão não informa o id. */
+  readonly ownerId: string | null;
   readonly lostId?: string;
 }
 
@@ -60,19 +63,33 @@ const UNAVAILABLE: SessionState = {
  * WHY: armazenamento bloqueado ou indisponível (modo privado, render no servidor) não pode derrubar a sessão; sem
  * escolha salva, vale a ordem de `resolveActiveWorkspace`.
  */
-function readTabWorkspaceId(): string | null {
+function readTabStorage(key: string): string | null {
   try {
-    return window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY);
+    return window.sessionStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
+interface TabWorkspace {
+  readonly workspaceId: string;
+  readonly ownerId: string;
+}
+
 /** WHY: o erro é descartado porque, com o armazenamento cheio ou bloqueado, o endereço ainda leva o espaço. */
-function writeTabWorkspaceId(workspaceId: string): void {
+function writeTabWorkspace({ workspaceId, ownerId }: TabWorkspace): void {
   try {
     window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, workspaceId);
+    window.sessionStorage.setItem(TAB_OWNER_STORAGE_KEY, ownerId);
   } catch {}
+}
+
+/** WHY: espaço guardado sem pessoa tem origem desconhecida e não é usado, nem quando a sessão não informa o id. */
+function readTabChoice(): Pick<WorkspaceChoice, 'tabId' | 'ownerId'> {
+  const ownerId = readTabStorage(TAB_OWNER_STORAGE_KEY);
+  const tabId =
+    ownerId === null ? null : readTabStorage(TAB_WORKSPACE_STORAGE_KEY);
+  return { tabId, ownerId };
 }
 
 /** WHY: no render do servidor não há endereço; a escolha é relida no navegador. */
@@ -80,11 +97,22 @@ function initialChoice(currentPath: () => string): WorkspaceChoice {
   try {
     return {
       addressId: requestedWorkspaceOf(currentPath()),
-      tabId: readTabWorkspaceId(),
+      ...readTabChoice(),
     };
   } catch {
-    return { addressId: null, tabId: null };
+    return { addressId: null, tabId: null, ownerId: null };
   }
+}
+
+/** O que a aba guardou só vale para quem o guardou. */
+function choiceOf(
+  choice: WorkspaceChoice,
+  personId: string | null,
+): WorkspaceChoice {
+  if (choice.ownerId === personId) {
+    return choice;
+  }
+  return { addressId: choice.addressId, tabId: null, ownerId: personId };
 }
 
 function permissionsOf(
@@ -137,7 +165,9 @@ export function useBffSession({
   currentPath,
 }: BffSessionOptions): Session {
   const [state, setState] = useState<SessionState>(LOADING);
-  const [choice, setChoice] = useState(() => initialChoice(currentPath));
+  const [storedChoice, setChoice] = useState(() => initialChoice(currentPath));
+  const personId = state.user?.personId ?? null;
+  const choice = choiceOf(storedChoice, personId);
 
   const applyCheck = useCallback(
     (check: SessionCheck) => {
@@ -185,7 +215,7 @@ export function useBffSession({
   }, [api, navigate]);
 
   const selectWorkspace = useCallback((workspaceId: string) => {
-    setChoice(({ tabId }) => ({ addressId: workspaceId, tabId }));
+    setChoice((current) => ({ ...current, addressId: workspaceId }));
   }, []);
 
   const {
@@ -195,23 +225,28 @@ export function useBffSession({
   } = resolveActiveWorkspace({
     workspaces: state.workspaces,
     accountIds: state.recentWorkspaceIds,
-    ...choice,
+    addressId: choice.addressId,
+    tabId: choice.tabId,
   });
   const resolvedId = activeWorkspace?.id;
 
-  if (resolvedId !== undefined && resolvedId !== choice.tabId) {
+  const changed =
+    resolvedId !== choice.tabId || storedChoice.ownerId !== personId;
+  if (resolvedId !== undefined && changed) {
     setChoice({
       addressId: lostId === undefined ? choice.addressId : null,
       tabId: resolvedId,
+      ownerId: personId,
       lostId: lostId ?? choice.lostId,
     });
   }
 
+  const { tabId: storedTabId, ownerId: storedOwnerId } = storedChoice;
   useEffect(() => {
-    if (choice.tabId !== null) {
-      writeTabWorkspaceId(choice.tabId);
+    if (storedTabId !== null && storedOwnerId !== null) {
+      writeTabWorkspace({ workspaceId: storedTabId, ownerId: storedOwnerId });
     }
-  }, [choice.tabId]);
+  }, [storedTabId, storedOwnerId]);
 
   useForbiddenRecheck({ workspaceId: resolvedId, recheck });
 

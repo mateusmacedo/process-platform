@@ -1,4 +1,5 @@
 import { type ReactNode, type SubmitEvent, useState } from 'react';
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import type { BoardLane, BoardRules } from '../model/board';
 import {
@@ -62,6 +63,7 @@ export function BoardFormDialog({
   const [prefixEdited, setPrefixEdited] = useState(!suggestPrefix);
   const [doneLaneId, setDoneLaneId] = useState(initial.doneLaneId ?? '');
   const [rules, setRules] = useState(initial.rules ?? {});
+  useFormGuard({ value: [name, prefix, doneLaneId, rules] });
 
   const validName = validateName(name);
   const keyPrefix = normalizeKeyPrefix(prefix);

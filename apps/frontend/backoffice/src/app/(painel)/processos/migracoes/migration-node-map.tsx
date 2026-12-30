@@ -2,6 +2,7 @@
 
 import { CButton, CFormSelect } from '@coreui/react';
 import { useState } from 'react';
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { MigrationApi } from '@/shared/api/migration-api';
 import type { MigrationPlan } from '@/shared/api/migration-contract';
 import { EmptyState } from '@/shared/ui/states';
@@ -39,6 +40,10 @@ export function MigrationNodeMap(props: Readonly<MigrationNodeMapProps>) {
   );
   const [notice, setNotice] = useState<Notice | null>(null);
   const [saving, setSaving] = useState(false);
+  useFormGuard({
+    value: nodeMapToSave(edit),
+    pristine: nodeMapToSave(initialNodeMap(plan.nodeMap, origin, target)),
+  });
 
   if (origin.length === 0) {
     return <EmptyState message="A versão de origem não tem nós." />;

@@ -1,7 +1,7 @@
 'use client';
 
 import { type SubmitEvent, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import {
   displayNameOf,
@@ -10,7 +10,6 @@ import {
 } from '@/shared/api/access-contract';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
-
 import {
   type AttributeProblems,
   type AttributeRow,
@@ -49,6 +48,7 @@ export function MemberAttributesDialog({
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  useFormGuard({ value: rows });
   const name = displayNameOf(member);
   const problems = attributeProblems(rows);
 

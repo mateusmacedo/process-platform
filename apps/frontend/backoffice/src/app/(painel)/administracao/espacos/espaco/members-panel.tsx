@@ -2,7 +2,7 @@
 
 import { CButton } from '@coreui/react';
 import { useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
 import {
   displayNameOf,
@@ -184,6 +184,10 @@ function AddMember({ api, workspace, onAdded }: Readonly<AddMemberProps>) {
   const toast = useToast();
   const [person, setPerson] = useState<Person | null>(null);
   const [roles, setRoles] = useState<ReadonlySet<string>>(new Set());
+  useFormGuard({
+    value: { person, roles: [...roles] },
+    pristine: { person: null, roles: [] },
+  });
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const alreadyMember = workspace.members.some(

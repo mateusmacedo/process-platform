@@ -1,5 +1,6 @@
 import { CButton, CFormSelect } from '@coreui/react';
 import { type SubmitEvent, useEffect, useId, useState } from 'react';
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { WorkspaceBoard } from '../model/workspace';
 import type { RelatedBoards, RelatedCard } from '../store/related-boards';
 
@@ -36,6 +37,7 @@ export function RelationAddForm({
   const [boardId, setBoardId] = useState('');
   const [cardId, setCardId] = useState('');
   const [cards, setCards] = useState<CardsState>({ kind: 'idle' });
+  useFormGuard({ value: cardId, pristine: '' });
 
   useEffect(() => {
     if (boardId === '') {

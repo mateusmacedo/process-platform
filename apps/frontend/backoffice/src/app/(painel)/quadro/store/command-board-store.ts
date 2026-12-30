@@ -83,6 +83,13 @@ export function createCommandBoardStore(
       return board.snapshot().board;
     },
     flush: runner.flush,
+    async discardUnsent() {
+      queue.discardWaiting(runner.sending());
+      board.publish();
+      await runner.flush();
+      queue.discardWaiting(false);
+      board.publish();
+    },
     readings: createBoardReadings({
       scope,
       board: () => board.snapshot().board,

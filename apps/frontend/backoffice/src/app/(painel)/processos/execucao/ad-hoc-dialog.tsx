@@ -1,6 +1,6 @@
 import { CFormInput, CFormTextarea } from '@coreui/react';
 import { useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import {
   MAX_TASK_CANDIDATES,
   type TaskCandidate,
@@ -8,7 +8,6 @@ import {
 import { CandidateChoices } from '@/shared/process/task-candidates-fields';
 import type { Registration } from '@/shared/process/use-registration';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
-
 import type { AdHocDraft } from './use-ad-hoc-activities';
 
 const NAME_MAX_LENGTH = 200;
@@ -33,6 +32,7 @@ function AdHocForm({ adding }: Readonly<AdHocDialogProps>) {
   const [instructions, setInstructions] = useState('');
   const [due, setDue] = useState('');
   const [chosen, setChosen] = useState(NO_CANDIDATES);
+  useFormGuard({ value: [name, instructions, due, chosen] });
 
   const draft: AdHocDraft = {
     name: name.trim(),

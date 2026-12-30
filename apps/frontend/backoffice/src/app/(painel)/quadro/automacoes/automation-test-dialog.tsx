@@ -2,7 +2,7 @@
 
 import { CFormLabel, CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type {
   AutomationData,
   AutomationRunResultData,
@@ -12,7 +12,6 @@ import { boardErrorMessage } from '@/shared/api/board-errors';
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import { CheckField } from '@/shared/ui/check-field';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
-
 import { ACTION_LABELS } from './automation-action-row';
 import type { ActionType } from './automation-draft';
 import { TRIGGER_VERSION } from './automation-draft';
@@ -87,6 +86,7 @@ export function AutomationTestDialog(
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<AutomationRunResultData | null>(null);
   const [extras, setExtras] = useState<SampleExtras>(NO_SAMPLE_EXTRAS);
+  useFormGuard({ value: [column, hasParent, extras] });
   const [failure, setFailure] = useState<string | null>(null);
 
   const run = async () => {

@@ -1,7 +1,6 @@
 import { useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
-
 import type { StructureField } from '../model/structure-fields';
 import {
   isPayloadComplete,
@@ -51,6 +50,7 @@ function MessageForm({
   onCancel,
 }: Readonly<MessageFormProps>) {
   const [typed, setTyped] = useState<TypedPayload>({});
+  useFormGuard({ value: typed });
   const { wait, fields } = request;
   return (
     <ConfirmModal

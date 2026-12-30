@@ -151,5 +151,7 @@ export interface BoardCommandStore {
   readonly refresh: () => Promise<Board | null>;
   /** Termina quando não há mais comando esperando a vez, tenha ele dado certo ou não. */
   readonly flush: () => Promise<void>;
+  /** Abandona os pedidos que ainda não saíram e espera o que está sendo enviado. */
+  readonly discardUnsent: () => Promise<void>;
   readonly readings: BoardReadings;
 }

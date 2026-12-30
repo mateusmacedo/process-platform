@@ -24,6 +24,7 @@ import {
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { useSession } from '@/core/session/session-context';
+import { useSwitchGuards } from '@/core/session/switch-guards';
 import { type ColorMode, useColorMode } from '@/shared/hooks/use-color-mode';
 import { useIsClient } from '@/shared/hooks/use-is-client';
 import { PanelLink } from '@/shared/ui/panel-link';
@@ -31,6 +32,8 @@ import { PanelLink } from '@/shared/ui/panel-link';
 import { AppBreadcrumb } from './app-breadcrumb';
 import { THEME_STORAGE_KEY } from './color-mode';
 import { useShell } from './shell-context';
+import { SignOutDialog } from './sign-out-dialog';
+import type { UnsavedSwitch } from './unsaved-changes';
 import { WorkspaceDialog } from './workspace-dialog';
 import { WorkspaceMenu } from './workspace-menu';
 
@@ -82,6 +85,17 @@ export function AppHeader() {
   const [switching, setSwitching] = useState(false);
   const { sidebarVisible, setSidebarVisible } = useShell();
   const { user, signOut } = useSession();
+  const guards = useSwitchGuards();
+  const [leaving, setLeaving] = useState<UnsavedSwitch>();
+
+  function requestSignOut(end: () => void): void {
+    const pending = guards?.pending() ?? [];
+    if (pending.length === 0) {
+      end();
+      return;
+    }
+    setLeaving({ pending, proceed: end });
+  }
   const { colorMode, setColorMode } = useColorMode(THEME_STORAGE_KEY);
   const currentMode = useCurrentColorModeOption(colorMode);
 
@@ -172,7 +186,11 @@ export function AppHeader() {
                 Perfil
               </CDropdownItem>
               {signOut && (
-                <CDropdownItem as="button" onClick={signOut} type="button">
+                <CDropdownItem
+                  as="button"
+                  onClick={() => requestSignOut(signOut)}
+                  type="button"
+                >
                   <CIcon className="me-2" icon={cilAccountLogout} />
                   Sair
                 </CDropdownItem>
@@ -185,6 +203,12 @@ export function AppHeader() {
         <AppBreadcrumb />
       </CContainer>
       {switching && <WorkspaceDialog onClose={() => setSwitching(false)} />}
+      {leaving && (
+        <SignOutDialog
+          onClose={() => setLeaving(undefined)}
+          question={leaving}
+        />
+      )}
     </CHeader>
   );
 }

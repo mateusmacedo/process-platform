@@ -2,7 +2,7 @@
 
 import { CButton } from '@coreui/react';
 import { useCallback, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import {
   type AccessApi,
   accessErrorMessage,
@@ -16,7 +16,6 @@ import { permissionLabel } from '@/shared/api/permission-labels';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
-
 import { useAccessLoad } from '../../use-access-load';
 import { RoleDelete } from './role-delete';
 import { isCompleteRole, RoleForm } from './role-form';
@@ -163,6 +162,7 @@ function RoleDialog({
   const [draft, setDraft] = useState<RoleDraft>(draftOf(role));
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  useFormGuard({ value: draft });
 
   const save = async () => {
     setSaving(true);

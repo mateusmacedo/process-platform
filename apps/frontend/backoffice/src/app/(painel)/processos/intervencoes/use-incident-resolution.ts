@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import type { IncidentResolution } from '@/shared/api/run-api';
 import { incidentErrorMessage } from '@/shared/api/run-errors';
@@ -206,6 +206,7 @@ export function useIncidentResolution(
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(false);
   const [repeatAcknowledged, setRepeatAcknowledged] = useState(false);
+  useFormGuard({ value: [kind, exit, values, assignee, note] });
   const needsRepeatAck = repeatsUncertainEffect(incident, kind);
   const rules = useFormRules(incident.fields);
   const fields = rules.visible(values);

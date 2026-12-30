@@ -1,6 +1,6 @@
 import { CButton, CFormInput } from '@coreui/react';
 import { useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { payloadFields } from './event-payload';
 import type { Declarations, EventDefinitionType } from './model/declarations';
 import { payloadValues, type TypedPayload } from './model/typed-payload';
@@ -43,12 +43,18 @@ export function EventAnswerForm({
   const id = useId();
   const [typedKey, setTypedKey] = useState(initialKey);
   const [typed, setTyped] = useState<TypedPayload>({});
+  const [sent, setSent] = useState<readonly [string, TypedPayload]>([
+    initialKey,
+    {},
+  ]);
+  useFormGuard({ value: [typedKey, typed], pristine: sent });
   const key = typedKey.trim();
   const fields = payloadFields({ declarations, type, key });
   const note = noteFor?.(key) ?? null;
 
   function send() {
     const values = payloadValues({ fields, typed });
+    setSent([typedKey, typed]);
     onSend({ key, ...(fields.length > 0 && { values }) });
   }
 

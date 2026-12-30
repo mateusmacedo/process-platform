@@ -1,34 +1,45 @@
 'use client';
 
 import {
-  CAlert,
   CBadge,
-  CButton,
   CFormInput,
   CListGroup,
   CListGroupItem,
   CModal,
   CModalBody,
-  CModalFooter,
   CModalHeader,
   CModalTitle,
-  CSpinner,
 } from '@coreui/react';
 import { usePathname, useRouter } from 'next/navigation';
 import { type FocusEvent, useEffect, useId, useState } from 'react';
 
 import { WORKSPACE_PARAM } from '@/core/session/panel-address';
 import { useSession } from '@/core/session/session-context';
-import {
-  type SwitchGuard,
-  useSwitchGuards,
-} from '@/core/session/switch-guards';
+import { useSwitchGuards } from '@/core/session/switch-guards';
 
 import { switchTarget } from './switch-target';
+import {
+  type UnsavedLabels,
+  UnsavedQuestion,
+  type UnsavedSwitch,
+  useUnsavedAnswer,
+} from './unsaved-changes';
 import { workspaceChoices } from './workspace-choices';
 
-const SAVE_FAILED =
-  'Não foi possível salvar. Tente de novo ou troque sem salvar.';
+const LABELS: UnsavedLabels = {
+  warning:
+    'Há alterações que ainda não foram salvas neste espaço. Se trocar sem salvar, elas são descartadas.',
+  discard: 'Trocar sem salvar',
+  save: 'Salvar e trocar',
+  saveFailed: 'Não foi possível salvar. Tente de novo ou troque sem salvar.',
+};
+
+function resultsSummary(count: number): string {
+  if (count === 1) {
+    return '1 espaço encontrado';
+  }
+  return `${count} espaços encontrados`;
+}
 
 interface WorkspaceListProps {
   readonly onChoose: (workspaceId: string) => void;
@@ -59,7 +70,10 @@ function WorkspaceList({ onChoose }: Readonly<WorkspaceListProps>) {
         type="search"
         value={query}
       />
-      <div aria-live="polite" id={resultsId}>
+      <p aria-live="polite" className="visually-hidden">
+        {resultsSummary(choices.length)}
+      </p>
+      <div id={resultsId}>
         {choices.length === 0 ? (
           <p className="text-body-secondary mb-0">Nada encontrado.</p>
         ) : (
@@ -67,16 +81,16 @@ function WorkspaceList({ onChoose }: Readonly<WorkspaceListProps>) {
             {choices.map((workspace) => {
               const current = workspace.id === activeWorkspace?.id;
               return (
-                <CListGroupItem
-                  aria-current={current ? 'true' : undefined}
-                  as="button"
-                  className="d-flex justify-content-between align-items-center text-start"
-                  key={workspace.id}
-                  onClick={() => onChoose(workspace.id)}
-                  type="button"
-                >
-                  <span className="text-break">{workspace.name}</span>
-                  {current && <CBadge color="primary">Em uso</CBadge>}
+                <CListGroupItem as="li" className="p-0" key={workspace.id}>
+                  <button
+                    aria-current={current ? 'true' : undefined}
+                    className="list-group-item list-group-item-action border-0 d-flex justify-content-between align-items-center text-start"
+                    onClick={() => onChoose(workspace.id)}
+                    type="button"
+                  >
+                    <span className="text-break">{workspace.name}</span>
+                    {current && <CBadge color="primary">Em uso</CBadge>}
+                  </button>
                 </CListGroupItem>
               );
             })}
@@ -92,60 +106,6 @@ function focusSearch(event: FocusEvent<HTMLElement>): void {
   if (event.target === event.currentTarget) {
     event.currentTarget.querySelector<HTMLElement>('[data-autofocus]')?.focus();
   }
-}
-
-interface UnsavedFooterProps {
-  readonly saving: boolean;
-  readonly onCancel: () => void;
-  readonly onDiscard: () => void;
-  /** Ausente quando alguma tela pendente não sabe gravar. */
-  readonly onSave?: () => void;
-}
-
-function UnsavedFooter({
-  saving,
-  onCancel,
-  onDiscard,
-  onSave,
-}: Readonly<UnsavedFooterProps>) {
-  return (
-    <CModalFooter>
-      <CButton
-        color="secondary"
-        disabled={saving}
-        onClick={onCancel}
-        type="button"
-      >
-        Cancelar
-      </CButton>
-      <CButton
-        color="danger"
-        disabled={saving}
-        onClick={onDiscard}
-        type="button"
-        variant="outline"
-      >
-        Trocar sem salvar
-      </CButton>
-      {onSave && (
-        <CButton
-          color="primary"
-          disabled={saving}
-          onClick={onSave}
-          type="button"
-        >
-          {saving && <CSpinner aria-hidden="true" className="me-2" size="sm" />}
-          Salvar e trocar
-        </CButton>
-      )}
-    </CModalFooter>
-  );
-}
-
-/** Uma troca de espaço à espera da resposta sobre o que não foi salvo. */
-export interface UnsavedSwitch {
-  readonly pending: readonly SwitchGuard[];
-  readonly proceed: () => void;
 }
 
 export interface WorkspaceDialogProps {
@@ -170,8 +130,7 @@ export function WorkspaceDialog({
   const guards = useSwitchGuards();
   const { activeWorkspace } = useSession();
   const [chosen, setChosen] = useState<UnsavedSwitch>();
-  const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const answer = useUnsavedAnswer();
   const question = interrupted ?? chosen;
 
   useEffect(() => guards?.openDialog(), [guards]);
@@ -199,71 +158,32 @@ export function WorkspaceDialog({
     setChosen({ pending, proceed: () => switchTo(workspaceId) });
   }
 
-  function discardAndProceed({ proceed }: UnsavedSwitch) {
-    guards?.clear();
-    proceed();
-  }
-
-  async function saveAndProceed(answered: UnsavedSwitch) {
-    setSaving(true);
-    setSaveFailed(false);
-    const results = await Promise.all(
-      answered.pending.map((guard) => guard.save?.()),
-    );
-    setSaving(false);
-    if (results.every(Boolean)) {
-      discardAndProceed(answered);
-      return;
-    }
-    setSaveFailed(true);
-  }
-
-  const canSave = question?.pending.every((guard) => guard.save !== undefined);
   return (
     <CModal
       aria-labelledby={titleId}
-      backdrop={saving ? 'static' : true}
-      keyboard={!saving}
+      backdrop={answer.busy ? 'static' : true}
+      keyboard={!answer.busy}
       onClose={onClose}
       onFocus={focusSearch}
       scrollable
       visible
     >
-      <CModalHeader closeButton={!saving}>
+      <CModalHeader ariaCloseLabel="Fechar" closeButton={!answer.busy}>
         <CModalTitle id={titleId}>
           {question ? 'Alterações não salvas' : 'Trocar de espaço'}
         </CModalTitle>
       </CModalHeader>
-      <CModalBody>
-        {question ? (
-          <>
-            <p className="mb-0">
-              Há alterações que ainda não foram salvas neste espaço. Se trocar
-              sem salvar, elas são descartadas.
-            </p>
-            {saveFailed && (
-              <CAlert className="mt-3 mb-0" color="danger">
-                {SAVE_FAILED}
-              </CAlert>
-            )}
-          </>
-        ) : (
-          <WorkspaceList onChoose={choose} />
-        )}
-      </CModalBody>
-      {question && (
-        <UnsavedFooter
+      {question ? (
+        <UnsavedQuestion
+          answer={answer}
+          labels={LABELS}
           onCancel={onClose}
-          onDiscard={() => discardAndProceed(question)}
-          onSave={
-            canSave
-              ? () => {
-                  void saveAndProceed(question);
-                }
-              : undefined
-          }
-          saving={saving}
+          question={question}
         />
+      ) : (
+        <CModalBody>
+          <WorkspaceList onChoose={choose} />
+        </CModalBody>
       )}
     </CModal>
   );

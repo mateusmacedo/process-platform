@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { AccessApi } from '@/shared/api/access-api';
 import type { Person } from '@/shared/api/access-contract';
 import type {
@@ -111,6 +111,7 @@ export function AutomationEditor(props: Readonly<AutomationEditorProps>) {
   const [failure, setFailure] = useState<string | null>(null);
   const [refused, setRefused] = useState<AutomationFieldMessages>({});
   const [pickedPeople, setPickedPeople] = useState<Record<string, Person>>({});
+  useFormGuard({ value: draft });
 
   useEffect(() => {
     if (automation === null) {

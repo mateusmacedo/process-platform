@@ -1,6 +1,6 @@
 import { CButton, CFormInput } from '@coreui/react';
 import { useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import type { EventDefinitionType } from '../model/declarations';
 import { EVENT_TYPE_SPECS } from '../model/event-types';
 
@@ -28,6 +28,7 @@ export function NewDeclarationForm({
   const codeId = useId();
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
+  useFormGuard({ value: [name, code] });
   const spec = EVENT_TYPE_SPECS[type];
   const hasCode = spec.codeMember !== undefined;
   const needsCode = hasCode && codeRequired;

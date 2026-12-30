@@ -3,6 +3,7 @@ import CIcon from '@coreui/icons-react';
 import { CButton, CFormInput } from '@coreui/react';
 import { type KeyboardEvent, type SubmitEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { useFormGuard } from '@/core/session/use-form-guard';
 
 export interface InlineAddFormProps {
   /** Texto do botão que abre o campo. */
@@ -27,6 +28,7 @@ export function InlineAddForm({
 }: Readonly<InlineAddFormProps>) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
+  useFormGuard({ value, pristine: '' });
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 

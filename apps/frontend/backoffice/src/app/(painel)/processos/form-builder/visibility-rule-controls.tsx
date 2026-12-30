@@ -1,9 +1,8 @@
 import { CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { fieldKeys, stepFieldName } from '@/shared/process/field-keys';
 import type { StepField } from '@/shared/process/fields';
-
 import type { RuleState } from '../model/field-visibility';
 import {
   comparisonsFor,
@@ -74,6 +73,8 @@ export function VisibilityRuleControls({
 }: Readonly<VisibilityRuleControlsProps>) {
   const hintId = useId();
   const [pending, setPending] = useState<Draft | null>(null);
+  const incomplete = pending?.expression === expression && !pending.complete;
+  useFormGuard({ value: incomplete, pristine: false });
   const draft =
     pending?.expression === expression
       ? pending

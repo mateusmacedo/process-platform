@@ -1,8 +1,7 @@
 import { CButton, CFormInput, CFormSelect, CFormTextarea } from '@coreui/react';
 import { type SubmitEvent, useId, useState } from 'react';
-
+import { useFormGuard } from '@/core/session/use-form-guard';
 import { CheckField } from '@/shared/ui/check-field';
-
 import type { CardFieldDefinition } from '../model/card-field-types';
 import {
   EMPTY_FIELD_FORM,
@@ -228,6 +227,7 @@ export function CardTypeFieldForm({
     field ? formOf(field) : EMPTY_FIELD_FORM,
   );
   const [problems, setProblems] = useState<FormProblems>({});
+  useFormGuard({ value: form });
   const titleProblem = problems.title ?? refusals.title;
   const optionsProblem = problems.options ?? refusals.options;
 

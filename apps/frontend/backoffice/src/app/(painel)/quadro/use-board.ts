@@ -91,7 +91,10 @@ export function useBoard(params: UseBoardParams): BoardState {
   }, [store, loading]);
 
   useUnsavedWarning(status.kind !== 'saved');
-  useSwitchGuard({ hasChanges: status.kind !== 'saved' });
+  useSwitchGuard({
+    hasChanges: status.kind !== 'saved',
+    discard: () => store.discardUnsent(),
+  });
   useReloadOnFocus({
     enabled: loaded && status.kind === 'saved',
     reload: () => {
