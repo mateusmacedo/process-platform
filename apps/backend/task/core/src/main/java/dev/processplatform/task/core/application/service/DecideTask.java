@@ -1,5 +1,6 @@
 package dev.processplatform.task.core.application.service;
 
+import dev.processplatform.process.graph.domain.model.FieldVerdict;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -13,7 +14,6 @@ import dev.processplatform.task.core.domain.model.Caller;
 import dev.processplatform.task.core.domain.model.Change;
 import dev.processplatform.task.core.domain.model.CommandContext;
 import dev.processplatform.task.core.domain.model.CommandRequest;
-import dev.processplatform.task.core.domain.model.FieldVerdict;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.PendingCheck;
 import dev.processplatform.task.core.domain.model.PersonId;

@@ -1,5 +1,6 @@
 package dev.processplatform.task.core.domain.model;
 
+import dev.processplatform.process.graph.domain.model.FieldVerdict;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

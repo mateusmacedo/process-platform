@@ -9,8 +9,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import dev.processplatform.process.graph.domain.model.CellAddress;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
+import dev.processplatform.process.graph.domain.model.FormVisibility;
+import dev.processplatform.process.graph.domain.model.GroupCells;
+import dev.processplatform.process.graph.domain.model.GroupSize;
+import dev.processplatform.process.graph.domain.model.RowRules;
+import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.process.graph.domain.model.StepInstance;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.TaskError;
@@ -385,10 +392,18 @@ public record TaskForm(StepKind kind, Resolution resolution,
    * demais.
    */
   public PendingCheck typedCheck(String fieldId, String value) {
-    for (int position = 0; position < fields.size(); position++) {
-      FormField field = fields.get(position);
+    return typedCheck(Optional.empty(), fieldId, value);
+  }
+
+  /** A mesma conferência, também de um subcampo do grupo indicado. */
+  public PendingCheck typedCheck(Optional<String> groupId, String fieldId,
+      String value) {
+    List<FormField> level = levelOf(groupId);
+    for (int position = 0; position < level.size(); position++) {
+      FormField field = level.get(position);
       if (field.id().equals(fieldId) && field.check().isPresent()) {
-        return pendingCheck(field, field.shownLabel(position), value)
+        String id = groupId.map(group -> group + "/" + fieldId).orElse(fieldId);
+        return pendingCheck(field, id, field.shownLabel(position), value, false)
             .orElseThrow(() -> TaskError.invalidInput(EMPTY_VALUE));
       }
     }
@@ -407,17 +422,41 @@ public record TaskForm(StepKind kind, Resolution resolution,
     List<PendingCheck> pending = new ArrayList<>();
     for (int position = 0; position < fields.size(); position++) {
       FormField field = fields.get(position);
-      if (field.check().isEmpty()) {
-        continue;
+      Object value = decision.values().get(field.id());
+      if (field.type() == FieldType.GROUP) {
+        addCells(pending, field, field.shownLabel(position), value);
+      } else if (field.check().isPresent()) {
+        pendingCheck(field, field.id(), field.shownLabel(position), value,
+            false).ifPresent(pending::add);
       }
-      pendingCheck(field, field.shownLabel(position),
-          decision.values().get(field.id())).ifPresent(pending::add);
     }
     return pending;
   }
 
+  private static void addCells(List<PendingCheck> pending, FormField group,
+      String groupLabel, Object value) {
+    if (!(value instanceof List<?> rows)) {
+      return;
+    }
+    for (int row = 0; row < rows.size(); row++) {
+      if (!(rows.get(row) instanceof Map<?, ?> cells)) {
+        continue;
+      }
+      for (int position = 0; position < group.fields().size(); position++) {
+        FormField subfield = group.fields().get(position);
+        if (subfield.check().isPresent()) {
+          pendingCheck(subfield,
+              CellAddress.of(group.id(), row + 1, subfield.id()),
+              groupLabel + ", linha " + (row + 1) + ": "
+                  + subfield.shownLabel(position),
+              cells.get(subfield.id()), true).ifPresent(pending::add);
+        }
+      }
+    }
+  }
+
   private static Optional<PendingCheck> pendingCheck(FormField field,
-      String label, Object value) {
+      String id, String label, Object value, boolean cell) {
     if (value == null) {
       return Optional.empty();
     }
@@ -428,14 +467,30 @@ public record TaskForm(StepKind kind, Resolution resolution,
       return Optional.empty();
     }
     CheckedValue.require(text, label);
-    return Optional.of(new PendingCheck(field.id(), label,
-        field.check().orElseThrow(), text));
+    return Optional.of(new PendingCheck(id, label,
+        field.check().orElseThrow(), text, cell));
   }
 
   /** As regras do campo de arquivo com esse id; vazio para os demais. */
   public Optional<FileRules> fileRules(String fieldId) {
-    return fields.stream().filter(field -> field.id().equals(fieldId))
+    return fileRules(Optional.empty(), fieldId);
+  }
+
+  /** As mesmas regras, também de um subcampo do grupo indicado. */
+  public Optional<FileRules> fileRules(Optional<String> groupId,
+      String fieldId) {
+    return levelOf(groupId).stream().filter(field -> field.id().equals(fieldId))
         .findFirst().flatMap(FormField::file);
+  }
+
+  private List<FormField> levelOf(Optional<String> groupId) {
+    if (groupId.isEmpty()) {
+      return fields;
+    }
+    return fields.stream()
+        .filter(field -> field.type() == FieldType.GROUP
+            && field.id().equals(groupId.get()))
+        .findFirst().map(FormField::fields).orElse(List.of());
   }
 
   /**
@@ -461,50 +516,69 @@ public record TaskForm(StepKind kind, Resolution resolution,
    * a etapa não aceita.
    */
   TaskDecision accept(TaskDecision decision, ExpressionEngine expressions) {
-    Set<String> hidden = HiddenFields.of(StepFields.of(fields),
-        decision.values(), expressions);
+    List<StepField> steps = StepFields.of(fields);
+    Set<String> hidden = HiddenFields.of(steps, decision.values(), expressions);
     TaskDecision accepted = decision.without(hidden);
+    Function<StepField, RowRules> rows = group -> RowRules.ALL;
+    if (steps.stream().anyMatch(StepField::isGroup)) {
+      rows = FormVisibility.read(steps, accepted.values(), expressions)::rowsOf;
+      accepted = accepted.withValues(
+          GroupCells.withoutHidden(steps, accepted.values(), expressions));
+    }
     FileFields.requireAvailable(fields, accepted.values());
-    check(accepted, hidden);
+    check(accepted, hidden, rows);
+    requireSize(steps, accepted.values());
     return accepted;
   }
 
-  private void check(TaskDecision decision, Set<String> hidden) {
-    Optional<String> refusal = switch (decision.action()) {
-      case COMPLETE -> completing(decision, hidden);
-      case CHOOSE -> choosing(decision, hidden);
-      case RAISE -> raising(decision);
+  private static void requireSize(List<StepField> steps,
+      Map<String, Object> values) {
+    StepField oversized = GroupSize.firstOversized(steps, values);
+    if (oversized != null) {
+      String message = "O grupo " + oversized.label() + " tem dados demais.";
+      throw TaskError.invalidInput(message,
+          List.of(new TaskError.Field(oversized.id(), message)));
+    }
+  }
+
+  private void check(TaskDecision decision, Set<String> hidden,
+      Function<StepField, RowRules> rows) {
+    Optional<AnswerCheck.Refusal> refusal = switch (decision.action()) {
+      case COMPLETE -> completing(decision, hidden, rows);
+      case CHOOSE -> choosing(decision, hidden, rows);
+      case RAISE -> raising(decision).map(AnswerCheck.Refusal::new);
     };
     if (refusal.isPresent()) {
-      throw TaskError.invalidInput(refusal.get());
+      throw TaskError.invalidInput(refusal.get().message(),
+          refusal.get().fields());
     }
   }
 
-  private Optional<String> completing(TaskDecision decision,
-      Set<String> hidden) {
+  private Optional<AnswerCheck.Refusal> completing(TaskDecision decision,
+      Set<String> hidden, Function<StepField, RowRules> rows) {
     if (resolution != Resolution.COMPLETE) {
-      return Optional.of(CHOICE_EXPECTED);
+      return Optional.of(new AnswerCheck.Refusal(CHOICE_EXPECTED));
     }
     return AnswerCheck.refusal(StepFields.of(fields), decision.values(),
-        hidden);
+        hidden, rows);
   }
 
-  private Optional<String> choosing(TaskDecision decision,
-      Set<String> hidden) {
+  private Optional<AnswerCheck.Refusal> choosing(TaskDecision decision,
+      Set<String> hidden, Function<StepField, RowRules> rows) {
     if (resolution != Resolution.CHOOSE) {
-      return Optional.of(NOTHING_TO_CHOOSE);
+      return Optional.of(new AnswerCheck.Refusal(NOTHING_TO_CHOOSE));
     }
     boolean many = decision.exits().size() > 1;
     if (many && kind != StepKind.INCLUSIVE_SPLIT) {
-      return Optional.of(ONE_EXIT_ONLY);
+      return Optional.of(new AnswerCheck.Refusal(ONE_EXIT_ONLY));
     }
     for (String exit : decision.exits()) {
       if (!has(choices, exit)) {
-        return Optional.of(INVALID_EXIT);
+        return Optional.of(new AnswerCheck.Refusal(INVALID_EXIT));
       }
     }
     return AnswerCheck.refusal(StepFields.of(fields), decision.values(),
-        hidden);
+        hidden, rows);
   }
 
   private Optional<String> raising(TaskDecision decision) {

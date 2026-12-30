@@ -14,7 +14,9 @@ import jakarta.validation.constraints.NotNull;
  */
 public record TaskFileRequest(@NotBlank String fieldId, @NotNull String name,
     @NotNull @Schema(format = "byte",
-        description = "O conteúdo do arquivo em base64") String content) {
+        description = "O conteúdo do arquivo em base64") String content,
+    @Schema(nullable = true,
+        description = "O grupo do subcampo do arquivo") String groupId) {
 
   FileContent decoded() {
     return Base64Content.decode(content).map(FileContent::new)

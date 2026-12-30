@@ -1,7 +1,8 @@
 package dev.processplatform.task.core.domain.port.out;
 
+import dev.processplatform.process.graph.domain.model.FieldVerdict;
+import java.util.List;
 import java.util.Objects;
-import dev.processplatform.task.core.domain.model.FieldVerdict;
 import dev.processplatform.task.core.domain.model.PendingCheck;
 import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.TaskId;
@@ -45,6 +46,34 @@ public interface FieldChecker {
       Objects.requireNonNull(field, "field");
       Objects.requireNonNull(person, "person");
       Objects.requireNonNull(purpose, "purpose");
+    }
+  }
+
+  /**
+   * Os vereditos de um lote, na ordem dos campos, quando a decisão confere
+   * células de um grupo. O limite estourado recusa o lote inteiro.
+   */
+  default Uni<List<FieldVerdict>> checkAll(Batch batch) {
+    return Uni.join()
+        .all(batch.fields().stream()
+            .map(field -> check(new Request(batch.workspace(), batch.task(),
+                field, batch.person(), Purpose.DECIDING)))
+            .toList())
+        .andFailFast();
+  }
+
+  /**
+   * NOTE: {@code fields} traz um campo por valor distinto, e {@code cells},
+   * quantos campos e células esperam esses vereditos.
+   */
+  record Batch(WorkspaceId workspace, TaskId task, List<PendingCheck> fields,
+      int cells, PersonId person) {
+
+    public Batch {
+      Objects.requireNonNull(workspace, "workspace");
+      Objects.requireNonNull(task, "task");
+      fields = List.copyOf(fields);
+      Objects.requireNonNull(person, "person");
     }
   }
 }

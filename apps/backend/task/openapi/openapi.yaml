@@ -167,10 +167,13 @@ components:
           type: string
           enum:
           - text
+          - long-text
           - number
           - date
           - choice
           - checkbox
+          - list
+          - file
     Decision:
       type: object
       properties:
@@ -288,6 +291,11 @@ components:
           pattern: \S
         value:
           type: string
+        groupId:
+          type:
+          - string
+          - "null"
+          description: O grupo do subcampo conferido
     FieldCheckResponse:
       type: object
       properties:
@@ -451,6 +459,11 @@ components:
           type: string
           description: O conteúdo do arquivo em base64
           format: byte
+        groupId:
+          type:
+          - string
+          - "null"
+          description: O grupo do subcampo do arquivo
     TaskFileResponse:
       type: object
       properties:
@@ -1252,7 +1265,8 @@ paths:
                 $ref: "#/components/schemas/DecisionReceiptResponse"
         "400":
           description: "Entrada inválida, decisão que a etapa não aceita ou Idempotency-Key\
-            \ ausente"
+            \ ausente (invalid_input), ou mais de 50 valores distintos para conferir\
+            \ por API (too_many_checked_values)"
           content:
             application/json:
               schema:
