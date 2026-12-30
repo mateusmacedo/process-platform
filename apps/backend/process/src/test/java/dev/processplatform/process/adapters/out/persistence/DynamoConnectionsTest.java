@@ -9,6 +9,7 @@ import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.canceled;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.page;
+import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.receiptImage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,14 +64,26 @@ class DynamoConnectionsTest {
         false);
   }
 
+  /**
+   * NOTE: a imagem é o item da conexão e nada além dele; o segredo mora no
+   * cofre, e um atributo a mais aqui derruba a igualdade.
+   */
+  private static void assertImageWithoutSecret(Connection connection,
+      Map<String, AttributeValue> image) {
+    assertEquals(ConnectionItems.connection(connection), image);
+    assertFalse(image.containsKey("secret"));
+  }
+
   @Test
   void addsTheConnectionAndReservesItsName() {
     dynamo.acceptsWrites();
 
-    await(connections.add(authenticated()));
+    await(connections.add(authenticated(), MockedDynamo.CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(2, actions.size());
+    assertEquals(3, actions.size());
+    assertImageWithoutSecret(authenticated(),
+        receiptImage(actions, "connection"));
     var item = actions.get(0).put().item();
     assertEquals("WS#w-1#CONNECTION#c-1", item.get("pk").s());
     assertEquals("CONNECTION", item.get("sk").s());
@@ -87,7 +101,8 @@ class DynamoConnectionsTest {
     dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED));
 
     assertEquals(ProcessError.Code.CONNECTION_NAME_TAKEN,
-        codeOf(() -> await(connections.add(authenticated()))));
+        codeOf(() -> await(
+            connections.add(authenticated(), MockedDynamo.CONTEXT))));
   }
 
   @Test
@@ -95,7 +110,8 @@ class DynamoConnectionsTest {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE));
 
     assertEquals(ProcessError.Code.CONFLICT,
-        codeOf(() -> await(connections.add(authenticated()))));
+        codeOf(() -> await(
+            connections.add(authenticated(), MockedDynamo.CONTEXT))));
   }
 
   @Test
@@ -149,7 +165,7 @@ class DynamoConnectionsTest {
     Connection changed = read.change(new ConnectionChanges(null, null, null,
         null, null, null, List.of(), null, false), LATER);
 
-    await(connections.replace(read, changed));
+    await(connections.replace(read, changed, MockedDynamo.CONTEXT));
 
     String expression = dynamo.transaction().transactItems().get(0).update()
         .updateExpression();
@@ -185,10 +201,11 @@ class DynamoConnectionsTest {
     Connection changed = read.change(new ConnectionChanges(null, null, 8, "",
         null, null, null, null, false), LATER);
 
-    await(connections.replace(read, changed));
+    await(connections.replace(read, changed, MockedDynamo.CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(1, actions.size());
+    assertEquals(2, actions.size());
+    assertImageWithoutSecret(changed, receiptImage(actions, "connection"));
     var update = actions.get(0).update();
     assertEquals("1",
         update.expressionAttributeValues().get(":was_revision").n());
@@ -202,10 +219,13 @@ class DynamoConnectionsTest {
     dynamo.acceptsWrites();
     Connection read = authenticated();
 
-    await(connections.replace(read, read.change(rename("Clientes"), LATER)));
+    Connection renamed = read.change(rename("Clientes"), LATER);
+
+    await(connections.replace(read, renamed, MockedDynamo.CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(3, actions.size());
+    assertEquals(4, actions.size());
+    assertImageWithoutSecret(renamed, receiptImage(actions, "connection"));
     assertEquals("WS#w-1#CONNECTIONNAME#clientes",
         actions.get(1).put().item().get("pk").s());
     assertEquals("WS#w-1#CONNECTIONNAME#pedidos",
@@ -219,21 +239,25 @@ class DynamoConnectionsTest {
     dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED, NONE));
 
     assertEquals(ProcessError.Code.CONNECTION_NAME_TAKEN,
-        codeOf(() -> await(connections.replace(read, renamed))));
+        codeOf(() -> await(
+            connections.replace(read, renamed, MockedDynamo.CONTEXT))));
 
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
-        codeOf(() -> await(connections.replace(read, renamed))));
+        codeOf(() -> await(
+            connections.replace(read, renamed, MockedDynamo.CONTEXT))));
   }
 
   @Test
   void removesTheConnectionAndItsNameOnlyWhenNoVersionUsesIt() {
     dynamo.acceptsWrites();
 
-    await(connections.remove(authenticated()));
+    await(connections.remove(authenticated(), MockedDynamo.CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
+    assertEquals(3, actions.size());
+    assertEquals(Map.of(), receiptImage(actions, "empty"));
     var delete = actions.get(0).delete();
     assertEquals("attribute_exists(pk) AND #revision = :revision"
         + " AND attribute_not_exists(#inUse)", delete.conditionExpression());
@@ -250,7 +274,7 @@ class DynamoConnectionsTest {
     dynamo.reads(ConnectionItems.connection(read));
 
     assertEquals(ProcessError.Code.CONNECTION_IN_USE,
-        codeOf(() -> await(connections.remove(read))));
+        codeOf(() -> await(connections.remove(read, MockedDynamo.CONTEXT))));
   }
 
   @Test
@@ -261,7 +285,7 @@ class DynamoConnectionsTest {
         .connection(read.change(rename("Clientes"), LATER)));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
-        codeOf(() -> await(connections.remove(read))));
+        codeOf(() -> await(connections.remove(read, MockedDynamo.CONTEXT))));
   }
 
   @Test
@@ -270,6 +294,7 @@ class DynamoConnectionsTest {
     dynamo.reads(null);
 
     assertEquals(ProcessError.Code.CONNECTION_NOT_FOUND,
-        codeOf(() -> await(connections.remove(authenticated()))));
+        codeOf(() -> await(
+            connections.remove(authenticated(), MockedDynamo.CONTEXT))));
   }
 }

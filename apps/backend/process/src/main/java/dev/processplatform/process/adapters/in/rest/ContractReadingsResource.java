@@ -1,5 +1,6 @@
 package dev.processplatform.process.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -68,6 +69,8 @@ public class ContractReadingsResource {
           + " entrou",
       content = @Content(schema = @Schema(
           implementation = ContractReadingResponse.class)))
+  @Extension(name = "x-idempotency-exempt",
+      value = "Só lê o contrato enviado; não grava nada")
   @POST
   @Consumes(MediaType.APPLICATION_JSON)
   public Uni<ContractReadingResponse> read(

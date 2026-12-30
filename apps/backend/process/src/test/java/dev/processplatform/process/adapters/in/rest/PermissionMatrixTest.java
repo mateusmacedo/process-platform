@@ -58,6 +58,8 @@ class PermissionMatrixTest {
   private static final String PROCESS = W + "/processes/{processId}";
   private static final String DOCUMENT = "{\"document\":" + Documents.VALID
       + "}";
+  private static final String SAMPLE_SET = "{\"name\":\"Matriz\","
+      + "\"input\":{},\"answers\":[]}";
 
   // NOTE: o catálogo do access (Permission.java do access-core); a pessoa da
   // matriz recebe todas, menos as que a linha tira.
@@ -103,6 +105,14 @@ class PermissionMatrixTest {
       Route.get(PROCESS + "/draft").allOf(READ),
       Route.put(PROCESS + "/draft").body(DOCUMENT).allOf(UPDATE),
       Route.get(PROCESS + "/draft/revisions").allOf(READ),
+      Route.get(PROCESS + "/draft/revisions/{number}").allOf(READ),
+      Route.post(PROCESS + "/draft/revisions/{number}/restore").allOf(UPDATE),
+      Route.get(PROCESS + "/sample-sets").allOf(UPDATE),
+      Route.post(PROCESS + "/sample-sets").body(SAMPLE_SET).allOf(UPDATE),
+      Route.get(PROCESS + "/sample-sets/{sampleSetId}").allOf(UPDATE),
+      Route.put(PROCESS + "/sample-sets/{sampleSetId}").body(SAMPLE_SET)
+          .allOf(UPDATE),
+      Route.delete(PROCESS + "/sample-sets/{sampleSetId}").allOf(UPDATE),
       Route.post(PROCESS + "/simulations").body(DOCUMENT).allOf(READ),
       Route.post(PROCESS + "/validations").body(DOCUMENT).allOf(READ),
       Route.get(PROCESS + "/versions").allOf(READ),

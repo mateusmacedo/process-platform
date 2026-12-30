@@ -7,7 +7,6 @@ import java.util.Map;
 
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.Update;
-import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 
 /**
  * Uma atualização condicional de um item: o que muda, o que sai e as
@@ -52,15 +51,6 @@ final class Changes {
     return Update.builder().tableName(table).key(key)
         .updateExpression(expression())
         .conditionExpression(String.join(" AND ", conditions))
-        .expressionAttributeNames(names).expressionAttributeValues(values)
-        .build();
-  }
-
-  UpdateItemRequest toRequest(String table, Map<String, AttributeValue> key) {
-    Update update = toUpdate(table, key);
-    return UpdateItemRequest.builder().tableName(table).key(key)
-        .updateExpression(update.updateExpression())
-        .conditionExpression(update.conditionExpression())
         .expressionAttributeNames(names).expressionAttributeValues(values)
         .build();
   }

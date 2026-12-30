@@ -40,6 +40,7 @@ dependencies {
       "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
   implementation project(':process-core')
   implementation project(':process-graph')
+  implementation project(':idempotency')
   implementation project(':process-cel')
   implementation project(':process-document')
   implementation project(':rest-errors')

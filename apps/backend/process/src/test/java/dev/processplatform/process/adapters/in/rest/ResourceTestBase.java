@@ -15,6 +15,7 @@ import dev.processplatform.process.adapters.out.persistence.InMemoryConnections;
 import dev.processplatform.process.adapters.out.persistence.InMemoryDefinitions;
 import dev.processplatform.process.adapters.out.persistence.InMemoryDraftDocuments;
 import dev.processplatform.process.adapters.out.persistence.InMemoryReceipts;
+import dev.processplatform.process.adapters.out.persistence.InMemorySampleSets;
 import dev.processplatform.process.adapters.out.persistence.InMemoryVersions;
 import dev.processplatform.process.adapters.out.rest.AccessClient;
 import io.quarkus.test.InjectMock;
@@ -56,6 +57,9 @@ abstract class ResourceTestBase {
   @Inject
   InMemoryConnectionSecrets secrets;
 
+  @Inject
+  InMemorySampleSets sampleSets;
+
   @BeforeEach
   void startEmpty() {
     definitions.clear();
@@ -64,6 +68,7 @@ abstract class ResourceTestBase {
     receipts.clear();
     connections.clear();
     secrets.clear();
+    sampleSets.clear();
     grant(ALL);
   }
 

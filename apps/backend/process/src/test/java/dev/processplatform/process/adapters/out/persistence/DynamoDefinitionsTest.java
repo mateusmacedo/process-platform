@@ -12,6 +12,7 @@ import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.canceled;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.page;
+import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.receiptImage;
 import static dev.processplatform.process.adapters.out.persistence.MockedDynamo.summary;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -171,19 +172,21 @@ class DynamoDefinitionsTest {
     dynamo.acceptsWrites();
     ProcessSummary created = summary("p-1", "Admissão", 0, 0);
 
-    ProcessSummary stored = await(definitions.create(created));
+    ProcessSummary stored = await(
+        definitions.create(created, MockedDynamo.CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
     assertEquals(1, stored.definition().revision().value());
-    assertEquals(3, actions.size());
+    assertEquals(4, actions.size());
+    assertEquals(row(stored), receiptImage(actions, "definition"));
     assertEquals("WS#w-1#PROCESS#p-1",
         actions.get(0).put().item().get("pk").s());
     assertEquals("WS#w-1#PROCESSNAME#admissão",
         actions.get(1).put().item().get("pk").s());
     assertEquals("REVISION#0000000002",
         actions.get(2).put().item().get("sk").s());
-    actions.forEach(action -> assertEquals("attribute_not_exists(pk)",
-        action.put().conditionExpression()));
+    actions.subList(0, 3).forEach(action -> assertEquals(
+        "attribute_not_exists(pk)", action.put().conditionExpression()));
   }
 
   @Test
@@ -191,7 +194,8 @@ class DynamoDefinitionsTest {
     dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED, NONE));
 
     assertEquals(ProcessError.Code.NAME_TAKEN, codeOf(
-        () -> await(definitions.create(summary("p-1", "Admissão", 0, 0)))));
+        () -> await(definitions.create(summary("p-1", "Admissão", 0, 0),
+            MockedDynamo.CONTEXT))));
   }
 
   @Test
@@ -199,7 +203,8 @@ class DynamoDefinitionsTest {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
 
     assertEquals(ProcessError.Code.CONFLICT, codeOf(
-        () -> await(definitions.create(summary("p-1", "Admissão", 0, 0)))));
+        () -> await(definitions.create(summary("p-1", "Admissão", 0, 0),
+            MockedDynamo.CONTEXT))));
   }
 
   @Test
@@ -207,7 +212,8 @@ class DynamoDefinitionsTest {
     dynamo.refusesWrites(canceled(CONFLICT, NONE, NONE));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED, codeOf(
-        () -> await(definitions.create(summary("p-1", "Admissão", 0, 0)))));
+        () -> await(definitions.create(summary("p-1", "Admissão", 0, 0),
+            MockedDynamo.CONTEXT))));
   }
 
   @Test
@@ -216,10 +222,13 @@ class DynamoDefinitionsTest {
     ProcessSummary read = summary("p-1", "Admissão", 3, 0);
     ProcessDefinition changed = read.definition().describe(null);
 
-    ProcessSummary saved = await(definitions.save(read, changed, NOW));
+    ProcessSummary saved = await(
+        definitions.save(read, changed, NOW, MockedDynamo.CONTEXT));
 
     TransactWriteItemsRequest sent = dynamo.transaction();
-    assertEquals(1, sent.transactItems().size());
+    assertEquals(2, sent.transactItems().size());
+    assertEquals(row(saved),
+        receiptImage(sent.transactItems(), "definition"));
     var update = sent.transactItems().get(0).update();
     assertTrue(update.updateExpression().contains("REMOVE #description"));
     assertEquals("#revision = :was_revision", update.conditionExpression());
@@ -236,10 +245,12 @@ class DynamoDefinitionsTest {
     ProcessDefinition changed = read.definition().rename("Contratação",
         ProcessNames.none());
 
-    await(definitions.save(read, changed, NOW));
+    ProcessSummary saved = await(
+        definitions.save(read, changed, NOW, MockedDynamo.CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(3, actions.size());
+    assertEquals(4, actions.size());
+    assertEquals(row(saved), receiptImage(actions, "definition"));
     assertEquals("WS#w-1#PROCESSNAME#contratação",
         actions.get(1).put().item().get("pk").s());
     assertEquals("WS#w-1#PROCESSNAME#admissão",
@@ -255,7 +266,7 @@ class DynamoDefinitionsTest {
 
     assertEquals(ProcessError.Code.NAME_TAKEN,
         codeOf(() -> await(definitions.save(read, read.definition().rename(
-            "Contratação", ProcessNames.none()), NOW))));
+            "Contratação", ProcessNames.none()), NOW, MockedDynamo.CONTEXT))));
   }
 
   @Test
@@ -264,7 +275,8 @@ class DynamoDefinitionsTest {
     ProcessSummary read = summary("p-1", "Admissão", 3, 0);
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED, codeOf(
-        () -> await(definitions.save(read, read.definition(), NOW))));
+        () -> await(definitions.save(read, read.definition(), NOW,
+            MockedDynamo.CONTEXT))));
   }
 
   @Test
@@ -274,14 +286,16 @@ class DynamoDefinitionsTest {
     ProcessDefinition.DraftSaved saved = read.definition().saveDraft(2,
         new DraftRevisionId("r-new"), Graph.empty(), ANA, NOW);
 
-    ProcessSummary written = await(definitions.saveDraft(read, saved));
+    ProcessSummary written = await(
+        definitions.saveDraft(read, saved, MockedDynamo.CONTEXT));
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
-    assertEquals(2, actions.size());
+    assertEquals(3, actions.size());
     assertEquals("r-p-1", actions.get(0).update().expressionAttributeValues()
         .get(":was_draftRevisionId").s());
     assertEquals("REVISION#0000000003",
         actions.get(1).put().item().get("sk").s());
+    assertEquals(row(written), receiptImage(actions, "definition"));
     assertEquals(saved.revision(), written.draftRevision());
   }
 
@@ -293,7 +307,8 @@ class DynamoDefinitionsTest {
         new DraftRevisionId("r-new"), Graph.empty(), ANA, NOW);
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
-        codeOf(() -> await(definitions.saveDraft(read, saved))));
+        codeOf(() -> await(
+            definitions.saveDraft(read, saved, MockedDynamo.CONTEXT))));
   }
 
   @Test
@@ -304,7 +319,8 @@ class DynamoDefinitionsTest {
         new DraftRevisionId("r-new"), Graph.empty(), ANA, NOW);
 
     assertEquals(ProcessError.Code.CONFLICT,
-        codeOf(() -> await(definitions.saveDraft(read, saved))));
+        codeOf(() -> await(
+            definitions.saveDraft(read, saved, MockedDynamo.CONTEXT))));
   }
 
   @Test
@@ -316,11 +332,29 @@ class DynamoDefinitionsTest {
 
     List<TransactWriteItem> actions = dynamo.transaction().transactItems();
     assertEquals(4, actions.size());
-    var receipt = actions.get(3).put();
-    assertEquals("WS#w-1#IDEMPOTENCY#p-ana#key-1",
-        receipt.item().get("pk").s());
-    assertEquals("hash-1", receipt.item().get("requestHash").s());
+    assertEquals(row(stored), receiptImage(actions, "definition"));
     assertEquals(1, stored.definition().revision().value());
+  }
+
+  @Test
+  void answersConflictWhenTheSameRequestAlreadyWroteTheReceipt() {
+    ProcessSummary first = summary("p-1", "Admissão", 1, 0);
+    dynamo.refusesWrites(canceled(NONE, NONE, NONE, CONDITION_FAILED));
+    dynamo.reads(ReceiptItems.write(TABLE.value(), WS, CONTEXT, row(first),
+        NOW).put().item());
+
+    assertEquals(ProcessError.Code.CONFLICT, codeOf(
+        () -> await(definitions.create(summary("p-1", "Admissão", 0, 0),
+            CONTEXT))));
+  }
+
+  @Test
+  void answersConflictWhileTheSameRequestIsStillWritingItsReceipt() {
+    dynamo.refusesWrites(canceled(NONE, NONE, NONE, CONFLICT));
+
+    assertEquals(ProcessError.Code.CONFLICT, codeOf(
+        () -> await(definitions.create(summary("p-1", "Admissão", 0, 0),
+            CONTEXT))));
   }
 
   @Test
@@ -342,7 +376,7 @@ class DynamoDefinitionsTest {
     dynamo.refusesWrites(canceled(NONE, NONE, NONE, CONDITION_FAILED));
     dynamo.reads(ReceiptItems.write(TABLE.value(), WS,
         new dev.processplatform.process.core.domain.model.CommandContext(ANA,
-            CONTEXT.key(), "other-hash"),
+            CONTEXT.key(), "other-hash", "other-path"),
         row(first), NOW).put().item());
 
     assertEquals(ProcessError.Code.IDEMPOTENCY_KEY_REUSED, codeOf(

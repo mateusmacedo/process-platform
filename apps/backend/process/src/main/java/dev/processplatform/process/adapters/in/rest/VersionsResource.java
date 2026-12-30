@@ -13,7 +13,6 @@ import dev.processplatform.process.core.application.service.DeactivateVersion;
 import dev.processplatform.process.core.application.service.ListVersions;
 import dev.processplatform.process.core.application.service.PublishVersion;
 import dev.processplatform.process.core.application.service.ReadVersion;
-import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.rest.errors.ErrorResponse;
@@ -27,9 +26,7 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.UriInfo;
 
 /**
  * NOTE: publicar grava a versão imutável do rascunho (ADR 0039). Exige a
@@ -60,12 +57,16 @@ public class VersionsResource {
   private final ReadVersion readVersion;
   private final DeactivateVersion deactivateVersion;
 
+  private final KeyedRequests keyed;
+
   VersionsResource(PublishVersion publishVersion, ListVersions listVersions,
-      ReadVersion readVersion, DeactivateVersion deactivateVersion) {
+      ReadVersion readVersion, DeactivateVersion deactivateVersion,
+      KeyedRequests keyed) {
     this.publishVersion = publishVersion;
     this.listVersions = listVersions;
     this.readVersion = readVersion;
     this.deactivateVersion = deactivateVersion;
+    this.keyed = keyed;
   }
 
   @APIResponse(responseCode = "201",
@@ -100,14 +101,13 @@ public class VersionsResource {
   public Uni<RestResponse<VersionSummaryResponse>> publish(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String processId,
-      @RestHeader(ProcessesResource.IDEMPOTENCY_KEY) @NotNull @Pattern(
-          regexp = ProcessesResource.KEY_FORMAT) String idempotencyKey,
-      @RestHeader("If-Match") String ifMatch, @Context UriInfo uri) {
+      @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
+          regexp = KeyedRequests.FORMAT) String idempotencyKey,
+      @RestHeader("If-Match") String ifMatch) {
     return publishVersion
         .execute(new PublishVersion.Command(new WorkspaceId(workspaceId),
             new ProcessId(processId), IfMatch.draft(ifMatch),
-            new IdempotencyKey(idempotencyKey),
-            RequestHash.of("POST", uri.getPath())))
+            keyed.keyFor("publishVersion", idempotencyKey)))
         .map(version -> ResponseBuilder
             .create(RestResponse.Status.CREATED,
                 VersionSummaryResponse.of(version))
@@ -163,15 +163,21 @@ public class VersionsResource {
       description = "O processo ou a versão não existe no workspace",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409", description = KeyedRequests.REFUSED,
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @POST
   @Path("/{number}/deactivation")
   public Uni<RestResponse<Void>> deactivate(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String processId,
-      @RestPath @Min(1) int number) {
+      @RestPath @Min(1) int number,
+      @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
+          regexp = KeyedRequests.FORMAT) String idempotencyKey) {
     return deactivateVersion
         .execute(new DeactivateVersion.Command(new WorkspaceId(workspaceId),
-            new ProcessId(processId), number))
+            new ProcessId(processId), number,
+            keyed.keyFor("deactivateVersion", idempotencyKey)))
         .map(done -> ResponseBuilder.<Void>noContent().build());
   }
 }

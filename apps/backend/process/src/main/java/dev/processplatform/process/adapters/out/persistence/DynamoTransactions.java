@@ -2,16 +2,17 @@ package dev.processplatform.process.adapters.out.persistence;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
+import dev.processplatform.idempotency.Receipt;
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
-import dev.processplatform.process.core.domain.port.out.Receipt;
-import dev.processplatform.process.core.domain.port.out.Receipts;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
@@ -22,7 +23,8 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * condição de ainda não existir. Quando a condição do recibo é a que falha,
  * outro pedido com a mesma chave gravou antes: o mesmo pedido recebe o recibo
  * dele, e um pedido diferente, {@code idempotency_key_reused}. A recusa dos
- * itens do agregado é traduzida por {@code refusal}.
+ * itens do agregado é traduzida por {@code refusal}. A disputa em curso pelo
+ * próprio recibo (o mesmo pedido ao mesmo tempo) é {@code conflict}.
  */
 @ApplicationScoped
 class DynamoTransactions {
@@ -31,11 +33,14 @@ class DynamoTransactions {
       + " usada em outro pedido.";
   private static final String DISPUTED = "Outro pedido mudava os mesmos dados"
       + " ao mesmo tempo. Recarregue e tente de novo.";
+  private static final String RUNNING = "O mesmo pedido ainda está em"
+      + " andamento. Tente de novo.";
+  private static final String REPEATED = "Este pedido já foi gravado.";
 
   private final DynamoDbAsyncClient dynamo;
-  private final Receipts receipts;
+  private final DynamoReceipts receipts;
 
-  DynamoTransactions(DynamoDbAsyncClient dynamo, Receipts receipts) {
+  DynamoTransactions(DynamoDbAsyncClient dynamo, DynamoReceipts receipts) {
     this.dynamo = dynamo;
     this.receipts = receipts;
   }
@@ -63,6 +68,23 @@ class DynamoTransactions {
             context, refusal));
   }
 
+  /**
+   * Grava os itens do agregado com o recibo da imagem {@code image}. Falha com
+   * {@code conflict} quando outro pedido igual gravou antes: quem chama relê o
+   * recibo e responde com o resultado dele.
+   */
+  Uni<Void> writeOnce(List<TransactWriteItem> aggregate,
+      Map<String, AttributeValue> image, WorkspaceId workspace,
+      CommandContext context,
+      Function<TransactionCanceledException, Throwable> refusal) {
+    return writeWithReceipt(aggregate,
+        receipts.item(workspace, context, image), workspace, context, refusal)
+        .flatMap(winner -> winner == null
+            ? Uni.createFrom().voidItem()
+            : Uni.createFrom()
+                .<Void>failure(ProcessError.conflict(REPEATED)));
+  }
+
   private Uni<Void> send(List<TransactWriteItem> actions) {
     TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
         .transactItems(actions).build();
@@ -75,9 +97,12 @@ class DynamoTransactions {
       int receiptAction, WorkspaceId workspace, CommandContext context,
       Function<TransactionCanceledException, Throwable> refusal) {
     if (!ProcessTable.refusedAt(canceled, receiptAction)) {
-      return Uni.createFrom().failure(disputedOr(canceled, refusal));
+      return Uni.createFrom()
+          .failure(ProcessTable.disputedAt(canceled, receiptAction)
+              ? ProcessError.conflict(RUNNING)
+              : disputedOr(canceled, refusal));
     }
-    return receipts.find(workspace, context.actor(), context.key())
+    return receipts.find(context.scope(workspace))
         .map(found -> sameRequest(found, context, canceled));
   }
 
@@ -86,7 +111,8 @@ class DynamoTransactions {
     if (found == null) {
       throw canceled;
     }
-    if (!found.answers(context.requestHash())) {
+    if (!found.requestHash().equals(context.requestHash())
+        && !found.requestHash().equals(context.pathHash())) {
       throw ProcessError.idempotencyKeyReused(KEY_REUSED);
     }
     return found;

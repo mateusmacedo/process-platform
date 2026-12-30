@@ -28,7 +28,6 @@ import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -155,18 +154,27 @@ public class DynamoVersions implements Versions {
   }
 
   @Override
-  public Uni<Void> deactivate(WorkspaceId workspace, ProcessId id,
-      int number) {
-    Changes changes = new Changes()
+  public Uni<Void> deactivate(WorkspaceId workspace, ProcessId id, int number,
+      CommandContext context) {
+    TransactWriteItem state = TransactWriteItem.builder()
+        .update(deactivation().toUpdate(table,
+            versionKey(workspace, id, number)))
+        .build();
+    return transactions.writeOnce(List.of(state), Map.of(), workspace, context,
+        canceled -> ProcessError.notFound(MISSING));
+  }
+
+  private static Changes deactivation() {
+    return new Changes()
         .set(VersionItems.STATE,
             Attributes.text(VersionState.DEACTIVATED.value()))
         .requireExisting();
-    return Uni.createFrom()
-        .completionStage(() -> dynamo.updateItem(changes.toRequest(table,
-            ProcessTable.keyOf(ProcessTable.partition(workspace, id),
-                ProcessTable.version(number)))))
-        .replaceWithVoid().onFailure(ConditionalCheckFailedException.class)
-        .transform(failure -> ProcessError.notFound(MISSING));
+  }
+
+  private static Map<String, AttributeValue> versionKey(WorkspaceId workspace,
+      ProcessId id, int number) {
+    return ProcessTable.keyOf(ProcessTable.partition(workspace, id),
+        ProcessTable.version(number));
   }
 
   private Uni<StoredVersion> load(WorkspaceId workspace, ProcessId id,

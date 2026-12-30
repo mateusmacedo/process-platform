@@ -100,7 +100,8 @@ class VersionsResourceTest extends ResourceTestBase {
 
     given().header("Idempotency-Key", "k-1").post(versions(id)).then()
         .statusCode(428);
-    given().header("If-Match", "\"" + draftRevisionOf(id) + "\"")
+    given().noFiltersOfType(IdempotencyKeys.Header.class)
+        .header("If-Match", "\"" + draftRevisionOf(id) + "\"")
         .post(versions(id)).then().statusCode(400);
   }
 

@@ -6,6 +6,7 @@ import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.process.core.domain.port.out.ConnectionSecrets;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.jboss.logging.Logger;
 import software.amazon.awssdk.services.secretsmanager.SecretsManagerAsyncClient;
 import software.amazon.awssdk.services.secretsmanager.model.ResourceExistsException;
 import software.amazon.awssdk.services.secretsmanager.model.ResourceNotFoundException;
@@ -21,6 +22,9 @@ import software.amazon.awssdk.services.secretsmanager.model.ResourceNotFoundExce
  */
 @ApplicationScoped
 public class SecretsManagerConnectionSecrets implements ConnectionSecrets {
+
+  private static final Logger LOG = Logger
+      .getLogger(SecretsManagerConnectionSecrets.class);
 
   private final SecretsManagerAsyncClient secrets;
   private final ConnectionSecretPrefix prefix;
@@ -50,7 +54,12 @@ public class SecretsManagerConnectionSecrets implements ConnectionSecrets {
         .completionStage(() -> secrets.deleteSecret(request -> request
             .secretId(name).forceDeleteWithoutRecovery(true)))
         .replaceWithVoid().onFailure(ResourceNotFoundException.class)
-        .recoverWithNull();
+        .recoverWithNull().onFailure()
+        .invoke(failure -> LOG.warnf(
+            "Orphan connection secret kept workspaceId=%s connectionId=%s"
+                + " error=%s",
+            workspace.value(), connection.value(),
+            failure.getClass().getSimpleName()));
   }
 
   private Uni<Void> replace(String name, ConnectionSecret secret) {

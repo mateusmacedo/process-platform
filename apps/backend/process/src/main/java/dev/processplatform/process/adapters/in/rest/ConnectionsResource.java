@@ -20,6 +20,7 @@ import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
@@ -64,14 +65,18 @@ public class ConnectionsResource {
   private final ChangeConnection changeConnection;
   private final RemoveConnection removeConnection;
 
+  private final KeyedRequests keyed;
+
   ConnectionsResource(ListConnections listConnections,
       CreateConnection createConnection, ViewConnection viewConnection,
-      ChangeConnection changeConnection, RemoveConnection removeConnection) {
+      ChangeConnection changeConnection, RemoveConnection removeConnection,
+      KeyedRequests keyed) {
     this.listConnections = listConnections;
     this.createConnection = createConnection;
     this.viewConnection = viewConnection;
     this.changeConnection = changeConnection;
     this.removeConnection = removeConnection;
+    this.keyed = keyed;
   }
 
   @APIResponse(responseCode = "200",
@@ -105,6 +110,8 @@ public class ConnectionsResource {
   @Consumes(MediaType.APPLICATION_JSON)
   public Uni<RestResponse<ConnectionResponse>> create(
       @RestPath @NotBlank String workspaceId,
+      @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
+          regexp = KeyedRequests.FORMAT) String idempotencyKey,
       @NotNull CreateConnectionRequest request) {
     WorkspaceId workspace = new WorkspaceId(workspaceId);
     return createConnection
@@ -112,7 +119,8 @@ public class ConnectionsResource {
             request.type(), request.destination(), request.capacity(),
             request.idempotencyHeader(), request.authHeader(),
             request.ratePerMinute(), request.allowedRecipientDomains(),
-            SecretInput.ofCreation(request.secret())))
+            SecretInput.ofCreation(request.secret()),
+            keyed.keyFor("createConnection", idempotencyKey)))
         .map(ConnectionsResource::created);
   }
 
@@ -171,12 +179,15 @@ public class ConnectionsResource {
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String connectionId,
       @RestHeader("If-Match") String ifMatch,
+      @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
+          regexp = KeyedRequests.FORMAT) String idempotencyKey,
       @NotNull ChangeConnectionRequest request) {
     long expected = IfMatch.connection(ifMatch);
     return changeConnection
         .execute(new ChangeConnection.Command(new WorkspaceId(workspaceId),
             new ConnectionId(connectionId), request.type(),
-            SecretInput.changesOf(request), expected))
+            SecretInput.changesOf(request), expected,
+            keyed.keyFor("changeConnection", idempotencyKey)))
         .map(ConnectionsResource::current);
   }
 
@@ -203,11 +214,14 @@ public class ConnectionsResource {
   public Uni<RestResponse<Void>> remove(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String connectionId,
-      @RestHeader("If-Match") String ifMatch) {
+      @RestHeader("If-Match") String ifMatch,
+      @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
+          regexp = KeyedRequests.FORMAT) String idempotencyKey) {
     long expected = IfMatch.connection(ifMatch);
     return removeConnection
         .execute(new RemoveConnection.Command(new WorkspaceId(workspaceId),
-            new ConnectionId(connectionId), expected))
+            new ConnectionId(connectionId), expected,
+            keyed.keyFor("removeConnection", idempotencyKey)))
         .map(done -> ResponseBuilder.<Void>noContent().build());
   }
 

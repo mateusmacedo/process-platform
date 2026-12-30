@@ -4,6 +4,7 @@ import dev.processplatform.process.core.domain.model.Partner;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -37,5 +38,10 @@ public class InMemoryPartners
         ? Uni.createFrom()
             .failure(new IllegalStateException("falha do banco"))
         : super.list(workspace);
+  }
+
+  @Inject
+  void keepReceipts(InMemoryReceipts receipts) {
+    recordIn(receipts);
   }
 }

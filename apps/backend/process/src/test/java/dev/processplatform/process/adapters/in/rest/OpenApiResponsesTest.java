@@ -30,7 +30,7 @@ import io.restassured.response.Response;
 import jakarta.inject.Inject;
 
 /**
- * Cada resposta de sucesso (28 com corpo, 3 de 204) e uma amostra por status
+ * Cada resposta de sucesso (34 com corpo, 4 de 204) e uma amostra por status
  * de erro, conferidas contra o contrato versionado fechado em memória
  * ({@link OpenApiContract}). O {@link Covers} diz a operação de cada teste de
  * sucesso, e o {@code OpenApiContractTest} confere que nenhuma ficou de fora.
@@ -93,6 +93,15 @@ class OpenApiResponsesTest extends ResourceTestBase {
         .body(Map.of("document", ProcessDocuments.toJson(Documents.VALID),
             "input", Map.of(), "answers", answers))
         .post(process(id) + "/simulations");
+  }
+
+  private static Map<String, Object> sampleSetBody() {
+    return Map.of("name", "Contrato", "input", Map.of(), "answers", List.of());
+  }
+
+  private static Response createSampleSet(String id) {
+    return given().contentType(ContentType.JSON).body(sampleSetBody())
+        .post(process(id) + "/sample-sets");
   }
 
   private static void assertSimulationIs(Response response, String status,
@@ -321,6 +330,70 @@ class OpenApiResponsesTest extends ResourceTestBase {
         .statusCode(200);
 
     succeeds(given().get(process(id) + "/draft/revisions"));
+  }
+
+  @Test
+  @Covers("GET /v1/workspaces/{workspaceId}/processes/{processId}/draft/revisions/{number}")
+  void answersTheRevisionAsTheContractDeclares() throws IOException {
+    String id = createdId("Admissão");
+
+    succeeds(given().get(process(id) + "/draft/revisions/1"));
+  }
+
+  @Test
+  @Covers("POST /v1/workspaces/{workspaceId}/processes/{processId}/draft/revisions/{number}/restore")
+  void answersTheRestoredRevisionAsTheContractDeclares() throws IOException {
+    String id = createdId("Admissão");
+
+    succeeds(given().header("If-Match", "\"" + draftRevisionOf(id) + "\"")
+        .post(process(id) + "/draft/revisions/1/restore"));
+  }
+
+  @Test
+  @Covers("GET /v1/workspaces/{workspaceId}/processes/{processId}/sample-sets")
+  void answersTheSampleSetsAsTheContractDeclares() throws IOException {
+    String id = createdId("Admissão");
+    createSampleSet(id).then().statusCode(201);
+
+    succeeds(given().get(process(id) + "/sample-sets"));
+  }
+
+  @Test
+  @Covers("POST /v1/workspaces/{workspaceId}/processes/{processId}/sample-sets")
+  void answersTheCreatedSampleSetAsTheContractDeclares() throws IOException {
+    String id = createdId("Admissão");
+
+    succeeds(createSampleSet(id));
+  }
+
+  @Test
+  @Covers("GET /v1/workspaces/{workspaceId}/processes/{processId}/sample-sets/{sampleSetId}")
+  void answersTheSampleSetAsTheContractDeclares() throws IOException {
+    String id = createdId("Admissão");
+    String set = createSampleSet(id).jsonPath().getString("sampleSetId");
+
+    succeeds(given().get(process(id) + "/sample-sets/" + set));
+  }
+
+  @Test
+  @Covers("PUT /v1/workspaces/{workspaceId}/processes/{processId}/sample-sets/{sampleSetId}")
+  void answersTheChangedSampleSetAsTheContractDeclares() throws IOException {
+    String id = createdId("Admissão");
+    String set = createSampleSet(id).jsonPath().getString("sampleSetId");
+
+    succeeds(given().contentType(ContentType.JSON)
+        .header("If-Match", "\"1\"").body(sampleSetBody())
+        .put(process(id) + "/sample-sets/" + set));
+  }
+
+  @Test
+  @Covers("DELETE /v1/workspaces/{workspaceId}/processes/{processId}/sample-sets/{sampleSetId}")
+  void answersTheRemovedSampleSetWithoutABody() throws IOException {
+    String id = createdId("Admissão");
+    String set = createSampleSet(id).jsonPath().getString("sampleSetId");
+
+    succeeds(given().header("If-Match", "\"1\"")
+        .delete(process(id) + "/sample-sets/" + set));
   }
 
   @Test

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import dev.processplatform.process.core.ProcessError;
+import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.Connection;
 import dev.processplatform.process.core.domain.model.ConnectionId;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
@@ -73,18 +74,52 @@ public class DynamoConnections implements Connections {
   }
 
   @Override
-  public Uni<Void> add(Connection connection) {
-    List<TransactWriteItem> actions = List.of(
-        ProcessTable.putAbsent(table, ConnectionItems.connection(connection)),
-        ProcessTable.putAbsent(table, ConnectionItems.reservation(connection)));
-    return transactions.write(actions,
-        canceled -> ProcessTable.refusedAt(canceled, NAME_ACTION)
-            ? ProcessError.connectionNameTaken(NAME_TAKEN)
-            : ProcessError.conflict(EXISTS));
+  public Uni<Void> add(Connection connection, CommandContext context) {
+    return transactions.writeOnce(creation(connection),
+        ConnectionItems.connection(connection), connection.workspace(),
+        context, DynamoConnections::refuseCreation);
   }
 
   @Override
-  public Uni<Void> replace(Connection read, Connection changed) {
+  public Uni<Void> replace(Connection read, Connection changed,
+      CommandContext context) {
+    return transactions.writeOnce(change(read, changed),
+        ConnectionItems.connection(changed), read.workspace(), context,
+        DynamoConnections::refuseChange);
+  }
+
+  @Override
+  public Uni<Void> remove(Connection read, CommandContext context) {
+    return explaining(read, transactions.writeOnce(removal(read), Map.of(),
+        read.workspace(), context, RefusedRemoval::new));
+  }
+
+  private Uni<Void> explaining(Connection read, Uni<Void> removing) {
+    return removing.onFailure(RefusedRemoval.class)
+        .recoverWithUni(refused -> explainRefusal(read));
+  }
+
+  private List<TransactWriteItem> removal(Connection read) {
+    TransactWriteItem connection = TransactWriteItem.builder()
+        .delete(delete -> delete.tableName(table)
+            .key(ProcessTable.connectionKey(read.workspace(), read.id()))
+            .conditionExpression("attribute_exists(pk)"
+                + " AND #revision = :revision AND attribute_not_exists(#inUse)")
+            .expressionAttributeNames(Map.of("#revision",
+                ConnectionItems.REVISION, "#inUse", ConnectionItems.IN_USE))
+            .expressionAttributeValues(Map.of(":revision",
+                Attributes.number(read.revision()))))
+        .build();
+    return List.of(connection, deleteReservation(read));
+  }
+
+  private List<TransactWriteItem> creation(Connection connection) {
+    return List.of(
+        ProcessTable.putAbsent(table, ConnectionItems.connection(connection)),
+        ProcessTable.putAbsent(table, ConnectionItems.reservation(connection)));
+  }
+
+  private List<TransactWriteItem> change(Connection read, Connection changed) {
     Changes changes = new Changes().require(ConnectionItems.REVISION,
         Attributes.number(read.revision()));
     ConnectionItems.changeable(changed).forEach(changes::set);
@@ -97,29 +132,21 @@ public class DynamoConnections implements Connections {
           ConnectionItems.reservation(changed)));
       actions.add(deleteReservation(read));
     }
-    return transactions.write(actions,
-        canceled -> ProcessTable.refusedAt(canceled, NAME_ACTION)
-            ? ProcessError.connectionNameTaken(NAME_TAKEN)
-            : ProcessError.preconditionFailed(CHANGED));
+    return actions;
   }
 
-  @Override
-  public Uni<Void> remove(Connection read) {
-    TransactWriteItem connection = TransactWriteItem.builder()
-        .delete(delete -> delete.tableName(table)
-            .key(ProcessTable.connectionKey(read.workspace(), read.id()))
-            .conditionExpression("attribute_exists(pk)"
-                + " AND #revision = :revision AND attribute_not_exists(#inUse)")
-            .expressionAttributeNames(Map.of("#revision",
-                ConnectionItems.REVISION, "#inUse", ConnectionItems.IN_USE))
-            .expressionAttributeValues(Map.of(":revision",
-                Attributes.number(read.revision()))))
-        .build();
-    return transactions
-        .write(List.of(connection, deleteReservation(read)),
-            RefusedRemoval::new)
-        .onFailure(RefusedRemoval.class)
-        .recoverWithUni(refused -> explainRefusal(read));
+  private static Throwable refuseCreation(
+      TransactionCanceledException canceled) {
+    return ProcessTable.refusedAt(canceled, NAME_ACTION)
+        ? ProcessError.connectionNameTaken(NAME_TAKEN)
+        : ProcessError.conflict(EXISTS);
+  }
+
+  private static Throwable refuseChange(
+      TransactionCanceledException canceled) {
+    return ProcessTable.refusedAt(canceled, NAME_ACTION)
+        ? ProcessError.connectionNameTaken(NAME_TAKEN)
+        : ProcessError.preconditionFailed(CHANGED);
   }
 
   private TransactWriteItem deleteReservation(Connection read) {

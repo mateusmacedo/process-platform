@@ -9,6 +9,14 @@ import dev.processplatform.process.adapters.out.persistence.DraftsBucket;
 import dev.processplatform.process.adapters.out.persistence.TableName;
 import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.core.application.service.ArchiveProcess;
+import dev.processplatform.process.core.application.service.CreateSampleSet;
+import dev.processplatform.process.core.application.service.ListSampleSets;
+import dev.processplatform.process.core.application.service.PageRevisions;
+import dev.processplatform.process.core.application.service.ReadRevision;
+import dev.processplatform.process.core.application.service.ReadSampleSet;
+import dev.processplatform.process.core.application.service.RemoveSampleSet;
+import dev.processplatform.process.core.application.service.ReplaceSampleSet;
+import dev.processplatform.process.core.application.service.RestoreRevision;
 import dev.processplatform.process.core.application.service.ChangeConnection;
 import dev.processplatform.process.core.application.service.ChangePartner;
 import dev.processplatform.process.core.application.service.CompareRevisions;
@@ -43,11 +51,14 @@ import dev.processplatform.process.core.application.service.ViewProcess;
 import dev.processplatform.process.core.domain.model.ConnectionId;
 import dev.processplatform.process.core.domain.model.DestinationPolicy;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
+import dev.processplatform.process.core.domain.model.SampleSetId;
+import dev.processplatform.process.core.domain.port.out.SampleSets;
 import dev.processplatform.process.core.domain.model.GraphValidator;
 import dev.processplatform.process.core.domain.model.PartnerId;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.Simulation;
 import dev.processplatform.process.core.domain.model.VersionConnections;
+import dev.processplatform.process.core.domain.port.out.CommandReceipts;
 import dev.processplatform.process.core.domain.port.out.ActivityCatalog;
 import dev.processplatform.process.core.domain.port.out.ConnectionSecrets;
 import dev.processplatform.process.core.domain.port.out.Connections;
@@ -55,7 +66,6 @@ import dev.processplatform.process.core.domain.port.out.Definitions;
 import dev.processplatform.process.core.domain.port.out.DraftDocuments;
 import dev.processplatform.process.core.domain.port.out.Grants;
 import dev.processplatform.process.core.domain.port.out.Partners;
-import dev.processplatform.process.core.domain.port.out.Receipts;
 import dev.processplatform.process.core.domain.port.out.SchemaConverter;
 import dev.processplatform.process.core.domain.port.out.ServiceContracts;
 import dev.processplatform.process.core.domain.port.out.Versions;
@@ -166,37 +176,37 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   CreateProcess createProcess(Grants grants, Definitions definitions,
-      DraftDocuments drafts, Clock clock) {
+      DraftDocuments drafts, Clock clock, CommandReceipts receipts) {
     return new CreateProcess(grants, definitions, drafts, clock,
         () -> new ProcessId(Ids.newId()),
-        () -> new DraftRevisionId(Ids.newId()));
+        () -> new DraftRevisionId(Ids.newId()), receipts);
   }
 
   @Produces
   @ApplicationScoped
   EditProcess editProcess(Grants grants, Definitions definitions,
-      Clock clock) {
-    return new EditProcess(grants, definitions, clock);
+      Clock clock, CommandReceipts receipts) {
+    return new EditProcess(grants, definitions, clock, receipts);
   }
 
   @Produces
   @ApplicationScoped
   ArchiveProcess archiveProcess(Grants grants, Definitions definitions,
-      Clock clock) {
-    return new ArchiveProcess(grants, definitions, clock);
+      Clock clock, CommandReceipts receipts) {
+    return new ArchiveProcess(grants, definitions, clock, receipts);
   }
 
   @Produces
   @ApplicationScoped
   RestoreProcess restoreProcess(Grants grants, Definitions definitions,
-      Clock clock) {
-    return new RestoreProcess(grants, definitions, clock);
+      Clock clock, CommandReceipts receipts) {
+    return new RestoreProcess(grants, definitions, clock, receipts);
   }
 
   @Produces
   @ApplicationScoped
   DuplicateProcess duplicateProcess(Grants grants, Definitions definitions,
-      DraftDocuments drafts, Receipts receipts, Clock clock) {
+      DraftDocuments drafts, CommandReceipts receipts, Clock clock) {
     return new DuplicateProcess(grants, definitions, drafts, receipts, clock,
         () -> new ProcessId(Ids.newId()),
         () -> new DraftRevisionId(Ids.newId()));
@@ -212,15 +222,72 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   SaveDraft saveDraft(Grants grants, Definitions definitions,
-      DraftDocuments drafts, Clock clock) {
+      DraftDocuments drafts, Clock clock, CommandReceipts receipts) {
     return new SaveDraft(grants, definitions, drafts, clock,
-        () -> new DraftRevisionId(Ids.newId()));
+        () -> new DraftRevisionId(Ids.newId()), receipts);
   }
 
   @Produces
   @ApplicationScoped
   ListRevisions listRevisions(Grants grants, Definitions definitions) {
     return new ListRevisions(grants, definitions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  PageRevisions pageRevisions(Grants grants, Definitions definitions) {
+    return new PageRevisions(grants, definitions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ReadRevision readRevision(Grants grants, Definitions definitions,
+      DraftDocuments drafts) {
+    return new ReadRevision(grants, definitions, drafts);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RestoreRevision restoreRevision(Grants grants, Definitions definitions,
+      DraftDocuments drafts, Clock clock, CommandReceipts receipts) {
+    return new RestoreRevision(grants, definitions, drafts, clock,
+        () -> new DraftRevisionId(Ids.newId()), receipts);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListSampleSets listSampleSets(Grants grants, Definitions definitions,
+      SampleSets sets) {
+    return new ListSampleSets(grants, definitions, sets);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ReadSampleSet readSampleSet(Grants grants, Definitions definitions,
+      SampleSets sets) {
+    return new ReadSampleSet(grants, definitions, sets);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CreateSampleSet createSampleSet(Grants grants, Definitions definitions,
+      SampleSets sets, Clock clock, CommandReceipts receipts) {
+    return new CreateSampleSet(grants, definitions, sets, clock,
+        () -> new SampleSetId(Ids.newId()), receipts);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ReplaceSampleSet replaceSampleSet(Grants grants, Definitions definitions,
+      SampleSets sets, Clock clock, CommandReceipts receipts) {
+    return new ReplaceSampleSet(grants, definitions, sets, clock, receipts);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemoveSampleSet removeSampleSet(Grants grants, Definitions definitions,
+      SampleSets sets, CommandReceipts receipts) {
+    return new RemoveSampleSet(grants, definitions, sets, receipts);
   }
 
   @Produces
@@ -255,7 +322,7 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   PublishVersion publishVersion(Grants grants, Definitions definitions,
-      DraftDocuments drafts, Versions versions, Receipts receipts,
+      DraftDocuments drafts, Versions versions, CommandReceipts receipts,
       GraphCheck check, Clock clock) {
     return new PublishVersion(grants, definitions, drafts, versions, receipts,
         check, clock);
@@ -278,8 +345,8 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   DeactivateVersion deactivateVersion(Grants grants, Definitions definitions,
-      Versions versions) {
-    return new DeactivateVersion(grants, definitions, versions);
+      Versions versions, CommandReceipts receipts) {
+    return new DeactivateVersion(grants, definitions, versions, receipts);
   }
 
   @Produces
@@ -316,24 +383,26 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   CreateConnection createConnection(Grants grants, Connections connections,
-      ConnectionSecrets secrets, Clock clock, DestinationPolicy destinations) {
+      ConnectionSecrets secrets, Clock clock, DestinationPolicy destinations,
+      CommandReceipts receipts) {
     return new CreateConnection(grants, connections, secrets, clock,
-        () -> new ConnectionId(Ids.newId()), destinations);
+        () -> new ConnectionId(Ids.newId()), destinations, receipts);
   }
 
   @Produces
   @ApplicationScoped
   ChangeConnection changeConnection(Grants grants, Connections connections,
-      ConnectionSecrets secrets, Clock clock, DestinationPolicy destinations) {
+      ConnectionSecrets secrets, Clock clock, DestinationPolicy destinations,
+      CommandReceipts receipts) {
     return new ChangeConnection(grants, connections, secrets, clock,
-        destinations);
+        destinations, receipts);
   }
 
   @Produces
   @ApplicationScoped
   RemoveConnection removeConnection(Grants grants, Connections connections,
-      ConnectionSecrets secrets) {
-    return new RemoveConnection(grants, connections, secrets);
+      ConnectionSecrets secrets, CommandReceipts receipts) {
+    return new RemoveConnection(grants, connections, secrets, receipts);
   }
 
   @Produces
@@ -351,21 +420,23 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  CreatePartner createPartner(Grants grants, Partners partners, Clock clock) {
+  CreatePartner createPartner(Grants grants, Partners partners, Clock clock,
+      CommandReceipts receipts) {
     return new CreatePartner(grants, partners, clock,
-        () -> new PartnerId(Ids.newId()));
+        () -> new PartnerId(Ids.newId()), receipts);
   }
 
   @Produces
   @ApplicationScoped
-  ChangePartner changePartner(Grants grants, Partners partners, Clock clock) {
-    return new ChangePartner(grants, partners, clock);
+  ChangePartner changePartner(Grants grants, Partners partners, Clock clock,
+      CommandReceipts receipts) {
+    return new ChangePartner(grants, partners, clock, receipts);
   }
 
   @Produces
   @ApplicationScoped
   RemovePartner removePartner(Grants grants, Partners partners,
-      Definitions definitions) {
-    return new RemovePartner(grants, partners, definitions);
+      Definitions definitions, CommandReceipts receipts) {
+    return new RemovePartner(grants, partners, definitions, receipts);
   }
 }
