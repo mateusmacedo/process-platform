@@ -10,6 +10,8 @@ export interface StoredRevision {
   readonly author: string;
   readonly at: string;
   readonly hash: string;
+  /** O número da revisão de onde esta voltou. */
+  readonly restoredFrom?: number;
 }
 
 /** Uma versão publicada: o grafo exato, que não muda depois de publicado. */

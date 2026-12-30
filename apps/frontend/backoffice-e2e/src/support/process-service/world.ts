@@ -12,6 +12,7 @@ import {
   type StoredVersion,
   type ValidationBody,
 } from './records';
+import { SampleSetStore } from './sample-sets';
 import {
   hashOf,
   revisionOf,
@@ -65,9 +66,15 @@ export type SimulationAnswer = (request: SimulationRequest) => SimulationBody;
  * revisões e as versões de cada um, as conexões, os parceiros, e o que a validação e a simulação respondem.
  */
 export class ProcessWorld {
+  private readonly revisionDocuments = new WeakMap<
+    StoredRevision,
+    JsonObject
+  >();
   readonly workspaceId: string;
   /** As conexões do workspace: semeie com `connections.seed(...)` e marque o uso com `connections.markInUse(id)`. */
   readonly connections: ConnectionStore;
+  /** Os conjuntos de exemplo: semeie com `sampleSets.seed(...)` e leia com `sampleSets.list(processId)`. */
+  readonly sampleSets = new SampleSetStore();
   /** Os parceiros do workspace: semeie com `partners.seed(...)` e leia com `partners.list()` e `partners.get(id)`. */
   readonly partners: PartnerStore;
   private readonly author: string;
@@ -110,6 +117,7 @@ export class ProcessWorld {
       revisions: [revision],
       versions,
     };
+    this.revisionDocuments.set(revision, seed.draft);
     const index = this.store.findIndex((item) => item.id === seed.id);
     if (index >= 0) {
       this.store.splice(index, 1, stored);
@@ -178,8 +186,14 @@ export class ProcessWorld {
       revisions: [revision],
       versions: [],
     };
+    this.revisionDocuments.set(revision, fields.document);
     this.store.push(stored);
     return stored;
+  }
+
+  /** O desenho gravado na revisão, ou `undefined` na que o teste semeou só com o rascunho corrente. */
+  documentOfRevision(revision: StoredRevision): JsonObject | undefined {
+    return this.revisionDocuments.get(revision);
   }
 
   /** Grava o rascunho numa revisão nova, em nome de `author`. */
@@ -187,15 +201,20 @@ export class ProcessWorld {
     stored,
     document,
     author = this.author,
+    restoredFrom,
   }: {
     readonly stored: StoredProcess;
     readonly document: JsonObject;
     readonly author?: string;
+    readonly restoredFrom?: number;
   }): StoredRevision {
     const number = stored.draft.revision.number + 1;
-    const revision = revisionOf({ number, author, document });
+    const saved = revisionOf({ number, author, document });
+    const revision =
+      restoredFrom === undefined ? saved : { ...saved, restoredFrom };
     stored.draft = { revision, document };
     stored.revisions.push(revision);
+    this.revisionDocuments.set(revision, document);
     return revision;
   }
 
