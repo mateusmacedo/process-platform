@@ -1,50 +1,33 @@
-# Runbook: access no ECS (troca, volta e versão nova)
+# Runbook: access no ECS (versão nova e volta)
 
 - **Responsável**: mantenedor da plataforma
 - **Última revisão**: 2026-12-29
 - **Ambiente**: `local`
-- **Duração estimada**: 1 minuto para trocar o destino; 3 a 5 minutos para uma versão nova
+- **Duração estimada**: 3 a 5 minutos para uma versão nova; 1 minuto para voltar à anterior
 
 ## Quando usar
 
 - O alerta **Autorização sem instância no ar** disparou.
 - Uma versão nova do `access` precisa entrar ou voltar.
-- O container do `access` não atende, e o tráfego precisa voltar à Lambda.
 
 ## Impacto
 
-O `access` responde a permissão de todos os serviços: sem ele, todo comando do painel falha. A troca de destino e a versão nova não mudam o endereço, e a versão nova não perde pedido. A escala vai de uma a três instâncias: com uma só no ar, a morte abrupta dela deixa a permissão fora até outra subir e aquecer ([ADR 0066](../adr/0066-access-no-ecs.md)).
+O `access` responde a permissão de todos os serviços: sem ele, todo comando do painel falha. A versão nova não muda o endereço nem perde pedido. A escala vai de uma a três instâncias: com uma só no ar, a morte abrupta dela deixa a permissão fora até outra subir e aquecer ([ADR 0066](../adr/0066-access-no-ecs.md)).
 
 ## Pré-requisitos
 
-- [ ] O Floci no ar, com `infra-local-platform` e `infra-local-data` aplicados e o `pnpm nx deploy access` feito.
+- [ ] O Floci no ar, com `infra-local-platform` e `infra-local-data` aplicados.
 - [ ] Os comandos rodam na raiz do checkout que guarda o state do Terraform, o principal.
 
 ## Passos
 
-### Ver quem atende e quantas instâncias há
+### Ver quantas instâncias atendem
 
 ```bash
 pnpm nx run infra-local-access:smoke
 ```
 
-Esperado: quatro linhas `ok`, com a quantidade de instâncias saudáveis e o destino (`container` ou `lambda`).
-
-### Voltar o tráfego para a Lambda (cerca de 35 segundos)
-
-```bash
-pnpm nx run infra-local-access:traffic:lambda
-```
-
-Esperado: `27 changed` e `0 destroyed`, as 26 rotas e o registro do destino. O endereço no SSM continua o mesmo, e nenhum serviço precisa de deploy.
-
-### Trazer o tráfego de volta ao container (cerca de 35 segundos)
-
-```bash
-pnpm nx run infra-local-access:traffic:container
-```
-
-Só estes dois comandos trocam quem atende. O `docker:run access`, o `infra-local-access:apply` e o `local:provision` mantêm o destino que está no ar: com a Lambda atendendo, publique a correção, confira as instâncias com o `smoke` e só então traga o tráfego.
+Esperado: quatro linhas `ok`, com a quantidade de instâncias saudáveis.
 
 ### Subir uma versão nova (3 a 5 minutos, com a construção da imagem)
 
@@ -66,21 +49,19 @@ O `--excludeTaskDependencies` evita construir e publicar a imagem atual antes de
 
 ## Verificação
 
-- `pnpm nx run infra-local-access:smoke` termina sem falha e mostra o destino esperado.
+- `pnpm nx run infra-local-access:smoke` termina sem falha.
 - No Grafana, o painel **Autorização** mostra 1 ou mais em **Instâncias no ar**, e o alerta volta ao normal em até 2 minutos.
 - Depois de uma mudança na entrada ou no serviço, `pnpm nx run infra-local-access:prove` mostra zero pedidos perdidos.
 
 ## Rollback
 
-Cada passo acima é a volta do outro: `traffic:lambda` e `traffic:container`, versão nova e versão anterior.
-
-A troca de dono do endereço no SSM, feita uma vez, volta com o `serverless.yml` anterior do `access`: destrua o `infra-local-access`, faça o `pnpm nx deploy access` com a versão anterior e um deploy novo de quem lê o endereço.
+Os dois passos são a volta um do outro: a versão nova e a anterior.
 
 ## Problemas conhecidos
 
 | Sintoma                                                    | Causa provável                                                                 | O que fazer                                                                               |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| O `plan` diz `Contrato SSM incompleto`                     | Falta a plataforma, os dados ou o deploy do `access`                           | Rode o que a mensagem lista, na [ordem de implantação](../guides/ordem-de-implantacao.md) |
+| O `plan` diz `Contrato SSM incompleto`                     | Falta a plataforma ou os dados                                                 | Rode o que a mensagem lista, na [ordem de implantação](../guides/ordem-de-implantacao.md) |
 | `404` em toda rota pela API, com as instâncias saudáveis   | O Floci 2.7.0 repassou o estágio no caminho                                    | Confira `rewrite_request_path = true` no ambiente                                         |
 | A aplicação falha com `circuit breaker detected a failure` | A imagem da etiqueta pedida não está no ECR; a versão anterior segue no ar     | Publique a imagem com `pnpm nx docker:push-floci access` ou volte à etiqueta anterior     |
 | A tarefa nova cai antes de atender                         | A partida passou da carência da saúde (60 s), em geral com a máquina carregada | Veja o log em `/ecs/access` e aplique de novo com a máquina livre                         |
@@ -92,6 +73,7 @@ Abra uma issue com a saída do `smoke`, o horário e as últimas linhas do grupo
 
 ## Histórico
 
-| Data       | Quem       | O que mudou |
-| ---------- | ---------- | ----------- |
-| 2026-12-29 | mantenedor | Criação.    |
+| Data       | Quem       | O que mudou                                   |
+| ---------- | ---------- | --------------------------------------------- |
+| 2026-12-29 | mantenedor | Criação.                                      |
+| 2026-12-29 | mantenedor | Saída da Lambda e da troca de destino (#311). |

@@ -20,8 +20,8 @@ O código já sobe como servidor HTTP com `-Pruntime=container` ([ADR 0008](./00
 - **Quantidade**: de uma a três instâncias de 1 CPU e 2 GB, com escala automática pela CPU média (alvo de 70%), por decisão do mantenedor em 29/12/2026; a primeira versão tinha de duas a seis, de 0,5 CPU, com alvo de 60%. O Terraform não reescreve a quantidade que a escala escolheu.
 - **Aquecimento**: a instância só recebe pedidos depois de fazer, com chaves que não existem, as leituras da primeira consulta (tabela e provedor de identidade). Até lá, `/health/ready` responde `DOWN` e o balanceador prefere as outras. Nada é gravado.
 - **Repetição da consulta**: `board`, `process`, `run`, `task`, `integration` e o BFF repetem uma vez, sem pausa, a leitura que o `access` não respondeu: conexão recusada ou encerrada, `502`, `503` ou `504`. O prazo de leitura estourado e as respostas do serviço não repetem. Em Java, é o `UnansweredQueries` da lib [`rest-errors`](../../packages/rest-errors/README.md).
-- **Permissões**: a role da tarefa tem as mesmas ações, nos mesmos recursos, da role da Lambda.
-- **Troca e volta**: a API tem duas integrações prontas, o container e a Lambda, e uma variável escolhe quem atende. Trocar é uma aplicação e não muda o endereço ([runbook](../runbooks/access-no-ecs.md)). O ambiente registra o destino no SSM (`access/api/traffic-target`), e aplicar de novo ou subir uma versão mantém quem está atendendo. A Lambda fica no ar até o container se provar com o código na `main` e sai na issue #311.
+- **Permissões**: a role da tarefa tem as mesmas ações, nos mesmos recursos, que a role da Lambda tinha.
+- **Volta atrás**: na migração, a API teve duas integrações, o container e a Lambda, e uma variável escolhia quem atendia. Com o container provado, a função HTTP, a API antiga e a troca saíram na issue #311, e o build do `access` passou a ser só o de container. A volta é a versão anterior da imagem ([runbook](../runbooks/access-no-ecs.md)).
 - **Observabilidade**: os traces e os logs seguem como estavam. O build de container liga também as medidas da JVM por instância, que alimentam o painel **Autorização** e o alerta de nenhuma instância no ar.
 
 O `access-consumer` continua na Lambda: ele é acionado pelo stream da tabela, e não por pedido.
@@ -42,6 +42,7 @@ Alternativas que ficaram de fora:
   - Com uma só no ar, a morte abrupta dela deixa a autorização fora até outra subir, cerca de 16 s no Floci, e a repetição da consulta não cobre esse intervalo.
   - O balanceador manda pedidos à instância que ainda aquece quando não há outra no ar: nessa subida do zero, a primeira resposta levou 3,0 s. Na troca de versão, com a anterior no ar, a mais lenta levou 2,0 s.
   - A morte abrupta de uma instância (processo morto, sem drenagem) não é coberta pelo balanceador: no Floci, com duas instâncias e antes da repetição da consulta, 129 de 916 pedidos falharam, quase todos nos primeiros 5 s, até ele tirar o alvo.
+  - Sem a Lambda, não há segundo destino para o tráfego: se nenhuma versão da imagem subir, a autorização fica fora.
   - As medidas da JVM por OpenTelemetry são prévia de tecnologia no Quarkus: painel e alerta dependem delas, e o serviço não.
   - Na passagem de dono do endereço, há um intervalo sem o parâmetro no SSM, entre o deploy do `access` e a aplicação do ambiente. Quem já está no ar não é afetado; um deploy de consumidor nesse intervalo falha cedo, dizendo o que falta.
 - **Só no Floci 2.7.0** (`WORKAROUND(floci-2.7.0)`, desligáveis por variável):

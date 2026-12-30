@@ -182,7 +182,7 @@ O `build` do plugin **não** passa pelo `check`: só gera o zip. Fora do Nx, o e
 
 Detalhes que costumam surpreender:
 
-- **Quem é dono do `build`.** No `access`, o `build` é do **plugin serverless** (comando `quarkusBuild`, com `java -version` nos inputs). Não há conflito com o `@nx/gradle` porque o plugin serverless vem **depois** dele na lista de plugins do `nx.json`. No `access-core`, o `build` é do **Gradle** (`@nx/gradle:gradle`) e roda o `check`, ou seja, **testes e Spotless**.
+- **Quem é dono do `build`.** No `board`, o `build` é do **plugin serverless** (comando `quarkusBuild`, com `java -version` nos inputs). Não há conflito com o `@nx/gradle` porque o plugin serverless vem **depois** dele na lista de plugins do `nx.json`. No `board-core`, o `build` é do **Gradle** (`@nx/gradle:gradle`) e roda o `check`, ou seja, **testes e Spotless**.
 - **`buildTargetName` do `@nx/gradle` não tem efeito.** Com o `dev.nx.gradle.project-graph` 0.1.26, só `testTargetName`, `ciTestTargetName` e `targetNamePrefix` funcionam, mesmo a documentação do Nx dizendo o contrário. O `targetNamePrefix` vale para **todos** os targets, então não o use para "resolver" o nome do `build`. Por isso o `nx.json` declara só `ciTestTargetName: "test-ci"` para o `@nx/gradle`: a entrada `buildTargetName` foi removida.
 - **Entradas dos targets do Gradle.** Eles têm como `inputs` o `settings.gradle`, o `build.gradle` da raiz e o do projeto (via `targetDefaults` com `filter.plugin: "@nx/gradle"`), e o input `production` exclui `src/test/**`. O `sharedGlobals` **não** alcança os targets do Gradle.
 - **Grafo e JDK.** O grafo do Nx chama o `./gradlew`, que precisa de JDK 17 ou superior (o projeto usa 21). A **primeira** carga do grafo leva cerca de 27 s; as seguintes, cerca de 3 s, com cache.
@@ -214,7 +214,7 @@ A extensão de Lambda troca, no build, o servidor HTTP pelo loop de eventos da L
 ./gradlew :access:quarkusBuild -Pruntime=container
 ```
 
-Esse jar não roda no host: o serviço sobe no Floci, pelo deploy (`pnpm nx deploy access`) ou, no caso de um `worker`, pela imagem no ECR do Floci ([ADR 0050](../adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)).
+Esse jar não roda no host: o serviço sobe no Floci, pelo deploy (`pnpm nx deploy <serviço>`) ou, no caso de um `worker` e do `access`, pela imagem no ECR do Floci ([ADR 0050](../adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)).
 
 O contrato de execução do [ADR 0008](../adr/0008-adapters-de-runtime.md) vale aqui: `PORT` (padrão `8080`), health em **`/health`** (com `/health/live` e `/health/ready`, pelo `quarkus-smallrye-health`), log em **JSON** no stdout e `SIGTERM` esperando até 10 s pelas requisições em andamento. As rotas de negócio (`/me`, `/workspaces` e as demais do README) pedem o access token e as variáveis de ambiente do serviço. O nível de log vem de `LOG_LEVEL`, lido do SSM em `/process-platform/<stage>/<região>/access/config/log-level`.
 
@@ -282,9 +282,8 @@ Nada do serviço sobe no host: para ver uma função rodando, faça o [deploy no
 Com o `infra-local` no ar e a plataforma aplicada (no `access`, também a camada de dados; `pnpm nx run infra-local:local:provision`):
 
 ```bash
-pnpm nx deploy access                # configuration floci (padrão)
-pnpm nx deploy access-consumer       # o publicador da outbox do access
-pnpm nx deploy board                 # o mesmo para process, run e task
+pnpm nx deploy access-consumer       # o publicador da outbox do access; configuration floci (padrão)
+pnpm nx deploy board                 # o mesmo para process, run e task; depois do access, que é container (docker:run)
 pnpm nx deploy board-consumer        # o mesmo para run-consumer e task-consumer
 pnpm nx deploy integration           # depois do access; antes do backoffice-bff
 pnpm nx deploy integration-consumer  # lê o stream da tabela do integration
