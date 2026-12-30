@@ -230,9 +230,10 @@ status_is() {
 }
 
 send_external_event() {
+  local attempt="$1"
   curl -sS -o "${body}" -w '%{http_code}' --max-time 60 -X POST "${events_url}" \
     -H "Authorization: Bearer ${inbound_token}" -H 'Content-Type: application/json' \
-    -H "Idempotency-Key: deletion-${suffix}-$1" --data '{"title":"Pedido depois da exclusão"}'
+    -H "Idempotency-Key: deletion-${suffix}-${attempt}" --data '{"title":"Pedido depois da exclusão"}'
 }
 
 table_item() {
@@ -252,7 +253,8 @@ workspace_marked() {
 }
 
 integration_item_disabled() {
-  [[ "$(table_item "${integration_table}" "$1" | jq -r '.enabled.BOOL')" == false ]]
+  local sort="$1"
+  [[ "$(table_item "${integration_table}" "${sort}" | jq -r '.enabled.BOOL')" == false ]]
 }
 
 automation_disabled() {
