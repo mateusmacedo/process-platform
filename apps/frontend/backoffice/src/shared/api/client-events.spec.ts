@@ -19,6 +19,13 @@ interface SentReport {
   readonly events: readonly Record<string, unknown>[];
 }
 
+const BOARDS_FAILURE = {
+  method: 'GET',
+  url: '/panel-api/v1/workspaces/ws-1/boards',
+  reason: 'network',
+  durationMs: 4,
+} as const;
+
 const answered = async () => new Response(null, { status: 204 });
 
 function stubFetch(answer: () => Promise<Response> = answered) {
@@ -49,6 +56,12 @@ function errorNamed(name: string): Error {
   return Object.assign(new Error('senha do banco: hunter2'), { name });
 }
 
+/** O relato espera quem o ligue; o que um teste deixou à espera não passa para o seguinte. */
+function forgetHeldEvents(): void {
+  startReporter();
+  deactivate();
+}
+
 let deactivate: () => void = () => undefined;
 
 describe('relato do navegador', () => {
@@ -58,6 +71,7 @@ describe('relato do navegador', () => {
 
   afterEach(() => {
     deactivate();
+    forgetHeldEvents();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -224,6 +238,47 @@ describe('relato do navegador', () => {
     expect(sentEvents(fetchMock)).toEqual([
       { kind: 'screen_error', route: '/quadro', errorName: 'TypeError' },
     ]);
+  });
+
+  it('relata o pedido que falhou antes de o relato ser ligado', async () => {
+    const fetchMock = stubFetch();
+    window.history.replaceState(null, '', '/quadro');
+
+    reportRequestFailure(BOARDS_FAILURE);
+    startReporter('ws-1');
+    await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+
+    expect(sentEvents(fetchMock)).toEqual([
+      expect.objectContaining({
+        kind: 'request_failed',
+        apiRoute: '/panel-api/v1/workspaces/{id}/boards',
+      }),
+    ]);
+  });
+
+  it('não leva para a tela seguinte a falha que ninguém relatou na anterior', async () => {
+    const fetchMock = stubFetch();
+    window.history.replaceState(null, '', '/entrar');
+    reportRequestFailure(BOARDS_FAILURE);
+
+    window.history.replaceState(null, '', '/quadro');
+    startReporter('ws-1');
+    await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('guarda até dez falhas à espera do relato', async () => {
+    const fetchMock = stubFetch();
+    window.history.replaceState(null, '', '/quadro');
+
+    for (let index = 0; index < MAX_EVENTS_PER_REPORT + 5; index += 1) {
+      reportScriptError(errorNamed(`Early${index}Error`));
+    }
+    startReporter();
+    await vi.advanceTimersByTimeAsync(SEND_DELAY_MS * 3);
+
+    expect(sentEvents(fetchMock)).toHaveLength(MAX_EVENTS_PER_REPORT);
   });
 
   it('não relata nada desligado', async () => {
