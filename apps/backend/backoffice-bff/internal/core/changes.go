@@ -14,10 +14,12 @@ const (
 	OwnerBoard ChangeOwner = "board"
 	OwnerRun   ChangeOwner = "run"
 	OwnerTask  ChangeOwner = "task"
+
+	OwnerAssistance ChangeOwner = "assistance"
 )
 
 // NOTE: a ordem fixa dá a mesma sequência de avisos a cada rodada.
-var changeOwners = []ChangeOwner{OwnerBoard, OwnerRun, OwnerTask}
+var changeOwners = []ChangeOwner{OwnerBoard, OwnerRun, OwnerTask, OwnerAssistance}
 
 // ChangeOwnerNamed devolve o dono pelo nome; false quando o nome não é de um
 // dono conhecido.
@@ -78,10 +80,12 @@ const (
 	WatchedCard    WatchedKind = "card"
 	WatchedRun     WatchedKind = "run"
 	WatchedMyTasks WatchedKind = "tasks"
+
+	WatchedSuggestions WatchedKind = "suggestions"
 )
 
-// WatchedResource é um recurso que a tela acompanha; "minhas tarefas" não tem
-// ID.
+// WatchedResource é um recurso que a tela acompanha; "minhas tarefas" e as
+// sugestões não têm ID.
 type WatchedResource struct {
 	Kind WatchedKind
 	ID   string
@@ -89,7 +93,8 @@ type WatchedResource struct {
 
 // NOTE: o cartão junta o que o board, o run e o task registram sobre ele; a
 // execução, o que o run e o task registram; "minhas tarefas" é o registro do
-// task inteiro, que o dono já recorta para a pessoa.
+// task inteiro, e as sugestões, o do assistance, que os donos já recortam para
+// a pessoa.
 func (w WatchedResource) owners() []ChangeOwner {
 	switch w.Kind {
 	case WatchedBoard:
@@ -100,6 +105,8 @@ func (w WatchedResource) owners() []ChangeOwner {
 		return []ChangeOwner{OwnerRun, OwnerTask}
 	case WatchedMyTasks:
 		return []ChangeOwner{OwnerTask}
+	case WatchedSuggestions:
+		return []ChangeOwner{OwnerAssistance}
 	}
 	return nil
 }
@@ -117,7 +124,7 @@ func (w WatchedResource) covers(owner ChangeOwner, scope ChangeScope) bool {
 		return scope.CardID == w.ID
 	case WatchedRun:
 		return scope.RunID == w.ID
-	case WatchedMyTasks:
+	case WatchedMyTasks, WatchedSuggestions:
 		return true
 	}
 	return false

@@ -119,7 +119,8 @@ func TestCountingQueriesSomaAsConsultasDeTodosOsDonos(t *testing.T) {
 		}
 	}
 
-	if queries.Load() != 3 || len(owners.board.asked())+len(owners.run.asked())+len(owners.task.asked()) != 3 {
-		t.Fatalf("esperava 3 consultas contadas e repassadas, contadas %d", queries.Load())
+	asked := len(owners.board.asked()) + len(owners.run.asked()) + len(owners.task.asked()) + len(owners.assistance.asked())
+	if queries.Load() != 4 || asked != 4 {
+		t.Fatalf("esperava 4 consultas contadas e repassadas, contadas %d", queries.Load())
 	}
 }

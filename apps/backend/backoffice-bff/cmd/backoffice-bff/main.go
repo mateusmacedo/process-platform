@@ -89,6 +89,11 @@ const (
 	integrationTimeout = 10 * time.Second
 )
 
+// WHY: o assistance também é outra função e consulta o access e o serviço dono
+// do que lê; o prazo é o do board. A partida a frio dos três ainda não foi
+// medida.
+const assistanceTimeout = 10 * time.Second
+
 // WHY: o canal de tempo real consulta os donos a cada ciclo de 2 s; uma
 // consulta que passasse do ciclo atrasaria os avisos de todos os recursos da
 // conexão. A partida a frio de um dono derruba algumas consultas, e o canal
@@ -136,6 +141,7 @@ func buildRouter(
 	runHTTP := serviceClient(runTimeout)
 	taskHTTP := serviceClient(taskTimeout)
 	integrationHTTP := serviceClient(integrationTimeout)
+	assistanceHTTP := serviceClient(assistanceTimeout)
 	changesHTTP := serviceClient(changesQueryTimeout)
 	metrics := newMetricsWriter(os.Stdout, metricsService)
 	groups := []routeGroup{
@@ -146,6 +152,7 @@ func buildRouter(
 		runRelay(sessions, sessionCookies, relay.NewClient(settings.runBaseURL, runHTTP, runMaxReplyBytes)),
 		taskRelay(sessions, sessionCookies, relay.NewClient(settings.taskBaseURL, taskHTTP, taskMaxReplyBytes)),
 		integrationRelay(sessions, sessionCookies, relay.NewClient(settings.integrationBaseURL, integrationHTTP, integrationMaxReplyBytes)),
+		assistanceRelay(sessions, sessionCookies, relay.NewClient(settings.assistanceBaseURL, assistanceHTTP, assistanceMaxReplyBytes)),
 		realtimeChannel(sessions, sessionCookies, changeLogs(settings, changesHTTP), metrics),
 		clientEventReports(sessions, sessionCookies, metrics),
 	}
@@ -175,5 +182,7 @@ func changeLogs(settings config, client *http.Client) map[core.ChangeOwner]core.
 		core.OwnerBoard: changes.NewClient(settings.boardBaseURL, client),
 		core.OwnerRun:   changes.NewClient(settings.runBaseURL, client),
 		core.OwnerTask:  changes.NewClient(settings.taskBaseURL, client),
+
+		core.OwnerAssistance: changes.NewClient(settings.assistanceBaseURL, client),
 	}
 }
