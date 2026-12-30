@@ -151,7 +151,7 @@ export function createClientEventReporter(
    * caído; o pedido que falhou no último instante é a saída, e não uma falha.
    */
   function leave(): void {
-    for (const listener of [...leaveListeners]) {
+    for (const listener of leaveListeners) {
       listener();
     }
     errors.discard((item) => item.event.kind === 'request_failed');
