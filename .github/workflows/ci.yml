@@ -115,6 +115,9 @@ jobs:
       - name: Chave de repetição nas rotas de gravação
         run: node tools/ai/check-idempotency.mjs
 
+      - name: Resposta de sucesso nos contratos
+        run: node tools/ai/check-openapi-success.mjs
+
       - name: Nome do projeto
         run: node tools/ai/check-legacy-name.mjs
 
