@@ -1,6 +1,6 @@
 # Pedido ao backend: a chave em toda gravação do `process` (pacote 2, passo A2, parte 1)
 
-Leia antes `regras-comuns.md`, `../desenho-pacote-2.md`, `../retornos/simulacao-qa-1.md`, a entrada 72 do relatório, a lib `packages/idempotency` e o que o `access` fez com ela nesta mesma worktree (núcleo, persistência, entrada REST, medida e linha).
+Leia antes `regras-comuns.md`, `../desenho-pacote-2.md`, `../retornos/simulacao-qa-1.md`, a entrada 78 do relatório, a lib `packages/idempotency` e o que o `access` fez com ela nesta mesma worktree (núcleo, persistência, entrada REST, medida e linha).
 
 ## Fazer
 

@@ -1,6 +1,6 @@
 # Pedido ao qa: segunda rodada da chave do `process` (pacote 2)
 
-Leia antes `regras-comuns.md`, os retornos `../retornos/simulacao-qa-1.md` (lista da rodada 2) e `../retornos/simulacao-backend-1.md` (tabela de falhas esperadas, pendências 4 e 5) e a entrada 73 do relatório.
+Leia antes `regras-comuns.md`, os retornos `../retornos/simulacao-qa-1.md` (lista da rodada 2) e `../retornos/simulacao-backend-1.md` (tabela de falhas esperadas, pendências 4 e 5) e a entrada 79 do relatório.
 
 ## Fazer
 

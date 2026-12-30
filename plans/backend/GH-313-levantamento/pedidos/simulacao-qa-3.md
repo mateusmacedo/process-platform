@@ -1,6 +1,6 @@
 # Pedido ao qa: BFF, cinco rotas e painel (pacote 2, passos B3 e C3)
 
-Leia antes `regras-comuns.md`, `../desenho-pacote-2.md` (seções 2, 4, 5, 6 e 8), `../retornos/simulacao-backend-2.md` (contrato real das rotas), a entrada 74 do relatório e o `openapi.yaml` do `process`, já regravado.
+Leia antes `regras-comuns.md`, `../desenho-pacote-2.md` (seções 2, 4, 5, 6 e 8), `../retornos/simulacao-backend-2.md` (contrato real das rotas), a entrada 80 do relatório e o `openapi.yaml` do `process`, já regravado.
 
 Escreva os testes **antes** do código, no molde dos vizinhos. Um símbolo que não existe derruba o arquivo inteiro: prefira provar pela tela, pela rota ou pelo contrato.
 

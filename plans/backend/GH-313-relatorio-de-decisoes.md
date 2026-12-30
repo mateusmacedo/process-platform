@@ -535,7 +535,7 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 
 - **Como**: cada uma das 40 proteções de `GH-313-levantamento/retornos/acesso-sabotagens.md` foi desligada no código, uma por vez, e os testes do projeto rodaram pelo Gradle.
 - **Resultado**: nas 40, ao menos um teste falhou, inclusive nas três que o revisor tinha marcado como lacuna (14, 31 e 32), que ganharam teste. O código voltou ao que era depois de cada uma.
-- **Os números 72 e 73 do pacote 2** (branch `feat/GH-353-example-sets`) passam a 73 e 74 quando essa branch receber esta.
+- **As entradas 72 a 85 escritas na branch do pacote 2** passaram a 78 a 91 quando ela recebeu esta.
 
 ### 74. A primeira esteira do PR do acesso (30/12/2026, 10:45)
 
@@ -564,7 +564,7 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **Origem**: terceira análise do Sonar no PR #368: E2E e testes verdes, 2 achados. O conserto da entrada 76 tratava um campo ausente; o caminho apontado é o do resultado inteiro ausente num recibo que diz ter um.
 - **Opções**: 1) devolver nulo, como no comando sem resposta; 2) recusar com erro que diz o formato. **Escolhida**: 2: a repetição não pode responder vazio como se nada houvesse a devolver.
 
-### 72. A chave, as revisões e os conjuntos de exemplo do `process` (30/12/2026, 09:22)
+### 78. A chave, as revisões e os conjuntos de exemplo do `process` (30/12/2026, 09:22)
 
 - **Origem**: `GH-313-levantamento/retornos/simulacao-qa-1.md`, com as opções das sete escolhas, aceitas.
 - **De onde vem o recibo**. **Opções**: 1) manter o `CommandContext` próprio do serviço, com um segundo resumo; perde: duas implementações da mesma regra; 2) a lib `packages/idempotency`, como o `access`. **Escolhida**: 2. O recibo gravado antes da troca continua sendo aceito.
@@ -572,7 +572,7 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **A resposta de um campo que não existe mais**: a simulação a ignora em silêncio; a tela lista essas respostas, como o desenho pede.
 - **O espaço excluído**: barrado pela permissão do `access`, com o resíduo já aceito no pacote 1.
 
-### 73. A chave nas gravações do `process` (30/12/2026, 10:00)
+### 79. A chave nas gravações do `process` (30/12/2026, 10:00)
 
 - **Origem**: `GH-313-levantamento/retornos/simulacao-backend-1.md`, com as opções das treze escolhas, aceitas.
 - **Provado**: `process-core` 1.203 testes sem falha; no `process`, os testes da chave passam nas 14 rotas. Das 47 falhas, 33 são das rotas de revisão e de conjunto de exemplo, ainda não escritas, e 14 são contagens de ações que mudam porque o recibo entrou na transação.
@@ -580,7 +580,7 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **A disputa nos itens do agregado**. **Opções**: 1) `409`, como o desenho; 2) `412`, como os testes atuais fixam; o painel já sabe recarregar. **Escolhida**: 2. O `409` fica para a disputa no recibo.
 - **Os dois tipos sem uso no núcleo** (`IdempotencyKey` e `Receipt` do serviço): saem, com os casos de teste deles; a lib já os cobre.
 
-### 74. As revisões e os conjuntos de exemplo no `process` (30/12/2026, 10:26)
+### 80. As revisões e os conjuntos de exemplo no `process` (30/12/2026, 10:26)
 
 - **Origem**: `GH-313-levantamento/retornos/simulacao-backend-2.md` e `simulacao-qa-2.md`, com as opções de cada escolha, aceitas.
 - **O limite de 20 conjuntos**. **Opções**: 1) contador com a condição `< 20`, como o desenho; perde: o vencimento apaga o conjunto sem baixar o contador, e o processo travaria depois de 20 criações; 2) contar os conjuntos vivos, com o contador só como trava entre criações simultâneas. **Escolhida**: 2.
@@ -588,7 +588,7 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **Provado**: `process-core` 1.219 testes e `process` 992, sem falha além das duas do espelho de rotas, que esperavam as sete rotas no `serverless.yml`, já escritas. A role ganhou `s3:DeleteObject`, para apagar o documento que sobra de uma disputa.
 - **As gravações do `process`** saíram da lista de pendências do `check-idempotency`: todas têm chave ou dispensa escrita no contrato.
 
-### 75. As cinco gravações sem chave, os avisos do navegador e a tela dos exemplos (30/12/2026, 10:41)
+### 81. As cinco gravações sem chave, os avisos do navegador e a tela dos exemplos (30/12/2026, 10:41)
 
 - **Origem**: `GH-313-levantamento/retornos/simulacao-qa-3.md`, com as opções das seis escolhas, aceitas, inclusive os textos de tela que o desenho não trazia.
 - **As cinco gravações**: o ensaio de automação do `board` só calcula (`TestAutomation.java:69-87`) e leva a dispensa escrita no contrato. As três do `run` gravam, e a conferência de campo do `task` chama um serviço de fora: as quatro passam a exigir a chave.
@@ -596,64 +596,71 @@ Também a confirmar, como propostas: 3 pedidos abertos por pessoa, 8 leituras, 6
 - **A medida de tela pronta**: um gancho por tela, no ponto em que ela já decide entre carregar e mostrar. O frontend lista as cobertas, e a que ficar de fora é dita no guia.
 - **O histórico do rascunho** abre por um botão na barra do editor: a barra não tem menu, e um botão com nome é achado pelo teclado e pelo leitor de tela.
 
-### 76. O BFF e as chaves de `run`, `task` e `board` (30/12/2026, 10:57)
+### 82. O BFF e as chaves de `run`, `task` e `board` (30/12/2026, 10:57)
 
 - **Origem**: `GH-313-levantamento/retornos/simulacao-backend-3.md`, com as opções das treze escolhas, aceitas.
 - **O recibo da conferência de campo**. Ele não guarda o valor, mas o SHA-256 do pedido inclui o valor: um CPF sairia por tentativa enquanto o recibo existisse. **Opções**: 1) aceitar; 2) prazo de 10 minutos; perde: encurta a proteção e só reduz a janela; 3) HMAC com um segredo novo; perde: mais um segredo para guardar e trocar; 4) HMAC com a própria chave de repetição, que é aleatória, e o item guardado sob o hash da chave. **Escolhida**: 4. A tabela não tem a chave, então não há como testar valores, e o prazo segue o da lib.
 - **Falta no painel**: a chave em criar plano, trocar mapa, cancelar lote e conferir campo.
 
-### 77. O que os testes das chaves acharam (30/12/2026, 11:24)
+### 83. O que os testes das chaves acharam (30/12/2026, 11:24)
 
 - **Origem**: `GH-313-levantamento/retornos/simulacao-qa-4.md`, com as decisões dele aceitas.
 - **Repetição contada sem haver repetição**: o pedido que falhava depois de gravar o recibo e se recuperava sozinho contava em `ReplayedRequests`. Agora só o conflito com outro pedido conta.
 - **A reserva vencida da conferência de campo**: o erro do banco subia cru. **Opções**: 1) responder `409`, como na migração; perde: joga fora um veredito já obtido; 2) devolver o veredito e deixar valer o recibo do outro. **Escolhida**: 2.
 
-### 78. A infraestrutura e as medidas do pacote 2 (30/12/2026, 11:37)
+### 84. A infraestrutura e as medidas do pacote 2 (30/12/2026, 11:37)
 
 - **Origem**: `GH-313-levantamento/retornos/simulacao-devops-1.md`, com as opções de cada escolha, aceitas.
 - **Diverge do desenho**: as medidas do navegador ficam no painel "Tempo real e BFF", que já mostra os erros dele, e não num painel "Navegador" novo.
 - **Alertas**: só os dois tempos que a pessoa sente e que têm limite publicado, LCP acima de 4 s e INP acima de 500 ms.
 - **Sem prova ainda**: os roteiros e as consultas, que dependem do Floci (conferência única do fim).
 
-### 79. O painel do pacote 2 (30/12/2026, 11:45)
+### 85. O painel do pacote 2 (30/12/2026, 11:45)
 
 - **Origem**: `GH-313-levantamento/retornos/simulacao-frontend-1.md`, com as opções das doze escolhas, aceitas. 17 mutações, todas derrubaram o teste esperado.
 - **Fica no pacote**: a chave nas quatro gravações de `run` e `task`, a tela pronta no início e no diagrama da execução, e a divisão dos quatro arquivos que passaram de 300 linhas. **Opções**: 1) deixar para depois; 2) fechar agora. **Escolhida**: 2: sem a chave, as quatro gravações respondem `400`.
 - **Limite aceito**: a recusa do conjunto de exemplo diz a resposta e a etapa; o campo só aparece quando a mensagem do serviço o cita.
 
-### 80. A documentação do pacote 2 e a primeira rodada das chaves (30/12/2026, 11:47)
+### 86. A documentação do pacote 2 e a primeira rodada das chaves (30/12/2026, 11:47)
 
 - **Documentação**: `GH-313-levantamento/retornos/simulacao-arquiteto-docs.md`, com as opções das sete escolhas, aceitas: adendo no ADR 0032 (a chave) e no ADR 0039 (rascunho e conjuntos de exemplo), sem ADR novo.
 - **Testes**: 2.199 rodados; 2 falhas no `run`, as duas do cenário montado pelo teste, e não do código.
 
-### 81. O fecho do painel e os testes da simulação (30/12/2026, 12:34)
+### 87. O fecho do painel e os testes da simulação (30/12/2026, 12:34)
 
 - **Origem**: `retornos/simulacao-frontend-2.md` e `simulacao-qa-5.md`, com as opções das escolhas, aceitas.
 - **Defeito achado pelo teste**: depois de um `412`, atualizar um conjunto de exemplo repetia a revisão velha para sempre. Corrigido relendo a lista.
 - **Texto do `412` e tipos dos specs**: fechados numa rodada final, com as sabotagens da tabela do qa rodadas de fato, e não só descritas.
 
-### 82. A revisão independente do pacote da simulação (30/12/2026, 12:42)
+### 88. A revisão independente do pacote da simulação (30/12/2026, 12:42)
 
 - **Origem**: `retornos/simulacao-revisor.md`: nenhum achado grave, 2 médios, 5 baixos e 31 sabotagens. **Opções**: 1) só os médios; 2) todos. **Escolhida**: 2, menos o B3, que fica como limite registrado.
-- **M1**: criar conjunto sob disputa responde `409`, como a entrada 74 decidiu. **M2**: os alertas de tela lenta exigem um mínimo de amostras.
+- **M1**: criar conjunto sob disputa responde `409`, como a entrada 80 decidiu. **M2**: os alertas de tela lenta exigem um mínimo de amostras.
 - **B1 (chave previsível na conferência de campo)**. **Opções**: 1) exigir UUID; 2) exigir pelo menos 22 caracteres (128 bits em base64). **Escolhida**: 2: o resumo guardado só é seguro com chave imprevisível, e o formato fica livre.
 - **B2**: a falha ao guardar o veredito devolve o veredito, e não um `500`. **B4**: recibo de tipo desconhecido falha com erro que o nomeia. **B5**: o CLS ganha teto próprio.
 - **B3 (`If-Match` fora do resumo)**. **Opções**: 1) incluir; 2) deixar e registrar no ADR 0032. **Escolhida**: 2: quando a resposta de uma gravação se perde, a pessoa recarrega, a revisão já é a nova, e a mesma intenção com a mesma chave tem de receber o próprio resultado; incluir responderia "chave usada em outro pedido".
 
-### 83. Acabamento do painel da simulação (30/12/2026, 12:52)
+### 89. Acabamento do painel da simulação (30/12/2026, 12:52)
 
 - **Origem**: `retornos/simulacao-painel-final.md`, com as opções das seis escolhas, aceitas. O `typecheck` achou um defeito real: a última página do histórico ainda oferecia "Carregar mais". Corrigido no leitor do contrato, com teste.
 - **Provado**: 25 sabotagens de tela, todas derrubaram o teste delas. **Sem prova até a esteira**: o e2e no navegador.
 - **Os dois specs do espaço ativo**: ficam na versão da branch do acesso, que é a dona deles.
 
-### 84. As correções da revisão (30/12/2026, 12:55)
+### 90. As correções da revisão (30/12/2026, 12:55)
 
 - **Origem**: `retornos/simulacao-backend-4.md`, com as opções das sete escolhas, aceitas. A disputa numa criação responde `409` também em conexão, parceiro, processo, cópia e desativação de versão, que tinham o mesmo defeito.
 - **Exclusão do espaço**: os conjuntos de exemplo seguem o ADR 0046 (exclusão lógica) e ainda vencem em 90 dias. Nada a mudar.
 - **CLS no painel**: o envio passa a limitar o valor ao teto do BFF, para um valor absurdo não derrubar as outras medidas do mesmo envio.
 
-### 85. As sabotagens do pacote 2 e dois testes que faltavam (30/12/2026, 14:17)
+### 91. As sabotagens do pacote 2 e dois testes que faltavam (30/12/2026, 14:17)
 
 - **O que foi feito**: cada uma das 31 proteções centrais foi desligada, uma por vez, com os testes do projeto rodando.
 - **Achado**: duas não derrubavam teste nenhum: a disputa no recibo ao gravar o rascunho e a segunda conferência com a mesma chave que chega entre a leitura e a reserva. **Opções**: 1) escrever os testes; 2) aceitar, porque o código está certo. **Escolhida**: 1: sem o teste, uma mudança futura reabre a falha em silêncio.
 - **Correção do próprio roteiro**: sete sabotagens rodaram primeiro no projeto errado (o núcleo, e não a aplicação, onde os testes moram) e foram repetidas.
+
+### 92. O PR do pacote 2 antes do merge do pacote do acesso (30/12/2026, 14:36)
+
+- **Questão**: o pacote 2 está pronto e nasce por cima da branch do acesso, cujo PR (#368) espera a autorização do merge.
+- **Opções**: 1) esperar o merge do #368 para abrir o PR: diferença limpa desde o início; perde: a esteira e o Sonar só começam depois. 2) abrir já em rascunho para a `main`, com os commits do acesso dentro: a esteira prova as duas partes juntas; perde: até o merge do #368 a diferença mostra as duas, e depois dele o rebase pede mais uma rodada da esteira.
+- **Escolhida**: 2: adianta a leitura do que a esteira e o Sonar reprovam. O PR só vai para o merge depois do #368, e o texto dele diz isso.
+- **Checagens locais**: formatação, Go, instruções, Floci, chaves, contrato, `sync:check`, lint, tipos e a compilação do Java tocado, depois do rebase. A compilação de todos os projetos de uma vez passou dos 4 GB do `heavy-run` e foi dividida, sem mudar o limite.

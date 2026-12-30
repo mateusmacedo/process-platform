@@ -1,6 +1,6 @@
 # Pedido ao backend: revisões e conjuntos de exemplo no `process` (pacote 2, passos B1 e B2)
 
-Leia antes `regras-comuns.md`, `../desenho-pacote-2.md` (seções 2.1, 2.2, 3, 5 e 6), os três retornos `../retornos/simulacao-*.md` e as entradas 72 e 73 do relatório.
+Leia antes `regras-comuns.md`, `../desenho-pacote-2.md` (seções 2.1, 2.2, 3, 5 e 6), os três retornos `../retornos/simulacao-*.md` e as entradas 78 e 79 do relatório.
 
 ## Fazer
 

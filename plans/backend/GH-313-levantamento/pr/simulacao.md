@@ -9,6 +9,8 @@
 
 O resto da #355 (contraste, foco e consultas repetidas) continua na issue. As decisões estão em `plans/backend/GH-313-relatorio-de-decisoes.md`.
 
+**Ordem do merge**: a branch nasce sobre a do #368. Até ele entrar na `main`, a diferença mostra os dois; depois, um rebase deixa só os commits deste PR.
+
 ## Como voltar atrás
 
 Reverter o PR basta: as tabelas ganham só itens novos com validade, que a versão anterior ignora. O painel e o BFF são implantados antes do `process`, do `run` e do `task`, porque os serviços novos recusam pedido sem a chave.

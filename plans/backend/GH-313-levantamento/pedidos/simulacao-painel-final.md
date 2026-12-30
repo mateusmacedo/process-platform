@@ -5,7 +5,7 @@ Leia antes `regras-comuns.md` e os retornos `simulacao-frontend-2.md` e `simulac
 1. **Tipos**: o `typecheck` do painel falha em vários specs (chave ausente, dublê incompleto, atribuição a campo só de leitura). Conserte na causa, sem `any`, sem `as unknown as` e sem afrouxar o tipo de produção; se vários specs precisam do mesmo dublê, use o que já existe em `shared`. Você **pode** rodar o typecheck, só por este comando, que passa pela trava única:
 
    ```bash
-   cd /home/mateus/work/Projects/estudos/playground/.claude/worktrees/GH-326 && PAINEIS=GH-353 zsh tmp/time/pesado.sh "zsh $PWD/tmp/time/paineis.sh"
+   cd <worktrees>/GH-326 && PAINEIS=GH-353 zsh tmp/time/pesado.sh "zsh $PWD/tmp/time/paineis.sh"
    ```
 
    Ele roda também o Biome com correção nos arquivos alterados. Junte as correções e rode poucas vezes.
