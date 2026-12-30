@@ -40,6 +40,9 @@ final class ReceiptImages {
 
   static final String NONE = "none";
 
+  private static final String PERMISSIONS = "permissions";
+  private static final String EMAIL = "email";
+  private static final String INVITED_AT = "invitedAt";
   private static final String WORKSPACE = "workspace";
   private static final String PERSON = "person";
   private static final String ROLE = "role";
@@ -84,7 +87,7 @@ final class ReceiptImages {
 
   private static Map<String, AttributeValue> workspace(WorkspaceAccess access) {
     return Map.of("id", text(access.workspace().id().value()), "name",
-        text(access.workspace().name()), "permissions",
+        text(access.workspace().name()), PERMISSIONS,
         texts(access.permissions(), Permission::code));
   }
 
@@ -93,12 +96,12 @@ final class ReceiptImages {
     Workspace workspace = new Workspace(new WorkspaceId(read(fields, "id")),
         read(fields, "name"));
     return new WorkspaceAccess(workspace,
-        set(fields, "permissions", Permission::fromCode));
+        set(fields, PERMISSIONS, Permission::fromCode));
   }
 
   private static Map<String, AttributeValue> person(Person person) {
     return Map.of("id", text(person.id().value()), "name",
-        text(person.profile().name()), "email", text(person.profile().email()),
+        text(person.profile().name()), EMAIL, text(person.profile().email()),
         "active", AttributeValue.fromBool(person.active()));
   }
 
@@ -108,17 +111,17 @@ final class ReceiptImages {
   }
 
   private static Profile profile(Map<String, AttributeValue> fields) {
-    return new Profile(read(fields, "name"), read(fields, "email"));
+    return new Profile(read(fields, "name"), read(fields, EMAIL));
   }
 
   private static Map<String, AttributeValue> role(Role role) {
     return Map.of("id", text(role.id().value()), "name", text(role.name()),
-        "permissions", texts(role.permissions(), Permission::code));
+        PERMISSIONS, texts(role.permissions(), Permission::code));
   }
 
   private static Role toRole(Map<String, AttributeValue> fields) {
     return new Role(new RoleId(read(fields, "id")), read(fields, "name"),
-        set(fields, "permissions", Permission::fromCode), 0);
+        set(fields, PERMISSIONS, Permission::fromCode), 0);
   }
 
   private static Map<String, AttributeValue> group(DirectoryGroup group) {
@@ -139,11 +142,11 @@ final class ReceiptImages {
     fields.put("workspaceId", text(membership.workspace().value()));
     fields.put("personId", text(membership.person().value()));
     fields.put("name", text(member.profile().name()));
-    fields.put("email", text(member.profile().email()));
+    fields.put(EMAIL, text(member.profile().email()));
     fields.put("roles", texts(membership.roles(), RoleId::value));
     fields.put("status", text(membership.status().name()));
     if (membership.invitedAt() != null) {
-      fields.put("invitedAt", text(membership.invitedAt().toString()));
+      fields.put(INVITED_AT, text(membership.invitedAt().toString()));
     }
     fields.put("groups",
         AttributeValue.fromL(member.groups().stream()
@@ -158,19 +161,22 @@ final class ReceiptImages {
   }
 
   private static WorkspaceMember toMember(Map<String, AttributeValue> fields) {
-    String invitedAt = fields.containsKey("invitedAt")
-        ? read(fields, "invitedAt")
-        : null;
     Membership membership = new Membership(
         new WorkspaceId(read(fields, "workspaceId")),
         new PersonId(read(fields, "personId")),
         set(fields, "roles", RoleId::new), 0,
         MembershipStatus.valueOf(read(fields, "status")),
-        invitedAt == null ? null : Instant.parse(invitedAt),
+        invitedAt(fields),
         attributes(fields));
     List<DirectoryGroup> groups = fields.get("groups").l().stream()
         .map(group -> reference(group.m())).toList();
     return new WorkspaceMember(membership, profile(fields), groups);
+  }
+
+  // NOTE: nulo para quem não foi convidado; o vínculo direto não tem a data.
+  private static Instant invitedAt(Map<String, AttributeValue> fields) {
+    AttributeValue invited = fields.get(INVITED_AT);
+    return invited == null ? null : Instant.parse(invited.s());
   }
 
   // WHY: a resposta leva só o tipo e o id do agrupamento; o nome, que o domínio

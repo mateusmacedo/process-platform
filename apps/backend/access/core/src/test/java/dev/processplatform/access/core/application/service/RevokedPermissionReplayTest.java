@@ -14,6 +14,7 @@ import static dev.processplatform.access.core.application.service.LegalWorkspace
 import static dev.processplatform.access.core.application.service.LegalWorkspace.await;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
@@ -192,7 +193,8 @@ class RevokedPermissionReplayTest {
     answered(delete.execute(command, KEY));
     leave(BIA);
 
-    replayed(delete.execute(command, KEY));
+    var repeated = answered(delete.execute(command, KEY));
+    assertTrue(repeated.replayed(), "the answer comes from the receipt");
   }
 
   @Test
@@ -204,7 +206,8 @@ class RevokedPermissionReplayTest {
     answered(delete.execute(command, KEY));
     demoteToReader(ANA);
 
-    replayed(delete.execute(command, KEY));
+    var repeated = answered(delete.execute(command, KEY));
+    assertTrue(repeated.replayed(), "the answer comes from the receipt");
   }
 
   @Test
@@ -214,8 +217,9 @@ class RevokedPermissionReplayTest {
     answered(delete
         .execute(new DeleteWorkspace.Command(ROOT, ID, "request-1"), KEY));
 
-    replayed(delete.execute(
+    var repeated = answered(delete.execute(
         new DeleteWorkspace.Command(FORMER_ROOT, ID, "request-1"), KEY));
+    assertTrue(repeated.replayed(), "the answer comes from the receipt");
   }
 
   @Test
@@ -224,7 +228,8 @@ class RevokedPermissionReplayTest {
         legal.people, legal.receipts);
     answered(deactivate.execute(ROOT, CAIO, KEY));
 
-    replayed(deactivate.execute(FORMER_ROOT, CAIO, KEY));
+    var repeated = answered(deactivate.execute(FORMER_ROOT, CAIO, KEY));
+    assertTrue(repeated.replayed(), "the answer comes from the receipt");
   }
 
   @Test
@@ -233,7 +238,8 @@ class RevokedPermissionReplayTest {
         legal.memberships, legal.groups, legal.receipts);
     answered(remove.execute(actor(BIA), ID, BIA, KEY));
 
-    replayed(remove.execute(actor(BIA), ID, BIA, KEY));
+    var repeated = answered(remove.execute(actor(BIA), ID, BIA, KEY));
+    assertTrue(repeated.replayed(), "the answer comes from the receipt");
   }
 
   @Test

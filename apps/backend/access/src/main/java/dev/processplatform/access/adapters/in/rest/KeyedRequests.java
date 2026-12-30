@@ -44,11 +44,11 @@ public class KeyedRequests {
     return Uni.createFrom().deferred(() -> command.apply(keyOf(key, hash)))
         .invoke(answer -> {
           if (answer.replayed()) {
-            record(route, "Request replayed operation=%s",
+            report(route, "Request replayed operation=%s",
                 MetricLines.REPLAYED_REQUESTS, operation);
           }
         }).onFailure(ReceiptContended.class)
-        .invoke(() -> record(route, "Request in progress operation=%s",
+        .invoke(() -> report(route, "Request in progress operation=%s",
             MetricLines.REQUESTS_IN_PROGRESS, operation));
   }
 
@@ -71,7 +71,7 @@ public class KeyedRequests {
     return new CommandKey(new IdempotencyKey(key), requestHash);
   }
 
-  private static void record(Map<String, String> route, String line,
+  private static void report(Map<String, String> route, String line,
       String measure, String operation) {
     LogContext.during(route, () -> LOG.infof(line, operation));
     METRICS.count(measure, 1, Map.of(OPERATION, operation));

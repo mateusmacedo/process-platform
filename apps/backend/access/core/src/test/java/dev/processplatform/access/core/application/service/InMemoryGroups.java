@@ -33,7 +33,10 @@ class InMemoryGroups implements Groups {
 
   public Uni<DirectoryGroup> replace(WorkspaceId workspace,
       DirectoryGroup read, DirectoryGroup changed) {
-    return Uni.createFrom().item(() -> write(workspace, changed));
+    boolean renames = !read.normalizedName().equals(changed.normalizedName());
+    return Uni.createFrom().item(() -> renames
+        ? write(workspace, changed)
+        : overwrite(workspace, changed));
   }
 
   public Uni<Void> delete(WorkspaceId workspace, DirectoryGroup group) {
@@ -46,6 +49,12 @@ class InMemoryGroups implements Groups {
   DirectoryGroup write(WorkspaceId workspace, DirectoryGroup group) {
     requireCurrentVersion(workspace, group);
     requireFreeName(workspace, group);
+    return overwrite(workspace, group);
+  }
+
+  private DirectoryGroup overwrite(WorkspaceId workspace,
+      DirectoryGroup group) {
+    requireCurrentVersion(workspace, group);
     DirectoryGroup saved = group.savedAs(group.version() + 1);
     of(workspace).put(saved.id(), saved);
     return saved;

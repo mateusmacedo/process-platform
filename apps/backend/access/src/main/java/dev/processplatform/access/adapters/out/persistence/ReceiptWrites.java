@@ -54,12 +54,13 @@ final class ReceiptWrites {
    */
   static <T> Uni<T> settling(Uni<T> write, int action) {
     return write.onFailure(TransactionCanceledException.class)
-        .transform(failure -> settled(
-            (TransactionCanceledException) failure, action));
+        .transform(failure -> settled(failure, action));
   }
 
-  private static Throwable settled(TransactionCanceledException canceled,
-      int action) {
+  private static Throwable settled(Throwable failure, int action) {
+    if (!(failure instanceof TransactionCanceledException canceled)) {
+      return failure;
+    }
     if (TransactionActions.refusedAt(canceled, action)
         || disputedAt(canceled, action)) {
       return new ReceiptContended(canceled);

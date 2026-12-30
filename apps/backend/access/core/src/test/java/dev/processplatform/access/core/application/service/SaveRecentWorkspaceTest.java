@@ -17,6 +17,7 @@ import static dev.processplatform.access.core.application.service.LegalWorkspace
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.List;
@@ -130,7 +131,8 @@ class SaveRecentWorkspaceTest {
     Membership mine = await(legal.memberships.find(ID, BIA));
     await(legal.memberships.remove(mine, List.of()));
 
-    replayed(save.execute(command(BIA, ID), KEY));
+    var repeated = answered(save.execute(command(BIA, ID), KEY));
+    assertTrue(repeated.replayed(), "the answer comes from the receipt");
   }
 
   @Test
@@ -138,8 +140,9 @@ class SaveRecentWorkspaceTest {
     answered(save.execute(command(ROOT, ID), KEY));
     CommandKey reused = new CommandKey(KEY.key(), "hash-2");
 
+    var attempt = save.execute(command(ROOT, PURCHASING), reused);
     IdempotencyRefusal refusal = assertThrows(IdempotencyRefusal.class,
-        () -> await(save.execute(command(ROOT, PURCHASING), reused)));
+        () -> await(attempt));
 
     assertEquals(IdempotencyRefusal.Code.KEY_REUSED, refusal.code());
     assertEquals(List.of(ID), recentsOf(ROOT.person()));
@@ -149,8 +152,9 @@ class SaveRecentWorkspaceTest {
   void leavesTheContendedFailureWhenTheOtherAttemptIsStillRunning() {
     legal.receipts.contendNext();
 
-    assertThrows(ReceiptContended.class,
-        () -> await(save.execute(command(ANA, ID), KEY)));
+    var attempt = save.execute(command(ANA, ID), KEY);
+
+    assertThrows(ReceiptContended.class, () -> await(attempt));
     assertEquals(List.of(), recentsOf(ANA));
   }
 

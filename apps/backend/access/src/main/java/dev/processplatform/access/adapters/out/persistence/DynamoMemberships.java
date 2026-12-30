@@ -37,6 +37,7 @@ public class DynamoMemberships implements Memberships {
    * pela metade.
    */
   static final int MAX_GROUPS_LEFT = 98;
+  private static final String MEMBER = "O membro";
 
   private final DynamoDbEnhancedAsyncClient client;
   private final DynamoDbAsyncTable<MembershipItem> memberships;
@@ -89,7 +90,7 @@ public class DynamoMemberships implements Memberships {
         .completionStage(
             () -> memberships.putItem(MembershipItem.of(membership)))
         .replaceWith(membership.savedAs(membership.version() + 1));
-    return AccessTable.refusingStaleVersion(write, "O membro");
+    return AccessTable.refusingStaleVersion(write, MEMBER);
   }
 
   private void addRemoval(TransactWriteItemsEnhancedRequest.Builder request,
@@ -113,7 +114,7 @@ public class DynamoMemberships implements Memberships {
             .addPutItem(receipts, ReceiptWrites.put(receipt))))
         .replaceWith(membership.savedAs(membership.version() + 1));
     return AccessTable
-        .refusingStaleTransaction(ReceiptWrites.settling(write, 1), "O membro");
+        .refusingStaleTransaction(ReceiptWrites.settling(write, 1), MEMBER);
   }
 
   @Override
@@ -131,6 +132,6 @@ public class DynamoMemberships implements Memberships {
         }));
     return AccessTable.refusingStaleTransaction(
         ReceiptWrites.settling(removal, left.size() + 1), left.size() + 1,
-        "O membro");
+        MEMBER);
   }
 }

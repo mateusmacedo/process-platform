@@ -46,9 +46,10 @@ public final class RevokePlatformAdmin {
     Objects.requireNonNull(key, "key");
     KeyedCommand keyed = KeyedCommand.of(receipts, actor, key);
     return keyed.runWithoutResponse(
-        () -> revoke(actor, person).flatMap(revoked -> revoked
-            ? receipts.save(keyed.receipt(null))
-            : Uni.createFrom().voidItem()));
+        () -> revoke(actor, person)
+            .flatMap(revoked -> Boolean.TRUE.equals(revoked)
+                ? receipts.save(keyed.receipt(null))
+                : Uni.createFrom().voidItem()));
   }
 
   /** NOTE: emite se alguma administração foi retirada. */

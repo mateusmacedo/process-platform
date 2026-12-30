@@ -99,7 +99,9 @@ class DynamoReceiptsTest {
     dynamo.refusesWrites(
         ConditionalCheckFailedException.builder().message("taken").build());
 
-    assertThrows(ReceiptContended.class, () -> await(receipts.save(RECEIPT)));
+    var attempt = receipts.save(RECEIPT);
+
+    assertThrows(ReceiptContended.class, () -> await(attempt));
   }
 
   @Test
@@ -107,7 +109,9 @@ class DynamoReceiptsTest {
     dynamo.refusesWrites(
         TransactionConflictException.builder().message("busy").build());
 
-    assertThrows(ReceiptContended.class, () -> await(receipts.save(RECEIPT)));
+    var attempt = receipts.save(RECEIPT);
+
+    assertThrows(ReceiptContended.class, () -> await(attempt));
   }
 
   @Test
@@ -115,8 +119,10 @@ class DynamoReceiptsTest {
     dynamo.refusesWrites(ProvisionedThroughputExceededException.builder()
         .message("slow down").build());
 
+    var attempt = receipts.save(RECEIPT);
+
     assertThrows(ProvisionedThroughputExceededException.class,
-        () -> await(receipts.save(RECEIPT)));
+        () -> await(attempt));
   }
 
   private static Map<String, AttributeValue> stored(Instant writtenAt) {

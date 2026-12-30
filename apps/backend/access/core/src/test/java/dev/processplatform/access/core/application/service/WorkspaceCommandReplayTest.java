@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.Set;
@@ -64,8 +65,9 @@ class WorkspaceCommandReplayTest {
   void leavesTheContendedFailureWhenTheOtherAttemptIsStillRunning() {
     legal.receipts.contendNext();
 
-    assertThrows(ReceiptContended.class,
-        () -> await(createWorkspace.execute(ROOT, "Compras", KEY)));
+    var attempt = createWorkspace.execute(ROOT, "Compras", KEY);
+
+    assertThrows(ReceiptContended.class, () -> await(attempt));
     assertEquals(1, await(legal.workspaces.all()).size());
   }
 
@@ -74,8 +76,9 @@ class WorkspaceCommandReplayTest {
     answered(createWorkspace.execute(ROOT, "Compras", KEY));
     CommandKey reused = new CommandKey(KEY.key(), "hash-2");
 
+    var attempt = createWorkspace.execute(ROOT, "Vendas", reused);
     IdempotencyRefusal refusal = assertThrows(IdempotencyRefusal.class,
-        () -> await(createWorkspace.execute(ROOT, "Vendas", reused)));
+        () -> await(attempt));
 
     assertEquals(IdempotencyRefusal.Code.KEY_REUSED, refusal.code());
     assertEquals(2, await(legal.workspaces.all()).size());
@@ -132,7 +135,8 @@ class WorkspaceCommandReplayTest {
     answered(deleteWorkspace().execute(command, KEY));
     legal.receipts.missNext();
 
-    replayed(deleteWorkspace().execute(command, KEY));
+    var repeated = answered(deleteWorkspace().execute(command, KEY));
+    assertTrue(repeated.replayed(), "the answer comes from the receipt");
   }
 
   @Test
@@ -178,7 +182,8 @@ class WorkspaceCommandReplayTest {
     var command = new DeleteRole.Command(actor(BIA), ID, READER);
     answered(deleteRole.execute(command, KEY));
 
-    replayed(deleteRole.execute(command, KEY));
+    var repeated = answered(deleteRole.execute(command, KEY));
+    assertTrue(repeated.replayed(), "the answer comes from the receipt");
   }
 
   @Test

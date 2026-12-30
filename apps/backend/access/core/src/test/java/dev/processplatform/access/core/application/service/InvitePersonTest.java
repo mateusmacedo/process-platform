@@ -216,8 +216,9 @@ class InvitePersonTest {
         () -> new InvitePerson.Command(ROOT, null, null, NEW_EMAIL, READER));
     assertThrows(NullPointerException.class,
         () -> new InvitePerson.Command(ROOT, ID, null, NEW_EMAIL, null));
+    var commandKey = fresh();
     assertThrows(NullPointerException.class,
-        () -> invite.execute(null, fresh()));
+        () -> invite.execute(null, commandKey));
     assertThrows(NullPointerException.class,
         () -> new InvitePerson(null, identities, legal.people,
             legal.memberships, () -> null, clock, legal.receipts));
