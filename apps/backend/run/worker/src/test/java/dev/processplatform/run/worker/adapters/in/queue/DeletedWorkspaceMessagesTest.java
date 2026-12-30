@@ -47,6 +47,10 @@ class DeletedWorkspaceMessagesTest {
         message);
 
     assertThrows(IllegalStateException.class,
-        () -> handled.await().atMost(WAIT));
+        () -> await(handled));
+  }
+
+  private static <T> T await(Uni<T> pending) {
+    return pending.await().atMost(WAIT);
   }
 }

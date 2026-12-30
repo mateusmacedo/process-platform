@@ -85,13 +85,14 @@ class MigrationRoutesTest {
     records = new InMemoryMigrationRecords();
     engine = new FakeExecutionEngine();
     Clock clock = Clock.fixed(AT, ZoneOffset.UTC);
-    conductor = new MigrationConductor(runs, records,
+    conductor = new MigrationConductor(runs,
+        new MigrationConductor.Tracking(records, advancerOn(records)),
         new MigrationConductor.PlanLookups(new InMemoryMigrationPlans(),
             (workspace, plan, correlation) -> Uni.createFrom()
                 .failure(new IllegalStateException()),
             (workspace, plan, run, phase, correlation) -> Uni.createFrom()
                 .failure(new IllegalStateException())),
-        engine, advancerOn(records), clock,
+        engine, clock,
         new MigrationConductor.Timings(Duration.ofMinutes(5),
             Duration.ofSeconds(30)),
         NoWorkspaceDeleted.check());
@@ -284,7 +285,8 @@ class MigrationRoutesTest {
         .await().indefinitely();
     StubWorkspaceStatus status = new StubWorkspaceStatus();
     status.deleted();
-    return new MigrationConductor(runs, records,
+    return new MigrationConductor(runs,
+        new MigrationConductor.Tracking(records, advancerOn(records)),
         new MigrationConductor.PlanLookups(plans,
             (workspace, plan, correlation) -> Uni.createFrom().item(
                 new MigrationTarget(to,
@@ -292,7 +294,7 @@ class MigrationRoutesTest {
                     List.of("ativo"))),
             (workspace, plan, run, phase, correlation) -> Uni.createFrom()
                 .failure(new IllegalStateException())),
-        engine, advancerOn(records), Clock.fixed(AT, ZoneOffset.UTC),
+        engine, Clock.fixed(AT, ZoneOffset.UTC),
         new MigrationConductor.Timings(Duration.ofMinutes(5),
             Duration.ofSeconds(30)),
         new DeletedWorkspaces(new InMemoryWorkspaceClosures(), status));

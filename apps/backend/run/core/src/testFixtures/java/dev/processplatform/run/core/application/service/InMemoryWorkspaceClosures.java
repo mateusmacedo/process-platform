@@ -18,7 +18,7 @@ public final class InMemoryWorkspaceClosures implements WorkspaceClosures {
   }
 
   @Override
-  public Uni<Void> record(WorkspaceClosure closure) {
+  public Uni<Void> markClosed(WorkspaceClosure closure) {
     closures.putIfAbsent(closure.workspace(), closure);
     return Uni.createFrom().voidItem();
   }

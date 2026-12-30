@@ -37,6 +37,7 @@ import dev.processplatform.run.core.domain.model.Revision;
 import dev.processplatform.run.core.domain.model.RunFact;
 import dev.processplatform.run.core.domain.model.StartRequest;
 import dev.processplatform.run.core.domain.model.Trigger;
+import io.smallrye.mutiny.Uni;
 
 class RecordRunStartTest {
 
@@ -198,7 +199,7 @@ class RecordRunStartTest {
   }
 
   private void deleteWorkspace() {
-    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+    closures.markClosed(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
         "evt-9", CLOCK.instant())).await().indefinitely();
   }
 
@@ -229,9 +230,9 @@ class RecordRunStartTest {
   void createsNoRunWhileTheStatusIsNotAnswered() {
     status.unavailable();
     versions.publish(WORKSPACE, VERSION);
+    Uni<ProcessRun> recording = recordRunStart.execute(start);
 
-    assertThrows(IllegalStateException.class,
-        () -> await(recordRunStart.execute(start)));
+    assertThrows(IllegalStateException.class, () -> await(recording));
     assertEquals(0, runs.writes());
     assertTrue(engine.calls().isEmpty());
   }

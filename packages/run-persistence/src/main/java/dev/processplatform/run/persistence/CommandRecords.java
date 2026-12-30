@@ -139,7 +139,7 @@ public class CommandRecords {
     return attempt.map(done -> RunItem.toRun(written.image()))
         .onFailure(TransactionCanceledException.class)
         .recoverWithUni(failure -> settle(
-            (TransactionCanceledException) failure, writes.receipt(), written,
+            failure, writes.receipt(), written,
             refusal));
   }
 

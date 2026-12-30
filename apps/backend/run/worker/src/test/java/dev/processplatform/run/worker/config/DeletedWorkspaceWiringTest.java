@@ -106,7 +106,7 @@ class DeletedWorkspaceWiringTest {
 
   private static void assertRefused(Uni<?> effect) {
     RunError refusal = assertThrows(RunError.class,
-        () -> effect.await().atMost(WAIT));
+        () -> await(effect));
 
     assertEquals(RunError.Code.WORKSPACE_DELETED, refusal.code());
   }
@@ -210,9 +210,10 @@ class DeletedWorkspaceWiringTest {
     MigrationSettings settings = mock(MigrationSettings.class);
     when(settings.pauseTimeout()).thenReturn(Duration.ofMinutes(5));
     when(settings.swapResendAfter()).thenReturn(Duration.ofSeconds(30));
-    return useCases.migrationConductor(runs, records,
+    return useCases.migrationConductor(runs,
+        useCases.migrationTracking(records, advancer),
         new MigrationConductor.PlanLookups(plans, targets, reanalysis), engine,
-        advancer, CLOCK, settings, deleted);
+        CLOCK, settings, deleted);
   }
 
   private void seedMigration(InMemoryMigrationRecords records) {
@@ -233,5 +234,9 @@ class DeletedWorkspaceWiringTest {
         new Authorship(WORKSPACE, Actor.system(),
             new IdempotencyKey("evt-projection"), NOW)),
         context("evt-projection")).await().atMost(WAIT);
+  }
+
+  private static <T> T await(Uni<T> pending) {
+    return pending.await().atMost(WAIT);
   }
 }

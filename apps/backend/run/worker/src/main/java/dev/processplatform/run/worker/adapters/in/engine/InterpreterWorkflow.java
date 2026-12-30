@@ -2884,8 +2884,8 @@ public class InterpreterWorkflow implements RunWorkflow {
     scope.run();
     Promise<RunView> result = started.get(0);
     String activation = step.token();
-    result.handle((view, failure) -> queue
-        .add(new ChildEnded(activation, view, failure)));
+    result.handle((view, childFailure) -> queue
+        .add(new ChildEnded(activation, view, childFailure)));
     children.put(activation, new OpenChild(activation, childRunId, step,
         policy, scope, result, stub));
     return List.of(new EffectView.ChildStarted(activation, step.step(),

@@ -11,6 +11,7 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 
 /**
@@ -32,7 +33,7 @@ public class DynamoWorkspaceClosures implements WorkspaceClosures {
   }
 
   @Override
-  public Uni<Void> record(WorkspaceClosure closure) {
+  public Uni<Void> markClosed(WorkspaceClosure closure) {
     Map<String, AttributeValue> key = key(closure.workspace());
     PutItemRequest request = PutItemRequest.builder()
         .tableName(table)
@@ -55,7 +56,7 @@ public class DynamoWorkspaceClosures implements WorkspaceClosures {
         .consistentRead(true)
         .build();
     return Uni.createFrom().completionStage(() -> dynamo.getItem(request))
-        .map(response -> response.hasItem());
+        .map(GetItemResponse::hasItem);
   }
 
   static Map<String, AttributeValue> key(WorkspaceId workspace) {

@@ -216,9 +216,7 @@ class WorkspaceDeletedRouteTest {
     subscriptions.put(StartSamples.bindingIn(workspace,
         StartSamples.byCycle("s-1", "R/PT1H")));
 
-    assertThrows(MalformedMessage.class,
-        () -> route.deliver(example("invalid/" + name)).await()
-            .atMost(WAIT));
+    assertThrows(MalformedMessage.class, () -> receive("invalid/" + name));
 
     assertNull(closures.stored(workspace));
     assertEquals(0, runs.writes());
@@ -238,8 +236,9 @@ class WorkspaceDeletedRouteTest {
         new RemoveStartSubscriptions(subscriptions, timers), closures);
     InboxMessage message = deleted("evt-del", "ws-1", "ws-1");
 
-    assertThrows(IllegalStateException.class,
-        () -> broken.deliver(message).await().atMost(WAIT));
+    Uni<String> delivery = broken.deliver(message);
+
+    assertThrows(IllegalStateException.class, () -> await(delivery));
     assertNotNull(closures.stored(WORKSPACE));
     assertEquals(0, runs.writes());
 
@@ -257,5 +256,13 @@ class WorkspaceDeletedRouteTest {
 
     assertNull(closures.stored(WORKSPACE));
     assertEquals(0, runs.writes());
+  }
+
+  private String receive(String resource) throws IOException {
+    return await(route.deliver(example(resource)));
+  }
+
+  private static <T> T await(Uni<T> pending) {
+    return pending.await().atMost(WAIT);
   }
 }

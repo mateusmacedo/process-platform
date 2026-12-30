@@ -882,7 +882,7 @@ class EngineActivitiesTest {
   void refusesTheChildOfADeletedWorkspaceWithoutRetrying() {
     started();
     publish("p-pay", 3, around(node("pagar", NodeKind.TASK)));
-    closures.record(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
+    closures.markClosed(new WorkspaceClosure(WORKSPACE, new PersonId("p-9"),
         "evt-9", CLOCK.instant())).await().indefinitely();
     ChildRecord recorded = new ChildRecord("w-1", "r-1", "token-4",
         "r-1.token-4", "p-pay", 3, "r-1.token-4/recorded", "corr-1");
