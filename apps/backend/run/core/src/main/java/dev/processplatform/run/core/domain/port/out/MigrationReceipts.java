@@ -13,7 +13,7 @@ import io.smallrye.mutiny.Uni;
 public interface MigrationReceipts extends Receipts {
 
   /** Grava o recibo; falha com conflito se a chave já tem um válido. */
-  Uni<Void> record(NewReceipt receipt, Instant at);
+  Uni<Void> save(NewReceipt receipt, Instant at);
 
   /** Troca o resultado do recibo do mesmo pedido pelo definitivo. */
   Uni<Void> complete(NewReceipt receipt, Instant at);

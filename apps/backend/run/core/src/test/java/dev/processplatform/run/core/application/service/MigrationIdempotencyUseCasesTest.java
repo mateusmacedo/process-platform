@@ -192,8 +192,8 @@ class MigrationIdempotencyUseCasesTest {
   void finishesAnInterruptedCancellationOnTheRepetition() {
     openBatch();
     records.broken.set(true);
-    assertThrows(IllegalStateException.class,
-        () -> await(cancel(key("k-1", "hash"))));
+    var interrupted = cancel(key("k-1", "hash"));
+    assertThrows(IllegalStateException.class, () -> await(interrupted));
     records.broken.set(false);
 
     MigrationBatchView view = await(cancel(key("k-1", "hash")));

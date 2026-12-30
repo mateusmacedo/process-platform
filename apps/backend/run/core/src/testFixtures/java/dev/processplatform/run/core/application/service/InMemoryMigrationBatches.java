@@ -44,7 +44,7 @@ public class InMemoryMigrationBatches implements MigrationBatches {
   @Override
   public Uni<MigrationBatch> save(WorkspaceId workspace, MigrationBatch batch,
       NewReceipt receipt, Instant at) {
-    return receipts.record(receipt, at)
+    return receipts.save(receipt, at)
         .flatMap(ignored -> save(workspace, batch));
   }
 

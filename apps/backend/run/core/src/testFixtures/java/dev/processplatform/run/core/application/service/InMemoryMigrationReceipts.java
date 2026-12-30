@@ -21,7 +21,7 @@ public class InMemoryMigrationReceipts implements MigrationReceipts {
   }
 
   @Override
-  public Uni<Void> record(NewReceipt receipt, Instant at) {
+  public Uni<Void> save(NewReceipt receipt, Instant at) {
     Receipt previous = receipts.putIfAbsent(receipt.scope(), kept(receipt));
     if (previous != null) {
       return Uni.createFrom().failure(

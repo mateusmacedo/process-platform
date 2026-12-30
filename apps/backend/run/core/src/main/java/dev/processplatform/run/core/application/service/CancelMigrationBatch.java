@@ -77,7 +77,7 @@ public final class CancelMigrationBatch {
       MigrationBatch cancelled = batch.cancel(batch.revision());
       NewReceipt receipt = new NewReceipt(scope, key.requestHash(), cancelled);
       if (cancelled == batch) {
-        return receipts.record(receipt, clock.instant()).replaceWith(batch);
+        return receipts.save(receipt, clock.instant()).replaceWith(batch);
       }
       return batches.save(workspace, cancelled, receipt, clock.instant());
     });
