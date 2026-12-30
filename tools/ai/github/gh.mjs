@@ -37,6 +37,12 @@ const PR_CREATE_COMMAND = Object.freeze([
   PROVISIONAL_TITLE,
 ]);
 
+const ISSUE_PROGRESS = `id number state status{name} parent{number}
+    projectItems(first:20){nodes{id project{number}
+      status:fieldValueByName(name:"Status"){...on ProjectV2ItemFieldSingleSelectValue{name}}
+      startDate:fieldValueByName(name:"Start date"){...on ProjectV2ItemFieldDateValue{date}}
+    }}`;
+
 const QUERIES = {
   issueId:
     'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){id}}}',
@@ -44,13 +50,12 @@ const QUERIES = {
     id state issueType{name} milestone{id title}
     labels(first:50){nodes{id name}} assignees(first:20){nodes{login}} comments(first:100){nodes{id body}}
   }}}`,
-  issueProgress: `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){
-    state parent{number}
-    projectItems(first:20){nodes{id project{number}
-      status:fieldValueByName(name:"Status"){...on ProjectV2ItemFieldSingleSelectValue{name}}
-      startDate:fieldValueByName(name:"Start date"){...on ProjectV2ItemFieldDateValue{date}}
-    }}
-  }}}`,
+  issueProgress: `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){${ISSUE_PROGRESS}}}}`,
+  openIssues: `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){
+    issues(first:100,after:$after,states:[OPEN]){pageInfo{hasNextPage endCursor} nodes{${ISSUE_PROGRESS}}}
+  }}`,
+  issueStatuses:
+    'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){planningStatuses(first:50){nodes{id name}}}}',
   pullRequest: `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
     id title body headRefName author{login __typename} milestone{title}
     labels(first:50){nodes{name}} assignees(first:20){nodes{login}}
@@ -74,6 +79,8 @@ const QUERIES = {
 const MUTATIONS = {
   createIssue:
     'mutation($input:CreateIssueInput!){createIssue(input:$input){issue{id number url projectItems(first:10){nodes{id project{id}}}}}}',
+  setIssueStatus:
+    'mutation($input:SetIssueStatusInput!){setIssueStatus(input:$input){issue{number}}}',
   addBlockedBy:
     'mutation($input:AddBlockedByInput!){addBlockedBy(input:$input){issue{number}}}',
   addProjectItem:
@@ -203,7 +210,10 @@ function progressOf(issue) {
     (candidate) => candidate.project.number === PROJECT.number,
   );
   return {
+    id: issue.id,
+    number: issue.number,
     state: issue.state,
+    status: issue.status?.name ?? null,
     parent: issue.parent?.number ?? null,
     item: item
       ? {
@@ -215,8 +225,23 @@ function progressOf(issue) {
   };
 }
 
+function openIssuesProgress(graphql) {
+  const found = [];
+  let after = null;
+  do {
+    const { nodes, pageInfo } = graphql(QUERIES.openIssues, {
+      ...REPOSITORY,
+      after,
+    }).repository.issues;
+    found.push(...nodes.map(progressOf));
+    after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
+  } while (after);
+  return found;
+}
+
 function readOperations(graphql) {
   return {
+    readOpenIssuesProgress: () => openIssuesProgress(graphql),
     readIssueProgress: (number) =>
       progressOf(
         repositoryQuery(graphql, QUERIES.issueProgress, number, 'issue'),
@@ -237,9 +262,23 @@ function readOperations(graphql) {
   };
 }
 
+function issueStatusOperation(graphql) {
+  let statuses;
+  return (issueId, name) => {
+    statuses ??= graphql(QUERIES.issueStatuses, REPOSITORY).repository
+      .planningStatuses.nodes;
+    const status = statuses.find((candidate) => candidate.name === name);
+    if (!status) throw new Error(`a issue não tem o Status ${name}`);
+    graphql(MUTATIONS.setIssueStatus, {
+      input: { issueId, statusId: status.id },
+    });
+  };
+}
+
 function writeOperations(graphql) {
   const mutate = (mutation, input) => graphql(MUTATIONS[mutation], { input });
   return {
+    setIssueStatus: issueStatusOperation(graphql),
     createIssue: (input) => mutate('createIssue', input).createIssue.issue,
     addBlockedBy: (issueId, blockingIssueId) =>
       mutate('addBlockedBy', { issueId, blockingIssueId }),

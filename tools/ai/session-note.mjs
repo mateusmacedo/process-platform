@@ -10,7 +10,7 @@ import path from 'node:path';
 import { isEntryPoint } from './check-cli.mjs';
 import { systemGit } from './check-instructions.mjs';
 import { createGitHub } from './github/gh.mjs';
-import { markInProgress } from './github/issue-progress.mjs';
+import { markInProgress, statusDivergences } from './github/issue-progress.mjs';
 
 const NOTE_FILE = path.join('.remember', 'remember.md');
 const PREVIOUS_FILE = path.join('.remember', 'tmp', 'remember.previous.md');
@@ -273,13 +273,19 @@ function trackIssues({ body, root, now, track, issuesOf, log, logError }) {
     );
   }
   for (const problem of problems) {
-    logError(`session-note: o Status não foi conferido: ${problem}`);
+    logError(`session-note: Status das issues: ${problem}`);
   }
   return declared !== null && problems.length === 0 ? 0 : 1;
 }
 
-function trackOnGitHub(work) {
-  return markInProgress({ ...work, github: createGitHub() });
+/** Marca as issues em andamento e confere os dois Status de todas as abertas. */
+export function trackOnGitHub(work, github = createGitHub()) {
+  const { changed, problems } = markInProgress({ ...work, github });
+  try {
+    return { changed, problems: [...problems, ...statusDivergences(github)] };
+  } catch (error) {
+    return { changed, problems: [...problems, error.message] };
+  }
 }
 
 export function main({

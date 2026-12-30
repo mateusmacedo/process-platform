@@ -217,3 +217,19 @@ As opções de cada uma estão em `GH-313-levantamento/desenho-pacote-1.md` (D1 
 - **Questão**: a #325, a #326 e a #320 estavam em trabalho e seguiam em `Todo`. O mantenedor apontou, e não era a primeira vez.
 - **Opções**: 1) corrigir à mão e reforçar a rule; perde: é o que já falhou. 2) marcar por gancho do git, no commit; perde: não alcança o levantamento e o desenho, que foi o caso agora. 3) marcar na gravação da nota de continuidade, obrigatória a cada marco, com as issues declaradas e as das worktrees; perde: a gravação passa a depender do GitHub.
 - **Escolhida**: 3, com a nota gravada antes de falar com o GitHub e a falha visível no fim. Issue #366, no PR do pacote 1. **Fonte**: `tools/ai/session-note.mjs` e a rule `github-tracking`.
+
+### 31. Revisão do que o backend escreveu nos passos 1.2 e 1.3 (30/12/2026, 02:16)
+
+- **Questão**: aceitar a correção do espaço excluído como veio ou devolver os pontos fracos dela.
+- **Opções**: 1) aceitar, porque os testes do núcleo passam, e anotar os pontos; perde: credencial viva dada como apagada se o pool estiver errado, aviso sem o efeito, leitura repetida por fato, migração retomada para sempre. 2) devolver tudo numa lista só; perde: mais uma rodada.
+- **Escolhida**: 2, pelo critério de escolha do mantenedor. Pontos: confirmar que o pool existe antes de dar o client por apagado; porta só de apagar no consumidor; `effect` no aviso de `access` sem resposta; recusa de automação sem leitura a mais; estado final para a migração recusada; prova de que a mãe sem filha termina no cancelamento.
+- **Aceito como veio**: não marcar versão no `InterpreterWorkflow`, porque o caminho novo depende de um tipo de falha que nenhum histórico gravado tem.
+- **Fonte**: `GH-313-levantamento/retornos/backend-1-2.md`, `CognitoClientRemoval` e `InterpreterWorkflow.startChild`.
+
+### 32. O Status da própria issue, além do Project (30/12/2026, 02:22)
+
+- **Questão**: a entrada 30 automatizou só o Status do Project; o da própria issue seguia em `Todo` nas nove issues em andamento da entrega, e o mantenedor apontou.
+- **Opções**: 1) acertar as nove à mão; perde: volta a acontecer. 2) o programa gravar os dois; perde: divergência criada por outro caminho não aparece. 3) gravar os dois e, a cada gravação da nota, comparar todas as issues abertas, com erro quando divergem; perde: uma leitura a mais no GitHub por gravação.
+- **Escolhida**: 3, pelo critério de escolha do mantenedor. A criação de issue também grava os dois.
+- **Falha reconhecida**: o assistente disse que as issues estavam corrigidas tendo olhado só o Project. A rule passa a exigir a conferência dos dois antes de dizer que estão em dia.
+- **Fonte**: `issue-progress.mjs --check` sem divergência nas issues abertas; campo `status` da issue na API do GitHub.

@@ -80,6 +80,7 @@ function fakeDeps(overrides = {}) {
     })),
     addProjectItem: vi.fn(() => 'ITEM_ADDED'),
     setProjectFields: vi.fn(),
+    setIssueStatus: vi.fn(),
     addBlockedBy: vi.fn(),
     ...overrides,
   };
@@ -183,6 +184,7 @@ describe('main', () => {
       Priority: 'P1',
       Estimate: 5,
     });
+    expect(github.setIssueStatus).toHaveBeenCalledWith('I_new', 'In progress');
     expect(github.addBlockedBy).toHaveBeenCalledWith('I_new', 'I_4');
     expect(output.log[0]).toContain('Issue #30 criada');
     expect(output.log[0]).toContain('mãe: #3; bloqueada por: #4');

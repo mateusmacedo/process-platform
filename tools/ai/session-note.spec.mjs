@@ -20,6 +20,7 @@ import {
   RESUME_GUIDE,
   SessionNoteError,
   saveBlock,
+  trackOnGitHub,
   withBlock,
   worktreeIssues,
 } from './session-note.mjs';
@@ -482,5 +483,36 @@ describe('main', () => {
         root: emptyRoot(),
       }),
     ).toThrow(TypeError);
+  });
+});
+
+describe('trackOnGitHub', () => {
+  const work = { numbers: [], now: new Date('2026-12-30T12:00:00Z') };
+
+  it('relata a divergência de qualquer issue aberta', () => {
+    const github = {
+      readOpenIssuesProgress: () => [
+        {
+          number: 7,
+          status: 'Todo',
+          item: { status: 'In Progress', startDate: '2026-12-30' },
+        },
+      ],
+    };
+
+    expect(trackOnGitHub(work, github)).toEqual({
+      changed: [],
+      problems: ['#7: Status Todo na issue e In Progress no Project'],
+    });
+  });
+
+  it('relata a conferência que falhou', () => {
+    const github = {
+      readOpenIssuesProgress: () => {
+        throw new Error('GitHub fora do ar');
+      },
+    };
+
+    expect(trackOnGitHub(work, github).problems).toEqual(['GitHub fora do ar']);
   });
 });
