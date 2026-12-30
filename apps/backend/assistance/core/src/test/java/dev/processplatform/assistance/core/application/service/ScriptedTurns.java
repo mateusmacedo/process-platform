@@ -11,6 +11,7 @@ import dev.processplatform.inference.domain.model.InferenceEvent;
 import dev.processplatform.inference.domain.model.InferenceUsage;
 import dev.processplatform.inference.domain.model.ToolCall;
 import dev.processplatform.inference.domain.model.TurnRequest;
+import dev.processplatform.inference.domain.model.TurnContinuation;
 import dev.processplatform.inference.domain.model.TurnStatus;
 import dev.processplatform.inference.domain.port.out.TurnInference;
 import io.smallrye.mutiny.Multi;
@@ -81,6 +82,11 @@ final class ScriptedTurns implements TurnInference {
 
   static InferenceEvent completed() {
     return ended(TurnStatus.COMPLETED, USAGE);
+  }
+
+  static InferenceEvent completedWith(TurnContinuation continuation) {
+    return new InferenceEvent.TurnEnded(TurnStatus.COMPLETED, USAGE,
+        java.time.Duration.ZERO, continuation);
   }
 
   static InferenceEvent ended(TurnStatus status, InferenceUsage usage) {
