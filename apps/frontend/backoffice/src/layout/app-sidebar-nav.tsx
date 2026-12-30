@@ -9,9 +9,10 @@ import {
   CNavTitle,
   CSidebarNav,
 } from '@coreui/react';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import SimpleBar from 'simplebar-react';
+
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import {
   activeHref,
@@ -79,7 +80,7 @@ export function AppSidebarNav({ items }: Readonly<AppSidebarNavProps>) {
 
   const renderLink = (link: NavLink, indent = false) => (
     <CNavItem as="div" key={link.href}>
-      <CNavLink active={link.href === active} as={Link} href={link.href}>
+      <CNavLink active={link.href === active} as={PanelLink} href={link.href}>
         <NavLabel
           badge={link.badge}
           icon={link.icon}

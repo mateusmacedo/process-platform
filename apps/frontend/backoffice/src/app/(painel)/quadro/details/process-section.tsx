@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useId } from 'react';
 
 import type { RunActivation } from '@/shared/api/run-contract';
@@ -10,6 +9,7 @@ import { RunControls } from '@/shared/process/run-controls';
 import { runDiagramHref } from '@/shared/process/run-links';
 import { useLinkedRunVersions } from '@/shared/process/use-linked-run-version';
 import { useRunIncidents } from '@/shared/process/use-run-incidents';
+import { PanelLink } from '@/shared/ui/panel-link';
 import { RealtimeNote } from '@/shared/ui/realtime-note';
 import { ErrorState, LoadingState } from '@/shared/ui/states';
 
@@ -162,9 +162,9 @@ function LoadedProcess({
             loadingMore={reading.loadingMoreTimeline}
             error={reading.timelineError}
           />
-          <Link href={runDiagramHref(run.runId)} className="small">
+          <PanelLink href={runDiagramHref(run.runId)} className="small">
             Ver diagrama da execução
-          </Link>
+          </PanelLink>
         </>
       ) : null}
     </div>

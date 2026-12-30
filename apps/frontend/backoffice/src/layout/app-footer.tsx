@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 
 import { panelCredit } from '@/core/config/app-config';
 import { useAppConfig } from '@/core/config/app-config-context';
+import { useOptionalSession } from '@/core/session/session-context';
 
 function PanelIdentity() {
   const { appName, appStage } = useAppConfig();
@@ -16,6 +17,14 @@ function PanelIdentity() {
   );
 }
 
+function ActiveWorkspaceName() {
+  const session = useOptionalSession();
+  if (session?.status !== 'ready' || !session.activeWorkspace) {
+    return null;
+  }
+  return <div className="ms-3">Espaço: {session.activeWorkspace.name}</div>;
+}
+
 // WHY: o CFooter renderiza uma div sem landmark; o role dá ao rodapé a semântica de <footer> para leitores de tela.
 export function AppFooter() {
   return (
@@ -25,6 +34,7 @@ export function AppFooter() {
           <PanelIdentity />
         </Suspense>
       </div>
+      <ActiveWorkspaceName />
       <div className="ms-auto">
         Feito por{' '}
         <a href={panelCredit.url} rel="noopener noreferrer" target="_blank">

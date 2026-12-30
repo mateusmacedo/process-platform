@@ -1,8 +1,9 @@
 'use client';
 
 import { CFormSelect } from '@coreui/react';
-import Link from 'next/link';
 import { useId } from 'react';
+
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import { useActivityChoicesContext } from '../../activity-choices-context';
 import { CONNECTIONS_HREF } from '../../properties/activity-connection-select';
@@ -54,7 +55,7 @@ export function ConnectionField({
       {http.length === 0 ? (
         <p className="small mb-0 mt-1">
           Nenhuma conexão HTTP neste espaço.{' '}
-          <Link href={CONNECTIONS_HREF}>Criar conexão</Link>
+          <PanelLink href={CONNECTIONS_HREF}>Criar conexão</PanelLink>
         </p>
       ) : null}
     </div>

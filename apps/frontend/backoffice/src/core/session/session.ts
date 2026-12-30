@@ -31,11 +31,15 @@ export interface Session {
   readonly permissions: ReadonlySet<string>;
   /** Quem administra a plataforma vê o menu inteiro. Sem `platformAdmin`, vale `false`. */
   readonly platformAdmin?: boolean;
-  /** Sem `workspaces`, a sessão não conhece workspaces e o cabeçalho não mostra o seletor. */
+  /** Sem `workspaces`, a sessão não conhece workspaces e o menu do usuário não mostra o espaço. */
   readonly workspaces?: readonly WorkspaceAccess[];
   /** O workspace em uso; as `permissions` são as dele. */
   readonly activeWorkspace?: WorkspaceAccess;
   readonly selectWorkspace?: (workspaceId: string) => void;
+  /** O espaço que a pessoa usava e deixou de alcançar; a tela avisa que abriu outro. */
+  readonly lostWorkspaceId?: string;
+  /** Os últimos espaços usados, do mais novo para o mais antigo, para abrirem a lista de troca. */
+  readonly recentWorkspaceIds?: readonly string[];
   /** Texto seguro para mostrar ao usuário: nunca a mensagem crua de uma exceção, nem detalhe interno do servidor. */
   readonly error?: string;
   readonly reload: () => void;

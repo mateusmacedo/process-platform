@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useMemo } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
@@ -14,6 +13,7 @@ import { runStartedText } from '@/shared/process/run-start-text';
 import { SignalRegistration } from '@/shared/process/signal-registration';
 import { useRunChildren } from '@/shared/process/use-run-children';
 import { useRunIncidents } from '@/shared/process/use-run-incidents';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import { documentBoundaries } from '../viewer/document-boundaries';
 import { documentSteps } from '../viewer/document-steps';
@@ -114,7 +114,7 @@ export function RunSituation({
       {incidentActivations(run).length > 0 ? (
         <output className="d-block small text-danger mb-2">
           Há etapas paradas que esperam uma pessoa resolver.{' '}
-          <Link href={INCIDENTS_HREF}>Abrir as intervenções</Link>
+          <PanelLink href={INCIDENTS_HREF}>Abrir as intervenções</PanelLink>
         </output>
       ) : null}
       <div className="d-flex flex-wrap column-gap-2">

@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { type RefObject, useEffect, useRef } from 'react';
 
@@ -10,6 +9,7 @@ import {
   RUNS_HREF,
   runDiagramHref,
 } from '@/shared/process/run-links';
+import { PanelLink } from '@/shared/ui/panel-link';
 import { LoadingState } from '@/shared/ui/states';
 
 import { RunDiagram, type RunLinks } from './run-diagram';
@@ -32,23 +32,25 @@ function RunHeader({ headingRef, links }: Readonly<RunHeaderProps>) {
       </h1>
       <span className="d-flex flex-wrap gap-3">
         {links.parentRunId === null ? null : (
-          <Link href={runDiagramHref(links.parentRunId)}>Execução mãe</Link>
+          <PanelLink href={runDiagramHref(links.parentRunId)}>
+            Execução mãe
+          </PanelLink>
         )}
         {links.migratedFrom === null ? null : (
-          <Link href={runDiagramHref(links.migratedFrom)}>
+          <PanelLink href={runDiagramHref(links.migratedFrom)}>
             {links.migratedFromVersion === null
               ? 'Migrada de outra execução'
               : `Migrada da versão ${links.migratedFromVersion}`}
-          </Link>
+          </PanelLink>
         )}
         {links.migratedTo === null ? null : (
-          <Link href={runDiagramHref(links.migratedTo)}>
+          <PanelLink href={runDiagramHref(links.migratedTo)}>
             {links.migratedToVersion === null
               ? 'Migrada para outra execução'
               : `Migrada para a versão ${links.migratedToVersion}`}
-          </Link>
+          </PanelLink>
         )}
-        <Link href={RUNS_HREF}>Todas as execuções</Link>
+        <PanelLink href={RUNS_HREF}>Todas as execuções</PanelLink>
       </span>
     </div>
   );

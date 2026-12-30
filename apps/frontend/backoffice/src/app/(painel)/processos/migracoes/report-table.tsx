@@ -7,10 +7,10 @@ import {
   CTableHeaderCell,
   CTableRow,
 } from '@coreui/react';
-import Link from 'next/link';
 import { migrationBlockText } from '@/shared/api/migration-block-texts';
 import type { MigrationEntry } from '@/shared/api/migration-contract';
 import { CheckField } from '@/shared/ui/check-field';
+import { PanelLink } from '@/shared/ui/panel-link';
 import type { CardLabels } from './use-card-titles';
 import { type NodeOption, nodeNameOf } from './version-nodes';
 
@@ -99,7 +99,7 @@ function ReportRow(props: ReportRowProps) {
         ) : null}
       </CTableDataCell>
       <CTableDataCell>
-        <Link href={runHref(entry.runId)}>{entry.runId}</Link>
+        <PanelLink href={runHref(entry.runId)}>{entry.runId}</PanelLink>
       </CTableDataCell>
       <CTableDataCell>{cardCell(entry.cardId, cardLabels)}</CTableDataCell>
       <CTableDataCell>

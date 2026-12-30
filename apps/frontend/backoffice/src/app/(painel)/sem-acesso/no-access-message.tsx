@@ -23,7 +23,7 @@ export function NoAccessMessage() {
     <>
       <h1 className="h4">Esta área não está liberada para você</h1>
       <p className="text-body-secondary mb-0">
-        {`Seu acesso${where} não inclui a área que você abriu. Escolha outro espaço de trabalho no cabeçalho ou peça o acesso a quem administra o espaço.`}
+        {`Seu acesso${where} não inclui a área que você abriu. Escolha outro espaço de trabalho no menu do usuário ou peça o acesso a quem administra o espaço.`}
       </p>
     </>
   );

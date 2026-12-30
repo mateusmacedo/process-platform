@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
+import { useSwitchGuard } from '@/core/session/switch-guards';
 import { useReloadOnFocus } from '@/shared/hooks/use-reload-on-focus';
 
 import type { BoardCommands } from './board-commands';
@@ -90,6 +91,7 @@ export function useBoard(params: UseBoardParams): BoardState {
   }, [store, loading]);
 
   useUnsavedWarning(status.kind !== 'saved');
+  useSwitchGuard({ hasChanges: status.kind !== 'saved' });
   useReloadOnFocus({
     enabled: loaded && status.kind === 'saved',
     reload: () => {

@@ -1,5 +1,4 @@
 import { CFormFeedback, CFormSelect } from '@coreui/react';
-import Link from 'next/link';
 import { useId } from 'react';
 
 import type { ActivityType } from '@/shared/api/activity-type-contract';
@@ -7,6 +6,7 @@ import type {
   ConnectionData,
   ConnectionType,
 } from '@/shared/api/connection-contract';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import { compatibleConnections } from '../activity-choices';
 import { FIELD_LABEL } from '../model/conversion';
@@ -34,7 +34,7 @@ function NoConnectionNotice({ type }: Readonly<NoConnectionNoticeProps>) {
   return (
     <p className="small mb-3">
       {`Nenhuma conexão ${CONNECTION_TYPE_NAMES[type]} neste espaço. Crie uma em `}
-      <Link href={CONNECTIONS_HREF}>Conexões</Link>.
+      <PanelLink href={CONNECTIONS_HREF}>Conexões</PanelLink>.
     </p>
   );
 }

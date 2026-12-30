@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useMemo } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
@@ -14,6 +13,7 @@ import {
   type WorkspaceDetailsReader,
   WorkspaceDirectoryProvider,
 } from '@/shared/process/workspace-directory';
+import { PanelLink } from '@/shared/ui/panel-link';
 import { RealtimeNote } from '@/shared/ui/realtime-note';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
@@ -113,9 +113,9 @@ function TasksContent({ reading, table }: Readonly<TasksContentProps>) {
           unidades de que você faz parte neste espaço e as de qualquer membro,
           quando um cartão chega a uma etapa que pede uma pessoa.
         </p>
-        <Link className="btn btn-outline-primary" href={BOARDS_HREF}>
+        <PanelLink className="btn btn-outline-primary" href={BOARDS_HREF}>
           Ir para o quadro
-        </Link>
+        </PanelLink>
       </EmptyState>
     );
   }

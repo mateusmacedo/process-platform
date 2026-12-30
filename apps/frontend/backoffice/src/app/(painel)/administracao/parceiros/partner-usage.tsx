@@ -1,7 +1,6 @@
 'use client';
 
 import { CButton } from '@coreui/react';
-import Link from 'next/link';
 import { useCallback } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
@@ -11,6 +10,7 @@ import type { PartnerApi } from '@/shared/api/partner-api';
 import type { PartnerData, UsingProcess } from '@/shared/api/partner-contract';
 import { partnerErrorMessage } from '@/shared/api/partner-errors';
 import { usePagedList } from '@/shared/hooks/use-paged-list';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 const READ_PROCESSES = 'processes:read';
 const NUMBERS = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
@@ -37,7 +37,11 @@ function UsingProcessItem({
   const { processId, name, versions } = process;
   return (
     <li className="text-break">
-      {canOpen ? <Link href={processHref(processId)}>{name}</Link> : name}
+      {canOpen ? (
+        <PanelLink href={processHref(processId)}>{name}</PanelLink>
+      ) : (
+        name
+      )}
       {`, ${versionsText(versions)}`}
     </li>
   );

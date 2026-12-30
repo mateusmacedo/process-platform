@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { type ReactNode, useState } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
@@ -11,6 +10,7 @@ import {
   type LinkedRunVersions,
   useLinkedRunVersions,
 } from '@/shared/process/use-linked-run-version';
+import { PanelLink } from '@/shared/ui/panel-link';
 import { RealtimeNote } from '@/shared/ui/realtime-note';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
@@ -78,9 +78,9 @@ function RunReading({
   if (reading.kind === 'missing') {
     return (
       <EmptyState message="Esta execução não está no espaço, ou o início dela ainda não chegou.">
-        <Link className="btn btn-outline-primary" href={RUNS_HREF}>
+        <PanelLink className="btn btn-outline-primary" href={RUNS_HREF}>
           Ver todas as execuções
-        </Link>
+        </PanelLink>
       </EmptyState>
     );
   }

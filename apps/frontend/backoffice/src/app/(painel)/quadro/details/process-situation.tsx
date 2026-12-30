@@ -1,10 +1,9 @@
-import Link from 'next/link';
-
 import type { RunData } from '@/shared/api/run-contract';
 import { ChildLinkAnchor } from '@/shared/process/child-wait';
 import { ProcessMoment } from '@/shared/process/process-moment';
 import { INCIDENTS_HREF } from '@/shared/process/run-links';
 import { runStartedText } from '@/shared/process/run-start-text';
+import { PanelLink } from '@/shared/ui/panel-link';
 import type { RunSituation, RunSituationKind } from './run-situation-model';
 
 const SITUATION_STYLE: Readonly<Record<RunSituationKind, string>> = {
@@ -130,9 +129,9 @@ export function ProcessSituation({
         </div>
       ))}
       {kind === 'incident' ? (
-        <Link href={INCIDENTS_HREF} className="d-inline-block mt-1">
+        <PanelLink href={INCIDENTS_HREF} className="d-inline-block mt-1">
           Abrir as intervenções
-        </Link>
+        </PanelLink>
       ) : null}
     </div>
   );

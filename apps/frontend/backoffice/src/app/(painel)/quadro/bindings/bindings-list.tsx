@@ -1,12 +1,12 @@
 'use client';
 
 import { CButton } from '@coreui/react';
-import Link from 'next/link';
 import { useState } from 'react';
 
 import type { BindingData } from '@/shared/api/binding-contract';
 import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
 import type { OnBoard } from '@/shared/api/board-routes';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import {
   type BindingDraft,
@@ -33,7 +33,9 @@ function NothingPublished() {
     <p className="small mb-2">
       Nenhum processo tem versão publicada. Publique o processo antes de
       vincular.{' '}
-      <Link href={PROCESS_EDITOR_HREF}>Abrir o editor de processos</Link>
+      <PanelLink href={PROCESS_EDITOR_HREF}>
+        Abrir o editor de processos
+      </PanelLink>
     </p>
   );
 }

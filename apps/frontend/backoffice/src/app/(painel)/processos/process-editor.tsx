@@ -5,6 +5,7 @@ import '@xyflow/react/dist/style.css';
 import { CAlert } from '@coreui/react';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { type Ref, useImperativeHandle, useRef, useState } from 'react';
+import { useSwitchGuard } from '@/core/session/switch-guards';
 import type { ContractReader } from '@/shared/api/contract-reading-contract';
 import { useIsClient } from '@/shared/hooks/use-is-client';
 import { type BlockCatalog, LOCAL_BLOCK_CATALOG } from './block-catalog';
@@ -158,6 +159,10 @@ function EditorLayout({
     document: editor.document,
     store,
     restored: opening.restored,
+  });
+  useSwitchGuard({
+    hasChanges: canSave && draft.hasChanges,
+    save: draft.save,
   });
   useImperativeHandle(
     guardRef,

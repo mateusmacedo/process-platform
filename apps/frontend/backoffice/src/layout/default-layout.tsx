@@ -8,6 +8,7 @@ import { lacksWorkspace } from '@/core/session/no-workspace';
 import type { Session } from '@/core/session/session';
 import { useSession } from '@/core/session/session-context';
 import { NO_ACCESS_PAGE } from '@/core/session/session-routes';
+import { SwitchGuardProvider } from '@/core/session/switch-guards';
 import { SESSION_EXPIRED_MESSAGE } from '@/shared/api/api-result';
 import { ErrorState, LoadingState } from '@/shared/ui/states';
 
@@ -16,6 +17,7 @@ import { AppHeader } from './app-header';
 import { AppSidebar } from './app-sidebar';
 import { allowsRoute, navItems } from './nav';
 import { ShellProvider } from './shell-context';
+import { WorkspaceGate } from './workspace-gate';
 
 const LOADING_LABEL = 'Carregando suas permissões…';
 
@@ -119,24 +121,28 @@ export interface DefaultLayoutProps {
 /** Layout do template do CoreUI: menu lateral, cabeçalho, conteúdo e rodapé. */
 export function DefaultLayout({ children }: Readonly<DefaultLayoutProps>) {
   return (
-    <ShellProvider>
-      <a
-        className="skip-link btn btn-primary position-fixed top-0 start-0 m-2"
-        href="#conteudo"
-        style={{ zIndex: 2000 }}
-      >
-        Pular para o conteúdo
-      </a>
-      <AppSidebar />
-      <div className="wrapper d-flex flex-column min-vh-100">
-        <AppHeader />
-        <main className="body flex-grow-1" id="conteudo">
-          <CContainer className="h-auto px-4" fluid>
-            <SessionGate>{children}</SessionGate>
-          </CContainer>
-        </main>
-        <AppFooter />
-      </div>
-    </ShellProvider>
+    <SwitchGuardProvider>
+      <ShellProvider>
+        <a
+          className="skip-link btn btn-primary position-fixed top-0 start-0 m-2"
+          href="#conteudo"
+          style={{ zIndex: 2000 }}
+        >
+          Pular para o conteúdo
+        </a>
+        <AppSidebar />
+        <div className="wrapper d-flex flex-column min-vh-100">
+          <AppHeader />
+          <main className="body flex-grow-1" id="conteudo">
+            <CContainer className="h-auto px-4" fluid>
+              <WorkspaceGate>
+                <SessionGate>{children}</SessionGate>
+              </WorkspaceGate>
+            </CContainer>
+          </main>
+          <AppFooter />
+        </div>
+      </ShellProvider>
+    </SwitchGuardProvider>
   );
 }

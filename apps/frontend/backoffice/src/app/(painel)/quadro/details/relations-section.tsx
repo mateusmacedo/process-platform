@@ -1,5 +1,6 @@
 import { CButton } from '@coreui/react';
 import { useId } from 'react';
+import { usePanelHref } from '@/core/session/use-panel-href';
 import type { BoardCommands } from '../board-commands';
 import type { Announce } from '../board-notices';
 import type { BoardCard } from '../model/board';
@@ -38,6 +39,7 @@ export function RelationsSection({
   onAnnounce,
 }: Readonly<RelationsSectionProps>) {
   const headingId = useId();
+  const panelHref = usePanelHref();
   const { relations, pages } = useCardRelations(card);
   const takenKeys = new Set(
     relations.map((relation) => `${relation.boardId}/${relation.cardId}`),
@@ -78,7 +80,10 @@ export function RelationsSection({
             const key = `${relation.boardId}/${relation.cardId}`;
             return (
               <li key={key} className="d-flex align-items-center gap-2">
-                <a href={relationHref(relation)} className="flex-grow-1 small">
+                <a
+                  href={panelHref(relationHref(relation))}
+                  className="flex-grow-1 small"
+                >
                   <span className="fw-semibold">{relation.key}</span>{' '}
                   {relation.title}
                   <span className="text-body-secondary">

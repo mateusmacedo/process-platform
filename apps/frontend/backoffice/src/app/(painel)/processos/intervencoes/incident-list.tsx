@@ -1,7 +1,6 @@
 'use client';
 
 import { CButton } from '@coreui/react';
-import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
@@ -14,6 +13,7 @@ import {
   type WorkspaceDetailsReader,
   WorkspaceDirectoryProvider,
 } from '@/shared/process/workspace-directory';
+import { PanelLink } from '@/shared/ui/panel-link';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { type CardSubjects, useCardSubjects } from '../use-card-subjects';
@@ -57,9 +57,9 @@ function IncidentsContent({
           filha falhou ou uma atividade automática falhou ou ficou com o efeito
           incerto.
         </p>
-        <Link className="btn btn-outline-primary" href={RUNS_HREF}>
+        <PanelLink className="btn btn-outline-primary" href={RUNS_HREF}>
           Ver as execuções
-        </Link>
+        </PanelLink>
       </EmptyState>
     );
   }

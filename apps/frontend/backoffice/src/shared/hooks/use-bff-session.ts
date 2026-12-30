@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
-  ACTIVE_WORKSPACE_STORAGE_KEY,
-  activeWorkspaceOf,
+  resolveActiveWorkspace,
+  TAB_WORKSPACE_STORAGE_KEY,
 } from '@/core/session/active-workspace';
+import { requestedWorkspaceOf } from '@/core/session/panel-address';
 import type {
   Session,
   SessionStatus,
@@ -14,6 +15,8 @@ import type {
 } from '@/core/session/session';
 import { SIGN_IN_PAGE, signInPageUrl } from '@/core/session/session-routes';
 import type { SessionApi, SessionCheck } from '@/shared/api/session-api';
+
+import { useForbiddenRecheck } from './use-forbidden-recheck';
 
 /** `navigate` troca o endereço do navegador; `currentPath` devolve o caminho com a query, como `/quadro?x=1`. */
 export interface BffSessionOptions {
@@ -27,7 +30,14 @@ interface SessionState {
   readonly user: SessionUser | null;
   readonly platformAdmin: boolean;
   readonly workspaces: readonly WorkspaceAccess[];
+  readonly recentWorkspaceIds?: readonly string[];
   readonly error?: string;
+}
+
+interface WorkspaceChoice {
+  readonly addressId: string | null;
+  readonly tabId: string | null;
+  readonly lostId?: string;
 }
 
 const NO_PERMISSIONS: ReadonlySet<string> = new Set();
@@ -48,21 +58,33 @@ const UNAVAILABLE: SessionState = {
 
 /**
  * WHY: armazenamento bloqueado ou indisponível (modo privado, render no servidor) não pode derrubar a sessão; sem
- * escolha salva, vale o primeiro workspace.
+ * escolha salva, vale a ordem de `resolveActiveWorkspace`.
  */
-function readStoredWorkspaceId(): string | null {
+function readTabWorkspaceId(): string | null {
   try {
-    return window.localStorage.getItem(ACTIVE_WORKSPACE_STORAGE_KEY);
+    return window.sessionStorage.getItem(TAB_WORKSPACE_STORAGE_KEY);
   } catch {
     return null;
   }
 }
 
-/** WHY: o erro é descartado porque, com o armazenamento cheio ou bloqueado, a escolha vale só até recarregar. */
-function writeStoredWorkspaceId(workspaceId: string): void {
+/** WHY: o erro é descartado porque, com o armazenamento cheio ou bloqueado, o endereço ainda leva o espaço. */
+function writeTabWorkspaceId(workspaceId: string): void {
   try {
-    window.localStorage.setItem(ACTIVE_WORKSPACE_STORAGE_KEY, workspaceId);
+    window.sessionStorage.setItem(TAB_WORKSPACE_STORAGE_KEY, workspaceId);
   } catch {}
+}
+
+/** WHY: no render do servidor não há endereço; a escolha é relida no navegador. */
+function initialChoice(currentPath: () => string): WorkspaceChoice {
+  try {
+    return {
+      addressId: requestedWorkspaceOf(currentPath()),
+      tabId: readTabWorkspaceId(),
+    };
+  } catch {
+    return { addressId: null, tabId: null };
+  }
 }
 
 function permissionsOf(
@@ -96,12 +118,14 @@ function stateOf(check: SessionCheck): SessionState {
 }
 
 /**
- * A sessão real do painel, lida do BFF. O menu usa as permissões do workspace ativo, escolhido no cabeçalho e
- * guardado no navegador.
+ * A sessão real do painel, lida do BFF. O menu usa as permissões do espaço ativo, que vem do endereço, da aba, da
+ * conta ou do começo da lista.
  *
  * WHY: quem chega sem sessão vai para a página de entrar com o caminho de volta, e a sessão segue `loading` até a
  * navegação acontecer, para a tela não piscar com o aviso de sessão expirada. Só a própria página de entrar vê o
  * estado `expired`.
+ *
+ * WHY: o espaço resolvido vira a escolha da aba, para a perda dele ser reconhecida numa releitura da sessão.
  *
  * NOTE: `reload` navega para o endereço atual, o que recarrega a página e refaz a leitura da sessão. `recheck` relê a
  * sessão sem sair da página, pelas mesmas regras da leitura inicial, mas a falha passageira do BFF (rede, tempo
@@ -113,9 +137,7 @@ export function useBffSession({
   currentPath,
 }: BffSessionOptions): Session {
   const [state, setState] = useState<SessionState>(LOADING);
-  const [preferredWorkspaceId, setPreferredWorkspaceId] = useState(
-    readStoredWorkspaceId,
-  );
+  const [choice, setChoice] = useState(() => initialChoice(currentPath));
 
   const applyCheck = useCallback(
     (check: SessionCheck) => {
@@ -163,32 +185,53 @@ export function useBffSession({
   }, [api, navigate]);
 
   const selectWorkspace = useCallback((workspaceId: string) => {
-    setPreferredWorkspaceId(workspaceId);
-    writeStoredWorkspaceId(workspaceId);
+    setChoice({ addressId: workspaceId, tabId: workspaceId });
   }, []);
 
-  return useMemo(() => {
-    const activeWorkspace = activeWorkspaceOf({
-      workspaces: state.workspaces,
-      preferredId: preferredWorkspaceId,
+  const { workspace: activeWorkspace, lostId } = resolveActiveWorkspace({
+    workspaces: state.workspaces,
+    accountIds: state.recentWorkspaceIds,
+    ...choice,
+  });
+  const resolvedId = activeWorkspace?.id;
+
+  if (resolvedId !== undefined && resolvedId !== choice.tabId) {
+    setChoice({
+      addressId: lostId === undefined ? choice.addressId : null,
+      tabId: resolvedId,
+      lostId: lostId ?? choice.lostId,
     });
-    return {
+  }
+
+  useEffect(() => {
+    if (choice.tabId !== null) {
+      writeTabWorkspaceId(choice.tabId);
+    }
+  }, [choice.tabId]);
+
+  useForbiddenRecheck({ workspaceId: resolvedId, recheck });
+
+  return useMemo(
+    () => ({
       ...state,
       permissions: permissionsOf(activeWorkspace),
       activeWorkspace,
+      lostWorkspaceId: choice.lostId,
       reload,
       recheck,
       signIn,
       signOut,
       selectWorkspace,
-    };
-  }, [
-    state,
-    preferredWorkspaceId,
-    reload,
-    recheck,
-    signIn,
-    signOut,
-    selectWorkspace,
-  ]);
+    }),
+    [
+      state,
+      activeWorkspace,
+      choice.lostId,
+      reload,
+      recheck,
+      signIn,
+      signOut,
+      selectWorkspace,
+    ],
+  );
 }

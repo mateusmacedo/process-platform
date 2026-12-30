@@ -1,6 +1,5 @@
-import Link from 'next/link';
-
 import type { RunActivation, RunData } from '@/shared/api/run-contract';
+import { PanelLink } from '@/shared/ui/panel-link';
 
 import { runDiagramHref } from './run-links';
 
@@ -46,9 +45,9 @@ export function ChildLinkAnchor({
     ? `Abrir a execução filha de "${child.stepName}"`
     : 'Abrir a execução filha';
   return (
-    <Link href={runDiagramHref(child.runId)} className={className}>
+    <PanelLink href={runDiagramHref(child.runId)} className={className}>
       {text}
-    </Link>
+    </PanelLink>
   );
 }
 

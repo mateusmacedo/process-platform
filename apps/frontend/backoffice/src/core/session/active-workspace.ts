@@ -1,24 +1,51 @@
 import type { WorkspaceAccess } from './session';
 
-/** Chave do `localStorage` onde o painel guarda o id do workspace escolhido. */
-export const ACTIVE_WORKSPACE_STORAGE_KEY = 'backoffice-workspace';
+/** Chave do `sessionStorage` onde cada aba guarda o id do espaço em que está. */
+export const TAB_WORKSPACE_STORAGE_KEY = 'backoffice-workspace';
 
 export interface ActiveWorkspaceParams {
   readonly workspaces: readonly WorkspaceAccess[];
-  readonly preferredId: string | null;
+  /** O espaço pedido pelo endereço (`?espaco=`). */
+  readonly addressId: string | null;
+  /** O espaço que esta aba usava. */
+  readonly tabId: string | null;
+  /** Os últimos usados guardados na conta, do mais novo para o mais antigo. */
+  readonly accountIds?: readonly string[];
+}
+
+export interface ResolvedWorkspace {
+  readonly workspace?: WorkspaceAccess;
+  /** O espaço que a aba usava e que a pessoa deixou de alcançar. */
+  readonly lostId?: string;
 }
 
 /**
- * O workspace escolhido, se a pessoa ainda participa dele; senão, o primeiro da lista. Sem workspaces, nenhum.
+ * O espaço em uso, nesta ordem: o do endereço, o da aba, o último da conta e o primeiro da lista. Id que a pessoa não
+ * alcança é pulado.
  *
- * WHY: o id guardado pode ser de um workspace que a pessoa perdeu, ou de outra pessoa no mesmo navegador.
+ * WHY: a recusa de um endereço alheio é decidida por quem lê o endereço; aqui a sessão sempre fica num espaço que a
+ * pessoa alcança, para o menu e o rodapé continuarem valendo.
  */
-export function activeWorkspaceOf({
+export function resolveActiveWorkspace({
   workspaces,
-  preferredId,
-}: ActiveWorkspaceParams): WorkspaceAccess | undefined {
-  const preferred = workspaces.find(
-    (workspace) => workspace.id === preferredId,
-  );
-  return preferred ?? workspaces[0];
+  addressId,
+  tabId,
+  accountIds = [],
+}: ActiveWorkspaceParams): ResolvedWorkspace {
+  const reachable = (id: string | null): WorkspaceAccess | undefined =>
+    workspaces.find((workspace) => workspace.id === id);
+  const fromAddress = reachable(addressId);
+  if (fromAddress) {
+    return { workspace: fromAddress };
+  }
+  const fromTab = reachable(tabId);
+  if (fromTab) {
+    return { workspace: fromTab };
+  }
+  const fromAccount = accountIds.map(reachable).find(Boolean);
+  const workspace = fromAccount ?? workspaces[0];
+  if (tabId === null || workspaces.length === 0) {
+    return { workspace };
+  }
+  return { workspace, lostId: tabId };
 }
