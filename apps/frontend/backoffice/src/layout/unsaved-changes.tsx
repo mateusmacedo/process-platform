@@ -55,7 +55,7 @@ export function useUnsavedAnswer(): UnsavedAnswer {
     setBusy(true);
     setSaveFailed(false);
     const results = await Promise.all(
-      question.pending.map((guard) => guard.save?.()),
+      question.pending.map((guard) => guard.save?.() ?? Promise.resolve(false)),
     );
     setBusy(false);
     if (results.every(Boolean)) {

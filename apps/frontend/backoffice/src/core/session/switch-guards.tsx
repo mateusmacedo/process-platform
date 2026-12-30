@@ -75,7 +75,6 @@ function useLeavingWarning(registry: SwitchGuardRegistry): void {
     function warn(event: BeforeUnloadEvent): void {
       if (registry.pending().length > 0) {
         event.preventDefault();
-        event.returnValue = true;
       }
     }
     window.addEventListener('beforeunload', warn);

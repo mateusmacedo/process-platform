@@ -27,7 +27,7 @@ function unavailable(): Response {
  * confere é o cabeçalho que sai no pedido.
  */
 export function accessWithFailingWrites(overrides: FakeOverrides = {}) {
-  const fetchMock = vi.fn<typeof fetch>(async () => unavailable());
+  const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(unavailable()));
   const wire = createAccessApi(
     createHttpClient({ baseUrl: '', fetch: fetchMock }),
   );
@@ -65,18 +65,18 @@ interface Retry {
   readonly sentKeys: () => readonly (string | null)[];
 }
 
-/** Confirma, espera a falha e confirma de novo: os dois pedidos têm de levar a mesma chave. */
-export async function expectSameKeyOnRetry({
+/** Uma chave preenchida: `null` ou vazio é pedido que saiu sem `Idempotency-Key`. */
+export const SOME_KEY: unknown = expect.stringMatching(/./);
+
+/** Confirma, espera a falha, confirma de novo e devolve a chave de cada um dos dois pedidos. */
+export async function keysSentByRetry({
   button,
   sentKeys,
-}: Retry): Promise<void> {
+}: Retry): Promise<readonly (string | null)[]> {
   fireEvent.click(button());
   await waitFor(() => expect(sentKeys()).toHaveLength(1));
   await waitFor(() => expect(button().hasAttribute('disabled')).toBe(false));
   fireEvent.click(button());
   await waitFor(() => expect(sentKeys()).toHaveLength(2));
-
-  const [first, second] = sentKeys();
-  expect(first, 'o pedido saiu sem Idempotency-Key').toBeTruthy();
-  expect(second).toBe(first);
+  return sentKeys();
 }

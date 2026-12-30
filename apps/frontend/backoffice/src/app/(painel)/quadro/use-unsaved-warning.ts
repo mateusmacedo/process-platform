@@ -1,9 +1,7 @@
 import { useEffect } from 'react';
 
-// WHY: navegadores mais antigos só mostram o aviso de saída com `returnValue` preenchido; o texto é do navegador.
 function warnBeforeLeaving(event: BeforeUnloadEvent): void {
   event.preventDefault();
-  event.returnValue = true;
 }
 
 /**

@@ -1,6 +1,9 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 
-import { expectAsksOnceFilled } from '@/core/session/leaving-test-kit';
+import {
+  ASKS_ONLY_AFTER,
+  askingAroundFilling,
+} from '@/core/session/leaving-test-kit';
 import { succeeded } from '@/shared/api/api-result';
 import { fakeAdHocActivation } from '@/shared/api/run-ad-hoc-fake';
 import { fakeRun, fakeRunApi } from '@/shared/api/run-api-fake';
@@ -201,9 +204,11 @@ describe('AdHocActivities: saída', () => {
     renderActivities(fakeRun());
     const dialog = await openAdding();
 
-    expectAsksOnceFilled(
-      within(dialog).getByLabelText('O que fazer'),
-      'Ligar para o fornecedor',
-    );
+    expect(
+      askingAroundFilling(
+        within(dialog).getByLabelText('O que fazer'),
+        'Ligar para o fornecedor',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 });

@@ -3,9 +3,10 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
 import {
+  ASKS_ONLY_AFTER,
+  askingAroundClick,
+  askingAroundFilling,
   browserWouldAsk,
-  expectAsksOnceClicked,
-  expectAsksOnceFilled,
 } from '@/core/session/leaving-test-kit';
 import { SwitchGuardProvider } from '@/core/session/switch-guards';
 
@@ -52,10 +53,12 @@ describe('pedaços dos processos avisam antes de se perder', () => {
       />,
     );
 
-    expectAsksOnceFilled(
-      screen.getByLabelText('Identificador'),
-      'compras-diretas',
-    );
+    expect(
+      askingAroundFilling(
+        screen.getByLabelText('Identificador'),
+        'compras-diretas',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('declaração nova', () => {
@@ -68,7 +71,9 @@ describe('pedaços dos processos avisam antes de se perder', () => {
       />,
     );
 
-    expectAsksOnceFilled(screen.getAllByRole('textbox')[0], 'pedido.pago');
+    expect(
+      askingAroundFilling(screen.getAllByRole('textbox')[0], 'pedido.pago'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('regra de exibição incompleta', () => {
@@ -83,10 +88,12 @@ describe('pedaços dos processos avisam antes de se perder', () => {
       />,
     );
 
-    expectAsksOnceFilled(
-      screen.getByLabelText('Campo que decide se Parecer aparece'),
-      'f-1',
-    );
+    expect(
+      askingAroundFilling(
+        screen.getByLabelText('Campo que decide se Parecer aparece'),
+        'f-1',
+      ),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('condição ainda não escrita', () => {
@@ -105,7 +112,9 @@ describe('pedaços dos processos avisam antes de se perder', () => {
       'Dado da condição do ramo Sim',
     );
 
-    expectAsksOnceFilled(data, data.options[1].value);
+    expect(askingAroundFilling(data, data.options[1].value)).toEqual(
+      ASKS_ONLY_AFTER,
+    );
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -124,7 +133,7 @@ describe('pedaços dos processos avisam antes de se perder', () => {
       />,
     );
     const key = screen.getByLabelText('Nome do sinal');
-    expectAsksOnceFilled(key, 'pedido.pago');
+    expect(askingAroundFilling(key, 'pedido.pago')).toEqual(ASKS_ONLY_AFTER);
 
     fireEvent.click(screen.getByRole('button', { name: 'Enviar sinal' }));
 
@@ -149,7 +158,9 @@ describe('pedaços dos processos avisam antes de se perder', () => {
       />,
     );
 
-    expectAsksOnceClicked(screen.getByLabelText('Financeiro'));
+    expect(askingAroundClick(screen.getByLabelText('Financeiro'))).toEqual(
+      ASKS_ONLY_AFTER,
+    );
   });
 
   it('nota do passo da simulação', () => {
@@ -159,7 +170,9 @@ describe('pedaços dos processos avisam antes de se perder', () => {
       </ul>,
     );
 
-    expectAsksOnceFilled(screen.getByLabelText(/Observação/), 'Conferido');
+    expect(
+      askingAroundFilling(screen.getByLabelText(/Observação/), 'Conferido'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('nota da falha de um passo da simulação', () => {
@@ -173,7 +186,9 @@ describe('pedaços dos processos avisam antes de se perder', () => {
       </ul>,
     );
 
-    expectAsksOnceFilled(screen.getByLabelText('Observação'), 'Sem estoque');
+    expect(
+      askingAroundFilling(screen.getByLabelText('Observação'), 'Sem estoque'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 
   it('dados de uma mensagem', () => {
@@ -206,7 +221,9 @@ describe('pedaços dos processos avisam antes de se perder', () => {
       />,
     );
 
-    expectAsksOnceFilled(screen.getByRole('textbox'), '10');
+    expect(askingAroundFilling(screen.getByRole('textbox'), '10')).toEqual(
+      ASKS_ONLY_AFTER,
+    );
   });
 
   it('mapa de nós de uma migração', () => {
@@ -229,7 +246,9 @@ describe('pedaços dos processos avisam antes de se perder', () => {
       (option) => option.value !== select.value,
     );
 
-    expectAsksOnceFilled(select, other?.value ?? '');
+    expect(askingAroundFilling(select, other?.value ?? '')).toEqual(
+      ASKS_ONLY_AFTER,
+    );
   });
 
   it('descrição do processo', () => {
@@ -241,6 +260,8 @@ describe('pedaços dos processos avisam antes de se perder', () => {
       />,
     );
 
-    expectAsksOnceFilled(screen.getByRole('textbox'), 'Compras diretas');
+    expect(
+      askingAroundFilling(screen.getByRole('textbox'), 'Compras diretas'),
+    ).toEqual(ASKS_ONLY_AFTER);
   });
 });

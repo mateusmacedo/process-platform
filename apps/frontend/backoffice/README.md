@@ -254,6 +254,10 @@ O [guia da API do backoffice](../../../docs/guides/backoffice-api.md) descreve a
 
 Com a API, o quadro não tem cópia local: a mudança que ainda não chegou ao servidor se perde se a aba fechar. Enquanto o quadro tem comando pendente ou falha de gravação, fechar ou recarregar a aba passa pelo aviso de saída do navegador, com o texto do próprio navegador. O editor não tem esse aviso: ele grava por botão, e a barra do rascunho mostra "Alterações não salvas.".
 
+### Navegadores atendidos
+
+Chrome e Edge 119, Firefox 111 e Safari 16.4, ou mais novos (`browserslist` do `package.json`). O piso do Chrome e do Edge é o da versão que abre o aviso de saída com o `preventDefault()`; antes dela, só a propriedade obsoleta `returnValue` o abria.
+
 ## Estrutura
 
 ```text

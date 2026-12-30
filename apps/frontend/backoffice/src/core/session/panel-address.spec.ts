@@ -56,7 +56,7 @@ describe('writeWorkspaceAddress', () => {
     expect(`${pathname}${search}${hash}`).toBe(
       '/quadro?quadro=b-1&espaco=w-2#c',
     );
-    expect(window.history.length).toBe(entries);
+    expect(window.history).toHaveLength(entries);
     expect(window.history.state).toBeNull();
   });
 });

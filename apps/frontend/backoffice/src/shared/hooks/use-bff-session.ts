@@ -188,7 +188,9 @@ export function useBffSession({
   currentPath,
 }: BffSessionOptions): Session {
   const [state, setState] = useState<SessionState>(LOADING);
-  const [storedChoice, setChoice] = useState(() => initialChoice(currentPath));
+  const [storedChoice, setStoredChoice] = useState(() =>
+    initialChoice(currentPath),
+  );
   const [noted, setNoted] = useState<NotedWorkspace>();
   const personId = state.user?.personId ?? null;
   const notedId = noted?.ownerId === personId ? noted.workspaceId : undefined;
@@ -244,7 +246,7 @@ export function useBffSession({
   }, [api, navigate]);
 
   const selectWorkspace = useCallback((workspaceId: string) => {
-    setChoice((current) => ({ ...current, addressId: workspaceId }));
+    setStoredChoice((current) => ({ ...current, addressId: workspaceId }));
   }, []);
 
   const {
@@ -262,7 +264,7 @@ export function useBffSession({
   const changed =
     resolvedId !== choice.tabId || storedChoice.ownerId !== personId;
   if (resolvedId !== undefined && changed) {
-    setChoice({
+    setStoredChoice({
       addressId: lostId === undefined ? choice.addressId : null,
       tabId: resolvedId,
       ownerId: personId,

@@ -10,7 +10,8 @@ import {
 } from '../access-test-kit';
 import {
   accessWithFailingWrites,
-  expectSameKeyOnRetry,
+  keysSentByRetry,
+  SOME_KEY,
 } from '../wire-access-test-kit';
 import { InvitePerson } from './espaco/invite-person';
 import { WorkspaceScreen } from './espaco/workspace-screen';
@@ -84,10 +85,11 @@ describe('espaços: a nova tentativa repete a chave', () => {
       target: { value: 'Vendas' },
     });
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: () => screen.getByRole('button', { name: /^Cria/ }),
       sentKeys: wire.sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao renomear o espaço', async () => {
@@ -95,20 +97,22 @@ describe('espaços: a nova tentativa repete a chave', () => {
     const dialog = await openDialog('Renomear espaço');
     type(dialog, 'Nome do espaço', 'Contencioso');
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: inside(dialog, /Salvar nome|Salvando/),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao excluir o espaço', async () => {
     const { sentKeys } = await renderWorkspace();
     const dialog = await openDialog('Excluir espaço');
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: inside(dialog, /Excluir espaço|Excluindo/),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao incluir um membro', async () => {
@@ -124,21 +128,23 @@ describe('espaços: a nova tentativa repete a chave', () => {
     fireEvent.click(within(found).getByRole('button', { name: /Caio/ }));
     fireEvent.click(screen.getByLabelText('Leitor'));
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: () =>
         screen.getByRole('button', { name: /Adicionar ao espaço|Adicionando/ }),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao remover um membro', async () => {
     const { sentKeys } = await renderWorkspace();
     const dialog = await openDialog('Remover Ana');
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: inside(dialog, /^Remov/),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao gravar os atributos de um membro', async () => {
@@ -146,10 +152,11 @@ describe('espaços: a nova tentativa repete a chave', () => {
     const dialog = await openDialog('Editar os atributos de Ana');
     type(dialog, 'Valor do atributo 1', 'Norte');
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: inside(dialog, /Salvar atributos|Salvando/),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao criar um papel', async () => {
@@ -161,10 +168,11 @@ describe('espaços: a nova tentativa repete a chave', () => {
     });
     fireEvent.click(within(dialog).getByLabelText('Ver quadros'));
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: inside(dialog, /Salvar papel|Salvando/),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao alterar um papel', async () => {
@@ -173,10 +181,11 @@ describe('espaços: a nova tentativa repete a chave', () => {
     const dialog = await openDialog('Editar o papel Leitor');
     fireEvent.click(within(dialog).getByLabelText('Gerenciar papéis'));
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: inside(dialog, /Salvar papel|Salvando/),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao excluir um papel', async () => {
@@ -184,10 +193,11 @@ describe('espaços: a nova tentativa repete a chave', () => {
     openTab('Papéis');
     const dialog = await openDialog('Excluir o papel Leitor');
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: inside(dialog, /Excluir papel|Excluindo/),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao criar um agrupamento', async () => {
@@ -196,10 +206,11 @@ describe('espaços: a nova tentativa repete a chave', () => {
     const dialog = await openDialog('Novo grupo, cargo ou unidade');
     type(dialog, 'Nome', 'Norte');
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: inside(dialog, /^(Criar|Criando)/),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao alterar um agrupamento', async () => {
@@ -208,10 +219,11 @@ describe('espaços: a nova tentativa repete a chave', () => {
     const dialog = await openDialog('Editar o grupo Compras');
     type(dialog, 'Nome', 'Suprimentos');
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: inside(dialog, /Salvar alterações|Salvando/),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao excluir um agrupamento', async () => {
@@ -219,10 +231,11 @@ describe('espaços: a nova tentativa repete a chave', () => {
     openTab('Diretório');
     const dialog = await openDialog('Excluir a unidade Sul');
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: inside(dialog, /Excluir unidade|Excluindo/),
       sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 
   it('ao convidar uma pessoa', async () => {
@@ -244,10 +257,11 @@ describe('espaços: a nova tentativa repete a chave', () => {
       target: { value: 'r-reader' },
     });
 
-    await expectSameKeyOnRetry({
+    const keys = await keysSentByRetry({
       button: () =>
         screen.getByRole('button', { name: /Enviar convite|Enviando/ }),
       sentKeys: wire.sentKeys,
     });
+    expect(keys).toEqual([SOME_KEY, keys[0]]);
   });
 });

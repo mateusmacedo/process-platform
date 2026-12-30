@@ -2,6 +2,12 @@
   "name": "@org/backoffice",
   "version": "0.0.1",
   "private": true,
+  "browserslist": [
+    "chrome 119",
+    "edge 119",
+    "firefox 111",
+    "safari 16.4"
+  ],
   "nx": {
     "name": "backoffice",
     "sourceRoot": "apps/frontend/backoffice/src",
