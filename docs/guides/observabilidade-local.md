@@ -189,6 +189,8 @@ Os serviços escrevem as medidas de negócio como linhas no log, e o Loki as gua
 | **Tempo real e BFF** | Conexões abertas, encerradas por motivo e a duração delas, consultas aos serviços e eventos enviados, recusas do BFF por código e erros vistos só pelo navegador     |
 | **Mensagens**        | Alertas, outbox parada, idade da mensagem ao chegar ao consumidor e mensagens que falharam                                                                           |
 
+**Espaço excluído** ([ADR 0046](../adr/0046-exclusao-de-workspace-e-evento-do-access.md)): **Quadro**, **Integrações** e **Execução** têm dois gráficos, os dois por `effect`. **Recusas por espaço excluído** conta a medida `DeletedWorkspaceRefusals`, que é recusa esperada. **Situação do espaço sem resposta** conta a `WorkspaceStatusUnavailable`: a consulta ao `access` ficou sem resposta, e a linha do mesmo serviço no painel **Logs** diz o `workspaceId`.
+
 ## Ver os alertas
 
 O Grafana avalia as regras a cada minuto. Não há aviso por e-mail nem por outro canal: o alerta aparece no dashboard **Mensagens** e em **Alerting**.

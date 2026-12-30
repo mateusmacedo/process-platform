@@ -414,6 +414,23 @@ run "grafana_provisions_a_dashboard_per_domain" {
     ]))
     error_message = "As medidas de negócio só existem como linha de log: o painel lê o Loki. A exceção é a medida da JVM por instância."
   }
+
+  assert {
+    condition = alltrue(flatten([
+      for name, measures in {
+        board        = { DeletedWorkspaceRefusals = "=~\"board|board-consumer\"", WorkspaceStatusUnavailable = "=\"board-consumer\"" }
+        integrations = { DeletedWorkspaceRefusals = "=~\"integration|integration-consumer\"", WorkspaceStatusUnavailable = "=~\"integration|integration-consumer\"" }
+        runs         = { DeletedWorkspaceRefusals = "=\"run-worker\"", WorkspaceStatusUnavailable = "=\"run-worker\"" }
+        } : [
+        for measure, services in measures : anytrue([
+          for panel in jsondecode(local.grafana_dashboard_json[name]).panels :
+          strcontains(try(panel.targets[0].expr, ""), "{service_name${services}} |= `\"Name\":\"${measure}\"`")
+          && strcontains(try(panel.targets[0].expr, ""), "sum by (effect)")
+        ])
+      ]
+    ]))
+    error_message = "Os painéis do quadro, das integrações e da execução precisam mostrar, por effect, as recusas de espaço excluído e a situação sem resposta."
+  }
 }
 
 run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
