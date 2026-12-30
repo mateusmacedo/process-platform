@@ -53,7 +53,7 @@ func (m realtimeMeter) opened(ctx context.Context, workspaceID string, queries *
 	}
 	m.metrics.emit(nil, []metric{
 		{name: metricConnectionsOpened, unit: unitCount, value: 1},
-		{name: metricOpenConnections, unit: unitCount, value: m.open.Add(1)},
+		{name: metricOpenConnections, unit: unitCount, value: float64(m.open.Add(1))},
 	}, connection.properties())
 	return connection
 }
@@ -63,10 +63,10 @@ func (c realtimeConnection) closed(reason streamEnd, events int) {
 	properties := c.properties()
 	properties["reason"] = string(reason)
 	c.meter.metrics.emit(nil, []metric{
-		{name: metricConnectionDuration, unit: unitMilliseconds, value: time.Since(c.openedAt).Milliseconds()},
-		{name: metricOwnerQueries, unit: unitCount, value: c.queries.Load()},
-		{name: metricEventsSent, unit: unitCount, value: int64(events)},
-		{name: metricOpenConnections, unit: unitCount, value: c.meter.open.Add(-1)},
+		{name: metricConnectionDuration, unit: unitMilliseconds, value: float64(time.Since(c.openedAt).Milliseconds())},
+		{name: metricOwnerQueries, unit: unitCount, value: float64(c.queries.Load())},
+		{name: metricEventsSent, unit: unitCount, value: float64(events)},
+		{name: metricOpenConnections, unit: unitCount, value: float64(c.meter.open.Add(-1))},
 	}, properties)
 }
 

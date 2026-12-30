@@ -1,6 +1,9 @@
 package main
 
-import "regexp"
+import (
+	"regexp"
+	"slices"
+)
 
 type clientEventKind string
 
@@ -8,9 +11,15 @@ const (
 	screenErrorEvent   clientEventKind = "screen_error"
 	scriptErrorEvent   clientEventKind = "script_error"
 	requestFailedEvent clientEventKind = "request_failed"
+
+	webVitalEvent        clientEventKind = "web_vital"
+	screenReadyEvent     clientEventKind = "screen_ready"
+	actionAbandonedEvent clientEventKind = "action_abandoned"
 )
 
 var clientEventKinds = []clientEventKind{screenErrorEvent, scriptErrorEvent, requestFailedEvent}
+
+var clientMeasureKinds = []clientEventKind{webVitalEvent, screenReadyEvent, actionAbandonedEvent}
 
 const (
 	maxClientEventsPerReport   = 10
@@ -32,7 +41,29 @@ var (
 var (
 	clientRequestMethods = map[string]bool{"GET": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true}
 	clientFailureReasons = map[string]bool{"network": true, "timeout": true}
+	clientWebVitalNames  = map[string]bool{"LCP": true, "INP": true, "CLS": true}
+	clientAbandonReasons = map[string]bool{"closed": true, "navigated": true, "unloaded": true, "failed": true}
 )
+
+// WHY: a rota vira dimensão de medida, e o formato não basta: cada valor novo é
+// uma série na CloudWatch. A lista é a das telas do painel (`routeTitles`, em
+// layout/routes.ts) mais a rota que ele manda quando não conhece a tela.
+var clientMeasuredRoutes = map[string]bool{
+	"/": true, "/quadro": true, "/quadro/automacoes": true,
+	"/processos": true, "/processos/execucao": true, "/processos/tarefas": true,
+	"/processos/intervencoes": true, "/processos/migracoes": true,
+	"/administracao/espacos": true, "/administracao/espacos/espaco": true,
+	"/administracao/conexoes": true, "/administracao/parceiros": true,
+	"/administracao/integracoes": true, "/administracao/pessoas": true,
+	"/perfil": true, "/sem-acesso": true, "/desconhecida": true,
+}
+
+// WHY: a ação vira dimensão de medida; a lista é fechada e repetida no painel.
+var clientActions = map[string]bool{
+	"create_process": true, "publish_version": true, "create_connection": true,
+	"create_partner": true, "start_run": true, "decide_task": true, "resolve_incident": true,
+	"invite_person": true, "create_workspace": true, "create_role": true, "create_card": true,
+}
 
 // clientEventReport é o corpo do relato: os eventos de um envio, com o workspace
 // ativo e a versão do painel, que valem para todos.
@@ -42,9 +73,10 @@ type clientEventReport struct {
 	Events      []clientEvent `json:"events"`
 }
 
-// clientEvent é um erro que o navegador viu. O nome do erro e o resumo são do
-// erro de tela e do de script; o método, a rota da API, o motivo e a duração, do
-// pedido que não chegou ao BFF.
+// clientEvent é o que o navegador viu. O nome do erro e o resumo são do erro de
+// tela e do de script; o método e a rota da API, do pedido que não chegou ao BFF;
+// o nome e o valor, do web vital; a ação, do abandono. O motivo é do pedido e do
+// abandono, e a duração, deles e da tela pronta.
 type clientEvent struct {
 	Kind       clientEventKind `json:"kind"`
 	Route      string          `json:"route"`
@@ -54,7 +86,12 @@ type clientEvent struct {
 	APIRoute   string          `json:"apiRoute"`
 	Reason     string          `json:"reason"`
 	DurationMs *int64          `json:"durationMs"`
+	Name       string          `json:"name"`
+	Value      *float64        `json:"value"`
+	Action     string          `json:"action"`
 }
+
+func (e clientEvent) isMeasure() bool { return slices.Contains(clientMeasureKinds, e.Kind) }
 
 func (r clientEventReport) valid() bool {
 	if !clientAppVersionPattern.MatchString(r.AppVersion) || r.WorkspaceID != "" && !validIdentifier(r.WorkspaceID) {
@@ -77,11 +114,26 @@ func (e clientEvent) valid() bool {
 	}
 	switch e.Kind {
 	case screenErrorEvent, scriptErrorEvent:
-		return e.describesError() && !e.hasRequestFields()
+		return e.describesError() && !e.hasRequestFields() && !e.hasMeasureFields()
 	case requestFailedEvent:
-		return e.describesRequest() && e.ErrorName == "" && e.Digest == ""
+		return e.describesRequest() && !e.hasErrorFields() && !e.hasMeasureFields()
+	case webVitalEvent, screenReadyEvent, actionAbandonedEvent:
+		return clientMeasuredRoutes[e.Route] && !e.hasErrorFields() && !e.hasRequestTarget() && e.describesMeasure()
 	default:
 		return false
+	}
+}
+
+func (e clientEvent) describesMeasure() bool {
+	switch e.Kind {
+	case webVitalEvent:
+		return clientWebVitalNames[e.Name] && e.Value != nil && *e.Value >= 0 && *e.Value <= maxClientRequestDurationMs &&
+			e.Action == "" && e.Reason == "" && e.DurationMs == nil
+	case screenReadyEvent:
+		return e.hasValidDuration() && !e.hasMeasureFields() && e.Reason == ""
+	default:
+		return clientActions[e.Action] && clientAbandonReasons[e.Reason] && e.hasValidDuration() &&
+			e.Name == "" && e.Value == nil
 	}
 }
 
@@ -90,13 +142,23 @@ func (e clientEvent) describesError() bool {
 }
 
 func (e clientEvent) hasRequestFields() bool {
-	return e.Method != "" || e.APIRoute != "" || e.Reason != "" || e.DurationMs != nil
+	return e.hasRequestTarget() || e.Reason != "" || e.DurationMs != nil
+}
+
+func (e clientEvent) hasRequestTarget() bool { return e.Method != "" || e.APIRoute != "" }
+
+func (e clientEvent) hasErrorFields() bool { return e.ErrorName != "" || e.Digest != "" }
+
+func (e clientEvent) hasMeasureFields() bool { return e.Name != "" || e.Value != nil || e.Action != "" }
+
+func (e clientEvent) hasValidDuration() bool {
+	return e.DurationMs != nil && *e.DurationMs >= 0 && *e.DurationMs <= maxClientRequestDurationMs
 }
 
 func (e clientEvent) describesRequest() bool {
 	return clientRequestMethods[e.Method] && clientFailureReasons[e.Reason] &&
 		len(e.APIRoute) <= maxClientEventRouteLength && clientAPIRoutePattern.MatchString(e.APIRoute) &&
-		e.DurationMs != nil && *e.DurationMs >= 0 && *e.DurationMs <= maxClientRequestDurationMs
+		e.hasValidDuration()
 }
 
 // logAttributes são os campos da linha do evento, só os que o tipo dele tem.

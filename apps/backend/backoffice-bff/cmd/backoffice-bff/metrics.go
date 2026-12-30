@@ -22,12 +22,13 @@ type metricUnit string
 const (
 	unitCount        metricUnit = "Count"
 	unitMilliseconds metricUnit = "Milliseconds"
+	unitNone         metricUnit = "None"
 )
 
 type metric struct {
 	name  string
 	unit  metricUnit
-	value int64
+	value float64
 }
 
 // dimension é uma dimensão além do Service; o valor precisa ser de um conjunto

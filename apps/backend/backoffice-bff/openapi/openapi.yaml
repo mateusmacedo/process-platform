@@ -481,7 +481,12 @@ paths:
         \ client_event, em WARN, e entra na medida ClientEvents, por tipo; nada é guardado\
         \ nem repassado. O esquema é fechado: a mensagem do erro, a pilha, o endereço\
         \ com ids, a consulta, o texto de tela e o valor de campo são recusados. Acima\
-        \ de 40 linhas por pessoa em 10 minutos, o evento é contado e não é escrito."
+        \ de 40 linhas por pessoa em 10 minutos, o evento é contado e não é escrito. O tempo\
+        \ de tela (web_vital e screen_ready) e a ação abandonada (action_abandoned) não\
+        \ viram linha de log: só as medidas ClientWebVital, ClientScreenReady e\
+        \ ClientActionAbandoned, com rota, ação e motivo de listas fechadas e cota própria\
+        \ de 120 por pessoa em 10 minutos; o que passa dela é contado em\
+        \ ClientMeasuresUnrecorded."
       requestBody:
         required: true
         description: O relato, de até 4 KiB.
@@ -770,6 +775,115 @@ components:
             oneOf:
             - $ref: "#/components/schemas/ClientErrorEvent"
             - $ref: "#/components/schemas/ClientRequestFailedEvent"
+            - $ref: "#/components/schemas/ClientWebVitalEvent"
+            - $ref: "#/components/schemas/ClientScreenReadyEvent"
+            - $ref: "#/components/schemas/ClientActionAbandonedEvent"
+    ClientMeasuredRoute:
+      description: "A tela medida, de uma lista fechada: a rota vira dimensão da medida."
+      type: string
+      enum:
+      - /
+      - /quadro
+      - /quadro/automacoes
+      - /processos
+      - /processos/execucao
+      - /processos/tarefas
+      - /processos/intervencoes
+      - /processos/migracoes
+      - /administracao/espacos
+      - /administracao/espacos/espaco
+      - /administracao/conexoes
+      - /administracao/parceiros
+      - /administracao/integracoes
+      - /administracao/pessoas
+      - /perfil
+      - /sem-acesso
+      - /desconhecida
+    ClientWebVitalEvent:
+      description: "Um web vital da carga completa. O LCP e o INP em milissegundos; o\
+        \ CLS, sem unidade."
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - route
+      - name
+      - value
+      properties:
+        kind:
+          type: string
+          const: web_vital
+        route:
+          $ref: "#/components/schemas/ClientMeasuredRoute"
+        name:
+          type: string
+          enum:
+          - LCP
+          - INP
+          - CLS
+        value:
+          type: number
+          minimum: 0
+          maximum: 600000
+    ClientScreenReadyEvent:
+      description: O tempo até os dados da tela chegarem.
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - route
+      - durationMs
+      properties:
+        kind:
+          type: string
+          const: screen_ready
+        route:
+          $ref: "#/components/schemas/ClientMeasuredRoute"
+        durationMs:
+          type: integer
+          minimum: 0
+          maximum: 600000
+    ClientActionAbandonedEvent:
+      description: O formulário em que a pessoa mexeu e que fechou sem sucesso.
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - route
+      - action
+      - reason
+      - durationMs
+      properties:
+        kind:
+          type: string
+          const: action_abandoned
+        route:
+          $ref: "#/components/schemas/ClientMeasuredRoute"
+        action:
+          type: string
+          enum:
+          - create_process
+          - publish_version
+          - create_connection
+          - create_partner
+          - start_run
+          - decide_task
+          - resolve_incident
+          - invite_person
+          - create_workspace
+          - create_role
+          - create_card
+        reason:
+          type: string
+          enum:
+          - closed
+          - navigated
+          - unloaded
+          - failed
+        durationMs:
+          type: integer
+          minimum: 0
+          maximum: 600000
     ClientEventRoute:
       description: "O modelo da rota da tela, sem id e sem consulta."
       type: string
