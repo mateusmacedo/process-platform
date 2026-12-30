@@ -31,7 +31,9 @@ class ReconcileWaitingOccurrencesTest {
   private final AtomicInteger born = new AtomicInteger();
   private final ReconcileWaitingOccurrences reconcile = new ReconcileWaitingOccurrences(
       purchases.occurrencePorts(),
-      () -> new CardId("card-new-" + born.incrementAndGet()), CLOCK);
+      () -> new CardId("card-new-" + born.incrementAndGet()), CLOCK,
+      (workspace, cause) -> {
+      });
 
   @BeforeEach
   void bound() {

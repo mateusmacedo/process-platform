@@ -1,5 +1,12 @@
 package dev.processplatform.board.persistence;
 
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsResponse;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
+import io.smallrye.mutiny.Uni;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
+import static org.mockito.ArgumentMatchers.any;
 import static dev.processplatform.board.persistence.MockedDynamo.CONDITION_FAILED;
 import static dev.processplatform.board.persistence.MockedDynamo.CONFIG;
 import static dev.processplatform.board.persistence.MockedDynamo.CONTEXT;
@@ -235,6 +242,133 @@ class DynamoAutomationsTest {
 
     assertTrue(await(automations.advanceSchedule(due, NOW.plusSeconds(600))));
     assertFalse(await(automations.advanceSchedule(due, NOW.plusSeconds(600))));
+  }
+
+  private static void assertOpenWorkspaceGuard(TransactWriteItem guard) {
+    assertEquals(Map.of("pk", text("WS#w-1#CLOSED"), "sk", text("CLOSED")),
+        guard.conditionCheck().key());
+    assertEquals("board-test", guard.conditionCheck().tableName());
+    assertEquals("attribute_not_exists(pk)",
+        guard.conditionCheck().conditionExpression());
+  }
+
+  private static AttributeValue text(String value) {
+    return AttributeValue.builder().s(value).build();
+  }
+
+  private static Change<Automation> renamed() {
+    Automation changed = rule(SAVED).redefine(new Definition("Nova", true,
+        DEFINITION.trigger(), Optional.empty(), DEFINITION.actions()), BY)
+        .state();
+    return Change.of(changed, Automation
+        .create(RULE, BOARD, WORKSPACE, DEFINITION, BY).facts().get(0));
+  }
+
+  private Uni<Automation> creating() {
+    return automations.create(WORKSPACE,
+        Automation.create(RULE, BOARD, WORKSPACE, DEFINITION, BY), CONTEXT);
+  }
+
+  private TransactWriteItem lastAction() {
+    return dynamo.transaction().transactItems().getLast();
+  }
+
+  @Test
+  void createsOnlyWhileTheWorkspaceIsOpen() {
+    dynamo.acceptsWrites();
+
+    await(creating());
+
+    assertOpenWorkspaceGuard(lastAction());
+  }
+
+  @Test
+  void savesOnlyWhileTheWorkspaceIsOpen() {
+    dynamo.acceptsWrites();
+
+    await(automations.save(WORKSPACE, renamed(), CONTEXT));
+
+    assertOpenWorkspaceGuard(lastAction());
+  }
+
+  @Test
+  void savesForTheShutdownWithoutTheMarkCondition() {
+    dynamo.acceptsWrites();
+
+    await(automations.saveForShutdown(WORKSPACE, renamed(), CONTEXT));
+
+    assertTrue(dynamo.transaction().transactItems().stream()
+        .noneMatch(item -> item.conditionCheck() != null));
+  }
+
+  @Test
+  void refusesTheCreationInADeletedWorkspace() {
+    dynamo.refusesWrites(canceled(NONE, NONE, NONE, CONDITION_FAILED));
+
+    BoardError error = assertFails(creating());
+
+    assertEquals(BoardError.Code.WORKSPACE_DELETED, error.code());
+  }
+
+  @Test
+  void refusesTheChangeInADeletedWorkspace() {
+    dynamo.refusesWrites(canceled(NONE, NONE, NONE, CONDITION_FAILED));
+
+    BoardError error = assertFails(
+        automations.save(WORKSPACE, renamed(), CONTEXT));
+
+    assertEquals(BoardError.Code.WORKSPACE_DELETED, error.code());
+  }
+
+  @Test
+  void answersTheRepeatedRequestEvenWithTheWorkspaceDeleted() {
+    dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED, CONDITION_FAILED));
+    dynamo.reads(ReceiptItem.of(WORKSPACE, CONTEXT, Outcome.CHANGED,
+        row(AutomationItem.class, AutomationItem.of(WORKSPACE, rule(SAVED),
+            SAVED)),
+        MockedDynamo.NOW.plusSeconds(60)));
+
+    assertEquals(rule(SAVED), await(automations.save(WORKSPACE,
+        Change.none(rule(SAVED)), CONTEXT)));
+  }
+
+  @Test
+  void repeatsTheWriteThatConflictedOnTheMark() {
+    when(dynamo.client
+        .transactWriteItems(any(TransactWriteItemsRequest.class)))
+        .thenReturn(CompletableFuture.failedFuture(
+            canceled(NONE, NONE, NONE, "TransactionConflict")))
+        .thenReturn(CompletableFuture.completedFuture(
+            TransactWriteItemsResponse.builder().build()));
+
+    await(creating());
+
+    verify(dynamo.client, times(2))
+        .transactWriteItems(any(TransactWriteItemsRequest.class));
+  }
+
+  @Test
+  void givesUpAfterThreeRepeatsOfAConflictOnTheMark() {
+    dynamo.refusesWrites(
+        canceled(NONE, NONE, NONE, "TransactionConflict"));
+
+    BoardError error = assertFails(creating());
+
+    assertEquals(BoardError.Code.PRECONDITION_FAILED, error.code());
+    verify(dynamo.client, times(4))
+        .transactWriteItems(any(TransactWriteItemsRequest.class));
+  }
+
+  @Test
+  void doesNotRepeatAConflictAwayFromTheMark() {
+    dynamo.refusesWrites(
+        canceled("TransactionConflict", NONE, NONE, NONE));
+
+    BoardError error = assertFails(creating());
+
+    assertEquals(BoardError.Code.PRECONDITION_FAILED, error.code());
+    verify(dynamo.client, times(1))
+        .transactWriteItems(any(TransactWriteItemsRequest.class));
   }
 
   private static Automation scheduled(Instant createdAt) {

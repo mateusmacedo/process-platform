@@ -274,9 +274,11 @@ class RunScheduledAutomationsTest {
             purchases.cardTypes, purchases.bindings),
         purchases.cards,
         new AutomationRulePorts(automations, engine, purchases.validator),
-        executions, clock);
+        executions, clock, NoWorkspaceDeleted.check());
     RunScheduledAutomations useCase = new RunScheduledAutomations(
-        purchases.boards, purchases.cards, automations, runs, clock);
+        purchases.boards, purchases.cards, automations, runs, clock,
+        NoWorkspaceDeleted.check(), (workspace, cause) -> {
+        });
     return await(useCase.execute(50));
   }
 

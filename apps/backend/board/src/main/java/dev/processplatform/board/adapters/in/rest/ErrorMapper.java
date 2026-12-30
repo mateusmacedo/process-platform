@@ -69,7 +69,7 @@ public class ErrorMapper {
   private static int statusOf(BoardError.Code code) {
     return switch (code) {
       case INVALID_INPUT -> BAD_REQUEST;
-      case FORBIDDEN -> FORBIDDEN;
+      case FORBIDDEN, WORKSPACE_DELETED -> FORBIDDEN;
       case NOT_FOUND -> NOT_FOUND;
       case CONFLICT, COLUMN_WIP_LIMIT, COLUMN_LOCKED, COLUMN_HAS_CARDS,
           COLUMN_WIP_BELOW_OCCUPANCY, BOARD_HAS_CARDS, IDEMPOTENCY_KEY_REUSED,

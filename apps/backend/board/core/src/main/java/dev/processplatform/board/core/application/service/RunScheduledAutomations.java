@@ -19,6 +19,7 @@ import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.board.core.domain.port.out.Automations;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.Cards;
+import dev.processplatform.board.core.domain.port.out.WorkspaceStatusNotices;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -69,14 +70,13 @@ public final class RunScheduledAutomations {
   public record ScheduleRun(AutomationId automation, Instant scheduledAt,
       Outcome outcome, int cardsRead,
       boolean truncated, List<CardRun> cards, Optional<String> failure,
-      Optional<WorkspaceId> closed,
-      Optional<WorkspaceStatusUnanswered> unanswered) {
+      Optional<WorkspaceId> closed) {
 
     public ScheduleRun(AutomationId automation, Instant scheduledAt,
         Outcome outcome, int cardsRead, boolean truncated, List<CardRun> cards,
         Optional<String> failure) {
       this(automation, scheduledAt, outcome, cardsRead, truncated, cards,
-          failure, Optional.empty(), Optional.empty());
+          failure, Optional.empty());
     }
   }
 
@@ -90,16 +90,12 @@ public final class RunScheduledAutomations {
   private final RunAutomations runs;
   private final Clock clock;
   private final DeletedWorkspaces deletedWorkspaces;
-
-  public RunScheduledAutomations(Boards boards, Cards cards,
-      Automations automations, RunAutomations runs, Clock clock) {
-    this(boards, cards, automations, runs, clock,
-        DeletedWorkspaces.none());
-  }
+  private final WorkspaceStatusNotices notices;
 
   public RunScheduledAutomations(Boards boards, Cards cards,
       Automations automations, RunAutomations runs, Clock clock,
-      DeletedWorkspaces deletedWorkspaces) {
+      DeletedWorkspaces deletedWorkspaces, WorkspaceStatusNotices notices) {
+    this.notices = Objects.requireNonNull(notices, "notices");
     this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,
         "deletedWorkspaces");
     this.boards = Objects.requireNonNull(boards, "boards");
@@ -112,14 +108,16 @@ public final class RunScheduledAutomations {
   /** Roda as agendas vencidas, até {@code limit} por varredura. */
   public Uni<Report> execute(int limit) {
     Instant now = clock.instant();
-    return automations.dueSchedules(now, limit)
-        .flatMap(due -> RunAutomations.inOrder(due,
-            schedule -> runDue(schedule, now)))
-        .map(Report::new);
+    return automations.dueSchedules(now, limit).flatMap(due -> {
+      WorkspaceRound round = new WorkspaceRound(deletedWorkspaces, notices);
+      return RunAutomations.inOrder(due,
+          schedule -> runDue(schedule, now, round));
+    }).map(Report::new);
   }
 
-  private Uni<ScheduleRun> runDue(ScheduledAutomation due, Instant now) {
-    return deletedWorkspaces.contains(due.workspace())
+  private Uni<ScheduleRun> runDue(ScheduledAutomation due, Instant now,
+      WorkspaceRound round) {
+    return round.contains(due.workspace())
         .flatMap(deleted -> deleted.booleanValue()
             ? Uni.createFrom().item(closed(due))
             : runLive(due, now))
@@ -210,21 +208,20 @@ public final class RunScheduledAutomations {
   private static ScheduleRun closed(ScheduledAutomation due) {
     return new ScheduleRun(due.id(), due.nextFireAt(),
         Outcome.WORKSPACE_DELETED, 0, false, List.of(), Optional.empty(),
-        Optional.of(due.workspace()), Optional.empty());
+        Optional.of(due.workspace()));
   }
 
+  /**
+   * WHY: a falta de resposta já saiu no aviso, e o resultado sem detalhe não a
+   * registra de novo.
+   */
   private static ScheduleRun failed(ScheduledAutomation due,
       Throwable failure) {
+    Optional<String> detail = failure instanceof WorkspaceStatusUnanswered
+        ? Optional.empty()
+        : Optional.of(messageOf(failure));
     return new ScheduleRun(due.id(), due.nextFireAt(), Outcome.FAILED, 0,
-        false, List.of(), Optional.of(messageOf(failure)), Optional.empty(),
-        unansweredBy(failure));
-  }
-
-  private static Optional<WorkspaceStatusUnanswered> unansweredBy(
-      Throwable failure) {
-    return failure instanceof WorkspaceStatusUnanswered unanswered
-        ? Optional.of(unanswered)
-        : Optional.empty();
+        false, List.of(), detail);
   }
 
   private static String messageOf(Throwable failure) {

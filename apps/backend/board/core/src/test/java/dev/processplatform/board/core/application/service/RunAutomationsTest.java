@@ -70,7 +70,7 @@ class RunAutomationsTest {
             purchases.cardTypes, purchases.bindings),
         purchases.cards,
         new AutomationRulePorts(automations, engine, purchases.validator),
-        executions, CLOCK);
+        executions, CLOCK, NoWorkspaceDeleted.check());
   }
 
   @Test

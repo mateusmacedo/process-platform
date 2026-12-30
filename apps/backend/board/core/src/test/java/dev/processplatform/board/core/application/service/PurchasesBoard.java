@@ -88,7 +88,7 @@ final class PurchasesBoard {
 
   OccurrencePorts occurrencePorts() {
     return new OccurrencePorts(boards, columns, cards, bindings, waits,
-        occurrences);
+        occurrences, NoWorkspaceDeleted.check());
   }
 
   /** A execução que os casos de uso reservam nos testes. */

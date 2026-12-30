@@ -1,5 +1,6 @@
 package dev.processplatform.board.consumer.adapters.in.stream;
 
+import dev.processplatform.board.core.application.service.NoWorkspaceDeleted;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -243,8 +244,10 @@ class FlociScheduleTest {
         new AutomationBoardPorts(boards, columns, cardTypes, bindings), cards,
         new AutomationRulePorts(automations, engine,
             new JsonSchemaCardFieldsValidator()),
-        executions, at);
-    return new RunScheduledAutomations(boards, cards, automations, runs, at);
+        executions, at, NoWorkspaceDeleted.check());
+    return new RunScheduledAutomations(boards, cards, automations, runs, at,
+        NoWorkspaceDeleted.check(), (workspace, cause) -> {
+        });
   }
 
   private static Outcome outcomeOf(Report report, AutomationId automation) {

@@ -20,6 +20,7 @@ import org.mockito.InOrder;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.board.consumer.ShutDownStub;
 import dev.processplatform.board.core.application.service.ApplyMilestone;
 import dev.processplatform.board.core.application.service.CloseCardRun;
 import dev.processplatform.board.core.application.service.FinishDelegatedCard;
@@ -40,7 +41,8 @@ class InboxCommandsAutomationTest {
   private final FinishDelegatedCard finish = mock(FinishDelegatedCard.class);
   private final RunAutomations runs = mock(RunAutomations.class);
   private final InboxCommands inbox = new InboxCommands(
-      mock(ApplyMilestone.class), close, release, finish, runs);
+      mock(ApplyMilestone.class), close, release, finish, runs, null, null,
+      ShutDownStub.none());
 
   @BeforeEach
   void answerTheCommands() {
@@ -50,7 +52,7 @@ class InboxCommandsAutomationTest {
         new Handling(Handling.Kind.IGNORED, "children")));
     when(finish.execute(any())).thenReturn(Uni.createFrom().item(
         new Handling(Handling.Kind.APPLIED, "finished")));
-    when(runs.execute(any())).thenReturn(
+    when(runs.execute(any(), any())).thenReturn(
         Uni.createFrom().item(List.<AutomationExecution>of()));
   }
 
@@ -78,7 +80,7 @@ class InboxCommandsAutomationTest {
     InOrder order = inOrder(close, release, runs);
     order.verify(close).execute(any());
     order.verify(release).execute(any());
-    order.verify(runs).execute(any());
+    order.verify(runs).execute(any(), any());
     assertEquals(Optional.of("completed"), captured().trigger().cause());
   }
 
@@ -113,7 +115,7 @@ class InboxCommandsAutomationTest {
   private RunAutomations.Command captured() {
     ArgumentCaptor<RunAutomations.Command> captor = ArgumentCaptor
         .forClass(RunAutomations.Command.class);
-    verify(runs).execute(captor.capture());
+    verify(runs).execute(captor.capture(), any());
     return captor.getValue();
   }
 

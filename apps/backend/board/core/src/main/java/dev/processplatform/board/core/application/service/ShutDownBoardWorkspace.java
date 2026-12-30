@@ -3,6 +3,7 @@ package dev.processplatform.board.core.application.service;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.Objects;
 
 import dev.processplatform.board.core.domain.model.Actor;
@@ -31,6 +32,16 @@ public final class ShutDownBoardWorkspace {
   public record Report(int automations) {
   }
 
+  /** As contagens da entrega em curso. */
+  public static final class Progress {
+
+    private final AtomicInteger automations = new AtomicInteger();
+
+    public Report report() {
+      return new Report(automations.get());
+    }
+  }
+
   private static final int PAGE = 50;
 
   private final WorkspaceClosures closures;
@@ -48,12 +59,19 @@ public final class ShutDownBoardWorkspace {
 
   /** WHY: a marca vem antes, e a falha no meio não reabre o workspace. */
   public Uni<Report> execute(WorkspaceClosure closure) {
+    return execute(closure, new Progress());
+  }
+
+  /**
+   * NOTE: {@code progress} guarda o que já foi feito também quando a entrega
+   * falha no meio.
+   */
+  public Uni<Report> execute(WorkspaceClosure closure, Progress progress) {
     return closures.record(closure)
         .chain(() -> boardsFrom(closure.workspace(), null, List.of()))
         .flatMap(found -> RunAutomations.inOrder(found,
-            board -> disabledIn(closure, board.id())))
-        .map(counts -> new Report(
-            counts.stream().mapToInt(Integer::intValue).sum()));
+            board -> disabledIn(closure, board.id(), progress)))
+        .map(done -> progress.report());
   }
 
   private Uni<List<Board>> boardsFrom(WorkspaceId workspace, String cursor,
@@ -69,13 +87,14 @@ public final class ShutDownBoardWorkspace {
         });
   }
 
-  private Uni<Integer> disabledIn(WorkspaceClosure closure, BoardId board) {
+  private Uni<List<Automation>> disabledIn(WorkspaceClosure closure,
+      BoardId board, Progress progress) {
     return automations.of(closure.workspace(), board)
         .flatMap(all -> RunAutomations.inOrder(
             all.stream().filter(ShutDownBoardWorkspace::isLiveSchedule)
                 .toList(),
-            automation -> disabled(closure, automation)))
-        .map(List::size);
+            automation -> disabled(closure, automation)
+                .invoke(() -> progress.automations.incrementAndGet())));
   }
 
   private static boolean isLiveSchedule(Automation automation) {
@@ -91,7 +110,8 @@ public final class ShutDownBoardWorkspace {
     Change<Automation> change = automation.redefine(off, new Authorship(
         closure.workspace(), Actor.system(), clock.instant()));
     String key = closure.eventId() + ":" + automation.id().value();
-    return automations.save(closure.workspace(), change, new CommandContext(
-        Actor.system(), new IdempotencyKey(key), key, closure.eventId()));
+    return automations.saveForShutdown(closure.workspace(), change,
+        new CommandContext(Actor.system(), new IdempotencyKey(key), key,
+            closure.eventId()));
   }
 }

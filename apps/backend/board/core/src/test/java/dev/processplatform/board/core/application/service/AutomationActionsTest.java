@@ -71,7 +71,7 @@ class AutomationActionsTest {
       purchases.cards,
       new AutomationRulePorts(automations, new FakeExpressionEngine(),
           purchases.validator),
-      executions, CLOCK);
+      executions, CLOCK, NoWorkspaceDeleted.check());
   private int events;
 
   @Test

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,10 +34,12 @@ import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
+import software.amazon.awssdk.services.dynamodb.model.ConditionCheck;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
@@ -125,6 +128,44 @@ final class MockedDynamo {
         .forClass(UpdateItemRequest.class);
     verify(client).updateItem(sent.capture());
     return sent.getValue();
+  }
+
+  /**
+   * Responde {@code code} na conferência da marca nas primeiras {@code times}
+   * transações; transação sem a conferência é aceita.
+   */
+  void answersTheMarkCheck(String code, int times) {
+    AtomicInteger left = new AtomicInteger(times);
+    when(client.transactWriteItems(any(TransactWriteItemsRequest.class)))
+        .thenAnswer(call -> {
+          TransactWriteItemsRequest request = call.getArgument(0);
+          List<TransactWriteItem> actions = request.transactItems();
+          int mark = markCheckOf(actions);
+          if (mark < 0 || left.getAndDecrement() <= 0) {
+            return CompletableFuture.completedFuture(
+                TransactWriteItemsResponse.builder().build());
+          }
+          String[] codes = new String[actions.size()];
+          Arrays.fill(codes, NONE);
+          codes[mark] = code;
+          return CompletableFuture.failedFuture(canceled(codes));
+        });
+  }
+
+  static int markCheckOf(List<TransactWriteItem> actions) {
+    for (int index = 0; index < actions.size(); index++) {
+      ConditionCheck check = actions.get(index).conditionCheck();
+      if (check != null
+          && "WS#w-1#CLOSED".equals(check.key().get("pk").s())) {
+        return index;
+      }
+    }
+    return -1;
+  }
+
+  void sent(int transactions) {
+    verify(client, times(transactions))
+        .transactWriteItems(any(TransactWriteItemsRequest.class));
   }
 
   void acceptsWrites() {

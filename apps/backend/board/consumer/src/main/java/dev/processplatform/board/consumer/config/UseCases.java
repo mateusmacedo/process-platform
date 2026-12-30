@@ -3,6 +3,7 @@ package dev.processplatform.board.consumer.config;
 import java.time.Clock;
 import java.util.UUID;
 
+import dev.processplatform.board.consumer.adapters.in.WorkspaceRefusals;
 import dev.processplatform.board.core.application.service.AdmitCapacityWaits;
 import dev.processplatform.board.core.application.service.AdmitWaitingOccurrences;
 import dev.processplatform.board.core.application.service.ApplyMilestone;
@@ -107,7 +108,8 @@ public class UseCases {
       Columns columns, Cards cards, CapacityWaits waits, Clock clock,
       DeletedWorkspaces deletedWorkspaces) {
     return new ReconcileCapacityWaits(boards, columns, cards, waits, clock,
-        deletedWorkspaces);
+        deletedWorkspaces,
+        WorkspaceRefusals.noticesOf(WorkspaceRefusals.CAPACITY));
   }
 
   @Produces
@@ -181,14 +183,16 @@ public class UseCases {
   @ApplicationScoped
   AdmitWaitingOccurrences admitWaitingOccurrences(OccurrencePorts ports,
       Clock clock) {
-    return new AdmitWaitingOccurrences(ports, UseCases::newCard, clock);
+    return new AdmitWaitingOccurrences(ports, UseCases::newCard, clock,
+        WorkspaceRefusals.noticesOf(WorkspaceRefusals.CARD));
   }
 
   @Produces
   @ApplicationScoped
   ReconcileWaitingOccurrences reconcileWaitingOccurrences(
       OccurrencePorts ports, Clock clock) {
-    return new ReconcileWaitingOccurrences(ports, UseCases::newCard, clock);
+    return new ReconcileWaitingOccurrences(ports, UseCases::newCard, clock,
+        WorkspaceRefusals.noticesOf(WorkspaceRefusals.CARD));
   }
 
   private static CardId newCard() {
@@ -244,7 +248,8 @@ public class UseCases {
       Automations automations, RunAutomations runs, Clock clock,
       DeletedWorkspaces deletedWorkspaces) {
     return new RunScheduledAutomations(boards, cards, automations, runs,
-        clock, deletedWorkspaces);
+        clock, deletedWorkspaces,
+        WorkspaceRefusals.noticesOf(WorkspaceRefusals.SCHEDULE));
   }
 
 }

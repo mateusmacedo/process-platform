@@ -61,6 +61,7 @@ import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.Update;
 
 class DynamoStartOccurrencesTest {
@@ -405,5 +406,48 @@ class DynamoStartOccurrencesTest {
     assertFalse(failure.getMessage().contains(SECRET));
     assertNull(failure.getCause());
     assertThrows(IllegalStateException.class, empty::toWait);
+  }
+
+  @Test
+  void checksTheMarkOfTheWorkspaceWhenItCreatesTheOccurrenceCard() {
+    dynamo.acceptsWrites();
+
+    await(occurrences.create(creation(), Optional.empty(), ARRIVAL));
+
+    ArgumentCaptor<TransactWriteItemsRequest> sent = ArgumentCaptor
+        .forClass(TransactWriteItemsRequest.class);
+    verify(dynamo.client).transactWriteItems(sent.capture());
+    assertTrue(
+        MockedDynamo.markCheckOf(sent.getValue().transactItems()) >= 0);
+  }
+
+  @Test
+  void createsNoOccurrenceCardForAWorkspaceMarkedBeforeTheWrite() {
+    dynamo.answersTheMarkCheck("ConditionalCheckFailed", 1);
+
+    BoardError error = assertThrows(BoardError.class,
+        () -> await(occurrences.create(creation(), Optional.empty(), ARRIVAL)));
+
+    assertEquals(BoardError.Code.WORKSPACE_DELETED, error.code());
+    dynamo.sent(1);
+  }
+
+  @Test
+  void repeatsTheOccurrenceCardCreationThatDisputedTheMark() {
+    dynamo.answersTheMarkCheck("TransactionConflict", 2);
+
+    await(occurrences.create(creation(), Optional.empty(), ARRIVAL));
+
+    dynamo.sent(3);
+  }
+
+  @Test
+  void givesUpTheOccurrenceCardCreationAfterThreeRepetitions() {
+    dynamo.answersTheMarkCheck("TransactionConflict", Integer.MAX_VALUE);
+
+    assertThrows(RuntimeException.class,
+        () -> await(occurrences.create(creation(), Optional.empty(), ARRIVAL)));
+
+    dynamo.sent(4);
   }
 }

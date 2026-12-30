@@ -1,5 +1,6 @@
 package dev.processplatform.board.consumer.adapters.in.stream;
 
+import dev.processplatform.board.core.application.service.NoWorkspaceDeleted;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -28,6 +29,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.board.consumer.AutomationRunsStub;
+import dev.processplatform.board.consumer.ShutDownStub;
 import dev.processplatform.board.consumer.WaitingOccurrencesStub;
 import dev.processplatform.board.consumer.adapters.in.queue.CommandsHandler;
 import dev.processplatform.board.consumer.adapters.in.queue.InboxCommands;
@@ -166,9 +168,10 @@ class FlociCapacityTest {
           new CloseCardRun(cards, waits, clock),
           new ReleaseDelegatedSteps(cards, clock),
           new FinishDelegatedCard(boards, columns, cards, clock),
-          AutomationRunsStub.none()));
+          AutomationRunsStub.none(), null, null, ShutDownStub.none()));
   private final OutboxFacts stream = new OutboxFacts(
-      new AdmitCapacityWaits(boards, columns, cards, waits, clock),
+      new AdmitCapacityWaits(boards, columns, cards, waits, clock,
+          NoWorkspaceDeleted.check()),
       WaitingOccurrencesStub.none(), AutomationRunsStub.none(), JSON);
 
   /**

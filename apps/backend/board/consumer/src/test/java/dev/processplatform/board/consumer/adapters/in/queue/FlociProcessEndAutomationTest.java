@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.board.consumer.ShutDownStub;
 import dev.processplatform.board.consumer.adapters.in.stream.FlociAutomationScenario;
 import dev.processplatform.board.core.application.service.ActivateBinding;
 import dev.processplatform.board.core.application.service.ApplyMilestone;
@@ -70,7 +71,8 @@ class FlociProcessEndAutomationTest extends FlociAutomationScenario {
               Duration.ofHours(24), clock),
           new CloseCardRun(cards, waits, clock),
           new ReleaseDelegatedSteps(cards, clock),
-          new FinishDelegatedCard(boards, columns, cards, clock), runs));
+          new FinishDelegatedCard(boards, columns, cards, clock), runs, null,
+          null, ShutDownStub.none()));
   private String queueUrl;
 
   @AfterEach

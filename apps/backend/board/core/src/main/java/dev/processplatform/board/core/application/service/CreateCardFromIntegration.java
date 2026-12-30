@@ -58,11 +58,6 @@ public final class CreateCardFromIntegration {
   private final CreateCard createCard;
   private final DeletedWorkspaces deletedWorkspaces;
 
-  public CreateCardFromIntegration(CreateCard createCard) {
-    this(createCard,
-        DeletedWorkspaces.none());
-  }
-
   public CreateCardFromIntegration(CreateCard createCard,
       DeletedWorkspaces deletedWorkspaces) {
     this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,

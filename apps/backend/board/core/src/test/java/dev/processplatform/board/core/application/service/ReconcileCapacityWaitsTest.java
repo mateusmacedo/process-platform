@@ -29,7 +29,10 @@ import dev.processplatform.board.core.domain.model.CardId;
 import dev.processplatform.board.core.domain.model.ColumnId;
 import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.IdempotencyKey;
+import dev.processplatform.board.core.domain.model.PersonId;
 import dev.processplatform.board.core.domain.model.RunId;
+import dev.processplatform.board.core.domain.model.WorkspaceClosure;
+import dev.processplatform.board.core.domain.model.WorkspaceId;
 
 /**
  * O reconciliador recupera o aviso de vaga perdido e vence a espera de prazo
@@ -42,7 +45,8 @@ class ReconcileCapacityWaitsTest {
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final ReconcileCapacityWaits reconcile = new ReconcileCapacityWaits(
       purchases.boards, purchases.columns, purchases.cards, purchases.waits,
-      CLOCK);
+      CLOCK, NoWorkspaceDeleted.check(), (workspace, cause) -> {
+      });
 
   private ReconcileCapacityWaits.Report reconciled() {
     return await(reconcile.execute());
@@ -218,5 +222,61 @@ class ReconcileCapacityWaitsTest {
     ReconcileCapacityWaits.Report report = reconciled();
 
     assertEquals(new ReconcileCapacityWaits.Report(1, 0, 0, 0, 2, 0), report);
+  }
+
+  private static final WorkspaceId GONE = new WorkspaceId("w-gone");
+
+  private ReconcileCapacityWaits reconcilerThatKnowsTheDeletedWorkspace() {
+    InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
+    await(closures.record(
+        new WorkspaceClosure(GONE, new PersonId("p-9"), "evt-9", NOW)));
+    return new ReconcileCapacityWaits(purchases.boards, purchases.columns,
+        purchases.cards, purchases.waits, CLOCK,
+        new DeletedWorkspaces(closures, new StubWorkspaceStatus()),
+        (workspace, cause) -> {
+        });
+  }
+
+  private void queuedInTheDeletedWorkspace(int number, ColumnId column,
+      Instant since, Instant deadline) {
+    purchases.waits.put(GONE, ID,
+        new CapacityWait(column, REVIEWING, new RunId("run-gone-" + number),
+            new CardId("gone-" + number),
+            new IdempotencyKey("evt-gone-" + number), "correlation", since,
+            deadline, CapacityWait.State.WAITING));
+  }
+
+  @Test
+  void aDeletedWorkspaceDoesNotTakeTheColumnsOfOneRun() {
+    strict(purchases, DOING, 1, 0);
+    for (int number = 1; number <= ReconcileCapacityWaits.MOST_COLUMNS; number++) {
+      queuedInTheDeletedWorkspace(number, new ColumnId("c-" + number),
+          LONG_AGO, NOW.plusSeconds(60));
+    }
+    CapacitySamples.waiting(purchases, "card-1", 1, NOW.minusSeconds(30),
+        "evt-a");
+
+    ReconcileCapacityWaits.Report report = await(
+        reconcilerThatKnowsTheDeletedWorkspace().execute());
+
+    assertEquals(1, report.admitted());
+    assertEquals(0, report.deferred());
+    assertEquals(DOING, card("card-1").column());
+  }
+
+  @Test
+  void aDeletedWorkspaceDoesNotTakeTheExpiriesOfOneRun() {
+    strict(purchases, DOING, 1, 1);
+    for (int number = 1; number <= ReconcileCapacityWaits.MOST_EXPIRIES; number++) {
+      queuedInTheDeletedWorkspace(number, DOING, LONG_AGO.minusSeconds(60),
+          NOW.minusSeconds(3600L + number));
+    }
+    CapacitySamples.waiting(purchases, "card-1", 1, LONG_AGO, "evt-a");
+
+    ReconcileCapacityWaits.Report report = await(
+        reconcilerThatKnowsTheDeletedWorkspace().execute());
+
+    assertEquals(1, report.expired());
+    assertEquals(0, report.deferred());
   }
 }

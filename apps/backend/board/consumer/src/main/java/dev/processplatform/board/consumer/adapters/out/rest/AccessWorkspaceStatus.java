@@ -11,10 +11,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * A situação do workspace no {@code access}, com o token de máquina do serviço.
- *
- * <p>
- * WHY: a falta de resposta é registrada aqui, porque o núcleo a recupera sem que
- * nada suba até o gatilho.
  */
 @ApplicationScoped
 public class AccessWorkspaceStatus implements WorkspaceStatusQuery {

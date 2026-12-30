@@ -55,7 +55,7 @@ class OutboxFactsLogContextTest {
   @BeforeEach
   void captureTheLines() {
     LOGGER.addHandler(capture);
-    when(runs.execute(any())).thenReturn(
+    when(runs.execute(any(), any())).thenReturn(
         Uni.createFrom().item(List.<AutomationExecution>of()));
   }
 

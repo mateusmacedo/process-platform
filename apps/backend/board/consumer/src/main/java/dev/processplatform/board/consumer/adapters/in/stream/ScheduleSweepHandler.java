@@ -95,14 +95,12 @@ public class ScheduleSweepHandler implements RequestStreamHandler {
   private static void logged(List<ScheduleRun> runs) {
     for (ScheduleRun run : runs) {
       if (run.outcome() == Outcome.FAILED) {
-        LOG.warnf("Scheduled automation %s failed: %s",
-            run.automation().value(),
-            run.failure().orElse("sem detalhe"));
+        run.failure().ifPresent(
+            detail -> LOG.warnf("Scheduled automation %s failed: %s",
+                run.automation().value(), detail));
       }
       run.closed().ifPresent(workspace -> WorkspaceRefusals
           .refused(WorkspaceRefusals.SCHEDULE, workspace.value()));
-      run.unanswered().ifPresent(failure -> WorkspaceRefusals
-          .unanswered(WorkspaceRefusals.SCHEDULE, failure));
       if (run.truncated()) {
         LOG.warnf(
             "Scheduled automation %s read the first %d cards of its column;"

@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.board.consumer.AutomationRunsStub;
+import dev.processplatform.board.consumer.ShutDownStub;
 import dev.processplatform.board.core.application.service.ApplyMilestone;
 import dev.processplatform.board.core.application.service.CloseCardRun;
 import dev.processplatform.board.core.application.service.Delivery;
@@ -49,7 +50,7 @@ class InboxCommandsTest {
       FinishDelegatedCard.class);
   private final InboxCommands inbox = new InboxCommands(applyMilestone,
       closeCardRun, releaseDelegatedSteps, finishDelegatedCard,
-      AutomationRunsStub.none());
+      AutomationRunsStub.none(), null, null, ShutDownStub.none());
 
   @BeforeEach
   void answerEveryCommand() {

@@ -105,12 +105,6 @@ public final class RunAutomations {
   private final DeletedWorkspaces deletedWorkspaces;
 
   public RunAutomations(AutomationBoardPorts board, Cards cards,
-      AutomationRulePorts rules, AutomationExecutions executions, Clock clock) {
-    this(board, cards, rules, executions, clock,
-        DeletedWorkspaces.none());
-  }
-
-  public RunAutomations(AutomationBoardPorts board, Cards cards,
       AutomationRulePorts rules, AutomationExecutions executions, Clock clock,
       DeletedWorkspaces deletedWorkspaces) {
     this.deletedWorkspaces = Objects.requireNonNull(deletedWorkspaces,

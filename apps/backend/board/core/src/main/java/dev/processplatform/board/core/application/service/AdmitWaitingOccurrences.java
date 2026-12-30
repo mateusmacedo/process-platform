@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import dev.processplatform.board.core.domain.model.BoardId;
 import dev.processplatform.board.core.domain.model.CardId;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.port.out.WorkspaceStatusNotices;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -23,9 +24,11 @@ public final class AdmitWaitingOccurrences {
 
   private final OccurrencePorts ports;
   private final OccurrenceAdmission admission;
+  private final WorkspaceStatusNotices notices;
 
   public AdmitWaitingOccurrences(OccurrencePorts ports, Supplier<CardId> ids,
-      Clock clock) {
+      Clock clock, WorkspaceStatusNotices notices) {
+    this.notices = Objects.requireNonNull(notices, "notices");
     this.ports = Objects.requireNonNull(ports, "ports");
     this.admission = new OccurrenceAdmission(ports, ids, clock);
   }
@@ -48,7 +51,15 @@ public final class AdmitWaitingOccurrences {
 
   private Uni<List<OccurrenceOutcome>> admittedIn(
       AdmitCapacityWaits.Command command, BoardId board) {
-    return admission.admit(new OccurrenceAdmission.QueueOf(
-        command.workspace(), board, command.column()));
+    return admission
+        .admit(
+            new OccurrenceAdmission.QueueOf(command.workspace(), board,
+                command.column()),
+            new WorkspaceRound(ports.deletedWorkspaces(), notices))
+        .onFailure(MarkUnreadable.class).recoverWithItem(failure -> {
+          MarkUnreadable unreadable = (MarkUnreadable) failure;
+          unreadable.tell(notices);
+          return List.of(unreadable.outcome());
+        });
   }
 }

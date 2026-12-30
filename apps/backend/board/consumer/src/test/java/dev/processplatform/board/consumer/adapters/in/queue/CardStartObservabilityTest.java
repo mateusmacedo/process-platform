@@ -1,5 +1,6 @@
 package dev.processplatform.board.consumer.adapters.in.queue;
 
+import dev.processplatform.board.core.application.service.NoWorkspaceDeleted;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -29,6 +30,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.board.consumer.AutomationRunsStub;
+import dev.processplatform.board.consumer.ShutDownStub;
 import dev.processplatform.board.consumer.CapturedLines;
 import dev.processplatform.board.core.application.service.ApplyMilestone;
 import dev.processplatform.board.core.application.service.BindingSamples;
@@ -95,7 +97,8 @@ class CardStartObservabilityTest {
       cards, columns);
   private final CreateCardForEventStart createCard = new CreateCardForEventStart(
       new OccurrencePorts(boards, columns, cards, bindings,
-          new InMemoryCapacityWaits(cards, columns), occurrences),
+          new InMemoryCapacityWaits(cards, columns), occurrences,
+          NoWorkspaceDeleted.check()),
       () -> new CardId("card-9"), CLOCK);
   private final List<String> measures = new ArrayList<>();
   private final CommandsHandler handler = new CommandsHandler(JSON,
@@ -103,7 +106,8 @@ class CardStartObservabilityTest {
           mock(ReleaseDelegatedSteps.class), mock(FinishDelegatedCard.class),
           AutomationRunsStub.none(),
           new CardCreations(mock(CreateCardFromIntegration.class),
-              createCard)),
+              createCard),
+          null, ShutDownStub.none()),
       new MetricLines("board-consumer", CLOCK, measures::add), CLOCK);
   private final List<ExtLogRecord> lines = new ArrayList<>();
   private final Handler capture = new CapturedLines(lines);

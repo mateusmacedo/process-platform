@@ -55,7 +55,7 @@ class AdmitCapacityWaitsTest {
   private final PurchasesBoard purchases = new PurchasesBoard();
   private final AdmitCapacityWaits admitCapacityWaits = new AdmitCapacityWaits(
       purchases.boards, purchases.columns, purchases.cards, purchases.waits,
-      CLOCK);
+      CLOCK, NoWorkspaceDeleted.check());
 
   private Handling admitInDoing() {
     return await(admitCapacityWaits.execute(

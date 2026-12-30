@@ -1,6 +1,9 @@
 package dev.processplatform.board.consumer.adapters.in.stream;
 
+import dev.processplatform.tracing.fixtures.MeasureLines;
+import dev.processplatform.board.core.domain.model.WorkspaceId;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -73,6 +76,23 @@ class ReconcilerHandlerTest {
     assertEquals("{\"found\":250,\"admitted\":0,\"settled\":0,"
         + "\"expired\":100,\"failed\":0,\"deferred\":150,"
         + NO_OCCURRENCES + ",\"stopped\":false}", handled());
+  }
+
+  @Test
+  void measuresTheCapacityWaitOfADeletedWorkspace()
+      throws IOException {
+    WorkspaceId deleted = new WorkspaceId("w-1");
+    when(reconcile.execute()).thenReturn(Uni.createFrom()
+        .item(new ReconcileCapacityWaits.Report(2, 0, 0, 0, 1, 0,
+            List.of(deleted))));
+
+    try (MeasureLines measures = MeasureLines.capture()) {
+      handled();
+
+      assertEquals(1, measures.of("DeletedWorkspaceRefusals").size());
+      assertTrue(measures.of("DeletedWorkspaceRefusals").getFirst()
+          .contains("\"capacity\""));
+    }
   }
 
   @Test

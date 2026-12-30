@@ -1,5 +1,6 @@
 package dev.processplatform.board.consumer.adapters.in.queue;
 
+import dev.processplatform.board.core.application.service.NoWorkspaceDeleted;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -29,6 +30,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.board.consumer.AutomationRunsStub;
+import dev.processplatform.board.consumer.ShutDownStub;
 import dev.processplatform.board.core.application.service.ActivateBinding;
 import dev.processplatform.board.core.application.service.AddColumn;
 import dev.processplatform.board.core.application.service.ApplyMilestone;
@@ -162,8 +164,10 @@ class FlociCommandsTest {
             new CreateCard(grants, boards, columns, cards,
                 new RunStarts(bindings,
                     () -> new RunId("run-" + UUID.randomUUID())),
-                () -> new CardId("card-" + UUID.randomUUID()), clock)),
-            mock(CreateCardForEventStart.class)));
+                () -> new CardId("card-" + UUID.randomUUID()), clock),
+            NoWorkspaceDeleted.check()),
+            mock(CreateCardForEventStart.class)),
+        null, ShutDownStub.none());
   }
 
   /** O quadro com "A fazer", "Em revisão" (o gatilho) e "Em análise". */

@@ -71,8 +71,6 @@ public class ReconcilerHandler implements RequestStreamHandler {
       logged(report);
       report.closed().forEach(workspace -> WorkspaceRefusals
           .refused(WorkspaceRefusals.CAPACITY, workspace.value()));
-      report.unanswered().forEach(failure -> WorkspaceRefusals
-          .unanswered(WorkspaceRefusals.CAPACITY, failure));
       response.put("found", report.found())
           .put("admitted", report.admitted())
           .put("settled", report.settled()).put("expired", report.expired())

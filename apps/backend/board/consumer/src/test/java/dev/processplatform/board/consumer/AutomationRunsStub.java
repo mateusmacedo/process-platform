@@ -22,7 +22,7 @@ public final class AutomationRunsStub {
 
   public static RunAutomations none() {
     RunAutomations runs = mock(RunAutomations.class);
-    when(runs.execute(any())).thenReturn(
+    when(runs.execute(any(), any())).thenReturn(
         Uni.createFrom().item(List.of()));
     when(runs.delegatedCard(any(), any())).thenReturn(
         Uni.createFrom().item(Optional.empty()));
