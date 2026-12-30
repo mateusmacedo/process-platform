@@ -131,6 +131,10 @@ func TestClientEventsRecusaOAvisoForaDaListaOuDosLimites(t *testing.T) {
 			webVitalSample, `{"kind":"web_vital","route":"/processos","name":"LCP"}`},
 		"web vital negativo": {
 			webVitalSample, `{"kind":"web_vital","route":"/processos","name":"LCP","value":-1}`},
+		"web vital acima do teto": {
+			webVitalSample, `{"kind":"web_vital","route":"/processos","name":"LCP","value":600001}`},
+		"CLS acima do teto próprio": {
+			webVitalSample, `{"kind":"web_vital","route":"/processos","name":"CLS","value":10.01}`},
 		"tela pronta sem duração": {
 			screenReadySample, `{"kind":"screen_ready","route":"/processos"}`},
 		"tela pronta acima do teto": {
