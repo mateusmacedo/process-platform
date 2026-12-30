@@ -25,6 +25,7 @@ const SECOND_LANE = 'Fila do segundo espaço';
 const SECOND_CARD = 'Pedido do segundo espaço';
 const MAIN_TODO = ['Item 1', 'Item 2', 'Item 3'];
 const TAB_WORKSPACE_STORAGE_KEY = 'backoffice-workspace';
+const TAB_OWNER_STORAGE_KEY = 'backoffice-workspace-person';
 
 /**
  * A pessoa participa dos dois espaços com papéis diferentes: no do e2e, lê e edita quadros e processos; no segundo, só
@@ -158,7 +159,8 @@ test.describe('acesso entre espaços de trabalho', () => {
     seedSecondWorkspaceBoard(board);
     const workspaces = workspacesCalled(page);
     await page.addInitScript(
-      `sessionStorage.setItem('${TAB_WORKSPACE_STORAGE_KEY}', '${SECOND_WORKSPACE.id}')`,
+      `sessionStorage.setItem('${TAB_WORKSPACE_STORAGE_KEY}', '${SECOND_WORKSPACE.id}');
+       sessionStorage.setItem('${TAB_OWNER_STORAGE_KEY}', '${E2E_PERSON.personId}')`,
     );
     await signIn(ONLY_IN_E2E_WORKSPACE);
 
