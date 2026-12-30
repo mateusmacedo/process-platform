@@ -18,6 +18,8 @@ Milestone "Maturidade do produto": correções da revisão do projeto inteiro de
 - **30/12/2026, 01:02, o escopo do espaço ativo**: além da troca no menu do usuário e dos dados restritos ao espaço ativo, a resposta foi: "Espaço no endereço, Busca e último usado, Último espaço por pessoa, nome sempre visivel no footer". A opção oferecida para o nome era ao lado do avatar; vale o rodapé. Issue [#365](https://github.com/mateusmacedo/process-platform/issues/365).
 - **30/12/2026, 00:59, o que para num espaço excluído**: entre todas as automações do quadro, as automações mais a fila de vagas e só o que a #322 lista, a resposta foi: "Automações e fila de vagas". Entram `RunAutomations` e `ReconcileCapacityWaits`.
 - **30/12/2026, 01:10, a limpeza do trace em Go**: entre criar a primeira lib Go em `packages/` e repetir o código nos dois serviços, a resposta foi: "Criar a lib Go".
+- **30/12/2026, 01:23, git da #365**: entre commit, push e PR e só commit local, a resposta foi: "Commit, push e PR". O merge continua com ele.
+- **30/12/2026, 01:23, o intervalo da automação por fato**: entre aceitar que um cartão do espaço excluído ainda mude até o aviso chegar e consultar o `access` a cada automação, a resposta foi: "Aceitar o intervalo" (entrada 17).
 
 ## O que foi escolhido pelo caminho recomendado
 
@@ -132,3 +134,9 @@ As opções completas de cada item estão em `GH-313-levantamento/desenho-espaco
 - **Chave de idempotência na rota que guarda a escolha**: 1) com chave, como o vizinho e a #325; 2) sem chave, como exceção. **Escolhida**: 1, porque a #325 pede a chave em toda rota que grava.
 - **Ordem com o pacote 4 (acesso)**: 1) o backend do pacote 4 antes, e as telas da #365 em paralelo no que não depende dele; 2) a #365 inteira antes. **Escolhida**: 1, porque a chave da rota nova vem da lib que o pacote 4 cria.
 - **Fonte**: o desenho do arquiteto, seções 3, 4 e 6.
+
+### 19. O nome dos spans da AWS depois da limpeza na origem (30/12/2026, 01:25)
+
+- **Questão**: a regra de nome do coletor preserva `DynamoDb.Query` quando existe `rpc.method`, e essa chave não está na lista das 25. Limpando na origem, ela some antes de chegar ao coletor, e o span vira `POST`.
+- **Opções**: 1) `rpc.method` entra na lista única, a 26ª chave, e a regra de nome da origem ganha a mesma exceção do coletor: ganha que o nome da operação continua no trace; perde que mais uma chave passa a ser guardada, com o nome da operação do SDK, sem dado de pessoa. 2) mudar a condição nos dois lados, sem a chave: perde, porque sobra só o nome do span para distinguir a chamada da AWS de um pedido HTTP comum. 3) aceitar o nome `POST`: perde, porque o trace deixa de dizer qual operação foi feita.
+- **Escolhida**: 1. **Fonte**: `GH-313-levantamento/retornos/conferencia-pacote-1-3.md` (`collector.yaml`, `transform/scrub`).
