@@ -1,6 +1,8 @@
 import { act, render, screen } from '@testing-library/react';
 import { Activity, type ReactElement, StrictMode, useState } from 'react';
 
+import { writeWorkspaceAddress } from '@/core/session/panel-address';
+
 import { allCards, type Board } from './model/board';
 import { createBoard } from './model/board-state';
 import { cardKey } from './model/card-key';
@@ -115,6 +117,39 @@ function leaveAndReturnTo({ rerender, href }: ReturnParams): void {
   act(() => rerender(<Page visible />));
 }
 
+interface RouterDouble {
+  /** O React confirma o estado do roteador, e ele regrava o endereço que conhece. */
+  readonly commit: () => void;
+  readonly uninstall: () => void;
+}
+
+// WHY: repete o `replaceState` do `app-router.js` do Next, que ignora a escrita cujo estado já leva `__NA`.
+function installRouterDouble(): RouterDouble {
+  const original = window.history.replaceState;
+  const write = original.bind(window.history);
+  let known = window.location.href;
+  write({ __NA: true }, '');
+  window.history.replaceState = (data, unused, url) => {
+    if (data?.__NA) {
+      write(data, unused, url);
+      return;
+    }
+    known = new URL(url ?? known, window.location.href).href;
+    write({ ...data, __NA: true }, unused, url);
+  };
+  return {
+    commit: () => write({ __NA: true }, '', known),
+    uninstall: () => {
+      window.history.replaceState = original;
+    },
+  };
+}
+
+function OpenedBoard({ boardId }: Readonly<BoardScreenProps>) {
+  useBoardAddress({ ready: true, boardId });
+  return null;
+}
+
 describe('endereço do quadro e do card', () => {
   afterEach(() => {
     window.history.replaceState(null, '', '/');
@@ -160,5 +195,17 @@ describe('endereço do quadro e do card', () => {
 
     expect(screen.getByText('Quadro aberto: board-2')).toBeTruthy();
     expect(address()).toBe('/quadro?quadro=board-2');
+  });
+
+  it('o quadro gravado no endereço sobrevive ao roteador confirmar a escrita anterior', () => {
+    window.history.replaceState(null, '', '/quadro?quadro=sumiu');
+    const router = installRouterDouble();
+    writeWorkspaceAddress('w-1');
+
+    render(<OpenedBoard boardId="board-1" />);
+    act(() => router.commit());
+
+    expect(address()).toBe('/quadro?quadro=board-1&espaco=w-1');
+    router.uninstall();
   });
 });
