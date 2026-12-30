@@ -29,6 +29,9 @@ dependencies {
   implementation project(':run-core')
   implementation project(':run-persistence')
   implementation project(':process-document')
+  implementation project(':process-cel')
+  implementation project(':machine-client')
+  implementation project(':field-check-client')
   implementation project(':rest-errors')
   implementation project(':tracing')
   implementation 'software.amazon.awssdk:netty-nio-client'

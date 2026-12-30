@@ -211,7 +211,13 @@ final class MessageBody {
   }
 
   private static Object cellOf(String field, JsonNode value) {
-    return value.isBoolean() ? value.asBoolean() : itemOf(field, value);
+    if (value.isBoolean()) {
+      return value.asBoolean();
+    }
+    if (value.isArray()) {
+      return itemsOf(field, value);
+    }
+    return value.isObject() ? fileOf(field, value) : itemOf(field, value);
   }
 
   private static List<Object> itemsOf(String field, JsonNode items) {

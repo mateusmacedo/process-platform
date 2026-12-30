@@ -1,5 +1,6 @@
 package dev.processplatform.run.core;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -36,6 +37,9 @@ public final class RunError extends RuntimeException {
     RUN_NOT_MIGRATABLE("run_not_migratable"),
     PRECONDITION_FAILED("precondition_failed"),
     PRECONDITION_REQUIRED("precondition_required"),
+    FIELD_CHECK_REFUSED("field_check_refused"),
+    TOO_MANY_CHECKS("too_many_checks"),
+    TOO_MANY_CHECKED_VALUES("too_many_checked_values"),
     WORKSPACE_DELETED("forbidden");
 
     private final String value;
@@ -49,11 +53,39 @@ public final class RunError extends RuntimeException {
     }
   }
 
+  /** Um campo recusado, pelo endereço, com o texto que a tela mostra. */
+  public record Field(String name, String message) {
+  }
+
   private final Code code;
+  private final transient List<Field> fields;
 
   private RunError(Code code, String message) {
+    this(code, message, List.of());
+  }
+
+  private RunError(Code code, String message, List<Field> fields) {
     super(message);
     this.code = Objects.requireNonNull(code, "code");
+    this.fields = List.copyOf(fields);
+  }
+
+  /** Os campos barrados, na ordem do formulário; nunca vazia. */
+  public static RunError fieldCheckRefused(List<Field> fields) {
+    return new RunError(Code.FIELD_CHECK_REFUSED, fields.get(0).message(),
+        fields);
+  }
+
+  public static RunError tooManyChecks(String message) {
+    return new RunError(Code.TOO_MANY_CHECKS, message);
+  }
+
+  public static RunError tooManyCheckedValues(String message) {
+    return new RunError(Code.TOO_MANY_CHECKED_VALUES, message);
+  }
+
+  public List<Field> fields() {
+    return fields;
   }
 
   public static RunError invalidInput(String message) {

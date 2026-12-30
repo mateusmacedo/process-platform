@@ -7,7 +7,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import dev.processplatform.process.graph.domain.model.GroupSize;
 import dev.processplatform.process.graph.domain.model.RunKeyValue;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.domain.model.DecisionVerdict.Rejected;
 import dev.processplatform.run.core.domain.model.EngineState.Closed;
@@ -696,10 +698,56 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
    * pessoa), com {@code not_found} o incidente que não existe, com
    * {@code incident_resolved} o que não está aberto, com
    * {@code resolution_not_allowed} a resolução que a origem dele não aceita e
-   * com {@code invalid_input} a saída e os campos que não cabem nela.
+   * com {@code invalid_input} a saída e os campos que não cabem nela, e a
+   * exceção sem campo barrado; com {@code field_check_refused}, o campo que a
+   * API de conferência barra (ADR 0054).
    */
   public Change<ProcessRun> requestResolution(IncidentId incidentId,
+      ResolutionRequest request, Authorship by, ResolutionChecks checks) {
+    Incident found = resolvable(incidentId, request);
+    FieldVerdicts.Judged judged = FieldVerdicts.judge(
+        pendingChecks(found, request, checks.expressions()), checks,
+        request.override().map(String::strip));
+    RunFact.IncidentResolutionRequested requested = new RunFact.IncidentResolutionRequested(
+        occurrence(by), incidentId.value(), found.activation().value(),
+        request.kind().value(), request.exit(), request.values(),
+        request.assignee(), request.note(), judged.notChecked(),
+        judged.override());
+    Incident resolved = found.resolvedWith(IncidentResolution.of(request, by,
+        judged.notChecked(), judged.override()));
+    return Change.of(withIncidents(activations, replacing(resolved)),
+        requested);
+  }
+
+  /** A mesma resolução, sem vereditos: só a que não tem o que conferir. */
+  public Change<ProcessRun> requestResolution(IncidentId incidentId,
       ResolutionRequest request, Authorship by) {
+    return requestResolution(incidentId, request, by, ResolutionChecks.NONE);
+  }
+
+  /**
+   * Os valores a conferir antes de a resolução valer: depois das mesmas
+   * recusas de {@code requestResolution}, para não chamar API por um pedido que
+   * não passa.
+   */
+  public List<PendingCheck> checksFor(IncidentId incidentId,
+      ResolutionRequest request, ExpressionEngine expressions) {
+    return pendingChecks(resolvable(incidentId, request), request,
+        Optional.of(expressions));
+  }
+
+  private static List<PendingCheck> pendingChecks(Incident incident,
+      ResolutionRequest request, Optional<ExpressionEngine> expressions) {
+    if (request.kind() != ResolutionKind.CONFIRM) {
+      return List.of();
+    }
+    return incident.form().map(
+        form -> PendingChecks.of(form, request.values(), expressions))
+        .orElseGet(List::of);
+  }
+
+  private Incident resolvable(IncidentId incidentId,
+      ResolutionRequest request) {
     requireNotClosing();
     requireNoMigration();
     if (lifecycle == Lifecycle.PAUSED || awaits(Kind.PAUSE)) {
@@ -714,14 +762,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       throw RunError.resolutionNotAllowed(NOT_ALLOWED);
     }
     requireFits(found, request);
-    RunFact.IncidentResolutionRequested requested = new RunFact.IncidentResolutionRequested(
-        occurrence(by), incidentId.value(), found.activation().value(),
-        request.kind().value(), request.exit(), request.values(),
-        request.assignee(), request.note());
-    Incident resolved = found
-        .resolvedWith(IncidentResolution.of(request, by));
-    return Change.of(withIncidents(activations, replacing(resolved)),
-        requested);
+    return found;
   }
 
   /**
@@ -1371,8 +1412,27 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     if (sendsFile(incident, request)) {
       throw RunError.invalidInput(NO_FILE);
     }
+    requireGroupSizes(incident, request);
+    requireOverrideFits(request);
     if (kind != ResolutionKind.REASSIGN && request.assignee().isPresent()) {
       throw RunError.invalidInput(NO_ASSIGNEE);
+    }
+  }
+
+  private static void requireOverrideFits(ResolutionRequest request) {
+    if (request.override().isEmpty()) {
+      return;
+    }
+    if (request.kind() != ResolutionKind.CONFIRM) {
+      throw RunError.invalidInput(
+          "A exceção só vale ao concluir com os valores.");
+    }
+    int length = request.override().get().strip().length();
+    if (length < CheckOverride.MIN_JUSTIFICATION
+        || length > CheckOverride.MAX_JUSTIFICATION) {
+      throw RunError.invalidInput("A justificativa tem de "
+          + CheckOverride.MIN_JUSTIFICATION + " a "
+          + CheckOverride.MAX_JUSTIFICATION + " caracteres.");
     }
   }
 
@@ -1382,11 +1442,34 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         && incident.form().flatMap(TaskForm::repetition).isPresent();
   }
 
+  private static void requireGroupSizes(Incident incident,
+      ResolutionRequest request) {
+    incident.form().stream().flatMap(form -> form.fields().stream())
+        .filter(field -> field.type() == TaskForm.FieldType.GROUP)
+        .filter(field -> GroupSize.exceeds(request.values().get(field.id())))
+        .findFirst().ifPresent(field -> {
+          throw RunError.invalidInput(
+              "O grupo " + field.label() + " tem dados demais.");
+        });
+  }
+
   private static boolean sendsFile(Incident incident,
       ResolutionRequest request) {
     return incident.form().stream().flatMap(form -> form.fields().stream())
-        .filter(field -> field.type() == TaskForm.FieldType.FILE)
-        .anyMatch(field -> request.values().get(field.id()) != null);
+        .anyMatch(field -> sendsFile(field, request.values().get(field.id())));
+  }
+
+  private static boolean sendsFile(TaskForm.FormField field, Object value) {
+    if (field.type() == TaskForm.FieldType.FILE) {
+      return value != null;
+    }
+    return field.type() == TaskForm.FieldType.GROUP
+        && value instanceof List<?> rows
+        && field.fields().stream()
+            .filter(subfield -> subfield.type() == TaskForm.FieldType.FILE)
+            .anyMatch(subfield -> rows.stream()
+                .anyMatch(row -> row instanceof Map<?, ?> cells
+                    && cells.get(subfield.id()) != null));
   }
 
   /** As saídas da etapa que escolhe; vazio na que conclui e no marco. */

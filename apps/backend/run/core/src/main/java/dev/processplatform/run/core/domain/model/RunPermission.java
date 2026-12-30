@@ -6,7 +6,8 @@ import java.util.Optional;
 public enum RunPermission {
   READ("executions:read"),
   MANAGE("executions:manage"),
-  MIGRATE("executions:migrate");
+  MIGRATE("executions:migrate"),
+  OVERRIDE_CHECK("executions:override-check");
 
   private final String value;
 

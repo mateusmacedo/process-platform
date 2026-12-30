@@ -216,6 +216,25 @@ class EffectViewsTest {
   }
 
   @Test
+  void aRuleOnlyInASubfieldAlsoSendsTheKeys() {
+    StepField group = new StepField("g", "Sócios", StepField.GROUP, true, null,
+        "socios", null).withFields(
+            List.of(
+                new StepField("p", "Papel", "text", true, null, "papel", null),
+                new StepField("c", "CNPJ", "text", true, null, "cnpj", null)
+                    .withVisibleWhen("linha.papel == \"PJ\"")));
+
+    TaskForm.FormField sent = taskFieldOf(EffectViews
+        .opened(open("T", List.of(group)), null, null));
+
+    assertEquals(Optional.of("socios"), sent.key());
+    assertEquals(Optional.of("linha.papel == \"PJ\""),
+        sent.fields().get(1).visibleWhen());
+    assertEquals(List.of(Optional.of("papel"), Optional.of("cnpj")),
+        sent.fields().stream().map(TaskForm.FormField::key).toList());
+  }
+
+  @Test
   void carriesTheItemOfAForEachToTheTask() {
     RunOpenStep item = new RunOpenStep("token-4", "fe", NodeKind.FOR_EACH,
         "Cotar", List.of(), RunToken.State.PENDING, RunStep.Waiting.ACTIVITY,

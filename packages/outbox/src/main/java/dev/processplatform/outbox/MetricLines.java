@@ -107,6 +107,8 @@ public final class MetricLines {
   public static final String CAPACITY_EXPIRY_DISCARDED = "CapacityExpiryDiscarded";
   /** Pedido que a API respondeu com erro, com o código da resposta. */
   public static final String REQUEST_REFUSALS = "RequestRefusals";
+  /** Campos barrados pela conferência que passaram por uma exceção. */
+  public static final String FIELD_CHECK_OVERRIDES = "FieldCheckOverrides";
 
   /** Repetição respondida com o resultado guardado, sem gravar de novo. */
   public static final String REPLAYED_REQUESTS = "ReplayedRequests";

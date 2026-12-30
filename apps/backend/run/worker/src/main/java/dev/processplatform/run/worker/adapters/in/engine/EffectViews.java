@@ -3,6 +3,7 @@ package dev.processplatform.run.worker.adapters.in.engine;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.stream.Stream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -349,6 +350,8 @@ final class EffectViews {
    */
   private static List<FieldView> fieldsOf(List<StepField> fields) {
     boolean conditional = fields.stream()
+        .flatMap(field -> Stream.concat(Stream.of(field),
+            field.subfields().stream()))
         .anyMatch(StepField::hasVisibilityRule);
     return fieldsOf(fields, conditional);
   }

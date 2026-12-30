@@ -455,7 +455,7 @@ public class TemporalExecutionEngine
         chosen.kind().value(), chosen.exit().orElse(null), chosen.values(),
         assignee.map(found -> found.kind().value()).orElse(null),
         assignee.map(TaskAssignee::id).orElse(null),
-        chosen.note().orElse(null));
+        chosen.note().orElse(null), resolution.uncheckedFields());
   }
 
   private static DecisionInput inputOf(Decision decision,

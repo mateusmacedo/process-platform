@@ -162,10 +162,21 @@ public sealed interface RunFact {
   record IncidentResolutionRequested(Occurrence occurrence, String incidentId,
       String activationId, String kind, Optional<String> exit,
       Map<String, Object> values, Optional<TaskAssignee> assignee,
-      Optional<String> note) implements AboutIncident {
+      Optional<String> note, List<String> notChecked,
+      Optional<CheckOverride> override) implements AboutIncident {
 
     public IncidentResolutionRequested {
       values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
+      notChecked = List.copyOf(notChecked);
+    }
+
+    /** O pedido sem nada da conferência. */
+    public IncidentResolutionRequested(Occurrence occurrence, String incidentId,
+        String activationId, String kind, Optional<String> exit,
+        Map<String, Object> values, Optional<TaskAssignee> assignee,
+        Optional<String> note) {
+      this(occurrence, incidentId, activationId, kind, exit, values, assignee,
+          note, List.of(), Optional.empty());
     }
 
     @Override

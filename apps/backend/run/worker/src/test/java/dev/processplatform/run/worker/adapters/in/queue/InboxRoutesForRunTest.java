@@ -425,6 +425,44 @@ class InboxRoutesForRunTest {
         engine.calls());
   }
 
+  private List<String> uncheckedDeliveredFor(ObjectNode body) {
+    runs.put(WORKSPACE, waitingRun());
+    IncidentResolutionRequestedRoute route = new IncidentResolutionRequestedRoute(
+        new DeliverResolution(runs, new InMemoryRunTimeline(), engine,
+            CLOCK));
+
+    route.deliver(message(route.type(), "evt-r", "p-ana", body)).await()
+        .atMost(WAIT);
+
+    assertEquals(1, engine.resolutions().size());
+    return engine.resolutions().get(0).uncheckedFields();
+  }
+
+  private static ObjectNode confirmation() {
+    ObjectNode body = JSON.createObjectNode().put("runId", "r-1")
+        .put("incidentId", "incident-1").put("activationId", "token-2")
+        .put("kind", "confirm");
+    body.putObject("values");
+    return body;
+  }
+
+  @Test
+  void joinsWhatWasNotAnsweredAndWhatTheExceptionPassedWithoutRepeating() {
+    ObjectNode body = confirmation();
+    body.putArray("notChecked").add("cnpj").add("socios/1/doc");
+    ObjectNode override = body.putObject("override");
+    override.put("justification", "Conferido no cartório.");
+    override.putArray("fields").add("nome").add("socios/1/doc");
+
+    assertEquals(List.of("cnpj", "socios/1/doc", "nome"),
+        uncheckedDeliveredFor(body));
+  }
+
+  @Test
+  void aResolutionWithoutExceptionOrSilenceHasNothingUnchecked() {
+    assertEquals(List.of(), uncheckedDeliveredFor(confirmation()));
+  }
+
   @Test
   void refusesAResolutionWithAnUnknownKindOrAssignee() {
     IncidentResolutionRequestedRoute route = new IncidentResolutionRequestedRoute(

@@ -11,6 +11,7 @@ import dev.processplatform.run.core.domain.model.CommandContext;
 import dev.processplatform.run.core.domain.model.CommandRequest;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunPermission;
+import dev.processplatform.run.core.domain.model.WorkspaceGrants;
 import dev.processplatform.run.core.domain.port.out.Grants;
 import dev.processplatform.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
@@ -44,13 +45,19 @@ final class RunInterventions {
       BiFunction<ProcessRun, Authorship, Change<ProcessRun>> intervention) {
     return grants.in(target.workspace()).flatMap(granted -> {
       granted.require(REQUIRED);
-      Actor actor = Actor.of(granted.person());
-      CommandContext context = request.by(actor);
-      return RunWrites.retrying(() -> RunLookup
-          .require(runs, target.workspace(), target.run())
-          .flatMap(run -> RunWrites.save(runs, target.workspace(),
-              intervention.apply(run, authorship(target, context)), context)));
+      return write(granted, target, request, intervention);
     });
+  }
+
+  /** A gravação de quem já teve as permissões conferidas. */
+  Uni<ProcessRun> write(WorkspaceGrants granted, RunTarget target,
+      CommandRequest request,
+      BiFunction<ProcessRun, Authorship, Change<ProcessRun>> intervention) {
+    CommandContext context = request.by(Actor.of(granted.person()));
+    return RunWrites.retrying(() -> RunLookup
+        .require(runs, target.workspace(), target.run())
+        .flatMap(run -> RunWrites.save(runs, target.workspace(),
+            intervention.apply(run, authorship(target, context)), context)));
   }
 
   private Authorship authorship(RunTarget target, CommandContext context) {

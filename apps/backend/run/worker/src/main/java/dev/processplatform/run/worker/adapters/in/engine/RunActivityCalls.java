@@ -119,6 +119,15 @@ final class RunActivityCalls {
   }
 
   /**
+   * O mesmo para a resolução do incidente que encerra a etapa;
+   * {@code resolved} é o estado depois dela.
+   */
+  void keepUnchecked(ResolutionInput resolution, RunOpenStep step,
+      RunState resolved) {
+    unchecked.resolved(resolution, step, resolved);
+  }
+
+  /**
    * Grava o passo na projeção, com o estado de cada etapa em {@code state} e
    * quem escuta cada sinal ({@link SignalOrigins}); sem efeitos, não há o
    * que gravar. O passo que não cabe numa gravação sai em lotes, um depois do

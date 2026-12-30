@@ -4,10 +4,13 @@ import java.util.Map;
 import java.time.Clock;
 
 import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.process.cel.CelExpressionEngine;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.rest.errors.AccessFailureCounter;
 import dev.processplatform.rest.errors.RefusalCounter;
 import dev.processplatform.run.core.application.service.CancelMigrationBatch;
 import dev.processplatform.run.core.application.service.CreateMigrationPlan;
+import dev.processplatform.run.core.application.service.FieldChecks;
 import dev.processplatform.run.core.application.service.GetMigrationAnalysis;
 import dev.processplatform.run.core.application.service.GetMigrationBatch;
 import dev.processplatform.run.core.application.service.GetMigrationPlan;
@@ -29,6 +32,7 @@ import dev.processplatform.run.core.application.service.StartMigrationBatch;
 import dev.processplatform.run.core.application.service.UpdateMigrationPlan;
 import dev.processplatform.run.core.application.service.ViewRun;
 import dev.processplatform.run.core.domain.port.out.Changes;
+import dev.processplatform.run.core.domain.port.out.FieldChecker;
 import dev.processplatform.run.core.domain.port.out.Grants;
 import dev.processplatform.run.core.domain.port.out.Incidents;
 import dev.processplatform.run.core.domain.port.out.MigrationAnalyses;
@@ -85,6 +89,18 @@ public class UseCases {
     MetricLines metrics = MetricLines.ofThisApplication();
     return refusal -> metrics.count(MetricLines.REQUEST_REFUSALS, 1,
         refusal.properties());
+  }
+
+  @Produces
+  @ApplicationScoped
+  ExpressionEngine expressionEngine() {
+    return new CelExpressionEngine();
+  }
+
+  @Produces
+  @ApplicationScoped
+  FieldChecks fieldChecks(FieldChecker checker) {
+    return new FieldChecks(checker, FieldChecks.DEADLINE);
   }
 
   @Produces
@@ -160,9 +176,10 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  RequestResolution requestResolution(Grants grants, Runs runs,
-      Clock clock) {
-    return new RequestResolution(grants, runs, clock);
+  RequestResolution requestResolution(Grants grants, Runs runs, Clock clock,
+      ExpressionEngine expressions, FieldChecks checks) {
+    return new RequestResolution(grants, runs, clock, expressions, checks,
+        new LoggedCheckReports(MetricLines.ofThisApplication()));
   }
 
   @Produces

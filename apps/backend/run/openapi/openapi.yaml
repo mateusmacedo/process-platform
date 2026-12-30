@@ -192,6 +192,15 @@ components:
           enum:
           - allow
           - block
+    CheckOverrideBody:
+      type: object
+      required:
+      - justification
+      properties:
+        justification:
+          type: string
+          minLength: 10
+          maxLength: 500
     Detail:
       type: object
       properties:
@@ -531,6 +540,10 @@ components:
           - string
           - "null"
           maxLength: 500
+        override:
+          anyOf:
+          - $ref: "#/components/schemas/CheckOverrideBody"
+          - type: "null"
     ResolutionReceiptResponse:
       type: object
       properties:
@@ -2229,14 +2242,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ResolutionReceiptResponse"
         "400":
-          description: "Tipo, saída, valores, responsável ou observação fora da regra,\
-            \ ou Idempotency-Key ausente"
+          description: "Tipo, saída, valores, responsável, observação ou exceção fora\
+            \ da regra, exceção sem campo barrado (invalid_input), mais de 50 valores\
+            \ diferentes a conferir (too_many_checked_values) ou Idempotency-Key ausente"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: Sem permissão
+          description: "Sem permissão, inclusive a da exceção"
           content:
             application/json:
               schema:
@@ -2259,7 +2273,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "422":
-          description: O incidente não aceita essa resolução (resolution_not_allowed)
+          description: "O incidente não aceita essa resolução (resolution_not_allowed)\
+            \ ou a API de um campo o barrou (field_check_refused, com os campos em\
+            \ fields)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Muitas conferências por API (too_many_checks)
           content:
             application/json:
               schema:
