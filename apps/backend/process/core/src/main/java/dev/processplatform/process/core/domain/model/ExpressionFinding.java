@@ -17,7 +17,7 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Scope;
  * O primeiro problema de uma expressão: o erro de escrita, depois o primeiro
  * dado errado e, por fim, o primeiro aviso ({@code validation-data.ts}).
  */
-record ExpressionFinding(Severity severity, String text) {
+record ExpressionFinding(Severity severity, String text, String code) {
 
   private static final String STEPS = ExpressionEngine.STEPS_ROOT;
   private static final String INPUT = ExpressionEngine.INPUT_ROOT;
@@ -26,11 +26,33 @@ record ExpressionFinding(Severity severity, String text) {
   private static final String EXECUTION = ExpressionEngine.EXECUTION_ROOT;
   private static final String ANY_DATA = ".<dado>";
   private static final String STEP_DATA = STEPS + ".<bloco>" + ANY_DATA;
+  private static final String CHOICE_OPTION = "choice-option";
+
+  ExpressionFinding(Severity severity, String text) {
+    this(severity, text, null);
+  }
+
+  /** A opção que não existe tem código próprio, qualquer que seja o lugar. */
+  String codeOr(String usual) {
+    return code == null ? usual : code;
+  }
+
+  /**
+   * O problema de quem aponta só o bloco. A opção que falta aponta também o
+   * item, para dois lugares do mesmo bloco não terem a mesma chave.
+   */
+  ValidationIssue issueOfNode(String usualCode, String nodeId, String itemId,
+      String message) {
+    ValidationIssue issue = code == null
+        ? ValidationIssue.ofNode(usualCode, nodeId, message)
+        : ValidationIssue.ofNodeItem(code, nodeId, itemId, message);
+    return issue.withSeverity(severity);
+  }
 
   static Optional<ExpressionFinding> of(ExpressionEngine engine,
       String expression, DataContext context) {
     return of(engine.check(expression),
-        path -> ofReference(path, context));
+        path -> ofReference(path, context), context.choices());
   }
 
   /**
@@ -50,8 +72,7 @@ record ExpressionFinding(Severity severity, String text) {
   }
 
   private static boolean isConstant(Check check) {
-    return check instanceof Checked(List<List<String>> references)
-        && references.isEmpty();
+    return check instanceof Checked checked && checked.references().isEmpty();
   }
 
   private static Optional<ExpressionFinding> ofConstant(
@@ -68,6 +89,12 @@ record ExpressionFinding(Severity severity, String text) {
   /** {@code reference} confere cada dado lido, na ordem da expressão. */
   static Optional<ExpressionFinding> of(Check check,
       Function<List<String>, Optional<ExpressionFinding>> reference) {
+    return of(check, reference, ChoiceOptions.none());
+  }
+
+  static Optional<ExpressionFinding> of(Check check,
+      Function<List<String>, Optional<ExpressionFinding>> reference,
+      ChoiceOptions choices) {
     if (check instanceof Broken broken) {
       return error(withoutFinalPeriod(broken.message()));
     }
@@ -81,7 +108,11 @@ record ExpressionFinding(Severity severity, String text) {
         warning = finding;
       }
     }
-    return warning;
+    Optional<ExpressionFinding> missing = choices
+        .problemIn(((Checked) check).comparisons())
+        .map(problem -> new ExpressionFinding(Severity.ERROR, problem,
+            CHOICE_OPTION));
+    return missing.isPresent() ? missing : warning;
   }
 
   /** O problema de um dado lido dos blocos ou das entradas do nível. */

@@ -88,9 +88,9 @@ final class PresentationRules {
     return ExpressionFinding
         .ofResult(expressions, Names.trim(expression), context,
             rule.problemOf())
-        .map(finding -> ValidationIssue
-            .ofNode(rule.code(), node.id(), node.name() + ": " + rule.where()
-                + ": " + finding.text() + ".")
-            .withSeverity(finding.severity()).about(rule.field()));
+        .map(finding -> finding.issueOfNode(rule.code(), node.id(),
+            rule.field().jsonName(),
+            node.name() + ": " + rule.where() + ": " + finding.text() + ".")
+            .about(rule.field()));
   }
 }

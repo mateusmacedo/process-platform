@@ -9,6 +9,7 @@ import org.jboss.resteasy.reactive.RestPath;
 import org.jboss.resteasy.reactive.RestResponse;
 import org.jboss.resteasy.reactive.RestResponse.ResponseBuilder;
 
+import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.application.service.DeactivateVersion;
 import dev.processplatform.process.core.application.service.ListVersions;
 import dev.processplatform.process.core.application.service.PublishVersion;
@@ -104,10 +105,14 @@ public class VersionsResource {
       @RestHeader(KeyedRequests.HEADER) @NotNull @Pattern(
           regexp = KeyedRequests.FORMAT) String idempotencyKey,
       @RestHeader("If-Match") String ifMatch) {
+    KeyedRequests.Tracked tracked = keyed.tracked("publishVersion",
+        idempotencyKey);
     return publishVersion
         .execute(new PublishVersion.Command(new WorkspaceId(workspaceId),
-            new ProcessId(processId), IfMatch.draft(ifMatch),
-            keyed.keyFor("publishVersion", idempotencyKey)))
+            new ProcessId(processId), IfMatch.draft(ifMatch), tracked.key()))
+        .onFailure(ProcessError.class)
+        .invoke(refused -> PublicationRefusals.record(tracked.route(),
+            (ProcessError) refused))
         .map(version -> ResponseBuilder
             .create(RestResponse.Status.CREATED,
                 VersionSummaryResponse.of(version))

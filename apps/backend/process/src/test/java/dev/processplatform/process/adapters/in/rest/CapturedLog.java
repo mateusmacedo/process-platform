@@ -23,12 +23,20 @@ final class CapturedLog {
         }
       });
 
-  private CapturedLog() {
+  private final Logger source;
+
+  private CapturedLog(String category) {
+    source = Logger.getLogger(category);
   }
 
   static CapturedLog start() {
-    CapturedLog log = new CapturedLog();
-    Logger.getLogger("").addHandler(log.capture);
+    return startOf("");
+  }
+
+  /** As linhas de uma categoria, inclusive a que não sobe para a raiz. */
+  static CapturedLog startOf(String category) {
+    CapturedLog log = new CapturedLog(category);
+    log.source.addHandler(log.capture);
     return log;
   }
 
@@ -38,7 +46,7 @@ final class CapturedLog {
   }
 
   void stop() {
-    Logger.getLogger("").removeHandler(capture);
+    source.removeHandler(capture);
   }
 
   String text() {

@@ -43,14 +43,17 @@ final class FieldVisibilityRules {
     }
     List<StepField> fields = node.data().fields();
     Map<String, Integer> places = placesByKey(fields);
+    ChoiceOptions choices = ChoiceOptions.ofForm(expressions, fields);
     List<ValidationIssue> issues = new ArrayList<>();
     for (int place = 0; place < fields.size(); place++) {
       StepField field = fields.get(place);
       if (field.hasVisibilityRule()) {
         String where = "a regra de exibição do campo "
             + field.nameAt(place + 1);
-        findingOf(Names.trim(field.visibleWhen()), fields, places, place)
-            .map(finding -> issue(node, field, where + ": " + finding.text()))
+        findingOf(Names.trim(field.visibleWhen()), fields, places, place,
+            choices)
+            .map(finding -> issue(finding.codeOr(CODE), node, field,
+                where + ": " + finding.text()))
             .ifPresent(issues::add);
       }
     }
@@ -58,13 +61,14 @@ final class FieldVisibilityRules {
   }
 
   private Optional<ExpressionFinding> findingOf(String rule,
-      List<StepField> fields, Map<String, Integer> places, int place) {
+      List<StepField> fields, Map<String, Integer> places, int place,
+      ChoiceOptions choices) {
     if (rule.length() > MAX_LENGTH) {
       return ExpressionFinding.error("a expressão passa de " + MAX_LENGTH
           + " caracteres; use uma condição menor");
     }
     return ExpressionFinding.of(expressions.checkFormRule(rule),
-        path -> referenceFinding(path, fields, places, place));
+        path -> referenceFinding(path, fields, places, place), choices);
   }
 
   private static Optional<ExpressionFinding> referenceFinding(
@@ -106,9 +110,9 @@ final class FieldVisibilityRules {
     return places;
   }
 
-  private static ValidationIssue issue(Node node, StepField field,
+  private static ValidationIssue issue(String code, Node node, StepField field,
       String text) {
-    return ValidationIssue.ofNodeItem(CODE, node.id(), field.id(),
+    return ValidationIssue.ofNodeItem(code, node.id(), field.id(),
         node.name() + ": " + text + ".").about(NodeField.FIELDS);
   }
 }

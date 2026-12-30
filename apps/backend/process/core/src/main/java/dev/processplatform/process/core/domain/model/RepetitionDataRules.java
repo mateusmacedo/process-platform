@@ -51,12 +51,12 @@ final class RepetitionDataRules {
     List<ValidationIssue> issues = new ArrayList<>();
     sourceOf(written, context).flatMap(this::findingOf)
         .map(finding -> issueOf("repetition-source-expression", node,
-            "a origem da repetição", finding))
+            "source", "a origem da repetição", finding))
         .ifPresent(issues::add);
     conditionOf(written, context.forCompletionOf(node))
         .flatMap(this::findingOf)
         .map(finding -> issueOf("repetition-condition-expression", node,
-            "a condição de conclusão", finding))
+            "completion", "a condição de conclusão", finding))
         .ifPresent(issues::add);
     return issues;
   }
@@ -94,8 +94,7 @@ final class RepetitionDataRules {
   }
 
   private static boolean isConstant(Check check) {
-    return check instanceof Checked(List<List<String>> references)
-        && references.isEmpty();
+    return check instanceof Checked checked && checked.references().isEmpty();
   }
 
   private Optional<ExpressionFinding> constantFinding(Reading reading) {
@@ -111,11 +110,11 @@ final class RepetitionDataRules {
         path -> Optional.empty());
   }
 
-  private static ValidationIssue issueOf(String code, Node node, String where,
-      ExpressionFinding finding) {
-    return ValidationIssue
-        .ofNode(code, node.id(),
+  private static ValidationIssue issueOf(String code, Node node, String itemId,
+      String where, ExpressionFinding finding) {
+    return finding
+        .issueOfNode(code, node.id(), itemId,
             node.name() + ": " + where + ": " + finding.text() + ".")
-        .withSeverity(finding.severity()).about(NodeField.REPETITION);
+        .about(NodeField.REPETITION);
   }
 }

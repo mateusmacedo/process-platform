@@ -83,11 +83,13 @@ final class ScriptRules {
       DataContext context) {
     Optional<ExpressionFinding> finding = ExpressionFinding.of(
         expressions.checkScript(script),
-        path -> ExpressionFinding.ofReference(path, context));
+        path -> ExpressionFinding.ofReference(path, context),
+        context.choices());
     List<ValidationIssue> issues = new ArrayList<>();
-    finding.map(found -> issue("invalid-script", node, NodeField.SCRIPT,
-        "o script: " + found.text()).withSeverity(found.severity()))
-        .ifPresent(issues::add);
+    finding.map(found -> found
+        .issueOfNode("invalid-script", node.id(), NodeField.SCRIPT.jsonName(),
+            node.name() + ": o script: " + found.text() + ".")
+        .about(NodeField.SCRIPT)).ifPresent(issues::add);
     expressions.scriptKeysOf(script)
         .ifPresent(returned -> issues.addAll(keyIssues(node, returned)));
     return issues;
