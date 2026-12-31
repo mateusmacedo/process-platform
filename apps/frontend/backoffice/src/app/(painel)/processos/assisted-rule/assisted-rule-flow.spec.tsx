@@ -111,11 +111,24 @@ describe('assisted rule with unknown data', () => {
       body().getByText('Não há dado anterior para o que você pediu'),
     );
 
+    expect(body().queryByText(/não existe/)).toBeNull();
     expect(body().getByText('Seu pedido: "quero mudar a regra"')).toBeTruthy();
     expect(body().getByText(/^Dados disponíveis: .*Valor/)).toBeTruthy();
     expect(body().queryByRole('button', { name: 'Aplicar' })).toBeNull();
     editCondition(EDITED);
     expect(branchCondition()).toBe(EDITED);
+  });
+
+  it('names the data that does not exist', async () => {
+    const screen = await asked();
+    screen.fake.finish('s-1', {
+      status: 'failed',
+      failure: 'unknown_data',
+      unknownData: 'frete',
+    });
+    await reveal(1);
+
+    await until(() => body().getByText('O dado "frete" não existe.'));
   });
 });
 

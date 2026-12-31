@@ -26,6 +26,8 @@ function availableData({ scope, nodeId }: AvailableParams): string[] {
 export interface UnknownDataNoticeProps extends AvailableParams {
   /** O que a pessoa pediu. */
   readonly text: string;
+  /** O dado que a proposta citou, quando o serviço o informa. */
+  readonly unknownData?: string;
 }
 
 /** O pedido citou um dado que não existe: mostra o que foi pedido e o que há. */
@@ -33,11 +35,15 @@ export function UnknownDataNotice({
   scope,
   nodeId,
   text,
+  unknownData,
 }: Readonly<UnknownDataNoticeProps>) {
   const available = availableData({ scope, nodeId });
   return (
     <CAlert color="danger" className="py-2 small">
       <p className="mb-1">{ruleFailureMessage('unknown_data')}</p>
+      {unknownData === undefined ? null : (
+        <p className="mb-1">{`O dado "${unknownData}" não existe.`}</p>
+      )}
       <p className="mb-1">{`Seu pedido: "${text}"`}</p>
       {available.length === 0 ? null : (
         <p className="mb-0">{`Dados disponíveis: ${available.join(', ')}.`}</p>

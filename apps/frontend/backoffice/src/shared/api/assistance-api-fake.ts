@@ -19,6 +19,7 @@ export interface FakeOutcome {
   readonly status: SuggestionStatus;
   readonly partial?: boolean;
   readonly failure?: string;
+  readonly unknownData?: string;
 }
 
 export type FakeProgress = Pick<

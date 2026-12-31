@@ -78,6 +78,7 @@ function Trouble({ flow, scope, target }: Readonly<TroubleProps>) {
         scope={scope}
         nodeId={target.nodeId}
         text={flow.text}
+        unknownData={flow.unknownData}
       />
     );
   }
