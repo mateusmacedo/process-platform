@@ -1,0 +1,19 @@
+// NOTE: lib Java compartilhada (ADR 0034) com os adaptadores da OpenAI e da
+// Anthropic sobre a porta de inferência (ADR 0065). O build.gradle da raiz já
+// aplica o java-library, o Spotless, o JaCoCo e o lock.
+// WHY: módulos puros do LangChain4j, sem a extensão do Quarkus; o cliente HTTP é
+// o do JDK, sem outro cliente no classpath. A API pública da lib só mostra a
+// porta, por isso eles entram como implementation.
+dependencies {
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  api project(':inference')
+
+  implementation "dev.langchain4j:langchain4j-open-ai:${langchain4jVersion}"
+  implementation "dev.langchain4j:langchain4j-anthropic:${langchain4jVersion}"
+  implementation "dev.langchain4j:langchain4j-http-client-jdk:${langchain4jVersion}"
+  implementation 'org.jboss.logging:jboss-logging'
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+
+  testImplementation testFixtures(project(':inference'))
+}

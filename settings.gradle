@@ -124,3 +124,6 @@ project(':idempotency').projectDir =
 include ':field-check-client'
 project(':field-check-client').projectDir =
     file('packages/field-check-client')
+include ':inference-langchain4j'
+project(':inference-langchain4j').projectDir =
+    file('packages/inference-langchain4j')
