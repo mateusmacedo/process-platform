@@ -121,6 +121,26 @@ class DeliverPartTest {
     assertEquals(List.of(1, 2), seqs(attempted));
   }
 
+  /** A proposta agrupa as operações por tipo; a parte guardada é a que chegou. */
+  @Test
+  void storesThePartThatArrivedAndNotTheLastOneOfTheProposal() {
+    Suggestion attempted = claim(describing());
+    List<SuggestionPart> arrived = List.of(
+        Parts.operation(
+            Parts.addStep("n1", NodeKind.HUMAN_TASK, "Conferir")),
+        Parts.operation(
+            Parts.addNumberField("f1", "n1", "Prazo", "prazo")),
+        Parts.operation(
+            Parts.addStep("n2", NodeKind.HUMAN_TASK, "Comprar")));
+
+    arrived.forEach(part -> deliver(attempted, part));
+
+    assertEquals(
+        arrived.stream().map(SuggestionPart::operation).toList(),
+        bench.progress.stored(attempted.id()).stream()
+            .map(SuggestionPart::operation).toList());
+  }
+
   @Test
   void acceptsANewDecisionThatAlreadyLinksABranchStillToCome() {
     Suggestion attempted = claim(describing());
