@@ -113,7 +113,7 @@ function conditionOf(body: SimulationBody): string {
 /** O `process` falso do fluxo de referência: valida o formulário e escolhe o ramo pela condição do desenho enviado. */
 export function referenceProcess(body: SimulationBody): SimulationResult {
   const answer = body.answers[0];
-  if (answer === undefined || answer.type !== 'complete') {
+  if (answer?.type !== 'complete') {
     return resultOf({ open: [ASKING_FORM()] });
   }
   const values = answer.values ?? {};
@@ -125,7 +125,7 @@ export function referenceProcess(body: SimulationBody): SimulationResult {
     return refused('Justificativa é obrigatória.');
   }
   const read = /etapas\.pedido\.(\w+) (>=|>) (\d+)/.exec(conditionOf(body));
-  if (read === null || read[1] !== 'valor') {
+  if (read?.[1] !== 'valor') {
     return resultOf({
       applied: 1,
       open: [openStep({ step: 'alcada', kind: 'decision', name: 'Alçada' })],

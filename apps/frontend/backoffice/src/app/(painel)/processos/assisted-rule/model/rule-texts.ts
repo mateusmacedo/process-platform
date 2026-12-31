@@ -1,9 +1,4 @@
-import {
-  HAND_WRITTEN_RULE_MESSAGE,
-  suggestionFailureMessage,
-} from '@/shared/api/assistance-errors';
-
-export const ADVANCED_RULE_LIMITATION = HAND_WRITTEN_RULE_MESSAGE;
+import { suggestionFailureMessage } from '@/shared/api/assistance-errors';
 
 export const DEFAULT_BRANCH_NOTICE = 'Este é o caminho padrão';
 

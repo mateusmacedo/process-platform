@@ -5,6 +5,7 @@ import {
   type ReactNode,
   useContext,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -64,10 +65,8 @@ export interface ExpectationMemory {
 /** O que a tabela de expectativas guarda enquanto o editor está aberto. */
 export function useExpectationMemory(): ExpectationMemory {
   const [expected, setExpected] = useState<Record<string, ExpectedResult>>({});
-  const [run, updateRun] = useState<ExpectationRun | null>(null);
-  const [verification] = useState<{ current: Verification | null }>(() => ({
-    current: null,
-  }));
+  const [run, setRun] = useState<ExpectationRun | null>(null);
+  const verification = useRef<Verification | null>(null);
   const actions = useMemo(
     () => ({
       expect: (key: string, result: ExpectedResult | null) =>
@@ -98,9 +97,12 @@ export function useExpectationMemory(): ExpectationMemory {
         }));
       },
     }),
-    [verification],
+    [],
   );
-  return { expected, run, updateRun, ...actions };
+  return useMemo(
+    () => ({ expected, run, updateRun: setRun, ...actions }),
+    [expected, run, actions],
+  );
 }
 
 /** O que a simulação precisa do editor para a tabela de expectativas. */
@@ -122,13 +124,26 @@ export interface ExpectationsProviderProps
 
 export function ExpectationsProvider({
   children,
-  ...editor
+  editorChange,
+  levelPath,
+  simulator,
+  validator,
+  replaceDocument,
 }: Readonly<ExpectationsProviderProps>) {
   const memory = useExpectationMemory();
+  const scope = useMemo(
+    () => ({
+      memory,
+      editorChange,
+      levelPath,
+      simulator,
+      validator,
+      replaceDocument,
+    }),
+    [memory, editorChange, levelPath, simulator, validator, replaceDocument],
+  );
   return (
-    <ScopeContext.Provider value={{ memory, ...editor }}>
-      {children}
-    </ScopeContext.Provider>
+    <ScopeContext.Provider value={scope}>{children}</ScopeContext.Provider>
   );
 }
 

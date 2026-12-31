@@ -151,9 +151,7 @@ function FieldHelpPanel(props: Readonly<FieldHelpPanelProps>) {
           Gerar sugestão
         </CButton>
       </div>
-      <p role="status" className="small mb-0">
-        {phaseLabel}
-      </p>
+      <output className="d-block small">{phaseLabel}</output>
       {help.content.excerpts.length > 0 ? (
         <FieldSources
           workspaceId={workspaceId}
