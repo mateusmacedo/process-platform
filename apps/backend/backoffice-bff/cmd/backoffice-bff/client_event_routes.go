@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -19,8 +20,9 @@ const maxClientEventsBytes = 4 << 10
 
 // clientEventRoutes recebe do painel o que só o navegador viu. O erro (a tela que
 // quebrou, o script que falhou e o pedido que não chegou ao BFF) vira uma linha de
-// log e entra na medida; o tempo de tela e a ação abandonada viram só medida. Nada
-// é guardado nem repassado a outro serviço.
+// log e entra na medida; o tempo de tela e a ação abandonada viram só medida, e a
+// simulação verificada, medida e linha de log. Nada é guardado nem repassado a
+// outro serviço.
 type clientEventRoutes struct {
 	sessions *core.Sessions
 	cookies  cookies
@@ -62,7 +64,7 @@ func (h clientEventRoutes) receive(w http.ResponseWriter, r *http.Request) {
 		slog.WarnContext(r.Context(), "client_event", report.logAttributes(event)...)
 	}
 	h.countFailures(failures, written)
-	h.observe(observations, h.measures.take(person, len(observations)))
+	h.observe(r.Context(), report, observations, h.measures.take(person, len(observations)))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -125,11 +127,14 @@ const (
 	metricClientWebVital           = "ClientWebVital"
 	metricClientScreenReady        = "ClientScreenReady"
 	metricClientActionAbandoned    = "ClientActionAbandoned"
+	metricClientSimulationVerified = "ClientSimulationVerified"
 	clientEventKindDimension       = "Kind"
 	clientRouteDimension           = "Route"
 	clientVitalDimension           = "Name"
 	clientActionDimension          = "Action"
 	clientReasonDimension          = "Reason"
+	clientBoundaryDimension        = "Boundary"
+	clientOriginDimension          = "Origin"
 )
 
 // countFailures conta os erros do envio por tipo, numa linha por tipo: todos os
@@ -149,9 +154,13 @@ func (h clientEventRoutes) countFailures(failures []clientEvent, written int) {
 }
 
 // observe mede cada aviso dentro do teto, sem juntar os iguais, e conta por tipo
-// os que passaram dele.
-func (h clientEventRoutes) observe(observations []clientEvent, recorded int) {
+// os que passaram dele. A linha de log da simulação verificada conta no mesmo teto,
+// e não no dos erros, para não calá-los.
+func (h clientEventRoutes) observe(ctx context.Context, report clientEventReport, observations []clientEvent, recorded int) {
 	for _, event := range observations[:recorded] {
+		if event.Kind == simulationVerifiedEvent {
+			slog.InfoContext(ctx, "client_simulation_verified", report.logAttributes(event)...)
+		}
 		h.observeOne(event)
 	}
 	unrecorded := countByKind(observations[recorded:])
@@ -179,6 +188,11 @@ func (h clientEventRoutes) observeOne(event clientEvent) {
 			[]dimension{{name: clientActionDimension, value: event.Action}, {name: clientReasonDimension, value: event.Reason}},
 			[]metric{{name: metricClientActionAbandoned, unit: unitCount, value: 1}},
 			map[string]string{"route": event.Route, "durationMs": strconv.FormatInt(*event.DurationMs, 10)})
+	case simulationVerifiedEvent:
+		h.metrics.emit(
+			[]dimension{{name: clientBoundaryDimension, value: event.Boundary}, {name: clientOriginDimension, value: event.Origin}},
+			[]metric{{name: metricClientSimulationVerified, unit: unitMilliseconds, value: float64(*event.DurationMs)}},
+			map[string]string{"route": event.Route})
 	}
 }
 

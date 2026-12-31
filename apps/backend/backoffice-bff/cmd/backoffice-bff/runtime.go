@@ -57,7 +57,8 @@ func newLogger(w io.Writer, levelName string) *slog.Logger {
 // mudanças). O `code` é o do corpo de erro com que o pedido foi respondido. Com o
 // tracing ligado, entram os ids do trace e do span. O `kind`, a `apiRoute`, o
 // `errorName`, o `digest` e a `appVersion` são do relato de erro do navegador, cujos
-// formatos o BFF confere antes de escrever.
+// formatos o BFF confere antes de escrever. A `boundary` e a `origin` são do aviso
+// de simulação verificada, de listas fechadas.
 var safeKeys = map[string]bool{
 	"code":         true,
 	"reason":       true,
@@ -89,6 +90,8 @@ var safeKeys = map[string]bool{
 	"errorName":    true,
 	"digest":       true,
 	"appVersion":   true,
+	"boundary":     true,
+	"origin":       true,
 }
 
 const redacted = "[redacted]"
