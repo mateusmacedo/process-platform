@@ -208,13 +208,68 @@
         "matches": {
           "kind": "approval"
         }
+      }
+    ],
+    "paths": [
+      {
+        "given": {
+          "fieldType": "number",
+          "value": "999.99"
+        },
+        "steps": [
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "human-task"
+          }
+        ]
       },
       {
-        "type": "setBranchComparison",
-        "matches": {
-          "operator": ">",
+        "given": {
+          "fieldType": "number",
           "value": "1000"
-        }
+        },
+        "steps": [
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "human-task"
+          }
+        ]
+      },
+      {
+        "given": {
+          "fieldType": "number",
+          "value": "1000.01"
+        },
+        "steps": [
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "approval"
+          },
+          {
+            "kind": "human-task"
+          }
+        ]
+      },
+      {
+        "given": {
+          "fieldType": "number",
+          "value": "1000.01"
+        },
+        "approvals": ["rejected"],
+        "steps": [
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "approval"
+          }
+        ]
       }
     ],
     "minQuestions": 0,

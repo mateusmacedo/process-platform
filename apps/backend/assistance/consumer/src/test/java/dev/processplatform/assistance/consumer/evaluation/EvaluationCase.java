@@ -54,19 +54,52 @@ record EvaluationCase(String id, String intent, String design, String text,
   record Operation(String type, Map<String, Object> matches) {
   }
 
+  record Data(String fieldType, String value) {
+  }
+
+  /**
+   * NOTE: {@code assignee} e {@code mentions} nulos não são conferidos; prazo
+   * ausente quer dizer que a etapa não pode ter nenhum.
+   */
+  record Step(String kind, String assignee, String mentions,
+      String deadline) {
+
+    Step {
+      deadline = deadline == null ? "" : deadline;
+    }
+  }
+
+  /**
+   * As etapas por onde o pedido passa com um dado e com as respostas de cada
+   * aprovação; quando elas acabam, a aprovação seguinte aprova.
+   */
+  record Path(Data given, List<String> approvals, List<Step> steps) {
+
+    Path {
+      approvals = approvals == null ? List.of() : List.copyOf(approvals);
+      steps = List.copyOf(steps);
+    }
+
+    String described() {
+      String data = given == null ? "sem dado" : "com " + given.value();
+      return approvals.isEmpty() ? data : data + " e " + approvals;
+    }
+  }
+
   /**
    * NOTE: {@code stepKinds}, {@code hasValue} e {@code hasLimitation} nulos não
    * são conferidos.
    */
   record Expectation(String status, List<String> stepKinds,
-      List<Operation> operations, boolean exactOperations, int minQuestions,
-      int maxQuestions, List<String> questionContains,
+      List<Operation> operations, List<Path> paths, boolean exactOperations,
+      int minQuestions, int maxQuestions, List<String> questionContains,
       List<String> questionExcludes, List<String> understandingContains,
       List<String> forbiddenText, boolean questionOrLimitation,
       Boolean hasValue, Boolean hasLimitation, List<String> valueExcludes) {
 
     Expectation {
       operations = orEmpty(operations);
+      paths = orEmpty(paths);
       questionContains = orEmpty(questionContains);
       questionExcludes = orEmpty(questionExcludes);
       understandingContains = orEmpty(understandingContains);

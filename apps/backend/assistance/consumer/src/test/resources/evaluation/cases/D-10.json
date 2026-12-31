@@ -136,18 +136,35 @@
         "matches": {
           "kind": "approval"
         }
+      }
+    ],
+    "paths": [
+      {
+        "steps": [
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "approval",
+            "deadline": "3 days"
+          },
+          {
+            "kind": "human-task",
+            "deadline": "6 hours"
+          }
+        ]
       },
       {
-        "type": "setDeadline",
-        "matches": {
-          "value": "3 days"
-        }
-      },
-      {
-        "type": "setDeadline",
-        "matches": {
-          "value": "6 hours"
-        }
+        "approvals": ["rejected"],
+        "steps": [
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "approval",
+            "deadline": "3 days"
+          }
+        ]
       }
     ],
     "minQuestions": 0,

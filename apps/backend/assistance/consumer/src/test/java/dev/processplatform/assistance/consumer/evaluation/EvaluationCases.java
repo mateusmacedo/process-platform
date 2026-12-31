@@ -90,7 +90,7 @@ final class EvaluationCases {
             .map(operation -> new EvaluationCase.Operation(operation.type(),
                 operation.matches()))
             .toList(),
-        false, expected.minQuestions(), expected.maxQuestions(),
+        List.of(), false, expected.minQuestions(), expected.maxQuestions(),
         expected.questionContains(), expected.questionExcludes(),
         expected.understandingContains(), List.of(), false, null, null,
         List.of());
@@ -114,8 +114,9 @@ final class EvaluationCases {
 
   private static EvaluationCase.Expectation fillExpectation(
       FillFieldCase.Expectation expected) {
-    return new EvaluationCase.Expectation("accepted", null, List.of(), true, 0,
-        0, List.of(), List.of(), List.of(), List.of(), false,
+    return new EvaluationCase.Expectation("accepted", null, List.of(),
+        List.of(),
+        true, 0, 0, List.of(), List.of(), List.of(), List.of(), false,
         expected.hasValue(), expected.hasLimitation(),
         expected.valueExcludes());
   }

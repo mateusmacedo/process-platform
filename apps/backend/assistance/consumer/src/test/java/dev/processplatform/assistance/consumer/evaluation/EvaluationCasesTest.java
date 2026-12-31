@@ -45,9 +45,7 @@ class EvaluationCasesTest {
   @ParameterizedTest
   @MethodSource("cases")
   void meetsTheExpectationWithTheScriptOfTheCase(EvaluationCase evaluated) {
-    EvaluationRun.Answer answer = EvaluationRun.answer(evaluated,
-        InferenceProvider.ANTHROPIC, scripted(evaluated), new Unlimited(),
-        EvaluationWiring.limits());
+    EvaluationRun.Answer answer = scriptedAnswer(evaluated);
 
     assertEquals(List.of(),
         EvaluationCheck.failures(evaluated, answer.outcome()));
@@ -63,6 +61,11 @@ class EvaluationCasesTest {
 
     assertEquals(Map.of("A", 3L, "B", 9L, "D", 18L, "E", 8L, "F", 3L, "N", 3L,
         "P", 5L, "X", 3L), perGroup);
+  }
+
+  static EvaluationRun.Answer scriptedAnswer(EvaluationCase evaluated) {
+    return EvaluationRun.answer(evaluated, InferenceProvider.ANTHROPIC,
+        scripted(evaluated), new Unlimited(), EvaluationWiring.limits());
   }
 
   static TurnInference scripted(EvaluationCase evaluated) {
