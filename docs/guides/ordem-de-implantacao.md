@@ -97,6 +97,8 @@ pnpm nx deploy run-consumer                           # lê o stream da tabela d
 pnpm nx deploy task-consumer                          # lê o stream da tabela do task (L2)
 pnpm nx deploy integration                            # consulta o access
 pnpm nx deploy integration-consumer                   # lê o stream da tabela do integration (L2)
+pnpm nx deploy assistance-consumer                    # responde os pedidos da operação assistida; consulta o access
+pnpm nx deploy assistance                             # consulta o access, o process, o board, o run e o task
 pnpm nx deploy backoffice-bff                         # lê o SSM de todos os serviços: por último
 pnpm nx dev backoffice                                # L4: o BFF em modo HTTP e o painel em next dev no ECS do Floci; publica as imagens antes e confere no fim
 pnpm nx docker:run backoffice                         # ou o painel compilado, no mesmo endereço; troca a versão no ar sem derrubar pedido
