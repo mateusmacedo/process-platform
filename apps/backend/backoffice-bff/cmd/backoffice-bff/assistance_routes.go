@@ -10,6 +10,7 @@ import "apps/backend/backoffice-bff/internal/core"
 var assistanceRoutePatterns = []string{
 	"GET /panel-api/v1/workspaces/{workspaceId}/assistance/settings",
 	"PUT /panel-api/v1/workspaces/{workspaceId}/assistance/settings",
+	"GET /panel-api/v1/workspaces/{workspaceId}/assistance/explanations",
 	"GET /panel-api/v1/workspaces/{workspaceId}/assistance/suggestions",
 	"POST /panel-api/v1/workspaces/{workspaceId}/assistance/suggestions",
 	"GET /panel-api/v1/workspaces/{workspaceId}/assistance/suggestions/{suggestionId}",

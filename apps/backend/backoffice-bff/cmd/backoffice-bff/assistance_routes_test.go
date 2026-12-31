@@ -162,3 +162,34 @@ func TestAssistanceTimeoutFicaAbaixoDoLimiteDaFuncao(t *testing.T) {
 		t.Fatalf("o prazo do assistance (%s) precisa ficar abaixo dos 29 s da função", assistanceTimeout)
 	}
 }
+
+const explanationsPattern = "GET /panel-api/v1/workspaces/{workspaceId}/assistance/explanations"
+
+func TestAssistanceRoutesRelayTheExplanationWithItsQueryAndWithoutLoggingIt(t *testing.T) {
+	if !slices.Contains(assistanceRoutePatterns, explanationsPattern) {
+		t.Errorf("the route %q is missing from the BFF list", explanationsPattern)
+	}
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	replyBody := `{"cardId":"c-1","statements":[{"note":"` + instructionFixture + `"}]}`
+	assistance, received := fakeService(t, http.StatusOK, jsonHeader(), []byte(replyBody))
+	request := signedIn(httptest.NewRequest(http.MethodGet,
+		"/panel-api/v1/workspaces/ws-1/assistance/explanations?cardId=c-1&runId=r-1", nil))
+
+	response := serveThrough(assistanceRoutesFor(assistance.URL, assistance.Client()), &stubRelay{}, &stubProvider{}, request)
+
+	body, _ := io.ReadAll(response.Body)
+	if response.StatusCode != http.StatusOK || string(body) != replyBody {
+		t.Fatalf("expected the explanation as it came, got %d %s", response.StatusCode, body)
+	}
+	if received.method != http.MethodGet || received.path != "/v1/workspaces/ws-1/assistance/explanations" ||
+		received.query != "cardId=c-1&runId=r-1" {
+		t.Fatalf("unexpected call: %s %s %s", received.method, received.path, received.query)
+	}
+	if strings.Contains(logs.String(), instructionFixture) {
+		t.Fatalf("the explanation must not reach the BFF log: %s", logs.String())
+	}
+}
