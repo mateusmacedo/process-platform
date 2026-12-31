@@ -255,6 +255,21 @@ O teto é de US$ 20,00, somado entre as rodadas. Antes de cada volta o programa 
 
 A saída é uma tabela por modelo e o motivo de cada caso reprovado, sem o texto gerado. As respostas, com o texto, ficam em `apps/backend/assistance/consumer/build/evaluation/`, que o git ignora. Caso reprovado não falha a tarefa. Ela falha quando a rodada de um modelo é interrompida: o livro-caixa recusou uma volta, ou uma volta terminou sem custo informado (fornecedor fora do ar, em limite, com a configuração errada ou com resposta quebrada). O modelo para nessa volta, para o teto não acabar em reservas, e o caso interrompido não conta como reprovado. Resolvida a causa, rode de novo só os casos que faltam.
 
+## Entrar com um fornecedor novo
+
+O fornecedor novo é um adaptador novo sobre a mesma porta, escrito uma vez na lib. O núcleo do `assistance` não muda: ele só conhece a porta `TurnInference`. Escolher outro fornecedor é decisão do mantenedor e atualiza o [ADR 0065](../adr/0065-operacao-assistida-e-porta-de-inferencia.md).
+
+1. **O valor.** Acrescente o fornecedor em `InferenceProvider`, na lib [`inference`](../../packages/inference/README.md).
+2. **O adaptador.** Em [`inference-langchain4j`](../../packages/inference-langchain4j/README.md), acrescente ao `build.gradle` o módulo do LangChain4j daquele fornecedor, na versão dos outros, e regenere os locks e os checksums. Escreva o adaptador sobre `LangChain4jTurnInference`, como `OpenAiTurnInference` e `AnthropicTurnInference`, e a fábrica dele em `ProviderSettings`. Ele trata o que é só do fornecedor: esquema aceito, recusa, resposta cortada, contagem de tokens e erros. Nenhum adaptador chama a API nem o SDK do fornecedor direto.
+3. **A suíte de contrato.** Crie o teste que estende `HttpTurnInferenceContract`, a mesma suíte dos outros, contra o servidor falso. O adaptador só entra com ela inteira verde.
+4. **A chave.** Acrescente o segredo vazio no env Terraform `infra/terraform/envs/local/data` e o fornecedor no `store-provider-key.sh`. Quem tem a chave a grava, como em [Gravar a chave](#1-gravar-a-chave).
+5. **A configuração.** No `assistance-consumer`, acrescente modelo, preços e o ARN do segredo no `serverless.yml` e no `application.properties`, com a permissão de leitura só daquele segredo, e monte o adaptador em `UseCases`.
+6. **A tela.** Acrescente o fornecedor no contrato `assistance-contract.ts` e nas opções do cartão da operação assistida, com o teste de unidade e o e2e.
+7. **A avaliação.** Acrescente os modelos em `models.properties` e rode os mesmos casos, como em [Avaliar os modelos](#avaliar-os-modelos). A rodada é paga e precisa do teto aprovado.
+8. **Os dados.** Registre em [O que fica com o fornecedor](#o-que-fica-com-o-fornecedor) o que ele retém, por quanto tempo e se usa os dados para treino, com a fonte oficial.
+
+O espaço continua no fornecedor que escolheu: nada passa para o novo sem a troca no cartão.
+
 ## O que ainda não foi provado
 
 - **Nenhuma chamada paga foi feita.** Os pedidos e as respostas dos adaptadores foram escritos a partir da documentação dos fornecedores e testados contra um servidor falso. Formato do fluxo, recusa, raciocínio entre voltas, esquema aceito, preços e tempo de geração só se confirmam com chave real.
