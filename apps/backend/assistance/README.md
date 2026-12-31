@@ -48,18 +48,18 @@ A tabela (sugestões, partes, chamadas, configuração e gasto), as filas e as D
 
 A base registra sozinha a linha `request_completed` com o código da recusa, o `requestId`, o trace e as medidas por rota. O que é deste serviço (o consumidor tem o quadro dele no [README](./consumer/README.md#o-que-observar)):
 
-| Sinal                                            | O que diz                                                                     |
-| ------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `SpendRefusals`                                  | Pedido recusado pelo teto de gasto do mês                                     |
-| `SuggestionCancellations`                        | Cancelar ou parar, com a etapa (`Stage`) e a ação (`Action`) como propriedade |
-| `SuggestionResolutions`                          | Desfecho registrado, com `intent` e `resolution` como propriedade             |
-| `AccessUnavailable` e `RequestRefusals`          | O `access` sem resposta e as recusas de cada rota                             |
-| `WriteDisputes`                                  | Gravação disputada por outro pedido e repetida                                |
-| `Suggestion <id> cancelled\|stopped by`          | Quem cancelou ou parou                                                        |
-| `suggestion_resolved`                            | O desfecho, com as contagens da validação, sem o texto da pessoa              |
-| `Suggestion <id> resolution repeated`            | Mesmo desfecho de novo; o diferente sai como `already has another resolution` |
-| `Spend not read`, `Suggestion queue unavailable` | O gasto não lido na configuração e a fila que não respondeu                   |
-| `suggestion_parts_not_discarded`                 | As partes de uma cancelada não saíram da tabela; a validade as apaga          |
+| Sinal                                            | O que diz                                                                                                                                      |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SpendRefusals`                                  | Pedido recusado pelo teto de gasto do mês                                                                                                      |
+| `SuggestionCancellations`                        | Cancelar ou parar, com a etapa (`Stage`) e a ação (`Action`) como propriedade                                                                  |
+| `SuggestionResolutions`                          | Desfecho registrado, com `intent` e `resolution` como propriedade                                                                              |
+| `AccessUnavailable` e `RequestRefusals`          | O `access` sem resposta e as recusas de cada rota, por código (como `advanced_expression`, a regra escrita à mão que a assistência não altera) |
+| `WriteDisputes`                                  | Gravação disputada por outro pedido e repetida                                                                                                 |
+| `Suggestion <id> cancelled\|stopped by`          | Quem cancelou ou parou                                                                                                                         |
+| `suggestion_resolved`                            | O desfecho, com as contagens da validação, sem o texto da pessoa                                                                               |
+| `Suggestion <id> resolution repeated`            | Mesmo desfecho de novo; o diferente sai como `already has another resolution`                                                                  |
+| `Spend not read`, `Suggestion queue unavailable` | O gasto não lido na configuração e a fila que não respondeu                                                                                    |
+| `suggestion_parts_not_discarded`                 | As partes de uma cancelada não saíram da tabela; a validade as apaga                                                                           |
 
 Texto da pessoa, resposta do modelo e conteúdo das ferramentas não vão para log, medida nem trace. No ambiente local: painel **Operação assistida** do Grafana ([observabilidade local](../../../docs/guides/observabilidade-local.md)), com os alertas de falha, de gasto e das duas DLQs.
 
