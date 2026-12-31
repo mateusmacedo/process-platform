@@ -21,6 +21,7 @@ Todas sob `/v1/workspaces/{workspaceId}`, com o contrato em [`openapi/openapi.ya
 | `POST` e `GET /assistance/suggestions`        | Pede uma sugestão e lista as que esperam a pessoa                              |
 | `GET /assistance/suggestions/{suggestionId}`  | Lê a sugestão, as partes dela e, quando pronta, a proposta conferida           |
 | `POST .../{suggestionId}/cancel` e `.../stop` | Cancela, ou para e fica com o que já veio                                      |
+| `POST .../{suggestionId}/resolution`          | Registra o desfecho informado por quem pediu                                   |
 | `GET /changes`                                | Registro de mudanças das sugestões da pessoa, lido pelo canal de tempo real    |
 
 Cada pessoa tem até 3 pedidos abertos por espaço (`429 too_many_suggestions`), e o gasto com o modelo tem teto mensal por espaço. Pedir uma sugestão exige `processes:read` além da permissão da intenção (`403`), e a vaga disputada por outros pedidos responde `503 suggestion_slot_busy`: a repetição com a mesma chave resolve.
@@ -51,13 +52,27 @@ A base registra sozinha a linha `request_completed` com o código da recusa, o `
 | ------------------------------------------------ | ----------------------------------------------------------------------------- |
 | `SpendRefusals`                                  | Pedido recusado pelo teto de gasto do mês                                     |
 | `SuggestionCancellations`                        | Cancelar ou parar, com a etapa (`Stage`) e a ação (`Action`) como propriedade |
+| `SuggestionResolutions`                          | Desfecho registrado, com `intent` e `resolution` como propriedade             |
 | `AccessUnavailable` e `RequestRefusals`          | O `access` sem resposta e as recusas de cada rota                             |
 | `WriteDisputes`                                  | Gravação disputada por outro pedido e repetida                                |
 | `Suggestion <id> cancelled\|stopped by`          | Quem cancelou ou parou                                                        |
+| `suggestion_resolved`                            | O desfecho, com as contagens da validação, sem o texto da pessoa              |
+| `Suggestion <id> resolution repeated`            | Mesmo desfecho de novo; o diferente sai como `already has another resolution` |
 | `Spend not read`, `Suggestion queue unavailable` | O gasto não lido na configuração e a fila que não respondeu                   |
 | `suggestion_parts_not_discarded`                 | As partes de uma cancelada não saíram da tabela; a validade as apaga          |
 
 Texto da pessoa, resposta do modelo e conteúdo das ferramentas não vão para log, medida nem trace. No ambiente local: painel **Operação assistida** do Grafana ([observabilidade local](../../../docs/guides/observabilidade-local.md)), com os alertas de falha, de gasto e das duas DLQs.
+
+## Fornecedores do modelo
+
+A OpenAI e a Anthropic entram pelo `assistance-consumer`, por configuração; o padrão é o adaptador determinístico. Como ligar, conferir, trocar a chave e desligar: [guia do fornecedor de inferência](../../../docs/guides/fornecedor-de-inferencia.md). A API lê o mesmo modo (`ASSISTANCE_INFERENCE`) e só com `providers` deixa de marcar a resposta como de teste.
+
+| Sinal do consumidor                                                  | O que diz                                                     |
+| -------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `ProviderTurns` e `ProviderTurnMillis`                               | As voltas por fornecedor, o estado e o tempo                  |
+| `ProviderTokens` e `ProviderCostMicros`                              | Tokens por tipo e custo por fornecedor                        |
+| `ProviderCircuitOpen` e `Provider circuit opened\|closed`            | Voltas recusadas pelo disjuntor e as trocas de estado         |
+| `Provider failed`, `Provider key unavailable` e `Turn not completed` | A falha do fornecedor, a chave não lida e a volta sem sucesso |
 
 ## Adapter de runtime
 
