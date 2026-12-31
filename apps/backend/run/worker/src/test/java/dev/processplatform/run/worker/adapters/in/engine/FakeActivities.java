@@ -11,6 +11,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -29,7 +31,7 @@ import io.temporal.client.ActivityNotExistsException;
  * As atividades do workflow em memória: devolvem os documentos dados e
  * guardam, na ordem, o que o workflow mandou projetar. O teste só recebe o
  * que uma atividade registrou depois de ela concluir no servidor
- * ({@link #concludeBeforeTheTestSees}).
+ * ({@link #concludeThenShow}).
  */
 public final class FakeActivities implements RunActivities {
 
@@ -47,6 +49,7 @@ public final class FakeActivities implements RunActivities {
   private final BlockingQueue<ResolutionRejection> resolutionRejections = new LinkedBlockingQueue<>();
   private final BlockingQueue<AdHocRejection> adHocRejections = new LinkedBlockingQueue<>();
   private final List<Object> calls = new CopyOnWriteArrayList<>();
+  private final Lock showing = new ReentrantLock();
   private final Map<String, VersionDocuments> versions = new ConcurrentHashMap<>();
   private final List<ChildRecord> children = new CopyOnWriteArrayList<>();
   private volatile boolean childrenRefused;
@@ -200,8 +203,7 @@ public final class FakeActivities implements RunActivities {
   @Override
   public void deliverRetained(RetainedLookup lookup) {
     retained.accept(lookup);
-    concludeBeforeTheTestSees();
-    lookups.add(lookup);
+    concludeThenShow(() -> lookups.add(lookup));
   }
 
   public RetainedLookup nextLookup() {
@@ -277,18 +279,20 @@ public final class FakeActivities implements RunActivities {
     projectionHeld.countDown();
     awaitGate(projectionGate);
     calls.add(projection);
-    concludeBeforeTheTestSees();
-    projections.add(projection);
-    queueOf(projectionsByRun, projection.runId()).add(projection);
+    concludeThenShow(() -> {
+      projections.add(projection);
+      queueOf(projectionsByRun, projection.runId()).add(projection);
+    });
   }
 
   @Override
   public void applyResult(EngineResult result) {
     awaitGate(resultGate);
     calls.add(result);
-    concludeBeforeTheTestSees();
-    results.add(result);
-    queueOf(resultsByRun, result.runId()).add(result);
+    concludeThenShow(() -> {
+      results.add(result);
+      queueOf(resultsByRun, result.runId()).add(result);
+    });
   }
 
   /**
@@ -305,8 +309,22 @@ public final class FakeActivities implements RunActivities {
    * fazia os testes falharem por tempo. A atividade que já não existe (o
    * workflow encerrou enquanto ela rodava) não tem o que concluir, e o item
    * segue para o teste como antes.
+   *
+   * <p>
+   * INVARIANT: um item por vez. Concluída a atividade, o workflow já manda a
+   * seguinte, que roda em outra thread e poderia chegar ao teste primeiro.
    */
-  private void concludeBeforeTheTestSees() {
+  private void concludeThenShow(Runnable show) {
+    showing.lock();
+    try {
+      concludeInTheServer();
+      show.run();
+    } finally {
+      showing.unlock();
+    }
+  }
+
+  private void concludeInTheServer() {
     ActivityExecutionContext context = Activity.getExecutionContext();
     context.doNotCompleteOnReturn();
     try {
@@ -338,20 +356,17 @@ public final class FakeActivities implements RunActivities {
 
   @Override
   public void rejectDecision(Rejection rejection) {
-    concludeBeforeTheTestSees();
-    rejections.add(rejection);
+    concludeThenShow(() -> rejections.add(rejection));
   }
 
   @Override
   public void rejectSignal(SignalRejection rejection) {
-    concludeBeforeTheTestSees();
-    signalRejections.add(rejection);
+    concludeThenShow(() -> signalRejections.add(rejection));
   }
 
   @Override
   public void rejectMessage(MessageRejection rejection) {
-    concludeBeforeTheTestSees();
-    messageRejections.add(rejection);
+    concludeThenShow(() -> messageRejections.add(rejection));
   }
 
   public MessageRejection nextMessageRejection() {
@@ -360,8 +375,7 @@ public final class FakeActivities implements RunActivities {
 
   @Override
   public void rejectResolution(ResolutionRejection rejection) {
-    concludeBeforeTheTestSees();
-    resolutionRejections.add(rejection);
+    concludeThenShow(() -> resolutionRejections.add(rejection));
   }
 
   public ResolutionRejection nextResolutionRejection() {
@@ -370,8 +384,7 @@ public final class FakeActivities implements RunActivities {
 
   @Override
   public void rejectAdHoc(AdHocRejection rejection) {
-    concludeBeforeTheTestSees();
-    adHocRejections.add(rejection);
+    concludeThenShow(() -> adHocRejections.add(rejection));
   }
 
   public AdHocRejection nextAdHocRejection() {
