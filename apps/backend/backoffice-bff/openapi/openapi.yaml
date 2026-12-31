@@ -488,7 +488,10 @@ paths:
         \ viram linha de log: só as medidas ClientWebVital, ClientScreenReady e\
         \ ClientActionAbandoned, com rota, ação e motivo de listas fechadas e cota própria\
         \ de 120 por pessoa em 10 minutos; o que passa dela é contado em\
-        \ ClientMeasuresUnrecorded."
+        \ ClientMeasuresUnrecorded. A simulação verificada (simulation_verified) entra\
+        \ na mesma cota, vira a medida ClientSimulationVerified, por fronteira e origem,\
+        \ e a linha client_simulation_verified, em INFO, sem valor, nome nem expressão\
+        \ da regra."
       requestBody:
         required: true
         description: O relato, de até 4 KiB.
@@ -780,6 +783,7 @@ components:
             - $ref: "#/components/schemas/ClientWebVitalEvent"
             - $ref: "#/components/schemas/ClientScreenReadyEvent"
             - $ref: "#/components/schemas/ClientActionAbandonedEvent"
+            - $ref: "#/components/schemas/ClientSimulationVerifiedEvent"
     ClientMeasuredRoute:
       description: "A tela medida, de uma lista fechada: a rota vira dimensão da medida."
       type: string
@@ -875,6 +879,7 @@ components:
           - create_workspace
           - create_role
           - create_card
+          - verify_rule
         reason:
           type: string
           enum:
@@ -886,6 +891,39 @@ components:
           type: integer
           minimum: 0
           maximum: 600000
+    ClientSimulationVerifiedEvent:
+      description: "A regra que passou a bater, ou que divergiu no limite, na simulação."
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - route
+      - durationMs
+      - boundary
+      - origin
+      properties:
+        kind:
+          type: string
+          const: simulation_verified
+        route:
+          $ref: "#/components/schemas/ClientMeasuredRoute"
+        durationMs:
+          type: integer
+          minimum: 0
+          maximum: 600000
+        boundary:
+          description: "Se a linha no limite bateu (matched) ou divergiu (diverged)."
+          type: string
+          enum:
+          - matched
+          - diverged
+        origin:
+          description: "De onde a verificação partiu: a sugestão aplicada (assisted)\
+            \ ou a tabela aberta (manual)."
+          type: string
+          enum:
+          - assisted
+          - manual
     ClientEventRoute:
       description: "O modelo da rota da tela, sem id e sem consulta."
       type: string

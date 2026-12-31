@@ -15,11 +15,13 @@ const (
 	webVitalEvent        clientEventKind = "web_vital"
 	screenReadyEvent     clientEventKind = "screen_ready"
 	actionAbandonedEvent clientEventKind = "action_abandoned"
+
+	simulationVerifiedEvent clientEventKind = "simulation_verified"
 )
 
 var clientEventKinds = []clientEventKind{screenErrorEvent, scriptErrorEvent, requestFailedEvent}
 
-var clientMeasureKinds = []clientEventKind{webVitalEvent, screenReadyEvent, actionAbandonedEvent}
+var clientMeasureKinds = []clientEventKind{webVitalEvent, screenReadyEvent, actionAbandonedEvent, simulationVerifiedEvent}
 
 const (
 	maxClientEventsPerReport   = 10
@@ -47,6 +49,14 @@ var (
 	clientAbandonReasons = map[string]bool{"closed": true, "navigated": true, "unloaded": true, "failed": true}
 )
 
+// WHY: a fronteira (se a linha no limite bateu) e a origem (de onde a verificação
+// partiu) viram dimensão de medida; são listas fechadas, sem valor nem expressão
+// da regra testada.
+var (
+	clientBoundaries          = map[string]bool{"matched": true, "diverged": true}
+	clientVerificationOrigins = map[string]bool{"assisted": true, "manual": true}
+)
+
 // WHY: a rota vira dimensão de medida, e o formato não basta: cada valor novo é
 // uma série na CloudWatch. A lista é a das telas do painel (`routeTitles`, em
 // layout/routes.ts) mais a rota que ele manda quando não conhece a tela.
@@ -65,6 +75,7 @@ var clientActions = map[string]bool{
 	"create_process": true, "publish_version": true, "create_connection": true,
 	"create_partner": true, "start_run": true, "decide_task": true, "resolve_incident": true,
 	"invite_person": true, "create_workspace": true, "create_role": true, "create_card": true,
+	"verify_rule": true,
 }
 
 // clientEventReport é o corpo do relato: os eventos de um envio, com o workspace
@@ -77,8 +88,9 @@ type clientEventReport struct {
 
 // clientEvent é o que o navegador viu. O nome do erro e o resumo são do erro de
 // tela e do de script; o método e a rota da API, do pedido que não chegou ao BFF;
-// o nome e o valor, do web vital; a ação, do abandono. O motivo é do pedido e do
-// abandono, e a duração, deles e da tela pronta.
+// o nome e o valor, do web vital; a ação, do abandono; a fronteira e a origem, da
+// simulação verificada. O motivo é do pedido e do abandono, e a duração, deles, da
+// tela pronta e da simulação verificada.
 type clientEvent struct {
 	Kind       clientEventKind `json:"kind"`
 	Route      string          `json:"route"`
@@ -91,6 +103,8 @@ type clientEvent struct {
 	Name       string          `json:"name"`
 	Value      *float64        `json:"value"`
 	Action     string          `json:"action"`
+	Boundary   string          `json:"boundary"`
+	Origin     string          `json:"origin"`
 }
 
 func (e clientEvent) isMeasure() bool { return slices.Contains(clientMeasureKinds, e.Kind) }
@@ -114,12 +128,15 @@ func (e clientEvent) valid() bool {
 	if len(e.Route) > maxClientEventRouteLength || !clientRoutePattern.MatchString(e.Route) {
 		return false
 	}
+	if e.Kind != simulationVerifiedEvent && e.hasVerificationFields() {
+		return false
+	}
 	switch e.Kind {
 	case screenErrorEvent, scriptErrorEvent:
 		return e.describesError() && !e.hasRequestFields() && !e.hasMeasureFields()
 	case requestFailedEvent:
 		return e.describesRequest() && !e.hasErrorFields() && !e.hasMeasureFields()
-	case webVitalEvent, screenReadyEvent, actionAbandonedEvent:
+	case webVitalEvent, screenReadyEvent, actionAbandonedEvent, simulationVerifiedEvent:
 		return clientMeasuredRoutes[e.Route] && !e.hasErrorFields() && !e.hasRequestTarget() && e.describesMeasure()
 	default:
 		return false
@@ -142,6 +159,9 @@ func (e clientEvent) describesMeasure() bool {
 			e.Action == "" && e.Reason == "" && e.DurationMs == nil
 	case screenReadyEvent:
 		return e.hasValidDuration() && !e.hasMeasureFields() && e.Reason == ""
+	case simulationVerifiedEvent:
+		return clientBoundaries[e.Boundary] && clientVerificationOrigins[e.Origin] &&
+			e.hasValidDuration() && !e.hasMeasureFields() && e.Reason == ""
 	default:
 		return clientActions[e.Action] && clientAbandonReasons[e.Reason] && e.hasValidDuration() &&
 			e.Name == "" && e.Value == nil
@@ -162,6 +182,8 @@ func (e clientEvent) hasErrorFields() bool { return e.ErrorName != "" || e.Diges
 
 func (e clientEvent) hasMeasureFields() bool { return e.Name != "" || e.Value != nil || e.Action != "" }
 
+func (e clientEvent) hasVerificationFields() bool { return e.Boundary != "" || e.Origin != "" }
+
 func (e clientEvent) hasValidDuration() bool {
 	return e.DurationMs != nil && *e.DurationMs >= 0 && *e.DurationMs <= maxClientRequestDurationMs
 }
@@ -181,6 +203,10 @@ func (r clientEventReport) logAttributes(event clientEvent) []any {
 	if event.Kind == requestFailedEvent {
 		return append(attributes, "method", event.Method, "apiRoute", event.APIRoute,
 			"reason", event.Reason, "durationMs", *event.DurationMs)
+	}
+	if event.Kind == simulationVerifiedEvent {
+		return append(attributes, "boundary", event.Boundary, "origin", event.Origin,
+			"durationMs", *event.DurationMs)
 	}
 	attributes = append(attributes, "errorName", event.ErrorName)
 	if event.Digest != "" {
