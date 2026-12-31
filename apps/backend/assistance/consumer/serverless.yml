@@ -29,8 +29,9 @@ custom:
 # WHY: em provider.architecture, o native-image não faz cross-compile; o
 # executável tem a arquitetura da máquina do build.
 # NOTE: a tabela e as filas, com as DLQs, são do Terraform (ADR 0004): o serviço
-# só lê os nomes no contrato SSM. O ambiente é o mesmo nas duas funções, porque o
-# artefato é um só e a aplicação exige a configuração inteira na partida.
+# só lê os nomes no contrato SSM. O ambiente do provider vale para as duas
+# funções, porque o artefato é um só; o que é dos fornecedores do modelo fica só
+# na função das sugestões, que é a que os chama.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
@@ -64,6 +65,9 @@ package:
 # lote de 1 porque encerrar as sugestões de um espaço espera até 50 s.
 # NOTE: o inbox lê o segredo do client de máquina porque sobe o mesmo artefato,
 # com o cliente OIDC configurado.
+# NOTE: o modo, os modelos e os preços (micros por milhão de tokens) vêm do SSM,
+# lidos na publicação. O padrão é deterministic, que não chama fornecedor; as
+# chaves são gravadas à mão no Secrets Manager e aqui só vão os ARNs.
 functions:
   suggestions:
     handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
@@ -72,6 +76,19 @@ functions:
       artifact: build/function.zip
     environment:
       QUARKUS_LAMBDA_HANDLER: suggestions
+      ASSISTANCE_OPENAI_KEY_SECRET_ARN: ${ssm:${self:custom.ssm}/assistance/openai-key/secret-arn}
+      ASSISTANCE_ANTHROPIC_KEY_SECRET_ARN: ${ssm:${self:custom.ssm}/assistance/anthropic-key/secret-arn}
+      PROCESSPLATFORM_ASSISTANCE_INFERENCE: ${ssm:${self:custom.ssm}/assistance-consumer/config/inference, 'deterministic'}
+      PROCESSPLATFORM_ASSISTANCE_OPENAI_MODEL: ${ssm:${self:custom.ssm}/assistance-consumer/config/openai-model, ''}
+      PROCESSPLATFORM_ASSISTANCE_OPENAI_PRICE_INPUT: ${ssm:${self:custom.ssm}/assistance-consumer/config/openai-price-input, ''}
+      PROCESSPLATFORM_ASSISTANCE_OPENAI_PRICE_CACHE_WRITE: ${ssm:${self:custom.ssm}/assistance-consumer/config/openai-price-cache-write, ''}
+      PROCESSPLATFORM_ASSISTANCE_OPENAI_PRICE_CACHE_READ: ${ssm:${self:custom.ssm}/assistance-consumer/config/openai-price-cache-read, ''}
+      PROCESSPLATFORM_ASSISTANCE_OPENAI_PRICE_OUTPUT: ${ssm:${self:custom.ssm}/assistance-consumer/config/openai-price-output, ''}
+      PROCESSPLATFORM_ASSISTANCE_ANTHROPIC_MODEL: ${ssm:${self:custom.ssm}/assistance-consumer/config/anthropic-model, ''}
+      PROCESSPLATFORM_ASSISTANCE_ANTHROPIC_PRICE_INPUT: ${ssm:${self:custom.ssm}/assistance-consumer/config/anthropic-price-input, ''}
+      PROCESSPLATFORM_ASSISTANCE_ANTHROPIC_PRICE_CACHE_WRITE: ${ssm:${self:custom.ssm}/assistance-consumer/config/anthropic-price-cache-write, ''}
+      PROCESSPLATFORM_ASSISTANCE_ANTHROPIC_PRICE_CACHE_READ: ${ssm:${self:custom.ssm}/assistance-consumer/config/anthropic-price-cache-read, ''}
+      PROCESSPLATFORM_ASSISTANCE_ANTHROPIC_PRICE_OUTPUT: ${ssm:${self:custom.ssm}/assistance-consumer/config/anthropic-price-output, ''}
     iam:
       role:
         statements:
@@ -93,6 +110,11 @@ functions:
           - Effect: Allow
             Action: secretsmanager:GetSecretValue
             Resource: ${ssm:${self:custom.ssm}/assistance/cognito-client/secret-arn}
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource:
+              - ${ssm:${self:custom.ssm}/assistance/openai-key/secret-arn}
+              - ${ssm:${self:custom.ssm}/assistance/anthropic-key/secret-arn}
     events:
       - sqs:
           arn: ${ssm:${self:custom.ssm}/assistance/suggestions-queue/arn}

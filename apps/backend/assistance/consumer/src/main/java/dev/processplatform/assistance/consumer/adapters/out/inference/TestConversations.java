@@ -13,8 +13,9 @@ import dev.processplatform.inference.domain.model.InferenceUsage;
 import dev.processplatform.inference.domain.model.TurnStatus;
 
 /**
- * O roteiro do adaptador determinístico enquanto não há fornecedor: diz que a
- * resposta é de teste e faz uma pergunta, sem propor mudança.
+ * Os roteiros do adaptador determinístico enquanto não há fornecedor. O caso de
+ * referência de "Descrever processo" tem os dele; o resto diz que a resposta é
+ * de teste e faz uma pergunta, sem propor mudança.
  */
 public final class TestConversations {
 
@@ -22,7 +23,8 @@ public final class TestConversations {
   }
 
   public static List<ScriptedConversation> all() {
-    List<ScriptedConversation> conversations = new ArrayList<>();
+    List<ScriptedConversation> conversations = new ArrayList<>(
+        DescribeProcessScripts.all());
     for (SuggestionIntent intent : SuggestionIntent.values()) {
       conversations.add(new ScriptedConversation(
           Map.of("intent", intent.value()), List.of(onlyTurn())));

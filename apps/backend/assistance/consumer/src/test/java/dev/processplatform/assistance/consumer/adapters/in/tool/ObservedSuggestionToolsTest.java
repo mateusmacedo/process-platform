@@ -6,15 +6,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.assistance.consumer.adapters.in.queue.ConsumerWorld;
+import dev.processplatform.assistance.core.application.service.FakeGrants;
 import dev.processplatform.assistance.core.application.service.Scenario;
 import dev.processplatform.assistance.core.domain.model.AnswerLimits;
+import dev.processplatform.assistance.core.domain.model.Purchase;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
+import dev.processplatform.assistance.core.domain.model.SuggestionId;
+import dev.processplatform.assistance.core.domain.model.SuggestionIntent;
+import dev.processplatform.assistance.core.domain.model.SuggestionRequest;
+import dev.processplatform.assistance.core.domain.model.SuggestionSelection;
+import dev.processplatform.idempotency.IdempotencyKey;
 import dev.processplatform.inference.domain.model.LoopLimits;
 import dev.processplatform.inference.domain.model.ToolResult;
 import dev.processplatform.inference.domain.port.out.InferenceTool;
@@ -113,6 +121,76 @@ class ObservedSuggestionToolsTest {
     } finally {
       GlobalOpenTelemetry.resetForTest();
     }
+  }
+
+  @Test
+  void countsARefusedDefaultBranchWithItsReason() {
+    ToolResult result = callWhileDescribing("set_default_branch",
+        operation("nodeId", Purchase.DECISION, "branchId", "inexistente"));
+
+    assertTrue(result.refused());
+    assertEquals("unknown_reference", result.refusalCode());
+    assertTrue(measuresOf("PartsRejected").get(0)
+        .contains("\"Reason\":\"unknown_reference\""));
+  }
+
+  @Test
+  void keepsTheNameOfTheAssigneeOutOfTheMeasuresAndTraces() {
+    RecordedSpans recorded = new RecordedSpans();
+    GlobalOpenTelemetry.resetForTest();
+    try (OpenTelemetrySdk telemetry = OpenTelemetrySdk.builder()
+        .setTracerProvider(
+            SdkTracerProvider.builder().addSpanProcessor(recorded).build())
+        .buildAndRegisterGlobal()) {
+      ToolResult result = callWhileDescribing("set_assignee",
+          operation("nodeId", Purchase.REQUEST, "assignee", MARK));
+
+      assertFalse(result.refused());
+      assertEquals(1, recorded.asProduced().size());
+      for (SpanData span : recorded.asProduced()) {
+        assertFalse(span.toString().contains(MARK), span.toString());
+      }
+      assertEquals(List.of(), measuresOf(MARK));
+    } finally {
+      GlobalOpenTelemetry.resetForTest();
+    }
+  }
+
+  private ToolResult callWhileDescribing(String name,
+      Map<String, Object> arguments) {
+    Suggestion.Origin origin = new Suggestion.Origin(
+        SuggestionId.of(Scenario.WORKSPACE, FakeGrants.ANA,
+            new IdempotencyKey("key-describe")),
+        Scenario.WORKSPACE, FakeGrants.ANA, "hash-describe");
+    Suggestion describing = Suggestion
+        .requested(origin,
+            new SuggestionRequest(SuggestionIntent.DESCRIBE_PROCESS, "Compra",
+                List.of(), Scenario.base(), SuggestionSelection.nothing()),
+            Purchase.graph(), Scenario.LIMITS, Scenario.NOW)
+        .attempted(Scenario.NOW.plusSeconds(55));
+    world.seed(describing);
+    return new ObservedSuggestionTools(LIMITS, scenario.clock,
+        new MetricLines("assistance-consumer", scenario.clock, measures::add),
+        Context.root()).of(describing, world).stream()
+        .filter(tool -> tool.definition().name().equals(name)).findFirst()
+        .orElseThrow().call(arguments).await().atMost(Duration.ofSeconds(5));
+  }
+
+  /** Os argumentos de uma operação: o que não é dito vem vazio. */
+  private static Map<String, Object> operation(Object... changed) {
+    Map<String, Object> arguments = new LinkedHashMap<>();
+    for (String name : new String[]{"id", "nodeId", "port", "targetId",
+        "edgeId", "branchId", "fieldId", "kind", "label", "source",
+        "fieldType", "key", "dataNodeId", "dataKey", "operator", "value",
+        "assignee"}) {
+      arguments.put(name, "");
+    }
+    arguments.put("required", false);
+    arguments.put("options", List.of());
+    for (int i = 0; i < changed.length; i += 2) {
+      arguments.put((String) changed[i], changed[i + 1]);
+    }
+    return arguments;
   }
 
   private ToolResult declare(String excerpt) {

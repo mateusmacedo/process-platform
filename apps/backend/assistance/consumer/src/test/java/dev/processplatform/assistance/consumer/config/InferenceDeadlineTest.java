@@ -1,10 +1,8 @@
 package dev.processplatform.assistance.consumer.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.processplatform.inference.TurnInferenceByProvider;
 import dev.processplatform.inference.domain.model.InferenceEvent;
 import dev.processplatform.inference.domain.model.InferenceProvider;
 import dev.processplatform.inference.domain.model.TurnRequest;
@@ -14,17 +12,10 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 class InferenceDeadlineTest {
-
-  @Test
-  void producesTheInferenceBehindTheDeadline() {
-    assertInstanceOf(TurnInferenceByProvider.class,
-        new UseCases().inference());
-  }
 
   @ParameterizedTest
   @EnumSource(InferenceProvider.class)

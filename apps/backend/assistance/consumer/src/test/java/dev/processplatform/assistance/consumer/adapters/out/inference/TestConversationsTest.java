@@ -2,11 +2,9 @@ package dev.processplatform.assistance.consumer.adapters.out.inference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -19,21 +17,23 @@ import dev.processplatform.inference.ScriptedConversation;
 
 class TestConversationsTest {
 
-  @Test
-  void hasOneScriptForEachIntent() {
-    List<Map<String, String>> expected = Arrays
-        .stream(SuggestionIntent.values())
-        .map(intent -> Map.of("intent", intent.value())).toList();
+  @ParameterizedTest
+  @EnumSource(SuggestionIntent.class)
+  void keepsTheGeneralScriptOfEachIntentAfterTheSpecificOnes(
+      SuggestionIntent intent) {
+    List<Map<String, String>> ofTheIntent = TestConversations.all().stream()
+        .map(ScriptedConversation::when)
+        .filter(when -> intent.value().equals(when.get("intent"))).toList();
 
-    assertEquals(expected, TestConversations.all().stream()
-        .map(ScriptedConversation::when).toList());
+    assertEquals(Map.of("intent", intent.value()), ofTheIntent.getLast());
   }
 
   @ParameterizedTest
   @EnumSource(SuggestionIntent.class)
   void saysItIsATestAndAsksWithoutProposingAChange(SuggestionIntent intent) {
     List<SuggestionPart> parts = TestConversations.all().stream()
-        .filter(script -> script.when().get("intent").equals(intent.value()))
+        .filter(script -> script.when()
+            .equals(Map.of("intent", intent.value())))
         .flatMap(script -> script.turns().stream())
         .flatMap(turn -> turn.calls().stream())
         .map(call -> partOf(intent, call)).toList();

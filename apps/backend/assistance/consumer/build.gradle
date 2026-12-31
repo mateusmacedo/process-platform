@@ -13,6 +13,7 @@ dependencies {
       "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
   implementation project(':assistance-core')
   implementation project(':assistance-persistence')
+  implementation project(':inference-langchain4j')
   implementation project(':machine-client')
   implementation project(':outbox')
   implementation project(':tracing')
@@ -23,6 +24,7 @@ dependencies {
   implementation 'io.quarkus:quarkus-rest-client-jackson'
   implementation 'io.quarkus:quarkus-oidc-client'
   implementation 'io.quarkus:quarkus-rest-client-oidc-filter'
+  implementation 'io.quarkus:quarkus-smallrye-fault-tolerance'
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb'
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-sqs'
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-secretsmanager'
@@ -32,6 +34,9 @@ dependencies {
   testImplementation testFixtures(project(':tracing'))
   testImplementation 'io.quarkus:quarkus-junit'
   testImplementation 'io.rest-assured:rest-assured'
+  // WHY: fora do container, como nos testes JUnit puros, a guarda do disjuntor
+  // não tem o CDI da extensão e precisa da implementação avulsa.
+  testRuntimeOnly 'io.smallrye:smallrye-fault-tolerance-standalone'
 }
 
 tasks.named('test') {
