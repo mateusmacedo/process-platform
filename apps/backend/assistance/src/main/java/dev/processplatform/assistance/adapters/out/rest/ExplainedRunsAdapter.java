@@ -39,26 +39,30 @@ public class ExplainedRunsAdapter implements ExplainedRuns {
 
   @Override
   public Uni<Optional<String>> latestOf(WorkspaceId workspace, String cardId) {
-    return latestFrom(workspace, cardId, null, 1);
+    return latestFrom(workspace, cardId, null, Optional.empty(), 1);
   }
 
   // WHY: o run lista as execuções do cartão da mais antiga para a mais nova, e
   // a mais recente é a última da última página. Passar do teto é falha, para
-  // não apresentar uma execução antiga como a mais recente.
+  // não apresentar uma execução antiga como a mais recente. A última página
+  // pode vir vazia, porque o cursor sai de toda página cheia: vale a última
+  // execução já vista.
   private Uni<Optional<String>> latestFrom(WorkspaceId workspace,
-      String cardId, String cursor, int page) {
+      String cardId, String cursor, Optional<String> seen, int page) {
     return queries
         .ask(SERVICE,
             caller -> client.ofCard(caller, workspace.value(), cardId, cursor))
         .flatMap(runs -> {
+          Optional<String> latest = lastOf(runs.items()).or(() -> seen);
           if (runs.nextCursor() == null) {
-            return Uni.createFrom().item(lastOf(runs.items()));
+            return Uni.createFrom().item(latest);
           }
           if (page == CARD_RUN_PAGES) {
             return Uni.createFrom().failure(new IllegalStateException(
                 "Execuções demais no cartão"));
           }
-          return latestFrom(workspace, cardId, runs.nextCursor(), page + 1);
+          return latestFrom(workspace, cardId, runs.nextCursor(), latest,
+              page + 1);
         });
   }
 
