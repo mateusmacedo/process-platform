@@ -61,7 +61,9 @@ class EvaluationSelectionTest {
       "ASSISTANCE_EVALUATION_REPETITIONS;4",
       "ASSISTANCE_EVALUATION_REPETITIONS;many"})
   void refusesWhatItDoesNotKnow(String variable, String value) {
+    Map<String, String> given = Map.of(variable, value);
+
     assertThrows(IllegalArgumentException.class,
-        () -> EvaluationSelection.of(Map.of(variable, value), CASES, MODELS));
+        () -> EvaluationSelection.of(given, CASES, MODELS));
   }
 }

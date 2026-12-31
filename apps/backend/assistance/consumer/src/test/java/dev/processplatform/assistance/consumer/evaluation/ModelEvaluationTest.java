@@ -41,7 +41,7 @@ import software.amazon.awssdk.services.secretsmanager.SecretsManagerAsyncClient;
  * rodada é interrompida.
  */
 @Tag("paid")
-class ModelEvaluation {
+class ModelEvaluationTest {
 
   private static final String PREFIX = "processplatform.assistance.";
 
@@ -81,7 +81,7 @@ class ModelEvaluation {
 
   private static Config configuration() {
     Properties defaults = new Properties();
-    try (InputStream file = ModelEvaluation.class
+    try (InputStream file = ModelEvaluationTest.class
         .getResourceAsStream("/evaluation/models.properties")) {
       defaults.load(file);
     } catch (IOException unreadable) {
@@ -90,7 +90,7 @@ class ModelEvaluation {
     return new SmallRyeConfigBuilder().addDefaultSources()
         .withDefaultValues(defaults.stringPropertyNames().stream()
             .collect(Collectors.toMap(name -> name,
-                name -> defaults.getProperty(name))))
+                defaults::getProperty)))
         .build();
   }
 
