@@ -90,7 +90,7 @@ final class FieldVisibilityRules {
             + group.nameAt(groupPlace + 1);
         findingOf(subfield,
             path -> ROW.equals(path.get(0))
-                ? rowFinding(path, subfields, rowPlaces, at)
+                ? rowFinding(path, rowPlaces, at)
                 : outerFinding(path, fields, places, groupPlace),
             choices)
             .map(finding -> issue(finding.codeOr(CODE), node, subfield,
@@ -124,7 +124,7 @@ final class FieldVisibilityRules {
   }
 
   private static Optional<ExpressionFinding> rowFinding(List<String> path,
-      List<StepField> subfields, Map<String, Integer> places, int place) {
+      Map<String, Integer> places, int place) {
     if (path.size() < 2) {
       return ExpressionFinding
           .error("leia um subcampo da linha como " + READING_ROW);
