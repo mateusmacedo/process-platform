@@ -1,12 +1,12 @@
 import { expect } from '@playwright/test';
 
+import { OTHER_PERSON } from './support/board-service/baseline';
 import { describeButton } from './support/process-description/screen';
 import { openEditor, toolbar } from './support/process-editor-screen';
 import {
   BOARD_PERMISSIONS,
   E2E_WORKSPACE,
   memberSession,
-  OTHER_PERSON,
   test,
 } from './support/session-test';
 
