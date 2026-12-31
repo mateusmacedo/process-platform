@@ -1,6 +1,6 @@
 # Avaliar a operação assistida
 
-Guia para pôr pessoas que não participaram do desenvolvimento a usar e avaliar a operação assistida: as sugestões de um modelo de linguagem no painel ([ADR 0065](../adr/0065-operacao-assistida-e-porta-de-inferencia.md)). Vale só para o ambiente local, no Floci, em `https://localhost:3000`, na máquina que roda o ambiente.
+Guia para pôr pessoas que não participaram do desenvolvimento a usar e avaliar a operação assistida: as sugestões de um modelo de linguagem no painel ([ADR 0065](../adr/0065-operacao-assistida-e-porta-de-inferencia.md)). Vale só para o ambiente local, no Floci, na máquina que roda o ambiente, em `https://localhost:3000` ou, com a borda no ar, em `https://backoffice.localhost:3000`.
 
 Há duas partes: [para quem prepara](#para-quem-prepara) e [para quem usa](#para-quem-usa).
 
@@ -24,30 +24,24 @@ Se o ambiente já foi montado e só está parado:
    pnpm nx up infra-local
    ```
 
-2. Reaplique a infraestrutura e os containers, sem efeito no que não mudou.
+   Os serviços em container voltam sozinhos. Não é preciso reaplicar nem implantar de novo o que não mudou.
 
-   ```bash
-   pnpm nx run infra-local:local:provision
-   ```
-
-3. Se quiser ver os sinais, suba a [observabilidade](./observabilidade-local.md) agora, antes dos deploys. Os serviços leem o endereço dos traces na implantação: para ter traces, implante de novo os serviços depois de subir a pilha, como explica [Consultar um trace](./observabilidade-local.md#consultar-um-trace).
+2. Se quiser ver os sinais, suba a [observabilidade](./observabilidade-local.md) agora. Os serviços leem o endereço dos traces na implantação: para ter traces, implante de novo os serviços depois de subir a pilha, como explica [Consultar um trace](./observabilidade-local.md#consultar-um-trace).
 
    ```bash
    pnpm nx run infra-local-observability:validate-config
    pnpm nx run infra-local-observability:apply
    ```
 
-4. Se o código mudou desde a última vez, implante de novo o que mudou, na [ordem de implantação](./ordem-de-implantacao.md#ambiente-local-floci).
-
-5. Suba o painel compilado, o mesmo que iria para produção.
+3. Se o código mudou desde a última vez, implante de novo o que mudou, na [ordem de implantação](./ordem-de-implantacao.md#ambiente-local-floci). O painel sobe compilado, como iria para produção:
 
    ```bash
    pnpm nx docker:run backoffice
    ```
 
-6. Abra `https://localhost:3000` e aceite o certificado autoassinado. A tela de entrada é a `/entrar`.
+4. Abra o painel e aceite o certificado autoassinado. O endereço é `https://localhost:3000`. Com a borda no ar, é `https://backoffice.localhost:3000`, e o outro responde 403. A tela de entrada é a `/entrar`.
 
-Se algo não voltar depois da parada, implante de novo na ordem de implantação.
+5. **Aqueça as funções antes de chamar as pessoas.** Na primeira visita, cada função leva de 8 a 17 segundos para partir, e a tela mostra erro de comunicação (502). Abra **Quadro**, **Processos** e **Minhas tarefas**, faça um pedido à operação assistida e repita até tudo responder. Depois disso, a função fica pronta por uma hora sem uso.
 
 ### Contas e permissões
 
@@ -112,18 +106,18 @@ Antes de chamar as pessoas, faça um pedido você mesmo. Confira que não aparec
 
 ### Problemas conhecidos
 
-| O que aparece                                                                                | O que é e o que fazer                                                                                                                                                                          |
-| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Não foi possível falar com a operação assistida agora. Tente de novo em instantes.** (502) | O `assistance` está fora do ar ou não respondeu ao painel em 10 s. Tente de novo. Se repetir, veja os logs. Em **Explicar caminho**, o texto pode ser **Não foi possível explicar o caminho.** |
-| Tarefa do ECS não sobe por falta de endereço na sub-rede                                     | `pnpm nx down infra-local` e `pnpm nx up infra-local`. Veja [subir e parar](../../infra/local/README.md#subir-e-parar)                                                                         |
-| **A resposta está demorando e o acompanhamento parou.**                                      | Clique em **Tentar de novo**. Se não resolver, veja os logs do `assistance-consumer`                                                                                                           |
-| **Resposta de teste**                                                                        | O modo é `deterministic`, ou a API não foi implantada depois da troca de modo                                                                                                                  |
-| **O fornecedor do modelo recusou o pedido.**                                                 | Chave, modelo ou pedido. Veja os [estados da volta](./fornecedor-de-inferencia.md#o-que-cada-estado-da-volta-quer-dizer)                                                                       |
-| **O fornecedor do modelo está fora do ar.** ou **está limitando os pedidos.**                | Espere. Há um [disjuntor](./fornecedor-de-inferencia.md#o-disjuntor)                                                                                                                           |
-| **O espaço chegou ao limite de gasto do mês com a operação assistida.**                      | O teto foi atingido                                                                                                                                                                            |
-| Aviso de certificado no navegador                                                            | O certificado local é autoassinado. Aceite a exceção                                                                                                                                           |
-| `https://localhost:3000` responde 403                                                        | A borda está no ar. Veja o [setup local](../onboarding/setup-local.md#4-rodar-o-painel)                                                                                                        |
-| Pedidos parados na fila                                                                      | Veja o [runbook das DLQs](../runbooks/dlq-da-operacao-assistida.md)                                                                                                                            |
+| O que aparece                                                                                | O que é e o que fazer                                                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Não foi possível falar com a operação assistida agora. Tente de novo em instantes.** (502) | O `assistance` não respondeu ao painel em 10 s. É esperado na primeira visita, enquanto a função parte: tente de novo. Se repetir, veja os logs. Em **Explicar caminho**, o texto pode ser **Não foi possível explicar o caminho.** |
+| Tarefa do ECS não sobe por falta de endereço na sub-rede                                     | `pnpm nx down infra-local` e `pnpm nx up infra-local`. Veja [subir e parar](../../infra/local/README.md#subir-e-parar)                                                                                                              |
+| **A resposta está demorando e o acompanhamento parou.**                                      | Clique em **Tentar de novo**. Se não resolver, veja os logs do `assistance-consumer`                                                                                                                                                |
+| **Resposta de teste**                                                                        | O modo é `deterministic`, ou a API não foi implantada depois da troca de modo                                                                                                                                                       |
+| **O fornecedor do modelo recusou o pedido.**                                                 | Chave, modelo ou pedido. Veja os [estados da volta](./fornecedor-de-inferencia.md#o-que-cada-estado-da-volta-quer-dizer)                                                                                                            |
+| **O fornecedor do modelo está fora do ar.** ou **está limitando os pedidos.**                | Espere. Há um [disjuntor](./fornecedor-de-inferencia.md#o-disjuntor)                                                                                                                                                                |
+| **O espaço chegou ao limite de gasto do mês com a operação assistida.**                      | O teto foi atingido                                                                                                                                                                                                                 |
+| Aviso de certificado no navegador                                                            | O certificado local é autoassinado. Aceite a exceção                                                                                                                                                                                |
+| `https://localhost:3000` responde 403                                                        | A borda está no ar. Veja o [setup local](../onboarding/setup-local.md#4-rodar-o-painel)                                                                                                                                             |
+| Pedidos parados na fila                                                                      | Veja o [runbook das DLQs](../runbooks/dlq-da-operacao-assistida.md)                                                                                                                                                                 |
 
 ## Para quem usa
 
