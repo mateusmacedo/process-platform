@@ -7,6 +7,7 @@ import {
 } from './support/process-assisted-rules/order-process';
 import {
   BRANCH_PART,
+  BRANCH_REQUEST,
   CONDITION,
 } from './support/process-assisted-rules/proposals';
 import {
@@ -98,4 +99,55 @@ test.describe('desligar a operação assistida', () => {
     expect(storedContent({ processes, processId })).toEqual(accepted);
     expect(writes).toEqual([]);
   });
+
+  for (const answer of ['em andamento', 'pronto'] as const) {
+    test(`o pedido ${answer} acaba na tela, com o texto da pessoa e o rascunho como estavam`, async ({
+      page,
+      assistance,
+      processes,
+      realtime,
+    }) => {
+      assistance.seedSettings(E2E_WORKSPACE.id, {
+        enabled: true,
+        provider: 'anthropic',
+      });
+      seedOrderProcess({ processes });
+      await askBranchRule({ page, assistance, realtime });
+      const { request } = assistance.suggestions.latest();
+      const processId = request.base.processId ?? '';
+      const before = storedContent({ processes, processId });
+      const cancel = page.getByRole('button', { name: 'Cancelar pedido' });
+      await expect(cancel).toBeVisible();
+      if (answer === 'pronto') {
+        await assistance.suggestions.deliver(BRANCH_PART);
+        await assistance.suggestions.finish();
+        await expect(applyRuleButton(page)).toBeEnabled();
+      }
+
+      assistance.changeElsewhere(E2E_WORKSPACE.id, {
+        enabled: false,
+        provider: 'anthropic',
+      });
+      const writes = processWrites(page);
+      if (answer === 'pronto') {
+        await applyRuleButton(page).click();
+      } else {
+        await assistance.suggestions.deliver(BRANCH_PART);
+      }
+
+      const panel = properties(page);
+      const notice = panel
+        .getByRole('alert')
+        .filter({ hasText: 'A operação assistida está desligada' });
+      await expect(notice).toHaveCount(1);
+      await expect(cancel).toHaveCount(0);
+      await expect(applyRuleButton(page)).toHaveCount(0);
+      await expect(
+        panel.getByRole('textbox', { name: 'Descreva a regra' }),
+      ).toHaveValue(BRANCH_REQUEST);
+      await expect(branchCondition(page)).toHaveValue('');
+      expect(storedContent({ processes, processId })).toEqual(before);
+      expect(writes).toEqual([]);
+    });
+  }
 });
