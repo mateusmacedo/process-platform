@@ -54,30 +54,17 @@ public final class RequestResolution {
   private final Grants grants;
   private final Runs runs;
   private final RunInterventions interventions;
-  private final Optional<ExpressionEngine> expressions;
+  private final ExpressionEngine expressions;
   private final FieldChecks checks;
   private final CheckReports reports;
 
   public RequestResolution(Grants grants, Runs runs, Clock clock,
       ExpressionEngine expressions, FieldChecks checks, CheckReports reports) {
-    this(grants, runs, clock,
-        Optional.of(Objects.requireNonNull(expressions, "expressions")),
-        Objects.requireNonNull(checks, "checks"), reports);
-  }
-
-  /** Sem conferidor: só a resolução que não tem o que conferir. */
-  public RequestResolution(Grants grants, Runs runs, Clock clock) {
-    this(grants, runs, clock, Optional.empty(), null, CheckReports.NONE);
-  }
-
-  private RequestResolution(Grants grants, Runs runs, Clock clock,
-      Optional<ExpressionEngine> expressions, FieldChecks checks,
-      CheckReports reports) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.runs = Objects.requireNonNull(runs, "runs");
     this.interventions = new RunInterventions(grants, runs, clock);
-    this.expressions = expressions;
-    this.checks = checks;
+    this.expressions = Objects.requireNonNull(expressions, "expressions");
+    this.checks = Objects.requireNonNull(checks, "checks");
     this.reports = Objects.requireNonNull(reports, "reports");
   }
 
@@ -90,7 +77,7 @@ public final class RequestResolution {
         granted.require(RunPermission.OVERRIDE_CHECK);
       }
       return checked(command, granted.person())
-          .flatMap(found -> record(command, granted, found));
+          .flatMap(found -> register(command, granted, found));
     });
   }
 
@@ -99,18 +86,18 @@ public final class RequestResolution {
    * tentativa repetida pelo conflito não chamar a API de novo.
    */
   private Uni<ResolutionChecks> checked(Command command, PersonId person) {
-    if (expressions.isEmpty()
-        || command.resolution().kind() != ResolutionKind.CONFIRM) {
+    if (command.resolution().kind() != ResolutionKind.CONFIRM) {
       return Uni.createFrom().item(ResolutionChecks.NONE);
     }
     RunTarget target = command.target();
     return RunLookup.require(runs, target.workspace(), target.run())
         .flatMap(run -> checks.resolving(target, person, run.checksFor(
-            command.incident(), command.resolution(), expressions.get())))
-        .map(verdicts -> new ResolutionChecks(expressions, verdicts));
+            command.incident(), command.resolution(), expressions)))
+        .map(verdicts -> new ResolutionChecks(Optional.of(expressions),
+            verdicts));
   }
 
-  private Uni<ResolutionReceipt> record(Command command,
+  private Uni<ResolutionReceipt> register(Command command,
       WorkspaceGrants granted, ResolutionChecks found) {
     RunTarget target = command.target();
     return interventions

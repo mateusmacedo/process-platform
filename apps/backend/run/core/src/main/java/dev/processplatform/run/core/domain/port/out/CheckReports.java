@@ -14,18 +14,6 @@ import dev.processplatform.run.core.domain.model.WorkspaceId;
  */
 public interface CheckReports {
 
-  CheckReports NONE = new CheckReports() {
-    @Override
-    public void refused(WorkspaceId workspace, RunId run, IncidentId incident,
-        int fields) {
-    }
-
-    @Override
-    public void overridden(WorkspaceId workspace, RunId run,
-        IncidentId incident, int fields) {
-    }
-  };
-
   void refused(WorkspaceId workspace, RunId run, IncidentId incident,
       int fields);
 

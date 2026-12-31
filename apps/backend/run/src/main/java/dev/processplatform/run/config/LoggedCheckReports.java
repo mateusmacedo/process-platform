@@ -12,7 +12,7 @@ import dev.processplatform.run.core.domain.port.out.CheckReports;
 
 /**
  * O campo barrado e a exceção em log e medida. A medida da recusa é a
- * {@code RequestRefusals} de todo erro da API, com o código dela.
+ * {@code RequestRefusals} de cada erro da API, com o código dela.
  */
 final class LoggedCheckReports implements CheckReports {
 
