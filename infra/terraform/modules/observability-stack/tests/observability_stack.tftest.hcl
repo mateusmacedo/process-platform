@@ -399,11 +399,54 @@ run "grafana_provisions_a_dashboard_per_domain" {
         ACCESS       = ["RequestRefusals", "mdc.code", "directory_", "jvm_cpu_recent_utilization_ratio", "jvm_memory_used_bytes", "AccessUnavailable", "ReplayedRequests", "RequestsInProgress", "UnkeptFieldVerdicts", "WorkspaceSwitches"]
         REALTIME     = ["RealtimeOpenConnections", "RealtimeConnectionDuration", "RealtimeOwnerQueries", "RealtimeEventsSent", "RequestRefusals", "ClientWebVital", "ClientScreenReady", "ClientActionAbandoned", "ClientMeasuresUnrecorded"]
         MESSAGES     = ["MessageAge", "OutboxPending"]
-        ASSISTANCE   = ["SuggestionStageMillis", "SuggestionFirstPartMillis", "ToolCalls", "PartsRejected", "SpendRefusals", "SpendHeldAtMaximum", "SpendOverrun", "SuggestionRetries", "SuggestionRefusals", "SuggestionCancellations", "AccessUnavailable", "WriteDisputes", "SpendCommittedPercent"]
+        ASSISTANCE   = ["SuggestionStageMillis", "SuggestionFirstPartMillis", "ToolCalls", "PartsRejected", "SpendRefusals", "SpendHeldAtMaximum", "SpendOverrun", "SuggestionRetries", "SuggestionRefusals", "SuggestionCancellations", "SuggestionResolutions", "AccessUnavailable", "WriteDisputes", "SpendCommittedPercent", "ProviderTurns", "ProviderTurnMillis", "ProviderTokens", "ProviderCostMicros", "ProviderCircuitOpen"]
       } :
       alltrue([for measure in measures : strcontains(local.grafana_dashboard_json[lower(name)], measure)])
     ])
     error_message = "Falta uma medida no painel do domínio dela."
+  }
+
+  assert {
+    condition = anytrue([
+      for panel in jsondecode(local.grafana_dashboard_json["assistance"]).panels :
+      strcontains(try(panel.targets[0].expr, ""), "{service_name=\"assistance\"} |= `\"Name\":\"SuggestionResolutions\"`")
+      && strcontains(try(panel.targets[0].expr, ""), "sum by (intencao, decisao)")
+      && strcontains(try(panel.targets[0].expr, ""), "intencao=\"intent\", decisao=\"resolution\"")
+    ])
+    error_message = "O painel da operação assistida mostra, por intenção, o que a pessoa fez com a sugestão."
+  }
+
+  assert {
+    condition = alltrue([
+      for expr in [
+        "sum by (fornecedor, estado) (count_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderTurns\"` | json fornecedor=\"Provider\", estado=\"Status\" [$__auto]))",
+        "quantile_over_time(0.5, {service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderTurnMillis\"` | json fornecedor=\"Provider\", duracao=\"ProviderTurnMillis\" | unwrap duracao | __error__=`` [$__auto]) by (fornecedor)",
+        "quantile_over_time(0.95, {service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderTurnMillis\"` | json fornecedor=\"Provider\", duracao=\"ProviderTurnMillis\" | unwrap duracao | __error__=`` [$__auto]) by (fornecedor)",
+        "sum by (fornecedor, tipo) (sum_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderTokens\"` | json fornecedor=\"Provider\", tipo=\"Kind\", tokens=\"ProviderTokens\" | unwrap tokens | __error__=`` [$__auto]))",
+        "sum by (fornecedor) (sum_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderCostMicros\"` | json fornecedor=\"Provider\", custo=\"ProviderCostMicros\" | unwrap custo | __error__=`` [$__auto]))",
+        "sum by (fornecedor) (count_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderCircuitOpen\"` | json fornecedor=\"Provider\" [$__auto]))",
+      ] :
+      contains(flatten([
+        for panel in jsondecode(local.grafana_dashboard_json["assistance"]).panels :
+        [for target in try(panel.targets, []) : try(target.expr, "")]
+      ]), expr)
+    ])
+    error_message = "O painel da operação assistida mostra voltas, tempo, tokens por tipo, custo e recusas do disjuntor por fornecedor."
+  }
+
+  assert {
+    condition = alltrue([
+      for uid, expr in {
+        "assistencia-fornecedor-indisponivel"     = "sum by (fornecedor) (count_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderCircuitOpen\"` | json fornecedor=\"Provider\" [5m]))"
+        "assistencia-fornecedor-sem-configuracao" = "sum by (fornecedor) (count_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderTurns\"` | json fornecedor=\"Provider\", estado=\"Status\" | estado=\"MISCONFIGURED\" [5m]))"
+      } :
+      try(one([
+        for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules :
+        rule.data[0].model.expr == expr && rule.data[0].relativeTimeRange.from == 300 && rule.data[1].model.conditions[0].evaluator.type == "gt" && rule.data[1].model.conditions[0].evaluator.params[0] == 0
+        if rule.uid == uid
+      ]), false)
+    ])
+    error_message = "Faltam os alertas de fornecedor indisponível e sem configuração, por fornecedor, em 5 minutos."
   }
 
   assert {
@@ -500,7 +543,7 @@ run "grafana_alerts_on_failure_queues_outbox_incidents_and_panel_errors" {
   command = plan
 
   assert {
-    condition     = toset([for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.uid]) == toset(["outbox-parada", "incidente-aberto", "erro-servidor-painel", "access-instancia-fora", "access-indisponivel", "tela-lenta", "interacao-lenta", "assistencia-falhas", "assistencia-gasto-perto-do-teto", "assistencia-teto-de-gasto", "conferencia-lote-falhando", "conferencia-lote-indisponivel"])
+    condition     = toset([for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.uid]) == toset(["outbox-parada", "incidente-aberto", "erro-servidor-painel", "access-instancia-fora", "access-indisponivel", "tela-lenta", "interacao-lenta", "assistencia-falhas", "assistencia-gasto-perto-do-teto", "assistencia-teto-de-gasto", "assistencia-fornecedor-indisponivel", "assistencia-fornecedor-sem-configuracao", "conferencia-lote-falhando", "conferencia-lote-indisponivel"])
     error_message = "A outbox parada, o incidente aberto, o erro no servidor do painel, a falta de instância do access, a falta de resposta dele, a tela lenta para carregar ou responder, a falha e o gasto da operação assistida e a conferência em lote que falha ou fica sem resposta têm alerta."
   }
 

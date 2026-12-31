@@ -359,3 +359,57 @@ groups:
               expression: A
               conditions:
                 - evaluator: { type: gt, params: [0] }
+      - uid: assistencia-fornecedor-indisponivel
+        title: Fornecedor da operação assistida indisponível
+        condition: B
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: assistencia
+        panelId: 19
+        annotations:
+          summary: 'Nos últimos 5 minutos houve voltas recusadas com o disjuntor do fornecedor aberto, depois de falhas seguidas dele. Veja o estado das voltas no painel Operação assistida e a página de status do fornecedor do alerta; se durar, mude assistance-consumer/config/inference para deterministic no SSM e publique o consumidor de novo.'
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum by (fornecedor) (count_over_time({service_name="assistance-consumer"} |= `"Name":"ProviderCircuitOpen"` | json fornecedor="Provider" [5m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: assistencia-fornecedor-sem-configuracao
+        title: Fornecedor da operação assistida sem configuração
+        condition: B
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: assistencia
+        panelId: 15
+        annotations:
+          summary: 'Nos últimos 5 minutos houve voltas com estado MISCONFIGURED no fornecedor do alerta. Confira, na linha de erro do consumidor, a causa; grave ou corrija a chave no segredo process-platform/local/assistance, do Secrets Manager, e confira a permissão da função das sugestões sobre ele.'
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum by (fornecedor) (count_over_time({service_name="assistance-consumer"} |= `"Name":"ProviderTurns"` | json fornecedor="Provider", estado="Status" | estado="MISCONFIGURED" [5m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
