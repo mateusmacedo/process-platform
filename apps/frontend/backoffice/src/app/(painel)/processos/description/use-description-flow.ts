@@ -172,6 +172,7 @@ export function useDescriptionFlow({
     partial: excluded.length > 0,
     toEditor: describedLevel(editor.path),
     onObsolete: discardAsObsolete,
+    onDisabled: suggestion.end,
     onApplied: () => {
       tracking.succeeded();
       close();

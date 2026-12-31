@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { failed, kindOfStatus } from '@/shared/api/api-result';
 import type { AssistanceApi } from '@/shared/api/assistance-api';
 import { createFakeAssistanceApi } from '@/shared/api/assistance-api-fake';
-import { assistanceErrorMessage } from '@/shared/api/assistance-errors';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import { fakeProcessApi } from '@/shared/api/process-api-fake';
 import { panelApiOf } from '@/shared/process/process-providers-test-kit';
@@ -96,6 +95,7 @@ async function mount(setup: Setup = {}) {
   };
   const changeDocument = vi.fn();
   const onObsolete = vi.fn();
+  const onDisabled = vi.fn();
   const onApplied = vi.fn();
   const params = {
     session: session as unknown as DescriptionSession,
@@ -107,6 +107,7 @@ async function mount(setup: Setup = {}) {
     proposed: PROPOSED,
     partial: setup.partial ?? false,
     onObsolete,
+    onDisabled,
     onApplied,
   };
   const wrapper = ({ children }: { readonly children: ReactNode }) => (
@@ -121,6 +122,7 @@ async function mount(setup: Setup = {}) {
     session,
     changeDocument,
     onObsolete,
+    onDisabled,
     onApplied,
     resolveSuggestion,
     assistance,
@@ -259,7 +261,7 @@ describe('useApplyProposal: aplicar', () => {
 });
 
 describe('useApplyProposal: assistência desligada com a proposta na tela', () => {
-  it('não aplica depois de desligar e diz que está desligada', async () => {
+  it('não aplica depois de desligar e encerra o pedido', async () => {
     const screen = await mount();
     const off = failed({
       kind: kindOfStatus(409),
@@ -285,9 +287,8 @@ describe('useApplyProposal: assistência desligada com a proposta na tela', () =
     expect(screen.onApplied).not.toHaveBeenCalled();
     expect(screen.resolveSuggestion).not.toHaveBeenCalled();
     expect(screen.result.current.applying).toBe(false);
-    expect(screen.result.current.problem).toBe(
-      assistanceErrorMessage(off.error),
-    );
+    expect(screen.onDisabled).toHaveBeenCalledExactlyOnceWith(off.error);
+    expect(screen.result.current.problem).toBe('');
   });
 
   it('não aplica a sugestão que o serviço deu por vencida', async () => {

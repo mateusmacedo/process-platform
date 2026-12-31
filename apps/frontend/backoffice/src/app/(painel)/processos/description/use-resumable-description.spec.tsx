@@ -110,6 +110,18 @@ describe('useResumableDescription', () => {
     expect(readRequestGuard(OWNER)).toBeNull();
   });
 
+  it('apaga a guarda do pedido que o desligar da operação invalidou', async () => {
+    const problem = { type: 'assistance_disabled', title: 'x', status: 409 };
+    const answer = Promise.resolve(
+      failed({ kind: 'conflict', status: 409, problem }),
+    );
+
+    const { result } = await open({ answer });
+
+    expect(result.current.request).toBeNull();
+    expect(readRequestGuard(OWNER)).toBeNull();
+  });
+
   it.each(['network', 'server'] as const)(
     'volta o pedido quando a leitura falha por %s e mantém a guarda',
     async (kind) => {

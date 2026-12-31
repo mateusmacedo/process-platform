@@ -69,6 +69,11 @@ const FAILURE_MESSAGES: Readonly<Record<string, string>> = {
 
 const UNKNOWN_FAILURE = 'Não foi possível montar a sugestão.';
 
+/** A chave do espaço foi desligada: o serviço invalidou os pedidos abertos e não entrega mais nenhum. */
+export function isAssistanceDisabled(error: ApiError): boolean {
+  return error.problem?.type === 'assistance_disabled';
+}
+
 export function assistanceErrorMessage(error: ApiError): string {
   if (error.status === UNAUTHORIZED) {
     return SESSION_EXPIRED_MESSAGE;

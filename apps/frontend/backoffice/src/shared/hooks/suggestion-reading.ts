@@ -7,10 +7,13 @@ import {
   useEffect,
   useEffectEvent,
 } from 'react';
-
+import type { ApiError } from '@/shared/api/api-result';
 import type { AssistanceApi } from '@/shared/api/assistance-api';
 import type { SuggestionPart } from '@/shared/api/assistance-contract';
-import { assistanceErrorMessage } from '@/shared/api/assistance-errors';
+import {
+  assistanceErrorMessage,
+  isAssistanceDisabled,
+} from '@/shared/api/assistance-errors';
 
 import { type Tracked, withReading } from './suggestion-tracking';
 import { useRealtime } from './use-realtime';
@@ -42,6 +45,8 @@ interface ReadingParams {
   readonly api: AssistanceApi;
   readonly following: RefObject<Following | null>;
   readonly setTracked: UpdateTracked;
+  /** Encerra o pedido que o serviço invalidou ao desligar a operação assistida. */
+  readonly end: (error: ApiError) => void;
 }
 
 export function newFollowing({ id, workspaceId }: FollowTarget): Following {
@@ -61,7 +66,7 @@ interface ReadOnceParams extends ReadingParams {
 }
 
 async function readOnce(params: ReadOnceParams): Promise<void> {
-  const { api, following, setTracked, current } = params;
+  const { api, following, setTracked, end, current } = params;
   const result = await api.readSuggestion({
     workspaceId: current.workspaceId,
     suggestionId: current.id,
@@ -80,6 +85,10 @@ async function readOnce(params: ReadOnceParams): Promise<void> {
       current.delivered = after.parts.length;
       return after;
     });
+    return;
+  }
+  if (isAssistanceDisabled(result.error)) {
+    end(result.error);
     return;
   }
   const ended = ENDED_STATUSES.has(result.error.status ?? 0);
