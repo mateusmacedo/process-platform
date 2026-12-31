@@ -1,12 +1,14 @@
 package dev.processplatform.assistance.core.domain.model;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
+import dev.processplatform.process.graph.domain.model.OfferedStep;
 import dev.processplatform.process.graph.domain.model.RunRefs;
 import dev.processplatform.process.graph.domain.model.StepField;
 
@@ -29,12 +31,15 @@ record PathExplanationDefinition(Optional<Graph> version) {
 
     /** O nome da etapa nas expressões, como o motor o resolve. */
     String dataKey() {
-      return dataKeyOf(node);
+      return OfferedStep.of(level).stream()
+          .filter(step -> step.nodeId().equals(node.id()))
+          .map(OfferedStep::key).findFirst().orElse(node.id());
     }
 
     Optional<Located> sibling(String dataKey) {
-      return level.nodes().stream()
-          .filter(other -> dataKeyOf(other).equals(dataKey)).findFirst()
+      return OfferedStep.of(level).stream()
+          .filter(step -> step.key().equals(dataKey)).findFirst()
+          .flatMap(step -> level.node(step.nodeId()))
           .map(other -> new Located(level, other, prefix));
     }
 
@@ -48,14 +53,10 @@ record PathExplanationDefinition(Optional<Graph> version) {
     }
 
     private Optional<StepField> field(String key) {
-      return node.data().fields().stream()
-          .filter(found -> key.equals(found.key()) || key.equals(found.id()))
-          .findFirst();
-    }
-
-    private static String dataKeyOf(Node node) {
-      String key = node.data().text(NodeField.KEY);
-      return key == null || key.isBlank() ? node.id() : key;
+      List<StepField> fields = node.data().fields();
+      Map<String, String> keys = OfferedStep.fieldKeys(fields);
+      return fields.stream().filter(found -> key.equals(keys.get(found.id()))
+          || key.equals(found.id())).findFirst();
     }
   }
 
