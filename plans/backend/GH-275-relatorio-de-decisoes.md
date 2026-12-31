@@ -1036,3 +1036,21 @@ Origem: retornos `backend-280t2` e `devops-281d1`; sabotagem por quem orquestra.
 - **Alerta das explicações**: nenhum; o desenho pede só gráficos.
 - **Ordem de implantação**: o `assistance` passa a depender também do `board`, do `run` e do `task`; o guia foi atualizado. Não há ciclo.
 - **Sabotagem**: chave desligada, cada permissão, execução de outro cartão e ação de ajuste reprovadas pelos testes. A marca de "último registro" escapou e ganhou asserção.
+
+### 134. Tabela de expectativas, "Explicar caminho" na tela e assinaturas de "Ajudar a preencher" (31/12/2026, 02:42)
+
+Origem: retornos `frontend-280t3`, `qa-281q1b`, `qa-281f1q`, `frontend-281f1` e `backend-281b2a`; validação por quem orquestra.
+
+- **"Simular" com o desenho em erro**: habilitado só quando todos os erros são de dado inexistente em condição; sem isso o diagnóstico não abre.
+- **Onde aparece "Testar antes de aplicar"**: só em condição de ramo, que é o que a tabela sabe simular. Testar não mede nem conta desistência.
+- **Estado das expectativas**: num provedor do editor, porque o diálogo desmonta ao fechar.
+- **Defeitos achados e corrigidos por quem orquestra**:
+  - a execução mais recente do cartão sumia quando a última página vinha vazia (acontece com 20, 40... execuções, porque o cursor sai de toda página cheia);
+  - o `run` sem resposta aparecia só como "linha do tempo incompleta"; agora diz também que a fonte não respondeu;
+  - o diagnóstico nunca oferecia caixa de seleção para condição de sim ou não (o tipo do painel é `checkbox`, e não `boolean`); a fixture tinha o mesmo engano.
+- **Teste de acesso do ajuste acertado**: o perfil "só leitura" ainda podia criar processo, e criar também lê a chave. O teste é que estava errado. Ele entrou no commit `b72cc42f2` sem ter sido rodado por quem orquestra.
+- **Endereço do ajuste**: leva `versao`, para o aviso "a etapa mudou desde a versão N". O aviso não mostra o valor registrado nem a execução de origem: valor no endereço vazaria em log.
+- **Execução filha**: tem o mesmo cartão da mãe (`ProcessRun.java:403`), então a ação usa o cartão atual.
+- **"Abrir a tarefa"**: leva à lista de tarefas; o painel não tem endereço por tarefa.
+- **Leitura da sugestão de preenchimento**: só do autor, mesmo para quem tem `suggestions:read`; cancelar segue por `suggestions:manage`.
+- **Conduta**: `frontend-281f1` conferiu specs com verificadores temporários fora da configuração do painel e declarou; foi avisado e refaz na configuração normal. `frontend-280t3` e `qa-281f1q` tiveram comando negado por montar lista de arquivos pelo zsh e refizeram com o caminho por extenso, declarando.
