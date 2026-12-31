@@ -192,7 +192,7 @@ export function ProposalPanel({ flow }: Readonly<FlowProps>) {
           />
         </section>
       ) : null}
-      {removed.length > 0 ? (
+      {finished && !suggestion.partial && removed.length > 0 ? (
         <p className="small mb-1">{`Saíram da proposta: ${removed.join(', ')}.`}</p>
       ) : null}
       {!question && flow.hasProposal ? <Review flow={flow} /> : null}

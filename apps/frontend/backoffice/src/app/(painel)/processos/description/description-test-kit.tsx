@@ -27,6 +27,7 @@ import {
 } from '@/shared/process/process-providers-test-kit';
 
 import { panelNodeTypes } from '../block-catalog-test-kit';
+import type { Lane } from '../model/document';
 import { sampleProcess } from '../model/sample-process';
 import { ProcessWorkspace } from '../process-workspace';
 import { twoProcesses } from '../workspace-test-kit';
@@ -298,14 +299,17 @@ export function resolutionsOf(screen: Screen) {
 }
 
 /** O serviço em que o rascunho criado para a descrição já nasce com este desenho. */
-export function processesWith(graph: object): FakeProcessApi {
+export function processesWith(
+  graph: object,
+  lanes: readonly Lane[] = [],
+): FakeProcessApi {
   const processes = fakeProcessApi(twoProcesses());
   return {
     ...processes,
     createProcess: (command) =>
       processes.createProcess({
         ...command,
-        document: { version: 2, lanes: [], graph },
+        document: { version: 2, lanes, graph },
       }),
   };
 }

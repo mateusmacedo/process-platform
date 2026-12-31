@@ -96,6 +96,11 @@ test.describe('descrever processo', () => {
       { question: D01_REFUSAL_QUESTION, answer: D01_REFUSAL_ANSWER },
     ]);
     const { id, request } = assistance.suggestions.latest();
+    await expect(applyButton(page)).toBeEnabled();
+    await expect(nodes(page)).toHaveCount(D01_BLOCKS);
+    for (const node of await nodes(page).all()) {
+      await expect(node).toBeInViewport();
+    }
     await applyButton(page).click();
 
     await expect(describePanel(page)).toHaveCount(0);

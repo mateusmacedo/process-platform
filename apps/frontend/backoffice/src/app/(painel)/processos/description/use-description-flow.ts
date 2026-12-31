@@ -10,13 +10,13 @@ import { payloadOfText } from '../document-payload';
 import { graphAt } from '../model/subprocess';
 import type { DraftState } from '../use-draft';
 import type { ProcessEditorState } from '../use-process-editor';
-import { canvasPreviewOf } from './canvas-preview';
 import { describedLevel } from './described-level';
 import type { DescriptionSession } from './description-session';
 import { isStaleProposal, type ProposalBaseline } from './model/stale-proposal';
 import { canBecomeStale, isWorking } from './suggestion-state';
 import { useApplyProposal } from './use-apply-proposal';
 import { useGuardedRequest } from './use-guarded-request';
+import { usePreviewDrawing } from './use-preview-drawing';
 import { usePreviewMaterialization } from './use-preview-materialization';
 import { useProposalSelection } from './use-proposal-selection';
 import { useQuestionRounds } from './use-question-rounds';
@@ -87,6 +87,7 @@ export function useDescriptionFlow({
     outcome.reset();
     selection.reset();
     rounds.clearRound();
+    drawing.drop();
   };
 
   const discardAsObsolete = () => {
@@ -128,10 +129,25 @@ export function useDescriptionFlow({
     );
   };
 
+  const answerRound = (answers: readonly SuggestionAnswer[]) => {
+    ask(answers);
+    drawing.carryOver();
+  };
+
   const rounds = useQuestionRounds({
     parts,
     ready: phase === 'ready' && !suggestion.partial,
-    onComplete: ask,
+    onComplete: answerRound,
+  });
+
+  const drawing = usePreviewDrawing({
+    current: editor.document,
+    chosen,
+    levelPath: editor.path,
+    visible: hasProposal,
+    complete: phase === 'ready',
+    arranged: phase === 'ready' && rounds.question === undefined,
+    working,
   });
 
   const stale =
@@ -190,18 +206,6 @@ export function useDescriptionFlow({
     close();
   };
 
-  const canvas = useMemo(
-    () =>
-      hasProposal
-        ? canvasPreviewOf({
-            document: chosen.document,
-            levelPath: editor.path,
-            proposedIds: chosen.origins.map((origin) => origin.id),
-          })
-        : null,
-    [hasProposal, chosen, editor.path],
-  );
-
   const blockName = (nodeId: string) => {
     const level = graphAt({ root: editor.document.graph, path: editor.path });
     const node = level?.nodes.find((item) => item.id === nodeId);
@@ -223,7 +227,7 @@ export function useDescriptionFlow({
     levelPath: editor.path,
     blockName,
     removed: preview.removed,
-    canvas,
+    canvas: drawing.canvas,
     hasProposal,
     dropped: selection.dropped,
     excluded,
