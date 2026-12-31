@@ -39,8 +39,12 @@ export async function answerSecondWorkspaceDirectory({
         json: {
           ...SECOND_WORKSPACE,
           permissions: [],
+          revision: 1,
           roles: [],
-          members: board.members,
+          members: board.members.map((member) => ({
+            ...member,
+            revision: 1,
+          })),
         },
       });
     },

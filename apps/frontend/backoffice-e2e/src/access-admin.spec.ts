@@ -74,7 +74,12 @@ function answer(route: Route, state: AccessState) {
   }
   if (method === 'GET' && pathname === `/access/workspaces/${LEGAL.id}`) {
     return route.fulfill({
-      json: { ...LEGAL, roles: state.roles, members: state.members },
+      json: {
+        ...LEGAL,
+        revision: 1,
+        roles: state.roles.map((role) => ({ ...role, revision: 1 })),
+        members: state.members,
+      },
     });
   }
   if (method === 'GET' && pathname === '/access/people') {
@@ -92,6 +97,7 @@ function answer(route: Route, state: AccessState) {
       name: 'Caio Reis',
       email: 'caio@example.com',
       roles: request.postDataJSON().roles,
+      revision: 1,
     };
     state.members.push(member);
     return route.fulfill({ json: member });
@@ -105,7 +111,7 @@ function answer(route: Route, state: AccessState) {
     method === 'POST' &&
     pathname === `/access/workspaces/${LEGAL.id}/roles`
   ) {
-    const role = { id: 'r-new', ...request.postDataJSON() };
+    const role = { id: 'r-new', ...request.postDataJSON(), revision: 1 };
     state.roles.push(role);
     return route.fulfill({ status: 201, json: role });
   }

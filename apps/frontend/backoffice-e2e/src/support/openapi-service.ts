@@ -23,7 +23,6 @@ const SCENARIO_HEADER = 'x-mock-scenario';
 const SLOW_ANSWER_MS = 1500;
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const FORBIDDEN = 403;
-const ERROR_STATUS = 400;
 const CONFLICT = 409;
 const ETAG_QUOTES = /^(W\/)?"|"$/g;
 
@@ -64,9 +63,9 @@ interface Receipt {
   readonly delivery: Delivery;
 }
 
-/** O que distingue dois pedidos com a mesma chave: o corpo e a revisão. */
+/** O que distingue dois pedidos com a mesma chave: o corpo. A revisão fica fora, como nos serviços. */
 function askedOf(request: Request): string {
-  return `${ifMatchTextOf(request)} ${request.postData()}`;
+  return `${request.postData()}`;
 }
 
 /** Um serviço simulado numa página: o contrato, o estado e o que a conferência achou no caminho. */
@@ -82,7 +81,6 @@ interface ServiceState<World> {
   readonly admits: (workspaceId: string) => boolean;
   /** O prefixo do endereço do painel que o BFF tira antes de chegar ao serviço. */
   readonly prefix: string;
-  readonly undeclaredErrorSchema?: string;
 }
 
 interface Call<World> {
@@ -166,12 +164,10 @@ function checkAnswer<World>({
   if (result.binary !== undefined) {
     return;
   }
-  const isError = result.status >= ERROR_STATUS;
   const problems = state.contract.checkResponse({
     operation,
     status: result.status,
     body: result.body,
-    undeclaredBodySchema: isError ? state.undeclaredErrorSchema : undefined,
   });
   for (const problem of problems) {
     state.violations.push(
@@ -286,12 +282,7 @@ export interface ServiceFakeParams<World> {
   readonly listensTo?: (url: URL) => boolean;
   /** O efeito fora do corpo que a resposta tem no navegador, como o cookie de sessão, feito antes de entregá-la. */
   readonly settle?: () => Promise<void>;
-  /**
-   * O schema nomeado do contrato que vale para o corpo de erro de um status que o contrato declara sem corpo JSON
-   * (`content: {}`); sem ele, esse corpo é desvio.
-   */
-  readonly undeclaredErrorSchema?: string;
-  /** A mesma `Idempotency-Key` com outro corpo ou outra revisão recebe `409 idempotency_key_reused`. */
+  /** A mesma `Idempotency-Key` com outro corpo recebe `409 idempotency_key_reused`. */
   readonly refusesReusedKey?: boolean;
 }
 
@@ -317,7 +308,6 @@ export async function installServiceFake<World>({
   admits = () => true,
   prefix = BFF_PREFIX,
   listensTo = isPanelApiCall,
-  undeclaredErrorSchema,
   settle,
   refusesReusedKey = false,
 }: ServiceFakeParams<World>): Promise<ServiceFake> {
@@ -330,7 +320,6 @@ export async function installServiceFake<World>({
     refusesReusedKey,
     admits,
     prefix,
-    undeclaredErrorSchema,
   };
   await page.route(listensTo, async (route) => {
     const request = route.request();

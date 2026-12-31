@@ -4,6 +4,7 @@ import {
   type BoardRequest,
   bodyOf,
   cardOfPath,
+  expectRevision,
   type HandlerTable,
   newId,
 } from './handler';
@@ -15,6 +16,13 @@ const CREATED = 201;
 const NO_CONTENT = 204;
 const OCTET_STREAM = 'application/octet-stream';
 
+/** WHY: o comentário não se edita, só se exclui; a revisão dele é sempre a primeira. */
+const COMMENT_REVISION = 1;
+
+function commentView(comment: CommentRecord) {
+  return { ...comment, revision: COMMENT_REVISION };
+}
+
 function listComments(request: BoardRequest): BoardAnswer {
   const card = cardOfPath(request);
   const items = request.world.comments.filter(
@@ -22,7 +30,7 @@ function listComments(request: BoardRequest): BoardAnswer {
   );
   return {
     status: OK,
-    body: { items: items.map((item) => ({ ...item })), nextCursor: null },
+    body: { items: items.map(commentView), nextCursor: null },
   };
 }
 
@@ -36,11 +44,12 @@ function addComment(request: BoardRequest): BoardAnswer {
     createdAt: new Date().toISOString(),
   };
   request.world.addComment(comment);
-  return { status: CREATED, body: { ...comment } };
+  return { status: CREATED, body: commentView(comment) };
 }
 
 function removeComment(request: BoardRequest): BoardAnswer {
   cardOfPath(request);
+  expectRevision({ request, current: COMMENT_REVISION });
   request.world.removeComment(request.params.commentId);
   return { status: NO_CONTENT };
 }

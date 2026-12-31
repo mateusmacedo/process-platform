@@ -129,18 +129,11 @@ test.describe('diretório do espaço: grupos, cargos e unidades', () => {
     );
   });
 
-  test('o 409 de outra pessoa mostra a mensagem, e a nova tentativa grava', async ({
+  test('a edição de outra pessoa mostra o valor atual, e a nova tentativa grava', async ({
     page,
     access,
   }) => {
-    const operation = 'put /workspaces/{id}/groups/{groupId}';
     access.seedWorkspace(legalWithDirectory());
-    access.failOperation({
-      operation,
-      status: 409,
-      code: 'conflict',
-      message: 'O agrupamento mudou desde a leitura; tente de novo',
-    });
     await openDirectory(page);
 
     await page
@@ -148,12 +141,20 @@ test.describe('diretório do espaço: grupos, cargos e unidades', () => {
       .click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Nome', { exact: true }).fill('Filial Norte');
+    access.changeGroup({
+      workspaceId: 'w-legal',
+      groupId: SOUTH_UNIT.id,
+      name: 'Filial Sudeste',
+      members: SOUTH_UNIT.members,
+    });
     await dialog.getByRole('button', { name: 'Salvar alterações' }).click();
-    await expect(dialog.getByRole('alert')).toHaveText(
-      'O agrupamento mudou desde a leitura; tente de novo',
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Valor atual: Filial Sudeste',
+    );
+    await expect(dialog.getByLabel('Nome', { exact: true })).toHaveValue(
+      'Filial Norte',
     );
 
-    access.recover(operation);
     await dialog.getByRole('button', { name: 'Salvar alterações' }).click();
 
     await expect(page.getByText('Unidade "Filial Norte" salva.')).toBeVisible();

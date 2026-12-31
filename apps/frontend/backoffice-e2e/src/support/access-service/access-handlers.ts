@@ -1,3 +1,4 @@
+import { requireRevision, revisionOf } from '../revisions';
 import type { ServiceHandlers, ServiceRequest } from '../service-types';
 import type {
   AttributesRecord,
@@ -9,6 +10,7 @@ import type {
   WorkspaceRecord,
 } from './access-records';
 import { type AccessWorld, PERMISSION_CATALOG } from './access-world';
+import { groupOf, memberOf } from './directory-rules';
 
 const OK = 200;
 const CREATED = 201;
@@ -45,11 +47,17 @@ function summaryView(workspace: WorkspaceRecord) {
     id: workspace.id,
     name: workspace.name,
     permissions: [...workspace.permissions],
+    revision: revisionOf(workspace),
   };
 }
 
 function roleView(role: RoleRecord): RoleRecord {
-  return { id: role.id, name: role.name, permissions: [...role.permissions] };
+  return {
+    id: role.id,
+    name: role.name,
+    permissions: [...role.permissions],
+    revision: revisionOf(role),
+  };
 }
 
 /** NOTE: o `access` devolve as pessoas do agrupamento em ordem de id. */
@@ -59,6 +67,7 @@ function groupView(group: GroupRecord): GroupRecord {
     kind: group.kind,
     name: group.name,
     members: [...group.members].sort(),
+    revision: revisionOf(group),
   };
 }
 
@@ -78,6 +87,7 @@ function memberView(workspace: WorkspaceRecord, member: MemberRecord) {
     status: member.status,
     groups: groupReferences(workspace, member.personId),
     attributes: { ...member.attributes },
+    revision: revisionOf(member),
   };
   return member.status === 'pending'
     ? { ...base, invitedAt: INVITED_AT }
@@ -165,17 +175,47 @@ function viewWorkspace({ world, params }: AccessRequest) {
   return { status: OK, body: detailsView(world.workspace(params.id)) };
 }
 
-function renameWorkspace({ world, params, body }: AccessRequest) {
+function requireWorkspaceRevision({ world, params, ifMatch }: AccessRequest) {
+  const current = revisionOf(world.workspace(params.id));
+  requireRevision({ ifMatch, current });
+}
+
+function requireGroupRevision({ world, params, ifMatch }: AccessRequest) {
+  const group = groupOf(world.workspace(params.id), params.groupId);
+  requireRevision({ ifMatch, current: revisionOf(group) });
+}
+
+function requireMemberRevision({ world, params, ifMatch }: AccessRequest) {
+  const member = memberOf(world.workspace(params.id), params.personId);
+  requireRevision({ ifMatch, current: revisionOf(member) });
+}
+
+/** NOTE: o papel que não existe segue para o mundo, que responde `404`. */
+function requireRoleRevision({ world, params, ifMatch }: AccessRequest) {
+  const { roles } = world.workspace(params.id);
+  const role = roles.find((one) => one.id === params.roleId);
+  if (role !== undefined) {
+    requireRevision({ ifMatch, current: revisionOf(role) });
+  }
+}
+
+function renameWorkspace(request: AccessRequest) {
+  const { world, params, body } = request;
+  requireWorkspaceRevision(request);
   const renamed = world.rename(params.id, (body as Named).name.trim());
   return { status: OK, body: summaryView(renamed) };
 }
 
-function deleteWorkspace({ world, params }: AccessRequest) {
+function deleteWorkspace(request: AccessRequest) {
+  const { world, params } = request;
+  requireWorkspaceRevision(request);
   world.deleteWorkspace(params.id);
   return { status: NO_CONTENT };
 }
 
-function deleteRole({ world, params }: AccessRequest) {
+function deleteRole(request: AccessRequest) {
+  const { world, params } = request;
+  requireRoleRevision(request);
   world.deleteRole(params.id, params.roleId);
   return { status: NO_CONTENT };
 }
@@ -191,7 +231,9 @@ function inviteMember({ world, params, body }: AccessRequest) {
   return { status: CREATED, body: memberView(workspace, member) };
 }
 
-function removeMember({ world, params }: AccessRequest) {
+function removeMember(request: AccessRequest) {
+  const { world, params } = request;
+  requireMemberRevision(request);
   world.removeMember(params.id, params.personId);
   return { status: NO_CONTENT };
 }
@@ -200,7 +242,9 @@ interface AttributesBody {
   readonly attributes: AttributesRecord;
 }
 
-function changeAttributes({ world, params, body }: AccessRequest) {
+function changeAttributes(request: AccessRequest) {
+  const { world, params, body } = request;
+  requireMemberRevision(request);
   const member = world.changeAttributes({
     workspaceId: params.id,
     personId: params.personId,
@@ -221,7 +265,9 @@ function createGroup({ world, params, body }: AccessRequest) {
 }
 
 /** NOTE: o tipo não muda; se vier no corpo, o `access` o ignora. */
-function changeGroup({ world, params, body }: AccessRequest) {
+function changeGroup(request: AccessRequest) {
+  const { world, params, body } = request;
+  requireGroupRevision(request);
   const { name, members } = body as NewGroup;
   const group = world.changeGroup({
     workspaceId: params.id,
@@ -232,7 +278,9 @@ function changeGroup({ world, params, body }: AccessRequest) {
   return { status: OK, body: groupView(group) };
 }
 
-function deleteGroup({ world, params }: AccessRequest) {
+function deleteGroup(request: AccessRequest) {
+  const { world, params } = request;
+  requireGroupRevision(request);
   world.deleteGroup(params.id, params.groupId);
   return { status: NO_CONTENT };
 }

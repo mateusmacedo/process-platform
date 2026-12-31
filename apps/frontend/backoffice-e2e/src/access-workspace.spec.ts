@@ -52,7 +52,7 @@ test.describe('espaço de trabalho: renomear e excluir', () => {
     ).toBeVisible();
   });
 
-  test('o 409 de outra pessoa mostra a mensagem, relê o nome e a nova tentativa grava', async ({
+  test('o que outra pessoa renomeou recusa a gravação, mostra o nome atual, conserva o digitado e grava na segunda vez', async ({
     page,
     access,
   }) => {
@@ -71,12 +71,13 @@ test.describe('espaço de trabalho: renomear e excluir', () => {
     await dialog.getByLabel('Nome do espaço').fill('Contratos');
     await dialog.getByRole('button', { name: 'Salvar nome' }).click();
 
-    await expect(dialog.getByRole('alert')).toHaveText(
-      'O espaço mudou desde a leitura; tente de novo',
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Este registro foi alterado por outra pessoa',
     );
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Jurídico (outra pessoa)' }),
-    ).toBeVisible();
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Valor atual: Jurídico (outra pessoa)',
+    );
+    await expect(dialog.getByLabel('Nome do espaço')).toHaveValue('Contratos');
 
     await dialog.getByRole('button', { name: 'Salvar nome' }).click();
 
@@ -156,7 +157,7 @@ test.describe('espaço de trabalho: renomear e excluir', () => {
     expect(access.find('w-legal')).toBeDefined();
   });
 
-  test('o 409 de outra pessoa ao excluir mostra a mensagem e mantém o espaço', async ({
+  test('o que outra pessoa renomeou recusa a exclusão, mostra o nome atual e mantém o espaço', async ({
     page,
     access,
   }) => {
@@ -171,8 +172,8 @@ test.describe('espaço de trabalho: renomear e excluir', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Excluir espaço' }).click();
 
-    await expect(dialog.getByRole('alert')).toHaveText(
-      'O espaço mudou desde a leitura; tente de novo',
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Valor atual: Jurídico 2',
     );
     expect(access.find('w-legal')).toBeDefined();
   });
@@ -265,5 +266,26 @@ test.describe('espaço de trabalho: o que cada permissão libera', () => {
     await expect(
       page.getByRole('button', { name: 'Excluir espaço' }),
     ).toHaveCount(0);
+  });
+});
+
+test.describe('espaço de trabalho: duas pessoas no mesmo registro', () => {
+  test('quem grava por último sobre a leitura antiga é recusado e não apaga o que a outra pessoa fez', async ({
+    page,
+    access,
+  }) => {
+    access.seedWorkspace(legalWorkspace());
+    await page.goto(LEGAL_ADDRESS);
+    await page.getByRole('button', { name: 'Renomear espaço' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Nome do espaço').fill('Contratos');
+
+    access.renameElsewhere({ workspaceId: 'w-legal', name: 'Contencioso' });
+    await dialog.getByRole('button', { name: 'Salvar nome' }).click();
+
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Valor atual: Contencioso',
+    );
+    expect(access.find('w-legal')?.name).toBe('Contencioso');
   });
 });
