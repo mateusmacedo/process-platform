@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.assistance.core.application.service.DeliverPart;
 import dev.processplatform.assistance.core.application.service.ListDataBefore;
 import dev.processplatform.assistance.core.application.service.ReadForm;
@@ -47,10 +48,17 @@ public final class ObservedSuggestionTools implements SuggestionTools {
   private final MetricLines metrics;
   private final Context parent;
   private final Instant startedAt;
+  private final ExpressionEngine dialect;
   private final AtomicBoolean delivered = new AtomicBoolean();
 
   public ObservedSuggestionTools(AnswerLimits limits, Clock clock,
       MetricLines metrics, Context parent) {
+    this(limits, clock, metrics, parent, null);
+  }
+
+  public ObservedSuggestionTools(AnswerLimits limits, Clock clock,
+      MetricLines metrics, Context parent, ExpressionEngine dialect) {
+    this.dialect = dialect;
     this.limits = limits;
     this.clock = clock;
     this.metrics = metrics;
@@ -82,6 +90,7 @@ public final class ObservedSuggestionTools implements SuggestionTools {
             listDataBefore(attempted, progress));
       case EDIT_FIELD -> List.of(readForm(attempted, progress),
           readField(attempted, progress));
+      case EDIT_DEADLINE -> List.of();
     };
   }
 
@@ -139,7 +148,7 @@ public final class ObservedSuggestionTools implements SuggestionTools {
   private Uni<ToolResult> deliver(Suggestion attempted,
       SuggestionProgress progress, PartTool part,
       Map<String, Object> arguments) {
-    return new DeliverPart(progress, limits, clock)
+    return new DeliverPart(progress, limits, clock, dialect)
         .execute(new DeliverPart.Command(attempted, part.partOf(arguments)))
         .invoke(this::measure);
   }

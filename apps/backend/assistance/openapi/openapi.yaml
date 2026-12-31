@@ -243,6 +243,12 @@ components:
             $ref: "#/components/schemas/StepChangeView"
         partial:
           type: boolean
+        unguaranteedData:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnguaranteedDataView"
+          description: "Comparações com um dado que pode faltar: o bloco que o deixa\
+            \ nem sempre é executado antes da decisão."
     QuestionView:
       type: object
       properties:
@@ -386,6 +392,17 @@ components:
         id:
           type: string
         status:
+          type: string
+    UnguaranteedDataView:
+      type: object
+      properties:
+        nodeId:
+          type: string
+        branchId:
+          type: string
+        dataNodeId:
+          type: string
+        dataKey:
           type: string
     Validation:
       type: object

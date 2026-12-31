@@ -9,8 +9,10 @@ import dev.processplatform.assistance.core.domain.model.Proposal;
 import dev.processplatform.assistance.core.domain.model.ProposedExample;
 import dev.processplatform.assistance.core.domain.model.ProposedOperation;
 import dev.processplatform.assistance.core.domain.model.StepChange;
+import dev.processplatform.assistance.core.domain.model.UnguaranteedData;
 import java.util.List;
 import java.util.Map;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * A proposta conferida: o conteúdo depois das revisões, os avisos e a diferença
@@ -22,11 +24,15 @@ import java.util.Map;
  *          cada bloco alterado, antes e depois
  * @param partial
  *          a resposta parou antes de terminar
+ * @param unguaranteedData
+ *          as comparações com dado de um bloco por onde o fluxo pode não passar
  */
 public record ProposalView(List<OperationView> operations,
     List<QuestionView> openQuestions, List<ExampleView> examples,
     ExplanationView explanation, List<String> bypassedApprovals,
-    List<StepChangeView> changedSteps, boolean partial) {
+    List<StepChangeView> changedSteps, boolean partial,
+    @Schema(description = "Comparações com um dado que pode faltar: o bloco "
+        + "que o deixa nem sempre é executado antes da decisão.") List<UnguaranteedDataView> unguaranteedData) {
 
   public record OperationView(String type, String id, String nodeId,
       String port, String targetId, String edgeId, String branchId,
@@ -108,6 +114,15 @@ public record ProposalView(List<OperationView> operations,
     }
   }
 
+  public record UnguaranteedDataView(String nodeId, String branchId,
+      String dataNodeId, String dataKey) {
+
+    static UnguaranteedDataView of(UnguaranteedData data) {
+      return new UnguaranteedDataView(data.nodeId(), data.branchId(),
+          data.dataNodeId(), data.dataKey());
+    }
+  }
+
   static ProposalView of(Proposal proposal) {
     return new ProposalView(
         proposal.operations().stream().map(OperationView::of).toList(),
@@ -116,6 +131,7 @@ public record ProposalView(List<OperationView> operations,
         ExplanationView.of(proposal.explanation()),
         proposal.bypassedApprovals(),
         proposal.changedSteps().stream().map(StepChangeView::of).toList(),
-        proposal.partial());
+        proposal.partial(), proposal.unguaranteedData().stream()
+            .map(UnguaranteedDataView::of).toList());
   }
 }

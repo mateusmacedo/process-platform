@@ -18,7 +18,10 @@ public enum SuggestionIntent {
       EnumSet.of(OperationType.SET_BRANCH_COMPARISON)),
   /** Descreveu quando o campo selecionado aparece ou é obrigatório. */
   EDIT_FIELD("editField", AssistancePermission.UPDATE_PROCESSES,
-      EnumSet.of(OperationType.SET_FIELD_RULE));
+      EnumSet.of(OperationType.SET_FIELD_RULE)),
+  /** Descreveu o prazo do bloco selecionado. */
+  EDIT_DEADLINE("editDeadline", AssistancePermission.UPDATE_PROCESSES,
+      EnumSet.of(OperationType.SET_DEADLINE));
 
   private final String value;
   private final AssistancePermission permission;

@@ -21,7 +21,8 @@ public enum OperationType {
   SET_BRANCH_COMPARISON("setBranchComparison"),
   SET_FIELD_RULE("setFieldRule"),
   SET_DEFAULT_BRANCH("setDefaultBranch"),
-  SET_ASSIGNEE("setAssignee");
+  SET_ASSIGNEE("setAssignee"),
+  SET_DEADLINE("setDeadline");
 
   private final String value;
 

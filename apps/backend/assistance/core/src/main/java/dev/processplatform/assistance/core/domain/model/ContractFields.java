@@ -51,6 +51,9 @@ final class ContractFields {
   static final String OTHER_DATA = "otherDataKeys";
   static final String OPERATION = "operation";
   static final String PARTIAL = "partial";
+  static final String UNGUARANTEED_DATA = "unguaranteedData";
+  static final String DUE_IN = "dueIn";
+  static final String DEADLINE = "deadline";
   static final String PARTS = "parts";
   static final String DATA = "data";
   static final String EXAMPLE = "example";

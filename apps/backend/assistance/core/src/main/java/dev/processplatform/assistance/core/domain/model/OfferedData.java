@@ -49,6 +49,16 @@ record OfferedData(String key, String type, List<String> options) {
     return typed(node, key);
   }
 
+  /** A chave com que as expressões nomeiam o bloco. */
+  static String stepKeyOf(Graph design, String nodeId) {
+    for (OfferedStep step : OfferedStep.of(design)) {
+      if (step.nodeId().equals(nodeId)) {
+        return step.key();
+      }
+    }
+    throw new RefusedProposal(SuggestionFailure.UNKNOWN_DATA);
+  }
+
   private static boolean isLeftBy(Graph design, String nodeId, String key) {
     for (OfferedStep step : OfferedStep.of(design)) {
       if (step.nodeId().equals(nodeId)) {

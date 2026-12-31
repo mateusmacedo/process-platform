@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.assistance.core.RecordTooLarge;
 import dev.processplatform.assistance.core.domain.model.AnswerLimits;
 import dev.processplatform.assistance.core.domain.model.LoopSummary;
@@ -102,9 +103,17 @@ public final class AnswerSuggestion {
   public AnswerSuggestion(Stores stores, MemberPermissions permissions,
       TurnInference inference, SuggestionTools tools, AnswerLimits limits,
       Clock clock) {
+    this(stores, permissions, inference, tools, limits, clock, null);
+  }
+
+  /** Com a linguagem de expressão que confere as regras propostas. */
+  public AnswerSuggestion(Stores stores, MemberPermissions permissions,
+      TurnInference inference, SuggestionTools tools, AnswerLimits limits,
+      Clock clock, ExpressionEngine dialect) {
     this.stores = Objects.requireNonNull(stores, "stores");
     this.generation = new SuggestionGeneration(stores.settings(),
-        stores.reservations(), permissions, inference, tools, limits, clock);
+        stores.reservations(), permissions, inference, tools, limits, clock,
+        dialect);
     this.limits = Objects.requireNonNull(limits, "limits");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.releaseSlot = new ReleaseRequestSlot(stores.openRequests(), clock);
@@ -270,12 +279,13 @@ public final class AnswerSuggestion {
     Suggestion suggestion = progress.suggestion();
     int bypassed = written == null ? 0 : written.bypassedApprovals().size();
     int changed = written == null ? 0 : written.changedSteps().size();
+    int unguaranteed = written == null ? 0 : written.unguaranteedData().size();
     return Uni.createFrom().item(new SuggestionReport(suggestion.id(),
         suggestion.workspace(), suggestion.intent(),
         suggestion.base().draftRevision(), outcome, progress.provider(),
         progress.usage(), suggestion.attempts(), progress.retriedAfter(),
         Duration.between(suggestion.requestedAt(), clock.instant()), bypassed,
-        changed, progress.loop()
+        changed, unguaranteed, progress.loop()
             .markedPartial(written != null && written.partial()),
         progress.overrunMicros(), progress.trail().mark().stage(),
         progress.trail().mark().tool()));

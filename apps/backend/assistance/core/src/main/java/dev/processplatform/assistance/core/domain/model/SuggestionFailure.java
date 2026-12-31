@@ -24,6 +24,8 @@ public enum SuggestionFailure {
   /** A proposta lê um dado que o desenho não tem naquele ponto. */
   UNKNOWN_DATA("unknown_data"),
   UNKNOWN_SOURCE("unknown_source"),
+  /** A regra proposta não se escreve na linguagem de expressão do processo. */
+  OUT_OF_DIALECT("out_of_dialect"),
   /** A proposta muda algo fora do que a pessoa selecionou. */
   OUT_OF_SELECTION("out_of_selection"),
   /** Uma aprovação deixaria de ser alcançada. */

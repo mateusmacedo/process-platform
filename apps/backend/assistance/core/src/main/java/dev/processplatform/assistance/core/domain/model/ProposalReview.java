@@ -1,14 +1,21 @@
 package dev.processplatform.assistance.core.domain.model;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 import dev.processplatform.process.graph.domain.model.Branch;
+import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.GraphPaths;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * A conferência da proposta contra o pedido e o desenho, com as mesmas regras
@@ -17,15 +24,29 @@ import dev.processplatform.process.graph.domain.model.NodeKind;
  */
 final class ProposalReview {
 
+  private static final Pattern DEADLINE_VALUE = Pattern.compile(
+      "[1-9]\\d{0,2} (" + String.join("|", Duration.UNITS) + ")");
+
   private final SuggestionIntent intent;
   private final SuggestionSelection selection;
   private final Graph design;
+  private final ExpressionEngine dialect;
 
   ProposalReview(SuggestionIntent intent, SuggestionSelection selection,
       Graph design) {
+    this(intent, selection, design, null);
+  }
+
+  /**
+   * A conferência que também recusa, com {@code out_of_dialect}, a regra que a
+   * linguagem de expressão não aceita.
+   */
+  ProposalReview(SuggestionIntent intent, SuggestionSelection selection,
+      Graph design, ExpressionEngine dialect) {
     this.intent = intent;
     this.selection = selection;
     this.design = design;
+    this.dialect = dialect;
   }
 
   ProposalVerdict of(Map<String, Object> output) {
@@ -68,37 +89,85 @@ final class ProposalReview {
     if (proposal.saysNothing()) {
       throw outOfContract();
     }
-    Graph after = requireContents(proposal,
+    CheckedContents checked = requireContents(proposal,
         new ProposedDesign(design, selection));
+    Proposal canonical = checked.proposal();
+    Graph after = checked.after();
     if (intent == SuggestionIntent.DESCRIBE_PROCESS) {
-      requireRoutedDecisions(proposal, after);
+      requireRoutedDecisions(canonical, after);
     }
     List<String> bypassed = GuardedApprovals.bypassed(design, after);
     List<StepChange> changes = selection.hasNode()
         ? List.of()
-        : ChangedSteps.between(design, after, proposal.operations());
-    return proposal.reviewed(bypassed, changes);
+        : ChangedSteps.between(design, after, canonical.operations());
+    return canonical.reviewed(bypassed, changes,
+        unguaranteedDataOf(canonical, after));
   }
 
-  /** O desenho como ficaria, depois de conferir cada item da proposta. */
-  private Graph requireContents(Proposal proposal, ProposedDesign proposed) {
+  /** O desenho como ficaria e a proposta com os valores canônicos. */
+  private record CheckedContents(Graph after, Proposal proposal) {
+  }
+
+  /** Confere cada item da proposta contra o desenho como ficaria. */
+  private CheckedContents requireContents(Proposal proposal,
+      ProposedDesign proposed) {
     for (ProposedOperation operation : proposal.operations()) {
       requireAllowed(operation);
       proposed.create(operation);
     }
     proposal.operations().forEach(proposed::link);
+    requireOneRulePerTarget(proposal);
     Graph after = proposed.graph();
+    List<ProposedOperation> operations = new ArrayList<>();
     for (ProposedOperation operation : proposal.operations()) {
-      requireMeaning(proposal, operation, proposed, after);
+      operations.add(requireMeaning(proposal, operation, proposed, after));
     }
     for (OpenQuestion question : proposal.openQuestions()) {
       requireQuestion(question, proposed);
     }
+    List<ProposedExample> examples = new ArrayList<>();
     for (ProposedExample example : proposal.examples()) {
-      requireExample(example, after);
+      examples.add(requireExample(example, after));
     }
     requireExplanation(proposal.explanation(), proposed);
-    return after;
+    return new CheckedContents(after,
+        proposal.withContents(operations, examples));
+  }
+
+  /** Num ajuste, duas regras para o mesmo alvo não dizem qual vale. */
+  private void requireOneRulePerTarget(Proposal proposal) {
+    if (intent == SuggestionIntent.DESCRIBE_PROCESS) {
+      return;
+    }
+    Set<List<String>> targets = new HashSet<>();
+    for (ProposedOperation operation : proposal.operations()) {
+      List<String> target = List.of(operation.type().value(),
+          operation.nodeId(), operation.branchId(), operation.fieldId());
+      if (isRule(operation.type()) && !targets.add(target)) {
+        throw outOfContract();
+      }
+    }
+  }
+
+  private static boolean isRule(OperationType type) {
+    return type == OperationType.SET_BRANCH_COMPARISON
+        || type == OperationType.SET_FIELD_RULE
+        || type == OperationType.SET_DEADLINE;
+  }
+
+  private static List<UnguaranteedData> unguaranteedDataOf(Proposal proposal,
+      Graph after) {
+    List<UnguaranteedData> unguaranteed = new ArrayList<>();
+    for (ProposedOperation operation : proposal.operations()) {
+      if (operation.type() == OperationType.SET_BRANCH_COMPARISON
+          && !GraphPaths.alwaysBefore(after, operation.nodeId())
+              .contains(operation.dataNodeId())) {
+        unguaranteed.add(new UnguaranteedData(operation.nodeId(),
+            operation.branchId(), operation.dataNodeId(),
+            operation.dataKey()));
+      }
+    }
+    return unguaranteed;
   }
 
   private void requireAllowed(ProposedOperation operation) {
@@ -107,20 +176,37 @@ final class ProposalReview {
     }
   }
 
-  /** O que a operação diz, conferido no desenho com a proposta inteira. */
-  private void requireMeaning(Proposal proposal, ProposedOperation operation,
-      ProposedDesign proposed, Graph after) {
+  /** A operação conferida no desenho, com o valor na forma canônica. */
+  private ProposedOperation requireMeaning(Proposal proposal,
+      ProposedOperation operation, ProposedDesign proposed, Graph after) {
     OperationType type = operation.type();
     if (type == OperationType.SET_BRANCH_COMPARISON) {
-      requireComparison(operation,
+      return requireComparison(operation,
           proposed.changeableNode(operation.nodeId()), after);
-    } else if (type == OperationType.SET_DEFAULT_BRANCH) {
+    }
+    if (type == OperationType.SET_FIELD_RULE) {
+      return requireRule(operation,
+          proposed.changeableNode(operation.nodeId()));
+    }
+    if (type == OperationType.SET_DEFAULT_BRANCH) {
       requireDefaultBranch(proposal, operation);
-    } else if (type == OperationType.SET_FIELD_RULE) {
-      requireRule(operation, proposed.changeableNode(operation.nodeId()));
     } else if (type == OperationType.SET_ASSIGNEE) {
       requireAssignee(operation,
           proposed.changeableNode(operation.nodeId()));
+    } else if (type == OperationType.SET_DEADLINE) {
+      requireDeadline(operation,
+          proposed.changeableNode(operation.nodeId()));
+    }
+    return operation;
+  }
+
+  private void requireDeadline(ProposedOperation operation, Node node) {
+    if (intent == SuggestionIntent.EDIT_DEADLINE) {
+      requireSelected(node.id(), selection.nodeId());
+    }
+    if (!DEADLINE_VALUE.matcher(operation.value()).matches()
+        || !StepBlocks.takesDeadline(node)) {
+      throw outOfContract();
     }
   }
 
@@ -185,29 +271,73 @@ final class ProposalReview {
             && operation.branchId().equals(branchId));
   }
 
-  private void requireComparison(ProposedOperation operation, Node decision,
-      Graph after) {
+  private ProposedOperation requireComparison(ProposedOperation operation,
+      Node decision, Graph after) {
     if (OpenLevel.branchOf(decision, operation.branchId()) == null) {
       throw unknownReference();
     }
     requireSelected(operation.branchId(), selection.branchId());
     OfferedData data = OfferedData.readBy(after, decision.id(),
         operation.dataNodeId(), operation.dataKey());
-    ComparisonOperators.requireInBranch(data, operation.operator(),
-        operation.value());
+    ProposedOperation canonical = operation
+        .withValue(canonicalValue(data, operation.value()));
+    ComparisonOperators.requireInBranch(data, canonical.operator(),
+        canonical.value());
+    if (dialect != null) {
+      String reference = ExpressionEngine.STEPS_ROOT + "."
+          + OfferedData.stepKeyOf(after, canonical.dataNodeId()) + "."
+          + canonical.dataKey();
+      requireInDialect(dialect.check(written(reference, data, canonical)));
+    }
+    return canonical;
   }
 
-  private void requireRule(ProposedOperation operation, Node node) {
+  private ProposedOperation requireRule(ProposedOperation operation,
+      Node node) {
     if (OpenLevel.fieldOf(node, operation.fieldId()) == null) {
       throw unknownReference();
     }
     requireSelected(operation.fieldId(), selection.fieldId());
-    if (operation.hasComparison()) {
-      OfferedData data = OfferedData.before(node, operation.fieldId(),
-          operation.dataKey());
-      ComparisonOperators.requireInField(data, operation.operator(),
-          operation.value());
+    if (!operation.hasComparison()) {
+      return operation;
     }
+    OfferedData data = OfferedData.before(node, operation.fieldId(),
+        operation.dataKey());
+    ProposedOperation canonical = operation
+        .withValue(canonicalValue(data, operation.value()));
+    ComparisonOperators.requireInField(data, canonical.operator(),
+        canonical.value());
+    if (dialect != null) {
+      String reference = ExpressionEngine.FORM_ROOT + "."
+          + canonical.dataKey();
+      requireInDialect(
+          dialect.checkFormRule(written(reference, data, canonical)));
+    }
+    return canonical;
+  }
+
+  private static String written(String reference, OfferedData data,
+      ProposedOperation operation) {
+    return ConditionWriting.write(reference, data.type(), operation.operator(),
+        operation.value());
+  }
+
+  private static void requireInDialect(ExpressionEngine.Check check) {
+    if (check instanceof ExpressionEngine.Broken) {
+      throw new RefusedProposal(SuggestionFailure.OUT_OF_DIALECT);
+    }
+  }
+
+  /**
+   * O número que a pessoa escreveu em português na forma com ponto decimal; o
+   * valor dos demais tipos e o das perguntas de presença ficam como vieram.
+   */
+  private static String canonicalValue(OfferedData data, String value) {
+    if (!StepBlocks.NUMBER.equals(data.type()) || value.isEmpty()) {
+      return value;
+    }
+    return BrazilianAmount.canonical(value)
+        .orElseThrow(ProposalReview::outOfContract);
   }
 
   /** Com um ramo ou um campo selecionado, só ele muda. */
@@ -235,7 +365,7 @@ final class ProposalReview {
     }
   }
 
-  private void requireExample(ProposedExample example, Graph after) {
+  private ProposedExample requireExample(ProposedExample example, Graph after) {
     if (intent == SuggestionIntent.DESCRIBE_PROCESS
         || example.values().isEmpty()) {
       throw outOfContract();
@@ -246,10 +376,15 @@ final class ProposalReview {
             example.expectedBranchId()) == null) {
       throw unknownReference();
     }
+    List<ExampleValue> values = new ArrayList<>();
     for (ExampleValue value : example.values()) {
-      ComparisonOperators.requireValue(dataOf(value, selected, after),
-          value.value());
+      OfferedData data = dataOf(value, selected, after);
+      String canonical = canonicalValue(data, value.value());
+      ComparisonOperators.requireValue(data, canonical);
+      values.add(new ExampleValue(value.nodeId(), value.dataKey(), canonical));
     }
+    return new ProposedExample(values, example.expectedBranchId(),
+        example.expectedVisible());
   }
 
   private OfferedData dataOf(ExampleValue value, Node selected,

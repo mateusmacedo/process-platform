@@ -16,6 +16,7 @@ dependencies {
   implementation project(':inference-langchain4j')
   implementation project(':machine-client')
   implementation project(':outbox')
+  implementation project(':process-cel')
   implementation project(':tracing')
   implementation 'io.quarkus:quarkus-amazon-lambda'
   implementation 'io.quarkus:quarkus-arc'

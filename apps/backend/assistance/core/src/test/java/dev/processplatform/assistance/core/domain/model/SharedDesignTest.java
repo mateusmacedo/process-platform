@@ -49,9 +49,9 @@ class SharedDesignTest {
       Purchase.DECISION, Purchase.HIGH, "");
   private static final SuggestionSelection REASON_FIELD = new SuggestionSelection(
       Purchase.REQUEST, "", Purchase.REASON);
-  private static final String AMOUNT_RULE = "vaza-regra-do-valor";
-  private static final String URGENT_RULE = "vaza-regra-da-urgencia";
-  private static final String REASON_RULE = "vaza-regra-do-motivo";
+  private static final String AMOUNT_RULE = "has(formulario.vaza_regra_do_valor)";
+  private static final String URGENT_RULE = "has(formulario.vaza_regra_da_urgencia)";
+  private static final String REASON_RULE = "has(formulario.vaza_regra_do_motivo)";
   private static final List<String> TRACES = List.of(AMOUNT_RULE, URGENT_RULE,
       REASON_RULE, "vaza-inicial-valor", "vaza-inicial-urgente",
       "vaza-inicial-motivo", "vaza-conexao", "vaza-caminho", "vaza-mensagem",
@@ -118,6 +118,7 @@ class SharedDesignTest {
           "");
       case EDIT_BRANCH -> HIGH_BRANCH;
       case EDIT_FIELD -> REASON_FIELD;
+      case EDIT_DEADLINE -> new SuggestionSelection(Purchase.REQUEST, "", "");
     };
 
     Graph shared = SharedDesign.of(intent, selection, withPrivateData());

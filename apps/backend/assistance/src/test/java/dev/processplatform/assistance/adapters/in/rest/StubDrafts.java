@@ -7,6 +7,7 @@ import dev.processplatform.assistance.core.domain.model.DraftSnapshot;
 import dev.processplatform.assistance.core.domain.model.Purchase;
 import dev.processplatform.assistance.core.domain.model.WorkspaceId;
 import dev.processplatform.assistance.core.domain.port.out.ProcessDrafts;
+import dev.processplatform.process.graph.domain.model.Graph;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -25,6 +26,11 @@ public class StubDrafts implements ProcessDrafts {
   public void clear() {
     drafts = seeded();
     failure = null;
+  }
+
+  public void draft(Graph design) {
+    drafts.put(Scenario.WORKSPACE, Scenario.PROCESS,
+        new DraftSnapshot(Scenario.REVISION, design));
   }
 
   public void failWith(AssistanceError error) {

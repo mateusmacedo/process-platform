@@ -28,7 +28,8 @@ public final class AssistanceError extends RuntimeException {
     CHANGES_CURSOR_EXPIRED("changes_cursor_expired"),
     SUGGESTION_SLOT_BUSY("suggestion_slot_busy"),
     WORKSPACE_DELETED("workspace_deleted"),
-    RESOLUTION_CONFLICT("resolution_conflict");
+    RESOLUTION_CONFLICT("resolution_conflict"),
+    ADVANCED_EXPRESSION("advanced_expression");
 
     private final String value;
 
@@ -135,6 +136,13 @@ public final class AssistanceError extends RuntimeException {
   public static AssistanceError contextTooLarge() {
     return new AssistanceError(Code.CONTEXT_TOO_LARGE,
         "O desenho é grande demais para a assistência. Continue à mão.",
+        List.of());
+  }
+
+  /** A regra atual foi escrita à mão, fora do que a assistência lê. */
+  public static AssistanceError advancedExpression() {
+    return new AssistanceError(Code.ADVANCED_EXPRESSION,
+        "Esta regra foi escrita à mão e a assistência não a altera.",
         List.of());
   }
 

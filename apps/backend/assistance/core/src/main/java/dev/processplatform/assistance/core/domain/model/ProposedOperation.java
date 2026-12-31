@@ -25,6 +25,13 @@ public record ProposedOperation(OperationType type, String id, String nodeId,
     options = List.copyOf(options);
   }
 
+  /** A mesma operação, com outro valor. */
+  ProposedOperation withValue(String newValue) {
+    return new ProposedOperation(type, id, nodeId, port, targetId, edgeId,
+        branchId, fieldId, kind, label, source, fieldType, key, required,
+        options, dataNodeId, dataKey, operator, newValue, assignee);
+  }
+
   /** A regra do campo que só muda se ele é obrigatório. */
   boolean hasComparison() {
     return !(dataKey.isEmpty() && operator.isEmpty() && value.isEmpty());

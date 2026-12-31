@@ -7,6 +7,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import org.jboss.logging.Logger;
 
+import dev.processplatform.process.cel.CelExpressionEngine;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.assistance.consumer.adapters.in.tool.ObservedSuggestionTools;
 import dev.processplatform.assistance.consumer.adapters.out.inference.ObservedTurnInference;
 import dev.processplatform.assistance.core.application.service.AnswerSuggestion;
@@ -25,6 +27,8 @@ import io.smallrye.mutiny.Uni;
  */
 @ApplicationScoped
 public class Answering {
+
+  private final ExpressionEngine dialect = new CelExpressionEngine();
 
   private static final Logger LOG = Logger.getLogger(Answering.class);
   private static final String SPEND_PERCENT = "SpendCommittedPercent";
@@ -51,8 +55,8 @@ public class Answering {
         permissions,
         new ObservedTurnInference(inference, metrics, command.suggestion(),
             parent),
-        new ObservedSuggestionTools(limits, clock, metrics, parent),
-        limits, clock);
+        new ObservedSuggestionTools(limits, clock, metrics, parent, dialect),
+        limits, clock, dialect);
     return answerSuggestion.execute(command).call(this::measureSpend);
   }
 

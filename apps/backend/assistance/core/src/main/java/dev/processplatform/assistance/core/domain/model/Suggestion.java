@@ -12,6 +12,7 @@ import dev.processplatform.inference.domain.model.InferenceProvider;
 import dev.processplatform.inference.domain.model.PastTurn;
 import dev.processplatform.inference.domain.model.TurnRequest;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * Uma sugestão, do pedido ao desfecho: aguardando, pronta, falhou com o motivo
@@ -58,6 +59,8 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
       Graph process, RequestLimits limits, Instant now) {
     Graph level = OpenLevel.of(process, request.base().levelPath());
     OpenLevel.requireSelected(level, request.selection());
+    OpenLevel.requireReadableRule(level, request.intent(),
+        request.selection());
     SuggestionMaterial material = new SuggestionMaterial(request.text(),
         request.answers(),
         SharedDesign.of(request.intent(), request.selection(), level));
@@ -185,17 +188,29 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
 
   /** Confere o conjunto das partes como uma resposta inteira. */
   public ProposalVerdict reviewParts(List<SuggestionPart> parts) {
-    return new ProposalReview(intent, selection, material.design())
+    return reviewParts(parts, null);
+  }
+
+  /** Confere as partes também contra a linguagem de expressão. */
+  public ProposalVerdict reviewParts(List<SuggestionPart> parts,
+      ExpressionEngine dialect) {
+    return new ProposalReview(intent, selection, material.design(), dialect)
         .of(new SuggestedParts(parts).assembled());
   }
 
   /** O motivo para não aceitar mais uma parte, quando há um. */
   public Optional<SuggestionFailure> refusalOf(SuggestionPart candidate,
       List<SuggestionPart> received) {
+    return refusalOf(candidate, received, null);
+  }
+
+  /** O motivo, conferido também contra a linguagem de expressão. */
+  public Optional<SuggestionFailure> refusalOf(SuggestionPart candidate,
+      List<SuggestionPart> received, ExpressionEngine dialect) {
     SuggestedParts parts = new SuggestedParts(received);
     return parts.refusalOf(candidate, material)
-        .or(() -> new ProposalReview(intent, selection, material.design())
-            .refusalSoFar(parts.with(candidate).assembled()));
+        .or(() -> new ProposalReview(intent, selection, material.design(),
+            dialect).refusalSoFar(parts.with(candidate).assembled()));
   }
 
   /** A parte com o número que ela ganha depois das recebidas. */

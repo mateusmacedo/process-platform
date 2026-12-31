@@ -31,6 +31,10 @@ public record SuggestionSelection(String nodeId, String branchId,
   }
 
   void requireFor(SuggestionIntent intent) {
+    if (intent == SuggestionIntent.EDIT_DEADLINE && nodeId.isEmpty()) {
+      throw AssistanceError.invalidField("selection.nodeId",
+          "Selecione o bloco que você quer ajustar.");
+    }
     if (intent == SuggestionIntent.EDIT_BRANCH && branchId.isEmpty()) {
       throw AssistanceError.invalidField("selection.branchId",
           "Selecione o ramo que você quer ajustar.");

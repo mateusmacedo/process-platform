@@ -36,6 +36,7 @@ import static dev.processplatform.assistance.core.domain.model.ContractFields.SO
 import static dev.processplatform.assistance.core.domain.model.ContractFields.TARGET_ID;
 import static dev.processplatform.assistance.core.domain.model.ContractFields.TEXT;
 import static dev.processplatform.assistance.core.domain.model.ContractFields.TYPE;
+import static dev.processplatform.assistance.core.domain.model.ContractFields.UNGUARANTEED_DATA;
 import static dev.processplatform.assistance.core.domain.model.ContractFields.VALUE;
 import static dev.processplatform.assistance.core.domain.model.ContractFields.VALUES;
 
@@ -91,6 +92,7 @@ final class ProposalContract {
     Map<String, Object> answer = new LinkedHashMap<>(values);
     answer.remove(BYPASSED_APPROVALS);
     answer.remove(CHANGED_STEPS);
+    answer.remove(UNGUARANTEED_DATA);
     answer.remove(PARTIAL);
     ShapedObject stored = new ShapedObject(values);
     List<String> bypassed = values.containsKey(BYPASSED_APPROVALS)
@@ -103,7 +105,15 @@ final class ProposalContract {
             change.map(AFTER)));
       }
     }
-    Proposal proposal = read(answer).reviewed(bypassed, changes);
+    List<UnguaranteedData> unguaranteed = new ArrayList<>();
+    if (values.containsKey(UNGUARANTEED_DATA)) {
+      for (ShapedObject data : stored.objects(UNGUARANTEED_DATA)) {
+        unguaranteed.add(new UnguaranteedData(data.text(NODE_ID),
+            data.text(BRANCH_ID), data.text(DATA_NODE_ID),
+            data.text(DATA_KEY)));
+      }
+    }
+    Proposal proposal = read(answer).reviewed(bypassed, changes, unguaranteed);
     return Boolean.TRUE.equals(values.get(PARTIAL))
         ? proposal.asPartial()
         : proposal;
@@ -178,7 +188,8 @@ final class ProposalContract {
             + "ramo; setDefaultBranch marca, por nodeId e branchId, o ramo "
             + "seguido quando nenhuma condição vale; "
             + "setFieldRule diz quando um campo aparece e se é "
-            + "obrigatório; setAssignee diz quem responde pelo bloco",
+            + "obrigatório; setAssignee diz quem responde pelo bloco; "
+            + "setDeadline define o prazo de um bloco",
         OperationType.codes()));
     fields.put(ID, new Text(
         "Identificador novo, inventado por você, do bloco, ramo ou campo que "
@@ -222,9 +233,11 @@ final class ProposalContract {
         "A comparação; filled e empty perguntam só se há resposta",
         orBlank(ComparisonOperators.CODES)));
     fields.put(VALUE, new Text(
-        "O valor comparado, pelo tipo do dado: número só com dígitos e ponto "
-            + "decimal, data como 2026-12-31, true ou false na caixa de "
-            + "marcar e a opção como está escrita"));
+        "O valor comparado, pelo tipo do dado: número como a pessoa "
+            + "escreveu (1.000,00, mil ou R$ 1.000), data como 2026-12-31, "
+            + "true ou false na caixa de marcar e a opção como está escrita; "
+            + "em setDeadline, quantidade inteira e unidade em inglês, como "
+            + "2 days (minutes, hours, days ou weeks)"));
     fields.put(ASSIGNEE, new Text(
         "Em setAssignee, a pessoa ou o grupo como o texto diz"));
     return new ObjectOf(

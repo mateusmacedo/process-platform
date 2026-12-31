@@ -5,6 +5,8 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+import dev.processplatform.process.graph.domain.model.EventDefinition;
+import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 
 /** Os blocos e os tipos de campo que uma proposta pode criar. */
@@ -43,6 +45,21 @@ final class StepBlocks {
       }
     }
     throw new RefusedProposal(SuggestionFailure.OUT_OF_CONTRACT);
+  }
+
+  /**
+   * Têm prazo a tarefa humana, a aprovação e a espera de evento que não tem
+   * relógio próprio, que o editor acusa como prazo em conflito.
+   */
+  static boolean takesDeadline(Node node) {
+    return node.kind() == NodeKind.HUMAN_TASK
+        || node.kind() == NodeKind.APPROVAL
+        || node.kind() == NodeKind.WAIT_EVENT && !isTimed(node);
+  }
+
+  private static boolean isTimed(Node node) {
+    return node.data().eventDefinitions().stream()
+        .anyMatch(EventDefinition.TimerDefinition.class::isInstance);
   }
 
   /** Só a tarefa humana e a aprovação têm responsável. */

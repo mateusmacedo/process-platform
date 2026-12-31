@@ -23,8 +23,8 @@ public record SuggestionReport(SuggestionId id, WorkspaceId workspace,
     SuggestionIntent intent, long draftRevision, String outcome,
     InferenceProvider provider, InferenceUsage usage, int attempts,
     List<SuggestionFailure> retriedAfter, Duration elapsed,
-    int bypassedApprovals, int changedSteps, LoopSummary loop,
-    long overrunMicros, SuggestionStage stage, String tool) {
+    int bypassedApprovals, int changedSteps, int unguaranteedData,
+    LoopSummary loop, long overrunMicros, SuggestionStage stage, String tool) {
 
   /** Outra execução já está com a sugestão, ou a encerrou no mesmo instante. */
   public static final String IN_PROGRESS = "in_progress";

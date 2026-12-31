@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.Map;
 import java.util.Objects;
 
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.assistance.core.domain.model.AnswerLimits;
 import dev.processplatform.assistance.core.domain.model.GateReason;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
@@ -29,9 +30,16 @@ public final class DeliverPart {
   private final SuggestionProgress progress;
   private final AnswerLimits limits;
   private final Clock clock;
+  private final ExpressionEngine dialect;
 
   public DeliverPart(SuggestionProgress progress, AnswerLimits limits,
       Clock clock) {
+    this(progress, limits, clock, null);
+  }
+
+  public DeliverPart(SuggestionProgress progress, AnswerLimits limits,
+      Clock clock, ExpressionEngine dialect) {
+    this.dialect = dialect;
     this.progress = Objects.requireNonNull(progress, "progress");
     this.limits = Objects.requireNonNull(limits, "limits");
     this.clock = Objects.requireNonNull(clock, "clock");
@@ -40,11 +48,12 @@ public final class DeliverPart {
   public Uni<ToolResult> execute(Command command) {
     Suggestion attempted = command.attempted();
     return progress.parts(attempted.workspace(), attempted.id())
-        .flatMap(received -> attempted.refusalOf(command.part(), received)
-            .map(reason -> Uni.createFrom()
-                .item(ToolResult.refused(reason.value())))
-            .orElseGet(() -> store(attempted,
-                Suggestion.next(command.part(), received))));
+        .flatMap(
+            received -> attempted.refusalOf(command.part(), received, dialect)
+                .map(reason -> Uni.createFrom()
+                    .item(ToolResult.refused(reason.value())))
+                .orElseGet(() -> store(attempted,
+                    Suggestion.next(command.part(), received))));
   }
 
   private Uni<ToolResult> store(Suggestion attempted, SuggestionPart part) {
