@@ -15,7 +15,7 @@
     {
       "type": "timeseries",
       "title": "Sugestões por desfecho",
-      "description": "Uma por sugestão encerrada pelo consumidor: pronta ou a causa da falha.",
+      "description": "Uma por sugestão encerrada pelo consumidor: pronta ou a causa da falha, como out_of_dialect (a regra escrita não é lida pelo motor de expressão).",
       "targets": [
         {
           "refId": "A",
@@ -153,7 +153,7 @@
     {
       "type": "timeseries",
       "title": "Partes recusadas",
-      "description": "Parte que não passou na conferência, por motivo.",
+      "description": "Parte que não passou na conferência, por motivo, como unknown_data (dado que o desenho não tem) e out_of_dialect (regra que o motor de expressão não lê).",
       "targets": [
         {
           "refId": "A",
@@ -521,7 +521,7 @@
     {
       "type": "timeseries",
       "title": "O que a pessoa fez com a sugestão",
-      "description": "Uma por sugestão respondida no painel, por intenção: aplicada (applied), aplicada em parte (partial), descartada (discarded) ou obsoleta (obsolete). Repetir o mesmo registro não conta de novo.",
+      "description": "Uma por sugestão respondida no painel, por intenção: aplicada (applied), aplicada em parte (partial), descartada (discarded) ou obsoleta (obsolete). O ajuste de prazo é a intenção editDeadline. Repetir o mesmo registro não conta de novo.",
       "targets": [
         {
           "refId": "A",
@@ -730,6 +730,76 @@
         "x": 0,
         "y": 90,
         "w": 24,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Pedidos recusados",
+      "description": "Pedido que a API respondeu com erro, por código, como advanced_expression (a regra atual foi escrita à mão e o ajuste assistido não a troca).",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (codigo) (count_over_time({service_name=\"assistance\"} |= `\"Name\":\"RequestRefusals\"` | json codigo=\"code\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{codigo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 20,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 99,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Dados não garantidos",
+      "description": "Soma, por resposta, dos dados usados numa regra que podem vir de uma etapa que nem sempre roda antes dela.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(sum_over_time({service_name=\"assistance-consumer\"} |= `Suggestion answered` | regexp `unguaranteedData=(?P<dados>\\d+)` | unwrap dados | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "dados não garantidos"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 21,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 99,
+        "w": 12,
         "h": 9
       }
     }
