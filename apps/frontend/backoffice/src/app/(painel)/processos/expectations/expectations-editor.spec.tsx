@@ -24,11 +24,11 @@ const CONDITION_INPUT = 'Condição do ramo Diretoria';
 
 const ISSUE: ValidationIssue = {
   key: 'unknown_data:alcada:alto',
-  code: 'unknown_data',
+  code: 'rule-condition',
   severity: 'error',
   nodeId: 'alcada',
   itemId: 'alto',
-  field: 'condition',
+  field: 'branches',
   message: MISSING,
 };
 
