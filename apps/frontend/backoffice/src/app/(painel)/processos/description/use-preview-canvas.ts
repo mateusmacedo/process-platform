@@ -2,6 +2,7 @@ import { NodeChangeset, useReactFlow, useViewportStore } from '@xyflow/react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import type { ProcessNode } from '../process-graph';
+import { WHOLE_DRAWING_VIEW } from '../whole-drawing-view';
 import type { CanvasPreview } from './canvas-preview';
 
 const PROPOSED_CLASS = 'process-editor__proposed';
@@ -97,12 +98,13 @@ function reducedMotion(): boolean {
 }
 
 /**
- * Leva a câmera ao bloco proposto que nasceu fora da vista, só enquanto a pessoa não mexeu nela.
+ * Leva a câmera ao bloco proposto que nasceu fora da vista e, quando a prévia termina, ao desenho inteiro, só
+ * enquanto a pessoa não mexeu nela.
  *
  * NOTE: `markMoved` recebe o evento do `onMoveStart`, que é nulo quando o movimento veio do código.
  */
 export function usePreviewCamera(preview: CanvasPreview | undefined) {
-  const { getViewport, setCenter } = useReactFlow();
+  const { getViewport, setCenter, fitView } = useReactFlow();
   const width = useViewportStore((state) => state.width);
   const height = useViewportStore((state) => state.height);
   const moved = useRef(false);
@@ -111,6 +113,10 @@ export function usePreviewCamera(preview: CanvasPreview | undefined) {
   const follow = useEffectEvent((shown: CanvasPreview | undefined) => {
     const known = seen.current;
     seen.current = shown?.proposedIds ?? new Set();
+    const ended = shown === undefined && known.size > 0;
+    if (ended && !moved.current && !tooSmall({ width, height })) {
+      void fitView(WHOLE_DRAWING_VIEW);
+    }
     const arrived = shown?.graph.nodes.findLast(
       (node) => shown.proposedIds.has(node.id) && !known.has(node.id),
     );

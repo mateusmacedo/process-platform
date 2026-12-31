@@ -1,11 +1,10 @@
-import { updateLevel } from './editor-document';
+import { arrangeLevel } from './arrange-level';
 import {
   type AlignMode,
   alignSelection,
   type DistributeAxis,
   distributeSelection,
 } from './model/arrange';
-import { autoLayout } from './model/auto-layout';
 import { createBlock } from './model/block-factory';
 import type { BlockKind, Point } from './model/blocks';
 import {
@@ -160,21 +159,7 @@ export function createStructureCommands(params: StructureCommandsParams) {
 
   function arrangeAutomatically() {
     changeDocument({
-      update: (document) => {
-        const atRoot = path.length === 0;
-        const lanes = atRoot ? document.lanes : [];
-        let laidOutLanes = lanes;
-        const laidOut = updateLevel({
-          document,
-          path,
-          update: (graph) => {
-            const result = autoLayout({ graph, lanes });
-            laidOutLanes = result.lanes;
-            return result.graph;
-          },
-        });
-        return atRoot ? { ...laidOut, lanes: laidOutLanes } : laidOut;
-      },
+      update: (document) => arrangeLevel({ document, path }),
     });
   }
 

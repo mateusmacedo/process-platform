@@ -47,7 +47,9 @@ interface ServerCheck {
 }
 
 /** O `EditorDocument` do documento materializado, no formato do React Flow. */
-function editorDocumentOf({ proposed }: EditorChange): EditorDocument {
+export function editorDocumentOf({
+  proposed,
+}: Pick<EditorChange, 'proposed'>): EditorDocument {
   return { ...proposed, graph: toProcessGraph(proposed.graph) };
 }
 
