@@ -1,5 +1,7 @@
 package dev.processplatform.access.core.application.service;
 
+import java.util.UUID;
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -61,12 +63,34 @@ class InMemoryMemberships implements Memberships {
   public Uni<Void> remove(Membership membership, List<DirectoryGroup> left) {
     return Uni.createFrom().item(() -> {
       requireCurrentVersion(membership);
+      requireUnchangedMark(membership);
       left.forEach(group -> groups
           .requireCurrentVersion(membership.workspace(), group));
       left.forEach(group -> groups.write(membership.workspace(), group));
       stored.remove(current(membership.workspace(), membership.person()));
       return null;
     });
+  }
+
+  /** A marca que o cadastro de um agente deixa no vínculo da supervisora. */
+  void markSupervisor(WorkspaceId workspace, PersonId person) {
+    Membership member = current(workspace, person);
+    if (member == null || member.pending()) {
+      throw AccessError.invalidField("supervisorId",
+          "A supervisora precisa ser membro ativo do espaço");
+    }
+    stored.remove(member);
+    stored.add(new Membership(member.workspace(), member.person(),
+        member.roles(), member.version(), member.status(), member.invitedAt(),
+        member.attributes(), UUID.randomUUID().toString()));
+  }
+
+  private void requireUnchangedMark(Membership membership) {
+    Membership current = current(membership.workspace(), membership.person());
+    if (!Objects.equals(current.supervisionMark(),
+        membership.supervisionMark())) {
+      throw AccessError.preconditionFailed("O membro mudou desde a leitura");
+    }
   }
 
   private long requireCurrentVersion(Membership membership) {

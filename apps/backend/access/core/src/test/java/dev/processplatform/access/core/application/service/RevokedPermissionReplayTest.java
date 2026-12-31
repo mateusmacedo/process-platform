@@ -240,7 +240,7 @@ class RevokedPermissionReplayTest {
   @Test
   void repeatsTheRemovalOfWhoLeftByTheirOwnRequest() {
     RemoveMember remove = new RemoveMember(legal.resolveGrants,
-        legal.memberships, legal.groups, legal.receipts);
+        legal.memberships, legal.groups, legal.agents, legal.receipts);
     answered(
         remove.execute(actor(BIA), ID, BIA, legal.memberRevision(BIA), KEY));
 

@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.access.adapters.out.persistence.InMemoryAgents;
 import dev.processplatform.access.adapters.out.persistence.InMemoryMemberships;
 import dev.processplatform.access.core.domain.model.GroupKind;
 import dev.processplatform.access.core.domain.model.Permission;
@@ -46,6 +47,9 @@ class ConcurrentEditTest {
 
   @Inject
   InMemoryMemberships memberships;
+
+  @Inject
+  InMemoryAgents agents;
 
   private WorkspaceId workspace;
 
@@ -114,6 +118,50 @@ class ConcurrentEditTest {
         .header("ETag", "\"2\"");
     changeAttributes(person, FIRST).then().statusCode(412);
     revised(FIRST).delete(path("/members/" + person)).then().statusCode(412);
+  }
+
+  @Test
+  void refusesASecondEditOfAnAgentReadBeforeTheFirst() {
+    PersonId supervisor = seededMember("Eva");
+    String agent = seeds.agent(workspace, supervisor).value();
+
+    editAgent(agent, supervisor, "Primeiro").then().statusCode(200)
+        .header("ETag", "\"2\"").body("revision", is(2));
+
+    editAgent(agent, supervisor, "Segundo").then().statusCode(412)
+        .body("error.code", is("precondition_failed"));
+  }
+
+  @Test
+  void refusesASecondSwitchOfTheAgentsReadBeforeTheFirst() {
+    revised(NEW_MEMBER).body(Map.of("enabled", true))
+        .put(path("/agent-operators")).then().statusCode(200)
+        .header("ETag", FIRST).body("revision", is(1));
+
+    revised(NEW_MEMBER).body(Map.of("enabled", false))
+        .put(path("/agent-operators")).then().statusCode(412)
+        .body("error.code", is("precondition_failed"));
+    given().contentType(ContentType.JSON).body(Map.of("enabled", false))
+        .when().put(path("/agent-operators")).then().statusCode(428);
+  }
+
+  @Test
+  void keepsTheSupervisorWhoGotAnAgentWhileBeingRemoved() {
+    PersonId person = seededMember("Gil");
+    AtomicInteger registered = new AtomicInteger();
+    agents.afterNextListing(() -> Uni.createFrom()
+        .item(() -> given().contentType(ContentType.JSON)
+            .body(registration(person, "Novo")).post(path("/agents"))
+            .statusCode())
+        .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+        .invoke(registered::set));
+
+    revised(FIRST).delete(path("/members/" + person.value())).then()
+        .statusCode(412).body("error.code", is("precondition_failed"));
+
+    assertEquals(201, registered.get());
+    given().when().get(path("/members/" + person.value())).then()
+        .statusCode(200);
   }
 
   @Test
@@ -249,5 +297,24 @@ class ConcurrentEditTest {
   private Response changeAttributes(String person, String revision) {
     return revised(revision).body(Map.of("attributes", Map.of()))
         .put(path("/members/" + person + "/attributes"));
+  }
+
+  private PersonId seededMember(String name) {
+    PersonId person = seeds.person(name);
+    seeds.member(workspace, person, Permission.BOARDS_READ);
+    return person;
+  }
+
+  private Response editAgent(String agent, PersonId supervisor, String name) {
+    return revised(FIRST).body(registration(supervisor, name))
+        .put(path("/agents/" + agent));
+  }
+
+  private static Map<String, Object> registration(PersonId supervisor,
+      String name) {
+    return Map.of("name", name, "supervisorId", supervisor.value(), "profile",
+        Map.of("name", "purpose-triage", "version", 1), "provider",
+        "anthropic", "reads", List.of("justification"), "writes",
+        List.of("purpose"), "actions", List.of("contribute"));
   }
 }

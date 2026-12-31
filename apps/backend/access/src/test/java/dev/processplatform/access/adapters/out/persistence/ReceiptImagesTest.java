@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,6 +15,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import dev.processplatform.agent.profiles.domain.model.AgentAction;
+import dev.processplatform.access.core.domain.model.ModelProvider;
+import dev.processplatform.access.core.domain.model.AgentStatus;
+import dev.processplatform.access.core.domain.model.AgentScope;
+import dev.processplatform.access.core.domain.model.AgentProfileChoice;
+import dev.processplatform.access.core.domain.model.AgentOperators;
+import dev.processplatform.access.core.domain.model.AgentId;
+import dev.processplatform.access.core.domain.model.Agent;
 import dev.processplatform.access.core.application.service.ChangeMemberAttributes;
 import dev.processplatform.access.core.application.service.WorkspaceAccess;
 import dev.processplatform.access.core.application.service.WorkspaceMember;
@@ -104,6 +113,43 @@ class ReceiptImagesTest {
         GroupKind.GROUP, "Fiscal", Set.of(ANA), 7);
 
     assertEquals(7, ((DirectoryGroup) afterTheTable(group)).version());
+  }
+
+  @Test
+  void keepsAnAgentWholeWithItsRevision() {
+    Agent agent = new Agent(new AgentId("a-1"), "Triador", ANA,
+        new AgentProfileChoice("purpose-triage", 1, "Triagem"),
+        ModelProvider.OPENAI,
+        new AgentScope(List.of("justification"),
+            List.of("purpose", "evidence"),
+            List.of(AgentAction.CONTRIBUTE, AgentAction.COMPLETE)),
+        AgentStatus.ACTIVE, 7);
+
+    assertEquals(agent, afterTheTable(agent));
+  }
+
+  @Test
+  void refusesTheImageOfAnAgentWithAnUnknownAction() {
+    ReceiptImages.Image image = ReceiptImages.of(new Agent(new AgentId("a-1"),
+        "Triador", ANA,
+        new AgentProfileChoice("purpose-triage", 1, "Triagem"),
+        ModelProvider.OPENAI,
+        new AgentScope(List.of("justification"), List.of("purpose"),
+            List.of(AgentAction.CONTRIBUTE)),
+        AgentStatus.ACTIVE, 7));
+    Map<String, AttributeValue> fields = new HashMap<>(image.fields());
+    fields.put("actions",
+        AttributeValue.fromL(List.of(AttributeValue.fromS("fly"))));
+
+    assertThrows(IllegalStateException.class,
+        () -> ReceiptImages.result(image.format(), fields));
+  }
+
+  @Test
+  void keepsTheSwitchOfTheAgentsWithItsRevision() {
+    AgentOperators settings = new AgentOperators(true, 3);
+
+    assertEquals(settings, afterTheTable(settings));
   }
 
   @Test

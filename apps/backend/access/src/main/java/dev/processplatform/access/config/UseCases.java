@@ -3,10 +3,11 @@ package dev.processplatform.access.config;
 import java.time.Clock;
 import java.util.UUID;
 
+import dev.processplatform.access.core.application.service.AgentAdmissions;
 import dev.processplatform.access.core.application.service.AssignMember;
 import dev.processplatform.access.core.application.service.ChangeMemberAttributes;
 import dev.processplatform.access.core.application.service.CheckWorkspaceStatus;
-import dev.processplatform.access.core.application.service.ListMemberPermissions;
+import dev.processplatform.access.core.application.service.CreateAgent;
 import dev.processplatform.access.core.application.service.CreateGroup;
 import dev.processplatform.access.core.application.service.CreatePerson;
 import dev.processplatform.access.core.application.service.CreateRole;
@@ -17,14 +18,16 @@ import dev.processplatform.access.core.application.service.DeleteRole;
 import dev.processplatform.access.core.application.service.DeleteWorkspace;
 import dev.processplatform.access.core.application.service.GrantPlatformAdmin;
 import dev.processplatform.access.core.application.service.IdentifyPerson;
-import dev.processplatform.access.core.application.service.RefreshProfile;
 import dev.processplatform.access.core.application.service.InvitePerson;
+import dev.processplatform.access.core.application.service.ListAgents;
 import dev.processplatform.access.core.application.service.ListJoinedWorkspaces;
+import dev.processplatform.access.core.application.service.ListMemberPermissions;
 import dev.processplatform.access.core.application.service.ListMyWorkspaces;
 import dev.processplatform.access.core.application.service.ListPlatformAdmins;
 import dev.processplatform.access.core.application.service.ListRecentWorkspaces;
 import dev.processplatform.access.core.application.service.ListWorkspaces;
 import dev.processplatform.access.core.application.service.ReactivatePerson;
+import dev.processplatform.access.core.application.service.RefreshProfile;
 import dev.processplatform.access.core.application.service.RemoveMember;
 import dev.processplatform.access.core.application.service.RenameWorkspace;
 import dev.processplatform.access.core.application.service.ResolveDirectory;
@@ -32,14 +35,22 @@ import dev.processplatform.access.core.application.service.ResolveGrants;
 import dev.processplatform.access.core.application.service.RevokePlatformAdmin;
 import dev.processplatform.access.core.application.service.SaveRecentWorkspace;
 import dev.processplatform.access.core.application.service.SearchPeople;
+import dev.processplatform.access.core.application.service.Supervisions;
+import dev.processplatform.access.core.application.service.SwitchAgentOperators;
+import dev.processplatform.access.core.application.service.UpdateAgent;
 import dev.processplatform.access.core.application.service.UpdateGroup;
 import dev.processplatform.access.core.application.service.UpdateRole;
+import dev.processplatform.access.core.application.service.ViewAgent;
+import dev.processplatform.access.core.application.service.ViewAgentOperators;
 import dev.processplatform.access.core.application.service.ViewMember;
 import dev.processplatform.access.core.application.service.ViewWorkspace;
+import dev.processplatform.access.core.domain.model.AgentId;
 import dev.processplatform.access.core.domain.model.GroupId;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.RoleId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
+import dev.processplatform.access.core.domain.port.out.AgentOperatorsSettings;
+import dev.processplatform.access.core.domain.port.out.Agents;
 import dev.processplatform.access.core.domain.port.out.CommandReceipts;
 import dev.processplatform.access.core.domain.port.out.Groups;
 import dev.processplatform.access.core.domain.port.out.IdentityAdministration;
@@ -49,8 +60,13 @@ import dev.processplatform.access.core.domain.port.out.People;
 import dev.processplatform.access.core.domain.port.out.RecentWorkspaces;
 import dev.processplatform.access.core.domain.port.out.Roles;
 import dev.processplatform.access.core.domain.port.out.Workspaces;
+import dev.processplatform.agent.profiles.ClasspathAgentProfiles;
+import dev.processplatform.agent.profiles.domain.port.out.AgentProfiles;
 import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.rest.errors.RefusalCounter;
+
+import io.quarkus.runtime.Startup;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
@@ -263,8 +279,10 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   RemoveMember removeMember(ResolveGrants resolveGrants,
-      Memberships memberships, Groups groups, CommandReceipts receipts) {
-    return new RemoveMember(resolveGrants, memberships, groups, receipts);
+      Memberships memberships, Groups groups, Agents agents,
+      CommandReceipts receipts) {
+    return new RemoveMember(resolveGrants, memberships, groups, agents,
+        receipts);
   }
 
   @Produces
@@ -317,6 +335,74 @@ public class UseCases {
   ReactivatePerson reactivatePerson(IdentityAdministration identities,
       People people, CommandReceipts receipts) {
     return new ReactivatePerson(identities, people, receipts);
+  }
+
+  // WHY: a criação na partida faz um catálogo de perfis quebrado impedir o
+  // serviço de subir, em vez de falhar no primeiro pedido.
+  @Produces
+  @Startup
+  @ApplicationScoped
+  AgentProfiles agentProfiles() {
+    return new ClasspathAgentProfiles();
+  }
+
+  @Produces
+  @ApplicationScoped
+  Supervisions supervisions(Memberships memberships, People people) {
+    return new Supervisions(memberships, people);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AgentAdmissions agentAdmissions(Supervisions supervisions,
+      AgentProfiles profiles) {
+    return new AgentAdmissions(supervisions, profiles);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListAgents listAgents(ResolveGrants resolveGrants, Agents agents,
+      Supervisions supervisions) {
+    return new ListAgents(resolveGrants, agents, supervisions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ViewAgent viewAgent(ResolveGrants resolveGrants, Agents agents,
+      Supervisions supervisions) {
+    return new ViewAgent(resolveGrants, agents, supervisions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CreateAgent createAgent(ResolveGrants resolveGrants,
+      AgentAdmissions admissions, Agents agents, CommandReceipts receipts,
+      Supervisions supervisions) {
+    return new CreateAgent(resolveGrants, admissions, agents,
+        () -> new AgentId(newId()), receipts, supervisions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  UpdateAgent updateAgent(ResolveGrants resolveGrants,
+      AgentAdmissions admissions, Agents agents, CommandReceipts receipts,
+      Supervisions supervisions) {
+    return new UpdateAgent(resolveGrants, admissions, agents, receipts,
+        supervisions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ViewAgentOperators viewAgentOperators(ResolveGrants resolveGrants,
+      AgentOperatorsSettings settings) {
+    return new ViewAgentOperators(resolveGrants, settings);
+  }
+
+  @Produces
+  @ApplicationScoped
+  SwitchAgentOperators switchAgentOperators(ResolveGrants resolveGrants,
+      AgentOperatorsSettings settings, CommandReceipts receipts) {
+    return new SwitchAgentOperators(resolveGrants, settings, receipts);
   }
 
   private static String newId() {

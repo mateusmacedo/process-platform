@@ -50,6 +50,9 @@ final class CurrentRevisions implements Filter {
     if (segments.size() == 3) {
       return seeds.workspaceRevision(workspace);
     }
+    if (segments.size() == 4 && "agent-operators".equals(segments.get(3))) {
+      return seeds.agentOperatorsRevision(workspace);
+    }
     if (segments.size() < 5) {
       return 0;
     }
@@ -57,6 +60,7 @@ final class CurrentRevisions implements Filter {
     return switch (segments.get(3)) {
       case "roles" -> seeds.roleRevision(workspace, record);
       case "groups" -> seeds.groupRevision(workspace, record);
+      case "agents" -> seeds.agentRevision(workspace, record);
       case "members" -> seeds.memberRevision(workspace,
           new PersonId(record));
       default -> 0;

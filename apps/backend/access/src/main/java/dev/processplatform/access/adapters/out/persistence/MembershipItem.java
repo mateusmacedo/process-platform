@@ -39,6 +39,7 @@ public class MembershipItem {
   private String status;
   private String invitedAt;
   private Map<String, String> attributes;
+  private String supervisionMark;
 
   static Key key(WorkspaceId workspace, PersonId person) {
     return AccessTable.key(AccessTable.workspace(workspace),
@@ -63,6 +64,7 @@ public class MembershipItem {
     item.attributes = membership.attributes().values().isEmpty()
         ? null
         : membership.attributes().values();
+    item.supervisionMark = membership.supervisionMark();
     return item;
   }
 
@@ -80,7 +82,16 @@ public class MembershipItem {
         ? MemberAttributes.none()
         : new MemberAttributes(attributes);
     return new Membership(new WorkspaceId(workspaceId),
-        new PersonId(personId), assigned, version, state, invited, described);
+        new PersonId(personId), assigned, version, state, invited, described,
+        supervisionMark);
+  }
+
+  public String getSupervisionMark() {
+    return supervisionMark;
+  }
+
+  public void setSupervisionMark(String supervisionMark) {
+    this.supervisionMark = supervisionMark;
   }
 
   @DynamoDbPartitionKey

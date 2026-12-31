@@ -1,11 +1,14 @@
 package dev.processplatform.access.adapters.in.rest;
 
+import java.util.List;
+
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.port.out.ReceiptContended;
 import dev.processplatform.idempotency.IdempotencyRefusal;
 import dev.processplatform.rest.errors.ErrorReplies;
+import dev.processplatform.rest.errors.ErrorResponse;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 
@@ -26,8 +29,13 @@ public class ErrorMapper {
 
   @ServerExceptionMapper
   public Response domain(AccessError error, HttpHeaders headers) {
-    return ErrorReplies.reply(statusOf(error.code()), error.code().value(),
-        error.getMessage(), headers);
+    return error.field()
+        .map(field -> ErrorReplies.reply(statusOf(error.code()),
+            error.code().value(), error.getMessage(),
+            List.of(new ErrorResponse.Field(field, error.getMessage())),
+            headers))
+        .orElseGet(() -> ErrorReplies.reply(statusOf(error.code()),
+            error.code().value(), error.getMessage(), headers));
   }
 
   @ServerExceptionMapper
@@ -52,7 +60,8 @@ public class ErrorMapper {
       case INVALID_INPUT -> BAD_REQUEST;
       case FORBIDDEN, PERSON_INACTIVE -> FORBIDDEN;
       case NOT_FOUND, IDENTITY_NOT_FOUND -> NOT_FOUND;
-      case CONFLICT, ALREADY_MEMBER, ROLE_IN_USE, GROUP_NAME_TAKEN,
+      case CONFLICT, ALREADY_MEMBER, ROLE_IN_USE, SUPERVISOR_IN_USE,
+          GROUP_NAME_TAKEN, AGENT_NAME_TAKEN,
           LAST_ADMIN_ROLE, LAST_PLATFORM_ADMIN,
           ALREADY_INACTIVE, ALREADY_ACTIVE, IDENTITY_EXISTS ->
         CONFLICT;
