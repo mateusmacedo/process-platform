@@ -4,6 +4,11 @@ services:
   floci:
     # Tag e digest do índice multi-arch: atualizar os dois juntos.
     image: docker.io/floci/floci:2.7.0@sha256:a1e100040c3930a17ac3cf475a26688bd9c11b87ddfed37a3064259312338687
+    # WHY: ao partir, o Floci remove os containers da parada anterior antes de
+    # responder. Com uns 30 deles levou 26 s (medido em 31/12/2026), e o prazo
+    # da imagem, de 10 s mais 5 tentativas, desistia do `up` antes.
+    healthcheck:
+      start_period: 120s
     ports:
       - '127.0.0.1:4566:4566'
       # WHY: os sockets dos listeners do ALB (HTTPS na 443 e o redirecionamento
