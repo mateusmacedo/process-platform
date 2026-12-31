@@ -68,7 +68,7 @@ class DynamoItemSizeTest {
         pending.requestHash(), pending.intent(), pending.base(),
         pending.selection(),
         new SuggestionMaterial(text, List.of(), pending.material().design()),
-        pending.status(), null, null, 0, null, pending.requestedAt(),
+        pending.status(), null, null, null, 0, null, pending.requestedAt(),
         pending.deadline(), pending.expiresAt(), pending.activity());
   }
 }

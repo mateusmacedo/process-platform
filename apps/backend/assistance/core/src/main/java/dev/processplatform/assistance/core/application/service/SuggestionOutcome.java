@@ -5,6 +5,7 @@ import java.time.Duration;
 import dev.processplatform.assistance.core.domain.model.GateReason;
 import dev.processplatform.assistance.core.domain.model.Proposal;
 import dev.processplatform.assistance.core.domain.model.SuggestionFailure;
+import dev.processplatform.assistance.core.domain.model.UnknownData;
 
 /** O que fazer com a sugestão depois de uma tentativa de gerar a proposta. */
 sealed interface SuggestionOutcome {
@@ -15,7 +16,13 @@ sealed interface SuggestionOutcome {
   record Cancelled() implements SuggestionOutcome {
   }
 
-  record Failed(SuggestionFailure reason) implements SuggestionOutcome {
+  record Failed(SuggestionFailure reason, UnknownData unknownData)
+      implements
+        SuggestionOutcome {
+
+    Failed(SuggestionFailure reason) {
+      this(reason, null);
+    }
   }
 
   /** O que pode dar certo na próxima tentativa. */

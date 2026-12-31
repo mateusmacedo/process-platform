@@ -19,6 +19,8 @@ import io.smallrye.mutiny.Uni;
  */
 public final class DeliverPart {
 
+  private static final String SEQ = "seq";
+
   public record Command(Suggestion attempted, SuggestionPart part) {
 
     public Command {
@@ -56,11 +58,16 @@ public final class DeliverPart {
                 .item(ToolResult.refused(verdict.refusal().value())));
   }
 
+  /** Se o resultado é o de uma parte aceita e gravada. */
+  static boolean isStored(ToolResult result) {
+    return !result.refused() && result.value().containsKey(SEQ);
+  }
+
   private Uni<ToolResult> store(Suggestion attempted, SuggestionPart part) {
     return progress
         .append(attempted, part, limits.leaseEnd(clock.instant()))
         .map(written -> written.booleanValue()
-            ? ToolResult.of(Map.of("seq", part.seq()))
+            ? ToolResult.of(Map.of(SEQ, part.seq()))
             : ToolResult.refused(GateReason.LEASE_LOST.value()));
   }
 }

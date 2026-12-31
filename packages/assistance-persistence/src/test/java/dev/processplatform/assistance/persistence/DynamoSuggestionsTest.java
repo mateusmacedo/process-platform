@@ -24,6 +24,7 @@ import dev.processplatform.assistance.core.domain.model.SuggestionStage;
 import dev.processplatform.assistance.core.domain.model.SuggestionActivity;
 import dev.processplatform.assistance.core.domain.model.SuggestionBase;
 import dev.processplatform.assistance.core.domain.model.SuggestionFailure;
+import dev.processplatform.assistance.core.domain.model.UnknownData;
 import dev.processplatform.assistance.core.domain.model.SuggestionIntent;
 import dev.processplatform.assistance.core.domain.model.SuggestionRequest;
 import dev.processplatform.assistance.core.domain.model.SuggestionSelection;
@@ -184,7 +185,8 @@ class DynamoSuggestionsTest {
     Suggestion read = new Suggestion(pending.id(), pending.workspace(),
         pending.person(), pending.requestHash(), pending.intent(),
         pending.base(), pending.selection(), pending.material(),
-        pending.status(), pending.failure(), pending.proposal(),
+        pending.status(), pending.failure(), pending.unknownData(),
+        pending.proposal(),
         pending.attempts(), pending.leasedUntil(), pending.requestedAt(),
         pending.deadline(), pending.expiresAt(),
         new SuggestionActivity(SuggestionStage.CONSULTING, "read_step", 3, 7));
@@ -229,7 +231,22 @@ class DynamoSuggestionsTest {
         suggestions.find(Scenario.WORKSPACE, pending.id()));
 
     assertEquals(SuggestionFailure.UNKNOWN_DATA, read.failure());
+    assertNull(read.unknownData());
     assertNull(read.proposal());
+  }
+
+  @Test
+  void readsBackTheDataThatDoesNotExist() {
+    UnknownData cited = new UnknownData("frete");
+    dynamo.writes();
+    awaitResult(suggestions.conclude(
+        pending.failed(SuggestionFailure.UNKNOWN_DATA, cited)));
+    dynamo.item(after(dynamo.update()));
+
+    Suggestion read = awaitResult(
+        suggestions.find(Scenario.WORKSPACE, pending.id()));
+
+    assertEquals(cited, read.unknownData());
   }
 
   @Test

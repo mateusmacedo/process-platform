@@ -13,6 +13,7 @@ import dev.processplatform.assistance.core.domain.model.ProposalVerdict;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
 import dev.processplatform.assistance.core.domain.model.SuggestionFailure;
 import dev.processplatform.assistance.core.domain.model.SuggestionPart;
+import dev.processplatform.assistance.core.domain.model.UnknownData;
 import dev.processplatform.assistance.core.domain.model.SuggestionStage;
 import dev.processplatform.assistance.core.domain.port.out.MemberPermissions;
 import dev.processplatform.assistance.core.domain.port.out.SettingsStore;
@@ -78,6 +79,7 @@ final class SuggestionGeneration {
     private InferenceUsage usage;
     private LoopSummary summary;
     private boolean adjusted;
+    private UnknownData uncorrected;
 
     private Attempt(Suggestion attempted, InferenceProvider provider,
         InferenceUsage spent, LoopSummary sofar, StageTrail progress) {
@@ -131,6 +133,7 @@ final class SuggestionGeneration {
       LoopReport report = outcome.report();
       usage = usage.plus(report.usage());
       summary = summary.plus(report);
+      uncorrected = UncorrectedData.after(uncorrected, outcome.history());
       return switch (report.end()) {
         case FINISHED -> review(loopLimits, outcome);
         case GATE -> gated(GateReason.of(report.gateReason()));
@@ -138,8 +141,21 @@ final class SuggestionGeneration {
         case PART_LIMIT, TURN_LIMIT ->
           done(new SuggestionOutcome.Failed(SuggestionFailure.ANSWER_TOO_LONG));
         case REPEATED_REFUSALS ->
-          done(new SuggestionOutcome.Failed(SuggestionFailure.OUT_OF_CONTRACT));
+          done(refusedBy(SuggestionFailure.OUT_OF_CONTRACT));
       };
+    }
+
+    /**
+     * WHY: a parte com dado inexistente não é guardada, e o conjunto sem ela
+     * fica fora do contrato. Para a pessoa, o motivo é o dado que não existe.
+     */
+    private SuggestionOutcome refusedBy(SuggestionFailure refusal) {
+      boolean leftNothing = refusal == SuggestionFailure.OUT_OF_CONTRACT
+          && uncorrected != null;
+      return leftNothing || refusal == SuggestionFailure.UNKNOWN_DATA
+          ? new SuggestionOutcome.Failed(SuggestionFailure.UNKNOWN_DATA,
+              uncorrected)
+          : new SuggestionOutcome.Failed(refusal);
     }
 
     private Uni<Boolean> checking() {
@@ -155,7 +171,7 @@ final class SuggestionGeneration {
               new SuggestionOutcome.Accepted(verdict.proposal()));
         }
         return adjusted
-            ? done(new SuggestionOutcome.Failed(verdict.refusal()))
+            ? done(refusedBy(verdict.refusal()))
             : adjust(used, outcome, parts, verdict.refusal());
       });
     }
@@ -198,7 +214,7 @@ final class SuggestionGeneration {
     private Uni<SuggestionOutcome> kept(List<SuggestionPart> parts) {
       ProposalVerdict verdict = attempted.reviewParts(parts, dialect);
       if (!verdict.isAccepted()) {
-        return done(new SuggestionOutcome.Failed(verdict.refusal()));
+        return done(refusedBy(verdict.refusal()));
       }
       return verdict.proposal().operations().isEmpty()
           ? done(new SuggestionOutcome.Cancelled())

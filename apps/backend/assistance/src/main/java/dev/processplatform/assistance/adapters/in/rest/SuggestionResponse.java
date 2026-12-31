@@ -28,7 +28,8 @@ import dev.processplatform.assistance.core.domain.model.SuggestionStatus;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SuggestionResponse(String id, String status, boolean partial,
-    String failure, boolean testAnswer, @Schema(enumeration = {
+    String failure, String unknownData, boolean testAnswer,
+    @Schema(enumeration = {
         "queued",
         "reading", "consulting", "assembling", "checking"}) String stage,
     String stageTool, long revision, String deadline,
@@ -40,6 +41,9 @@ public record SuggestionResponse(String id, String status, boolean partial,
         suggestion.status().value(),
         suggestion.proposal() != null && suggestion.proposal().partial(),
         suggestion.failure() == null ? null : suggestion.failure().value(),
+        suggestion.unknownData() == null
+            ? null
+            : suggestion.unknownData().key(),
         testAnswer,
         suggestion.isPending() ? suggestion.activity().stage().value() : null,
         suggestion.isPending() ? suggestion.activity().tool() : null,

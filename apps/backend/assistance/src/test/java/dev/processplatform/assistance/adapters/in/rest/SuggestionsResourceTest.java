@@ -227,7 +227,8 @@ class SuggestionsResourceTest extends ApiTestBase {
     Suggestion late = seeded("key-1", Duration.ofMinutes(3));
 
     given().get(SUGGESTIONS + "/" + late.id().value()).then().statusCode(200)
-        .body("status", is("failed")).body("failure", is("timed_out"));
+        .body("status", is("failed")).body("failure", is("timed_out"))
+        .body("$", not(hasKey("unknownData")));
   }
 
   @Test
