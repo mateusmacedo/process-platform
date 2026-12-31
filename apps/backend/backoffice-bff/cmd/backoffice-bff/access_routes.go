@@ -31,6 +31,13 @@ var accessRoutePatterns = []string{
 	"PUT /access/workspaces/{workspaceId}/groups/{groupId}",
 	"DELETE /access/workspaces/{workspaceId}/groups/{groupId}",
 	"PUT /access/workspaces/{workspaceId}/members/{personId}/attributes",
+	"GET /access/agent-profiles",
+	"GET /access/workspaces/{workspaceId}/agents",
+	"POST /access/workspaces/{workspaceId}/agents",
+	"GET /access/workspaces/{workspaceId}/agents/{agentId}",
+	"PUT /access/workspaces/{workspaceId}/agents/{agentId}",
+	"GET /access/workspaces/{workspaceId}/agent-operators",
+	"PUT /access/workspaces/{workspaceId}/agent-operators",
 }
 
 const accessPrefix = "/access"
