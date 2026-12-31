@@ -1381,3 +1381,39 @@ Esclarecimento dele, às 13:27: "não quis dizer codigo da esteira e sim o codig
 - **E2E, dois testes de "descrever processo"**: o apoio do e2e esperava o canvas vazio no começo de cada rodada, e a decisão 172 deixa o desenho da rodada anterior na tela até a nova trazer o primeiro bloco. O teste estava desatualizado, e não o código. Opções: 1) o teste recebe a rodada anterior e confere que o desenho dela fica; ganha: a decisão 172 passa a ter prova no navegador; 2) aceitar qualquer quantidade até o primeiro bloco; perde: deixaria passar a volta do defeito. Escolhida: 1.
 - **Sonar, seis achados pequenos**: corrigidos na causa: duas referências de método, uma chamada só dentro do `assertThrows`, dois parâmetros do roteiro da chave com nome e a classe da avaliação renomeada para `ModelEvaluationTest`. Ela continua fora do `test` pela tag `paid`, conferido no relatório do Gradle.
 - **Ordem dos créditos**: a rodada paga da #277 fica para o fim, junto com a dos agentes da milestone 36, no mesmo teto e no mesmo livro-caixa (pedido do mantenedor às duas sessões, 13:25 e 13:31).
+
+### 176. O julgamento dos casos da avaliação (31/12/2026, 14:50)
+
+Decisões da sessão friday no PR #378, aceitas na conferência do PR.
+
+- **Como julgar a condição**: 1) comparar com uma lista de escritas equivalentes; perde: não cobre ramos invertidos nem o caminho padrão; 2) percorrer o desenho com valores e conferir aonde se chega; ganha: aceita todo desenho correto. Escolhida: 2.
+- **Percurso só no teste**: a simulação do `process` não está no classpath do consumidor; o percurso próprio fica no código de teste.
+- **Prazo**: comparado em minutos, e o caso sem prazo reprova prazo inventado.
+- **D-05**: exige a equipe no nome da etapa ou no responsável.
+
+### 177. A explicação não achava a etapa que a regra lê (31/12/2026, 15:35)
+
+Achado pela tela: numa condição simples, a explicação dizia que não foi possível saber quais dados a expressão lê. O editor não grava a chave da etapa, e a explicação procurava pelo id do bloco.
+
+- **Opções**: 1) repetir na explicação a conta da chave; perde: duas regras que divergem; 2) usar `OfferedStep`, que já dá a chave às expressões, com o desempate; ganha: uma regra só. Escolhida: 2.
+- **Prova**: teste novo com o desenho sem chave escrita e, na tela às 15:53, o valor lido (300) aparece.
+
+### 178. O prazo de partida do Floci (31/12/2026, 15:40)
+
+O `up` falhava com "container is unhealthy" depois de uma parada com muitos containers, porque o Floci os remove antes de responder.
+
+- **Opções**: 1) mandar repetir o comando; perde: quem avalia encontra a falha; 2) `start_period` de 120 s no `healthcheck`; ganha: a falha na partida só conta depois do prazo, e o container fica saudável assim que responde. Escolhida: 2. **Prova**: o `up` das 15:48 completou na primeira chamada.
+
+### 179. Partida a frio: orientação no guia, e não mudança no BFF (31/12/2026, 15:30)
+
+As funções levam de 8 a 17 s para partir, e o BFF espera 10 s.
+
+- **Opções**: 1) aumentar o tempo do BFF; perde: muda o comportamento de produção por causa do ambiente local; 2) orientar quem avalia a abrir as telas antes. Escolhida: 2.
+
+### 180. Issue da milestone 38 só quando impacta a 35 (31/12/2026, 15:55 e 16:01)
+
+Definição do mantenedor: "maturidade de produto somente deve ser atuado se impacta o milestone principal". "Maturidade do produto" é a milestone 38, e a principal é a 35. Às 16:01 ele cobrou que várias issues da 38 vinham sendo fechadas para cada uma da 35.
+
+- **O que vale**: nenhuma issue da 38 é tocada, salvo a que bloqueia a 35, dita antes de começar. O PR #376 fica parado.
+- **Leitura errada, desfeita**: por minutos, as duas sessões leram o recado como corte de melhorias dentro da própria 35. Voltaram para a entrega o critério da #279 que pede apontar o dado inexistente, as provas da #379 sem corte e o build nativo do passo 2.4.
+- **Provas da #379**: o desenho do caso D-01 vira contrato comum em `packages/contracts/conformance`, lido pelo painel e pelo `process`; a alternativa, repetir o desenho dos dois lados, divergiria em silêncio. Os pedidos aceitos não ganham medida própria, porque os traces já os contam por rota.

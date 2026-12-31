@@ -26,7 +26,7 @@ Os caminhos do painel partem de `apps/frontend/backoffice/src/app/(painel)/proce
 - [x] 3.6 Responsável pendente, resolvido no diretório do espaço. Pronto quando a operação pendente não se aplica e a resolvida, sim, com teste.
 - [x] 3.7 Criação explícita do rascunho inicial, para validar e simular. Pronto quando nada é gravado antes do comando da pessoa, com teste.
 - [x] 3.8 E2E do exemplo de referência e das falhas, com o desfecho da sugestão e o resultado da validação registrados pelo painel. Pronto quando o e2e passa contra o OpenAPI.
-- [ ] 3.9 Checagens locais, PR em rascunho com a comparação visual, as entradas e a trilha da simulação, esteira verde e merge. Pronto quando a #278 fecha com a prova de cada critério. **Situação em 31/12/2026**: na `main` pelo PR #370, esteira verde e Sonar em A; faltam a comparação visual e a trilha, na conferência final no Floci.
+- [x] 3.9 Checagens locais, PR em rascunho com a comparação visual, as entradas e a trilha da simulação, esteira verde e merge. Pronto quando a #278 fecha com a prova de cada critério. **Registro (31/12/2026)**: na `main` pelo PR #370, esteira verde e Sonar em A. A comparação visual, as entradas e a trilha estão em [`conferencia-no-floci.md`](../GH-275-levantamento/conferencia-no-floci.md).
 
 ## Riscos e o que conferir
 
