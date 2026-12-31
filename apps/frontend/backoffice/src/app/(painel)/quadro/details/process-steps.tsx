@@ -42,6 +42,8 @@ export interface ProcessStepsProps {
   readonly commands: Pick<BoardCommands, 'delegateTask'>;
   /** A decisão foi gravada; a seção lê de novo e avisa com `text`. */
   readonly onChanged: (text: string) => void;
+  /** A recusa diz que a tarefa mudou; a seção lê de novo, sem aviso. */
+  readonly onStale: () => void;
   /** O quadro criou o card filho que executa a etapa. */
   readonly onDelegated: (childId: string) => void;
 }
@@ -182,6 +184,7 @@ export function ProcessSteps({
   permissions,
   commands,
   onChanged,
+  onStale,
   onDelegated,
 }: Readonly<ProcessStepsProps>) {
   const deciding = useTaskToDecide(workspaceId);
@@ -189,7 +192,7 @@ export function ProcessSteps({
   const reassignment = useReassignment({
     workspaceId,
     onDone: onChanged,
-    onStale: onChanged,
+    onStale,
   });
   const signal = useSignal({
     workspaceId,

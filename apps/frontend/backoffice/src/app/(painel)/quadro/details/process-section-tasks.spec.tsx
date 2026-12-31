@@ -216,6 +216,43 @@ describe('ProcessSection: a tarefa da etapa', () => {
     });
   });
 
+  it('com a tarefa mudada por outra pessoa, relê a execução e não anuncia nada', async () => {
+    const tasks = fakeTaskApi([fakeTask()]);
+    const runs = fakeRunApi([fakeRun()]);
+    const viewRun = vi.spyOn(runs, 'viewRun');
+    const onAnnounce = vi.fn();
+    renderProcessScreen({
+      runs,
+      tasks,
+      permissions: [...ALL_PROCESS_PERMISSIONS, 'tasks:assign'],
+      children: section({ onAnnounce }),
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Reatribuir a etapa' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Reatribuir: Revisar contrato',
+    });
+    await tasks.prioritizeTask({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+      idempotencyKey: 'outra-pessoa',
+      priority: 1,
+      revision: 1,
+    });
+    const readsBefore = viewRun.mock.calls.length;
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reatribuir' }));
+
+    expect(
+      await within(dialog).findByText(/alterada por outra pessoa/),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(viewRun.mock.calls.length).toBeGreaterThan(readsBefore),
+    );
+    expect(onAnnounce).not.toHaveBeenCalled();
+  });
+
   it('sem tasks:assign, não oferece reatribuir a etapa', async () => {
     renderProcessScreen({
       runs: fakeRunApi([fakeRun()]),
