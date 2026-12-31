@@ -927,3 +927,13 @@ Origem: `descrever-p6c-frontend.md`, `adaptadores-p11-docs.md` e as sabotagens d
   - **Opções**: (a) mudar a tela para o texto entrar na região; (b) corrigir onde o teste procura.
   - **Escolhida**: b. **Por quê**: o retrato da tela na falha mostra o aviso visível e no lugar desenhado; o erro era do teste.
 - **`access-people` oscilou uma vez** e passou na repetição do próprio Playwright. Não foi mexido: a causa não foi investigada.
+
+### 124. Os 56 achados do Sonar no pacote único (30/12/2026, 23:55)
+
+O gate reprovou por confiabilidade e segurança (nota B), com cobertura de 95,3% e duplicação de 0,2%. Todos foram corrigidos na causa, sem marcar nem suprimir nenhum. Onde havia escolha:
+
+- **Porta `CheckReports.NONE`, com dois métodos vazios.** **Opções**: (a) comentário dentro do método, que o repositório não admite; (b) tirar o `NONE` e o construtor de `RequestResolution` sem conferidor, que só um teste usava. **Escolhida**: b. **Por quê**: ninguém mais consegue montar a resolução sem a conferência dos campos.
+- **Classe que guarda a chave do fornecedor.** **Opções**: (a) manter a classe, com o achado; (b) registro com o texto próprio, sem a chave. **Escolhida**: b.
+- **Estado da volta em `ObservedTurnInference`.** **Opções**: (a) campo `volatile`; (b) `AtomicReference`. **Escolhida**: b, a forma que o repositório já usa para o modelo guardado.
+- **`@Singleton` na porta da inferência.** **Opções**: (a) comentar o motivo; (b) `@ApplicationScoped`. **Escolhida**: b, o precedente do repositório: nada exigia o `@Singleton`.
+- **Endereço `http` no smoke do lote.** **Opções**: (a) trocar por `https`, que muda o que o smoke prova; (b) o destino configurável do `smoke-activities.sh`. **Escolhida**: b. O endereço é do ambiente local.
