@@ -269,6 +269,20 @@ class PathExplanationTest {
   }
 
   @Test
+  void findsTheStepByItsTitleWhenTheDesignHasNoWrittenKey() {
+    PathExplanation explanation = explain(PathSamples.run(), once(), false,
+        PathSamples.withoutWrittenKeys());
+
+    assertEquals(
+        List.of(new PathExplanation.Datum("pedido", "valor", "Valor", 1000.0,
+            false)),
+        statements(explanation, PathExplanation.StatementKind.DECISION).get(0)
+            .data());
+    assertFalse(codes(explanation)
+        .contains(PathExplanation.LimitationCode.REFERENCES_UNKNOWN));
+  }
+
+  @Test
   void saysTheRuleReadsADataThatIsNotRecorded() {
     PathExplanation explanation = explain(
         withData(Map.of(DECISION,

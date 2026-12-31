@@ -91,6 +91,18 @@ public final class PathSamples {
     return Graph.of(nodes, links());
   }
 
+  /** Como o editor grava: a etapa e o campo sem chave, lidos pelo título. */
+  public static Graph withoutWrittenKeys() {
+    List<Node> nodes = new ArrayList<>(nodes());
+    nodes.replaceAll(node -> node.id().equals(REQUEST)
+        ? Node.of(REQUEST, NodeKind.HUMAN_TASK, "Pedido")
+            .with(NodeField.FIELDS, List.of(new StepField("campo-valor",
+                "Valor", "number", true, null, null, null, null, null, null,
+                null)))
+        : node);
+    return Graph.of(nodes, links());
+  }
+
   /** A decisão com uma condição de onde não se tira o que ela lê. */
   public static Graph withAdvancedCondition() {
     List<Node> nodes = new ArrayList<>(nodes());
