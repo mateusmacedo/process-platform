@@ -84,10 +84,9 @@ class DynamoChangedSuggestionsTest {
   }
 
   @Test
-  void skipsTheChangeTheCursorAlreadyDelivered() {
+  void deliversTheChangesAfterTheCursor() {
     dynamo.pages(QueryResponse.builder()
-        .items(List.of(item(SEEN, "s-1", 3),
-            item(SEEN.plusSeconds(1), "s-2", 7)))
+        .items(List.of(item(SEEN.plusSeconds(1), "s-2", 7)))
         .build());
 
     SuggestionChanges page = after(Optional.of(cursor(SEEN, "s-1")));
@@ -102,8 +101,7 @@ class DynamoChangedSuggestionsTest {
   @Test
   void keepsTheCursorWhenNothingChanged() {
     String cursor = cursor(SEEN, "s-1");
-    dynamo.pages(QueryResponse.builder()
-        .items(List.of(item(SEEN, "s-1", 3))).build());
+    dynamo.pages(QueryResponse.builder().build());
 
     assertEquals(cursor, after(Optional.of(cursor)).cursor());
   }
@@ -116,6 +114,48 @@ class DynamoChangedSuggestionsTest {
         .build());
 
     assertTrue(after(Optional.of(cursor(SEEN, "s-1"))).hasMore());
+  }
+
+  /**
+   * WHY: cada parte gravada leva a sugestão para o fim do índice; mudando mais
+   * rápido do que a margem, ela nunca ficaria fora dela.
+   */
+  @Test
+  void deliversTheSuggestionThatIsStillChangingWithoutMovingTheCursor() {
+    Instant settled = Scenario.NOW.minusSeconds(5);
+    dynamo.pages(QueryResponse.builder()
+        .items(List.of(item(settled, "s-2", 7),
+            item(Scenario.NOW.minusMillis(200), "s-3", 9)))
+        .build());
+
+    SuggestionChanges page = after(Optional.of(cursor(SEEN, "s-1")));
+
+    assertEquals(List.of(Long.valueOf(7), Long.valueOf(9)),
+        page.changes().stream().map(SuggestionChange::revision).toList());
+    assertEquals(cursor(settled, "s-2"), page.cursor());
+  }
+
+  @Test
+  void readsUpToTheNewestChange() {
+    dynamo.pages(QueryResponse.builder().build());
+
+    after(Optional.of(cursor(SEEN, "s-1")));
+
+    QueryRequest query = dynamo.queries().get(0);
+    assertEquals("#pk = :pk AND #sk > :from", query.keyConditionExpression());
+    assertEquals(AssistanceTable.changeSort(SEEN, "s-1"),
+        query.expressionAttributeValues().get(":from").s());
+  }
+
+  /** WHY: pedir de novo na hora só repetiria a mesma página até ela assentar. */
+  @Test
+  void doesNotAskForMoreWhileTheEndOfTheFullPageIsStillChanging() {
+    dynamo.pages(QueryResponse.builder()
+        .items(List.of(item(Scenario.NOW.minusMillis(200), "s-3", 9)))
+        .lastEvaluatedKey(Map.of("pk", AssistanceTable.text("WS#w-1")))
+        .build());
+
+    assertFalse(after(Optional.of(cursor(SEEN, "s-1"))).hasMore());
   }
 
   private SuggestionChanges after(Optional<String> cursor) {

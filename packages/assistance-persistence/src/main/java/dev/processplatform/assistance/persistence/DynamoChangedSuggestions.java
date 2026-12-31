@@ -33,6 +33,12 @@ import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
  * <p>
  * NOTE: o índice guarda só a última mudança de cada sugestão, e a leitura dele
  * é eventual.
+ *
+ * <p>
+ * WHY: a mudança ainda dentro da margem também é entregue, sem mover o cursor.
+ * Cada parte gravada leva a sugestão para o fim do índice, e a que muda mais
+ * rápido do que a margem nunca sairia dela. Quem lê a recebe de novo quando a
+ * margem passa, com a mesma revisão.
  */
 @ApplicationScoped
 public class DynamoChangedSuggestions implements ChangedSuggestions {
@@ -71,36 +77,31 @@ public class DynamoChangedSuggestions implements ChangedSuggestions {
       ChangeLog.Position after, Instant until, int limit,
       Map<String, SuggestionChange> read) {
     String from = AssistanceTable.changeSort(after.at(), after.eventId());
-    String to = AssistanceTable.changeSort(until, "~");
-    if (from.compareTo(to) >= 0) {
-      return Uni.createFrom().item(
-          new ChangeLogReader.Page(List.of(), Optional.empty(), false));
-    }
     QueryRequest request = QueryRequest.builder().tableName(table.value())
         .indexName(AssistanceTable.CHANGES_INDEX)
-        .keyConditionExpression("#pk = :pk AND #sk BETWEEN :from AND :to")
+        .keyConditionExpression("#pk = :pk AND #sk > :from")
         .expressionAttributeNames(
             Map.of("#pk", AssistanceTable.CHANGES_PARTITION, "#sk",
                 AssistanceTable.CHANGES_SORT))
         .expressionAttributeValues(Map.of(":pk",
             AssistanceTable.text(AssistanceTable.partitionOf(workspace)),
-            ":from", AssistanceTable.text(from), ":to",
-            AssistanceTable.text(to)))
+            ":from", AssistanceTable.text(from)))
         .limit(limit).build();
     return Uni.createFrom().completionStage(() -> dynamo.query(request))
-        .map(response -> pageOf(response, from, read));
+        .map(response -> pageOf(response, until, read));
   }
 
-  /** WHY: o BETWEEN inclui o cursor, que quem lê já recebeu. */
+  /**
+   * WHY: {@code hasMore} pede a página seguinte na hora; com o fim da página
+   * ainda dentro da margem, ela viria igual.
+   */
   private static ChangeLogReader.Page pageOf(QueryResponse response,
-      String cursor, Map<String, SuggestionChange> read) {
+      Instant until, Map<String, SuggestionChange> read) {
     List<ChangeLogReader.Change> changes = new ArrayList<>();
     Optional<ChangeLog.Position> last = Optional.empty();
+    boolean allSettled = true;
     for (Map<String, AttributeValue> item : response.items()) {
       String sort = item.get(AssistanceTable.CHANGES_SORT).s();
-      if (sort.equals(cursor)) {
-        continue;
-      }
       int separator = sort.indexOf('#');
       ChangeLog.Position position = new ChangeLog.Position(
           Instant.parse(sort.substring(0, separator)),
@@ -112,9 +113,13 @@ public class DynamoChangedSuggestions implements ChangedSuggestions {
           new ChangeLog.Scope(Optional.empty(), Optional.empty(),
               Optional.empty(), Optional.empty()),
           RESOURCE, position.at()));
-      last = Optional.of(position);
+      if (position.at().isBefore(until)) {
+        last = Optional.of(position);
+      } else {
+        allSettled = false;
+      }
     }
-    boolean hasMore = response.hasLastEvaluatedKey()
+    boolean hasMore = allSettled && response.hasLastEvaluatedKey()
         && !response.lastEvaluatedKey().isEmpty();
     return new ChangeLogReader.Page(changes, last, hasMore);
   }
