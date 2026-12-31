@@ -1,5 +1,7 @@
 package dev.processplatform.board.persistence;
 
+import dev.processplatform.board.core.domain.model.Revision;
+import dev.processplatform.board.core.domain.model.ColumnId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -48,7 +50,11 @@ public class DynamoBindings implements Bindings {
   static final TableSchema<EventStartItem> EVENT_START_SCHEMA = TableSchema
       .fromBean(EventStartItem.class);
 
+  private static final Expression PRESENT = Expression.builder()
+      .expression("attribute_exists(pk)").build();
+
   private final String table;
+  private final DynamoDbAsyncTable<BindingGenerationItem> generations;
   private final DynamoDbAsyncTable<BindingItem> bindings;
   private final DynamoDbAsyncTable<EventStartItem> eventStarts;
   private final CommandRecords records;
@@ -58,7 +64,22 @@ public class DynamoBindings implements Bindings {
     this.table = tableName.value();
     this.bindings = client.table(tableName.value(), BINDING_SCHEMA);
     this.eventStarts = client.table(tableName.value(), EVENT_START_SCHEMA);
+    this.generations = client.table(tableName.value(),
+        TableSchema.fromBean(BindingGenerationItem.class));
     this.records = records;
+  }
+
+  @Override
+  public Uni<Revision> generation(WorkspaceId workspace, BoardId board) {
+    GetItemEnhancedRequest request = GetItemEnhancedRequest.builder()
+        .key(BoardTable.key(BoardTable.board(workspace, board),
+            BoardTable.BINDING_GENERATION_SORT_KEY))
+        .consistentRead(true).build();
+    return Uni.createFrom()
+        .completionStage(() -> generations.getItem(request))
+        .map(item -> item == null
+            ? Revision.unsaved()
+            : new Revision(item.getRevision()));
   }
 
   @Override
@@ -123,19 +144,20 @@ public class DynamoBindings implements Bindings {
   public Uni<BoardBindingVersion> activate(WorkspaceId workspace,
       Change<BoardBindingVersion> activation, EventStartClaim.Changes claims,
       CommandContext context) {
-    return written(workspace, activation, claims, context);
+    return written(workspace, activation, claims,
+        citing(workspace, activation.state()), context);
   }
 
   @Override
   public Uni<BoardBindingVersion> remove(WorkspaceId workspace,
       Change<BoardBindingVersion> removal, EventStartClaim.Changes claims,
       CommandContext context) {
-    return written(workspace, removal, claims, context);
+    return written(workspace, removal, claims, List.of(), context);
   }
 
   private Uni<BoardBindingVersion> written(WorkspaceId workspace,
       Change<BoardBindingVersion> activation, EventStartClaim.Changes claims,
-      CommandContext context) {
+      List<TransactWriteItem> citations, CommandContext context) {
     BoardBindingVersion binding = activation.state();
     Map<String, AttributeValue> inUse = BINDING_SCHEMA
         .itemToMap(BindingItem.inUse(workspace, binding), true);
@@ -148,6 +170,7 @@ public class DynamoBindings implements Bindings {
     writes.add(BoardTable.put(table, inUse, overRead));
     writes.add(BoardTable.put(table, kept, BoardTable.ABSENT));
     writes.addAll(claimWrites(workspace, claims));
+    writes.addAll(citations);
     int conditions = writes.size();
     return records
         .commit(writes,
@@ -157,6 +180,24 @@ public class DynamoBindings implements Bindings {
         .map(winner -> winner == null
             ? binding
             : winner.result(BoardBindingVersion.class));
+  }
+
+  /**
+   * WHY: a ativação só vale com as colunas que cita ainda no quadro, e conta na
+   * geração que a remoção de coluna confere.
+   */
+  private List<TransactWriteItem> citing(WorkspaceId workspace,
+      BoardBindingVersion binding) {
+    List<TransactWriteItem> writes = new ArrayList<>();
+    for (ColumnId column : binding.terms().referencedColumns()) {
+      writes.add(BoardTable.check(table,
+          BoardTable.keyOf(BoardTable.board(workspace, binding.board()),
+              BoardTable.column(column)),
+          PRESENT));
+    }
+    writes.add(
+        BoardTable.bindingsAdvanced(table, workspace, binding.board()));
+    return writes;
   }
 
   private List<TransactWriteItem> claimWrites(WorkspaceId workspace,

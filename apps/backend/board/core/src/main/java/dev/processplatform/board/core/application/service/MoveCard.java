@@ -144,11 +144,11 @@ public final class MoveCard {
    */
   private Uni<Optional<ProcessTask>> delegatedTaskOf(WorkspaceId workspace,
       Board board, Card card, ColumnId target) {
-    if (card.delegation().isEmpty()
+    if (card.executing().isEmpty()
         || !DoneEntry.enters(board, card, target)) {
       return Uni.createFrom().item(Optional.empty());
     }
-    return tasks.find(workspace, card.delegation().get().task())
+    return tasks.find(workspace, card.executing().get().task())
         .map(Optional::ofNullable);
   }
 

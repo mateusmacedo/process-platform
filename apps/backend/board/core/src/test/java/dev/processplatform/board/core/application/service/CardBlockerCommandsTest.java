@@ -147,4 +147,19 @@ class CardBlockerCommandsTest {
     assertEquals(SAVED, view.card().revision());
     assertEquals(List.of(), purchases.log.facts());
   }
+
+  @Test
+  void refusesTheSecondOfTwoCrossedBlockersSavedAtTheSameTime() {
+    purchases.cards.interfereWithSaves(() -> {
+      purchases.cards.interfereWithSaves(() -> {
+      });
+      block(BOXES, MOVE);
+    });
+
+    assertFails(Code.CONFLICT, addCardBlocker
+        .execute(new AddCardBlocker.Command(target(MOVE), BOXES)));
+
+    assertEquals(List.of(),
+        purchases.cards.get(WORKSPACE, MOVE).blockers());
+  }
 }

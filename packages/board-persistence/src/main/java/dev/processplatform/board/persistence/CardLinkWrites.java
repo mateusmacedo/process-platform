@@ -1,5 +1,7 @@
 package dev.processplatform.board.persistence;
 
+import java.util.Set;
+import java.util.HashSet;
 import static dev.processplatform.board.persistence.CardActions.image;
 import static dev.processplatform.board.persistence.CardActions.refusedAmong;
 import static dev.processplatform.board.persistence.CardActions.revised;
@@ -43,7 +45,8 @@ final class CardLinkWrites {
   }
 
   Uni<Card> reparent(WorkspaceId workspace, Change<Card> change,
-      Optional<CardId> previous, List<Card> parents, CommandContext context) {
+      Optional<CardId> previous, List<Card> parents, List<Card> path,
+      CommandContext context) {
     Card card = change.state();
     Revision stored = card.revision().next();
     Map<String, AttributeValue> image = image(workspace, card, stored);
@@ -52,6 +55,7 @@ final class CardLinkWrites {
     for (Card parent : parents) {
       writes.add(actions.overRevision(workspace, parent));
     }
+    writes.addAll(unchangedOnPath(workspace, card, parents, path));
     int written = writes.size();
     previous.ifPresent(
         former -> writes
@@ -91,5 +95,23 @@ final class CardLinkWrites {
         .map(winner -> winner == null
             ? revised(card, stored)
             : winner.result(Card.class));
+  }
+
+  /**
+   * WHY: um item só aparece uma vez na transação, e o pai gravado já leva a
+   * condição da revisão; o resto do caminho lido é só conferido.
+   */
+  private List<TransactWriteItem> unchangedOnPath(WorkspaceId workspace,
+      Card card, List<Card> parents, List<Card> path) {
+    Set<CardId> saved = new HashSet<>();
+    saved.add(card.id());
+    parents.forEach(parent -> saved.add(parent.id()));
+    List<TransactWriteItem> checks = new ArrayList<>();
+    for (Card read : path) {
+      if (!saved.contains(read.id())) {
+        checks.add(actions.unchanged(workspace, read));
+      }
+    }
+    return checks;
   }
 }

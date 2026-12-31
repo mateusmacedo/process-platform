@@ -48,7 +48,7 @@ public record ColumnGuard(Optional<BoardBindingVersion> pinned,
   public void requireEntry(Card read, CardMove move) {
     Card moved = move.card().state();
     if (move.isEmpty() || moved.isIn(read.column())
-        || read.delegation().isPresent()) {
+        || read.executing().isPresent()) {
       return;
     }
     Optional<Column> target = columnOf(move, moved.column());

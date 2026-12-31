@@ -1,5 +1,6 @@
 package dev.processplatform.board.core.application.service;
 
+import dev.processplatform.board.core.BoardError;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -25,13 +26,27 @@ final class CardGraph {
   // cartão com muitos deles não abrir uma leitura por cartão de uma vez.
   static final int CONCURRENCY = 4;
 
+  // WHY: a transação do DynamoDB tem teto de 100 ações, e a gravação confere
+  // cada cartão lido no caminho junto do que grava, do recibo e dos fatos.
+  static final int PATH_MAX = 80;
+
   private CardGraph() {
+  }
+
+  /** Recusa o caminho longo demais para a gravação conferir por inteiro. */
+  static List<Card> requireCheckable(List<Card> read) {
+    if (read.size() > PATH_MAX) {
+      throw BoardError.conflict("A cadeia de cartões passa de " + PATH_MAX
+          + " e não pode ser conferida contra ciclo.");
+    }
+    return read;
   }
 
   /** Se {@code candidate} descende de {@code ancestor}, pela cadeia de pais. */
   static Uni<Boolean> descendsFrom(Cards cards, WorkspaceId workspace,
-      Card candidate, CardId ancestor) {
-    return climb(cards, workspace, candidate, ancestor, new HashSet<>());
+      Card candidate, CardId ancestor, List<Card> read) {
+    read.add(candidate);
+    return climb(cards, workspace, candidate, ancestor, new HashSet<>(), read);
   }
 
   /**
@@ -39,10 +54,11 @@ final class CardGraph {
    * bloqueadores.
    */
   static Uni<Boolean> dependsOn(Cards cards, WorkspaceId workspace, Card from,
-      CardId target) {
+      CardId target, List<Card> read) {
     Set<CardId> visited = new HashSet<>();
     visited.add(from.id());
-    return search(cards, workspace, from.blockers(), target, visited);
+    read.add(from);
+    return search(cards, workspace, from.blockers(), target, visited, read);
   }
 
   /**
@@ -63,7 +79,7 @@ final class CardGraph {
   }
 
   private static Uni<Boolean> climb(Cards cards, WorkspaceId workspace,
-      Card current, CardId ancestor, Set<CardId> visited) {
+      Card current, CardId ancestor, Set<CardId> visited, List<Card> read) {
     if (current.parent().isEmpty() || !visited.add(current.id())) {
       return Uni.createFrom().item(false);
     }
@@ -71,14 +87,18 @@ final class CardGraph {
     if (parentId.equals(ancestor)) {
       return Uni.createFrom().item(true);
     }
-    return cards.find(workspace, parentId)
-        .flatMap(parent -> parent == null
-            ? Uni.createFrom().item(false)
-            : climb(cards, workspace, parent, ancestor, visited));
+    return cards.find(workspace, parentId).flatMap(parent -> {
+      if (parent == null) {
+        return Uni.createFrom().item(false);
+      }
+      read.add(parent);
+      return climb(cards, workspace, parent, ancestor, visited, read);
+    });
   }
 
   private static Uni<Boolean> search(Cards cards, WorkspaceId workspace,
-      List<CardId> level, CardId target, Set<CardId> visited) {
+      List<CardId> level, CardId target, Set<CardId> visited,
+      List<Card> read) {
     List<CardId> unseen = new ArrayList<>();
     for (CardId id : level) {
       if (id.equals(target)) {
@@ -96,7 +116,8 @@ final class CardGraph {
       for (Card card : found) {
         deeper.addAll(card.blockers());
       }
-      return search(cards, workspace, deeper, target, visited);
+      read.addAll(found);
+      return search(cards, workspace, deeper, target, visited, read);
     });
   }
 }

@@ -211,6 +211,25 @@ public class InMemoryCards implements Cards {
   }
 
   @Override
+  public Uni<Card> block(WorkspaceId workspace, Change<Card> change,
+      List<Card> path, CommandContext context) {
+    return Uni.createFrom().item(() -> {
+      saves++;
+      saveInterference.run();
+      Card card = change.state();
+      if (!sameRevision(workspace, card)
+          || path.stream().anyMatch(read -> !sameRevision(workspace, read))) {
+        throw BoardError.preconditionFailed("Um dos bloqueadores mudou");
+      }
+      Card saved = revised(card);
+      put(workspace, saved);
+      recorder.commit(workspace, context, Effect.CHANGED, saved,
+          change.facts());
+      return saved;
+    });
+  }
+
+  @Override
   public Uni<List<Card>> preceding(WorkspaceId workspace, Card anchor,
       int limit) {
     return Uni.createFrom().item(() -> {
@@ -305,13 +324,14 @@ public class InMemoryCards implements Cards {
 
   @Override
   public Uni<Card> reparent(WorkspaceId workspace, Change<Card> change,
-      Optional<CardId> previous, List<Card> parents,
+      Optional<CardId> previous, List<Card> parents, List<Card> path,
       CommandContext context) {
     return Uni.createFrom().item(() -> {
       saves++;
       saveInterference.run();
       Card card = change.state();
-      boolean changed = !sameRevision(workspace, card);
+      boolean changed = !sameRevision(workspace, card)
+          || path.stream().anyMatch(read -> !sameRevision(workspace, read));
       for (Card parent : parents) {
         changed |= !sameRevision(workspace, parent);
       }

@@ -1,5 +1,7 @@
 package dev.processplatform.board.core.application.service;
 
+import java.util.List;
+import java.util.ArrayList;
 import java.time.Clock;
 import java.util.Objects;
 
@@ -44,12 +46,12 @@ public final class AddCardBlocker {
 
   public Uni<CardView> execute(Command command) {
     WorkspaceId workspace = command.target().workspace();
-    return policy.planned(command.target(),
+    return policy.nested(command.target(),
         (card, board, by) -> cards.find(workspace, command.blocker())
             .flatMap(blocker -> blocked(workspace, card, blocker, by)));
   }
 
-  private Uni<Change<Card>> blocked(WorkspaceId workspace, Card card,
+  private Uni<CardPolicy.Nesting> blocked(WorkspaceId workspace, Card card,
       Card blocker, Authorship by) {
     if (blocker == null) {
       throw BoardError
@@ -57,14 +59,16 @@ public final class AddCardBlocker {
     }
     Change<Card> change = CardBlocking.addBlocker(card, blocker, by);
     if (change.isEmpty()) {
-      return Uni.createFrom().item(change);
+      return Uni.createFrom().item(CardPolicy.Nesting.none(card));
     }
-    return CardGraph.dependsOn(cards, workspace, blocker, card.id())
+    List<Card> path = new ArrayList<>();
+    return CardGraph.dependsOn(cards, workspace, blocker, card.id(), path)
         .map(cycle -> {
           if (Boolean.TRUE.equals(cycle)) {
             throw CardBlocking.refuseBlockerCycle(card, blocker);
           }
-          return change;
+          return new CardPolicy.Nesting(change, List.of(),
+              CardGraph.requireCheckable(path));
         });
   }
 }

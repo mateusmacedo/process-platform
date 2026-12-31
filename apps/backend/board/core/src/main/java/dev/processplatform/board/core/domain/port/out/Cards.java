@@ -95,11 +95,19 @@ public interface Cards extends WriteDisputes {
       Optional<CardTypeId> previous, CommandContext context);
 
   /**
+   * Grava o bloqueio sobre a revisão lida, só enquanto cada cartão do caminho
+   * de bloqueadores conferido contra ciclo segue na revisão lida.
+   */
+  Uni<Card> block(WorkspaceId workspace, Change<Card> change, List<Card> path,
+      CommandContext context);
+
+  /**
    * NOTE: {@code previous} é o pai que o cartão tinha antes da mudança, que
    * deixa de listá-lo entre os filhos.
    */
   Uni<Card> reparent(WorkspaceId workspace, Change<Card> change,
-      Optional<CardId> previous, List<Card> parents, CommandContext context);
+      Optional<CardId> previous, List<Card> parents,
+      List<Card> path, CommandContext context);
 
   Uni<List<CardId>> children(WorkspaceId workspace, CardId parent);
 

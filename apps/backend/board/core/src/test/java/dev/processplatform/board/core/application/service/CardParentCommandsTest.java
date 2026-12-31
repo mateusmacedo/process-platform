@@ -212,4 +212,22 @@ class CardParentCommandsTest {
     assertFails(Code.FORBIDDEN,
         clearCardParent.execute(new ClearCardParent.Command(target(BOXES))));
   }
+
+  @Test
+  void refusesTheSecondOfTwoNestingsThatWouldCloseACycleTogether() {
+    store(linked(BOXES, DOING, 2, "Caixas", Optional.of(MOVE), List.of(),
+        ChildCounts.none()));
+    store(linked(TAPE, TODO, 3, "Fita", Optional.of(RENOVATION), List.of(),
+        ChildCounts.none()));
+    purchases.cards.interfereWithSaves(() -> {
+      purchases.cards.interfereWithSaves(() -> {
+      });
+      nest(RENOVATION, BOXES);
+    });
+
+    assertFails(Code.CONFLICT, setCardParent
+        .execute(new SetCardParent.Command(target(MOVE), TAPE)));
+
+    assertEquals(Optional.empty(), stored(MOVE).parent());
+  }
 }

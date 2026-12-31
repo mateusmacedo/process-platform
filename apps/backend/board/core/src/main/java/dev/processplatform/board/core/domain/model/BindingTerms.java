@@ -1,5 +1,6 @@
 package dev.processplatform.board.core.domain.model;
 
+import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -67,6 +68,17 @@ public record BindingTerms(BindingTrigger trigger, ProcessVersionRef process,
       }
     }
     return Optional.empty();
+  }
+
+  /** As colunas que o vínculo cita: a do gatilho, as dos marcos e as travadas. */
+  public Set<ColumnId> referencedColumns() {
+    Set<ColumnId> referenced = new LinkedHashSet<>();
+    referenced.add(trigger.column());
+    for (MilestoneColumn milestone : milestones) {
+      referenced.add(milestone.column());
+    }
+    referenced.addAll(guarded);
+    return referenced;
   }
 
   public boolean guards(ColumnId column) {

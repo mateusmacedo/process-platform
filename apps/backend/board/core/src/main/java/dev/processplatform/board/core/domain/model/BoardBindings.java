@@ -85,7 +85,7 @@ public record BoardBindings(List<BoardBindingVersion> current) {
   public CardMove startingOnEntry(Card read, CardMove move, Board board,
       RunId run, CommandContext context, Authorship by) {
     boolean byPerson = !context.actor().isSystem();
-    boolean free = read.run().isEmpty() && read.delegation().isEmpty();
+    boolean free = read.run().isEmpty() && read.executing().isEmpty();
     Card moved = move.card().state();
     boolean entered = !move.isEmpty() && !moved.isIn(read.column());
     if (!byPerson || !free || !entered) {

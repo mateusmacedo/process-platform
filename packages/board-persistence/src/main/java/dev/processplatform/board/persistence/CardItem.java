@@ -50,7 +50,8 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
  * ({@link RunJson});
  * os dois ficam fora do item quando o cartão não tem execução. A etapa
  * delegada que o cartão filho executa vai em {@code delegatedTaskId},
- * {@code delegatedOwnerId} e {@code delegatedRunId}, fora do item sem ela. A
+ * {@code delegatedOwnerId} e {@code delegatedRunId}, fora do item sem ela;
+ * {@code delegationEnded} marca o elo que a execução encerrou. A
  * espera por vaga na coluna de um marco vai em {@code capacityWait}, no texto
  * JSON ({@link WaitJson}), fora do item sem ela.
  */
@@ -88,6 +89,7 @@ public class CardItem {
   private String delegatedTaskId;
   private String delegatedOwnerId;
   private String delegatedRunId;
+  private Boolean delegationEnded;
   private String capacityWait;
 
   static CardItem of(WorkspaceId workspace, Card card, Revision stored) {
@@ -146,6 +148,7 @@ public class CardItem {
     delegatedTaskId = delegation.task().value();
     delegatedOwnerId = delegation.owner().value();
     delegatedRunId = delegation.run().value();
+    delegationEnded = delegation.ended() ? Boolean.TRUE : null;
   }
 
   private void placeInIndex(WorkspaceId workspace, Card card) {
@@ -184,7 +187,8 @@ public class CardItem {
       return Optional.empty();
     }
     return Optional.of(new StepDelegation(new TaskId(delegatedTaskId),
-        new CardId(delegatedOwnerId), new RunId(delegatedRunId)));
+        new CardId(delegatedOwnerId), new RunId(delegatedRunId),
+        Boolean.TRUE.equals(delegationEnded)));
   }
 
   private static Optional<Archival> archivalOf(String at, String with) {
@@ -485,6 +489,14 @@ public class CardItem {
 
   public void setRunReservation(String runReservation) {
     this.runReservation = runReservation;
+  }
+
+  public Boolean getDelegationEnded() {
+    return delegationEnded;
+  }
+
+  public void setDelegationEnded(Boolean delegationEnded) {
+    this.delegationEnded = delegationEnded;
   }
 
   public String getCapacityWait() {

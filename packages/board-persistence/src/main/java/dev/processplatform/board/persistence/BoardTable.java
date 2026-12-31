@@ -1,5 +1,6 @@
 package dev.processplatform.board.persistence;
 
+import dev.processplatform.board.core.domain.model.Revision;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -87,6 +88,7 @@ final class BoardTable {
   static final String CHILD_PREFIX = "CHILD#";
   static final String BINDING_PREFIX = "BINDING#";
   static final String BINDING_VERSION_PREFIX = "BINDINGVERSION#";
+  static final String BINDING_GENERATION_SORT_KEY = "BINDINGGENERATION";
   static final String DELEGATION_SORT_KEY = "DELEGATION";
   static final String OWNER_SORT_KEY = "OWNER";
   static final String WAIT_PREFIX = "WAIT#";
@@ -361,6 +363,29 @@ final class BoardTable {
             .expressionAttributeValues(condition.expressionValues());
       }
     }).build();
+  }
+
+  /** A geração dos vínculos do quadro ainda é a lida. */
+  static TransactWriteItem bindingsUnchanged(String table,
+      WorkspaceId workspace, BoardId board, Revision read) {
+    Expression unchanged = read.equals(Revision.unsaved())
+        ? ABSENT
+        : revisionIs(read.value());
+    return check(table, keyOf(board(workspace, board),
+        BINDING_GENERATION_SORT_KEY), unchanged);
+  }
+
+  /** Conta mais uma ativação de vínculo no quadro. */
+  static TransactWriteItem bindingsAdvanced(String table,
+      WorkspaceId workspace, BoardId board) {
+    return TransactWriteItem.builder()
+        .update(update -> update.tableName(table)
+            .key(keyOf(board(workspace, board), BINDING_GENERATION_SORT_KEY))
+            .updateExpression("ADD #revision :one")
+            .expressionAttributeNames(Map.of("#revision", "revision"))
+            .expressionAttributeValues(
+                Map.of(":one", AttributeValue.fromN("1"))))
+        .build();
   }
 
   /** Confere a condição no item, sem gravá-lo. */

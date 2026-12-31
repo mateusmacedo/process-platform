@@ -218,6 +218,21 @@ class FlociConcurrencyTest {
   }
 
   @Test
+  void neverClosesABlockerCycleWithTwoCrossedRequests() throws Exception {
+    String todo = addColumn("A fazer");
+    for (int round = 0; round < ROUNDS; round++) {
+      String first = addCard(todo, "Primeiro " + round);
+      String second = addCard(todo, "Segundo " + round);
+
+      Race race = race(List.of(() -> block(first, second),
+          () -> block(second, first)));
+
+      assertEquals(List.of(200, 409), race.statuses());
+    }
+    report("crossed blockers at the same time", 2, "one blocker per pair");
+  }
+
+  @Test
   void answersSimultaneousRequestsWithTheSameKeyOnce() throws Exception {
     String todo = addColumn("A fazer");
     String doing = addColumn("Fazendo");
@@ -351,6 +366,11 @@ class FlociConcurrencyTest {
   private Answer move(String card, String column, String key) {
     return request("POST", "/cards/" + card + "/moves",
         Map.of("columnId", column), key);
+  }
+
+  private Answer block(String card, String blocker) {
+    return request("PUT", "/cards/" + card + "/blockers/" + blocker, Map.of(),
+        newKey());
   }
 
   private Answer send(String method, String path, Map<String, Object> body,

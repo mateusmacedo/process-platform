@@ -1,5 +1,6 @@
 package dev.processplatform.board.core.application.service;
 
+import dev.processplatform.board.core.domain.model.Revision;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -92,6 +93,7 @@ public class InMemoryColumns implements Columns {
 
   @Override
   public Uni<Void> delete(WorkspaceId workspace, Change<Column> removal,
+      Revision bindings,
       CommandContext context) {
     return Uni.createFrom().item(() -> {
       requireUnchanged(workspace, removal.state());

@@ -117,7 +117,7 @@ class FlociCardExtrasTest {
 
     assertEquals(List.of(), read("/boards/" + board).getList("labels"));
     assertEquals(List.of(), read(path).getList("labelIds"));
-    send("DELETE", path + "/comments/" + removedComment, Map.of(), 404);
+    send("DELETE", path + "/comments/" + removedComment, Map.of(), 404, "1");
   }
 
   /**
@@ -134,7 +134,7 @@ class FlociCardExtrasTest {
     String first = send("POST", path + "/comments",
         Map.of("text", "Pedi orçamento"), 201).getString("id");
     send("POST", path + "/comments", Map.of("text", "Chegou"), 201);
-    send("DELETE", path + "/comments/" + first, Map.of(), 204);
+    send("DELETE", path + "/comments/" + first, Map.of(), 204, "1");
     return first;
   }
 

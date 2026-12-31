@@ -138,7 +138,7 @@ public record CardResponse(String id, String boardId, String columnId,
         new ChildrenResponse(card.children().total(), view.doneChildren()),
         card.archival().map(ArchivedResponse::of).orElse(null),
         card.run().map(run -> run.run().value()).orElse(null), startPending,
-        card.delegation().map(delegation -> delegation.task().value())
+        card.executing().map(delegation -> delegation.task().value())
             .orElse(null),
         card.capacityWait().map(CapacityWaitResponse::of).orElse(null),
         card.revision().value());

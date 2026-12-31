@@ -292,6 +292,14 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     return withChildren(children.moved(from, to));
   }
 
+  /**
+   * O elo da etapa que o cartão ainda executa. O elo encerrado pela execução
+   * fica guardado só para a decisão atrasada concluir o cartão.
+   */
+  public Optional<StepDelegation> executing() {
+    return delegation.filter(held -> !held.ended());
+  }
+
   public boolean isArchived() {
     return archival.isPresent();
   }

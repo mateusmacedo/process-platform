@@ -1,5 +1,6 @@
 package dev.processplatform.board.core.application.service;
 
+import dev.processplatform.board.core.domain.model.Revision;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -92,6 +93,11 @@ public class InMemoryBindings implements Bindings {
   public Uni<List<EventStartClaim>> owners(WorkspaceId workspace,
       List<EventStartClaim> wanted) {
     return Uni.createFrom().item(() -> ownersOf(workspace, wanted));
+  }
+
+  @Override
+  public Uni<Revision> generation(WorkspaceId workspace, BoardId board) {
+    return Uni.createFrom().item(() -> new Revision(versions.size()));
   }
 
   @Override

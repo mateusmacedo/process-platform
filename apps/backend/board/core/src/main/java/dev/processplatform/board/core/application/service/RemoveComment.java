@@ -12,6 +12,7 @@ import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.CommandRequest;
 import dev.processplatform.board.core.domain.model.Comment;
 import dev.processplatform.board.core.domain.model.CommentId;
+import dev.processplatform.board.core.domain.model.Revision;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.board.core.domain.port.out.Cards;
 import dev.processplatform.board.core.domain.port.out.Comments;
@@ -24,12 +25,13 @@ public final class RemoveComment {
   public static final BoardPermission REQUIRED = BoardPermission.UPDATE;
 
   public record Command(WorkspaceId workspace, CardId card, CommentId comment,
-      CommandRequest request) {
+      Revision expected, CommandRequest request) {
 
     public Command {
       Objects.requireNonNull(workspace, "workspace");
       Objects.requireNonNull(card, "card");
       Objects.requireNonNull(comment, "comment");
+      Objects.requireNonNull(expected, "expected");
       Objects.requireNonNull(request, "request");
     }
   }
@@ -64,6 +66,7 @@ public final class RemoveComment {
       CommandContext context) {
     Authorship by = new Authorship(command.workspace(), context.actor(),
         clock.instant());
+    comment.revision().requireMatches(command.expected(), "O comentário");
     return comments.delete(command.workspace(), comment.remove(by), context);
   }
 }

@@ -64,14 +64,17 @@ public final class SetCardParent {
     if (unchecked.isEmpty()) {
       return Uni.createFrom().item(CardPolicy.Nesting.none(card));
     }
-    return CardGraph.descendsFrom(cards, workspace, parent, card.id())
+    List<Card> path = new ArrayList<>();
+    return CardGraph
+        .descendsFrom(cards, workspace, parent, card.id(), path)
         .flatMap(cycle -> {
           if (Boolean.TRUE.equals(cycle)) {
             throw CardNesting.refuseParentCycle(card, parent);
           }
+          CardGraph.requireCheckable(path);
           return current(workspace, card);
         })
-        .map(current -> nesting(card, parent, current, by));
+        .map(current -> nesting(card, parent, current, path, by));
   }
 
   private Uni<Optional<Card>> current(WorkspaceId workspace, Card card) {
@@ -83,13 +86,13 @@ public final class SetCardParent {
   }
 
   private static CardPolicy.Nesting nesting(Card card, Card parent,
-      Optional<Card> current, Authorship by) {
+      Optional<Card> current, List<Card> path, Authorship by) {
     List<Card> parents = new ArrayList<>();
     current
         .ifPresent(previous -> parents.add(previous.childLeft(card.column())));
     parents.add(parent.childEntered(card.column()));
     return new CardPolicy.Nesting(
         CardNesting.nestUnder(card, parent, current, by),
-        parents);
+        parents, path);
   }
 }
