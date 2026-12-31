@@ -58,7 +58,7 @@ func newLogger(w io.Writer, levelName string) *slog.Logger {
 // tracing ligado, entram os ids do trace e do span. O `kind`, a `apiRoute`, o
 // `errorName`, o `digest` e a `appVersion` são do relato de erro do navegador, cujos
 // formatos o BFF confere antes de escrever. A `boundary` e a `origin` são do aviso
-// de simulação verificada, de listas fechadas.
+// de simulação verificada e a `stage` é do de releitura barrada, de listas fechadas.
 var safeKeys = map[string]bool{
 	"code":         true,
 	"reason":       true,
@@ -92,6 +92,7 @@ var safeKeys = map[string]bool{
 	"appVersion":   true,
 	"boundary":     true,
 	"origin":       true,
+	"stage":        true,
 }
 
 const redacted = "[redacted]"

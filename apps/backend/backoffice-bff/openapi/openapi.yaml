@@ -491,7 +491,9 @@ paths:
         \ ClientMeasuresUnrecorded. A simulação verificada (simulation_verified) entra\
         \ na mesma cota, vira a medida ClientSimulationVerified, por fronteira e origem,\
         \ e a linha client_simulation_verified, em INFO, sem valor, nome nem expressão\
-        \ da regra."
+        \ da regra. A releitura barrada (recheck_blocked) entra na mesma cota, vira a\
+        \ medida ClientRecheckBlocked, por etapa e motivo, e a linha\
+        \ client_recheck_blocked, em INFO, sem tarefa, cartão, campo nem texto."
       requestBody:
         required: true
         description: O relato, de até 4 KiB.
@@ -784,6 +786,7 @@ components:
             - $ref: "#/components/schemas/ClientScreenReadyEvent"
             - $ref: "#/components/schemas/ClientActionAbandonedEvent"
             - $ref: "#/components/schemas/ClientSimulationVerifiedEvent"
+            - $ref: "#/components/schemas/ClientRecheckBlockedEvent"
     ClientMeasuredRoute:
       description: "A tela medida, de uma lista fechada: a rota vira dimensão da medida."
       type: string
@@ -924,6 +927,37 @@ components:
           enum:
           - assisted
           - manual
+    ClientRecheckBlockedEvent:
+      description: "A inserção ou a conclusão que a releitura impediu depois da ajuda\
+        \ da assistência."
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - route
+      - stage
+      - reason
+      properties:
+        kind:
+          type: string
+          const: recheck_blocked
+        route:
+          $ref: "#/components/schemas/ClientMeasuredRoute"
+        stage:
+          description: "O que a releitura impediu: a inserção (insert) ou a conclusão\
+            \ (complete)."
+          type: string
+          enum:
+          - insert
+          - complete
+        reason:
+          type: string
+          enum:
+          - assistance_disabled
+          - permission_lost
+          - task_changed
+          - session_unavailable
+          - read_failed
     ClientEventRoute:
       description: "O modelo da rota da tela, sem id e sem consulta."
       type: string

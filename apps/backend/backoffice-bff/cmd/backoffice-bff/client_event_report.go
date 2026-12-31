@@ -17,11 +17,13 @@ const (
 	actionAbandonedEvent clientEventKind = "action_abandoned"
 
 	simulationVerifiedEvent clientEventKind = "simulation_verified"
+	recheckBlockedEvent     clientEventKind = "recheck_blocked"
 )
 
 var clientEventKinds = []clientEventKind{screenErrorEvent, scriptErrorEvent, requestFailedEvent}
 
-var clientMeasureKinds = []clientEventKind{webVitalEvent, screenReadyEvent, actionAbandonedEvent, simulationVerifiedEvent}
+var clientMeasureKinds = []clientEventKind{webVitalEvent, screenReadyEvent, actionAbandonedEvent, simulationVerifiedEvent,
+	recheckBlockedEvent}
 
 const (
 	maxClientEventsPerReport   = 10
@@ -57,6 +59,17 @@ var (
 	clientVerificationOrigins = map[string]bool{"assisted": true, "manual": true}
 )
 
+// WHY: a etapa (a inserção ou a conclusão que a releitura impediu) e o motivo
+// viram dimensão de medida; são listas fechadas, sem tarefa, cartão, campo nem
+// texto.
+var (
+	clientRecheckStages  = map[string]bool{"insert": true, "complete": true}
+	clientRecheckReasons = map[string]bool{
+		"assistance_disabled": true, "permission_lost": true, "task_changed": true,
+		"session_unavailable": true, "read_failed": true,
+	}
+)
+
 // WHY: a rota vira dimensão de medida, e o formato não basta: cada valor novo é
 // uma série na CloudWatch. A lista é a das telas do painel (`routeTitles`, em
 // layout/routes.ts) mais a rota que ele manda quando não conhece a tela.
@@ -89,8 +102,9 @@ type clientEventReport struct {
 // clientEvent é o que o navegador viu. O nome do erro e o resumo são do erro de
 // tela e do de script; o método e a rota da API, do pedido que não chegou ao BFF;
 // o nome e o valor, do web vital; a ação, do abandono; a fronteira e a origem, da
-// simulação verificada. O motivo é do pedido e do abandono, e a duração, deles, da
-// tela pronta e da simulação verificada.
+// simulação verificada; a etapa, da releitura barrada. O motivo é do pedido, do
+// abandono e da releitura barrada, e a duração, do pedido, do abandono, da tela
+// pronta e da simulação verificada.
 type clientEvent struct {
 	Kind       clientEventKind `json:"kind"`
 	Route      string          `json:"route"`
@@ -105,6 +119,7 @@ type clientEvent struct {
 	Action     string          `json:"action"`
 	Boundary   string          `json:"boundary"`
 	Origin     string          `json:"origin"`
+	Stage      string          `json:"stage"`
 }
 
 func (e clientEvent) isMeasure() bool { return slices.Contains(clientMeasureKinds, e.Kind) }
@@ -131,12 +146,15 @@ func (e clientEvent) valid() bool {
 	if e.Kind != simulationVerifiedEvent && e.hasVerificationFields() {
 		return false
 	}
+	if e.Kind != recheckBlockedEvent && e.Stage != "" {
+		return false
+	}
 	switch e.Kind {
 	case screenErrorEvent, scriptErrorEvent:
 		return e.describesError() && !e.hasRequestFields() && !e.hasMeasureFields()
 	case requestFailedEvent:
 		return e.describesRequest() && !e.hasErrorFields() && !e.hasMeasureFields()
-	case webVitalEvent, screenReadyEvent, actionAbandonedEvent, simulationVerifiedEvent:
+	case webVitalEvent, screenReadyEvent, actionAbandonedEvent, simulationVerifiedEvent, recheckBlockedEvent:
 		return clientMeasuredRoutes[e.Route] && !e.hasErrorFields() && !e.hasRequestTarget() && e.describesMeasure()
 	default:
 		return false
@@ -162,6 +180,9 @@ func (e clientEvent) describesMeasure() bool {
 	case simulationVerifiedEvent:
 		return clientBoundaries[e.Boundary] && clientVerificationOrigins[e.Origin] &&
 			e.hasValidDuration() && !e.hasMeasureFields() && e.Reason == ""
+	case recheckBlockedEvent:
+		return clientRecheckStages[e.Stage] && clientRecheckReasons[e.Reason] &&
+			e.DurationMs == nil && !e.hasMeasureFields()
 	default:
 		return clientActions[e.Action] && clientAbandonReasons[e.Reason] && e.hasValidDuration() &&
 			e.Name == "" && e.Value == nil
@@ -207,6 +228,9 @@ func (r clientEventReport) logAttributes(event clientEvent) []any {
 	if event.Kind == simulationVerifiedEvent {
 		return append(attributes, "boundary", event.Boundary, "origin", event.Origin,
 			"durationMs", *event.DurationMs)
+	}
+	if event.Kind == recheckBlockedEvent {
+		return append(attributes, "stage", event.Stage, "reason", event.Reason)
 	}
 	attributes = append(attributes, "errorName", event.ErrorName)
 	if event.Digest != "" {

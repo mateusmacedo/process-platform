@@ -21,8 +21,8 @@ const maxClientEventsBytes = 4 << 10
 // clientEventRoutes recebe do painel o que só o navegador viu. O erro (a tela que
 // quebrou, o script que falhou e o pedido que não chegou ao BFF) vira uma linha de
 // log e entra na medida; o tempo de tela e a ação abandonada viram só medida, e a
-// simulação verificada, medida e linha de log. Nada é guardado nem repassado a
-// outro serviço.
+// simulação verificada e a releitura barrada, medida e linha de log. Nada é
+// guardado nem repassado a outro serviço.
 type clientEventRoutes struct {
 	sessions *core.Sessions
 	cookies  cookies
@@ -128,6 +128,7 @@ const (
 	metricClientScreenReady        = "ClientScreenReady"
 	metricClientActionAbandoned    = "ClientActionAbandoned"
 	metricClientSimulationVerified = "ClientSimulationVerified"
+	metricClientRecheckBlocked     = "ClientRecheckBlocked"
 	clientEventKindDimension       = "Kind"
 	clientRouteDimension           = "Route"
 	clientVitalDimension           = "Name"
@@ -135,6 +136,7 @@ const (
 	clientReasonDimension          = "Reason"
 	clientBoundaryDimension        = "Boundary"
 	clientOriginDimension          = "Origin"
+	clientStageDimension           = "Stage"
 )
 
 // countFailures conta os erros do envio por tipo, numa linha por tipo: todos os
@@ -153,13 +155,19 @@ func (h clientEventRoutes) countFailures(failures []clientEvent, written int) {
 	}
 }
 
+// NOTE: só os avisos desta lista escrevem linha de log além da medida.
+var clientMeasureLogMessages = map[clientEventKind]string{
+	simulationVerifiedEvent: "client_simulation_verified",
+	recheckBlockedEvent:     "client_recheck_blocked",
+}
+
 // observe mede cada aviso dentro do teto, sem juntar os iguais, e conta por tipo
-// os que passaram dele. A linha de log da simulação verificada conta no mesmo teto,
-// e não no dos erros, para não calá-los.
+// os que passaram dele. A linha de log da simulação verificada e a da releitura
+// barrada contam no mesmo teto, e não no dos erros, para não calá-los.
 func (h clientEventRoutes) observe(ctx context.Context, report clientEventReport, observations []clientEvent, recorded int) {
 	for _, event := range observations[:recorded] {
-		if event.Kind == simulationVerifiedEvent {
-			slog.InfoContext(ctx, "client_simulation_verified", report.logAttributes(event)...)
+		if message, logged := clientMeasureLogMessages[event.Kind]; logged {
+			slog.InfoContext(ctx, message, report.logAttributes(event)...)
 		}
 		h.observeOne(event)
 	}
@@ -192,6 +200,11 @@ func (h clientEventRoutes) observeOne(event clientEvent) {
 		h.metrics.emit(
 			[]dimension{{name: clientBoundaryDimension, value: event.Boundary}, {name: clientOriginDimension, value: event.Origin}},
 			[]metric{{name: metricClientSimulationVerified, unit: unitMilliseconds, value: float64(*event.DurationMs)}},
+			map[string]string{"route": event.Route})
+	case recheckBlockedEvent:
+		h.metrics.emit(
+			[]dimension{{name: clientStageDimension, value: event.Stage}, {name: clientReasonDimension, value: event.Reason}},
+			[]metric{{name: metricClientRecheckBlocked, unit: unitCount, value: 1}},
 			map[string]string{"route": event.Route})
 	}
 }
