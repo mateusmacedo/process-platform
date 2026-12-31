@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import jakarta.inject.Named;
 
@@ -27,6 +28,7 @@ import dev.processplatform.assistance.core.domain.model.SuggestionReport;
 import dev.processplatform.assistance.core.domain.model.WorkspaceId;
 import dev.processplatform.outbox.LogContext;
 import dev.processplatform.outbox.MessageSpan;
+import dev.processplatform.outbox.Messages;
 import dev.processplatform.outbox.TraceParent;
 import io.smallrye.mutiny.subscription.Cancellable;
 
@@ -39,6 +41,8 @@ public class SuggestionsHandler implements RequestStreamHandler {
 
   private static final Logger LOG = Logger.getLogger(SuggestionsHandler.class);
   private static final String TYPE = "assistance.suggestion-requested.v1";
+  private static final Messages REQUESTS = Messages
+      .withSchemasAndCommands(Set.of(TYPE));
   private static final Duration WAIT = Duration.ofSeconds(140);
 
   private final Answering answering;
@@ -78,7 +82,8 @@ public class SuggestionsHandler implements RequestStreamHandler {
           delivery.path("messageId").asText());
       return false;
     }
-    try (MessageSpan span = MessageSpan.process(TYPE, TraceParent.of(message));
+    try (MessageSpan span = MessageSpan.process(TYPE, TraceParent.of(message),
+        REQUESTS);
         LogContext fields = LogContext
             .open(Map.of(LogContext.WORKSPACE_ID, workspaceId,
                 LogContext.SUGGESTION_ID, suggestionId))) {
