@@ -1066,3 +1066,16 @@ Origem: retornos `qa-281q2`, `qa-281f2q` e `frontend-281f1`.
 - **Casos de avaliação**: só o F-01 para o preenchimento. "Explicar caminho" não usa modelo e não tem caso.
 - **Bloco dentro de subprocesso**: o aviso do ajuste mostra o nome do bloco, mas não abre o nível dele.
 - **Conduta**: `frontend-281f1` rodou `git checkout` num arquivo que só tinha a edição dele e declarou. Os pedidos novos proíbem git que mude estado.
+
+### 136. "Ajudar a preencher" pronto, com duas lacunas do desenho a fechar (31/12/2026, 03:12)
+
+Origem: retornos `backend-281b2`, `frontend-281f2`, `qa-281f1r` e `devops-280t4`; testes rodados por quem orquestra com o código parado: `assistance-core`, `assistance-persistence`, `assistance-consumer` e `assistance` verdes; painel com 3.093 testes, seis deles corrigidos no kit da caixa de tarefas (a assistência era montada vazia).
+
+- **Limitação de dado omitido**: acrescentada pelo servidor, sem depender do modelo.
+- **Cartão que a pessoa não pode ver**: a ajuda segue sem ele; outra falha do `board` propaga.
+- **Dado do tipo grupo**: fica de fora e conta como omitido, porque pode conter arquivo.
+- **Campos do cartão**: enviados pela chave, e não pelo rótulo; o rótulo pediria mais uma consulta.
+- **Sessão que não responde ao concluir**: o envio é barrado e o digitado fica (falha fechada). Leitura que falha ao inserir só avisa: falha de rede não torna a sugestão obsoleta.
+- **Cartão sem tipo**: a tela escrevia "tipo" vazio; corrigido com teste.
+- **Lacunas do desenho**: o rótulo da fonte de cada trecho (3.3) e o aviso de releitura barrada (6.4) ficaram de fora. **Opções**: registrar como limite; construir agora. **Escolhida**: construir (pedidos `281-r1` a `281-r3`), porque estão no desenho aprovado. Contrato do aviso: tipo `recheck_blocked`, com `stage` e `reason` em listas fechadas.
+- **Validação refeita**: a primeira rodada do servidor começou com o agente ainda escrevendo (o retorno era um rascunho) e foi descartada. Os pedidos novos proíbem rascunho com o nome do retorno.
