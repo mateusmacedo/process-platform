@@ -47,7 +47,8 @@ class OpenApiContractTest {
     }
     assertEquals(new TreeSet<>(List.of("post " + SUGGESTIONS,
         "get " + SUGGESTIONS, "get " + ONE, "post " + ONE + "/cancel",
-        "post " + ONE + "/stop", "get " + SETTINGS, "put " + SETTINGS,
+        "post " + ONE + "/stop", "post " + ONE + "/resolution",
+        "get " + SETTINGS, "put " + SETTINGS,
         "get " + WS + "/changes")), documented);
   }
 
@@ -56,6 +57,7 @@ class OpenApiContractTest {
     JsonNode paths = document().path("paths");
     for (String[] write : new String[][]{{SUGGESTIONS, "post"},
         {ONE + "/cancel", "post"}, {ONE + "/stop", "post"},
+        {ONE + "/resolution", "post"},
         {SETTINGS, "put"}}) {
       boolean declared = false;
       for (JsonNode parameter : paths.path(write[0]).path(write[1])
@@ -104,6 +106,8 @@ class OpenApiContractTest {
     assertDeclares(paths, ONE, "get", "200", "400", "403", "404", "409",
         "503");
     assertDeclares(paths, ONE + "/cancel", "post", "200", "400", "404", "503");
+    assertDeclares(paths, ONE + "/resolution", "post", "204", "400", "403",
+        "404", "409", "503");
     assertDeclares(paths, ONE + "/stop", "post", "200", "400", "404", "503");
     assertDeclares(paths, SETTINGS, "put", "200", "400", "403", "404", "409",
         "412", "428", "503");

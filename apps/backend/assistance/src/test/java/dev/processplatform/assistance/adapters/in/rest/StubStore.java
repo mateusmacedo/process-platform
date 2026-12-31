@@ -10,6 +10,7 @@ import java.util.Optional;
 import dev.processplatform.assistance.core.AssistanceError;
 import dev.processplatform.assistance.core.application.service.InMemoryAssistance;
 import dev.processplatform.assistance.core.domain.model.AssistanceSettings;
+import dev.processplatform.assistance.core.domain.model.RecordedResolution;
 import dev.processplatform.assistance.core.domain.model.MonthlySpend;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
 import dev.processplatform.assistance.core.domain.model.SuggestionChange;
@@ -22,6 +23,7 @@ import dev.processplatform.assistance.core.domain.port.out.PendingSuggestions;
 import dev.processplatform.assistance.core.domain.port.out.SettingsStore;
 import dev.processplatform.assistance.core.domain.port.out.Spending;
 import dev.processplatform.assistance.core.domain.port.out.SuggestionPartsAfter;
+import dev.processplatform.assistance.core.domain.port.out.SuggestionResolutions;
 import dev.processplatform.assistance.core.domain.port.out.SuggestionStops;
 import dev.processplatform.assistance.core.domain.port.out.Suggestions;
 import dev.processplatform.idempotency.NewReceipt;
@@ -48,7 +50,8 @@ public class StubStore
       SuggestionStops,
       SuggestionPartsAfter,
       ChangedSuggestions,
-      PendingSuggestions {
+      PendingSuggestions,
+      SuggestionResolutions {
 
   private InMemoryAssistance data = new InMemoryAssistance();
   private final Map<SuggestionId, List<SuggestionPart>> parts = new HashMap<>();
@@ -206,5 +209,17 @@ public class StubStore
         : List.of();
     return Uni.createFrom()
         .item(new SuggestionChanges(found, "cursor-1", false));
+  }
+
+  @Override
+  public Uni<Boolean> resolve(WorkspaceId workspace, SuggestionId id,
+      RecordedResolution resolution) {
+    return data.resolve(workspace, id, resolution);
+  }
+
+  @Override
+  public Uni<RecordedResolution> resolutionOf(WorkspaceId workspace,
+      SuggestionId id) {
+    return data.resolutionOf(workspace, id);
   }
 }

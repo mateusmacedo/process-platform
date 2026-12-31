@@ -60,6 +60,7 @@ provider:
     ASSISTANCE_ACCESS_URL: ${param:accessUrl}
     ASSISTANCE_PROCESS_URL: ${param:processUrl}
     ASSISTANCE_TABLE_NAME: ${ssm:${self:custom.ssm}/assistance/table/name}
+    ASSISTANCE_INFERENCE: ${ssm:${self:custom.ssm}/assistance-consumer/config/inference, 'deterministic'}
     ASSISTANCE_SUGGESTIONS_QUEUE_URL: ${ssm:${self:custom.ssm}/assistance/suggestions-queue/url}
     OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
   # NOTE: a transação do DynamoDB pede a permissão de cada ação que ela grava, e a

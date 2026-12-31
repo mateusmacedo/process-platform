@@ -30,11 +30,14 @@ import dev.processplatform.assistance.core.application.service.ListOpenSuggestio
 import dev.processplatform.assistance.core.application.service.ReadSuggestion;
 import dev.processplatform.assistance.core.application.service.ReadSuggestionParts;
 import dev.processplatform.assistance.core.application.service.RequestSuggestion;
+import dev.processplatform.assistance.core.application.service.ResolveSuggestion;
 import dev.processplatform.assistance.core.application.service.StopSuggestion;
 import dev.processplatform.assistance.core.domain.model.CancellationReport;
+import dev.processplatform.assistance.core.domain.model.ResolutionReport;
 import dev.processplatform.assistance.core.domain.model.StopReport;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
 import dev.processplatform.assistance.core.domain.model.SuggestionId;
+import dev.processplatform.assistance.core.domain.model.ValidationTally;
 import dev.processplatform.assistance.core.domain.model.WorkspaceId;
 import dev.processplatform.idempotency.IdempotencyKey;
 import dev.processplatform.idempotency.RequestHash;
@@ -49,9 +52,11 @@ import io.smallrye.mutiny.Uni;
 @Produces(MediaType.APPLICATION_JSON)
 public class SuggestionsResource {
 
+  private static final String PROVIDERS = "providers";
   private static final Logger LOG = Logger
       .getLogger(SuggestionsResource.class);
   private static final String CANCELLATIONS = "SuggestionCancellations";
+  private static final String RESOLUTIONS = "SuggestionResolutions";
   private static final String OPEN = "open";
 
   /** As leituras das sugestões: as abertas, uma e as partes dela. */
@@ -63,20 +68,22 @@ public class SuggestionsResource {
   private final Reads reads;
   private final CancelSuggestion cancelSuggestion;
   private final StopSuggestion stopSuggestion;
+  private final ResolveSuggestion resolveSuggestion;
   private final ObjectMapper json;
   private final boolean testAnswers;
   private final MetricLines metrics = MetricLines.ofThisApplication();
 
   SuggestionsResource(RequestSuggestion requestSuggestion, Reads reads,
       CancelSuggestion cancelSuggestion, StopSuggestion stopSuggestion,
-      ObjectMapper json,
-      @ConfigProperty(name = "assistance.test-answers") boolean testAnswers) {
+      ResolveSuggestion resolveSuggestion, ObjectMapper json,
+      @ConfigProperty(name = "assistance.inference") String inference) {
     this.requestSuggestion = requestSuggestion;
     this.reads = reads;
     this.cancelSuggestion = cancelSuggestion;
     this.stopSuggestion = stopSuggestion;
+    this.resolveSuggestion = resolveSuggestion;
     this.json = json;
-    this.testAnswers = testAnswers;
+    this.testAnswers = !PROVIDERS.equals(inference);
   }
 
   @APIResponse(responseCode = "202", description = "Pedido aceito",
@@ -121,7 +128,7 @@ public class SuggestionsResource {
     return requestSuggestion
         .execute(new RequestSuggestion.Command(new WorkspaceId(workspaceId),
             new IdempotencyKey(idempotencyKey), hashOf(uri, body),
-            body.toRequest(), null))
+            body.toRequest(), body.editingDesign()))
         .map(accepted -> RestResponse.status(RestResponse.Status.ACCEPTED,
             new SuggestionCreatedResponse(accepted.id().value())));
   }
@@ -244,9 +251,45 @@ public class SuggestionsResource {
         .map(report -> SuggestionStateResponse.of(report.suggestion()));
   }
 
+  @APIResponse(responseCode = "204", description = "Desfecho registrado")
+  @APIResponse(responseCode = "400", description = "Pedido inválido",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404", description = "Não existe no espaço",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409", description = "Já há outro desfecho",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "503", description = "Autorização indisponível",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "403", description = "Só quem pediu registra",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @POST
+  @Path("/{suggestionId}/resolution")
+  public Uni<Void> resolve(@RestPath String workspaceId,
+      @RestPath String suggestionId,
+      @Parameter(
+          required = true) @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
+      ResolutionBody body) {
+    requireKey(idempotencyKey);
+    if (body == null) {
+      throw AssistanceError.invalidInput("Informe o desfecho.");
+    }
+    return resolveSuggestion
+        .execute(body.toCommand(workspaceId, suggestionId))
+        .invoke(this::recordResolution)
+        .onFailure(SuggestionsResource::isResolutionConflict)
+        .invoke(() -> LOG.warnf("Suggestion %s already has another resolution",
+            suggestionId))
+        .replaceWithVoid();
+  }
+
   /**
-   * WHY: cancelar e parar não mudam nada na repetição, e por isso a chave é
-   * exigida e conferida, sem recibo.
+   * WHY: cancelar, parar e registrar o desfecho não mudam nada na repetição, e
+   * por isso a chave é exigida e conferida, sem recibo.
    */
   private static void requireKey(String header) {
     new IdempotencyKey(header);
@@ -259,6 +302,32 @@ public class SuggestionsResource {
     } catch (JsonProcessingException impossible) {
       throw new IllegalStateException(impossible);
     }
+  }
+
+  private static boolean isResolutionConflict(Throwable failure) {
+    return failure instanceof AssistanceError error
+        && error.code() == AssistanceError.Code.RESOLUTION_CONFLICT;
+  }
+
+  private void recordResolution(ResolutionReport report) {
+    String suggestion = report.suggestion().value();
+    if (!report.recorded()) {
+      LOG.infof("Suggestion %s resolution repeated", suggestion);
+      return;
+    }
+    String intent = report.intent().value();
+    String resolution = report.resolution().value();
+    LOG.infof("suggestion_resolved suggestionId=%s intent=%s resolution=%s%s",
+        suggestion, intent, resolution, countsOf(report.validation()));
+    metrics.count(RESOLUTIONS, 1,
+        Map.of("intent", intent, "resolution", resolution));
+  }
+
+  private static String countsOf(ValidationTally validation) {
+    return validation == null
+        ? ""
+        : " validationErrors=" + validation.errors() + " validationWarnings="
+            + validation.warnings();
   }
 
   private void recordCancellation(CancellationReport report) {

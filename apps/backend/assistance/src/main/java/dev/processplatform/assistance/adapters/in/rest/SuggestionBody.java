@@ -3,16 +3,24 @@ package dev.processplatform.assistance.adapters.in.rest;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.processplatform.assistance.core.AssistanceError;
 import dev.processplatform.assistance.core.domain.model.GivenAnswer;
 import dev.processplatform.assistance.core.domain.model.SuggestionBase;
 import dev.processplatform.assistance.core.domain.model.SuggestionIntent;
 import dev.processplatform.assistance.core.domain.model.SuggestionRequest;
 import dev.processplatform.assistance.core.domain.model.SuggestionSelection;
+import dev.processplatform.process.document.GraphDocument;
+import dev.processplatform.process.document.InvalidDocument;
+import dev.processplatform.process.graph.domain.model.Graph;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /** O corpo do pedido de uma sugestão. */
 public record SuggestionBody(String intent, String text, List<Answer> answers,
-    Base base, Selection selection) {
+    Base base, Selection selection,
+    @Schema(
+        type = SchemaType.OBJECT) JsonNode document) {
 
   public record Answer(String question, String answer) {
   }
@@ -22,6 +30,29 @@ public record SuggestionBody(String intent, String text, List<Answer> answers,
   }
 
   public record Selection(String nodeId, String branchId, String fieldId) {
+  }
+
+  /**
+   * WHY: o {@code null} escrito no JSON vale como ausente, para o resumo do
+   * pedido sem desenho ser um só.
+   */
+  public SuggestionBody {
+    if (document != null && document.isNull()) {
+      document = null;
+    }
+  }
+
+  /** O desenho em edição que veio no pedido, ou nulo sem ele. */
+  Graph editingDesign() {
+    if (document == null) {
+      return null;
+    }
+    try {
+      return GraphDocument.read(document).graph();
+    } catch (InvalidDocument unreadable) {
+      throw AssistanceError.invalidField("document",
+          "O desenho em edição não pode ser lido.");
+    }
   }
 
   SuggestionRequest toRequest() {
