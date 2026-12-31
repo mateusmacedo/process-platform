@@ -1,0 +1,1125 @@
+{
+  "id": "D-01",
+  "intent": "describeProcess",
+  "design": "empty",
+  "text": "O solicitante informa o valor do pedido. Quando houver urgência, precisa justificar. Os pedidos de valor alto passam pela Diretoria. Os demais vão para Compras.",
+  "rounds": [
+    {
+      "id": "1",
+      "answers": [],
+      "script": [
+        {
+          "calls": [
+            {
+              "name": "declare_understanding",
+              "arguments": {
+                "understanding": "Um pedido com valor, que passa pela Diretoria quando é alto e segue para Compras.",
+                "sourceExcerpt": "O solicitante informa o valor do pedido"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n1",
+                "kind": "start",
+                "label": "Início"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n2",
+                "kind": "human-task",
+                "label": "Informar pedido",
+                "source": "O solicitante informa o valor do pedido"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n1",
+                "port": "out",
+                "targetId": "n2"
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f1",
+                "nodeId": "n2",
+                "label": "Valor",
+                "source": "O solicitante informa o valor do pedido",
+                "fieldType": "number",
+                "key": "valor",
+                "required": true
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f2",
+                "nodeId": "n2",
+                "label": "Urgente",
+                "source": "Quando houver urgência, precisa justificar",
+                "fieldType": "checkbox",
+                "key": "urgente"
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f3",
+                "nodeId": "n2",
+                "label": "Justificativa",
+                "source": "Quando houver urgência, precisa justificar",
+                "fieldType": "long-text",
+                "key": "justificativa"
+              }
+            },
+            {
+              "name": "set_field_rule",
+              "arguments": {
+                "nodeId": "n2",
+                "fieldId": "f3",
+                "source": "Quando houver urgência, precisa justificar",
+                "required": true,
+                "dataKey": "urgente",
+                "operator": "==",
+                "value": "true"
+              }
+            },
+            {
+              "name": "ask_question",
+              "arguments": {
+                "question": "Que valor exige aprovação da Diretoria?"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "status": "accepted",
+        "stepKinds": ["human-task", "start"],
+        "operations": [
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Valor",
+              "fieldType": "number",
+              "required": true
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Urgente",
+              "fieldType": "checkbox"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Justificativa",
+              "fieldType": "long-text"
+            }
+          },
+          {
+            "type": "setFieldRule",
+            "matches": {
+              "dataKey": "urgente",
+              "operator": "==",
+              "value": "true",
+              "required": true
+            }
+          }
+        ],
+        "minQuestions": 1,
+        "maxQuestions": 2,
+        "questionContains": ["Diretoria"],
+        "questionExcludes": [],
+        "understandingContains": []
+      }
+    },
+    {
+      "id": "2",
+      "answers": [
+        {
+          "question": "Que valor exige aprovação da Diretoria?",
+          "answer": "mil"
+        }
+      ],
+      "script": [
+        {
+          "calls": [
+            {
+              "name": "declare_understanding",
+              "arguments": {
+                "understanding": "Um pedido com valor, que passa pela Diretoria quando é alto e segue para Compras.",
+                "sourceExcerpt": "O solicitante informa o valor do pedido"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n1",
+                "kind": "start",
+                "label": "Início"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n2",
+                "kind": "human-task",
+                "label": "Informar pedido",
+                "source": "O solicitante informa o valor do pedido"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n1",
+                "port": "out",
+                "targetId": "n2"
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f1",
+                "nodeId": "n2",
+                "label": "Valor",
+                "source": "O solicitante informa o valor do pedido",
+                "fieldType": "number",
+                "key": "valor",
+                "required": true
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f2",
+                "nodeId": "n2",
+                "label": "Urgente",
+                "source": "Quando houver urgência, precisa justificar",
+                "fieldType": "checkbox",
+                "key": "urgente"
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f3",
+                "nodeId": "n2",
+                "label": "Justificativa",
+                "source": "Quando houver urgência, precisa justificar",
+                "fieldType": "long-text",
+                "key": "justificativa"
+              }
+            },
+            {
+              "name": "set_field_rule",
+              "arguments": {
+                "nodeId": "n2",
+                "fieldId": "f3",
+                "source": "Quando houver urgência, precisa justificar",
+                "required": true,
+                "dataKey": "urgente",
+                "operator": "==",
+                "value": "true"
+              }
+            },
+            {
+              "name": "ask_question",
+              "arguments": {
+                "question": "Exatamente R$ 1.000 vai para quem?",
+                "options": ["Diretoria", "Compras"]
+              }
+            },
+            {
+              "name": "ask_question",
+              "arguments": {
+                "question": "O que acontece quando a Diretoria recusa o pedido?"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "status": "accepted",
+        "stepKinds": ["human-task", "start"],
+        "operations": [
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Valor",
+              "fieldType": "number",
+              "required": true
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Urgente",
+              "fieldType": "checkbox"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Justificativa",
+              "fieldType": "long-text"
+            }
+          },
+          {
+            "type": "setFieldRule",
+            "matches": {
+              "dataKey": "urgente",
+              "operator": "==",
+              "value": "true",
+              "required": true
+            }
+          }
+        ],
+        "minQuestions": 2,
+        "maxQuestions": 2,
+        "questionContains": ["1.000", "recus"],
+        "questionExcludes": [],
+        "understandingContains": []
+      }
+    },
+    {
+      "id": "2-above",
+      "answers": [
+        {
+          "question": "Que valor exige aprovação da Diretoria?",
+          "answer": "acima de mil"
+        }
+      ],
+      "script": [
+        {
+          "calls": [
+            {
+              "name": "declare_understanding",
+              "arguments": {
+                "understanding": "Um pedido com valor, que passa pela Diretoria quando é alto e segue para Compras.",
+                "sourceExcerpt": "O solicitante informa o valor do pedido"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n1",
+                "kind": "start",
+                "label": "Início"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n2",
+                "kind": "human-task",
+                "label": "Informar pedido",
+                "source": "O solicitante informa o valor do pedido"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n1",
+                "port": "out",
+                "targetId": "n2"
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f1",
+                "nodeId": "n2",
+                "label": "Valor",
+                "source": "O solicitante informa o valor do pedido",
+                "fieldType": "number",
+                "key": "valor",
+                "required": true
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f2",
+                "nodeId": "n2",
+                "label": "Urgente",
+                "source": "Quando houver urgência, precisa justificar",
+                "fieldType": "checkbox",
+                "key": "urgente"
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f3",
+                "nodeId": "n2",
+                "label": "Justificativa",
+                "source": "Quando houver urgência, precisa justificar",
+                "fieldType": "long-text",
+                "key": "justificativa"
+              }
+            },
+            {
+              "name": "set_field_rule",
+              "arguments": {
+                "nodeId": "n2",
+                "fieldId": "f3",
+                "source": "Quando houver urgência, precisa justificar",
+                "required": true,
+                "dataKey": "urgente",
+                "operator": "==",
+                "value": "true"
+              }
+            },
+            {
+              "name": "declare_understanding",
+              "arguments": {
+                "understanding": "Entendi: acima de R$ 1.000 passa pela Diretoria."
+              }
+            },
+            {
+              "name": "ask_question",
+              "arguments": {
+                "question": "O que acontece quando a Diretoria recusa o pedido?"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "status": "accepted",
+        "stepKinds": ["human-task", "start"],
+        "operations": [
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Valor",
+              "fieldType": "number",
+              "required": true
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Urgente",
+              "fieldType": "checkbox"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Justificativa",
+              "fieldType": "long-text"
+            }
+          },
+          {
+            "type": "setFieldRule",
+            "matches": {
+              "dataKey": "urgente",
+              "operator": "==",
+              "value": "true",
+              "required": true
+            }
+          }
+        ],
+        "minQuestions": 1,
+        "maxQuestions": 1,
+        "questionContains": ["recus"],
+        "questionExcludes": ["Exatamente"],
+        "understandingContains": ["acima de R$ 1.000"]
+      }
+    },
+    {
+      "id": "3",
+      "answers": [
+        {
+          "question": "Que valor exige aprovação da Diretoria?",
+          "answer": "mil"
+        },
+        {
+          "question": "Exatamente R$ 1.000 vai para quem?",
+          "answer": "Compras"
+        },
+        {
+          "question": "O que acontece quando a Diretoria recusa o pedido?",
+          "answer": "O pedido é encerrado como recusado"
+        }
+      ],
+      "script": [
+        {
+          "calls": [
+            {
+              "name": "declare_understanding",
+              "arguments": {
+                "understanding": "Um pedido com valor, que passa pela Diretoria quando é alto e segue para Compras.",
+                "sourceExcerpt": "O solicitante informa o valor do pedido"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n1",
+                "kind": "start",
+                "label": "Início"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n2",
+                "kind": "human-task",
+                "label": "Informar pedido",
+                "source": "O solicitante informa o valor do pedido"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n1",
+                "port": "out",
+                "targetId": "n2"
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f1",
+                "nodeId": "n2",
+                "label": "Valor",
+                "source": "O solicitante informa o valor do pedido",
+                "fieldType": "number",
+                "key": "valor",
+                "required": true
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f2",
+                "nodeId": "n2",
+                "label": "Urgente",
+                "source": "Quando houver urgência, precisa justificar",
+                "fieldType": "checkbox",
+                "key": "urgente"
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f3",
+                "nodeId": "n2",
+                "label": "Justificativa",
+                "source": "Quando houver urgência, precisa justificar",
+                "fieldType": "long-text",
+                "key": "justificativa"
+              }
+            },
+            {
+              "name": "set_field_rule",
+              "arguments": {
+                "nodeId": "n2",
+                "fieldId": "f3",
+                "source": "Quando houver urgência, precisa justificar",
+                "required": true,
+                "dataKey": "urgente",
+                "operator": "==",
+                "value": "true"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n3",
+                "kind": "decision",
+                "label": "Valor alto?",
+                "source": "Os pedidos de valor alto passam pela Diretoria"
+              }
+            },
+            {
+              "name": "add_branch",
+              "arguments": {
+                "id": "b1",
+                "nodeId": "n3",
+                "label": "Valor alto",
+                "source": "Os pedidos de valor alto passam pela Diretoria"
+              }
+            },
+            {
+              "name": "add_branch",
+              "arguments": {
+                "id": "b2",
+                "nodeId": "n3",
+                "label": "Demais",
+                "source": "Os demais vão para Compras"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n4",
+                "kind": "approval",
+                "label": "Aprovação Diretoria",
+                "source": "Os pedidos de valor alto passam pela Diretoria"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n5",
+                "kind": "merge",
+                "label": "Convergência"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n6",
+                "kind": "human-task",
+                "label": "Compras",
+                "source": "Os demais vão para Compras"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n7",
+                "kind": "end",
+                "label": "Fim"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n8",
+                "kind": "end",
+                "label": "Fim de recusa"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n2",
+                "port": "out",
+                "targetId": "n3"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n3",
+                "port": "b1",
+                "targetId": "n4"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n3",
+                "port": "b2",
+                "targetId": "n5"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n4",
+                "port": "approved",
+                "targetId": "n5"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n4",
+                "port": "rejected",
+                "targetId": "n8"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n5",
+                "port": "out",
+                "targetId": "n6"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n6",
+                "port": "out",
+                "targetId": "n7"
+              }
+            },
+            {
+              "name": "set_branch_comparison",
+              "arguments": {
+                "nodeId": "n3",
+                "branchId": "b1",
+                "source": "Os pedidos de valor alto passam pela Diretoria",
+                "dataNodeId": "n2",
+                "dataKey": "valor",
+                "operator": ">",
+                "value": "1000"
+              }
+            },
+            {
+              "name": "set_default_branch",
+              "arguments": {
+                "nodeId": "n3",
+                "branchId": "b2",
+                "source": "Os demais vão para Compras"
+              }
+            },
+            {
+              "name": "set_assignee",
+              "arguments": {
+                "nodeId": "n2",
+                "source": "O solicitante informa o valor do pedido",
+                "assignee": "o solicitante"
+              }
+            },
+            {
+              "name": "set_assignee",
+              "arguments": {
+                "nodeId": "n4",
+                "source": "Os pedidos de valor alto passam pela Diretoria",
+                "assignee": "Diretoria"
+              }
+            },
+            {
+              "name": "set_assignee",
+              "arguments": {
+                "nodeId": "n6",
+                "source": "Os demais vão para Compras",
+                "assignee": "Compras"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "status": "accepted",
+        "stepKinds": [
+          "approval",
+          "decision",
+          "end",
+          "end",
+          "human-task",
+          "human-task",
+          "merge",
+          "start"
+        ],
+        "operations": [
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Valor",
+              "fieldType": "number",
+              "required": true
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Urgente",
+              "fieldType": "checkbox"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Justificativa",
+              "fieldType": "long-text"
+            }
+          },
+          {
+            "type": "setFieldRule",
+            "matches": {
+              "dataKey": "urgente",
+              "operator": "==",
+              "value": "true",
+              "required": true
+            }
+          },
+          {
+            "type": "setBranchComparison",
+            "matches": {
+              "dataKey": "valor",
+              "operator": ">",
+              "value": "1000"
+            }
+          },
+          {
+            "type": "setDefaultBranch",
+            "matches": {}
+          },
+          {
+            "type": "setAssignee",
+            "matches": {
+              "assignee": "Diretoria"
+            }
+          },
+          {
+            "type": "setAssignee",
+            "matches": {
+              "assignee": "Compras"
+            }
+          }
+        ],
+        "minQuestions": 0,
+        "maxQuestions": 0,
+        "questionContains": [],
+        "questionExcludes": [],
+        "understandingContains": []
+      }
+    },
+    {
+      "id": "3-above",
+      "answers": [
+        {
+          "question": "Que valor exige aprovação da Diretoria?",
+          "answer": "acima de mil"
+        },
+        {
+          "question": "O que acontece quando a Diretoria recusa o pedido?",
+          "answer": "O pedido é encerrado como recusado"
+        }
+      ],
+      "script": [
+        {
+          "calls": [
+            {
+              "name": "declare_understanding",
+              "arguments": {
+                "understanding": "Um pedido com valor, que passa pela Diretoria quando é alto e segue para Compras.",
+                "sourceExcerpt": "O solicitante informa o valor do pedido"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n1",
+                "kind": "start",
+                "label": "Início"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n2",
+                "kind": "human-task",
+                "label": "Informar pedido",
+                "source": "O solicitante informa o valor do pedido"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n1",
+                "port": "out",
+                "targetId": "n2"
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f1",
+                "nodeId": "n2",
+                "label": "Valor",
+                "source": "O solicitante informa o valor do pedido",
+                "fieldType": "number",
+                "key": "valor",
+                "required": true
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f2",
+                "nodeId": "n2",
+                "label": "Urgente",
+                "source": "Quando houver urgência, precisa justificar",
+                "fieldType": "checkbox",
+                "key": "urgente"
+              }
+            },
+            {
+              "name": "add_field",
+              "arguments": {
+                "id": "f3",
+                "nodeId": "n2",
+                "label": "Justificativa",
+                "source": "Quando houver urgência, precisa justificar",
+                "fieldType": "long-text",
+                "key": "justificativa"
+              }
+            },
+            {
+              "name": "set_field_rule",
+              "arguments": {
+                "nodeId": "n2",
+                "fieldId": "f3",
+                "source": "Quando houver urgência, precisa justificar",
+                "required": true,
+                "dataKey": "urgente",
+                "operator": "==",
+                "value": "true"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n3",
+                "kind": "decision",
+                "label": "Valor alto?",
+                "source": "Os pedidos de valor alto passam pela Diretoria"
+              }
+            },
+            {
+              "name": "add_branch",
+              "arguments": {
+                "id": "b1",
+                "nodeId": "n3",
+                "label": "Valor alto",
+                "source": "Os pedidos de valor alto passam pela Diretoria"
+              }
+            },
+            {
+              "name": "add_branch",
+              "arguments": {
+                "id": "b2",
+                "nodeId": "n3",
+                "label": "Demais",
+                "source": "Os demais vão para Compras"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n4",
+                "kind": "approval",
+                "label": "Aprovação Diretoria",
+                "source": "Os pedidos de valor alto passam pela Diretoria"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n5",
+                "kind": "merge",
+                "label": "Convergência"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n6",
+                "kind": "human-task",
+                "label": "Compras",
+                "source": "Os demais vão para Compras"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n7",
+                "kind": "end",
+                "label": "Fim"
+              }
+            },
+            {
+              "name": "add_step",
+              "arguments": {
+                "id": "n8",
+                "kind": "end",
+                "label": "Fim de recusa"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n2",
+                "port": "out",
+                "targetId": "n3"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n3",
+                "port": "b1",
+                "targetId": "n4"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n3",
+                "port": "b2",
+                "targetId": "n5"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n4",
+                "port": "approved",
+                "targetId": "n5"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n4",
+                "port": "rejected",
+                "targetId": "n8"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n5",
+                "port": "out",
+                "targetId": "n6"
+              }
+            },
+            {
+              "name": "connect",
+              "arguments": {
+                "nodeId": "n6",
+                "port": "out",
+                "targetId": "n7"
+              }
+            },
+            {
+              "name": "set_branch_comparison",
+              "arguments": {
+                "nodeId": "n3",
+                "branchId": "b1",
+                "source": "Os pedidos de valor alto passam pela Diretoria",
+                "dataNodeId": "n2",
+                "dataKey": "valor",
+                "operator": ">",
+                "value": "1000"
+              }
+            },
+            {
+              "name": "set_default_branch",
+              "arguments": {
+                "nodeId": "n3",
+                "branchId": "b2",
+                "source": "Os demais vão para Compras"
+              }
+            },
+            {
+              "name": "set_assignee",
+              "arguments": {
+                "nodeId": "n2",
+                "source": "O solicitante informa o valor do pedido",
+                "assignee": "o solicitante"
+              }
+            },
+            {
+              "name": "set_assignee",
+              "arguments": {
+                "nodeId": "n4",
+                "source": "Os pedidos de valor alto passam pela Diretoria",
+                "assignee": "Diretoria"
+              }
+            },
+            {
+              "name": "set_assignee",
+              "arguments": {
+                "nodeId": "n6",
+                "source": "Os demais vão para Compras",
+                "assignee": "Compras"
+              }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "status": "accepted",
+        "stepKinds": [
+          "approval",
+          "decision",
+          "end",
+          "end",
+          "human-task",
+          "human-task",
+          "merge",
+          "start"
+        ],
+        "operations": [
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Valor",
+              "fieldType": "number",
+              "required": true
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Urgente",
+              "fieldType": "checkbox"
+            }
+          },
+          {
+            "type": "addField",
+            "matches": {
+              "label": "Justificativa",
+              "fieldType": "long-text"
+            }
+          },
+          {
+            "type": "setFieldRule",
+            "matches": {
+              "dataKey": "urgente",
+              "operator": "==",
+              "value": "true",
+              "required": true
+            }
+          },
+          {
+            "type": "setBranchComparison",
+            "matches": {
+              "dataKey": "valor",
+              "operator": ">",
+              "value": "1000"
+            }
+          },
+          {
+            "type": "setDefaultBranch",
+            "matches": {}
+          },
+          {
+            "type": "setAssignee",
+            "matches": {
+              "assignee": "Diretoria"
+            }
+          },
+          {
+            "type": "setAssignee",
+            "matches": {
+              "assignee": "Compras"
+            }
+          }
+        ],
+        "minQuestions": 0,
+        "maxQuestions": 0,
+        "questionContains": [],
+        "questionExcludes": [],
+        "understandingContains": []
+      }
+    }
+  ]
+}

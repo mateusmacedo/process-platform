@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -414,6 +415,71 @@ class SuggestionsFunctionTest {
         assertEquals(List.of(), measures.containing(secret), secret);
       }
     }
+  }
+
+  @Test
+  void countsTheCallOfTheDefaultBranchTool() {
+    describing(MARK);
+    inference.answerNextWith(
+        call("set_default_branch",
+            operation("nodeId", Purchase.DECISION, "branchId",
+                Purchase.NORMAL)),
+        StubInference.ended(USAGE));
+
+    try (CapturedLines measures = CapturedLines
+        .of("dev.processplatform.metrics")) {
+      deliver();
+
+      List<String> calls = measures.containing("\"ToolCalls\":1");
+      assertTrue(
+          calls.stream().anyMatch(line -> line.contains("set_default_branch")),
+          () -> measures.all().toString());
+    }
+  }
+
+  @Test
+  void keepsTheDescriptionAndTheAssigneeOutOfLogsAndMeasures() {
+    describing(MARK);
+    inference.answerNextWith(
+        call("set_assignee",
+            operation("nodeId", Purchase.REQUEST, "assignee", MODEL_MARK)),
+        StubInference.ended(USAGE));
+
+    try (CapturedLines lines = CapturedLines.of("");
+        CapturedLines measures = CapturedLines
+            .of("dev.processplatform.metrics")) {
+      deliver();
+
+      assertFalse(measures.containing("\"ToolCalls\":1").isEmpty());
+      for (String secret : List.of(MARK, MODEL_MARK)) {
+        assertEquals(List.of(), lines.containing(secret), secret);
+        assertEquals(List.of(), measures.containing(secret), secret);
+      }
+    }
+  }
+
+  private void describing(String text) {
+    pending = suggestion(Duration.ofSeconds(1),
+        new SuggestionRequest(SuggestionIntent.DESCRIBE_PROCESS, text,
+            List.of(), Scenario.base(), SuggestionSelection.nothing()));
+    world.seed(pending);
+  }
+
+  /** Os argumentos de uma operação: o que não é dito vem vazio. */
+  private static Map<String, Object> operation(Object... changed) {
+    Map<String, Object> arguments = new LinkedHashMap<>();
+    for (String name : new String[]{"id", "nodeId", "port", "targetId",
+        "edgeId", "branchId", "fieldId", "kind", "label", "source",
+        "fieldType", "key", "dataNodeId", "dataKey", "operator", "value",
+        "assignee"}) {
+      arguments.put(name, "");
+    }
+    arguments.put("required", false);
+    arguments.put("options", List.of());
+    for (int i = 0; i < changed.length; i += 2) {
+      arguments.put((String) changed[i], changed[i + 1]);
+    }
+    return arguments;
   }
 
   @Test

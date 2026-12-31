@@ -1,24 +1,28 @@
 package dev.processplatform.assistance.consumer.adapters.out.inference;
 
-import dev.processplatform.inference.domain.model.InferenceEvent.TurnEnded;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.time.Duration;
 import java.util.Map;
 
 import org.jboss.logging.Logger;
 
 import dev.processplatform.assistance.core.domain.model.SuggestionId;
 import dev.processplatform.inference.domain.model.InferenceEvent;
+import dev.processplatform.inference.domain.model.InferenceEvent.TurnEnded;
+import dev.processplatform.inference.domain.model.InferenceProvider;
+import dev.processplatform.inference.domain.model.InferenceUsage;
 import dev.processplatform.inference.domain.model.TurnRequest;
+import dev.processplatform.inference.domain.model.TurnStatus;
 import dev.processplatform.inference.domain.port.out.TurnInference;
 import dev.processplatform.outbox.MetricLines;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.context.Context;
 import io.smallrye.mutiny.Multi;
 
 /**
- * As voltas de uma sugestão com o que se vê delas: um span por volta, a causa da
- * volta quebrada e a reserva que fica contada pelo máximo.
+ * As voltas de uma sugestão com o que se vê delas: um span, as medidas do
+ * fornecedor e o aviso da volta que não completou.
  *
  * <p>
  * INVARIANT: da falha só sai o tipo dela; a mensagem pode trazer o texto da
@@ -28,7 +32,8 @@ public final class ObservedTurnInference implements TurnInference {
 
   private static final Logger LOG = Logger
       .getLogger(ObservedTurnInference.class);
-  private static final String HELD_AT_MAXIMUM = "SpendHeldAtMaximum";
+  private static final String PROVIDER = "Provider";
+  private static final String UNFINISHED = "UNFINISHED";
 
   private final TurnInference delegate;
   private final MetricLines metrics;
@@ -46,18 +51,9 @@ public final class ObservedTurnInference implements TurnInference {
   @Override
   public Multi<InferenceEvent> turn(TurnRequest request) {
     return Multi.createFrom().deferred(() -> {
-      Span span = GlobalOpenTelemetry
-          .getTracer("dev.processplatform.assistance")
-          .spanBuilder("assistance turn").setParent(parent).startSpan();
-      AtomicBoolean closed = new AtomicBoolean();
-      Runnable closeSpan = span::end;
-      return delegate.turn(request).onItem()
-          .invoke(event -> closed.compareAndSet(false,
-              event instanceof TurnEnded))
-          .onFailure().invoke(this::broken).onCancellation()
-          .invoke(() -> heldUnless(closed)).onCompletion()
-          .invoke(() -> heldUnless(closed)).onTermination()
-          .invoke(closeSpan);
+      WatchedTurn watched = new WatchedTurn(request.provider());
+      return delegate.turn(request).onItem().invoke(watched::saw)
+          .onTermination().invoke(watched::close);
     });
   }
 
@@ -66,20 +62,92 @@ public final class ObservedTurnInference implements TurnInference {
     return delegate.maxCostMicros(request);
   }
 
-  private void broken(Throwable failure) {
-    LOG.warnf("Turn broken suggestionId=%s cause=%s", suggestion.value(),
-        failure.getClass().getSimpleName());
-    held();
-  }
+  private final class WatchedTurn {
 
-  // WHY: a volta sem fim não diz o que consumiu, e a reserva fica pelo máximo.
-  private void heldUnless(AtomicBoolean closed) {
-    if (!closed.get()) {
-      held();
+    private final InferenceProvider provider;
+    private final Span span;
+    private final long startedAt = System.nanoTime();
+    private volatile TurnEnded end;
+
+    WatchedTurn(InferenceProvider provider) {
+      this.provider = provider;
+      this.span = GlobalOpenTelemetry
+          .getTracer("dev.processplatform.assistance")
+          .spanBuilder("assistance turn").setParent(parent).startSpan();
+      span.setAttribute("gen_ai.provider.name", provider.value());
     }
-  }
 
-  private void held() {
-    metrics.count(HELD_AT_MAXIMUM, 1, Map.of());
+    void saw(InferenceEvent event) {
+      if (event instanceof TurnEnded ended) {
+        end = ended;
+      }
+    }
+
+    void close(Throwable failure, Boolean cancelled) {
+      String status = end == null ? UNFINISHED : end.status().name();
+      count("ProviderTurns", 1, "Status", status);
+      metrics.milliseconds("ProviderTurnMillis",
+          Duration.ofNanos(System.nanoTime() - startedAt), byProvider());
+      if (end == null) {
+        metrics.count("SpendHeldAtMaximum", 1, byProvider());
+      } else if (!InferenceUsage.NONE.equals(end.usage())) {
+        consumed(end.usage());
+      }
+      span.setAttribute("turn.status", status);
+      if (isError(failure, cancelled)) {
+        span.setStatus(StatusCode.ERROR);
+      }
+      if (failure != null || !TurnStatus.COMPLETED.name().equals(status)) {
+        warn(status, failure);
+      }
+      span.end();
+    }
+
+    // WHY: a volta sem fim que ninguém cancelou é a que o prazo cortou ou o
+    // fornecedor interrompeu.
+    private boolean isError(Throwable failure, boolean cancelled) {
+      if (failure != null) {
+        return true;
+      }
+      if (end == null) {
+        return !cancelled;
+      }
+      return switch (end.status()) {
+        case LIMITED, UNAVAILABLE, MISCONFIGURED -> true;
+        case COMPLETED, REFUSED, TRUNCATED, OUT_OF_SHAPE -> false;
+      };
+    }
+
+    private void consumed(InferenceUsage usage) {
+      tokens("input", usage.inputTokens());
+      tokens("output", usage.outputTokens());
+      tokens("cache_read", usage.cacheReadTokens());
+      tokens("cache_write", usage.cacheWriteTokens());
+      metrics.count("ProviderCostMicros", usage.costMicros(), byProvider());
+      span.setAttribute("gen_ai.response.model", usage.modelVersion());
+      span.setAttribute("gen_ai.usage.input_tokens", usage.inputTokens());
+      span.setAttribute("gen_ai.usage.output_tokens", usage.outputTokens());
+    }
+
+    private void tokens(String kind, long tokens) {
+      count("ProviderTokens", tokens, "Kind", kind);
+    }
+
+    private void count(String metric, long value, String property,
+        String propertyValue) {
+      metrics.count(metric, value,
+          Map.of(PROVIDER, provider.value(), property, propertyValue));
+    }
+
+    private Map<String, String> byProvider() {
+      return Map.of(PROVIDER, provider.value());
+    }
+
+    private void warn(String status, Throwable failure) {
+      LOG.warnf(
+          "Turn not completed suggestionId=%s provider=%s status=%s cause=%s",
+          suggestion.value(), provider.value(), status,
+          failure == null ? "none" : failure.getClass().getSimpleName());
+    }
   }
 }

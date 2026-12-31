@@ -25,6 +25,11 @@
     "temporal.task_queue",
     "temporal.workflow.type",
     "temporal.activity.type",
-    "rpc.method"
+    "rpc.method",
+    "gen_ai.provider.name",
+    "gen_ai.response.model",
+    "gen_ai.usage.input_tokens",
+    "gen_ai.usage.output_tokens",
+    "turn.status"
   ]
 }
