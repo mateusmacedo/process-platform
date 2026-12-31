@@ -79,6 +79,20 @@ class ObservedSuggestionToolsTest {
   }
 
   @Test
+  void countsTheRefusalOfADataThatTheProcessDoesNotHave() {
+    ToolResult result = call("set_branch_comparison",
+        operation("nodeId", Purchase.DECISION, "branchId", Purchase.HIGH,
+            "dataNodeId", Purchase.REQUEST, "dataKey", "desconto", "operator",
+            ">", "value", "1000"));
+
+    assertTrue(result.refused());
+    assertEquals(1, measuresOf("PartsRejected").size());
+    assertTrue(measuresOf("PartsRejected").get(0)
+        .contains("\"Reason\":\"unknown_data\""));
+    assertEquals(List.of(), measuresOf("desconto"));
+  }
+
+  @Test
   void countsARefusedPartWithItsReasonAndNotAsTheFirstOne() {
     ToolResult result = declare("um trecho que ninguém escreveu");
 
