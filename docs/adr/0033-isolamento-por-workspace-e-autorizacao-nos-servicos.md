@@ -70,3 +70,7 @@ Este adendo define o que o serviço responde quando a consulta falha e não alte
 - Depois da repetição, a falha é traduzida num ponto só (`packages/rest-errors`): `401` continua `401 unauthenticated`; `403` sai `403` com o código que o `access` mandou; `404` sai `403 forbidden`; todo o resto (outro erro, `5xx`, rede, prazo, corpo ilegível) sai `503 access_unavailable`. O `503` separa a falta de resposta da recusa: o painel pede para tentar de novo, em vez de dizer que não há permissão.
 - A indisponibilidade deixa a linha `Access unavailable` (`WARN`) e a medida `AccessUnavailable`, uma vez por pedido, e tem o alerta `access-indisponivel` no Grafana local.
 - O `run-worker`, que consulta o diretório sem pessoa, não recusa: sem resposta (`401`, `429`, `5xx`, rede ou prazo), a etapa espera o `access` voltar, com a linha e a medida no começo da espera. A recusa (`400`, `403`, `404`) continua esgotando as tentativas e abrindo a etapa sem candidatos.
+
+## Adendo de 31/12/2026: agentes operadores
+
+O agente operador é uma identidade do espaço sem papel nem permissão, e a tarefa que ele executa é autorizada por uma concessão do `task`, e não pelo catálogo de permissões ([ADR 0067](./0067-agentes-operadores.md)). Nenhuma permissão nova entrou para ele: cadastrar pede `workspace:manage`, e encaminhar e retomar seguem as regras de quem responde pela tarefa, mais a supervisora do agente. A regra de isolamento vale igual: o agente existe num espaço só, e o identificador dele em outro espaço responde `404`.
