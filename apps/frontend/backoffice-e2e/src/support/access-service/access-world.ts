@@ -12,6 +12,7 @@ import type {
   PersonRecord,
   WorkspaceRecord,
 } from './access-records';
+import { AgentRegistry } from './agent-registry';
 import {
   groupOf,
   memberOf,
@@ -78,6 +79,7 @@ function sameText(left: string, right: string): boolean {
  */
 export class AccessWorld {
   me: MeRecord;
+  readonly agents = new AgentRegistry();
   private readonly peopleById = new Map<string, PersonRecord>();
   private readonly administratorIds = new Set<string>();
   private readonly workspacesById = new Map<string, WorkspaceRecord>();
@@ -321,6 +323,14 @@ export class AccessWorld {
   }
 
   removeMember(workspaceId: string, personId: string): void {
+    const supervised = this.agents.supervisedBy(workspaceId, personId);
+    if (supervised.length > 0) {
+      throw refuse(
+        CONFLICT,
+        'supervisor_in_use',
+        `A pessoa supervisiona os agentes: ${supervised.join(', ')}. Defina outra supervisora antes de removê-la do espaço`,
+      );
+    }
     this.save(withoutMember(this.workspace(workspaceId), personId));
   }
 
