@@ -24,6 +24,7 @@ export default defineConfig(() => ({
         'check-workspace-deletion.mjs',
         'check-idempotency.mjs',
         'check-openapi-success.mjs',
+        'check-gateway-routes.mjs',
         'check-legacy-name.mjs',
         'session-note.mjs',
         'github/*.mjs',
