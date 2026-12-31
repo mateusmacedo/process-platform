@@ -129,7 +129,7 @@ function withRowRules<F extends StepField>({
   rules,
 }: GroupParams<F>): F {
   const subfields = field.fields;
-  if (subfields === undefined || !subfields.some(hasFormRule)) {
+  if (!subfields?.some(hasFormRule)) {
     return field;
   }
   return {

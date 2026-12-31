@@ -54,6 +54,35 @@ export interface FieldSettingsProps {
   readonly onRuleChange: (change: FieldRuleChange) => void;
 }
 
+interface RequiredSettingProps {
+  readonly name: string;
+  readonly isGroup: boolean;
+  readonly checked: boolean;
+  readonly onChange: (required: boolean) => void;
+}
+
+function RequiredSetting({
+  name,
+  isGroup,
+  checked,
+  onChange,
+}: Readonly<RequiredSettingProps>) {
+  const id = useId();
+  return (
+    <CheckField
+      id={id}
+      label={isGroup ? 'Pelo menos uma linha' : 'Obrigatório'}
+      accessibleName={
+        isGroup
+          ? `Pelo menos uma linha no campo ${name}`
+          : `Campo ${name} obrigatório`
+      }
+      checked={checked}
+      onChange={onChange}
+    />
+  );
+}
+
 /**
  * Propriedades de um campo: nome, tipo, o que só o tipo tem (opções, tipo dos itens ou subcampos), obrigatoriedade,
  * quando mostrar, a chave pela qual as expressões leem o valor e, fora do grupo, a expressão do valor inicial.
@@ -71,7 +100,6 @@ export function FieldSettings({
   onRuleChange,
   createId,
 }: Readonly<FieldSettingsProps>) {
-  const requiredId = useId();
   const { field, position, lacksOptions } = review;
   const name = stepFieldName({ field, position });
   const setting = { nodeId, field, name, issues, onChange };
@@ -139,14 +167,9 @@ export function FieldSettings({
       ) : null}
       {returnsResults(kind) ? null : (
         <>
-          <CheckField
-            id={requiredId}
-            label={isGroup ? 'Pelo menos uma linha' : 'Obrigatório'}
-            accessibleName={
-              isGroup
-                ? `Pelo menos uma linha no campo ${name}`
-                : `Campo ${name} obrigatório`
-            }
+          <RequiredSetting
+            name={name}
+            isGroup={isGroup}
             checked={field.required}
             onChange={(required) => onChange({ required })}
           />
