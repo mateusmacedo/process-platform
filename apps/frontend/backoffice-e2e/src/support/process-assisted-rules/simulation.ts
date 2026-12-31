@@ -51,7 +51,7 @@ export const orderSimulation: SimulationAnswer = (request) => {
   const message = refusalOf(values);
   if (message !== undefined) {
     const issue = {
-      code: 'invalid_answer',
+      code: 'missing-fields',
       step: REQUEST.step,
       nodeId: REQUEST.step,
       answer: 0,
@@ -63,7 +63,17 @@ export const orderSimulation: SimulationAnswer = (request) => {
     conditionOf(request.document),
   );
   if (read === null) {
-    return singleStepSimulation(DECISION)({ ...request, answers: undefined });
+    const undecided = {
+      code: 'rule-undecided',
+      step: DECISION.step,
+      nodeId: DECISION.step,
+      answer: null,
+      message: 'O dado não existe. A escolha ficou com uma pessoa.',
+    };
+    return {
+      ...singleStepSimulation(DECISION)({ ...request, answers: undefined }),
+      issues: [undecided],
+    };
   }
   const amount = Number(values['f-valor']);
   const limit = Number(read[2]);

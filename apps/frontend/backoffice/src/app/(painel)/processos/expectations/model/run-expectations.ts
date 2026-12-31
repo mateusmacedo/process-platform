@@ -14,12 +14,13 @@ interface Reading {
   readonly decisionRef: string;
 }
 
-/** `undefined` enquanto há uma etapa para concluir antes de a decisão escolher. */
+/**
+ * `undefined` enquanto há uma etapa para concluir antes de a decisão escolher.
+ *
+ * NOTE: a condição que falha ao ser avaliada vem em `issues` com a decisão aberta: é uma pessoa que escolhe, e não uma
+ * recusa do formulário.
+ */
 function outcomeOf({ result, decisionRef }: Reading): CaseOutcome | undefined {
-  if (result.issues.length > 0) {
-    const messages = result.issues.map((issue) => issue.message);
-    return { kind: 'refused', messages };
-  }
   const prefix = `${decisionRef}:`;
   const taken = [...result.takenExits].find((exit) => exit.startsWith(prefix));
   if (taken !== undefined) {
@@ -27,6 +28,10 @@ function outcomeOf({ result, decisionRef }: Reading): CaseOutcome | undefined {
   }
   if (result.open.some((step) => step.step === decisionRef)) {
     return { kind: 'person' };
+  }
+  if (result.issues.length > 0) {
+    const messages = result.issues.map((issue) => issue.message);
+    return { kind: 'refused', messages };
   }
   const completable = result.open.some(
     (step) => step.resolution === 'complete',
