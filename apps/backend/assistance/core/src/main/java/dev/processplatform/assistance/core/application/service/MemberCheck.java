@@ -33,7 +33,7 @@ final class MemberCheck {
       case MemberAccess.Unavailable unavailable ->
         Optional.of(GateReason.ACCESS_UNAVAILABLE);
       case MemberAccess.Granted(var granted) -> granted
-          .containsAll(suggestion.intent().permissions())
+          .containsAll(suggestion.permissionsToAnswer())
               ? Optional.empty()
               : Optional.of(GateReason.PERMISSION_REVOKED);
     };
