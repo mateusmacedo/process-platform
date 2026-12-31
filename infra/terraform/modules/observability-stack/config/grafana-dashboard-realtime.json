@@ -447,6 +447,41 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Releituras barradas",
+      "description": "Inserção (insert) ou conclusão (complete) que a releitura impediu depois da ajuda da assistência, por motivo.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (etapa, motivo) (count_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientRecheckBlocked\"` | json etapa=\"Stage\", motivo=\"Reason\" | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{etapa}} {{motivo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
     }
   ]
 }
