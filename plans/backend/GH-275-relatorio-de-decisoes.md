@@ -1131,3 +1131,13 @@ Origem: e2e do PR #371 (`process-group-checks.spec.ts:132`, 1 falha em 723), tra
 - **Opções**: mudar o teste para sair do campo antes de clicar (esconde o defeito de quem usa); tirar o espaçamento novo dos campos (só devolve a folga que o escondia); reservar a linha do andamento no campo conferido.
 - **Escolhida**: reservar a linha, só no campo que tem conferência. O teste do e2e não mudou.
 - **Limite**: uma mensagem que ocupe mais de uma linha ainda move o que está abaixo; ela chega com a resposta da API, e não no clique.
+
+### 144. O teste da pausa do `run-worker` que falhou na esteira (31/12/2026, 05:16)
+
+Origem: `Verificar (java)` do PR #371, `InterpreterWorkflowPauseTest:365`, 1 falha em 1.010; a mudança do pacote não toca o `run-worker`. Três rodadas comuns e 150 repetições sob carga não reproduziram.
+
+- **Causa**: o apoio `FakeActivities` conclui a atividade no servidor e só depois mostra o item ao teste; o workflow já manda a próxima, em outra thread, que podia aparecer antes. O produto está certo.
+- **Opções**: rodar o job de novo (a falha volta); comparar sem ordem no teste (perde o que ele prova); mostrar um item por vez, com a conclusão e a entrega sob a mesma trava.
+- **Escolhida**: um item por vez. **Prova**: com um atraso forçado de 400 ms, o teste falha sem a trava e passa com ela; `run-worker` inteiro verde.
+
+**Achado à parte**: a meta de cobertura por projeto (`jacocoTestCoverageVerification`) reprova na esteira em `assistance`, `assistance-consumer`, `inference-langchain4j` e `idempotency`, e o job não acusa: a tarefa roda depois do teste e o Nx não conta a falha dela. Quem barra o merge é a cobertura do Sonar. Levar no relato.
