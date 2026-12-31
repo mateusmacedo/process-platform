@@ -11,10 +11,12 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.processplatform.idempotency.IdempotencyKey;
 import dev.processplatform.process.graph.domain.model.Branch;
+import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -58,6 +60,27 @@ class ProposalReviewRulesTest {
   void refusesAnAmountItCannotReadForSure(String written) {
     assertRefused(SuggestionFailure.OUT_OF_CONTRACT,
         reviewBranch(comparison(">", written).build()));
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {"R$ 1.000,50 | 1000.5",
+      "1.000 | 1000", "2 mil | 2000", "1000 | 1000", "0123 | 0123",
+      "aprovado | aprovado", "2026-01-31 | 2026-01-31"})
+  void readsACalculatedValueOnlyWhenItLooksLikeAnAmount(String written,
+      String kept) {
+    ProposalVerdict verdict = review(SuggestionIntent.EDIT_BRANCH,
+        new SuggestionSelection(Purchase.DECISION, Purchase.HIGH, ""),
+        calculated(), calculatedComparison(written));
+
+    assertEquals(kept, accepted(verdict).operations().getFirst().value());
+  }
+
+  @Test
+  void refusesACalculatedAmountItCannotReadForSure() {
+    assertRefused(SuggestionFailure.OUT_OF_CONTRACT,
+        review(SuggestionIntent.EDIT_BRANCH,
+            new SuggestionSelection(Purchase.DECISION, Purchase.HIGH, ""),
+            calculated(), calculatedComparison("1000.5")));
   }
 
   @Test
@@ -201,6 +224,24 @@ class ProposalReviewRulesTest {
 
   private static final SuggestionSelection LATE_BRANCH = new SuggestionSelection(
       "final", "alto", "");
+
+  private static Graph calculated() {
+    List<Node> nodes = Purchase.graph().nodes().stream()
+        .map(node -> node.id().equals(Purchase.REQUEST)
+            ? Node.of(node.id(), NodeKind.SUBPROCESS, "Análise").with(
+                NodeField.DATA_OUTPUTS,
+                List.of(new DataMapping("o1", "total", "etapas.soma.total")))
+            : node)
+        .toList();
+    return Graph.of(nodes, Purchase.graph().edges());
+  }
+
+  private static Map<String, Object> calculatedComparison(String value) {
+    return new ProposalJson().operation("setBranchComparison", "nodeId",
+        Purchase.DECISION, "branchId", Purchase.HIGH, "dataNodeId",
+        Purchase.REQUEST, "dataKey", "total", "operator", ">=", "value", value)
+        .build();
+  }
 
   /** O dado {@code nota} nasce só num dos lados da primeira decisão. */
   private static Graph oneSided() {

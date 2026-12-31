@@ -86,9 +86,11 @@ record OfferedData(String key, String type, List<String> options) {
     List<String> keys = new ArrayList<>();
     for (OfferedStep step : OfferedStep.of(design)) {
       if (step.nodeId().equals(nodeId)) {
-        STEP_KEYS.stream().filter(step::offers).forEach(keys::add);
+        keys.addAll(step.data());
       }
     }
+    design.node(nodeId).ifPresent(node -> node.data().fields()
+        .forEach(field -> keys.remove(field.key())));
     return keys;
   }
 
@@ -98,6 +100,9 @@ record OfferedData(String key, String type, List<String> options) {
         return of(field);
       }
     }
-    return new OfferedData(key, StepBlocks.TEXT, List.of());
+    String type = STEP_KEYS.contains(key)
+        ? StepBlocks.TEXT
+        : StepBlocks.COMPUTED;
+    return new OfferedData(key, type, List.of());
   }
 }

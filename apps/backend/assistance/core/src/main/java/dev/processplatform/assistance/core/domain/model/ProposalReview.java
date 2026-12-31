@@ -330,10 +330,15 @@ final class ProposalReview {
 
   /**
    * O número que a pessoa escreveu em português na forma com ponto decimal; o
-   * valor dos demais tipos e o das perguntas de presença ficam como vieram.
+   * valor dos demais tipos e o das perguntas de presença ficam como vieram. O
+   * dado calculado, sem tipo declarado, só é lido quando o valor parece um
+   * número com separador, escala ou moeda.
    */
   private static String canonicalValue(OfferedData data, String value) {
-    if (!StepBlocks.NUMBER.equals(data.type()) || value.isEmpty()) {
+    boolean number = StepBlocks.NUMBER.equals(data.type())
+        || StepBlocks.COMPUTED.equals(data.type())
+            && BrazilianAmount.resemblesAmount(value);
+    if (!number || value.isEmpty()) {
       return value;
     }
     return BrazilianAmount.canonical(value)

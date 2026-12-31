@@ -37,7 +37,7 @@ final class ComparisonOperators {
       String value) {
     Set<String> accepted = switch (data.type()) {
       case StepBlocks.CHECKBOX -> ONLY_EQUAL;
-      case StepBlocks.NUMBER, StepBlocks.DATE -> ORDER;
+      case StepBlocks.NUMBER, StepBlocks.DATE, StepBlocks.COMPUTED -> ORDER;
       case StepBlocks.TEXT, StepBlocks.LONG_TEXT, StepBlocks.CHOICE ->
         EQUALITY;
       case StepBlocks.GROUP -> PRESENCE;
