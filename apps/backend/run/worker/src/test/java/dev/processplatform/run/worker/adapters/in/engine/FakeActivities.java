@@ -11,6 +11,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
@@ -18,6 +19,7 @@ import java.util.function.Function;
 
 import org.jboss.logging.Logger;
 
+import dev.processplatform.run.core.domain.model.AppliedDelivery;
 import dev.processplatform.run.worker.adapters.out.rest.ConnectionDocument;
 import dev.processplatform.run.worker.adapters.out.rest.DirectoryResolutions;
 import dev.processplatform.run.worker.adapters.out.rest.DirectoryResolutions.Resolution;
@@ -53,6 +55,12 @@ public final class FakeActivities implements RunActivities {
   private final Map<String, VersionDocuments> versions = new ConcurrentHashMap<>();
   private final List<ChildRecord> children = new CopyOnWriteArrayList<>();
   private volatile boolean childrenRefused;
+  private final Map<String, AppliedDelivery> archive = new ConcurrentHashMap<>();
+  private final List<DeliveryArchiving> archivings = new CopyOnWriteArrayList<>();
+  private final List<DeliveryLookup> deliveryLookups = new CopyOnWriteArrayList<>();
+  private final AtomicInteger lookupFailures = new AtomicInteger();
+  private volatile CountDownLatch lookupGate = new CountDownLatch(0);
+  private volatile CountDownLatch archivingGate = new CountDownLatch(0);
   private final BlockingQueue<ChildRecord> refusedChildren = new LinkedBlockingQueue<>();
   private final Map<String, BlockingQueue<Projection>> projectionsByRun = new ConcurrentHashMap<>();
   private final Map<String, BlockingQueue<EngineResult>> resultsByRun = new ConcurrentHashMap<>();
@@ -106,6 +114,72 @@ public final class FakeActivities implements RunActivities {
 
   private static String keyOf(String processId, int version) {
     return processId + "@" + version;
+  }
+
+  @Override
+  public void archiveDeliveries(DeliveryArchiving archiving) {
+    archivings.add(archiving);
+    calls.add(archiving);
+    held(archivingGate);
+    archiving.deliveries().forEach(delivery -> archive
+        .put(archivedAs(delivery.kind(), delivery.id()), delivery));
+  }
+
+  @Override
+  public AppliedDelivery findDelivery(DeliveryLookup lookup) {
+    deliveryLookups.add(lookup);
+    calls.add(lookup);
+    held(lookupGate);
+    if (lookupFailures.getAndDecrement() > 0) {
+      throw new IllegalStateException("arquivo fora do ar");
+    }
+    return archive.get(archivedAs(lookup.kind(), lookup.id()));
+  }
+
+  private static String archivedAs(AppliedDelivery.Kind kind, String id) {
+    return kind + " " + id;
+  }
+
+  private static void held(CountDownLatch gate) {
+    try {
+      if (!gate.await(WAIT_SECONDS, TimeUnit.SECONDS)) {
+        throw new IllegalStateException("a porta não abriu");
+      }
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(interrupted);
+    }
+  }
+
+  /** As chamadas que arquivaram entregas, na ordem. */
+  public List<DeliveryArchiving> archivings() {
+    return List.copyOf(archivings);
+  }
+
+  /** As entregas procuradas no arquivo, na ordem. */
+  public List<DeliveryLookup> deliveryLookups() {
+    return List.copyOf(deliveryLookups);
+  }
+
+  /** As próximas consultas ao arquivo falham, como com ele fora do ar. */
+  public void failLookups(int times) {
+    lookupFailures.set(times);
+  }
+
+  public void holdLookups() {
+    lookupGate = new CountDownLatch(1);
+  }
+
+  public void releaseLookups() {
+    lookupGate.countDown();
+  }
+
+  public void holdArchiving() {
+    archivingGate = new CountDownLatch(1);
+  }
+
+  public void releaseArchiving() {
+    archivingGate.countDown();
   }
 
   /** O registro de filha passa a recusar, como no workspace excluído. */

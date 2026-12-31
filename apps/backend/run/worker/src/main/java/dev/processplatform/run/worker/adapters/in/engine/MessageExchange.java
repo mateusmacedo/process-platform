@@ -124,6 +124,11 @@ final class MessageExchange {
     return verdict;
   }
 
+  /** Repõe na memória a resposta que o arquivo tem de uma entrega. */
+  void remember(AddressedMessage message, MessageVerdict.Accepted verdict) {
+    received.put(message.deliveryKey(), verdict);
+  }
+
   /** As respostas já dadas, na ordem, pela entrega de cada mensagem. */
   Map<String, MessageVerdict.Accepted> answered() {
     return received;

@@ -156,7 +156,7 @@ admin_role="$(body_of "$(request "${access_url}/workspaces/${workspace_id}" -H "
   jq -r '.roles[] | select(.name == "Administrador") | .id')"
 response="$(request "${access_url}/workspaces/${workspace_id}/members/${person_id}" -X PUT -H "${bearer}" \
   -H "Idempotency-Key: smoke-${email}-member" \
-  -H 'Content-Type: application/json' --data "{\"roles\":[\"${admin_role}\"]}")"
+  -H 'Content-Type: application/json' --data "{\"roles\":[\"${admin_role}\"]}" -H 'If-Match: "0"')"
 expect "o access põe a pessoa no workspace como Administrador" "$(status_of "${response}")" 200
 
 response="$(request "${api_url}/v1/workspaces/${workspace_id}/${resource}" -H "${bearer}")"

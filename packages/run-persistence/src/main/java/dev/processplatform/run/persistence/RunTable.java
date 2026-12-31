@@ -69,6 +69,11 @@ final class RunTable {
     return "WS#" + workspace.value() + "#RUN#" + id.value();
   }
 
+  /** A partição das entregas já aplicadas que a execução arquivou. */
+  static String applied(WorkspaceId workspace, RunId id) {
+    return run(workspace, id) + "#APPLIED";
+  }
+
   /**
    * A partição de quem escuta o sinal desse nome; {@code null} é a de quem
    * escuta qualquer sinal.

@@ -117,7 +117,8 @@ class RunContinuationTest {
     return continuation(state(),
         new RunContinuation.Applied(List.of("m-1"), List.of("v-1"),
             List.of("s-1"), List.of("d-1"),
-            Map.of("k-1", new MessageVerdict.Accepted(List.of("valor")))));
+            Map.of("k-1", new MessageVerdict.Accepted(List.of("valor"))),
+            true));
   }
 
   private static RunInput continued(RunContinuation carried) {
@@ -175,6 +176,16 @@ class RunContinuationTest {
   }
 
   @Test
+  void theRunThatNeverArchivedIsWrittenAsBefore() {
+    String written = CONVERTER
+        .toPayload(new RunContinuation.Applied(List.of(), List.of(), List.of(),
+            List.of(), Map.of(), false))
+        .orElseThrow().getData().toStringUtf8();
+
+    assertFalse(written.contains("archived"));
+  }
+
+  @Test
   void theInputOfTheFirstHistoryIsWrittenAsBefore() {
     RunInput first = WorkflowRig.input("r-1", List.of("aprovado"));
 
@@ -226,7 +237,8 @@ class RunContinuationTest {
         ids("vaga", count), ids("sinal", count), ids("pedido", count),
         ids("mensagem", count).stream()
             .collect(Collectors.toMap(id -> id,
-                id -> accepted)));
+                id -> accepted)),
+        true);
   }
 
   /**

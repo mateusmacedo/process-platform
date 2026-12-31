@@ -43,6 +43,7 @@ import dev.processplatform.process.graph.domain.model.TaskBrief;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
+import dev.processplatform.run.core.domain.model.AppliedDelivery;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.MessageVerdict;
 import dev.processplatform.run.core.domain.model.RunId;
@@ -442,6 +443,9 @@ public class InterpreterWorkflow implements RunWorkflow {
   private final Set<String> broadcasts = new LinkedHashSet<>();
   private final Set<String> requests = new LinkedHashSet<>();
   private final ExchangedEvents events = new ExchangedEvents(log);
+  private final DeliveryArchive archive = new DeliveryArchive(log,
+      new WorkflowMeasures(), answered, expiries, broadcasts, requests,
+      events.messages().answered());
 
   private RunInput input;
   private String operation;
@@ -577,6 +581,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     events.identify(input);
     openIncidents.identify(input);
     this.calls = new RunActivityCalls(input);
+    archive.identify(operation, calls);
     restoreApplied();
     try {
       if (!started()) {
@@ -593,6 +598,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       }
       abandonParked();
       events.terminations().awaitChildren();
+      archive.awaitConsultations();
       answerPending();
       Workflow.await(Workflow::isEveryHandlerFinished);
       return view();
@@ -609,6 +615,7 @@ public class InterpreterWorkflow implements RunWorkflow {
         compensate();
         calls.close(EngineResult.CANCELLED, events.terminations().reason());
         events.terminations().awaitChildren();
+        archive.awaitConsultations();
         answerPending();
       }).run();
       throw interrupted;
@@ -652,21 +659,42 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
-   * Se o pedido vai para a fila. O que chegou antes do estado do histórico
-   * anterior, e por isso passou sem conferência, é conferido agora; o que
-   * aquele histórico já recebeu fica de fora, com a resposta de antes.
+   * Se o pedido vai para a fila. O que passou sem conferência, por ter chegado
+   * antes do estado do histórico anterior ou depois de a execução arquivar
+   * pedidos, é conferido agora; o que a execução já recebeu fica de fora, com a
+   * resposta de antes.
+   *
+   * <p>
+   * INVARIANT: o id é marcado antes da consulta ao arquivo, para outra entrega
+   * dele não passar enquanto ela roda, e desmarcado quando o pedido é recusado.
    */
-  private boolean admits(String request, Runnable validation) {
-    if (awaitsCarriedState()) {
-      awaitCarriedState();
-      validation.run();
-    }
-    if (receivedBefore(request)) {
+  private boolean admits(String request, Runnable check) {
+    boolean unchecked = awaitsCarriedState();
+    awaitCarriedState();
+    if (receivedBefore(request) || !requests.add(request)
+        || archive.find(AppliedDelivery.Kind.REQUEST, request) != null) {
       events.renewal().repeated(request);
       return false;
     }
-    requests.add(request);
+    if (unchecked || archive.hasOlder()) {
+      try {
+        check.run();
+      } catch (ApplicationFailure refused) {
+        requests.remove(request);
+        throw refused;
+      }
+    }
     return true;
+  }
+
+  /**
+   * Se o validador deixa o pedido para o tratador conferir: antes do estado do
+   * histórico anterior, na repetição que a memória reconhece e depois de a
+   * execução arquivar pedidos, porque o validador não chama atividade.
+   */
+  private boolean checkedLater(String request) {
+    return awaitsCarriedState() || receivedBefore(request)
+        || archive.hasOlder();
   }
 
   /**
@@ -684,9 +712,12 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   @Override
   public void validateDecide(DecisionInput decision) {
-    if (awaitsCarriedState() || receivedBefore(decision.eventId())) {
-      return;
+    if (!checkedLater(decision.eventId())) {
+      requireDecidable(decision);
     }
+  }
+
+  private void requireDecidable(DecisionInput decision) {
     if (cancelling) {
       validateDuringCancellation(decision);
       return;
@@ -720,7 +751,7 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   @Override
   public void decide(DecisionInput decision) {
-    if (admits(decision.eventId(), () -> validateDecide(decision))) {
+    if (admits(decision.eventId(), () -> requireDecidable(decision))) {
       queue.addLast(new Decided(decision));
     }
   }
@@ -755,9 +786,12 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   @Override
   public void validateSignal(SignalInput signal) {
-    if (awaitsCarriedState() || receivedBefore(signal.signalId())) {
-      return;
+    if (!checkedLater(signal.signalId())) {
+      requireAwaited(signal);
     }
+  }
+
+  private void requireAwaited(SignalInput signal) {
     if (state == null) {
       throw refusal(SignalInput.ACTIVATION_NOT_WAITING, NOT_STARTED);
     }
@@ -772,7 +806,7 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   @Override
   public void signal(SignalInput signal) {
-    if (admits(signal.signalId(), () -> validateSignal(signal))) {
+    if (admits(signal.signalId(), () -> requireAwaited(signal))) {
       signalled.add(signal.activationId());
       queue.addLast(new Signaled(signal));
     }
@@ -784,7 +818,8 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   @Override
   public void validateMessage(AddressedMessage message) {
-    if (!awaitsCarriedState() && !events.messages().knows(message)) {
+    if (!awaitsCarriedState() && !archive.hasOlder()
+        && !events.messages().knows(message)) {
       rehearsed(message);
     }
   }
@@ -796,6 +831,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public MessageVerdict.Accepted message(AddressedMessage message) {
     awaitCarriedState();
+    recallFromArchive(message);
     if (events.messages().knows(message)) {
       return events.messages().repeated(message);
     }
@@ -803,6 +839,19 @@ public class InterpreterWorkflow implements RunWorkflow {
         rehearsed(message));
     queue.addLast(new Addressed(message));
     return verdict;
+  }
+
+  /** Traz do arquivo a resposta da mensagem que a memória não tem. */
+  private void recallFromArchive(AddressedMessage message) {
+    String key = message.deliveryKey();
+    archive.awaitTurn(AppliedDelivery.Kind.MESSAGE, key);
+    if (events.messages().knows(message)) {
+      return;
+    }
+    AppliedDelivery kept = archive.find(AppliedDelivery.Kind.MESSAGE, key);
+    if (kept != null) {
+      events.messages().remember(message, kept.verdict());
+    }
   }
 
   /**
@@ -841,9 +890,12 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   @Override
   public void validateResolveIncident(ResolutionInput resolution) {
-    if (awaitsCarriedState() || receivedBefore(resolution.deliveryId())) {
-      return;
+    if (!checkedLater(resolution.deliveryId())) {
+      requireResolvable(resolution);
     }
+  }
+
+  private void requireResolvable(ResolutionInput resolution) {
     if (state == null) {
       throw refusal(ResolutionInput.INCIDENT_RESOLVED, NOT_STARTED);
     }
@@ -876,7 +928,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public void resolveIncident(ResolutionInput resolution) {
     if (admits(resolution.deliveryId(),
-        () -> validateResolveIncident(resolution))) {
+        () -> requireResolvable(resolution))) {
       openIncidents.resolutionQueued(resolution.incidentId());
       queue.addLast(new Resolving(resolution));
     }
@@ -885,15 +937,14 @@ public class InterpreterWorkflow implements RunWorkflow {
   /** Recusa o pedido de tarefa avulsa da execução que não está ativa. */
   @Override
   public void validateOpenAdHocActivity(AdHocOpening asked) {
-    if (awaitsCarriedState() || receivedBefore(asked.requestId())) {
-      return;
+    if (!checkedLater(asked.requestId())) {
+      requireActive();
     }
-    requireActive();
   }
 
   @Override
   public void openAdHocActivity(AdHocOpening asked) {
-    if (admits(asked.requestId(), () -> validateOpenAdHocActivity(asked))) {
+    if (admits(asked.requestId(), this::requireActive)) {
       queue.addLast(new AdHocAsked(asked));
     }
   }
@@ -904,16 +955,19 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   @Override
   public void validateCancelAdHocActivity(AdHocCancellation asked) {
-    if (awaitsCarriedState() || receivedBefore(asked.requestId())) {
-      return;
+    if (!checkedLater(asked.requestId())) {
+      requireCancellable(asked);
     }
+  }
+
+  private void requireCancellable(AdHocCancellation asked) {
     requireActive();
     events.adHoc().requireOpen(asked.activationId());
   }
 
   @Override
   public void cancelAdHocActivity(AdHocCancellation asked) {
-    if (admits(asked.requestId(), () -> validateCancelAdHocActivity(asked))) {
+    if (admits(asked.requestId(), () -> requireCancellable(asked))) {
       queue.addLast(new AdHocGivenUp(asked));
     }
   }
@@ -935,7 +989,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public void capacityWaitExpired(CapacityExpiryInput expiry) {
     awaitCarriedState();
-    if (!expiries.add(expiry.eventId())) {
+    if (!expiries.add(expiry.eventId()) || archive.find(
+        AppliedDelivery.Kind.CAPACITY_EXPIRY, expiry.eventId()) != null) {
       events.discard(expiry, WorkflowMeasures.REPEATED);
       return;
     }
@@ -945,7 +1000,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public void milestoneAnswered(MilestoneAnswer answer) {
     awaitCarriedState();
-    if (!answered.add(answer.eventId())) {
+    if (!answered.add(answer.eventId()) || archive.find(
+        AppliedDelivery.Kind.MILESTONE_ANSWER, answer.eventId()) != null) {
       events.discard(answer, WorkflowMeasures.REPEATED);
       return;
     }
@@ -1013,7 +1069,9 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public void signalBroadcast(SignalBroadcast broadcast) {
     awaitCarriedState();
-    if (!broadcasts.add(broadcast.deliveryId())) {
+    if (!broadcasts.add(broadcast.deliveryId()) || archive.find(
+        AppliedDelivery.Kind.SIGNAL_BROADCAST,
+        broadcast.deliveryId()) != null) {
       events.discard(broadcast, WorkflowMeasures.REPEATED);
       return;
     }
@@ -1122,6 +1180,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       expiries.addAll(carried.applied().expiries());
       broadcasts.addAll(carried.applied().broadcasts());
       requests.addAll(carried.applied().requests());
+      archive.restore(carried.applied().archived());
       events.adHoc().restore(carried.adHoc());
     });
   }
@@ -1175,6 +1234,11 @@ public class InterpreterWorkflow implements RunWorkflow {
     }
     String limitIncident = openIncidents.onHistoryLimit();
     if (limitIncident == null) {
+      if (archive.isDue()) {
+        archive.archiveOldest();
+        renewHistory();
+        return;
+      }
       events.renewal().renew(nextInput());
       return;
     }
@@ -1252,7 +1316,8 @@ public class InterpreterWorkflow implements RunWorkflow {
           .counted(milestones, releases, receptions, boundaryExpiries, calls,
               state)
           .applied(answered, expiries, broadcasts).received(requests)
-          .stopped(openIncidents).asked(events.adHoc());
+          .archived(archive.hasOlder()).stopped(openIncidents)
+          .asked(events.adHoc());
       dispatched.values().forEach(sent -> draft.waits(sent.step().token(),
           sent.kind().name(), sent.dueAt(),
           events.stepClocks().armedAt(sent.step().token())));

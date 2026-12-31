@@ -11,7 +11,7 @@ import dev.processplatform.run.core.domain.model.SignalBroadcast;
  * NOTE: o sinal está no histórico, e por isso o replay chega à mesma escolha.
  * No histórico seguinte, a sugestão volta a faltar.
  */
-class RenewableWorkflow extends InterpreterWorkflow {
+public class RenewableWorkflow extends InterpreterWorkflow {
 
   /** O servidor sugere o recomeço. */
   static final String RENEW = "recomecar-historico";

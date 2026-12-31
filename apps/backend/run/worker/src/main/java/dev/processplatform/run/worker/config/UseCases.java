@@ -8,6 +8,7 @@ import dev.processplatform.run.core.application.service.ActivateStartSubscriptio
 import dev.processplatform.run.core.application.service.AdvanceMigrationBatch;
 import dev.processplatform.run.core.application.service.AnalyzeMigrationPlan;
 import dev.processplatform.run.core.application.service.ApplyEngineResult;
+import dev.processplatform.run.core.application.service.ArchiveAppliedDeliveries;
 import dev.processplatform.run.core.application.service.BroadcastSignal;
 import dev.processplatform.run.core.application.service.CancelWorkspaceRuns;
 import dev.processplatform.run.core.application.service.ConfirmMilestone;
@@ -21,6 +22,7 @@ import dev.processplatform.run.core.application.service.DeliverRetainedMessages;
 import dev.processplatform.run.core.application.service.DeliverSignal;
 import dev.processplatform.run.core.application.service.EventStarts;
 import dev.processplatform.run.core.application.service.ExpireRetainedMessages;
+import dev.processplatform.run.core.application.service.FindAppliedDelivery;
 import dev.processplatform.run.core.application.service.FireStartOccurrence;
 import dev.processplatform.run.core.application.service.FireTimerStart;
 import dev.processplatform.run.core.application.service.ForwardIntervention;
@@ -38,6 +40,7 @@ import dev.processplatform.run.core.application.service.RejectResolution;
 import dev.processplatform.run.core.application.service.RejectSignal;
 import dev.processplatform.run.core.application.service.RemoveStartSubscriptions;
 import dev.processplatform.run.core.application.service.ReportCapacityExpiry;
+import dev.processplatform.run.core.domain.port.out.AppliedDeliveries;
 import dev.processplatform.run.core.domain.port.out.ExecutionEngine;
 import dev.processplatform.run.core.domain.port.out.MessageDelivery;
 import dev.processplatform.run.core.domain.port.out.MessageDestinations;
@@ -103,6 +106,19 @@ public class UseCases {
   DeletedWorkspaces deletedWorkspaces(WorkspaceClosures closures,
       WorkspaceStatusQuery status) {
     return new DeletedWorkspaces(closures, status);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ArchiveAppliedDeliveries archiveAppliedDeliveries(
+      AppliedDeliveries applied) {
+    return new ArchiveAppliedDeliveries(applied);
+  }
+
+  @Produces
+  @ApplicationScoped
+  FindAppliedDelivery findAppliedDelivery(AppliedDeliveries applied) {
+    return new FindAppliedDelivery(applied);
   }
 
   @Produces

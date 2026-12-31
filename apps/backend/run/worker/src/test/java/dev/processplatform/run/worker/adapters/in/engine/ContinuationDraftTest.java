@@ -3,6 +3,7 @@ package dev.processplatform.run.worker.adapters.in.engine;
 import static dev.processplatform.process.graph.domain.model.MessageGraphs.guarded;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -41,6 +42,12 @@ class ContinuationDraftTest {
     exchange.restore(messages, RUN.plan(), RUN.state());
     return draft.numbered(2, RUN.state(), exchange, new BoundaryClocks(LOG),
         new ChildEscalations());
+  }
+
+  @Test
+  void theDraftCarriesThatOlderDeliveriesWereArchived() {
+    assertTrue(numbered(new ContinuationDraft().archived(true), Map.of())
+        .applied().archived());
   }
 
   @Test

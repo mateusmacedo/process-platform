@@ -5,11 +5,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import org.slf4j.Logger;
 
 import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.run.core.domain.model.AppliedDelivery;
 import io.temporal.workflow.Workflow;
 
 /**
@@ -34,6 +36,9 @@ final class WorkflowMeasures {
   static final String NO_CHILD_WAITING = "no_child_waiting";
   static final String REFUSED = "refused";
   static final String MOTHER_CLOSED = "mother_closed";
+  static final String DELIVERIES_ARCHIVED = "AppliedDeliveriesArchived";
+  static final String REPEATED_IN_ARCHIVE = "ArchivedDeliveryRepeated";
+  private static final String KIND = "kind";
   private static final String MILESTONE = "milestone";
   private static final long ONE = 1;
 
@@ -54,6 +59,20 @@ final class WorkflowMeasures {
 
   void capacityExpiryDiscarded(String milestone, String reason) {
     count(MetricLines.CAPACITY_EXPIRY_DISCARDED, MILESTONE, milestone, reason);
+  }
+
+  /** Quantas entregas de um tipo saíram da memória para o arquivo. */
+  void deliveriesArchived(AppliedDelivery.Kind kind, int quantity) {
+    metrics().count(DELIVERIES_ARCHIVED, quantity, Map.of(KIND, nameOf(kind)));
+  }
+
+  /** A repetição que só o arquivo reconheceu. */
+  void repeatedInArchive(AppliedDelivery.Kind kind) {
+    metrics().count(REPEATED_IN_ARCHIVE, ONE, Map.of(KIND, nameOf(kind)));
+  }
+
+  static String nameOf(AppliedDelivery.Kind kind) {
+    return kind.name().toLowerCase(Locale.ROOT);
   }
 
   /** NOTE: a escalação sem código sai sem a propriedade dele. */
