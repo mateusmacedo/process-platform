@@ -7,6 +7,7 @@ import {
   isStaleProposal,
   type ProposalBaseline,
 } from '../description/model/stale-proposal';
+import { canBecomeStale } from '../description/suggestion-state';
 import { payloadOfText } from '../document-payload';
 import type { AssistedRuleScope } from './assisted-rule-scope';
 import { type RuleTarget, ruleRequest } from './model/rule-target';
@@ -57,7 +58,7 @@ export function useRuleRequest({
 
   const stale =
     baseline !== null &&
-    suggestion.phase !== 'idle' &&
+    canBecomeStale({ phase: suggestion.phase, hasParts: false }) &&
     isStaleProposal({ requested: baseline, current });
 
   return {
