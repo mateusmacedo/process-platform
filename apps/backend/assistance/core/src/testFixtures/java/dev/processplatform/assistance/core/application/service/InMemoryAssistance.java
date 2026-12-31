@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 
 import dev.processplatform.assistance.core.AssistanceError;
+import dev.processplatform.assistance.core.domain.port.out.SuggestionResolutions;
+import dev.processplatform.assistance.core.domain.model.RecordedResolution;
 import dev.processplatform.assistance.core.domain.model.AssistanceSettings;
 import dev.processplatform.assistance.core.domain.model.MonthlySpend;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
@@ -33,7 +35,8 @@ public final class InMemoryAssistance
       SettingsStore,
       Suggestions,
       Spending,
-      SuggestionQueue {
+      SuggestionQueue,
+      SuggestionResolutions {
 
   public static final long LIMIT_MICROS = 10_000_000;
 
@@ -43,7 +46,23 @@ public final class InMemoryAssistance
   private final Map<String, Long> spent = new HashMap<>();
   private final Map<ReceiptScope, Receipt> receipts = new HashMap<>();
   private final List<SuggestionId> sent = new ArrayList<>();
+  private final Map<String, RecordedResolution> resolutions = new HashMap<>();
   private boolean queueDown;
+
+  /** Como a escrita condicional: só a sugestão que existe e não tem desfecho. */
+  @Override
+  public Uni<Boolean> resolve(WorkspaceId workspace, SuggestionId id,
+      RecordedResolution resolution) {
+    String key = key(workspace, id);
+    return Uni.createFrom().item(suggestions.containsKey(key)
+        && resolutions.putIfAbsent(key, resolution) == null);
+  }
+
+  @Override
+  public Uni<RecordedResolution> resolutionOf(WorkspaceId workspace,
+      SuggestionId id) {
+    return Uni.createFrom().item(resolutions.get(key(workspace, id)));
+  }
 
   public void seed(AssistanceSettings current) {
     settings.put(current.workspace(), current);

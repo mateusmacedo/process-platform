@@ -20,6 +20,7 @@ public enum OperationType {
   CONNECT("connect"),
   SET_BRANCH_COMPARISON("setBranchComparison"),
   SET_FIELD_RULE("setFieldRule"),
+  SET_DEFAULT_BRANCH("setDefaultBranch"),
   SET_ASSIGNEE("setAssignee");
 
   private final String value;

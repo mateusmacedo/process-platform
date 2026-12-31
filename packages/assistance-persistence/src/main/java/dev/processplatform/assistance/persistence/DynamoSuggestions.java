@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 import dev.processplatform.assistance.core.AssistanceError;
+import dev.processplatform.assistance.core.domain.model.RecordedResolution;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
 import dev.processplatform.assistance.core.domain.model.SuggestionControl;
 import dev.processplatform.assistance.core.domain.model.SuggestionId;
@@ -18,6 +19,7 @@ import dev.processplatform.assistance.core.domain.model.WorkspaceId;
 import dev.processplatform.assistance.core.domain.port.out.PendingSuggestions;
 import dev.processplatform.assistance.core.domain.port.out.SuggestionPartsAfter;
 import dev.processplatform.assistance.core.domain.port.out.SuggestionProgress;
+import dev.processplatform.assistance.core.domain.port.out.SuggestionResolutions;
 import dev.processplatform.assistance.core.domain.port.out.SuggestionStops;
 import dev.processplatform.assistance.core.domain.port.out.Suggestions;
 
@@ -57,6 +59,7 @@ public class DynamoSuggestions
       SuggestionProgress,
       SuggestionPartsAfter,
       SuggestionStops,
+      SuggestionResolutions,
       PendingSuggestions {
 
   private static final Logger LOG = Logger.getLogger(DynamoSuggestions.class);
@@ -174,6 +177,27 @@ public class DynamoSuggestions
             AssistanceTable.text(AssistanceTable.partSort(id, seq + 1)),
             ":to",
             AssistanceTable.text(AssistanceTable.partPrefix(id) + "~")));
+  }
+
+  @Override
+  public Uni<Boolean> resolve(WorkspaceId workspace, SuggestionId id,
+      RecordedResolution resolution) {
+    UpdateItemRequest request = ResolutionWrites
+        .first(table, workspace, id, resolution);
+    return written(
+        Uni.createFrom().completionStage(() -> dynamo.updateItem(request)));
+  }
+
+  @Override
+  public Uni<RecordedResolution> resolutionOf(WorkspaceId workspace,
+      SuggestionId id) {
+    GetItemRequest request = GetItemRequest.builder().tableName(table.value())
+        .key(AssistanceTable.suggestionKey(workspace, id))
+        .consistentRead(true).build();
+    return Uni.createFrom().completionStage(() -> dynamo.getItem(request))
+        .map(response -> response.hasItem()
+            ? ResolutionWrites.read(response.item())
+            : null);
   }
 
   @Override

@@ -30,6 +30,7 @@ final class ProposedDesign {
   private final Set<String> existing = new LinkedHashSet<>();
   private final Map<String, Node> nodes = new LinkedHashMap<>();
   private final List<Edge> links;
+  private final Set<String> defaulted = new LinkedHashSet<>();
   private boolean awaitsBranches;
 
   ProposedDesign(Graph design, SuggestionSelection selection) {
@@ -68,12 +69,14 @@ final class ProposedDesign {
     }
   }
 
-  /** Liga os blocos, depois que todos existem. */
+  /** Liga os blocos e marca os ramos padrão, depois que todos existem. */
   void link(ProposedOperation operation) {
     if (operation.type() == OperationType.INSERT_STEP) {
       insertStep(operation);
     } else if (operation.type() == OperationType.CONNECT) {
       connect(operation);
+    } else if (operation.type() == OperationType.SET_DEFAULT_BRANCH) {
+      markDefault(operation);
     }
   }
 
@@ -135,6 +138,19 @@ final class ProposedDesign {
         operation.key(), null, null, null, null, null);
     fields.add(field);
     nodes.put(node.id(), node.with(NodeField.FIELDS, fields));
+  }
+
+  /** WHY: dois padrões para a mesma decisão não dizem qual vale. */
+  private void markDefault(ProposedOperation operation) {
+    Node node = changeableNode(operation.nodeId());
+    if (OpenLevel.branchOf(node, operation.branchId()) == null) {
+      throw new RefusedProposal(SuggestionFailure.UNKNOWN_REFERENCE);
+    }
+    if (!defaulted.add(node.id())) {
+      throw outOfContract();
+    }
+    nodes.put(node.id(),
+        node.with(NodeField.DEFAULT_BRANCH_ID, operation.branchId()));
   }
 
   private void insertStep(ProposedOperation operation) {

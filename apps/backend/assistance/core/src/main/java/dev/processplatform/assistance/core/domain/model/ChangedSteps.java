@@ -25,7 +25,7 @@ final class ChangedSteps {
   private static final Set<OperationType> INSIDE_A_STEP = EnumSet.of(
       OperationType.ADD_BRANCH, OperationType.ADD_FIELD,
       OperationType.SET_BRANCH_COMPARISON, OperationType.SET_FIELD_RULE,
-      OperationType.SET_ASSIGNEE);
+      OperationType.SET_DEFAULT_BRANCH, OperationType.SET_ASSIGNEE);
 
   private ChangedSteps() {
   }
