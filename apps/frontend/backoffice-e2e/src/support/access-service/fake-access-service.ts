@@ -26,12 +26,6 @@ const ACCESS_PREFIX = '/access';
 const UNAVAILABLE_CODE = 'access_unavailable';
 const READ_OPERATION = 'get ';
 const BAD_REQUEST = 400;
-/**
- * WHY: o `openapi.yaml` gerado declara as respostas de erro de `POST /people/{personId}/deactivation` e de
- * `.../reactivation` com `content: {}`, embora o serviço devolva o `ErrorResponse`; o corpo de erro desses status vale
- * contra o `ErrorResponse` enquanto o contrato não o declara.
- */
-const ERROR_SCHEMA = 'ErrorResponse';
 
 let sharedContract: OpenApiContract | null = null;
 
@@ -112,6 +106,5 @@ export function installAccessService({
     unavailableCode: UNAVAILABLE_CODE,
     prefix: ACCESS_PREFIX,
     listensTo: isAccessCall,
-    undeclaredErrorSchema: ERROR_SCHEMA,
   });
 }

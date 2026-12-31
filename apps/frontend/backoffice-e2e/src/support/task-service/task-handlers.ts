@@ -28,6 +28,7 @@ import {
   requireResponsible,
 } from '../execution/task-rules';
 import type { ExecutionWorld } from '../execution/world';
+import { requireRevision, revisionOf } from '../revisions';
 import { notFound } from '../service-refusal';
 import type {
   ServiceAnswer,
@@ -104,6 +105,7 @@ export function taskView({ world, task }: TaskInWorld): JsonObject {
     description: task.description ?? null,
     ...taskBriefOf({ world, task }),
     priority: task.priority,
+    revision: revisionOf(task),
     activityState: ACTIVITY_STATES[task.state],
     actualOwner: task.claim?.personId ?? null,
     ...repetitionView(task),
@@ -187,6 +189,16 @@ function listActivity({ world, params }: TaskRequest): ServiceAnswer {
   };
 }
 
+interface TaskRevisionCheck {
+  readonly world: ExecutionWorld;
+  readonly taskId: string;
+  readonly ifMatch: number | null;
+}
+
+function requireTaskRevision({ world, taskId, ifMatch }: TaskRevisionCheck) {
+  requireRevision({ ifMatch, current: revisionOf(world.task(taskId)) });
+}
+
 /** A pessoa assume a tarefa: `200` com a tarefa como ficou. */
 function claim({ world, params }: TaskRequest): ServiceAnswer {
   const { caller } = world;
@@ -196,16 +208,18 @@ function claim({ world, params }: TaskRequest): ServiceAnswer {
 }
 
 /** Quem assumiu devolve a tarefa: `200` com a tarefa como ficou. */
-function release({ world, params }: TaskRequest): ServiceAnswer {
+function release({ world, params, ifMatch }: TaskRequest): ServiceAnswer {
   const { caller } = world;
   requirePermission(caller, COMPLETE_TASKS);
+  requireTaskRevision({ world, taskId: params.taskId, ifMatch });
   const task = releaseTask({ world, taskId: params.taskId, caller });
   return { status: OK, body: taskView({ world, task }) };
 }
 
 /** Quem distribui as tarefas troca os candidatos e solta a tarefa: `200` com a tarefa como ficou. */
-function assign({ world, params, body }: TaskRequest): ServiceAnswer {
+function assign({ world, params, body, ifMatch }: TaskRequest): ServiceAnswer {
   requirePermission(world.caller, ASSIGN_TASKS);
+  requireTaskRevision({ world, taskId: params.taskId, ifMatch });
   const task = assignCandidates({
     world,
     taskId: params.taskId,
@@ -215,8 +229,14 @@ function assign({ world, params, body }: TaskRequest): ServiceAnswer {
 }
 
 /** Quem distribui as tarefas altera a prioridade: `200` com a tarefa como ficou. */
-function prioritize({ world, params, body }: TaskRequest): ServiceAnswer {
+function prioritize({
+  world,
+  params,
+  body,
+  ifMatch,
+}: TaskRequest): ServiceAnswer {
   requirePermission(world.caller, ASSIGN_TASKS);
+  requireTaskRevision({ world, taskId: params.taskId, ifMatch });
   const task = prioritizeTask({
     world,
     taskId: params.taskId,

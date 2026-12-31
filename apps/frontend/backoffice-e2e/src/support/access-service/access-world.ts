@@ -1,3 +1,4 @@
+import { nextRevision } from '../revisions';
 import { ServiceRefusal } from '../service-refusal';
 import type {
   AttributesChange,
@@ -80,7 +81,6 @@ export class AccessWorld {
   private readonly peopleById = new Map<string, PersonRecord>();
   private readonly administratorIds = new Set<string>();
   private readonly workspacesById = new Map<string, WorkspaceRecord>();
-  private readonly changedElsewhere = new Set<string>();
   private readonly failures = new Map<string, InjectedFailure>();
   private sequence = 0;
   private recentIds: readonly string[] = [];
@@ -130,11 +130,10 @@ export class AccessWorld {
     }
   }
 
-  /** Outra pessoa renomeou o espaço com a tela aberta: o nome muda e a próxima gravação do painel recebe `409`. */
+  /** Outra pessoa renomeou o espaço com a tela aberta: o nome e a revisão mudam. */
   renameElsewhere({ workspaceId, name }: ElsewhereRename): void {
     const workspace = this.workspace(workspaceId);
-    this.workspacesById.set(workspaceId, { ...workspace, name });
-    this.changedElsewhere.add(workspaceId);
+    this.save({ ...workspace, name, revision: nextRevision(workspace) });
   }
 
   /**
@@ -260,14 +259,14 @@ export class AccessWorld {
   }
 
   rename(workspaceId: string, name: string): WorkspaceRecord {
-    const workspace = this.workspaceToWrite(workspaceId);
-    const renamed = { ...workspace, name };
+    const workspace = this.workspace(workspaceId);
+    const renamed = { ...workspace, name, revision: nextRevision(workspace) };
     this.workspacesById.set(workspaceId, renamed);
     return renamed;
   }
 
   deleteWorkspace(workspaceId: string): void {
-    this.workspaceToWrite(workspaceId);
+    this.workspace(workspaceId);
     this.workspacesById.delete(workspaceId);
   }
 
@@ -293,7 +292,9 @@ export class AccessWorld {
   changeGroup(changes: GroupChanges): GroupRecord {
     const { workspaceId, groupId, name, members } = changes;
     const workspace = this.workspace(workspaceId);
-    const group = { ...groupOf(workspace, groupId), name, members };
+    const current = groupOf(workspace, groupId);
+    const revision = nextRevision(current);
+    const group = { ...current, name, members, revision };
     this.save(withGroup(workspace, group));
     return group;
   }
@@ -306,7 +307,10 @@ export class AccessWorld {
     const { workspaceId, personId, attributes } = change;
     const workspace = this.workspace(workspaceId);
     const current = memberOf(workspace, personId);
-    const changed = memberWithAttributes(current, attributes);
+    const changed = {
+      ...memberWithAttributes(current, attributes),
+      revision: nextRevision(current),
+    };
     this.save({
       ...workspace,
       members: workspace.members.map((member) =>
@@ -367,18 +371,6 @@ export class AccessWorld {
 
   private save(workspace: WorkspaceRecord): void {
     this.workspacesById.set(workspace.id, workspace);
-  }
-
-  private workspaceToWrite(workspaceId: string): WorkspaceRecord {
-    const workspace = this.workspace(workspaceId);
-    if (this.changedElsewhere.delete(workspaceId)) {
-      throw refuse(
-        CONFLICT,
-        'conflict',
-        'O espaço mudou desde a leitura; tente de novo',
-      );
-    }
-    return workspace;
   }
 
   private requireAnotherActiveAdministrator(personId: string): void {

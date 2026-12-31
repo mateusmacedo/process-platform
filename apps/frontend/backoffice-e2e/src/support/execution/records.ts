@@ -436,6 +436,8 @@ export interface TaskRecord extends StepFormRecord {
   /** A prioridade, de 0, a mais alta, a 10; nasce 5. */
   readonly priority: number;
   readonly claim: ClaimRecord | null;
+  /** A revisão que a devolução, a reatribuição e a prioridade conferem no `If-Match`; a tarefa nova nasce em `1`. */
+  readonly revision?: number;
   /** O instante em que a tarefa vence; `null` sem prazo. */
   readonly dueAt: string | null;
   /** O que a tarefa pede em texto, como o "o que desfazer" da compensação; sem ele, a tarefa não tem descrição. */

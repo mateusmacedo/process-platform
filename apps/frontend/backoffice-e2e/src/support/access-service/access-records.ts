@@ -15,6 +15,8 @@ export interface RoleRecord {
   readonly id: string;
   readonly name: string;
   readonly permissions: readonly string[];
+  /** A revisão do registro, que as gravações conferem no `If-Match`; sem semente, `1`. */
+  readonly revision?: number;
 }
 
 export type MemberStatus = 'active' | 'pending';
@@ -29,6 +31,8 @@ export interface MemberRecord {
   readonly roles: readonly string[];
   readonly status: MemberStatus;
   readonly attributes: AttributesRecord;
+  /** A revisão do registro, que as gravações conferem no `If-Match`; sem semente, `1`. */
+  readonly revision?: number;
 }
 
 /** Um grupo (`group`), cargo (`position`) ou unidade (`unit`) do diretório, com o `personId` de cada pessoa. */
@@ -37,9 +41,11 @@ export interface GroupRecord {
   readonly kind: string;
   readonly name: string;
   readonly members: readonly string[];
+  /** A revisão do registro, que as gravações conferem no `If-Match`; sem semente, `1`. */
+  readonly revision?: number;
 }
 
-export type NewGroup = Omit<GroupRecord, 'id'>;
+export type NewGroup = Omit<GroupRecord, 'id' | 'revision'>;
 
 export interface GroupChanges {
   readonly workspaceId: string;
@@ -62,6 +68,8 @@ export interface WorkspaceRecord {
   readonly roles: readonly RoleRecord[];
   readonly groups: readonly GroupRecord[];
   readonly members: readonly MemberRecord[];
+  /** A revisão do registro, que as gravações conferem no `If-Match`; sem semente, `1`. */
+  readonly revision?: number;
 }
 
 /** Uma recusa que o teste manda o `access` devolver em toda chamada de uma operação, até `recover`. */

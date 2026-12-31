@@ -241,6 +241,12 @@ test.describe('processos: tela "Minhas tarefas"', () => {
 
     runs.expire(taskId);
     await confirmPriority(page).click();
+    await expect(
+      priorityDialog(page)
+        .getByRole('alert')
+        .filter({ hasText: 'alterada por outra pessoa' }),
+    ).toBeVisible();
+    await confirmPriority(page).click();
 
     await expect(
       priorityDialog(page)

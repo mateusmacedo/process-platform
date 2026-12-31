@@ -1,6 +1,7 @@
 import type { RunReservation } from '../board-service/execution-port';
 import type { BoardWorld } from '../board-service/world';
 import type { ProcessWorld } from '../process-service/world';
+import { nextRevision } from '../revisions';
 import { notFound } from '../service-refusal';
 import { FieldApi } from './field-checks';
 import type {
@@ -214,10 +215,11 @@ export class ExecutionWorld {
   }
 
   saveTask(task: TaskRecord): TaskRecord {
+    const saved = { ...task, revision: nextRevision(task) };
     this.taskList = this.taskList.map((candidate) =>
-      candidate.taskId === task.taskId ? task : candidate,
+      candidate.taskId === saved.taskId ? saved : candidate,
     );
-    return task;
+    return saved;
   }
 
   addFile(file: TaskFileRecord): TaskFileRecord {
