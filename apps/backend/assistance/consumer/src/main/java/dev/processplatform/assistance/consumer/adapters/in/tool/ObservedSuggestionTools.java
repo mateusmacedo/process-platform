@@ -90,7 +90,7 @@ public final class ObservedSuggestionTools implements SuggestionTools {
             listDataBefore(attempted, progress));
       case EDIT_FIELD -> List.of(readForm(attempted, progress),
           readField(attempted, progress));
-      case EDIT_DEADLINE -> List.of();
+      case EDIT_DEADLINE, FILL_FIELD -> List.of();
     };
   }
 

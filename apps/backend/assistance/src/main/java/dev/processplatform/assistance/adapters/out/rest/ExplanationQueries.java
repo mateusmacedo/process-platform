@@ -13,7 +13,7 @@ import dev.processplatform.rest.errors.UnansweredQueries;
 import io.smallrye.mutiny.Uni;
 
 /**
- * As consultas de "Explicar caminho": com o token de quem pede, sem credencial
+ * As consultas de "Explicar caminho" e de "Ajudar a preencher": com o token de quem pede, sem credencial
  * própria, com prazo por chamada e a recusa do dono na língua do núcleo.
  */
 @ApplicationScoped

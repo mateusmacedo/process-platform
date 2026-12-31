@@ -29,6 +29,8 @@ import dev.processplatform.assistance.core.application.service.ResolveSuggestion
 import dev.processplatform.assistance.core.application.service.StopSuggestion;
 import dev.processplatform.assistance.core.domain.model.RequestLimits;
 import dev.processplatform.assistance.core.domain.port.out.ChangedSuggestions;
+import dev.processplatform.assistance.core.domain.port.out.FillCards;
+import dev.processplatform.assistance.core.domain.port.out.FillTasks;
 import dev.processplatform.assistance.core.domain.port.out.Grants;
 import dev.processplatform.assistance.core.domain.port.out.OpenRequestStore;
 import dev.processplatform.assistance.core.domain.port.out.PendingSuggestions;
@@ -80,9 +82,10 @@ public class UseCases {
   @Produces
   RequestSuggestion.Ports requestSuggestionPorts(SettingsStore settings,
       ProcessDrafts drafts, Suggestions suggestions, Spending spending,
-      SuggestionQueue queue, OpenRequestStore openRequests) {
+      SuggestionQueue queue, OpenRequestStore openRequests, FillTasks tasks,
+      FillCards cards) {
     return new RequestSuggestion.Ports(settings, drafts, suggestions, spending,
-        queue, openRequests);
+        queue, openRequests, tasks, cards);
   }
 
   @Produces

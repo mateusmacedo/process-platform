@@ -21,7 +21,13 @@ public enum SuggestionIntent {
       EnumSet.of(OperationType.SET_FIELD_RULE)),
   /** Descreveu o prazo do bloco selecionado. */
   EDIT_DEADLINE("editDeadline", AssistancePermission.UPDATE_PROCESSES,
-      EnumSet.of(OperationType.SET_DEADLINE));
+      EnumSet.of(OperationType.SET_DEADLINE)),
+  /**
+   * Quer ajuda para preencher um campo de texto de uma tarefa. Não muda o
+   * desenho, e por isso não traz operação.
+   */
+  FILL_FIELD("fillField", AssistancePermission.COMPLETE_TASKS,
+      EnumSet.noneOf(OperationType.class));
 
   private final String value;
   private final AssistancePermission permission;
@@ -40,6 +46,29 @@ public enum SuggestionIntent {
 
   public AssistancePermission permission() {
     return permission;
+  }
+
+  /** Tudo o que a intenção exige da pessoa. */
+  public Set<AssistancePermission> permissions() {
+    return this == FILL_FIELD
+        ? Set.of(permission, AssistancePermission.READ_TASKS)
+        : Set.of(AssistancePermission.READ_PROCESSES, permission);
+  }
+
+  /**
+   * O que quem pediu precisa ter para ler a sugestão. Na de preenchimento vale
+   * tudo o que o pedido exige, porque o conteúdo é o de uma tarefa.
+   */
+  Set<AssistancePermission> permissionsToRead() {
+    return this == FILL_FIELD ? permissions() : Set.of(permission);
+  }
+
+  /**
+   * WHY: o trecho usado vem de uma tarefa cuja visibilidade é por pessoa, e
+   * {@code suggestions:read} não a alcança.
+   */
+  boolean isReadableByAuthorOnly() {
+    return this == FILL_FIELD;
   }
 
   boolean allows(OperationType operation) {

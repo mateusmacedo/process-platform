@@ -24,7 +24,7 @@ Todas sob `/v1/workspaces/{workspaceId}`, com o contrato em [`openapi/openapi.ya
 | `POST .../{suggestionId}/resolution`          | Registra o desfecho informado por quem pediu                                   |
 | `GET /changes`                                | Registro de mudanças das sugestões da pessoa, lido pelo canal de tempo real    |
 
-Cada pessoa tem até 3 pedidos abertos por espaço (`429 too_many_suggestions`), e o gasto com o modelo tem teto mensal por espaço. Pedir uma sugestão exige `processes:read` além da permissão da intenção (`403`), e a vaga disputada por outros pedidos responde `503 suggestion_slot_busy`: a repetição com a mesma chave resolve.
+Cada pessoa tem até 3 pedidos abertos por espaço (`429 too_many_suggestions`), e o gasto com o modelo tem teto mensal por espaço. Pedir uma sugestão sobre o desenho exige `processes:read` além da permissão da intenção (`403`); o `fillField` tem as exigências dele, descritas em [Ajudar a preencher](#ajudar-a-preencher). A vaga disputada por outros pedidos responde `503 suggestion_slot_busy`: a repetição com a mesma chave resolve.
 
 A resposta da configuração traz `spendLimitMicrosUsd`, `spendCommittedMicrosUsd` (gasto e reservado em aberto) e `spendMonth` (`aaaa-mm`, em UTC), em milionésimos de dólar. Só vão para quem tem `workspace:manage`: para os demais membros os três faltam, o gasto nem é lido e a configuração continua legível. São só de leitura: o `PUT` ignora o que vier. Quando o gasto não pode ser lido, os três faltam, a configuração continua podendo ser lida e trocada e o serviço registra `Spend not read workspaceId=...`.
 
@@ -40,6 +40,18 @@ A leitura de uma sugestão traz `revision`, `deadline` e, enquanto ela aguarda, 
 
 Cada troca sobe a `revision` e aparece em `GET /changes`. Uma nova tentativa começa na etapa em que a anterior parou. Se a gravação de `consulting` ou de `checking` falha, a resposta segue e o consumidor registra `suggestion_stage_not_written`.
 
+## Ajudar a preencher
+
+A intenção `fillField` de `POST /suggestions` sugere o texto de um campo `text` ou `long-text` de uma tarefa. Ela não muda o desenho, segue a fila, as partes, o teto de gasto e a `Idempotency-Key` das outras, e nunca envia nem conclui a tarefa.
+
+- **Pedido**: `intent`, `target { taskId, fieldId }`, `base` sem `processId` e `text` opcional.
+- **Permissão**: `tasks:read` e `tasks:complete`, sem `processes:read`. `boards:read` é opcional: sem ele, o cartão não é lido.
+- **Recusa** (`400 invalid_input`): tarefa fora de `open`, que a pessoa não pode responder, assumida por outra pessoa, vencida, ou campo que não é de texto. A tarefa que ela não vê responde `404`.
+- **Contexto**: o serviço relê a tarefa e o cartão com o token da pessoa. Vão ao modelo, como dado, a etapa, o rótulo do campo, as instruções, o resultado esperado, a descrição, os dados do processo e o título, a descrição e os campos do cartão. Não vão identificadores, arquivos, candidatos, valores digitados no formulário nem comentários. Grupo de dados e fonte que não cabe no contexto viram uma limitação na resposta.
+- **Resposta**: os trechos usados (`sourceExcerpt`), que são pedaços das fontes ou do texto da pessoa, e o valor em `explanation.fieldSuggestion`. Valor sem trecho ou de outro campo é recusado; sem base, o valor vem vazio, com a limitação.
+- **Leitura**: só quem pediu, com `tasks:read` e `tasks:complete`. `suggestions:manage` pode cancelar, sem ler.
+- **Retenção**: as fontes ficam na tabela só até o desfecho.
+
 ## Dados
 
 A tabela (sugestões, partes, chamadas, configuração e gasto), as filas e as DLQs são do Terraform, e a função lê os endereços do SSM, em `/process-platform/<stage>/<região>/assistance/`. Os adaptadores da tabela são da lib [`assistance-persistence`](../../../packages/assistance-persistence/README.md). DLQ com mensagem: [runbook](../../../docs/runbooks/dlq-da-operacao-assistida.md).
@@ -53,6 +65,7 @@ A base registra sozinha a linha `request_completed` com o código da recusa, o `
 | `SpendRefusals`                                  | Pedido recusado pelo teto de gasto do mês                                                                                                      |
 | `SuggestionCancellations`                        | Cancelar ou parar, com a etapa (`Stage`) e a ação (`Action`) como propriedade                                                                  |
 | `SuggestionResolutions`                          | Desfecho registrado, com `intent` e `resolution` como propriedade                                                                              |
+| `FillContextSources` e `FillContextOmittedData`  | Fontes reunidas e dados de fora num pedido `fillField`, com `intent`; a linha `fill_context` traz as contagens (com as do cartão), sem o texto |
 | `AccessUnavailable` e `RequestRefusals`          | O `access` sem resposta e as recusas de cada rota, por código (como `advanced_expression`, a regra escrita à mão que a assistência não altera) |
 | `WriteDisputes`                                  | Gravação disputada por outro pedido e repetida                                                                                                 |
 | `Suggestion <id> cancelled\|stopped by`          | Quem cancelou ou parou                                                                                                                         |

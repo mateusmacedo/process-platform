@@ -15,6 +15,7 @@ import org.eclipse.microprofile.rest.client.annotation.RegisterClientHeaders;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.JsonNode;
 
 import io.smallrye.mutiny.Uni;
 
@@ -28,6 +29,15 @@ public interface TaskClient {
   @Path("/tasks/{taskId}")
   @Produces(MediaType.APPLICATION_JSON)
   Uni<Task> task(
+      @HeaderParam(HttpHeaders.AUTHORIZATION) String authorization,
+      @PathParam("workspaceId") String workspaceId,
+      @PathParam("taskId") String taskId);
+
+  /** A mesma tarefa, com o que o preenchimento de um campo usa. */
+  @GET
+  @Path("/tasks/{taskId}")
+  @Produces(MediaType.APPLICATION_JSON)
+  Uni<Form> form(
       @HeaderParam(HttpHeaders.AUTHORIZATION) String authorization,
       @PathParam("workspaceId") String workspaceId,
       @PathParam("taskId") String taskId);
@@ -50,6 +60,30 @@ public interface TaskClient {
   record Task(String taskId, String cardId, String runId, String step,
       String stepName, String state, boolean eligible,
       List<Candidate> candidates, Claim claim) {
+  }
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record Form(String taskId, String cardId, String stepName, String state,
+      boolean eligible, Claim claim, String dueAt, String instructions,
+      String expectedResult, String description, List<Field> fields,
+      ProcessData processData) {
+  }
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record Field(String id, String label, String type) {
+  }
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record ProcessData(List<DataField> inputs, List<DataStep> steps,
+      int omittedFields) {
+  }
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record DataStep(List<DataField> fields) {
+  }
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record DataField(String label, String type, JsonNode value) {
   }
 
   @JsonIgnoreProperties(ignoreUnknown = true)

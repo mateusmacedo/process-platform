@@ -163,16 +163,19 @@ public final class PartTool {
       SuggestionIntent intent) {
     Map<PartKind, PartTool> byKind = new LinkedHashMap<>();
     delivering.forEach(tool -> byKind.put(tool.kind, tool));
-    return List.of(
-        new PartTool("revise_understanding",
-            "Troca um entendimento já entregue",
-            byKind.get(PartKind.UNDERSTANDING)),
-        new PartTool(REVISE_OPERATION, "Troca uma operação já entregue",
-            anyOperationTool(intent)),
-        new PartTool("revise_question", "Troca uma pergunta já entregue",
-            byKind.get(PartKind.QUESTION)),
-        new PartTool("revise_explanation", "Troca uma explicação já entregue",
-            byKind.get(PartKind.EXPLANATION)));
+    List<PartTool> revisions = new ArrayList<>();
+    revisions.add(new PartTool("revise_understanding",
+        "Troca um entendimento já entregue",
+        byKind.get(PartKind.UNDERSTANDING)));
+    if (byKind.containsKey(PartKind.OPERATION)) {
+      revisions.add(new PartTool(REVISE_OPERATION,
+          "Troca uma operação já entregue", anyOperationTool(intent)));
+    }
+    revisions.add(new PartTool("revise_question",
+        "Troca uma pergunta já entregue", byKind.get(PartKind.QUESTION)));
+    revisions.add(new PartTool("revise_explanation",
+        "Troca uma explicação já entregue", byKind.get(PartKind.EXPLANATION)));
+    return revisions;
   }
 
   private static PartTool anyOperationTool(SuggestionIntent intent) {

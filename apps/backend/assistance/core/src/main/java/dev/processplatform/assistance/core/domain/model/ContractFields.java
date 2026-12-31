@@ -30,6 +30,7 @@ final class ContractFields {
   static final String EXPECTED_VISIBLE = "expectedVisible";
   static final String EXPLANATION = "explanation";
   static final String EXPRESSION = "expression";
+  static final String FIELD = "field";
   static final String FIELDS = "fields";
   static final String FIELD_ID = "fieldId";
   static final String FIELD_SUGGESTION = "fieldSuggestion";
@@ -71,6 +72,8 @@ final class ContractFields {
   static final String SAME_UNIT_AS = "sameUnitAs";
   static final String SELECTION = "selection";
   static final String SOURCE = "source";
+  static final String SOURCES = "sources";
+  static final String SOURCE_ID = "sourceId";
   static final String STEPS = "steps";
   static final String TARGET_ID = "targetId";
   static final String TEXT = "text";

@@ -372,6 +372,7 @@ final class ProposalReview {
 
   private ProposedExample requireExample(ProposedExample example, Graph after) {
     if (intent == SuggestionIntent.DESCRIBE_PROCESS
+        || intent == SuggestionIntent.FILL_FIELD
         || example.values().isEmpty()) {
       throw outOfContract();
     }
@@ -401,12 +402,13 @@ final class ProposalReview {
             value.dataKey());
   }
 
-  private static void requireExplanation(Explanation explanation,
+  private void requireExplanation(Explanation explanation,
       ProposedDesign proposed) {
     for (DesignReference reference : explanation.references()) {
       requireReference(reference, proposed.existingNode(reference.nodeId()));
     }
-    if (!explanation.fieldSuggestion().isEmpty()) {
+    if (intent != SuggestionIntent.FILL_FIELD
+        && !explanation.fieldSuggestion().isEmpty()) {
       throw outOfContract();
     }
   }

@@ -60,7 +60,7 @@ final class OpenLevel {
       case EDIT_FIELD -> isReadableFieldRule(fieldOf(
           level.node(selection.nodeId()).orElseThrow(), selection.fieldId())
           .visibleWhen());
-      case DESCRIBE_PROCESS, EDIT_DEADLINE -> true;
+      case DESCRIBE_PROCESS, EDIT_DEADLINE, FILL_FIELD -> true;
     };
     if (!readable) {
       throw AssistanceError.advancedExpression();

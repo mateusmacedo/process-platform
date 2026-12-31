@@ -14,8 +14,8 @@ import dev.processplatform.inference.domain.model.TurnStatus;
 
 /**
  * Os roteiros do adaptador determinístico enquanto não há fornecedor. O caso de
- * referência tem os dele, o da descrição e os dos ajustes; o resto diz que a
- * resposta é de teste e faz uma pergunta, sem propor mudança.
+ * referência tem os dele, o da descrição, os dos ajustes e os do preenchimento;
+ * o resto diz que a resposta é de teste e faz uma pergunta, sem propor mudança.
  */
 public final class TestConversations {
 
@@ -26,19 +26,27 @@ public final class TestConversations {
     List<ScriptedConversation> conversations = new ArrayList<>(
         DescribeProcessScripts.all());
     conversations.addAll(AdjustmentScripts.all());
+    conversations.addAll(FillScripts.all());
     for (SuggestionIntent intent : SuggestionIntent.values()) {
       conversations.add(new ScriptedConversation(
-          Map.of("intent", intent.value()), List.of(onlyTurn())));
+          Map.of("intent", intent.value()),
+          List.of(onlyTurn(questionFor(intent)))));
     }
     return conversations;
   }
 
-  private static ScriptedTurn onlyTurn() {
+  private static String questionFor(SuggestionIntent intent) {
+    return intent == SuggestionIntent.FILL_FIELD
+        ? "O que o texto precisa dizer?"
+        : "O que você quer mudar no desenho?";
+  }
+
+  private static ScriptedTurn onlyTurn(String question) {
     ScriptedCall understood = new ScriptedCall("declare_understanding",
         Map.of("understanding", "Resposta de teste: sem fornecedor de IA.",
             "sourceExcerpt", ""));
     ScriptedCall asked = new ScriptedCall("ask_question",
-        Map.of("question", "O que você quer mudar no desenho?", "options",
+        Map.of("question", question, "options",
             List.of(), "nodeId", ""));
     return new ScriptedTurn(List.of(understood, asked), TurnStatus.COMPLETED,
         new InferenceUsage("deterministic", 0, 0, 0), Duration.ZERO, "");

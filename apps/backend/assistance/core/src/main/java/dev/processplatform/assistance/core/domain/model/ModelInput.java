@@ -3,6 +3,7 @@ package dev.processplatform.assistance.core.domain.model;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import dev.processplatform.process.graph.domain.model.Branch;
@@ -29,6 +30,10 @@ final class ModelInput {
     input.put(ContractFields.INTENT, intent.value());
     input.put(ContractFields.TEXT, material.text());
     input.put(ContractFields.ANSWERS, answersOf(material));
+    if (intent == SuggestionIntent.FILL_FIELD) {
+      putFill(input, material);
+      return input;
+    }
     input.put(ContractFields.SELECTION, selectionOf(selection));
     input.put(ContractFields.DESIGN, designOf(material.design(),
         intent == SuggestionIntent.EDIT_FIELD));
@@ -42,6 +47,9 @@ final class ModelInput {
   static Map<String, Object> sketch(SuggestionIntent intent,
       SuggestionSelection selection, SuggestionMaterial material) {
     Map<String, Object> input = of(intent, selection, material);
+    if (intent == SuggestionIntent.FILL_FIELD) {
+      return input;
+    }
     List<Object> steps = new ArrayList<>();
     for (Node node : material.design().nodes()) {
       Map<String, Object> step = new LinkedHashMap<>();
@@ -55,6 +63,24 @@ final class ModelInput {
     input.put(ContractFields.DESIGN, Map.of(ContractFields.STEPS, steps,
         ContractFields.LINKS, links));
     return input;
+  }
+
+  private static void putFill(Map<String, Object> input,
+      SuggestionMaterial material) {
+    material.target().ifPresent(target -> input.put(ContractFields.FIELD,
+        Map.of(ContractFields.FIELD_ID, target.fieldId())));
+    input.put(ContractFields.SOURCES,
+        material.sources().stream().map(ModelInput::sourceOf).toList());
+  }
+
+  private static Object sourceOf(FillSource source) {
+    Map<String, Object> shown = new LinkedHashMap<>();
+    shown.put(ContractFields.SOURCE_ID, source.sourceId());
+    shown.put(ContractFields.KIND,
+        source.kind().name().toLowerCase(Locale.ROOT));
+    shown.put(ContractFields.LABEL, source.label());
+    shown.put(ContractFields.TEXT, source.text());
+    return shown;
   }
 
   /** Quantos caracteres a entrada tem, contando os nomes dos campos. */

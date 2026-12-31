@@ -2,6 +2,8 @@ package dev.processplatform.assistance.core.domain.model;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -69,6 +71,68 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
     if (ModelInput.lengthOf(input) > limits.contextLength()) {
       throw AssistanceError.contextTooLarge();
     }
+    return pendingOf(origin, request, material, limits, now);
+  }
+
+  /**
+   * A sugestão nova de um campo de tarefa, com as fontes lidas na hora do
+   * pedido no lugar do desenho.
+   */
+  public static Suggestion requestedFill(Origin origin,
+      SuggestionRequest request, List<FillSource> sources,
+      RequestLimits limits, Instant now) {
+    return requestedFill(origin, request, sources, 0, limits, now);
+  }
+
+  /**
+   * @param omittedByOwner
+   *          quantos dados o dono já deixou de mandar
+   */
+  public static Suggestion requestedFill(Origin origin,
+      SuggestionRequest request, List<FillSource> sources, int omittedByOwner,
+      RequestLimits limits, Instant now) {
+    List<FillSource> fitting = fitting(request, sources,
+        limits.contextLength());
+    int omitted = omittedByOwner + sources.size() - fitting.size();
+    return pendingOf(origin, request,
+        fillMaterial(request, fitting, omitted), limits, now);
+  }
+
+  private static List<FillSource> fitting(SuggestionRequest request,
+      List<FillSource> sources, int contextLength) {
+    requireFits(request, List.of(), contextLength);
+    List<FillSource> fitting = new ArrayList<>();
+    for (FillSource source : sources.stream()
+        .sorted(Comparator.comparing(FillSource::kind)).toList()) {
+      fitting.add(source);
+      if (lengthWith(request, fitting) > contextLength) {
+        fitting.removeLast();
+      }
+    }
+    return fitting;
+  }
+
+  private static void requireFits(SuggestionRequest request,
+      List<FillSource> sources, int contextLength) {
+    if (lengthWith(request, sources) > contextLength) {
+      throw AssistanceError.contextTooLarge();
+    }
+  }
+
+  private static int lengthWith(SuggestionRequest request,
+      List<FillSource> sources) {
+    return ModelInput.lengthOf(ModelInput.of(request.intent(),
+        request.selection(), fillMaterial(request, sources, 0)));
+  }
+
+  private static SuggestionMaterial fillMaterial(SuggestionRequest request,
+      List<FillSource> sources, int omitted) {
+    return new SuggestionMaterial(request.text(), request.answers(),
+        Graph.empty(), sources, request.target(), omitted);
+  }
+
+  private static Suggestion pendingOf(Origin origin, SuggestionRequest request,
+      SuggestionMaterial material, RequestLimits limits, Instant now) {
     return new Suggestion(origin.id(), origin.workspace(), origin.person(),
         origin.requestHash(), request.intent(), request.base(),
         request.selection(), material, SuggestionStatus.PENDING, null, null,
@@ -86,14 +150,15 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
   /**
    * Quem pediu vê a sugestão enquanto tem a permissão da intenção. Outra pessoa
    * precisa também de {@code suggestions:read}, e sem o que precisa é como se a
-   * sugestão não existisse.
+   * sugestão não existisse. A de preenchimento de campo só o autor lê.
    */
   public void requireReadableBy(WorkspaceGrants granted) {
     if (belongsTo(granted.person())) {
-      granted.require(intent.permission());
+      intent.permissionsToRead().stream().sorted()
+          .forEach(granted::require);
       return;
     }
-    if (!isVisibleToAnother(granted)) {
+    if (!isReadableByAnother(granted)) {
       throw AssistanceError.notFound();
     }
   }
@@ -101,8 +166,8 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
   /** O mesmo critério de {@link #requireReadableBy}, para filtrar uma lista. */
   public boolean isReadableBy(WorkspaceGrants granted) {
     return belongsTo(granted.person())
-        ? granted.holds(intent.permission())
-        : isVisibleToAnother(granted);
+        ? intent.permissionsToRead().stream().allMatch(granted::holds)
+        : isReadableByAnother(granted);
   }
 
   /**
@@ -122,6 +187,10 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
 
   public boolean belongsTo(PersonId someone) {
     return person.equals(someone);
+  }
+
+  private boolean isReadableByAnother(WorkspaceGrants granted) {
+    return !intent.isReadableByAuthorOnly() && isVisibleToAnother(granted);
   }
 
   private boolean isVisibleToAnother(WorkspaceGrants granted) {
@@ -182,8 +251,8 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
 
   /** Confere a resposta do modelo contra o pedido e o desenho. */
   public ProposalVerdict review(Map<String, Object> output) {
-    return new ProposalReview(intent, selection, material.design())
-        .of(output);
+    return completed(new ProposalReview(intent, selection, material.design())
+        .of(output), false);
   }
 
   /** Confere o conjunto das partes como uma resposta inteira. */
@@ -194,8 +263,27 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
   /** Confere as partes também contra a linguagem de expressão. */
   public ProposalVerdict reviewParts(List<SuggestionPart> parts,
       ExpressionEngine dialect) {
-    return new ProposalReview(intent, selection, material.design(), dialect)
-        .of(new SuggestedParts(parts).assembled());
+    SuggestedParts suggested = new SuggestedParts(parts);
+    ProposalVerdict verdict = new ProposalReview(intent, selection,
+        material.design(), dialect).of(suggested.assembled());
+    return completed(verdict, suggested.quotesSomething());
+  }
+
+  private ProposalVerdict completed(ProposalVerdict verdict, boolean quoted) {
+    if (verdict.refusal() != null || intent != SuggestionIntent.FILL_FIELD) {
+      return verdict;
+    }
+    Proposal proposal = verdict.proposal();
+    return fillRefusalOf(proposal, quoted)
+        .map(ProposalVerdict::refused)
+        .orElseGet(() -> ProposalVerdict
+            .accepted(proposal.limitedBy(material.omitted())));
+  }
+
+  private Optional<SuggestionFailure> fillRefusalOf(Proposal proposal,
+      boolean quoted) {
+    return FillReview.refusalOf(proposal.explanation(),
+        material.target().orElseThrow(), quoted);
   }
 
   /** O motivo para não aceitar mais uma parte, quando há um. */
@@ -210,7 +298,14 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
     SuggestedParts parts = new SuggestedParts(received);
     return parts.refusalOf(candidate, material)
         .or(() -> new ProposalReview(intent, selection, material.design(),
-            dialect).refusalSoFar(parts.with(candidate).assembled()));
+            dialect).refusalSoFar(parts.with(candidate).assembled()))
+        .or(() -> fillRefusalSoFar(parts.with(candidate)));
+  }
+
+  private Optional<SuggestionFailure> fillRefusalSoFar(SuggestedParts parts) {
+    return intent == SuggestionIntent.FILL_FIELD
+        ? fillRefusalOf(parts.assembled(), parts.quotesSomething())
+        : Optional.empty();
   }
 
   /** A parte com o número que ela ganha depois das recebidas. */

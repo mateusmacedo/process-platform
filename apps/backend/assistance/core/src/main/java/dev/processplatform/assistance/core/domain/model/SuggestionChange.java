@@ -7,10 +7,16 @@ package dev.processplatform.assistance.core.domain.model;
 public record SuggestionChange(SuggestionId id, PersonId person,
     SuggestionIntent intent, long revision) {
 
-  /** A própria pessoa, ou quem pode ler as sugestões de outras. */
+  /**
+   * A própria pessoa, ou quem pode ler as sugestões de outras, menos as que só o
+   * autor lê.
+   */
   public boolean isVisibleTo(WorkspaceGrants granted) {
-    return granted.holds(intent.permission())
-        && (person.equals(granted.person())
-            || granted.holds(AssistancePermission.READ_SUGGESTIONS));
+    if (person.equals(granted.person())) {
+      return intent.permissionsToRead().stream().allMatch(granted::holds);
+    }
+    return !intent.isReadableByAuthorOnly()
+        && granted.holds(intent.permission())
+        && granted.holds(AssistancePermission.READ_SUGGESTIONS);
   }
 }

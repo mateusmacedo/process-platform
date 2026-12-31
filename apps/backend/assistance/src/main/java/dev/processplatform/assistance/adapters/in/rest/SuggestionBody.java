@@ -2,9 +2,12 @@ package dev.processplatform.assistance.adapters.in.rest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.processplatform.assistance.core.AssistanceError;
+import dev.processplatform.assistance.core.domain.model.FillTarget;
 import dev.processplatform.assistance.core.domain.model.GivenAnswer;
 import dev.processplatform.assistance.core.domain.model.SuggestionBase;
 import dev.processplatform.assistance.core.domain.model.SuggestionIntent;
@@ -20,7 +23,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 public record SuggestionBody(String intent, String text, List<Answer> answers,
     Base base, Selection selection,
     @Schema(
-        type = SchemaType.OBJECT) JsonNode document) {
+        type = SchemaType.OBJECT) JsonNode document,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Target target) {
 
   public record Answer(String question, String answer) {
   }
@@ -30,6 +34,10 @@ public record SuggestionBody(String intent, String text, List<Answer> answers,
   }
 
   public record Selection(String nodeId, String branchId, String fieldId) {
+  }
+
+  /** O campo de tarefa a preencher, só no {@code fillField}. */
+  public record Target(String taskId, String fieldId) {
   }
 
   /**
@@ -66,7 +74,12 @@ public record SuggestionBody(String intent, String text, List<Answer> answers,
     return new SuggestionRequest(asked, text, givenAnswers(),
         new SuggestionBase(base.processId(), base.draftRevision(),
             base.editorChange(), orEmpty(base.levelPath())),
-        selected());
+        selected(), filled());
+  }
+
+  private Optional<FillTarget> filled() {
+    return Optional.ofNullable(target)
+        .map(asked -> new FillTarget(asked.taskId(), asked.fieldId()));
   }
 
   private List<GivenAnswer> givenAnswers() {

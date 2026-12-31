@@ -132,7 +132,8 @@ class SharedDesignTest {
           "");
       case EDIT_BRANCH -> HIGH_BRANCH;
       case EDIT_FIELD -> REASON_FIELD;
-      case EDIT_DEADLINE -> new SuggestionSelection(Purchase.REQUEST, "", "");
+      case EDIT_DEADLINE, FILL_FIELD -> new SuggestionSelection(
+          Purchase.REQUEST, "", "");
     };
 
     Graph shared = SharedDesign.of(intent, selection, withPrivateData());

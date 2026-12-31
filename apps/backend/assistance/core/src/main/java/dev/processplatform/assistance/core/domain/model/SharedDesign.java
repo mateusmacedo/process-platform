@@ -82,6 +82,7 @@ final class SharedDesign {
       case EDIT_BRANCH -> shared.upTo(selection.nodeId());
       case EDIT_FIELD -> shared.formOf(selection);
       case EDIT_DEADLINE -> shared.blockOf(selection.nodeId());
+      case FILL_FIELD -> Graph.empty();
     };
   }
 
