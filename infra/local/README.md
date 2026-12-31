@@ -22,6 +22,24 @@ pnpm nx run infra-local:probe     # sonda o que o Floci executa, com o Floci no 
 
 O `up` é idempotente: pode rodar quantas vezes quiser, pois o bootstrap só cria o que ainda não existe. Sem `.env` ele usa os padrões do compose; para customizar, copie `.env.example` para `.env` (ignorado pelo git).
 
+Antes de ligar o Floci, o `up` tira do volume as interfaces de rede que sobraram das tarefas do ECS (`scripts/prune-task-interfaces.mjs`). O Floci grava as interfaces, mas não as tarefas: cada religada deixa uma leva sem dono, até acabarem os 251 endereços da sub-rede, e a API do emulador recusa apagá-las. Por isso o script altera o arquivo `ec2-network-interfaces.json` do próprio volume:
+
+- ele só age com `FLOCI_STORAGE_MODE=persistent` e sem container em execução montando o volume, o que confere antes de ler e antes de gravar, e não troca o arquivo que mudou nesse intervalo;
+- antes de trocar o arquivo, guarda em `backups/`, no mesmo volume, a cópia e o registro do que saiu (as cópias só saem com o `reset`);
+- a saída do `up` diz o que aconteceu, e uma falha da limpeza vira aviso, sem impedir a subida;
+- com o Floci no ar, ele só conta as interfaces por sub-rede e, a partir de 200 numa delas, manda rodar o `down` e o `up`;
+- quem liga o Floci por fora do `up` (`docker start`, `docker compose up` ou o reinício automático do container) não passa pela limpeza.
+
+Para voltar a uma cópia, rode o `down` e, em `infra/local`, troque o carimbo pelo que a saída do `up` mostrou:
+
+```bash
+docker compose run --rm --no-deps -T \
+  --volume process-platform-infra-local_floci-data:/floci-data floci-bootstrap \
+  'cp /floci-data/backups/ec2-network-interfaces-<carimbo>.json /floci-data/ec2-network-interfaces.json'
+```
+
+Depois suba com `FLOCI_PRUNE_INTERFACES=false pnpm nx up infra-local`: sem a variável, o `up` tira de novo o que for de tarefa. A cada atualização da imagem do Floci, confira se o arquivo e o formato continuam os mesmos e se as tarefas continuam sem ser gravadas: se passarem a ser, a limpeza tiraria a interface de uma tarefa viva.
+
 O `down` remove também os containers que o próprio Floci cria no namespace `process-platform` (Lambdas e o registry local do ECR), mas mantém os volumes: assim nenhum deles fica preso à rede do compose, que o `down` apaga, e o Floci os recria na próxima vez que precisar. No Floci 2.6.0, apagar um repositório do ECR exige o registry no ar, e ele só sobe com uma operação de imagem; por isso o `up` o acorda quando já existe repositório (`init/floci/02-ecr-registry.sh`). O `reset` apaga também esses volumes; as imagens voltam pelo `docker:push-floci`.
 
 O `up` e o `reset` liberam ao Floci a montagem de pastas do host pelas tarefas do ECS (`FLOCI_SERVICES_ECS_HOST_VOLUME_ROOTS`, vinda de `FLOCI_ECS_HOST_VOLUME_ROOTS`): só a raiz do repositório, achada pelo `git rev-parse --git-common-dir`, o que cobre as worktrees em `.claude/worktrees`. É assim que a tarefa do painel em desenvolvimento enxerga o código ([ADR 0050](../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)). Uma worktree fora dessa raiz não é montável, e com o compose subido à mão, sem a variável, nenhuma pasta do host é.

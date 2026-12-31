@@ -11,6 +11,7 @@
         "cwd": "{projectRoot}",
         "parallel": false,
         "commands": [
+          "node scripts/prune-task-interfaces.mjs",
           "FLOCI_ECS_HOST_VOLUME_ROOTS=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\" docker compose up -d --wait --remove-orphans floci",
           "docker compose run --rm --no-deps -T floci-bootstrap"
         ]
