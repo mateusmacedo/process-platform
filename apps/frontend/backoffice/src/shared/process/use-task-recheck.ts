@@ -4,6 +4,11 @@ import {
   ASSISTANCE_DISABLED_MESSAGE,
   assistanceErrorMessage,
 } from '@/shared/api/assistance-errors';
+import type {
+  RecheckReason,
+  RecheckStage,
+} from '@/shared/api/client-event-types';
+import { reportMeasure } from '@/shared/api/client-events';
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import { createSessionApi } from '@/shared/api/session-api';
 import type { TaskData } from '@/shared/api/task-contract';
@@ -65,19 +70,46 @@ function barrierOf({
     : 'Um campo deste formulário não está mais na tarefa.';
 }
 
+interface Barred {
+  readonly cause: RecheckReason;
+  readonly message: string;
+}
+
 /** Relê a sessão no BFF: vale a permissão do espaço da tarefa, e não a que a tela guardou. */
 async function sessionBarrier(
   workspaceId: string,
-): Promise<string | undefined> {
+): Promise<Barred | undefined> {
   const check = await createSessionApi().current();
   if (check.kind !== 'signed-in') {
-    return UNVERIFIED_SESSION;
+    return { cause: 'session_unavailable', message: UNVERIFIED_SESSION };
   }
   const { platformAdmin, workspaces } = check.access;
   const workspace = workspaces.find((entry) => entry.id === workspaceId);
   return platformAdmin || workspace?.permissions.includes(COMPLETE)
     ? undefined
-    : 'Você não pode mais concluir tarefas neste espaço.';
+    : {
+        cause: 'permission_lost',
+        message: 'Você não pode mais concluir tarefas neste espaço.',
+      };
+}
+
+interface BlockedRecheck {
+  readonly stage: RecheckStage;
+  readonly reason: RecheckReason;
+}
+
+/** Conta a releitura barrada: só a etapa e o motivo, sem nada da tarefa. */
+function reportBlocked({ stage, reason }: BlockedRecheck): void {
+  reportMeasure(window.location.pathname, (route) => ({
+    kind: 'recheck_blocked',
+    route,
+    stage,
+    reason,
+  }));
+}
+
+function causeOf(result: Exclude<RecheckResult, { kind: 'clear' }>) {
+  return result.kind === 'changed' ? 'task_changed' : 'read_failed';
 }
 
 /** As releituras da janela de decisão: antes de inserir a sugestão e, com a assistência ligada, antes de concluir. */
@@ -109,13 +141,19 @@ export function useTaskRecheck({
   async function beforeInsert(fieldId: string): Promise<RecheckResult> {
     const settings = await assistance.readSettings({ workspaceId });
     if (!settings.ok) {
+      reportBlocked({ stage: 'insert', reason: 'read_failed' });
       const reason = assistanceErrorMessage(settings.error);
       return { kind: 'unverified', reason };
     }
     if (!settings.value.enabled) {
+      reportBlocked({ stage: 'insert', reason: 'assistance_disabled' });
       return { kind: 'changed', reason: ASSISTANCE_DISABLED_MESSAGE };
     }
-    return taskBarrier([fieldId]);
+    const result = await taskBarrier([fieldId]);
+    if (result.kind !== 'clear') {
+      reportBlocked({ stage: 'insert', reason: causeOf(result) });
+    }
+    return result;
   }
 
   async function beforeConclude(): Promise<string | undefined> {
@@ -124,12 +162,15 @@ export function useTaskRecheck({
     }
     const denied = await sessionBarrier(workspaceId);
     if (denied !== undefined) {
-      return `${denied} Nada foi enviado.`;
+      reportBlocked({ stage: 'complete', reason: denied.cause });
+      return `${denied.message} Nada foi enviado.`;
     }
     const result = await taskBarrier(task.fields.map((field) => field.id));
-    return result.kind === 'clear'
-      ? undefined
-      : `${result.reason} Nada foi enviado.`;
+    if (result.kind === 'clear') {
+      return undefined;
+    }
+    reportBlocked({ stage: 'complete', reason: causeOf(result) });
+    return `${result.reason} Nada foi enviado.`;
   }
 
   return { assisted, beforeInsert, beforeConclude };

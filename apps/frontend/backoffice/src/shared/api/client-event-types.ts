@@ -36,8 +36,24 @@ export type AbandonReason = 'closed' | 'navigated' | 'unloaded' | 'failed';
 
 export type WebVitalName = 'LCP' | 'INP' | 'CLS';
 
+export type RecheckStage = 'insert' | 'complete';
+
+/** Por que a releitura barrou a ajuda ou o envio; a lista é repetida no BFF. */
+export type RecheckReason =
+  | 'assistance_disabled'
+  | 'task_changed'
+  | 'read_failed'
+  | 'permission_lost'
+  | 'session_unavailable';
+
 /** O que o navegador mede; não vira linha de log no BFF, só medida. */
 export type ClientMeasure =
+  | {
+      readonly kind: 'recheck_blocked';
+      readonly route: string;
+      readonly stage: RecheckStage;
+      readonly reason: RecheckReason;
+    }
   | {
       readonly kind: 'simulation_verified';
       readonly route: string;

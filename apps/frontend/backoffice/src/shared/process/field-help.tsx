@@ -1,15 +1,16 @@
 import { CButton, CFormTextarea } from '@coreui/react';
 import { useId, useState } from 'react';
 
-import type { TaskField } from '@/shared/api/task-contract';
+import type { TaskData, TaskField } from '@/shared/api/task-contract';
 
+import { FieldSources } from './field-sources';
 import type { FieldInputValue } from './fields';
 import { useFieldHelp } from './use-field-help';
 import type { RecheckResult } from './use-task-recheck';
 
 export interface FieldHelpProps {
   readonly workspaceId: string;
-  readonly taskId: string;
+  readonly task: TaskData;
   readonly field: TaskField;
   readonly value: FieldInputValue | undefined;
   readonly recheck: (fieldId: string) => Promise<RecheckResult>;
@@ -25,22 +26,12 @@ interface SuggestedValueProps extends FieldHelpPartProps {
   readonly onInserted: () => void;
 }
 
-function UsedSources({ help }: Readonly<FieldHelpPartProps>) {
-  const { excerpts, limitations } = help.content;
-  return (
-    <>
-      {excerpts.map((excerpt) => (
-        <p key={excerpt} className="small text-body-secondary mb-0">
-          Trecho usado: “{excerpt}”
-        </p>
-      ))}
-      {limitations.map((limitation) => (
-        <p key={limitation} className="small mb-0">
-          {limitation}
-        </p>
-      ))}
-    </>
-  );
+function Limitations({ help }: Readonly<FieldHelpPartProps>) {
+  return help.content.limitations.map((limitation) => (
+    <p key={limitation} className="small mb-0">
+      {limitation}
+    </p>
+  ));
 }
 
 function SuggestedValue({
@@ -124,10 +115,15 @@ interface FieldHelpPanelProps extends FieldHelpProps {
 }
 
 function FieldHelpPanel(props: Readonly<FieldHelpPanelProps>) {
-  const { field, value, onClose } = props;
+  const { workspaceId, task, field, value, onClose } = props;
   const instructionId = useId();
   const current = typeof value === 'string' ? value : '';
-  const help = useFieldHelp({ ...props, fieldId: field.id, current });
+  const help = useFieldHelp({
+    ...props,
+    taskId: task.taskId,
+    fieldId: field.id,
+    current,
+  });
   const { phase, phaseLabel } = help.suggestion;
   const waiting = !['idle', 'ready', 'failed', 'cancelled', 'expired'].includes(
     phase,
@@ -158,7 +154,16 @@ function FieldHelpPanel(props: Readonly<FieldHelpPanelProps>) {
       <p role="status" className="small mb-0">
         {phaseLabel}
       </p>
-      <UsedSources help={help} />
+      {help.content.excerpts.length > 0 ? (
+        <FieldSources
+          workspaceId={workspaceId}
+          task={task}
+          field={field}
+          instruction={help.asked}
+          excerpts={help.content.excerpts}
+        />
+      ) : null}
+      <Limitations help={help} />
       {help.ready ? (
         <SuggestedValue help={help} current={current} onInserted={onClose} />
       ) : null}
