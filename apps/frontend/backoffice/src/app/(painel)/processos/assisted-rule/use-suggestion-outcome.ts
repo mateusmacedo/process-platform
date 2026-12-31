@@ -18,6 +18,8 @@ export interface SuggestionOutcome {
   readonly examples?: readonly ProposedExample[];
   /** O código da falha do pedido. */
   readonly failure?: string;
+  /** O dado que a proposta citou e que não existe, na falha `unknown_data`. */
+  readonly unknownData?: string;
 }
 
 interface ReadOutcome extends SuggestionOutcome {
@@ -54,6 +56,7 @@ export function useSuggestionOutcome({
         unguaranteedData: data?.proposal?.unguaranteedData ?? [],
         examples: data?.proposal?.examples,
         failure: data?.failure,
+        unknownData: data?.unknownData,
       });
     });
     return () => {

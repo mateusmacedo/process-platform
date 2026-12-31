@@ -290,7 +290,7 @@ test.describe('ajuste assistido de regras', () => {
     });
   }
 
-  test('dado inexistente: recusa mostrando os dados disponíveis, e a regra não muda', async ({
+  test('dado inexistente: recusa dizendo qual e mostrando os disponíveis, e a regra não muda', async ({
     page,
     assistance,
     processes,
@@ -303,12 +303,13 @@ test.describe('ajuste assistido de regras', () => {
     const before = processes.draftText(processId);
     expect(before).not.toBe('');
 
-    await assistance.suggestions.fail('unknown_data');
+    await assistance.suggestions.failByUnknownData('frete');
 
     const refusal = ruleAlert(
       page,
       'Não há dado anterior para o que você pediu',
     );
+    await expect(refusal).toContainText('O dado "frete" não existe.');
     await expect(refusal).toContainText(`Seu pedido: "${BRANCH_REQUEST}"`);
     await expect(refusal).toContainText(/Dados disponíveis: .*Pedido: Valor/);
     await expect(applyRuleButton(page)).toHaveCount(0);

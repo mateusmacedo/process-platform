@@ -43,6 +43,7 @@ export interface StoredSuggestion {
   readonly revision: number;
   readonly parts: readonly SuggestionPartView[];
   readonly failure?: string;
+  readonly unknownData?: string;
   readonly unguaranteedData?: readonly UnguaranteedDataView[];
 }
 
@@ -148,6 +149,17 @@ export class SuggestionStore {
 
   async fail(failure: string): Promise<void> {
     await this.announce({ ...this.latest(), status: 'failed', failure });
+  }
+
+  /** A falha pelo dado que a proposta citou e que não existe. */
+  async failByUnknownData(unknownData: string): Promise<void> {
+    const failure = 'unknown_data';
+    await this.announce({
+      ...this.latest(),
+      status: 'failed',
+      failure,
+      unknownData,
+    });
   }
 
   /** Parar guarda o que já veio; sem nenhuma operação, o pedido é cancelado. */

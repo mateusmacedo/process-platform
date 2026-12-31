@@ -65,8 +65,9 @@ const requestSuggestion: Handler = ({ world, params, body }) => {
 };
 
 const readSuggestion: Handler = (request) => {
-  const { id, status, partial, revision, parts, failure, unguaranteedData } =
-    suggestionOf(request);
+  const suggestion = suggestionOf(request);
+  const { id, status, partial, revision, parts } = suggestion;
+  const { failure, unknownData, unguaranteedData } = suggestion;
   const { world, params } = request;
   requireEnabled({ world, workspaceId: params.workspaceId ?? '' });
   const afterPart = Number(request.query.get('afterPart') ?? 0);
@@ -81,6 +82,7 @@ const readSuggestion: Handler = (request) => {
       revision,
       parts: delivered.filter((part) => part.seq > afterPart),
       ...(failure === undefined ? {} : { failure }),
+      ...(unknownData === undefined ? {} : { unknownData }),
       ...(unguaranteedData === undefined
         ? {}
         : { proposal: { unguaranteedData } }),

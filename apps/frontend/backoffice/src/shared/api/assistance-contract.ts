@@ -162,6 +162,8 @@ export interface SuggestionData {
   readonly status: SuggestionStatus;
   readonly partial: boolean;
   readonly failure?: string;
+  /** O dado que a proposta citou e que não existe, na falha `unknown_data`. */
+  readonly unknownData?: string;
   /** Verdadeiro quando quem respondeu foi o adaptador determinístico. */
   readonly testAnswer: boolean;
   readonly stage?: SuggestionStage;
