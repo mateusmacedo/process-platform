@@ -65,6 +65,16 @@ class ProcessVersionClientTest extends ExplanationOwnersTestBase {
     assertDefinitionGap();
   }
 
+  @Test
+  void writesWhyTheVersionWasNotRead() {
+    refuses(VERSION_PATH, 500);
+    assertOneSourceLine("service=process reason=status_500");
+
+    answers(VERSION_PATH,
+        "{\"document\":{\"version\":\"segredoDoDono\"}}");
+    assertOneSourceLine("service=process reason=");
+  }
+
   private static void assertDefinitionGap() {
     explainedWithoutLeaking(ExplanationOwnersTestBase::explain).then()
         .statusCode(200).body("runId", is("r-1")).body("limitations.code",

@@ -22,6 +22,7 @@ public final class FakeExplainedRuns implements ExplainedRuns {
   private List<PathExplanationFact> facts = List.of(PathSamples
       .decided(PathSamples.EVENT, PathSamples.DECISION, "demais"));
   private RuntimeException failure;
+  private RuntimeException timelineFailure;
   private boolean endlessTimeline;
   private boolean stalledAfterFirstPage;
 
@@ -39,6 +40,10 @@ public final class FakeExplainedRuns implements ExplainedRuns {
 
   public void failWith(RuntimeException error) {
     failure = error;
+  }
+
+  public void failTheTimelineWith(RuntimeException error) {
+    timelineFailure = error;
   }
 
   public void neverEndTheTimeline() {
@@ -65,6 +70,9 @@ public final class FakeExplainedRuns implements ExplainedRuns {
   public Uni<PathExplanationPage<PathExplanationFact>> timeline(
       WorkspaceId workspace, String runId, Optional<String> cursor) {
     calls.add("timeline " + cursor.orElse(""));
+    if (timelineFailure != null) {
+      return Uni.createFrom().failure(timelineFailure);
+    }
     if (stalledAfterFirstPage && cursor.isPresent()) {
       return Uni.createFrom().nothing();
     }

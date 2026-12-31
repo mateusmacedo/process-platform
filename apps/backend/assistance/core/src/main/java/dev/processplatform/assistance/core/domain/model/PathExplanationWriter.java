@@ -375,9 +375,9 @@ final class PathExplanationWriter {
     if (sources.tasksTruncated()) {
       limit(LimitationCode.TASKS_TRUNCATED, null);
     }
-    if (!sources.unavailable().isEmpty()) {
-      limit(LimitationCode.SOURCE_UNAVAILABLE, null);
-    }
+    sources.unavailable().stream().sorted()
+        .map(PathExplanation.Limitation::silent)
+        .forEach(limitations::add);
   }
 
   private void limit(LimitationCode code, String step) {

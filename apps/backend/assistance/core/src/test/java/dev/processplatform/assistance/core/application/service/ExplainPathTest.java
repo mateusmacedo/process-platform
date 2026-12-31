@@ -90,6 +90,18 @@ class ExplainPathTest {
         .map(PathExplanation.Limitation::code).toList();
   }
 
+  private static List<PathExplanation.Source> silentSources(
+      PathExplanation explanation) {
+    return explanation.limitations().stream()
+        .flatMap(limitation -> limitation.source().stream()).toList();
+  }
+
+  private static List<String> silences(PathExplanation explanation) {
+    return explanation.limitations().stream()
+        .filter(limitation -> limitation.source().isPresent())
+        .map(PathExplanation.Limitation::text).toList();
+  }
+
   private static List<PathExplanation.StatementKind> kinds(
       PathExplanation explanation) {
     return explanation.statements().stream()
@@ -240,11 +252,35 @@ class ExplainPathTest {
 
     PathExplanation explanation = explain();
 
-    assertTrue(codes(explanation)
-        .contains(PathExplanation.LimitationCode.SOURCE_UNAVAILABLE));
+    assertEquals(List.of(PathExplanation.Source.EXECUTION),
+        silentSources(explanation));
+    assertEquals(List.of("A leitura da execução não se completou."),
+        silences(explanation));
     assertEquals(List.of(), explanation.unreadable());
     assertTrue(kinds(explanation)
         .contains(PathExplanation.StatementKind.CARD));
+  }
+
+  @Test
+  void doesNotDenyTheRunItReadWhenOnlyTheTimelineFails() {
+    runs.failTheTimelineWith(new IllegalStateException("fora do ar"));
+
+    PathExplanation explanation = explain();
+
+    assertTrue(explanation.runId().isPresent());
+    assertEquals(List.of("A leitura da execução não se completou."),
+        silences(explanation));
+  }
+
+  @Test
+  void namesEachSourceThatDidNotAnswerInTheSameOrder() {
+    versions.failWith(new IllegalStateException("fora do ar"));
+    runs.failTheTimelineWith(new IllegalStateException("fora do ar"));
+
+    PathExplanation explanation = explain();
+
+    assertEquals(List.of(PathExplanation.Source.EXECUTION,
+        PathExplanation.Source.DEFINITION), silentSources(explanation));
   }
 
   @Test

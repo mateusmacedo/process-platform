@@ -26,7 +26,7 @@ final class PathExplanationLog {
   private static final String LIMITATIONS = "PathExplanationLimitations";
   private static final String LINE = "path_explained intent=explainPath"
       + " outcome=%s statements=%d limitations=%s unsupported=%s"
-      + " unreadable=%s duration_ms=%d";
+      + " unreadable=%s unavailable=%s duration_ms=%d";
 
   // WHY: são as lacunas de leitura, que tornam o desfecho parcial; as demais
   // limitações dizem o que o produto não registra.
@@ -42,10 +42,14 @@ final class PathExplanationLog {
     Map<String, Long> byCode = countedByCode(explanation);
     List<String> unreadable = explanation.unreadable().stream()
         .map(missing -> missing.source().value()).toList();
+    List<String> unavailable = explanation.limitations().stream()
+        .flatMap(limitation -> limitation.source().stream())
+        .map(PathExplanation.Source::value).toList();
     boolean gap = explanation.limitations().stream()
         .anyMatch(limitation -> READING_GAPS.contains(limitation.code()));
     String outcome = gap || !unreadable.isEmpty() ? "partial" : "complete";
-    write(outcome, explanation.statements().size(), byCode, unreadable);
+    write(outcome, explanation.statements().size(), byCode, unreadable,
+        unavailable);
     byCode.forEach((code, total) -> metrics.count(LIMITATIONS, total,
         Map.of("code", code)));
   }
@@ -54,15 +58,16 @@ final class PathExplanationLog {
     String outcome = failure instanceof AssistanceError
         ? "refused"
         : "unavailable";
-    write(outcome, 0, Map.of(), List.of());
+    write(outcome, 0, Map.of(), List.of(), List.of());
   }
 
   private void write(String outcome, int statements,
-      Map<String, Long> unsupported, List<String> unreadable) {
+      Map<String, Long> unsupported, List<String> unreadable,
+      List<String> unavailable) {
     long millis = Duration.ofNanos(System.nanoTime() - startedNanos)
         .toMillis();
     LOG.infof(LINE, outcome, statements, unsupported.keySet(), unsupported,
-        unreadable, millis);
+        unreadable, unavailable, millis);
     metrics.count(EXPLANATIONS, 1, Map.of("outcome", outcome));
   }
 

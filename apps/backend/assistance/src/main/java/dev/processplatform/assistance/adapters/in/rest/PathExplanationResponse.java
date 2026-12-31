@@ -65,7 +65,10 @@ public record PathExplanationResponse(String cardId, String runId,
 
   @JsonInclude(JsonInclude.Include.NON_NULL)
   public record LimitationView(String code, String text, String step,
-      ReferenceView reference) {
+      ReferenceView reference,
+      @Schema(enumeration = {
+          "execution", "definition",
+          "tasks"}) String source) {
   }
 
   @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -154,9 +157,10 @@ public record PathExplanationResponse(String cardId, String runId,
   private static LimitationView limitationOf(
       PathExplanation.Limitation limitation) {
     return new LimitationView(limitation.code().value(),
-        limitation.code().text(), limitation.step().orElse(null),
+        limitation.text(), limitation.step().orElse(null),
         limitation.reference().map(PathExplanationResponse::referenceOf)
-            .orElse(null));
+            .orElse(null),
+        limitation.source().map(PathExplanation.Source::value).orElse(null));
   }
 
   private static ActionView actionOf(PathExplanation.Action action) {

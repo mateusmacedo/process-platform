@@ -131,18 +131,25 @@ public record PathExplanation(String cardId, Optional<String> runId,
   }
 
   public enum Source {
-    EXECUTION("execution"),
-    DEFINITION("definition"),
-    TASKS("tasks");
+    EXECUTION("execution", "A leitura da execução não se completou."),
+    DEFINITION("definition",
+        "A leitura da definição do processo não se completou."),
+    TASKS("tasks", "A leitura das tarefas não se completou.");
 
     private final String value;
+    private final String silence;
 
-    Source(String value) {
+    Source(String value, String silence) {
       this.value = value;
+      this.silence = silence;
     }
 
     public String value() {
       return value;
+    }
+
+    public String silence() {
+      return silence;
     }
   }
 
@@ -284,12 +291,27 @@ public record PathExplanation(String cardId, Optional<String> runId,
   }
 
   public record Limitation(LimitationCode code, Optional<String> step,
-      Optional<Reference> reference) {
+      Optional<Reference> reference, Optional<Source> source) {
 
     public Limitation {
       Objects.requireNonNull(code, "code");
       Objects.requireNonNull(step, "step");
       Objects.requireNonNull(reference, "reference");
+      Objects.requireNonNull(source, "source");
+    }
+
+    public Limitation(LimitationCode code, Optional<String> step,
+        Optional<Reference> reference) {
+      this(code, step, reference, Optional.empty());
+    }
+
+    public static Limitation silent(Source source) {
+      return new Limitation(LimitationCode.SOURCE_UNAVAILABLE,
+          Optional.empty(), Optional.empty(), Optional.of(source));
+    }
+
+    public String text() {
+      return source.map(Source::silence).orElseGet(code::text);
     }
   }
 

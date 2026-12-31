@@ -42,6 +42,7 @@ class PathExplanationResourceTest extends ApiTestBase {
   private static final String EXPLANATIONS = BASE + "/explanations";
   private static final String CARD_TEXT = "texto-do-cartao-que-nao-vai-para-o-log";
   private static final String DECISION = "statements.find { it.kind == 'decision' }";
+  private static final String SILENT = "limitations.find { it.code == 'source_unavailable' }";
 
   @Inject
   StubExplainedCards cards;
@@ -148,8 +149,24 @@ class PathExplanationResourceTest extends ApiTestBase {
     runs.fake().failWith(new IllegalStateException("fora do ar"));
 
     explain().then().statusCode(200)
-        .body("limitations.code", hasItem("source_unavailable"))
+        .body(SILENT + ".source", is("execution"))
+        .body(SILENT + ".text",
+            is("A leitura da execução não se completou."))
         .body("statements.kind", hasItem("card"));
+  }
+
+  @Test
+  void namesTheSilentSourceInTheLine() {
+    runs.fake().failWith(new IllegalStateException("fora do ar"));
+
+    try (CapturedLines lines = CapturedLines.of("dev.processplatform")) {
+      explain().then().statusCode(200);
+
+      List<String> written = lines.containing("path_explained");
+      assertEquals(1, written.size(), () -> lines.all().toString());
+      assertTrue(written.get(0).contains("unavailable=[execution]"),
+          written.toString());
+    }
   }
 
   @Test
@@ -228,6 +245,7 @@ class PathExplanationResourceTest extends ApiTestBase {
   private static void assertOutcome(CapturedLines lines, String outcome) {
     List<String> written = lines.containing("path_explained");
     assertEquals(1, written.size(), () -> lines.all().toString());
-    assertTrue(written.get(0).contains(outcome), written.toString());
+    assertTrue(written.get(0).contains("outcome=" + outcome),
+        written.toString());
   }
 }
