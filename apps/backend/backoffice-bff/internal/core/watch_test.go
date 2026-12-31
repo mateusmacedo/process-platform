@@ -319,6 +319,40 @@ func TestWatchPedeOutraRodadaJaQuandoODonoTemMais(t *testing.T) {
 	}
 }
 
+// O dono tira da página o que a pessoa não pode ler, e o cursor anda assim
+// mesmo.
+type filteredChangeLog struct {
+	pages []ChangePage
+	asked []string
+}
+
+func (f *filteredChangeLog) ChangesAfter(_ context.Context, _, _, after string) (ChangePage, error) {
+	f.asked = append(f.asked, after)
+	page := f.pages[0]
+	f.pages = f.pages[1:]
+	return page, nil
+}
+
+func TestWatchAvancaCaladoPelaPaginaQueODonoFiltrou(t *testing.T) {
+	tasks := &filteredChangeLog{pages: []ChangePage{
+		{Cursor: "1"},
+		{Cursor: "101", HasMore: true},
+		{Cursor: "101"},
+	}}
+	watch := NewWatch(map[ChangeOwner]ChangeLog{OwnerTask: tasks}, "ws-1", []WatchedResource{{Kind: WatchedMyTasks}}, nil)
+	mustOpen(t, watch)
+
+	filtered := mustPoll(t, watch)
+	mustPoll(t, watch)
+
+	if len(filtered.Notices) != 0 || !filtered.MoreNow {
+		t.Fatalf("página filtrada não avisa nada e pede a seguinte: %+v", filtered)
+	}
+	if want := []string{"", "1", "101"}; !slices.Equal(tasks.asked, want) {
+		t.Fatalf("o cursor anda pela página filtrada: %v, esperado %v", tasks.asked, want)
+	}
+}
+
 func TestWatchTiraDaConexaoODonoQueRecusaALeitura(t *testing.T) {
 	logs := newChangeLogs()
 	logs.board.failWith(func(string, string) error { return ErrChangesForbidden })

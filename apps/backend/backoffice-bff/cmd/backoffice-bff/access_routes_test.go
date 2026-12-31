@@ -528,3 +528,34 @@ func TestAccessRoutesRecusamEscritaVindaDeOutroSite(t *testing.T) {
 		t.Fatalf("esperava 403 sem chamada ao access, recebido %d e %d chamadas", response.StatusCode, len(service.calls))
 	}
 }
+
+func TestAccessRoutesEntregamAoRepasseARevisaoLidaEADevolvemNaResposta(t *testing.T) {
+	cases := []struct {
+		method string
+		path   string
+	}{
+		{http.MethodPatch, "/access/workspaces/w-1"},
+		{http.MethodDelete, "/access/workspaces/w-1"},
+		{http.MethodPut, "/access/workspaces/w-1/roles/r-1"},
+		{http.MethodDelete, "/access/workspaces/w-1/groups/g-1"},
+		{http.MethodPut, "/access/workspaces/w-1/members/p-1"},
+		{http.MethodPut, "/access/workspaces/w-1/members/p-1/attributes"},
+	}
+	for _, testCase := range cases {
+		header := jsonHeader()
+		header.Set("ETag", `"4"`)
+		service := &stubRelay{reply: relay.Reply{Status: http.StatusPreconditionFailed, Header: header, Body: []byte(`{}`)}}
+		request := httptest.NewRequest(testCase.method, testCase.path, strings.NewReader(`{}`))
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("If-Match", `"3"`)
+
+		response := relayThrough(service, &stubProvider{}, writingFromPanel(request))
+
+		if len(service.calls) != 1 || service.calls[0].Header.Get("If-Match") != `"3"` {
+			t.Fatalf("%s %s: o If-Match deveria seguir para o access: %+v", testCase.method, testCase.path, service.calls)
+		}
+		if response.StatusCode != http.StatusPreconditionFailed || response.Header.Get("ETag") != `"4"` {
+			t.Fatalf("%s %s: esperava o 412 e o ETag do access: %d %v", testCase.method, testCase.path, response.StatusCode, response.Header)
+		}
+	}
+}
