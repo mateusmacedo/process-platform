@@ -54,7 +54,8 @@ class SuggestionsResourceTest extends ApiTestBase {
         store.data().sent().stream().map(SuggestionId::value).toList());
     given().get(SUGGESTIONS + "/" + id).then().statusCode(200)
         .body("id", is(id)).body("status", is("pending"))
-        .body("partial", is(false)).body("parts", empty());
+        .body("partial", is(false)).body("parts", empty())
+        .body("testAnswer", is(true));
   }
 
   @Test

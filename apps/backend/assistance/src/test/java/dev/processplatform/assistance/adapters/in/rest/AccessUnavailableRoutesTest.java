@@ -54,6 +54,7 @@ class AccessUnavailableRoutesTest {
         Arguments.of("GET", BASE + "/suggestions?state=open"),
         Arguments.of("GET", ONE), Arguments.of("POST", ONE + "/cancel"),
         Arguments.of("POST", ONE + "/stop"),
+        Arguments.of("POST", ONE + "/resolution"),
         Arguments.of("GET", BASE + "/settings"),
         Arguments.of("PUT", BASE + "/settings"),
         Arguments.of("GET", WS + "/changes"));
@@ -67,6 +68,10 @@ class AccessUnavailableRoutesTest {
     if (method.equals("POST") && path.endsWith("/suggestions")) {
       request.contentType(ContentType.JSON)
           .body(ApiTestBase.request("texto"));
+    }
+    if (path.endsWith("/resolution")) {
+      request.contentType(ContentType.JSON)
+          .body(Map.of("resolution", "discarded"));
     }
     if (method.equals("PUT")) {
       request.contentType(ContentType.JSON)

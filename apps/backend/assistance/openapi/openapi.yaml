@@ -261,6 +261,13 @@ components:
           type: string
         itemId:
           type: string
+    ResolutionBody:
+      type: object
+      properties:
+        resolution:
+          type: string
+        validation:
+          $ref: "#/components/schemas/Validation"
     Selection:
       type: object
       properties:
@@ -323,6 +330,8 @@ components:
           $ref: "#/components/schemas/Base"
         selection:
           $ref: "#/components/schemas/Selection"
+        document:
+          type: object
     SuggestionCreatedResponse:
       type: object
       properties:
@@ -376,6 +385,15 @@ components:
           type: string
         status:
           type: string
+    Validation:
+      type: object
+      properties:
+        errors:
+          type: integer
+          format: int32
+        warnings:
+          type: integer
+          format: int32
   securitySchemes:
     SecurityScheme:
       description: Authentication
@@ -755,6 +773,70 @@ paths:
         "401":
           description: Not Authorized
       summary: Cancel
+      tags:
+      - Suggestions Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/assistance/suggestions/{suggestionId}/resolution:
+    post:
+      parameters:
+      - name: suggestionId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - required: true
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolutionBody"
+        required: true
+      responses:
+        "204":
+          description: Desfecho registrado
+        "400":
+          description: Pedido inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Já há outro desfecho
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Autorização indisponível
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Só quem pediu registra
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Resolve
       tags:
       - Suggestions Resource
       security:
