@@ -1,0 +1,872 @@
+{
+  "description": "Casos de conformidade da condição escrita (condição de um ramo e regra de exibição de um campo, ADR 0019). O painel, em TypeScript, e o assistance, em Java, rodam todos e precisam escrever e ler o mesmo texto. target diz a raiz: branch é etapas, field é formulario e subfield é linha. Em writing, operator e value chegam como na operação da proposta (value em texto; filled e empty perguntam se há resposta, com value vazio) e fieldType é o tipo do dado comparado. Em reading, result é o que se lê da expressão, e null quer dizer expressão avançada, que a assistência não altera. Em operatorSwaps, só o símbolo do operador muda no texto original.",
+  "writing": [
+    {
+      "name": "ramo: número é igual a",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "valor",
+      "fieldType": "number",
+      "operator": "==",
+      "value": "1000",
+      "expression": "etapas.pedido.valor == 1000"
+    },
+    {
+      "name": "ramo: número é diferente de",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "valor",
+      "fieldType": "number",
+      "operator": "!=",
+      "value": "1000",
+      "expression": "etapas.pedido.valor != 1000"
+    },
+    {
+      "name": "ramo: número é maior que",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "valor",
+      "fieldType": "number",
+      "operator": ">",
+      "value": "1000",
+      "expression": "etapas.pedido.valor > 1000"
+    },
+    {
+      "name": "ramo: número é maior ou igual a",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "valor",
+      "fieldType": "number",
+      "operator": ">=",
+      "value": "1000",
+      "expression": "etapas.pedido.valor >= 1000"
+    },
+    {
+      "name": "ramo: número é menor que",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "valor",
+      "fieldType": "number",
+      "operator": "<",
+      "value": "1000",
+      "expression": "etapas.pedido.valor < 1000"
+    },
+    {
+      "name": "ramo: número é menor ou igual a",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "valor",
+      "fieldType": "number",
+      "operator": "<=",
+      "value": "1000",
+      "expression": "etapas.pedido.valor <= 1000"
+    },
+    {
+      "name": "ramo: número com decimal",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "valor",
+      "fieldType": "number",
+      "operator": ">",
+      "value": "1000.5",
+      "expression": "etapas.pedido.valor > 1000.5"
+    },
+    {
+      "name": "ramo: número perde os zeros decimais",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "valor",
+      "fieldType": "number",
+      "operator": ">",
+      "value": "1000.00",
+      "expression": "etapas.pedido.valor > 1000"
+    },
+    {
+      "name": "ramo: decimal zero vira inteiro",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "valor",
+      "fieldType": "number",
+      "operator": "==",
+      "value": "1.0",
+      "expression": "etapas.pedido.valor == 1"
+    },
+    {
+      "name": "ramo: número menor que um",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "valor",
+      "fieldType": "number",
+      "operator": "<",
+      "value": "0.10",
+      "expression": "etapas.pedido.valor < 0.1"
+    },
+    {
+      "name": "ramo: número negativo",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "valor",
+      "fieldType": "number",
+      "operator": ">=",
+      "value": "-3.25",
+      "expression": "etapas.pedido.valor >= -3.25"
+    },
+    {
+      "name": "ramo: zero",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "valor",
+      "fieldType": "number",
+      "operator": "==",
+      "value": "0",
+      "expression": "etapas.pedido.valor == 0"
+    },
+    {
+      "name": "ramo: texto é igual a",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "origem",
+      "fieldType": "text",
+      "operator": "==",
+      "value": "Loja matriz",
+      "expression": "etapas.pedido.origem == \"Loja matriz\""
+    },
+    {
+      "name": "ramo: texto é diferente de",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "origem",
+      "fieldType": "text",
+      "operator": "!=",
+      "value": "Loja matriz",
+      "expression": "etapas.pedido.origem != \"Loja matriz\""
+    },
+    {
+      "name": "ramo: texto com aspas duplas",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "origem",
+      "fieldType": "text",
+      "operator": "!=",
+      "value": "Loja \"matriz\"",
+      "expression": "etapas.pedido.origem != \"Loja \\\"matriz\\\"\""
+    },
+    {
+      "name": "ramo: texto com aspas simples",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "origem",
+      "fieldType": "text",
+      "operator": "==",
+      "value": "Caixa d'água",
+      "expression": "etapas.pedido.origem == \"Caixa d'água\""
+    },
+    {
+      "name": "ramo: texto com barra invertida",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "origem",
+      "fieldType": "text",
+      "operator": "==",
+      "value": "C:\\pasta\\nova",
+      "expression": "etapas.pedido.origem == \"C:\\\\pasta\\\\nova\""
+    },
+    {
+      "name": "ramo: barra comum não se escapa",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "origem",
+      "fieldType": "text",
+      "operator": "==",
+      "value": "PF/PJ",
+      "expression": "etapas.pedido.origem == \"PF/PJ\""
+    },
+    {
+      "name": "ramo: acentos e sinais não se escapam",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "origem",
+      "fieldType": "text",
+      "operator": "==",
+      "value": "Ação & revisão <já> 100%",
+      "expression": "etapas.pedido.origem == \"Ação & revisão <já> 100%\""
+    },
+    {
+      "name": "ramo: quebra de linha e tabulação",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "origem",
+      "fieldType": "text",
+      "operator": "==",
+      "value": "linha 1\nlinha\t2",
+      "expression": "etapas.pedido.origem == \"linha 1\\nlinha\\t2\""
+    },
+    {
+      "name": "ramo: caractere de controle",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "origem",
+      "fieldType": "text",
+      "operator": "==",
+      "value": "a\u0001b",
+      "expression": "etapas.pedido.origem == \"a\\u0001b\""
+    },
+    {
+      "name": "ramo: caractere de controle com letra no código",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "origem",
+      "fieldType": "text",
+      "operator": "==",
+      "value": "a\u001fb",
+      "expression": "etapas.pedido.origem == \"a\\u001fb\""
+    },
+    {
+      "name": "ramo: texto que parece número fica entre aspas",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "codigo",
+      "fieldType": "text",
+      "operator": "==",
+      "value": "1000",
+      "expression": "etapas.pedido.codigo == \"1000\""
+    },
+    {
+      "name": "ramo: texto que parece booleano fica entre aspas",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "codigo",
+      "fieldType": "text",
+      "operator": "==",
+      "value": "true",
+      "expression": "etapas.pedido.codigo == \"true\""
+    },
+    {
+      "name": "ramo: texto com operador dentro",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "nota",
+      "fieldType": "text",
+      "operator": "==",
+      "value": "a > b && c",
+      "expression": "etapas.pedido.nota == \"a > b && c\""
+    },
+    {
+      "name": "ramo: escolha é igual a",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "tipo",
+      "fieldType": "choice",
+      "operator": "==",
+      "value": "PJ",
+      "expression": "etapas.pedido.tipo == \"PJ\""
+    },
+    {
+      "name": "ramo: escolha é diferente de",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "tipo",
+      "fieldType": "choice",
+      "operator": "!=",
+      "value": "PJ",
+      "expression": "etapas.pedido.tipo != \"PJ\""
+    },
+    {
+      "name": "ramo: texto longo se compara com um valor",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "parecer",
+      "fieldType": "long-text",
+      "operator": "==",
+      "value": "sem ressalvas",
+      "expression": "etapas.pedido.parecer == \"sem ressalvas\""
+    },
+    {
+      "name": "ramo: data é igual a",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "prazo",
+      "fieldType": "date",
+      "operator": "==",
+      "value": "2026-12-31",
+      "expression": "etapas.pedido.prazo == \"2026-12-31\""
+    },
+    {
+      "name": "ramo: data é diferente de",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "prazo",
+      "fieldType": "date",
+      "operator": "!=",
+      "value": "2026-12-31",
+      "expression": "etapas.pedido.prazo != \"2026-12-31\""
+    },
+    {
+      "name": "ramo: data é maior que",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "prazo",
+      "fieldType": "date",
+      "operator": ">",
+      "value": "2026-12-31",
+      "expression": "etapas.pedido.prazo > \"2026-12-31\""
+    },
+    {
+      "name": "ramo: data é maior ou igual a",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "prazo",
+      "fieldType": "date",
+      "operator": ">=",
+      "value": "2026-12-31",
+      "expression": "etapas.pedido.prazo >= \"2026-12-31\""
+    },
+    {
+      "name": "ramo: data é menor que",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "prazo",
+      "fieldType": "date",
+      "operator": "<",
+      "value": "2026-12-31",
+      "expression": "etapas.pedido.prazo < \"2026-12-31\""
+    },
+    {
+      "name": "ramo: data é menor ou igual a",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "prazo",
+      "fieldType": "date",
+      "operator": "<=",
+      "value": "2026-12-31",
+      "expression": "etapas.pedido.prazo <= \"2026-12-31\""
+    },
+    {
+      "name": "ramo: caixa marcada",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "urgente",
+      "fieldType": "checkbox",
+      "operator": "==",
+      "value": "true",
+      "expression": "etapas.pedido.urgente == true"
+    },
+    {
+      "name": "ramo: caixa não marcada",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "urgente",
+      "fieldType": "checkbox",
+      "operator": "==",
+      "value": "false",
+      "expression": "etapas.pedido.urgente == false"
+    },
+    {
+      "name": "ramo: valor calculado sai como texto",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "total",
+      "fieldType": "computed",
+      "operator": ">",
+      "value": "10",
+      "expression": "etapas.pedido.total > \"10\""
+    },
+    {
+      "name": "ramo: caminho dentro de um objeto da carga",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "retorno.statusAtual",
+      "fieldType": "text",
+      "operator": "==",
+      "value": "aprovado",
+      "expression": "etapas.pedido.retorno.statusAtual == \"aprovado\""
+    },
+    {
+      "name": "ramo: grupo tem alguma linha",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "itens",
+      "fieldType": "group",
+      "operator": "filled",
+      "value": "",
+      "expression": "has(etapas.pedido.itens)"
+    },
+    {
+      "name": "ramo: grupo não tem nenhuma linha",
+      "target": "branch",
+      "stepKey": "pedido",
+      "dataKey": "itens",
+      "fieldType": "group",
+      "operator": "empty",
+      "value": "",
+      "expression": "!has(etapas.pedido.itens)"
+    },
+    {
+      "name": "campo: número com decimal",
+      "target": "field",
+      "dataKey": "valor",
+      "fieldType": "number",
+      "operator": ">",
+      "value": "1000.5",
+      "expression": "formulario.valor > 1000.5"
+    },
+    {
+      "name": "campo: texto com aspas e barra",
+      "target": "field",
+      "dataKey": "nome",
+      "fieldType": "text",
+      "operator": "!=",
+      "value": "a \"b\" \\ c",
+      "expression": "formulario.nome != \"a \\\"b\\\" \\\\ c\""
+    },
+    {
+      "name": "campo: escolha é igual a",
+      "target": "field",
+      "dataKey": "tipo",
+      "fieldType": "choice",
+      "operator": "==",
+      "value": "PJ",
+      "expression": "formulario.tipo == \"PJ\""
+    },
+    {
+      "name": "campo: data é menor ou igual a",
+      "target": "field",
+      "dataKey": "prazo",
+      "fieldType": "date",
+      "operator": "<=",
+      "value": "2026-12-20",
+      "expression": "formulario.prazo <= \"2026-12-20\""
+    },
+    {
+      "name": "campo: caixa está marcada",
+      "target": "field",
+      "dataKey": "aceite",
+      "fieldType": "checkbox",
+      "operator": "==",
+      "value": "true",
+      "expression": "formulario.aceite == true"
+    },
+    {
+      "name": "campo: caixa não está marcada",
+      "target": "field",
+      "dataKey": "aceite",
+      "fieldType": "checkbox",
+      "operator": "==",
+      "value": "false",
+      "expression": "formulario.aceite == false"
+    },
+    {
+      "name": "campo: lista tem algum item",
+      "target": "field",
+      "dataKey": "etiquetas",
+      "fieldType": "list",
+      "operator": "filled",
+      "value": "",
+      "expression": "has(formulario.etiquetas)"
+    },
+    {
+      "name": "campo: lista não tem nenhum item",
+      "target": "field",
+      "dataKey": "etiquetas",
+      "fieldType": "list",
+      "operator": "empty",
+      "value": "",
+      "expression": "!has(formulario.etiquetas)"
+    },
+    {
+      "name": "campo: grupo tem alguma linha",
+      "target": "field",
+      "dataKey": "socios",
+      "fieldType": "group",
+      "operator": "filled",
+      "value": "",
+      "expression": "has(formulario.socios)"
+    },
+    {
+      "name": "campo: texto longo foi preenchido",
+      "target": "field",
+      "dataKey": "observacao",
+      "fieldType": "long-text",
+      "operator": "filled",
+      "value": "",
+      "expression": "has(formulario.observacao)"
+    },
+    {
+      "name": "campo: arquivo não foi preenchido",
+      "target": "field",
+      "dataKey": "contrato",
+      "fieldType": "file",
+      "operator": "empty",
+      "value": "",
+      "expression": "!has(formulario.contrato)"
+    },
+    {
+      "name": "subcampo: comparação na linha",
+      "target": "subfield",
+      "dataKey": "tipo",
+      "fieldType": "choice",
+      "operator": "==",
+      "value": "PJ",
+      "expression": "linha.tipo == \"PJ\""
+    },
+    {
+      "name": "subcampo: presença na linha",
+      "target": "subfield",
+      "dataKey": "contrato",
+      "fieldType": "file",
+      "operator": "filled",
+      "value": "",
+      "expression": "has(linha.contrato)"
+    }
+  ],
+  "reading": [
+    {
+      "name": "ramo: comparação canônica",
+      "target": "branch",
+      "expression": "etapas.pedido.valor > 1000",
+      "result": {
+        "kind": "compare",
+        "stepKey": "pedido",
+        "dataKey": "valor",
+        "operator": ">",
+        "value": 1000
+      }
+    },
+    {
+      "name": "ramo: sem espaços e com espaços nas pontas",
+      "target": "branch",
+      "expression": "  etapas.pedido.valor>=1000  ",
+      "result": {
+        "kind": "compare",
+        "stepKey": "pedido",
+        "dataKey": "valor",
+        "operator": ">=",
+        "value": 1000
+      }
+    },
+    {
+      "name": "ramo: decimal negativo",
+      "target": "branch",
+      "expression": "etapas.pedido.valor < -3.25",
+      "result": {
+        "kind": "compare",
+        "stepKey": "pedido",
+        "dataKey": "valor",
+        "operator": "<",
+        "value": -3.25
+      }
+    },
+    {
+      "name": "ramo: zeros decimais lidos como inteiro",
+      "target": "branch",
+      "expression": "etapas.pedido.valor <= 1000.00",
+      "result": {
+        "kind": "compare",
+        "stepKey": "pedido",
+        "dataKey": "valor",
+        "operator": "<=",
+        "value": 1000
+      }
+    },
+    {
+      "name": "ramo: booleano",
+      "target": "branch",
+      "expression": "etapas.pedido.urgente == false",
+      "result": {
+        "kind": "compare",
+        "stepKey": "pedido",
+        "dataKey": "urgente",
+        "operator": "==",
+        "value": false
+      }
+    },
+    {
+      "name": "ramo: texto com aspas e barra",
+      "target": "branch",
+      "expression": "etapas.pedido.origem != \"a \\\"b\\\" \\\\ c\"",
+      "result": {
+        "kind": "compare",
+        "stepKey": "pedido",
+        "dataKey": "origem",
+        "operator": "!=",
+        "value": "a \"b\" \\ c"
+      }
+    },
+    {
+      "name": "ramo: operador dentro do texto não confunde a leitura",
+      "target": "branch",
+      "expression": "etapas.pedido.nota == \"a > b && c\"",
+      "result": {
+        "kind": "compare",
+        "stepKey": "pedido",
+        "dataKey": "nota",
+        "operator": "==",
+        "value": "a > b && c"
+      }
+    },
+    {
+      "name": "ramo: caminho dentro de um objeto",
+      "target": "branch",
+      "expression": "etapas.pedido.retorno.statusAtual == \"aprovado\"",
+      "result": {
+        "kind": "compare",
+        "stepKey": "pedido",
+        "dataKey": "retorno.statusAtual",
+        "operator": "==",
+        "value": "aprovado"
+      }
+    },
+    {
+      "name": "ramo: tem resposta",
+      "target": "branch",
+      "expression": "has(etapas.pedido.itens)",
+      "result": {
+        "kind": "presence",
+        "stepKey": "pedido",
+        "dataKey": "itens",
+        "filled": true
+      }
+    },
+    {
+      "name": "ramo: não tem resposta",
+      "target": "branch",
+      "expression": "  !has(etapas.pedido.itens)  ",
+      "result": {
+        "kind": "presence",
+        "stepKey": "pedido",
+        "dataKey": "itens",
+        "filled": false
+      }
+    },
+    {
+      "name": "campo: comparação canônica",
+      "target": "field",
+      "expression": "formulario.tipo == \"PJ\"",
+      "result": {
+        "kind": "compare",
+        "dataKey": "tipo",
+        "operator": "==",
+        "value": "PJ"
+      }
+    },
+    {
+      "name": "campo: sem espaços",
+      "target": "field",
+      "expression": "formulario.valor>10",
+      "result": {
+        "kind": "compare",
+        "dataKey": "valor",
+        "operator": ">",
+        "value": 10
+      }
+    },
+    {
+      "name": "campo: tem resposta",
+      "target": "field",
+      "expression": "has(formulario.itens)",
+      "result": {
+        "kind": "presence",
+        "dataKey": "itens",
+        "filled": true
+      }
+    },
+    {
+      "name": "campo: não tem resposta",
+      "target": "field",
+      "expression": "!has(formulario.itens)",
+      "result": {
+        "kind": "presence",
+        "dataKey": "itens",
+        "filled": false
+      }
+    },
+    {
+      "name": "ramo avançado: duas condições",
+      "target": "branch",
+      "expression": "etapas.pedido.valor > 1000 && etapas.pedido.urgente == true",
+      "result": null
+    },
+    {
+      "name": "ramo avançado: duas presenças",
+      "target": "branch",
+      "expression": "has(etapas.pedido.itens) && has(etapas.pedido.anexos)",
+      "result": null
+    },
+    {
+      "name": "ramo avançado: alternativa entre textos",
+      "target": "branch",
+      "expression": "etapas.pedido.tipo == \"PF\" || etapas.pedido.tipo == \"PJ\"",
+      "result": null
+    },
+    {
+      "name": "ramo avançado: compara dois dados",
+      "target": "branch",
+      "expression": "etapas.pedido.valor > etapas.pedido.limite",
+      "result": null
+    },
+    {
+      "name": "ramo avançado: valor à esquerda",
+      "target": "branch",
+      "expression": "1000 < etapas.pedido.valor",
+      "result": null
+    },
+    {
+      "name": "ramo avançado: conta antes da comparação",
+      "target": "branch",
+      "expression": "etapas.pedido.valor * 2 > 10",
+      "result": null
+    },
+    {
+      "name": "ramo avançado: função",
+      "target": "branch",
+      "expression": "size(etapas.pedido.itens) > 0",
+      "result": null
+    },
+    {
+      "name": "ramo avançado: macro",
+      "target": "branch",
+      "expression": "etapas.pedido.itens.exists(i, i.valor > 10)",
+      "result": null
+    },
+    {
+      "name": "ramo avançado: negação de comparação",
+      "target": "branch",
+      "expression": "!(etapas.pedido.valor > 10)",
+      "result": null
+    },
+    {
+      "name": "ramo avançado: aspas simples",
+      "target": "branch",
+      "expression": "etapas.pedido.tipo == 'PJ'",
+      "result": null
+    },
+    {
+      "name": "ramo avançado: número com expoente",
+      "target": "branch",
+      "expression": "etapas.pedido.valor > 1e3",
+      "result": null
+    },
+    {
+      "name": "ramo avançado: chave de dado fora do formato",
+      "target": "branch",
+      "expression": "etapas.pedido.Valor total > 10",
+      "result": null
+    },
+    {
+      "name": "ramo avançado: chave de bloco fora do formato",
+      "target": "branch",
+      "expression": "etapas.Pedido.valor > 10",
+      "result": null
+    },
+    {
+      "name": "campo avançado: duas condições",
+      "target": "field",
+      "expression": "formulario.valor > 10 && formulario.tipo == \"PJ\"",
+      "result": null
+    },
+    {
+      "name": "campo avançado: alternativa entre textos",
+      "target": "field",
+      "expression": "formulario.tipo == \"PF\" || formulario.tipo == \"PJ\"",
+      "result": null
+    },
+    {
+      "name": "campo avançado: função",
+      "target": "field",
+      "expression": "size(formulario.itens) > 1",
+      "result": null
+    },
+    {
+      "name": "campo avançado: pertence a uma lista",
+      "target": "field",
+      "expression": "formulario.tipo in [\"PF\", \"PJ\"]",
+      "result": null
+    },
+    {
+      "name": "campo avançado: negação sem has",
+      "target": "field",
+      "expression": "!formulario.aceite",
+      "result": null
+    },
+    {
+      "name": "campo avançado: raiz das etapas",
+      "target": "field",
+      "expression": "etapas.pedido.valor == 1",
+      "result": null
+    },
+    {
+      "name": "ramo: presença de dois dados é avançada",
+      "target": "branch",
+      "expression": "has(etapas.pedido.a && etapas.pedido.b)",
+      "result": null
+    },
+    {
+      "name": "campo: soma de dois campos é avançada",
+      "target": "field",
+      "expression": "formulario.a + formulario.b > 10",
+      "result": null
+    },
+    {
+      "name": "campo: dois campos antes de um só operador é avançada",
+      "target": "field",
+      "expression": "formulario.a && formulario.b == true",
+      "result": null
+    },
+    {
+      "name": "campo: método sobre o campo é avançada",
+      "target": "field",
+      "expression": "formulario.itens.size() > 1",
+      "result": null
+    },
+    {
+      "name": "campo: presença de dois campos é avançada",
+      "target": "field",
+      "expression": "has(formulario.a && formulario.b)",
+      "result": null
+    }
+  ],
+  "operatorSwaps": [
+    {
+      "name": "ramo: maior vira maior ou igual",
+      "target": "branch",
+      "expression": "etapas.pedido.valor > 1000",
+      "operator": ">=",
+      "expected": "etapas.pedido.valor >= 1000"
+    },
+    {
+      "name": "ramo: maior ou igual vira maior",
+      "target": "branch",
+      "expression": "etapas.pedido.valor >= 1000",
+      "operator": ">",
+      "expected": "etapas.pedido.valor > 1000"
+    },
+    {
+      "name": "ramo: igual vira diferente",
+      "target": "branch",
+      "expression": "etapas.pedido.tipo == \"PJ\"",
+      "operator": "!=",
+      "expected": "etapas.pedido.tipo != \"PJ\""
+    },
+    {
+      "name": "ramo: o espaçamento original fica",
+      "target": "branch",
+      "expression": "etapas.pedido.valor>1000",
+      "operator": ">=",
+      "expected": "etapas.pedido.valor>=1000"
+    },
+    {
+      "name": "ramo: o número original fica",
+      "target": "branch",
+      "expression": "etapas.pedido.valor > 1000.00",
+      "operator": "<",
+      "expected": "etapas.pedido.valor < 1000.00"
+    },
+    {
+      "name": "ramo: o operador dentro do texto fica",
+      "target": "branch",
+      "expression": "etapas.pedido.nota == \"a == b\"",
+      "operator": "!=",
+      "expected": "etapas.pedido.nota != \"a == b\""
+    }
+  ]
+}
