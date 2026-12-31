@@ -49,6 +49,28 @@ public class AccessSeeds {
     this.groups = groups;
   }
 
+  long workspaceRevision(WorkspaceId workspace) {
+    return workspaces.find(workspace).await().indefinitely().version();
+  }
+
+  long roleRevision(WorkspaceId workspace, String role) {
+    return roles.in(workspace).await().indefinitely().stream()
+        .filter(stored -> stored.id().value().equals(role))
+        .mapToLong(Role::version).findFirst().orElse(0);
+  }
+
+  long groupRevision(WorkspaceId workspace, String group) {
+    return groups.in(workspace).await().indefinitely().stream()
+        .filter(stored -> stored.id().value().equals(group))
+        .mapToLong(DirectoryGroup::version).findFirst().orElse(0);
+  }
+
+  long memberRevision(WorkspaceId workspace, PersonId person) {
+    Membership stored = memberships.find(workspace, person).await()
+        .indefinitely();
+    return stored == null ? 0 : stored.version();
+  }
+
   PersonId person(String name) {
     return person(name, "");
   }

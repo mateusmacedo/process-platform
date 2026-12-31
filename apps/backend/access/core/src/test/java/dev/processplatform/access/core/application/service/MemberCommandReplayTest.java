@@ -64,7 +64,7 @@ class MemberCommandReplayTest {
     UpdateGroup update = new UpdateGroup(legal.resolveGrants,
         legal.memberships, legal.groups, legal.receipts);
     var command = new UpdateGroup.Command(actor(ANA), ID, TEAM, "Cobrança",
-        Set.of(ANA, BIA));
+        Set.of(ANA, BIA), legal.groupRevision(TEAM));
     Replayable<DirectoryGroup> first = answered(update.execute(command, KEY));
 
     Replayable<DirectoryGroup> second = replayed(update.execute(command, KEY));
@@ -77,7 +77,8 @@ class MemberCommandReplayTest {
     team(ANA);
     DeleteGroup delete = new DeleteGroup(legal.resolveGrants, legal.groups,
         legal.receipts);
-    var command = new DeleteGroup.Command(actor(ANA), ID, TEAM);
+    var command = new DeleteGroup.Command(actor(ANA), ID, TEAM,
+        legal.groupRevision(TEAM));
     answered(delete.execute(command, KEY));
 
     var repeated = answered(delete.execute(command, KEY));
@@ -87,7 +88,7 @@ class MemberCommandReplayTest {
   @Test
   void repeatsTheAssignedMember() {
     var command = new AssignMember.Command(actor(BIA), ID, CAIO,
-        Set.of(READER));
+        Set.of(READER), legal.memberRevision(CAIO));
     Replayable<WorkspaceMember> first = answered(
         assignMember().execute(command, KEY));
 
@@ -102,16 +103,18 @@ class MemberCommandReplayTest {
     legal.join(CAIO, READER);
     RemoveMember remove = new RemoveMember(legal.resolveGrants,
         legal.memberships, legal.groups, legal.receipts);
-    answered(remove.execute(actor(BIA), ID, CAIO, KEY));
+    answered(
+        remove.execute(actor(BIA), ID, CAIO, legal.memberRevision(CAIO), KEY));
 
-    var repeated = answered(remove.execute(actor(BIA), ID, CAIO, KEY));
+    var repeated = answered(
+        remove.execute(actor(BIA), ID, CAIO, legal.memberRevision(CAIO), KEY));
     assertTrue(repeated.replayed(), "the answer comes from the receipt");
   }
 
   @Test
   void repeatsTheChangedAttributes() {
     var command = new ChangeMemberAttributes.Command(actor(ANA), ID, BIA,
-        new MemberAttributes(Map.of("floor", "3")));
+        new MemberAttributes(Map.of("floor", "3")), legal.memberRevision(BIA));
     var first = answered(changeAttributes().execute(command, KEY));
 
     var second = replayed(changeAttributes().execute(command, KEY));
@@ -125,7 +128,9 @@ class MemberCommandReplayTest {
   void theReceiptOfAnAssignmentLeavesOutTheOtherMembersOfTheGroups() {
     team(ANA, BIA);
     answered(assignMember().execute(
-        new AssignMember.Command(actor(ANA), ID, BIA, Set.of(READER)), KEY));
+        new AssignMember.Command(actor(ANA), ID, BIA, Set.of(READER),
+            legal.memberRevision(BIA)),
+        KEY));
 
     Object kept = keptResult();
 
@@ -138,7 +143,8 @@ class MemberCommandReplayTest {
     team(ANA, BIA);
     answered(changeAttributes().execute(
         new ChangeMemberAttributes.Command(actor(ANA), ID, BIA,
-            new MemberAttributes(Map.of("floor", "3"))),
+            new MemberAttributes(Map.of("floor", "3")),
+            legal.memberRevision(BIA)),
         KEY));
 
     Object kept = keptResult();

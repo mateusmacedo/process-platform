@@ -2,11 +2,13 @@ package dev.processplatform.access.core.application.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.PersonId;
+import dev.processplatform.access.core.domain.model.RoleId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Memberships;
 import dev.processplatform.idempotency.NewReceipt;
@@ -17,6 +19,8 @@ class InMemoryMemberships implements Memberships {
   InMemoryReceipts receipts = new InMemoryReceipts();
   private final List<Membership> stored = new ArrayList<>();
   private final InMemoryGroups groups;
+
+  Set<RoleId> lastGranted;
 
   InMemoryMemberships() {
     this(new InMemoryGroups());
@@ -84,6 +88,13 @@ class InMemoryMemberships implements Memberships {
   @Override
   public Uni<Membership> save(Membership membership, NewReceipt receipt) {
     return receipts.commit(receipt, save(membership));
+  }
+
+  @Override
+  public Uni<Membership> saveGranting(Membership membership,
+      Set<RoleId> granted, NewReceipt receipt) {
+    lastGranted = granted;
+    return save(membership, receipt);
   }
 
   @Override

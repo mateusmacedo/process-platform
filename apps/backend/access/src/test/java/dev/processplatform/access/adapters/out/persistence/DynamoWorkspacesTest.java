@@ -186,7 +186,7 @@ class DynamoWorkspacesTest {
 
     AccessError refused = assertFails(
         workspaces.delete(LEGAL.markedDeleted(), FACT, receipt()));
-    assertEquals(AccessError.Code.CONFLICT, refused.code());
+    assertEquals(AccessError.Code.PRECONDITION_FAILED, refused.code());
   }
 
   @Test
@@ -241,7 +241,7 @@ class DynamoWorkspacesTest {
         canceled("ConditionalCheckFailed", "None"));
 
     AccessError refused = assertFails(workspaces.save(LEGAL, receipt()));
-    assertEquals(AccessError.Code.CONFLICT, refused.code());
+    assertEquals(AccessError.Code.PRECONDITION_FAILED, refused.code());
   }
 
   @Test

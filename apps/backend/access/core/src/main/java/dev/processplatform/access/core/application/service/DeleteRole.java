@@ -2,6 +2,7 @@ package dev.processplatform.access.core.application.service;
 
 import java.util.Objects;
 
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.domain.model.Actor;
 import dev.processplatform.access.core.domain.model.Role;
 import dev.processplatform.access.core.domain.model.RoleId;
@@ -14,12 +15,13 @@ import io.smallrye.mutiny.Uni;
 /**
  * NOTE: o papel é apagado de fato: é cadastro do workspace, e não dado de
  * negócio com retenção. A recusa por papel em uso lê os vínculos antes da
- * gravação; a versão do papel só protege contra edição concorrente do próprio
- * papel.
+ * gravação, e a marca de atribuição do papel, lida antes deles, recusa a
+ * exclusão se ele for atribuído entre a leitura e a gravação.
  */
 public final class DeleteRole {
 
-  public record Command(Actor actor, WorkspaceId workspace, RoleId role) {
+  public record Command(Actor actor, WorkspaceId workspace, RoleId role,
+      ExpectedRevision revision) {
   }
 
   private final ResolveGrants resolveGrants;
@@ -47,6 +49,8 @@ public final class DeleteRole {
   private Uni<Role> deletable(Command command) {
     return resolveGrants.execute(command.actor(), command.workspace())
         .flatMap(grants -> memberships.in(command.workspace())
-            .map(members -> grants.deletedRole(command.role(), members)));
+            .map(members -> grants.deletedRole(command.role(), members)))
+        .invoke(role -> command.revision().requireMatches(role.version(),
+            "O papel"));
   }
 }

@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
@@ -11,6 +12,7 @@ import org.jboss.resteasy.reactive.RestPath;
 import dev.processplatform.access.core.application.service.CreateRole;
 import dev.processplatform.access.core.application.service.DeleteRole;
 import dev.processplatform.access.core.application.service.UpdateRole;
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.domain.model.RoleId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.rest.errors.ErrorResponse;
@@ -57,7 +59,8 @@ public class WorkspaceRolesResource {
   @APIResponse(responseCode = "409", description = "Conflito",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "201", description = "Papel criado",
+  @APIResponse(responseCode = "201",
+      headers = @Header(ref = IfMatch.ETAG), description = "Papel criado",
       content = @Content(schema = @Schema(implementation = RoleResponse.class)))
   @APIResponse(responseCode = "400", description = "Entrada inválida",
       content = @Content(
@@ -83,7 +86,8 @@ public class WorkspaceRolesResource {
         .map(answer -> RoleResponse.of(answer.value()));
   }
 
-  @APIResponse(responseCode = "200", description = "Papel alterado",
+  @APIResponse(responseCode = "200",
+      headers = @Header(ref = IfMatch.ETAG), description = "Papel alterado",
       content = @Content(schema = @Schema(implementation = RoleResponse.class)))
   @APIResponse(responseCode = "400", description = "Entrada inválida",
       content = @Content(
@@ -96,7 +100,14 @@ public class WorkspaceRolesResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
       description = "Último papel que administra papéis (last_admin_role) ou "
-          + "papel alterado (conflict)",
+          + "gravação disputada (conflict)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "O registro mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @PUT
@@ -104,14 +115,17 @@ public class WorkspaceRolesResource {
   public Uni<RoleResponse> updateRole(@RestPath @NotBlank String id,
       @RestPath @NotBlank String roleId,
       @NotNull @Valid RoleRequest request,
+      @RestHeader(IfMatch.HEADER) String ifMatch,
       @RestHeader(KeyedRequests.HEADER) @Parameter(
           required = true) String key) {
+    ExpectedRevision expected = IfMatch.revision(ifMatch);
     return keyed
         .run("update_role", key,
             command -> caller.actor()
                 .flatMap(actor -> updateRole.execute(new UpdateRole.Command(
                     actor, new WorkspaceId(id), new RoleId(roleId),
-                    request.name(), request.granted()), command)))
+                    request.name(), request.granted(), expected),
+                    command)))
         .map(answer -> RoleResponse.of(answer.value()));
   }
 
@@ -127,20 +141,30 @@ public class WorkspaceRolesResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
       description = "Papel em uso (role_in_use), último papel que administra "
-          + "papéis (last_admin_role) ou papel alterado (conflict)",
+          + "papéis (last_admin_role) ou gravação disputada (conflict)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "O registro mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @DELETE
   @Path("/{roleId}")
   public Uni<Void> deleteRole(@RestPath @NotBlank String id,
       @RestPath @NotBlank String roleId,
+      @RestHeader(IfMatch.HEADER) String ifMatch,
       @RestHeader(KeyedRequests.HEADER) @Parameter(
           required = true) String key) {
+    ExpectedRevision expected = IfMatch.revision(ifMatch);
     return keyed
         .run("delete_role", key,
             command -> caller.actor()
                 .flatMap(actor -> deleteRole.execute(new DeleteRole.Command(
-                    actor, new WorkspaceId(id), new RoleId(roleId)), command)))
+                    actor, new WorkspaceId(id), new RoleId(roleId), expected),
+                    command)))
         .replaceWithVoid();
   }
 }

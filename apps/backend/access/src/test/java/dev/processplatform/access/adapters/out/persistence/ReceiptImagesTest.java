@@ -99,6 +99,14 @@ class ReceiptImagesTest {
   }
 
   @Test
+  void keepsTheRevisionOfAGroup() {
+    DirectoryGroup group = new DirectoryGroup(new GroupId("g-1"),
+        GroupKind.GROUP, "Fiscal", Set.of(ANA), 7);
+
+    assertEquals(7, ((DirectoryGroup) afterTheTable(group)).version());
+  }
+
+  @Test
   void refusesTheImageOfAnUnknownFormat() {
     Map<String, AttributeValue> fields = Map.of();
 

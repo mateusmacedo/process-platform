@@ -17,8 +17,6 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
 /** A ação do recibo numa transação e a leitura do cancelamento dela. */
 final class ReceiptWrites {
 
-  private static final String TRANSACTION_CONFLICT = "TransactionConflict";
-
   private ReceiptWrites() {
   }
 
@@ -45,6 +43,31 @@ final class ReceiptWrites {
   }
 
   /**
+   * O {@link #settling} da gravação que confere a revisão lida: só o recibo é
+   * resolvido aqui, e a disputa dos demais itens segue para
+   * {@link AccessTable#refusingStaleTransaction}, que responde
+   * {@code precondition_failed}.
+   */
+  static <T> Uni<T> settlingReceipt(Uni<T> write, int action) {
+    return write.onFailure(TransactionCanceledException.class)
+        .transform(failure -> receiptOnly(failure, action));
+  }
+
+  private static Throwable receiptOnly(Throwable failure, int action) {
+    if (failure instanceof TransactionCanceledException canceled
+        && receiptTaken(canceled, action)) {
+      return new ReceiptContended(canceled);
+    }
+    return failure;
+  }
+
+  private static boolean receiptTaken(TransactionCanceledException canceled,
+      int action) {
+    return TransactionActions.refusedAt(canceled, action)
+        || AccessTable.disputedAt(canceled, action);
+  }
+
+  /**
    * Lê o cancelamento de uma transação que leva o recibo na posição
    * {@code action}, antes de qualquer outra leitura dele.
    *
@@ -61,21 +84,12 @@ final class ReceiptWrites {
     if (!(failure instanceof TransactionCanceledException canceled)) {
       return failure;
     }
-    if (TransactionActions.refusedAt(canceled, action)
-        || disputedAt(canceled, action)) {
+    if (receiptTaken(canceled, action)) {
       return new ReceiptContended(canceled);
     }
     if (TransactionActions.disputed(canceled)) {
-      return AccessError
-          .conflict("O registro está sendo alterado; tente de novo");
+      return AccessError.conflict(AccessTable.DISPUTED);
     }
     return canceled;
-  }
-
-  private static boolean disputedAt(TransactionCanceledException canceled,
-      int action) {
-    return action < canceled.cancellationReasons().size()
-        && TRANSACTION_CONFLICT
-            .equals(canceled.cancellationReasons().get(action).code());
   }
 }

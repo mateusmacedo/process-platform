@@ -3,6 +3,7 @@ package dev.processplatform.access.core.application.service;
 import java.util.Objects;
 import java.util.Set;
 
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.Actor;
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
@@ -22,7 +23,7 @@ import io.smallrye.mutiny.Uni;
 public final class UpdateGroup {
 
   public record Command(Actor actor, WorkspaceId workspace, GroupId group,
-      String name, Set<PersonId> members) {
+      String name, Set<PersonId> members, ExpectedRevision revision) {
   }
 
   private final ResolveGrants resolveGrants;
@@ -63,6 +64,8 @@ public final class UpdateGroup {
         .flatMap(grants -> groups.find(command.workspace(), command.group())
             .onItem().ifNull()
             .failWith(() -> AccessError.notFound("Agrupamento não encontrado"))
+            .invoke(read -> command.revision().requireMatches(read.version(),
+                "O agrupamento"))
             .flatMap(read -> changed(grants, command, read)
                 .map(changed -> new Change(read, changed))));
   }

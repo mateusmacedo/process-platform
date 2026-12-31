@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
@@ -14,6 +15,7 @@ import dev.processplatform.access.core.application.service.DeleteWorkspace;
 import dev.processplatform.access.core.application.service.ListWorkspaces;
 import dev.processplatform.access.core.application.service.RenameWorkspace;
 import dev.processplatform.access.core.application.service.ViewWorkspace;
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.rest.errors.ErrorReplies;
 import dev.processplatform.rest.errors.ErrorResponse;
@@ -72,7 +74,8 @@ public class WorkspacesResource {
   @APIResponse(responseCode = "409", description = "Conflito",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "201", description = "Workspace criado",
+  @APIResponse(responseCode = "201",
+      headers = @Header(ref = IfMatch.ETAG), description = "Workspace criado",
       content = @Content(
           schema = @Schema(implementation = WorkspaceResponse.class)))
   @APIResponse(responseCode = "400", description = "Entrada inválida",
@@ -110,6 +113,7 @@ public class WorkspacesResource {
   }
 
   @APIResponse(responseCode = "200",
+      headers = @Header(ref = IfMatch.ETAG),
       description = "O workspace, os papéis, os agrupamentos e os membros",
       content = @Content(
           schema = @Schema(implementation = WorkspaceDetailsResponse.class)))
@@ -127,7 +131,9 @@ public class WorkspacesResource {
         .map(WorkspaceDetailsResponse::of);
   }
 
-  @APIResponse(responseCode = "200", description = "Workspace renomeado",
+  @APIResponse(responseCode = "200",
+      headers = @Header(ref = IfMatch.ETAG),
+      description = "Workspace renomeado",
       content = @Content(
           schema = @Schema(implementation = WorkspaceResponse.class)))
   @APIResponse(responseCode = "400", description = "Entrada inválida",
@@ -139,21 +145,32 @@ public class WorkspacesResource {
   @APIResponse(responseCode = "404", description = "Não encontrado",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "409", description = "Workspace alterado",
+  @APIResponse(responseCode = "409",
+      description = "Chave repetida em outro pedido "
+          + "(idempotency_key_reused) ou gravação disputada (conflict)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "O registro mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @PATCH
   @Path("/{id}")
   public Uni<WorkspaceResponse> rename(@RestPath @NotBlank String id,
       @NotNull @Valid WorkspaceRequest request,
+      @RestHeader(IfMatch.HEADER) String ifMatch,
       @RestHeader(KeyedRequests.HEADER) @Parameter(
           required = true) String key) {
+    ExpectedRevision expected = IfMatch.revision(ifMatch);
     return keyed
         .run("rename_workspace", key,
             command -> caller.actor()
                 .flatMap(actor -> renameWorkspace.execute(
                     new RenameWorkspace.Command(actor, new WorkspaceId(id),
-                        request.name()),
+                        request.name(), expected),
                     command)))
         .map(answer -> WorkspaceResponse.of(answer.value()));
   }
@@ -168,22 +185,33 @@ public class WorkspacesResource {
   @APIResponse(responseCode = "404", description = "Não encontrado",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "409", description = "Workspace alterado",
+  @APIResponse(responseCode = "409",
+      description = "Chave repetida em outro pedido "
+          + "(idempotency_key_reused) ou gravação disputada (conflict)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "O registro mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @DELETE
   @Path("/{id}")
   public Uni<Void> delete(@RestPath @NotBlank String id,
       HttpHeaders headers,
+      @RestHeader(IfMatch.HEADER) String ifMatch,
       @RestHeader(KeyedRequests.HEADER) @Parameter(
           required = true) String key) {
     String requestId = ErrorReplies.requestId(headers);
+    ExpectedRevision expected = IfMatch.revision(ifMatch);
     return keyed
         .run("delete_workspace", key,
             command -> caller.actor()
                 .flatMap(actor -> deleteWorkspace.execute(
                     new DeleteWorkspace.Command(actor, new WorkspaceId(id),
-                        requestId),
+                        requestId, expected),
                     command)))
         .replaceWithVoid();
   }

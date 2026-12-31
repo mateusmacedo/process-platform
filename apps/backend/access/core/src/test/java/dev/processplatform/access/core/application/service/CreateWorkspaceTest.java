@@ -34,9 +34,12 @@ class CreateWorkspaceTest {
     WorkspaceAccess created = await(
         once(createWorkspace.execute(ROOT, " Financeiro ", fresh())));
 
-    assertEquals(new WorkspaceAccess(new Workspace(NEW_ID, "Financeiro"),
-        Permission.all()), created);
-    assertEquals(created.workspace(), await(legal.workspaces.find(NEW_ID)));
+    assertEquals(
+        new WorkspaceAccess(new Workspace(NEW_ID, "Financeiro").savedAs(1),
+            Permission.all()),
+        created);
+    assertEquals(created.workspace().savedAs(0),
+        await(legal.workspaces.find(NEW_ID)));
     List<Role> roles = await(legal.roles.in(NEW_ID));
     assertEquals(List.of(Role.ADMINISTRATOR_NAME),
         roles.stream().map(Role::name).toList());

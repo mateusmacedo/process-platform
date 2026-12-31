@@ -284,7 +284,7 @@ send_json 201 POST "${access_url}/workspaces" "{\"name\":\"Exclusão smoke ${suf
 workspace_id="$(jq -r .id "${body}")"
 call 200 GET "${access_url}/workspaces/${workspace_id}"
 admin_role="$(jq -r '.roles[] | select(.name == "Administrador") | .id' "${body}")"
-send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}" -H "Idempotency-Key: deletion-${suffix}-access-member"
+send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}" -H "Idempotency-Key: deletion-${suffix}-access-member" -H 'If-Match: "0"'
 ok "workspace ${workspace_id} criado pelo access"
 
 readonly processes_url="${process_url}${ws_path}/${workspace_id}/processes"
@@ -357,7 +357,10 @@ board_dlq_before="$(queue_depth "${board_dlq_url}")"
 integration_dlq_before="$(queue_depth "${integration_dlq_url}")"
 deleted_at_ms="$((($(date +%s) - 5) * 1000))"
 deleted_at="${SECONDS}"
-call 204 DELETE "${access_url}/workspaces/${workspace_id}" -H "Idempotency-Key: deletion-${suffix}-access-workspace-delete"
+call 200 GET "${access_url}/workspaces/${workspace_id}"
+workspace_revision="$(jq -r .revision "${body}")"
+call 204 DELETE "${access_url}/workspaces/${workspace_id}" -H "Idempotency-Key: deletion-${suffix}-access-workspace-delete" \
+  -H "If-Match: \"${workspace_revision}\""
 ok "workspace excluído pelo access"
 status_is 404
 [[ "$(jq -r .error.code "${body}")" == not_found ]] || fail "o 404 da situação veio sem o código not_found: $(head -c 300 "${body}")"

@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import software.amazon.awssdk.services.dynamodb.model.Update;
 import static dev.processplatform.access.adapters.out.persistence.FreshReceipts.receipt;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.await;
@@ -224,7 +225,7 @@ class DynamoMembershipsTest {
 
       AccessError refused = assertFails(
           memberships.remove(ANA_IN_LEGAL, groups(1), receipt()));
-      assertEquals(AccessError.Code.CONFLICT, refused.code());
+      assertEquals(AccessError.Code.PRECONDITION_FAILED, refused.code());
     }
   }
 
@@ -248,5 +249,28 @@ class DynamoMembershipsTest {
         .mapToObj(index -> new DirectoryGroup(new GroupId("g-" + index),
             GroupKind.GROUP, "Grupo " + index, Set.of(), 4))
         .toList();
+  }
+
+  @Test
+  void marksEveryGrantedRoleInTheTransaction() {
+    dynamo.acceptsWrites();
+
+    await(memberships.saveGranting(ANA_IN_LEGAL,
+        Set.of(new RoleId("r-9")), receipt()));
+
+    Update mark = dynamo.transaction().transactItems().get(2).update();
+    assertEquals(AttributeValue.fromS("ROLE#r-9"), mark.key().get("sk"));
+    assertEquals("attribute_exists(pk)", mark.conditionExpression());
+  }
+
+  @Test
+  void refusesGrantingARoleDeletedSinceItWasRead() {
+    dynamo.refusesWrites(
+        MockedDynamo.canceled("None", "None", "ConditionalCheckFailed"));
+
+    AccessError refused = assertFails(memberships.saveGranting(ANA_IN_LEGAL,
+        Set.of(new RoleId("r-9")), receipt()));
+
+    assertEquals(AccessError.Code.CONFLICT, refused.code());
   }
 }

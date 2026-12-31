@@ -69,6 +69,7 @@ class InvitePersonTest {
     Membership membership = invited.membership();
     assertEquals(MembershipStatus.PENDING, membership.status());
     assertEquals(NOW, membership.invitedAt());
+    assertEquals(membership.roles(), legal.memberships.lastGranted);
     assertEquals(Set.of(READER), membership.roles());
     assertEquals(NEW_EMAIL, invited.profile().email());
     assertEquals(1, identities.people.size());

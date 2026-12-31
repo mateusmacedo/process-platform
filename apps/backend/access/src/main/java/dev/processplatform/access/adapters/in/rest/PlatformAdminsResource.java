@@ -1,5 +1,7 @@
 package dev.processplatform.access.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
@@ -82,6 +84,8 @@ public class PlatformAdminsResource {
   @APIResponse(responseCode = "404", description = "Pessoa não encontrada",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
+  @Operation(extensions = @Extension(name = "x-revision-exempt",
+      value = "Põe um elemento num conjunto e não sobrescreve mudança"))
   @PUT
   @Path("/{personId}")
   public Uni<Void> grant(@RestPath @NotBlank String personId,
@@ -106,6 +110,8 @@ public class PlatformAdminsResource {
       description = "É a última pessoa que administra a plataforma",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
+  @Operation(extensions = @Extension(name = "x-revision-exempt",
+      value = "Tira um elemento de um conjunto e não sobrescreve mudança"))
   @DELETE
   @Path("/{personId}")
   public Uni<Void> revoke(@RestPath @NotBlank String personId,

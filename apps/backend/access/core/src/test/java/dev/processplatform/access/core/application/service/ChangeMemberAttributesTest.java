@@ -33,10 +33,10 @@ class ChangeMemberAttributesTest {
       legal.resolveGrants, legal.memberships, legal.people, legal.groups,
       legal.receipts);
 
-  private static ChangeMemberAttributes.Command command(PersonId actor,
+  private ChangeMemberAttributes.Command command(PersonId actor,
       PersonId person, Map<String, String> attributes) {
     return new ChangeMemberAttributes.Command(actor(actor), ID, person,
-        new MemberAttributes(attributes));
+        new MemberAttributes(attributes), legal.memberRevision(person));
   }
 
   @Test

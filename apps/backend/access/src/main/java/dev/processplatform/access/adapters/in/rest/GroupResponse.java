@@ -10,11 +10,12 @@ import dev.processplatform.access.core.domain.model.PersonId;
  * {@code members} são os IDs internos das pessoas.
  */
 public record GroupResponse(String id, String kind, String name,
-    List<String> members) {
+    List<String> members, long revision) implements Revised {
 
   static GroupResponse of(DirectoryGroup group) {
     return new GroupResponse(group.id().value(), group.kind().code(),
         group.name(),
-        group.members().stream().map(PersonId::value).sorted().toList());
+        group.members().stream().map(PersonId::value).sorted().toList(),
+        group.version());
   }
 }

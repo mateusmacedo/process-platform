@@ -2,6 +2,7 @@ package dev.processplatform.access.core.application.service;
 
 import java.util.Objects;
 
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.Actor;
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
@@ -22,7 +23,8 @@ import io.smallrye.mutiny.Uni;
  */
 public final class DeleteGroup {
 
-  public record Command(Actor actor, WorkspaceId workspace, GroupId group) {
+  public record Command(Actor actor, WorkspaceId workspace, GroupId group,
+      ExpectedRevision revision) {
   }
 
   private final ResolveGrants resolveGrants;
@@ -55,6 +57,8 @@ public final class DeleteGroup {
         .invoke(Grants::requireDirectoryManagement)
         .flatMap(grants -> groups.find(command.workspace(), command.group()))
         .onItem().ifNull()
-        .failWith(() -> AccessError.notFound("Agrupamento não encontrado"));
+        .failWith(() -> AccessError.notFound("Agrupamento não encontrado"))
+        .invoke(group -> command.revision().requireMatches(group.version(),
+            "O agrupamento"));
   }
 }

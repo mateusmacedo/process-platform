@@ -35,7 +35,8 @@ class UpdateRoleTest {
         Permission.BOARDS_UPDATE);
 
     Role updated = await(once(updateRole.execute(
-        new UpdateRole.Command(actor(BIA), ID, READER, "Leitura", wider),
+        new UpdateRole.Command(actor(BIA), ID, READER, "Leitura", wider,
+            legal.roleRevision(READER)),
         fresh())));
 
     assertEquals(new Role(READER, "Leitura", wider, 2), updated);
@@ -45,7 +46,8 @@ class UpdateRoleTest {
   @Test
   void savesNothingWhenTheDomainRefuses() {
     assertFails(Code.FORBIDDEN, once(updateRole.execute(new UpdateRole.Command(
-        actor(BIA), ID, ADMIN, "Admin", Set.of(Permission.BOARDS_READ)),
+        actor(BIA), ID, ADMIN, "Admin", Set.of(Permission.BOARDS_READ),
+        legal.roleRevision(ADMIN)),
         fresh())));
 
     assertTrue(await(legal.roles.in(ID)).stream()
@@ -58,7 +60,8 @@ class UpdateRoleTest {
 
     Role updated = await(
         once(updateRole.execute(new UpdateRole.Command(actor(ANA),
-            ID, MANAGER, "Gestor", withoutRolesManage), fresh())));
+            ID, MANAGER, "Gestor", withoutRolesManage,
+            legal.roleRevision(MANAGER)), fresh())));
 
     assertEquals(new Role(MANAGER, "Gestor", withoutRolesManage, 2), updated);
     assertEquals(updated, roleOf(MANAGER));
@@ -68,12 +71,14 @@ class UpdateRoleTest {
   void refusesToTakeRolesManageFromTheLastRoleThatHasIt() {
     await(
         once(updateRole.execute(new UpdateRole.Command(actor(ANA), ID, MANAGER,
-            "Gestor", Set.of(Permission.BOARDS_READ)), fresh())));
+            "Gestor", Set.of(Permission.BOARDS_READ),
+            legal.roleRevision(MANAGER)), fresh())));
     Role adminBefore = roleOf(ADMIN);
 
     assertFails(Code.LAST_ADMIN_ROLE,
         once(updateRole.execute(new UpdateRole.Command(actor(ANA), ID, ADMIN,
-            Role.ADMINISTRATOR_NAME, Set.of(Permission.BOARDS_READ)),
+            Role.ADMINISTRATOR_NAME, Set.of(Permission.BOARDS_READ),
+            legal.roleRevision(ADMIN)),
             fresh())));
 
     assertEquals(adminBefore, roleOf(ADMIN));
@@ -86,7 +91,8 @@ class UpdateRoleTest {
 
     Role updated = await(
         once(updateRole.execute(new UpdateRole.Command(actor(BIA),
-            ID, MANAGER, "Gestor", withoutRolesManage), fresh())));
+            ID, MANAGER, "Gestor", withoutRolesManage,
+            legal.roleRevision(MANAGER)), fresh())));
 
     assertEquals(withoutRolesManage, updated.permissions());
   }

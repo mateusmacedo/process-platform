@@ -108,7 +108,8 @@ class SaveRecentWorkspaceTest {
   void answersNotFoundForADeletedWorkspace() {
     await(once(new DeleteWorkspace(legal.resolveGrants, legal.workspaces,
         legal.clock, legal.receipts)
-        .execute(new DeleteWorkspace.Command(ROOT, ID, "request-1"), fresh())));
+        .execute(new DeleteWorkspace.Command(ROOT, ID, "request-1",
+            legal.workspaceRevision(ID)), fresh())));
 
     assertFails(AccessError.Code.NOT_FOUND,
         save.execute(command(ANA, ID), KEY));

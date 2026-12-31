@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
@@ -11,6 +12,7 @@ import dev.processplatform.access.core.application.service.AssignMember;
 import dev.processplatform.access.core.application.service.ChangeMemberAttributes;
 import dev.processplatform.access.core.application.service.RemoveMember;
 import dev.processplatform.access.core.application.service.ViewMember;
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.rest.errors.ErrorResponse;
@@ -56,7 +58,8 @@ public class WorkspaceMembersResource {
     this.keyed = keyed;
   }
 
-  @APIResponse(responseCode = "200", description = "O membro",
+  @APIResponse(responseCode = "200",
+      headers = @Header(ref = IfMatch.ETAG), description = "O membro",
       content = @Content(
           schema = @Schema(implementation = MemberResponse.class)))
   @APIResponse(responseCode = "403", description = "Sem permissão",
@@ -79,7 +82,8 @@ public class WorkspaceMembersResource {
   @APIResponse(responseCode = "409", description = "Conflito",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "200", description = "Membro atribuído",
+  @APIResponse(responseCode = "200",
+      headers = @Header(ref = IfMatch.ETAG), description = "Membro atribuído",
       content = @Content(
           schema = @Schema(implementation = MemberResponse.class)))
   @APIResponse(responseCode = "400", description = "Entrada inválida",
@@ -89,6 +93,13 @@ public class WorkspaceMembersResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "404", description = "Não encontrado",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "O registro mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @PUT
@@ -96,18 +107,23 @@ public class WorkspaceMembersResource {
   public Uni<MemberResponse> assignMember(@RestPath @NotBlank String id,
       @RestPath @NotBlank String personId,
       @NotNull @Valid MemberRequest request,
+      @RestHeader(IfMatch.HEADER) String ifMatch,
       @RestHeader(KeyedRequests.HEADER) @Parameter(
           required = true) String key) {
+    ExpectedRevision expected = IfMatch.revision(ifMatch);
     return keyed
         .run("assign_member", key,
             command -> caller.actor()
                 .flatMap(actor -> assignMember.execute(new AssignMember.Command(
                     actor, new WorkspaceId(id), new PersonId(personId),
-                    request.assigned()), command)))
+                    request.assigned(), expected),
+                    command)))
         .map(answer -> MemberResponse.of(answer.value()));
   }
 
-  @APIResponse(responseCode = "200", description = "Atributos alterados",
+  @APIResponse(responseCode = "200",
+      headers = @Header(ref = IfMatch.ETAG),
+      description = "Atributos alterados",
       content = @Content(
           schema = @Schema(implementation = MemberResponse.class)))
   @APIResponse(responseCode = "400", description = "Entrada inválida",
@@ -119,7 +135,16 @@ public class WorkspaceMembersResource {
   @APIResponse(responseCode = "404", description = "Não encontrado",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "409", description = "Membro alterado",
+  @APIResponse(responseCode = "409",
+      description = "Chave repetida em outro pedido "
+          + "(idempotency_key_reused) ou gravação disputada (conflict)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "O registro mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @PUT
@@ -127,16 +152,18 @@ public class WorkspaceMembersResource {
   public Uni<MemberResponse> changeAttributes(@RestPath @NotBlank String id,
       @RestPath @NotBlank String personId,
       @NotNull @Valid MemberAttributesRequest request, HttpHeaders headers,
+      @RestHeader(IfMatch.HEADER) String ifMatch,
       @RestHeader(KeyedRequests.HEADER) @Parameter(
           required = true) String key) {
     DirectoryLog log = DirectoryLog.of(id, headers);
+    ExpectedRevision expected = IfMatch.revision(ifMatch);
     return keyed
         .run("change_member_attributes", key,
             command -> caller.actor()
                 .flatMap(actor -> changeAttributes.execute(
                     new ChangeMemberAttributes.Command(actor,
                         new WorkspaceId(id), new PersonId(personId),
-                        request.described()),
+                        request.described(), expected),
                     command)))
         .invoke(answer -> {
           if (!answer.replayed()) {
@@ -156,22 +183,32 @@ public class WorkspaceMembersResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
-      description = "Membro ou agrupamento dele alterado, ou pessoa em "
-          + "agrupamentos demais",
+      description = "Pessoa em agrupamentos demais, ou chave repetida em "
+          + "outro pedido (idempotency_key_reused)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "O registro mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @DELETE
   @Path("/{personId}")
   public Uni<Void> removeMember(@RestPath @NotBlank String id,
       @RestPath @NotBlank String personId, HttpHeaders headers,
+      @RestHeader(IfMatch.HEADER) String ifMatch,
       @RestHeader(KeyedRequests.HEADER) @Parameter(
           required = true) String key) {
     DirectoryLog log = DirectoryLog.of(id, headers);
+    ExpectedRevision expected = IfMatch.revision(ifMatch);
     return keyed
         .run("remove_member", key,
             command -> caller.actor()
                 .flatMap(actor -> removeMember.execute(actor,
-                    new WorkspaceId(id), new PersonId(personId), command)))
+                    new WorkspaceId(id), new PersonId(personId), expected,
+                    command)))
         .invoke(answer -> {
           if (!answer.replayed()) {
             answer.value().forEach(log::memberRemoved);

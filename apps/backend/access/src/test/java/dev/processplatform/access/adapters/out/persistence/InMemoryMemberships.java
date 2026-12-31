@@ -2,12 +2,16 @@ package dev.processplatform.access.adapters.out.persistence;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.PersonId;
+import dev.processplatform.access.core.domain.model.RoleId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Memberships;
 import dev.processplatform.idempotency.NewReceipt;
@@ -25,9 +29,13 @@ public class InMemoryMemberships implements Memberships {
 
   private final Map<Key, Membership> stored = new ConcurrentHashMap<>();
   private final InMemoryGroups groups;
+  private final AtomicReference<Supplier<Uni<?>>> afterListing = new AtomicReference<>();
 
-  InMemoryMemberships(InMemoryGroups groups) {
+  private final InMemoryRoles roles;
+
+  InMemoryMemberships(InMemoryGroups groups, InMemoryRoles roles) {
     this.groups = groups;
+    this.roles = roles;
   }
 
   @Override
@@ -38,7 +46,21 @@ public class InMemoryMemberships implements Memberships {
   @Override
   public Uni<List<Membership>> in(WorkspaceId workspace) {
     return Uni.createFrom().item(() -> stored.values().stream()
-        .filter(member -> member.workspace().equals(workspace)).toList());
+        .filter(member -> member.workspace().equals(workspace)).toList())
+        .call(listed -> concurrently());
+  }
+
+  /**
+   * NOTE: o pedido informado roda depois da próxima listagem e antes de quem
+   * listou seguir, como um pedido simultâneo.
+   */
+  public void afterNextListing(Supplier<Uni<?>> concurrent) {
+    afterListing.set(concurrent);
+  }
+
+  private Uni<?> concurrently() {
+    Supplier<Uni<?>> concurrent = afterListing.getAndSet(null);
+    return concurrent == null ? Uni.createFrom().voidItem() : concurrent.get();
   }
 
   @Override
@@ -84,6 +106,16 @@ public class InMemoryMemberships implements Memberships {
   @Override
   public Uni<Membership> save(Membership membership, NewReceipt receipt) {
     return receipts.commit(receipt, save(membership));
+  }
+
+  @Override
+  public Uni<Membership> saveGranting(Membership membership,
+      Set<RoleId> granted, NewReceipt receipt) {
+    Uni<Membership> write = Uni.createFrom().voidItem()
+        .invoke(() -> granted.forEach(
+            role -> roles.markAssigned(membership.workspace(), role)))
+        .chain(() -> save(membership));
+    return receipts.commit(receipt, write);
   }
 
   @Override

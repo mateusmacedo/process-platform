@@ -59,8 +59,9 @@ public final class CreateWorkspace {
   private record Founding(Workspace workspace, Role administrator) {
 
     WorkspaceAccess accessOf(Actor actor) {
-      return WorkspaceAccess.of(Grants.of(workspace, List.of(administrator),
-          actor, Optional.empty()));
+      Workspace saved = workspace.savedAs(workspace.version() + 1);
+      return WorkspaceAccess.of(Grants.of(saved, List.of(administrator), actor,
+          Optional.empty()));
     }
   }
 }

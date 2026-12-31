@@ -36,7 +36,8 @@ class RemoveMemberTest {
   void removesTheMemberTheDomainAllows() {
     legal.join(CAIO, READER);
 
-    await(once(removeMember.execute(actor(BIA), ID, CAIO, fresh())));
+    await(once(removeMember.execute(actor(BIA), ID, CAIO,
+        legal.memberRevision(CAIO), fresh())));
 
     assertNull(await(legal.memberships.find(ID, CAIO)));
   }
@@ -49,7 +50,8 @@ class RemoveMemberTest {
         ANA);
 
     List<DirectoryGroup> left = await(
-        once(removeMember.execute(actor(BIA), ID, CAIO, fresh())));
+        once(removeMember.execute(actor(BIA), ID, CAIO,
+            legal.memberRevision(CAIO), fresh())));
 
     assertEquals(List.of(new GroupId("g-sales")),
         left.stream().map(DirectoryGroup::id).toList());
@@ -63,7 +65,8 @@ class RemoveMemberTest {
     legal.group("g-sales", GroupKind.GROUP, "Vendas", ANA);
 
     assertFails(Code.FORBIDDEN,
-        once(removeMember.execute(actor(BIA), ID, ANA, fresh())));
+        once(removeMember.execute(actor(BIA), ID, ANA,
+            legal.memberRevision(ANA), fresh())));
 
     assertEquals(1, await(legal.memberships.find(ID, ANA)).version());
     assertEquals(Set.of(ANA), groupOf("g-sales").members());
@@ -72,7 +75,8 @@ class RemoveMemberTest {
   @Test
   void reportsWhoIsNotAMember() {
     assertFails(Code.NOT_FOUND,
-        once(removeMember.execute(actor(ANA), ID, CAIO, fresh())));
+        once(removeMember.execute(actor(ANA), ID, CAIO,
+            legal.memberRevision(CAIO), fresh())));
   }
 
   @Test
@@ -80,9 +84,11 @@ class RemoveMemberTest {
     legal.join(CAIO, READER);
 
     AccessError existing = failureOf(
-        once(removeMember.execute(actor(CAIO), ID, BIA, fresh())));
+        once(removeMember.execute(actor(CAIO), ID, BIA,
+            legal.memberRevision(BIA), fresh())));
     AccessError unknown = failureOf(
         once(removeMember.execute(actor(CAIO), ID, new PersonId("p-new"),
+            legal.memberRevision(new PersonId("p-new")),
             fresh())));
 
     assertEquals(Code.FORBIDDEN, existing.code());

@@ -13,6 +13,8 @@ public final class AccessError extends RuntimeException {
     FORBIDDEN("forbidden"),
     NOT_FOUND("not_found"),
     CONFLICT("conflict"),
+    PRECONDITION_FAILED("precondition_failed"),
+    PRECONDITION_REQUIRED("precondition_required"),
     ALREADY_MEMBER("already_member"),
     ROLE_IN_USE("role_in_use"),
     GROUP_NAME_TAKEN("group_name_taken"),
@@ -57,6 +59,14 @@ public final class AccessError extends RuntimeException {
 
   public static AccessError conflict(String message) {
     return new AccessError(Code.CONFLICT, message);
+  }
+
+  public static AccessError preconditionFailed(String message) {
+    return new AccessError(Code.PRECONDITION_FAILED, message);
+  }
+
+  public static AccessError preconditionRequired(String message) {
+    return new AccessError(Code.PRECONDITION_REQUIRED, message);
   }
 
   public static AccessError alreadyMember(String message) {

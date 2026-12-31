@@ -8,6 +8,7 @@ import java.util.EnumSet;
 import java.util.Set;
 
 import dev.processplatform.access.core.AccessError;
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.domain.model.Actor;
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.ExternalIdentity;
@@ -100,5 +101,33 @@ class LegalWorkspace {
       PersonId... members) {
     return await(groups.add(ID, DirectoryGroup.create(new GroupId(id), kind,
         name, Set.of(members))));
+  }
+
+  ExpectedRevision workspaceRevision(WorkspaceId workspace) {
+    Workspace stored = await(workspaces.find(workspace));
+    return stored == null
+        ? ExpectedRevision.absent()
+        : new ExpectedRevision(stored.version());
+  }
+
+  ExpectedRevision roleRevision(RoleId role) {
+    return await(roles.in(ID)).stream()
+        .filter(stored -> stored.id().equals(role)).findFirst()
+        .map(stored -> new ExpectedRevision(stored.version()))
+        .orElse(ExpectedRevision.absent());
+  }
+
+  ExpectedRevision groupRevision(GroupId group) {
+    return await(groups.in(ID)).stream()
+        .filter(stored -> stored.id().equals(group)).findFirst()
+        .map(stored -> new ExpectedRevision(stored.version()))
+        .orElse(ExpectedRevision.absent());
+  }
+
+  ExpectedRevision memberRevision(PersonId person) {
+    Membership stored = await(memberships.find(ID, person));
+    return stored == null
+        ? ExpectedRevision.absent()
+        : new ExpectedRevision(stored.version());
   }
 }

@@ -27,6 +27,7 @@ public class RoleItem {
   private String name;
   private List<String> permissions;
   private Long version;
+  private String assignmentMark;
 
   static RoleItem of(WorkspaceId workspace, Role role) {
     RoleItem item = new RoleItem();
@@ -43,7 +44,8 @@ public class RoleItem {
   Role toRole() {
     Set<Permission> granted = permissions.stream().map(Permission::fromCode)
         .collect(Collectors.toSet());
-    return new Role(new RoleId(roleId), name, granted, version);
+    return new Role(new RoleId(roleId), name, granted, version,
+        assignmentMark);
   }
 
   @DynamoDbPartitionKey
@@ -95,5 +97,13 @@ public class RoleItem {
 
   public void setVersion(Long version) {
     this.version = version;
+  }
+
+  public String getAssignmentMark() {
+    return assignmentMark;
+  }
+
+  public void setAssignmentMark(String assignmentMark) {
+    this.assignmentMark = assignmentMark;
   }
 }

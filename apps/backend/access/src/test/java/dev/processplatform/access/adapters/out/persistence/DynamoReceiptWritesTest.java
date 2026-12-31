@@ -114,6 +114,9 @@ class DynamoReceiptWritesTest {
             dynamo -> groups(dynamo).delete(LEGAL, group("Fiscal"), RECEIPT)),
         new Write("saveMembership", 2, 1, List.of(0),
             dynamo -> memberships(dynamo).save(MEMBER, RECEIPT)),
+        new Write("grantRole", 3, 1, List.of(0),
+            dynamo -> memberships(dynamo).saveGranting(MEMBER,
+                Set.of(READER.id()), RECEIPT)),
         new Write("removeMembership", 3, 2, List.of(0, 1),
             dynamo -> memberships(dynamo).remove(MEMBER,
                 List.of(group("Fiscal")), RECEIPT)),
@@ -174,18 +177,20 @@ class DynamoReceiptWritesTest {
 
   @ParameterizedTest
   @MethodSource("writes")
-  void readsADisputeOnAnotherItemAsAConflict(Write write) {
+  void readsADisputeOnAnotherItem(Write write) {
     MockedDynamo dynamo = new MockedDynamo();
     dynamo.refusesWrites(canceled(write.codes("TransactionConflict", 0)));
 
     AccessError refused = assertFails(write.call().apply(dynamo));
 
-    assertEquals(AccessError.Code.CONFLICT, refused.code());
+    assertEquals(write.versioned().contains(0)
+        ? AccessError.Code.PRECONDITION_FAILED
+        : AccessError.Code.CONFLICT, refused.code());
   }
 
   @ParameterizedTest
   @MethodSource("versionedWrites")
-  void readsAStaleItemAsAConflict(Write write) {
+  void readsAStaleItemAsAFailedPrecondition(Write write) {
     for (Integer action : write.versioned()) {
       MockedDynamo dynamo = new MockedDynamo();
       dynamo.refusesWrites(
@@ -193,7 +198,7 @@ class DynamoReceiptWritesTest {
 
       AccessError refused = assertFails(write.call().apply(dynamo));
 
-      assertEquals(AccessError.Code.CONFLICT, refused.code());
+      assertEquals(AccessError.Code.PRECONDITION_FAILED, refused.code());
     }
   }
 

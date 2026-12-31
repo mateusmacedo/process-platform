@@ -3,6 +3,7 @@ package dev.processplatform.access.core.application.service;
 import java.util.List;
 import java.util.Objects;
 
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.Actor;
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
@@ -37,13 +38,17 @@ public final class RemoveMember {
 
   /** NOTE: a repetição não devolve os agrupamentos: o recibo não os guarda. */
   public Uni<Replayable<List<DirectoryGroup>>> execute(
-      Actor actor, WorkspaceId workspace, PersonId person, CommandKey key) {
+      Actor actor, WorkspaceId workspace, PersonId person,
+      ExpectedRevision revision, CommandKey key) {
     Objects.requireNonNull(actor, "actor");
     Objects.requireNonNull(person, "person");
+    Objects.requireNonNull(revision, "revision");
     Objects.requireNonNull(key, "key");
     KeyedCommand keyed = KeyedCommand.of(receipts, actor, key);
     return keyed.runWithoutResponse(
         () -> removable(actor, workspace, person)
+            .invoke(member -> revision.requireMatches(member.version(),
+                "O membro"))
             .flatMap(member -> left(member).flatMap(left -> memberships
                 .remove(member, left, keyed.receipt(null))
                 .replaceWith(left))));

@@ -76,7 +76,8 @@ public class DynamoGroups implements Groups {
             .addPutItem(names, reservation(workspace, group))
             .addPutItem(receipts, ReceiptWrites.put(receipt))))
         .replaceWith(saved(group));
-    return refusingTakenName(ReceiptWrites.settling(write, 2));
+    return AccessTable.disputedCreationAsConflict(
+        refusingTakenName(ReceiptWrites.settling(write, 2)));
   }
 
   @Override
@@ -92,7 +93,7 @@ public class DynamoGroups implements Groups {
             .addDeleteItem(names, GroupNameItem.key(workspace, read))
             .addPutItem(receipts, ReceiptWrites.put(receipt))))
         .replaceWith(saved(changed));
-    return refusingTakenName(ReceiptWrites.settling(write, 3));
+    return refusingTakenName(ReceiptWrites.settlingReceipt(write, 3));
   }
 
   @Override
@@ -107,7 +108,8 @@ public class DynamoGroups implements Groups {
             .addDeleteItem(names, GroupNameItem.key(workspace, group))
             .addPutItem(receipts, ReceiptWrites.put(receipt))));
     return AccessTable
-        .refusingStaleTransaction(ReceiptWrites.settling(remove, 2), WHAT);
+        .refusingStaleTransaction(ReceiptWrites.settlingReceipt(remove, 2),
+            WHAT);
   }
 
   private Uni<DirectoryGroup> overwrite(WorkspaceId workspace,
@@ -118,7 +120,8 @@ public class DynamoGroups implements Groups {
             .addPutItem(receipts, ReceiptWrites.put(receipt))))
         .replaceWith(saved(changed));
     return AccessTable
-        .refusingStaleTransaction(ReceiptWrites.settling(write, 1), WHAT);
+        .refusingStaleTransaction(ReceiptWrites.settlingReceipt(write, 1),
+            WHAT);
   }
 
   private static DirectoryGroup saved(DirectoryGroup group) {

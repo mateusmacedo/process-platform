@@ -17,7 +17,8 @@ import dev.processplatform.access.core.domain.model.RoleId;
  */
 public record MemberResponse(String personId, String name, String email,
     List<String> roles, String status, String invitedAt,
-    List<GroupReference> groups, Map<String, String> attributes) {
+    List<GroupReference> groups, Map<String, String> attributes,
+    long revision) implements Revised {
 
   static MemberResponse of(WorkspaceMember member) {
     return new MemberResponse(member.membership().person().value(),
@@ -29,6 +30,7 @@ public record MemberResponse(String personId, String name, String email,
             ? null
             : member.membership().invitedAt().toString(),
         member.groups().stream().map(GroupReference::of).toList(),
-        member.membership().attributes().values());
+        member.membership().attributes().values(),
+        member.membership().version());
   }
 }

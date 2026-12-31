@@ -41,7 +41,8 @@ class AssignMemberTest {
   @Test
   void addsAPersonWhoWasNotAMember() {
     WorkspaceMember added = await(once(assignMember.execute(
-        new AssignMember.Command(actor(BIA), ID, CAIO, Set.of(READER)),
+        new AssignMember.Command(actor(BIA), ID, CAIO, Set.of(READER),
+            legal.memberRevision(CAIO)),
         fresh())));
 
     assertEquals(new Membership(ID, CAIO, Set.of(READER), 1),
@@ -56,7 +57,8 @@ class AssignMemberTest {
     legal.join(CAIO, READER);
 
     WorkspaceMember changed = await(once(assignMember.execute(
-        new AssignMember.Command(actor(ANA), ID, CAIO, Set.of(MANAGER)),
+        new AssignMember.Command(actor(ANA), ID, CAIO, Set.of(MANAGER),
+            legal.memberRevision(CAIO)),
         fresh())));
 
     assertEquals(new Membership(ID, CAIO, Set.of(MANAGER), 2),
@@ -74,18 +76,21 @@ class AssignMemberTest {
         await(legal.memberships.find(ID, CAIO)).withAttributes(south)));
 
     WorkspaceMember changed = await(once(assignMember.execute(
-        new AssignMember.Command(actor(ANA), ID, CAIO, Set.of(MANAGER)),
+        new AssignMember.Command(actor(ANA), ID, CAIO, Set.of(MANAGER),
+            legal.memberRevision(CAIO)),
         fresh())));
 
     assertEquals(Set.of(MANAGER), changed.membership().roles());
     assertEquals(south, changed.membership().attributes());
+    assertEquals(Set.of(MANAGER), legal.memberships.lastGranted);
     assertEquals(List.of(sales), changed.groups());
   }
 
   @Test
   void savesNothingWhenTheDomainRefuses() {
     assertFails(Code.FORBIDDEN, once(assignMember.execute(
-        new AssignMember.Command(actor(BIA), ID, ANA, Set.of(READER)),
+        new AssignMember.Command(actor(BIA), ID, ANA, Set.of(READER),
+            legal.memberRevision(ANA)),
         fresh())));
 
     assertEquals(1, await(legal.memberships.find(ID, ANA)).version());
@@ -96,11 +101,12 @@ class AssignMemberTest {
     legal.join(CAIO, READER);
 
     AccessError existing = failureOf(once(assignMember.execute(
-        new AssignMember.Command(actor(CAIO), ID, BIA, Set.of(READER)),
+        new AssignMember.Command(actor(CAIO), ID, BIA, Set.of(READER),
+            legal.memberRevision(BIA)),
         fresh())));
     AccessError unknown = failureOf(once(assignMember.execute(
         new AssignMember.Command(actor(CAIO), ID, new PersonId("p-new"),
-            Set.of(READER)),
+            Set.of(READER), legal.memberRevision(new PersonId("p-new"))),
         fresh())));
 
     assertEquals(Code.FORBIDDEN, existing.code());
@@ -112,14 +118,16 @@ class AssignMemberTest {
   void refusesAnUnknownRoleBeforeLookingForThePerson() {
     assertFails(Code.INVALID_INPUT,
         once(assignMember.execute(new AssignMember.Command(actor(ANA), ID,
-            new PersonId("p-new"), Set.of(new RoleId("r-unknown"))), fresh())));
+            new PersonId("p-new"), Set.of(new RoleId("r-unknown")),
+            legal.memberRevision(new PersonId("p-new"))), fresh())));
   }
 
   @Test
   void reportsAPersonWhoNeverSignedIn() {
     assertFails(Code.NOT_FOUND,
         once(assignMember.execute(new AssignMember.Command(actor(ANA), ID,
-            new PersonId("p-new"), Set.of(READER)), fresh())));
+            new PersonId("p-new"), Set.of(READER),
+            legal.memberRevision(new PersonId("p-new"))), fresh())));
 
     assertNull(await(legal.memberships.find(ID, new PersonId("p-new"))));
   }

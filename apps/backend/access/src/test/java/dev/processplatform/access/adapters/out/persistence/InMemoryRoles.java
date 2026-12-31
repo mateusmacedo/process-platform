@@ -2,6 +2,8 @@ package dev.processplatform.access.adapters.out.persistence;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -46,10 +48,22 @@ public class InMemoryRoles implements Roles {
     return Uni.createFrom().voidItem().invoke(() -> {
       Role current = of(workspace).get(role.id());
       if (current == null || current.version() != role.version()) {
-        throw AccessError.conflict("O papel mudou desde a leitura");
+        throw AccessError.preconditionFailed("O papel mudou desde a leitura");
+      }
+      if (!Objects.equals(current.assignmentMark(), role.assignmentMark())) {
+        throw AccessError.roleInUse("O papel foi atribuído a um membro");
       }
       of(workspace).remove(role.id());
     });
+  }
+
+  void markAssigned(WorkspaceId workspace, RoleId role) {
+    Role marked = of(workspace).computeIfPresent(role,
+        (id, current) -> new Role(id, current.name(), current.permissions(),
+            current.version(), UUID.randomUUID().toString()));
+    if (marked == null) {
+      throw AccessError.conflict("O papel foi excluído; leia de novo");
+    }
   }
 
   public void failNextSave(RuntimeException failure) {

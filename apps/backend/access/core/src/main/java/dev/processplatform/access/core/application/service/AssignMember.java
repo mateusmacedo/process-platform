@@ -1,9 +1,11 @@
 package dev.processplatform.access.core.application.service;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.Actor;
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
@@ -27,7 +29,7 @@ import io.smallrye.mutiny.Uni;
 public final class AssignMember {
 
   public record Command(Actor actor, WorkspaceId workspace, PersonId person,
-      Set<RoleId> roles) {
+      Set<RoleId> roles, ExpectedRevision revision) {
   }
 
   private final ResolveGrants resolveGrants;
@@ -53,7 +55,8 @@ public final class AssignMember {
     return keyed.run(() -> memberManager(command),
         receipt -> receipt.result(WorkspaceMember.class),
         () -> assignable(command).flatMap(assignable -> memberships
-            .save(assignable.membership(), keyed.receipt(assignable.saved()))
+            .saveGranting(assignable.membership(), assignable.granted(),
+                keyed.receipt(assignable.saved()))
             .map(assignable::memberOf)));
   }
 
@@ -69,14 +72,10 @@ public final class AssignMember {
         .invoke(grants -> grants.requireAssignable(command.roles()))
         .flatMap(grants -> known(command.person())
             .flatMap(person -> groups.in(command.workspace())
-                .flatMap(directory -> membershipFor(grants, command)
-                    .map(membership -> new Assignable(membership, person,
+                .flatMap(directory -> memberships
+                    .find(command.workspace(), command.person())
+                    .map(current -> assignable(grants, command, current, person,
                         directory)))));
-  }
-
-  private Uni<Membership> membershipFor(Grants grants, Command command) {
-    return memberships.find(command.workspace(), command.person())
-        .map(current -> assigned(grants, command, current));
   }
 
   private Uni<Person> known(PersonId person) {
@@ -84,16 +83,27 @@ public final class AssignMember {
         .failWith(() -> AccessError.notFound("Pessoa não encontrada"));
   }
 
-  private static Membership assigned(Grants grants, Command command,
-      Membership current) {
+  private static Assignable assignable(Grants grants, Command command,
+      Membership current, Person person, List<DirectoryGroup> directory) {
+    command.revision().requireMatches(versionOf(current), "O membro");
     if (current == null) {
-      return grants.newMember(command.person(), command.roles());
+      Membership added = grants.newMember(command.person(), command.roles());
+      return new Assignable(added, added.roles(), person, directory);
     }
-    return grants.reassigned(current, command.roles());
+    Membership changed = grants.reassigned(current, command.roles());
+    Set<RoleId> granted = new HashSet<>(changed.roles());
+    granted.removeAll(current.roles());
+    return new Assignable(changed, granted, person, directory);
   }
 
-  private record Assignable(Membership membership, Person person,
-      List<DirectoryGroup> directory) {
+  private static long versionOf(Membership current) {
+    return current == null
+        ? ExpectedRevision.absent().value()
+        : current.version();
+  }
+
+  private record Assignable(Membership membership, Set<RoleId> granted,
+      Person person, List<DirectoryGroup> directory) {
 
     WorkspaceMember memberOf(Membership saved) {
       return WorkspaceMember.of(saved, person, directory);

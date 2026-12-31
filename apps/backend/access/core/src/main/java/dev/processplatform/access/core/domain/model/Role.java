@@ -10,9 +10,15 @@ import dev.processplatform.access.core.AccessError;
 /**
  * NOTE: {@code version} é a versão gravada que foi lida, e zero para um papel
  * que ainda não foi gravado; a gravação é recusada se outra chegou antes.
+
+ *
+ * <p>
+ * NOTE: {@code assignmentMark} muda a cada atribuição do papel, sem mudar a
+ * {@code version}, e é o que impede excluir o papel atribuído depois da
+ * leitura; {@code null} em quem não foi atribuído desde a última gravação.
  */
 public record Role(RoleId id, String name, Set<Permission> permissions,
-    long version) {
+    long version, String assignmentMark) {
 
   public static final String ADMINISTRATOR_NAME = "Administrador";
 
@@ -29,6 +35,11 @@ public record Role(RoleId id, String name, Set<Permission> permissions,
     permissions = Collections.unmodifiableSet(EnumSet.copyOf(permissions));
   }
 
+  public Role(RoleId id, String name, Set<Permission> permissions,
+      long version) {
+    this(id, name, permissions, version, null);
+  }
+
   public static Role create(RoleId id, String name,
       Set<Permission> permissions) {
     return new Role(id, name, permissions, UNSAVED);
@@ -39,10 +50,10 @@ public record Role(RoleId id, String name, Set<Permission> permissions,
   }
 
   public Role changedTo(String newName, Set<Permission> newPermissions) {
-    return new Role(id, newName, newPermissions, version);
+    return new Role(id, newName, newPermissions, version, assignmentMark);
   }
 
   public Role savedAs(long newVersion) {
-    return new Role(id, name, permissions, newVersion);
+    return new Role(id, name, permissions, newVersion, assignmentMark);
   }
 }

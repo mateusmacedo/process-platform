@@ -85,7 +85,8 @@ public class DynamoWorkspaces implements Workspaces {
         .replaceWith(new Workspace(workspace.id(), workspace.name(),
             workspace.version() + 1, workspace.deleted()));
     return AccessTable
-        .refusingStaleTransaction(ReceiptWrites.settling(write, 1), "O espaço");
+        .refusingStaleTransaction(ReceiptWrites.settlingReceipt(write, 1),
+            "O espaço");
   }
 
   @Override
@@ -102,7 +103,8 @@ public class DynamoWorkspaces implements Workspaces {
         .replaceWith(new Workspace(deleted.id(), deleted.name(), newVersion,
             deleted.deleted()));
     return AccessTable
-        .refusingStaleTransaction(ReceiptWrites.settling(write, 2), "O espaço");
+        .refusingStaleTransaction(ReceiptWrites.settlingReceipt(write, 2),
+            "O espaço");
   }
 
   @Override
