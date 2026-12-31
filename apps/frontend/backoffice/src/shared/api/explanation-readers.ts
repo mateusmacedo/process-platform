@@ -142,6 +142,7 @@ function toLimitation(value: unknown): ExplanationLimitation | null {
     text: value.text,
     step: optionalText(value.step),
     reference: toReference(value.reference) ?? undefined,
+    source: knownOption({ value: value.source, options: UNREADABLE_SOURCES }),
   };
 }
 

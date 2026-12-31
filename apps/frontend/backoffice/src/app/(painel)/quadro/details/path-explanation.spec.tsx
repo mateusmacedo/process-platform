@@ -16,6 +16,7 @@ import {
 } from '@/shared/api/api-result';
 import type { ExplanationApi } from '@/shared/api/explanation-api';
 import type { PathExplanation as Explanation } from '@/shared/api/explanation-contract';
+import { toPathExplanation } from '@/shared/api/explanation-readers';
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import {
@@ -226,6 +227,33 @@ describe('PathExplanation: quando pode explicar', () => {
     );
     expect(await statements()).toHaveLength(1);
   });
+
+  it.each([
+    ['execution', 'A leitura da execução não se completou.', false],
+    ['tasks', 'A leitura das tarefas não se completou.', true],
+  ])(
+    'com a fonte %s sem resposta e sem execução',
+    async (source, text, noRun) => {
+      const read = toPathExplanation({
+        cardId: 'c-1',
+        generatedAt: EXPLANATION.generatedAt,
+        statements: [],
+        limitations: [{ code: 'source_unavailable', text, source }],
+        linkedRuns: [],
+        unreadable: [],
+        actions: [],
+      });
+      setup({ answer: succeeded(read as Explanation) });
+
+      await ask();
+
+      const shown = (await region()).textContent;
+      expect(shown).toContain(text);
+      expect(shown?.includes('Este cartão ainda não tem execução.')).toBe(
+        noRun,
+      );
+    },
+  );
 });
 
 describe('PathExplanation: falhas', () => {

@@ -102,7 +102,7 @@ export function ExplanationResult({
   const recordedId = useId();
   const missingId = useId();
   const { statements, limitations, unreadable, runId } = explanation;
-  const executionUnread = unreadable.some(
+  const executionUnread = [...unreadable, ...limitations].some(
     (entry) => entry.source === 'execution',
   );
   return (
