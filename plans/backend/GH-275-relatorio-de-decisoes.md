@@ -1113,3 +1113,13 @@ Origem: retornos `qa-281r1`, `backend-281r2` e `frontend-281r3`.
 
 - O roteiro de quem orquestra só conferia o `tsconfig.json`; o `typecheck` do projeto também lê o `tsconfig.spec.json`, que acusou quatro erros em testes. Corrigidos, sem mudar nenhuma asserção.
 - `spotlessCheck testClasses` de todos os projetos Java numa chamada passou dos 4 GB do `heavy-run` e foi encerrado pelo kernel. **Opções**: subir o limite; dividir por projeto alterado. **Escolhida**: dividir, porque o limite não se muda.
+
+### 142. Revisão dos contratos e da segurança do pacote 2 (31/12/2026, 04:20)
+
+Origem: retornos `revisor-contratos` e `revisor-seguranca`, só leitura. Nenhum achado crítico ou alto. Cada correção teve o teste visto falhar antes.
+
+- **Diagnóstico dentro de subprocesso** (média): os problemas de dentro vêm em `levels`, e a tela lia só os do desenho principal. Corrigido.
+- **Encerrar a ajuda de outra pessoa** (baixa): quem tem `suggestions:manage` podia cancelar uma ajuda de preenchimento que não pode ler. **Opções**: manter, pela decisão de cancelar sugestão alheia; só o autor. **Escolhida**: só o autor nessa intenção, porque o conteúdo é o de uma tarefa; nas outras, a permissão continua valendo.
+- **Cartão como fonte** (baixa): quem perde `boards:read` antes da resposta tem o pedido encerrado, se o cartão era uma das fontes. Depois de pronta, o autor ainda lê a sugestão até a validade: as fontes já foram apagadas, e o servidor não sabe mais de onde ela veio.
+- **Ids do "Explicar caminho"** (baixa): recusados com `400` fora do formato dos ids do serviço.
+- **Limite por pessoa no "Explicar caminho"** (baixa): **opções** limite novo no serviço ou no BFF; deixar com o prazo total de 8 s. **Escolhida**: deixar, porque nenhuma leitura da plataforma tem limite por pessoa; isso é tema da #335 e da #337. Levar no relato.
