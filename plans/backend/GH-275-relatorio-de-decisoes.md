@@ -1417,3 +1417,8 @@ Definição do mantenedor: "maturidade de produto somente deve ser atuado se imp
 - **O que vale**: nenhuma issue da 38 é tocada, salvo a que bloqueia a 35, dita antes de começar. O PR #376 fica parado.
 - **Leitura errada, desfeita**: por minutos, as duas sessões leram o recado como corte de melhorias dentro da própria 35. Voltaram para a entrega o critério da #279 que pede apontar o dado inexistente, as provas da #379 sem corte e o build nativo do passo 2.4.
 - **Provas da #379**: o desenho do caso D-01 vira contrato comum em `packages/contracts/conformance`, lido pelo painel e pelo `process`; a alternativa, repetir o desenho dos dois lados, divergiria em silêncio. Os pedidos aceitos não ganham medida própria, porque os traces já os contam por rota.
+
+### 181. O que a esteira do PR #381 reprovou e o build nativo da API (31/12/2026, 16:20)
+
+- **Cobertura do código novo em 78,6%**, com meta de 90%: faltavam os ramos do valor gravado pelo id do campo e do valor que não está no desenho. Opções: 1) teste novo para os dois; 2) tirar a busca pelo id; perde: um valor gravado assim ficaria sem rótulo. Escolhida: 1.
+- **Build nativo da API**: parado de novo, para liberar a trava ao PR. Usava 2,45 GB dos 3 GB do container, com 2 GB para o compilador. A próxima medição usa 3 GB e 4 GB, a medida que passou no consumidor.
