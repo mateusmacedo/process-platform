@@ -1375,3 +1375,9 @@ Esclarecimento dele, às 13:27: "não quis dizer codigo da esteira e sim o codig
 - **O que segue**: o PR da #374 com os testes na esteira do GitHub.
 - **O que fica conhecido e sem correção**: em D-02, D-03, D-08 e D-14, a conferência aceita uma só forma da condição e reprovaria um desenho equivalente, com o outro ramo como padrão; em D-05, D-06, D-09, D-10 e D-11, ela não percebe ramo a menos, volta ao bloco errado, responsável ou prazo trocado e prazo inventado (declarado por quem escreveu os casos). Precisa ser corrigido antes de qualquer rodada paga, porque muda a tabela que escolhe o modelo. Não afeta o produto.
 - **Passo 2.6**: depende de o mantenedor liberar o gasto ou dispensar a rodada.
+
+### 175. O que a primeira esteira do PR #375 reprovou (31/12/2026, 14:40)
+
+- **E2E, dois testes de "descrever processo"**: o apoio do e2e esperava o canvas vazio no começo de cada rodada, e a decisão 172 deixa o desenho da rodada anterior na tela até a nova trazer o primeiro bloco. O teste estava desatualizado, e não o código. Opções: 1) o teste recebe a rodada anterior e confere que o desenho dela fica; ganha: a decisão 172 passa a ter prova no navegador; 2) aceitar qualquer quantidade até o primeiro bloco; perde: deixaria passar a volta do defeito. Escolhida: 1.
+- **Sonar, seis achados pequenos**: corrigidos na causa: duas referências de método, uma chamada só dentro do `assertThrows`, dois parâmetros do roteiro da chave com nome e a classe da avaliação renomeada para `ModelEvaluationTest`. Ela continua fora do `test` pela tag `paid`, conferido no relatório do Gradle.
+- **Ordem dos créditos**: a rodada paga da #277 fica para o fim, junto com a dos agentes da milestone 36, no mesmo teto e no mesmo livro-caixa (pedido do mantenedor às duas sessões, 13:25 e 13:31).
