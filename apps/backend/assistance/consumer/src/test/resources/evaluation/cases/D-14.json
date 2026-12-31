@@ -162,13 +162,33 @@
         "matches": {
           "kind": "decision"
         }
+      }
+    ],
+    "paths": [
+      {
+        "given": {
+          "fieldType": "checkbox",
+          "value": "true"
+        },
+        "steps": [
+          {
+            "kind": "human-task"
+          }
+        ]
       },
       {
-        "type": "setBranchComparison",
-        "matches": {
-          "operator": "==",
-          "value": "true"
-        }
+        "given": {
+          "fieldType": "checkbox",
+          "value": "false"
+        },
+        "steps": [
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "human-task"
+          }
+        ]
       }
     ],
     "minQuestions": 0,

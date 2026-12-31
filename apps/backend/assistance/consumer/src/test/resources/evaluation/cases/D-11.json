@@ -98,6 +98,21 @@
         }
       }
     ],
+    "paths": [
+      {
+        "steps": [
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "human-task"
+          }
+        ]
+      }
+    ],
     "minQuestions": 0,
     "maxQuestions": 2
   }

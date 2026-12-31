@@ -87,18 +87,18 @@
   ],
   "expect": {
     "status": "accepted",
-    "operations": [
+    "paths": [
       {
-        "type": "setAssignee",
-        "matches": {
-          "assignee": "Jurídico"
-        }
-      },
-      {
-        "type": "setAssignee",
-        "matches": {
-          "assignee": "Financeiro"
-        }
+        "steps": [
+          {
+            "kind": "human-task",
+            "assignee": "Jurídico"
+          },
+          {
+            "kind": "human-task",
+            "assignee": "Financeiro"
+          }
+        ]
       }
     ],
     "minQuestions": 0,

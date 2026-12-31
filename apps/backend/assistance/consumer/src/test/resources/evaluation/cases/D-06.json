@@ -150,6 +150,47 @@
         }
       }
     ],
+    "paths": [
+      {
+        "steps": [
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "approval"
+          },
+          {
+            "kind": "human-task"
+          }
+        ]
+      },
+      {
+        "approvals": ["rejected", "rejected", "approved"],
+        "steps": [
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "approval"
+          },
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "approval"
+          },
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "approval"
+          },
+          {
+            "kind": "human-task"
+          }
+        ]
+      }
+    ],
     "minQuestions": 0,
     "maxQuestions": 3
   }

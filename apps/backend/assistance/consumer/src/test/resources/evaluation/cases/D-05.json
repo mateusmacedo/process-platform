@@ -214,20 +214,53 @@
         "matches": {
           "kind": "decision"
         }
-      },
+      }
+    ],
+    "paths": [
       {
-        "type": "setBranchComparison",
-        "matches": {
-          "operator": "==",
+        "given": {
+          "fieldType": "choice",
           "value": "Hardware"
-        }
+        },
+        "steps": [
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "human-task",
+            "mentions": "Infraestrutura"
+          }
+        ]
       },
       {
-        "type": "setBranchComparison",
-        "matches": {
-          "operator": "==",
+        "given": {
+          "fieldType": "choice",
           "value": "Software"
-        }
+        },
+        "steps": [
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "human-task",
+            "mentions": "Sistemas"
+          }
+        ]
+      },
+      {
+        "given": {
+          "fieldType": "choice",
+          "value": "Outros"
+        },
+        "steps": [
+          {
+            "kind": "human-task"
+          },
+          {
+            "kind": "human-task",
+            "mentions": "Central"
+          }
+        ]
       }
     ],
     "minQuestions": 0,

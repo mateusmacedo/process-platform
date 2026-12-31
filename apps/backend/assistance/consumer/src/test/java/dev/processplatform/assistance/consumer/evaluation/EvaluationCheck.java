@@ -31,6 +31,8 @@ final class EvaluationCheck {
     }
     List<String> failures = new ArrayList<>();
     checkOperations(expected, outcome, failures);
+    failures.addAll(EvaluationCheckPaths.failures(expected.paths(),
+        outcome.operations()));
     checkQuestions(expected, outcome, failures);
     checkTexts(expected, outcome, failures);
     if (evaluated.fillsAField()) {
