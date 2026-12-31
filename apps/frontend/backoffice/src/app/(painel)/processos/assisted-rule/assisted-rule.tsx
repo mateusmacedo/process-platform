@@ -1,6 +1,7 @@
 import { CAlert, CButton } from '@coreui/react';
 import { useEffect, useRef, useState } from 'react';
 
+import { HAND_WRITTEN_RULE_MESSAGE } from '@/shared/api/assistance-errors';
 import { useExpectationsScope } from '../expectations/expectations-context';
 
 import {
@@ -9,7 +10,6 @@ import {
 } from './assisted-rule-scope';
 import { currentRule } from './model/current-rule';
 import type { RuleTarget } from './model/rule-target';
-import { ADVANCED_RULE_LIMITATION } from './model/rule-texts';
 import { RulePanel } from './rule-panel';
 
 const COMMANDS = {
@@ -29,7 +29,7 @@ function Limitation({ text }: Readonly<LimitationProps>) {
   return (
     <div className="small text-body-secondary mt-1">
       <code className="d-block text-break">{text}</code>
-      {ADVANCED_RULE_LIMITATION}
+      {HAND_WRITTEN_RULE_MESSAGE}
     </div>
   );
 }

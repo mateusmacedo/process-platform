@@ -45,11 +45,13 @@ interface DecisionParams {
 }
 
 function useDecision({ decisions, proposal }: DecisionParams) {
-  const [chosen, choose] = useState<string | undefined>(proposal?.decisionId);
+  const [chosen, setChosen] = useState<string | undefined>(
+    proposal?.decisionId,
+  );
   const conditioned = decisions.find((node) => firstCondition(node));
   const decision =
     decisions.find((node) => node.id === chosen) ?? conditioned ?? decisions[0];
-  return { decision, choose };
+  return { decision, choose: setChosen };
 }
 
 interface Keyed {

@@ -22,13 +22,12 @@ export interface AssemblyStage {
   readonly steps: readonly ProposalStep[];
 }
 
-export interface CreateAssemblyParams {
+export interface CreateAssemblyParams
+  extends Pick<DataSources, 'activityResult' | 'declarations'> {
   readonly level: Graph | undefined;
   readonly createId: () => string;
   readonly identities?: ReadonlyMap<string, string>;
   readonly positions?: ReadonlyMap<string, Point>;
-  readonly activityResult?: DataSources['activityResult'];
-  readonly declarations?: DataSources['declarations'];
 }
 
 export function createAssembly({

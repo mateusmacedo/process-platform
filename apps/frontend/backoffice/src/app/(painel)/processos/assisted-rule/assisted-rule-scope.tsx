@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useMemo } from 'react';
 
 import { useAssistanceEnabled } from '@/shared/hooks/use-assistance-enabled';
 
@@ -43,15 +43,18 @@ export function AssistedRuleProvider({
     workspaceId: session?.workspaceId,
     wanted: canSave,
   });
-  const scope =
-    enabled && session !== null
-      ? {
-          session,
-          editor,
-          draft,
-          activityResult: activityResultOf(choices, editor.declarations),
-        }
-      : null;
+  const scope = useMemo(
+    () =>
+      enabled && session !== null
+        ? {
+            session,
+            editor,
+            draft,
+            activityResult: activityResultOf(choices, editor.declarations),
+          }
+        : null,
+    [enabled, session, editor, draft, choices],
+  );
   return (
     <ScopeContext.Provider value={scope}>{children}</ScopeContext.Provider>
   );

@@ -251,7 +251,7 @@ describe('concluir: releitura com a assistência ligada', () => {
 
     await vi.waitFor(() => expect(api.fakeTasks.decisions).toHaveLength(1));
     expect(sessionReads(api.sessionRead)).toBe(1);
-    expect(api.viewTask.mock.calls.length).toBe(before + 1);
+    expect(api.viewTask.mock.calls).toHaveLength(before + 1);
   });
 
   it('com a assistência desligada, envia como hoje, sem releitura', async () => {
@@ -263,7 +263,7 @@ describe('concluir: releitura com a assistência ligada', () => {
     await press(CONCLUDE);
 
     await vi.waitFor(() => expect(api.fakeTasks.decisions).toHaveLength(1));
-    expect(api.viewTask.mock.calls.length).toBe(before);
+    expect(api.viewTask.mock.calls).toHaveLength(before);
     expect(sessionReads(api.sessionRead)).toBe(0);
   });
 });
