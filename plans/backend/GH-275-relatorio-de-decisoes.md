@@ -1443,3 +1443,11 @@ Decisão da sessão friday no PR #384 (#383). A parte com dado inventado era rec
 - **Contrato e tabela**: campo opcional `unknownData`, de até 120 caracteres. O item antigo é lido sem ele, e a tela mostra a mensagem de antes; o código anterior ignora o campo.
 - **Laço**: no fim por recusas repetidas, as trocas incluem a volta interrompida. A parada pedida pela pessoa não mudou.
 - **Sinais**: o desfecho na linha da sugestão passa de `out_of_contract` para `unknown_data` nesse caso. O nome citado fica fora de log, medida e trace; há teste para log e medida, e não para trace.
+
+### 185. Os achados da conferência da chave (31/12/2026, 18:45)
+
+A sessão friday conferiu pela tela, em modo determinístico, o fluxo inteiro com duas contas de teste, o desligamento da chave e o aviso do dado inexistente. O relato está em `GH-275-levantamento/retornos/conferencia-chave.md`.
+
+- **Pedido encerrado que continua "Na fila"**. **Opções**: 1) corrigir na origem comum das telas; ganha: vale para regra, processo e campo da tarefa; 2) corrigir só na regra, onde foi visto; perde: o mesmo estado é usado nas outras; 3) deixar para depois do piloto; perde: quebra na tela o critério #275.5. Escolhida: 1.
+- **Limite de 10 s do BFF na partida a frio**: fica como está, pela decisão 179.
+- **Aviso que cita a chave ao lado do rótulo parecido**. **Opções**: 1) mudar o texto agora; perde: o caso foi provocado, e não se sabe o que um modelo real cita; 2) rever com as respostas da rodada paga. Escolhida: 2.
