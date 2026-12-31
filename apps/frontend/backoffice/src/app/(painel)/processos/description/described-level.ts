@@ -6,8 +6,9 @@ import { type EditorChange, editorDocumentOf } from './use-apply-proposal';
 /**
  * A proposta no editor, já organizada quando o nível estava vazio.
  *
- * WHY: a prévia põe um bloco embaixo do outro, para nenhum mudar de lugar enquanto a proposta chega; num desenho com
- * ramos, essa coluna única deixa ligações atrás dos blocos. Com desenho já feito pela pessoa, nada dela se move.
+ * WHY: enquanto a proposta chega, a prévia põe um bloco embaixo do outro, para nenhum mudar de lugar; num desenho com
+ * ramos, essa coluna única deixa ligações atrás dos blocos. A prévia pronta, sem pergunta pendente, e o aplicar passam
+ * por aqui, para o que se vê ser o que será aplicado. Com desenho já feito pela pessoa, nada dela se move.
  */
 export function describedLevel(path: ProcessPath) {
   return (change: EditorChange): EditorDocument => {

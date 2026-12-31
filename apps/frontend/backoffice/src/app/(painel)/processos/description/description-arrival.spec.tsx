@@ -5,6 +5,7 @@ import {
   APPLY,
   ask,
   body,
+  button,
   createdId,
   createForDescription,
   describing,
@@ -16,6 +17,7 @@ import {
   pass,
   press,
   pressNow,
+  previewReady,
   processesWith,
   reveal,
   type Screen,
@@ -111,16 +113,52 @@ interface Frame {
   readonly status: string;
 }
 
-/** A proposta inteira já no serviço, e um quadro da tela a cada passo da revelação. */
-async function watched(screen: Screen): Promise<readonly Frame[]> {
-  send(screen);
-  finish(screen);
+async function revealed(screen: Screen): Promise<readonly Frame[]> {
   const frames: Frame[] = [];
   for (let passed = 0; passed < PROPOSAL.length * 2; passed += 1) {
     await pass(PACE_MS);
     frames.push({ nodes: drawn(screen), status: announced() });
   }
   return frames;
+}
+
+/** A proposta inteira já no serviço, e um quadro da tela a cada passo da revelação. */
+async function watched(screen: Screen): Promise<readonly Frame[]> {
+  send(screen);
+  finish(screen);
+  return revealed(screen);
+}
+
+/** Como `watched`, com a geração ainda em curso: nada é organizado. */
+async function arriving(screen: Screen): Promise<readonly Frame[]> {
+  send(screen);
+  return revealed(screen);
+}
+
+/** WHY: o React Flow só enquadra no quadro seguinte do navegador, que o relógio falso não adianta. */
+function nextFrame() {
+  return act(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+}
+
+/** WHY: com animação, o jsdom derruba o desenho no primeiro quadro; o e2e cobre a câmera animada num navegador. */
+async function arrivedInStillCanvas(): Promise<Screen> {
+  preferReducedMotion();
+  measureCanvas();
+  const screen = await describing();
+  await arriving(screen);
+  await nextFrame();
+  return screen;
+}
+
+async function finished(screen: Screen) {
+  finish(screen);
+  await reveal();
+  await nextFrame();
 }
 
 function newcomers(before: Frame | undefined, after: Frame) {
@@ -184,7 +222,7 @@ const SUBPROCESS = {
 
 describe('Descrever processo: a chegada', () => {
   it('cresce um bloco por vez, e cada um fica onde nasceu', async () => {
-    const frames = await watched(await describing());
+    const frames = await arriving(await describing());
 
     const born = new Map<string, string>();
     frames.forEach((frame, index) => {
@@ -196,6 +234,18 @@ describe('Descrever processo: a chegada', () => {
     });
     expect(born.size).toBe(4);
     expect(new Set(born.values()).size).toBe(4);
+  });
+
+  it('não move nenhum bloco enquanto revela uma proposta já terminada no serviço', async () => {
+    const frames = await watched(await describing());
+
+    const last = frames.findIndex((frame) => frame.nodes.length === 4);
+    const born = new Map<string, string>();
+    for (const node of frames.slice(0, last + 1).flatMap((f) => f.nodes)) {
+      expect(node.place).toBe(born.get(node.id) ?? node.place);
+      born.set(node.id, node.place);
+    }
+    expect(born.size).toBe(4);
   });
 
   it('anuncia cada bloco quando ele entra', async () => {
@@ -296,5 +346,195 @@ describe('Descrever processo: a chegada', () => {
     expect(
       saved.graph.nodes[0]?.data.process.nodes.map((node) => node.data.label),
     ).toContain('Aprovação Diretoria');
+  });
+});
+
+const GAP_QUESTION = {
+  question: 'Que valor exige aprovação da Diretoria?',
+  options: ['mil'],
+  nodeId: '',
+};
+const NEXT_ROUND = [[step('n1', 'start', 'Início'), '']] as const;
+const REMOVED = /Saíram da proposta/;
+
+/** A primeira rodada pronta, com os quatro blocos e uma pergunta à espera. */
+async function askedRound(): Promise<Screen> {
+  const screen = await describing();
+  send(screen);
+  screen.fake.addPart('s-1', {
+    kind: 'question',
+    content: { operations: [], openQuestions: [GAP_QUESTION] },
+  });
+  finish(screen);
+  await reveal(PROPOSAL.length + 1);
+  await until(() => body().getByText('1 de 1'));
+  return screen;
+}
+
+/** A pergunta respondida e o pedido seguinte no ar, ainda sem nenhuma parte. */
+async function answeredRound(): Promise<Screen> {
+  const screen = await askedRound();
+  await press('mil');
+  await reveal(0);
+  return screen;
+}
+
+function applyOffered(): boolean {
+  return body().queryByRole('button', { name: APPLY }) !== null;
+}
+
+describe('Descrever processo: a prévia pronta', () => {
+  it('é organizada no mesmo lugar em que o aplicar a deixa', async () => {
+    const screen = await previewReady();
+    const shown = drawn(screen).map((node) => node.place);
+
+    await press(APPLY);
+    await until(() =>
+      expect(drawn(screen).some((node) => node.proposed)).toBe(false),
+    );
+
+    expect(drawn(screen).map((node) => node.place)).toEqual(shown);
+  });
+
+  it('com pergunta pendente fica em coluna, como chegou', async () => {
+    const screen = await askedRound();
+
+    const columns = drawn(screen).map((node) => numbers(node.place)[0]);
+    expect(columns).toHaveLength(4);
+    expect(new Set(columns).size).toBe(1);
+  });
+});
+
+describe('Descrever processo: a pessoa no comando do desenho', () => {
+  it.each([
+    [
+      'aumenta o zoom pelo botão',
+      () => fireEvent.click(body().getByLabelText('Aumentar o zoom')),
+    ],
+    [
+      'arrasta o minimapa',
+      () => fireEvent.pointerDown(body().getByLabelText('Minimapa')),
+    ],
+    [
+      'gira a roda sobre o minimapa',
+      () => fireEvent.wheel(body().getByLabelText('Minimapa')),
+    ],
+  ])('a câmera não enquadra depois que ela %s', async (_, takeOver) => {
+    const screen = await arrivedInStillCanvas();
+    act(() => {
+      takeOver();
+    });
+    await nextFrame();
+    const chosen = viewOf(screen);
+
+    await finished(screen);
+
+    expect(button(APPLY).disabled).toBe(false);
+    expect(viewOf(screen)).toBe(chosen);
+  });
+
+  it('um toque no desenho não prende a câmera, que enquadra quando a geração termina', async () => {
+    const screen = await arrivedInStillCanvas();
+    fireEvent.pointerDown(screen.scope.getByLabelText('Canvas do processo'));
+    const arrived = viewOf(screen);
+
+    await finished(screen);
+
+    expect(viewOf(screen)).not.toBe(arrived);
+  });
+
+  it('a raia da prévia não muda de largura, e a do rascunho volta a mudar', async () => {
+    const screen = await openWorkspace({
+      processes: processesWith({ nodes: [], edges: [] }, [
+        { id: 'sales', name: 'Vendas', width: 320 },
+      ]),
+    });
+    await createForDescription(screen);
+    const resizer = () =>
+      body().queryByRole('separator', { name: 'Largura da raia Vendas' });
+    expect(resizer()).not.toBeNull();
+
+    await ask();
+    send(screen);
+    finish(screen);
+    await reveal();
+    expect(inPreview('Aprovação Diretoria')).toBe(true);
+    expect(resizer()).toBeNull();
+
+    await press(APPLY);
+    expect(resizer()).not.toBeNull();
+  });
+});
+
+describe('Descrever processo: entre as rodadas de perguntas', () => {
+  it('mantém o desenho anterior até a primeira parte nova', async () => {
+    const screen = await answeredRound();
+    expect(drawn(screen)).toHaveLength(4);
+
+    send(screen, NEXT_ROUND, 's-2');
+
+    await until(() => expect(drawn(screen)).toHaveLength(1));
+  });
+
+  it('não deixa aplicar o desenho anterior, que some quando o pedido é cancelado', async () => {
+    const screen = await answeredRound();
+    expect(drawn(screen)).toHaveLength(4);
+    expect(applyOffered()).toBe(false);
+    expect(body().queryByRole('region', { name: 'Proposta' })).toBeNull();
+
+    await press(/^cancelar/i);
+
+    expect(drawn(screen)).toHaveLength(0);
+    expect(applyOffered()).toBe(false);
+  });
+
+  it('não deixa aplicar o desenho anterior, que some quando o pedido seguinte falha', async () => {
+    const screen = await answeredRound();
+    expect(drawn(screen)).toHaveLength(4);
+
+    screen.fake.finish('s-2', { status: 'failed', failure: 'timed_out' });
+
+    await until(() => expect(drawn(screen)).toHaveLength(0));
+    expect(applyOffered()).toBe(false);
+  });
+
+  it('descarta o desenho anterior quando a pessoa edita à mão', async () => {
+    const screen = await answeredRound();
+    expect(drawn(screen)).toHaveLength(4);
+
+    await press('Inserir Anotação');
+
+    expect(drawn(screen)).toHaveLength(1);
+    expect(drawn(screen)[0]?.proposed).toBe(false);
+    expect(applyOffered()).toBe(false);
+  });
+
+  it('só diz o que saiu da proposta com a geração terminada', async () => {
+    const screen = await answeredRound();
+    expect(body().queryByText(REMOVED)).toBeNull();
+
+    send(screen, NEXT_ROUND, 's-2');
+    await until(() => expect(drawn(screen)).toHaveLength(1));
+    expect(body().queryByText(REMOVED)).toBeNull();
+
+    finish(screen, 's-2');
+
+    await until(() =>
+      expect(body().getByText(REMOVED).textContent).toContain(
+        'Aprovação Diretoria',
+      ),
+    );
+  });
+
+  it('não diz que saiu o que só não chegou, quando a pessoa para a geração', async () => {
+    const screen = await answeredRound();
+    send(screen, NEXT_ROUND, 's-2');
+    await until(() => expect(drawn(screen)).toHaveLength(1));
+
+    await press(/ficar com o que existe/);
+    await reveal();
+
+    expect(body().getByText(/a proposta está incompleta/)).toBeTruthy();
+    expect(body().queryByText(REMOVED)).toBeNull();
   });
 });

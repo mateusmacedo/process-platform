@@ -25,12 +25,21 @@ interface CameraProps {
   readonly preview: CanvasPreview | undefined;
 }
 
-function previewAt(y: number): CanvasPreview {
-  const step = { ...block({ id: 'n1', type: 'task' }), position: { x: 0, y } };
+function previewAt(y: number, ids = ['n1']): CanvasPreview {
+  const steps = ids.map((id) => ({
+    ...block({ id, type: 'task' }),
+    position: { x: 0, y },
+  }));
   return {
-    graph: toProcessGraph({ nodes: [step], edges: [] }),
-    proposedIds: new Set(['n1']),
+    graph: toProcessGraph({ nodes: steps, edges: [] }),
+    lanes: [],
+    proposedIds: new Set(ids),
+    complete: false,
   };
+}
+
+function settledAt(y: number, ids?: string[]): CanvasPreview {
+  return { ...previewAt(y, ids), complete: true };
 }
 
 function follow(preview: CanvasPreview | undefined) {
@@ -66,6 +75,34 @@ describe('usePreviewCamera', () => {
     rerender({ preview: undefined });
 
     expect(fitView).toHaveBeenCalledExactlyOnceWith(WHOLE_DRAWING_VIEW);
+  });
+
+  it('enquadra o desenho inteiro quando a geração termina', () => {
+    const { rerender } = follow(previewAt(100));
+
+    rerender({ preview: settledAt(100) });
+
+    expect(fitView).toHaveBeenCalledExactlyOnceWith(WHOLE_DRAWING_VIEW);
+  });
+
+  it('enquadra de novo quando os blocos da proposta pronta mudam, e não quando só os dados mudam', () => {
+    const { rerender } = follow(settledAt(100, ['n1', 'n2']));
+    fitView.mockClear();
+
+    rerender({ preview: settledAt(100, ['n1', 'n2']) });
+    expect(fitView).not.toHaveBeenCalled();
+
+    rerender({ preview: settledAt(100, ['n1']) });
+    expect(fitView).toHaveBeenCalledExactlyOnceWith(WHOLE_DRAWING_VIEW);
+  });
+
+  it('não enquadra a geração terminada depois que a pessoa mexe', () => {
+    const { result, rerender } = follow(previewAt(100));
+    result.current.markMoved(new MouseEvent('mousedown'));
+
+    rerender({ preview: settledAt(100) });
+
+    expect(fitView).not.toHaveBeenCalled();
   });
 
   it('fica onde a pessoa a pôs, depois que ela mexe', () => {

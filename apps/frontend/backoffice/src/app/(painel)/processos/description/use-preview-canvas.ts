@@ -1,5 +1,11 @@
 import { NodeChangeset, useReactFlow, useViewportStore } from '@xyflow/react';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  type SyntheticEvent,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 
 import type { ProcessNode } from '../process-graph';
 import { WHOLE_DRAWING_VIEW } from '../whole-drawing-view';
@@ -8,6 +14,7 @@ import type { CanvasPreview } from './canvas-preview';
 const PROPOSED_CLASS = 'process-editor__proposed';
 const PAN_MS = 300;
 const MARGIN = 120;
+const MINIMAP = '.react-flow__minimap';
 
 export interface PreviewNodesParams {
   readonly preview: CanvasPreview | undefined;
@@ -97,11 +104,20 @@ function reducedMotion(): boolean {
   );
 }
 
+function sameIds(
+  known: ReadonlySet<string>,
+  shown: ReadonlySet<string>,
+): boolean {
+  return known.size === shown.size && [...known].every((id) => shown.has(id));
+}
+
 /**
- * Leva a câmera ao bloco proposto que nasceu fora da vista e, quando a prévia termina, ao desenho inteiro, só
- * enquanto a pessoa não mexeu nela.
+ * Leva a câmera ao bloco proposto que nasceu fora da vista e, quando a geração ou a prévia termina, ao desenho
+ * inteiro, só enquanto a pessoa não mexeu nela. Com a geração terminada, enquadra de novo se os blocos mudam.
  *
- * NOTE: `markMoved` recebe o evento do `onMoveStart`, que é nulo quando o movimento veio do código.
+ * NOTE: `markMoved` recebe o evento do `onMoveStart`, que é nulo quando o movimento veio do código. O React Flow move
+ * por código também no zoom pelos botões e no minimapa: os botões chamam `takeOver`, e o minimapa, que não repassa
+ * eventos, é ouvido no canvas por `takeOverOnMinimap`.
  */
 export function usePreviewCamera(preview: CanvasPreview | undefined) {
   const { getViewport, setCenter, fitView } = useReactFlow();
@@ -109,13 +125,22 @@ export function usePreviewCamera(preview: CanvasPreview | undefined) {
   const height = useViewportStore((state) => state.height);
   const moved = useRef(false);
   const seen = useRef<ReadonlySet<string>>(new Set());
+  const wasComplete = useRef(false);
 
   const follow = useEffectEvent((shown: CanvasPreview | undefined) => {
     const known = seen.current;
+    const knownComplete = wasComplete.current;
     seen.current = shown?.proposedIds ?? new Set();
+    wasComplete.current = shown?.complete === true;
     const ended = shown === undefined && known.size > 0;
-    if (ended && !moved.current && !tooSmall({ width, height })) {
-      void fitView(WHOLE_DRAWING_VIEW);
+    const settled =
+      shown?.complete === true &&
+      !(knownComplete && sameIds(known, shown.proposedIds));
+    if (ended || settled) {
+      if (!moved.current && !tooSmall({ width, height })) {
+        void fitView(WHOLE_DRAWING_VIEW);
+      }
+      return;
     }
     const arrived = shown?.graph.nodes.findLast(
       (node) => shown.proposedIds.has(node.id) && !known.has(node.id),
@@ -138,10 +163,20 @@ export function usePreviewCamera(preview: CanvasPreview | undefined) {
 
   useEffect(() => follow(preview), [preview]);
 
+  const takeOver = () => {
+    moved.current = true;
+  };
+
   return {
+    takeOver,
+    takeOverOnMinimap: ({ target }: SyntheticEvent) => {
+      if (target instanceof Element && target.closest(MINIMAP) !== null) {
+        takeOver();
+      }
+    },
     markMoved: (event: unknown) => {
       if (event) {
-        moved.current = true;
+        takeOver();
       }
     },
   };

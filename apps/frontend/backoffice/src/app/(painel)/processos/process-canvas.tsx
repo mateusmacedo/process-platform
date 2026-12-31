@@ -170,6 +170,8 @@ export function ProcessCanvas({
                   previewNodes ? onPreviewChange : editor.onNodesChange
                 }
                 onMoveStart={camera.markMoved}
+                onPointerDownCapture={camera.takeOverOnMinimap}
+                onWheelCapture={camera.takeOverOnMinimap}
                 onEdgesChange={editor.onEdgesChange}
                 onNodeDragStart={editor.onDragStart}
                 onNodeDragStop={editor.onDragStop}
@@ -194,12 +196,17 @@ export function ProcessCanvas({
               >
                 {editor.path.length === 0 ? (
                   <LanesLayer
-                    lanes={editor.lanes}
-                    onResizeLane={editor.resizeLane}
+                    lanes={preview?.lanes ?? editor.lanes}
+                    onResizeLane={preview ? undefined : editor.resizeLane}
                   />
                 ) : null}
                 <Background gap={SNAP_GRID[0]} />
-                <Controls showFitView={false} showInteractive={false} />
+                <Controls
+                  showFitView={false}
+                  showInteractive={false}
+                  onZoomIn={camera.takeOver}
+                  onZoomOut={camera.takeOver}
+                />
                 <MiniMap pannable zoomable />
               </ReactFlow>
             </ReconnectingEdgeProvider>
