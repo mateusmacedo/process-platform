@@ -60,6 +60,9 @@ function candidatesFor({ graph, nodeId, value }: Candidates): DataCandidate[] {
     );
 }
 
+/** O código que o `process` dá à condição de ramo que ele não aceita. */
+const REFUSED_CONDITION = 'rule-condition';
+
 interface Locating {
   readonly graph: Graph;
   readonly issue: ValidationIssue;
@@ -72,9 +75,9 @@ function conditionOf({ graph, issue }: Locating): string {
 }
 
 function diagnosisOf({ graph, issue }: Locating): DataDiagnosis | null {
-  const { nodeId, itemId, field, message } = issue;
+  const { nodeId, itemId, code, message } = issue;
   const read = readCondition(conditionOf({ graph, issue }));
-  if (field !== 'condition' || !nodeId || !itemId || read === undefined) {
+  if (code !== REFUSED_CONDITION || !nodeId || !itemId || read === undefined) {
     return null;
   }
   const { stepKey, dataKey, value } = read;
@@ -179,9 +182,8 @@ export function onlyMissingData({
     errors.every((issue) => {
       const asked: ValidationIssue = {
         ...issue,
-        code: '',
+        code: REFUSED_CONDITION,
         itemId: issue.branchId ?? issue.itemId,
-        field: 'condition',
       };
       const found = diagnoseData({ document, issues: [asked], levelPath });
       return found !== null;

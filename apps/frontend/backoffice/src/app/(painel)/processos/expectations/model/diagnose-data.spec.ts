@@ -6,11 +6,11 @@ import { diagnoseData, swapReference } from './diagnose-data';
 
 const ISSUE: ValidationIssue = {
   key: 'unknown_data:alcada:alto',
-  code: 'unknown_data',
+  code: 'rule-condition',
   severity: 'error',
   nodeId: 'alcada',
   itemId: 'alto',
-  field: 'condition',
+  field: 'branches',
   message: 'O dado citado não existe.',
 };
 
