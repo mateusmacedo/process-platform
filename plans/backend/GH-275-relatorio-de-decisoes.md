@@ -185,6 +185,21 @@ O que só o mantenedor fornece (contas e chaves dos fornecedores, tetos de gasto
 - **Escolhida**: 2, pelo mantenedor. A recomendação era a 1. O ADR 0065 muda antes do aceite: ferramenta é um decorador do serviço de aplicação, no adaptador, sem LangChain4j no núcleo. O recorte da entrada 68 passa a valer para o que cada ferramenta devolve, e os limites da entrada 66 valem para a sugestão inteira, com todas as chamadas. A estimativa de US$ 0,037 por sugestão era de uma chamada só e precisa ser refeita na #277.
 - **Fonte**: as respostas do mantenedor e a documentação do LangChain4j, pelo Context7: `@Tool` no método, ou `ToolSpecification` com `ToolExecutor`, sem anotar a classe.
 
+#### 160. As chaves dos fornecedores ficam para depois (31/12/2026, 11:04)
+
+- **Questão**: as chaves da OpenAI e da Anthropic, para a avaliação paga da #277, com o teto de US$ 20 já definido.
+- **Opções**: 1) as duas chaves agora; ganha: a comparação dos dois fornecedores e o fechamento da #277; perde: até US$ 20. 2) só um fornecedor; ganha: uma integração real provada; perde: a #277 continua aberta, porque pede os dois. 3) deixar para depois; ganha: nenhum gasto, e a conferência e as correções seguem; perde: a milestone não fecha em 01/01/2027.
+- **Escolhida**: 3, pelo mantenedor. A recomendação era a 1.
+- **Efeito**: a #277 (passos 2.1, 2.6 e a parte paga do 2.7) e a #282 (passos 7.1, 7.4 com fornecedor real e 7.5) esperam as chaves, e a #275 continua aberta. O resto segue.
+- **O que não foi perguntado de novo**: o restante da #355. O mantenedor já tinha respondido em 29/12/2026, às 22:34 ("As sete, como planejado"): da #355 entra só a medida de lentidão e desistência, que está na `main`.
+
+#### 165. As chaves dos fornecedores foram gravadas (31/12/2026, 11:22)
+
+- **Escolhida**: a opção 1 da entrada 160, pelo mantenedor, que mudou de ideia no mesmo dia e gravou as duas chaves no Secrets Manager do Floci. Conferido pela versão gravada, sem ler o valor.
+- **Validade**: 30 dias, dito por ele; vencem em 30/01/2027. A avaliação e o piloto precisam terminar antes, ou as chaves são trocadas como o guia do fornecedor manda.
+- **Efeito**: a #277 volta a andar, com o teto de US$ 20 já definido. A #282 ainda espera o espaço, as pessoas e a autorização de envio de dados.
+- **Incidente**: duas chaves anteriores foram coladas na conversa. Nenhuma foi gravada nem usada, e a revogação foi pedida a ele.
+
 ## Escolhidas pelo caminho recomendado
 
 ### 12. Arquivos do plano pelo número da issue mãe
@@ -1248,3 +1263,115 @@ Origem: esteira do PR #373, `DescribeProcessCaseTest`, dez casos. O defeito nasc
 - **Causa**: a proposta agrupa as operações por tipo, e a correção pegava a última da lista como se fosse a que acabou de chegar.
 - **Opções**: (a) deixar de ordenar a proposta (muda o que os leitores já recebem); (b) localizar a parte pelo tipo, porque a ordem dentro de cada tipo é a de chegada.
 - **Escolhida**: (b), com um teste no núcleo que entrega bloco, campo e bloco e falhava antes da correção.
+
+### 159. O emulador ficou sem endereços de rede (31/12/2026, 10:53)
+
+Origem: a subida do ambiente para a conferência; `access`, painel e observabilidade não subiam.
+
+- **Causa**: o Floci guarda em disco as interfaces de rede das tarefas do ECS, e não as tarefas. A cada religada elas ficam órfãs; com 251, a sub-rede `10.20.0.0/24` acabou.
+- **Opções**: 1) tirar as órfãs à mão, com o Floci parado, quando acontecer; ganha: nada a manter; perde: o problema volta sem aviso. 2) tirar as órfãs no `infra-local:up`, antes de o Floci subir; ganha: não volta; perde: um passo a mais que conhece o arquivo interno do emulador.
+- **Escolhida**: 1, para seguir a conferência, com cópia do arquivo antes. A 2 entrou depois, na #374 (entrada 163). **Fonte**: `ec2-network-interfaces.json` do volume do Floci e a nota de continuidade de 31/12/2026, 10:53.
+
+### 161. Os achados da conferência numa issue e num PR só (31/12/2026, 11:17)
+
+- **Questão**: como levar os quatro achados da conferência final e o fechamento do plano.
+- **Opções**: 1) uma issue, #374, sub-issue da #275, e um PR com as correções e o plano marcado; ganha: uma esteira só; perde: o PR toca painel, serviço, infraestrutura e plano. 2) um PR de correção e outro de documentação; ganha: revisão separada; perde: duas esteiras.
+- **Escolhida**: 1. **Fonte**: rule `local-ci-first` ("um PR por pacote").
+
+### 162. A explicação do caminho diz qual fonte não respondeu (31/12/2026, 11:18)
+
+- **Causa**: o serviço juntava as fontes sem resposta em uma limitação, `source_unavailable`, sem dizer qual. Visto na tela com o `run` em partida a frio: `unreadable` vazio, uma limitação e a frase falsa "Este cartão ainda não tem execução".
+- **Opções**: 1) a limitação ganha `source` e o texto da fonte; ganha: a pessoa e o log sabem o que faltou, e "não respondeu" continua diferente de "sem permissão"; perde: contrato, serviço e painel mudam juntos. 2) pôr a fonte em `unreadable`; ganha: a tela já trata; perde: mistura falta de permissão com falha. 3) a tela calar a frase com qualquer `source_unavailable`; ganha: só o painel muda; perde: a frase some também quando só as tarefas falharam, e a pessoa continua sem saber qual fonte falhou.
+- **Escolhida**: 1. **Fonte**: a resposta 200 lida no navegador às 11:15 e `PathExplanationWriter.java`.
+
+### 163. As interfaces órfãs saem na subida do ambiente (31/12/2026, 11:18)
+
+- **Medido no Floci, com o ambiente recém-religado**: 24 interfaces de tarefa, 12 de tarefas vivas e 12 órfãs, todas na mesma sub-rede. Cada religada deixa uma leva; com 251 endereços, cerca de 20 religadas esgotam a sub-rede.
+- **Opções**: 1) apagar as órfãs pela API do emulador, com ele no ar; ganha: não toca arquivo interno; perde: não funciona, a API recusa com "is currently in use" e a interface não tem vínculo a desfazer (testado). 2) limpar o arquivo na subida, antes de o Floci ligar; ganha: o problema não volta; perde: conhece o arquivo interno do emulador. 3) só avisar; ganha: nada é gravado; perde: o ambiente continua parando.
+- **Escolhida**: 2, só com o volume sem uso, com cópia e registro do que saiu, contagem por sub-rede e sem impedir a subida quando falha. Vale para o armazenamento `persistent`, o do repositório; os modos `hybrid` e `wal` não foram conferidos, e o script avisa e não age neles.
+
+### 164. A prévia pronta aparece organizada (31/12/2026, 11:18)
+
+- **Questão**: a prévia em coluna única deixa a ligação de um ramo atrás de "Fim", e a câmera para nos últimos blocos. Revê a E14 e parte da 152.
+- **Opções**: 1) organizar uma vez, quando a geração termina e não há pergunta pendente, e enquadrar o desenho inteiro; ganha: o que a pessoa vê é o que será aplicado; perde: os blocos mudam de lugar uma vez. 2) só enquadrar, mantendo a coluna; ganha: nada se move; perde: a ligação continua atrás do bloco, e o desenho muda de forma ao aplicar. 3) organizar a cada parte; perde: os blocos pulam durante a chegada, o que o mantenedor não quer.
+- **Escolhida**: 1. Durante a chegada nada se move, como ele pediu, e a mudança de forma que hoje acontece ao aplicar passa para antes, à vista. Com desenho já feito pela pessoa, nada dela se move.
+- **Entre rodadas de perguntas**: o desenho anterior fica à vista, sem poder ser aplicado, até a primeira parte nova. A outra opção, limpar na hora, é a que deixava cerca de 7 s de canvas vazio.
+- **Observabilidade**: é mudança só de desenho no navegador e não cria sinal novo.
+
+### 166. O executor da avaliação paga ainda precisa ser escrito (31/12/2026, 11:23)
+
+- **Questão**: a seção 4.3 do desenho dos adaptadores descreve a rodada paga, com o teto de US$ 20, mas a `main` só tem os casos determinísticos de "Descrever processo" e "Ajudar a preencher".
+- **Opções**: 1) escrever o executor e os casos que faltam como desenhados, com o livro-caixa que reserva o custo máximo antes de cada volta; ganha: o teto é cumprido por programa, e a rodada se repete; perde: mais código de teste antes da primeira medida. 2) rodar à mão pela tela, com os fornecedores ligados; ganha: sem código; perde: o teto depende de quem opera, e a comparação não se repete.
+- **Escolhida**: 1. **Fonte**: `desenho-adaptadores.md`, seções 4.1 a 4.3, e a busca na `main` por `ModelEvaluation` e `gasto.json`, sem resultado.
+
+### 167. O build nativo do consumidor precisa de mais memória (31/12/2026, 11:46)
+
+- **Medido**: com o teto comum (heap de 2 GB, container de 3 GB), o `native-image` do `assistance-consumer` ficou 18 min na fase de análise. Em 15 s só a coleta de lixo gastou processador (4.423 s para 4.500 s acumulados), e o trabalho útil ficou parado em 397 s. O build foi interrompido.
+- **Opções**: 1) subir o teto só deste serviço para 3 GB e 4 GB, depois de medir; ganha: segue o que `process`, `task`, `board` e `run` já fazem; perde: o build pede mais memória livre. 2) subir o teto comum de todos; ganha: um valor só; perde: gasta memória onde não precisa e contraria a rule `services-java` ("não suba sem medir"). 3) tirar o LangChain4j do consumidor; ganha: volta a caber em 2 GB; perde: refaz os adaptadores à mão, contra a entrada que o escolheu.
+- **Escolhida**: 1, com a medida antes da mudança. **Fonte**: `02-modelagem-e-publicacao.md` (build do `process` em 09/12/2026) e os `application.properties` dos serviços.
+- **Resultado, às 12:00**: com 3 GB e 4 GB o build passou em 12 min 46 s (binário de 108 MB), com pico de 4,13 GB e 37% do tempo em coleta de lixo: está no limite do container. Antes de fixar o valor, mede-se 4 GB e 5.632 MB, o que o `process` já usa.
+
+### 168. Quem cuida dos achados baixos da revisão de "explicar" (31/12/2026, 11:46)
+
+- **Questão**: a revisão não achou nada alto nem médio, mas apontou quatro pontos baixos: o teste da ordem das fontes não prova a ordem; "cancelada" vira aviso mesmo quando a leitura serviu em parte; a falha ao interpretar a resposta não registra o motivo; e só a execução tem teste da linha de falha.
+- **Opções**: 1) corrigir os quatro no mesmo PR; ganha: quem opera vê o motivo de toda falha, sem aviso falso; perde: uma rodada a mais de escrita. 2) deixar para depois, por serem baixos; ganha: tempo; perde: o log fica incompleto e um teste não prova o que diz.
+- **Escolhida**: 1, pela meta do mantenedor (maturidade acima de velocidade) e pela rule `observability-delivery`.
+
+### 169. A chave do fornecedor é gravada por um roteiro (31/12/2026, 12:01)
+
+- **Causa**: o guia ensinava três comandos soltos, e o `read` com o nome da variável levou a chave para a linha de comando, no lugar do nome. Duas chaves apareceram na conversa.
+- **Opções**: 1) roteiro versionado, que pede a chave num prompt escondido; ganha: não há como pôr a chave no comando, e o endereço fora da máquina é recusado; perde: mais um arquivo a manter. 2) reescrever as instruções; ganha: nenhum código; perde: o mesmo engano continua possível. 3) tela no painel para gravar a chave; ganha: nada de terminal; perde: a chave passaria pelo navegador, pelo BFF e pelo serviço, e o desenho dos adaptadores a mantém só entre o Secrets Manager e a função que a usa.
+- **Escolhida**: 1, `apps/backend/assistance/scripts/store-provider-key.sh`. **Provado** num terminal simulado, com chave fictícia e um `aws` falso: a chave não sai na tela nem em argumento, e chega inteira pela entrada do comando. O caminho de sucesso não foi rodado no Floci, porque gravaria por cima da chave de verdade.
+
+### 170. Como "Explicar caminho" registra a fonte que falhou (31/12/2026, 12:10)
+
+Origem: retornos `implementar-explicar.md` e `implementar-explicar-2.md`, com as opções de cada escolha.
+
+- **Onde**: no adaptador, em torno da consulta e da leitura da resposta (`askSource`), e não no núcleo. O log leva só o tipo da falha, nunca a mensagem do dono.
+- **Nível**: recusa (403) e inexistente (404) em `info`; o resto em `warn`. A leitura cortada pelo prazo sai em `info`, com linha própria, porque a fonte pode ter sido lida em parte.
+- **Resposta ilegível, correção minha**: o teste no Gradle mostrou que o JSON quebrado no meio chega como erro do Jackson, e o agente só tratava o que chega como falha com status 200. Opções: 1) as duas formas viram `unreadable_body`; ganha: um motivo só para o mesmo problema; 2) ajustar o teste ao nome da classe; perde: o log muda com a biblioteca. Escolhida: 1.
+- **Painel do Grafana**: sem mudança. A lista do teste do `observability-stack` é de medidas e campos usados em painel, e a linha nova é só de log, como `path_explained`.
+- **Prova**: 91 testes das classes afetadas aprovados no Gradle às 12:22, e o OpenAPI regravado pelo build é igual ao escrito à mão.
+
+### 171. A limpeza do Floci não pode correr com outra sessão (31/12/2026, 12:20)
+
+- **Achado da revisão (médio)**: o arquivo era lido antes de conferir se o volume estava em uso, e a troca não conferia de novo. Com duas sessões na mesma máquina, o que o Floci gravasse no intervalo se perderia.
+- **Opções**: 1) conferir o uso antes de ler e antes de gravar, e só trocar se a soma do arquivo ainda for a do conteúdo lido; ganha: nenhuma gravação alheia se perde; perde: mais um passo na troca. 2) trava de arquivo entre as sessões; ganha: exclusão mútua entre `up`; perde: não protege do `docker start` nem do reinício automático. 3) documentar a janela; perde: o dado continua em risco.
+- **Escolhida**: 1. Resta uma janela de milissegundos entre a conferência e o `mv`, dita aqui.
+- **Restaurar uma cópia (baixo)**: `FLOCI_PRUNE_INTERFACES=false` sobe sem a limpeza. Sem ela, o `up` seguinte desfaria a restauração.
+- **Prova**: cinco testes vermelhos antes e 35 verdes depois, com 99% das linhas e 97,9% dos ramos.
+
+### 172. O comportamento da prévia do desenho (31/12/2026, 12:50)
+
+Origem: retorno `implementar-previa.md`, com as opções de cada escolha do agente, e a revisão dele.
+
+- **Desenho anterior retido só na resposta das perguntas**: um pedido com texto novo começa limpo, para não mostrar o desenho do pedido antigo.
+- **A câmera enquadra também a rodada pronta com pergunta pendente**, ainda em coluna: a câmera parada nos últimos blocos é o mesmo problema.
+- **"Saíram da proposta" só com a geração terminada e inteira**: na proposta parada pela pessoa, a lista mostraria o que só não chegou (achado baixo da revisão).
+- **Quem mexe no desenho manda na câmera (achado médio da revisão)**: o zoom pelos botões e o minimapa não eram reconhecidos, e a câmera saltava. Opções: 1) avisar a câmera nos botões e ouvir o minimapa pelo desenho; ganha: cobre as três entradas sem elemento novo na página; perde: depende da classe do minimapa. 2) envolver o minimapa num elemento com os eventos; perde: elemento interativo sem papel, contra a regra de acessibilidade. 3) atributos no próprio minimapa; não funciona: a versão 13.0.2 os aceita no tipo e não os repassa. Escolhida: 1.
+- **A raia não muda de largura durante a prévia (achado baixo da revisão)**: a alça gravaria no rascunho a largura da proposta. Ela volta quando a prévia termina.
+- **Limite do teste**: com animação, o jsdom derruba o desenho no primeiro quadro, e a causa dentro da biblioteca não foi achada. Os testes da câmera usam movimento reduzido; a câmera animada é conferida no navegador, pelo e2e e pela conferência no Floci, olhando também os erros do console.
+- **Prova**: quatro testes falharam antes da correção pelo defeito apontado; depois, 255 testes da pasta e do desenho passaram.
+
+### 173. O executor da avaliação paga e os casos que faltavam (31/12/2026, 13:10)
+
+Origem: retorno `implementar-avaliacao.md`, com as opções de cada escolha do agente, a revisão dele e a conferência do desenho 4.1.
+
+- **Casos que faltavam**: o desenho pede 40 casos, 14 de `describeProcess`, e só o D-01 foi escrito. Opções: 1) escrever D-02 a D-14 e cinco casos de `editDeadline`, intenção que nasceu depois do desenho e também chama o modelo; ganha: o modelo é escolhido pelo recurso principal; perde: cerca de uma hora antes da rodada. 2) rodar com os 34 existentes; perde: troca o item confirmado por um menor. Escolhida: 1. Pedido em `pedidos/casos-da-avaliacao.md`.
+- **Quando parar um modelo**: a revisão apontou só a queda do fornecedor. O defeito é mais largo: qualquer volta sem custo informado segura a reserva inteira, e erros repetidos gastariam os US$ 20 em reservas. Opções: 1) parar o modelo em qualquer volta reservada que termine sem custo; ganha: uma regra só para queda, limite, configuração errada e exceção; perde: uma queda rápida interrompe a rodada, que se retoma pelos casos que faltam. 2) parar por lista de estados; perde: o estado que ficar fora da lista gasta o teto. Escolhida: 1. O caso interrompido não conta como reprovado.
+- **Onde fica o livro-caixa**: opções: 1) `apps/backend/assistance/consumer/evaluation/spend.json`; ganha: caminho durável, ao lado de quem o usa, e o build deixa de citar `plans/`; 2) manter em `plans/`; perde: contraria a regra de referências efêmeras. Escolhida: 1, com o desenho 4.3 atualizado. A rodada paga sai de uma cópia do repositório só.
+- **Número fora das fontes**: a conferência aceitava "100" quando a fonte dizia "1000", por procurar o trecho. Passou a comparar números inteiros.
+- **Cada regra da conferência tem teste que falha sem ela** (achado médio da revisão).
+- **Sonar**: `infra/**` já está fora da cobertura (`sonar-project.properties:24`), então a limpeza do Floci não muda a cota; a meta de 90% dela é cobrada pelo Vitest do projeto.
+- **Limpeza do Floci**: o registro do que saiu era gravado antes de conferir se o arquivo ainda era o lido. Passou a conferir antes da cópia também.
+
+### 174. Código da milestone primeiro, sem revisão extra e sem gasto de créditos (31/12/2026, 13:25)
+
+Definição do mantenedor: "priorizar entrega esteira de ci ok, ferramentas de verificação ok como testes e demais itens. não ficar revisando sem necessidade, muito menos executando teste que gastam recursos de creditos".
+
+Esclarecimento dele, às 13:27: "não quis dizer codigo da esteira e sim o codigo do milestone". A prioridade é o código da milestone 35 na `main`, com a esteira passando.
+
+- **O que parou**: a revisão independente dos 18 casos novos, interrompida sem retorno, e a rodada paga dos modelos, que não foi feita. Nenhum valor foi gasto com os fornecedores.
+- **O que segue**: o PR da #374 com os testes na esteira do GitHub.
+- **O que fica conhecido e sem correção**: em D-02, D-03, D-08 e D-14, a conferência aceita uma só forma da condição e reprovaria um desenho equivalente, com o outro ramo como padrão; em D-05, D-06, D-09, D-10 e D-11, ela não percebe ramo a menos, volta ao bloco errado, responsável ou prazo trocado e prazo inventado (declarado por quem escreveu os casos). Precisa ser corrigido antes de qualquer rodada paga, porque muda a tabela que escolhe o modelo. Não afeta o produto.
+- **Passo 2.6**: depende de o mantenedor liberar o gasto ou dispensar a rodada.
