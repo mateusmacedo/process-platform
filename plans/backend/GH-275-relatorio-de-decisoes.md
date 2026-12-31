@@ -1150,3 +1150,93 @@ Origem: job `Análise` do PR #371. Portão, as quatro notas, cobertura nova (93,
 - **Expressão regular do valor em português**: separada em número e escala, em vez de uma só. O texto passa a ser normalizado, e o "ã" escrito em dois caracteres também é lido, com teste.
 - **Servidor falso com `Thread.sleep`**: responde depois, por agendamento, sem segurar a thread.
 - **Contexto do React recriado a cada quadro** (tabela de expectativas e ajuste assistido): memorizado; quem lê só redesenha quando algo muda.
+
+### 146. A ordem da implantação no ambiente local (31/12/2026, 07:01)
+
+- **Questão**: a nota mandava aplicar o Terraform `data` por último, para o evento de espaço excluído só ser entregue com os consumidores novos de pé; o `assistance` só sobe com os parâmetros que o `data` grava.
+- **Opções**: `data` por último (o `assistance` não sobe); `data` primeiro (o evento novo chega a consumidor antigo, que o recusa); consumidores que já existiam, `data`, `assistance`, BFF e painel.
+- **Escolhida**: a terceira. **Prova**: os quatro destinos de `workspace.deleted.v1` (assistance, board, integration e run) conferidos, e `assistance:smoke` com pedido respondido pela fila.
+- **Achado do emulador**: na primeira passada, o Floci 2.7.0 perdeu um de três destinos da mesma regra gravados ao mesmo tempo (`board-inbox`), e o `apply` falhou; a segunda passada completou. Ambiente limpo pode repetir a falha. Fica no relato, sem contorno no Terraform: rodar o `apply` de novo resolve, e o provedor da AWS não tem essa corrida.
+
+### 147. A primeira chamada a uma função fria passa do limite do BFF (31/12/2026, 08:17)
+
+- **Medido**: `backoffice-bff:smoke` com 502 na lista de processos e na de execuções, e a tela com 502 em `node-types`, `connections` e `activity-types`; o log do BFF mostra 10.000 ms, o limite dele. As mesmas chamadas respondem 200 em seguida.
+- **Opções**: aumentar o limite do BFF (a tela espera mais e a falha real demora a aparecer); aquecer as funções na implantação (só o ambiente local ganha); manter o limite, com o aviso e o "Tentar de novo" que a tela já mostra.
+- **Escolhida**: manter. O tempo é o da JVM a frio no emulador com 256 MB, e não foi medido na AWS. Levar no relato.
+
+### 148. O navegador da conferência (31/12/2026, 08:18)
+
+- **Opções**: o navegador do serviço compartilhado (recusou o certificado local); aceitar o certificado na máquina (muda configuração fora do repositório); o Playwright do repositório com `ignoreHTTPSErrors`, como o e2e.
+- **Escolhida**: a terceira. A entrada é pela tela `/entrar`, com duas pessoas criadas no Cognito do Floci.
+
+### 149. A proposta não aparecia aos poucos (31/12/2026, 08:26)
+
+Origem: conferência pela tela, com a fila e o consumidor reais (#372).
+
+- **Medido**: o consumidor grava uma parte a cada 0,8 s; o painel leu a sugestão às 11:22:11 e só voltou a ler às 11:22:21, com tudo pronto. Os 8 blocos apareceram juntos no fim da geração, revelados um a um pela tela.
+- **Causa**: o registro de mudanças só entrega o que mudou há mais de 1 s (`ChangeFeed.SETTLING`), para o cursor não pular o que ainda está sendo gravado. O índice da sugestão guarda só a última mudança, e cada parte a leva para o fim: mudando mais rápido do que a margem, ela nunca é entregue. Os testes simulam o canal e não viram.
+- **Opções**: (a) tirar a margem na leitura do `assistance` (o cursor pode pular uma mudança gravada fora de ordem, inclusive a última); (b) reler por tempo na tela com o canal aberto (mais leituras em todo pedido, e o aviso deixa de servir); (c) pôr cada parte no índice (até 60 itens a mais por pedido, e a página passa a repetir a sugestão); (d) entregar já o que está dentro da margem, sem mover o cursor até lá.
+- **Escolhida**: (d). O aviso é só um chamado para ler: o repetido é descartado pela revisão no painel (`use-realtime.ts`), e o cursor continua seguro. Vale só para o `assistance`, onde o item anda; os outros donos gravam um item por mudança.
+
+### 150. O resultado da sugestão não chegava ao serviço (31/12/2026, 08:32)
+
+Origem: conferência pela tela (#372): `404` em `POST .../assistance/suggestions/{suggestionId}/resolution` ao aplicar a proposta.
+
+- **Causa**: a rota está no OpenAPI, no serviço e no BFF, mas falta nos eventos do `serverless.yml` do `assistance`, e o gateway a recusa. O teste do serviço não passa pelo gateway, e o e2e simula o BFF. A tela não mostra o erro, porque o registro do resultado não pode atrapalhar quem aplicou.
+- **Conferido**: a comparação do OpenAPI com o `serverless.yml` dos sete serviços em Lambda só acusa essa rota.
+- **Opções**: só acrescentar a rota (a próxima esquecida passa de novo); acrescentar a rota e uma checagem de texto do contrato contra o gateway, no `pnpm lint` e na esteira.
+- **Escolhida**: a segunda, no padrão do `check-openapi-success.mjs`.
+
+### 151. "1.000" virava 1 na regra proposta (31/12/2026, 08:52)
+
+Origem: conferência pela tela (#372), "Descrever a regra": a tela mostrou `Valor interpretado: 1` para um pedido de mil reais.
+
+- **Causa**: ao aceitar uma parte, a revisão calcula o valor canônico (`1000`) e o descarta: grava o texto do modelo (`"1.000"`). Só a proposta final leva o canônico. A tela monta e aplica a mudança pelas partes, e lê `"1.000"` como 1. O e2e usa partes simuladas já com o número canônico, e o teste do serviço confere só a proposta final.
+- **Opções**: (a) a tela usar a proposta final ao aplicar (durante a geração ainda mostraria o valor errado, e todo cliente da API precisaria saber disso); (b) aceitar as duas formas na leitura (`1.234` fica ambíguo: pode ser 1234 ou 1,234); (c) gravar a parte já com o valor canônico e não reinterpretar o que já foi lido.
+- **Escolhida**: (c). O valor escrito pelo modelo é lido uma vez, quando a parte entra; as revisões seguintes o recebem como canônico.
+
+**Forma final da 151**: `Suggestion.examined` devolve um `PartVerdict` (a parte já com o valor canônico e a recusa, se houver), e `DeliverPart` grava a parte do veredito. A proposta final não reinterpreta o que as partes já trouxeram lido.
+
+### 152. O rótulo e a ligação cobriam o bloco seguinte (31/12/2026, 09:11)
+
+Origem: conferência pela tela (#372): "Demais" ficava por cima de "Aprovação Diretoria", e o clique no bloco caía no rótulo.
+
+- **Causa**: o layout automático não reservava espaço para a ligação que pula uma camada, e a proposta aplicada mantinha a coluna única da prévia.
+- **Opções**: (a) organizar o desenho a cada parte que chega (os blocos mudariam de lugar durante a chegada); (b) desviar só os rótulos (a ligação continuaria por cima do bloco); (c) reservar uma vaga nas camadas puladas e organizar ao aplicar.
+- **Escolhida**: (c). A prévia segue em coluna, para nada se mover enquanto chega. Ao aplicar num nível vazio, o desenho é organizado; num nível com desenho, nada do que a pessoa posicionou se move. A câmera enquadra o todo no fim da prévia, se a pessoa não mexeu nela.
+
+### 153. "Erro de avaliação" aparecia como divergência (31/12/2026, 09:11)
+
+Origem: conferência das expectativas com o motor real (#372).
+
+- **Causa**: a leitura olhava os problemas da simulação antes da decisão aberta, e os simuladores usavam códigos que o motor não emite.
+- **Opções**: (a) o motor deixar de listar o problema quando há decisão aberta (muda o contrato para todos os clientes); (b) a tela ler primeiro a decisão aberta.
+- **Escolhida**: (b), com os simuladores passando a usar os códigos reais do motor (`missing-fields` e `rule-undecided`).
+
+### 154. A causa do encerramento aparecia em inglês (31/12/2026, 09:11)
+
+Origem: "Explicar caminho" no cartão concluído mostrou "Causa: completed" (#372).
+
+- **Opções**: (a) o serviço devolver o texto pronto (o código deixaria de servir a outros clientes); (b) o painel traduzir o código, como já faz com os erros.
+- **Escolhida**: (b), com os quatro valores do contrato do `run`. Causa desconhecida não é mostrada crua.
+
+### 155. A promoção do worker faltou na implantação (31/12/2026, 09:11)
+
+Origem: conferência no Floci: a execução ficou sem worker até a promoção da versão.
+
+- **Causa**: o passo `promote run-worker`, que está no guia de ordem de implantação, foi pulado por quem conferia.
+- **Opções**: (a) promover à mão e seguir; (b) mudar o alvo de implantação para promover sozinho (tira do operador a escolha do momento, que o versionamento do worker prevê).
+- **Escolhida**: (a). Não é defeito do código.
+
+### 156. Respostas 500 com a máquina saturada (31/12/2026, 09:11)
+
+Origem: um `500` ao pedir uma sugestão e outro ao assumir uma tarefa, na conferência no Floci.
+
+- **Conferido**: no primeiro, o log mostra duas tentativas ao DynamoDB além de 2 s. No segundo não há linha de erro no log; o trace para depois de duas leituras no DynamoDB, com 5,8 s no total. A mesma causa é provável, e não provada.
+- **Opções**: (a) aumentar os limites de tempo (esconde a saturação do emulador e atrasa a falha em produção); (b) manter os limites.
+- **Escolhida**: (b). As duas operações passaram na repetição.
+
+### 157. A exclusão de espaço é provada no fim, com o espaço da conferência (31/12/2026, 09:11)
+
+- **Opções**: (a) criar um espaço vazio só para excluir (não prova o cancelamento de execução nem a limpeza das sugestões); (b) excluir o espaço da conferência depois da última reconferência.
+- **Escolhida**: (b): ele foi criado para isto e tem execução aberta, tarefa e sugestões.
