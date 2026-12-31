@@ -13,7 +13,7 @@ import type { ProcessEditorState } from '../use-process-editor';
 import { canvasPreviewOf } from './canvas-preview';
 import type { DescriptionSession } from './description-session';
 import { isStaleProposal, type ProposalBaseline } from './model/stale-proposal';
-import { isWorking } from './suggestion-state';
+import { canBecomeStale, isWorking } from './suggestion-state';
 import { useApplyProposal } from './use-apply-proposal';
 import { useGuardedRequest } from './use-guarded-request';
 import { usePreviewMaterialization } from './use-preview-materialization';
@@ -135,7 +135,7 @@ export function useDescriptionFlow({
 
   const stale =
     baseline !== null &&
-    phase !== 'idle' &&
+    canBecomeStale({ phase, hasParts: parts.length > 0 }) &&
     isStaleProposal({ requested: baseline, current });
   const dropStale = useEffectEvent(discardAsObsolete);
   useEffect(() => {

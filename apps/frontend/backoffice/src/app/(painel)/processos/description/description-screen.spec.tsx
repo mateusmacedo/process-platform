@@ -248,6 +248,22 @@ describe('Descrever processo: montagem', () => {
 });
 
 describe('Descrever processo: falhas', () => {
+  it('mantém o motivo da falha quando a pessoa segue editando à mão', async () => {
+    const screen = await describing();
+    screen.fake.finish('s-1', { status: 'failed', failure: 'timed_out' });
+    await pass(5000);
+    await until(() => body().getByText('A resposta demorou mais que o prazo.'));
+
+    await press('Inserir Anotação');
+    await pass(1000);
+
+    expect(
+      body().getByText('A resposta demorou mais que o prazo.'),
+    ).toBeTruthy();
+    expect(body().queryByText(new RegExp(OBSOLETE))).toBeNull();
+    expect(resolutionsOf(screen)).toEqual([]);
+  });
+
   it('mostra o motivo, tenta de novo com chave nova ou segue à mão', async () => {
     const screen = await describing();
     screen.fake.finish('s-1', { status: 'failed', failure: 'timed_out' });
