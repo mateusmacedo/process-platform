@@ -288,6 +288,32 @@ describe('applyRule', () => {
     );
   });
 
+  it('keeps the other branch rule and the field visibility rule when swapping the operator', () => {
+    const ruled = (operator: string) =>
+      documentOf({
+        visibleWhen: 'formulario.valor > 500',
+        decision: {
+          branches: [
+            {
+              id: 'alto',
+              label: 'Alto',
+              condition: `etapas.pedido.valor${operator}1000`,
+            },
+            {
+              id: 'medio',
+              label: 'Médio',
+              condition: 'etapas.pedido.valor > 100',
+            },
+            { id: 'normal', label: 'Normal' },
+          ],
+        },
+      });
+
+    const after = apply(ruled('>'), comparison({ operator: '>=' }));
+
+    expect(after).toEqual(ruled('>='));
+  });
+
   it('writes a new condition and pins the cited keys in one document', () => {
     const before = documentOf();
 

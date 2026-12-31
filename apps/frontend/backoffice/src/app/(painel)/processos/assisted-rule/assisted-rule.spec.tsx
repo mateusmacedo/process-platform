@@ -31,13 +31,38 @@ interface Design {
   readonly condition?: string;
   /** Falso deixa o bloco e o campo comparados sem chave escrita. */
   readonly keyed?: boolean;
+  /** Acrescenta outra regra de ramo e uma regra de exibição, que a proposta não toca. */
+  readonly otherRules?: boolean;
 }
 
-function documentWith({ condition = CONDITION, keyed = true }: Design) {
+const OTHER_BRANCH = {
+  id: 'medio',
+  label: 'Médio',
+  condition: 'etapas.pedido.valor > 100',
+};
+
+function documentWith({
+  condition = CONDITION,
+  keyed = true,
+  otherRules = false,
+}: Design) {
+  const visibility = otherRules
+    ? { visibleWhen: 'formulario.valor > 500' }
+    : {};
+  const otherBranches = otherRules ? [OTHER_BRANCH] : [];
+  const otherEdges = otherRules
+    ? [link({ source: 'alcada', target: 'fim', sourceHandle: 'medio' })]
+    : [];
   const key = (value: string) => (keyed ? { key: value } : {});
   const fields = [
     { id: 'f-valor', label: 'Valor', type: 'number', ...key('valor') },
-    { id: 'f-obs', label: 'Observação', type: 'text', key: 'observacao' },
+    {
+      id: 'f-obs',
+      label: 'Observação',
+      type: 'text',
+      key: 'observacao',
+      ...visibility,
+    },
   ].map((field) => ({ ...field, required: false })) as BlockData['fields'];
   return documentOf({
     nodes: [
@@ -56,6 +81,7 @@ function documentWith({ condition = CONDITION, keyed = true }: Design) {
           defaultBranchId: 'normal',
           branches: [
             { id: 'alto', label: 'Alto', condition },
+            ...otherBranches,
             { id: 'normal', label: 'Normal' },
           ],
         },
@@ -67,6 +93,7 @@ function documentWith({ condition = CONDITION, keyed = true }: Design) {
       link({ source: 'pedir', target: 'alcada' }),
       link({ source: 'alcada', target: 'fim', sourceHandle: 'alto' }),
       link({ source: 'alcada', target: 'fim', sourceHandle: 'normal' }),
+      ...otherEdges,
     ],
   });
 }
@@ -174,13 +201,33 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function savedDesign({ processes }: Screen) {
+function draftDocument({ processes }: Screen) {
+  const id = processes.summaries()[0]?.id as string;
+  const document = processes.draftOf(id)?.document ?? {};
+  return structuredClone(document) as unknown as ProcessDocument;
+}
+
+async function savedDocument(screen: Screen) {
+  const { processes } = screen;
   const saved = saves(processes).length;
   await press('Salvar rascunho');
   await until(() => expect(saves(processes).length).toBeGreaterThan(saved));
-  const id = processes.summaries()[0]?.id as string;
-  const document = processes.draftOf(id)?.document ?? {};
-  const { graph } = document as unknown as ProcessDocument;
+  return draftDocument(screen);
+}
+
+function withHighBranchCondition(
+  document: ProcessDocument,
+  condition: string,
+): ProcessDocument {
+  const changed = structuredClone(document);
+  const decision = changed.graph.nodes.find((node) => node.id === 'alcada');
+  const high = decision?.data.branches?.[0] as { condition?: string };
+  high.condition = condition;
+  return changed;
+}
+
+async function savedDesign(screen: Screen) {
+  const { graph } = await savedDocument(screen);
   const [pedir, alcada] = ['pedir', 'alcada'].map(
     (nodeId) => graph.nodes.find((node) => node.id === nodeId)?.data,
   );
@@ -249,6 +296,27 @@ describe('assisted adjustment of a branch', () => {
       blockKey: undefined,
       fieldKey: undefined,
     });
+  });
+
+  it('undoes and redoes the change without touching anything else in the document', async () => {
+    const screen = await open({ otherRules: true });
+    const before = draftDocument(screen);
+    await ask({ screen, command: DESCRIBE_RULE, proposed: AT_LEAST });
+    await press('Aplicar');
+    const applied = await savedDocument(screen);
+
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    const undone = await savedDocument(screen);
+    await press('Refazer');
+    const redone = await savedDocument(screen);
+
+    const expected = withHighBranchCondition(
+      before,
+      'etapas.pedido.valor >= 1000',
+    );
+    expect(applied).toEqual(expected);
+    expect(undone).toEqual(before);
+    expect(redone).toEqual(expected);
   });
 
   it('discards the proposal without changing the draft', async () => {

@@ -1,5 +1,5 @@
-import { act, fireEvent } from '@testing-library/react';
-import { failed, kindOfStatus } from '@/shared/api/api-result';
+import { act, fireEvent, within } from '@testing-library/react';
+import { failed, kindOfStatus, succeeded } from '@/shared/api/api-result';
 import type { SuggestionQuestion } from '@/shared/api/assistance-contract';
 import { assistanceErrorMessage } from '@/shared/api/assistance-errors';
 import { activateReporter } from '@/shared/api/client-events';
@@ -8,7 +8,9 @@ import {
   fakeProcessApi,
 } from '@/shared/api/process-api-fake';
 import type { ProcessDocumentPayload } from '@/shared/api/process-contract';
+import { defaultWorkspaceReader } from '@/shared/process/workspace-directory';
 
+import type { ProcessDocument } from '../model/document';
 import { mockReactFlow } from '../react-flow-test-setup';
 import { twoProcesses } from '../workspace-test-kit';
 import {
@@ -283,6 +285,27 @@ describe('Descrever processo: falhas', () => {
     expect(saves(screen.processes)).toEqual([]);
   });
 
+  it('diz que o fornecedor está fora do ar, sem proposta nem gravação', async () => {
+    const screen = await describing();
+    const drawing = canvasText();
+
+    screen.fake.finish('s-1', {
+      status: 'failed',
+      failure: 'provider_unavailable',
+    });
+    await pass(5000);
+
+    await until(() =>
+      body().getByText('O fornecedor do modelo está fora do ar.'),
+    );
+    expect(button('Tentar de novo').disabled).toBe(false);
+    expect(button('Continuar à mão').disabled).toBe(false);
+    expect(body().queryByRole('region', { name: /proposta/i })).toBeNull();
+    expect(canvasText()).toBe(drawing);
+    expect(saves(screen.processes)).toEqual([]);
+    expect(screen.assistance.requestSuggestion).toHaveBeenCalledTimes(1);
+  });
+
   it('mostra o limite atingido sem repetir sozinho', async () => {
     const screen = await openWorkspace();
     await createForDescription(screen);
@@ -312,6 +335,12 @@ describe('Descrever processo: falhas', () => {
 async function apply() {
   await press(APPLY);
   await until(() => expect(button('Desfazer').disabled).toBe(false));
+}
+
+function savedCandidates(screen: Screen, label: string) {
+  const { graph } = JSON.parse(savedDraft(screen.processes)) as ProcessDocument;
+  const saved = graph.nodes.find((node) => node.data.label === label);
+  return saved?.data.candidates;
 }
 
 describe('Descrever processo: aplicar', () => {
@@ -384,6 +413,39 @@ describe('Descrever processo: aplicar', () => {
     });
 
     expect(savedDraft(screen.processes)).toContain('"candidates":[]');
+  });
+
+  it('grava como candidato o responsável escolhido na prévia', async () => {
+    const reader = vi
+      .spyOn(defaultWorkspaceReader, 'workspace')
+      .mockResolvedValue(
+        succeeded({
+          roles: [{ id: 'r-1', name: 'Diretoria' }],
+          members: [{ personId: 'p-1', name: 'Bruno' }],
+        }),
+      );
+    try {
+      const screen = await previewReady();
+      const field = await until(() =>
+        body().getByRole('combobox', {
+          name: 'Responsável de Aprovação Diretoria',
+        }),
+      );
+      await until(() => within(field).getByRole('option', { name: 'Bruno' }));
+
+      await act(async () => {
+        fireEvent.change(field, { target: { value: 'person:p-1' } });
+      });
+      await apply();
+      await press('Salvar rascunho');
+      await pass(1000);
+
+      expect(savedCandidates(screen, 'Aprovação Diretoria')).toEqual([
+        { kind: 'person', id: 'p-1' },
+      ]);
+    } finally {
+      reader.mockRestore();
+    }
   });
 
   it('não trava o aplicar quando o desfecho não é registrado', async () => {

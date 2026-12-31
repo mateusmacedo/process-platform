@@ -134,6 +134,41 @@ describe('expectations of a rule in the simulation', () => {
     expect(table().textContent).not.toContain('6 de 6');
   });
 
+  it('mostra a falha do serviço na linha e a conta como divergência', async () => {
+    const unreachable: ProcessSimulator = async () => ({
+      ok: false,
+      error: {
+        kind: 'unexpected',
+        message: 'Não foi possível falar com o serviço.',
+        status: 500,
+      },
+    });
+    open(referenceDocument(ABOVE), unreachable);
+    expecting(/999,99/, 'Compras');
+
+    await runTable();
+
+    expect(rowOf(/999,99/).textContent).toContain(
+      'Não foi possível falar com o serviço.',
+    );
+    expect(rowOf(/999,99/).textContent).toContain('divergência');
+    expect(rowOf(/1\.000,00/).textContent).toContain('sem expectativa');
+  });
+
+  it('mostra na linha que a simulação não chegou à decisão', async () => {
+    const alwaysAsking: ProcessSimulator = async (body) =>
+      succeeded(referenceProcess({ ...body, answers: [] }));
+    open(referenceDocument(ABOVE), alwaysAsking);
+    expecting(/999,99/, 'Compras');
+
+    await runTable();
+
+    expect(rowOf(/999,99/).textContent).toContain(
+      'A simulação não chegou à decisão',
+    );
+    expect(rowOf(/999,99/).textContent).toContain('divergência');
+  });
+
   it('diz que o erro de avaliação não se aplica quando a condição não pode falhar', async () => {
     open(referenceDocument(''));
 
