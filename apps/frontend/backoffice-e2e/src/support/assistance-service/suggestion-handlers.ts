@@ -39,7 +39,7 @@ const requestSuggestion: Handler = ({ world, params, body }) => {
 };
 
 const readSuggestion: Handler = (request) => {
-  const { id, status, partial, revision, parts, failure } =
+  const { id, status, partial, revision, parts, failure, unguaranteedData } =
     suggestionOf(request);
   const afterPart = Number(request.query.get('afterPart') ?? 0);
   const delivered = status === 'cancelled' ? [] : parts;
@@ -53,6 +53,9 @@ const readSuggestion: Handler = (request) => {
       revision,
       parts: delivered.filter((part) => part.seq > afterPart),
       ...(failure === undefined ? {} : { failure }),
+      ...(unguaranteedData === undefined
+        ? {}
+        : { proposal: { unguaranteedData } }),
     },
   };
 };
