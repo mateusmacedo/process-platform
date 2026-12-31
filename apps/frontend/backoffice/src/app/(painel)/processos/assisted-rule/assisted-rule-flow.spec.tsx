@@ -128,7 +128,11 @@ describe('assisted rule with unknown data', () => {
     });
     await reveal(1);
 
-    await until(() => body().getByText('O dado "frete" não existe.'));
+    await until(() =>
+      body().getByText('Não há dado anterior para o que você pediu'),
+    );
+
+    expect(body().getByText('O dado "frete" não existe.')).toBeTruthy();
   });
 });
 

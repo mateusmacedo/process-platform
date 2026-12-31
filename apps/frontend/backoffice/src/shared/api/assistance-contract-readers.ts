@@ -291,6 +291,7 @@ export function toSuggestion(value: unknown): SuggestionData | null {
     return null;
   }
   const failure = optionalText(value.failure);
+  const unknownData = optionalText(value.unknownData);
   return {
     ...state,
     partial,
@@ -298,6 +299,7 @@ export function toSuggestion(value: unknown): SuggestionData | null {
     parts,
     ...toProgress(value),
     ...(failure === undefined ? {} : { failure }),
+    ...(unknownData === undefined ? {} : { unknownData }),
     ...(isRecord(proposal) ? { proposal: proposalOf(proposal) } : {}),
   };
 }
