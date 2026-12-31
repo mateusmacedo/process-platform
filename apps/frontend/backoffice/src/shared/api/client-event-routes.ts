@@ -59,6 +59,7 @@ const API_WORDS: ReadonlySet<string> = new Set([
   'due',
   'duplicates',
   'events',
+  'explanations',
   'executions',
   'field-checks',
   'fields',

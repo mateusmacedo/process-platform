@@ -1,8 +1,12 @@
 'use client';
 
 import '@xyflow/react/dist/style.css';
-import { ReactFlowProvider } from '@xyflow/react';
-import { type Ref, useState } from 'react';
+import {
+  ReactFlowProvider,
+  useInternalNode,
+  useReactFlow,
+} from '@xyflow/react';
+import { type Ref, useEffect, useRef, useState } from 'react';
 import type { ContractReader } from '@/shared/api/contract-reading-contract';
 import { useIsClient } from '@/shared/hooks/use-is-client';
 import { type BlockCatalog, LOCAL_BLOCK_CATALOG } from './block-catalog';
@@ -56,6 +60,27 @@ export interface ProcessEditorProps {
   readonly processName?: string;
   /** A descrição em curso neste processo, quando ele nasceu por "Descrever processo". */
   readonly description?: DescriptionSession;
+  /** O bloco que o editor abre já selecionado. */
+  readonly focusStepId?: string;
+}
+
+interface OpeningSelectionProps {
+  readonly stepId: string;
+}
+
+// WHY: o documento de abertura descarta a seleção. Aqui ela entra como mudança do canvas, que não grava no rascunho nem
+// no histórico, e vale uma vez, para não tirar a pessoa do que ela selecionar depois.
+function OpeningSelection({ stepId }: Readonly<OpeningSelectionProps>) {
+  const { updateNode } = useReactFlow();
+  const drawn = useInternalNode(stepId) !== undefined;
+  const done = useRef(false);
+  useEffect(() => {
+    if (drawn && !done.current) {
+      done.current = true;
+      updateNode(stepId, { selected: true });
+    }
+  }, [drawn, updateNode, stepId]);
+  return null;
 }
 
 function OpenedEditor({
@@ -72,6 +97,7 @@ function OpenedEditor({
   canSave,
   processName,
   description,
+  focusStepId,
 }: Readonly<ProcessEditorProps>) {
   const [opening] = useState(() => openEditor({ store, sample: initial }));
   return (
@@ -94,6 +120,9 @@ function OpenedEditor({
             processName={processName}
             description={description}
           />
+          {focusStepId === undefined ? null : (
+            <OpeningSelection stepId={focusStepId} />
+          )}
         </BlockCatalogProvider>
       </CallableProcessesProvider>
     </ReactFlowProvider>

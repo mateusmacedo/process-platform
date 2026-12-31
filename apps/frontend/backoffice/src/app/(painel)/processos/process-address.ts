@@ -1,5 +1,6 @@
 /** Parâmetro do endereço com o processo aberto (`/processos?processo=process-2`), usado no link que vem do quadro. */
 export const PROCESS_PARAM = 'processo';
+const ADJUSTMENT_PARAMS = ['etapa', 'ajuste', 'versao'] as const;
 
 /** Id do processo pedido no endereço da página; `null` quando o endereço não pede nenhum. */
 export function readRequestedProcess(): string | null {
@@ -17,6 +18,12 @@ export function readRequestedProcess(): string | null {
  */
 export function writeProcessAddress(definitionId: string): void {
   const url = new URL(window.location.href);
+  const previous = url.searchParams.get(PROCESS_PARAM);
+  if (previous !== null && previous !== definitionId) {
+    for (const param of ADJUSTMENT_PARAMS) {
+      url.searchParams.delete(param);
+    }
+  }
   url.searchParams.set(PROCESS_PARAM, definitionId);
   if (url.href === window.location.href) {
     return;
@@ -26,4 +33,21 @@ export function writeProcessAddress(definitionId: string): void {
     '',
     `${url.pathname}${url.search}${url.hash}`,
   );
+}
+
+/** O pedido "Propor ajuste no processo" que a explicação do caminho põe no endereço. */
+export interface AdjustmentRequest {
+  readonly processId: string;
+  readonly stepId: string;
+  readonly version?: string;
+}
+
+export function readAdjustmentRequest(): AdjustmentRequest | null {
+  const query = new URLSearchParams(window.location.search);
+  const processId = readRequestedProcess();
+  const stepId = query.get('etapa');
+  if (query.get('ajuste') !== '1' || processId === null || !stepId) {
+    return null;
+  }
+  return { processId, stepId, version: query.get('versao') ?? undefined };
 }

@@ -1,12 +1,16 @@
 'use client';
 
+import { useState } from 'react';
+
 import { usePanelApi } from '@/shared/api/panel-api-context';
+import { AdjustmentNotice } from './adjustment-notice';
 import { AssistedRuleSessionProvider } from './assisted-rule/assisted-rule-scope';
 import type { BlockCatalog } from './block-catalog';
 import { createDescriptionSession } from './description/description-session';
 import { useResumableDescription } from './description/use-resumable-description';
 import type { OpenedReady } from './load-opened-process';
 import type { Graph } from './model/blocks';
+import { readAdjustmentRequest } from './process-address';
 import { ProcessEditor } from './process-editor';
 import type { ProcessPermissions } from './process-permissions';
 import {
@@ -45,6 +49,7 @@ export function ReadyEditor({
   onDescriptionClose = () => undefined,
 }: Readonly<ReadyEditorProps>) {
   const { active, generation, catalog } = workspace;
+  const [adjustment] = useState(readAdjustmentRequest);
   const { source, refresh } = catalog;
   const resumable = useResumableDescription({
     api: usePanelApi().assistance,
@@ -105,8 +110,15 @@ export function ReadyEditor({
           resume: resumable.request ?? undefined,
         })
       : undefined;
+  const requested =
+    permissions.update && adjustment?.processId === active.id
+      ? adjustment
+      : null;
   return (
     <AssistedRuleSessionProvider value={assistedRules}>
+      {requested ? (
+        <AdjustmentNotice request={requested} store={store} />
+      ) : null}
       <ProcessEditor
         key={`${active.id}:${generation}`}
         initial={sample}
@@ -122,6 +134,7 @@ export function ReadyEditor({
         catalog={blocks}
         processName={active.name}
         description={description}
+        focusStepId={requested?.stepId}
       />
     </AssistedRuleSessionProvider>
   );

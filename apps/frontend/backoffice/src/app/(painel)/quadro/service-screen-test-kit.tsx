@@ -8,6 +8,7 @@ import {
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
 import { SwitchGuardProvider } from '@/core/session/switch-guards';
+import { createFakeAssistanceApi } from '@/shared/api/assistance-api-fake';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import { fakeBindingApi } from '@/shared/api/binding-api-fake';
 import { fakeConnectionApi } from '@/shared/api/connection-api-fake';
@@ -84,7 +85,8 @@ export function renderServiceWorkspace(
     webhooks: {} as PanelApi['webhooks'],
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
     migrations: {} as PanelApi['migrations'],
-    assistance: {} as PanelApi['assistance'],
+    assistance: createFakeAssistanceApi(),
+    explanations: {} as PanelApi['explanations'],
   };
   return render(
     <SessionProvider value={options.session ?? serviceSession()}>

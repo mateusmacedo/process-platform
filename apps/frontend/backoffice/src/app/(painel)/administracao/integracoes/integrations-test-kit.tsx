@@ -88,6 +88,7 @@ export function renderIntegrations(
     inboundIntegrations: inbound,
     migrations: {} as PanelApi['migrations'],
     assistance: {} as PanelApi['assistance'],
+    explanations: {} as PanelApi['explanations'],
   };
   const view = render(
     <FakeAppConfigProvider config={{ integrationEventsOrigin }}>

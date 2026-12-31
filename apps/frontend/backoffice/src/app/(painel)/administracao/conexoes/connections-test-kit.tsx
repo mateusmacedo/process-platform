@@ -63,6 +63,7 @@ export function renderConnections(
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
     migrations: {} as PanelApi['migrations'],
     assistance: {} as PanelApi['assistance'],
+    explanations: {} as PanelApi['explanations'],
   };
   const view = render(
     <SessionProvider value={testSession(workspaceId, MANAGER_PERMISSIONS)}>

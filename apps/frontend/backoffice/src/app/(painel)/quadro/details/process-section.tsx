@@ -22,6 +22,7 @@ import {
 import type { BoardCard, BoardLane } from '../model/board';
 import { CapacityRetry } from './capacity-retry';
 import { runSituation } from './card-run-situation';
+import { PathExplanation } from './path-explanation';
 import { ProcessDataSection } from './process-data-section';
 import { ProcessSituation } from './process-situation';
 import { ProcessStart } from './process-start';
@@ -213,7 +214,8 @@ function ProcessReading(props: Readonly<ProcessReadingProps>) {
  * Seção "Processo" do painel do card, lida do serviço `run`: a situação (com a causa, a última mudança e a próxima
  * ação, e a espera por vaga na coluna do marco que o `board` guarda no card, com "Tentar de novo" quando vence), as
  * etapas em curso com decidir e delegar, os pedidos de pausar, retomar e cancelar, o início à mão, os dados do processo
- * e a linha do tempo. Quando a execução lida começou ou terminou sem o card saber, pede ao quadro a
+ * e a linha do tempo. "Explicar caminho" não depende de ver execuções: o serviço responde com o que a pessoa pode ler.
+ * Quando a execução lida começou ou terminou sem o card saber, pede ao quadro a
  * releitura dele. Cada ação aparece só para quem tem a permissão dela; a autorização de verdade é do servidor.
  */
 export function ProcessSection(props: Readonly<ProcessSectionProps>) {
@@ -232,6 +234,14 @@ export function ProcessSection(props: Readonly<ProcessSectionProps>) {
       ) : (
         <ProcessReading {...props} scope={scope} />
       )}
+      {scope ? (
+        <PathExplanation
+          key={props.card.id}
+          workspaceId={scope.workspaceId}
+          cardId={props.card.id}
+          lanes={props.lanes}
+        />
+      ) : null}
     </section>
   );
 }

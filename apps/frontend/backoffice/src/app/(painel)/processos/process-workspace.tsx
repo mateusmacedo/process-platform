@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useOptionalSession } from '@/core/session/session-context';
+import { useAssistanceEnabled } from '@/shared/hooks/use-assistance-enabled';
 import { createIntentKeys } from '@/shared/hooks/use-intent-key';
 import { useScreenReady } from '@/shared/hooks/use-screen-ready';
 import {
@@ -19,7 +20,6 @@ import { ActivityChoicesProvider } from './activity-choices-context';
 import type { BlockCatalog } from './block-catalog';
 import { createCatalogActions } from './catalog-actions';
 import { type CatalogDialog, CatalogDialogs } from './catalog-dialogs';
-import { useAssistanceEnabled } from './description/use-assistance-enabled';
 import { sampleDocument } from './document-payload';
 import type { Graph } from './model/blocks';
 import {

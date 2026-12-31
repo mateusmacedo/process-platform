@@ -5,6 +5,7 @@ import { type BindingApi, createBindingApi } from './binding-api';
 import { type BoardApi, createBoardApi } from './board-api';
 import { type CardApi, createCardApi } from './card-api';
 import { type ConnectionApi, createConnectionApi } from './connection-api';
+import { createExplanationApi, type ExplanationApi } from './explanation-api';
 import { withForbiddenReport } from './forbidden-responses';
 import { createHttpClient } from './http-client';
 import {
@@ -43,6 +44,8 @@ export interface PanelApi {
   readonly migrations: MigrationApi;
   /** A operação assistida do espaço (configuração e sugestões) no serviço `assistance`. */
   readonly assistance: AssistanceApi;
+  /** A explicação do caminho de um cartão no serviço `assistance`. */
+  readonly explanations: ExplanationApi;
 }
 
 export interface PanelApiConfig {
@@ -84,6 +87,7 @@ export function createPanelApi(config: PanelApiConfig = {}): PanelApi {
     inboundIntegrations: createInboundIntegrationApi(client),
     migrations: createMigrationApi(client),
     assistance: createAssistanceApi(client),
+    explanations: createExplanationApi(client),
   };
 }
 

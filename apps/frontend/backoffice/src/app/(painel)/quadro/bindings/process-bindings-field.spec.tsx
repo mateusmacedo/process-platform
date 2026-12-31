@@ -11,6 +11,7 @@ import {
 import type { BoardApi } from '@/shared/api/board-api';
 import type { CardApi } from '@/shared/api/card-api';
 import type { ConnectionApi } from '@/shared/api/connection-api';
+import type { ExplanationApi } from '@/shared/api/explanation-api';
 import type { InboundIntegrationApi } from '@/shared/api/inbound-integration-api';
 import type { MigrationApi } from '@/shared/api/migration-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
@@ -302,6 +303,7 @@ describe('ProcessBindingsField', () => {
             inboundIntegrations: {} as InboundIntegrationApi,
             migrations: {} as MigrationApi,
             assistance: {} as AssistanceApi,
+            explanations: {} as ExplanationApi,
           }}
         >
           <ProcessBindingsField boardId="b-1" names={NAMES} />
