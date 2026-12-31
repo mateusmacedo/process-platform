@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import type { ApiError } from '@/shared/api/api-result';
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import type { TaskData } from '@/shared/api/task-contract';
 import { taskErrorMessage } from '@/shared/api/task-errors';
@@ -21,17 +22,36 @@ export interface UsePrioritizationParams {
   readonly workspaceId: string;
   /** A alteração deu certo: a janela fecha, e a tela mostra o aviso e lê de novo. */
   readonly onDone: (message: string) => void;
+  /** A recusa diz que a tarefa mudou: a tela lê a lista de novo. */
+  readonly onStale?: () => void;
 }
+
+const PRECONDITION_FAILED = 412;
 
 /** Alterar a prioridade de uma tarefa do workspace pelo `task`, numa janela. */
 export function usePrioritization(
   params: UsePrioritizationParams,
 ): Prioritization {
-  const { workspaceId, onDone } = params;
+  const { workspaceId, onDone, onStale } = params;
   const { tasks: api } = usePanelApi();
   const [task, setTask] = useState<TaskData | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+
+  /** WHY: sem a tarefa relida, a nova tentativa mandaria a revisão velha para sempre. */
+  async function refusalText(refused: TaskData, error: ApiError) {
+    const text = `${refused.subject}: ${taskErrorMessage(error)}`;
+    if (error.status !== PRECONDITION_FAILED) {
+      return text;
+    }
+    const read = await api.viewTask({ workspaceId, taskId: refused.taskId });
+    onStale?.();
+    if (!read.ok) {
+      return text;
+    }
+    setTask(read.value);
+    return `${text} Prioridade atual: ${priorityText(read.value.priority)}.`;
+  }
 
   async function confirm(priority: number): Promise<void> {
     if (task === null) {
@@ -42,14 +62,16 @@ export function usePrioritization(
     const result = await api.prioritizeTask({
       workspaceId,
       taskId: task.taskId,
+      revision: task.revision,
       idempotencyKey: crypto.randomUUID(),
       priority,
     });
-    setBusy(false);
     if (!result.ok) {
-      setProblem(`${task.subject}: ${taskErrorMessage(result.error)}`);
+      setProblem(await refusalText(task, result.error));
+      setBusy(false);
       return;
     }
+    setBusy(false);
     const changed = priorityText(result.value.priority);
     setTask(null);
     onDone(`${task.subject}: prioridade alterada para ${changed}.`);

@@ -20,6 +20,7 @@ const GROUP = {
   kind: 'position',
   name: 'Gerente',
   members: ['p-1', 'p-2'],
+  revision: 4,
 };
 
 describe('createAccessApi: diretório do espaço', () => {
@@ -51,12 +52,14 @@ describe('createAccessApi: diretório do espaço', () => {
       workspaceId: 'w-1',
       groupId: 'g/1',
       group: { name: 'Gerente', members: [] },
+      revision: 4,
     });
 
     expect(result).toEqual({ ok: true, value: GROUP });
     const sent = lastSent(fetchMock);
     expect(sent.url).toBe('/access/workspaces/w-1/groups/g%2F1');
     expect(sent.method).toBe('PUT');
+    expect(sent.headers['if-match']).toBe('"4"');
     expect(sent.body).toEqual({ name: 'Gerente', members: [] });
   });
 
@@ -67,12 +70,14 @@ describe('createAccessApi: diretório do espaço', () => {
       idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       groupId: 'g-1',
+      revision: 4,
     });
 
     expect(result).toEqual({ ok: true, value: undefined });
     expect(lastSent(fetchMock)).toMatchObject({
       url: '/access/workspaces/w-1/groups/g-1',
       method: 'DELETE',
+      headers: { 'if-match': '"4"' },
     });
   });
 
@@ -85,6 +90,7 @@ describe('createAccessApi: diretório do espaço', () => {
       status: 'active',
       groups: [{ kind: 'position', id: 'g-1' }],
       attributes: { regiao: 'Sul' },
+      revision: 6,
     };
     const { api, fetchMock } = apiAnswering(apiResponse({ body: member }));
 
@@ -93,12 +99,14 @@ describe('createAccessApi: diretório do espaço', () => {
       workspaceId: 'w-1',
       personId: 'p/1',
       attributes: { regiao: 'Sul' },
+      revision: 6,
     });
 
     expect(result).toEqual({ ok: true, value: member });
     const sent = lastSent(fetchMock);
     expect(sent.url).toBe('/access/workspaces/w-1/members/p%2F1/attributes');
     expect(sent.method).toBe('PUT');
+    expect(sent.headers['if-match']).toBe('"6"');
     expect(sent.body).toEqual({ attributes: { regiao: 'Sul' } });
   });
 

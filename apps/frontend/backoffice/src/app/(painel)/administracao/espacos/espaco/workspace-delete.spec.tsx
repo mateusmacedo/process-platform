@@ -107,6 +107,7 @@ describe('excluir o espaço', () => {
       expect(api.deleteWorkspace).toHaveBeenCalledWith({
         workspaceId: 'w-1',
         idempotencyKey: expect.any(String),
+        revision: 5,
       }),
     );
     await waitFor(() =>
@@ -135,6 +136,7 @@ describe('excluir o espaço', () => {
       expect(api.deleteWorkspace).toHaveBeenCalledWith({
         workspaceId: 'w-1',
         idempotencyKey: expect.any(String),
+        revision: 5,
       }),
     );
     await waitFor(() =>

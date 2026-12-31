@@ -16,8 +16,14 @@ function lastSent(fetchMock: ReturnType<typeof vi.fn>) {
 }
 
 const WORKSPACE = { id: 'w-1', name: 'Jurídico', permissions: ['boards:read'] };
-const ROLE = { id: 'r-1', name: 'Leitor', permissions: ['boards:read'] };
+const ROLE = {
+  id: 'r-1',
+  name: 'Leitor',
+  permissions: ['boards:read'],
+  revision: 3,
+};
 const MEMBER = {
+  revision: 3,
   personId: 'p-1',
   name: 'Ana',
   email: 'ana@example.com',
@@ -26,9 +32,16 @@ const MEMBER = {
   groups: [{ kind: 'group', id: 'g-1' }],
   attributes: { regiao: 'Sul' },
 };
-const GROUP = { id: 'g-1', kind: 'group', name: 'Fiscal', members: ['p-1'] };
+const GROUP = {
+  id: 'g-1',
+  kind: 'group',
+  name: 'Fiscal',
+  members: ['p-1'],
+  revision: 4,
+};
 const DETAILS = {
   ...WORKSPACE,
+  revision: 2,
   roles: [ROLE],
   groups: [GROUP],
   members: [MEMBER],
@@ -190,12 +203,14 @@ describe('createAccessApi', () => {
       idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       name: 'Contencioso',
+      revision: 2,
     });
 
     expect(result).toEqual({ ok: true, value: renamed });
     expect(lastSent(renaming.fetchMock)).toMatchObject({
       url: '/access/workspaces/w-1',
       method: 'PATCH',
+      headers: { 'if-match': '"2"' },
       body: { name: 'Contencioso' },
     });
   });
@@ -207,6 +222,7 @@ describe('createAccessApi', () => {
       idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       name: 'Contencioso',
+      revision: 2,
     });
 
     expect(result.ok).toBe(false);
@@ -218,12 +234,14 @@ describe('createAccessApi', () => {
     const result = await deleting.api.deleteWorkspace({
       workspaceId: 'w/1',
       idempotencyKey: 'chave-1',
+      revision: 2,
     });
 
     expect(result).toEqual({ ok: true, value: undefined });
     expect(lastSent(deleting.fetchMock)).toMatchObject({
       url: '/access/workspaces/w%2F1',
       method: 'DELETE',
+      headers: { 'if-match': '"2"' },
     });
   });
 
@@ -234,12 +252,14 @@ describe('createAccessApi', () => {
       idempotencyKey: 'chave-1',
       workspaceId: 'w/1',
       roleId: 'r/1',
+      revision: 3,
     });
 
     expect(result).toEqual({ ok: true, value: undefined });
     expect(lastSent(deleting.fetchMock)).toMatchObject({
       url: '/access/workspaces/w%2F1/roles/r%2F1',
       method: 'DELETE',
+      headers: { 'if-match': '"3"' },
     });
   });
 
@@ -262,11 +282,13 @@ describe('createAccessApi', () => {
       workspaceId: 'w-1',
       roleId: 'r-1',
       role: { name: 'Leitor', permissions: ['boards:read'] },
+      revision: 3,
     });
     expect(result).toEqual({ ok: true, value: ROLE });
     expect(lastSent(updating.fetchMock)).toMatchObject({
       url: '/access/workspaces/w-1/roles/r-1',
       method: 'PUT',
+      headers: { 'if-match': '"3"' },
     });
   });
 
@@ -277,11 +299,13 @@ describe('createAccessApi', () => {
       workspaceId: 'w-1',
       personId: 'p-1',
       roles: ['r-1'],
+      revision: 0,
     });
     expect(assigned).toEqual({ ok: true, value: MEMBER });
     expect(lastSent(assigning.fetchMock)).toMatchObject({
       url: '/access/workspaces/w-1/members/p-1',
       method: 'PUT',
+      headers: { 'if-match': '"0"' },
       body: { roles: ['r-1'] },
     });
 
@@ -290,9 +314,13 @@ describe('createAccessApi', () => {
       idempotencyKey: 'chave-1',
       workspaceId: 'w-1',
       personId: 'p-1',
+      revision: 5,
     });
     expect(removed).toEqual({ ok: true, value: undefined });
-    expect(lastSent(removing.fetchMock).method).toBe('DELETE');
+    expect(lastSent(removing.fetchMock)).toMatchObject({
+      method: 'DELETE',
+      headers: { 'if-match': '"5"' },
+    });
   });
 
   it('recusa a resposta fora do formato, inclusive a lista sem página', async () => {

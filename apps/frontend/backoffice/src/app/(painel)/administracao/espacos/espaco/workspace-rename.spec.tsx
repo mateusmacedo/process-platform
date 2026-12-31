@@ -89,6 +89,7 @@ describe('renomear o espaço', () => {
         idempotencyKey: expect.any(String),
         workspaceId: 'w-1',
         name: 'Contencioso',
+        revision: 5,
       }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

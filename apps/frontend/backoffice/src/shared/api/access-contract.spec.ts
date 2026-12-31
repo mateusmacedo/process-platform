@@ -24,7 +24,10 @@ describe('contrato do access', () => {
   });
 
   it('lê o membro sem nome, e-mail, agrupamentos nem atributos como vazios', () => {
-    expect(toMember({ personId: 'p-1', roles: ['r-1'] })).toEqual({
+    const read = toMember({ personId: 'p-1', roles: ['r-1'], revision: 2 });
+
+    expect(read).toEqual({
+      revision: 2,
       personId: 'p-1',
       name: '',
       email: '',
@@ -41,6 +44,7 @@ describe('contrato do access', () => {
       roles: [],
       groups: [{ kind: 'unit', id: 'u-1' }],
       attributes: { regiao: 'Sul' },
+      revision: 1,
     });
 
     expect(member?.groups).toEqual([{ kind: 'unit', id: 'u-1' }]);
@@ -48,7 +52,12 @@ describe('contrato do access', () => {
   });
 
   it('lê o estado do membro, e vale como ativo quando o estado falta ou é desconhecido', () => {
-    const pending = { personId: 'p-1', roles: ['r-1'], status: 'pending' };
+    const pending = {
+      personId: 'p-1',
+      roles: ['r-1'],
+      status: 'pending',
+      revision: 1,
+    };
 
     expect(toMember(pending)?.status).toBe('pending');
     expect(toMember({ ...pending, status: 'active' })?.status).toBe('active');
@@ -71,11 +80,17 @@ describe('contrato do access', () => {
       { personId: 'p-1', roles: [], attributes: { regiao: 1 } },
     ],
   ])('recusa o membro %s', (_caso, value) => {
-    expect(toMember(value)).toBeNull();
+    expect(toMember({ revision: 1, ...value })).toBeNull();
   });
 
   it.each(['group', 'position', 'unit'])('lê o agrupamento %s', (kind) => {
-    const group = { id: 'g-1', kind, name: 'Fiscal', members: ['p-1'] };
+    const group = {
+      id: 'g-1',
+      kind,
+      name: 'Fiscal',
+      members: ['p-1'],
+      revision: 1,
+    };
 
     expect(toGroup(group)).toEqual(group);
   });
@@ -93,7 +108,10 @@ describe('contrato do access', () => {
       { id: 'g-1', kind: 'group', name: 'Fiscal', members: [1] },
     ],
   ])('recusa o agrupamento %s', (_caso, value) => {
-    expect(toGroup(value)).toBeNull();
+    const revised =
+      typeof value === 'string' ? value : { revision: 1, ...value };
+
+    expect(toGroup(revised)).toBeNull();
   });
 
   it('lê a pessoa e recusa a que não tem id', () => {
@@ -127,9 +145,9 @@ describe('contrato do access', () => {
       { roles: [], members: [], groups: [{}] },
     ],
   ])('recusa os detalhes do espaço %s', (_caso, extra) => {
-    expect(
-      toWorkspaceDetails({ id: 'w', name: 'X', permissions: [], ...extra }),
-    ).toBeNull();
+    const details = { id: 'w', name: 'X', permissions: [], revision: 1 };
+
+    expect(toWorkspaceDetails({ ...details, ...extra })).toBeNull();
   });
 
   it('lê como sem diretório o espaço de um access que não manda os agrupamentos', () => {
@@ -139,9 +157,28 @@ describe('contrato do access', () => {
       permissions: [],
       roles: [],
       members: [],
+      revision: 1,
     });
 
     expect(details?.groups).toEqual([]);
+  });
+
+  it.each([
+    ['o papel', toRole, { id: 'r-1', name: 'Leitor', permissions: [] }],
+    [
+      'o agrupamento',
+      toGroup,
+      { id: 'g-1', kind: 'group', name: 'Fiscal', members: [] },
+    ],
+    ['o membro', toMember, { personId: 'p-1', roles: [] }],
+    [
+      'o espaço',
+      toWorkspaceDetails,
+      { id: 'w', name: 'X', permissions: [], roles: [], members: [] },
+    ],
+  ])('recusa %s sem a revisão', (_caso, read, value) => {
+    expect(read(value)).toBeNull();
+    expect(read({ ...value, revision: -1 })).toBeNull();
   });
 
   it('recusa os detalhes que não são de um espaço', () => {

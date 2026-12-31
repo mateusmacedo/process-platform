@@ -15,6 +15,7 @@ export type TaskErrorCode =
   | 'not_assignee'
   | 'not_found'
   | 'conflict'
+  | 'precondition_failed'
   | 'task_closed'
   | 'task_superseded'
   | 'task_expired'
@@ -45,6 +46,8 @@ export const TASK_ERROR_MESSAGES: Readonly<Record<TaskErrorCode, string>> = {
   not_found: 'Esta tarefa não está mais no espaço.',
   conflict:
     'Outra pessoa mexeu nesta tarefa ao mesmo tempo. Atualize a lista e tente de novo.',
+  precondition_failed:
+    'Esta tarefa foi alterada por outra pessoa depois que você a abriu. Confira o valor atual e tente de novo.',
   task_closed:
     'Esta tarefa já foi decidida ou fechada. Atualize a lista para ver as abertas.',
   task_superseded:

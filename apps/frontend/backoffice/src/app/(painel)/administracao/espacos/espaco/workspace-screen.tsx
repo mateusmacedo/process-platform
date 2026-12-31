@@ -124,11 +124,14 @@ function WorkspaceTabs({
               api={api}
               name={workspace.name}
               onChanged={onChanged}
+              revision={workspace.revision}
               workspaceId={workspace.id}
             />
             <WorkspaceDelete
               api={api}
               name={workspace.name}
+              onChanged={onChanged}
+              revision={workspace.revision}
               workspaceId={workspace.id}
             />
           </>

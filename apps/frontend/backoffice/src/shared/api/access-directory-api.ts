@@ -24,18 +24,21 @@ export interface GroupCreation extends Keyed {
 
 /** NOTE: o tipo não muda depois de criado. */
 export interface GroupChange extends Keyed {
+  readonly revision: number;
   readonly workspaceId: string;
   readonly groupId: string;
   readonly group: GroupDraft;
 }
 
 export interface GroupRemoval extends Keyed {
+  readonly revision: number;
   readonly workspaceId: string;
   readonly groupId: string;
 }
 
 /** Os atributos do membro, completos: o que não vem sai, e o objeto vazio tira todos. */
 export interface MemberAttributesChange extends Keyed {
+  readonly revision: number;
   readonly workspaceId: string;
   readonly personId: string;
   readonly attributes: MemberAttributes;
@@ -73,23 +76,25 @@ export function createAccessDirectoryApi(
         },
         read: toGroup,
       }),
-    updateGroup: ({ workspaceId, groupId, group, idempotencyKey }) =>
+    updateGroup: ({ workspaceId, groupId, group, revision, idempotencyKey }) =>
       call({
         client,
         request: {
           method: 'PUT',
           idempotencyKey,
+          ifMatch: revision,
           path: `/workspaces/${segment(workspaceId)}/groups/${segment(groupId)}`,
           body: { name: group.name, members: group.members },
         },
         read: toGroup,
       }),
-    deleteGroup: ({ workspaceId, groupId, idempotencyKey }) =>
+    deleteGroup: ({ workspaceId, groupId, revision, idempotencyKey }) =>
       call({
         client,
         request: {
           method: 'DELETE',
           idempotencyKey,
+          ifMatch: revision,
           path: `/workspaces/${segment(workspaceId)}/groups/${segment(groupId)}`,
         },
         read: nothing,
@@ -98,6 +103,7 @@ export function createAccessDirectoryApi(
       workspaceId,
       personId,
       attributes,
+      revision,
       idempotencyKey,
     }) =>
       call({
@@ -105,6 +111,7 @@ export function createAccessDirectoryApi(
         request: {
           method: 'PUT',
           idempotencyKey,
+          ifMatch: revision,
           path: `/workspaces/${segment(workspaceId)}/members/${segment(personId)}/attributes`,
           body: { attributes },
         },

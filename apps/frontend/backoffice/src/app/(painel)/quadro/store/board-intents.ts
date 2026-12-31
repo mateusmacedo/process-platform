@@ -170,6 +170,7 @@ export type CardExtraIntent =
       readonly kind: 'remove-comment';
       readonly cardId: string;
       readonly commentId: string;
+      readonly revision?: number;
     }
   | {
       readonly kind: 'add-attachment';

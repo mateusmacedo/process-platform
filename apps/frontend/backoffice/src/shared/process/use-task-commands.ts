@@ -23,6 +23,8 @@ export interface TaskCommandOutcome {
   readonly message: string;
   /** O id de cada pessoa indicada que não participa do espaço; vazio fora da reatribuição recusada por isso. */
   readonly refusedPeople: readonly string[];
+  /** A recusa é de revisão velha: a tarefa mudou e precisa ser lida de novo. */
+  readonly stale?: boolean;
 }
 
 export interface TaskCommands {
@@ -30,6 +32,8 @@ export interface TaskCommands {
   readonly busyTaskId: string | null;
   readonly run: (request: TaskCommandRequest) => Promise<TaskCommandOutcome>;
 }
+
+const PRECONDITION_FAILED = 412;
 
 const DONE_TEXT: Readonly<Record<TaskCommandRequest['kind'], string>> = {
   claim: 'tarefa assumida. Ela fica com você até decidir ou devolver.',
@@ -57,10 +61,11 @@ function send({
   if (request.kind === 'claim') {
     return api.claimTask(command);
   }
+  const revised = { ...command, revision: request.task.revision };
   if (request.kind === 'release') {
-    return api.releaseTask(command);
+    return api.releaseTask(revised);
   }
-  return api.assignTask({ ...command, candidates: request.candidates });
+  return api.assignTask({ ...revised, candidates: request.candidates });
 }
 
 /** Assumir, devolver e reatribuir as tarefas do workspace pelo `task`, um pedido por vez. */
@@ -81,6 +86,7 @@ export function useTaskCommands(workspaceId: string): TaskCommands {
       ok: false,
       message: `${subject}: ${taskErrorMessage(result.error)}`,
       refusedPeople: refusedPeopleOf(result.error),
+      stale: result.error.status === PRECONDITION_FAILED,
     };
   }
 

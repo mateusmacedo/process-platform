@@ -71,6 +71,11 @@ export function taskRefusal(params: TaskRefusalParams): ApiFailure {
 
 export const NOT_FOUND = taskRefusal({ status: 404, code: 'not_found' });
 
+export const STALE_REVISION = taskRefusal({
+  status: 412,
+  code: 'precondition_failed',
+});
+
 export interface CallerParams {
   readonly task: TaskData;
   readonly caller: FakeCaller;
@@ -250,7 +255,7 @@ export function decided(params: DecideParams): TaskChange<DecisionReceipt> {
         decision: decisionData,
       };
   return changed({
-    task: next,
+    task: { ...next, revision: task.revision + 1 },
     response: { taskId: task.taskId, state, decision: decisionData },
   });
 }
@@ -269,7 +274,12 @@ export function claimed(params: RuleParams): TaskChange<TaskData> {
     personId: context.caller.personId,
     claimedAt: FAKE_CLAIMED_AT,
   };
-  const next: TaskData = { ...task, claim, actualOwner: claim.personId };
+  const next: TaskData = {
+    ...task,
+    claim,
+    actualOwner: claim.personId,
+    revision: task.claim === null ? task.revision + 1 : task.revision,
+  };
   return changed({ task: next, response: withoutProcessData(next) });
 }
 
@@ -285,7 +295,12 @@ export function released(params: RuleParams): TaskChange<TaskData> {
   if (!isActionable(task.state)) {
     return endedRefusal(task.state);
   }
-  const next: TaskData = { ...task, claim: null, actualOwner: null };
+  const next: TaskData = {
+    ...task,
+    claim: null,
+    actualOwner: null,
+    revision: task.revision + 1,
+  };
   return changed({ task: next, response: withoutProcessData(next) });
 }
 
@@ -323,6 +338,7 @@ export function assigned(params: AssignParams): TaskChange<TaskData> {
     candidates: assignment.candidates,
     claim: null,
     actualOwner: null,
+    revision: task.revision + 1,
   };
   const next = seenBy({ task: reassigned, caller: context.caller });
   return changed({ task: next, response: withoutProcessData(next) });
@@ -338,6 +354,10 @@ export function prioritized(params: PrioritizeParams): TaskChange<TaskData> {
   if (FINAL_STATES.has(task.state)) {
     return endedRefusal(task.state);
   }
-  const next: TaskData = { ...task, priority: prioritization.priority };
+  const next: TaskData = {
+    ...task,
+    priority: prioritization.priority,
+    revision: task.revision + 1,
+  };
   return changed({ task: next, response: withoutProcessData(next) });
 }

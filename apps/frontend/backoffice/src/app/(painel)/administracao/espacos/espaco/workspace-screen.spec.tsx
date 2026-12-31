@@ -176,6 +176,7 @@ describe('WorkspaceScreen: membros', () => {
       workspaceId: 'w-1',
       personId: 'p-caio',
       roles: ['r-reader'],
+      revision: 0,
     });
     expect(api.workspace).toHaveBeenCalledTimes(2);
   });
@@ -300,6 +301,7 @@ describe('WorkspaceScreen: membros', () => {
       workspaceId: 'w-1',
       personId: 'p-bia',
       roles: ['r-reader', 'r-admin'],
+      revision: 6,
     });
   });
 
@@ -340,6 +342,7 @@ describe('WorkspaceScreen: membros', () => {
       idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       personId: 'p-ana',
+      revision: 4,
     });
   });
 
@@ -430,6 +433,7 @@ describe('WorkspaceScreen: papéis', () => {
       workspaceId: 'w-1',
       roleId: 'r-reader',
       role: { name: 'Leitor', permissions: ['boards:read', 'roles:manage'] },
+      revision: 2,
     });
   });
 
@@ -462,6 +466,7 @@ describe('WorkspaceScreen: papéis', () => {
       workspaceId: 'w-1',
       roleId: 'r-admin',
       role: { name: 'Gestor', permissions: ['members:manage'] },
+      revision: 3,
     });
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(api.workspace).toHaveBeenCalledTimes(1);

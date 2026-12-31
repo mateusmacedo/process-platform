@@ -37,6 +37,7 @@ const TASK_BODY = {
   priority: 5,
   activityState: 'active',
   actualOwner: null,
+  revision: 7,
 };
 
 const LIST_FIELDS = [
@@ -442,6 +443,7 @@ describe('createTaskApi: caixa, posse e responsável', () => {
     ['sem candidatos', { candidates: undefined }],
     ['com um candidato fora do contrato', { candidates: [{ kind: 'team' }] }],
     ['sem dizer se quem pede responde por ela', { eligible: undefined }],
+    ['sem a revisão lida', { revision: undefined }],
   ])('recusa como inesperada a tarefa %s', async (_name, missing) => {
     const { client } = clientAnswering(() =>
       apiResponse({ body: { ...TASK_BODY, ...missing } }),
@@ -471,6 +473,7 @@ describe('createTaskApi: caixa, posse e responsável', () => {
     const released = await api.releaseTask({
       ...command,
       idempotencyKey: 'key-2',
+      revision: 7,
     });
     const release = lastSent();
 
@@ -484,6 +487,8 @@ describe('createTaskApi: caixa, posse e responsável', () => {
       url: '/panel-api/v1/workspaces/w-1/tasks/run-1.a-1/claims/current',
     });
     expect(release.headers['idempotency-key']).toBe('key-2');
+    expect(release.headers['if-match']).toBe('"7"');
+    expect(claim.headers['if-match']).toBeUndefined();
     expect(claimed).toMatchObject({ ok: true, value: { taskId: 'run-1.a-1' } });
     expect(released.ok).toBe(true);
   });
@@ -497,6 +502,7 @@ describe('createTaskApi: caixa, posse e responsável', () => {
       workspaceId: 'w-1',
       taskId: 'run-1.a-1',
       idempotencyKey: 'key-1',
+      revision: 7,
     };
 
     await api.assignTask({
@@ -515,6 +521,7 @@ describe('createTaskApi: caixa, posse e responsável', () => {
       url: '/panel-api/v1/workspaces/w-1/tasks/run-1.a-1/assignments',
     });
     expect(several.headers['idempotency-key']).toBe('key-1');
+    expect(several.headers['if-match']).toBe('"7"');
     expect(several.body).toEqual({
       candidates: [
         { kind: 'person', id: 'p-2' },
@@ -567,6 +574,7 @@ describe('createTaskApi: atributos de instância', () => {
       taskId: 'run-1.a-1',
       idempotencyKey: 'key-1',
       priority: 0,
+      revision: 7,
     });
 
     const sent = lastSent();
@@ -576,6 +584,7 @@ describe('createTaskApi: atributos de instância', () => {
       body: { priority: 0 },
     });
     expect(sent.headers['idempotency-key']).toBe('key-1');
+    expect(sent.headers['if-match']).toBe('"7"');
     expect(result).toMatchObject({ ok: true, value: { priority: 0 } });
   });
 });

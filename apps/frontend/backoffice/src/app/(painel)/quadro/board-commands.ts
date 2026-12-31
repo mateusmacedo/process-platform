@@ -111,6 +111,7 @@ export interface AddCommentChange {
 export interface RemoveCommentChange {
   readonly cardId: string;
   readonly commentId: string;
+  readonly revision?: number;
 }
 
 export interface AddAttachmentChange {

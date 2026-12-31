@@ -14,12 +14,14 @@ export interface RoleCreation extends Keyed {
 }
 
 export interface RoleChange extends Keyed {
+  readonly revision: number;
   readonly workspaceId: string;
   readonly roleId: string;
   readonly role: RoleDraft;
 }
 
 export interface RoleRemoval extends Keyed {
+  readonly revision: number;
   readonly workspaceId: string;
   readonly roleId: string;
 }
@@ -48,23 +50,25 @@ export function createAccessRolesApi(client: HttpClient): AccessRolesApi {
         },
         read: toRole,
       }),
-    updateRole: ({ workspaceId, roleId, role, idempotencyKey }) =>
+    updateRole: ({ workspaceId, roleId, role, revision, idempotencyKey }) =>
       call({
         client,
         request: {
           method: 'PUT',
           idempotencyKey,
+          ifMatch: revision,
           path: `/workspaces/${segment(workspaceId)}/roles/${segment(roleId)}`,
           body: role,
         },
         read: toRole,
       }),
-    deleteRole: ({ workspaceId, roleId, idempotencyKey }) =>
+    deleteRole: ({ workspaceId, roleId, revision, idempotencyKey }) =>
       call({
         client,
         request: {
           method: 'DELETE',
           idempotencyKey,
+          ifMatch: revision,
           path: `/workspaces/${segment(workspaceId)}/roles/${segment(roleId)}`,
         },
         read: nothing,

@@ -57,14 +57,19 @@ export interface TaskCommand extends OnTask {
   readonly idempotencyKey: string;
 }
 
+/** Um pedido que altera a tarefa sobre a revisão lida dela (`If-Match`). */
+export interface RevisedTaskCommand extends TaskCommand {
+  readonly revision: number;
+}
+
 /** Trocar os candidatos da tarefa; quem a tinha assumido a solta. */
-export interface TaskAssignment extends TaskCommand {
+export interface TaskAssignment extends RevisedTaskCommand {
   /** A lista inteira, que substitui a que a tarefa tinha: de 1 a 20 candidatos, ou qualquer membro sozinho. */
   readonly candidates: readonly TaskCandidate[];
 }
 
 /** Alterar a prioridade da tarefa, de 0, a mais alta, a 10, a mais baixa. */
-export interface TaskPrioritization extends TaskCommand {
+export interface TaskPrioritization extends RevisedTaskCommand {
   readonly priority: number;
 }
 
@@ -133,7 +138,9 @@ export interface TaskApi {
     file: TaskFileRequest,
   ) => Promise<ApiResult<FileDownload>>;
   readonly claimTask: (command: TaskCommand) => Promise<ApiResult<TaskData>>;
-  readonly releaseTask: (command: TaskCommand) => Promise<ApiResult<TaskData>>;
+  readonly releaseTask: (
+    command: RevisedTaskCommand,
+  ) => Promise<ApiResult<TaskData>>;
   readonly assignTask: (
     assignment: TaskAssignment,
   ) => Promise<ApiResult<TaskData>>;
@@ -292,6 +299,7 @@ export function createTaskApi(client: HttpClient): TaskApi {
         client,
         request: {
           method: 'DELETE',
+          ifMatch: command.revision,
           path: `${taskPath(command)}/claims/current`,
           idempotencyKey: command.idempotencyKey,
         },
@@ -303,6 +311,7 @@ export function createTaskApi(client: HttpClient): TaskApi {
         request: {
           method: 'POST',
           path: `${taskPath(assignment)}/assignments`,
+          ifMatch: assignment.revision,
           body: assignmentBody(assignment),
           idempotencyKey: assignment.idempotencyKey,
         },
@@ -314,6 +323,7 @@ export function createTaskApi(client: HttpClient): TaskApi {
         request: {
           method: 'PUT',
           path: `${taskPath(prioritization)}/priority`,
+          ifMatch: prioritization.revision,
           body: { priority: prioritization.priority },
           idempotencyKey: prioritization.idempotencyKey,
         },

@@ -1,4 +1,8 @@
-import { isFilledText, isRecord } from '@/shared/process/stored-values';
+import {
+  isCount,
+  isFilledText,
+  isRecord,
+} from '@/shared/process/stored-values';
 
 /** O limite de nome de espaço e de papel no `access` (`DisplayName.MAX_LENGTH`). */
 export const ACCESS_NAME_MAX_LENGTH = 80;
@@ -25,6 +29,8 @@ export interface WorkspaceRole {
   readonly id: string;
   readonly name: string;
   readonly permissions: readonly string[];
+  /** A revisão lida, enviada em `If-Match` para alterar ou excluir o papel. */
+  readonly revision: number;
 }
 
 /** O agrupamento citado por tipo e id; o nome dele está em `WorkspaceDetails.groups`. */
@@ -37,6 +43,7 @@ export interface GroupReference {
 export interface WorkspaceGroup extends GroupReference {
   readonly name: string;
   readonly members: readonly string[];
+  readonly revision: number;
 }
 
 /** `pending` é o convite que a pessoa ainda não aceitou entrando pela primeira vez. */
@@ -53,11 +60,14 @@ export interface WorkspaceMember {
   readonly groups: readonly GroupReference[];
   /** A chave e o valor de cada atributo da pessoa neste espaço. */
   readonly attributes: MemberAttributes;
+  /** A revisão do vínculo da pessoa com o espaço. */
+  readonly revision: number;
 }
 
 export type MemberAttributes = Readonly<Record<string, string>>;
 
 export interface WorkspaceDetails extends WorkspaceSummary {
+  readonly revision: number;
   readonly roles: readonly WorkspaceRole[];
   readonly groups: readonly WorkspaceGroup[];
   readonly members: readonly WorkspaceMember[];
@@ -128,8 +138,17 @@ export function toWorkspaceSummary(value: unknown): WorkspaceSummary | null {
   return toNamedPermissions(value);
 }
 
+function toRevision(value: unknown): number | null {
+  return isRecord(value) && isCount(value.revision) ? value.revision : null;
+}
+
 export function toRole(value: unknown): WorkspaceRole | null {
-  return toNamedPermissions(value);
+  const role = toNamedPermissions(value);
+  const revision = toRevision(value);
+  if (role === null || revision === null) {
+    return null;
+  }
+  return { ...role, revision };
 }
 
 const GROUP_KIND_VALUES: readonly unknown[] = GROUP_KINDS;
@@ -151,10 +170,11 @@ export function toGroup(value: unknown): WorkspaceGroup | null {
     return null;
   }
   const members = texts(value.members);
-  if (members === null) {
+  const revision = toRevision(value);
+  if (members === null || revision === null) {
     return null;
   }
-  return { ...reference, name: value.name, members };
+  return { ...reference, name: value.name, members, revision };
 }
 
 function toAttributes(value: unknown): MemberAttributes | null {
@@ -179,7 +199,11 @@ export function toMember(value: unknown): WorkspaceMember | null {
   const roles = texts(value.roles);
   const groups = listOf(value.groups ?? [], toGroupReference);
   const attributes = toAttributes(value.attributes ?? {});
+  const revision = toRevision(value);
   if (roles === null || groups === null || attributes === null) {
+    return null;
+  }
+  if (revision === null) {
     return null;
   }
   return {
@@ -190,6 +214,7 @@ export function toMember(value: unknown): WorkspaceMember | null {
     status: value.status === 'pending' ? 'pending' : 'active',
     groups,
     attributes,
+    revision,
   };
 }
 
@@ -233,10 +258,14 @@ export function toWorkspaceDetails(value: unknown): WorkspaceDetails | null {
   const roles = listOf(value.roles, toRole);
   const groups = listOf(value.groups ?? [], toGroup);
   const members = listOf(value.members, toMember);
+  const revision = toRevision(value);
   if (roles === null || groups === null || members === null) {
     return null;
   }
-  return { ...summary, roles, groups, members };
+  if (revision === null) {
+    return null;
+  }
+  return { ...summary, revision, roles, groups, members };
 }
 
 export function toMe(value: unknown): Me | null {

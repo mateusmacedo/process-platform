@@ -168,6 +168,7 @@ function BoardSteps(props: Readonly<BoardStepsProps>) {
       setNotice(message);
       reading.reload();
     },
+    onStale: reading.reload,
   });
 
   function finishDecision(receipt: DecisionReceipt) {

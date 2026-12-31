@@ -18,10 +18,11 @@ import type { Update } from './field-controls';
 const details: WorkspaceDetails = {
   id: 'ws-1',
   name: 'Compras',
+  revision: 1,
   permissions: [],
   roles: [
-    { id: 'r-2', name: 'Financeiro', permissions: [] },
-    { id: 'r-1', name: 'Diretoria', permissions: [] },
+    { id: 'r-2', name: 'Financeiro', permissions: [], revision: 1 },
+    { id: 'r-1', name: 'Diretoria', permissions: [], revision: 1 },
   ],
   groups: [],
   members: [
@@ -33,6 +34,7 @@ const details: WorkspaceDetails = {
       status: 'active',
       groups: [],
       attributes: {},
+      revision: 1,
     },
     {
       personId: 'p-1',
@@ -42,6 +44,7 @@ const details: WorkspaceDetails = {
       status: 'active',
       groups: [],
       attributes: {},
+      revision: 1,
     },
   ],
 };

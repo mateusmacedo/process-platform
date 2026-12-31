@@ -5,6 +5,7 @@ import { SUBFIELD_TYPES } from '@/shared/process/fields';
 import { isFileReference } from '@/shared/process/file-reference';
 import { LIST_ITEM_TYPES } from '@/shared/process/item-values';
 import {
+  isCount,
   isDataList,
   isFilledText,
   isPositiveInteger,
@@ -313,7 +314,8 @@ export function toTask(value: unknown): TaskData | null {
     ownership === null ||
     state === undefined ||
     resolution === undefined ||
-    !isFilledText(value.nodeKind)
+    !isFilledText(value.nodeKind) ||
+    !isCount(value.revision)
   ) {
     return null;
   }
@@ -322,6 +324,7 @@ export function toTask(value: unknown): TaskData | null {
     : identity.step;
   return {
     ...identity,
+    revision: value.revision,
     ...attributes,
     ...ownership,
     stepName,

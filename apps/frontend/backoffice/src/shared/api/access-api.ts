@@ -34,6 +34,7 @@ const SAME_ORIGIN = '';
 const UNAUTHORIZED = 401;
 const FORBIDDEN = 403;
 const CONFLICT = 409;
+const PRECONDITION_FAILED = 412;
 const IDENTITY_UNAVAILABLE = 503;
 const STATUSES_WITH_SERVER_MESSAGE = new Set([
   400,
@@ -45,6 +46,9 @@ const STATUSES_WITH_SERVER_MESSAGE = new Set([
 
 /** O `code` de quando outro agrupamento do mesmo tipo já tem o nome, sem diferenciar maiúsculas. */
 export const GROUP_NAME_TAKEN = 'group_name_taken';
+
+const RECORD_CHANGED_TEXT =
+  'Este registro foi alterado por outra pessoa depois que você o abriu. Confira o valor atual e tente de novo.';
 
 /** Os `code` com o texto do próprio painel; os outros mostram a mensagem do `access`. */
 const TEXT_BY_CODE: ReadonlyMap<string, string> = new Map([
@@ -65,6 +69,9 @@ export function accessErrorMessage(error: ApiError): string {
   }
   if (error.problem?.type === ACCESS_UNAVAILABLE) {
     return error.message;
+  }
+  if (error.status === PRECONDITION_FAILED) {
+    return RECORD_CHANGED_TEXT;
   }
   const byCode = TEXT_BY_CODE.get(error.problem?.type ?? '');
   if (byCode !== undefined) {

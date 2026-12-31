@@ -7,6 +7,7 @@ import {
   NOT_FOUND,
   pageOf,
   refusal,
+  STALE_REVISION,
 } from './fake-board-records';
 import type { FakeWorld } from './fake-board-world';
 import { createFakeAttachments } from './fake-card-attachments';
@@ -16,13 +17,16 @@ type CommentsApi = Pick<
   'listComments' | 'addComment' | 'removeComment'
 >;
 
+/** WHY: o comentário não se edita, só se exclui; a revisão dele é sempre a primeira. */
+const COMMENT_REVISION = 1;
+
 interface CommentOfParams {
   readonly cardId: string;
   readonly comment: FakeComment;
 }
 
 function commentOf({ cardId, comment }: CommentOfParams): CommentData {
-  return { ...comment, cardId };
+  return { ...comment, cardId, revision: COMMENT_REVISION };
 }
 
 interface DropCommentParams {
@@ -58,6 +62,9 @@ function removeCommentRoute(world: FakeWorld): CardExtrasApi['removeComment'] {
             }
             if (comment.authorId !== CURRENT_PERSON_ID) {
               return refusal({ status: 403, code: 'forbidden' });
+            }
+            if (removal.revision !== COMMENT_REVISION) {
+              return refusal(STALE_REVISION);
             }
             dropComment({ world, cardId: card.id, commentId: comment.id });
             return succeeded(undefined);

@@ -7,6 +7,8 @@ export interface CardComment {
   readonly text: string;
   /** Id interno de quem escreveu, que é quem pode remover; só o comentário lido do serviço tem. */
   readonly authorId?: string;
+  /** A revisão lida, que a exclusão leva; só o comentário lido do serviço tem. */
+  readonly revision?: number;
 }
 
 /** Anexo do card: um link, ou um arquivo pequeno guardado como `data:` URL. */
