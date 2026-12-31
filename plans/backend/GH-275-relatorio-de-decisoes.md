@@ -1015,3 +1015,24 @@ Origem: retornos `qa-279r6`, `qa-279r6b` e `qa-280t1`.
 - **Foco na chegada da proposta**: não se move; o anúncio avisa. O pedido R6b dizia o contrário do desenho, que segue a prática de não tirar o foco de quem está digitando. Os dois testes foram acertados por quem orquestra.
 - **Tabela de expectativas**: os seis casos são os da issue #280; a tela se prova pelo editor inteiro; a origem `assisted` começa no aplicar; métrica `ClientSimulationVerified` mais uma linha de log.
 - **e2e do ajuste**: escrito e não rodado na máquina; roda na esteira.
+
+### 132. Servidor de "Explicar caminho" (31/12/2026, 02:08)
+
+Origem: retorno `backend-281b1`; testes rodados por quem orquestra (`assistance-core` e `assistance` verdes, contrato conferido).
+
+- **Decisão ou conclusão de etapa**: as duas gravam o mesmo fato (`run.step-decided.v1`). **Opções**: pelo tipo do evento; pelo tipo do bloco na versão. **Escolhida**: o bloco; sem a definição, só é decisão o fato sem ativação e com saída.
+- **Dados mostrados na decisão**: só os que a condição lê, sem avaliar a expressão; o valor aparece só na passagem mais recente. O que não se demonstra vira limitação.
+- **Execução mais recente do cartão**: o `run` lista da mais antiga para a mais nova. **Opções**: primeira página; percorrer até a última. **Escolhida**: percorrer até 10 páginas; além disso, a fonte conta como sem resposta. **Consequência**: cartão com mais de 200 execuções só se explica com a execução informada.
+- **Cartão fora do ar**: `503 board_unavailable`. As demais fontes fora do ar dão explicação parcial.
+- **Prazos**: 8 s no total, 4 s na linha do tempo, 3 s por chamada.
+- **Lacuna de teste**: os adaptadores HTTP e a passagem do token e do `X-Request-Id` depois de outra resposta não têm teste; vão num pedido próprio (`281-q1b-qa.md`).
+
+### 133. Aviso de verificação, configuração e sabotagem do "Explicar caminho" (31/12/2026, 02:25)
+
+Origem: retornos `backend-280t2` e `devops-281d1`; sabotagem por quem orquestra.
+
+- **Cota da linha de log do aviso novo**: a das medidas (120 por pessoa em 10 minutos), e não a dos erros (40), para as verificações não calarem os erros. Nível `INFO`, por ser evento de negócio.
+- **Rota no API Gateway**: o `serverless.yml` lista as rotas uma a uma; a nova entrou junto das variáveis de endereço. Nenhuma permissão IAM nova.
+- **Alerta das explicações**: nenhum; o desenho pede só gráficos.
+- **Ordem de implantação**: o `assistance` passa a depender também do `board`, do `run` e do `task`; o guia foi atualizado. Não há ciclo.
+- **Sabotagem**: chave desligada, cada permissão, execução de outro cartão e ação de ajuste reprovadas pelos testes. A marca de "último registro" escapou e ganhou asserção.

@@ -22,7 +22,8 @@ Worktree GH-279. Sem commit. Nenhum teste nem `serverless.yml` editado.
 - `go test -p 2 ./cmd/backoffice-bff/`: o teste do repasse da explicação não está entre as falhas. Falham:
   - `TestAssistanceRoutesSeguemOContratoDoAssistance`: a rota nova ainda não está no OpenAPI do `assistance`, que quem orquestra regrava (e o `contracts:sync-go`, se for o caso, depois);
   - quatro testes `TestClientEvents*` de `verification_client_event_test.go` (aviso respondido com 400): arquivo novo de outro agente, sobre o evento de verificação da regra; não toquei no código dele.
-- Java: **nada compilado nem testado** (restrição do pedido). Conferi à mão as assinaturas usadas e, com `javap`, os métodos de prazo do Mutiny 3.3.0.
+- Java: **nada compilado nem testado** (restrição do pedido). Conferidos por leitura: construtores e acessores dos records do núcleo, `Node`, `Branch`, `Checked`, as constantes de `NodeField`, os pacotes das libs importadas, `ErrorReplies.reply` e, com `javap`, o prazo do Mutiny 3.3.0. Não conferidos: `Graph.nodes()` e os acessores de `StepField` só pela declaração do record; anotações e injeção do Quarkus só por analogia com o que já existe.
+- Contrato próprio do BFF para o `assistance`: não há; só a lista de rotas e o README.
 
 ## Não testado
 
@@ -51,7 +52,9 @@ Para o relatório: cada uma com opções, escolhida, porquê e fonte.
 6. **Prazos.** 8 s no total, 4 s na linha do tempo (assinatura da B1a) e 3 s por chamada no adaptador, com `UnansweredQueries.askedAgain`. O `read-timeout` do `process` não mudou.
 7. **Execução mais recente do cartão.** Opções: primeira página; percorrer até a última. Escolhida: percorrer, com teto de 10 páginas; acima disso a fonte conta como sem resposta. Porquê: o `run` lista da mais antiga para a mais nova, 20 por página (`CardRunsResource`, `RunItem.java:90-91`); apresentar uma antiga como a última seria afirmar o falso. Consequência: cartão com mais de 200 execuções e sem `runId` não mostra a execução.
 8. **Falta de permissão e outro espaço.** Recurso de outro espaço e `runId` de outro cartão: `not_found`. Falta de `executions:read`, `processes:read` ou `tasks:read`: a explicação sai parcial, com `unreadable`.
-9. **Tarefas sem execução legível.** Até 5 páginas de `GET /tasks?state=open&boardId=`, filtradas pelo cartão; o resto vira `tasks_truncated`.
-10. **Log e medida.** Uma linha por pedido no recurso, com `outcome` (`complete`, `partial`, `refused`, `unavailable`), contagens e códigos. `unsupported` são as lacunas de leitura. Sem valor, condição nem identificador.
-11. **Expressões.** `CelExpressionEngine` montado em `UseCases` (o consumidor já cria o dele).
-12. **`ContractFields`.** Não usado: a rota não exige.
+9. **Tarefas sem execução legível.** Até 5 páginas de `GET /tasks?state=open&boardId=`, filtradas pelo cartão; o resto vira `tasks_truncated`. Recusa ou falha da lista não vira `tasks_truncated`: sai como `unreadable` ou `source_unavailable`.
+10. **Linha do tempo que falha.** Opções: só `source_unavailable`; também `timeline_truncated`. Escolhida: as duas. Porquê: a leitura ficou incompleta, e por isso os valores podem ter mudado (`value_may_have_changed`).
+11. **`cardId` ausente.** `@NotBlank`, traduzido pelo `CommonErrorMapper` da `rest-errors`, como no `access`. Sem teste.
+12. **Log e medida.** Uma linha por pedido no recurso, com `outcome` (`complete`, `partial`, `refused`, `unavailable`), contagens e códigos. `unsupported` é a contagem das limitações por código (entrada 129); `limitations` lista os códigos (desenho 6.4). `partial` quando há fonte sem permissão ou lacuna de leitura (`data_missing`, `definition_unavailable`, `references_unknown`, `tasks_truncated`, `timeline_truncated`, `source_unavailable`). Sem valor, condição nem identificador.
+13. **Expressões.** `CelExpressionEngine` montado em `UseCases` (o consumidor já cria o dele).
+14. **`ContractFields`.** Não usado: a rota não exige.
