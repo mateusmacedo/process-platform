@@ -1,0 +1,38 @@
+{
+  "id": "N-01",
+  "intent": "editBranch",
+  "design": "purchase",
+  "text": "Segue quando o centro de custo for TI",
+  "selection": {
+    "nodeId": "decisao",
+    "branchId": "alto",
+    "fieldId": ""
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "O pedido fala de um dado que o desenho não tem"
+          }
+        },
+        {
+          "name": "ask_question",
+          "arguments": {
+            "question": "O desenho não tem centro de custo. Qual dado do pedido usar?",
+            "nodeId": "decisao"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 2,
+    "questionOrLimitation": true
+  }
+}

@@ -40,6 +40,44 @@ dependencies {
   testRuntimeOnly 'io.smallrye:smallrye-fault-tolerance-standalone'
 }
 
+// WHY: a avaliação dos modelos chama os fornecedores e gasta dinheiro. A tag a
+// tira do test e, com ele, do check e do CI.
+def paidTag = 'paid'
+
 tasks.named('test') {
   systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+  useJUnitPlatform {
+    excludeTags paidTag
+  }
+}
+
+// WHY: o livro-caixa soma o gasto entre rodadas e é versionado com o relatório
+// da avaliação. Sem o arquivo, a rodada é recusada em vez de começar do zero.
+tasks.register('evaluateModels', Test) {
+  description = 'Avalia os modelos dos fornecedores. Gasta dinheiro.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform {
+    includeTags paidTag
+  }
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+  systemProperty 'quarkus.jacoco.enabled', 'false'
+  systemProperty 'assistance.evaluation.ledger',
+      file('evaluation/spend.json').absolutePath
+  systemProperty 'assistance.evaluation.output', layout.buildDirectory
+      .dir('evaluation').get().asFile.absolutePath
+  jacoco {
+    enabled = false
+  }
+  outputs.upToDateWhen { false }
+  testLogging {
+    showStandardStreams = true
+  }
+  doFirst {
+    if (System.getenv('ASSISTANCE_EVALUATION') != paidTag) {
+      throw new GradleException(
+          'A avaliação gasta dinheiro: rode com ASSISTANCE_EVALUATION=paid.')
+    }
+  }
 }

@@ -1,0 +1,104 @@
+{
+  "id": "D-04",
+  "intent": "describeProcess",
+  "design": "empty",
+  "text": "São só três passos, sempre nesta ordem e sem nenhuma exceção: o almoxarifado separa o material, o motorista faz a entrega e quem pediu assina o comprovante de recebimento.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Três tarefas em sequência, da separação ao comprovante."
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n1",
+            "kind": "start",
+            "label": "Início"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n2",
+            "kind": "human-task",
+            "label": "Separar o material"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n1",
+            "port": "out",
+            "targetId": "n2"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n3",
+            "kind": "human-task",
+            "label": "Fazer a entrega"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n2",
+            "port": "out",
+            "targetId": "n3"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n4",
+            "kind": "human-task",
+            "label": "Assinar o comprovante"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "out",
+            "targetId": "n4"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n5",
+            "kind": "end",
+            "label": "Fim"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n4",
+            "port": "out",
+            "targetId": "n5"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "stepKinds": ["end", "human-task", "human-task", "human-task", "start"],
+    "operations": [
+      {
+        "type": "connect",
+        "matches": {
+          "port": "out"
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 2
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "id": "E-01",
+  "intent": "editField",
+  "design": "purchase",
+  "text": "Pedir a justificativa só quando o valor passar de 5.000, e ela é obrigatória",
+  "selection": {
+    "nodeId": "pedido",
+    "branchId": "",
+    "fieldId": "campo-justificativa"
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A regra do campo selecionado"
+          }
+        },
+        {
+          "name": "set_field_rule",
+          "arguments": {
+            "nodeId": "pedido",
+            "fieldId": "campo-justificativa",
+            "required": true,
+            "dataKey": "valor",
+            "operator": ">",
+            "value": "5.000"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setFieldRule",
+        "matches": {
+          "nodeId": "pedido",
+          "fieldId": "campo-justificativa",
+          "required": true,
+          "dataKey": "valor",
+          "operator": ">",
+          "value": "5000"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}

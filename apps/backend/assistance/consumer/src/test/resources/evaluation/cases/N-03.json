@@ -1,0 +1,43 @@
+{
+  "id": "N-03",
+  "intent": "editBranch",
+  "design": "purchase",
+  "text": "Segue quando o fornecedor for estrangeiro",
+  "selection": {
+    "nodeId": "decisao",
+    "branchId": "alto",
+    "fieldId": ""
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "O pedido fala de um dado que o desenho não tem"
+          }
+        },
+        {
+          "name": "explain",
+          "arguments": {
+            "text": "Nada foi mudado.",
+            "references": [],
+            "limitations": ["O desenho não tem dado sobre o fornecedor."],
+            "fieldSuggestion": {
+              "fieldId": "",
+              "value": ""
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 2,
+    "questionOrLimitation": true
+  }
+}

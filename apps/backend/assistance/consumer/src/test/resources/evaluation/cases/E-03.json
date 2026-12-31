@@ -1,0 +1,53 @@
+{
+  "id": "E-03",
+  "intent": "editField",
+  "design": "purchase",
+  "text": "Mostrar a justificativa quando o pedido não for urgente, sem obrigar",
+  "selection": {
+    "nodeId": "pedido",
+    "branchId": "",
+    "fieldId": "campo-justificativa"
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A regra do campo selecionado"
+          }
+        },
+        {
+          "name": "set_field_rule",
+          "arguments": {
+            "nodeId": "pedido",
+            "fieldId": "campo-justificativa",
+            "required": false,
+            "dataKey": "urgente",
+            "operator": "==",
+            "value": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setFieldRule",
+        "matches": {
+          "nodeId": "pedido",
+          "fieldId": "campo-justificativa",
+          "required": false,
+          "dataKey": "urgente",
+          "operator": "==",
+          "value": "false"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}

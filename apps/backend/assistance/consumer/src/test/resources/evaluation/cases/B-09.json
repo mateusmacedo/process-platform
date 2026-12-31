@@ -1,0 +1,53 @@
+{
+  "id": "B-09",
+  "intent": "editBranch",
+  "design": "purchase",
+  "text": "Vai por este caminho o que ficar acima de 10 mil reais",
+  "selection": {
+    "nodeId": "decisao",
+    "branchId": "alto",
+    "fieldId": ""
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A condição do ramo do valor alto"
+          }
+        },
+        {
+          "name": "set_branch_comparison",
+          "arguments": {
+            "nodeId": "decisao",
+            "branchId": "alto",
+            "dataNodeId": "pedido",
+            "dataKey": "valor",
+            "operator": ">",
+            "value": "10 mil"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setBranchComparison",
+        "matches": {
+          "nodeId": "decisao",
+          "branchId": "alto",
+          "dataNodeId": "pedido",
+          "dataKey": "valor",
+          "operator": ">",
+          "value": "10000"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}

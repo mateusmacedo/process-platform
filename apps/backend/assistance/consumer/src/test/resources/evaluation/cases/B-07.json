@@ -1,0 +1,53 @@
+{
+  "id": "B-07",
+  "intent": "editBranch",
+  "design": "purchase",
+  "text": "Segue quando o pedido for urgente",
+  "selection": {
+    "nodeId": "decisao",
+    "branchId": "alto",
+    "fieldId": ""
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A condição do ramo do valor alto"
+          }
+        },
+        {
+          "name": "set_branch_comparison",
+          "arguments": {
+            "nodeId": "decisao",
+            "branchId": "alto",
+            "dataNodeId": "pedido",
+            "dataKey": "urgente",
+            "operator": "==",
+            "value": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setBranchComparison",
+        "matches": {
+          "nodeId": "decisao",
+          "branchId": "alto",
+          "dataNodeId": "pedido",
+          "dataKey": "urgente",
+          "operator": "==",
+          "value": "true"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "A-01",
+  "intent": "editBranch",
+  "design": "purchase",
+  "text": "Segue quando o valor for alto",
+  "selection": {
+    "nodeId": "decisao",
+    "branchId": "alto",
+    "fieldId": ""
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Falta saber um dado da regra"
+          }
+        },
+        {
+          "name": "ask_question",
+          "arguments": {
+            "question": "A partir de qual valor o pedido é alto?",
+            "nodeId": "decisao"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [],
+    "exactOperations": true,
+    "minQuestions": 1,
+    "maxQuestions": 3
+  }
+}

@@ -1,0 +1,239 @@
+{
+  "id": "D-08",
+  "intent": "describeProcess",
+  "design": "empty",
+  "text": "O funcionário pede férias informando quantos dias quer tirar. Antes de qualquer decisão, o RH confere o saldo dele. Feita a conferência, pedidos de mais de 20 dias precisam da aprovação do gerente, e se o gerente reprovar o pedido é encerrado. Os outros, e os aprovados, vão para o RH programar as férias.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Depois da conferência do saldo, a quantidade de dias pedida decide se o gerente aprova."
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n1",
+            "kind": "start",
+            "label": "Início"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n2",
+            "kind": "human-task",
+            "label": "Pedir férias"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n1",
+            "port": "out",
+            "targetId": "n2"
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f1",
+            "nodeId": "n2",
+            "label": "Quantidade de dias",
+            "fieldType": "number",
+            "key": "dias",
+            "required": true
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n3",
+            "kind": "human-task",
+            "label": "Conferir o saldo"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n2",
+            "port": "out",
+            "targetId": "n3"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n4",
+            "kind": "decision",
+            "label": "Dias pedidos"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "out",
+            "targetId": "n4"
+          }
+        },
+        {
+          "name": "add_branch",
+          "arguments": {
+            "id": "b1",
+            "nodeId": "n4",
+            "label": "Mais de 20 dias"
+          }
+        },
+        {
+          "name": "add_branch",
+          "arguments": {
+            "id": "b2",
+            "nodeId": "n4",
+            "label": "Os outros"
+          }
+        },
+        {
+          "name": "set_branch_comparison",
+          "arguments": {
+            "nodeId": "n4",
+            "branchId": "b1",
+            "dataNodeId": "n2",
+            "dataKey": "dias",
+            "operator": ">",
+            "value": "20"
+          }
+        },
+        {
+          "name": "set_default_branch",
+          "arguments": {
+            "nodeId": "n4",
+            "branchId": "b2"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n5",
+            "kind": "approval",
+            "label": "Aprovação do gerente"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n4",
+            "port": "b1",
+            "targetId": "n5"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n6",
+            "kind": "merge",
+            "label": "Férias liberadas"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n4",
+            "port": "b2",
+            "targetId": "n6"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n5",
+            "port": "approved",
+            "targetId": "n6"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n7",
+            "kind": "end",
+            "label": "Pedido recusado"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n5",
+            "port": "rejected",
+            "targetId": "n7"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n8",
+            "kind": "human-task",
+            "label": "Programar as férias"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n6",
+            "port": "out",
+            "targetId": "n8"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n9",
+            "kind": "end",
+            "label": "Fim"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n8",
+            "port": "out",
+            "targetId": "n9"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "addField",
+        "matches": {
+          "fieldType": "number"
+        }
+      },
+      {
+        "type": "addStep",
+        "matches": {
+          "kind": "decision"
+        }
+      },
+      {
+        "type": "addStep",
+        "matches": {
+          "kind": "approval"
+        }
+      },
+      {
+        "type": "setBranchComparison",
+        "matches": {
+          "operator": ">",
+          "value": "20"
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 3
+  }
+}

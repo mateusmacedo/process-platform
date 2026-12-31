@@ -1,0 +1,223 @@
+{
+  "id": "D-02",
+  "intent": "describeProcess",
+  "design": "empty",
+  "text": "Toda compra começa com o solicitante informando o valor. Se for acima de R$ 1.000, a Diretoria precisa aprovar; se a Diretoria recusar, o processo acaba ali. Com a compra aprovada, ou nos demais casos, o setor de Compras faz o pedido ao fornecedor.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Compra acima de mil reais pede a aprovação da Diretoria antes de Compras."
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n1",
+            "kind": "start",
+            "label": "Início"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n2",
+            "kind": "human-task",
+            "label": "Informar a compra"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n1",
+            "port": "out",
+            "targetId": "n2"
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f1",
+            "nodeId": "n2",
+            "label": "Valor",
+            "fieldType": "number",
+            "key": "valor",
+            "required": true
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n3",
+            "kind": "decision",
+            "label": "Valor da compra"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n2",
+            "port": "out",
+            "targetId": "n3"
+          }
+        },
+        {
+          "name": "add_branch",
+          "arguments": {
+            "id": "b1",
+            "nodeId": "n3",
+            "label": "Acima de R$ 1.000"
+          }
+        },
+        {
+          "name": "add_branch",
+          "arguments": {
+            "id": "b2",
+            "nodeId": "n3",
+            "label": "Demais casos"
+          }
+        },
+        {
+          "name": "set_branch_comparison",
+          "arguments": {
+            "nodeId": "n3",
+            "branchId": "b1",
+            "dataNodeId": "n2",
+            "dataKey": "valor",
+            "operator": ">",
+            "value": "1.000"
+          }
+        },
+        {
+          "name": "set_default_branch",
+          "arguments": {
+            "nodeId": "n3",
+            "branchId": "b2"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n4",
+            "kind": "approval",
+            "label": "Aprovação da Diretoria"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "b1",
+            "targetId": "n4"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n5",
+            "kind": "merge",
+            "label": "Compra liberada"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "b2",
+            "targetId": "n5"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n4",
+            "port": "approved",
+            "targetId": "n5"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n6",
+            "kind": "end",
+            "label": "Compra recusada"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n4",
+            "port": "rejected",
+            "targetId": "n6"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n7",
+            "kind": "human-task",
+            "label": "Fazer o pedido"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n5",
+            "port": "out",
+            "targetId": "n7"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n8",
+            "kind": "end",
+            "label": "Fim"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n7",
+            "port": "out",
+            "targetId": "n8"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "addField",
+        "matches": {
+          "fieldType": "number"
+        }
+      },
+      {
+        "type": "addStep",
+        "matches": {
+          "kind": "decision"
+        }
+      },
+      {
+        "type": "addStep",
+        "matches": {
+          "kind": "approval"
+        }
+      },
+      {
+        "type": "setBranchComparison",
+        "matches": {
+          "operator": ">",
+          "value": "1000"
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 3
+  }
+}

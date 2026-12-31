@@ -1,0 +1,37 @@
+{
+  "id": "P-04",
+  "intent": "editDeadline",
+  "design": "purchase",
+  "text": "Esse preenchimento não pode ficar parado, tem que ser rápido.",
+  "selection": {
+    "nodeId": "pedido",
+    "branchId": "",
+    "fieldId": ""
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Há um prazo curto, sem a quantidade."
+          }
+        },
+        {
+          "name": "ask_question",
+          "arguments": {
+            "question": "Em quanto tempo o pedido precisa ser preenchido?",
+            "nodeId": "pedido"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [],
+    "exactOperations": true,
+    "minQuestions": 1,
+    "maxQuestions": 2
+  }
+}

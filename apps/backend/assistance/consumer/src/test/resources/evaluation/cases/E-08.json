@@ -1,0 +1,53 @@
+{
+  "id": "E-08",
+  "intent": "editField",
+  "design": "purchase",
+  "text": "A justificativa aparece quando for urgente e passa a ser obrigatória",
+  "selection": {
+    "nodeId": "pedido",
+    "branchId": "",
+    "fieldId": "campo-justificativa"
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A regra do campo selecionado"
+          }
+        },
+        {
+          "name": "set_field_rule",
+          "arguments": {
+            "nodeId": "pedido",
+            "fieldId": "campo-justificativa",
+            "required": true,
+            "dataKey": "urgente",
+            "operator": "==",
+            "value": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setFieldRule",
+        "matches": {
+          "nodeId": "pedido",
+          "fieldId": "campo-justificativa",
+          "required": true,
+          "dataKey": "urgente",
+          "operator": "==",
+          "value": "true"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}

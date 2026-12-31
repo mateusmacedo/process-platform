@@ -1,0 +1,53 @@
+{
+  "id": "E-05",
+  "intent": "editField",
+  "design": "purchase",
+  "text": "Mostrar a urgência quando o valor for até 200",
+  "selection": {
+    "nodeId": "pedido",
+    "branchId": "",
+    "fieldId": "campo-urgente"
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A regra do campo selecionado"
+          }
+        },
+        {
+          "name": "set_field_rule",
+          "arguments": {
+            "nodeId": "pedido",
+            "fieldId": "campo-urgente",
+            "required": false,
+            "dataKey": "valor",
+            "operator": "<=",
+            "value": "200"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setFieldRule",
+        "matches": {
+          "nodeId": "pedido",
+          "fieldId": "campo-urgente",
+          "required": false,
+          "dataKey": "valor",
+          "operator": "<=",
+          "value": "200"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}
