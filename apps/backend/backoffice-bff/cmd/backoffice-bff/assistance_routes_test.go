@@ -87,6 +87,42 @@ func TestAssistanceRoutesRepassamAChaveARevisaoEOETag(t *testing.T) {
 	}
 }
 
+const resolutionPath = "/panel-api/v1/workspaces/ws-1/assistance/suggestions/s-1/resolution"
+
+func resolutionRequest(body string) *http.Request {
+	request := writingFromPanel(httptest.NewRequest(http.MethodPost, resolutionPath, strings.NewReader(body)))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Idempotency-Key", "chave-1")
+	return request
+}
+
+func TestAssistanceRoutesRelayTheResolutionWithItsKeyAndBody(t *testing.T) {
+	sent := `{"resolution":"applied","validation":{"errors":0,"warnings":2}}`
+	assistance, received := fakeService(t, http.StatusNoContent, http.Header{}, nil)
+
+	response := serveThrough(assistanceRoutesFor(assistance.URL, assistance.Client()), &stubRelay{}, &stubProvider{}, resolutionRequest(sent))
+
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d", response.StatusCode)
+	}
+	if received.method != http.MethodPost || received.path != "/v1/workspaces/ws-1/assistance/suggestions/s-1/resolution" ||
+		received.header.Get("Idempotency-Key") != "chave-1" || string(received.body) != sent {
+		t.Fatalf("unexpected call: %s %s %v %s", received.method, received.path, received.header, received.body)
+	}
+}
+
+func TestAssistanceRoutesReturnTheResolutionConflictAsItCame(t *testing.T) {
+	conflict := `{"error":{"code":"resolution_conflict","message":"x","requestId":"r"}}`
+	assistance, _ := fakeService(t, http.StatusConflict, jsonHeader(), []byte(conflict))
+
+	response := serveThrough(assistanceRoutesFor(assistance.URL, assistance.Client()), &stubRelay{}, &stubProvider{},
+		resolutionRequest(`{"resolution":"discarded"}`))
+
+	if response.StatusCode != http.StatusConflict || errorCode(t, response) != "resolution_conflict" {
+		t.Fatalf("expected 409 resolution_conflict, got %d", response.StatusCode)
+	}
+}
+
 func TestAssistanceRoutesNaoRegistramOPedidoNemASugestao(t *testing.T) {
 	var logs bytes.Buffer
 	previous := slog.Default()
