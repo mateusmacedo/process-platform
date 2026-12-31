@@ -39,20 +39,22 @@ final class ToolSchemas {
 
   static JsonSchemaElement element(OutputShape shape) {
     return switch (shape) {
-      case OutputShape.Text text -> JsonStringSchema.builder()
-          .description(text.description())
+      case OutputShape.Text(String description) -> JsonStringSchema.builder()
+          .description(description)
           .build();
-      case OutputShape.Choice choice -> JsonEnumSchema.builder()
-          .description(choice.description())
-          .enumValues(choice.options())
+      case OutputShape.Choice(String description, List<String> options) ->
+        JsonEnumSchema.builder()
+            .description(description)
+            .enumValues(options)
+            .build();
+      case OutputShape.Flag(String description) -> JsonBooleanSchema.builder()
+          .description(description)
           .build();
-      case OutputShape.Flag flag -> JsonBooleanSchema.builder()
-          .description(flag.description())
-          .build();
-      case OutputShape.ListOf list -> JsonArraySchema.builder()
-          .description(list.description())
-          .items(element(list.items()))
-          .build();
+      case OutputShape.ListOf(String description, OutputShape items) ->
+        JsonArraySchema.builder()
+            .description(description)
+            .items(element(items))
+            .build();
       case OutputShape.ObjectOf object -> object(object);
     };
   }

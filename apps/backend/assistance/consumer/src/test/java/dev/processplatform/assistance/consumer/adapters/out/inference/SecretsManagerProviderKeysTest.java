@@ -209,6 +209,7 @@ class SecretsManagerProviderKeysTest {
 
     @Override
     public void close() {
+      throw new UnsupportedOperationException();
     }
   }
 

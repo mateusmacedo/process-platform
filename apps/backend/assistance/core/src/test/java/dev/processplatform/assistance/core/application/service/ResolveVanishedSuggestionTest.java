@@ -26,10 +26,11 @@ class ResolveVanishedSuggestionTest {
     ResolveSuggestion useCase = new ResolveSuggestion(scenario.grants,
         scenario.store, vanished(), scenario.clock);
 
+    var resolving = useCase.execute(new ResolveSuggestion.Command(
+        Scenario.WORKSPACE, pending.id(), SuggestionResolution.APPLIED, null));
+
     AssistanceError error = assertThrows(AssistanceError.class,
-        () -> awaitResult(useCase.execute(new ResolveSuggestion.Command(
-            Scenario.WORKSPACE, pending.id(), SuggestionResolution.APPLIED,
-            null))));
+        () -> awaitResult(resolving));
 
     assertEquals(AssistanceError.Code.NOT_FOUND, error.code());
   }

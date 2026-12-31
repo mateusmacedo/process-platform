@@ -81,10 +81,9 @@ class RequestSlotWiringTest {
   void keepsNoSlotWhenTheSuggestionCannotBeStored() {
     RequestSuggestion failing = requesting(new RefusingCreation());
 
-    var command = command("k-1");
+    var requested = failing.execute(command("k-1"));
 
-    assertThrows(AssistanceError.class,
-        () -> awaitResult(failing.execute(command)));
+    assertThrows(AssistanceError.class, () -> awaitResult(requested));
 
     assertTrue(slots().isEmpty());
   }

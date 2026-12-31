@@ -191,6 +191,7 @@ class InferenceModeTest {
 
       @Override
       public void invalidate() {
+        throw new UnsupportedOperationException();
       }
     };
   }
@@ -205,6 +206,7 @@ class InferenceModeTest {
 
       @Override
       public void invalidate() {
+        throw new UnsupportedOperationException();
       }
     };
   }

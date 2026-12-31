@@ -21,6 +21,9 @@ import dev.processplatform.process.graph.domain.model.NodeKind;
 /** A decisão automática, a convergência e o limite de "Descrever processo". */
 class ProposalDescribeProcessTest {
 
+  private static final List<String> FORBIDDEN_VERBS = List.of("save", "publish",
+      "grant", "access", "remove", "delete", "disconnect");
+
   private static final Graph EMPTY = Graph.empty();
   private static final SuggestionSelection NOTHING = SuggestionSelection
       .nothing();
@@ -135,11 +138,10 @@ class ProposalDescribeProcessTest {
     List<String> forbidden = PartTool
         .offeredTo(SuggestionIntent.DESCRIBE_PROCESS).stream()
         .map(tool -> tool.definition().name())
-        .filter(name -> name.matches(
-            ".*(save|publish|grant|access|remove|delete|disconnect).*"))
+        .filter(name -> FORBIDDEN_VERBS.stream().anyMatch(name::contains))
         .toList();
 
-    assertTrue(forbidden.isEmpty(), () -> forbidden.toString());
+    assertTrue(forbidden.isEmpty(), forbidden::toString);
   }
 
   /** Início, pedido, decisão de dois ramos, aprovação, convergência e fins. */

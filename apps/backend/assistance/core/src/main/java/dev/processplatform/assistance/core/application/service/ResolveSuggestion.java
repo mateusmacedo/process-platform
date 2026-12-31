@@ -58,7 +58,7 @@ public final class ResolveSuggestion {
     return grants.in(command.workspace())
         .flatMap(granted -> find(command)
             .invoke(found -> requireAuthor(found, granted)))
-        .flatMap(found -> record(command, found));
+        .flatMap(found -> register(command, found));
   }
 
   private Uni<Suggestion> find(Command command) {
@@ -78,7 +78,7 @@ public final class ResolveSuggestion {
     }
   }
 
-  private Uni<ResolutionReport> record(Command command, Suggestion found) {
+  private Uni<ResolutionReport> register(Command command, Suggestion found) {
     RecordedResolution informed = new RecordedResolution(command.resolution(),
         command.validation(), clock.instant());
     return resolutions
