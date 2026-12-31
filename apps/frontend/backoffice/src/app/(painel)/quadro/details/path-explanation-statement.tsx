@@ -174,7 +174,8 @@ export function StatementItem({
       </p>
       {card ? (
         <p className="mb-1">
-          Coluna {columnName ?? card.columnId}, tipo {card.typeId}
+          Coluna {columnName ?? card.columnId}
+          {card.typeId ? `, tipo ${card.typeId}` : null}
         </p>
       ) : null}
       {data && data.length > 0 ? <RecordedData data={data} /> : null}
