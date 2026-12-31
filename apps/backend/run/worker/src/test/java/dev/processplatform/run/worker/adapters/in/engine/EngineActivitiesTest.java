@@ -27,6 +27,10 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.temporal.failure.ApplicationFailure;
+import dev.processplatform.run.core.application.service.InMemoryAppliedDeliveries;
+import dev.processplatform.run.core.domain.model.AppliedDelivery;
+import dev.processplatform.run.core.application.service.FindAppliedDelivery;
+import dev.processplatform.run.core.application.service.ArchiveAppliedDeliveries;
 import dev.processplatform.run.core.application.service.DeletedWorkspaces;
 import dev.processplatform.run.core.application.service.InMemoryWorkspaceClosures;
 import dev.processplatform.run.core.application.service.StubWorkspaceStatus;
@@ -111,6 +115,7 @@ class EngineActivitiesTest {
   private final InMemoryRetainedMessages retained = new InMemoryRetainedMessages();
   private final InMemoryWorkspaceClosures closures = new InMemoryWorkspaceClosures();
   private final StubWorkspaceStatus status = new StubWorkspaceStatus();
+  private final InMemoryAppliedDeliveries archive = new InMemoryAppliedDeliveries();
   private final EngineActivities activities = new EngineActivities(
       new ProcessApi(process, UNTRACED), new ProjectRunEffects(runs, CLOCK),
       new ApplyEngineResult(runs, CLOCK),
@@ -127,7 +132,8 @@ class EngineActivitiesTest {
                   .item(new MessageVerdict.Accepted(List.of())),
               new CelExpressionEngine(), CLOCK)),
       new CandidateLookups(new AccessApi(access, UNTRACED),
-          new AccessWaits(CLOCK)));
+          new AccessWaits(CLOCK)),
+      new ArchiveAppliedDeliveries(archive), new FindAppliedDelivery(archive));
 
   private void publish(String processId, int number, Graph graph) {
     process.publish("w-1", processId, FakeProcess.version(number, true,
@@ -901,4 +907,18 @@ class EngineActivitiesTest {
       assertEquals(1, measures.of("DeletedWorkspaceRefusals").size());
     }
   }
+  @Test
+  void findsTheDeliveryItArchivedAndNothingElse() {
+    AppliedDelivery kept = new AppliedDelivery(AppliedDelivery.Kind.MESSAGE,
+        "m-1#token-1", new MessageVerdict.Accepted(List.of("valor")));
+
+    activities.archiveDeliveries(new DeliveryArchiving("w-1", "r-1",
+        List.of(kept), "corr-1"));
+
+    assertEquals(kept, activities.findDelivery(new DeliveryLookup("w-1", "r-1",
+        AppliedDelivery.Kind.MESSAGE, "m-1#token-1", "corr-1")));
+    assertNull(activities.findDelivery(new DeliveryLookup("w-1", "r-1",
+        AppliedDelivery.Kind.REQUEST, "m-1#token-1", "corr-1")));
+  }
+
 }

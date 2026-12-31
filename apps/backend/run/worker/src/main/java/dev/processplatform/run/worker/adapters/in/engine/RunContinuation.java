@@ -56,11 +56,14 @@ public record RunContinuation(int number, RunState state, Pause pause,
    * O que já foi aplicado e pode chegar de novo: as respostas de marco, os
    * vencimentos de vaga, os sinais difundidos e os pedidos com resposta (a
    * decisão, o sinal de uma espera e a resolução), pelo id da entrega, e as
-   * mensagens, com a resposta que cada uma teve.
+   * mensagens, com a resposta que cada uma teve. Vão as mais novas; com
+   * {@code archived}, há mais antigas no arquivo das entregas aplicadas, e o
+   * componente falta nas continuações anteriores a ele.
    */
   public record Applied(List<String> answers, List<String> expiries,
       List<String> broadcasts, List<String> requests,
-      Map<String, MessageVerdict.Accepted> messages) {
+      Map<String, MessageVerdict.Accepted> messages,
+      @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean archived) {
 
     public Applied {
       answers = List.copyOf(answers);

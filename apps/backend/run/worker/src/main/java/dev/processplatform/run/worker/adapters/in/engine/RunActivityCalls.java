@@ -21,6 +21,7 @@ import dev.processplatform.process.graph.domain.model.RunState;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.run.core.domain.model.AdHocVerdict;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
+import dev.processplatform.run.core.domain.model.AppliedDelivery;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.MessageVerdict;
 import dev.processplatform.run.worker.adapters.in.engine.RetainedLookup.RetainedWait;
@@ -336,6 +337,18 @@ final class RunActivityCalls {
                 ActivityFailures.UNCERTAIN)
             .build())
         .build();
+  }
+
+  /** Arquiva as entregas que a execução vai tirar da memória. */
+  void archive(List<AppliedDelivery> deliveries) {
+    activities.archiveDeliveries(new DeliveryArchiving(input.workspaceId(),
+        input.runId(), deliveries, input.correlationId()));
+  }
+
+  /** A entrega arquivada, ou {@code null} quando ela é nova. */
+  AppliedDelivery archived(AppliedDelivery.Kind kind, String id) {
+    return activities.findDelivery(new DeliveryLookup(input.workspaceId(),
+        input.runId(), kind, id, input.correlationId()));
   }
 
   /** Grava a execução filha da ativação, antes de qualquer projeção dela. */

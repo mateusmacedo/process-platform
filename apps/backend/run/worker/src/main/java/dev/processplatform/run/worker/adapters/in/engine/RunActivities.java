@@ -1,5 +1,6 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
+import dev.processplatform.run.core.domain.model.AppliedDelivery;
 import dev.processplatform.run.worker.adapters.out.rest.ConnectionDocument;
 import dev.processplatform.run.worker.adapters.out.rest.DirectoryResolutions;
 import io.temporal.activity.ActivityInterface;
@@ -38,6 +39,12 @@ public interface RunActivities {
 
   /** Quem os candidatos da tarefa são no diretório do {@code access}. */
   DirectoryResolutions resolveCandidates(DirectoryLookup lookup);
+
+  /** Guarda as entregas que a execução vai tirar da memória (ADR 0029). */
+  void archiveDeliveries(DeliveryArchiving archiving);
+
+  /** A entrega arquivada, ou {@code null} quando ela é nova. */
+  AppliedDelivery findDelivery(DeliveryLookup lookup);
 
   /** A conexão do espaço, ou {@code null} quando ela não existe. */
   ConnectionDocument loadConnection(ConnectionRequest request);

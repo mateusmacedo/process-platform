@@ -200,7 +200,7 @@ send_json 201 POST "${access_url}/workspaces" "{\"name\":\"Smoke atividades ${ru
 workspace_id="$(jq -r .id "${body}")"
 call 200 GET "${access_url}/workspaces/${workspace_id}"
 admin_role="$(jq -r '.roles[] | select(.name == "Administrador") | .id' "${body}")"
-send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}" -H "Idempotency-Key: activities-${run_id}-access-member"
+send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}" -H "Idempotency-Key: activities-${run_id}-access-member" -H 'If-Match: "0"'
 ok "pessoa e workspace ${workspace_id} com o papel Administrador"
 
 readonly workspace_path="${process_url}/v1/workspaces/${workspace_id}"

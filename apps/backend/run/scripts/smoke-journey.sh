@@ -279,7 +279,7 @@ send_json 201 POST "${access_url}/workspaces" "{\"name\":\"Percurso run ${run_id
 workspace_id="$(jq -r .id "${body}")"
 call 200 GET "${access_url}/workspaces/${workspace_id}"
 admin_role="$(jq -r '.roles[] | select(.name == "Administrador") | .id' "${body}")"
-send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}" -H "Idempotency-Key: journey-${run_id}-access-member"
+send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${person_id}" "{\"roles\":[\"${admin_role}\"]}" -H "Idempotency-Key: journey-${run_id}-access-member" -H 'If-Match: "0"'
 ok "pessoa e workspace ${workspace_id} com o papel Administrador"
 
 readonly task_permissions='["tasks:read","tasks:complete"]'
@@ -296,9 +296,9 @@ outsider_token="$(person_token "${outsider_email}" "Percurso B")"
 call_as "${outsider_token}" 200 GET "${access_url}/me"
 outsider_id="$(jq -r .id "${body}")"
 send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${approver_id}" \
-  "{\"roles\":[\"${approvers_role}\"]}" -H "Idempotency-Key: journey-${run_id}-access-approver"
+  "{\"roles\":[\"${approvers_role}\"]}" -H "Idempotency-Key: journey-${run_id}-access-approver" -H 'If-Match: "0"'
 send_json 200 PUT "${access_url}/workspaces/${workspace_id}/members/${outsider_id}" \
-  "{\"roles\":[\"${checkers_role}\"]}" -H "Idempotency-Key: journey-${run_id}-access-outsider"
+  "{\"roles\":[\"${checkers_role}\"]}" -H "Idempotency-Key: journey-${run_id}-access-outsider" -H 'If-Match: "0"'
 ok "papéis Aprovadores e Conferentes (tasks:read e tasks:complete); A ${approver_id} com Aprovadores, B ${outsider_id} com Conferentes"
 
 readonly document="${document_template/"${approvers_placeholder}"/${approvers_role}}"

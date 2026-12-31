@@ -17,8 +17,8 @@ import dev.processplatform.run.core.domain.model.MessageVerdict;
  * <p>
  * WHY: o que já foi aplicado vai só até as {@link #KEPT} entregas mais novas de
  * cada tipo. Sem o corte, a lista cresceria a cada histórico até não caber na
- * entrada do seguinte; com ele, a repetição só deixa de ser reconhecida depois
- * de mais de mil outras do mesmo tipo.
+ * entrada do seguinte; as mais antigas o {@link DeliveryArchive} arquiva antes
+ * do recomeço. Só o histórico aberto antes dele perde as que o corte tira.
  */
 final class ContinuationDraft {
 
@@ -36,6 +36,7 @@ final class ContinuationDraft {
   private List<String> expiries = List.of();
   private List<String> broadcasts = List.of();
   private List<String> requests = List.of();
+  private boolean archived;
 
   /** A pausa pedida, a informada e se os marcos estacionam. */
   ContinuationDraft flags(boolean requested, boolean reported,
@@ -69,6 +70,12 @@ final class ContinuationDraft {
     return this;
   }
 
+  /** Se há entregas mais antigas que as levadas no arquivo. */
+  ContinuationDraft archived(boolean olderOnes) {
+    archived = olderOnes;
+    return this;
+  }
+
   /** Os incidentes abertos e as tentativas das atividades. */
   ContinuationDraft stopped(Incidents open) {
     incidents = open.carried();
@@ -94,7 +101,7 @@ final class ContinuationDraft {
       ChildEscalations escalations) {
     return new RunContinuation(number, state, pause, parking, counters,
         new RunContinuation.Applied(answers, expiries, broadcasts, requests,
-            latest(messages.answered())),
+            latest(messages.answered()), archived),
         waiting, compensable, clocks.carried(), incidents, unchecked,
         escalations.thrown(), adHoc);
   }
