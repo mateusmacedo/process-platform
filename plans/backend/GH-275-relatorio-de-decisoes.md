@@ -1123,3 +1123,11 @@ Origem: retornos `revisor-contratos` e `revisor-seguranca`, só leitura. Nenhum 
 - **Cartão como fonte** (baixa): quem perde `boards:read` antes da resposta tem o pedido encerrado, se o cartão era uma das fontes. Depois de pronta, o autor ainda lê a sugestão até a validade: as fontes já foram apagadas, e o servidor não sabe mais de onde ela veio.
 - **Ids do "Explicar caminho"** (baixa): recusados com `400` fora do formato dos ids do serviço.
 - **Limite por pessoa no "Explicar caminho"** (baixa): **opções** limite novo no serviço ou no BFF; deixar com o prazo total de 8 s. **Escolhida**: deixar, porque nenhuma leitura da plataforma tem limite por pessoa; isso é tema da #335 e da #337. Levar no relato.
+
+### 143. O clique em "Concluir etapa" que se perdia (31/12/2026, 04:46)
+
+Origem: e2e do PR #371 (`process-group-checks.spec.ts:132`, 1 falha em 723), trace e quadros da falha. Ao clicar em concluir ainda dentro de um campo conferido por API, a linha "Conferindo na API…" aparecia, o botão descia entre apertar e soltar o mouse, e nada era enviado, sem aviso.
+
+- **Opções**: mudar o teste para sair do campo antes de clicar (esconde o defeito de quem usa); tirar o espaçamento novo dos campos (só devolve a folga que o escondia); reservar a linha do andamento no campo conferido.
+- **Escolhida**: reservar a linha, só no campo que tem conferência. O teste do e2e não mudou.
+- **Limite**: uma mensagem que ocupe mais de uma linha ainda move o que está abaixo; ela chega com a resposta da API, e não no clique.
