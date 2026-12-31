@@ -2,6 +2,7 @@ import { cilPlus, cilTrash } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 import { CButton, CFormInput, CFormSelect } from '@coreui/react';
 import { useId } from 'react';
+import { AssistedRule } from '../assisted-rule/assisted-rule';
 import { kindOf } from '../model/block-specs';
 import type { Branch } from '../model/blocks';
 import type { OfferedStep } from '../model/data-catalog';
@@ -95,6 +96,62 @@ function nameProblem(
   return params.repeated ? 'Já existe um ramo com este nome.' : null;
 }
 
+type BranchConditionAreaProps = Omit<BranchRowProps, 'position' | 'repeated'>;
+
+/** A condição do ramo, como o caminho a tem, e o ajuste assistido dela. */
+function BranchConditionArea({
+  node,
+  branch,
+  hasCondition,
+  commands,
+  rules,
+}: Readonly<BranchConditionAreaProps>) {
+  const isDefault = branch.id === node.data.defaultBranchId;
+  const calculated = node.data.automatic === true && rules !== undefined;
+  const setCondition = (condition: string) =>
+    commands.updateBranch({
+      nodeId: node.id,
+      branchId: branch.id,
+      patch: { condition },
+    });
+  const decideAlone = () =>
+    commands.updateBlock({ nodeId: node.id, patch: { automatic: true } });
+  return (
+    <>
+      {hasCondition && isDefault ? (
+        <p className="small text-body-secondary mt-1 mb-0">
+          Caminho padrão: segue quando nenhuma condição é atendida, por isso não
+          tem condição.
+        </p>
+      ) : null}
+      {hasCondition && !isDefault && calculated ? (
+        <RuleCondition
+          node={node}
+          branch={branch}
+          rules={rules}
+          onChange={setCondition}
+        />
+      ) : null}
+      {hasCondition && !isDefault && !calculated ? (
+        <CFormInput
+          size="sm"
+          className="mt-1"
+          aria-label={`Condição do ramo ${branch.label}`}
+          placeholder="Condição, por exemplo: valor acima do limite"
+          value={branch.condition ?? ''}
+          onChange={(event) => setCondition(event.target.value)}
+        />
+      ) : null}
+      {kindOf(node) === 'decision' && !isDefault ? (
+        <AssistedRule
+          target={{ kind: 'branch', nodeId: node.id, branchId: branch.id }}
+          onDecideAlone={node.data.automatic === true ? undefined : decideAlone}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function BranchRow({
   node,
   branch,
@@ -104,15 +161,7 @@ function BranchRow({
   commands,
   rules,
 }: Readonly<BranchRowProps>) {
-  const isDefault = branch.id === node.data.defaultBranchId;
   const problem = nameProblem({ branch, repeated });
-  const calculated = node.data.automatic === true && rules !== undefined;
-  const setCondition = (condition: string) =>
-    commands.updateBranch({
-      nodeId: node.id,
-      branchId: branch.id,
-      patch: { condition },
-    });
   return (
     <li className="process-branch-row">
       <div className="d-flex gap-2">
@@ -142,30 +191,13 @@ function BranchRow({
           <CIcon icon={cilTrash} aria-hidden="true" />
         </CButton>
       </div>
-      {hasCondition && isDefault ? (
-        <p className="small text-body-secondary mt-1 mb-0">
-          Caminho padrão: segue quando nenhuma condição é atendida, por isso não
-          tem condição.
-        </p>
-      ) : null}
-      {hasCondition && !isDefault && calculated ? (
-        <RuleCondition
-          node={node}
-          branch={branch}
-          rules={rules}
-          onChange={setCondition}
-        />
-      ) : null}
-      {hasCondition && !isDefault && !calculated ? (
-        <CFormInput
-          size="sm"
-          className="mt-1"
-          aria-label={`Condição do ramo ${branch.label}`}
-          placeholder="Condição, por exemplo: valor acima do limite"
-          value={branch.condition ?? ''}
-          onChange={(event) => setCondition(event.target.value)}
-        />
-      ) : null}
+      <BranchConditionArea
+        node={node}
+        branch={branch}
+        hasCondition={hasCondition}
+        commands={commands}
+        rules={rules}
+      />
       <CFormInput
         size="sm"
         className="mt-1"

@@ -31,6 +31,13 @@ export interface ApplyProposalParams {
   readonly partial: boolean;
   readonly onObsolete: () => void;
   readonly onApplied: () => void;
+  /** Como a proposta entra no documento do editor; sem ele, substitui o documento inteiro. */
+  readonly toEditor?: (change: EditorChange) => EditorDocument;
+}
+
+export interface EditorChange {
+  readonly current: EditorDocument;
+  readonly proposed: ProcessDocument;
 }
 
 interface ServerCheck {
@@ -39,8 +46,8 @@ interface ServerCheck {
 }
 
 /** O `EditorDocument` do documento materializado, no formato do React Flow. */
-function editorDocumentOf(document: ProcessDocument): EditorDocument {
-  return { ...document, graph: toProcessGraph(document.graph) };
+function editorDocumentOf({ proposed }: EditorChange): EditorDocument {
+  return { ...proposed, graph: toProcessGraph(proposed.graph) };
 }
 
 /** Confere o rascunho no servidor, valida, aplica e registra o desfecho da sugestão. */
@@ -55,6 +62,7 @@ export function useApplyProposal({
   partial,
   onObsolete,
   onApplied,
+  toEditor = editorDocumentOf,
 }: ApplyProposalParams) {
   const api = usePanelApi().assistance;
   const [check, setCheck] = useState<ServerCheck | null>(null);
@@ -121,8 +129,9 @@ export function useApplyProposal({
       setApplying(false);
       return;
     }
-    const applied = editorDocumentOf(proposed);
-    editor.changeDocument({ update: () => applied });
+    editor.changeDocument({
+      update: (current) => toEditor({ current, proposed }),
+    });
     const resolution = partial ? 'partial' : 'applied';
     resolve({ resolution, validation: tally });
     onApplied();

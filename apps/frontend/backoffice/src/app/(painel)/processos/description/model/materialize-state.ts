@@ -1,6 +1,7 @@
 import type { Graph, GraphEdge, GraphNode, Point } from '../../model/blocks';
 import { type ItemRef, itemKey } from './item-ref';
 import type { ItemOrigin, PendingItem } from './materialize';
+import type { DataSources } from './offered-data';
 import type { ProposalStep } from './proposal-steps';
 
 /** O nível em montagem; os elementos existentes só são trocados por cópia, nunca alterados. */
@@ -13,6 +14,7 @@ export interface Assembly {
   readonly pending: PendingItem[];
   readonly origins: ItemOrigin[];
   readonly createId: () => string;
+  readonly sources: DataSources;
 }
 
 export interface AssemblyStage {
@@ -25,6 +27,8 @@ export interface CreateAssemblyParams {
   readonly createId: () => string;
   readonly identities?: ReadonlyMap<string, string>;
   readonly positions?: ReadonlyMap<string, Point>;
+  readonly activityResult?: DataSources['activityResult'];
+  readonly declarations?: DataSources['declarations'];
 }
 
 export function createAssembly({
@@ -32,6 +36,8 @@ export function createAssembly({
   createId,
   identities,
   positions,
+  activityResult,
+  declarations,
 }: CreateAssemblyParams): Assembly {
   return {
     nodes: [...(level?.nodes ?? [])],
@@ -42,6 +48,7 @@ export function createAssembly({
     pending: [],
     origins: [],
     createId,
+    sources: { activityResult, declarations },
   };
 }
 

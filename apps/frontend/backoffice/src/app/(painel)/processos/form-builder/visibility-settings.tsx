@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 
 import type { StepField } from '@/shared/process/fields';
 
+import { AssistedRule } from '../assisted-rule/assisted-rule';
 import { ruleState } from '../model/field-visibility';
 import type { ProcessIssue } from '../model/issues';
 import type { PinnedKey } from '../model/step-fields';
@@ -168,6 +169,9 @@ export function VisibilitySettings({
           </div>
         </div>
       ) : null}
+      {row ? null : (
+        <AssistedRule target={{ kind: 'field', nodeId, fieldId: field.id }} />
+      )}
     </fieldset>
   );
 }

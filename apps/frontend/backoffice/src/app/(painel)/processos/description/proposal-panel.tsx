@@ -27,6 +27,7 @@ const DROPPED_NAMES: Readonly<Record<string, string>> = {
   setDefaultBranch: 'ramos padrão',
   setFieldRule: 'regras de campo',
   setAssignee: 'responsáveis',
+  setDeadline: 'prazos',
 };
 
 function droppedSummary(dropped: readonly ProposalStep[]): string {

@@ -6,6 +6,9 @@ import {
 
 const UNAUTHORIZED = 401;
 
+export const HAND_WRITTEN_RULE_MESSAGE =
+  'Esta regra foi escrita à mão e a assistência não a altera.';
+
 /** O texto de tela de cada `code` recusado pelo serviço `assistance` ou pelo BFF. */
 const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   invalid_input: 'O serviço recusou os dados do pedido.',
@@ -21,6 +24,7 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'O espaço chegou ao limite de gasto do mês com a operação assistida.',
   context_too_large:
     'O processo é grande demais para ser enviado. Selecione uma parte dele.',
+  advanced_expression: HAND_WRITTEN_RULE_MESSAGE,
   draft_changed: 'O rascunho mudou. Grave e peça de novo.',
   too_many_suggestions:
     'Você já tem pedidos demais aguardando resposta. Espere um terminar ou cancele.',
@@ -46,6 +50,8 @@ const FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   out_of_contract: 'A resposta veio fora do formato esperado.',
   unknown_reference: 'A resposta citou algo que não existe no desenho.',
   unknown_data: 'A resposta citou dados que não existem no processo.',
+  out_of_dialect:
+    'A regra proposta não pôde ser escrita na linguagem de expressão do processo.',
   unknown_source: 'A resposta citou um trecho que não está no seu texto.',
   out_of_selection: 'A resposta mudou algo fora da seleção.',
   approval_removed: 'A resposta removeria uma aprovação.',

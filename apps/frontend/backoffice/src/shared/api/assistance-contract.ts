@@ -63,6 +63,7 @@ export const SUGGESTION_OPERATION_TYPES = [
   'setFieldRule',
   'setDefaultBranch',
   'setAssignee',
+  'setDeadline',
 ] as const;
 
 export type SuggestionOperationType =
@@ -130,6 +131,20 @@ export interface SuggestionPart {
   readonly content: Readonly<Record<string, unknown>>;
 }
 
+/** O dado que a condição proposta lê de um bloco que pode não ter rodado no caminho até a decisão. */
+export interface UnguaranteedData {
+  /** A decisão. */
+  readonly nodeId: string;
+  readonly branchId: string;
+  readonly dataNodeId: string;
+  readonly dataKey: string;
+}
+
+/** O que o painel lê de `proposal`, a proposta conferida. */
+export interface SuggestionProposal {
+  readonly unguaranteedData?: readonly UnguaranteedData[];
+}
+
 export interface SuggestionData {
   readonly id: string;
   readonly status: SuggestionStatus;
@@ -145,6 +160,7 @@ export interface SuggestionData {
   /** O instante, no relógio do servidor, em que o pedido vence. */
   readonly deadline?: string;
   readonly parts: readonly SuggestionPart[];
+  readonly proposal?: SuggestionProposal;
 }
 
 export interface SuggestionState {
@@ -152,7 +168,11 @@ export interface SuggestionState {
   readonly status: SuggestionStatus;
 }
 
-export type SuggestionIntent = 'describeProcess' | 'editBranch' | 'editField';
+export type SuggestionIntent =
+  | 'describeProcess'
+  | 'editBranch'
+  | 'editField'
+  | 'editDeadline';
 
 export interface SuggestionAnswer {
   readonly question: string;
@@ -204,3 +224,9 @@ export interface SuggestionResolutionBody {
 
 /** O `code` do 409 de um desfecho diferente do já registrado. */
 export const RESOLUTION_CONFLICT_CODE = 'resolution_conflict';
+
+/** O `code` do 422 de uma regra escrita à mão, que a assistência não altera. */
+export const ADVANCED_EXPRESSION_CODE = 'advanced_expression';
+
+/** O `failure` de uma sugestão cuja regra a linguagem de expressão recusa. */
+export const OUT_OF_DIALECT_FAILURE = 'out_of_dialect';
