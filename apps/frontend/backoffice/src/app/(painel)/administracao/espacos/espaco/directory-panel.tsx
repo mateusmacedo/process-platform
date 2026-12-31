@@ -13,6 +13,7 @@ import {
 import { GROUP_KIND_LABELS } from '@/shared/api/access-group-labels';
 import { EmptyState } from '@/shared/ui/states';
 
+import { DirectoryAgents } from './directory-agents';
 import {
   groupPeopleText,
   groupsOfKind,
@@ -87,6 +88,7 @@ export function DirectoryPanel({
             workspace={workspace}
           />
         ))}
+      <DirectoryAgents api={api} workspaceId={workspace.id} />
       {dialog?.kind === 'form' && (
         <GroupFormDialog
           api={api}

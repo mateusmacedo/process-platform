@@ -15,6 +15,15 @@ describe('apiRouteOf', () => {
       '/access/v1/workspaces/financeiro/members/ana@example.com',
       '/access/v1/workspaces/{id}/members/{id}',
     ],
+    ['/access/agent-profiles', '/access/agent-profiles'],
+    [
+      '/access/workspaces/w-1/agents/a-9',
+      '/access/workspaces/{id}/agents/{id}',
+    ],
+    [
+      '/access/workspaces/w-1/agent-operators',
+      '/access/workspaces/{id}/agent-operators',
+    ],
     ['/panel-api/v1/recurso-novo', '/panel-api/v1/{id}'],
   ])('escreve %s como %s', (url, route) => {
     expect(apiRouteOf(url)).toBe(route);
