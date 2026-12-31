@@ -7,6 +7,7 @@ import type { AutomationApi } from '@/shared/api/automation-api';
 import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardSummary, CardData } from '@/shared/api/board-contract';
 import type { ConnectionApi } from '@/shared/api/connection-api';
+import type { ExplanationApi } from '@/shared/api/explanation-api';
 import type { InboundIntegrationApi } from '@/shared/api/inbound-integration-api';
 import type { MigrationApi } from '@/shared/api/migration-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
@@ -62,6 +63,7 @@ export function renderRunScreen(params: RunScreenParams): RunScreen {
     inboundIntegrations: {} as InboundIntegrationApi,
     migrations: {} as MigrationApi,
     assistance: {} as AssistanceApi,
+    explanations: {} as ExplanationApi,
   };
   const view = render(
     <SwitchGuardProvider>

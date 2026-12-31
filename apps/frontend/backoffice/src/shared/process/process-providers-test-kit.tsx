@@ -42,6 +42,7 @@ export function panelApiOf(processes: ProcessApi): PanelApi {
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
     migrations: {} as PanelApi['migrations'],
     assistance: createFakeAssistanceApi(),
+    explanations: {} as PanelApi['explanations'],
   };
 }
 

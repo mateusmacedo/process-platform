@@ -1,9 +1,10 @@
 import { createContext, type ReactNode, useContext } from 'react';
 
+import { useAssistanceEnabled } from '@/shared/hooks/use-assistance-enabled';
+
 import { activityResultOf } from '../activity-choices';
 import { useActivityChoicesContext } from '../activity-choices-context';
 import type { DescriptionSession } from '../description/description-session';
-import { useAssistanceEnabled } from '../description/use-assistance-enabled';
 import type { ActivityResult } from '../model/data-catalog';
 import type { DraftState } from '../use-draft';
 import type { ProcessEditorState } from '../use-process-editor';

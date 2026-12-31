@@ -4,7 +4,7 @@ import { usePanelApi } from '@/shared/api/panel-api-context';
 
 export interface AssistanceEnabledParams {
   readonly workspaceId: string | undefined;
-  /** Sem a permissão de criar processo, a chave nem é lida. */
+  /** Falso para quem não pode usar a função: a chave nem é lida. */
   readonly wanted: boolean;
 }
 

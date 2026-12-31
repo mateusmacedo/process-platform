@@ -88,6 +88,7 @@ export function renderField(params: RenderParams = {}): Rendered {
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
     migrations: {} as PanelApi['migrations'],
     assistance: {} as PanelApi['assistance'],
+    explanations: {} as PanelApi['explanations'],
   };
   render(
     <SessionProvider

@@ -2,6 +2,7 @@ import { type RenderResult, render } from '@testing-library/react';
 import { Activity, type ReactElement } from 'react';
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
+import { createFakeAssistanceApi } from '@/shared/api/assistance-api-fake';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import { fakeBindingApi } from '@/shared/api/binding-api-fake';
 import { fakeConnectionApi } from '@/shared/api/connection-api-fake';
@@ -64,7 +65,8 @@ export function workspaceTree(params: TreeParams): ReactElement {
     webhooks: {} as PanelApi['webhooks'],
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
     migrations: {} as PanelApi['migrations'],
-    assistance: {} as PanelApi['assistance'],
+    assistance: createFakeAssistanceApi(),
+    explanations: {} as PanelApi['explanations'],
   };
   return (
     <SessionProvider value={session}>
