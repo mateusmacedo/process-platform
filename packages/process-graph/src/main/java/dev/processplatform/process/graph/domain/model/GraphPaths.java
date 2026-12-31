@@ -3,6 +3,7 @@ package dev.processplatform.process.graph.domain.model;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -114,5 +115,62 @@ public final class GraphPaths {
   public static Set<String> upstream(Graph graph, String nodeId) {
     Map<String, List<String>> previous = previous(next(graph));
     return walk(previous.getOrDefault(nodeId, List.of()), previous);
+  }
+
+  /**
+   * Nós por onde o fluxo passou com certeza antes de chegar ao nó: a junção
+   * paralela soma o que vem de cada entrada, as demais entradas só o que é comum
+   * a todas, e o evento de borda não conta o bloco que o hospeda.
+   */
+  public static Set<String> alwaysBefore(Graph graph, String nodeId) {
+    Map<String, List<String>> previous = previous(next(graph));
+    Map<String, Set<String>> before = new HashMap<>();
+    for (Node node : graph.nodes()) {
+      if (previous.get(node.id()).isEmpty()) {
+        before.put(node.id(), Set.of());
+      }
+    }
+    int passesLeft = 2 * graph.nodes().size();
+    boolean changed = true;
+    while (changed && passesLeft > 0) {
+      passesLeft--;
+      changed = false;
+      for (Node node : graph.nodes()) {
+        Set<String> passed = passedBefore(node, previous.get(node.id()),
+            before);
+        if (passed != null && !passed.equals(before.put(node.id(), passed))) {
+          changed = true;
+        }
+      }
+    }
+    return before.getOrDefault(nodeId, Set.of());
+  }
+
+  /** Nulo enquanto nenhuma entrada do nó é conhecida. */
+  private static Set<String> passedBefore(Node node, List<String> sources,
+      Map<String, Set<String>> before) {
+    boolean joinsEveryPath = node.kind() == NodeKind.PARALLEL_JOIN;
+    Set<String> passed = null;
+    for (String source : sources) {
+      Set<String> known = before.get(source);
+      if (known != null) {
+        Set<String> through = new HashSet<>(known);
+        if (!source.equals(node.parentId())) {
+          through.add(source);
+        }
+        if (passed == null) {
+          passed = through;
+        } else if (joinsEveryPath) {
+          passed.addAll(through);
+        } else {
+          passed.retainAll(through);
+        }
+      }
+    }
+    if (passed == null) {
+      return sources.isEmpty() ? before.get(node.id()) : null;
+    }
+    passed.remove(node.id());
+    return passed;
   }
 }
