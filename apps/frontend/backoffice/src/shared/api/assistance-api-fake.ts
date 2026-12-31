@@ -37,7 +37,7 @@ export interface FakeAssistanceApi extends AssistanceApi {
 
 interface Stored {
   readonly workspaceId: string;
-  readonly processId: string;
+  readonly processId?: string;
   data: SuggestionData;
   resolution?: SuggestionResolution;
 }

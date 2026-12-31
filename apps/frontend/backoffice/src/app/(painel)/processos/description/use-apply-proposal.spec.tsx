@@ -1,7 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
+import { failed, kindOfStatus } from '@/shared/api/api-result';
+import type { AssistanceApi } from '@/shared/api/assistance-api';
 import { createFakeAssistanceApi } from '@/shared/api/assistance-api-fake';
+import { assistanceErrorMessage } from '@/shared/api/assistance-errors';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import { fakeProcessApi } from '@/shared/api/process-api-fake';
 import { panelApiOf } from '@/shared/process/process-providers-test-kit';
@@ -41,6 +44,29 @@ interface Setup {
   readonly partial?: boolean;
 }
 
+/** O espaço ligado e a sugestão `s-1` pronta, como estão quando a pessoa clica em aplicar. */
+async function readyAssistance() {
+  const assistance = createFakeAssistanceApi();
+  assistance.enable('w-1');
+  await assistance.requestSuggestion({
+    workspaceId: 'w-1',
+    request: {
+      intent: 'describeProcess',
+      text: 'Triar o pedido',
+      answers: [],
+      base: {
+        processId: 'p-1',
+        draftRevision: 3,
+        editorChange: 0,
+        levelPath: [],
+      },
+    },
+    idempotencyKey: 'k-request',
+  });
+  assistance.finish('s-1', { status: 'ready' });
+  return assistance;
+}
+
 /** As leituras do rascunho saem na ordem dada, e a última se repete. */
 function draftReader(drafts: readonly (ServerDraft | null)[]) {
   let read = 0;
@@ -52,11 +78,14 @@ function draftReader(drafts: readonly (ServerDraft | null)[]) {
 }
 
 async function mount(setup: Setup = {}) {
-  const assistance = createFakeAssistanceApi();
+  const assistance = await readyAssistance();
   const resolveSuggestion = vi.fn(assistance.resolveSuggestion);
+  const readSuggestion = vi.fn<AssistanceApi['readSuggestion']>(
+    assistance.readSuggestion,
+  );
   const value = {
     ...panelApiOf(fakeProcessApi([])),
-    assistance: { ...assistance, resolveSuggestion },
+    assistance: { ...assistance, resolveSuggestion, readSuggestion },
   };
   const session = {
     workspaceId: 'w-1',
@@ -94,6 +123,8 @@ async function mount(setup: Setup = {}) {
     onObsolete,
     onApplied,
     resolveSuggestion,
+    assistance,
+    readSuggestion,
   };
 }
 
@@ -224,5 +255,49 @@ describe('useApplyProposal: aplicar', () => {
     expect(screen.onObsolete).toHaveBeenCalledTimes(1);
     expect(screen.result.current.applying).toBe(false);
     expect(screen.changeDocument).not.toHaveBeenCalled();
+  });
+});
+
+describe('useApplyProposal: assistência desligada com a proposta na tela', () => {
+  it('não aplica depois de desligar e diz que está desligada', async () => {
+    const screen = await mount();
+    const off = failed({
+      kind: kindOfStatus(409),
+      status: 409,
+      problem: {
+        type: 'assistance_disabled',
+        title: 'assistance_disabled',
+        status: 409,
+      },
+    });
+    await screen.assistance.changeSettings({
+      workspaceId: 'w-1',
+      enabled: false,
+      provider: 'anthropic',
+      revision: 1,
+      idempotencyKey: 'k-off',
+    });
+    screen.readSuggestion.mockResolvedValue(off);
+
+    await screen.apply();
+
+    expect(screen.changeDocument).not.toHaveBeenCalled();
+    expect(screen.onApplied).not.toHaveBeenCalled();
+    expect(screen.resolveSuggestion).not.toHaveBeenCalled();
+    expect(screen.result.current.applying).toBe(false);
+    expect(screen.result.current.problem).toBe(
+      assistanceErrorMessage(off.error),
+    );
+  });
+
+  it('não aplica a sugestão que o serviço deu por vencida', async () => {
+    const screen = await mount();
+    screen.assistance.finish('s-1', { status: 'expired' });
+
+    await screen.apply();
+
+    expect(screen.changeDocument).not.toHaveBeenCalled();
+    expect(screen.onApplied).not.toHaveBeenCalled();
+    expect(screen.result.current.applying).toBe(false);
   });
 });

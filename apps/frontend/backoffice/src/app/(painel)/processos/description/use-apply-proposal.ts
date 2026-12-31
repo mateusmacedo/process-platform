@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import type { SuggestionResolutionBody } from '@/shared/api/assistance-contract';
+import { assistanceErrorMessage } from '@/shared/api/assistance-errors';
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import { createIntentKeys } from '@/shared/hooks/use-intent-key';
 
@@ -50,7 +51,11 @@ function editorDocumentOf({ proposed }: EditorChange): EditorDocument {
   return { ...proposed, graph: toProcessGraph(proposed.graph) };
 }
 
-/** Confere o rascunho no servidor, valida, aplica e registra o desfecho da sugestão. */
+/**
+ * Confere o rascunho no servidor, valida, aplica e registra o desfecho da sugestão.
+ *
+ * WHY: a sugestão é relida no aplicar porque a chave pode ter sido desligada, ou ela vencido, com a proposta na tela.
+ */
 export function useApplyProposal({
   session,
   editor,
@@ -103,9 +108,33 @@ export function useApplyProposal({
     }
   }, [phase, suggestionId]);
 
+  const stillOffered = async (): Promise<boolean> => {
+    if (suggestionId === null) {
+      return true;
+    }
+    const reading = await api.readSuggestion({
+      workspaceId: session.workspaceId,
+      suggestionId,
+      afterPart: 0,
+    });
+    if (!reading.ok) {
+      setProblem(assistanceErrorMessage(reading.error));
+      return false;
+    }
+    if (reading.value.status !== 'ready') {
+      onObsolete();
+      return false;
+    }
+    return true;
+  };
+
   const apply = async () => {
     setApplying(true);
     setProblem(NO_PROBLEM);
+    if (!(await stillOffered())) {
+      setApplying(false);
+      return;
+    }
     const requested = baseline;
     const server = await session.readServerDraft();
     if (server === null || requested === null) {

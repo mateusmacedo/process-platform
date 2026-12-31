@@ -9,6 +9,9 @@ const UNAUTHORIZED = 401;
 export const HAND_WRITTEN_RULE_MESSAGE =
   'Esta regra foi escrita à mão e a assistência não a altera.';
 
+export const ASSISTANCE_DISABLED_MESSAGE =
+  'A operação assistida está desligada neste espaço.';
+
 /** O texto de tela de cada `code` recusado pelo serviço `assistance` ou pelo BFF. */
 const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   invalid_input: 'O serviço recusou os dados do pedido.',
@@ -18,7 +21,7 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'Outra pessoa mudou a configuração depois que você a abriu.',
   precondition_required: 'A mudança não informou a revisão da configuração.',
   idempotency_key_reused: 'Este pedido conflita com outro já recebido.',
-  assistance_disabled: 'A operação assistida está desligada neste espaço.',
+  assistance_disabled: ASSISTANCE_DISABLED_MESSAGE,
   provider_required: 'Escolha um fornecedor para ligar a operação assistida.',
   spend_limit_reached:
     'O espaço chegou ao limite de gasto do mês com a operação assistida.',

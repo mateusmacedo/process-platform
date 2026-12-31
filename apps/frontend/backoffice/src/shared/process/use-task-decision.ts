@@ -83,6 +83,8 @@ export interface TaskDecisionForm {
 export interface UseTaskDecisionParams {
   readonly task: TaskData;
   readonly workspaceId: string;
+  /** A releitura antes do envio; devolve por que a decisão não pode seguir. */
+  readonly recheck: () => Promise<string | undefined>;
 }
 
 type DecisionBody = Omit<
@@ -175,7 +177,7 @@ function draftDecision(params: DraftParams): Drafted {
 export function useTaskDecision(
   params: UseTaskDecisionParams,
 ): TaskDecisionForm {
-  const { task, workspaceId } = params;
+  const { task, workspaceId, recheck } = params;
   const { tasks } = usePanelApi();
   const intentKey = useRef<string | null>(null);
   const [mode, setMode] = useState<DecisionMode>('resolve');
@@ -255,9 +257,15 @@ export function useTaskDecision(
       setChecked(true);
       return null;
     }
-    intentKey.current ??= crypto.randomUUID();
     setBusy(true);
     setProblem(undefined);
+    const barred = await recheck();
+    if (barred !== undefined) {
+      setBusy(false);
+      setProblem(barred);
+      return null;
+    }
+    intentKey.current ??= crypto.randomUUID();
     const result = await tasks.decideTask({
       workspaceId,
       taskId: task.taskId,
