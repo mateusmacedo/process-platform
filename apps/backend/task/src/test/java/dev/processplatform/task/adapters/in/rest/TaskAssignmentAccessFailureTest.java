@@ -70,7 +70,7 @@ class TaskAssignmentAccessFailureTest extends ResourceTestBase {
   }
 
   private static ValidatableResponse assignToBruno() {
-    return given().header("Idempotency-Key", "k-326")
+    return given().header("Idempotency-Key", "k-326").header("If-Match", "0")
         .contentType(ContentType.JSON)
         .body("{\"candidates\":[{\"kind\":\"person\",\"id\":\"p-bruno\"}]}")
         .when().post(TASKS + "/r-1.token-1/assignments").then();

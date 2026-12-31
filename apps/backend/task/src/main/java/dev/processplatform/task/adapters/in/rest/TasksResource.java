@@ -1,5 +1,8 @@
 package dev.processplatform.task.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.jboss.resteasy.reactive.RestResponse;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
@@ -89,6 +92,9 @@ public class TasksResource {
 
   @APIResponse(responseCode = "200",
       description = "A tarefa, com os dados do processo quando ela abriu",
+      headers = @Header(name = "ETag",
+          description = "A revisão da tarefa, entre aspas, que volta no If-Match",
+          schema = @Schema(type = SchemaType.STRING)),
       content = @Content(schema = @Schema(implementation = TaskResponse.class)))
   @APIResponse(responseCode = "404",
       description = "Tarefa não encontrada ou que a pessoa não vê",
@@ -96,7 +102,8 @@ public class TasksResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @GET
   @Path("/{taskId}")
-  public Uni<TaskResponse> view(@RestPath @NotBlank String workspaceId,
+  public Uni<RestResponse<TaskResponse>> view(
+      @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String taskId) {
     return viewTask
         .execute(new TaskTarget(new WorkspaceId(workspaceId),

@@ -3,6 +3,7 @@ package dev.processplatform.task.persistence;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.StreamWriteFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -31,6 +32,15 @@ final class JsonText {
 
   static ObjectNode tree(Object value) {
     return JSON.valueToTree(value);
+  }
+
+  static JsonNode read(String text) {
+    try {
+      return JSON.readTree(text);
+    } catch (JsonProcessingException unexpected) {
+      throw new IllegalStateException("texto gravado que não é JSON",
+          unexpected);
+    }
   }
 
   static String write(Object value) {

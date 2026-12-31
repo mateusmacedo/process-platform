@@ -52,13 +52,14 @@ class TaskAssignmentsResourceTest extends ResourceTestBase {
     return "{\"kind\":\"" + kind + "\",\"id\":\"" + id + "\"}";
   }
 
-  private static Response assign(String key, String... candidates) {
+  private Response assign(String key, String... candidates) {
     return send(key,
         "{\"candidates\":[" + String.join(",", candidates) + "]}");
   }
 
-  private static Response send(String key, String body) {
+  private Response send(String key, String body) {
     return given().header("Idempotency-Key", key)
+        .header("If-Match", revisionOf("r-1.token-1"))
         .contentType(ContentType.JSON).body(body).when().post(ASSIGNMENTS);
   }
 

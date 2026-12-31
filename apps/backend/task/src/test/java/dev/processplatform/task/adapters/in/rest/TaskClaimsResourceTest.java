@@ -40,8 +40,9 @@ class TaskClaimsResourceTest extends ResourceTestBase {
     return given().header("Idempotency-Key", key).when().post(CLAIMS);
   }
 
-  private static Response release(String key) {
-    return given().header("Idempotency-Key", key).when()
+  private Response release(String key) {
+    return given().header("Idempotency-Key", key)
+        .header("If-Match", revisionOf("r-1.token-1")).when()
         .delete(CLAIMS + "/current");
   }
 

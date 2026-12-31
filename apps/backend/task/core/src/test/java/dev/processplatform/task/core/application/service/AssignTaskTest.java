@@ -11,6 +11,7 @@ import static dev.processplatform.task.core.TaskSamples.assertFails;
 import static dev.processplatform.task.core.TaskSamples.await;
 import static dev.processplatform.task.core.TaskSamples.bySystem;
 import static dev.processplatform.task.core.TaskSamples.claimedBy;
+import static dev.processplatform.task.core.TaskSamples.nextRevision;
 import static dev.processplatform.task.core.TaskSamples.openTask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -20,6 +21,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.task.core.domain.model.Revision;
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.TaskError.Code;
 import dev.processplatform.task.core.domain.model.CommandRequest;
@@ -54,7 +56,13 @@ class AssignTaskTest {
 
   private static AssignTask.Command assign(TaskCandidates candidates,
       String key) {
+    return assign(candidates, key, Revision.unsaved());
+  }
+
+  private static AssignTask.Command assign(TaskCandidates candidates,
+      String key, Revision read) {
     return new AssignTask.Command(new TaskTarget(WORKSPACE, TASK), candidates,
+        read,
         new CommandRequest(new IdempotencyKey(key), "hash-" + key, "corr-1"));
   }
 
@@ -114,14 +122,16 @@ class AssignTaskTest {
 
   @Test
   void assignsToARoleAGroupOrAnyMemberWithoutAskingTheAccess() {
-    assertEquals(TaskCandidates.of(TaskAssignee.role(BUYERS)),
-        await(assignTask
-            .execute(assign(TaskAssignee.role(BUYERS), "k-1"))).candidates());
-    assertEquals(TaskCandidates.anyone(), await(
-        assignTask.execute(assign(TaskAssignee.anyone(), "k-2"))).candidates());
-    assertEquals(TaskCandidates.of(TaskAssignee.group(LEGAL)),
-        await(assignTask
-            .execute(assign(TaskAssignee.group(LEGAL), "k-3"))).candidates());
+    for (TaskCandidates candidates : List.of(
+        TaskCandidates.of(TaskAssignee.role(BUYERS)), TaskCandidates.anyone(),
+        TaskCandidates.of(TaskAssignee.group(LEGAL)))) {
+      Revision read = tasks.get(WORKSPACE, TASK).revision();
+
+      HumanTask assigned = await(assignTask
+          .execute(assign(candidates, "k-" + read.value(), read)));
+
+      assertEquals(candidates, assigned.candidates());
+    }
     assertEquals(0, people.reads());
   }
 
@@ -129,6 +139,15 @@ class AssignTaskTest {
   void refusesToIndicateNobody() {
     assertFails(Code.INVALID_INPUT,
         assignTask.execute(assign(TaskCandidates.nobody(), "k-assign")));
+    assertEquals(0, tasks.writes());
+  }
+
+  @Test
+  void refusesAStaleRevision() {
+    tasks.put(WORKSPACE, nextRevision(tasks.get(WORKSPACE, TASK)));
+
+    assertFails(Code.PRECONDITION_FAILED, assignTask
+        .execute(assign(TaskAssignee.person(BRUNO), "k-assign")));
     assertEquals(0, tasks.writes());
   }
 

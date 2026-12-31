@@ -183,18 +183,23 @@ public sealed interface TaskFact {
     }
   }
 
-  /** NOTE: {@code candidates} são as chaves dos responsáveis novos. */
-  record TaskAssigned(Occurrence occurrence, List<String> candidates)
-      implements
-        TaskFact {
+  /**
+   * NOTE: {@code candidates} são as chaves dos responsáveis novos, e
+   * {@code formerCandidates}, as de quem respondia até esta troca.
+   */
+  record TaskAssigned(Occurrence occurrence, List<String> candidates,
+      List<String> formerCandidates) implements TaskFact {
+
+    public static final String TYPE = "task.assigned.v1";
 
     public TaskAssigned {
       candidates = List.copyOf(candidates);
+      formerCandidates = List.copyOf(formerCandidates);
     }
 
     @Override
     public String type() {
-      return "task.assigned.v1";
+      return TYPE;
     }
   }
 

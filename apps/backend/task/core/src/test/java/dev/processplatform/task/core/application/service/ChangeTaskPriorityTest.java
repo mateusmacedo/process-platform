@@ -16,6 +16,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.task.core.domain.model.Revision;
 import dev.processplatform.task.core.TaskError.Code;
 import dev.processplatform.task.core.domain.model.CommandRequest;
 import dev.processplatform.task.core.domain.model.HumanTask;
@@ -42,7 +43,7 @@ class ChangeTaskPriorityTest {
   private static ChangeTaskPriority.Command prioritize(TaskId task,
       int priority, String key) {
     return new ChangeTaskPriority.Command(new TaskTarget(WORKSPACE, task),
-        new TaskPriority(priority),
+        new TaskPriority(priority), Revision.unsaved(),
         new CommandRequest(new IdempotencyKey(key), "hash-" + key, "corr-1"));
   }
 
@@ -67,15 +68,26 @@ class ChangeTaskPriorityTest {
   }
 
   @Test
-  void readsAgainWhenTheTaskChangedSinceTheRead() {
+  void refusesTheRevisionTheTaskNoLongerHasAfterALostWrite() {
     HumanTask stored = tasks.get(WORKSPACE, TASK);
-    tasks.interfere(
-        () -> tasks.put(WORKSPACE, nextRevision(stored)));
+    tasks.interfere(() -> {
+      tasks.interfere(() -> {
+      });
+      tasks.put(WORKSPACE, nextRevision(stored));
+    });
 
-    HumanTask task = await(
+    assertFails(Code.PRECONDITION_FAILED,
         changeTaskPriority.execute(prioritize(TASK, 0, "k-priority")));
+    assertEquals(new TaskPriority(5),
+        tasks.get(WORKSPACE, TASK).priority());
+  }
 
-    assertEquals(new TaskPriority(0), task.priority());
+  @Test
+  void refusesAStaleRevisionEvenWithoutAChange() {
+    tasks.put(WORKSPACE, nextRevision(tasks.get(WORKSPACE, TASK)));
+
+    assertFails(Code.PRECONDITION_FAILED,
+        changeTaskPriority.execute(prioritize(TASK, 5, "k-priority")));
   }
 
   @Test

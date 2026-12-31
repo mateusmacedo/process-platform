@@ -55,7 +55,7 @@ final class TaskWrites {
       int attempts, Throwable failure) {
     if (attempts > 1) {
       disputes.disputeEnded(
-          new WriteDispute(subject, attempts, isConflict(failure)));
+          new WriteDispute(subject, attempts, isLost(failure)));
     }
   }
 
@@ -69,7 +69,16 @@ final class TaskWrites {
   }
 
   static boolean isConflict(Throwable failure) {
-    return failure instanceof TaskError error
-        && error.code() == TaskError.Code.CONFLICT;
+    return failedWith(failure, TaskError.Code.CONFLICT);
+  }
+
+  /** A disputa que a pessoa perdeu: a gravação ou a revisão que ela leu. */
+  private static boolean isLost(Throwable failure) {
+    return isConflict(failure)
+        || failedWith(failure, TaskError.Code.PRECONDITION_FAILED);
+  }
+
+  private static boolean failedWith(Throwable failure, TaskError.Code code) {
+    return failure instanceof TaskError error && error.code() == code;
   }
 }

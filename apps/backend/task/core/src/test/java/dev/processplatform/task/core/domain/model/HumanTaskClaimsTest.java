@@ -230,7 +230,8 @@ class HumanTaskClaimsTest {
         reassigned.state().candidates());
     assertEquals(Optional.empty(), reassigned.state().claim());
     assertEquals(List.of(new TaskAssigned(occurrence("p-ana", "k-assign"),
-        List.of("PERSON#p-bruno"))), reassigned.facts());
+        List.of("PERSON#p-bruno"), List.of("ROLE#role-buyers"))),
+        reassigned.facts());
   }
 
   @Test
@@ -292,7 +293,8 @@ class HumanTaskClaimsTest {
 
     assertEquals(
         List.of(new TaskAssigned(occurrence("p-ana", "k-assign"),
-            List.of("GROUP#g-legal", "ROLE#role-buyers", "UNIT#u-south"))),
+            List.of("GROUP#g-legal", "ROLE#role-buyers", "UNIT#u-south"),
+            List.of("ROLE#role-buyers"))),
         assigned.facts());
   }
 

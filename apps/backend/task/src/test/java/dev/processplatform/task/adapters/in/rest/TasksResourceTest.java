@@ -232,7 +232,7 @@ class TasksResourceTest extends ResourceTestBase {
         .body("openedAt", equalTo("2026-12-10T12:01:00Z"))
         .body("$", not(hasKey("activationId")))
         .body("$", not(hasKey("runVersion")))
-        .body("$", not(hasKey("revision")))
+        .body("revision", equalTo(0))
         .body("candidates.kind", contains("anyone"))
         .body("candidates[0].id", nullValue())
         .body("eligible", equalTo(true)).body("claim", nullValue())

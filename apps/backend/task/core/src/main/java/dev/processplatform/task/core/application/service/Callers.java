@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import dev.processplatform.task.core.domain.model.Caller;
 import dev.processplatform.task.core.domain.model.HumanTask;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.WorkspaceGrants;
 import dev.processplatform.task.core.domain.model.WorkspaceMember;
 import dev.processplatform.task.core.domain.port.out.People;
@@ -61,6 +62,19 @@ final class Callers {
       return Uni.createFrom().item(caller);
     }
     return answeringFor(granted, tasks);
+  }
+
+  /**
+   * Quem pede, com o que diz se está entre os candidatos dados: os papéis e os
+   * agrupamentos só quando algum depende deles.
+   */
+  Uni<Caller> among(WorkspaceGrants granted, List<TaskCandidates> groups) {
+    for (TaskCandidates candidates : groups) {
+      if (candidates.dependOnMembership()) {
+        return withMembership(granted);
+      }
+    }
+    return Uni.createFrom().item(Caller.of(granted));
   }
 
   private static boolean noneDependsOnMembership(List<HumanTask> tasks) {

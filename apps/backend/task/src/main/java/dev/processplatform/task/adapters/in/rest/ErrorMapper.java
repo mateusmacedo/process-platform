@@ -19,7 +19,9 @@ public class ErrorMapper {
   private static final int NOT_FOUND = 404;
   private static final int CONFLICT = 409;
   private static final int GONE = 410;
+  private static final int PRECONDITION_FAILED = 412;
   private static final int TOO_LARGE = 413;
+  private static final int PRECONDITION_REQUIRED = 428;
   private static final int UNPROCESSABLE = 422;
   private static final int TOO_MANY_REQUESTS = 429;
 
@@ -51,6 +53,8 @@ public class ErrorMapper {
       case TOO_MANY_CHECKS -> TOO_MANY_REQUESTS;
       case CHANGES_CURSOR_EXPIRED -> GONE;
       case FILE_TOO_LARGE -> TOO_LARGE;
+      case PRECONDITION_FAILED -> PRECONDITION_FAILED;
+      case PRECONDITION_REQUIRED -> PRECONDITION_REQUIRED;
     };
   }
 }

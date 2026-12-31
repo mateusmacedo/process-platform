@@ -42,8 +42,9 @@ class TaskPriorityResourceTest extends ResourceTestBase {
     grant(ASSIGNER);
   }
 
-  private static Response prioritize(String key, String body) {
+  private Response prioritize(String key, String body) {
     return given().header("Idempotency-Key", key)
+        .header("If-Match", revisionOf("r-1.token-1"))
         .contentType(ContentType.JSON).body(body).when().put(PRIORITY);
   }
 
@@ -144,7 +145,8 @@ class TaskPriorityResourceTest extends ResourceTestBase {
 
   @Test
   void answersNotFoundForATaskThatDoesNotExist() {
-    given().header("Idempotency-Key", "k-1").contentType(ContentType.JSON)
+    given().header("If-Match", "0").header("Idempotency-Key", "k-1")
+        .contentType(ContentType.JSON)
         .body("{\"priority\":1}").when()
         .put(TASKS + "/r-9.token-9/priority").then().statusCode(404)
         .body("error.code", equalTo("not_found"));

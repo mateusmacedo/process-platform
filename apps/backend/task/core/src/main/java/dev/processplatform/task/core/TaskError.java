@@ -39,7 +39,9 @@ public final class TaskError extends RuntimeException {
     FIELD_CHECK_REFUSED("field_check_refused"),
     FIELD_CHECK_UNAVAILABLE("field_check_unavailable"),
     TOO_MANY_CHECKS("too_many_checks"),
-    TOO_MANY_CHECKED_VALUES("too_many_checked_values");
+    TOO_MANY_CHECKED_VALUES("too_many_checked_values"),
+    PRECONDITION_FAILED("precondition_failed"),
+    PRECONDITION_REQUIRED("precondition_required");
 
     private final String value;
 
@@ -114,6 +116,14 @@ public final class TaskError extends RuntimeException {
 
   public static TaskError conflict(String message) {
     return new TaskError(Code.CONFLICT, message);
+  }
+
+  public static TaskError preconditionFailed(String message) {
+    return new TaskError(Code.PRECONDITION_FAILED, message);
+  }
+
+  public static TaskError preconditionRequired(String message) {
+    return new TaskError(Code.PRECONDITION_REQUIRED, message);
   }
 
   public static TaskError taskClosed(String message) {

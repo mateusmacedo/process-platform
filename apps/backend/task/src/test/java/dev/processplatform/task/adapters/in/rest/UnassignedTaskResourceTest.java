@@ -74,7 +74,9 @@ class UnassignedTaskResourceTest extends ResourceTestBase {
   void theIndicationGivesTheTaskToWhoWasChosen() {
     grant(ASSIGNER);
 
-    given().header("Idempotency-Key", "k-1").contentType(ContentType.JSON)
+    given().header("Idempotency-Key", "k-1")
+        .header("If-Match", revisionOf("r-1.token-1"))
+        .contentType(ContentType.JSON)
         .body("{\"candidates\":[{\"kind\":\"person\",\"id\":\"p-ana\"}]}")
         .when().post(TASK + "/assignments").then().statusCode(200)
         .body("candidates.id", contains("p-ana"))

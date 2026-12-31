@@ -268,6 +268,14 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     return ActivityState.of(state);
   }
 
+  /** Recusa a mudança pedida sobre uma versão que já não é a gravada. */
+  public void requireRevision(Revision read) {
+    if (!revision.equals(read)) {
+      throw TaskError.preconditionFailed(
+          "A tarefa mudou desde a leitura. Recarregue e tente outra vez.");
+    }
+  }
+
   /** Vê a tarefa quem responde por ela ou quem distribui as tarefas. */
   public boolean isVisibleTo(Caller caller) {
     return caller.assigns() || isEligible(caller);
@@ -338,7 +346,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
       return Change.none(this);
     }
     return Change.of(handledBy(next, Optional.empty()),
-        new TaskAssigned(occurrence(by), next.keys()));
+        new TaskAssigned(occurrence(by), next.keys(), candidates.keys()));
   }
 
   /**
