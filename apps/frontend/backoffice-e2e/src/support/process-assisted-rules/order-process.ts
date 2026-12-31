@@ -20,9 +20,17 @@ export interface OrderProcessParams {
   readonly processes: ProcessWorld;
   /** A condição já gravada no ramo "Alto"; sem ela, o ramo não tem regra. */
   readonly condition?: string;
+  /** A justificativa só aparece, e é obrigatória, quando há urgência. */
+  readonly urgentReason?: boolean;
 }
 
-function requestNode(): DraftNode {
+function reasonRule(urgentReason: boolean) {
+  return urgentReason
+    ? { required: true, visibleWhen: 'formulario.urgente == true' }
+    : { required: false };
+}
+
+function requestNode(urgentReason: boolean): DraftNode {
   return {
     id: 'order',
     type: 'human-task',
@@ -42,7 +50,7 @@ function requestNode(): DraftNode {
           id: 'f-justificativa',
           label: 'Justificativa',
           type: 'long-text',
-          required: false,
+          ...reasonRule(urgentReason),
         },
       ],
     },
@@ -66,10 +74,13 @@ function decisionNode(condition: string | undefined): DraftNode {
   };
 }
 
-function orderNodes(condition: string | undefined): readonly DraftNode[] {
+function orderNodes({
+  condition,
+  urgentReason = false,
+}: Omit<OrderProcessParams, 'processes'>): readonly DraftNode[] {
   return [
     startNode({ x: 40, y: 0 }),
-    requestNode(),
+    requestNode(urgentReason),
     decisionNode(condition),
     {
       id: 'board',
@@ -94,13 +105,13 @@ function orderNodes(condition: string | undefined): readonly DraftNode[] {
 }
 
 /** Pedido > Valor alto? > Alto: Aprovar na diretoria; Baixo (padrão): Comprar. A decisão segue sozinha. */
-export function seedOrderProcess({ processes, condition }: OrderProcessParams) {
+export function seedOrderProcess({ processes, ...shape }: OrderProcessParams) {
   processes.seed(
     processWithDraft({
       id: PROCESS_ID,
       name: 'Pedido com regra assistida',
       draft: {
-        nodes: orderNodes(condition),
+        nodes: orderNodes(shape),
         edges: [
           connect({ source: 'start', target: 'order' }),
           connect({ source: 'order', target: 'range' }),

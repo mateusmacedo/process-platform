@@ -113,7 +113,7 @@ test.describe('descrever processo', () => {
     await expect(nodes(page)).toHaveCount(D01_BLOCKS);
     await saveDraft(page);
     await expect
-      .poll(() => processes.draftText(request.base.processId))
+      .poll(() => processes.draftText(request.base.processId ?? ''))
       .toContain('"candidates":[]');
     await expect(publishButton(page)).toBeDisabled();
     await expect(publishButton(page)).toHaveAccessibleDescription(
@@ -157,7 +157,7 @@ test.describe('descrever processo', () => {
     await deliverRound({ page, assistance, parts: ROUND_WITHOUT_QUESTION });
     await expect(applyButton(page)).toBeEnabled();
     const { id, request } = assistance.suggestions.latest();
-    const before = processes.draftText(request.base.processId);
+    const before = processes.draftText(request.base.processId ?? '');
 
     await page.getByRole('button', { name: 'Descartar' }).click();
 
@@ -166,7 +166,7 @@ test.describe('descrever processo', () => {
     await expect
       .poll(() => assistance.suggestions.resolutions())
       .toContainEqual({ suggestionId: id, resolution: 'discarded' });
-    expect(processes.draftText(request.base.processId)).toBe(before);
+    expect(processes.draftText(request.base.processId ?? '')).toBe(before);
   });
 
   test('a recusa do modelo aparece, sem nada no rascunho, e deixa tentar de novo', async ({

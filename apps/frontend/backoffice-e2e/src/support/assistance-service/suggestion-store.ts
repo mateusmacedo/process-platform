@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 /** Uma parte como o contrato a entrega (`PartView`), sem o `seq`, que o mundo dá na chegada. */
 export interface ProposedPart {
-  readonly kind: 'understanding' | 'operation' | 'question';
+  readonly kind: 'understanding' | 'operation' | 'question' | 'explanation';
   readonly understanding: string;
   readonly sourceExcerpt: string;
   readonly content: Readonly<Record<string, unknown>>;
@@ -24,8 +24,10 @@ export interface SuggestionAnswerRecord {
 export interface RequestedSuggestion {
   readonly text: string;
   readonly answers: readonly SuggestionAnswerRecord[];
-  readonly base: { readonly processId: string };
+  readonly base: { readonly processId?: string };
   readonly intent: string;
+  /** Só na ajuda a preencher um campo de tarefa. */
+  readonly target?: { readonly taskId: string; readonly fieldId: string };
   /** Só no ajuste de um elemento. */
   readonly selection?: Readonly<Record<string, string>>;
 }

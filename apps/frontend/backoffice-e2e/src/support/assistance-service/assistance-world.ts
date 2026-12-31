@@ -31,6 +31,15 @@ const DEFAULT_SPEND: StoredSpend = {
   spendMonth: '2026-12',
 };
 
+/** Uma leitura de "Explicar caminho" que o painel pediu. */
+export interface ExplanationRequest {
+  readonly cardId: string;
+  readonly runId: string | null;
+}
+
+/** A explicação no formato do contrato (`PathExplanationResponse`): quem a escreve é o teste. */
+export type SeededExplanation = Readonly<Record<string, unknown>>;
+
 /**
  * O estado do `assistance` simulado, por espaço. Todo espaço começa nunca configurado e administrado por quem pede;
  * `revokeManagement` tira o `workspace:manage` de quem pede, como o serviço o vê a cada pedido.
@@ -46,6 +55,9 @@ export class AssistanceWorld {
   /** Os espaços de cada leitura pedida pelo painel, da configuração ou dos pedidos em andamento. */
   readonly reads: string[] = [];
   readonly suggestions: SuggestionStore;
+  private readonly explanationsByCard = new Map<string, SeededExplanation>();
+  /** As explicações pedidas pelo painel, na ordem. */
+  readonly explanationRequests: ExplanationRequest[] = [];
 
   constructor(publish: PublishChange) {
     this.suggestions = new SuggestionStore(publish);
@@ -106,6 +118,14 @@ export class AssistanceWorld {
 
   listsSuggestions(workspaceId: string): boolean {
     return !this.withoutList.has(workspaceId);
+  }
+
+  seedExplanation(cardId: string, explanation: SeededExplanation): void {
+    this.explanationsByCard.set(cardId, explanation);
+  }
+
+  explanation(cardId: string): SeededExplanation | undefined {
+    return this.explanationsByCard.get(cardId);
   }
 
   revokeManagement(workspaceId: string): void {
