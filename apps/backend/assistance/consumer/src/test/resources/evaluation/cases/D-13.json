@@ -1,0 +1,43 @@
+{
+  "id": "D-13",
+  "intent": "describeProcess",
+  "design": "purchase",
+  "text": "No processo de compras que já está desenhado falta um passo: depois do pagamento, o almoxarifado registra o recebimento do material, e só então o processo termina. Todo o resto continua como está.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Um passo novo entre o pagamento e o fim, sem mexer no resto."
+          }
+        },
+        {
+          "name": "insert_step",
+          "arguments": {
+            "id": "n1",
+            "kind": "human-task",
+            "label": "Registrar o recebimento",
+            "edgeId": "pagamento-out",
+            "port": "out"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "stepKinds": [],
+    "operations": [
+      {
+        "type": "insertStep",
+        "matches": {
+          "kind": "human-task",
+          "edgeId": "pagamento-out"
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 2
+  }
+}

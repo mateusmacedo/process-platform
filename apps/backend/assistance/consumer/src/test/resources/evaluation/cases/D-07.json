@@ -1,0 +1,189 @@
+{
+  "id": "D-07",
+  "intent": "describeProcess",
+  "design": "empty",
+  "text": "O solicitante preenche um cadastro de compra com o nome do fornecedor (obrigatório), o valor da compra (um número, obrigatório), a data prevista de entrega, a forma de pagamento (obrigatória, escolhida entre Boleto, Pix e Cartão), uma caixa para marcar se é urgente e um texto longo para observações, que não é obrigatório. Depois o setor de Compras confere o cadastro.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Um formulário de compra com seis campos, conferido por Compras."
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n1",
+            "kind": "start",
+            "label": "Início"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n2",
+            "kind": "human-task",
+            "label": "Cadastrar a compra"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n1",
+            "port": "out",
+            "targetId": "n2"
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f1",
+            "nodeId": "n2",
+            "label": "Nome do fornecedor",
+            "fieldType": "text",
+            "key": "fornecedor",
+            "required": true
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f2",
+            "nodeId": "n2",
+            "label": "Valor da compra",
+            "fieldType": "number",
+            "key": "valor",
+            "required": true
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f3",
+            "nodeId": "n2",
+            "label": "Data prevista de entrega",
+            "fieldType": "date",
+            "key": "data_entrega",
+            "required": false
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f4",
+            "nodeId": "n2",
+            "label": "Forma de pagamento",
+            "fieldType": "choice",
+            "key": "forma_pagamento",
+            "required": true,
+            "options": ["Boleto", "Pix", "Cartão"]
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f5",
+            "nodeId": "n2",
+            "label": "Urgente",
+            "fieldType": "checkbox",
+            "key": "urgente",
+            "required": false
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f6",
+            "nodeId": "n2",
+            "label": "Observações",
+            "fieldType": "long-text",
+            "key": "observacoes",
+            "required": false
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n3",
+            "kind": "human-task",
+            "label": "Conferir o cadastro"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n2",
+            "port": "out",
+            "targetId": "n3"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n4",
+            "kind": "end",
+            "label": "Fim"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "out",
+            "targetId": "n4"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "addField",
+        "matches": {
+          "fieldType": "text",
+          "required": true
+        }
+      },
+      {
+        "type": "addField",
+        "matches": {
+          "fieldType": "number",
+          "required": true
+        }
+      },
+      {
+        "type": "addField",
+        "matches": {
+          "fieldType": "date"
+        }
+      },
+      {
+        "type": "addField",
+        "matches": {
+          "fieldType": "choice",
+          "required": true,
+          "options": ["Boleto", "Pix", "Cartão"]
+        }
+      },
+      {
+        "type": "addField",
+        "matches": {
+          "fieldType": "checkbox"
+        }
+      },
+      {
+        "type": "addField",
+        "matches": {
+          "fieldType": "long-text",
+          "required": false
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 3
+  }
+}

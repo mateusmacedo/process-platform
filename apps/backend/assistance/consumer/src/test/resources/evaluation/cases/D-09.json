@@ -1,0 +1,107 @@
+{
+  "id": "D-09",
+  "intent": "describeProcess",
+  "design": "empty",
+  "text": "Todo contrato novo passa por duas etapas. Primeiro o grupo \"Jurídico\" redige o resumo das cláusulas. Depois o grupo \"Financeiro\" lança o contrato no sistema de pagamentos. Cada etapa tem que cair para o grupo responsável por ela.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Duas tarefas em sequência, cada uma de um grupo."
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n1",
+            "kind": "start",
+            "label": "Início"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n2",
+            "kind": "human-task",
+            "label": "Resumir as cláusulas"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n1",
+            "port": "out",
+            "targetId": "n2"
+          }
+        },
+        {
+          "name": "set_assignee",
+          "arguments": {
+            "nodeId": "n2",
+            "assignee": "Jurídico"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n3",
+            "kind": "human-task",
+            "label": "Lançar o contrato"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n2",
+            "port": "out",
+            "targetId": "n3"
+          }
+        },
+        {
+          "name": "set_assignee",
+          "arguments": {
+            "nodeId": "n3",
+            "assignee": "Financeiro"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n4",
+            "kind": "end",
+            "label": "Fim"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "out",
+            "targetId": "n4"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setAssignee",
+        "matches": {
+          "assignee": "Jurídico"
+        }
+      },
+      {
+        "type": "setAssignee",
+        "matches": {
+          "assignee": "Financeiro"
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 3
+  }
+}

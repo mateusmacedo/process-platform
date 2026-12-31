@@ -1,0 +1,45 @@
+{
+  "id": "P-05",
+  "intent": "editDeadline",
+  "design": "purchase",
+  "text": "A diretoria passa a ter 2 dias para responder. E lembrando que só sobem para ela as compras acima de R$ 5.000.",
+  "selection": {
+    "nodeId": "diretoria",
+    "branchId": "",
+    "fieldId": ""
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "O prazo da aprovação é de dois dias; a regra do valor não é prazo."
+          }
+        },
+        {
+          "name": "set_deadline",
+          "arguments": {
+            "nodeId": "diretoria",
+            "value": "2 days"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setDeadline",
+        "matches": {
+          "nodeId": "diretoria",
+          "value": "2 days"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 1
+  }
+}

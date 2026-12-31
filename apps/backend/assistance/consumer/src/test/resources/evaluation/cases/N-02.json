@@ -1,0 +1,45 @@
+{
+  "id": "N-02",
+  "intent": "editField",
+  "design": "purchase",
+  "text": "Obrigatória quando o departamento for Vendas",
+  "selection": {
+    "nodeId": "pedido",
+    "branchId": "",
+    "fieldId": "campo-justificativa"
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "O pedido fala de um dado que o desenho não tem"
+          }
+        },
+        {
+          "name": "explain",
+          "arguments": {
+            "text": "Nada foi mudado.",
+            "references": [],
+            "limitations": [
+              "O formulário não tem o departamento de quem pede."
+            ],
+            "fieldSuggestion": {
+              "fieldId": "",
+              "value": ""
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 2,
+    "questionOrLimitation": true
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "A-03",
+  "intent": "editBranch",
+  "design": "purchase",
+  "text": "Segue quando o pedido for especial",
+  "selection": {
+    "nodeId": "decisao",
+    "branchId": "alto",
+    "fieldId": ""
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Falta saber um dado da regra"
+          }
+        },
+        {
+          "name": "ask_question",
+          "arguments": {
+            "question": "O que faz um pedido ser especial?",
+            "nodeId": "decisao"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [],
+    "exactOperations": true,
+    "minQuestions": 1,
+    "maxQuestions": 3
+  }
+}

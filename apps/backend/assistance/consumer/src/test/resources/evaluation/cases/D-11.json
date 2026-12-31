@@ -1,0 +1,104 @@
+{
+  "id": "D-11",
+  "intent": "describeProcess",
+  "design": "empty",
+  "text": "Vou explicar como funciona a visita de fornecedor aqui, porque todo mês alguém pergunta. A gente mudou de prédio no ano passado e até hoje tem gente que vai parar no endereço antigo, mas isso é outra história. O que importa: quem vai receber a visita abre o agendamento com o nome do visitante e o dia. A copa, aliás, está sem a cafeteira grande, então quem quiser café que leve a própria garrafa; já reclamei duas vezes e nada. Com o agendamento aberto, a portaria anota o número do documento do visitante quando ele chega. O estacionamento lota depois das 9 horas e rende muita discussão no grupo, mas não é assunto deste processo. Por último, quem abriu o agendamento registra a saída do visitante. Era isso. Ah, e se sobrar bolo da reunião de sexta, avisem.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Três tarefas em sequência: agendar, anotar o documento e registrar a saída."
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n1",
+            "kind": "start",
+            "label": "Início"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n2",
+            "kind": "human-task",
+            "label": "Abrir o agendamento"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n1",
+            "port": "out",
+            "targetId": "n2"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n3",
+            "kind": "human-task",
+            "label": "Anotar o documento"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n2",
+            "port": "out",
+            "targetId": "n3"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n4",
+            "kind": "human-task",
+            "label": "Registrar a saída"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "out",
+            "targetId": "n4"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n5",
+            "kind": "end",
+            "label": "Fim"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n4",
+            "port": "out",
+            "targetId": "n5"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "stepKinds": ["end", "human-task", "human-task", "human-task", "start"],
+    "operations": [
+      {
+        "type": "connect",
+        "matches": {
+          "port": "out"
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 2
+  }
+}

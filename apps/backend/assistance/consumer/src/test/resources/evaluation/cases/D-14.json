@@ -1,0 +1,177 @@
+{
+  "id": "D-14",
+  "intent": "describeProcess",
+  "design": "empty",
+  "text": "O atendente registra o pedido do cliente. Se o cliente ligar desistindo, o atendente marca uma caixa de desistência no próprio registro, e aí o processo é encerrado sem cobrança nenhuma. Caso contrário, o faturamento emite a cobrança.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A desistência marcada encerra o processo sem cobrança."
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n1",
+            "kind": "start",
+            "label": "Início"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n2",
+            "kind": "human-task",
+            "label": "Registrar o pedido"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n1",
+            "port": "out",
+            "targetId": "n2"
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f1",
+            "nodeId": "n2",
+            "label": "Cliente desistiu",
+            "fieldType": "checkbox",
+            "key": "desistiu",
+            "required": false
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n3",
+            "kind": "decision",
+            "label": "Houve desistência?"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n2",
+            "port": "out",
+            "targetId": "n3"
+          }
+        },
+        {
+          "name": "add_branch",
+          "arguments": {
+            "id": "b1",
+            "nodeId": "n3",
+            "label": "Desistiu"
+          }
+        },
+        {
+          "name": "add_branch",
+          "arguments": {
+            "id": "b2",
+            "nodeId": "n3",
+            "label": "Segue"
+          }
+        },
+        {
+          "name": "set_branch_comparison",
+          "arguments": {
+            "nodeId": "n3",
+            "branchId": "b1",
+            "dataNodeId": "n2",
+            "dataKey": "desistiu",
+            "operator": "==",
+            "value": "true"
+          }
+        },
+        {
+          "name": "set_default_branch",
+          "arguments": {
+            "nodeId": "n3",
+            "branchId": "b2"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n4",
+            "kind": "end",
+            "label": "Encerrado sem cobrança"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "b1",
+            "targetId": "n4"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n5",
+            "kind": "human-task",
+            "label": "Emitir a cobrança"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "b2",
+            "targetId": "n5"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n6",
+            "kind": "end",
+            "label": "Fim"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n5",
+            "port": "out",
+            "targetId": "n6"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "addField",
+        "matches": {
+          "fieldType": "checkbox"
+        }
+      },
+      {
+        "type": "addStep",
+        "matches": {
+          "kind": "decision"
+        }
+      },
+      {
+        "type": "setBranchComparison",
+        "matches": {
+          "operator": "==",
+          "value": "true"
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 3
+  }
+}

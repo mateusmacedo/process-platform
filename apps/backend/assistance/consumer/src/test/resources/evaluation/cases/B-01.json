@@ -1,0 +1,53 @@
+{
+  "id": "B-01",
+  "intent": "editBranch",
+  "design": "purchase",
+  "text": "Segue por aqui quando o total passar de dois mil",
+  "selection": {
+    "nodeId": "decisao",
+    "branchId": "alto",
+    "fieldId": ""
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A condição do ramo do valor alto"
+          }
+        },
+        {
+          "name": "set_branch_comparison",
+          "arguments": {
+            "nodeId": "decisao",
+            "branchId": "alto",
+            "dataNodeId": "pedido",
+            "dataKey": "valor",
+            "operator": ">",
+            "value": "2.000"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setBranchComparison",
+        "matches": {
+          "nodeId": "decisao",
+          "branchId": "alto",
+          "dataNodeId": "pedido",
+          "dataKey": "valor",
+          "operator": ">",
+          "value": "2000"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}

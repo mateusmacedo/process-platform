@@ -1,0 +1,53 @@
+{
+  "id": "E-06",
+  "intent": "editField",
+  "design": "purchase",
+  "text": "A justificativa é obrigatória e aparece quando o valor for diferente de zero",
+  "selection": {
+    "nodeId": "pedido",
+    "branchId": "",
+    "fieldId": "campo-justificativa"
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A regra do campo selecionado"
+          }
+        },
+        {
+          "name": "set_field_rule",
+          "arguments": {
+            "nodeId": "pedido",
+            "fieldId": "campo-justificativa",
+            "required": true,
+            "dataKey": "valor",
+            "operator": "!=",
+            "value": "0"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setFieldRule",
+        "matches": {
+          "nodeId": "pedido",
+          "fieldId": "campo-justificativa",
+          "required": true,
+          "dataKey": "valor",
+          "operator": "!=",
+          "value": "0"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}

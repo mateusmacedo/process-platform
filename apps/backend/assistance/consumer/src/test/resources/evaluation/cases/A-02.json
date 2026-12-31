@@ -1,0 +1,37 @@
+{
+  "id": "A-02",
+  "intent": "editField",
+  "design": "purchase",
+  "text": "Só mostrar quando o valor for grande",
+  "selection": {
+    "nodeId": "pedido",
+    "branchId": "",
+    "fieldId": "campo-justificativa"
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Falta saber um dado da regra"
+          }
+        },
+        {
+          "name": "ask_question",
+          "arguments": {
+            "question": "A partir de qual valor ela aparece?",
+            "nodeId": "pedido"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [],
+    "exactOperations": true,
+    "minQuestions": 1,
+    "maxQuestions": 3
+  }
+}

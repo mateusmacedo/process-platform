@@ -1,0 +1,236 @@
+{
+  "id": "D-05",
+  "intent": "describeProcess",
+  "design": "empty",
+  "text": "Quem abre um chamado informa a categoria: Hardware, Software ou Outros. Chamado de Hardware vai para a equipe de Infraestrutura, chamado de Software vai para a equipe de Sistemas e todos os outros vão para a Central de Atendimento. Quando a equipe resolve, o chamado é encerrado.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "O chamado segue para uma de três equipes, conforme a categoria."
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n1",
+            "kind": "start",
+            "label": "Início"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n2",
+            "kind": "human-task",
+            "label": "Abrir o chamado"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n1",
+            "port": "out",
+            "targetId": "n2"
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f1",
+            "nodeId": "n2",
+            "label": "Categoria",
+            "fieldType": "choice",
+            "key": "categoria",
+            "required": true,
+            "options": ["Hardware", "Software", "Outros"]
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n3",
+            "kind": "decision",
+            "label": "Categoria do chamado"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n2",
+            "port": "out",
+            "targetId": "n3"
+          }
+        },
+        {
+          "name": "add_branch",
+          "arguments": {
+            "id": "b1",
+            "nodeId": "n3",
+            "label": "Hardware"
+          }
+        },
+        {
+          "name": "add_branch",
+          "arguments": {
+            "id": "b2",
+            "nodeId": "n3",
+            "label": "Software"
+          }
+        },
+        {
+          "name": "add_branch",
+          "arguments": {
+            "id": "b3",
+            "nodeId": "n3",
+            "label": "Outros"
+          }
+        },
+        {
+          "name": "set_branch_comparison",
+          "arguments": {
+            "nodeId": "n3",
+            "branchId": "b1",
+            "dataNodeId": "n2",
+            "dataKey": "categoria",
+            "operator": "==",
+            "value": "Hardware"
+          }
+        },
+        {
+          "name": "set_branch_comparison",
+          "arguments": {
+            "nodeId": "n3",
+            "branchId": "b2",
+            "dataNodeId": "n2",
+            "dataKey": "categoria",
+            "operator": "==",
+            "value": "Software"
+          }
+        },
+        {
+          "name": "set_default_branch",
+          "arguments": {
+            "nodeId": "n3",
+            "branchId": "b3"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n4",
+            "kind": "human-task",
+            "label": "Infraestrutura resolve"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "b1",
+            "targetId": "n4"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n5",
+            "kind": "human-task",
+            "label": "Sistemas resolve"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "b2",
+            "targetId": "n5"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n6",
+            "kind": "human-task",
+            "label": "Central resolve"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "b3",
+            "targetId": "n6"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n7",
+            "kind": "end",
+            "label": "Chamado encerrado"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n4",
+            "port": "out",
+            "targetId": "n7"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n5",
+            "port": "out",
+            "targetId": "n7"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n6",
+            "port": "out",
+            "targetId": "n7"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "addField",
+        "matches": {
+          "fieldType": "choice"
+        }
+      },
+      {
+        "type": "addStep",
+        "matches": {
+          "kind": "decision"
+        }
+      },
+      {
+        "type": "setBranchComparison",
+        "matches": {
+          "operator": "==",
+          "value": "Hardware"
+        }
+      },
+      {
+        "type": "setBranchComparison",
+        "matches": {
+          "operator": "==",
+          "value": "Software"
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 3
+  }
+}

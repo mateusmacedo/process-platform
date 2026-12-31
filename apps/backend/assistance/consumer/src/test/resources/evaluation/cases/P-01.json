@@ -1,0 +1,45 @@
+{
+  "id": "P-01",
+  "intent": "editDeadline",
+  "design": "purchase",
+  "text": "A diretoria tem no máximo 6 horas para decidir.",
+  "selection": {
+    "nodeId": "diretoria",
+    "branchId": "",
+    "fieldId": ""
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Prazo de seis horas para a aprovação."
+          }
+        },
+        {
+          "name": "set_deadline",
+          "arguments": {
+            "nodeId": "diretoria",
+            "value": "6 hours"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setDeadline",
+        "matches": {
+          "nodeId": "diretoria",
+          "value": "6 hours"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 1
+  }
+}

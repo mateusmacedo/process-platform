@@ -1,0 +1,37 @@
+{
+  "id": "P-03",
+  "intent": "editDeadline",
+  "design": "purchase",
+  "text": "A diretoria tem 4 dias úteis para decidir.",
+  "selection": {
+    "nodeId": "diretoria",
+    "branchId": "",
+    "fieldId": ""
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "O prazo foi dado em dias úteis, que o desenho não conta."
+          }
+        },
+        {
+          "name": "ask_question",
+          "arguments": {
+            "question": "O prazo não conta dias úteis. Quantos dias corridos a diretoria deve ter?",
+            "nodeId": "diretoria"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [],
+    "exactOperations": true,
+    "minQuestions": 1,
+    "maxQuestions": 2
+  }
+}

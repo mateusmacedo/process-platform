@@ -1,0 +1,53 @@
+{
+  "id": "E-07",
+  "intent": "editField",
+  "design": "purchase",
+  "text": "Deixe a justificativa sempre visível e obrigatória",
+  "selection": {
+    "nodeId": "pedido",
+    "branchId": "",
+    "fieldId": "campo-justificativa"
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "A regra do campo selecionado"
+          }
+        },
+        {
+          "name": "set_field_rule",
+          "arguments": {
+            "nodeId": "pedido",
+            "fieldId": "campo-justificativa",
+            "required": true,
+            "dataKey": "",
+            "operator": "",
+            "value": ""
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setFieldRule",
+        "matches": {
+          "nodeId": "pedido",
+          "fieldId": "campo-justificativa",
+          "required": true,
+          "dataKey": "",
+          "operator": "",
+          "value": ""
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 0
+  }
+}

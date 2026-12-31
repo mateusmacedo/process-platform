@@ -1,0 +1,156 @@
+{
+  "id": "D-10",
+  "intent": "describeProcess",
+  "design": "empty",
+  "text": "O colaborador pede um adiantamento informando o valor. O gestor tem 3 dias para aprovar ou reprovar, e se reprovar o processo acaba. Aprovado, o financeiro tem 6 horas para fazer o depósito.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Adiantamento com prazo para a aprovação e para o depósito."
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n1",
+            "kind": "start",
+            "label": "Início"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n2",
+            "kind": "human-task",
+            "label": "Pedir o adiantamento"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n1",
+            "port": "out",
+            "targetId": "n2"
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f1",
+            "nodeId": "n2",
+            "label": "Valor",
+            "fieldType": "number",
+            "key": "valor",
+            "required": true
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n3",
+            "kind": "approval",
+            "label": "Aprovação do gestor"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n2",
+            "port": "out",
+            "targetId": "n3"
+          }
+        },
+        {
+          "name": "set_deadline",
+          "arguments": {
+            "nodeId": "n3",
+            "value": "3 days"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n4",
+            "kind": "end",
+            "label": "Adiantamento recusado"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "rejected",
+            "targetId": "n4"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n5",
+            "kind": "human-task",
+            "label": "Fazer o depósito"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "approved",
+            "targetId": "n5"
+          }
+        },
+        {
+          "name": "set_deadline",
+          "arguments": {
+            "nodeId": "n5",
+            "value": "6 hours"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n6",
+            "kind": "end",
+            "label": "Fim"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n5",
+            "port": "out",
+            "targetId": "n6"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "addStep",
+        "matches": {
+          "kind": "approval"
+        }
+      },
+      {
+        "type": "setDeadline",
+        "matches": {
+          "value": "3 days"
+        }
+      },
+      {
+        "type": "setDeadline",
+        "matches": {
+          "value": "6 hours"
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 3
+  }
+}

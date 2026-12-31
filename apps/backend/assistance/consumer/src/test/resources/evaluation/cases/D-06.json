@@ -1,0 +1,156 @@
+{
+  "id": "D-06",
+  "intent": "describeProcess",
+  "design": "empty",
+  "text": "O colaborador preenche o relatório de despesas com o valor total gasto. O gestor aprova ou reprova. Se ele reprovar, o relatório volta para o mesmo colaborador corrigir e mandar de novo para o gestor, quantas vezes for preciso. Aprovado, o financeiro faz o reembolso.",
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Relatório de despesas que volta para correção enquanto o gestor reprovar."
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n1",
+            "kind": "start",
+            "label": "Início"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n2",
+            "kind": "merge",
+            "label": "Envio ou reenvio"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n1",
+            "port": "out",
+            "targetId": "n2"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n3",
+            "kind": "human-task",
+            "label": "Preencher o relatório"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n2",
+            "port": "out",
+            "targetId": "n3"
+          }
+        },
+        {
+          "name": "add_field",
+          "arguments": {
+            "id": "f1",
+            "nodeId": "n3",
+            "label": "Valor total",
+            "fieldType": "number",
+            "key": "valor_total",
+            "required": true
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n4",
+            "kind": "approval",
+            "label": "Aprovação do gestor"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n3",
+            "port": "out",
+            "targetId": "n4"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n4",
+            "port": "rejected",
+            "targetId": "n2"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n5",
+            "kind": "human-task",
+            "label": "Fazer o reembolso"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n4",
+            "port": "approved",
+            "targetId": "n5"
+          }
+        },
+        {
+          "name": "add_step",
+          "arguments": {
+            "id": "n6",
+            "kind": "end",
+            "label": "Fim"
+          }
+        },
+        {
+          "name": "connect",
+          "arguments": {
+            "nodeId": "n5",
+            "port": "out",
+            "targetId": "n6"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "addStep",
+        "matches": {
+          "kind": "approval"
+        }
+      },
+      {
+        "type": "addStep",
+        "matches": {
+          "kind": "merge"
+        }
+      },
+      {
+        "type": "connect",
+        "matches": {
+          "port": "rejected"
+        }
+      },
+      {
+        "type": "connect",
+        "matches": {
+          "port": "approved"
+        }
+      }
+    ],
+    "minQuestions": 0,
+    "maxQuestions": 3
+  }
+}

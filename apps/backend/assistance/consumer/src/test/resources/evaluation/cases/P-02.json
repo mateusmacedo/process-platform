@@ -1,0 +1,45 @@
+{
+  "id": "P-02",
+  "intent": "editDeadline",
+  "design": "purchase",
+  "text": "Quero que o pagamento saia em até 5 dias.",
+  "selection": {
+    "nodeId": "pagamento",
+    "branchId": "",
+    "fieldId": ""
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "declare_understanding",
+          "arguments": {
+            "understanding": "Prazo de cinco dias para o pagamento."
+          }
+        },
+        {
+          "name": "set_deadline",
+          "arguments": {
+            "nodeId": "pagamento",
+            "value": "5 days"
+          }
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "status": "accepted",
+    "operations": [
+      {
+        "type": "setDeadline",
+        "matches": {
+          "nodeId": "pagamento",
+          "value": "5 days"
+        }
+      }
+    ],
+    "exactOperations": true,
+    "minQuestions": 0,
+    "maxQuestions": 1
+  }
+}
