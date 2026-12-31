@@ -9,6 +9,22 @@ import type { RequestedSuggestion, StoredSuggestion } from './suggestion-store';
 
 type Handler = ServiceHandler<AssistanceWorld>;
 
+interface Enabled {
+  readonly world: AssistanceWorld;
+  readonly workspaceId: string;
+}
+
+/** A recusa do serviço com a chave do espaço desligada, no pedido e na leitura. */
+export function requireEnabled({ world, workspaceId }: Enabled): void {
+  if (!world.settings(workspaceId).enabled) {
+    throw new ServiceRefusal({
+      status: 409,
+      code: 'assistance_disabled',
+      message: 'A operação assistida está desligada neste espaço.',
+    });
+  }
+}
+
 function suggestionOf({
   world,
   params,
@@ -26,13 +42,7 @@ function suggestionOf({
 
 const requestSuggestion: Handler = ({ world, params, body }) => {
   const workspaceId = params.workspaceId ?? '';
-  if (!world.settings(workspaceId).enabled) {
-    throw new ServiceRefusal({
-      status: 409,
-      code: 'assistance_disabled',
-      message: 'A operação assistida está desligada neste espaço.',
-    });
-  }
+  requireEnabled({ world, workspaceId });
   const request = body as RequestedSuggestion;
   const id = world.suggestions.create({ workspaceId, request });
   return { status: 202, body: { id } };
@@ -41,6 +51,8 @@ const requestSuggestion: Handler = ({ world, params, body }) => {
 const readSuggestion: Handler = (request) => {
   const { id, status, partial, revision, parts, failure, unguaranteedData } =
     suggestionOf(request);
+  const { world, params } = request;
+  requireEnabled({ world, workspaceId: params.workspaceId ?? '' });
   const afterPart = Number(request.query.get('afterPart') ?? 0);
   const delivered = status === 'cancelled' ? [] : parts;
   return {
@@ -85,7 +97,23 @@ const resolveSuggestion: Handler = (request) => {
   return { status: 204 };
 };
 
+const explainPath: Handler = ({ world, params, query }) => {
+  requireEnabled({ world, workspaceId: params.workspaceId ?? '' });
+  const cardId = query.get('cardId') ?? '';
+  world.explanationRequests.push({ cardId, runId: query.get('runId') });
+  const explanation = world.explanation(cardId);
+  if (explanation === undefined) {
+    throw new ServiceRefusal({
+      status: 404,
+      code: 'not_found',
+      message: 'O cartão não existe no espaço.',
+    });
+  }
+  return { status: 200, body: explanation };
+};
+
 export const SUGGESTION_HANDLERS: ServiceHandlers<AssistanceWorld> = {
+  'get /assistance/explanations': explainPath,
   'post /assistance/suggestions': requestSuggestion,
   'get /assistance/suggestions/{suggestionId}': readSuggestion,
   'post /assistance/suggestions/{suggestionId}/stop': stopSuggestion,
