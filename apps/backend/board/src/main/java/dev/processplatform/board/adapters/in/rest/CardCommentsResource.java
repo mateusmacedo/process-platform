@@ -1,5 +1,7 @@
 package dev.processplatform.board.adapters.in.rest;
 
+import jakarta.ws.rs.core.HttpHeaders;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -82,7 +84,8 @@ public class CardCommentsResource {
         .map(CommentsResponse::of);
   }
 
-  @APIResponse(responseCode = "201", description = "Comentário criado",
+  @APIResponse(responseCode = "201", headers = @Header(ref = Revisions.ETAG),
+      description = "Comentário criado",
       content = @Content(
           schema = @Schema(implementation = CommentResponse.class)))
   @APIResponse(responseCode = "400",
@@ -109,23 +112,31 @@ public class CardCommentsResource {
   }
 
   @APIResponse(responseCode = "204", description = "Comentário removido")
-  @APIResponse(responseCode = "400", description = "Idempotency-Key ausente",
+  @APIResponse(responseCode = "400",
+      description = "Idempotency-Key ou If-Match ausente ou inválido",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
       description = "Chave de idempotência reaproveitada",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "O comentário mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @DELETE
   @Path("/{commentId}")
   public Uni<Void> remove(@RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String cardId, @RestPath @NotBlank String commentId,
+      @RestHeader(HttpHeaders.IF_MATCH) @NotNull @Pattern(
+          regexp = Revisions.IF_MATCH) String ifMatch,
       @RestHeader(Commands.IDEMPOTENCY_KEY) @NotNull @Pattern(
           regexp = Commands.KEY_FORMAT) String idempotencyKey) {
     return commands.run(workspaceId, RemoveComment.REQUIRED, idempotencyKey,
         command -> removeComment.execute(new RemoveComment.Command(
             new WorkspaceId(workspaceId), new CardId(cardId),
-            new CommentId(commentId), command)),
+            new CommentId(commentId), Revisions.fromIfMatch(ifMatch),
+            command)),
         receipt -> Uni.createFrom().voidItem());
   }
 
@@ -136,6 +147,6 @@ public class CardCommentsResource {
   private static RestResponse<CommentResponse> created(Comment comment) {
     return RestResponse.ResponseBuilder
         .create(RestResponse.Status.CREATED, CommentResponse.of(comment))
-        .build();
+        .header(Revisions.ETAG, Revisions.toEtag(comment.revision())).build();
   }
 }

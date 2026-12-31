@@ -175,7 +175,7 @@ public final class SwapCardRun {
         .collect().asList()
         .map(children -> children.stream()
             .flatMap(Optional::stream)
-            .anyMatch(child -> child.delegation()
+            .anyMatch(child -> child.executing()
                 .filter(delegation -> delegation.owner().equals(card.id())
                     && delegation.run().equals(swap.from()))
                 .isPresent()));

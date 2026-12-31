@@ -46,7 +46,7 @@ class DynamoCardParentsTest {
 
     Card saved = await(cards.reparent(WORKSPACE, nested,
         Optional.of(previous.id()), List.of(previous, next),
-        MockedDynamo.CONTEXT));
+        List.of(), MockedDynamo.CONTEXT));
 
     assertEquals(SAVED.next(), saved.revision());
     assertEquals(Optional.of(next.id()), saved.parent());
@@ -78,7 +78,8 @@ class DynamoCardParentsTest {
         Optional.empty(), BY);
 
     BoardError error = assertFails(cards.reparent(WORKSPACE, nested,
-        Optional.empty(), List.of(next), MockedDynamo.CONTEXT));
+        Optional.empty(), List.of(next), List.of(),
+        MockedDynamo.CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }
@@ -92,7 +93,8 @@ class DynamoCardParentsTest {
     Change<Card> nested = CardNesting.nestUnder(coffee(), next,
         Optional.empty(), BY);
     Uni<Card> reparenting = cards.reparent(WORKSPACE, nested,
-        Optional.empty(), List.of(next), MockedDynamo.CONTEXT);
+        Optional.empty(), List.of(next), List.of(),
+        MockedDynamo.CONTEXT);
 
     TransactionCanceledException kept = assertThrows(
         TransactionCanceledException.class, () -> await(reparenting));
@@ -114,8 +116,40 @@ class DynamoCardParentsTest {
         Optional.empty(), BY);
 
     Card saved = await(cards.reparent(WORKSPACE, nested, Optional.empty(),
-        List.of(next), MockedDynamo.CONTEXT));
+        List.of(next), List.of(),
+        MockedDynamo.CONTEXT));
 
     assertEquals(winner, saved);
+  }
+
+  @Test
+  void checksTheCardsOfThePathItDoesNotWriteAndEachOnlyOnce() {
+    dynamo.acceptsWrites();
+    Card next = parentOf("card-9", ChildCounts.none().entered(TODO));
+    Card ancestor = parentOf("card-10", ChildCounts.none());
+
+    await(cards.reparent(WORKSPACE,
+        CardNesting.nestUnder(coffee(), next, Optional.empty(), BY),
+        Optional.empty(), List.of(next), List.of(next, ancestor),
+        MockedDynamo.CONTEXT));
+
+    List<String> checked = dynamo.transaction().transactItems().stream()
+        .filter(action -> action.conditionCheck() != null)
+        .map(action -> action.conditionCheck().key().get("pk").s())
+        .filter(pk -> pk.contains("#CARD#")).toList();
+    assertEquals(List.of("WS#w-1#CARD#card-10"), checked);
+  }
+
+  @Test
+  void writesABlockerOnlyWhileThePathStaysAsRead() {
+    dynamo.acceptsWrites();
+    Card blocker = parentOf("card-9", ChildCounts.none());
+
+    await(cards.block(WORKSPACE,
+        CardNesting.nestUnder(coffee(), blocker, Optional.empty(), BY),
+        List.of(blocker), MockedDynamo.CONTEXT));
+
+    assertEquals("WS#w-1#CARD#card-9", dynamo.transaction().transactItems()
+        .get(1).conditionCheck().key().get("pk").s());
   }
 }

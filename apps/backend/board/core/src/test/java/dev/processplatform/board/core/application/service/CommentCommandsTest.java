@@ -9,6 +9,7 @@ import static dev.processplatform.board.core.application.service.PurchasesBoard.
 import static dev.processplatform.board.core.application.service.PurchasesBoard.await;
 import static dev.processplatform.board.core.application.service.PurchasesBoard.occurrence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
@@ -116,7 +117,7 @@ class CommentCommandsTest {
     add("Pedi orçamento");
 
     await(removeComment.execute(new RemoveComment.Command(WORKSPACE, COFFEE,
-        new CommentId("m-1"), REQUEST)));
+        new CommentId("m-1"), new Revision(1), REQUEST)));
 
     assertNull(comments.get(WORKSPACE, new CommentId("m-1")));
     assertEquals(new CommentRemoved(occurrence("m-1"), "card-7"),
@@ -129,7 +130,7 @@ class CommentCommandsTest {
         new PersonId("p-bia"), "Da Bia", NOW, new Revision(1)));
 
     assertFails(Code.FORBIDDEN, removeComment.execute(new RemoveComment.Command(
-        WORKSPACE, COFFEE, new CommentId("m-bia"), REQUEST)));
+        WORKSPACE, COFFEE, new CommentId("m-bia"), new Revision(1), REQUEST)));
   }
 
   @Test
@@ -140,8 +141,19 @@ class CommentCommandsTest {
 
     assertFails(Code.NOT_FOUND,
         removeComment.execute(new RemoveComment.Command(WORKSPACE,
-            new CardId("card-8"), new CommentId("m-1"), REQUEST)));
+            new CardId("card-8"), new CommentId("m-1"), new Revision(1),
+            REQUEST)));
     assertFails(Code.NOT_FOUND, removeComment.execute(new RemoveComment.Command(
-        WORKSPACE, COFFEE, new CommentId("m-x"), REQUEST)));
+        WORKSPACE, COFFEE, new CommentId("m-x"), new Revision(1), REQUEST)));
+  }
+
+  @Test
+  void refusesTheRemovalOfACommentReadInAnotherRevision() {
+    add("Pedi orçamento");
+
+    assertFails(Code.PRECONDITION_FAILED, removeComment.execute(
+        new RemoveComment.Command(WORKSPACE, COFFEE, new CommentId("m-1"),
+            new Revision(7), REQUEST)));
+    assertNotNull(comments.get(WORKSPACE, new CommentId("m-1")));
   }
 }

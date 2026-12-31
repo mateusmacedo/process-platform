@@ -94,7 +94,7 @@ public final class FinishDelegatedCard {
         return ignored("task was not delegated");
       }
       return cards.find(workspace, holder).flatMap(child -> {
-        if (!CardDelegating.holds(child, command.task())) {
+        if (!CardDelegating.awaitsDecision(child, command.task())) {
           return ignored("child no longer executes the task");
         }
         Authorship by = new Authorship(workspace, Actor.system(),

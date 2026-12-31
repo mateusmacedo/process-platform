@@ -188,7 +188,7 @@ class CardCommentsResourceTest {
     grantInLegal("boards:update");
     storeComment("m-1", "p-ana", 0);
     for (int attempt = 0; attempt < 2; attempt++) {
-      given().header(FreshKeys.HEADER, "key-1").when()
+      given().header(FreshKeys.HEADER, "key-1").header("If-Match", "1").when()
           .delete(COMMENTS + "/m-1").then().statusCode(204);
     }
 
@@ -201,9 +201,30 @@ class CardCommentsResourceTest {
     grantInLegal("boards:update");
     storeComment("m-bia", "p-bia", 0);
 
-    given().when().delete(COMMENTS + "/m-bia").then().statusCode(403)
+    given().header("If-Match", "1").when().delete(COMMENTS + "/m-bia")
+        .then().statusCode(403)
         .body("error.code", is("forbidden"));
-    given().when().delete(COMMENTS + "/m-x").then().statusCode(404)
+    given().header("If-Match", "1").when().delete(COMMENTS + "/m-x")
+        .then().statusCode(404)
         .body("error.code", is("not_found"));
+  }
+
+  @Test
+  void refusesTheRemovalOfACommentReadInAnotherRevision() {
+    grantInLegal("boards:update");
+    storeComment("m-1", "p-ana", 0);
+
+    given().header(FreshKeys.HEADER, "key-1").header("If-Match", "7").when()
+        .delete(COMMENTS + "/m-1").then().statusCode(412)
+        .body("error.code", is("precondition_failed"));
+  }
+
+  @Test
+  void refusesTheRemovalWithoutTheRevisionThatWasRead() {
+    grantInLegal("boards:update");
+    storeComment("m-1", "p-ana", 0);
+
+    given().header(FreshKeys.HEADER, "key-1").when().delete(COMMENTS + "/m-1")
+        .then().statusCode(400);
   }
 }

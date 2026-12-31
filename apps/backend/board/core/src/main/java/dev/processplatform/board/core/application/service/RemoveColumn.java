@@ -65,13 +65,15 @@ public final class RemoveColumn {
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> BoardLookup
             .require(boards, command.workspace(), command.board())
-            .flatMap(board -> columns.of(command.workspace(), board.id())
-                .flatMap(found -> bindings
-                    .current(command.workspace(), board.id())
-                    .map(inUse -> removal(board, new BoardColumns(found),
-                        new BoardBindings(inUse), command, context))))
-            .flatMap(removal -> columns.delete(command.workspace(), removal,
-                context)));
+            .flatMap(board -> bindings
+                .generation(command.workspace(), board.id())
+                .flatMap(read -> columns.of(command.workspace(), board.id())
+                    .flatMap(found -> bindings
+                        .current(command.workspace(), board.id())
+                        .map(inUse -> removal(board, new BoardColumns(found),
+                            new BoardBindings(inUse), command, context)))
+                    .flatMap(removal -> columns.delete(command.workspace(),
+                        removal, read, context)))));
   }
 
   private Change<Column> removal(Board board, BoardColumns all,

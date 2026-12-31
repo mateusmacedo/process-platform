@@ -1,5 +1,6 @@
 package dev.processplatform.board.core.domain.port.out;
 
+import dev.processplatform.board.core.domain.model.Revision;
 import java.util.List;
 
 import dev.processplatform.board.core.domain.model.BindingKey;
@@ -33,6 +34,12 @@ public interface Bindings {
    * Uma versão do vínculo, a em uso ou uma antiga, como a que a reserva de um
    * cartão fixou; {@code null} quando ela não existe.
    */
+  /**
+   * Quantas ativações o quadro já gravou. Quem apaga uma coluna lê antes dos
+   * vínculos, e a remoção só vale enquanto o número for o mesmo.
+   */
+  Uni<Revision> generation(WorkspaceId workspace, BoardId board);
+
   Uni<BoardBindingVersion> version(WorkspaceId workspace, BoardId board,
       BindingKey key, int version);
 

@@ -36,6 +36,7 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
 public class DynamoColumns implements Columns {
 
   private static final int COLUMN_ACTION = 0;
+  private static final int BINDINGS_ACTION = 1;
   private static final String CHANGED = "A coluna mudou desde a última"
       + " leitura. Recarregue e tente de novo.";
   private static final TableSchema<ColumnItem> COLUMN_SCHEMA = TableSchema
@@ -84,6 +85,7 @@ public class DynamoColumns implements Columns {
 
   @Override
   public Uni<Void> delete(WorkspaceId workspace, Change<Column> removal,
+      Revision bindings,
       CommandContext context) {
     Column column = removal.state();
     TransactWriteItem deletion = BoardTable.delete(table,
@@ -91,7 +93,9 @@ public class DynamoColumns implements Columns {
             BoardTable.column(column.id())),
         BoardTable.unchangedAndUnoccupied(column.revision().value()));
     return records
-        .commit(List.of(deletion),
+        .commit(
+            List.of(deletion, BoardTable.bindingsUnchanged(table, workspace,
+                column.board(), bindings)),
             new CommandRecords.Written(workspace, context, removal.facts(),
                 column.revision().next(), Outcome.DELETED, null)
                 .on(column.board()),
@@ -116,7 +120,8 @@ public class DynamoColumns implements Columns {
   }
 
   private static Throwable refusal(TransactionCanceledException canceled) {
-    if (TransactionActions.refusedAt(canceled, COLUMN_ACTION)) {
+    if (TransactionActions.refusedAt(canceled, COLUMN_ACTION)
+        || TransactionActions.refusedAt(canceled, BINDINGS_ACTION)) {
       return BoardError.preconditionFailed(CHANGED);
     }
     return canceled;

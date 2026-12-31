@@ -935,6 +935,9 @@ components:
           type: string
         createdAt:
           type: string
+        revision:
+          type: integer
+          format: int64
     CommentsResponse:
       type: object
       properties:
@@ -6254,6 +6257,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: Comentário criado
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -6304,6 +6310,12 @@ paths:
           type: string
           pattern: "[\\x21-\\x7E]{1,128}"
         required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+        required: true
       responses:
         "403":
           description: Sem permissão
@@ -6332,13 +6344,19 @@ paths:
         "204":
           description: Comentário removido
         "400":
-          description: Idempotency-Key ausente
+          description: Idempotency-Key ou If-Match ausente ou inválido
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: Chave de idempotência reaproveitada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O comentário mudou desde a leitura do If-Match
           content:
             application/json:
               schema:

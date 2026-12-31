@@ -6,6 +6,7 @@ import static dev.processplatform.board.core.application.service.PurchasesBoard.
 import static dev.processplatform.board.core.application.service.PurchasesBoard.WORKSPACE;
 import static dev.processplatform.board.core.application.service.PurchasesBoard.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Optional;
@@ -70,7 +71,7 @@ class ReleaseDelegatedStepsTest {
     Handling handling = close("evt-9");
 
     assertEquals(Handling.applied("delegated steps released=1"), handling);
-    assertEquals(Optional.empty(), linkOf(CHILD));
+    assertTrue(linkOf(CHILD).orElseThrow().ended());
   }
 
   @Test

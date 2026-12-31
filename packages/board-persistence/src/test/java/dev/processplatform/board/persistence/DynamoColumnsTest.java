@@ -184,14 +184,18 @@ class DynamoColumnsTest {
     dynamo.acceptsWrites();
 
     await(columns.delete(WORKSPACE, removed(doing(Optional.empty(), 0)),
-        CONTEXT));
+        Revision.unsaved(), CONTEXT));
 
     assertEquals("COLUMN#c-doing", action(0).delete().key().get("sk").s());
     assertEquals("#revision = :revision AND #occupancy = :none",
         action(0).delete().conditionExpression());
-    assertEquals("DELETED", action(1).put().item().get("outcome").s());
+    assertEquals("BINDINGGENERATION",
+        action(1).conditionCheck().key().get("sk").s());
+    assertEquals("attribute_not_exists(pk)",
+        action(1).conditionCheck().conditionExpression());
+    assertEquals("DELETED", action(2).put().item().get("outcome").s());
     assertEquals("column.removed.v1",
-        action(2).put().item().get("type").s());
+        action(3).put().item().get("type").s());
   }
 
   @Test
@@ -199,7 +203,18 @@ class DynamoColumnsTest {
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE));
 
     BoardError error = assertFails(columns.delete(WORKSPACE,
-        removed(doing(Optional.empty(), 0)), CONTEXT));
+        removed(doing(Optional.empty(), 0)), Revision.unsaved(),
+        CONTEXT));
+
+    assertEquals(Code.PRECONDITION_FAILED, error.code());
+  }
+
+  @Test
+  void refusesTheRemovalWhenABindingWasActivatedAfterTheRead() {
+    dynamo.refusesWrites(canceled(NONE, CONDITION_FAILED, NONE, NONE));
+
+    BoardError error = assertFails(columns.delete(WORKSPACE,
+        removed(doing(Optional.empty(), 0)), new Revision(2), CONTEXT));
 
     assertEquals(Code.PRECONDITION_FAILED, error.code());
   }

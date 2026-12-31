@@ -151,6 +151,27 @@ public class DynamoCards implements Cards {
   }
 
   @Override
+  public Uni<Card> block(WorkspaceId workspace, Change<Card> change,
+      List<Card> path, CommandContext context) {
+    Card card = change.state();
+    Revision stored = card.revision().next();
+    Map<String, AttributeValue> image = image(workspace, card, stored);
+    List<TransactWriteItem> writes = new ArrayList<>();
+    writes.add(actions.over(image, card));
+    for (Card read : path) {
+      writes.add(actions.unchanged(workspace, read));
+    }
+    return records
+        .commit(writes,
+            new CommandRecords.Written(workspace, context, change.facts(),
+                stored, Outcome.CHANGED, image).on(card.board()),
+            canceled -> refusedAmong(canceled, writes.size(), CARD_CHANGED))
+        .map(winner -> winner == null
+            ? revised(card, stored)
+            : winner.result(Card.class));
+  }
+
+  @Override
   public Uni<List<Card>> preceding(WorkspaceId workspace, Card anchor,
       int limit) {
     return reads.preceding(workspace, anchor, limit);
@@ -212,9 +233,9 @@ public class DynamoCards implements Cards {
 
   @Override
   public Uni<Card> reparent(WorkspaceId workspace, Change<Card> change,
-      Optional<CardId> previous, List<Card> parents,
+      Optional<CardId> previous, List<Card> parents, List<Card> path,
       CommandContext context) {
-    return links.reparent(workspace, change, previous, parents, context);
+    return links.reparent(workspace, change, previous, parents, path, context);
   }
 
   @Override

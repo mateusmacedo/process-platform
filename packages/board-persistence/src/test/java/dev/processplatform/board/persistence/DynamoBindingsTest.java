@@ -124,7 +124,7 @@ class DynamoBindingsTest {
             EventStartClaim.Changes.none(), CONTEXT));
 
     assertEquals(version(1, FULL), saved);
-    assertEquals(4, dynamo.transaction().transactItems().size());
+    assertEquals(8, dynamo.transaction().transactItems().size());
     Map<String, AttributeValue> inUse = action(0).put().item();
     assertEquals("WS#w-1#BOARD#b-1", inUse.get("pk").s());
     assertEquals("BINDING#contract-review", inUse.get("sk").s());
@@ -135,8 +135,8 @@ class DynamoBindingsTest {
         action(1).put().item().get("sk").s());
     assertEquals("attribute_not_exists(pk)",
         action(1).put().conditionExpression());
-    assertEquals(inUse, action(2).put().item().get("result").m());
-    Map<String, AttributeValue> event = action(3).put().item();
+    assertEquals(inUse, action(6).put().item().get("result").m());
+    Map<String, AttributeValue> event = action(7).put().item();
     assertEquals("binding.activated.v1", event.get("type").s());
     assertEquals("b-1/contract-review", event.get("aggregateId").s());
     assertEquals("1", event.get("aggregateVersion").n());
@@ -183,7 +183,8 @@ class DynamoBindingsTest {
   @Test
   void answersTheBindingOfTheSameRequestThatWroteFirst() {
     BoardBindingVersion winner = version(2, FULL);
-    dynamo.refusesWrites(canceled(NONE, NONE, CONDITION_FAILED, NONE));
+    dynamo.refusesWrites(
+        canceled(NONE, NONE, NONE, NONE, CONDITION_FAILED, NONE));
     dynamo.reads(ReceiptItem.of(WORKSPACE, CONTEXT, Outcome.CHANGED,
         row(BindingItem.class, BindingItem.inUse(WORKSPACE, winner)),
         MockedDynamo.NOW.plusSeconds(60)));
@@ -216,5 +217,18 @@ class DynamoBindingsTest {
     broken.setMilestones("{");
 
     assertThrows(IllegalStateException.class, broken::toBinding);
+  }
+
+  @Test
+  void writesTheBindingOnlyWhileTheColumnItCitesExists() {
+    dynamo.acceptsWrites();
+
+    await(bindings.activate(WORKSPACE, activated(1, PLAIN),
+        EventStartClaim.Changes.none(), MockedDynamo.CONTEXT));
+
+    assertTrue(dynamo.transaction().transactItems().stream()
+        .anyMatch(item -> item.conditionCheck() != null
+            && item.conditionCheck().key().get("sk").s()
+                .endsWith(TODO.value())));
   }
 }

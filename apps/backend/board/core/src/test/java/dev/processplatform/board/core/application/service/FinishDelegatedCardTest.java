@@ -172,4 +172,27 @@ class FinishDelegatedCardTest {
         decide(TaskAction.COMPLETE));
     assertEquals(Optional.empty(), linkOfTheChild());
   }
+
+  @Test
+  void movesTheChildToDoneWhenTheRunClosedBeforeTheDecisionArrived() {
+    purchases.cards.put(WORKSPACE, linkedToTheOwner());
+
+    await(new ReleaseDelegatedSteps(purchases.cards, CLOCK)
+        .execute(new ReleaseDelegatedSteps.Command(
+            ExecutionSamples.delivery("evt-4"),
+            new dev.processplatform.board.core.domain.model.RunId("run-1"),
+            OWNER,
+            dev.processplatform.board.core.domain.model.RunCause.COMPLETED)));
+    decide(TaskAction.COMPLETE);
+
+    assertEquals(DONE, columnOfTheChild());
+    assertEquals(Optional.empty(), linkOfTheChild());
+  }
+
+  private static Card linkedToTheOwner() {
+    return ExecutionSamples.delegated(PurchasesBoard.linked(CHILD, DOING, 2,
+        "Revisar", Optional.of(OWNER), List.of(),
+        dev.processplatform.board.core.domain.model.ChildCounts.none()), TASK,
+        OWNER, "run-1");
+  }
 }

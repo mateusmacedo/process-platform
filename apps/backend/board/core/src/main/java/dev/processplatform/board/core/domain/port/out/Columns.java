@@ -1,5 +1,6 @@
 package dev.processplatform.board.core.domain.port.out;
 
+import dev.processplatform.board.core.domain.model.Revision;
 import java.util.List;
 
 import dev.processplatform.board.core.domain.model.BoardId;
@@ -30,6 +31,11 @@ public interface Columns {
   Uni<Column> save(WorkspaceId workspace, Change<Column> change,
       CommandContext context);
 
+  /**
+   * Apaga a coluna lida, só enquanto nenhum vínculo foi ativado depois da
+   * geração {@code bindings}.
+   */
   Uni<Void> delete(WorkspaceId workspace, Change<Column> removal,
+      Revision bindings,
       CommandContext context);
 }

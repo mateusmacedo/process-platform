@@ -1,5 +1,6 @@
 package dev.processplatform.board.core.application.service;
 
+import dev.processplatform.board.core.domain.model.WorkspaceId;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
@@ -45,11 +46,16 @@ final class CardPolicy {
   }
 
   /** A mudança do pai do cartão, com os pais que ela recontou. */
-  record Nesting(Change<Card> card, List<Card> parents) {
+  record Nesting(Change<Card> card, List<Card> parents, List<Card> path) {
 
     Nesting {
       Objects.requireNonNull(card, "card");
       parents = List.copyOf(parents);
+      path = List.copyOf(path);
+    }
+
+    Nesting(Change<Card> card, List<Card> parents) {
+      this(card, parents, List.of());
     }
 
     static Nesting none(Card card) {
@@ -184,11 +190,21 @@ final class CardPolicy {
     if (change.isEmpty()) {
       return Uni.createFrom().item(CardView.of(read, board));
     }
-    Uni<Card> write = nesting.parents().isEmpty()
-        ? cards.save(target.workspace(), change, context)
-        : cards.reparent(target.workspace(), change, read.parent(),
-            nesting.parents(), context);
-    return WriteAttempts.stale(write).map(saved -> CardView.of(saved, board));
+    return WriteAttempts.stale(written(target, read, nesting, context))
+        .map(saved -> CardView.of(saved, board));
+  }
+
+  private Uni<Card> written(CardTarget target, Card read, Nesting nesting,
+      CommandContext context) {
+    WorkspaceId workspace = target.workspace();
+    Change<Card> change = nesting.card();
+    if (!nesting.parents().isEmpty()) {
+      return cards.reparent(workspace, change, read.parent(),
+          nesting.parents(), nesting.path(), context);
+    }
+    return nesting.path().isEmpty()
+        ? cards.save(workspace, change, context)
+        : cards.block(workspace, change, nesting.path(), context);
   }
 
   private Uni<CardView> link(CardTarget target, Card read, Board board,

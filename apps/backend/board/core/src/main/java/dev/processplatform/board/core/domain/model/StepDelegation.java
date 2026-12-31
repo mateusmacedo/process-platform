@@ -7,12 +7,22 @@ import java.util.Objects;
  * do serviço {@code task}, o dono e a execução dele. O elo vale enquanto o
  * filho está nas colunas; arquivado, ele o perde ({@link CardArchiving}).
  */
-public record StepDelegation(TaskId task, CardId owner, RunId run) {
+public record StepDelegation(TaskId task, CardId owner, RunId run,
+    boolean ended) {
 
   public StepDelegation {
     Objects.requireNonNull(task, "task");
     Objects.requireNonNull(owner, "owner");
     Objects.requireNonNull(run, "run");
+  }
+
+  public StepDelegation(TaskId task, CardId owner, RunId run) {
+    this(task, owner, run, false);
+  }
+
+  /** O elo de uma execução que acabou antes de a decisão da tarefa chegar. */
+  public StepDelegation endedWithRun() {
+    return new StepDelegation(task, owner, run, true);
   }
 
   public boolean holds(TaskId candidate) {

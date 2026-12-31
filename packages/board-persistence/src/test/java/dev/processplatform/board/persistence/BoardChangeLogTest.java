@@ -103,9 +103,11 @@ class BoardChangeLogTest {
         MockedDynamo.CONFIG, dynamo.records());
 
     await(columns.delete(WORKSPACE, Change.of(doing(),
-        new ColumnFact.ColumnRemoved(BY.occurrence("c-doing"))), CONTEXT));
+        new ColumnFact.ColumnRemoved(BY.occurrence("c-doing"))),
+        Revision.unsaved(),
+        CONTEXT));
 
-    Map<String, AttributeValue> removed = event(2);
+    Map<String, AttributeValue> removed = event(3);
     assertEquals("column.removed.v1", removed.get("type").s());
     assertEquals("column", removed.get("resourceType").s());
     assertEquals("b-compras", removed.get("scopeBoardId").s());

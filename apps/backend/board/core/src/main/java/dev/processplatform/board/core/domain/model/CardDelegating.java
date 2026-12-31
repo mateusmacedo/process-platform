@@ -59,6 +59,15 @@ public final class CardDelegating {
 
   /** Diz se o cartão, vivo, ainda executa a etapa da tarefa. */
   public static boolean holds(Card card, TaskId task) {
+    return card != null && !card.isArchived() && card.executing()
+        .map(delegation -> delegation.holds(task)).orElse(false);
+  }
+
+  /**
+   * Diz se o cartão, vivo, ainda espera a decisão da tarefa: a execução pode
+   * ter acabado antes de ela chegar.
+   */
+  public static boolean awaitsDecision(Card card, TaskId task) {
     return card != null && !card.isArchived() && card.delegation()
         .map(delegation -> delegation.holds(task)).orElse(false);
   }
@@ -95,7 +104,7 @@ public final class CardDelegating {
   public static CardMove requestCompletion(CardMove move,
       Optional<ProcessTask> task, WorkspaceGrants granted, Authorship by) {
     Card child = move.card().state();
-    Optional<StepDelegation> delegation = child.delegation();
+    Optional<StepDelegation> delegation = child.executing();
     boolean concludes = !move.isEmpty() && task.isPresent()
         && delegation.isPresent() && concludes(task.get(), delegation.get());
     if (!concludes) {
@@ -132,12 +141,13 @@ public final class CardDelegating {
    */
   public static Change<Card> endWithRun(Card child, RunId run, RunCause cause,
       Authorship by) {
-    Optional<StepDelegation> delegation = child.delegation()
+    Optional<StepDelegation> delegation = child.executing()
         .filter(held -> held.run().equals(run));
     if (delegation.isEmpty()) {
       return Change.none(child);
     }
-    return Change.of(child.withDelegation(Optional.empty()),
+    return Change.of(
+        child.withDelegation(delegation.map(StepDelegation::endedWithRun)),
         new StepEnded(by.occurrence(child.id().value()),
             delegation.get().task().value(), run.value(), cause.value()));
   }
