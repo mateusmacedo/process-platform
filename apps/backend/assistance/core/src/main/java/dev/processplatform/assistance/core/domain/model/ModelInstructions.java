@@ -41,7 +41,11 @@ final class ModelInstructions {
       formulários, as condições e os responsáveis que a descrição sustenta, \
       cada um com o trecho da descrição que o originou. Pergunte o valor que \
       separa dois caminhos, o destino do valor exato e o que acontece depois de \
-      uma recusa, quando a descrição não diz. Não entregue exemplos.
+      uma recusa, quando a descrição não diz. Para reunir caminhos, use o \
+      bloco de convergência (merge). Na decisão com condição, marque com \
+      setDefaultBranch o ramo seguido quando nenhuma condição vale; todo outro \
+      ramo leva a condição dele, ou uma pergunta sobre a decisão. Nunca \
+      suponha alçada. Não entregue exemplos.
       """;
 
   private static final String EDIT_BRANCH = """

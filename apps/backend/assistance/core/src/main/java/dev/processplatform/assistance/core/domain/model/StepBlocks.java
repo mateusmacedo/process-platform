@@ -7,12 +7,12 @@ import java.util.Set;
 
 import dev.processplatform.process.graph.domain.model.NodeKind;
 
-/** Os cinco blocos e os tipos de campo que uma proposta pode criar. */
+/** Os blocos e os tipos de campo que uma proposta pode criar. */
 final class StepBlocks {
 
   private static final Set<NodeKind> KINDS = EnumSet.of(NodeKind.START,
       NodeKind.HUMAN_TASK, NodeKind.DECISION, NodeKind.APPROVAL,
-      NodeKind.END);
+      NodeKind.MERGE, NodeKind.END);
 
   static final String TEXT = "text";
   static final String LONG_TEXT = "long-text";

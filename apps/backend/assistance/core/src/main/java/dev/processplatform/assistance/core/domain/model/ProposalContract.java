@@ -175,7 +175,9 @@ final class ProposalContract {
             + "bloco no meio de uma ligação; addBranch cria um ramo numa "
             + "decisão; addField cria um campo no formulário; connect liga "
             + "dois blocos; setBranchComparison escreve a condição de um "
-            + "ramo; setFieldRule diz quando um campo aparece e se é "
+            + "ramo; setDefaultBranch marca, por nodeId e branchId, o ramo "
+            + "seguido quando nenhuma condição vale; "
+            + "setFieldRule diz quando um campo aparece e se é "
             + "obrigatório; setAssignee diz quem responde pelo bloco",
         OperationType.codes()));
     fields.put(ID, new Text(
@@ -185,7 +187,8 @@ final class ProposalContract {
         "O bloco que a operação muda; em connect, o bloco de origem"));
     fields.put(PORT, new Text(
         "Em connect, a saída livre da origem; em insertStep, a saída do bloco "
-            + "novo que segue adiante. Vale out na tarefa e no início, "
+            + "novo que segue adiante. Vale out na tarefa, no início e "
+            + "na convergência, "
             + "approved ou rejected na aprovação e o identificador do ramo na "
             + "decisão"));
     fields.put(TARGET_ID, new Text("Em connect, o bloco de destino"));

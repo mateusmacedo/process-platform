@@ -27,7 +27,8 @@ public final class AssistanceError extends RuntimeException {
     TOO_MANY_SUGGESTIONS("too_many_suggestions"),
     CHANGES_CURSOR_EXPIRED("changes_cursor_expired"),
     SUGGESTION_SLOT_BUSY("suggestion_slot_busy"),
-    WORKSPACE_DELETED("workspace_deleted");
+    WORKSPACE_DELETED("workspace_deleted"),
+    RESOLUTION_CONFLICT("resolution_conflict");
 
     private final String value;
 
@@ -124,6 +125,11 @@ public final class AssistanceError extends RuntimeException {
     return new AssistanceError(Code.DRAFT_CHANGED,
         "O rascunho mudou no servidor. Recarregue e peça de novo.",
         List.of());
+  }
+
+  public static AssistanceError resolutionConflict() {
+    return new AssistanceError(Code.RESOLUTION_CONFLICT,
+        "Esta sugestão já tem outro desfecho registrado.", List.of());
   }
 
   public static AssistanceError contextTooLarge() {

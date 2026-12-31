@@ -4,8 +4,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
+import dev.processplatform.process.graph.domain.model.NodeField;
+import dev.processplatform.process.graph.domain.model.NodeKind;
 
 /**
  * A conferência da proposta contra o pedido e o desenho, com as mesmas regras
@@ -67,6 +70,9 @@ final class ProposalReview {
     }
     Graph after = requireContents(proposal,
         new ProposedDesign(design, selection));
+    if (intent == SuggestionIntent.DESCRIBE_PROCESS) {
+      requireRoutedDecisions(proposal, after);
+    }
     List<String> bypassed = GuardedApprovals.bypassed(design, after);
     List<StepChange> changes = selection.hasNode()
         ? List.of()
@@ -83,7 +89,7 @@ final class ProposalReview {
     proposal.operations().forEach(proposed::link);
     Graph after = proposed.graph();
     for (ProposedOperation operation : proposal.operations()) {
-      requireMeaning(operation, proposed, after);
+      requireMeaning(proposal, operation, proposed, after);
     }
     for (OpenQuestion question : proposal.openQuestions()) {
       requireQuestion(question, proposed);
@@ -102,18 +108,81 @@ final class ProposalReview {
   }
 
   /** O que a operação diz, conferido no desenho com a proposta inteira. */
-  private void requireMeaning(ProposedOperation operation,
+  private void requireMeaning(Proposal proposal, ProposedOperation operation,
       ProposedDesign proposed, Graph after) {
     OperationType type = operation.type();
     if (type == OperationType.SET_BRANCH_COMPARISON) {
       requireComparison(operation,
           proposed.changeableNode(operation.nodeId()), after);
+    } else if (type == OperationType.SET_DEFAULT_BRANCH) {
+      requireDefaultBranch(proposal, operation);
     } else if (type == OperationType.SET_FIELD_RULE) {
       requireRule(operation, proposed.changeableNode(operation.nodeId()));
     } else if (type == OperationType.SET_ASSIGNEE) {
       requireAssignee(operation,
           proposed.changeableNode(operation.nodeId()));
     }
+  }
+
+  /** O ramo que a decisão segue quando nenhuma condição vale. */
+  private void requireDefaultBranch(Proposal proposal,
+      ProposedOperation operation) {
+    requireSelected(operation.branchId(), selection.branchId());
+    if (isCompared(proposal, operation.nodeId(), operation.branchId())) {
+      throw outOfContract();
+    }
+  }
+
+  /**
+   * WHY: a decisão nova que ganha regra passa a decidir sozinha, e o ramo sem
+   * condição nem padrão a deixaria sem caminho. A pergunta sobre ela adia a
+   * conferência, porque o destino ainda depende da pessoa.
+   */
+  private void requireRoutedDecisions(Proposal proposal, Graph after) {
+    for (Node node : after.nodes()) {
+      if (isNewAutomaticDecision(proposal, node)
+          && !isAskedAbout(proposal, node.id())) {
+        requireEveryBranchRouted(proposal, node);
+      }
+    }
+  }
+
+  private boolean isNewAutomaticDecision(Proposal proposal, Node node) {
+    return node.kind() == NodeKind.DECISION && design.node(node.id()).isEmpty()
+        && proposal.operations().stream()
+            .anyMatch(operation -> isRoutingOf(operation, node.id()));
+  }
+
+  private static boolean isRoutingOf(ProposedOperation operation,
+      String nodeId) {
+    return (operation.type() == OperationType.SET_BRANCH_COMPARISON
+        || operation.type() == OperationType.SET_DEFAULT_BRANCH)
+        && operation.nodeId().equals(nodeId);
+  }
+
+  private static boolean isAskedAbout(Proposal proposal, String nodeId) {
+    return proposal.openQuestions().stream()
+        .anyMatch(question -> question.nodeId().equals(nodeId));
+  }
+
+  private static void requireEveryBranchRouted(Proposal proposal,
+      Node decision) {
+    String fallback = decision.data().text(NodeField.DEFAULT_BRANCH_ID);
+    for (Branch branch : decision.data().branches()) {
+      if (!branch.id().equals(fallback)
+          && !isCompared(proposal, decision.id(), branch.id())) {
+        throw outOfContract();
+      }
+    }
+  }
+
+  private static boolean isCompared(Proposal proposal, String nodeId,
+      String branchId) {
+    return proposal.operations().stream()
+        .anyMatch(operation -> operation
+            .type() == OperationType.SET_BRANCH_COMPARISON
+            && operation.nodeId().equals(nodeId)
+            && operation.branchId().equals(branchId));
   }
 
   private void requireComparison(ProposedOperation operation, Node decision,
