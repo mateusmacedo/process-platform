@@ -122,6 +122,7 @@ function LoadedProcess({
           permissions={permissions}
           commands={commands}
           onChanged={changed}
+          onStale={reading.reload}
           onDelegated={(childId) => {
             onAnnounce?.('Cartão filho criado para executar a etapa.');
             onOpenCard(childId);

@@ -132,6 +132,7 @@ describe('InvitePerson', () => {
                 status: 'pending' as const,
                 groups: [],
                 attributes: {},
+                revision: 1,
               }),
             );
         }),
