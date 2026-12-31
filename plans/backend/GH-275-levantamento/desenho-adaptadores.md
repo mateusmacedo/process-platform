@@ -227,7 +227,7 @@ Os nomes dos campos das operações seguem `ProposalContract` (o exemplo é ilus
 
 - `EvaluationCasesTest` (no `test` de sempre): cada caso com o `script` no determinístico, o laço e a conferência reais. Prova que o caso é satisfatível.
 - `ModelEvaluation`, marcada `@Tag("paid")`, excluída do `test` e só executada por `./gradlew :assistance-consumer:evaluateModels`, que exige a variável `ASSISTANCE_EVALUATION=paid`. O CI nunca a chama.
-- **Teto de US$ 20**: o livro-caixa `plans/backend/GH-275-levantamento/avaliacao/gasto.json` é versionado e somado entre rodadas. Antes de cada volta, o `TurnGate` da avaliação reserva `maxCostMicros`, grava, e só então envia; recusa se passar de 20.000.000 micros. Volta sem fim fica pelo máximo. Uma execução por vez (trava de arquivo).
+- **Teto de US$ 20**: o livro-caixa `apps/backend/assistance/consumer/evaluation/spend.json` é versionado e somado entre rodadas. Antes de cada volta, o `TurnGate` da avaliação reserva `maxCostMicros`, grava, e só então envia; recusa se passar de 20.000.000 micros. Volta sem fim fica pelo máximo. Uma execução por vez (trava de arquivo).
 - A estimativa da entrada 25 supôs uma chamada por caso; o laço faz várias. Ordem: 1 repetição dos 40 casos nos 2 modelos, ler o gasto, e só então as repetições 2 e 3.
 - Saída: tabela por modelo com aprovados, motivo de cada falha, p50 e p95 de tempo, tokens e custo. Sem o texto gerado em log; as respostas ficam num diretório ignorado pelo git.
 

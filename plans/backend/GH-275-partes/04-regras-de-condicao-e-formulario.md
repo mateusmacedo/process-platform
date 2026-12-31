@@ -24,8 +24,8 @@ Os caminhos do painel partem de `apps/frontend/backoffice/src/app/(painel)/proce
 - [x] 4.4 Valor em dinheiro: interpretar a escrita brasileira e mostrar o número normalizado antes de aplicar. Pronto quando "1.000,00", "mil" e "R$ 1.000" têm teste.
 - [x] 4.5 Expressão avançada existente: preservar o original e mostrar a limitação. Pronto quando o teste prova que ela não é reescrita.
 - [x] 4.6 Alteração localizada: o teste compara o documento antes e depois e aceita só a diferença do operador; desfazer e refazer. Pronto quando o teste passa.
-- [ ] 4.7 E2E das duas regras e do ajuste, com as medidas de recusa. Pronto quando o e2e passa contra o OpenAPI.
-- [ ] 4.8 Checagens locais, PR em rascunho, esteira verde e merge. Pronto quando a #279 fecha com a prova de cada critério.
+- [x] 4.7 E2E das duas regras e do ajuste, com as medidas de recusa. Pronto quando o e2e passa contra o OpenAPI. **Registro (31/12/2026)**: `process-assisted-rules.spec.ts` verde no PR #371, inclusive as recusas e o ajuste.
+- [x] 4.8 Checagens locais, PR em rascunho, esteira verde e merge. Pronto quando a #279 fecha com a prova de cada critério. **Registro (31/12/2026)**: #279 fechada pelo PR #371, com `Checks`, `E2E` e `Análise` verdes. Regra de condição e de campo e prazo conferidos pela tela.
 
 ## Riscos e o que conferir
 

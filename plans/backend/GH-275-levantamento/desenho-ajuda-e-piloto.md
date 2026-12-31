@@ -152,7 +152,7 @@ O exemplo acima é de forma: `pedido` é o `dataKey` e `valor` a chave do campo.
 | `child_run_not_explained`       | subprocesso chamável: a resposta cita a execução filha, com a ação de explicá-la; não entra nela                                                                             |
 | `incident_open`                 | ativação em incidente: cita o incidente, sem deduzir a causa                                                                                                                 |
 | `candidate_reason_not_recorded` | há responsável ou candidato: os registros não dizem por que foi escolhido                                                                                                    |
-| `source_unavailable`            | fonte opcional não respondeu                                                                                                                                                 |
+| `source_unavailable`            | fonte opcional não respondeu; uma por fonte, com `source` (`execution`, `definition` ou `tasks`), nessa ordem                                                                |
 
 - **Subprocesso embutido**: o endereço leva o prefixo (`sub/etapa`, `graph/model/RunRefs.java`), e a regra é procurada no nível correspondente da versão.
 - **Repetição por item** (para cada, laço): os itens entram como passagens; o resultado em lista é mostrado como lista, sem atribuir item a passagem. **Não conferido** o formato do endereço por item: o passo 6.1 fixa com teste.
