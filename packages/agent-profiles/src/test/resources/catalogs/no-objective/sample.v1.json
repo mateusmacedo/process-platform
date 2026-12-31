@@ -1,0 +1,32 @@
+{
+  "name": "sample",
+  "version": 1,
+  "title": "Exemplo",
+  "description": "Perfil de teste.",
+  "capability": "extraction",
+  "instructions": ["Faça."],
+  "reads": [
+    {
+      "id": "source",
+      "title": "Fonte",
+      "description": "Lido.",
+      "type": "text"
+    }
+  ],
+  "writes": [
+    {
+      "id": "copy",
+      "title": "Cópia",
+      "description": "Escrito.",
+      "type": "text",
+      "quotedFrom": "source"
+    }
+  ],
+  "actions": ["contribute"],
+  "returnReasons": [
+    {
+      "code": "unclear",
+      "title": "Sem clareza"
+    }
+  ]
+}

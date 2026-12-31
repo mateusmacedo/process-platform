@@ -127,3 +127,6 @@ project(':field-check-client').projectDir =
 include ':inference-langchain4j'
 project(':inference-langchain4j').projectDir =
     file('packages/inference-langchain4j')
+include ':agent-profiles'
+project(':agent-profiles').projectDir =
+    file('packages/agent-profiles')

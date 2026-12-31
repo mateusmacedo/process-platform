@@ -1,0 +1,40 @@
+// NOTE: lib Java compartilhada (ADR 0034) com o catálogo de perfis de agente
+// (ADR 0067). O build.gradle da raiz já aplica o java-library, o Spotless, o
+// JaCoCo e o lock.
+
+// WHY: o Jackson entra como implementation, para o núcleo que usa os tipos do
+// perfil não o alcançar na compilação.
+dependencies {
+  implementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  implementation 'com.fasterxml.jackson.core:jackson-databind'
+}
+
+// WHY: o catálogo mora em packages/contracts, a fonte única que o validate
+// confere; a cópia para o classpath faz o Gradle tratar os JSON como entrada do
+// build, e o índice lista as entradas, porque o classpath dentro de um zip não
+// se lista como uma pasta. O esquema e o published.json ficam de fora: são da
+// conferência do contracts.
+def profileEntries = rootProject.fileTree('packages/contracts/agent-profiles') {
+  include '*.v*.json'
+}
+def profileIndex = tasks.register('agentProfileCatalogIndex') {
+  description = 'Lista os perfis de agente para o classpath.'
+  def entries = profileEntries
+  def output = layout.buildDirectory.dir('generated/agent-profile-catalog')
+  inputs.files(entries)
+  outputs.dir(output)
+  doLast {
+    def names = entries.files.collect { it.name }.sort()
+    def index = output.get().file('contracts/agent-profiles/index.txt').asFile
+    index.parentFile.mkdirs()
+    index.text = names.join('\n') + '\n'
+  }
+}
+
+tasks.named('processResources') {
+  from(profileEntries) {
+    into 'contracts/agent-profiles'
+  }
+  from(profileIndex)
+}
