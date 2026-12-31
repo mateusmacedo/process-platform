@@ -48,12 +48,12 @@ public final class DeliverPart {
   public Uni<ToolResult> execute(Command command) {
     Suggestion attempted = command.attempted();
     return progress.parts(attempted.workspace(), attempted.id())
-        .flatMap(
-            received -> attempted.refusalOf(command.part(), received, dialect)
-                .map(reason -> Uni.createFrom()
-                    .item(ToolResult.refused(reason.value())))
-                .orElseGet(() -> store(attempted,
-                    Suggestion.next(command.part(), received))));
+        .map(received -> attempted.examined(command.part(), received,
+            dialect))
+        .flatMap(verdict -> verdict.isAccepted()
+            ? store(attempted, verdict.part())
+            : Uni.createFrom()
+                .item(ToolResult.refused(verdict.refusal().value())));
   }
 
   private Uni<ToolResult> store(Suggestion attempted, SuggestionPart part) {

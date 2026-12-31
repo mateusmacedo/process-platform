@@ -84,11 +84,16 @@ class ProposalReviewRulesTest {
   }
 
   @Test
-  void normalizesTheAmountThatArrivesByParts() {
-    ProposalVerdict verdict = editingTheBranch().reviewParts(List
-        .of(Parts.comparison("valor", "R$ 1.000").numbered(1)));
+  void readsTheAmountThatArrivesByPartsOnlyOnce() {
+    Suggestion editing = editingTheBranch();
+    SuggestionPart read = editing
+        .examined(Parts.comparison("valor", "1,234"), List.of(), null)
+        .part();
 
-    assertEquals("1000",
+    ProposalVerdict verdict = editing.reviewParts(List.of(read));
+
+    assertEquals("1.234", read.operation().value());
+    assertEquals("1.234",
         accepted(verdict).operations().getFirst().value());
   }
 
@@ -178,7 +183,7 @@ class ProposalReviewRulesTest {
         new Dialect(false));
 
     assertEquals(SuggestionFailure.OUT_OF_DIALECT,
-        review.refusalSoFar(unfinished).orElseThrow());
+        review.ofUnfinished(unfinished).refusal());
   }
 
   @Test

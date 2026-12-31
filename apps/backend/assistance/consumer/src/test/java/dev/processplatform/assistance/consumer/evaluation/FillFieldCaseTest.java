@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -25,6 +24,7 @@ import dev.processplatform.assistance.core.domain.model.FillSamples;
 import dev.processplatform.assistance.core.domain.model.FillSource;
 import dev.processplatform.assistance.core.domain.model.PartTool;
 import dev.processplatform.assistance.core.domain.model.PersonId;
+import dev.processplatform.assistance.core.domain.model.PartVerdict;
 import dev.processplatform.assistance.core.domain.model.ProposalVerdict;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
 import dev.processplatform.assistance.core.domain.model.SuggestionIntent;
@@ -76,9 +76,10 @@ class FillFieldCaseTest {
     Suggestion suggestion = requested(round);
     List<SuggestionPart> received = new ArrayList<>();
     for (SuggestionPart part : parts) {
-      assertEquals(Optional.empty(), suggestion.refusalOf(part, received),
+      PartVerdict verdictOfPart = suggestion.examined(part, received, null);
+      assertNull(verdictOfPart.refusal(),
           part.toString());
-      received.add(Suggestion.next(part, received));
+      received.add(verdictOfPart.part());
     }
 
     ProposalVerdict verdict = suggestion.reviewParts(received);

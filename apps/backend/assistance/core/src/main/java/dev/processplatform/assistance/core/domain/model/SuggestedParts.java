@@ -69,6 +69,17 @@ final class SuggestedParts {
     return new SuggestedParts(extended);
   }
 
+  /**
+   * A última parte com o conteúdo de {@code checked}, a proposta que este
+   * conjunto monta depois de conferida, na mesma ordem.
+   */
+  SuggestionPart newestIn(Proposal checked) {
+    SuggestionPart newest = parts.getLast();
+    return newest.withContents(
+        newest.operation() == null ? null : checked.operations().getLast(),
+        newest.example() == null ? null : checked.examples().getLast());
+  }
+
   private List<SuggestionPart> standing() {
     Set<Integer> replaced = new HashSet<>();
     for (SuggestionPart part : parts) {

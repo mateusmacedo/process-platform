@@ -277,7 +277,8 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
       ExpressionEngine dialect) {
     SuggestedParts suggested = new SuggestedParts(parts);
     ProposalVerdict verdict = new ProposalReview(intent, selection,
-        material.design(), dialect).of(suggested.assembled());
+        material.design(), dialect).ofAcceptedParts()
+        .of(suggested.assembled());
     return completed(verdict, suggested.quotesSomething());
   }
 
@@ -301,29 +302,38 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
   /** O motivo para não aceitar mais uma parte, quando há um. */
   public Optional<SuggestionFailure> refusalOf(SuggestionPart candidate,
       List<SuggestionPart> received) {
-    return refusalOf(candidate, received, null);
+    return Optional
+        .ofNullable(examined(candidate, received, null).refusal());
   }
 
-  /** O motivo, conferido também contra a linguagem de expressão. */
-  public Optional<SuggestionFailure> refusalOf(SuggestionPart candidate,
+  /**
+   * A parte conferida com as que já chegaram e contra a linguagem de expressão,
+   * com o número que ela ganha e os valores já lidos.
+   */
+  public PartVerdict examined(SuggestionPart candidate,
       List<SuggestionPart> received, ExpressionEngine dialect) {
-    SuggestedParts parts = new SuggestedParts(received);
-    return parts.refusalOf(candidate, material)
-        .or(() -> new ProposalReview(intent, selection, material.design(),
-            dialect).refusalSoFar(parts.with(candidate).assembled()))
-        .or(() -> fillRefusalSoFar(parts.with(candidate)));
+    SuggestedParts before = new SuggestedParts(received);
+    Optional<SuggestionFailure> malformed = before.refusalOf(candidate,
+        material);
+    if (malformed.isPresent()) {
+      return PartVerdict.refused(malformed.get());
+    }
+    SuggestedParts parts = before.with(candidate);
+    ProposalVerdict verdict = new ProposalReview(intent, selection,
+        material.design(), dialect).reading(candidate)
+        .ofUnfinished(parts.assembled());
+    if (!verdict.isAccepted()) {
+      return PartVerdict.refused(verdict.refusal());
+    }
+    return fillRefusalSoFar(parts).map(PartVerdict::refused)
+        .orElseGet(() -> PartVerdict
+            .accepted(parts.newestIn(verdict.proposal())));
   }
 
   private Optional<SuggestionFailure> fillRefusalSoFar(SuggestedParts parts) {
     return intent == SuggestionIntent.FILL_FIELD
         ? fillRefusalOf(parts.assembled(), parts.quotesSomething())
         : Optional.empty();
-  }
-
-  /** A parte com o número que ela ganha depois das recebidas. */
-  public static SuggestionPart next(SuggestionPart candidate,
-      List<SuggestionPart> received) {
-    return candidate.numbered(new SuggestedParts(received).nextSeq());
   }
 
   /** Mais uma tentativa, que é de quem a começou até {@code leaseEnd}. */

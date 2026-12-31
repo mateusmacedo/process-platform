@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 import dev.processplatform.process.graph.domain.model.Branch;
@@ -31,6 +31,7 @@ final class ProposalReview {
   private final SuggestionSelection selection;
   private final Graph design;
   private final ExpressionEngine dialect;
+  private final Predicate<Object> justWritten;
 
   ProposalReview(SuggestionIntent intent, SuggestionSelection selection,
       Graph design) {
@@ -43,10 +44,36 @@ final class ProposalReview {
    */
   ProposalReview(SuggestionIntent intent, SuggestionSelection selection,
       Graph design, ExpressionEngine dialect) {
+    this(intent, selection, design, dialect, content -> true);
+  }
+
+  private ProposalReview(SuggestionIntent intent, SuggestionSelection selection,
+      Graph design, ExpressionEngine dialect, Predicate<Object> justWritten) {
     this.intent = intent;
     this.selection = selection;
     this.design = design;
     this.dialect = dialect;
+    this.justWritten = justWritten;
+  }
+
+  /**
+   * A mesma conferência sobre partes já aceitas, em que só o conteúdo de
+   * {@code candidate} ainda está como o modelo escreveu.
+   *
+   * <p>
+   * WHY: o número só pode ser lido uma vez: "1,234" vira "1.234", que lido de
+   * novo seria mil duzentos e trinta e quatro.
+   */
+  ProposalReview reading(SuggestionPart candidate) {
+    return new ProposalReview(intent, selection, design, dialect,
+        content -> content == candidate.operation()
+            || content == candidate.example());
+  }
+
+  /** A mesma conferência, sem ler de novo os valores já canônicos. */
+  ProposalReview ofAcceptedParts() {
+    return new ProposalReview(intent, selection, design, dialect,
+        content -> false);
   }
 
   ProposalVerdict of(Map<String, Object> output) {
@@ -69,19 +96,19 @@ final class ProposalReview {
   }
 
   /**
-   * Confere o que já chegou, sem exigir o que só o conjunto completo tem.
+   * Confere o que já chegou, sem exigir o que só o conjunto completo tem, e
+   * devolve a proposta com os valores canônicos.
    *
    * <p>
    * NOTE: a decisão nova pode ligar a porta de um ramo que ainda vem.
    */
-  Optional<SuggestionFailure> refusalSoFar(Proposal unfinished) {
+  ProposalVerdict ofUnfinished(Proposal unfinished) {
     try {
       ProposalContract.requireShape(unfinished);
-      requireContents(unfinished,
-          ProposedDesign.awaitingBranches(design, selection));
-      return Optional.empty();
+      return ProposalVerdict.accepted(requireContents(unfinished,
+          ProposedDesign.awaitingBranches(design, selection)).proposal());
     } catch (RefusedProposal refused) {
-      return Optional.of(refused.reason());
+      return ProposalVerdict.refused(refused.reason());
     }
   }
 
@@ -279,8 +306,7 @@ final class ProposalReview {
     requireSelected(operation.branchId(), selection.branchId());
     OfferedData data = OfferedData.readBy(after, decision.id(),
         operation.dataNodeId(), operation.dataKey());
-    ProposedOperation canonical = operation
-        .withValue(canonicalValue(data, operation.value()));
+    ProposedOperation canonical = read(operation, data);
     ComparisonOperators.requireInBranch(data, canonical.operator(),
         canonical.value());
     if (dialect != null) {
@@ -303,8 +329,7 @@ final class ProposalReview {
     }
     OfferedData data = OfferedData.before(node, operation.fieldId(),
         operation.dataKey());
-    ProposedOperation canonical = operation
-        .withValue(canonicalValue(data, operation.value()));
+    ProposedOperation canonical = read(operation, data);
     ComparisonOperators.requireInField(data, canonical.operator(),
         canonical.value());
     if (dialect != null) {
@@ -326,6 +351,13 @@ final class ProposalReview {
     if (check instanceof ExpressionEngine.Broken) {
       throw new RefusedProposal(SuggestionFailure.OUT_OF_DIALECT);
     }
+  }
+
+  private ProposedOperation read(ProposedOperation operation,
+      OfferedData data) {
+    return justWritten.test(operation)
+        ? operation.withValue(canonicalValue(data, operation.value()))
+        : operation;
   }
 
   /**
@@ -385,7 +417,9 @@ final class ProposalReview {
     List<ExampleValue> values = new ArrayList<>();
     for (ExampleValue value : example.values()) {
       OfferedData data = dataOf(value, selected, after);
-      String canonical = canonicalValue(data, value.value());
+      String canonical = justWritten.test(example)
+          ? canonicalValue(data, value.value())
+          : value.value();
       ComparisonOperators.requireValue(data, canonical);
       values.add(new ExampleValue(value.nodeId(), value.dataKey(), canonical));
     }

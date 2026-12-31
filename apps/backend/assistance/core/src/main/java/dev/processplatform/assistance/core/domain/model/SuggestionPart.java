@@ -31,6 +31,14 @@ public record SuggestionPart(int seq, PartKind kind,
         understanding, example, explanation, sourceExcerpt, replaces, reason);
   }
 
+  /** A mesma parte com a operação e o exemplo já conferidos. */
+  SuggestionPart withContents(ProposedOperation checkedOperation,
+      ProposedExample checkedExample) {
+    return new SuggestionPart(seq, kind, checkedOperation, question,
+        understanding, checkedExample, explanation, sourceExcerpt, replaces,
+        reason);
+  }
+
   /** O mesmo conteúdo como revisão da parte {@code replaced}. */
   SuggestionPart revising(int replaced, String why) {
     return new SuggestionPart(seq, PartKind.REVISION, operation, question,
