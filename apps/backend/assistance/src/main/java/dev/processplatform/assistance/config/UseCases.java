@@ -9,6 +9,12 @@ import jakarta.enterprise.inject.Produces;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import dev.processplatform.assistance.core.application.service.ExplainPath;
+import dev.processplatform.assistance.core.domain.port.out.ExplainedCards;
+import dev.processplatform.assistance.core.domain.port.out.ExplainedRuns;
+import dev.processplatform.assistance.core.domain.port.out.ExplainedTasks;
+import dev.processplatform.assistance.core.domain.port.out.ExplainedVersions;
+import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.assistance.adapters.in.rest.SuggestionsResource;
 import dev.processplatform.assistance.core.application.service.CancelSuggestion;
 import dev.processplatform.assistance.core.application.service.ChangeSettings;
@@ -151,6 +157,15 @@ public class UseCases {
   ListSuggestionChanges listSuggestionChanges(Grants grants,
       ChangedSuggestions changed) {
     return new ListSuggestionChanges(grants, changed);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ExplainPath explainPath(Grants grants, SettingsStore settings,
+      ExplainedCards cards, ExplainedRuns runs, ExplainedVersions versions,
+      ExplainedTasks tasks, Clock clock) {
+    return new ExplainPath(grants, settings, cards, runs, versions, tasks,
+        new CelExpressionEngine(), clock, ExplainPath.Deadlines.DEFAULT);
   }
 
   @Produces

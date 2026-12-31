@@ -15,7 +15,10 @@ public enum AssistancePermission {
   CREATE_PROCESSES("processes:create"),
   UPDATE_PROCESSES("processes:update"),
   READ_SUGGESTIONS("suggestions:read"),
-  MANAGE_SUGGESTIONS("suggestions:manage");
+  MANAGE_SUGGESTIONS("suggestions:manage"),
+  READ_BOARDS("boards:read"),
+  READ_EXECUTIONS("executions:read"),
+  READ_TASKS("tasks:read");
 
   private final String value;
 

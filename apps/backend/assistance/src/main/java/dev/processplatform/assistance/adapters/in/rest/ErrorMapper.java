@@ -11,6 +11,7 @@ import org.jboss.logging.Logger;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 import dev.processplatform.assistance.core.AssistanceError;
+import dev.processplatform.assistance.core.domain.model.PathExplanationUnavailable;
 import dev.processplatform.idempotency.IdempotencyRefusal;
 import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.rest.errors.ErrorReplies;
@@ -45,6 +46,15 @@ public class ErrorMapper {
     }
     return ErrorReplies.reply(status, error.code().value(),
         error.getMessage(), headers);
+  }
+
+  @ServerExceptionMapper
+  public Response unexplained(PathExplanationUnavailable failure,
+      HttpHeaders headers) {
+    LOG.warnf("Path explanation unavailable source=board reason=%s",
+        failure.getCause().getClass().getSimpleName());
+    return ErrorReplies.reply(SERVICE_UNAVAILABLE, "board_unavailable",
+        failure.getMessage(), headers);
   }
 
   @ServerExceptionMapper

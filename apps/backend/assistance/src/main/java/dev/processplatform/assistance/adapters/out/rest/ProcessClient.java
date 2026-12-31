@@ -16,7 +16,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import io.smallrye.mutiny.Uni;
 
-/** O rascunho de um processo, no serviço dono dele. */
+/** O rascunho e as versões de um processo, no serviço dono dele. */
 @RegisterRestClient(configKey = "process")
 @RegisterClientHeaders
 @Path("/v1/workspaces/{workspaceId}")
@@ -29,6 +29,19 @@ public interface ProcessClient {
       @HeaderParam(HttpHeaders.AUTHORIZATION) String authorization,
       @PathParam("workspaceId") String workspaceId,
       @PathParam("processId") String processId);
+
+  @GET
+  @Path("/processes/{processId}/versions/{number}")
+  @Produces(MediaType.APPLICATION_JSON)
+  Uni<Version> version(
+      @HeaderParam(HttpHeaders.AUTHORIZATION) String authorization,
+      @PathParam("workspaceId") String workspaceId,
+      @PathParam("processId") String processId,
+      @PathParam("number") int number);
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record Version(JsonNode document) {
+  }
 
   @JsonIgnoreProperties(ignoreUnknown = true)
   record Draft(Revision revision, JsonNode document) {
