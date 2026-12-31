@@ -236,6 +236,7 @@ describe('diretório do espaço: alterar', () => {
       workspaceId: 'w-1',
       groupId: 'g-buy',
       group: { name: 'Suprimentos', members: ['p-bia'] },
+      revision: 9,
     });
   });
 
@@ -256,6 +257,7 @@ describe('diretório do espaço: alterar', () => {
       workspaceId: 'w-1',
       groupId: 'g-tax',
       group: { name: 'Fiscal', members: ['p-ana'] },
+      revision: 7,
     });
   });
 
@@ -321,6 +323,7 @@ describe('diretório do espaço: excluir', () => {
       idempotencyKey: expect.any(String),
       workspaceId: 'w-1',
       groupId: 'u-south',
+      revision: 8,
     });
     expect(api.workspace).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

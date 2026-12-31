@@ -21,12 +21,19 @@ export const LEGAL: WorkspaceSummary = {
 
 export const LEGAL_DETAILS: WorkspaceDetails = {
   ...LEGAL,
+  revision: 5,
   roles: [
-    { id: 'r-reader', name: 'Leitor', permissions: ['boards:read'] },
+    {
+      id: 'r-reader',
+      name: 'Leitor',
+      permissions: ['boards:read'],
+      revision: 2,
+    },
     {
       id: 'r-admin',
       name: 'Gestor',
       permissions: ['members:manage', 'roles:manage'],
+      revision: 3,
     },
   ],
   groups: [],
@@ -39,6 +46,7 @@ export const LEGAL_DETAILS: WorkspaceDetails = {
       status: 'active',
       groups: [],
       attributes: {},
+      revision: 4,
     },
     {
       personId: 'p-bia',
@@ -48,6 +56,7 @@ export const LEGAL_DETAILS: WorkspaceDetails = {
       status: 'active',
       groups: [],
       attributes: {},
+      revision: 6,
     },
   ],
 };
@@ -57,6 +66,7 @@ export const TAX_GROUP: WorkspaceGroup = {
   kind: 'group',
   name: 'Fiscal',
   members: ['p-ana'],
+  revision: 7,
 };
 
 export const SOUTH_UNIT: WorkspaceGroup = {
@@ -64,6 +74,7 @@ export const SOUTH_UNIT: WorkspaceGroup = {
   kind: 'unit',
   name: 'Sul',
   members: [],
+  revision: 8,
 };
 
 /** O espaço visto por quem administra o diretório: dois grupos, uma unidade, nenhum cargo e a Ana com um atributo. */
@@ -78,6 +89,7 @@ export const DIRECTORY_DETAILS: WorkspaceDetails = {
       kind: 'group',
       name: 'Compras',
       members: ['p-bia', 'p-ana'],
+      revision: 9,
     },
   ],
   members: [
@@ -92,6 +104,7 @@ export const DIRECTORY_DETAILS: WorkspaceDetails = {
         { kind: 'group', id: 'g-buy' },
       ],
       attributes: { regiao: 'Sul' },
+      revision: 4,
     },
     {
       personId: 'p-bia',
@@ -101,6 +114,7 @@ export const DIRECTORY_DETAILS: WorkspaceDetails = {
       status: 'pending',
       groups: [{ kind: 'group', id: 'g-buy' }],
       attributes: {},
+      revision: 6,
     },
   ],
 };

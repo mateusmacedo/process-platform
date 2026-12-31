@@ -98,6 +98,7 @@ export function CommentsSection({
                 commands.removeComment({
                   cardId: card.id,
                   commentId: comment.id,
+                  revision: comment.revision,
                 })
               }
             />

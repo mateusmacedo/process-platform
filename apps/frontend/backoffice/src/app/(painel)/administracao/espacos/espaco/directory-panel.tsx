@@ -43,6 +43,11 @@ export function DirectoryPanel({
 }: Readonly<DirectoryPanelProps>) {
   const [dialog, setDialog] = useState<GroupDialog | null>(null);
   const isEmpty = workspace.groups.length === 0;
+  const reread =
+    dialog?.group == null
+      ? null
+      : (workspace.groups.find((group) => group.id === dialog.group?.id) ??
+        dialog.group);
 
   return (
     <>
@@ -85,19 +90,19 @@ export function DirectoryPanel({
       {dialog?.kind === 'form' && (
         <GroupFormDialog
           api={api}
-          group={dialog.group}
+          group={reread}
           onChanged={onChanged}
           onClose={() => setDialog(null)}
           workspace={workspace}
         />
       )}
-      {dialog?.kind === 'delete' && (
+      {dialog?.kind === 'delete' && reread !== null && (
         <GroupDeleteDialog
           api={api}
-          group={dialog.group}
+          group={reread}
           onChanged={onChanged}
           onClose={() => setDialog(null)}
-          workspaceId={workspace.id}
+          workspace={workspace}
         />
       )}
     </>

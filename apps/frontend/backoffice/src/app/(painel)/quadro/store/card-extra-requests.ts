@@ -143,7 +143,11 @@ export function sendCardExtraIntent(
       });
     case 'remove-comment':
       return acceptUnchanged({
-        sent: cards.removeComment({ ...onCard, commentId: intent.commentId }),
+        sent: cards.removeComment({
+          ...onCard,
+          commentId: intent.commentId,
+          revision: intent.revision,
+        }),
       });
     case 'add-attachment':
       return sendAttachment({ scope, intent, idempotencyKey });

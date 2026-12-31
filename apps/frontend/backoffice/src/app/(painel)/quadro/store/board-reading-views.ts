@@ -84,6 +84,7 @@ export function commentOf({ comment, nameOf }: CommentOfParams): CardComment {
     author: nameOf(comment.authorId),
     authorId: comment.authorId,
     text: comment.text,
+    revision: comment.revision,
   };
 }
 

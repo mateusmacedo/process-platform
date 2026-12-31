@@ -131,6 +131,7 @@ describe('atributos do membro: editar', () => {
       workspaceId: 'w-1',
       personId: 'p-ana',
       attributes: { regiao: 'Norte', turno: 'manhã' },
+      revision: 4,
     });
     expect(api.workspace).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -151,6 +152,7 @@ describe('atributos do membro: editar', () => {
       workspaceId: 'w-1',
       personId: 'p-ana',
       attributes: {},
+      revision: 4,
     });
   });
 

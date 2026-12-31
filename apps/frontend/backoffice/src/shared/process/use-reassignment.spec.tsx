@@ -39,6 +39,29 @@ function renderReassignment(tasks: FakeTaskApi) {
 }
 
 describe('useReassignment', () => {
+  it('na revisão antiga relê a tarefa, e a segunda tentativa leva a atual', async () => {
+    const tasks = fakeTaskApi([TASK]);
+    const { result } = renderReassignment(tasks);
+    act(() => result.current.open(TASK));
+    await tasks.prioritizeTask({
+      workspaceId: 'w-1',
+      taskId: TASK.taskId,
+      idempotencyKey: 'outra-pessoa',
+      priority: 1,
+      revision: 1,
+    });
+
+    await act(() => result.current.confirm([BRUNO]));
+
+    expect(result.current.problem).toContain('alterada por outra pessoa');
+    expect(result.current.task?.revision).toBe(2);
+
+    await act(() => result.current.confirm([BRUNO]));
+
+    expect(tasks.assignments.at(-1)?.revision).toBe(2);
+    expect(result.current.task).toBeNull();
+  });
+
   it('manda os candidatos da tarefa na janela, fecha e avisa', async () => {
     const tasks = fakeTaskApi([TASK]);
     const { result, onDone } = renderReassignment(tasks);
@@ -52,6 +75,7 @@ describe('useReassignment', () => {
         taskId: TASK.taskId,
         idempotencyKey: expect.any(String),
         candidates: [FISCAL, BRUNO],
+        revision: 1,
       },
     ]);
     expect(result.current.task).toBeNull();

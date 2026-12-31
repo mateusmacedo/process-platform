@@ -54,10 +54,15 @@ export function useInboxActions(params: UseInboxActionsParams): InboxActions {
     reload();
   }
 
-  const reassignment = useReassignment({ workspaceId, onDone: finishInDialog });
+  const reassignment = useReassignment({
+    workspaceId,
+    onDone: finishInDialog,
+    onStale: reload,
+  });
   const prioritization = usePrioritization({
     workspaceId,
     onDone: finishInDialog,
+    onStale: reload,
   });
 
   async function run(request: TaskCommandRequest): Promise<void> {

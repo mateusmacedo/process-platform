@@ -5,18 +5,21 @@ import { useId, useState } from 'react';
 
 import { useSession } from '@/core/session/session-context';
 import { useFormGuard } from '@/core/session/use-form-guard';
-import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
+import type { AccessApi } from '@/shared/api/access-api';
 import { ACCESS_NAME_MAX_LENGTH } from '@/shared/api/access-contract';
+import type { ApiError } from '@/shared/api/api-result';
 import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 
-const CONFLICT = 409;
+import { RecordRefusal } from './record-refusal';
+import { changedSinceReading } from './stale-reading';
 
 export interface WorkspaceRenameProps {
   readonly api: AccessApi;
   readonly workspaceId: string;
   readonly name: string;
+  readonly revision: number;
   readonly onChanged: () => void;
 }
 
@@ -25,6 +28,7 @@ export function WorkspaceRename({
   api,
   workspaceId,
   name,
+  revision,
   onChanged,
 }: Readonly<WorkspaceRenameProps>) {
   const [open, setOpen] = useState(false);
@@ -46,6 +50,7 @@ export function WorkspaceRename({
           name={name}
           onChanged={onChanged}
           onClose={() => setOpen(false)}
+          revision={revision}
           workspaceId={workspaceId}
         />
       )}
@@ -61,6 +66,7 @@ function RenameDialog({
   api,
   workspaceId,
   name,
+  revision,
   onChanged,
   onClose,
 }: Readonly<RenameDialogProps>) {
@@ -69,22 +75,22 @@ function RenameDialog({
   const session = useSession();
   const [draft, setDraft] = useState(name);
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<ApiError | null>(null);
   useFormGuard({ value: draft, pristine: name });
-  const rename = { workspaceId, name: draft.trim() };
+  const rename = { workspaceId, name: draft.trim(), revision };
   const intent = useIntentKey(rename);
 
   const save = async () => {
     setSaving(true);
-    setFailure(null);
+    setRefusal(null);
     const result = await api.renameWorkspace({
       ...rename,
       idempotencyKey: intent.current(),
     });
     setSaving(false);
     if (!result.ok) {
-      setFailure(accessErrorMessage(result.error));
-      if (result.error.status === CONFLICT) {
+      setRefusal(result.error);
+      if (changedSinceReading(result.error)) {
         onChanged();
       }
       return;
@@ -113,11 +119,7 @@ function RenameDialog({
         onChange={(event) => setDraft(event.target.value)}
         value={draft}
       />
-      {failure && (
-        <div className="alert alert-danger mt-2 mb-0" role="alert">
-          {failure}
-        </div>
-      )}
+      <RecordRefusal current={name} error={refusal} />
     </ConfirmModal>
   );
 }

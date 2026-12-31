@@ -21,6 +21,7 @@ const WITH_PENDING: WorkspaceDetails = {
       status: 'pending',
       groups: [],
       attributes: {},
+      revision: 1,
     },
   ],
 };

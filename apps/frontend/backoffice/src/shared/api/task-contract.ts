@@ -127,6 +127,8 @@ export interface TaskDecisionData {
  */
 export interface TaskData extends TaskAttributes, TaskOwnership, TaskBrief {
   readonly taskId: string;
+  /** A revisão lida, enviada em `If-Match` para devolver, reatribuir ou priorizar. */
+  readonly revision: number;
   readonly runId: string;
   readonly cardId: string;
   readonly boardId: string;

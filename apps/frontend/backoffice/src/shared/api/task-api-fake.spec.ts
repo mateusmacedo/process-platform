@@ -1,6 +1,6 @@
 import type { ApiResult } from './api-result';
 import type { TaskCommand } from './task-api';
-import { fakeTask, fakeTaskApi } from './task-api-fake';
+import { type FakeTaskApi, fakeTask, fakeTaskApi } from './task-api-fake';
 import { PURCHASE_DATA } from './task-brief-test-kit';
 import { ANY_MEMBER } from './task-candidates-contract';
 import type { TaskData } from './task-contract';
@@ -11,6 +11,17 @@ const CALLER = { personId: 'p-1', roles: ['r-1'], assigns: false };
 
 function command(taskId: string): TaskCommand {
   return { workspaceId: WS, taskId, idempotencyKey: 'k' };
+}
+
+interface ReadCommand {
+  readonly api: FakeTaskApi;
+  readonly taskId: string;
+}
+
+/** O comando sobre a revisão que a pessoa acabou de ler; a tarefa que ela não vê vai como `0`. */
+async function revised({ api, taskId }: ReadCommand) {
+  const seen = await api.viewTask(command(taskId));
+  return { ...command(taskId), revision: seen.ok ? seen.value.revision : 0 };
 }
 
 function seeds(): TaskData[] {
@@ -106,8 +117,12 @@ describe('fakeTaskApi: assumir, devolver e decidir', () => {
 
     const claimed = await api.claimTask(command('mine.1'));
     const again = await api.claimTask(command('mine.1'));
-    const released = await api.releaseTask(command('mine.1'));
-    const releasedAgain = await api.releaseTask(command('mine.1'));
+    const released = await api.releaseTask(
+      await revised({ api, taskId: 'mine.1' }),
+    );
+    const releasedAgain = await api.releaseTask(
+      await revised({ api, taskId: 'mine.1' }),
+    );
 
     expect(claimed.ok && claimed.value.claim?.personId).toBe('p-1');
     expect(again.ok).toBe(true);
@@ -116,9 +131,9 @@ describe('fakeTaskApi: assumir, devolver e decidir', () => {
     expect(codeOf(await api.claimTask(command('held.1')))).toBe(
       'task_already_claimed',
     );
-    expect(codeOf(await api.releaseTask(command('held.1')))).toBe(
-      'not_assignee',
-    );
+    expect(
+      codeOf(await api.releaseTask(await revised({ api, taskId: 'held.1' }))),
+    ).toBe('not_assignee');
   });
 
   it('recusa assumir a vencida, a superada e a que não está no mapa', async () => {
@@ -129,7 +144,9 @@ describe('fakeTaskApi: assumir, devolver e decidir', () => {
       'task_superseded',
     );
     expect(codeOf(await api.claimTask(command('nada.1')))).toBe('not_found');
-    expect(codeOf(await api.releaseTask(command('nada.1')))).toBe('not_found');
+    expect(
+      codeOf(await api.releaseTask(await revised({ api, taskId: 'nada.1' }))),
+    ).toBe('not_found');
   });
 
   it('recusa assumir a quem não responde e decidir a tarefa com outra pessoa', async () => {
@@ -158,9 +175,11 @@ describe('fakeTaskApi: assumir, devolver e decidir', () => {
       { caller: CALLER },
     );
 
-    expect(codeOf(await api.releaseTask(command('run-1.a-1')))).toBe(
-      'task_closed',
-    );
+    expect(
+      codeOf(
+        await api.releaseTask(await revised({ api, taskId: 'run-1.a-1' })),
+      ),
+    ).toBe('task_closed');
   });
 });
 
@@ -170,7 +189,9 @@ describe('fakeTaskApi: atributos de instância', () => {
 
     const [free] = api.tasks();
     const claimed = await api.claimTask(command('mine.1'));
-    const released = await api.releaseTask(command('mine.1'));
+    const released = await api.releaseTask(
+      await revised({ api, taskId: 'mine.1' }),
+    );
     await api.decideTask({ ...command('mine.1'), action: 'complete' });
     const decided = await api.viewTask(command('mine.1'));
 
@@ -205,11 +226,11 @@ describe('fakeTaskApi: atributos de instância', () => {
     const api = fakeTaskApi(seeds(), { caller: { ...CALLER, assigns: true } });
 
     const changed = await api.prioritizeTask({
-      ...command('held.1'),
+      ...(await revised({ api, taskId: 'held.1' })),
       priority: 0,
     });
     const ended = await api.prioritizeTask({
-      ...command('gone.1'),
+      ...(await revised({ api, taskId: 'gone.1' })),
       priority: 0,
     });
 
@@ -224,7 +245,7 @@ describe('fakeTaskApi: atributos de instância', () => {
     const api = fakeTaskApi(seeds(), { caller: CALLER });
 
     const refused = await api.prioritizeTask({
-      ...command('mine.1'),
+      ...(await revised({ api, taskId: 'mine.1' })),
       priority: 0,
     });
 
@@ -241,25 +262,25 @@ describe('fakeTaskApi: reatribuir', () => {
     });
 
     const assigned = await api.assignTask({
-      ...command('held.1'),
+      ...(await revised({ api, taskId: 'held.1' })),
       candidates: [
         { kind: 'role', id: 'r-1' },
         { kind: 'person', id: 'p-2' },
       ],
     });
     const outsider = await api.assignTask({
-      ...command('mine.1'),
+      ...(await revised({ api, taskId: 'mine.1' })),
       candidates: [
         { kind: 'person', id: 'p-2' },
         { kind: 'person', id: 'p-9' },
       ],
     });
     const ended = await api.assignTask({
-      ...command('gone.1'),
+      ...(await revised({ api, taskId: 'gone.1' })),
       candidates: [ANY_MEMBER],
     });
     const missing = await api.assignTask({
-      ...command('nada.1'),
+      ...(await revised({ api, taskId: 'nada.1' })),
       candidates: [ANY_MEMBER],
     });
 
@@ -282,11 +303,11 @@ describe('fakeTaskApi: reatribuir', () => {
     const api = fakeTaskApi(seeds(), { caller: { ...CALLER, assigns: true } });
 
     const given = await api.assignTask({
-      ...command('mine.1'),
+      ...(await revised({ api, taskId: 'mine.1' })),
       candidates: [{ kind: 'person', id: 'p-9' }],
     });
     const kept = await api.assignTask({
-      ...command('mine.1'),
+      ...(await revised({ api, taskId: 'mine.1' })),
       candidates: [ANY_MEMBER],
     });
 
@@ -298,7 +319,7 @@ describe('fakeTaskApi: reatribuir', () => {
     const api = fakeTaskApi(seeds(), { caller: CALLER });
 
     const refused = await api.assignTask({
-      ...command('mine.1'),
+      ...(await revised({ api, taskId: 'mine.1' })),
       candidates: [ANY_MEMBER],
     });
 
@@ -315,7 +336,9 @@ describe('fakeTaskApi: dados do processo', () => {
     const listed = await api.listTasks({ workspaceId: WS });
     const mine = await api.listMyTasks({ workspaceId: WS });
     const claimed = await api.claimTask(on);
-    const released = await api.releaseTask(on);
+    const released = await api.releaseTask(
+      await revised({ api, taskId: on.taskId }),
+    );
     const detail = await api.viewTask(on);
 
     expect(listed.ok && listed.value.items[0]?.processData).toBeUndefined();
@@ -333,5 +356,17 @@ describe('fakeTaskApi: dados do processo', () => {
       subject: 'Compra de Notebook',
       stepName: 'Revisar contrato',
     });
+  });
+});
+
+describe('fakeTaskApi: revisão lida', () => {
+  it('recusa o comando sobre uma revisão que já mudou', async () => {
+    const api = fakeTaskApi(seeds(), { caller: { ...CALLER, assigns: true } });
+    const read = await revised({ api, taskId: 'mine.1' });
+    await api.prioritizeTask({ ...read, priority: 1 });
+
+    const refused = await api.prioritizeTask({ ...read, priority: 2 });
+
+    expect(codeOf(refused)).toBe('precondition_failed');
   });
 });

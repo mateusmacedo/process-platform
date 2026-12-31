@@ -3,21 +3,25 @@
 import { CButton } from '@coreui/react';
 import { useState } from 'react';
 import { useFormGuard } from '@/core/session/use-form-guard';
-import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
+import type { AccessApi } from '@/shared/api/access-api';
 import {
   displayNameOf,
   type Person,
   type WorkspaceDetails,
   type WorkspaceMember,
 } from '@/shared/api/access-contract';
+import type { ApiError } from '@/shared/api/api-result';
 import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { PersonPicker } from '@/shared/ui/person-picker';
 import { EmptyState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
+import { roleNames } from './current-values';
 import { InvitePerson } from './invite-person';
 import { MemberActions } from './member-actions';
 import { type MemberDialog, MemberDialogs } from './member-dialogs';
+import { RecordRefusal } from './record-refusal';
 import { RoleChecklist } from './role-checklist';
+import { changedSinceReading } from './stale-reading';
 
 const READ_ONLY_TEXT =
   'Você pode ver os membros deste espaço, mas não alterá-los.';
@@ -74,18 +78,6 @@ export function MembersPanel({
   );
 }
 
-function roleNames(
-  workspace: WorkspaceDetails,
-  member: WorkspaceMember,
-): string {
-  const names: string[] = [];
-  for (const roleId of member.roles) {
-    const role = workspace.roles.find((candidate) => candidate.id === roleId);
-    names.push(role ? role.name : roleId);
-  }
-  return names.join(', ');
-}
-
 interface MemberListProps {
   readonly workspace: WorkspaceDetails;
   readonly canManage: boolean;
@@ -132,7 +124,7 @@ function MemberList({
               )}
             </td>
             <td>
-              {roleNames(workspace, member)}
+              {roleNames({ workspace, member })}
               <AttributeList member={member} />
             </td>
             {hasActions && (
@@ -190,14 +182,15 @@ function AddMember({ api, workspace, onAdded }: Readonly<AddMemberProps>) {
     pristine: { person: null, roles: [] },
   });
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-  const alreadyMember = workspace.members.some(
+  const [refusal, setRefusal] = useState<ApiError | null>(null);
+  const existing = workspace.members.find(
     (member) => member.personId === person?.id,
   );
   const assignment = {
     workspaceId: workspace.id,
     personId: person?.id ?? '',
     roles: [...roles],
+    revision: existing?.revision ?? 0,
   };
   const intent = useIntentKey(assignment);
 
@@ -206,14 +199,17 @@ function AddMember({ api, workspace, onAdded }: Readonly<AddMemberProps>) {
       return;
     }
     setSaving(true);
-    setFailure(null);
+    setRefusal(null);
     const result = await api.assignMember({
       ...assignment,
       idempotencyKey: intent.current(),
     });
     setSaving(false);
     if (!result.ok) {
-      setFailure(accessErrorMessage(result.error));
+      setRefusal(result.error);
+      if (changedSinceReading(result.error)) {
+        onAdded();
+      }
       return;
     }
     intent.renew();
@@ -231,7 +227,7 @@ function AddMember({ api, workspace, onAdded }: Readonly<AddMemberProps>) {
       <PersonPicker api={api} onSelect={setPerson} selected={person} />
       {person && (
         <div className="mt-3">
-          {alreadyMember && (
+          {existing && (
             <p className="small text-body-secondary">
               {displayNameOf(person)} já participa; os papéis marcados
               substituem os atuais.
@@ -254,11 +250,14 @@ function AddMember({ api, workspace, onAdded }: Readonly<AddMemberProps>) {
           </CButton>
         </div>
       )}
-      {failure && (
-        <div className="alert alert-danger mt-2 mb-0" role="alert">
-          {failure}
-        </div>
-      )}
+      <RecordRefusal
+        current={
+          existing
+            ? `papéis ${roleNames({ workspace, member: existing })}`
+            : 'a pessoa não participa do espaço.'
+        }
+        error={refusal}
+      />
     </section>
   );
 }

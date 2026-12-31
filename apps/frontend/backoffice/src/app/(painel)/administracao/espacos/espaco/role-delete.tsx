@@ -3,16 +3,22 @@
 import { CButton } from '@coreui/react';
 import { useState } from 'react';
 
-import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
+import type { AccessApi } from '@/shared/api/access-api';
 import type { WorkspaceRole } from '@/shared/api/access-contract';
+import type { ApiError } from '@/shared/api/api-result';
 import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
+
+import { roleText } from './current-values';
+import { RecordRefusal } from './record-refusal';
+import { isStaleRevision } from './stale-reading';
 
 export interface RoleDeleteProps {
   readonly api: AccessApi;
   readonly workspaceId: string;
   readonly role: WorkspaceRole;
+  /** Relê o espaço: depois de excluir, ou quando a recusa diz que o papel mudou. */
   readonly onDeleted: () => void;
 }
 
@@ -63,20 +69,23 @@ function RoleDeleteDialog({
 }: Readonly<RoleDeleteDialogProps>) {
   const toast = useToast();
   const [deleting, setDeleting] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-  const removal = { workspaceId, roleId: role.id };
+  const [refusal, setRefusal] = useState<ApiError | null>(null);
+  const removal = { workspaceId, roleId: role.id, revision: role.revision };
   const intent = useIntentKey(removal);
 
   const confirm = async () => {
     setDeleting(true);
-    setFailure(null);
+    setRefusal(null);
     const result = await api.deleteRole({
       ...removal,
       idempotencyKey: intent.current(),
     });
     setDeleting(false);
     if (!result.ok) {
-      setFailure(accessErrorMessage(result.error));
+      setRefusal(result.error);
+      if (isStaleRevision(result.error)) {
+        onDeleted();
+      }
       return;
     }
     intent.renew();
@@ -100,11 +109,7 @@ function RoleDeleteDialog({
         excluir um papel que nenhum membro tem.
       </p>
       <p className="mb-0">A exclusão não pode ser desfeita por esta tela.</p>
-      {failure && (
-        <div className="alert alert-danger mt-3 mb-0" role="alert">
-          {failure}
-        </div>
-      )}
+      <RecordRefusal current={roleText(role)} error={refusal} />
     </ConfirmModal>
   );
 }

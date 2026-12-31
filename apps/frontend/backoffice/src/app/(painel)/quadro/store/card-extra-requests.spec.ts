@@ -40,6 +40,7 @@ describe('sendCardExtraIntent: comentários', () => {
       kind: 'remove-comment',
       cardId: 'k-a',
       commentId: commentId as string,
+      revision: 1,
     });
 
     const read = await store.readings.comments({ cardId: 'k-a' });
@@ -62,6 +63,7 @@ describe('sendCardExtraIntent: comentários', () => {
       kind: 'remove-comment',
       cardId: 'k-a',
       commentId: 'm-1',
+      revision: 1,
     });
 
     expect(outcome).toEqual({
@@ -77,6 +79,7 @@ describe('sendCardExtraIntent: comentários', () => {
       kind: 'remove-comment',
       cardId: 'k-a',
       commentId: 'm-9',
+      revision: 1,
     });
 
     expect(outcome).toEqual({

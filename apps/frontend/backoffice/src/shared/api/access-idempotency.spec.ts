@@ -34,6 +34,7 @@ function keyedOperations(): readonly string[] {
 const KEY = 'chave-1';
 const person = { personId: 'p', idempotencyKey: KEY };
 const workspace = { workspaceId: 'w', idempotencyKey: KEY };
+const REVISION = 1;
 const role = { name: 'Auditor', permissions: [] };
 const group = { name: 'Fiscal', members: [] };
 
@@ -54,20 +55,21 @@ const WRITES: Readonly<Record<string, Write>> = {
   'POST /workspaces': (api) =>
     api.createWorkspace({ name: 'Vendas', idempotencyKey: KEY }),
   'PATCH /workspaces/{id}': (api) =>
-    api.renameWorkspace({ ...workspace, name: 'Vendas' }),
-  'DELETE /workspaces/{id}': (api) => api.deleteWorkspace(workspace),
+    api.renameWorkspace({ ...workspace, name: 'Vendas', revision: REVISION }),
+  'DELETE /workspaces/{id}': (api) =>
+    api.deleteWorkspace({ ...workspace, revision: REVISION }),
   'POST /workspaces/{id}/roles': (api) =>
     api.createRole({ ...workspace, role }),
   'PUT /workspaces/{id}/roles/{roleId}': (api) =>
-    api.updateRole({ ...workspace, roleId: 'r', role }),
+    api.updateRole({ ...workspace, roleId: 'r', role, revision: REVISION }),
   'DELETE /workspaces/{id}/roles/{roleId}': (api) =>
-    api.deleteRole({ ...workspace, roleId: 'r' }),
+    api.deleteRole({ ...workspace, roleId: 'r', revision: REVISION }),
   'POST /workspaces/{id}/groups': (api) =>
     api.createGroup({ ...workspace, kind: 'group', group }),
   'PUT /workspaces/{id}/groups/{groupId}': (api) =>
-    api.updateGroup({ ...workspace, groupId: 'g', group }),
+    api.updateGroup({ ...workspace, groupId: 'g', group, revision: REVISION }),
   'DELETE /workspaces/{id}/groups/{groupId}': (api) =>
-    api.deleteGroup({ ...workspace, groupId: 'g' }),
+    api.deleteGroup({ ...workspace, groupId: 'g', revision: REVISION }),
   'POST /workspaces/{id}/invitations': (api) =>
     api.inviteMember({
       ...workspace,
@@ -76,14 +78,20 @@ const WRITES: Readonly<Record<string, Write>> = {
       roleId: 'r',
     }),
   'PUT /workspaces/{id}/members/{personId}': (api) =>
-    api.assignMember({ ...workspace, personId: 'p', roles: [] }),
+    api.assignMember({
+      ...workspace,
+      personId: 'p',
+      roles: [],
+      revision: REVISION,
+    }),
   'DELETE /workspaces/{id}/members/{personId}': (api) =>
-    api.removeMember({ ...workspace, personId: 'p' }),
+    api.removeMember({ ...workspace, personId: 'p', revision: REVISION }),
   'PUT /workspaces/{id}/members/{personId}/attributes': (api) =>
     api.changeMemberAttributes({
       ...workspace,
       personId: 'p',
       attributes: {},
+      revision: REVISION,
     }),
 };
 

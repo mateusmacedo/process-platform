@@ -2,19 +2,29 @@
 
 import { useState } from 'react';
 
-import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
-import type { WorkspaceGroup } from '@/shared/api/access-contract';
+import type { AccessApi } from '@/shared/api/access-api';
+import type {
+  WorkspaceDetails,
+  WorkspaceGroup,
+} from '@/shared/api/access-contract';
 import { GROUP_KIND_LABELS } from '@/shared/api/access-group-labels';
+import type { ApiError } from '@/shared/api/api-result';
 import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 
-import { deletedText, toThisText, withArticle } from './directory-view';
+import {
+  deletedText,
+  groupPeopleText,
+  toThisText,
+  withArticle,
+} from './directory-view';
+import { RecordRefusal } from './record-refusal';
 import { changedSinceReading } from './stale-reading';
 
 export interface GroupDeleteDialogProps {
   readonly api: AccessApi;
-  readonly workspaceId: string;
+  readonly workspace: WorkspaceDetails;
   readonly group: WorkspaceGroup;
   readonly onClose: () => void;
   readonly onChanged: () => void;
@@ -23,28 +33,32 @@ export interface GroupDeleteDialogProps {
 /** A confirmação de excluir um grupo, cargo ou unidade; o `access` a aceita mesmo com pessoas nele. */
 export function GroupDeleteDialog({
   api,
-  workspaceId,
+  workspace,
   group,
   onClose,
   onChanged,
 }: Readonly<GroupDeleteDialogProps>) {
   const toast = useToast();
   const [deleting, setDeleting] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<ApiError | null>(null);
   const kindName = GROUP_KIND_LABELS[group.kind].singular.toLowerCase();
-  const removal = { workspaceId, groupId: group.id };
+  const removal = {
+    workspaceId: workspace.id,
+    groupId: group.id,
+    revision: group.revision,
+  };
   const intent = useIntentKey(removal);
 
   const confirm = async () => {
     setDeleting(true);
-    setFailure(null);
+    setRefusal(null);
     const result = await api.deleteGroup({
       ...removal,
       idempotencyKey: intent.current(),
     });
     setDeleting(false);
     if (!result.ok) {
-      setFailure(accessErrorMessage(result.error));
+      setRefusal(result.error);
       if (changedSinceReading(result.error)) {
         onChanged();
       }
@@ -72,11 +86,10 @@ export function GroupDeleteDialog({
         responder pelas tarefas indicadas {toThisText(group.kind)}.
       </p>
       <p className="mb-0">A exclusão não pode ser desfeita por esta tela.</p>
-      {failure && (
-        <div className="alert alert-danger mt-3 mb-0" role="alert">
-          {failure}
-        </div>
-      )}
+      <RecordRefusal
+        current={`${group.name}: ${groupPeopleText({ workspace, group })}`}
+        error={refusal}
+      />
     </ConfirmModal>
   );
 }

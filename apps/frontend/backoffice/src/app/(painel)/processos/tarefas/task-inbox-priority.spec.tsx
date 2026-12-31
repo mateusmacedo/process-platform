@@ -82,6 +82,31 @@ describe('TaskInbox: prioridade, estado e dono efetivo', () => {
 });
 
 describe('TaskInbox: alterar a prioridade', () => {
+  it('na revisão antiga mostra a prioridade de agora, conserva a escolha e grava na segunda vez', async () => {
+    const { tasks } = renderInbox({ permissions: DISTRIBUTOR });
+    const dialog = await openPriority();
+    await tasks.prioritizeTask({
+      workspaceId: WORKSPACE_ID,
+      taskId: 'run-1.a-1',
+      idempotencyKey: 'outra-pessoa',
+      priority: 2,
+      revision: 1,
+    });
+
+    choosePriority(dialog, '0');
+    fireEvent.click(confirmButton(dialog));
+    const alert = await within(dialog).findByRole('alert');
+
+    expect(alert.textContent).toContain('alterada por outra pessoa');
+    expect(alert.textContent).toContain('Prioridade atual: 2');
+    fireEvent.click(confirmButton(dialog));
+    await waitFor(() => expect(tasks.prioritizations).toHaveLength(3));
+    expect(tasks.prioritizations.at(-1)).toMatchObject({
+      priority: 0,
+      revision: 2,
+    });
+  });
+
   it('altera a prioridade, avisa, fecha a janela e lê a caixa de novo', async () => {
     const { tasks } = renderInbox({ permissions: DISTRIBUTOR });
     const dialog = await openPriority();
@@ -101,6 +126,7 @@ describe('TaskInbox: alterar a prioridade', () => {
         taskId: 'run-1.a-1',
         idempotencyKey: expect.any(String),
         priority: 0,
+        revision: 1,
       },
     ]);
     await waitFor(() =>

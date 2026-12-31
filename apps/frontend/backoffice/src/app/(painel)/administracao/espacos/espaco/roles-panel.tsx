@@ -3,12 +3,13 @@
 import { CButton } from '@coreui/react';
 import { useCallback, useState } from 'react';
 import { useFormGuard } from '@/core/session/use-form-guard';
-import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
+import type { AccessApi } from '@/shared/api/access-api';
 import type {
   WorkspaceDetails,
   WorkspaceRole,
 } from '@/shared/api/access-contract';
 import type { RoleDraft } from '@/shared/api/access-roles-api';
+import type { ApiError } from '@/shared/api/api-result';
 import { permissionLabel } from '@/shared/api/permission-labels';
 import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
 import { useIntentKey } from '@/shared/hooks/use-intent-key';
@@ -16,8 +17,11 @@ import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
 import { useAccessLoad } from '../../use-access-load';
+import { roleText } from './current-values';
+import { RecordRefusal } from './record-refusal';
 import { RoleDelete } from './role-delete';
 import { isCompleteRole, RoleForm } from './role-form';
+import { isStaleRevision } from './stale-reading';
 
 export interface RolesPanelProps {
   readonly api: AccessApi;
@@ -34,6 +38,10 @@ export function RolesPanel({
   onChanged,
 }: Readonly<RolesPanelProps>) {
   const [editing, setEditing] = useState<WorkspaceRole | 'new' | null>(null);
+  const reread =
+    editing === null || editing === 'new'
+      ? null
+      : (workspace.roles.find((role) => role.id === editing.id) ?? editing);
 
   return (
     <>
@@ -65,7 +73,7 @@ export function RolesPanel({
           key={editing === 'new' ? 'new' : editing.id}
           onChanged={onChanged}
           onClose={() => setEditing(null)}
-          role={editing === 'new' ? null : editing}
+          role={reread}
           workspace={workspace}
         />
       )}
@@ -160,12 +168,13 @@ function RoleDialog({
   const catalog = useAccessLoad(loadCatalog);
   const [draft, setDraft] = useState<RoleDraft>(draftOf(role));
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<ApiError | null>(null);
   useFormGuard({ value: draft });
   const change = {
     workspaceId: workspace.id,
     roleId: role?.id,
     role: { ...draft, name: draft.name.trim() },
+    revision: role?.revision,
   };
   const intent = useIntentKey(change);
   const tracking = useAbandonReport({
@@ -175,7 +184,7 @@ function RoleDialog({
 
   const save = async () => {
     setSaving(true);
-    setFailure(null);
+    setRefusal(null);
     const idempotencyKey = intent.current();
     const { workspaceId, role: cleaned } = change;
     const result =
@@ -184,13 +193,17 @@ function RoleDialog({
         : await api.updateRole({
             workspaceId,
             roleId: role.id,
+            revision: role.revision,
             role: cleaned,
             idempotencyKey,
           });
     setSaving(false);
     if (!result.ok) {
-      setFailure(accessErrorMessage(result.error));
+      setRefusal(result.error);
       tracking.failed();
+      if (isStaleRevision(result.error)) {
+        onChanged();
+      }
       return;
     }
     intent.renew();
@@ -225,11 +238,10 @@ function RoleDialog({
           onChange={setDraft}
         />
       )}
-      {failure && (
-        <div className="alert alert-danger mt-2 mb-0" role="alert">
-          {failure}
-        </div>
-      )}
+      <RecordRefusal
+        current={role === null ? '' : roleText(role)}
+        error={refusal}
+      />
     </ConfirmModal>
   );
 }

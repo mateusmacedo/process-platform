@@ -26,11 +26,13 @@ describe('comentários, anexos e histórico do serviço simulado', () => {
       ...onCard('k-a'),
       ...key(),
       commentId: 'm-2',
+      revision: 1,
     });
     const own = await service.cards.removeComment({
       ...onCard('k-a'),
       ...key(),
       commentId: 'm-1',
+      revision: 1,
     });
     const comments = await service.cards.listComments(onCard('k-a'));
 

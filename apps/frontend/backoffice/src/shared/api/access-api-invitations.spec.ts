@@ -29,6 +29,7 @@ const PENDING_MEMBER = {
   roles: ['r-1'],
   status: 'pending',
   invitedAt: '2026-12-17T10:00:00Z',
+  revision: 1,
 };
 
 describe('createAccessApi: convite', () => {
@@ -52,6 +53,7 @@ describe('createAccessApi: convite', () => {
         status: 'pending',
         groups: [],
         attributes: {},
+        revision: 1,
       },
     });
     expect(lastSent(fetchMock)).toMatchObject({

@@ -85,6 +85,7 @@ describe('excluir o papel', () => {
         idempotencyKey: expect.any(String),
         workspaceId: 'w-1',
         roleId: 'r-reader',
+        revision: 2,
       }),
     );
     await waitFor(() => expect(api.workspace).toHaveBeenCalledTimes(2));

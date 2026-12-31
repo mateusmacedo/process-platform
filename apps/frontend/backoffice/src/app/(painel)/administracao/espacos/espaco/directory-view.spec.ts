@@ -21,6 +21,7 @@ const MANAGER_POSITION: WorkspaceGroup = {
   kind: 'position',
   name: 'Gerente',
   members: [],
+  revision: 1,
 };
 
 describe('diretório do espaço: textos por tipo', () => {

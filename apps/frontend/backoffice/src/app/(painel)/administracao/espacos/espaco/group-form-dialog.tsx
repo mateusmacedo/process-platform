@@ -19,8 +19,9 @@ import type { ApiError, ApiResult } from '@/shared/api/api-result';
 import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
-import { savedText, withArticle } from './directory-view';
+import { groupPeopleText, savedText, withArticle } from './directory-view';
 import { type GroupFormDraft, GroupFormFields } from './group-form-fields';
+import { RecordRefusal } from './record-refusal';
 import { changedSinceReading } from './stale-reading';
 
 export interface GroupFormDialogProps {
@@ -49,6 +50,7 @@ interface GroupRequest {
   readonly workspaceId: string;
   /** Sem ele, o pedido cria o agrupamento. */
   readonly groupId?: string;
+  readonly revision?: number;
   readonly kind: GroupKind;
   readonly group: GroupDraft;
 }
@@ -65,6 +67,7 @@ function groupRequestOf({
   return {
     workspaceId: workspace.id,
     groupId: group?.id,
+    revision: group?.revision,
     kind: draft.kind,
     group: {
       name: draft.name.trim(),
@@ -84,11 +87,17 @@ function saveGroup({
   request,
   idempotencyKey,
 }: SaveGroupParams): Promise<ApiResult<WorkspaceGroup>> {
-  const { workspaceId, groupId, kind, group } = request;
-  if (groupId === undefined) {
+  const { workspaceId, groupId, revision, kind, group } = request;
+  if (groupId === undefined || revision === undefined) {
     return api.createGroup({ workspaceId, kind, group, idempotencyKey });
   }
-  return api.updateGroup({ workspaceId, groupId, group, idempotencyKey });
+  return api.updateGroup({
+    workspaceId,
+    groupId,
+    group,
+    revision,
+    idempotencyKey,
+  });
 }
 
 /** Criar ou alterar um grupo, cargo ou unidade. O nome repetido é recusado no próprio campo; o resto, num aviso. */
@@ -172,11 +181,14 @@ export function GroupFormDialog({
         />
         <button aria-hidden="true" hidden tabIndex={-1} type="submit" />
       </form>
-      {refusal !== null && !nameTaken && (
-        <div className="alert alert-danger mt-2 mb-0" role="alert">
-          {refusalText}
-        </div>
-      )}
+      <RecordRefusal
+        current={
+          group === null
+            ? ''
+            : `${group.name}: ${groupPeopleText({ workspace, group })}`
+        }
+        error={nameTaken ? null : refusal}
+      />
     </ConfirmModal>
   );
 }

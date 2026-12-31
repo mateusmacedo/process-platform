@@ -186,7 +186,11 @@ export function ProcessSteps({
 }: Readonly<ProcessStepsProps>) {
   const deciding = useTaskToDecide(workspaceId);
   const { viewer, directory } = useTaskViewer();
-  const reassignment = useReassignment({ workspaceId, onDone: onChanged });
+  const reassignment = useReassignment({
+    workspaceId,
+    onDone: onChanged,
+    onStale: onChanged,
+  });
   const signal = useSignal({
     workspaceId,
     runId: run.runId,

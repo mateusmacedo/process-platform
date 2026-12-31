@@ -18,6 +18,8 @@ export interface CommentData {
   readonly authorId: string;
   readonly text: string;
   readonly createdAt: string;
+  /** A revisão que a exclusão leva no `If-Match`. */
+  readonly revision?: number;
 }
 
 export type AttachmentKind = 'file' | 'link';
@@ -92,6 +94,7 @@ export function toComment(value: unknown): CommentData | null {
     authorId: text(value.authorId),
     text: text(value.text),
     createdAt: text(value.createdAt),
+    ...(isCount(value.revision) ? { revision: value.revision } : {}),
   };
 }
 

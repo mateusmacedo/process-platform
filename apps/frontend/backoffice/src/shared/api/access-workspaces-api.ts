@@ -11,6 +11,7 @@ import type { ApiResult } from './api-result';
 import type { HttpClient } from './http-client';
 
 export interface WorkspaceRename extends Keyed {
+  readonly revision: number;
   readonly workspaceId: string;
   readonly name: string;
 }
@@ -20,6 +21,7 @@ export interface WorkspaceCreation extends Keyed {
 }
 
 export interface WorkspaceRemoval extends Keyed {
+  readonly revision: number;
   readonly workspaceId: string;
 }
 
@@ -79,23 +81,25 @@ export function createAccessWorkspacesApi(
         request: { method: 'GET', path: `/workspaces/${segment(id)}` },
         read: toWorkspaceDetails,
       }),
-    renameWorkspace: ({ workspaceId, name, idempotencyKey }) =>
+    renameWorkspace: ({ workspaceId, name, revision, idempotencyKey }) =>
       call({
         client,
         request: {
           method: 'PATCH',
           idempotencyKey,
+          ifMatch: revision,
           path: `/workspaces/${segment(workspaceId)}`,
           body: { name },
         },
         read: toWorkspaceSummary,
       }),
-    deleteWorkspace: ({ workspaceId, idempotencyKey }) =>
+    deleteWorkspace: ({ workspaceId, revision, idempotencyKey }) =>
       call({
         client,
         request: {
           method: 'DELETE',
           idempotencyKey,
+          ifMatch: revision,
           path: `/workspaces/${segment(workspaceId)}`,
         },
         read: nothing,

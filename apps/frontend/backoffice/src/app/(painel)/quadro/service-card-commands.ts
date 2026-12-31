@@ -68,8 +68,8 @@ export function serviceCardCommands(
       create({ kind: 'convert-checklist-item', cardId, itemId }),
     addComment: ({ cardId, text }) =>
       fire({ kind: 'add-comment', cardId, text }),
-    removeComment: ({ cardId, commentId }) =>
-      fire({ kind: 'remove-comment', cardId, commentId }),
+    removeComment: ({ cardId, commentId, revision }) =>
+      fire({ kind: 'remove-comment', cardId, commentId, revision }),
     addAttachment: ({ cardId, attachment }) =>
       fire({
         kind: 'add-attachment',

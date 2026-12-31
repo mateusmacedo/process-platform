@@ -2,15 +2,17 @@
 
 import { type SubmitEvent, useState } from 'react';
 import { useFormGuard } from '@/core/session/use-form-guard';
-import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
+import type { AccessApi } from '@/shared/api/access-api';
 import {
   displayNameOf,
   type WorkspaceDetails,
   type WorkspaceMember,
 } from '@/shared/api/access-contract';
+import type { ApiError } from '@/shared/api/api-result';
 import { useIntentKey } from '@/shared/hooks/use-intent-key';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
+import { attributesText, LEFT_WORKSPACE_TEXT } from './current-values';
 import {
   type AttributeProblems,
   type AttributeRow,
@@ -19,12 +21,15 @@ import {
   rowsOf,
 } from './member-attributes-draft';
 import { MemberAttributesFields } from './member-attributes-fields';
+import { RecordRefusal } from './record-refusal';
 import { changedSinceReading } from './stale-reading';
 
 export interface MemberAttributesDialogProps {
   readonly api: AccessApi;
   readonly workspace: WorkspaceDetails;
   readonly member: WorkspaceMember;
+  /** A pessoa já não está na lista relida. */
+  readonly left: boolean;
   readonly onClose: () => void;
   readonly onChanged: () => void;
 }
@@ -39,6 +44,7 @@ export function MemberAttributesDialog({
   api,
   workspace,
   member,
+  left,
   onClose,
   onChanged,
 }: Readonly<MemberAttributesDialogProps>) {
@@ -48,12 +54,13 @@ export function MemberAttributesDialog({
   );
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<ApiError | null>(null);
   useFormGuard({ value: rows });
   const change = {
     workspaceId: workspace.id,
     personId: member.personId,
     attributes: attributesOf(rows),
+    revision: member.revision,
   };
   const intent = useIntentKey(change);
   const name = displayNameOf(member);
@@ -65,14 +72,14 @@ export function MemberAttributesDialog({
       return;
     }
     setSaving(true);
-    setFailure(null);
+    setRefusal(null);
     const result = await api.changeMemberAttributes({
       ...change,
       idempotencyKey: intent.current(),
     });
     setSaving(false);
     if (!result.ok) {
-      setFailure(accessErrorMessage(result.error));
+      setRefusal(result.error);
       if (changedSinceReading(result.error)) {
         onChanged();
       }
@@ -107,11 +114,10 @@ export function MemberAttributesDialog({
         />
         <button aria-hidden="true" hidden tabIndex={-1} type="submit" />
       </form>
-      {failure && (
-        <div className="alert alert-danger mt-2 mb-0" role="alert">
-          {failure}
-        </div>
-      )}
+      <RecordRefusal
+        current={left ? LEFT_WORKSPACE_TEXT : attributesText(member)}
+        error={refusal}
+      />
     </ConfirmModal>
   );
 }

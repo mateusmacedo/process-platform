@@ -6,6 +6,7 @@ import type { ActivityEntryData } from './card-extras-contract';
 import type { FieldCheckVerdict } from './field-check-contract';
 import type {
   MyTasksListing,
+  RevisedTaskCommand,
   TaskApi,
   TaskAssignment,
   TaskCommand,
@@ -31,6 +32,7 @@ import {
   prioritized,
   type RuleParams,
   released,
+  STALE_REVISION,
   seenBy,
   type TaskChange,
   taskRefusal,
@@ -101,6 +103,7 @@ export function fakeTask(overrides: Partial<TaskData> = {}): TaskData {
   const state = overrides.state ?? 'open';
   return {
     taskId,
+    revision: 1,
     runId: taskId.split('.')[0] ?? 'run-1',
     cardId: 'card-1',
     boardId: 'board-1',
@@ -137,6 +140,8 @@ interface PageParams<T> {
 
 interface ApplyParams<T> {
   readonly taskId: string;
+  /** A revisão que o pedido leva em `If-Match`; sem ela, a rota não a exige. */
+  readonly revision?: number;
   /** A regra do serviço, sobre a tarefa que quem chama vê, com quem chama, a hora e os membros. */
   readonly rule: (on: RuleParams) => TaskChange<T>;
 }
@@ -152,7 +157,7 @@ export function fakeTaskApi(
   const listings: TasksListing[] = [];
   const myListings: MyTasksListing[] = [];
   const claims: TaskCommand[] = [];
-  const releases: TaskCommand[] = [];
+  const releases: RevisedTaskCommand[] = [];
   const assignments: TaskAssignment[] = [];
   const prioritizations: TaskPrioritization[] = [];
   const uploads: TaskFileUpload[] = [];
@@ -184,11 +189,15 @@ export function fakeTaskApi(
   }
 
   /** Aplica a regra à tarefa que quem chama vê e guarda a tarefa como ela fica; a que ele não vê é `404`. */
-  function apply<T>({ taskId, rule }: ApplyParams<T>): ApiResult<T> {
+  function apply<T>(params: ApplyParams<T>): ApiResult<T> {
+    const { taskId, revision, rule } = params;
     const position = visibleTask(taskId);
     const task = store[position];
     if (task === undefined) {
       return NOT_FOUND;
+    }
+    if (revision !== undefined && revision !== task.revision) {
+      return STALE_REVISION;
     }
     const outcome = rule({ task, context: { caller, now: now(), members } });
     if (!outcome.ok) {
@@ -278,7 +287,11 @@ export function fakeTaskApi(
       releases.push(command);
       return (
         failure('releaseTask') ??
-        apply({ taskId: command.taskId, rule: released })
+        apply({
+          taskId: command.taskId,
+          revision: command.revision,
+          rule: released,
+        })
       );
     },
     assignTask: async (assignment) => {
@@ -287,6 +300,7 @@ export function fakeTaskApi(
         failure('assignTask') ??
         distribute({
           taskId: assignment.taskId,
+          revision: assignment.revision,
           rule: (on) => assigned({ ...on, assignment }),
         })
       );
@@ -297,6 +311,7 @@ export function fakeTaskApi(
         failure('prioritizeTask') ??
         distribute({
           taskId: prioritization.taskId,
+          revision: prioritization.revision,
           rule: (on) => prioritized({ ...on, prioritization }),
         })
       );
