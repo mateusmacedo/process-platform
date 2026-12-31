@@ -517,6 +517,221 @@
         "w": 12,
         "h": 9
       }
+    },
+    {
+      "type": "timeseries",
+      "title": "O que a pessoa fez com a sugestão",
+      "description": "Uma por sugestão respondida no painel, por intenção: aplicada (applied), aplicada em parte (partial), descartada (discarded) ou obsoleta (obsolete). Repetir o mesmo registro não conta de novo.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (intencao, decisao) (count_over_time({service_name=\"assistance\"} |= `\"Name\":\"SuggestionResolutions\"` | json intencao=\"intent\", decisao=\"resolution\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{intencao}} {{decisao}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 14,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 24,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Voltas por fornecedor e estado",
+      "description": "Uma por volta pedida a um fornecedor, com o estado em que terminou. UNFINISHED é a volta que acabou sem resposta final.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (fornecedor, estado) (count_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderTurns\"` | json fornecedor=\"Provider\", estado=\"Status\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{fornecedor}} {{estado}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 15,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Tempo da volta por fornecedor",
+      "description": "Percentis 50 e 95 do tempo de cada volta.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.5, {service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderTurnMillis\"` | json fornecedor=\"Provider\", duracao=\"ProviderTurnMillis\" | unwrap duracao | __error__=`` [$__auto]) by (fornecedor)",
+          "queryType": "range",
+          "legendFormat": "{{fornecedor}} p50"
+        },
+        {
+          "refId": "B",
+          "expr": "quantile_over_time(0.95, {service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderTurnMillis\"` | json fornecedor=\"Provider\", duracao=\"ProviderTurnMillis\" | unwrap duracao | __error__=`` [$__auto]) by (fornecedor)",
+          "queryType": "range",
+          "legendFormat": "{{fornecedor}} p95"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "id": 16,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 72,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Tokens por tipo",
+      "description": "Por fornecedor e tipo: input, output, cache_read e cache_write. A série input já inclui o cache: não some os quatro tipos.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (fornecedor, tipo) (sum_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderTokens\"` | json fornecedor=\"Provider\", tipo=\"Kind\", tokens=\"ProviderTokens\" | unwrap tokens | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{fornecedor}} {{tipo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 17,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 81,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Custo por fornecedor",
+      "description": "Custo das voltas em micros de dólar (milionésimos), pela tabela de preços configurada.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (fornecedor) (sum_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderCostMicros\"` | json fornecedor=\"Provider\", custo=\"ProviderCostMicros\" | unwrap custo | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{fornecedor}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 18,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 81,
+        "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Voltas recusadas com o disjuntor aberto",
+      "description": "Uma por volta recusada, sem chamar o fornecedor, enquanto o disjuntor dele está aberto.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (fornecedor) (count_over_time({service_name=\"assistance-consumer\"} |= `\"Name\":\"ProviderCircuitOpen\"` | json fornecedor=\"Provider\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{fornecedor}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "id": 19,
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 90,
+        "w": 24,
+        "h": 9
+      }
     }
   ]
 }
