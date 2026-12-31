@@ -11,6 +11,8 @@ export interface ContractSources {
   readonly examples: readonly ContractFile[];
   /** O meta-esquema e as entradas do catálogo de atividades. */
   readonly activities: readonly ContractFile[];
+  /** O meta-esquema, os resumos e as entradas do catálogo de perfis de agente. */
+  readonly agentProfiles: readonly ContractFile[];
 }
 
 export interface ContractProblem {
@@ -36,12 +38,14 @@ interface JsonLocation {
 export const SCHEMAS_DIR = 'schemas';
 export const EXAMPLES_DIR = 'examples';
 export const ACTIVITIES_DIR = 'activities';
+export const AGENT_PROFILES_DIR = 'agent-profiles';
 
 export function readContractSources(root: string): ContractSources {
   return {
     schemas: readJsonFiles({ root, dir: SCHEMAS_DIR }),
     examples: readJsonFiles({ root, dir: EXAMPLES_DIR }),
     activities: readJsonFiles({ root, dir: ACTIVITIES_DIR }),
+    agentProfiles: readJsonFiles({ root, dir: AGENT_PROFILES_DIR }),
   };
 }
 
