@@ -1,6 +1,6 @@
 # GH-275: prova por critério de aceite
 
-Cada critério das issues #275 a #282, com a prova que existe e o que falta. Levantado em 31/12/2026 sobre a `main` com o PR #378: 73 critérios, 57 provados, 10 em parte e 6 sem prova, já com as provas da #379.
+Cada critério das issues #275 a #282, com a prova que existe e o que falta. Levantado em 31/12/2026 sobre a `main` com o PR #378: 73 critérios, 58 provados, 9 em parte e 6 sem prova, já com as provas da #379 e da #383.
 
 **Provado** quer dizer que os testes ou os registros citados cobrem o critério inteiro. Teste com serviço simulado não conta como conferência no ambiente. Cada prova traz o arquivo e um trecho literal dele, conferido por programa.
 
@@ -53,7 +53,7 @@ O que falta se divide em: **tela** (conferência no ambiente local, com registro
 | #279.2 Trocar > por >= altera só o operador, com teste que compara o documento                                         | provado   | -                                      |
 | #279.3 Desfazer e refazer sobre a alteração, sem tocar em outro elemento                                               | provado   | -                                      |
 | #279.4 "1.000,00", "mil" e "R$ 1.000" viram 1000, mostrado antes de aplicar                                            | provado   | -                                      |
-| #279.5 Dado inexistente é recusado, com mensagem que aponta o dado                                                     | parcial   | mantenedor, código, teste              |
+| #279.5 Dado inexistente é recusado, com mensagem que aponta o dado                                                     | provado   | -                                      |
 | #279.6 Dado de etapa que pode não ter rodado é sinalizado antes de aplicar, com teste                                  | provado   | -                                      |
 | #279.7 Expressão avançada não é reescrita: a tela mostra o original e a limitação                                      | provado   | -                                      |
 | #279.8 Sem processes:update, a ação não aparece e o servidor recusa                                                    | provado   | -                                      |
@@ -485,15 +485,15 @@ Situação: **provado**.
 
 ### 279.5 Dado inexistente é recusado, com mensagem que aponta o dado
 
-Situação: **parcial**.
+Situação: **provado**.
 
 - `apps/backend/assistance/core/src/test/java/dev/processplatform/assistance/core/domain/model/ProposalReviewTest.java`, `refusesAnInventedDataKey`: Chave inventada é recusada como unknown_data.
 - `apps/frontend/backoffice/src/app/(painel)/processos/assisted-rule/assisted-rule-flow.spec.tsx`, `shows what was asked, what exists and keeps manual editing`: A tela mostra a mensagem, o texto do pedido e os dados disponíveis.
 - `apps/frontend/backoffice/src/app/(painel)/processos/assisted-rule/unknown-data-notice.tsx`, `<p className="mb-1">{ruleFailureMessage('unknown_data')}</p>`: A mensagem é genérica ("Não há dado anterior para o que você pediu"), seguida do pedido.
 
-Acrescentado: o e2e `process-assisted-rules.spec.ts` prova a recusa na tela com os dados disponíveis e a regra intacta (#379). A mensagem que nomeia o dado vem no segundo PR da #379.
+Acrescentado: o e2e `process-assisted-rules.spec.ts` prova a recusa na tela com os dados disponíveis e a regra intacta (#379).
 
-Falta: A mensagem não nomeia o dado que falta: unknown-data-notice.tsx linhas 40 a 43 repetem o pedido e listam os dados disponíveis (escolha do desenho, a confirmar com o mantenedor), sem e2e. Além disso, dado existente de resultado de atividade, evento ou mensagem também é recusado como unknown_data (GH-275-relatorio-de-decisoes.md, linha 1018, limite a levar ao mantenedor).
+Fechado na #383: a recusa por dado inexistente chega ao fim da sugestão com o nome citado (`SuggestionsFunctionTest`, `namesTheDataThatDoesNotExistOnlyInTheSuggestion` e `namesTheDataTheProviderInsistsOn`), e a tela o mostra (`assisted-rule-flow.spec.tsx`, `names the data that does not exist`). Antes, a parte recusada na entrega terminava em `out_of_contract`, com a mensagem genérica. Limite: dado de resultado de atividade, de evento ou de mensagem também é recusado como inexistente.
 
 ### 279.6 Dado de etapa que pode não ter rodado é sinalizado antes de aplicar, com teste
 
