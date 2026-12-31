@@ -11,7 +11,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -24,6 +23,7 @@ import dev.processplatform.assistance.core.domain.model.GivenAnswer;
 import dev.processplatform.assistance.core.domain.model.PartKind;
 import dev.processplatform.assistance.core.domain.model.PartTool;
 import dev.processplatform.assistance.core.domain.model.PersonId;
+import dev.processplatform.assistance.core.domain.model.PartVerdict;
 import dev.processplatform.assistance.core.domain.model.ProposalVerdict;
 import dev.processplatform.assistance.core.domain.model.RequestLimits;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
@@ -103,9 +103,10 @@ class DescribeProcessCaseTest {
     Suggestion suggestion = requested(round);
     List<SuggestionPart> received = new ArrayList<>();
     for (SuggestionPart part : parts) {
-      assertEquals(Optional.empty(), suggestion.refusalOf(part, received),
+      PartVerdict verdictOfPart = suggestion.examined(part, received, null);
+      assertNull(verdictOfPart.refusal(),
           part.toString());
-      received.add(Suggestion.next(part, received));
+      received.add(verdictOfPart.part());
     }
 
     ProposalVerdict verdict = suggestion.reviewParts(received);

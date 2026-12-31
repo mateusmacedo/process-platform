@@ -212,8 +212,10 @@ class ProposalDescribeProcessTest {
   }
 
   private static Optional<SuggestionFailure> soFar(ProposalJson proposal) {
-    return new ProposalReview(SuggestionIntent.DESCRIBE_PROCESS, NOTHING,
-        EMPTY).refusalSoFar(ProposalContract.read(proposal.build()));
+    return Optional.ofNullable(
+        new ProposalReview(SuggestionIntent.DESCRIBE_PROCESS, NOTHING, EMPTY)
+            .ofUnfinished(ProposalContract.read(proposal.build()))
+            .refusal());
   }
 
   private static void assertAccepted(ProposalVerdict verdict) {

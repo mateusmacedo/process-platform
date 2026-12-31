@@ -44,6 +44,19 @@ class DeliverPartTest {
         bench.progress.leases());
   }
 
+  /** WHY: a tela monta a regra pelas partes, e não pela proposta final. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {"1.000 | 1000", "R$ 999,99 | 999.99",
+      "1,234 | 1.234", "2 mil | 2000"})
+  void storesTheAmountAlreadyRead(String written, String read) {
+    Suggestion attempted = claim(scenario.pending());
+
+    deliver(attempted, Parts.comparison("valor", written));
+
+    assertEquals(List.of(Parts.comparison("valor", read).numbered(1)),
+        bench.progress.stored(attempted.id()));
+  }
+
   @Test
   void continuesTheNumberingOfTheAttemptBefore() {
     Suggestion attempted = claim(scenario.pending());
