@@ -1,6 +1,6 @@
 # GH-275: prova por critério de aceite
 
-Cada critério das issues #275 a #282, com a prova que existe e o que falta. Levantado em 31/12/2026 sobre a `main` com o PR #378: 73 critérios, 60 provados, 9 em parte e 4 sem prova, já com as provas da #379, da #383 e da conferência no Floci.
+Cada critério das issues #275 a #282, com a prova que existe e o que falta. Levantado em 31/12/2026 sobre a `main` com o PR #378: 73 critérios, 62 provados, 7 em parte e 4 sem prova, já com as provas da #379, da #383 e da conferência no Floci.
 
 **Provado** quer dizer que os testes ou os registros citados cobrem o critério inteiro. Teste com serviço simulado não conta como conferência no ambiente. Cada prova traz o arquivo e um trecho literal dele, conferido por programa.
 
@@ -12,9 +12,9 @@ O que falta se divide em: **tela** (conferência no ambiente local, com registro
 | ---------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------- |
 | #275.1 Sete partes na main, cada uma com tela, testes e observabilidade                                                | parcial   | tela, chamada paga, mantenedor, código |
 | #275.2 Chave desligada: painel e tarefas como hoje, sem ação de assistência                                            | provado   | -                                      |
-| #275.3 Chave ligada: pessoa sem CEL cria, testa, publica e acompanha; outra revisa e conclui                           | parcial   | tela, chamada paga, mantenedor, teste  |
+| #275.3 Chave ligada: pessoa sem CEL cria, testa, publica e acompanha; outra revisa e conclui                           | parcial   | chamada paga, mantenedor               |
 | #275.4 Mesma suíte de contrato nos adaptadores determinístico, OpenAI e Anthropic                                      | provado   | -                                      |
-| #275.5 Desligar a chave recusa novas, invalida pendentes e preserva o que foi aceito                                   | parcial   | teste, tela                            |
+| #275.5 Desligar a chave recusa novas, invalida pendentes e preserva o que foi aceito                                   | provado   | -                                      |
 | #275.6 Conferência final no Floci por item pela tela, com os sinais vistos na pilha                                    | parcial   | tela, chamada paga                     |
 | #276.1 Chave desligada: criar sugestão recusado no servidor e contado nas recusas                                      | provado   | -                                      |
 | #276.2 Chave ligada e determinístico: devolve identificador e a proposta no contrato                                   | provado   | -                                      |
@@ -79,7 +79,7 @@ O que falta se divide em: **tela** (conferência no ambiente local, com registro
 | #281.10 Observabilidade: intenção, desfecho e afirmações sem evidência, sem o conteúdo                                 | provado   | -                                      |
 | #282.1 Roteiro cumprido por duas pessoas, pela tela, com o fornecedor real do espaço                                   | sem prova | mantenedor, tela, chamada paga         |
 | #282.2 Com a chave desligada, editor manual e tarefas funcionam como antes, com e2e das duas situações                 | provado   | -                                      |
-| #282.3 Desligar com sugestão pendente a invalida, recusa a seguinte e não altera rascunho, processo, tarefa nem cartão | parcial   | teste, tela                            |
+| #282.3 Desligar com sugestão pendente a invalida, recusa a seguinte e não altera rascunho, processo, tarefa nem cartão | provado   | -                                      |
 | #282.4 Medidas registradas, com comparação com o uso manual e custo total                                              | sem prova | mantenedor, tela, chamada paga         |
 | #282.5 Sem publicação indevida nem exposição de dado; se houver, o piloto para e é registrado                          | sem prova | mantenedor, tela                       |
 | #282.6 Sinais de cada parte vistos na pilha de observabilidade, com o relato de onde aparecem                          | parcial   | tela                                   |
@@ -114,7 +114,9 @@ Situação: **parcial**.
 - `apps/frontend/backoffice-e2e/src/process-expectations.spec.ts`, `diverge no limite`: A pessoa testa a regra com casos, com serviço simulado.
 - `apps/frontend/backoffice-e2e/src/process-card-explanation.spec.ts`, `o ajuste abre o rascunho na etapa, e o cartão em curso segue na versão dele depois de publicar`: Acompanhamento do cartão e publicação de um ajuste, com serviço simulado.
 
-Falta: Não há teste nem registro do fluxo inteiro com a chave ligada (criar, testar, publicar, acompanhar um pedido e outra pessoa concluir a tarefa); os e2e cobrem pedaços, com serviço simulado. O piloto com as duas pessoas (passo 7.5 de 07-piloto-e-reversao.md) não foi feito e o fornecedor real não foi chamado.
+Acrescentado: `plans/backend/GH-275-levantamento/retornos/conferencia-chave.md`, `#275.3: o fluxo inteiro`: criar por descrição, testar, publicar e acompanhar, e outra conta conclui a tarefa, pela tela, com respostas de teste.
+
+Falta: as duas pessoas de verdade (passo 7.5) e o fornecedor real. As duas contas da conferência foram movidas por roteiro.
 
 ### 275.4 Mesma suíte de contrato nos adaptadores determinístico, OpenAI e Anthropic
 
@@ -127,7 +129,7 @@ Situação: **provado**.
 
 ### 275.5 Desligar a chave recusa novas, invalida pendentes e preserva o que foi aceito
 
-Situação: **parcial**.
+Situação: **provado**.
 
 - `apps/backend/assistance/src/test/java/dev/processplatform/assistance/adapters/in/rest/SettingsResourceTest.java`, `void turnsTheAssistanceOffAndRefusesNewRequests() {`: Depois de desligar, o pedido novo responde assistance_disabled.
 - `apps/backend/assistance/core/src/test/java/dev/processplatform/assistance/core/application/service/ReadSuggestionTest.java`, `void doesNotBringBackAnOldSuggestionWhenTheSwitchIsTurnedOnAgain() {`: A pendente invalidada não volta ao religar.
@@ -136,7 +138,7 @@ Situação: **parcial**.
 
 Acrescentado: o e2e `process-assistance-disabled.spec.ts` prova que o rascunho aceito e a versão publicada ficam iguais (#379).
 
-Falta: Nenhum teste nem registro mostra que o rascunho já aceito e o processo publicado continuam iguais depois de desligar; tarefas (e2e da tarefa) e cartões (e2e do cartão) estão cobertos.
+Acrescentado: `plans/backend/GH-275-levantamento/retornos/conferencia-chave.md`, `#275.5 e #282.3: desligar a chave`: o pedido pendente e a proposta pronta invalidados, o pedido novo recusado, e rascunho, versões, tarefas e cartões iguais antes e depois, conferidos pelo conteúdo da resposta.
 
 ### 275.6 Conferência final no Floci por item pela tela, com os sinais vistos na pilha
 
@@ -714,7 +716,7 @@ Situação: **provado**.
 
 ### 282.3 Desligar com sugestão pendente a invalida, recusa a seguinte e não altera rascunho, processo, tarefa nem cartão
 
-Situação: **parcial**.
+Situação: **provado**.
 
 - `apps/backend/assistance/core/src/test/java/dev/processplatform/assistance/core/application/service/ReadSuggestionTest.java`, `void doesNotBringBackAnOldSuggestionWhenTheSwitchIsTurnedOnAgain`: A pendente fica expirada mesmo religando.
 - `apps/backend/assistance/core/src/test/java/dev/processplatform/assistance/core/application/service/RequestSuggestionTest.java`, `void refusesWhenTheSwitchIsOff`: O pedido seguinte é recusado.
@@ -723,7 +725,7 @@ Situação: **parcial**.
 
 Acrescentado: o e2e `process-assistance-disabled.spec.ts` prova que o rascunho e a versão publicada ficam iguais (#379).
 
-Falta: Nenhum teste desliga a chave depois de um rascunho aceito e de um processo publicado e confere que ficaram iguais. A parte 7 (passo 7.3) diz "conferido pela tela" só para a reversão, sem registro do que foi comparado.
+Acrescentado: `plans/backend/GH-275-levantamento/retornos/conferencia-chave.md`, `#275.5 e #282.3: desligar a chave`: o pedido pendente e a proposta pronta invalidados, o pedido novo recusado, e rascunho, versões, tarefas e cartões iguais antes e depois, conferidos pelo conteúdo da resposta.
 
 ### 282.4 Medidas registradas, com comparação com o uso manual e custo total
 
