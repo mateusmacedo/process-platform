@@ -1,3 +1,5 @@
+import { type PublishChange, SuggestionStore } from './suggestion-store';
+
 /** Os fornecedores que o serviço aceita. */
 export type AssistanceProvider = 'anthropic' | 'openai';
 
@@ -43,6 +45,11 @@ export class AssistanceWorld {
   readonly writes: SettingsWrite[] = [];
   /** Os espaços de cada leitura pedida pelo painel, da configuração ou dos pedidos em andamento. */
   readonly reads: string[] = [];
+  readonly suggestions: SuggestionStore;
+
+  constructor(publish: PublishChange) {
+    this.suggestions = new SuggestionStore(publish);
+  }
 
   settings(workspaceId: string): StoredSettings {
     return this.settingsById.get(workspaceId) ?? NEVER_WRITTEN;

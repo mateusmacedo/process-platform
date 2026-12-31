@@ -469,8 +469,14 @@ export const test = base.extend<SessionFixtures & HiddenFixtures>({
     { auto: true },
   ],
   assistance: [
-    async ({ page, grants }, use) => {
-      const world = new AssistanceWorld();
+    async ({ page, grants, realtime }, use) => {
+      const world = new AssistanceWorld(({ id, workspaceId, revision }) =>
+        realtime.change({
+          resource: { type: 'suggestion', id, revision },
+          scope: {},
+          workspaceId,
+        }),
+      );
       const service = await installAssistanceService({
         page,
         world,
