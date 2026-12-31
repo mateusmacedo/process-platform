@@ -184,7 +184,14 @@ export type SuggestionIntent =
   | 'describeProcess'
   | 'editBranch'
   | 'editField'
-  | 'editDeadline';
+  | 'editDeadline'
+  | 'fillField';
+
+/** O campo de tarefa que o `fillField` pede para preencher. */
+export interface FillFieldTarget {
+  readonly taskId: string;
+  readonly fieldId: string;
+}
 
 export interface SuggestionAnswer {
   readonly question: string;
@@ -192,7 +199,8 @@ export interface SuggestionAnswer {
 }
 
 export interface SuggestionBase {
-  readonly processId: string;
+  /** Ausente só no `fillField`, que não lê rascunho. */
+  readonly processId?: string;
   readonly draftRevision: number;
   readonly editorChange: number;
   readonly levelPath: readonly string[];
@@ -210,6 +218,7 @@ export interface SuggestionRequest {
   readonly answers: readonly SuggestionAnswer[];
   readonly base: SuggestionBase;
   readonly selection?: SuggestionSelection;
+  readonly target?: FillFieldTarget;
   /** O rascunho em edição, na forma que o `process` grava; só vai quando há edição não salva. */
   readonly document?: object;
 }

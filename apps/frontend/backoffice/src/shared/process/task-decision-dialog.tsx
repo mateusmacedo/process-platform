@@ -13,6 +13,7 @@ import { CheckField } from '@/shared/ui/check-field';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
 import { CheckedFieldInput } from './checked-field-input';
+import { FieldHelp } from './field-help';
 import type { FieldInputValue } from './fields';
 import { FormRuleStatus } from './form-rule-status';
 import { InstancesLeaveNote } from './instances-leave-note';
@@ -24,6 +25,7 @@ import {
   type TaskDecisionForm,
   useTaskDecision,
 } from './use-task-decision';
+import { type TaskRecheck, useTaskRecheck } from './use-task-recheck';
 
 const NONE = '';
 const RESOLVE: DecisionMode = 'resolve';
@@ -196,11 +198,35 @@ function DecisionField({ field, form }: Readonly<FieldPartProps>) {
   );
 }
 
-function ResolveFields({ task, form }: Readonly<DecisionPartProps>) {
+interface ResolveFieldsProps extends DecisionPartProps {
+  readonly workspaceId: string;
+  /** Com a assistência ligada e permitida, os campos de texto oferecem ajuda. */
+  readonly assisted: boolean;
+  readonly recheck: TaskRecheck['beforeInsert'];
+}
+
+function isTextField(field: TaskField): boolean {
+  return field.type === 'text' || field.type === 'long-text';
+}
+
+function ResolveFields(props: Readonly<ResolveFieldsProps>) {
+  const { task, form, workspaceId, assisted, recheck } = props;
   return (
     <>
       {form.fields.map((field) => (
-        <DecisionField key={field.id} field={field} form={form} />
+        <div key={field.id} className="d-grid gap-1">
+          <DecisionField field={field} form={form} />
+          {assisted && isTextField(field) ? (
+            <FieldHelp
+              workspaceId={workspaceId}
+              taskId={task.taskId}
+              field={field}
+              value={form.values[field.id]}
+              recheck={recheck}
+              onInsert={(value) => form.setValue({ fieldId: field.id, value })}
+            />
+          ) : null}
+        </div>
       ))}
       {form.sending ? (
         <p className="small text-body-secondary mb-0">
@@ -238,7 +264,15 @@ function DecisionModal({
   onDecided,
 }: Readonly<DecisionModalProps>) {
   const noteId = useId();
-  const form = useTaskDecision({ task, workspaceId });
+  const { assisted, beforeInsert, beforeConclude } = useTaskRecheck({
+    task,
+    workspaceId,
+  });
+  const form = useTaskDecision({
+    task,
+    workspaceId,
+    recheck: beforeConclude,
+  });
 
   async function confirm() {
     const receipt = await form.submit();
@@ -274,7 +308,13 @@ function DecisionModal({
             />
           </>
         ) : (
-          <ResolveFields task={task} form={form} />
+          <ResolveFields
+            task={task}
+            form={form}
+            workspaceId={workspaceId}
+            assisted={assisted}
+            recheck={beforeInsert}
+          />
         )}
         <CFormTextarea
           id={noteId}
