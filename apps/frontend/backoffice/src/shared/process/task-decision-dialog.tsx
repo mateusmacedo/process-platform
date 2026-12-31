@@ -219,7 +219,7 @@ function ResolveFields(props: Readonly<ResolveFieldsProps>) {
           {assisted && isTextField(field) ? (
             <FieldHelp
               workspaceId={workspaceId}
-              taskId={task.taskId}
+              task={task}
               field={field}
               value={form.values[field.id]}
               recheck={recheck}

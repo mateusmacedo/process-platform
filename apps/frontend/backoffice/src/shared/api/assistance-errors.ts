@@ -34,6 +34,8 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   suggestion_slot_busy:
     'Chegaram pedidos demais ao mesmo tempo. Tente de novo em instantes.',
   resolution_conflict: 'Esta sugestão já tem outro desfecho registrado.',
+  context_unavailable:
+    'Não foi possível ler o que o pedido precisa. Tente de novo.',
   queue_unavailable:
     'Não foi possível enfileirar o pedido agora. Tente de novo em instantes.',
   assistance_unavailable:

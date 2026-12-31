@@ -62,6 +62,7 @@ function isMeasure(event: ClientEvent): event is ClientMeasure {
     event.kind === 'web_vital' ||
     event.kind === 'screen_ready' ||
     event.kind === 'simulation_verified' ||
+    event.kind === 'recheck_blocked' ||
     event.kind === 'action_abandoned'
   );
 }

@@ -52,6 +52,7 @@ export function useFieldHelp(params: UseFieldHelpParams) {
     suggestionId: suggestion.suggestionId,
   });
   const [instruction, setInstruction] = useState('');
+  const [asked, setAsked] = useState('');
   const [notice, setNotice] = useState<string | undefined>();
   const [confirming, setConfirming] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -73,10 +74,12 @@ export function useFieldHelp(params: UseFieldHelpParams) {
       end('discarded');
     }
     setNotice(undefined);
+    const text = instruction.trim();
+    setAsked(text);
     void suggestion.request({
       intent: 'fillField',
       target: { taskId, fieldId },
-      text: instruction.trim(),
+      text,
       answers: [],
       base: { draftRevision: 0, editorChange: 0, levelPath: [] },
     });
@@ -111,6 +114,7 @@ export function useFieldHelp(params: UseFieldHelpParams) {
     ready,
     instruction,
     setInstruction,
+    asked,
     notice,
     confirming,
     checking,
