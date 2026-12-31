@@ -118,4 +118,18 @@ describe('toPathExplanation: o que vem incompleto', () => {
 
     expect(read?.limitations[0]?.reference).toBeUndefined();
   });
+
+  it.each([
+    ['guarda a fonte que não respondeu', 'execution', 'execution'],
+    ['ignora a fonte que não conhece', 'other', undefined],
+  ])('%s', (_name, source, expected) => {
+    const limitations = [
+      { code: 'source_unavailable', text: 'Texto.', source },
+    ];
+
+    const read = toPathExplanation({ ...EMPTY, limitations });
+
+    expect(read?.limitations).toHaveLength(1);
+    expect(read?.limitations[0]?.source).toBe(expected);
+  });
 });

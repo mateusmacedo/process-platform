@@ -87,6 +87,7 @@ export interface ExplanationLimitation {
   readonly text: string;
   readonly step?: string;
   readonly reference?: ExplanationReference;
+  readonly source?: (typeof UNREADABLE_SOURCES)[number];
 }
 
 export interface ExplanationLinkedRun {
