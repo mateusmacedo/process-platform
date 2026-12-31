@@ -1,4 +1,8 @@
 import {
+  type AccessAgentsApi,
+  createAccessAgentsApi,
+} from './access-agents-api';
+import {
   type AccessDirectoryApi,
   createAccessDirectoryApi,
 } from './access-directory-api';
@@ -24,7 +28,8 @@ import { createHttpClient, type HttpClient } from './http-client';
  * `Bearer` de quem está logado, e quem decide a permissão é o serviço `access`.
  */
 export interface AccessApi
-  extends AccessDirectoryApi,
+  extends AccessAgentsApi,
+    AccessDirectoryApi,
     AccessPeopleApi,
     AccessWorkspacesApi,
     AccessRolesApi,
@@ -46,12 +51,19 @@ const STATUSES_WITH_SERVER_MESSAGE = new Set([
 
 /** O `code` de quando outro agrupamento do mesmo tipo já tem o nome, sem diferenciar maiúsculas. */
 export const GROUP_NAME_TAKEN = 'group_name_taken';
+export const AGENT_NAME_TAKEN = 'agent_name_taken';
+
+/** O `code` de quando quem se quer remover do espaço ainda supervisiona um agente; a mensagem cita os agentes. */
+export const SUPERVISOR_IN_USE = 'supervisor_in_use';
+
+const SUPERVISOR_IN_USE_WHERE = 'Isso se faz na aba Agentes.';
 
 const RECORD_CHANGED_TEXT =
   'Este registro foi alterado por outra pessoa depois que você o abriu. Confira o valor atual e tente de novo.';
 
 /** Os `code` com o texto do próprio painel; os outros mostram a mensagem do `access`. */
 const TEXT_BY_CODE: ReadonlyMap<string, string> = new Map([
+  [AGENT_NAME_TAKEN, 'Já existe outro agente neste espaço com esse nome.'],
   [
     GROUP_NAME_TAKEN,
     'Já existe outro grupo, cargo ou unidade do mesmo tipo com esse nome.',
@@ -78,6 +90,9 @@ export function accessErrorMessage(error: ApiError): string {
     return byCode;
   }
   const fromServer = error.problem?.title;
+  if (error.problem?.type === SUPERVISOR_IN_USE && fromServer) {
+    return `${fromServer.replace(/\.$/, '')}. ${SUPERVISOR_IN_USE_WHERE}`;
+  }
   if (
     fromServer &&
     error.status !== undefined &&
@@ -96,6 +111,7 @@ export function createAccessApi(
 ): AccessApi {
   const client = withAccessFailures(transport);
   return {
+    ...createAccessAgentsApi(client),
     ...createAccessDirectoryApi(client),
     ...createAccessPeopleApi(client),
     ...createAccessWorkspacesApi(client),

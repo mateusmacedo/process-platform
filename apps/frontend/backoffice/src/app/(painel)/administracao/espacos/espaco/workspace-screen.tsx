@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { defaultAccessApi } from '../../access-api-default';
 import { useAccessLoad } from '../../use-access-load';
+import { AgentsPanel } from './agents-panel';
 import { AssistanceCard } from './assistance-card';
 import { DirectoryPanel } from './directory-panel';
 import { MembersPanel } from './members-panel';
@@ -21,15 +22,16 @@ export interface WorkspaceScreenProps {
   readonly api?: AccessApi;
 }
 
-type Tab = 'members' | 'roles' | 'directory';
+type Tab = 'members' | 'roles' | 'directory' | 'agents';
 
 const TAB_LABELS: Readonly<Record<Tab, string>> = {
   members: 'Membros',
   roles: 'Papéis',
   directory: 'Diretório',
+  agents: 'Agentes',
 };
 
-const TABS: readonly Tab[] = ['members', 'roles', 'directory'];
+const TABS: readonly Tab[] = ['members', 'roles', 'directory', 'agents'];
 
 /** O endereço da página de um espaço; o `id` vai na query. */
 export function workspaceHref(workspaceId: string): string {
@@ -194,6 +196,16 @@ function TabContent({
   if (tab === 'directory') {
     return (
       <DirectoryPanel
+        api={api}
+        canManage={can('workspace:manage')}
+        onChanged={onChanged}
+        workspace={workspace}
+      />
+    );
+  }
+  if (tab === 'agents') {
+    return (
+      <AgentsPanel
         api={api}
         canManage={can('workspace:manage')}
         onChanged={onChanged}

@@ -231,6 +231,23 @@ export function fakeAccessApi(overrides: Partial<AccessApi> = {}): AccessApi {
         }),
       ),
     ),
+    agentProfiles: vi.fn(() => Promise.resolve(succeeded([]))),
+    agents: vi.fn(() => Promise.resolve(succeeded([]))),
+    agent: vi.fn(() =>
+      Promise.resolve(accessFailure(404, 'Agente não encontrado', 'not_found')),
+    ),
+    createAgent: vi.fn(() =>
+      Promise.resolve(accessFailure(500, 'sem resposta pronta')),
+    ),
+    updateAgent: vi.fn(() =>
+      Promise.resolve(accessFailure(500, 'sem resposta pronta')),
+    ),
+    agentOperators: vi.fn(() =>
+      Promise.resolve(succeeded({ enabled: false, revision: 0 })),
+    ),
+    changeAgentOperators: vi.fn(({ enabled, revision }) =>
+      Promise.resolve(succeeded({ enabled, revision: revision + 1 })),
+    ),
     ...overrides,
   };
 }
@@ -242,6 +259,23 @@ export function sessionWith(overrides: Partial<Session> = {}): Session {
     permissions: new Set(),
     platformAdmin: false,
     reload: () => undefined,
+    agentProfiles: vi.fn(() => Promise.resolve(succeeded([]))),
+    agents: vi.fn(() => Promise.resolve(succeeded([]))),
+    agent: vi.fn(() =>
+      Promise.resolve(accessFailure(404, 'Agente não encontrado', 'not_found')),
+    ),
+    createAgent: vi.fn(() =>
+      Promise.resolve(accessFailure(500, 'sem resposta pronta')),
+    ),
+    updateAgent: vi.fn(() =>
+      Promise.resolve(accessFailure(500, 'sem resposta pronta')),
+    ),
+    agentOperators: vi.fn(() =>
+      Promise.resolve(succeeded({ enabled: false, revision: 0 })),
+    ),
+    changeAgentOperators: vi.fn(({ enabled, revision }) =>
+      Promise.resolve(succeeded({ enabled, revision: revision + 1 })),
+    ),
     ...overrides,
   };
 }

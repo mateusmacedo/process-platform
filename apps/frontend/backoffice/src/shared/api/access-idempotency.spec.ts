@@ -37,6 +37,15 @@ const workspace = { workspaceId: 'w', idempotencyKey: KEY };
 const REVISION = 1;
 const role = { name: 'Auditor', permissions: [] };
 const group = { name: 'Fiscal', members: [] };
+const registration = {
+  name: 'Triagem',
+  supervisorId: 'p',
+  profile: { name: 'purpose-triage', version: 1 },
+  provider: 'openai' as const,
+  reads: ['justification'],
+  writes: ['purpose'],
+  actions: ['complete'],
+};
 
 type Write = (api: AccessApi) => Promise<unknown>;
 
@@ -64,6 +73,21 @@ const WRITES: Readonly<Record<string, Write>> = {
     api.updateRole({ ...workspace, roleId: 'r', role, revision: REVISION }),
   'DELETE /workspaces/{id}/roles/{roleId}': (api) =>
     api.deleteRole({ ...workspace, roleId: 'r', revision: REVISION }),
+  'POST /workspaces/{id}/agents': (api) =>
+    api.createAgent({ ...workspace, registration }),
+  'PUT /workspaces/{id}/agents/{agentId}': (api) =>
+    api.updateAgent({
+      ...workspace,
+      agentId: 'a',
+      registration,
+      revision: REVISION,
+    }),
+  'PUT /workspaces/{id}/agent-operators': (api) =>
+    api.changeAgentOperators({
+      ...workspace,
+      enabled: true,
+      revision: REVISION,
+    }),
   'POST /workspaces/{id}/groups': (api) =>
     api.createGroup({ ...workspace, kind: 'group', group }),
   'PUT /workspaces/{id}/groups/{groupId}': (api) =>
@@ -122,7 +146,8 @@ describe('gravações do access: a chave de idempotência', () => {
       `${route.split(' ')[0]} /access${sentPath
         .replace('{personId}', 'p')
         .replace('{roleId}', 'r')
-        .replace('{groupId}', 'g')}`,
+        .replace('{groupId}', 'g')
+        .replace('{agentId}', 'a')}`,
     );
     expect(new Headers(init?.headers).get('Idempotency-Key')).toBe(KEY);
   });
