@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import type { EditorDialogsState } from './editor-dialogs';
 import { EditorToolbar } from './editor-toolbar';
+import { onlyMissingData } from './expectations/model/diagnose-data';
 import { countIssues } from './model/issues';
 import { PrintDialog } from './print/print-dialog';
 import type { ProcessGraph } from './process-graph';
@@ -59,6 +60,11 @@ export function EditorTop({
         onFitView={onFitView}
         onClear={dialogs.askClear}
         onSimulate={simulator ? () => setSimulating(true) : undefined}
+        simulatesWithErrors={onlyMissingData({
+          document: editor.document,
+          issues: editor.issues,
+          levelPath: editor.path,
+        })}
         onShowHistory={onShowHistory}
         onPrint={() => setPrinting(true)}
       />

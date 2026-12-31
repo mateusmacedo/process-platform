@@ -367,3 +367,22 @@ describe('SimulationDialog', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+function renderExpectations() {
+  const { simulator } = simulatorAnswering(() => OPENED_REVIEW);
+  render(
+    <SimulationDialog
+      document={document}
+      simulator={simulator}
+      onClose={() => undefined}
+    />,
+  );
+}
+
+describe('SimulationDialog expectations', () => {
+  it('oferece as expectativas ao lado do percurso', () => {
+    renderExpectations();
+
+    expect(screen.getByRole('region', { name: 'Expectativas' })).toBeTruthy();
+  });
+});

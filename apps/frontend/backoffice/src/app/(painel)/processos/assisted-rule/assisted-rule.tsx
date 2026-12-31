@@ -1,6 +1,8 @@
 import { CAlert, CButton } from '@coreui/react';
 import { useEffect, useRef, useState } from 'react';
 
+import { useExpectationsScope } from '../expectations/expectations-context';
+
 import {
   type AssistedRuleScope,
   useAssistedRuleScope,
@@ -47,6 +49,7 @@ function RuleDisclosure({
 }: Readonly<DisclosureProps>) {
   const [open, setOpen] = useState(false);
   const [applied, setApplied] = useState(false);
+  const expectations = useExpectationsScope();
   const button = useRef<HTMLButtonElement>(null);
   const opened = useRef(false);
   const { command, label } = COMMANDS[target.kind];
@@ -66,6 +69,9 @@ function RuleDisclosure({
         label={label}
         onClose={() => setOpen(false)}
         onApplied={() => {
+          if (target.kind === 'branch') {
+            expectations?.memory.begin('assisted', true);
+          }
           setApplied(true);
           setOpen(false);
         }}

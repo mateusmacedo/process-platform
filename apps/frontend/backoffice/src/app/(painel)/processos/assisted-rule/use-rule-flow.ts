@@ -201,6 +201,7 @@ export function useRuleFlow({
     rule,
     hasProposal,
     failure: ending?.failure,
+    examples: ending?.examples,
     text: asked.text,
     setText: asked.setText,
     problem: outcome.problem,

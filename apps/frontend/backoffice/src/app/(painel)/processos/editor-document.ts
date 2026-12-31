@@ -51,6 +51,11 @@ function asProcessGraph(graph: Graph): ProcessGraph {
   };
 }
 
+/** O documento que uma regra pura devolveu, no formato do editor e com a seleção e as medidas dos nós. */
+export function toEditorDocument(document: ProcessDocument): EditorDocument {
+  return { ...document, graph: asProcessGraph(document.graph) };
+}
+
 export interface LevelParams {
   readonly document: EditorDocument;
   readonly path: ProcessPath;

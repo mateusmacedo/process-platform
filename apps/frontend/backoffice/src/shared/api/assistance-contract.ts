@@ -141,8 +141,20 @@ export interface UnguaranteedData {
 }
 
 /** O que o painel lê de `proposal`, a proposta conferida. */
+export interface ProposedExampleValue {
+  readonly nodeId: string;
+  readonly dataKey: string;
+  readonly value: string;
+}
+
+export interface ProposedExample {
+  readonly values: readonly ProposedExampleValue[];
+  readonly expectedBranchId?: string;
+}
+
 export interface SuggestionProposal {
   readonly unguaranteedData?: readonly UnguaranteedData[];
+  readonly examples?: readonly ProposedExample[];
 }
 
 export interface SuggestionData {

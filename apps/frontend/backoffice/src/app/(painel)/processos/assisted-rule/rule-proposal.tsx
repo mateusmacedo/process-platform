@@ -90,6 +90,8 @@ export interface RuleProposalProps {
   readonly lost: boolean;
   readonly onApply: () => void;
   readonly onDiscard: () => void;
+  /** Só onde a proposta pode ser simulada antes de aplicar. */
+  readonly onTest?: () => void;
 }
 
 export function RuleProposal({
@@ -99,6 +101,7 @@ export function RuleProposal({
   lost,
   onApply,
   onDiscard,
+  onTest,
 }: Readonly<RuleProposalProps>) {
   return (
     <section aria-label="Proposta">
@@ -120,6 +123,17 @@ export function RuleProposal({
         >
           Aplicar
         </CButton>
+        {onTest ? (
+          <CButton
+            type="button"
+            size="sm"
+            color="primary"
+            variant="outline"
+            onClick={onTest}
+          >
+            Testar antes de aplicar
+          </CButton>
+        ) : null}
         <CButton
           type="button"
           size="sm"

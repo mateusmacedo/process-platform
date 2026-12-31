@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 
-import type { UnguaranteedData } from '@/shared/api/assistance-contract';
+import type {
+  ProposedExample,
+  UnguaranteedData,
+} from '@/shared/api/assistance-contract';
 import { usePanelApi } from '@/shared/api/panel-api-context';
 
 export interface SuggestionOutcomeParams {
@@ -11,6 +14,8 @@ export interface SuggestionOutcomeParams {
 
 export interface SuggestionOutcome {
   readonly unguaranteedData: readonly UnguaranteedData[];
+  /** Os casos que a proposta sugere testar. */
+  readonly examples?: readonly ProposedExample[];
   /** O código da falha do pedido. */
   readonly failure?: string;
 }
@@ -47,6 +52,7 @@ export function useSuggestionOutcome({
       setRead({
         suggestionId,
         unguaranteedData: data?.proposal?.unguaranteedData ?? [],
+        examples: data?.proposal?.examples,
         failure: data?.failure,
       });
     });
