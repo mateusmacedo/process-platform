@@ -51,6 +51,18 @@ public final class ExplainPath {
     }
   }
 
+  /** De onde a explicação lê o que aconteceu com o cartão. */
+  public record Sources(ExplainedCards cards, ExplainedRuns runs,
+      ExplainedVersions versions, ExplainedTasks tasks) {
+
+    public Sources {
+      Objects.requireNonNull(cards, "cards");
+      Objects.requireNonNull(runs, "runs");
+      Objects.requireNonNull(versions, "versions");
+      Objects.requireNonNull(tasks, "tasks");
+    }
+  }
+
   public static final int TIMELINE_PAGES = 10;
   public static final int TASK_PAGES = 5;
   public static final int WAITING_TASKS = 10;
@@ -66,15 +78,14 @@ public final class ExplainPath {
   private final Deadlines deadlines;
 
   public ExplainPath(Grants grants, SettingsStore settings,
-      ExplainedCards cards, ExplainedRuns runs, ExplainedVersions versions,
-      ExplainedTasks tasks, ExpressionEngine expressions, Clock clock,
+      Sources sources, ExpressionEngine expressions, Clock clock,
       Deadlines deadlines) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.settings = Objects.requireNonNull(settings, "settings");
-    this.cards = Objects.requireNonNull(cards, "cards");
-    this.runs = Objects.requireNonNull(runs, "runs");
-    this.versions = Objects.requireNonNull(versions, "versions");
-    this.tasks = Objects.requireNonNull(tasks, "tasks");
+    this.cards = sources.cards();
+    this.runs = sources.runs();
+    this.versions = sources.versions();
+    this.tasks = sources.tasks();
     this.expressions = Objects.requireNonNull(expressions, "expressions");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.deadlines = Objects.requireNonNull(deadlines, "deadlines");

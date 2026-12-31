@@ -1,6 +1,7 @@
 package dev.processplatform.assistance.core.domain.model;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -15,17 +16,19 @@ final class BrazilianAmount {
 
   // WHY: o primeiro grupo do milhar não começa em zero, senão "0.500" seria
   // lido como quinhentos.
-  private static final Pattern WRITTEN = Pattern.compile("(?:r\\$\\s*)?"
-      + "(?:([+-]?(?:[1-9]\\d{0,2}(?:\\.\\d{3})+|\\d+)(?:,\\d+)?)"
-      + "(?:\\s*(mil|milhão|milhões))?|(mil))");
-
-  private static final Map<String, BigDecimal> SCALES = Map.of("mil",
-      BigDecimal.valueOf(1_000), "milhão", BigDecimal.valueOf(1_000_000),
-      "milhões", BigDecimal.valueOf(1_000_000));
-
-  private static final Pattern RESEMBLING = Pattern
-      .compile("(?:r\\$\\s*)?[+-]?\\d[\\d.,]*(?:\\s*(?:mil|milhão|milhões))?");
+  private static final Pattern DIGITS = Pattern
+      .compile("[+-]?(?:[1-9]\\d{0,2}(?:\\.\\d{3})+|\\d+)(?:,\\d+)?");
+  private static final Pattern ALMOST_DIGITS = Pattern
+      .compile("[+-]?\\d[\\d.,]*");
   private static final Pattern PLAIN = Pattern.compile("-?\\d+");
+
+  private static final Pattern WRITTEN = Pattern
+      .compile("(?:r\\$\\s*+)?([\\d.,+-]*)\\s*(\\p{L}*)");
+
+  private static final String THOUSAND = "mil";
+  private static final Map<String, BigDecimal> SCALES = Map.of("",
+      BigDecimal.ONE, THOUSAND, BigDecimal.valueOf(1_000), "milhão",
+      BigDecimal.valueOf(1_000_000), "milhões", BigDecimal.valueOf(1_000_000));
 
   private BrazilianAmount() {
   }
@@ -35,21 +38,29 @@ final class BrazilianAmount {
    * quando o texto não é um número que se lê sem dúvida.
    */
   static Optional<String> canonical(String written) {
-    Matcher parts = WRITTEN
-        .matcher(written.strip().toLowerCase(Locale.ROOT));
+    Matcher parts = WRITTEN.matcher(normalized(written));
     if (!parts.matches()) {
       return Optional.empty();
     }
-    BigDecimal amount = parts.group(3) != null
-        ? SCALES.get(parts.group(3))
-        : scaled(parts.group(1), parts.group(2));
-    return Optional.of(amount.stripTrailingZeros().toPlainString());
+    String digits = parts.group(1);
+    String scale = parts.group(2);
+    if (digits.isEmpty() && scale.equals(THOUSAND)) {
+      return Optional.of(plain(SCALES.get(THOUSAND)));
+    }
+    if (!DIGITS.matcher(digits).matches() || !SCALES.containsKey(scale)) {
+      return Optional.empty();
+    }
+    BigDecimal number = new BigDecimal(
+        digits.replace(".", "").replace(',', '.'));
+    return Optional.of(plain(number.multiply(SCALES.get(scale))));
   }
 
   /** Parece um número que precisa ser interpretado, e não só dígitos. */
   static boolean resemblesAmount(String written) {
-    String text = written.strip().toLowerCase(Locale.ROOT);
-    return RESEMBLING.matcher(text).matches()
+    String text = normalized(written);
+    Matcher parts = WRITTEN.matcher(text);
+    return parts.matches() && ALMOST_DIGITS.matcher(parts.group(1)).matches()
+        && SCALES.containsKey(parts.group(2))
         && !PLAIN.matcher(text).matches();
   }
 
@@ -58,9 +69,13 @@ final class BrazilianAmount {
     return canonical.replace('.', ',');
   }
 
-  private static BigDecimal scaled(String digits, String scale) {
-    BigDecimal number = new BigDecimal(
-        digits.replace(".", "").replace(',', '.'));
-    return scale == null ? number : number.multiply(SCALES.get(scale));
+  /** Em minúsculas e com o acento num caractere só, como nas escalas. */
+  private static String normalized(String written) {
+    return Normalizer.normalize(written.strip(), Normalizer.Form.NFC)
+        .toLowerCase(Locale.ROOT);
+  }
+
+  private static String plain(BigDecimal amount) {
+    return amount.stripTrailingZeros().toPlainString();
   }
 }

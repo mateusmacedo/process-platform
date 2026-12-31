@@ -33,22 +33,31 @@ class FillMaterialTest {
 
   @Test
   void refusesTheFillRequestWithoutTheTarget() {
+    SuggestionBase base = new SuggestionBase(null, 0, 0, List.of());
+    SuggestionSelection nothing = SuggestionSelection.nothing();
+    List<GivenAnswer> answers = List.of();
+    Optional<FillTarget> noTarget = Optional.empty();
     AssistanceError error = assertThrows(AssistanceError.class,
-        () -> new SuggestionRequest(SuggestionIntent.FILL_FIELD, "", List.of(),
-            new SuggestionBase(null, 0, 0, List.of()),
-            SuggestionSelection.nothing(), Optional.empty()));
+        () -> new SuggestionRequest(SuggestionIntent.FILL_FIELD, "", answers,
+            base,
+            nothing, noTarget));
 
     assertEquals(AssistanceError.Code.INVALID_INPUT, error.code());
   }
 
   @Test
   void refusesTheTargetInAnIntentionThatChangesTheDesign() {
+    SuggestionBase base = new SuggestionBase(null, 0, 0, List.of());
+    SuggestionSelection nothing = SuggestionSelection.nothing();
+    List<GivenAnswer> answers = List.of();
+    Optional<FillTarget> target = Optional
+        .of(new FillTarget(FillSamples.TASK, FIELD));
     AssistanceError error = assertThrows(AssistanceError.class,
         () -> new SuggestionRequest(SuggestionIntent.DESCRIBE_PROCESS,
-            "Descreva", List.of(),
-            new SuggestionBase(null, 0, 0, List.of()),
-            SuggestionSelection.nothing(),
-            Optional.of(new FillTarget(FillSamples.TASK, FIELD))));
+            "Descreva", answers,
+            base,
+            nothing,
+            target));
 
     assertEquals(AssistanceError.Code.INVALID_INPUT, error.code());
   }

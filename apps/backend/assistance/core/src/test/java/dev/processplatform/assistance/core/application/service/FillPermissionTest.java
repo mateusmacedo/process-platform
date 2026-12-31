@@ -173,8 +173,9 @@ class FillPermissionTest {
 
   private void assertRefused(AssistanceError.Code expected,
       Suggestion suggestion) {
+    var reading = read(suggestion);
     AssistanceError error = assertThrows(AssistanceError.class,
-        () -> awaitResult(read(suggestion)));
+        () -> awaitResult(reading));
 
     assertEquals(expected, error.code());
   }

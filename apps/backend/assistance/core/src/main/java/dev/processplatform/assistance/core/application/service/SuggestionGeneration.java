@@ -50,13 +50,13 @@ final class SuggestionGeneration {
   private final Clock clock;
   private final ExpressionEngine dialect;
 
-  SuggestionGeneration(SettingsStore settings,
-      SpendReservations reservations, MemberPermissions permissions,
+  SuggestionGeneration(AnswerSuggestion.Stores stores,
+      MemberPermissions permissions,
       TurnInference inference, SuggestionTools tools, AnswerLimits limits,
       Clock clock, ExpressionEngine dialect) {
     this.dialect = dialect;
-    this.settings = Objects.requireNonNull(settings, "settings");
-    this.reservations = Objects.requireNonNull(reservations, "reservations");
+    this.settings = stores.settings();
+    this.reservations = stores.reservations();
     this.permissions = Objects.requireNonNull(permissions, "permissions");
     this.inference = Objects.requireNonNull(inference, "inference");
     this.tools = Objects.requireNonNull(tools, "tools");

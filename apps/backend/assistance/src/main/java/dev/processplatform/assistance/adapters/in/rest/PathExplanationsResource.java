@@ -28,7 +28,7 @@ import io.smallrye.mutiny.Uni;
 public class PathExplanationsResource {
 
   /** Vazio vale como ausente; o resto segue o formato dos ids do serviço. */
-  private static final String IDENTIFIER = "^[^#\\s\\x00-\\x1F\\x7F]{0,128}$";
+  private static final String IDENTIFIER = "^[^#\\x00-\\x20\\x7F]{0,128}$";
 
   private final ExplainPath explainPath;
 

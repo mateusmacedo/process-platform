@@ -81,9 +81,10 @@ class DeadlineSuggestionTest {
 
   @Test
   void asksForTheBlock() {
+    SuggestionSelection nothing = SuggestionSelection.nothing();
+
     AssistanceError error = assertThrows(AssistanceError.class,
-        () -> SuggestionSelection.nothing()
-            .requireFor(SuggestionIntent.EDIT_DEADLINE));
+        () -> nothing.requireFor(SuggestionIntent.EDIT_DEADLINE));
 
     assertEquals(AssistanceError.Code.INVALID_INPUT, error.code());
     assertEquals("selection.nodeId", error.fields().getFirst().name());

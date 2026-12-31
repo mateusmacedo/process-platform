@@ -2,11 +2,14 @@ package dev.processplatform.assistance.adapters.in.rest;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
@@ -86,8 +89,9 @@ final class FakeOwners {
       reply(exchange, 418, "{\"error\":\"unscripted\"}");
       return;
     }
-    pause(entry.path("delayMillis").asLong());
-    reply(exchange, entry.path("status").asInt(), entry.path("body").asText());
+    long delay = entry.path("delayMillis").asLong();
+    CompletableFuture.delayedExecutor(delay, TimeUnit.MILLISECONDS)
+        .execute(() -> replyLater(exchange, entry));
   }
 
   private static String key(String path, String cursor) {
@@ -107,11 +111,12 @@ final class FakeOwners {
     return value == null ? "" : value;
   }
 
-  private static void pause(long millis) {
+  private static void replyLater(HttpExchange exchange, JsonNode entry) {
     try {
-      Thread.sleep(millis);
-    } catch (InterruptedException interrupted) {
-      Thread.currentThread().interrupt();
+      reply(exchange, entry.path("status").asInt(),
+          entry.path("body").asText());
+    } catch (IOException failure) {
+      throw new UncheckedIOException(failure);
     }
   }
 

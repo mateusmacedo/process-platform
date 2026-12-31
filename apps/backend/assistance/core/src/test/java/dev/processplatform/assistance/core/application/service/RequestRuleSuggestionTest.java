@@ -126,8 +126,9 @@ class RequestRuleSuggestionTest {
 
   private void assertRefused(AssistanceError.Code expected,
       SuggestionRequest request, Graph editing) {
+    var asked = useCase.execute(command(request, editing));
     AssistanceError error = assertThrows(AssistanceError.class,
-        () -> awaitResult(useCase.execute(command(request, editing))));
+        () -> awaitResult(asked));
     assertEquals(expected, error.code());
   }
 

@@ -19,6 +19,7 @@ import java.util.Optional;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.ThrowingSupplier;
 
 import dev.processplatform.assistance.core.AssistanceError;
 import dev.processplatform.assistance.core.domain.model.AssistancePermission;
@@ -43,8 +44,9 @@ class ExplainPathTest {
 
   private PathExplanation explain(WorkspaceId workspace,
       Optional<String> runId) {
-    ExplainPath explain = new ExplainPath(grants, settings, cards, runs,
-        versions, tasks, new FakeReadExpressions(),
+    ExplainPath explain = new ExplainPath(grants, settings,
+        new ExplainPath.Sources(cards, runs, versions, tasks),
+        new FakeReadExpressions(),
         Clock.fixed(Scenario.NOW, ZoneOffset.UTC), deadlines);
     return awaitResult(
         explain.execute(new ExplainPath.Command(workspace, CARD, runId)));
@@ -372,8 +374,9 @@ class ExplainPathTest {
     deadlines = new ExplainPath.Deadlines(Duration.ofMillis(500),
         Duration.ofMillis(200));
 
+    ThrowingSupplier<PathExplanation> explaining = this::explain;
     PathExplanation explanation = assertTimeout(Duration.ofSeconds(5),
-        () -> explain());
+        explaining);
 
     assertTrue(codes(explanation)
         .contains(PathExplanation.LimitationCode.SOURCE_UNAVAILABLE));
@@ -388,7 +391,7 @@ class ExplainPathTest {
         Duration.ofMillis(200));
 
     RuntimeException failure = assertTimeout(Duration.ofSeconds(5),
-        () -> assertThrows(RuntimeException.class, () -> explain()));
+        () -> assertThrows(RuntimeException.class, this::explain));
 
     assertNotEquals(UnsupportedOperationException.class, failure.getClass());
   }

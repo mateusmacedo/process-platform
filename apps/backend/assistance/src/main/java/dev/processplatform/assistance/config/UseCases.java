@@ -81,11 +81,16 @@ public class UseCases {
 
   @Produces
   RequestSuggestion.Ports requestSuggestionPorts(SettingsStore settings,
-      ProcessDrafts drafts, Suggestions suggestions, Spending spending,
-      SuggestionQueue queue, OpenRequestStore openRequests, FillTasks tasks,
-      FillCards cards) {
-    return new RequestSuggestion.Ports(settings, drafts, suggestions, spending,
-        queue, openRequests, tasks, cards);
+      RequestSuggestion.Materials materials, Suggestions suggestions,
+      Spending spending, SuggestionQueue queue, OpenRequestStore openRequests) {
+    return new RequestSuggestion.Ports(settings, materials, suggestions,
+        spending, queue, openRequests);
+  }
+
+  @Produces
+  RequestSuggestion.Materials suggestionMaterials(ProcessDrafts drafts,
+      FillTasks tasks, FillCards cards) {
+    return new RequestSuggestion.Materials(drafts, tasks, cards);
   }
 
   @Produces
@@ -165,10 +170,15 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   ExplainPath explainPath(Grants grants, SettingsStore settings,
-      ExplainedCards cards, ExplainedRuns runs, ExplainedVersions versions,
-      ExplainedTasks tasks, Clock clock) {
-    return new ExplainPath(grants, settings, cards, runs, versions, tasks,
-        new CelExpressionEngine(), clock, ExplainPath.Deadlines.DEFAULT);
+      ExplainPath.Sources sources, Clock clock) {
+    return new ExplainPath(grants, settings, sources, new CelExpressionEngine(),
+        clock, ExplainPath.Deadlines.DEFAULT);
+  }
+
+  @Produces
+  ExplainPath.Sources explainedSources(ExplainedCards cards, ExplainedRuns runs,
+      ExplainedVersions versions, ExplainedTasks tasks) {
+    return new ExplainPath.Sources(cards, runs, versions, tasks);
   }
 
   @Produces
