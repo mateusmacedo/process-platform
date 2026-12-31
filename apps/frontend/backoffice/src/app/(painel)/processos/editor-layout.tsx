@@ -3,11 +3,13 @@
 import '@xyflow/react/dist/style.css';
 import { CAlert } from '@coreui/react';
 import { useReactFlow } from '@xyflow/react';
-import { useImperativeHandle, useRef } from 'react';
+import { useImperativeHandle, useRef, useState } from 'react';
 import { useSwitchGuard } from '@/core/session/switch-guards';
 import { BlockPalette } from './block-palette';
 import { DeclarationsProvider } from './declarations-context';
 import { DefinitionsButton } from './definitions/definitions-button';
+import type { CanvasPreview } from './description/canvas-preview';
+import { DescriptionPanel } from './description/description-panel';
 import { EditorDialogs, useEditorDialogs } from './editor-dialogs';
 import { EditorDraftBar } from './editor-draft-bar';
 import type { EditorOpening } from './editor-opening';
@@ -88,6 +90,7 @@ interface EditorLayoutProps
     | 'onShowHistory'
     | 'contractReader'
     | 'canSave'
+    | 'description'
   > {
   readonly opening: EditorOpening;
   readonly store: DraftStore;
@@ -108,7 +111,9 @@ export function EditorLayout({
   contractReader,
   canSave = true,
   processName,
+  description,
 }: Readonly<EditorLayoutProps>) {
+  const [preview, setPreview] = useState<CanvasPreview | null>(null);
   const editor = useProcessEditor({
     initial: opening.graph,
     lanes: opening.lanes,
@@ -222,17 +227,27 @@ export function EditorLayout({
               <ProcessCanvas
                 editor={editor}
                 onRequestPick={dialogs.requestPick}
+                preview={preview ?? undefined}
               />
             </div>
           </div>
           <div className="process-editor__properties">
-            <PropertiesPanel
-              graph={graph}
-              lanes={editor.path.length === 0 ? editor.lanes : []}
-              issues={editor.issues}
-              commands={commands}
-              owner={editor.owner}
-            />
+            {description ? (
+              <DescriptionPanel
+                session={description}
+                editor={editor}
+                draft={draft}
+                onPreview={setPreview}
+              />
+            ) : (
+              <PropertiesPanel
+                graph={graph}
+                lanes={editor.path.length === 0 ? editor.lanes : []}
+                issues={editor.issues}
+                commands={commands}
+                owner={editor.owner}
+              />
+            )}
           </div>
         </div>
       </DeclarationsProvider>

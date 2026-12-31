@@ -1,6 +1,9 @@
 'use client';
 
+import { usePanelApi } from '@/shared/api/panel-api-context';
 import type { BlockCatalog } from './block-catalog';
+import { createDescriptionSession } from './description/description-session';
+import { useResumableDescription } from './description/use-resumable-description';
 import type { OpenedReady } from './load-opened-process';
 import type { Graph } from './model/blocks';
 import { ProcessEditor } from './process-editor';
@@ -22,6 +25,9 @@ interface ReadyEditorProps {
   readonly blocks: BlockCatalog;
   readonly onShowVersions: () => void;
   readonly onShowHistory: () => void;
+  /** O processo aberto está sendo descrito. */
+  readonly describing?: boolean;
+  readonly onDescriptionClose?: () => void;
 }
 
 /** O editor do processo aberto, remontado a cada troca de processo e a cada rascunho substituído por uma versão. */
@@ -34,9 +40,16 @@ export function ReadyEditor({
   blocks,
   onShowVersions,
   onShowHistory,
+  describing = false,
+  onDescriptionClose = () => undefined,
 }: Readonly<ReadyEditorProps>) {
   const { active, generation, catalog } = workspace;
   const { source, refresh } = catalog;
+  const resumable = useResumableDescription({
+    api: usePanelApi().assistance,
+    workspaceId: source?.workspaceId,
+    processId: active?.id,
+  });
   const { validator, simulator, contractReader, samples } = useEditorServices({
     source,
     processId: active?.id,
@@ -70,6 +83,20 @@ export function ReadyEditor({
     canPublish: permissions.publish,
     callable: opened.callable,
   };
+  const description =
+    describing || resumable.request
+      ? createDescriptionSession({
+          api: source.api,
+          workspaceId: source.workspaceId,
+          processId: active.id,
+          revisionNumber: store.revisionNumber,
+          onClose: () => {
+            resumable.dismiss();
+            onDescriptionClose();
+          },
+          resume: resumable.request ?? undefined,
+        })
+      : undefined;
   return (
     <ProcessEditor
       key={`${active.id}:${generation}`}
@@ -85,6 +112,7 @@ export function ReadyEditor({
       canSave={permissions.update}
       catalog={blocks}
       processName={active.name}
+      description={description}
     />
   );
 }

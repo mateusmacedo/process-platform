@@ -92,6 +92,7 @@ const API_WORDS: ReadonlySet<string> = new Set([
   'redeliveries',
   'relations',
   'reopen',
+  'resolution',
   'resolutions',
   'restore',
   'resumptions',

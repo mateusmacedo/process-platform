@@ -19,6 +19,7 @@ import { type ProcessStatusParams, processStatus } from './process-status';
 /** Janelas que o seletor abre. */
 export type CatalogDialogKind =
   | 'new'
+  | 'describe-new'
   | 'rename'
   | 'describe'
   | 'archive'
@@ -32,6 +33,8 @@ export interface ProcessSwitcherProps {
   readonly latest: ProcessStatusParams['latest'];
   readonly archivedCount: number;
   readonly permissions: ProcessPermissions;
+  /** A chave da operação assistida do espaço, já cruzada com a permissão de criar. */
+  readonly canDescribe?: boolean;
   readonly onSelect: (processId: string) => void;
   readonly onDuplicate: () => void;
   readonly onOpenDialog: (kind: CatalogDialogKind) => void;
@@ -134,6 +137,7 @@ export function ProcessSwitcher({
   latest,
   archivedCount,
   permissions,
+  canDescribe = false,
   onSelect,
   onDuplicate,
   onOpenDialog,
@@ -178,6 +182,17 @@ export function ProcessSwitcher({
         >
           <CIcon icon={cilPlus} aria-hidden="true" className="me-1" />
           Novo processo
+        </CButton>
+      ) : null}
+      {canDescribe ? (
+        <CButton
+          type="button"
+          color="primary"
+          variant="outline"
+          size="sm"
+          onClick={() => onOpenDialog('describe-new')}
+        >
+          Descrever processo
         </CButton>
       ) : null}
       {active === undefined ? (

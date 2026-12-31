@@ -1,12 +1,14 @@
 import { type ApiResult, failed, kindOfStatus, succeeded } from './api-result';
 import type { AssistanceApi } from './assistance-api';
-import type {
-  AssistanceSettings,
-  AssistanceSpend,
-  SuggestionData,
-  SuggestionPart,
-  SuggestionPartKind,
-  SuggestionStatus,
+import {
+  type AssistanceSettings,
+  type AssistanceSpend,
+  RESOLUTION_CONFLICT_CODE,
+  type SuggestionData,
+  type SuggestionPart,
+  type SuggestionPartKind,
+  type SuggestionResolution,
+  type SuggestionStatus,
 } from './assistance-contract';
 
 export type FakePart = Partial<Omit<SuggestionPart, 'seq' | 'kind'>> & {
@@ -37,6 +39,7 @@ interface Stored {
   readonly workspaceId: string;
   readonly processId: string;
   data: SuggestionData;
+  resolution?: SuggestionResolution;
 }
 
 const UNTOUCHED: AssistanceSettings = { enabled: false, revision: 0 };
@@ -184,6 +187,18 @@ export function createFakeAssistanceApi(): FakeAssistanceApi {
         );
       }
       return stateOf(item);
+    },
+    resolveSuggestion: async ({ suggestionId, body }) => {
+      const item = suggestions.get(suggestionId);
+      if (item === undefined) {
+        return refused(404, 'not_found');
+      }
+      const recorded = item.resolution ?? body.resolution;
+      if (recorded !== body.resolution) {
+        return refused(409, RESOLUTION_CONFLICT_CODE);
+      }
+      item.resolution = recorded;
+      return succeeded(undefined);
     },
   };
 }

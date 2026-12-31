@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
 import { SwitchGuardProvider } from '@/core/session/switch-guards';
+import { createFakeAssistanceApi } from '@/shared/api/assistance-api-fake';
 import type { AutomationApi } from '@/shared/api/automation-api';
 import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardApi } from '@/shared/api/board-api';
@@ -40,7 +41,7 @@ export function panelApiOf(processes: ProcessApi): PanelApi {
     webhooks: {} as PanelApi['webhooks'],
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
     migrations: {} as PanelApi['migrations'],
-    assistance: {} as PanelApi['assistance'],
+    assistance: createFakeAssistanceApi(),
   };
 }
 

@@ -10,6 +10,7 @@ import {
   type IntentKeys,
 } from '@/shared/hooks/use-intent-key';
 
+import { DESCRIBED_DOCUMENT } from './description/described-document';
 import { textOfPayload } from './document-payload';
 import { neighborDefinition } from './open-process';
 import type { ProcessWorkspace } from './use-process-workspace';
@@ -17,9 +18,18 @@ import type { ProcessWorkspace } from './use-process-workspace';
 /** O que sobrou de uma ação: o motivo em PT-BR, pronto para a tela, ou `null` quando ela foi feita. */
 export type ActionRefusal = string | null;
 
+export interface DescribedCreation {
+  readonly name: string;
+  readonly onCreated: (processId: string) => void;
+}
+
 export interface CatalogActions {
   /** Cria o processo e abre, depois de confirmar a troca quando o rascunho aberto tem alteração não salva. */
   readonly create: (name: string) => Promise<ActionRefusal>;
+  /** Cria o rascunho vazio que a descrição vai preencher e abre. */
+  readonly createDescribed: (
+    creation: DescribedCreation,
+  ) => Promise<ActionRefusal>;
   readonly rename: (name: string) => Promise<ActionRefusal>;
   readonly describe: (description: string) => Promise<ActionRefusal>;
   /** Duplica o processo aberto e abre a cópia. */
@@ -87,14 +97,24 @@ export function createCatalogActions(
   const { source, refresh } = catalog;
   const activeId = active?.id;
 
-  async function create(name: string): Promise<ActionRefusal> {
+  interface Creation {
+    readonly name: string;
+    readonly document: ProcessDocumentPayload;
+    readonly onCreated?: (processId: string) => void;
+  }
+
+  async function create({
+    name,
+    document,
+    onCreated,
+  }: Creation): Promise<ActionRefusal> {
     if (source === null) {
       return null;
     }
     const creation = {
       workspaceId: source.workspaceId,
       name,
-      document: newDocument,
+      document,
     };
     const created = await source.api.createProcess({
       ...creation,
@@ -105,6 +125,7 @@ export function createCatalogActions(
     }
     keys.renew();
     await refresh();
+    onCreated?.(created.value.id);
     openProcess(created.value.id);
     return null;
   }
@@ -152,14 +173,14 @@ export function createCatalogActions(
     }
   }
 
-  function guardedCreate(name: string): Promise<ActionRefusal> {
+  function guardedCreate(creation: Creation): Promise<ActionRefusal> {
     let immediate = true;
     let started: Promise<ActionRefusal> | null = null;
     requestGuarded(() => {
       if (immediate) {
-        started = create(name);
+        started = create(creation);
       } else {
-        void create(name).then(reportRefusal);
+        void create(creation).then(reportRefusal);
       }
     });
     immediate = false;
@@ -248,7 +269,9 @@ export function createCatalogActions(
   }
 
   return {
-    create: guardedCreate,
+    create: (name) => guardedCreate({ name, document: newDocument }),
+    createDescribed: ({ name, onCreated }) =>
+      guardedCreate({ name, document: DESCRIBED_DOCUMENT, onCreated }),
     rename: (name) => changeActive({ name }),
     describe: (description) => changeActive({ description }),
     duplicate,

@@ -1,0 +1,145 @@
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+
+import type { SuggestionResolutionBody } from '@/shared/api/assistance-contract';
+import { usePanelApi } from '@/shared/api/panel-api-context';
+import { createIntentKeys } from '@/shared/hooks/use-intent-key';
+
+import type { EditorDocument } from '../editor-document';
+import type { ProcessDocument } from '../model/document';
+import { toProcessGraph } from '../process-graph';
+import type { ProcessEditorState } from '../use-process-editor';
+import type { DescriptionSession } from './description-session';
+import { isStaleProposal, type ProposalBaseline } from './model/stale-proposal';
+import { unknownProperties } from './model/unknown-properties';
+
+const NO_PROBLEM = '';
+const UNCHECKED_DRAFT = 'Não foi possível conferir o rascunho no servidor.';
+const UNCHECKED_VALIDATION =
+  'A validação não respondeu. Tente aplicar de novo.';
+
+export interface ApplyProposalParams {
+  readonly session: DescriptionSession;
+  readonly editor: ProcessEditorState;
+  readonly phase: string;
+  readonly suggestionId: string | null;
+  /** A base do pedido em curso. */
+  readonly baseline: ProposalBaseline | null;
+  /** A base de agora, lida depois de cada espera. */
+  readonly latest: { readonly current: ProposalBaseline };
+  /** A proposta com a seleção da pessoa. */
+  readonly proposed: ProcessDocument;
+  readonly partial: boolean;
+  readonly onObsolete: () => void;
+  readonly onApplied: () => void;
+}
+
+interface ServerCheck {
+  readonly suggestionId: string;
+  readonly lost: boolean;
+}
+
+/** O `EditorDocument` do documento materializado, no formato do React Flow. */
+function editorDocumentOf(document: ProcessDocument): EditorDocument {
+  return { ...document, graph: toProcessGraph(document.graph) };
+}
+
+/** Confere o rascunho no servidor, valida, aplica e registra o desfecho da sugestão. */
+export function useApplyProposal({
+  session,
+  editor,
+  phase,
+  suggestionId,
+  baseline,
+  latest,
+  proposed,
+  partial,
+  onObsolete,
+  onApplied,
+}: ApplyProposalParams) {
+  const api = usePanelApi().assistance;
+  const [check, setCheck] = useState<ServerCheck | null>(null);
+  const [problem, setProblem] = useState(NO_PROBLEM);
+  const [applying, setApplying] = useState(false);
+  const [keys] = useState(createIntentKeys);
+  const resolved = useRef(new Set<string>());
+
+  const resolve = (body: SuggestionResolutionBody) => {
+    if (suggestionId === null || resolved.current.has(suggestionId)) {
+      return;
+    }
+    resolved.current.add(suggestionId);
+    void api.resolveSuggestion({
+      workspaceId: session.workspaceId,
+      suggestionId,
+      idempotencyKey: keys.current(['resolve', suggestionId, body]),
+      body,
+    });
+  };
+
+  const checkServer = useEffectEvent(async (id: string) => {
+    const server = await session.readServerDraft();
+    if (server === null) {
+      setProblem(UNCHECKED_DRAFT);
+      return;
+    }
+    if (server.revisionNumber !== baseline?.revisionNumber) {
+      onObsolete();
+      return;
+    }
+    const lost = unknownProperties(server.text).length > 0;
+    setCheck({ suggestionId: id, lost });
+  });
+  useEffect(() => {
+    if (phase === 'ready' && suggestionId !== null) {
+      void checkServer(suggestionId);
+    }
+  }, [phase, suggestionId]);
+
+  const apply = async () => {
+    setApplying(true);
+    setProblem(NO_PROBLEM);
+    const requested = baseline;
+    const server = await session.readServerDraft();
+    if (server === null || requested === null) {
+      setProblem(UNCHECKED_DRAFT);
+      setApplying(false);
+      return;
+    }
+    if (server.revisionNumber !== requested.revisionNumber) {
+      onObsolete();
+      setApplying(false);
+      return;
+    }
+    const tally = await session.validate(proposed);
+    if (tally === null) {
+      setProblem(UNCHECKED_VALIDATION);
+      setApplying(false);
+      return;
+    }
+    if (isStaleProposal({ requested, current: latest.current })) {
+      onObsolete();
+      setApplying(false);
+      return;
+    }
+    const applied = editorDocumentOf(proposed);
+    editor.changeDocument({ update: () => applied });
+    const resolution = partial ? 'partial' : 'applied';
+    resolve({ resolution, validation: tally });
+    onApplied();
+  };
+
+  const reset = () => {
+    setCheck(null);
+    setProblem(NO_PROBLEM);
+  };
+
+  return {
+    resolve,
+    apply,
+    reset,
+    problem,
+    applying,
+    checked: check !== null && check.suggestionId === suggestionId,
+    lost: check?.lost === true,
+  };
+}
