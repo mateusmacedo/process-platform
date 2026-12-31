@@ -14,6 +14,7 @@ public final class InMemoryDrafts implements ProcessDrafts {
 
   private final Map<String, DraftSnapshot> drafts = new HashMap<>();
   private boolean forbidden;
+  private boolean down;
 
   public void put(WorkspaceId workspace, String processId,
       DraftSnapshot draft) {
@@ -25,8 +26,17 @@ public final class InMemoryDrafts implements ProcessDrafts {
     forbidden = true;
   }
 
+  /** O {@code process} deixa de responder. */
+  public void takeDown() {
+    down = true;
+  }
+
   @Override
   public Uni<DraftSnapshot> read(WorkspaceId workspace, String processId) {
+    if (down) {
+      return Uni.createFrom()
+          .failure(new IllegalStateException("process down"));
+    }
     if (forbidden) {
       return Uni.createFrom().failure(AssistanceError.forbidden());
     }

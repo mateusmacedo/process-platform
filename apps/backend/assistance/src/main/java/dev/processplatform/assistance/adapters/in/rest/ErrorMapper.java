@@ -74,6 +74,10 @@ public class ErrorMapper {
     if (error.code() == AssistanceError.Code.QUEUE_UNAVAILABLE) {
       LOG.warnf(error.getCause(), "Suggestion queue unavailable");
     }
+    if (error.code() == AssistanceError.Code.CONTEXT_UNAVAILABLE) {
+      LOG.warnf("Suggestion context unavailable reason=%s",
+          error.getCause().getClass().getSimpleName());
+    }
   }
 
   private static List<ErrorResponse.Field> fieldsOf(AssistanceError error) {
@@ -97,7 +101,9 @@ public class ErrorMapper {
       case CONTEXT_TOO_LARGE, ADVANCED_EXPRESSION -> UNPROCESSABLE;
       case PRECONDITION_REQUIRED -> PRECONDITION_REQUIRED;
       case TOO_MANY_SUGGESTIONS -> TOO_MANY_REQUESTS;
-      case QUEUE_UNAVAILABLE, SUGGESTION_SLOT_BUSY -> SERVICE_UNAVAILABLE;
+      case QUEUE_UNAVAILABLE, CONTEXT_UNAVAILABLE,
+          SUGGESTION_SLOT_BUSY ->
+        SERVICE_UNAVAILABLE;
     };
   }
 }

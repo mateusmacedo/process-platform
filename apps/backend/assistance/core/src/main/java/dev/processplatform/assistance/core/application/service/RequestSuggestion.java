@@ -162,7 +162,7 @@ public final class RequestSuggestion {
   private Uni<Suggestion> requestedFill(Command command,
       Suggestion.Origin origin, WorkspaceGrants granted, Instant now) {
     FillTarget target = command.request().target().orElseThrow();
-    return ports.tasks().read(command.workspace(), target.taskId())
+    return answered(ports.tasks().read(command.workspace(), target.taskId()))
         .flatMap(task -> {
           FillTask.Field asked = task.requireFillable(granted.person(),
               target.fieldId(), now);
@@ -179,7 +179,7 @@ public final class RequestSuggestion {
     if (!granted.holds(AssistancePermission.READ_BOARDS)) {
       return Uni.createFrom().item(Optional.<FillCard>empty());
     }
-    return ports.cards().read(workspace, cardId)
+    return answered(ports.cards().read(workspace, cardId))
         .map(Optional::of)
         .onFailure(RequestSuggestion::isHiddenFromThePerson)
         .recoverWithItem(Optional.empty());
@@ -226,6 +226,13 @@ public final class RequestSuggestion {
         .replaceWith(suggestion);
   }
 
+  // WHY: a resposta de erro de outro serviço não chega a quem pediu a ajuda.
+  private static <T> Uni<T> answered(Uni<T> reading) {
+    return reading
+        .onFailure(failure -> !(failure instanceof AssistanceError))
+        .transform(AssistanceError::contextUnavailable);
+  }
+
   /**
    * O desenho sobre o qual a pessoa pediu.
    *
@@ -242,7 +249,7 @@ public final class RequestSuggestion {
           : command.editing();
       return Uni.createFrom().item(described);
     }
-    return ports.drafts().read(command.workspace(), base.processId())
+    return answered(ports.drafts().read(command.workspace(), base.processId()))
         .invoke(draft -> draft.requireRevision(base.draftRevision()))
         .map(draft -> command.editing() == null
             ? draft.design()

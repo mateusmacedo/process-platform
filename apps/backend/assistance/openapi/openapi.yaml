@@ -941,7 +941,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
-          description: Fila ou autorização indisponível
+          description: "Fila, autorização ou leitura do contexto indisponível"
           content:
             application/json:
               schema:

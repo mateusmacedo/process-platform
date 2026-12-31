@@ -24,6 +24,7 @@ public final class AssistanceError extends RuntimeException {
     CONTEXT_TOO_LARGE("context_too_large"),
     SPEND_LIMIT_REACHED("spend_limit_reached"),
     QUEUE_UNAVAILABLE("queue_unavailable"),
+    CONTEXT_UNAVAILABLE("context_unavailable"),
     TOO_MANY_SUGGESTIONS("too_many_suggestions"),
     CHANGES_CURSOR_EXPIRED("changes_cursor_expired"),
     SUGGESTION_SLOT_BUSY("suggestion_slot_busy"),
@@ -172,6 +173,12 @@ public final class AssistanceError extends RuntimeException {
   public static AssistanceError workspaceDeleted() {
     return new AssistanceError(Code.WORKSPACE_DELETED,
         "Este espaço de trabalho foi excluído.", List.of());
+  }
+
+  /** O processo, a tarefa ou o cartão do pedido não pôde ser lido agora. */
+  public static AssistanceError contextUnavailable(Throwable cause) {
+    return new AssistanceError(Code.CONTEXT_UNAVAILABLE,
+        "Não foi possível ler o que o pedido precisa. Tente de novo.", cause);
   }
 
   public static AssistanceError queueUnavailable(Throwable cause) {
