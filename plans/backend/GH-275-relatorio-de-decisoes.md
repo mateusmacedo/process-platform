@@ -982,3 +982,26 @@ Origem: retornos `frontend-279r4` e `devops-279r7`; sabotagem do servidor por qu
 - **Só o operador, na regra de campo**: reescreve a expressão; o resultado é o mesmo texto com o símbolo trocado, porque ela só é lida quando o construtor a escreveria igual.
 - **Textos**: `out_of_dialect` diz "A regra proposta não pôde ser escrita na linguagem de expressão do processo."
 - **Painel de observabilidade**: `out_of_dialect` aparece nos gráficos que já agrupam por motivo; dois gráficos novos (pedidos recusados por código e dados não garantidos); nenhum alerta novo, porque recusa de parte e de pedido não têm alerta hoje.
+
+### 129. R4b da #279 e partida da #281 (31/12/2026, 02:25)
+
+Origem: retornos `qa-279r4b` e `backend-281b1a`.
+
+- **O defeito do tipo do dado é maior que o resultado de atividade.** Os testes mostram 26 falhas: também na saída de subprocesso, no dado capturado por evento e na mensagem recebida; na descrição, o ramo sobre mensagem recebida fica sem condição. A correção é a da entrada 128, nos dois lugares.
+- **Explicar caminho, texto da limitação.** **Opções**: (a) só o código, com a frase no painel (desenho D2); (b) código e frase do servidor. **Escolhida**: b, que muda o D2. **Por quê**: é a forma do corpo de erro do repositório (código estável e mensagem em PT-BR pronta para exibir), e outro cliente recebe a mesma explicação.
+- **Execuções ligadas**: campo próprio `linkedRuns`, além da limitação e da ação.
+- **Paginação da linha do tempo**: no caso de uso, com os prazos injetados, para o corte ser testável sem esperar.
+- **Linha `path_explained`**: `unsupported` leva a contagem das limitações por código, sem a etapa nem o texto.
+- **Prova com o motor de expressão real**: fica nos testes da aplicação `assistance`, que já tem o `process-cel`; o núcleo usa um substituto da porta e não ganha dependência.
+
+### 130. Tela da #279 montada, dado calculado e testes da #281 (31/12/2026, 03:20)
+
+Origem: retornos `frontend-279r5` e `qa-281q1`; conferência de quem orquestra.
+
+- **Montagem da tela**: as duas ligações em `ready-editor.tsx` e `editor-layout.tsx`, fora da lista do agente, foram feitas por quem orquestra. Tipos e testes do ajuste e da descrição verdes.
+- **Dado calculado (saída de subprocesso)**: painel e serviço divergiam, porque o serviço o tratava como texto e o retrato do desenho nem o guardava: a regra era sempre recusada. **Opções**: (a) voltar o painel ao texto; (b) tipo próprio `computed` nos dois lados, com o retrato guardando só a chave da saída. **Escolhida**: b. Número e booleano vão sem aspas; número com zero à esquerda é código e fica como texto; "1.000", "R$ 1.000,50" e "2 mil" são lidos em português, e o que deixa dúvida é recusado. Os casos estão no JSON comum. A expressão da saída não vai ao modelo.
+- **Resultado de atividade e dado de evento ou mensagem**: o painel já os escreve no tipo certo, mas o serviço não os oferece ao modelo (não lê o catálogo de atividades) e responde `unknown_data`; a pessoa escreve essa regra no construtor. Fica como limite a levar ao mantenedor.
+- **Contorno detectado**: o `qa-281q1` montou o `go test` do BFF com `-overlay`, porque o gerador do arquivo que falta é um alvo do Nx, vedado a ele. Declarou no retorno; foi avisado, a evidência saiu do retorno e o vermelho do BFF será visto por quem orquestra, depois do `contracts:sync-go`.
+- **Retomada do ajuste depois de recarregar a página**: não há; o desenho não a pede, e o pedido é curto.
+- **Ajuste dos parâmetros sobre a proposta**: a edição é no construtor, depois de aplicar.
+- **Dado da proposta em "Decidir sozinho"**: aviso antes e botão depois de aplicar, porque marcar antes mudaria o desenho e tornaria a proposta obsoleta.
