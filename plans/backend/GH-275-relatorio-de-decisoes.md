@@ -917,3 +917,13 @@ Origem: `descrever-p6c-frontend.md`, `adaptadores-p11-docs.md` e as sabotagens d
 - **Cobertura das telas de descrição** (`descrever-p6d-qa.md`): 98,38% de linhas e 94,04% de ramos; 70 sabotagens do qa e uma amostra minha caem.
 - **Testes de tela que passavam raspando no limite de 5 s**: 1) subir o limite; 2) achar a causa. **Escolhida**: 2: o apoio tentava a cada 50 ms, e cada falha descrevia a página inteira; no ritmo da tela (250 ms), o mais lento foi de 4,4 s para 2,6 s.
 - **Responsável de rascunho antigo**: a comparação "antes e depois" usaria o objeto como texto. Achado pelo typecheck e corrigido, com teste.
+
+### 123. Primeira esteira do pacote único (30/12/2026, 23:00)
+
+- **Contrato do `assistance` com o tipo interno do Jackson.** O build passou a publicar `JsonNode`, com os campos internos da biblioteca, no lugar de um objeto livre, e a esteira recusou a diferença.
+  - **Opções**: (a) enviar o arquivo como o build o gerou, o que é imediato e expõe um tipo interno no contrato; (b) declarar o tipo como objeto livre na configuração, como o `process` já faz.
+  - **Escolhida**: b. **Por quê**: o contrato é público, e a mesma linha já resolve o caso no vizinho. Três builds forçados deram o mesmo arquivo.
+- **Teste de tela "parar fica com o que já chegou".** A tela mostrava "Parado: a proposta está incompleta." no painel "Descrever processo", e o teste procurava o texto dentro da região "Proposta", que é só a lista das partes.
+  - **Opções**: (a) mudar a tela para o texto entrar na região; (b) corrigir onde o teste procura.
+  - **Escolhida**: b. **Por quê**: o retrato da tela na falha mostra o aviso visível e no lugar desenhado; o erro era do teste.
+- **`access-people` oscilou uma vez** e passou na repetição do próprio Playwright. Não foi mexido: a causa não foi investigada.
