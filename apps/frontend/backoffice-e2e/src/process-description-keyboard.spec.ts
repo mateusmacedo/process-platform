@@ -68,10 +68,20 @@ test('descrever processo, do começo ao fim, só pelo teclado', async ({
   await deliverRound({ page, assistance, parts: D01_FIRST_ROUND });
   await answerByKeyboard(page, D01_THRESHOLD_ANSWER);
   await waitForRequest({ assistance, realtime, count: 2 });
-  await deliverRound({ page, assistance, parts: D01_SECOND_ROUND });
+  await deliverRound({
+    page,
+    assistance,
+    parts: D01_SECOND_ROUND,
+    previous: D01_FIRST_ROUND,
+  });
   await answerByKeyboard(page, D01_REFUSAL_ANSWER);
   await waitForRequest({ assistance, realtime, count: 3 });
-  await deliverRound({ page, assistance, parts: D01_WHOLE_PROCESS });
+  await deliverRound({
+    page,
+    assistance,
+    parts: D01_WHOLE_PROCESS,
+    previous: D01_SECOND_ROUND,
+  });
 
   await pressByKeyboard({ page, control: applyButton(page) });
   await expect(describePanel(page)).toHaveCount(0);

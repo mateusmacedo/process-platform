@@ -64,12 +64,22 @@ async function reachWholeProposal({
   await answerQuestion(page, D01_THRESHOLD_ANSWER);
 
   await waitForRequest({ assistance, realtime, count: 2 });
-  await deliverRound({ page, assistance, parts: D01_SECOND_ROUND });
+  await deliverRound({
+    page,
+    assistance,
+    parts: D01_SECOND_ROUND,
+    previous: D01_FIRST_ROUND,
+  });
   await expect(page.getByText(D01_REFUSAL_QUESTION)).toBeVisible();
   await answerQuestion(page, D01_REFUSAL_ANSWER);
 
   await waitForRequest({ assistance, realtime, count: 3 });
-  await deliverRound({ page, assistance, parts: D01_WHOLE_PROCESS });
+  await deliverRound({
+    page,
+    assistance,
+    parts: D01_WHOLE_PROCESS,
+    previous: D01_SECOND_ROUND,
+  });
 }
 
 test.describe('descrever processo', () => {
