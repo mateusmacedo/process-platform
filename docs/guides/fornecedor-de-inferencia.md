@@ -2,7 +2,7 @@
 
 Como ligar, conferir, trocar a chave e desligar a OpenAI e a Anthropic no `assistance-consumer` ([ADR 0065](../adr/0065-operacao-assistida-e-porta-de-inferencia.md)). Vale para o stage `local`, no Floci: ainda não existe conta AWS. O padrão é `deterministic`, que não chama fornecedor e responde com roteiros de teste.
 
-> **Antes de ligar**: nenhuma chamada paga foi feita até 30/12/2026. Leia [O que ainda não foi provado](#o-que-ainda-não-foi-provado).
+> **Antes de ligar**: nenhuma chamada paga foi feita até 31/12/2026. Leia [O que ainda não foi provado](#o-que-ainda-não-foi-provado).
 
 ## O que precisa estar no ar
 
@@ -23,23 +23,17 @@ A ordem é: chave, configuração, implantação e, por último, a chave do espa
 
 Quem grava é quem tem a chave, à mão. Ela não vai para chat, arquivo, log, histórico nem argumento de comando.
 
-Rode **um comando de cada vez**: se o bloco for colado inteiro, o `read` consome a linha seguinte como se fosse a chave. Depois do `read`, cole a chave e tecle Enter; nada aparece na tela.
+Num terminal próprio, rode um comando por fornecedor. O roteiro pede a chave e não a mostra na tela:
 
 ```bash
-read -rs CHAVE
+bash apps/backend/assistance/scripts/store-provider-key.sh openai
 ```
 
 ```bash
-printf '%s' "$CHAVE" | aws secretsmanager put-secret-value \
-  --secret-id process-platform/local/assistance/openai-api-key \
-  --secret-string file:///dev/stdin
+bash apps/backend/assistance/scripts/store-provider-key.sh anthropic
 ```
 
-```bash
-unset CHAVE
-```
-
-Repita para a Anthropic, com `process-platform/local/assistance/anthropic-api-key`. O valor é só a chave, em texto, sem JSON e sem quebra de linha no fim.
+Cole a chave quando ele pedir, e nunca na linha do comando. Ele só grava no Floci da própria máquina, recusa entrada que não seja um terminal e recusa texto que não começa como a chave daquele fornecedor. Rodar de novo troca a chave.
 
 Para conferir que há uma versão gravada, sem ler o valor, use o `describe-secret` e procure `VersionIdsToStages`:
 
@@ -228,6 +222,38 @@ Lido na documentação em 30/12/2026, **não reconferido**. Confira antes de man
 | Anthropic  |                                                                                                            | A página `api-and-data-retention` diz que o conteúdo não é retido por padrão. As duas fontes não foram conciliadas. O esquema das ferramentas fica em cache até 24 h |
 
 Vale a retenção padrão de cada um só para a prova, com **dado sintético**. A retenção do piloto com dado de verdade é escolha do mantenedor, porque envolve contrato ([#282](https://github.com/mateusmacedo/process-platform/issues/282)).
+
+## Avaliar os modelos
+
+A avaliação roda casos sintéticos nos dois modelos e mede quantos cada um acerta, o tempo (p50 e p95), os tokens e o custo. Ela **gasta dinheiro**: fica fora do `test`, do `check` e do CI, e só roda por pedido. Os casos estão em `apps/backend/assistance/consumer/src/test/resources/evaluation/cases`, e o `EvaluationCasesTest` os confere no determinístico, sem custo.
+
+Ela pede três coisas:
+
+- o Floci no ar com as chaves gravadas (passo 1 de "Ligar"). O programa lê a chave do Secrets Manager local, pela mesma classe da aplicação, e recusa um endereço fora desta máquina. Modelos, preços e nomes dos segredos vêm de `evaluation/models.properties`, nos recursos de teste, com os valores deste guia, e uma variável de ambiente troca qualquer um;
+- o livro-caixa versionado, com o conteúdo `{"turns":[]}` na primeira rodada. Sem o arquivo, ilegível ou em uso por outra rodada, nada é enviado. O caminho está na tarefa `evaluateModels` do `build.gradle` do consumidor;
+- `ASSISTANCE_EVALUATION=paid`.
+
+A primeira chamada é de um caso só, num modelo só:
+
+```bash
+ASSISTANCE_EVALUATION=paid \
+ASSISTANCE_EVALUATION_CASES=B-01 \
+ASSISTANCE_EVALUATION_MODELS=claude-sonnet-5-6 \
+./gradlew --no-daemon :assistance-consumer:evaluateModels
+```
+
+| Variável                            | Sem ela                                                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `ASSISTANCE_EVALUATION_CASES`       | todos os casos; aceita nomes separados por vírgula, e o nome de um caso com rodadas (`D-01`) leva todas |
+| `ASSISTANCE_EVALUATION_MODELS`      | os dois modelos; aceita nomes separados por vírgula                                                     |
+| `ASSISTANCE_EVALUATION_REPETITIONS` | uma repetição; vai de 1 a 3                                                                             |
+| `AWS_ENDPOINT_URL`                  | `http://localhost:4566`                                                                                 |
+
+Rode primeiro uma repetição de todos os casos, leia o total do livro-caixa e só então as repetições seguintes.
+
+O teto é de US$ 20,00, somado entre as rodadas. Antes de cada volta o programa grava no livro-caixa o custo máximo dela e só então a envia; a volta que passaria do teto não é enviada, e a que termina sem informar o custo continua valendo o máximo.
+
+A saída é uma tabela por modelo e o motivo de cada caso reprovado, sem o texto gerado. As respostas, com o texto, ficam em `apps/backend/assistance/consumer/build/evaluation/`, que o git ignora. Caso reprovado não falha a tarefa; ela falha quando a rodada é interrompida (teto, livro-caixa ou erro de configuração do fornecedor).
 
 ## O que ainda não foi provado
 
