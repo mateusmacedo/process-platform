@@ -230,9 +230,17 @@ Na página de um espaço (`/administracao/espacos/espaco`), o cartão "Operaçã
 
 O cartão mostra o teto e o gasto do mês (gasto e reservado, em dólares, no mês em UTC), em texto e em barra, e avisa acima de 80% do teto. Quando o serviço não manda esses campos a quem administra o espaço, o cartão diz que não puderam ser lidos.
 
-O acompanhamento de um pedido é o gancho `useSuggestion` (`shared/hooks/use-suggestion.ts`), ainda sem tela: pede, assina o recurso `suggestions` do canal de tempo real enquanto há pedido aberto e relê em 1, 2, 4, 8 e depois 10 s com o canal fora. A etapa (`phase` e `phaseLabel`) é a que o serviço informa em `stage` e `stageTool`, e uma leitura de `revision` anterior não a faz voltar. O gancho para de reler sozinho 10 s depois do `deadline` do pedido, contados no relógio do navegador, nunca antes de 10 s nem muito depois de 130 s do início.
+O acompanhamento de um pedido é o gancho `useSuggestion` (`shared/hooks/use-suggestion.ts`), usado por "Descrever processo": pede, assina o recurso `suggestions` do canal de tempo real enquanto há pedido aberto e relê em 1, 2, 4, 8 e depois 10 s com o canal fora. A etapa (`phase` e `phaseLabel`) é a que o serviço informa em `stage` e `stageTool`, e uma leitura de `revision` anterior não a faz voltar. O gancho para de reler sozinho 10 s depois do `deadline` do pedido, contados no relógio do navegador, nunca antes de 10 s nem muito depois de 130 s do início.
 
 As partes aparecem uma a uma, em ordem de `seq`, a cada 250 ms; quando a fila cresce, o intervalo encurta para o que já chegou estar na tela em até 3 s. O desfecho (e o motivo da falha) só aparece depois da última parte. Pausar segura a fila, e retomar a entrega de novo uma a uma; cancelar descarta as partes, inclusive quando o serviço já tinha concluído o pedido; parar mantém o que o serviço guardou, que continua aparecendo uma a uma. A animação não muda o ritmo: com `prefers-reduced-motion`, a entrega continua gradual, e quem tira a animação é a tela. O gancho expõe o texto a anunciar (`announcement`), um por etapa e por lote recebido, que a tela mostra numa região `role="status"`.
+
+**Descrever processo** (`app/(painel)/processos/description/`) está no "Novo processo" do editor, só com a operação assistida ligada no espaço e a permissão `processes:create`. A pessoa descreve o processo em texto, responde às perguntas de lacuna e vê os blocos e as ligações entrarem um a um no desenho. A proposta é uma camada de prévia, com borda tracejada e o rótulo "Proposta", e só vira rascunho no "Aplicar":
+
+- A prévia e o aplicar usam a mesma função pura (`model/materialize.ts`), para não divergirem. Cada bloco entra na próxima linha livre e não muda de lugar depois.
+- Dá para aceitar em parte; tirar um item tira também o que depende dele, e a tela mostra o que sai antes de confirmar. O aplicar entra no histórico como um passo só, que o desfazer volta inteiro.
+- O rascunho editado depois do pedido torna a proposta obsoleta, e ela não é aplicada. O rascunho com propriedade que o editor não conhece bloqueia o aplicar, porque regravá-lo a perderia (`model/unknown-properties.ts`); o tempo gravado no formato anterior não conta, porque o leitor o converte.
+- Tarefa e aprovação novas nascem com o responsável pendente, e a publicação fica barrada até a pessoa escolher.
+- O que a pessoa fez (aplicou, aplicou em parte, descartou, ficou obsoleta) vai ao serviço; a falha desse registro não impede o aplicar.
 
 No relato do navegador entra só o que a base já registra (pedido sem resposta, erro de tela e de script). O tempo até a primeira parte e até o desfecho não são medidos: o `client-events` do BFF não tem esse tipo de evento.
 

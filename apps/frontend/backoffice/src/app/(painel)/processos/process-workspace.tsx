@@ -19,6 +19,7 @@ import { ActivityChoicesProvider } from './activity-choices-context';
 import type { BlockCatalog } from './block-catalog';
 import { createCatalogActions } from './catalog-actions';
 import { type CatalogDialog, CatalogDialogs } from './catalog-dialogs';
+import { useAssistanceEnabled } from './description/use-assistance-enabled';
 import { sampleDocument } from './document-payload';
 import type { Graph } from './model/blocks';
 import {
@@ -55,6 +56,9 @@ interface OpenProcessProps {
   readonly blocks: BlockCatalog;
   readonly onShowVersions: () => void;
   readonly onShowHistory: () => void;
+  /** O processo que está sendo descrito, se houver. */
+  readonly describedId: string | null;
+  readonly onDescriptionClose: () => void;
 }
 
 /** O que a área do editor mostra: o vazio, a espera, a falha de abertura ou o editor do processo aberto. */
@@ -65,6 +69,8 @@ function OpenProcess({
   blocks,
   onShowVersions,
   onShowHistory,
+  describedId,
+  onDescriptionClose,
 }: Readonly<OpenProcessProps>) {
   const { active, opened } = workspace;
   const keys = useMemo(createPublishKeys, []);
@@ -102,6 +108,8 @@ function OpenProcess({
       blocks={blocks}
       onShowVersions={onShowVersions}
       onShowHistory={onShowHistory}
+      describing={describedId === active.id}
+      onDescriptionClose={onDescriptionClose}
     />
   );
 }
@@ -145,6 +153,11 @@ function WorkspaceBody({ sample, activeStore }: Readonly<WorkspaceBodyProps>) {
   const [keys] = useState(createIntentKeys);
   const actions = createCatalogActions({ workspace, newDocument, keys });
   const [dialog, setDialog] = useState<CatalogDialog | null>(null);
+  const [describedId, setDescribedId] = useState<string | null>(null);
+  const canDescribe = useAssistanceEnabled({
+    workspaceId: workspace.catalog.source?.workspaceId,
+    wanted: permissions.create,
+  });
   const openingEditor =
     workspace.active !== undefined && workspace.opened.kind !== 'ready';
   useScreenReady(!workspace.ready || openingEditor);
@@ -160,6 +173,7 @@ function WorkspaceBody({ sample, activeStore }: Readonly<WorkspaceBodyProps>) {
         latest={opened.kind === 'ready' ? opened.latest : undefined}
         archivedCount={workspace.archived.length}
         permissions={permissions}
+        canDescribe={canDescribe}
         onSelect={workspace.requestOpen}
         onDuplicate={actions.duplicate}
         onOpenDialog={(kind) => setDialog({ kind })}
@@ -173,6 +187,8 @@ function WorkspaceBody({ sample, activeStore }: Readonly<WorkspaceBodyProps>) {
           blocks={blocks}
           onShowVersions={() => setDialog({ kind: 'versions' })}
           onShowHistory={() => setDialog({ kind: 'history' })}
+          describedId={describedId}
+          onDescriptionClose={() => setDescribedId(null)}
         />
       </ActivityChoicesProvider>
       <CatalogDialogs
@@ -181,6 +197,8 @@ function WorkspaceBody({ sample, activeStore }: Readonly<WorkspaceBodyProps>) {
         permissions={permissions}
         dialog={dialog}
         onDialog={setDialog}
+        canDescribe={canDescribe}
+        onDescribed={setDescribedId}
       />
     </>
   );

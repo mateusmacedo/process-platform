@@ -53,6 +53,69 @@ export const PART_KINDS = [
 
 export type SuggestionPartKind = (typeof PART_KINDS)[number];
 
+export const SUGGESTION_OPERATION_TYPES = [
+  'addStep',
+  'insertStep',
+  'addBranch',
+  'addField',
+  'connect',
+  'setBranchComparison',
+  'setFieldRule',
+  'setDefaultBranch',
+  'setAssignee',
+] as const;
+
+export type SuggestionOperationType =
+  (typeof SUGGESTION_OPERATION_TYPES)[number];
+
+/** Os blocos que uma proposta cria; `merge` é a Convergência. */
+export const SUGGESTION_STEP_KINDS = [
+  'start',
+  'human-task',
+  'decision',
+  'approval',
+  'merge',
+  'end',
+] as const;
+
+export type SuggestionStepKind = (typeof SUGGESTION_STEP_KINDS)[number];
+
+/** WHY: o serviço manda todos os campos, e os que a operação não usa vêm vazios; `id`, `nodeId` e `targetId` novos são temporários. */
+export interface SuggestionOperation {
+  readonly type: SuggestionOperationType;
+  readonly id: string;
+  readonly nodeId: string;
+  readonly port: string;
+  readonly targetId: string;
+  readonly edgeId: string;
+  readonly branchId: string;
+  readonly fieldId: string;
+  readonly kind: string;
+  readonly label: string;
+  readonly source: string;
+  readonly fieldType: string;
+  readonly key: string;
+  readonly required: boolean;
+  readonly options: readonly string[];
+  readonly dataNodeId: string;
+  readonly dataKey: string;
+  readonly operator: string;
+  readonly value: string;
+  readonly assignee: string;
+}
+
+export interface SuggestionQuestion {
+  readonly question: string;
+  readonly options: readonly string[];
+  readonly nodeId: string;
+}
+
+/** O que a tela de descrição lê de `content`; cada lista traz no máximo um item. */
+export interface SuggestionPartContent {
+  readonly operations: readonly SuggestionOperation[];
+  readonly openQuestions: readonly SuggestionQuestion[];
+}
+
 export interface SuggestionPart {
   /** Cresce sem buraco por sugestão, a partir de 1. */
   readonly seq: number;
@@ -115,4 +178,29 @@ export interface SuggestionRequest {
   readonly answers: readonly SuggestionAnswer[];
   readonly base: SuggestionBase;
   readonly selection?: SuggestionSelection;
+  /** O rascunho em edição, na forma que o `process` grava; só vai quando há edição não salva. */
+  readonly document?: object;
 }
+
+export const SUGGESTION_RESOLUTIONS = [
+  'applied',
+  'partial',
+  'discarded',
+  'obsolete',
+] as const;
+
+export type SuggestionResolution = (typeof SUGGESTION_RESOLUTIONS)[number];
+
+export interface ValidationTally {
+  readonly errors: number;
+  readonly warnings: number;
+}
+
+export interface SuggestionResolutionBody {
+  readonly resolution: SuggestionResolution;
+  /** Ausente quando nada foi validado (`discarded` e `obsolete`). */
+  readonly validation?: ValidationTally;
+}
+
+/** O `code` do 409 de um desfecho diferente do já registrado. */
+export const RESOLUTION_CONFLICT_CODE = 'resolution_conflict';

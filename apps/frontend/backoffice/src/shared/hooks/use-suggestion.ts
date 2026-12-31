@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
 import type { AssistanceApi } from '@/shared/api/assistance-api';
 import type { SuggestionRequest } from '@/shared/api/assistance-contract';
@@ -35,6 +35,9 @@ export interface UseSuggestionParams {
 }
 
 type Verb = 'cancel' | 'stop';
+
+/** Recebe a chave antes de o pedido sair, para quem precisa reencontrá-lo se a resposta se perder. */
+type KeyListener = (idempotencyKey: string) => void;
 
 interface TrackingParams {
   readonly api: AssistanceApi;
@@ -119,7 +122,7 @@ function useCommands({ api, workspaceId, tracking }: CommandsParams) {
   const [actionKeys] = useState(createIntentKeys);
   const { following, generation, sending, setTracked } = tracking;
 
-  const request = async (asked: SuggestionRequest) => {
+  const request = async (asked: SuggestionRequest, onSending?: KeyListener) => {
     if (workspaceId === undefined || sending.current) {
       return;
     }
@@ -128,10 +131,12 @@ function useCommands({ api, workspaceId, tracking }: CommandsParams) {
     const mine = generation.current;
     setTracked({ ...NOTHING_TRACKED, sending: true });
     const content = JSON.stringify({ workspaceId, asked });
+    const idempotencyKey = requestKeys.current(content);
+    onSending?.(idempotencyKey);
     const result = await api.requestSuggestion({
       workspaceId,
       request: asked,
-      idempotencyKey: requestKeys.current(content),
+      idempotencyKey,
     });
     if (mine !== generation.current) {
       return;
@@ -213,7 +218,10 @@ export function useSuggestion(params: UseSuggestionParams) {
   const { tracked, paused, heldSince, setHeldSince } = tracking;
   const phase = phaseOf(tracked);
   const phaseLabel = phaseLabelOf(tracked);
-  const parts = tracked.parts.slice(0, tracked.shown);
+  const parts = useMemo(
+    () => tracked.parts.slice(0, tracked.shown),
+    [tracked.parts, tracked.shown],
+  );
   const finished = phase === tracked.status;
   const announcement = useSuggestionAnnouncement({
     label: phaseLabel,

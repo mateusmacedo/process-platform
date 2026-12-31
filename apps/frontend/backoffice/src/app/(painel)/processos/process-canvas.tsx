@@ -13,6 +13,11 @@ import { BLOCK_DRAG_TYPE } from './block-palette';
 import type { PickerRequest } from './block-picker';
 import { CanvasActionsProvider } from './canvas-actions';
 import { ProcessConnectionLine } from './connection-line';
+import type { CanvasPreview } from './description/canvas-preview';
+import {
+  usePreviewCamera,
+  usePreviewNodes,
+} from './description/use-preview-canvas';
 import { EdgeDisplayProvider } from './edges/edge-display-context';
 import { edgeTypes } from './edges/process-edge';
 import { ReconnectingEdgeProvider } from './edges/reconnecting-edge-context';
@@ -61,6 +66,8 @@ function handleDragOver(event: DragEvent<HTMLDivElement>) {
 export interface ProcessCanvasProps {
   readonly editor: ProcessEditorState;
   readonly onRequestPick: (request: PickerRequest) => void;
+  /** A proposta da descrição, desenhada no lugar do nível aberto, sem edição. */
+  readonly preview?: CanvasPreview;
 }
 
 /**
@@ -78,16 +85,20 @@ export interface ProcessCanvasProps {
 export function ProcessCanvas({
   editor,
   onRequestPick,
+  preview,
 }: Readonly<ProcessCanvasProps>) {
   const { screenToFlowPosition } = useReactFlow();
   const connections = useAnchoredConnections(editor);
-  const { graph, issues, declarations } = editor;
+  const { issues, declarations } = editor;
+  const graph = preview?.graph ?? editor.graph;
+  const camera = usePreviewCamera(preview);
   const issuesById = useMemo(() => issuesByElement(issues), [issues]);
   const displays = useMemo(() => edgeDisplays(graph), [graph]);
   const nodes = useMemo(
     () => displayNodes(graph.nodes, declarations),
     [graph.nodes, declarations],
   );
+  const { previewNodes, onPreviewChange } = usePreviewNodes({ preview, nodes });
   const links = useMemo(() => exceptionLinks(graph.nodes), [graph.nodes]);
   const edges = useMemo(
     () => displayEdges({ graph, issuesById }),
@@ -151,11 +162,14 @@ export function ProcessCanvas({
             <ReconnectingEdgeProvider value={connections.reconnecting}>
               <ReactFlow
                 aria-label="Canvas do processo"
-                nodes={nodes}
+                nodes={previewNodes ?? nodes}
                 edges={edges}
                 nodeTypes={nodeTypes}
                 edgeTypes={edgeTypes}
-                onNodesChange={editor.onNodesChange}
+                onNodesChange={
+                  previewNodes ? onPreviewChange : editor.onNodesChange
+                }
+                onMoveStart={camera.markMoved}
                 onEdgesChange={editor.onEdgesChange}
                 onNodeDragStart={editor.onDragStart}
                 onNodeDragStop={editor.onDragStop}

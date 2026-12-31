@@ -30,6 +30,8 @@ export interface ApiDraftStoreParams {
 export interface ApiDraftStore extends DraftStore {
   /** O id da revisão corrente do rascunho, a que a publicação confere. */
   readonly revisionId: () => string;
+  /** O número da revisão corrente, para saber se uma proposta pedida sobre ela ficou obsoleta. */
+  readonly revisionNumber: () => number;
   /** O texto é o que está gravado na revisão corrente: não há o que gravar antes de publicar. */
   readonly isSaved: (text: string) => boolean;
   /**
@@ -63,6 +65,7 @@ export function createApiDraftStore(
 ): ApiDraftStore {
   const { api, workspaceId, processId, draft, onConflict, onSaved } = params;
   let revisionId = draft.revision.id;
+  let revisionNumber = draft.revision.number;
   let savedText = textOfPayload(draft.document);
   let waiting: WaitingSave | null = null;
   const keys = createIntentKeys();
@@ -99,6 +102,7 @@ export function createApiDraftStore(
       const outcome = await write(text, revisionId);
       if (outcome.kind === 'saved') {
         revisionId = outcome.draft.revision.id;
+        revisionNumber = outcome.draft.revision.number;
         savedText = text;
         onSaved?.();
         return;
@@ -106,6 +110,7 @@ export function createApiDraftStore(
       await waitForChoice(text, outcome.current.revision.id);
     },
     revisionId: () => revisionId,
+    revisionNumber: () => revisionNumber,
     isSaved: (text) => text === savedText,
     async keepMine() {
       const pending = waiting;
@@ -122,6 +127,7 @@ export function createApiDraftStore(
           return false;
         }
         revisionId = outcome.draft.revision.id;
+        revisionNumber = outcome.draft.revision.number;
         savedText = pending.text;
       } catch {
         return false;

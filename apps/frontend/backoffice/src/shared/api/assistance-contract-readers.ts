@@ -11,10 +11,14 @@ import {
   ASSISTANCE_PROVIDERS,
   type AssistanceSpend,
   PART_KINDS,
+  SUGGESTION_OPERATION_TYPES,
   SUGGESTION_STAGES,
   SUGGESTION_STATUSES,
   type SuggestionData,
+  type SuggestionOperation,
   type SuggestionPart,
+  type SuggestionPartContent,
+  type SuggestionQuestion,
   type SuggestionState,
 } from './assistance-contract';
 
@@ -90,6 +94,85 @@ function toPart(value: unknown): SuggestionPart | null {
     reason,
     explained: value.explained,
     content: value.content,
+  };
+}
+
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function textsOf(value: unknown): readonly string[] {
+  return Array.isArray(value)
+    ? value.filter((item) => typeof item === 'string')
+    : [];
+}
+
+function toOperation(value: unknown): SuggestionOperation | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const type = knownOption({
+    value: value.type,
+    options: SUGGESTION_OPERATION_TYPES,
+  });
+  if (type === undefined) {
+    return null;
+  }
+  return {
+    type,
+    id: textOf(value.id),
+    nodeId: textOf(value.nodeId),
+    port: textOf(value.port),
+    targetId: textOf(value.targetId),
+    edgeId: textOf(value.edgeId),
+    branchId: textOf(value.branchId),
+    fieldId: textOf(value.fieldId),
+    kind: textOf(value.kind),
+    label: textOf(value.label),
+    source: textOf(value.source),
+    fieldType: textOf(value.fieldType),
+    key: textOf(value.key),
+    required: value.required === true,
+    options: textsOf(value.options),
+    dataNodeId: textOf(value.dataNodeId),
+    dataKey: textOf(value.dataKey),
+    operator: textOf(value.operator),
+    value: textOf(value.value),
+    assignee: textOf(value.assignee),
+  };
+}
+
+function toQuestion(value: unknown): SuggestionQuestion | null {
+  if (!isRecord(value) || !isFilledText(value.question)) {
+    return null;
+  }
+  return {
+    question: value.question,
+    options: textsOf(value.options),
+    nodeId: textOf(value.nodeId),
+  };
+}
+
+interface KnownItems<T> {
+  readonly value: unknown;
+  readonly read: (item: unknown) => T | null;
+}
+
+function knownItems<T>({ value, read }: KnownItems<T>): readonly T[] {
+  const items = Array.isArray(value) ? value : [];
+  return items.map(read).filter((item): item is T => item !== null);
+}
+
+/** A proposta de uma parte; o item fora do contrato fica de fora, sem derrubar os demais. */
+export function toPartContent(
+  content: Readonly<Record<string, unknown>>,
+): SuggestionPartContent {
+  return {
+    operations: knownItems({ value: content.operations, read: toOperation }),
+    openQuestions: knownItems({
+      value: content.openQuestions,
+      read: toQuestion,
+    }),
   };
 }
 

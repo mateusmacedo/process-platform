@@ -4,6 +4,7 @@ import type {
   AssistanceSettings,
   SuggestionData,
   SuggestionRequest,
+  SuggestionResolutionBody,
   SuggestionState,
 } from './assistance-contract';
 import {
@@ -44,6 +45,10 @@ export interface SuggestionReading extends OnSuggestion {
 
 export interface SuggestionCommand extends OnSuggestion, Command {}
 
+export interface ResolutionCommand extends SuggestionCommand {
+  readonly body: SuggestionResolutionBody;
+}
+
 export interface OpenListing extends InWorkspace {
   readonly processId?: string;
 }
@@ -73,6 +78,10 @@ export interface AssistanceApi {
   readonly stopSuggestion: (
     command: SuggestionCommand,
   ) => Promise<ApiResult<SuggestionState>>;
+  /** O desfecho que a pessoa deu à sugestão; `204`. */
+  readonly resolveSuggestion: (
+    command: ResolutionCommand,
+  ) => Promise<ApiResult<void>>;
 }
 
 function assistancePath(on: InWorkspace): string {
@@ -115,6 +124,24 @@ function listingPath({ workspaceId, processId }: OpenListing): string {
     query.set('processId', processId);
   }
   return withQuery({ path: suggestionsPath({ workspaceId }), query });
+}
+
+interface ResolutionCall {
+  readonly client: HttpClient;
+  readonly command: ResolutionCommand;
+}
+
+async function callResolution({
+  client,
+  command,
+}: ResolutionCall): Promise<ApiResult<void>> {
+  const result = await client.request({
+    method: 'POST',
+    path: `${suggestionPath(command)}/resolution`,
+    body: command.body,
+    idempotencyKey: command.idempotencyKey,
+  });
+  return result.ok ? succeeded(undefined) : result;
 }
 
 export function createAssistanceApi(client: HttpClient): AssistanceApi {
@@ -174,5 +201,7 @@ export function createAssistanceApi(client: HttpClient): AssistanceApi {
       }),
     cancelSuggestion: (on) => command('cancel', on),
     stopSuggestion: (on) => command('stop', on),
+    resolveSuggestion: (resolution) =>
+      callResolution({ client, command: resolution }),
   };
 }

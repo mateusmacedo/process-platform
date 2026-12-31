@@ -10,6 +10,7 @@ import {
 } from './editor-document';
 import { settleBoundaries } from './model/boundary-place';
 import { growLanesToFit, syncLanesFromPosition } from './model/document';
+import { serializeDocument } from './model/draft';
 import {
   commit,
   commitSince,
@@ -98,6 +99,43 @@ function finishDrag(params: FinishDragParams): History<EditorDocument> {
   return commitSince({ history: { ...history, present }, before });
 }
 
+interface CountedHistory {
+  readonly history: History<EditorDocument>;
+  readonly editorChange: number;
+}
+
+type HistoryUpdate = (
+  history: History<EditorDocument>,
+) => History<EditorDocument>;
+
+// WHY: seleção e medidas trocam o objeto do documento sem mudar o rascunho; por isso a conta compara o texto gravável.
+interface Counting {
+  readonly current: CountedHistory;
+  readonly update: HistoryUpdate;
+}
+
+function counted({ current, update }: Counting): CountedHistory {
+  const history = update(current.history);
+  if (history === current.history) {
+    return current;
+  }
+  const before = current.history.present;
+  const after = history.present;
+  const changed =
+    before !== after && serializeDocument(before) !== serializeDocument(after);
+  return { history, editorChange: current.editorChange + (changed ? 1 : 0) };
+}
+
+function useCountedHistory(createInitial: () => EditorDocument) {
+  const [state, setState] = useState<CountedHistory>(() => ({
+    history: createHistory(createInitial()),
+    editorChange: 0,
+  }));
+  const setHistory = (update: HistoryUpdate) =>
+    setState((current) => counted({ current, update }));
+  return { ...state, setHistory };
+}
+
 /**
  * Documento com desfazer e refazer, editado no nível aberto (o processo ou um subprocesso). Ações do usuário viram
  * passos; seleção, medidas e o meio de um arraste só atualizam a tela. O arraste inteiro vira um passo quando
@@ -108,7 +146,8 @@ function finishDrag(params: FinishDragParams): History<EditorDocument> {
  * NOTE: `openLevel` volta para um nível da trilha: 0 é o processo principal.
  */
 export function useDocumentHistory(createInitial: () => EditorDocument) {
-  const [history, setHistory] = useState(() => createHistory(createInitial()));
+  const { history, editorChange, setHistory } =
+    useCountedHistory(createInitial);
   const [openPath, setOpenPath] = useState<ProcessPath>([]);
   const dragOrigin = useRef<EditorDocument | null>(null);
   const document = history.present;
@@ -214,6 +253,7 @@ export function useDocumentHistory(createInitial: () => EditorDocument) {
   }
 
   return {
+    editorChange,
     document,
     graph,
     lanes: document.lanes,

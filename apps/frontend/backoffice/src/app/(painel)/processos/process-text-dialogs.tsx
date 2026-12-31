@@ -1,4 +1,4 @@
-import { CFormInput, CFormTextarea } from '@coreui/react';
+import { CButton, CFormInput, CFormTextarea } from '@coreui/react';
 import { type SubmitEvent, useId, useState } from 'react';
 import { useFormGuard } from '@/core/session/use-form-guard';
 import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
@@ -16,6 +16,8 @@ export interface ProcessNameDialogProps {
   /** Faz a ação com o nome; devolve o motivo da recusa do serviço, que o diálogo mostra, ou `null` quando foi feita. */
   readonly onSave: (name: string) => Promise<ActionRefusal>;
   readonly onCancel: () => void;
+  /** Oferece a criação pela descrição no lugar desta. */
+  readonly onDescribe?: () => void;
 }
 
 /**
@@ -30,6 +32,7 @@ export function ProcessNameDialog({
   onSave,
   onCancel,
   creating = false,
+  onDescribe,
 }: Readonly<ProcessNameDialogProps>) {
   const inputId = useId();
   const feedbackId = useId();
@@ -96,6 +99,17 @@ export function ProcessNameDialog({
           </div>
         ) : null}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+        {onDescribe ? (
+          <CButton
+            type="button"
+            color="link"
+            size="sm"
+            className="px-0"
+            onClick={onDescribe}
+          >
+            Descrever processo
+          </CButton>
+        ) : null}
       </form>
     </ConfirmModal>
   );

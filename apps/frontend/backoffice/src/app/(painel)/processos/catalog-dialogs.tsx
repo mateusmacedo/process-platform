@@ -29,6 +29,9 @@ export interface CatalogDialogsProps {
   readonly permissions: ProcessPermissions;
   readonly dialog: CatalogDialog | null;
   readonly onDialog: (dialog: CatalogDialog | null) => void;
+  readonly canDescribe?: boolean;
+  /** O rascunho vazio da descrição foi criado. */
+  readonly onDescribed?: (processId: string) => void;
 }
 
 interface VersionsDialogProps {
@@ -157,6 +160,8 @@ export function CatalogDialogs({
   permissions,
   dialog,
   onDialog,
+  canDescribe = false,
+  onDescribed = () => undefined,
 }: Readonly<CatalogDialogsProps>) {
   const { active } = workspace;
   const close = () => onDialog(null);
@@ -178,6 +183,23 @@ export function CatalogDialogs({
           confirmLabel="Criar processo"
           initialName=""
           onSave={(name) => closeWhenDone(actions.create(name))}
+          onCancel={close}
+          onDescribe={
+            canDescribe ? () => onDialog({ kind: 'describe-new' }) : undefined
+          }
+        />
+      ) : null}
+      {dialog?.kind === 'describe-new' ? (
+        <ProcessNameDialog
+          title="Descrever processo"
+          creating
+          confirmLabel="Criar rascunho e descrever"
+          initialName=""
+          onSave={(name) =>
+            closeWhenDone(
+              actions.createDescribed({ name, onCreated: onDescribed }),
+            )
+          }
           onCancel={close}
         />
       ) : null}

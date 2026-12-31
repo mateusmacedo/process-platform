@@ -11,6 +11,7 @@ import {
   CallableProcessesProvider,
   NO_CALLABLE_PROCESSES,
 } from './callable-processes';
+import type { DescriptionSession } from './description/description-session';
 import { EditorLayout } from './editor-layout';
 import { openEditor } from './editor-opening';
 import type { Graph } from './model/blocks';
@@ -53,6 +54,8 @@ export interface ProcessEditorProps {
   readonly canSave?: boolean;
   /** O nome do processo aberto, que o participante dele recebe na colaboração. */
   readonly processName?: string;
+  /** A descrição em curso neste processo, quando ele nasceu por "Descrever processo". */
+  readonly description?: DescriptionSession;
 }
 
 function OpenedEditor({
@@ -68,6 +71,7 @@ function OpenedEditor({
   contractReader,
   canSave,
   processName,
+  description,
 }: Readonly<ProcessEditorProps>) {
   const [opening] = useState(() => openEditor({ store, sample: initial }));
   return (
@@ -88,6 +92,7 @@ function OpenedEditor({
             contractReader={contractReader}
             canSave={canSave}
             processName={processName}
+            description={description}
           />
         </BlockCatalogProvider>
       </CallableProcessesProvider>
