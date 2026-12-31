@@ -9,9 +9,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 
+import dev.processplatform.assistance.core.domain.model.FillSource;
+import dev.processplatform.assistance.core.domain.model.FillTarget;
 import dev.processplatform.assistance.core.domain.model.GivenAnswer;
 import dev.processplatform.assistance.core.domain.model.PersonId;
 import dev.processplatform.assistance.core.domain.model.Proposal;
@@ -50,8 +53,13 @@ final class SuggestionItems {
   private static final String TEXT = "text";
   private static final String ANSWERS = "answers";
   private static final String DESIGN = "design";
+  private static final String SOURCES = "sources";
+  private static final String TARGET_TASK_ID = "targetTaskId";
+  private static final String TARGET_FIELD_ID = "targetFieldId";
+  private static final String OMITTED = "omitted";
   /** O que sai do item no desfecho. */
-  static final List<String> MATERIAL = List.of(TEXT, ANSWERS, DESIGN);
+  static final List<String> MATERIAL = List.of(TEXT, ANSWERS, DESIGN,
+      SOURCES, TARGET_TASK_ID, TARGET_FIELD_ID, OMITTED);
 
   private static final String FAILURE = "failure";
   private static final String PROPOSAL = "proposal";
@@ -69,6 +77,10 @@ final class SuggestionItems {
   private static final String VALID_UNTIL = "validUntil";
   private static final String QUESTION = "question";
   private static final String ANSWER = "answer";
+  private static final String SOURCE_ID = "sourceId";
+  private static final String SOURCE_KIND = "kind";
+  private static final String SOURCE_LABEL = "label";
+  private static final String SOURCE_TEXT = "text";
 
   private static final TypeReference<Map<String, Object>> VALUES = new TypeReference<>() {
   };
@@ -115,6 +127,7 @@ final class SuggestionItems {
     item.put(ANSWERS, text(JsonText.write(pairs(material.answers()))));
     item.put(DESIGN,
         text(GraphDocument.newDocument(material.design()).toString()));
+    putFill(item, material);
     item.put(STATUS, text(suggestion.status().value()));
     item.put(ATTEMPTS, number(suggestion.attempts()));
     item.put(REQUESTED_AT, instant(suggestion.requestedAt()));
@@ -199,8 +212,58 @@ final class SuggestionItems {
         PAIRS)) {
       answers.add(new GivenAnswer(pair.get(QUESTION), pair.get(ANSWER)));
     }
-    return new SuggestionMaterial(item.get(TEXT).s(), answers, GraphDocument
-        .read(JsonText.tree(item.get(DESIGN).s())).graph());
+    return new SuggestionMaterial(item.get(TEXT).s(), answers,
+        GraphDocument.read(JsonText.tree(item.get(DESIGN).s())).graph(),
+        sources(item), target(item), omitted(item));
+  }
+
+  private static void putFill(Map<String, AttributeValue> item,
+      SuggestionMaterial material) {
+    material.target().ifPresent(target -> {
+      item.put(TARGET_TASK_ID, text(target.taskId()));
+      item.put(TARGET_FIELD_ID, text(target.fieldId()));
+      item.put(SOURCES, text(JsonText.write(sourcePairs(material.sources()))));
+      item.put(OMITTED, number(material.omitted()));
+    });
+  }
+
+  private static List<Map<String, String>> sourcePairs(
+      List<FillSource> sources) {
+    List<Map<String, String>> pairs = new ArrayList<>();
+    for (FillSource source : sources) {
+      pairs.add(Map.of(SOURCE_ID, source.sourceId(), SOURCE_KIND,
+          source.kind().name(), SOURCE_LABEL, source.label(), SOURCE_TEXT,
+          source.text()));
+    }
+    return pairs;
+  }
+
+  private static List<FillSource> sources(Map<String, AttributeValue> item) {
+    if (!item.containsKey(SOURCES)) {
+      return List.of();
+    }
+    List<FillSource> sources = new ArrayList<>();
+    for (Map<String, String> pair : JsonText.read(item.get(SOURCES).s(),
+        PAIRS)) {
+      sources.add(new FillSource(pair.get(SOURCE_ID),
+          FillSource.Kind.valueOf(pair.get(SOURCE_KIND)),
+          pair.get(SOURCE_LABEL), pair.get(SOURCE_TEXT)));
+    }
+    return sources;
+  }
+
+  private static Optional<FillTarget> target(
+      Map<String, AttributeValue> item) {
+    return item.containsKey(TARGET_TASK_ID)
+        ? Optional.of(new FillTarget(item.get(TARGET_TASK_ID).s(),
+            item.get(TARGET_FIELD_ID).s()))
+        : Optional.empty();
+  }
+
+  private static int omitted(Map<String, AttributeValue> item) {
+    return item.containsKey(OMITTED)
+        ? Integer.parseInt(item.get(OMITTED).n())
+        : 0;
   }
 
   private static List<Map<String, String>> pairs(List<GivenAnswer> answers) {

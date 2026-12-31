@@ -32,6 +32,9 @@ import dev.processplatform.assistance.core.application.service.ReadSuggestionPar
 import dev.processplatform.assistance.core.application.service.RequestSuggestion;
 import dev.processplatform.assistance.core.application.service.ResolveSuggestion;
 import dev.processplatform.assistance.core.application.service.StopSuggestion;
+import dev.processplatform.assistance.core.domain.model.FillSource;
+import dev.processplatform.assistance.core.domain.model.SuggestionMaterial;
+import dev.processplatform.assistance.core.domain.model.SuggestionIntent;
 import dev.processplatform.assistance.core.domain.model.CancellationReport;
 import dev.processplatform.assistance.core.domain.model.ResolutionReport;
 import dev.processplatform.assistance.core.domain.model.StopReport;
@@ -56,6 +59,10 @@ public class SuggestionsResource {
   private static final Logger LOG = Logger
       .getLogger(SuggestionsResource.class);
   private static final String CANCELLATIONS = "SuggestionCancellations";
+  private static final String FILL_SOURCES = "FillContextSources";
+  private static final String FILL_OMITTED = "FillContextOmittedData";
+  private static final String FILL_LINE = "fill_context suggestionId=%s"
+      + " intent=%s sources=%d card_sources=%d omitted=%d";
   private static final String RESOLUTIONS = "SuggestionResolutions";
   private static final String OPEN = "open";
 
@@ -129,6 +136,7 @@ public class SuggestionsResource {
         .execute(new RequestSuggestion.Command(new WorkspaceId(workspaceId),
             new IdempotencyKey(idempotencyKey), hashOf(uri, body),
             body.toRequest(), body.editingDesign()))
+        .invoke(this::recordFillContext)
         .map(accepted -> RestResponse.status(RestResponse.Status.ACCEPTED,
             new SuggestionCreatedResponse(accepted.id().value())));
   }
@@ -307,6 +315,22 @@ public class SuggestionsResource {
   private static boolean isResolutionConflict(Throwable failure) {
     return failure instanceof AssistanceError error
         && error.code() == AssistanceError.Code.RESOLUTION_CONFLICT;
+  }
+
+  /** Quanto contexto o pedido de preenchimento juntou, sem o texto dele. */
+  private void recordFillContext(Suggestion accepted) {
+    SuggestionMaterial material = accepted.material();
+    if (accepted.intent() != SuggestionIntent.FILL_FIELD || material == null) {
+      return;
+    }
+    int sources = material.sources().size();
+    Map<String, String> intent = Map.of("intent", accepted.intent().value());
+    long ofTheCard = material.sources().stream()
+        .filter(source -> source.kind() == FillSource.Kind.CARD).count();
+    LOG.infof(FILL_LINE, accepted.id().value(), accepted.intent().value(),
+        sources, ofTheCard, material.omitted());
+    metrics.count(FILL_SOURCES, sources, intent);
+    metrics.count(FILL_OMITTED, material.omitted(), intent);
   }
 
   private void recordResolution(ResolutionReport report) {

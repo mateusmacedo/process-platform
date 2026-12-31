@@ -519,6 +519,8 @@ components:
           $ref: "#/components/schemas/Selection"
         document:
           $ref: "#/components/schemas/JsonObject"
+        target:
+          $ref: "#/components/schemas/Target"
     SuggestionCreatedResponse:
       type: object
       properties:
@@ -571,6 +573,13 @@ components:
         id:
           type: string
         status:
+          type: string
+    Target:
+      type: object
+      properties:
+        taskId:
+          type: string
+        fieldId:
           type: string
     UnguaranteedDataView:
       type: object

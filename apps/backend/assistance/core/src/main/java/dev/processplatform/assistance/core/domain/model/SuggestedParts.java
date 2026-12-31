@@ -53,6 +53,12 @@ final class SuggestedParts {
         : Optional.empty();
   }
 
+  /** Alguma parte que vale cita um trecho, já conferido na entrada dela. */
+  boolean quotesSomething() {
+    return standing().stream()
+        .anyMatch(part -> !part.sourceExcerpt().isBlank());
+  }
+
   int nextSeq() {
     return parts.stream().mapToInt(SuggestionPart::seq).max().orElse(0) + 1;
   }
@@ -96,6 +102,8 @@ final class SuggestedParts {
       SuggestionMaterial material) {
     return excerpt.isEmpty() || material.text().contains(excerpt)
         || material.answers().stream()
-            .anyMatch(given -> given.answer().contains(excerpt));
+            .anyMatch(given -> given.answer().contains(excerpt))
+        || material.sources().stream()
+            .anyMatch(source -> source.text().contains(excerpt));
   }
 }

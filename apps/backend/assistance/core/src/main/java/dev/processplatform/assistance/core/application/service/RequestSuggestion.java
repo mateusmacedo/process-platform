@@ -3,18 +3,27 @@ package dev.processplatform.assistance.core.application.service;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 
 import dev.processplatform.assistance.core.AssistanceError;
 import dev.processplatform.assistance.core.domain.model.AssistancePermission;
 import dev.processplatform.assistance.core.domain.model.AssistanceSettings;
+import dev.processplatform.assistance.core.domain.model.FillCard;
+import dev.processplatform.assistance.core.domain.model.FillSources;
+import dev.processplatform.assistance.core.domain.model.FillTarget;
+import dev.processplatform.assistance.core.domain.model.FillTask;
 import dev.processplatform.assistance.core.domain.model.MonthlySpend;
 import dev.processplatform.assistance.core.domain.model.PersonId;
 import dev.processplatform.assistance.core.domain.model.RequestLimits;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
 import dev.processplatform.assistance.core.domain.model.SuggestionBase;
 import dev.processplatform.assistance.core.domain.model.SuggestionId;
+import dev.processplatform.assistance.core.domain.model.SuggestionIntent;
 import dev.processplatform.assistance.core.domain.model.SuggestionRequest;
+import dev.processplatform.assistance.core.domain.model.WorkspaceGrants;
 import dev.processplatform.assistance.core.domain.model.WorkspaceId;
+import dev.processplatform.assistance.core.domain.port.out.FillCards;
+import dev.processplatform.assistance.core.domain.port.out.FillTasks;
 import dev.processplatform.assistance.core.domain.port.out.Grants;
 import dev.processplatform.assistance.core.domain.port.out.OpenRequestStore;
 import dev.processplatform.assistance.core.domain.port.out.ProcessDrafts;
@@ -58,7 +67,7 @@ public final class RequestSuggestion {
   /** O que o caso de uso guarda e de quem ele lê, além das permissões. */
   public record Ports(SettingsStore settings, ProcessDrafts drafts,
       Suggestions suggestions, Spending spending, SuggestionQueue queue,
-      OpenRequestStore openRequests) {
+      OpenRequestStore openRequests, FillTasks tasks, FillCards cards) {
 
     public Ports {
       Objects.requireNonNull(settings, "settings");
@@ -67,6 +76,19 @@ public final class RequestSuggestion {
       Objects.requireNonNull(spending, "spending");
       Objects.requireNonNull(queue, "queue");
       Objects.requireNonNull(openRequests, "openRequests");
+      Objects.requireNonNull(tasks, "tasks");
+      Objects.requireNonNull(cards, "cards");
+    }
+
+    /** Sem leitores de tarefa e cartão, para quem não pede preenchimento. */
+    public Ports(SettingsStore settings, ProcessDrafts drafts,
+        Suggestions suggestions, Spending spending, SuggestionQueue queue,
+        OpenRequestStore openRequests) {
+      this(settings, drafts, suggestions, spending, queue, openRequests,
+          (workspace, taskId) -> Uni.createFrom()
+              .failure(new UnsupportedOperationException("tasks")),
+          (workspace, cardId) -> Uni.createFrom()
+              .failure(new UnsupportedOperationException("cards")));
     }
   }
 
@@ -90,35 +112,31 @@ public final class RequestSuggestion {
   public Uni<Suggestion> execute(Command command) {
     command.request().requireTextUpTo(limits.textLength());
     return grants.in(command.workspace())
-        .invoke(granted -> {
-          granted.require(AssistancePermission.READ_PROCESSES);
-          granted.require(command.request().intent().permission());
-        })
+        .invoke(granted -> command.request().intent().permissions().stream()
+            .sorted().forEach(granted::require))
         .flatMap(granted -> ports.settings().of(command.workspace())
             .invoke(AssistanceSettings::requireEnabled)
-            .flatMap(settings -> accept(command, granted.person(),
-                settings)));
+            .flatMap(settings -> accept(command, granted, settings)));
   }
 
-  private Uni<Suggestion> accept(Command command, PersonId person,
+  private Uni<Suggestion> accept(Command command, WorkspaceGrants granted,
       AssistanceSettings settings) {
+    PersonId person = granted.person();
     Suggestion.Origin origin = new Suggestion.Origin(
         SuggestionId.of(command.workspace(), person, command.key()),
         command.workspace(), person, command.requestHash());
     return ports.suggestions().find(command.workspace(), origin.id())
         .flatMap(found -> found == null
-            ? create(command, origin, settings)
+            ? create(command, origin, granted, settings)
             : repeat(found, command, settings));
   }
 
   private Uni<Suggestion> create(Command command, Suggestion.Origin origin,
-      AssistanceSettings settings) {
+      WorkspaceGrants granted, AssistanceSettings settings) {
     Instant now = clock.instant();
     return ports.spending().of(command.workspace(), now)
         .invoke(MonthlySpend::requireRoom)
-        .flatMap(spend -> designOf(command))
-        .map(design -> Suggestion.requested(origin, command.request(),
-            design, limits, now))
+        .flatMap(spend -> requested(command, origin, granted, now))
         .call(this::takeSlot)
         .flatMap(suggestion -> ports.suggestions().create(suggestion)
             .onFailure()
@@ -126,6 +144,51 @@ public final class RequestSuggestion {
             .flatMap(created -> created.booleanValue()
                 ? enqueue(suggestion)
                 : repeatConcurrent(command, origin, settings)));
+  }
+
+  private Uni<Suggestion> requested(Command command, Suggestion.Origin origin,
+      WorkspaceGrants granted, Instant now) {
+    if (command.request().intent() == SuggestionIntent.FILL_FIELD) {
+      return requestedFill(command, origin, granted, now);
+    }
+    return designOf(command).map(design -> Suggestion.requested(origin,
+        command.request(), design, limits, now));
+  }
+
+  /**
+   * NOTE: a tarefa e o cartão são lidos com o token de quem pede, e o que a
+   * pessoa não pode responder é recusado antes de tomar a vaga.
+   */
+  private Uni<Suggestion> requestedFill(Command command,
+      Suggestion.Origin origin, WorkspaceGrants granted, Instant now) {
+    FillTarget target = command.request().target().orElseThrow();
+    return ports.tasks().read(command.workspace(), target.taskId())
+        .flatMap(task -> {
+          FillTask.Field asked = task.requireFillable(granted.person(),
+              target.fieldId(), now);
+          return cardOf(command.workspace(), granted, task.cardId())
+              .map(card -> Suggestion.requestedFill(origin, command.request(),
+                  FillSources.of(task, asked, card), task.omittedFields(),
+                  limits, now));
+        });
+  }
+
+  /** O cartão é opcional: sem a leitura dele, a tarefa basta. */
+  private Uni<Optional<FillCard>> cardOf(WorkspaceId workspace,
+      WorkspaceGrants granted, String cardId) {
+    if (!granted.holds(AssistancePermission.READ_BOARDS)) {
+      return Uni.createFrom().item(Optional.<FillCard>empty());
+    }
+    return ports.cards().read(workspace, cardId)
+        .map(Optional::of)
+        .onFailure(RequestSuggestion::isHiddenFromThePerson)
+        .recoverWithItem(Optional.empty());
+  }
+
+  private static boolean isHiddenFromThePerson(Throwable failure) {
+    return failure instanceof AssistanceError error
+        && (error.code() == AssistanceError.Code.NOT_FOUND
+            || error.code() == AssistanceError.Code.FORBIDDEN);
   }
 
   private Uni<Void> takeSlot(Suggestion suggestion) {

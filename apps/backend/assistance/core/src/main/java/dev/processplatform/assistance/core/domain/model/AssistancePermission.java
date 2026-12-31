@@ -18,7 +18,8 @@ public enum AssistancePermission {
   MANAGE_SUGGESTIONS("suggestions:manage"),
   READ_BOARDS("boards:read"),
   READ_EXECUTIONS("executions:read"),
-  READ_TASKS("tasks:read");
+  READ_TASKS("tasks:read"),
+  COMPLETE_TASKS("tasks:complete");
 
   private final String value;
 

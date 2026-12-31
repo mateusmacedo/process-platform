@@ -1,5 +1,6 @@
 package dev.processplatform.assistance.core.domain.model;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,9 @@ public record Proposal(List<ProposedOperation> operations,
     Explanation explanation, List<String> bypassedApprovals,
     List<StepChange> changedSteps, boolean partial,
     List<UnguaranteedData> unguaranteedData) {
+
+  private static final String OMITTED_DATA = "Parte dos dados da tarefa ou do "
+      + "cartão ficou de fora e não entrou na sugestão.";
 
   public Proposal {
     Objects.requireNonNull(explanation, "explanation");
@@ -72,6 +76,19 @@ public record Proposal(List<ProposedOperation> operations,
   }
 
   /** A mesma proposta, com os valores já na forma canônica. */
+  /** A proposta que diz, quando algum dado ficou de fora, que ficou. */
+  Proposal limitedBy(int omitted) {
+    if (omitted == 0) {
+      return this;
+    }
+    List<String> limitations = new ArrayList<>(explanation.limitations());
+    limitations.add(OMITTED_DATA);
+    Explanation limited = new Explanation(explanation.text(),
+        explanation.references(), limitations, explanation.fieldSuggestion());
+    return new Proposal(operations, openQuestions, examples, limited,
+        bypassedApprovals, changedSteps, partial, unguaranteedData);
+  }
+
   Proposal withContents(List<ProposedOperation> canonicalOperations,
       List<ProposedExample> canonicalExamples) {
     return new Proposal(canonicalOperations, openQuestions, canonicalExamples,
