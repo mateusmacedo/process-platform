@@ -1,3 +1,4 @@
+import described from '@org/contracts/conformance/described-process.json';
 import type {
   SuggestionOperation,
   SuggestionPart,
@@ -362,6 +363,29 @@ describe('materialize: responsável', () => {
     expect(pending).toEqual([
       { kind: 'assignee', ref: { nodeId: 'n2' }, text: 'o solicitante' },
     ]);
+  });
+});
+
+// O `process` confere, com o validador de verdade, que este desenho não tem
+// problema nenhum: `DescribedProcessValidationTest`.
+describe('materialize: o desenho aplicado', () => {
+  it('com os responsáveis escolhidos, é o que o process aceita', () => {
+    const { document, pending } = build({
+      assignees: new Map([
+        [itemKey({ nodeId: 'n2' }), { kind: 'anyMember' }],
+        [
+          itemKey({ nodeId: 'n4' }),
+          { kind: 'candidates', candidates: [{ kind: 'role', id: 'r-1' }] },
+        ],
+        [
+          itemKey({ nodeId: 'n6' }),
+          { kind: 'candidates', candidates: [{ kind: 'role', id: 'r-2' }] },
+        ],
+      ]),
+    });
+
+    expect(pending).toEqual([]);
+    expect(JSON.parse(serializeDocument(document))).toEqual(described);
   });
 });
 

@@ -120,6 +120,9 @@ tasks.named('processTestResources') {
   from(rootProject.file('packages/contracts/conformance/condition-writing-cases.json')) {
     into 'conformance'
   }
+  from(rootProject.file('packages/contracts/conformance/described-process.json')) {
+    into 'conformance'
+  }
   from(rootProject.file('infra/local/sample-stock/wsdl/estoque.wsdl')) {
     into 'sample-stock'
   }

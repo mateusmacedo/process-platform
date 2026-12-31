@@ -477,6 +477,15 @@
       "expression": "formulario.aceite == true"
     },
     {
+      "name": "campo: a urgência do exemplo de referência",
+      "target": "field",
+      "dataKey": "urgente",
+      "fieldType": "checkbox",
+      "operator": "==",
+      "value": "true",
+      "expression": "formulario.urgente == true"
+    },
+    {
       "name": "campo: caixa não está marcada",
       "target": "field",
       "dataKey": "aceite",

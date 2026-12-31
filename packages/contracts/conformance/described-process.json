@@ -1,0 +1,158 @@
+{
+  "version": 2,
+  "lanes": [],
+  "graph": {
+    "nodes": [
+      {
+        "id": "id-1",
+        "type": "start",
+        "position": { "x": 0, "y": 0 },
+        "data": { "label": "Início", "trigger": "manual" }
+      },
+      {
+        "id": "id-2",
+        "type": "human-task",
+        "position": { "x": 0, "y": 128 },
+        "data": {
+          "label": "Informar pedido",
+          "fields": [
+            {
+              "id": "id-11",
+              "label": "Valor",
+              "type": "number",
+              "required": true,
+              "key": "valor"
+            },
+            {
+              "id": "id-12",
+              "label": "Urgente",
+              "type": "checkbox",
+              "required": false,
+              "key": "urgente"
+            },
+            {
+              "id": "id-13",
+              "label": "Justificativa",
+              "type": "long-text",
+              "required": true,
+              "key": "justificativa",
+              "visibleWhen": "formulario.urgente == true"
+            }
+          ]
+        }
+      },
+      {
+        "id": "id-3",
+        "type": "decision",
+        "position": { "x": 0, "y": 256 },
+        "data": {
+          "label": "Valor alto?",
+          "branches": [
+            {
+              "id": "id-9",
+              "label": "Valor alto",
+              "condition": "etapas.informar_pedido.valor > 1000"
+            },
+            { "id": "id-10", "label": "Demais" }
+          ],
+          "automatic": true,
+          "defaultBranchId": "id-10"
+        }
+      },
+      {
+        "id": "id-4",
+        "type": "approval",
+        "position": { "x": 0, "y": 384 },
+        "data": {
+          "label": "Aprovação Diretoria",
+          "candidates": [{ "kind": "role", "id": "r-1" }]
+        }
+      },
+      {
+        "id": "id-5",
+        "type": "merge",
+        "position": { "x": 0, "y": 512 },
+        "data": { "label": "Convergência" }
+      },
+      {
+        "id": "id-6",
+        "type": "human-task",
+        "position": { "x": 0, "y": 640 },
+        "data": {
+          "label": "Compras",
+          "candidates": [{ "kind": "role", "id": "r-2" }]
+        }
+      },
+      {
+        "id": "id-7",
+        "type": "end",
+        "position": { "x": 0, "y": 768 },
+        "data": { "label": "Fim" }
+      },
+      {
+        "id": "id-8",
+        "type": "end",
+        "position": { "x": 0, "y": 896 },
+        "data": { "label": "Fim de recusa" }
+      }
+    ],
+    "edges": [
+      {
+        "id": "id-14",
+        "source": "id-1",
+        "target": "id-2",
+        "sourceHandle": "out",
+        "targetHandle": "in"
+      },
+      {
+        "id": "id-15",
+        "source": "id-2",
+        "target": "id-3",
+        "sourceHandle": "out",
+        "targetHandle": "in"
+      },
+      {
+        "id": "id-16",
+        "source": "id-3",
+        "target": "id-4",
+        "sourceHandle": "id-9",
+        "targetHandle": "in"
+      },
+      {
+        "id": "id-17",
+        "source": "id-3",
+        "target": "id-5",
+        "sourceHandle": "id-10",
+        "targetHandle": "in"
+      },
+      {
+        "id": "id-18",
+        "source": "id-4",
+        "target": "id-5",
+        "sourceHandle": "approved",
+        "targetHandle": "in"
+      },
+      {
+        "id": "id-19",
+        "source": "id-4",
+        "target": "id-8",
+        "sourceHandle": "rejected",
+        "targetHandle": "in"
+      },
+      {
+        "id": "id-20",
+        "source": "id-5",
+        "target": "id-6",
+        "sourceHandle": "out",
+        "targetHandle": "in"
+      },
+      {
+        "id": "id-21",
+        "source": "id-6",
+        "target": "id-7",
+        "sourceHandle": "out",
+        "targetHandle": "in"
+      }
+    ]
+  }
+}
