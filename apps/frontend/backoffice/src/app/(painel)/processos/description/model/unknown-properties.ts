@@ -104,7 +104,9 @@ function convertedKeys({ received, saved }: Element): readonly string[] {
 
 function lostInElement({ received, saved, path }: Comparison): string[] {
   const element = { received: membersOf(received), saved: membersOf(saved) };
-  const converted = convertedKeys(element).map((key) => `${path}.data.${key}`);
+  const converted = new Set(
+    convertedKeys(element).map((key) => `${path}.data.${key}`),
+  );
   const inData = lostInData({
     received: element.received.data,
     saved: element.saved.data,
@@ -112,7 +114,7 @@ function lostInElement({ received, saved, path }: Comparison): string[] {
   });
   return [
     ...lostKeys({ received, saved, path }),
-    ...inData.filter((lost) => !converted.includes(lost)),
+    ...inData.filter((lost) => !converted.has(lost)),
   ];
 }
 

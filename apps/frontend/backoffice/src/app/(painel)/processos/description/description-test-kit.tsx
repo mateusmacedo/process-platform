@@ -136,18 +136,19 @@ export async function until<T>(read: () => T): Promise<T> {
   return read();
 }
 
+/** WHY: a promessa faz o `act` esperar o que o clique dispara. */
+function click(button: HTMLElement) {
+  return act(() => Promise.resolve(fireEvent.click(button)));
+}
+
 export async function press(name: string | RegExp, scope = body()) {
   const button = await until(() => scope.getByRole('button', { name }));
-  await act(async () => {
-    fireEvent.click(button);
-  });
+  await click(button);
 }
 
 export async function pressNow(name: string, scope = body()) {
   const button = await scope.findByRole('button', { name });
-  await act(async () => {
-    fireEvent.click(button);
-  });
+  await click(button);
 }
 
 export async function createForDescription(screen: Screen) {
@@ -158,13 +159,9 @@ export async function createForDescription(screen: Screen) {
   fireEvent.change(within(dialog).getByLabelText('Nome do processo'), {
     target: { value: 'Compras com alçada' },
   });
-  await act(async () => {
-    fireEvent.click(
-      within(dialog).getByRole('button', {
-        name: 'Criar rascunho e descrever',
-      }),
-    );
-  });
+  await click(
+    within(dialog).getByRole('button', { name: 'Criar rascunho e descrever' }),
+  );
   await body().findByRole('textbox', { name: /descri/i });
 }
 

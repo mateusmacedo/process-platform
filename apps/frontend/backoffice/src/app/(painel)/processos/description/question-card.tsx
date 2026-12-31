@@ -1,5 +1,5 @@
 import { CButton, CFormInput } from '@coreui/react';
-import { type FormEvent, useEffect, useId, useState } from 'react';
+import { type SubmitEvent, useEffect, useId, useState } from 'react';
 
 import type { SuggestionQuestion } from '@/shared/api/assistance-contract';
 
@@ -32,7 +32,7 @@ export function QuestionCard({
     }
   }, [inputId]);
 
-  function submit(event: FormEvent) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (free.trim() !== '') {
       onAnswer(free.trim());

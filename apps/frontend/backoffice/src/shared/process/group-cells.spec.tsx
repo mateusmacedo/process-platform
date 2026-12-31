@@ -216,9 +216,9 @@ describe('grupo: recusa do serviço', () => {
     expect(document.activeElement).toBe(textbox('Sócios, linha 3, CNPJ'));
     const cell = textbox('Sócios, linha 3, CNPJ');
     expect(cell.getAttribute('aria-invalid')).toBe('true');
-    expect(textbox('Sócios, linha 1, CNPJ').getAttribute('aria-invalid')).toBe(
-      null,
-    );
+    expect(
+      textbox('Sócios, linha 1, CNPJ').getAttribute('aria-invalid'),
+    ).toBeNull();
   });
 
   it('mostra a recusa da linha inteira e a de lista e arquivo abaixo da célula', () => {
