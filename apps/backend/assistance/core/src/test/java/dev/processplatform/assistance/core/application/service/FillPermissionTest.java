@@ -1,6 +1,7 @@
 package dev.processplatform.assistance.core.application.service;
 
 import static dev.processplatform.assistance.core.support.TestAwait.awaitResult;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -14,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import dev.processplatform.assistance.core.AssistanceError;
 import dev.processplatform.assistance.core.domain.model.AssistancePermission;
 import dev.processplatform.assistance.core.domain.model.FillSamples;
+import dev.processplatform.assistance.core.domain.model.WorkspaceGrants;
+import dev.processplatform.assistance.core.domain.model.FillSource;
 import dev.processplatform.assistance.core.domain.model.Suggestion;
 import dev.processplatform.assistance.core.domain.model.SuggestionChange;
 import dev.processplatform.assistance.core.domain.model.SuggestionChanges;
@@ -76,11 +79,56 @@ class FillPermissionTest {
     AnswerBench bench = new AnswerBench();
     Suggestion pending = seeded(bench.scenario);
     bench.permissions.answer(FakePermissions.granted(
+        AssistancePermission.COMPLETE_TASKS, AssistancePermission.READ_TASKS,
+        AssistancePermission.READ_BOARDS));
+
+    bench.answer(pending.id());
+
+    assertFalse(bench.model.requests().isEmpty());
+  }
+
+  @Test
+  void answersWithoutTheReadingOfBoardsWhenNoSourceIsOfTheCard() {
+    AnswerBench bench = new AnswerBench();
+    Suggestion pending = FillSamples.pending(Scenario.WORKSPACE,
+        FakeGrants.ANA, "", withoutTheCard(), Scenario.NOW);
+    bench.scenario.store.seed(pending);
+    bench.permissions.answer(FakePermissions.granted(
         AssistancePermission.COMPLETE_TASKS, AssistancePermission.READ_TASKS));
 
     bench.answer(pending.id());
 
     assertFalse(bench.model.requests().isEmpty());
+  }
+
+  @Test
+  void stopsForWhoLostTheReadingOfTheCardThatIsASource() {
+    AnswerBench bench = new AnswerBench();
+    Suggestion pending = seeded(bench.scenario);
+    bench.permissions.answer(FakePermissions.granted(
+        AssistancePermission.COMPLETE_TASKS, AssistancePermission.READ_TASKS));
+
+    bench.answer(pending.id());
+
+    assertTrue(bench.model.requests().isEmpty());
+    assertEquals(SuggestionFailure.PERMISSION_REVOKED,
+        bench.stored(pending).failure());
+  }
+
+  @Test
+  void letsNobodyButTheAuthorEndIt() {
+    Suggestion pending = seeded(scenario);
+    scenario.grants.allow(Scenario.WORKSPACE, AssistancePermission.values());
+    WorkspaceGrants manager = awaitResult(scenario.grants
+        .actAs(FakeGrants.BRUNO).in(Scenario.WORKSPACE));
+    WorkspaceGrants author = awaitResult(scenario.grants
+        .actAs(FakeGrants.ANA).in(Scenario.WORKSPACE));
+
+    AssistanceError refused = assertThrows(AssistanceError.class,
+        () -> pending.requireCancellableBy(manager));
+
+    assertEquals(AssistanceError.Code.NOT_FOUND, refused.code());
+    assertDoesNotThrow(() -> pending.requireCancellableBy(author));
   }
 
   @Test
@@ -96,6 +144,11 @@ class FillPermissionTest {
     assertTrue(bench.model.requests().isEmpty());
     assertEquals(SuggestionFailure.PERMISSION_REVOKED,
         bench.stored(pending).failure());
+  }
+
+  private static List<FillSource> withoutTheCard() {
+    return FillSamples.sources().stream()
+        .filter(source -> source.kind() != FillSource.Kind.CARD).toList();
   }
 
   private static Suggestion seeded(Scenario target) {

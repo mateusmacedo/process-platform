@@ -4,7 +4,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -172,17 +174,30 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
 
   /**
    * Quem pediu cancela sempre, porque cancelar apaga o texto da pessoa. Outra
-   * pessoa precisa vê-la e ter {@code suggestions:manage}, e sem isso é como se
-   * a sugestão não existisse.
+   * pessoa precisa poder lê-la e ter {@code suggestions:manage}, e sem isso é
+   * como se a sugestão não existisse.
    */
   public void requireCancellableBy(WorkspaceGrants granted) {
     if (belongsTo(granted.person())) {
       return;
     }
-    if (!isVisibleToAnother(granted)
+    if (!isReadableByAnother(granted)
         || !granted.holds(AssistancePermission.MANAGE_SUGGESTIONS)) {
       throw AssistanceError.notFound();
     }
+  }
+
+  /**
+   * O que a pessoa precisa ter ainda para a resposta ser gerada: o que a
+   * intenção exige e a leitura do quadro, quando o cartão é uma das fontes.
+   */
+  public Set<AssistancePermission> permissionsToAnswer() {
+    Set<AssistancePermission> needed = new HashSet<>(intent.permissions());
+    if (material.sources().stream()
+        .anyMatch(source -> source.kind() == FillSource.Kind.CARD)) {
+      needed.add(AssistancePermission.READ_BOARDS);
+    }
+    return Set.copyOf(needed);
   }
 
   public boolean belongsTo(PersonId someone) {
@@ -190,11 +205,8 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
   }
 
   private boolean isReadableByAnother(WorkspaceGrants granted) {
-    return !intent.isReadableByAuthorOnly() && isVisibleToAnother(granted);
-  }
-
-  private boolean isVisibleToAnother(WorkspaceGrants granted) {
-    return granted.holds(AssistancePermission.READ_SUGGESTIONS)
+    return !intent.isReadableByAuthorOnly()
+        && granted.holds(AssistancePermission.READ_SUGGESTIONS)
         && granted.holds(intent.permission());
   }
 

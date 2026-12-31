@@ -18,6 +18,8 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 
 import dev.processplatform.assistance.core.AssistanceError;
 import dev.processplatform.assistance.core.application.service.PathSamples;
@@ -108,6 +110,18 @@ class PathExplanationResourceTest extends ApiTestBase {
     given().queryParam("cardId", PathSamples.CARD)
         .get("/v1/workspaces/w-2/assistance/explanations").then()
         .statusCode(404).body("error.code", is("not_found"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"cardId", "runId"})
+  void refusesAnIdentifierThatIsNotOne(String parameter) {
+    for (String malformed : List.of("a b", "a#b", "x".repeat(129))) {
+      Map<String, String> query = new HashMap<>(
+          Map.of("cardId", PathSamples.CARD, "runId", PathSamples.RUN));
+      query.put(parameter, malformed);
+      given().queryParams(query).get(EXPLANATIONS).then()
+          .statusCode(400).body("error.code", is("invalid_input"));
+    }
   }
 
   @Test

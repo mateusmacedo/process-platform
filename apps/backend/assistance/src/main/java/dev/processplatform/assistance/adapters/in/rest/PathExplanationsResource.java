@@ -3,6 +3,7 @@ package dev.processplatform.assistance.adapters.in.rest;
 import java.util.Optional;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
@@ -25,6 +26,9 @@ import io.smallrye.mutiny.Uni;
 @Authenticated
 @Produces(MediaType.APPLICATION_JSON)
 public class PathExplanationsResource {
+
+  /** Vazio vale como ausente; o resto segue o formato dos ids do serviço. */
+  private static final String IDENTIFIER = "^[^#\\s\\x00-\\x1F\\x7F]{0,128}$";
 
   private final ExplainPath explainPath;
 
@@ -53,7 +57,8 @@ public class PathExplanationsResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @GET
   public Uni<PathExplanationResponse> view(@RestPath String workspaceId,
-      @RestQuery @NotBlank String cardId, @RestQuery String runId) {
+      @RestQuery @NotBlank @Pattern(regexp = IDENTIFIER) String cardId,
+      @RestQuery @Pattern(regexp = IDENTIFIER) String runId) {
     PathExplanationLog log = new PathExplanationLog();
     return Uni.createFrom()
         .deferred(() -> explainPath
