@@ -142,7 +142,12 @@ final class PathExplanationReading {
     return Uni.createFrom()
         .deferred(() -> pages(runId, Optional.empty(), 1, facts, whole))
         .ifNoItem().after(budget.leftForTimeline())
-        .recoverWithItem(() -> null)
+        .recoverWithItem(() -> {
+          if (facts.isEmpty()) {
+            unavailable.add(PathExplanation.Source.EXECUTION);
+          }
+          return null;
+        })
         .onFailure().recoverWithItem(failure -> {
           miss(PathExplanation.Source.EXECUTION,
               AssistancePermission.READ_EXECUTIONS, failure);
