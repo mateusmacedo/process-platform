@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-
+import type { ApiError } from '@/shared/api/api-result';
 import type { AssistanceApi } from '@/shared/api/assistance-api';
 import type { SuggestionRequest } from '@/shared/api/assistance-contract';
 import {
   assistanceErrorMessage,
+  isAssistanceDisabled,
   suggestionFailureMessage,
 } from '@/shared/api/assistance-errors';
 import { usePanelApi } from '@/shared/api/panel-api-context';
@@ -52,7 +53,6 @@ function useTracking({ api, workspaceId }: TrackingParams) {
   const following = useRef<Following | null>(null);
   const generation = useRef(0);
   const sending = useRef(false);
-  const read = () => readInTurn({ api, following, setTracked });
 
   const forget = () => {
     generation.current += 1;
@@ -61,6 +61,16 @@ function useTracking({ api, workspaceId }: TrackingParams) {
     setHeldSince(null);
     setTracked(NOTHING_TRACKED);
   };
+
+  const end = (error: ApiError) => {
+    forget();
+    setTracked({
+      ...NOTHING_TRACKED,
+      errorMessage: assistanceErrorMessage(error),
+    });
+  };
+
+  const read = () => readInTurn({ api, following, setTracked, end });
 
   const follow = (target: FollowTarget) => {
     following.current = newFollowing(target);
@@ -100,6 +110,7 @@ function useTracking({ api, workspaceId }: TrackingParams) {
     sending,
     read,
     forget,
+    end,
     follow,
     retry,
   };
@@ -166,6 +177,10 @@ function useCommands({ api, workspaceId, tracking }: CommandsParams) {
         ? await api.cancelSuggestion(command)
         : await api.stopSuggestion(command);
     if (following.current !== current) {
+      return;
+    }
+    if (!result.ok && isAssistanceDisabled(result.error)) {
+      tracking.end(result.error);
       return;
     }
     if (!result.ok) {
@@ -255,5 +270,6 @@ export function useSuggestion(params: UseSuggestionParams) {
     pause: () => setHeldSince(tracked.parts.length),
     unpause: () => setHeldSince(null),
     reset: tracking.forget,
+    end: tracking.end,
   };
 }

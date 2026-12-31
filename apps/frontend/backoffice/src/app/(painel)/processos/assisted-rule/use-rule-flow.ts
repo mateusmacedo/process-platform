@@ -72,6 +72,7 @@ function useRuleApplication({
     partial: false,
     toEditor: withRuleData,
     onObsolete: discardAsObsolete,
+    onDisabled: suggestion.end,
     onApplied,
   });
   const dropStale = useEffectEvent(discardAsObsolete);

@@ -1,11 +1,13 @@
 import { act, renderHook } from '@testing-library/react';
 import { Activity, type ReactNode } from 'react';
 
+import { failed, kindOfStatus } from '@/shared/api/api-result';
 import {
   createFakeAssistanceApi,
   type FakeAssistanceApi,
   type FakeProgress,
 } from '@/shared/api/assistance-api-fake';
+import { ASSISTANCE_DISABLED_MESSAGE } from '@/shared/api/assistance-errors';
 import { RealtimeProvider } from '@/shared/api/realtime-context';
 import { changeOf, createFakeChannel } from '@/shared/api/realtime-test-kit';
 
@@ -38,6 +40,30 @@ type Setup = ReturnType<typeof setup>;
 
 async function elapse(ms: number) {
   await act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
+const DISABLED = failed({
+  kind: kindOfStatus(409),
+  status: 409,
+  problem: {
+    type: 'assistance_disabled',
+    title: 'assistance_disabled',
+    status: 409,
+  },
+});
+
+/** O pedido acabou na tela: sem etapa, sem partes, sem pausa e com um aviso só. */
+function expectEndedByDisabling({ hook }: Setup) {
+  expect(hook.result.current).toMatchObject({
+    phase: 'idle',
+    phaseLabel: '',
+    suggestionId: null,
+    parts: [],
+    paused: false,
+    testAnswer: false,
+    errorMessage: ASSISTANCE_DISABLED_MESSAGE,
+    failureMessage: undefined,
+  });
 }
 
 const STEP_MS = 10;
@@ -292,6 +318,57 @@ describe('useSuggestion', () => {
     expect(context.hook.result.current.phase).toBe('failed');
     expect(context.channel.closed).toContain(0);
   });
+
+  it('encerra o pedido em andamento quando a operação é desligada e não relê mais', async () => {
+    const context = await requested();
+    context.api.addPart('s-1', { kind: 'understanding' });
+    await elapse(1_000);
+    act(() => context.hook.result.current.pause());
+    context.readSuggestion.mockResolvedValue(DISABLED);
+
+    await elapse(2_000);
+    const reads = context.readSuggestion.mock.calls.length;
+    await elapse(POLL_LIMIT_MS * 2);
+
+    expectEndedByDisabling(context);
+    expect(context.readSuggestion).toHaveBeenCalledTimes(reads);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('fecha o canal do pedido que o desligar da operação invalidou', async () => {
+    const context = await requested();
+    await connect(context);
+    context.readSuggestion.mockResolvedValue(DISABLED);
+
+    await notify(context);
+
+    expectEndedByDisabling(context);
+    expect(context.channel.closed).toContain(0);
+  });
+
+  it('encerra o pedido retomado com a operação desligada', async () => {
+    const context = setup();
+    context.readSuggestion.mockResolvedValue(DISABLED);
+
+    await act(() => context.hook.result.current.resume('s-1'));
+
+    expectEndedByDisabling(context);
+  });
+
+  it.each([
+    ['cancel', 'cancelSuggestion'],
+    ['stop', 'stopSuggestion'],
+  ] as const)(
+    'encerra o pedido quando o %s é recusado pela operação desligada',
+    async (command, call) => {
+      const context = await requested();
+      vi.spyOn(context.api, call).mockResolvedValue(DISABLED);
+
+      await act(() => context.hook.result.current[command]());
+
+      expectEndedByDisabling(context);
+    },
+  );
 
   it('para de acompanhar ao sair da tela', async () => {
     const context = await requested();

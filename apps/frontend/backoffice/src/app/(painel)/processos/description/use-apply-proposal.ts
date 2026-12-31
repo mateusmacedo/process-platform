@@ -1,7 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-
+import type { ApiError } from '@/shared/api/api-result';
 import type { SuggestionResolutionBody } from '@/shared/api/assistance-contract';
-import { assistanceErrorMessage } from '@/shared/api/assistance-errors';
+import {
+  assistanceErrorMessage,
+  isAssistanceDisabled,
+} from '@/shared/api/assistance-errors';
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import { createIntentKeys } from '@/shared/hooks/use-intent-key';
 
@@ -31,6 +34,8 @@ export interface ApplyProposalParams {
   readonly proposed: ProcessDocument;
   readonly partial: boolean;
   readonly onObsolete: () => void;
+  /** A operação assistida foi desligada com a proposta na tela. */
+  readonly onDisabled: (error: ApiError) => void;
   readonly onApplied: () => void;
   /** Como a proposta entra no documento do editor; sem ele, substitui o documento inteiro. */
   readonly toEditor?: (change: EditorChange) => EditorDocument;
@@ -68,6 +73,7 @@ export function useApplyProposal({
   proposed,
   partial,
   onObsolete,
+  onDisabled,
   onApplied,
   toEditor = editorDocumentOf,
 }: ApplyProposalParams) {
@@ -119,6 +125,10 @@ export function useApplyProposal({
       suggestionId,
       afterPart: 0,
     });
+    if (!reading.ok && isAssistanceDisabled(reading.error)) {
+      onDisabled(reading.error);
+      return false;
+    }
     if (!reading.ok) {
       setProblem(assistanceErrorMessage(reading.error));
       return false;

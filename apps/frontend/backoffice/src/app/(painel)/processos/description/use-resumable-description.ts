@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 
 import { useSession } from '@/core/session/session-context';
+import type { ApiError } from '@/shared/api/api-result';
 import type { AssistanceApi } from '@/shared/api/assistance-api';
 import type { SuggestionData } from '@/shared/api/assistance-contract';
+import { isAssistanceDisabled } from '@/shared/api/assistance-errors';
 
 import {
   type GuardedRequest,
@@ -24,6 +26,10 @@ export interface ResumableDescriptionParams {
 /** Diz se o pedido ainda tem o que mostrar: em andamento ou com a proposta pronta. */
 function isResumable({ status }: SuggestionData): boolean {
   return status === 'pending' || status === 'ready';
+}
+
+function isGone(error: ApiError): boolean {
+  return error.kind === 'not-found' || isAssistanceDisabled(error);
 }
 
 /**
@@ -64,7 +70,7 @@ export function useResumableDescription({
       }
       const gone = result.ok
         ? !isResumable(result.value)
-        : result.error.kind === 'not-found';
+        : isGone(result.error);
       if (gone) {
         removeRequestGuard(owner);
         return;
