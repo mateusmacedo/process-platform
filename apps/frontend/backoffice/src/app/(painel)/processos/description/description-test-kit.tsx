@@ -1,4 +1,12 @@
-import { act, fireEvent, render, within } from '@testing-library/react';
+import {
+  act,
+  type BoundFunctions,
+  fireEvent,
+  type queries,
+  type RenderResult,
+  render,
+  within,
+} from '@testing-library/react';
 
 import { SessionProvider } from '@/core/session/session-context';
 import { SwitchGuardProvider } from '@/core/session/switch-guards';
@@ -69,7 +77,15 @@ function spiedAssistance(fake: FakeAssistanceApi) {
   };
 }
 
-export async function openWorkspace(setup: Setup = {}) {
+export interface Screen {
+  readonly view: RenderResult;
+  readonly scope: BoundFunctions<typeof queries>;
+  readonly processes: FakeProcessApi;
+  readonly fake: FakeAssistanceApi;
+  readonly assistance: ReturnType<typeof spiedAssistance>;
+}
+
+export async function openWorkspace(setup: Setup = {}): Promise<Screen> {
   const processes = setup.processes ?? fakeProcessApi(twoProcesses());
   processes.setNodeTypes(panelNodeTypes());
   const fake = setup.assistance ?? newAssistance(setup.enabled ?? true);
@@ -97,8 +113,6 @@ export async function openWorkspace(setup: Setup = {}) {
     : scope.findByLabelText('Canvas do processo'));
   return { view, scope, processes, fake, assistance };
 }
-
-export type Screen = Awaited<ReturnType<typeof openWorkspace>>;
 
 export function body() {
   return within(document.body);
@@ -162,7 +176,7 @@ export async function ask() {
   await press(/^gerar/i);
 }
 
-export async function describing(setup: Setup = {}) {
+export async function describing(setup: Setup = {}): Promise<Screen> {
   const screen = await openWorkspace(setup);
   await createForDescription(screen);
   await ask();
@@ -251,7 +265,7 @@ export async function reveal(parts: number = PROPOSAL.length) {
   }
 }
 
-export async function previewReady(setup: Setup = {}) {
+export async function previewReady(setup: Setup = {}): Promise<Screen> {
   const screen = await describing(setup);
   send(screen);
   finish(screen);
