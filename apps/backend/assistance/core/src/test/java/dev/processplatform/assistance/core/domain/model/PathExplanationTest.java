@@ -378,6 +378,23 @@ class PathExplanationTest {
     assertEquals(List.of(true), lastRecords(twice));
   }
 
+  @Test
+  void listsTheSilentSourcesInTheSameOrderWhateverFailedFirst() {
+    PathExplanation explanation = PathExplanation.of(
+        new PathExplanationSources(PathSamples.card(), Optional.empty(),
+            List.of(), false, Optional.empty(), List.of(), false, List.of(),
+            List.of(PathExplanation.Source.TASKS,
+                PathExplanation.Source.DEFINITION,
+                PathExplanation.Source.EXECUTION)),
+        new FakeReadExpressions(), GENERATED_AT);
+
+    assertEquals(
+        List.of(PathExplanation.Source.EXECUTION,
+            PathExplanation.Source.DEFINITION, PathExplanation.Source.TASKS),
+        explanation.limitations().stream()
+            .flatMap(limitation -> limitation.source().stream()).toList());
+  }
+
   private static List<Boolean> lastRecords(PathExplanation explanation) {
     return statements(explanation, PathExplanation.StatementKind.DECISION)
         .stream().flatMap(statement -> statement.data().stream())

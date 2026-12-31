@@ -30,9 +30,9 @@ public class ExplainedVersionsAdapter implements ExplainedVersions {
   public Uni<Graph> read(WorkspaceId workspace, String processId,
       int version) {
     return queries
-        .ask("process", caller -> client.version(caller, workspace.value(),
-            processId, version))
-        .map(ExplainedVersionsAdapter::graphOf);
+        .askSource("process", caller -> client
+            .version(caller, workspace.value(), processId, version)
+            .map(ExplainedVersionsAdapter::graphOf));
   }
 
   private static Graph graphOf(ProcessClient.Version version) {

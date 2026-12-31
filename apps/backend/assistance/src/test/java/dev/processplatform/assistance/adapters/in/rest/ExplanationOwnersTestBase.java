@@ -71,6 +71,21 @@ abstract class ExplanationOwnersTestBase extends ApiTestBase {
     script(path, "", 200, body, SLOW_MILLIS);
   }
 
+  static void assertOneSourceLine(String ending) {
+    try (CapturedLines lines = CapturedLines.of("dev.processplatform")) {
+      explain().then().statusCode(200);
+
+      assertEquals(1,
+          lines.containing("Source query failed " + ending).size(),
+          () -> lines.all().toString());
+    }
+  }
+
+  static void delaysPage(String path, String cursor, String body,
+      int delayMillis) {
+    script(path, cursor, 200, body, delayMillis);
+  }
+
   private static void script(String path, String cursor, int status,
       String body, int delayMillis) {
     given().contentType(ContentType.JSON)

@@ -33,20 +33,26 @@ public class ExplainedTasksAdapter implements ExplainedTasks {
   @Override
   public Uni<PathExplanationTask> read(WorkspaceId workspace, String taskId) {
     return queries
-        .ask(SERVICE,
-            caller -> client.task(caller, workspace.value(), taskId))
-        .map(ExplainedTasksAdapter::taskOf);
+        .askSource(SERVICE, caller -> client
+            .task(caller, workspace.value(), taskId)
+            .map(ExplainedTasksAdapter::taskOf));
   }
 
   @Override
   public Uni<PathExplanationPage<PathExplanationTask>> openOf(
       WorkspaceId workspace, String boardId, Optional<String> cursor) {
     return queries
-        .ask(SERVICE, caller -> client.tasks(caller, workspace.value(), OPEN,
-            boardId, cursor.orElse(null)))
-        .map(page -> new PathExplanationPage<>(
-            page.items().stream().map(ExplainedTasksAdapter::taskOf).toList(),
-            Optional.ofNullable(page.nextCursor())));
+        .askSource(SERVICE, caller -> client
+            .tasks(caller, workspace.value(), OPEN, boardId,
+                cursor.orElse(null))
+            .map(ExplainedTasksAdapter::pageOf));
+  }
+
+  private static PathExplanationPage<PathExplanationTask> pageOf(
+      TaskClient.Tasks tasks) {
+    return new PathExplanationPage<>(
+        tasks.items().stream().map(ExplainedTasksAdapter::taskOf).toList(),
+        Optional.ofNullable(tasks.nextCursor()));
   }
 
   private static PathExplanationTask taskOf(TaskClient.Task task) {

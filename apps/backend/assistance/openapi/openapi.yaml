@@ -210,6 +210,12 @@ components:
           type: string
         reference:
           $ref: "#/components/schemas/ReferenceView"
+        source:
+          type: string
+          enum:
+          - execution
+          - definition
+          - tasks
     LinkedRunView:
       type: object
       properties:

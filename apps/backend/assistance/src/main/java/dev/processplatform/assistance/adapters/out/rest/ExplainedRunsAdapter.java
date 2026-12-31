@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.jboss.logging.Logger;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -25,6 +26,8 @@ import io.smallrye.mutiny.Uni;
 @ApplicationScoped
 public class ExplainedRunsAdapter implements ExplainedRuns {
 
+  private static final Logger LOG = Logger
+      .getLogger(ExplainedRunsAdapter.class);
   private static final String SERVICE = "run";
   private static final int CARD_RUN_PAGES = 10;
 
@@ -50,45 +53,60 @@ public class ExplainedRunsAdapter implements ExplainedRuns {
   private Uni<Optional<String>> latestFrom(WorkspaceId workspace,
       String cardId, String cursor, Optional<String> seen, int page) {
     return queries
-        .ask(SERVICE,
-            caller -> client.ofCard(caller, workspace.value(), cardId, cursor))
+        .askSource(SERVICE, caller -> client
+            .ofCard(caller, workspace.value(), cardId, cursor)
+            .map(ExplainedRunsAdapter::runIdsOf))
         .flatMap(runs -> {
           Optional<String> latest = lastOf(runs.items()).or(() -> seen);
-          if (runs.nextCursor() == null) {
+          Optional<String> next = runs.next();
+          if (next.isEmpty()) {
             return Uni.createFrom().item(latest);
           }
           if (page == CARD_RUN_PAGES) {
+            LOG.warnf("Source query failed service=%s reason=too_many_runs",
+                SERVICE);
             return Uni.createFrom().failure(new IllegalStateException(
                 "Execuções demais no cartão"));
           }
-          return latestFrom(workspace, cardId, runs.nextCursor(), latest,
+          return latestFrom(workspace, cardId, next.get(), latest,
               page + 1);
         });
   }
 
-  private static Optional<String> lastOf(List<RunClient.RunId> runs) {
-    return runs.isEmpty()
+  private static PathExplanationPage<String> runIdsOf(RunClient.Runs runs) {
+    return new PathExplanationPage<>(
+        runs.items().stream().map(RunClient.RunId::runId).toList(),
+        Optional.ofNullable(runs.nextCursor()));
+  }
+
+  private static Optional<String> lastOf(List<String> runIds) {
+    return runIds.isEmpty()
         ? Optional.empty()
-        : Optional.of(runs.get(runs.size() - 1).runId());
+        : Optional.of(runIds.get(runIds.size() - 1));
   }
 
   @Override
   public Uni<PathExplanationRun> view(WorkspaceId workspace, String runId) {
     return queries
-        .ask(SERVICE,
-            caller -> client.run(caller, workspace.value(), runId))
-        .map(ExplainedRunsAdapter::runOf);
+        .askSource(SERVICE, caller -> client
+            .run(caller, workspace.value(), runId)
+            .map(ExplainedRunsAdapter::runOf));
   }
 
   @Override
   public Uni<PathExplanationPage<PathExplanationFact>> timeline(
       WorkspaceId workspace, String runId, Optional<String> cursor) {
     return queries
-        .ask(SERVICE, caller -> client.timeline(caller, workspace.value(),
-            runId, cursor.orElse(null)))
-        .map(page -> new PathExplanationPage<>(
-            page.items().stream().map(ExplainedRunsAdapter::factOf).toList(),
-            Optional.ofNullable(page.nextCursor())));
+        .askSource(SERVICE, caller -> client
+            .timeline(caller, workspace.value(), runId, cursor.orElse(null))
+            .map(ExplainedRunsAdapter::factsOf));
+  }
+
+  private static PathExplanationPage<PathExplanationFact> factsOf(
+      RunClient.Timeline timeline) {
+    return new PathExplanationPage<>(
+        timeline.items().stream().map(ExplainedRunsAdapter::factOf).toList(),
+        Optional.ofNullable(timeline.nextCursor()));
   }
 
   private static PathExplanationRun runOf(RunClient.Run run) {

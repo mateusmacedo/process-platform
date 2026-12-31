@@ -113,9 +113,13 @@ class ExplainedRunsClientTest extends ExplanationOwnersTestBase {
   void treatsAnEleventhPageAsNoAnswer() {
     pagesOfRuns("p11");
 
-    explain().then().statusCode(200).body("runId", nullValue())
-        .body("limitations.code", hasItem(GAP));
+    try (CapturedLines lines = CapturedLines.of("dev.processplatform")) {
+      explain().then().statusCode(200).body("runId", nullValue())
+          .body("limitations.code", hasItem(GAP));
 
+      assertEquals(1, lines.containing("reason=too_many_runs").size(),
+          () -> lines.all().toString());
+    }
     assertEquals(10, receivedAt(RUNS_PATH).size());
     assertEveryCallCarriesTheCaller();
   }
@@ -181,6 +185,21 @@ class ExplainedRunsClientTest extends ExplanationOwnersTestBase {
   }
 
   @ParameterizedTest
+  @ValueSource(ints = {403, 404, 500})
+  void writesWhyTheRunWasNotRead(int status) {
+    refuses(RUNS_PATH, status);
+
+    try (CapturedLines lines = CapturedLines.of("dev.processplatform")) {
+      explain().then().statusCode(200);
+
+      assertEquals(1,
+          lines.containing(
+              "Source query failed service=run reason=status_" + status).size(),
+          () -> lines.all().toString());
+    }
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = {"list", "view"})
   void keepsTheCallerAfterTheRunTimesOut(String call) {
     boolean list = call.equals("list");
@@ -204,6 +223,64 @@ class ExplainedRunsClientTest extends ExplanationOwnersTestBase {
     explainedWithoutLeaking(ExplanationOwnersTestBase::explain).then()
         .statusCode(200).body("runId", nullValue())
         .body("limitations.code", hasItem(GAP));
+  }
+
+  @Test
+  void writesThatTheAnswerOfTheRunCouldNotBeRead() {
+    answers(RUNS_PATH, "{\"items\":[segredoDoDono");
+
+    try (CapturedLines lines = CapturedLines.of("dev.processplatform")) {
+      explain().then().statusCode(200);
+
+      assertEquals(1,
+          lines.containing(
+              "Source query failed service=run reason=unreadable_body").size(),
+          () -> lines.all().toString());
+    }
+  }
+
+  // WHY: a primeira página chega antes do prazo por chamada e a segunda ainda
+  // está no ar quando o prazo da linha do tempo vence, o que cancela a consulta.
+  @Test
+  void writesNoFailureForTheTimelineCutAfterItsFirstPage() {
+    delaysPage(TIMELINE_PATH, "",
+        OwnerBodies.page(OwnerBodies.decidedEntry(), "t2"), SLOW_MILLIS / 2);
+    delaysPage(TIMELINE_PATH, "t2",
+        OwnerBodies.page(OwnerBodies.childEntry(), null), SLOW_MILLIS);
+
+    try (CapturedLines lines = CapturedLines.of("dev.processplatform")) {
+      explain().then().statusCode(200)
+          .body("limitations.code", hasItem("timeline_truncated"))
+          .body("limitations.code", not(hasItem(GAP)));
+
+      assertEquals(List.of(), lines.containing("Source query failed"));
+      assertEquals(1,
+          lines.containing("Source query cut service=run reason=cancelled")
+              .size(),
+          () -> lines.all().toString());
+    }
+  }
+
+  @Test
+  void writesWhyTheViewOfTheRunCouldNotBeUnderstood() {
+    answers(RUN_PATH, OwnerBodies.run(OwnerBodies.closing("ontem")));
+
+    assertOneSourceLine("service=run reason=DateTimeParseException");
+  }
+
+  @Test
+  void writesWhyTheTimelineCouldNotBeUnderstood() {
+    answers(TIMELINE_PATH, OwnerBodies.page(OwnerBodies.decidedEntry()
+        .replace("2026-12-29T11:00:00Z", "ontem"), null));
+
+    assertOneSourceLine("service=run reason=DateTimeParseException");
+  }
+
+  @Test
+  void writesWhyTheRunsOfTheCardCouldNotBeUnderstood() {
+    answers(RUNS_PATH, "{}");
+
+    assertOneSourceLine("service=run reason=");
   }
 
   @Test

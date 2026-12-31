@@ -78,6 +78,25 @@ class TaskClientTest extends ExplanationOwnersTestBase {
   }
 
   @Test
+  void writesWhyTheTaskWasNotRead() {
+    refuses(TASK_PATH, 500);
+    assertOneSourceLine("service=task reason=status_500");
+
+    answers(TASK_PATH, "{}");
+    assertOneSourceLine("service=task reason=");
+  }
+
+  @Test
+  void writesWhyTheOpenTasksWereNotRead() {
+    refuses(RUNS_PATH, 403);
+    refuses(TASKS_PATH, 500);
+    assertOneSourceLine("service=task reason=status_500");
+
+    answers(TASKS_PATH, OwnerBodies.page("{}", null));
+    assertOneSourceLine("service=task reason=");
+  }
+
+  @Test
   void asksTheOpenTasksOfTheBoardPageByPage() {
     refuses(RUNS_PATH, 403);
     answers(TASKS_PATH, OwnerBodies.page(
