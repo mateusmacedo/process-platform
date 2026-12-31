@@ -780,3 +780,140 @@ As quinze decisões do contrato, com as opções, estão em `GH-275-levantamento
 - **Posição dos blocos (E14)**: 1) cada bloco entra na próxima linha livre e não se move mais; 2) reorganizar no fim; 3) segurar o bloco até a ligação chegar. **Escolhida**: 1, porque bloco que pula contraria o que o mantenedor pediu; perde: os ramos ficam empilhados, e a pessoa organiza depois pelo comando do editor.
 - **Rascunho com propriedade que o editor não conhece (4.6)**: 1) bloquear só o "Aplicar", dizendo o motivo; 2) ensinar o editor a preservar tudo. **Escolhida**: 1; perde: esse rascunho não recebe proposta.
 - **Achados do Sonar no PR da #276**: 97, todos corrigidos na causa pelo backend (retorno `sonar-276-backend.md`), sem marcar nem suprimir.
+
+### 110. Contrato de "Descrever processo" (passo P0a da #278) (30/12/2026, 19:15)
+
+Origem: `GH-275-levantamento/retornos/descrever-p0a-backend.md`, seção "Decisões", aceitas depois da leitura e da conferência dos comandos do agente.
+
+- **Porta do desfecho**: 1) método em `Suggestions`; 2) porta nova `SuggestionResolutions`. **Escolhida**: 2, como a `SuggestionStops`, porque não quebra quem já implementa a primeira.
+- **Quem pode registrar o desfecho**: 1) `404` para todo não autor; 2) `403` para quem vê a sugestão e `404` para os demais. **Escolhida**: 2, sem revelar o identificador a quem não vê.
+- **Repetição**: 1) comparar o desfecho e a contagem de problemas; 2) só o desfecho. **Escolhida**: 2: vale o que foi gravado primeiro, e desfecho diferente responde `409` `resolution_conflict`.
+- **Sugestão ainda em andamento e chave do espaço desligada**: 1) recusar; 2) aceitar. **Escolhida**: 2, porque parar e aplicar pode chegar antes do encerramento, e o registro não chama o modelo.
+- **Contagem de problemas**: 1) números inteiros; 2) a lista de problemas. **Escolhida**: 1, que não guarda texto da pessoa.
+- **Tipos de operação no contrato**: 1) lista fechada; 2) texto, como hoje. **Escolhida**: 2, para não mudar o contrato existente nesta parte.
+
+### 111. Porta da inferência para os adaptadores (passo P1 da #277) (30/12/2026, 19:15)
+
+Origem: `GH-275-levantamento/retornos/porta-277-backend.md`, na branch da #277.
+
+- **Ordem dos tokens de cache em `InferenceUsage`**: 1) no fim; 2) ao lado da entrada. **Escolhida**: 1, que preserva o construtor existente.
+- **Continuação no texto dos registros**: 1) só o contrato pede para não mostrar; 2) `PastTurn` e `TurnEnded` também escondem. **Escolhida**: 2: a garantia não depende de cada adaptador.
+- **Total de entrada menor que o cache**: 1) recusar no construtor; 2) documentar e recusar só negativo. **Escolhida**: 2, porque um número estranho do fornecedor derrubaria uma volta já paga.
+- **Medida dos tokens de cache**: 1) criar agora; 2) deixar para o passo que liga os adaptadores. **Escolhida**: 2, com teste próprio; até lá o número sai na linha da sugestão.
+
+### 112. Modelo do painel de "Descrever processo" (passo P0b da #278) (30/12/2026, 19:30)
+
+Origem: `GH-275-levantamento/retornos/descrever-p0b-frontend.md`, seção "Decisões".
+
+- **Tarefa ou aprovação nova sem responsável na proposta**: 1) gravar sem `candidates`, o que deixa qualquer membro responder, como propôs o frontend; 2) gravar `candidates: []` e a pendência "escolha quem responde", como no vínculo sem escolha (E13). **Escolhida**: 2, mudando a proposta do agente: ninguém pediu que qualquer membro respondesse, e "Qualquer membro" segue como escolha explícita da pessoa. Perde: um passo a mais antes de publicar.
+- **`materialize`**: 1) documento e partes; 2) objeto com identidades, posições, itens fora e responsáveis. **Escolhida**: 2: função pura, a mesma para a prévia e para o aplicar.
+- **Pendência num bloco que já existia**: 1) apagar os candidatos de antes; 2) não mexer e manter a pendência à vista. **Escolhida**: 2.
+- **Chave dos mapas**: 1) o id temporário; 2) `itemKey`, com bloco, ramo e campo. **Escolhida**: 2, porque ramo e campo só são únicos dentro do bloco.
+- **Texto do `resolution_conflict`**: `shared/api/assistance-errors.ts` entra na lista de arquivos do passo P5.
+
+### 113. Testes do serviço da #278 e dos adaptadores da #277 (30/12/2026, 19:35)
+
+Origem: `descrever-p1-qa.md` e, na branch da #277, `adaptadores-p5-backend.md` e `adaptadores-p6-qa.md`, seções "Decisões".
+
+- **Vermelho em Java antes do código**: 1) esperar a trava, ocupada por mais de uma hora, para ver cada teste falhar; 2) seguir com a implementação e provar cada teste pela sabotagem depois. **Escolhida**: 2: os testes foram escritos antes e contra assinaturas que lançam erro, e a sabotagem prova mais do que a falha por falta de corpo. Perde: a ordem vermelho e verde só foi vista rodando no Go (3 falhas esperadas).
+- **Resposta de redirecionamento do fornecedor**: 1) falha transitória; 2) configuração errada, sem seguir. **Escolhida**: 2: seguir levaria a chave a outro endereço, e repetir não resolve.
+- **Preço por token**: 1) micros por milhão de tokens, em inteiro; 2) decimal por token. **Escolhida**: 1, exato e comparável; o custo arredonda para cima, para o gasto nunca ser subestimado.
+- **Tarifa de contexto longo**: 1) parte dos preços do modelo; 2) constante no adaptador. **Escolhida**: 1.
+- **Exemplo do caso D-01**: 1) um arquivo por rodada; 2) as cinco rodadas num arquivo. **Escolhida**: 2.
+- **Teste do texto das instruções**: 1) fixar as frases; 2) não testar a prosa, e sim o que o contrato recusa. **Escolhida**: 2.
+
+### 114. Código do serviço da #278 e dos adaptadores da #277 (30/12/2026, 19:50)
+
+Origem: `descrever-p2-backend.md`, `descrever-p4-qa.md` e, na branch da #277, `adaptadores-p7-backend.md`.
+
+- **Teste da chamada entregue antes do fim**: na Anthropic, o roteiro mandava metade do argumento e nunca o resto. 1) mudar o código para aceitar argumento cortado; 2) corrigir o roteiro, com a chamada inteira e ainda aberta. **Escolhida**: 2: o código que descarta argumento cortado está certo, e o teste continua exigindo que só a chamada fechada saia.
+- **Dois ramos padrão na mesma decisão**: 1) vale o último; 2) recusar. **Escolhida**: 2, porque é ambíguo.
+- **Modo automático da decisão criada pela IA**: 1) gravado no serviço; 2) gravado pelo painel ao montar o bloco. **Escolhida**: 2: a proposta não leva o grafo, e é o painel que o monta.
+- **Ramo padrão que já tem condição gravada**: 1) recusar já no serviço; 2) deixar para a validação do desenho. **Escolhida**: 2 por ora: a regra de publicação já barra; fica como limite registrado.
+- **Outros erros 4xx do fornecedor**: 1) transitório; 2) configuração errada, menos o 408, que se repete. **Escolhida**: 2.
+- **Fim por motivo desconhecido**: 1) sucesso; 2) fora do formato, contando o gasto. **Escolhida**: 2: não passa por sucesso e não perde o que foi cobrado.
+- **Fila de eventos do adaptador**: 1) limitada; 2) sem limite próprio. **Escolhida**: 2: o limite de saída do pedido já limita o volume, e a fila cheia derrubaria a resposta por uma ferramenta lenta.
+- **Falha de TLS com o fornecedor**: termina sem fim, como conexão cortada. Lacuna do desenho, registrada.
+
+### 115. Modelo do painel e gráfico de "Descrever processo" (30/12/2026, 20:25)
+
+Origem: `descrever-p5-frontend.md` e `descrever-p8-devops.md`, seções "Decisões". As de detalhe ficam nos retornos; estas mudam o que a pessoa vê ou contrariam o desenho.
+
+- **Rascunho antigo com Esperar ou evento de borda**: o leitor converte `timerMode`, `duration`, `until`, `exceptionTrigger` e `timeout` para o formato novo, e o bloqueio por propriedade desconhecida os acusava como perda. 1) manter o bloqueio até a pessoa salvar; 2) não contar as cinco chaves, só nos blocos em que o leitor as converte. **Escolhida**: 2: nada se perde, e o desenho 4.6 diz que rascunho da versão 1 não bloqueia. Teste antes do código.
+- **Fim criado pela proposta**: 1) já como concluído; 2) sem desfecho, com o aviso da validação. **Escolhida**: 2: a IA não disse o desfecho.
+- **Comparação que não dá para escrever**: 1) omitir; 2) pendência no ramo. **Escolhida**: 2.
+- **Marcador de mudança do editor**: compara o texto gravável, e não o objeto, para que seleção e medida não contem como mudança. Perde: duas serializações por quadro de arrasto, custo não medido.
+- **Gráfico da decisão da pessoa**: 1) no painel do resultado da geração; 2) painel novo. **Escolhida**: 2, no fim do quadro, porque os alertas apontam para números fixos.
+- **Alerta por muitas sugestões descartadas**: 1) criar com um limite escolhido por mim; 2) só o gráfico, até haver uso real. **Escolhida**: 2: descartar é um direito da pessoa, e não uma falha.
+
+### 116. Valor antigo que o leitor descarta, sabotagens dos adaptadores e junção (30/12/2026, 20:45)
+
+Origem: `descrever-p5b-qa.md`, a rodada das sabotagens de `packages/inference-langchain4j` e o rebase da GH-352 sobre a GH-276.
+
+- **O que deixa de contar como propriedade perdida** (muda a entrada 115): 1) as cinco chaves antigas, pelo tipo do bloco; 2) só a chave cujo valor chegou à definição regravada. **Escolhida**: 2: a primeira calaria um valor inválido que o leitor descarta (`duration: 'logo'`), e a pessoa o perderia sem aviso. Risco apontado pelo `qa-278c`.
+- **Resposta final sem consumo**: nenhum teste a cobria (a sabotagem 5 sobreviveu). 1) deixar, porque o resultado para quem chama é o mesmo; 2) teste nos dois fornecedores: a volta termina sem fim, e o log diz o motivo. **Escolhida**: 2: é o caso em que a reserva fica presa no teto.
+- **Opção geral de esquema estrito nos clientes da OpenAI e da Anthropic** (as sabotagens 14 e 31 sobreviveram): cada ferramenta já leva a dela. 1) manter; 2) tirar. **Escolhida**: 2, conferida pela suíte.
+- **Ordem da junção**: 1) juntar tudo no fim; 2) já pôr a #352 sobre a GH-276, na worktree dela. **Escolhida**: 2: os conflitos (permissões, alertas e o guia de observabilidade) saíram com o contexto fresco, e a checagem completa segue sendo uma só, no pacote inteiro. O guia tinha 55 citações com a linha vencida, corrigidas.
+
+### 117. As telas de "Descrever processo" e o que ainda faltava (30/12/2026, 21:00)
+
+Origem: `descrever-p6-frontend.md` e as sabotagens do serviço da #278.
+
+- **O que o P6 deixou sem fazer** (retomar depois de recarregar, "antes e depois" do que muda, aviso de acompanhamento parado): 1) entregar assim e abrir issue; 2) rodada P6b, com teste antes, no mesmo pacote. **Escolhida**: 2: as três estão no desenho, e a meta pede o caminho completo.
+- **Nove testes de tela que falhavam por esperar várias partes num passo só**: 1) mudar o temporizador do `useReveal`; 2) corrigir a espera do teste, em passos. **Escolhida**: 2: o outro teste do próprio gancho exige uma parte por vez, que é o comportamento pedido pelo mantenedor.
+- **"Aplicar" só depois da última parte revelada**: 1) liberar quando o serviço conclui; 2) esperar a revelação. **Escolhida**: 2 (agente, aceita): a pessoa só aplica o que viu.
+- **Mudanças fora da lista do agente** (`process-editor`, `editor-layout`, `process-canvas`, `process-text-dialogs`, o SCSS e `use-suggestion`): aceitas depois de conferidas, porque o estado do editor e o desenho só existem ali. O agente declarou no retorno, e não antes de editar.
+- **Gancho `use-description-flow` com 339 linhas**: 1) deixar; 2) dividir em seleção e aplicar, na P6b. **Escolhida**: 2.
+- **Duas sabotagens do serviço que sobreviveram**: o ramo padrão que também tem comparação (faltava teste, escrito) e a conferência do tipo do bloco antes de procurar o ramo (sem efeito, porque só decisão tem ramos: tirada).
+
+### 118. O que abre o disjuntor, e dois achados do e2e (30/12/2026, 21:08)
+
+Origem: `adaptadores-p8-qa.md` e `descrever-p7-e2e.md`.
+
+- **Limite do fornecedor (429) no disjuntor**: o meu pedido P8 dizia que não conta, contra o desenho (A8). **Escolhida**: conta: insistir sob limite só o prolonga.
+- **Fornecedor pendurado e volta cortada no meio**: 1) não contam (como o qa escreveu); 2) contam. **Escolhida**: 2: o disjuntor foi adotado (entrada 106) justamente pelo fornecedor fora do ar que segura a pessoa até o prazo.
+- **Segredo ausente (`MISCONFIGURED`)**: não conta: é erro nosso, com log `ERROR` próprio, e abrir o disjuntor o esconderia.
+- **`validation: null` no desfecho da sugestão**: o painel mandava, e o contrato não aceita. 1) contrato anulável; 2) o painel omite. **Escolhida**: 2: ausência já tem uma forma no contrato.
+- **Verificação automática de acessibilidade (axe) no e2e**: a issue não a exige, e a biblioteca seria dependência nova. 1) adotar; 2) não adotar e levar ao mantenedor. **Escolhida**: 2. O teclado, o foco e os anúncios têm teste próprio.
+- **Testes gravados por outra ferramenta depois de um gancho de segredos negar o comando do Bash** (`qa-277c`, declarado): o gancho barrou o nome da operação do SDK num dublê, e nenhum segredo foi lido. Aceito.
+
+### 119. Configuração e sinais dos fornecedores (30/12/2026, 21:19)
+
+Origem: `adaptadores-p10-devops.md`; `terraform test` refeito por mim (31 de 31).
+
+- **Onde ficam modo, modelos e preços**: 1) um JSON no SSM; 2) um parâmetro por valor, em `assistance-consumer/config/*`. **Escolhida**: 2, no padrão do `config/log-level`. Sem os parâmetros, vale o modo `deterministic`, que não chama fornecedor.
+- **Permissão dos dois segredos**: só na função das sugestões; a do inbox não recebe chave, modelo nem preço.
+- **`ProviderCircuitOpen`**: 1) contar aberturas; 2) contar voltas recusadas. **Escolhida**: 2, que é o que o teste fixa e o que a pessoa sente; a abertura fica na linha `WARN`. O gráfico diz "recusas".
+- **Alertas**: fornecedor indisponível e fornecedor sem configuração, por fornecedor, em 5 minutos. O de limite sustentado (429), citado no desenho, não nasce separado: três limites seguidos abrem o disjuntor, e o primeiro alerta o cobre.
+- **Dois comandos do agente foram negados e declarados**: um não foi repetido, e as edições saíram pela ferramenta própria; o outro foi refeito pelo caminho que o gancho indica. Aceito.
+
+### 120. A ligação dos fornecedores no consumidor (30/12/2026, 21:25)
+
+Origem: `adaptadores-p9-backend.md`, lido no código e com os testes rodados por mim (consumidor, `tracing` e `go-tracing` verdes).
+
+- **Guarda do disjuntor**: `TypedGuard` da API pública da SmallRye, que só decide admitir, abrir e fechar. O `smallrye-fault-tolerance-standalone`, do mesmo BOM, entra só no classpath de teste, porque a extensão não funciona fora do container. Aceito.
+- **Observação por fora do prazo**: 1) por dentro, como o desenho dizia; 2) por fora. **Escolhida**: 2: por fora ela vê a volta que o prazo cortou, e a conta como `UNFINISHED`.
+- **Cancelamento de quem pediu** conta como sucesso no disjuntor, porque a biblioteca só tem dois resultados. Consequência aceita: cancelar durante a tentativa do meio aberto fecha o disjuntor, e três falhas seguidas o abrem de novo.
+- **Achado meu na leitura**: erro lançado ao montar a volta, fora do fluxo, a deixava sem fim até o prazo. Corrigido com teste (`endsTheTurnTheAdapterCouldNotStart`).
+
+### 121. Testes do que faltava nas telas, e o prazo do bloco (30/12/2026, 21:40)
+
+Origem: `descrever-p6b-qa.md`: 31 testes verdes e 13 vermelhos à espera do P6c.
+
+- **Prazo do bloco (`setDeadline`)**: a questão 5 da base foi adotada em "criar a operação", e a operação **não existe** no serviço nem no painel. Opções: 1) criar agora, na #278; 2) criar na #279 (regras em linguagem comum), junto das outras mudanças do que já existe. **Escolhida**: 2: a #278 não cita o prazo em nenhum critério, e a #279 é a próxima. É pendência obrigatória dela, e vai ao mantenedor no relato.
+- **Formato do "antes e depois"**: `Antes` com o valor antigo e `Depois` com o novo, na região "Proposta" (o desenho não o fixava). Aceito.
+- **Proposta que só altera o que já existe não aparecia na tela**, e o responsável de bloco existente saía com o identificador: defeitos do P6 achados pelos testes, corrigidos no P6c.
+- **Arquivo de apoio dos testes** (`description-test-kit.tsx`), fora da lista literal do pedido e declarado: aceito, no padrão dos vizinhos.
+
+### 122. O que faltava nas telas, e o aviso de resposta de teste (30/12/2026, 21:51)
+
+Origem: `descrever-p6c-frontend.md`, `adaptadores-p11-docs.md` e as sabotagens da ligação dos fornecedores.
+
+- **Qual pedido volta depois de recarregar**: 1) o guardado ou, na falta dele, o último da lista dos abertos (como o agente fez); 2) só o guardado, lido direto. **Escolhida**: 2: a lista não traz a proposta que ficou pronta durante o recarregar, e quem administra vê nela pedidos de outras pessoas. Dois testes novos, vistos falhar antes.
+- **Pedido feito com desenho não salvo, ou dentro de um subprocesso**: volta como obsoleto, com "Pedir de novo". Aceito: a base do pedido se perdeu no recarregar.
+- **`ready-editor.tsx`, fora da lista do agente**: ele parou e entregou o patch, e eu apliquei.
+- **"Resposta de teste" com fornecedor real**: a API dizia sempre que era teste. 1) deixar para a #277; 2) corrigir agora, com o mesmo parâmetro do consumidor (`assistance-consumer/config/inference`). **Escolhida**: 2: dizer que é teste uma resposta de verdade engana quem decide por ela.
+- **Duas sabotagens da ligação sobreviveram** (disjuntor fora da montagem; volta cancelada marcada como erro no trace): faltavam os testes, escritos.
+- **Cobertura das telas de descrição** (`descrever-p6d-qa.md`): 98,38% de linhas e 94,04% de ramos; 70 sabotagens do qa e uma amostra minha caem.
+- **Testes de tela que passavam raspando no limite de 5 s**: 1) subir o limite; 2) achar a causa. **Escolhida**: 2: o apoio tentava a cada 50 ms, e cada falha descrevia a página inteira; no ritmo da tela (250 ms), o mais lento foi de 4,4 s para 2,6 s.
+- **Responsável de rascunho antigo**: a comparação "antes e depois" usaria o objeto como texto. Achado pelo typecheck e corrigido, com teste.

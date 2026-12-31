@@ -16,3 +16,7 @@ O modelo: `shared/api/assistance-{contract,contract-readers,api,api-fake}.ts`, `
 - `materialize` é função pura e a mesma para a prévia e para o aplicar.
 - Um arquivo do Vitest por chamada, pelo `heavy-run`. Nada de `tsc`, `nx`, build, e2e, commit, `git add` ou subagente. Biome: `~/.claude/bin/heavy-run 'pnpm biome check --write <arquivos>'`.
 - Comentário só acima da declaração. Arquivos só os citados.
+- No P5 entra também `shared/api/assistance-errors.ts` (texto do `resolution_conflict`), e vale a entrada 112 do relatório: tarefa ou aprovação nova sem `setAssignee` sai com `candidates: []` e a pendência.
+- Leia também `../retornos/descrever-p4-qa.md` e `../retornos/descrever-p2-backend.md`. Você faz: `automatic = true` na decisão criada que recebe comparação ou ramo padrão; `resolveSuggestion` na API e na falsa; `declarations` só com listas vazias conta como vazio.
+- Faz também a troca de `assistance: {}` por `createFakeAssistanceApi()` em `src/shared/process/process-providers-test-kit.tsx`.
+- Não mude spec nenhum. Spec que pareça errado vai no retorno, com o motivo. Retorno: `../retornos/descrever-p5-frontend.md`.
