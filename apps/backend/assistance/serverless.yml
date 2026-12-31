@@ -16,6 +16,9 @@ params:
     oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
     processUrl: ${ssm:${self:custom.ssm}/process/api/base-url}
+    boardUrl: ${ssm:${self:custom.ssm}/board/api/base-url}
+    runUrl: ${ssm:${self:custom.ssm}/run/api/base-url}
+    taskUrl: ${ssm:${self:custom.ssm}/task/api/base-url}
     apiUrlPrefix: https://
     apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
   local:
@@ -23,6 +26,9 @@ params:
     oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
     accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
     processUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/process/api/id}/$default
+    boardUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/board/api/id}/$default
+    runUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/run/api/id}/$default
+    taskUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/task/api/id}/$default
     apiUrlPrefix: http://localhost:4566/_aws/execute-api/
     apiUrlSuffix: /$default
 
@@ -59,13 +65,17 @@ provider:
     ASSISTANCE_JWT_CLIENT_ID: ${ssm:${self:custom.ssm}/backoffice/cognito-client/id}
     ASSISTANCE_ACCESS_URL: ${param:accessUrl}
     ASSISTANCE_PROCESS_URL: ${param:processUrl}
+    ASSISTANCE_BOARD_URL: ${param:boardUrl}
+    ASSISTANCE_RUN_URL: ${param:runUrl}
+    ASSISTANCE_TASK_URL: ${param:taskUrl}
     ASSISTANCE_TABLE_NAME: ${ssm:${self:custom.ssm}/assistance/table/name}
     ASSISTANCE_INFERENCE: ${ssm:${self:custom.ssm}/assistance-consumer/config/inference, 'deterministic'}
     ASSISTANCE_SUGGESTIONS_QUEUE_URL: ${ssm:${self:custom.ssm}/assistance/suggestions-queue/url}
     OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
   # NOTE: a transação do DynamoDB pede a permissão de cada ação que ela grava, e a
   # conferência de condição tem a sua (ConditionCheckItem). A API não lê segredo:
-  # ela consulta o access e o process com o token de quem chama.
+  # ela consulta o access, o process, o board, o run e o task com o token de quem
+  # chama.
   iam:
     role:
       statements:
@@ -119,6 +129,9 @@ functions:
       - httpApi:
           path: /v1/workspaces/{workspaceId}/assistance/settings
           method: put
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/assistance/explanations
+          method: get
       - httpApi:
           path: /v1/workspaces/{workspaceId}/changes
           method: get

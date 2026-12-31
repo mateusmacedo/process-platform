@@ -60,6 +60,10 @@ A base registra sozinha a linha `request_completed` com o código da recusa, o `
 | `Suggestion <id> resolution repeated`            | Mesmo desfecho de novo; o diferente sai como `already has another resolution`                                                                  |
 | `Spend not read`, `Suggestion queue unavailable` | O gasto não lido na configuração e a fila que não respondeu                                                                                    |
 | `suggestion_parts_not_discarded`                 | As partes de uma cancelada não saíram da tabela; a validade as apaga                                                                           |
+| `PathExplanations`                               | "Explicar caminho" por desfecho, com `outcome` (`complete`, `partial`, `refused` ou `unavailable`) como propriedade                            |
+| `PathExplanationLimitations`                     | Quantas limitações as explicações declararam, com `code` como propriedade                                                                      |
+| `path_explained`                                 | Uma linha por pedido: desfecho, quantidade de afirmações, limitações por código, fontes sem leitura e duração, sem conteúdo nem identificador  |
+| `Path explanation unavailable source=board`      | O `board` não respondeu e o pedido saiu `503 board_unavailable`; só o tipo da falha vai na linha                                               |
 
 Texto da pessoa, resposta do modelo e conteúdo das ferramentas não vão para log, medida nem trace. No ambiente local: painel **Operação assistida** do Grafana ([observabilidade local](../../../docs/guides/observabilidade-local.md)), com os alertas de falha, de gasto e das duas DLQs.
 

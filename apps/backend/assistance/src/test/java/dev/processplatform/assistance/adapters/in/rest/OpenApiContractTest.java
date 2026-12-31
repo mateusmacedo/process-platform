@@ -49,7 +49,8 @@ class OpenApiContractTest {
         "get " + SUGGESTIONS, "get " + ONE, "post " + ONE + "/cancel",
         "post " + ONE + "/stop", "post " + ONE + "/resolution",
         "get " + SETTINGS, "put " + SETTINGS,
-        "get " + WS + "/changes")), documented);
+        "get " + WS + "/changes",
+        "get " + WS + "/assistance/explanations")), documented);
   }
 
   @Test

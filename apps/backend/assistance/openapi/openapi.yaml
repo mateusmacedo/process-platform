@@ -1,6 +1,23 @@
 ---
 components:
   schemas:
+    ActionView:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - openTask
+          - proposeAdjustment
+          - explainRun
+        taskId:
+          type: string
+        processId:
+          type: string
+        stepId:
+          type: string
+        runId:
+          type: string
     Answer:
       type: object
       properties:
@@ -23,6 +40,20 @@ components:
           type: array
           items:
             type: string
+    CandidateView:
+      type: object
+      properties:
+        kind:
+          type: string
+        id:
+          type: string
+    CardPlaceView:
+      type: object
+      properties:
+        columnId:
+          type: string
+        typeId:
+          type: string
     ChangeResource:
       type: object
       properties:
@@ -63,6 +94,18 @@ components:
             $ref: "#/components/schemas/ExampleView"
         explanation:
           $ref: "#/components/schemas/ExplanationView"
+    DatumView:
+      type: object
+      properties:
+        step:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        value: {}
+        lastRecord:
+          type: boolean
     Detail:
       type: object
       properties:
@@ -101,6 +144,19 @@ components:
           type: string
         expectedVisible:
           type: boolean
+    ExitView:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        condition:
+          type:
+          - string
+          - "null"
+        isDefault:
+          type: boolean
     ExplanationView:
       type: object
       properties:
@@ -109,7 +165,7 @@ components:
         references:
           type: array
           items:
-            $ref: "#/components/schemas/ReferenceView"
+            $ref: "#/components/schemas/ReferenceView1"
         limitations:
           type: array
           items:
@@ -143,6 +199,30 @@ components:
     JsonObject:
       type: object
       additionalProperties: true
+    LimitationView:
+      type: object
+      properties:
+        code:
+          type: string
+        text:
+          type: string
+        step:
+          type: string
+        reference:
+          $ref: "#/components/schemas/ReferenceView"
+    LinkedRunView:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - parent
+          - migratedFrom
+          - child
+        runId:
+          type: string
+        step:
+          type: string
     OperationView:
       type: object
       properties:
@@ -216,6 +296,41 @@ components:
           type: boolean
         content:
           $ref: "#/components/schemas/ContentView"
+    PathExplanationResponse:
+      type: object
+      properties:
+        cardId:
+          type: string
+        runId:
+          type: string
+        processId:
+          type: string
+        processVersion:
+          type: integer
+          format: int32
+        generatedAt:
+          type: string
+          format: date-time
+        statements:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatementView"
+        limitations:
+          type: array
+          items:
+            $ref: "#/components/schemas/LimitationView"
+        linkedRuns:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkedRunView"
+        unreadable:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnreadableView"
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionView"
     ProposalView:
       type: object
       properties:
@@ -265,6 +380,20 @@ components:
       properties:
         kind:
           type: string
+          enum:
+          - card
+          - run
+          - version
+          - event
+          - activation
+          - task
+        id:
+          type: string
+    ReferenceView1:
+      type: object
+      properties:
+        kind:
+          type: string
         nodeId:
           type: string
         itemId:
@@ -276,6 +405,18 @@ components:
           type: string
         validation:
           $ref: "#/components/schemas/Validation"
+    RuleView:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum:
+          - automatic
+          - manual
+        exits:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExitView"
     Selection:
       type: object
       properties:
@@ -312,6 +453,44 @@ components:
         spendMonth:
           type: string
           description: "Mês dos valores, aaaa-mm, em UTC. Só vai para quem tem workspace:manage."
+    StatementView:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - card
+          - start
+          - decision
+          - step_completed
+          - waiting
+          - closing
+        step:
+          type: string
+        stepName:
+          type: string
+        rule:
+          $ref: "#/components/schemas/RuleView"
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatumView"
+        takenExits:
+          type: array
+          items:
+            type: string
+        note:
+          type: string
+        card:
+          $ref: "#/components/schemas/CardPlaceView"
+        waiting:
+          $ref: "#/components/schemas/WaitingView"
+        closingCause:
+          type: string
+        references:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferenceView"
     StepChangeView:
       type: object
       properties:
@@ -404,6 +583,17 @@ components:
           type: string
         dataKey:
           type: string
+    UnreadableView:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+          - execution
+          - definition
+          - tasks
+        permission:
+          type: string
     Validation:
       type: object
       properties:
@@ -413,6 +603,19 @@ components:
         warnings:
           type: integer
           format: int32
+    WaitingView:
+      type: object
+      properties:
+        taskId:
+          type: string
+        eligible:
+          type: boolean
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/CandidateView"
+        claimedBy:
+          type: string
   securitySchemes:
     SecurityScheme:
       description: Authentication
@@ -421,6 +624,68 @@ components:
       bearerFormat: JWT
 openapi: 3.1.0
 paths:
+  /v1/workspaces/{workspaceId}/assistance/explanations:
+    get:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cardId
+        in: query
+        schema:
+          type: string
+          pattern: \S
+        required: true
+      - name: runId
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: A explicação do caminho
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PathExplanationResponse"
+        "400":
+          description: Pedido inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no espaço
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Operação desligada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Quadro ou autorização indisponível
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: View
+      tags:
+      - Path Explanations Resource
+      security:
+      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/assistance/settings:
     get:
       parameters:

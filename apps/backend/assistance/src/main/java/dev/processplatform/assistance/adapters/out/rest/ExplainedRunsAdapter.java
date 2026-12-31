@@ -1,0 +1,159 @@
+package dev.processplatform.assistance.adapters.out.rest;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.processplatform.assistance.core.domain.model.PathExplanationFact;
+import dev.processplatform.assistance.core.domain.model.PathExplanationPage;
+import dev.processplatform.assistance.core.domain.model.PathExplanationRun;
+import dev.processplatform.assistance.core.domain.model.WorkspaceId;
+import dev.processplatform.assistance.core.domain.port.out.ExplainedRuns;
+
+import io.smallrye.mutiny.Uni;
+
+/** Lê as execuções no {@code run}. */
+@ApplicationScoped
+public class ExplainedRunsAdapter implements ExplainedRuns {
+
+  private static final String SERVICE = "run";
+  private static final int CARD_RUN_PAGES = 10;
+
+  private final RunClient client;
+  private final ExplanationQueries queries;
+
+  ExplainedRunsAdapter(@RestClient RunClient client,
+      ExplanationQueries queries) {
+    this.client = client;
+    this.queries = queries;
+  }
+
+  @Override
+  public Uni<Optional<String>> latestOf(WorkspaceId workspace, String cardId) {
+    return latestFrom(workspace, cardId, null, 1);
+  }
+
+  // WHY: o run lista as execuções do cartão da mais antiga para a mais nova, e
+  // a mais recente é a última da última página. Passar do teto é falha, para
+  // não apresentar uma execução antiga como a mais recente.
+  private Uni<Optional<String>> latestFrom(WorkspaceId workspace,
+      String cardId, String cursor, int page) {
+    return queries
+        .ask(SERVICE,
+            caller -> client.ofCard(caller, workspace.value(), cardId, cursor))
+        .flatMap(runs -> {
+          if (runs.nextCursor() == null) {
+            return Uni.createFrom().item(lastOf(runs.items()));
+          }
+          if (page == CARD_RUN_PAGES) {
+            return Uni.createFrom().failure(new IllegalStateException(
+                "Execuções demais no cartão"));
+          }
+          return latestFrom(workspace, cardId, runs.nextCursor(), page + 1);
+        });
+  }
+
+  private static Optional<String> lastOf(List<RunClient.RunId> runs) {
+    return runs.isEmpty()
+        ? Optional.empty()
+        : Optional.of(runs.get(runs.size() - 1).runId());
+  }
+
+  @Override
+  public Uni<PathExplanationRun> view(WorkspaceId workspace, String runId) {
+    return queries
+        .ask(SERVICE,
+            caller -> client.run(caller, workspace.value(), runId))
+        .map(ExplainedRunsAdapter::runOf);
+  }
+
+  @Override
+  public Uni<PathExplanationPage<PathExplanationFact>> timeline(
+      WorkspaceId workspace, String runId, Optional<String> cursor) {
+    return queries
+        .ask(SERVICE, caller -> client.timeline(caller, workspace.value(),
+            runId, cursor.orElse(null)))
+        .map(page -> new PathExplanationPage<>(
+            page.items().stream().map(ExplainedRunsAdapter::factOf).toList(),
+            Optional.ofNullable(page.nextCursor())));
+  }
+
+  private static PathExplanationRun runOf(RunClient.Run run) {
+    return new PathExplanationRun(run.runId(), run.cardId(), run.processId(),
+        run.processVersion(), dataOf(run.data()),
+        run.stepStates() == null
+            ? List.of()
+            : listOf(run.stepStates().takenExits()),
+        listOf(run.activations()).stream()
+            .map(ExplainedRunsAdapter::activationOf).toList(),
+        Optional.ofNullable(run.start())
+            .map(start -> new PathExplanationRun.Start(start.step(),
+                start.stepName())),
+        Optional.ofNullable(run.closing()).map(ExplainedRunsAdapter::closingOf),
+        Optional.ofNullable(run.parentRunId()),
+        Optional.ofNullable(run.migratedFrom()));
+  }
+
+  private static Map<String, PathExplanationRun.StepData> dataOf(
+      Map<String, RunClient.StepData> data) {
+    if (data == null) {
+      return Map.of();
+    }
+    return data.entrySet().stream().collect(Collectors.toMap(
+        Map.Entry::getKey, entry -> stepDataOf(entry.getValue())));
+  }
+
+  private static PathExplanationRun.StepData stepDataOf(
+      RunClient.StepData data) {
+    return new PathExplanationRun.StepData(mapOf(data.values()),
+        Optional.ofNullable(data.exit()), Optional.ofNullable(data.note()),
+        mapOf(data.inputs()), listOf(data.uncheckedFields()));
+  }
+
+  private static PathExplanationRun.Activation activationOf(
+      RunClient.Activation activation) {
+    return new PathExplanationRun.Activation(activation.activationId(),
+        Optional.ofNullable(activation.taskId()), activation.step(),
+        activation.stepName(), activation.waiting(),
+        Optional.ofNullable(activation.incidentId()),
+        Optional.ofNullable(activation.childRunId()));
+  }
+
+  private static PathExplanationRun.Closing closingOf(
+      RunClient.Closing closing) {
+    return new PathExplanationRun.Closing(closing.cause(),
+        Optional.ofNullable(closing.reason()),
+        Instant.parse(closing.closedAt()));
+  }
+
+  private static PathExplanationFact factOf(RunClient.Entry entry) {
+    JsonNode body = entry.body();
+    List<String> exits = new ArrayList<>();
+    body.path("exits").forEach(exit -> exits.add(exit.asText()));
+    return new PathExplanationFact(entry.eventId(), entry.type(),
+        entry.actor(), Instant.parse(entry.occurredAt()),
+        textOf(body, "activationId"), textOf(body, "step"),
+        textOf(body, "stepName"), exits, textOf(body, "childRunId"));
+  }
+
+  private static Optional<String> textOf(JsonNode body, String field) {
+    return Optional.ofNullable(body.path(field).textValue());
+  }
+
+  private static <T> List<T> listOf(List<T> values) {
+    return values == null ? List.of() : values;
+  }
+
+  private static Map<String, Object> mapOf(Map<String, Object> values) {
+    return values == null ? Map.of() : values;
+  }
+}
