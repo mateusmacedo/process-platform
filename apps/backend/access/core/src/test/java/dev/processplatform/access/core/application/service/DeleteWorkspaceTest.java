@@ -44,9 +44,10 @@ class DeleteWorkspaceTest {
   private final ListMyWorkspaces listMine = new ListMyWorkspaces(
       legal.workspaces, legal.roles, legal.memberships);
 
-  private static DeleteWorkspace.Command deletion(Actor actor,
+  private DeleteWorkspace.Command deletion(Actor actor,
       WorkspaceId workspace) {
-    return new DeleteWorkspace.Command(actor, workspace, REQUEST);
+    return new DeleteWorkspace.Command(actor, workspace, REQUEST,
+        legal.workspaceRevision(workspace));
   }
 
   private void deleteAsAna() {

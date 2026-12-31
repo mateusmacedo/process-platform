@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
@@ -46,6 +47,7 @@ public class WorkspaceInvitationsResource {
   }
 
   @APIResponse(responseCode = "201",
+      headers = @Header(ref = IfMatch.ETAG),
       description = "Convite enviado: o membro, pendente até o primeiro "
           + "acesso, ou ativo quando a pessoa já tinha cadastro",
       content = @Content(

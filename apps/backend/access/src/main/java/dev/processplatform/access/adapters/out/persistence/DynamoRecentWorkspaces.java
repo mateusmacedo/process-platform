@@ -99,7 +99,7 @@ public class DynamoRecentWorkspaces implements RecentWorkspaces {
     return ReceiptWrites.settling(write, RECEIPT_ACTION)
         .onFailure(DynamoRecentWorkspaces::staleList)
         .transform(failure -> AccessError
-            .conflict("O registro está sendo alterado; tente de novo"));
+            .conflict(AccessTable.DISPUTED));
   }
 
   private static TransactPutItemEnhancedRequest<EnhancedDocument> put(

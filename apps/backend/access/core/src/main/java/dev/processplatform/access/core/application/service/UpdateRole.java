@@ -3,6 +3,7 @@ package dev.processplatform.access.core.application.service;
 import java.util.Objects;
 import java.util.Set;
 
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.domain.model.Actor;
 import dev.processplatform.access.core.domain.model.Grants;
 import dev.processplatform.access.core.domain.model.Permission;
@@ -16,7 +17,7 @@ import io.smallrye.mutiny.Uni;
 public final class UpdateRole {
 
   public record Command(Actor actor, WorkspaceId workspace, RoleId role,
-      String name, Set<Permission> permissions) {
+      String name, Set<Permission> permissions, ExpectedRevision revision) {
   }
 
   private final ResolveGrants resolveGrants;
@@ -49,6 +50,8 @@ public final class UpdateRole {
   private Uni<Role> changedRole(Command command) {
     return roleManager(command)
         .map(grants -> grants.changedRole(command.role(), command.name(),
-            command.permissions()));
+            command.permissions()))
+        .invoke(role -> command.revision().requireMatches(role.version(),
+            "O papel"));
   }
 }

@@ -19,6 +19,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
+import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
@@ -37,6 +38,7 @@ class WorkspaceRoleUpdateTest {
 
   @BeforeEach
   void knowTheSignedInPersonAtTheProvider() {
+    RestAssured.filters(new CurrentRevisions(seeds));
     seeds.atTheProvider("sub-root", "Root", "");
   }
 

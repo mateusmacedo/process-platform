@@ -19,6 +19,8 @@ public class ErrorMapper {
   private static final int FORBIDDEN = 403;
   private static final int NOT_FOUND = 404;
   private static final int CONFLICT = 409;
+  private static final int PRECONDITION_FAILED = 412;
+  private static final int PRECONDITION_REQUIRED = 428;
   private static final int SERVICE_UNAVAILABLE = 503;
   private static final String KEY_REUSED = "idempotency_key_reused";
 
@@ -54,6 +56,8 @@ public class ErrorMapper {
           LAST_ADMIN_ROLE, LAST_PLATFORM_ADMIN,
           ALREADY_INACTIVE, ALREADY_ACTIVE, IDENTITY_EXISTS ->
         CONFLICT;
+      case PRECONDITION_FAILED -> PRECONDITION_FAILED;
+      case PRECONDITION_REQUIRED -> PRECONDITION_REQUIRED;
       case IDENTITY_UNAVAILABLE -> SERVICE_UNAVAILABLE;
     };
   }

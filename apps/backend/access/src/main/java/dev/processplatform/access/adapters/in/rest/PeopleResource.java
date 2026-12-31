@@ -35,6 +35,7 @@ import jakarta.ws.rs.core.MediaType;
     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 @Path("/people")
 @Authenticated
+@Produces(MediaType.APPLICATION_JSON)
 public class PeopleResource {
 
   private static final int CREATED = 201;
@@ -69,7 +70,6 @@ public class PeopleResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @GET
-  @Produces(MediaType.APPLICATION_JSON)
   public Uni<PeopleResponse> search(@RestQuery String query,
       @RestQuery String cursor) {
     return caller.actor()
@@ -98,7 +98,6 @@ public class PeopleResource {
   @POST
   @ResponseStatus(CREATED)
   @Consumes(MediaType.APPLICATION_JSON)
-  @Produces(MediaType.APPLICATION_JSON)
   public Uni<PeopleResponse.PersonResponse> create(
       @NotNull @Valid PersonRequest request,
       @RestHeader(KeyedRequests.HEADER) @Parameter(

@@ -1,5 +1,6 @@
 package dev.processplatform.access.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
@@ -11,6 +12,7 @@ import org.jboss.resteasy.reactive.RestPath;
 import dev.processplatform.access.core.application.service.CreateGroup;
 import dev.processplatform.access.core.application.service.DeleteGroup;
 import dev.processplatform.access.core.application.service.UpdateGroup;
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.domain.model.GroupId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.rest.errors.ErrorResponse;
@@ -61,7 +63,8 @@ public class WorkspaceGroupsResource {
     this.keyed = keyed;
   }
 
-  @APIResponse(responseCode = "201", description = "Agrupamento criado",
+  @APIResponse(responseCode = "201",
+      headers = @Header(ref = IfMatch.ETAG), description = "Agrupamento criado",
       content = @Content(
           schema = @Schema(implementation = GroupResponse.class)))
   @APIResponse(responseCode = "400", description = "Entrada inválida",
@@ -98,7 +101,9 @@ public class WorkspaceGroupsResource {
         }).map(answer -> GroupResponse.of(answer.value()));
   }
 
-  @APIResponse(responseCode = "200", description = "Agrupamento alterado",
+  @APIResponse(responseCode = "200",
+      headers = @Header(ref = IfMatch.ETAG),
+      description = "Agrupamento alterado",
       content = @Content(
           schema = @Schema(implementation = GroupResponse.class)))
   @APIResponse(responseCode = "400", description = "Entrada inválida",
@@ -112,7 +117,14 @@ public class WorkspaceGroupsResource {
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
       description = "Outro agrupamento do mesmo tipo já tem o nome "
-          + "(group_name_taken) ou agrupamento alterado (conflict)",
+          + "(group_name_taken) ou gravação disputada (conflict)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "O registro mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @PUT
@@ -120,15 +132,18 @@ public class WorkspaceGroupsResource {
   public Uni<GroupResponse> updateGroup(@RestPath @NotBlank String id,
       @RestPath @NotBlank String groupId,
       @NotNull @Valid GroupChangesRequest request, HttpHeaders headers,
+      @RestHeader(IfMatch.HEADER) String ifMatch,
       @RestHeader(KeyedRequests.HEADER) @Parameter(
           required = true) String key) {
     DirectoryLog log = DirectoryLog.of(id, headers);
+    ExpectedRevision expected = IfMatch.revision(ifMatch);
     return keyed
         .run("update_group", key,
             command -> caller.actor()
                 .flatMap(actor -> updateGroup.execute(new UpdateGroup.Command(
                     actor, new WorkspaceId(id), new GroupId(groupId),
-                    request.name(), request.people()), command)))
+                    request.name(), request.people(), expected),
+                    command)))
         .invoke(answer -> {
           if (!answer.replayed()) {
             log.groupUpdated(answer.value());
@@ -146,21 +161,32 @@ public class WorkspaceGroupsResource {
   @APIResponse(responseCode = "404", description = "Não encontrado",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "409", description = "Agrupamento alterado",
+  @APIResponse(responseCode = "409",
+      description = "Chave repetida em outro pedido "
+          + "(idempotency_key_reused) ou gravação disputada (conflict)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412",
+      description = "O registro mudou desde a leitura do If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @DELETE
   @Path("/{groupId}")
   public Uni<Void> deleteGroup(@RestPath @NotBlank String id,
       @RestPath @NotBlank String groupId, HttpHeaders headers,
+      @RestHeader(IfMatch.HEADER) String ifMatch,
       @RestHeader(KeyedRequests.HEADER) @Parameter(
           required = true) String key) {
     DirectoryLog log = DirectoryLog.of(id, headers);
+    ExpectedRevision expected = IfMatch.revision(ifMatch);
     return keyed
         .run("delete_group", key,
             command -> caller.actor()
                 .flatMap(actor -> deleteGroup.execute(new DeleteGroup.Command(
-                    actor, new WorkspaceId(id), new GroupId(groupId)),
+                    actor, new WorkspaceId(id), new GroupId(groupId), expected),
                     command)))
         .invoke(answer -> {
           if (!answer.replayed()) {

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.Actor;
 import dev.processplatform.access.core.domain.model.DirectoryGroup;
@@ -29,7 +30,7 @@ import io.smallrye.mutiny.Uni;
 public final class ChangeMemberAttributes {
 
   public record Command(Actor actor, WorkspaceId workspace, PersonId person,
-      MemberAttributes attributes) {
+      MemberAttributes attributes, ExpectedRevision revision) {
   }
 
   /** O membro depois da mudança e as chaves que ela mexeu, sem os valores. */
@@ -75,6 +76,8 @@ public final class ChangeMemberAttributes {
         .flatMap(grants -> memberships
             .find(command.workspace(), command.person()).onItem().ifNull()
             .failWith(() -> AccessError.notFound("Membro não encontrado"))
+            .invoke(read -> command.revision().requireMatches(read.version(),
+                "O membro"))
             .flatMap(read -> pending(grants, command, read)));
   }
 

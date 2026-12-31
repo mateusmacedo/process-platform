@@ -39,9 +39,10 @@ class UpdateGroupTest {
     legal.group("g-legal", GroupKind.GROUP, "Jurídico");
   }
 
-  private static UpdateGroup.Command command(Actor actor, GroupId group,
+  private UpdateGroup.Command command(Actor actor, GroupId group,
       String name, PersonId... members) {
-    return new UpdateGroup.Command(actor, ID, group, name, Set.of(members));
+    return new UpdateGroup.Command(actor, ID, group, name, Set.of(members),
+        legal.groupRevision(group));
   }
 
   private DirectoryGroup sales() {

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.access.core.domain.model.Permission;
@@ -20,6 +21,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
+import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 
@@ -28,6 +30,11 @@ class WorkspaceMembersTest {
 
   @Inject
   AccessSeeds seeds;
+
+  @BeforeEach
+  void sendTheCurrentRevision() {
+    RestAssured.filters(new CurrentRevisions(seeds));
+  }
 
   @Test
   void rejectsRequestsWithoutAToken() {

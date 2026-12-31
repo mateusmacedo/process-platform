@@ -2,6 +2,8 @@ package dev.processplatform.access.adapters.in.rest;
 
 import java.util.Map;
 
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
@@ -37,6 +39,7 @@ import jakarta.ws.rs.core.MediaType;
     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 @Path("/me")
 @Authenticated
+@Produces(MediaType.APPLICATION_JSON)
 public class MeResource {
 
   private static final Logger LOG = Logger.getLogger(MeResource.class);
@@ -67,7 +70,6 @@ public class MeResource {
           + " quem administra a plataforma participa de todos",
       content = @Content(schema = @Schema(implementation = MeResponse.class)))
   @GET
-  @Produces(MediaType.APPLICATION_JSON)
   public Uni<MeResponse> me() {
     boolean platformAdmin = caller.platformAdmin();
     return caller.refreshedPerson()
@@ -94,6 +96,8 @@ public class MeResource {
           + " andamento ou lista alterada ao mesmo tempo",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
+  @Operation(extensions = @Extension(name = "x-revision-exempt",
+      value = "Põe um elemento num conjunto e não sobrescreve mudança"))
   @PUT
   @Path("/recent-workspaces/{id}")
   public Uni<Void> openWorkspace(@RestPath @NotBlank String id,

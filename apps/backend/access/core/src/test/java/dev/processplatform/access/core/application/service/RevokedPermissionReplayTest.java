@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 
 import dev.processplatform.access.core.AccessError;
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.domain.model.Actor;
 import dev.processplatform.access.core.domain.model.GroupId;
 import dev.processplatform.access.core.domain.model.GroupKind;
@@ -48,7 +49,8 @@ class RevokedPermissionReplayTest {
   void refusesTheRenamedWorkspaceToWhoLostTheManagement() {
     RenameWorkspace rename = new RenameWorkspace(legal.resolveGrants,
         legal.workspaces, legal.receipts);
-    var command = new RenameWorkspace.Command(actor(ANA), ID, "Contratos");
+    var command = new RenameWorkspace.Command(actor(ANA), ID, "Contratos",
+        legal.workspaceRevision(ID));
     answered(rename.execute(command, KEY));
     demoteToReader(ANA);
 
@@ -69,7 +71,7 @@ class RevokedPermissionReplayTest {
     UpdateRole update = new UpdateRole(legal.resolveGrants, legal.roles,
         legal.receipts);
     var command = new UpdateRole.Command(actor(BIA), ID, READER, "Visitante",
-        Set.of(Permission.BOARDS_READ));
+        Set.of(Permission.BOARDS_READ), legal.roleRevision(READER));
     answered(update.execute(command, KEY));
     demoteToReader(BIA);
 
@@ -94,7 +96,7 @@ class RevokedPermissionReplayTest {
     UpdateGroup update = new UpdateGroup(legal.resolveGrants,
         legal.memberships, legal.groups, legal.receipts);
     var command = new UpdateGroup.Command(actor(ANA), ID, TEAM, "Cobrança",
-        Set.of(ANA));
+        Set.of(ANA), legal.groupRevision(TEAM));
     answered(update.execute(command, KEY));
     demoteToReader(ANA);
 
@@ -107,7 +109,7 @@ class RevokedPermissionReplayTest {
         legal.resolveGrants, legal.memberships, legal.people, legal.groups,
         legal.receipts);
     var command = new ChangeMemberAttributes.Command(actor(ANA), ID, BIA,
-        new MemberAttributes(Map.of("floor", "3")));
+        new MemberAttributes(Map.of("floor", "3")), legal.memberRevision(BIA));
     answered(change.execute(command, KEY));
     demoteToReader(ANA);
 
@@ -119,7 +121,7 @@ class RevokedPermissionReplayTest {
     AssignMember assign = new AssignMember(legal.resolveGrants, legal.people,
         legal.memberships, legal.groups, legal.receipts);
     var command = new AssignMember.Command(actor(BIA), ID, CAIO,
-        Set.of(READER));
+        Set.of(READER), legal.memberRevision(CAIO));
     answered(assign.execute(command, KEY));
     demoteToReader(BIA);
 
@@ -189,7 +191,8 @@ class RevokedPermissionReplayTest {
   void repeatsTheRoleDeletionToTheMemberWhoLeft() {
     DeleteRole delete = new DeleteRole(legal.resolveGrants, legal.roles,
         legal.memberships, legal.receipts);
-    var command = new DeleteRole.Command(actor(BIA), ID, READER);
+    var command = new DeleteRole.Command(actor(BIA), ID, READER,
+        legal.roleRevision(READER));
     answered(delete.execute(command, KEY));
     leave(BIA);
 
@@ -202,7 +205,8 @@ class RevokedPermissionReplayTest {
     team();
     DeleteGroup delete = new DeleteGroup(legal.resolveGrants, legal.groups,
         legal.receipts);
-    var command = new DeleteGroup.Command(actor(ANA), ID, TEAM);
+    var command = new DeleteGroup.Command(actor(ANA), ID, TEAM,
+        legal.groupRevision(TEAM));
     answered(delete.execute(command, KEY));
     demoteToReader(ANA);
 
@@ -214,11 +218,12 @@ class RevokedPermissionReplayTest {
   void repeatsTheWorkspaceDeletionToWhoNoLongerAdministersThePlatform() {
     DeleteWorkspace delete = new DeleteWorkspace(legal.resolveGrants,
         legal.workspaces, legal.clock, legal.receipts);
-    answered(delete
-        .execute(new DeleteWorkspace.Command(ROOT, ID, "request-1"), KEY));
+    ExpectedRevision read = legal.workspaceRevision(ID);
+    answered(delete.execute(
+        new DeleteWorkspace.Command(ROOT, ID, "request-1", read), KEY));
 
     var repeated = answered(delete.execute(
-        new DeleteWorkspace.Command(FORMER_ROOT, ID, "request-1"), KEY));
+        new DeleteWorkspace.Command(FORMER_ROOT, ID, "request-1", read), KEY));
     assertTrue(repeated.replayed(), "the answer comes from the receipt");
   }
 
@@ -236,9 +241,11 @@ class RevokedPermissionReplayTest {
   void repeatsTheRemovalOfWhoLeftByTheirOwnRequest() {
     RemoveMember remove = new RemoveMember(legal.resolveGrants,
         legal.memberships, legal.groups, legal.receipts);
-    answered(remove.execute(actor(BIA), ID, BIA, KEY));
+    answered(
+        remove.execute(actor(BIA), ID, BIA, legal.memberRevision(BIA), KEY));
 
-    var repeated = answered(remove.execute(actor(BIA), ID, BIA, KEY));
+    var repeated = answered(
+        remove.execute(actor(BIA), ID, BIA, legal.memberRevision(BIA), KEY));
     assertTrue(repeated.replayed(), "the answer comes from the receipt");
   }
 
@@ -266,11 +273,12 @@ class RevokedPermissionReplayTest {
     UpdateRole update = new UpdateRole(legal.resolveGrants, legal.roles,
         legal.receipts);
     var command = new UpdateRole.Command(actor(BIA), ID, READER, "Visitante",
-        Set.of(Permission.BOARDS_READ));
+        Set.of(Permission.BOARDS_READ), legal.roleRevision(READER));
     answered(update.execute(command, KEY));
     DeleteRole delete = new DeleteRole(legal.resolveGrants, legal.roles,
         legal.memberships, legal.receipts);
-    answered(delete.execute(new DeleteRole.Command(ROOT, ID, READER),
+    answered(delete.execute(
+        new DeleteRole.Command(ROOT, ID, READER, legal.roleRevision(READER)),
         new CommandKey(new IdempotencyKey("key-2"), "hash-2")));
 
     var repeated = replayed(update.execute(command, KEY));

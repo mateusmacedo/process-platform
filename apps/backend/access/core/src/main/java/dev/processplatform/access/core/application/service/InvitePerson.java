@@ -108,9 +108,19 @@ public final class InvitePerson {
       Membership added = added(grants, person, Set.of(command.role()));
       WorkspaceMember kept = WorkspaceMember
           .joined(added.savedAs(added.version() + 1), person);
-      return memberships.save(added, keyed.receipt(kept))
+      return memberships
+          .saveGranting(added, added.roles(), keyed.receipt(kept))
+          .onFailure(InvitePerson::lostTheWrite)
+          .transform(lost -> AccessError.conflict(lost.getMessage()))
           .map(saved -> WorkspaceMember.joined(saved, person));
     });
+  }
+
+  // WHY: o convite não leva revisão, então a disputa da gravação continua sendo
+  // o conflito que a rota já declara, e não o 412.
+  private static boolean lostTheWrite(Throwable failure) {
+    return failure instanceof AccessError error
+        && error.code() == AccessError.Code.PRECONDITION_FAILED;
   }
 
   private Membership added(Grants grants, Person person, Set<RoleId> roles) {

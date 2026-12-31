@@ -66,9 +66,19 @@ Regras do domínio:
 
 Toda gravação exige o cabeçalho `Idempotency-Key`, de 1 a 128 caracteres ASCII visíveis; sem ele, `400 invalid_input`. A repetição do mesmo pedido em até 24 h responde de novo sem gravar, a mesma chave com outro pedido dá `409 idempotency_key_reused`, e a tentativa que ainda está em andamento, `409 conflict`. A resolução do diretório (`directory-resolutions`) só consulta e não leva a chave.
 
+### Revisão lida (`If-Match`)
+
+Toda rota que altera ou remove um registro de um espaço (o espaço, papel, grupo, membro e atributos do membro) exige o cabeçalho `If-Match` com a revisão lida. A revisão vem no campo `revision` e, na resposta de um registro só, no `ETag`, entre aspas. Para pôr no espaço quem ainda não participa, a revisão é `"0"`. Sem o cabeçalho, `428 precondition_required`; com valor que não é uma revisão, `400 invalid_input`; com revisão velha, ou gravação disputada no próprio registro, `412 precondition_failed`: leia de novo e repita. A recusa sai no log do pedido, com o código, e na medida `RequestRefusals`.
+
+A tabela de rotas acima não repete o `412` e o `428`: eles valem para todas as rotas deste parágrafo.
+
+Três rotas são dispensadas, com o motivo no contrato (`x-revision-exempt`), porque só põem ou tiram um elemento de um conjunto: `PUT` e `DELETE /platform-admins/{personId}` e `PUT /me/recent-workspaces/{id}`. A revisão não entra no resumo da chave de repetição: a mesma chave com o mesmo corpo responde o que foi guardado.
+
+Atribuir um papel a alguém não muda a revisão dele, e excluir um papel atribuído depois da leitura responde `409 role_in_use`.
+
 ## Erros
 
-O corpo de erro é o comum dos serviços (`AGENTS.md` de `apps/backend`): `{"error":{"code","message","requestId"}}`. Na entrada inválida (`400`, `invalid_input`), ele traz também `fields`, com o `name` e a `message` de cada campo recusado. Os códigos são `invalid_input` (400), `forbidden` (403), `person_inactive` (403), `not_found` (404), `identity_not_found` (404), `conflict` (409), `already_member` (409), `role_in_use` (409), `group_name_taken` (409), `last_admin_role` (409), `last_platform_admin` (409), `already_inactive` (409), `already_active` (409), `identity_exists` (409), `internal` (500) e `identity_unavailable` (503). O contrato OpenAPI lista os status de cada rota, com a descrição de cada um; os códigos de cada rota estão na tabela de rotas acima.
+O corpo de erro é o comum dos serviços (`AGENTS.md` de `apps/backend`): `{"error":{"code","message","requestId"}}`. Na entrada inválida (`400`, `invalid_input`), ele traz também `fields`, com o `name` e a `message` de cada campo recusado. Os códigos são `invalid_input` (400), `forbidden` (403), `person_inactive` (403), `not_found` (404), `identity_not_found` (404), `precondition_failed` (412), `precondition_required` (428), `conflict` (409), `already_member` (409), `role_in_use` (409), `group_name_taken` (409), `last_admin_role` (409), `last_platform_admin` (409), `already_inactive` (409), `already_active` (409), `identity_exists` (409), `internal` (500) e `identity_unavailable` (503). O contrato OpenAPI lista os status de cada rota, com a descrição de cada um; os códigos de cada rota estão na tabela de rotas acima.
 
 ## Contrato
 

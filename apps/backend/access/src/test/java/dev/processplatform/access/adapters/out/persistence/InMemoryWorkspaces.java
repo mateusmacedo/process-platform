@@ -36,7 +36,7 @@ public class InMemoryWorkspaces implements Workspaces {
 
   public Uni<Void> create(Workspace workspace, Role administrator) {
     return roles.save(workspace.id(), administrator)
-        .invoke(saved -> stored.put(workspace.id(), workspace))
+        .invoke(saved -> stored.put(workspace.id(), workspace.savedAs(1)))
         .replaceWithVoid();
   }
 

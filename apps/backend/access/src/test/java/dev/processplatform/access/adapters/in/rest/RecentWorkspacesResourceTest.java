@@ -100,7 +100,10 @@ class RecentWorkspacesResourceTest {
     open(deleted).statusCode(204);
     open(kept).statusCode(204);
 
-    given().when().delete("/workspaces/" + deleted).then().statusCode(204);
+    given()
+        .header(IfMatch.HEADER,
+            IfMatch.toEtag(seeds.workspaceRevision(new WorkspaceId(deleted))))
+        .when().delete("/workspaces/" + deleted).then().statusCode(204);
 
     me().body("recentWorkspaceIds", contains(kept));
   }

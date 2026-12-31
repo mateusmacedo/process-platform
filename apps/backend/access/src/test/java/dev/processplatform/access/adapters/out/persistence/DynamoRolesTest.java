@@ -1,5 +1,8 @@
 package dev.processplatform.access.adapters.out.persistence;
 
+import java.util.Map;
+import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
+import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
 import static dev.processplatform.access.adapters.out.persistence.FreshReceipts.receipt;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.assertFails;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.await;
@@ -70,7 +73,7 @@ class DynamoRolesTest {
         MockedDynamo.canceled("ConditionalCheckFailed", "None"));
 
     AccessError refused = assertFails(roles.save(LEGAL, READER, receipt()));
-    assertEquals(AccessError.Code.CONFLICT, refused.code());
+    assertEquals(AccessError.Code.PRECONDITION_FAILED, refused.code());
   }
 
   @Test
@@ -83,7 +86,8 @@ class DynamoRolesTest {
     assertEquals(AttributeValue.fromS("WORKSPACE#w-1"),
         sent.key().get("pk"));
     assertEquals(AttributeValue.fromS("ROLE#r-1"), sent.key().get("sk"));
-    assertEquals("#version = :version", sent.conditionExpression());
+    assertEquals("#version = :version AND attribute_not_exists(assignmentMark)",
+        sent.conditionExpression());
     assertEquals("2", sent.expressionAttributeValues().get(":version").n());
   }
 
@@ -93,6 +97,21 @@ class DynamoRolesTest {
         MockedDynamo.canceled("ConditionalCheckFailed", "None"));
 
     AccessError refused = assertFails(roles.delete(LEGAL, READER, receipt()));
-    assertEquals(AccessError.Code.CONFLICT, refused.code());
+    assertEquals(AccessError.Code.PRECONDITION_FAILED, refused.code());
+  }
+
+  @Test
+  void refusesDeletingARoleAssignedSinceItWasRead() {
+    CancellationReason assigned = CancellationReason.builder()
+        .code("ConditionalCheckFailed")
+        .item(Map.of("version", AttributeValue.fromN("2"))).build();
+    CancellationReason untouched = CancellationReason.builder().code("None")
+        .build();
+    dynamo.refusesWrites(TransactionCanceledException.builder()
+        .message("canceled").cancellationReasons(assigned, untouched).build());
+
+    AccessError refused = assertFails(roles.delete(LEGAL, READER, receipt()));
+
+    assertEquals(AccessError.Code.ROLE_IN_USE, refused.code());
   }
 }

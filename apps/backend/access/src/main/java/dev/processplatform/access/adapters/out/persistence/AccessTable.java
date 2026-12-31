@@ -67,8 +67,12 @@ final class AccessTable {
   static final String MEMBER_PREFIX = "MEMBER#";
   static final String GROUP_PREFIX = "GROUP#";
   static final String GROUP_NAME_PREFIX = "GROUPNAME#";
+  static final String DISPUTED = "O registro está sendo alterado; tente de novo";
+  private static final String TRANSACTION_CONFLICT = "TransactionConflict";
   static final Expression ABSENT = Expression.builder()
       .expression("attribute_not_exists(pk)").build();
+  static final Expression PRESENT = Expression.builder()
+      .expression("attribute_exists(pk)").build();
 
   static final DocumentTableSchema DOCUMENTS = TableSchema
       .documentSchemaBuilder()
@@ -151,16 +155,16 @@ final class AccessTable {
 
   static <T> Uni<T> refusingStaleVersion(Uni<T> write, String what) {
     return write.onFailure(ConditionalCheckFailedException.class)
-        .transform(stale -> staleVersion(what));
+        .transform(stale -> AccessError.conflict(changedSince(what)));
   }
 
   /**
    * WHY: numa transação, a versão velha volta como
    * {@code TransactionCanceledException}, e não como
-   * {@code ConditionalCheckFailedException}. A recusa da primeira ação, o item
-   * com a versão conferida, e a disputa com outra transação em curso nos
-   * mesmos itens são o mesmo conflito do {@link #refusingStaleVersion}; outra
-   * recusa sobe como veio.
+   * {@code ConditionalCheckFailedException}. A recusa ou a disputa no item com a
+   * versão conferida é a revisão que quem pediu já não tem
+   * ({@code precondition_failed}); a disputa em outro item é um conflito comum,
+   * para tentar de novo; outra recusa sobe como veio.
    */
   static <T> Uni<T> refusingStaleTransaction(Uni<T> write, String what) {
     return refusingStaleTransaction(write, 1, what);
@@ -179,26 +183,52 @@ final class AccessTable {
 
   private static Throwable staleOr(TransactionCanceledException canceled,
       int versioned, String what) {
-    boolean stale = refusedWithin(canceled, versioned)
-        || TransactionActions.disputed(canceled);
-    if (stale) {
+    if (staleWithin(canceled, versioned)) {
       return staleVersion(what);
+    }
+    if (TransactionActions.disputed(canceled)) {
+      return AccessError.conflict(DISPUTED);
     }
     return canceled;
   }
 
-  private static boolean refusedWithin(TransactionCanceledException canceled,
+  private static boolean staleWithin(TransactionCanceledException canceled,
       int versioned) {
     for (int action = 0; action < versioned; action++) {
-      if (TransactionActions.refusedAt(canceled, action)) {
+      if (TransactionActions.refusedAt(canceled, action)
+          || disputedAt(canceled, action)) {
         return true;
       }
     }
     return false;
   }
 
+  static boolean disputedAt(TransactionCanceledException canceled,
+      int action) {
+    return action < canceled.cancellationReasons().size()
+        && TRANSACTION_CONFLICT
+            .equals(canceled.cancellationReasons().get(action).code());
+  }
+
+  /**
+   * WHY: a criação não leva revisão, então a disputa dela continua sendo o
+   * conflito que a rota declara.
+   */
+  static <T> Uni<T> disputedCreationAsConflict(Uni<T> write) {
+    return write.onFailure(AccessTable::stale)
+        .transform(lost -> AccessError.conflict(lost.getMessage()));
+  }
+
+  private static boolean stale(Throwable failure) {
+    return failure instanceof AccessError error
+        && error.code() == AccessError.Code.PRECONDITION_FAILED;
+  }
+
   private static AccessError staleVersion(String what) {
-    return AccessError
-        .conflict(what + " mudou desde a leitura; tente de novo");
+    return AccessError.preconditionFailed(changedSince(what));
+  }
+
+  private static String changedSince(String what) {
+    return what + " mudou desde a leitura; tente de novo";
   }
 }

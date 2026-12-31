@@ -1,6 +1,12 @@
 ---
 openapi: 3.1.0
 components:
+  headers:
+    ETag:
+      description: "A revisão do registro, entre aspas, que volta no If-Match do pró\
+        ximo comando."
+      schema:
+        type: string
   schemas:
     Detail:
       type: object
@@ -139,6 +145,9 @@ components:
           type: array
           items:
             type: string
+        revision:
+          type: integer
+          format: int64
     InvitationRequest:
       type: object
       required:
@@ -226,6 +235,9 @@ components:
           type: object
           additionalProperties:
             type: string
+        revision:
+          type: integer
+          format: int64
     PeopleResponse:
       type: object
       properties:
@@ -294,6 +306,9 @@ components:
           type: array
           items:
             type: string
+        revision:
+          type: integer
+          format: int64
     WorkspaceDetailsResponse:
       type: object
       properties:
@@ -317,6 +332,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MemberResponse"
+        revision:
+          type: integer
+          format: int64
     WorkspaceRequest:
       type: object
       required:
@@ -337,6 +355,9 @@ components:
           type: array
           items:
             type: string
+        revision:
+          type: integer
+          format: int64
     WorkspacesResponse:
       type: object
       properties:
@@ -390,6 +411,7 @@ paths:
       - SecurityScheme: []
   /me/recent-workspaces/{id}:
     put:
+      x-revision-exempt: Põe um elemento num conjunto e não sobrescreve mudança
       parameters:
       - name: id
         in: path
@@ -405,22 +427,37 @@ paths:
       responses:
         "404":
           description: Workspace que não existe ou que a pessoa não alcança
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Erro interno
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: O provedor de identidade não respondeu no primeiro acesso
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "204":
           description: O workspace passa a ser o último que a pessoa abriu
         "400":
           description: Falta a chave de repetição
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: "Chave de repetição usada em outro pedido, pedido ainda em\
             \ andamento ou lista alterada ao mesmo tempo"
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
         "403":
@@ -547,25 +584,43 @@ paths:
       responses:
         "500":
           description: Erro interno
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "400":
           description: Entrada inválida
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "204":
           description: Pessoa desativada
         "403":
           description: Sem permissão
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Pessoa não encontrada
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: "A pessoa já estava desativada, ou é a última que administra\
             \ a plataforma"
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: O provedor de identidade não respondeu
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
       summary: Deactivate
@@ -590,24 +645,42 @@ paths:
       responses:
         "500":
           description: Erro interno
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "400":
           description: Entrada inválida
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "204":
           description: Pessoa reativada
         "403":
           description: Sem permissão
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Pessoa não encontrada
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: A pessoa já estava ativa
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: O provedor de identidade não respondeu
-          content: {}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Not Authorized
       summary: Reactivate
@@ -677,6 +750,7 @@ paths:
       - SecurityScheme: []
   /platform-admins/{personId}:
     delete:
+      x-revision-exempt: Tira um elemento de um conjunto e não sobrescreve mudança
       parameters:
       - name: personId
         in: path
@@ -736,6 +810,7 @@ paths:
       security:
       - SecurityScheme: []
     put:
+      x-revision-exempt: Põe um elemento num conjunto e não sobrescreve mudança
       parameters:
       - name: personId
         in: path
@@ -857,6 +932,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: Workspace criado
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -898,6 +976,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: "O workspace, os papéis, os agrupamentos e os membros"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -934,6 +1015,10 @@ paths:
         in: header
         schema:
           type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -949,6 +1034,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: Workspace renomeado
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -972,7 +1060,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Workspace alterado
+          description: Chave repetida em outro pedido (idempotency_key_reused) ou
+            gravação disputada (conflict)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O registro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
           content:
             application/json:
               schema:
@@ -994,6 +1095,10 @@ paths:
           pattern: \S
       - required: true
         name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: If-Match
         in: header
         schema:
           type: string
@@ -1025,7 +1130,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Workspace alterado
+          description: Chave repetida em outro pedido (idempotency_key_reused) ou
+            gravação disputada (conflict)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O registro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
           content:
             application/json:
               schema:
@@ -1125,6 +1243,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: Agrupamento criado
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1180,6 +1301,10 @@ paths:
         in: header
         schema:
           type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -1195,6 +1320,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: Agrupamento alterado
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1219,7 +1347,19 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: Outro agrupamento do mesmo tipo já tem o nome (group_name_taken)
-            ou agrupamento alterado (conflict)
+            ou gravação disputada (conflict)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O registro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
           content:
             application/json:
               schema:
@@ -1247,6 +1387,10 @@ paths:
           pattern: \S
       - required: true
         name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: If-Match
         in: header
         schema:
           type: string
@@ -1278,7 +1422,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Agrupamento alterado
+          description: Chave repetida em outro pedido (idempotency_key_reused) ou
+            gravação disputada (conflict)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O registro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
           content:
             application/json:
               schema:
@@ -1320,6 +1477,9 @@ paths:
         "201":
           description: "Convite enviado: o membro, pendente até o primeiro acesso,\
             \ ou ativo quando a pessoa já tinha cadastro"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1386,6 +1546,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: O membro
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1428,6 +1591,10 @@ paths:
         in: header
         schema:
           type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
       responses:
         "500":
           description: Erro interno
@@ -1456,8 +1623,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "Membro ou agrupamento dele alterado, ou pessoa em agrupamentos\
-            \ demais"
+          description: "Pessoa em agrupamentos demais, ou chave repetida em outro\
+            \ pedido (idempotency_key_reused)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O registro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
           content:
             application/json:
               schema:
@@ -1488,6 +1667,10 @@ paths:
         in: header
         schema:
           type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -1509,6 +1692,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: Membro atribuído
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1527,6 +1713,18 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O registro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
           content:
             application/json:
               schema:
@@ -1558,6 +1756,10 @@ paths:
         in: header
         schema:
           type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -1573,6 +1775,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: Atributos alterados
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1596,7 +1801,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Membro alterado
+          description: Chave repetida em outro pedido (idempotency_key_reused) ou
+            gravação disputada (conflict)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O registro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
           content:
             application/json:
               schema:
@@ -1696,6 +1914,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "201":
           description: Papel criado
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1745,6 +1966,10 @@ paths:
         in: header
         schema:
           type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -1760,6 +1985,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
           description: Papel alterado
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -1783,8 +2011,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Último papel que administra papéis (last_admin_role) ou papel
-            alterado (conflict)
+          description: Último papel que administra papéis (last_admin_role) ou gravação
+            disputada (conflict)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O registro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
           content:
             application/json:
               schema:
@@ -1812,6 +2052,10 @@ paths:
           pattern: \S
       - required: true
         name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: If-Match
         in: header
         schema:
           type: string
@@ -1844,7 +2088,19 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: "Papel em uso (role_in_use), último papel que administra papé\
-            is (last_admin_role) ou papel alterado (conflict)"
+            is (last_admin_role) ou gravação disputada (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O registro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
           content:
             application/json:
               schema:

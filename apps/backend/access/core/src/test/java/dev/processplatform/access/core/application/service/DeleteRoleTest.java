@@ -127,7 +127,7 @@ class DeleteRoleTest {
         .anyMatch(found -> found.id().equals(role));
   }
 
-  private static DeleteRole.Command command(Actor actor, RoleId role) {
-    return new DeleteRole.Command(actor, ID, role);
+  private DeleteRole.Command command(Actor actor, RoleId role) {
+    return new DeleteRole.Command(actor, ID, role, legal.roleRevision(role));
   }
 }

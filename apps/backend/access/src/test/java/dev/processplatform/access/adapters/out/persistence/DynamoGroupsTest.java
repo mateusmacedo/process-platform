@@ -37,7 +37,6 @@ class DynamoGroupsTest {
   private static final DirectoryGroup BUYER = new DirectoryGroup(
       new GroupId("g-1"), GroupKind.POSITION, "Comprador", Set.of(ANA, BIA),
       2);
-  private static final AccessError.Code CONFLICT = AccessError.Code.CONFLICT;
   private static final AccessError.Code NAME_TAKEN = AccessError.Code.GROUP_NAME_TAKEN;
 
   private final MockedDynamo dynamo = new MockedDynamo();
@@ -145,14 +144,17 @@ class DynamoGroupsTest {
   void refusesAGroupChangedSinceItWasRead() {
     dynamo.refusesWrites(
         canceled("ConditionalCheckFailed", "None"));
-    assertRefused(CONFLICT, groups.replace(LEGAL, BUYER,
-        BUYER.changedTo("Comprador", Set.of()), receipt()));
+    assertRefused(AccessError.Code.PRECONDITION_FAILED,
+        groups.replace(LEGAL, BUYER,
+            BUYER.changedTo("Comprador", Set.of()), receipt()));
 
     dynamo.refusesWrites(
         canceled("ConditionalCheckFailed", "None", "None", "None"));
-    assertRefused(CONFLICT, groups.replace(LEGAL, BUYER,
-        BUYER.changedTo("Analista", Set.of()), receipt()));
-    assertRefused(CONFLICT, groups.delete(LEGAL, BUYER, receipt()));
+    assertRefused(AccessError.Code.PRECONDITION_FAILED,
+        groups.replace(LEGAL, BUYER,
+            BUYER.changedTo("Analista", Set.of()), receipt()));
+    assertRefused(AccessError.Code.PRECONDITION_FAILED,
+        groups.delete(LEGAL, BUYER, receipt()));
   }
 
   @Test

@@ -17,6 +17,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
+import io.restassured.RestAssured;
 import io.restassured.filter.Filter;
 import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
@@ -42,6 +43,7 @@ class KeyedRequestsTest {
 
   @BeforeEach
   void knowTheSignedInPersonAtTheProvider() {
+    RestAssured.filters(new CurrentRevisions(seeds));
     seeds.atTheProvider("sub-root", "Root", "");
   }
 

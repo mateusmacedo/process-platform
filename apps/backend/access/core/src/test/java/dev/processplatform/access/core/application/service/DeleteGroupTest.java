@@ -29,8 +29,9 @@ class DeleteGroupTest {
   private final DeleteGroup deleteGroup = new DeleteGroup(legal.resolveGrants,
       legal.groups, legal.receipts);
 
-  private static DeleteGroup.Command command(PersonId person, GroupId group) {
-    return new DeleteGroup.Command(actor(person), ID, group);
+  private DeleteGroup.Command command(PersonId person, GroupId group) {
+    return new DeleteGroup.Command(actor(person), ID, group,
+        legal.groupRevision(group));
   }
 
   @Test

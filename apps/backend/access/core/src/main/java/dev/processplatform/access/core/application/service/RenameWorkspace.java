@@ -2,6 +2,7 @@ package dev.processplatform.access.core.application.service;
 
 import java.util.Objects;
 
+import dev.processplatform.access.core.domain.model.ExpectedRevision;
 import dev.processplatform.access.core.domain.model.Actor;
 import dev.processplatform.access.core.domain.model.Grants;
 import dev.processplatform.access.core.domain.model.Workspace;
@@ -12,7 +13,8 @@ import io.smallrye.mutiny.Uni;
 
 public final class RenameWorkspace {
 
-  public record Command(Actor actor, WorkspaceId workspace, String name) {
+  public record Command(Actor actor, WorkspaceId workspace, String name,
+      ExpectedRevision revision) {
   }
 
   private final ResolveGrants resolveGrants;
@@ -34,7 +36,7 @@ public final class RenameWorkspace {
     return keyed.run(() -> workspaceManager(command),
         receipt -> receipt.result(WorkspaceAccess.class),
         () -> resolveGrants.execute(command.actor(), command.workspace())
-            .flatMap(grants -> rename(grants, command.name(), keyed)));
+            .flatMap(grants -> rename(grants, command, keyed)));
   }
 
   private Uni<Grants> workspaceManager(Command command) {
@@ -42,9 +44,10 @@ public final class RenameWorkspace {
         .invoke(Grants::requireWorkspaceManagement);
   }
 
-  private Uni<WorkspaceAccess> rename(Grants grants, String name,
+  private Uni<WorkspaceAccess> rename(Grants grants, Command command,
       KeyedCommand keyed) {
-    Workspace renamed = grants.renamedWorkspace(name);
+    Workspace renamed = grants.renamedWorkspace(command.name());
+    command.revision().requireMatches(renamed.version(), "O espaço");
     WorkspaceAccess access = new WorkspaceAccess(
         renamed.savedAs(renamed.version() + 1), grants.held());
     return workspaces.save(renamed, keyed.receipt(access))

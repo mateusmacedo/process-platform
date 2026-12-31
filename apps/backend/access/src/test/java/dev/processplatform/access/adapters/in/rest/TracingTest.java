@@ -74,8 +74,8 @@ class TracingTest {
   void namesTheSpanByTheRouteAndKeepsTheReceivedTrace() {
     String traceId = newTraceId();
 
-    given().header("traceparent", traceparent(traceId, "01")).when()
-        .delete(PATH);
+    given().header("traceparent", traceparent(traceId, "01"))
+        .header(IfMatch.HEADER, "1").when().delete(PATH);
 
     SpanData server = recorded.await(traceId, SpanKind.SERVER);
     assertEquals(PARENT_ID, server.getParentSpanId());
@@ -88,10 +88,11 @@ class TracingTest {
     String group = newTraceId();
     String attributes = newTraceId();
 
-    given().header("traceparent", traceparent(group, "01")).when()
-        .delete(GROUP);
+    given().header("traceparent", traceparent(group, "01"))
+        .header(IfMatch.HEADER, "1").when().delete(GROUP);
     given().header("traceparent", traceparent(attributes, "01"))
-        .contentType(ContentType.JSON).body("{\"attributes\":{}}").when()
+        .header(IfMatch.HEADER, "1").contentType(ContentType.JSON)
+        .body("{\"attributes\":{}}").when()
         .put(PATH + "/attributes");
 
     assertEquals("DELETE /workspaces/{id}/groups/{groupId}",
@@ -105,7 +106,8 @@ class TracingTest {
     String traceId = newTraceId();
 
     given().header("traceparent", traceparent(traceId, "01"))
-        .header("X-Request-Id", "req-trace").when().delete(PATH);
+        .header("X-Request-Id", "req-trace").header(IfMatch.HEADER, "1").when()
+        .delete(PATH);
 
     assertEquals("req-trace", lines.lineOf(traceId).requestId());
   }
@@ -115,8 +117,9 @@ class TracingTest {
     String refused = newTraceId();
 
     try (MeasureLines measures = MeasureLines.capture()) {
-      given().header("traceparent", traceparent(refused, "01")).when()
-          .delete(GROUP).then().statusCode(403);
+      given().header("traceparent", traceparent(refused, "01"))
+          .header(IfMatch.HEADER, "1")
+          .when().delete(GROUP).then().statusCode(403);
 
       assertEquals("forbidden", lines.lineOf(refused).code());
       assertEquals(1, measures.of("RequestRefusals").size());

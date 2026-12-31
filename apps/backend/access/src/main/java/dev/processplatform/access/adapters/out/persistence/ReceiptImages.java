@@ -33,14 +33,15 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  *
  * <p>
  * WHY: o nome do formato é fixo e não depende do nome da classe, então o recibo
- * gravado continua legível depois de uma classe mudar de nome. A versão e os
- * demais campos fora da resposta voltam zerados.
+ * gravado continua legível depois de uma classe mudar de nome. A revisão sai na
+ * resposta e é guardada; os campos fora da resposta voltam zerados.
  */
 final class ReceiptImages {
 
   static final String NONE = "none";
 
   private static final String PERMISSIONS = "permissions";
+  private static final String REVISION = "revision";
   private static final String EMAIL = "email";
   private static final String INVITED_AT = "invitedAt";
   private static final String WORKSPACE = "workspace";
@@ -99,13 +100,14 @@ final class ReceiptImages {
   private static Map<String, AttributeValue> workspace(WorkspaceAccess access) {
     return Map.of("id", text(access.workspace().id().value()), "name",
         text(access.workspace().name()), PERMISSIONS,
-        texts(access.permissions(), Permission::code));
+        texts(access.permissions(), Permission::code), REVISION,
+        number(access.workspace().version()));
   }
 
   private static WorkspaceAccess toWorkspace(
       Map<String, AttributeValue> fields) {
     Workspace workspace = new Workspace(new WorkspaceId(read(fields, "id")),
-        read(fields, "name"));
+        read(fields, "name"), revision(fields));
     return new WorkspaceAccess(workspace,
         set(fields, PERMISSIONS, Permission::fromCode));
   }
@@ -127,24 +129,26 @@ final class ReceiptImages {
 
   private static Map<String, AttributeValue> role(Role role) {
     return Map.of("id", text(role.id().value()), "name", text(role.name()),
-        PERMISSIONS, texts(role.permissions(), Permission::code));
+        PERMISSIONS, texts(role.permissions(), Permission::code), REVISION,
+        number(role.version()));
   }
 
   private static Role toRole(Map<String, AttributeValue> fields) {
     return new Role(new RoleId(read(fields, "id")), read(fields, "name"),
-        set(fields, PERMISSIONS, Permission::fromCode), 0);
+        set(fields, PERMISSIONS, Permission::fromCode), revision(fields));
   }
 
   private static Map<String, AttributeValue> group(DirectoryGroup group) {
     return Map.of("id", text(group.id().value()), "kind",
         text(group.kind().code()), "name", text(group.name()), "members",
-        texts(group.members(), PersonId::value));
+        texts(group.members(), PersonId::value), REVISION,
+        number(group.version()));
   }
 
   private static DirectoryGroup toGroup(Map<String, AttributeValue> fields) {
     return new DirectoryGroup(new GroupId(read(fields, "id")),
         GroupKind.fromCode(read(fields, "kind")), read(fields, "name"),
-        set(fields, "members", PersonId::new), 0);
+        set(fields, "members", PersonId::new), revision(fields));
   }
 
   private static Map<String, AttributeValue> member(WorkspaceMember member) {
@@ -156,6 +160,7 @@ final class ReceiptImages {
     fields.put(EMAIL, text(member.profile().email()));
     fields.put("roles", texts(membership.roles(), RoleId::value));
     fields.put("status", text(membership.status().name()));
+    fields.put(REVISION, number(membership.version()));
     if (membership.invitedAt() != null) {
       fields.put(INVITED_AT, text(membership.invitedAt().toString()));
     }
@@ -175,7 +180,7 @@ final class ReceiptImages {
     Membership membership = new Membership(
         new WorkspaceId(read(fields, "workspaceId")),
         new PersonId(read(fields, "personId")),
-        set(fields, "roles", RoleId::new), 0,
+        set(fields, "roles", RoleId::new), revision(fields),
         MembershipStatus.valueOf(read(fields, "status")),
         invitedAt(fields),
         attributes(fields));
@@ -217,6 +222,17 @@ final class ReceiptImages {
       Map<String, AttributeValue> fields) {
     return new ChangeMemberAttributes.Changed(toMember(fields),
         set(fields, "changedKeys", Function.identity()));
+  }
+
+  private static AttributeValue number(long value) {
+    return AttributeValue.fromN(Long.toString(value));
+  }
+
+  // WHY: o recibo gravado antes da revisão não a traz, e a repetição dele
+  // responde sem ela.
+  private static long revision(Map<String, AttributeValue> fields) {
+    AttributeValue revision = fields.get(REVISION);
+    return revision == null ? 0 : Long.parseLong(revision.n());
   }
 
   private static AttributeValue text(String value) {

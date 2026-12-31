@@ -111,7 +111,8 @@ class WorkspaceCommandReplayTest {
   void repeatsTheRenamedWorkspace() {
     RenameWorkspace rename = new RenameWorkspace(legal.resolveGrants,
         legal.workspaces, legal.receipts);
-    var command = new RenameWorkspace.Command(ROOT, ID, "Contratos");
+    var command = new RenameWorkspace.Command(ROOT, ID, "Contratos",
+        legal.workspaceRevision(ID));
     Replayable<WorkspaceAccess> first = answered(rename.execute(command, KEY));
 
     Replayable<WorkspaceAccess> second = replayed(rename.execute(command, KEY));
@@ -121,7 +122,8 @@ class WorkspaceCommandReplayTest {
 
   @Test
   void repeatsTheDeletionInsteadOfNotFound() {
-    var command = new DeleteWorkspace.Command(ROOT, ID, "request-1");
+    var command = new DeleteWorkspace.Command(ROOT, ID, "request-1",
+        legal.workspaceRevision(ID));
     answered(deleteWorkspace().execute(command, KEY));
 
     replayed(deleteWorkspace().execute(command, KEY));
@@ -131,7 +133,8 @@ class WorkspaceCommandReplayTest {
 
   @Test
   void theLoserThatNoLongerFindsTheWorkspaceRepeatsTheDeletion() {
-    var command = new DeleteWorkspace.Command(ROOT, ID, "request-1");
+    var command = new DeleteWorkspace.Command(ROOT, ID, "request-1",
+        legal.workspaceRevision(ID));
     answered(deleteWorkspace().execute(command, KEY));
     legal.receipts.missNext();
 
@@ -154,7 +157,7 @@ class WorkspaceCommandReplayTest {
   @Test
   void repeatsTheUpdatedRole() {
     var command = new UpdateRole.Command(actor(BIA), ID, READER, "Visitante",
-        Set.of(Permission.BOARDS_READ));
+        Set.of(Permission.BOARDS_READ), legal.roleRevision(READER));
     Replayable<?> first = answered(updateRole().execute(command, KEY));
 
     Replayable<?> second = replayed(updateRole().execute(command, KEY));
@@ -165,7 +168,7 @@ class WorkspaceCommandReplayTest {
   @Test
   void theLoserWithAStaleVersionRepeatsTheWinnerAnswer() {
     var command = new UpdateRole.Command(actor(BIA), ID, READER, "Visitante",
-        Set.of(Permission.BOARDS_READ));
+        Set.of(Permission.BOARDS_READ), legal.roleRevision(READER));
     Replayable<?> winner = answered(updateRole().execute(command, KEY));
     legal.receipts.missNext();
     legal.roles.staleOnNextWrite = true;
@@ -179,7 +182,8 @@ class WorkspaceCommandReplayTest {
   void repeatsTheRoleDeletionInsteadOfNotFound() {
     DeleteRole deleteRole = new DeleteRole(legal.resolveGrants, legal.roles,
         legal.memberships, legal.receipts);
-    var command = new DeleteRole.Command(actor(BIA), ID, READER);
+    var command = new DeleteRole.Command(actor(BIA), ID, READER,
+        legal.roleRevision(READER));
     answered(deleteRole.execute(command, KEY));
 
     var repeated = answered(deleteRole.execute(command, KEY));
@@ -192,7 +196,8 @@ class WorkspaceCommandReplayTest {
 
     Throwable failure = assertThrows(Throwable.class,
         () -> await(deleteWorkspace()
-            .execute(new DeleteWorkspace.Command(ROOT, ID, "request-1"), KEY)));
+            .execute(new DeleteWorkspace.Command(ROOT, ID, "request-1",
+                legal.workspaceRevision(ID)), KEY)));
 
     assertInstanceOf(ReceiptContended.class, failure);
     assertEquals(0, legal.workspaces.deletions().size());
