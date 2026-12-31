@@ -1,5 +1,4 @@
 ---
-openapi: 3.1.0
 components:
   schemas:
     Answer:
@@ -141,6 +140,9 @@ components:
       properties:
         id:
           type: string
+    JsonObject:
+      type: object
+      additionalProperties: true
     OperationView:
       type: object
       properties:
@@ -331,7 +333,7 @@ components:
         selection:
           $ref: "#/components/schemas/Selection"
         document:
-          type: object
+          $ref: "#/components/schemas/JsonObject"
     SuggestionCreatedResponse:
       type: object
       properties:
@@ -400,6 +402,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+openapi: 3.1.0
 paths:
   /v1/workspaces/{workspaceId}/assistance/settings:
     get:
