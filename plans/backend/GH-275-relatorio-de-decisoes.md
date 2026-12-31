@@ -1422,3 +1422,24 @@ Definição do mantenedor: "maturidade de produto somente deve ser atuado se imp
 
 - **Cobertura do código novo em 78,6%**, com meta de 90%: faltavam os ramos do valor gravado pelo id do campo e do valor que não está no desenho. Opções: 1) teste novo para os dois; 2) tirar a busca pelo id; perde: um valor gravado assim ficaria sem rótulo. Escolhida: 1.
 - **Build nativo da API**: parado de novo, para liberar a trava ao PR. Usava 2,45 GB dos 3 GB do container, com 2 GB para o compilador. A próxima medição usa 3 GB e 4 GB, a medida que passou no consumidor.
+
+### 182. O nome do span da fila das sugestões (31/12/2026, 16:38)
+
+Decisão da sessão friday no PR #382. O span de quem processa a fila saía como "process unknown", porque o consumidor não conhecia o tipo da mensagem.
+
+- **Opções**: 1) declarar o tipo como comando interno no consumidor, como o `StreamHandler` do `run`; 2) criar um esquema em `packages/contracts`; perde: o teste dos contratos exige o envelope inteiro em todo esquema, e esta mensagem só leva identificadores. Escolhida: 1. O span passa a se chamar "process assistance.suggestion-requested.v1".
+
+### 183. A memória do build nativo da assistência (31/12/2026, 16:50)
+
+Com 2 GB para o compilador e 3 GB no container, a API não terminou em nenhuma das duas tentativas, paradas aos 25 e aos 9 minutos. Com 3 GB e 4 GB, terminou em 16 min 59 s; metade do tempo ainda foi limpeza de memória.
+
+- **Opções**: 1) 3 GB e 4 GB, como o `board`, o `run` e o `task`; ganha: medido, nas duas funções; 2) 4 GB ou mais, como o `process`; seria mais rápido, mas não foi medido e ocupa mais a máquina. Escolhida: 1.
+
+### 184. A tela diz qual dado não existe (31/12/2026, 17:13)
+
+Decisão da sessão friday no PR #384 (#383). A parte com dado inventado era recusada na entrega, e a sugestão terminava em `out_of_contract`: a pessoa via a mensagem genérica, e nunca a do dado.
+
+- **Opções**: 1) só melhorar o texto da tela; perde: o aviso continuaria sem aparecer, porque `unknown_data` não chegava ao fim; 2) levar o dado pela recusa do núcleo; perde: atravessa mais tipos e não corrige o fim da sugestão; 3) tirar o dado das chamadas recusadas que o laço já guarda; ganha: corrige o fim e nomeia o dado com menos tipos alterados. Escolhida: 3. A regra que decide a recusa não mudou.
+- **Contrato e tabela**: campo opcional `unknownData`, de até 120 caracteres. O item antigo é lido sem ele, e a tela mostra a mensagem de antes; o código anterior ignora o campo.
+- **Laço**: no fim por recusas repetidas, as trocas incluem a volta interrompida. A parada pedida pela pessoa não mudou.
+- **Sinais**: o desfecho na linha da sugestão passa de `out_of_contract` para `unknown_data` nesse caso. O nome citado fica fora de log, medida e trace; há teste para log e medida, e não para trace.
