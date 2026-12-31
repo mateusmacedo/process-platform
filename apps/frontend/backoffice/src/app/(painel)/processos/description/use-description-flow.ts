@@ -1,13 +1,11 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
-import type {
-  SuggestionAnswer,
-  SuggestionQuestion,
-} from '@/shared/api/assistance-contract';
-import { toPartContent } from '@/shared/api/assistance-contract-readers';
+import type { SuggestionAnswer } from '@/shared/api/assistance-contract';
 import { useAbandonReport } from '@/shared/hooks/use-abandon-report';
 import { useSuggestion } from '@/shared/hooks/use-suggestion';
 
+import { activityResultOf } from '../activity-choices';
+import { useActivityChoicesContext } from '../activity-choices-context';
 import { payloadOfText } from '../document-payload';
 import { graphAt } from '../model/subprocess';
 import type { DraftState } from '../use-draft';
@@ -15,20 +13,13 @@ import type { ProcessEditorState } from '../use-process-editor';
 import { canvasPreviewOf } from './canvas-preview';
 import type { DescriptionSession } from './description-session';
 import { isStaleProposal, type ProposalBaseline } from './model/stale-proposal';
+import { isWorking } from './suggestion-state';
 import { useApplyProposal } from './use-apply-proposal';
 import { useGuardedRequest } from './use-guarded-request';
 import { usePreviewMaterialization } from './use-preview-materialization';
 import { useProposalSelection } from './use-proposal-selection';
+import { useQuestionRounds } from './use-question-rounds';
 import type { ResumedRequest } from './use-resumable-description';
-
-const WORKING_PHASES: ReadonlySet<string> = new Set([
-  'sending',
-  'queued',
-  'reading',
-  'consulting',
-  'assembling',
-  'checking',
-]);
 
 export interface DescriptionFlowParams {
   readonly session: DescriptionSession;
@@ -44,16 +35,21 @@ export function useDescriptionFlow({
 }: DescriptionFlowParams) {
   const suggestion = useSuggestion({ workspaceId: session.workspaceId });
   const [text, setText] = useState('');
-  const [answers, setAnswers] = useState<readonly SuggestionAnswer[]>([]);
-  const [round, setRound] = useState<readonly SuggestionAnswer[]>([]);
   const [baseline, setBaseline] = useState<ProposalBaseline | null>(null);
   const [obsolete, setObsolete] = useState(false);
   const [stopping, setStopping] = useState(false);
   const { phase, parts, suggestionId } = suggestion;
-  const working = WORKING_PHASES.has(phase);
+  const working = isWorking(phase);
   const selection = useProposalSelection(parts);
   const { excluded, choices } = selection;
+  const choicesCatalog = useActivityChoicesContext();
+  const activityResult = useMemo(
+    () => activityResultOf(choicesCatalog, editor.declarations),
+    [choicesCatalog, editor.declarations],
+  );
   const preview = usePreviewMaterialization({
+    activityResult,
+    declarations: editor.declarations,
     document: editor.document,
     parts,
     levelPath: editor.path,
@@ -73,14 +69,6 @@ export function useDescriptionFlow({
   const latest = useRef(current);
   latest.current = current;
 
-  const questions: readonly SuggestionQuestion[] = useMemo(
-    () => parts.flatMap((part) => toPartContent(part.content).openQuestions),
-    [parts],
-  );
-  const asking =
-    phase === 'ready' && !suggestion.partial && round.length < questions.length;
-  const question = asking ? questions[round.length] : undefined;
-
   const tracking = useAbandonReport({
     action: 'create_process',
     value: hasProposal,
@@ -97,7 +85,7 @@ export function useDescriptionFlow({
     setStopping(false);
     outcome.reset();
     selection.reset();
-    setRound([]);
+    rounds.clearRound();
   };
 
   const discardAsObsolete = () => {
@@ -113,7 +101,6 @@ export function useDescriptionFlow({
     if (text.trim() === '') {
       return;
     }
-    setAnswers(sent);
     setBaseline(latest.current);
     const { revisionNumber, editorChange, levelPath } = latest.current;
     const document = draft.hasChanges ? payloadOfText(draft.text) : null;
@@ -139,6 +126,12 @@ export function useDescriptionFlow({
       (idempotencyKey) => guard.keep({ ...guarded, idempotencyKey }),
     );
   };
+
+  const rounds = useQuestionRounds({
+    parts,
+    ready: phase === 'ready' && !suggestion.partial,
+    onComplete: ask,
+  });
 
   const stale =
     baseline !== null &&
@@ -181,18 +174,6 @@ export function useDescriptionFlow({
     suggestionId,
     onResume: resumeRequest,
   });
-
-  const answer = (given: string) => {
-    if (question === undefined) {
-      return;
-    }
-    const answered = [...round, { question: question.question, answer: given }];
-    if (answered.length < questions.length) {
-      setRound(answered);
-      return;
-    }
-    ask([...answers, ...answered]);
-  };
 
   const close = () => {
     forget();
@@ -245,16 +226,19 @@ export function useDescriptionFlow({
     dropped: selection.dropped,
     excluded,
     choices,
-    question,
-    questionNumber: round.length + 1,
-    questionCount: questions.length,
+    question: rounds.question,
+    questionNumber: rounds.number,
+    questionCount: rounds.count,
     checked: outcome.checked,
     lost: outcome.lost,
     setIncluded: selection.setIncluded,
     choose: selection.choose,
-    answer,
-    ask: () => ask(answers),
-    start: () => ask([]),
+    answer: rounds.answer,
+    ask: () => ask(rounds.answers),
+    start: () => {
+      rounds.startOver();
+      ask([]);
+    },
     stop: () => {
       setStopping(true);
       void suggestion.stop();

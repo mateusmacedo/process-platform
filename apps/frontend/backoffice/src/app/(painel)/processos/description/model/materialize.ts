@@ -10,8 +10,10 @@ import {
   applyDefaultBranches,
   pendingConditions,
 } from './materialize-conditions';
+import { applyDeadlines } from './materialize-deadlines';
 import { addFields, applyFieldRules } from './materialize-fields';
 import { createAssembly, sameElements } from './materialize-state';
+import type { DataSources } from './offered-data';
 import { selectSteps } from './proposal-selection';
 import { proposalSteps } from './proposal-steps';
 
@@ -23,7 +25,7 @@ export type AssigneeChoice =
     }
   | { readonly kind: 'anyMember' };
 
-export interface MaterializeParams {
+export interface MaterializeParams extends DataSources {
   readonly document: ProcessDocument;
   readonly parts: readonly SuggestionPart[];
   /** Os subprocessos até o nível do pedido; vazio é a raiz. */
@@ -66,14 +68,15 @@ export interface Materialization {
   readonly origins: readonly ItemOrigin[];
 }
 
-interface LevelChange {
+export interface LevelChange {
   readonly document: ProcessDocument;
   readonly levelPath: readonly string[];
   readonly before: Graph;
   readonly after: Graph;
 }
 
-function withLevel({
+/** O documento com o nível trocado; sem elemento alterado, o mesmo `document`. */
+export function withLevel({
   document,
   levelPath,
   before,
@@ -101,7 +104,8 @@ export function materialize(params: MaterializeParams): Materialization {
   const { document, parts, levelPath, excluded = [] } = params;
   const level = graphAt({ root: document.graph, path: levelPath });
   const selection = selectSteps({ steps: proposalSteps(parts), excluded });
-  const assembly = createAssembly({ ...params, level });
+  const declarations = params.declarations ?? document.declarations;
+  const assembly = createAssembly({ ...params, declarations, level });
   const { identities, positions, pending, origins } = assembly;
   if (level === undefined) {
     return { document, identities, positions, pending, origins };
@@ -109,6 +113,7 @@ export function materialize(params: MaterializeParams): Materialization {
   const { steps, dropped } = selection;
   addBlocks({ assembly, steps });
   addBranches({ assembly, steps });
+  applyDeadlines({ assembly, steps });
   addFields({ assembly, steps });
   applyFieldRules({ assembly, steps });
   applyComparisons({ assembly, steps });

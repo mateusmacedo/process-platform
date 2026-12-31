@@ -1,6 +1,7 @@
 'use client';
 
 import { usePanelApi } from '@/shared/api/panel-api-context';
+import { AssistedRuleSessionProvider } from './assisted-rule/assisted-rule-scope';
 import type { BlockCatalog } from './block-catalog';
 import { createDescriptionSession } from './description/description-session';
 import { useResumableDescription } from './description/use-resumable-description';
@@ -83,6 +84,13 @@ export function ReadyEditor({
     canPublish: permissions.publish,
     callable: opened.callable,
   };
+  const assistedRules = createDescriptionSession({
+    api: source.api,
+    workspaceId: source.workspaceId,
+    processId: active.id,
+    revisionNumber: store.revisionNumber,
+    onClose: () => undefined,
+  });
   const description =
     describing || resumable.request
       ? createDescriptionSession({
@@ -98,21 +106,23 @@ export function ReadyEditor({
         })
       : undefined;
   return (
-    <ProcessEditor
-      key={`${active.id}:${generation}`}
-      initial={sample}
-      store={store}
-      publication={publication}
-      guardRef={workspace.guardRef}
-      validator={validator}
-      simulator={simulator}
-      samples={samples}
-      onShowHistory={onShowHistory}
-      contractReader={contractReader}
-      canSave={permissions.update}
-      catalog={blocks}
-      processName={active.name}
-      description={description}
-    />
+    <AssistedRuleSessionProvider value={assistedRules}>
+      <ProcessEditor
+        key={`${active.id}:${generation}`}
+        initial={sample}
+        store={store}
+        publication={publication}
+        guardRef={workspace.guardRef}
+        validator={validator}
+        simulator={simulator}
+        samples={samples}
+        onShowHistory={onShowHistory}
+        contractReader={contractReader}
+        canSave={permissions.update}
+        catalog={blocks}
+        processName={active.name}
+        description={description}
+      />
+    </AssistedRuleSessionProvider>
   );
 }

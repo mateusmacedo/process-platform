@@ -1,5 +1,6 @@
 import { CFormInput } from '@coreui/react';
 import { useId } from 'react';
+import { AssistedRule } from '../assisted-rule/assisted-rule';
 import {
   blockName,
   kindOf,
@@ -180,12 +181,15 @@ function FieldControl(props: Readonly<FieldProps>) {
       return <AssigneeField {...props} />;
     case 'dueIn':
       return (
-        <OptionalDuration
-          toggleLabel="Tem prazo de atendimento (abre a saída Prazo expirado)"
-          label={FIELD_LABEL.dueIn}
-          value={data.dueIn}
-          onChange={(dueIn) => update(dueInPatch(dueIn))}
-        />
+        <>
+          <OptionalDuration
+            toggleLabel="Tem prazo de atendimento (abre a saída Prazo expirado)"
+            label={FIELD_LABEL.dueIn}
+            value={data.dueIn}
+            onChange={(dueIn) => update(dueInPatch(dueIn))}
+          />
+          <AssistedRule target={{ kind: 'deadline', nodeId: node.id }} />
+        </>
       );
     case 'compensationAssignee':
       return data.compensation?.trim() ? <AssigneeField {...props} /> : null;

@@ -20,6 +20,7 @@ import {
   type SuggestionPartContent,
   type SuggestionQuestion,
   type SuggestionState,
+  type UnguaranteedData,
 } from './assistance-contract';
 
 export interface SettingsBody {
@@ -176,6 +177,30 @@ export function toPartContent(
   };
 }
 
+function toUnguaranteed(value: unknown): UnguaranteedData | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const { nodeId, branchId, dataNodeId, dataKey } = value;
+  return isFilledText(nodeId) &&
+    isFilledText(branchId) &&
+    isFilledText(dataNodeId) &&
+    isFilledText(dataKey)
+    ? { nodeId, branchId, dataNodeId, dataKey }
+    : null;
+}
+
+/** Os dados não garantidos de `proposal`; o item fora do contrato fica de fora, e sem proposta a lista é vazia. */
+export function toUnguaranteedData(
+  proposal: unknown,
+): readonly UnguaranteedData[] {
+  if (!isRecord(proposal)) {
+    return [];
+  }
+  const { unguaranteedData } = proposal;
+  return knownItems({ value: unguaranteedData, read: toUnguaranteed });
+}
+
 export function toSuggestionState(value: unknown): SuggestionState | null {
   if (!isRecord(value) || !isFilledText(value.id)) {
     return null;
@@ -211,7 +236,7 @@ export function toSuggestion(value: unknown): SuggestionData | null {
   if (state === null || !isRecord(value)) {
     return null;
   }
-  const { partial, testAnswer } = value;
+  const { partial, testAnswer, proposal } = value;
   const parts = listOf(value.parts, toPart);
   if (
     typeof partial !== 'boolean' ||
@@ -228,6 +253,9 @@ export function toSuggestion(value: unknown): SuggestionData | null {
     parts,
     ...toProgress(value),
     ...(failure === undefined ? {} : { failure }),
+    ...(isRecord(proposal)
+      ? { proposal: { unguaranteedData: toUnguaranteedData(proposal) } }
+      : {}),
   };
 }
 

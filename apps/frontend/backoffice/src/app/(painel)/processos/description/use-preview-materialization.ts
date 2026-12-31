@@ -11,8 +11,9 @@ import {
   type Materialization,
   materialize,
 } from './model/materialize';
+import type { DataSources } from './model/offered-data';
 
-export interface PreviewMaterializationParams {
+export interface PreviewMaterializationParams extends DataSources {
   readonly document: ProcessDocument;
   readonly parts: readonly SuggestionPart[];
   readonly levelPath: readonly string[];
@@ -73,6 +74,8 @@ export function usePreviewMaterialization({
   createId,
   excluded,
   choices,
+  activityResult,
+  declarations,
 }: PreviewMaterializationParams) {
   const [memory] = useState<Memory>(() => ({
     identities: new Map(),
@@ -84,7 +87,14 @@ export function usePreviewMaterialization({
 
   const built = useMemo(() => {
     const removed = inherit({ memory, parts });
-    const base = { document, parts, levelPath, createId: newId };
+    const base = {
+      document,
+      parts,
+      levelPath,
+      createId: newId,
+      activityResult,
+      declarations,
+    };
     const full = materialize({ ...base, ...memory });
     remember({ memory, result: full });
     const chosen = materialize({
@@ -95,7 +105,17 @@ export function usePreviewMaterialization({
     });
     remember({ memory, result: chosen });
     return { full, chosen, removed };
-  }, [document, parts, levelPath, newId, excluded, choices, memory]);
+  }, [
+    document,
+    parts,
+    levelPath,
+    newId,
+    excluded,
+    choices,
+    memory,
+    activityResult,
+    declarations,
+  ]);
 
   /** Chamado antes de um pedido novo: a proposta atual vira a anterior. */
   const startRound = () => {

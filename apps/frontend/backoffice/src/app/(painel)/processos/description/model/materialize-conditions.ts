@@ -17,6 +17,7 @@ import {
   resolvedId,
 } from './materialize-state';
 import { literalFor, presenceOf } from './materialize-values';
+import { findOffered } from './offered-data';
 
 interface Writing {
   readonly assembly: Assembly;
@@ -30,17 +31,23 @@ function conditionOf({ assembly, operation }: Writing): string | undefined {
     return undefined;
   }
   const graph = { nodes: assembly.nodes, edges: assembly.edges };
-  const stepKey = stepKeys(graph).get(source.id);
-  if (stepKey === undefined) {
-    return undefined;
-  }
   const read = readField({
     assembly,
     node: source,
     nodeId: dataNodeId,
     dataKey,
   });
-  const name = read === undefined ? dataKey : fieldKey(read);
+  const offered =
+    read === undefined
+      ? findOffered({ ...assembly.sources, graph, nodeId: source.id, dataKey })
+      : undefined;
+  const stepKey = offered?.step.key ?? stepKeys(graph).get(source.id);
+  if (stepKey === undefined) {
+    return undefined;
+  }
+  const name =
+    read === undefined ? (offered?.data?.key ?? dataKey) : fieldKey(read);
+  const type = read?.type ?? offered?.data?.type;
   const filled = presenceOf(operator);
   if (filled !== undefined) {
     const reference = `${STEPS_ROOT}.${stepKey}.${name}`;
@@ -54,7 +61,7 @@ function conditionOf({ assembly, operation }: Writing): string | undefined {
     stepKey,
     dataKey: name,
     operator: comparison,
-    value: literalFor({ type: read?.type, value }),
+    value: literalFor({ type, value }),
   });
 }
 

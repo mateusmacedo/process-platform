@@ -5,6 +5,7 @@ import { CAlert } from '@coreui/react';
 import { useReactFlow } from '@xyflow/react';
 import { useImperativeHandle, useRef, useState } from 'react';
 import { useSwitchGuard } from '@/core/session/switch-guards';
+import { AssistedRuleProvider } from './assisted-rule/assisted-rule-scope';
 import { BlockPalette } from './block-palette';
 import { DeclarationsProvider } from './declarations-context';
 import { DefinitionsButton } from './definitions/definitions-button';
@@ -173,92 +174,95 @@ export function EditorLayout({
   }
 
   return (
-    <div className="process-editor">
-      {opening.unreadable ? (
-        <CAlert color="warning" dismissible className="py-2 small">
-          O rascunho salvo não pôde ser lido; o exemplo foi aberto no lugar.
-        </CAlert>
-      ) : null}
-      {opening.adjusted > 0 ? (
-        <CAlert color="info" dismissible className="py-2 small">
-          {`O rascunho tinha ${opening.adjusted} valor(es) fora do formato atual, que foram convertidos ou removidos. Confira os blocos e salve de novo.`}
-        </CAlert>
-      ) : null}
-      <EditorDraftBar
-        validation={editor.validation}
-        draft={draft}
-        publication={publication}
-        canSave={canSave}
-      />
-      <EditorTop
-        editor={editor}
-        dialogs={dialogs}
-        simulator={simulator}
-        samples={samples}
-        onShowHistory={onShowHistory}
-        onFitView={() => {
-          void fitView(WHOLE_DRAWING_VIEW);
-        }}
-      />
-      <DeclarationsProvider value={editor.declarations}>
-        <div className="process-editor__body">
-          <EditorSidebar
-            editor={editor}
-            onFocusNode={focus.focusNode}
-            onInsert={insertAtCenter}
-            onOpenDefinitions={() => dialogs.openDefinitions()}
-          />
-          <div className="process-editor__stage">
-            <SubprocessBreadcrumb
-              crumbs={editor.crumbs}
-              onOpenLevel={editor.openLevel}
+    <AssistedRuleProvider editor={editor} draft={draft} canSave={canSave}>
+      {' '}
+      <div className="process-editor">
+        {opening.unreadable ? (
+          <CAlert color="warning" dismissible className="py-2 small">
+            O rascunho salvo não pôde ser lido; o exemplo foi aberto no lugar.
+          </CAlert>
+        ) : null}
+        {opening.adjusted > 0 ? (
+          <CAlert color="info" dismissible className="py-2 small">
+            {`O rascunho tinha ${opening.adjusted} valor(es) fora do formato atual, que foram convertidos ou removidos. Confira os blocos e salve de novo.`}
+          </CAlert>
+        ) : null}
+        <EditorDraftBar
+          validation={editor.validation}
+          draft={draft}
+          publication={publication}
+          canSave={canSave}
+        />
+        <EditorTop
+          editor={editor}
+          dialogs={dialogs}
+          simulator={simulator}
+          samples={samples}
+          onShowHistory={onShowHistory}
+          onFitView={() => {
+            void fitView(WHOLE_DRAWING_VIEW);
+          }}
+        />
+        <DeclarationsProvider value={editor.declarations}>
+          <div className="process-editor__body">
+            <EditorSidebar
+              editor={editor}
+              onFocusNode={focus.focusNode}
+              onInsert={insertAtCenter}
+              onOpenDefinitions={() => dialogs.openDefinitions()}
             />
-            {editor.refusal ? (
-              <CAlert
-                color="danger"
-                dismissible
-                onClose={editor.dismissRefusal}
-                className="py-2 small mb-2"
-              >
-                {editor.refusal}
-              </CAlert>
-            ) : null}
-            <div ref={canvasRef} className="process-editor__canvas">
-              <ProcessCanvas
-                editor={editor}
-                onRequestPick={dialogs.requestPick}
-                preview={preview ?? undefined}
+            <div className="process-editor__stage">
+              <SubprocessBreadcrumb
+                crumbs={editor.crumbs}
+                onOpenLevel={editor.openLevel}
               />
+              {editor.refusal ? (
+                <CAlert
+                  color="danger"
+                  dismissible
+                  onClose={editor.dismissRefusal}
+                  className="py-2 small mb-2"
+                >
+                  {editor.refusal}
+                </CAlert>
+              ) : null}
+              <div ref={canvasRef} className="process-editor__canvas">
+                <ProcessCanvas
+                  editor={editor}
+                  onRequestPick={dialogs.requestPick}
+                  preview={preview ?? undefined}
+                />
+              </div>
+            </div>
+            <div className="process-editor__properties">
+              {description ? (
+                <DescriptionPanel
+                  session={description}
+                  editor={editor}
+                  draft={draft}
+                  onPreview={setPreview}
+                />
+              ) : (
+                <PropertiesPanel
+                  graph={graph}
+                  lanes={editor.path.length === 0 ? editor.lanes : []}
+                  issues={editor.issues}
+                  commands={commands}
+                  owner={editor.owner}
+                />
+              )}
             </div>
           </div>
-          <div className="process-editor__properties">
-            {description ? (
-              <DescriptionPanel
-                session={description}
-                editor={editor}
-                draft={draft}
-                onPreview={setPreview}
-              />
-            ) : (
-              <PropertiesPanel
-                graph={graph}
-                lanes={editor.path.length === 0 ? editor.lanes : []}
-                issues={editor.issues}
-                commands={commands}
-                owner={editor.owner}
-              />
-            )}
-          </div>
-        </div>
-      </DeclarationsProvider>
-      <EditorDialogs
-        editor={editor}
-        dialogs={dialogs}
-        canSave={canSave}
-        processName={processName}
-        contractReader={contractReader}
-      />
-    </div>
+        </DeclarationsProvider>
+        <EditorDialogs
+          editor={editor}
+          dialogs={dialogs}
+          canSave={canSave}
+          processName={processName}
+          contractReader={contractReader}
+        />
+      </div>
+    </AssistedRuleProvider>
   );
 }
 

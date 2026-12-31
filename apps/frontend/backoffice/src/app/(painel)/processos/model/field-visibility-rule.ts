@@ -3,6 +3,7 @@ import type { FieldType } from '@/shared/process/fields';
 import {
   type ConditionOperator,
   type ConditionValue,
+  DATA_PATH,
   GROUP_COMPARISONS,
   isPresence,
   operatorsFor,
@@ -35,7 +36,7 @@ export type FieldRule =
       readonly filled: boolean;
     };
 
-const COMPARISON_TAIL = String.raw`\.([^=!<>]+)(==|!=|>=|<=|>|<)(.+)$`;
+const COMPARISON_TAIL = String.raw`\.(${DATA_PATH})\s*(==|!=|>=|<=|>|<)(.+)$`;
 
 /** Lê a regra no formato que o menu monta; `undefined` para outra expressão. */
 export function readFieldRule(expression: string): FieldRule | undefined {
@@ -61,8 +62,7 @@ export function readRootedRule({
   if (match === null) {
     return undefined;
   }
-  const [, written = '', symbol = '', literal = ''] = match;
-  const name = written.trim();
+  const [, name = '', symbol = '', literal = ''] = match;
   const operator = toOperator(symbol);
   const value = readLiteral(literal.trim());
   if (operator === undefined || value === undefined) {

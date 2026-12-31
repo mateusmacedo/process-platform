@@ -40,6 +40,12 @@ describe('assistanceErrorMessage', () => {
     expect(assistanceErrorMessage(refusal(code))).toBe(text);
   });
 
+  it('tells that a hand written rule is not changed', () => {
+    expect(assistanceErrorMessage(refusal('advanced_expression', 422))).toBe(
+      'Esta regra foi escrita à mão e a assistência não a altera.',
+    );
+  });
+
   it('mostra a sessão expirada no 401', () => {
     expect(assistanceErrorMessage(refusal('forbidden', 401))).toBe(
       SESSION_EXPIRED_MESSAGE,
@@ -55,6 +61,12 @@ describe('suggestionFailureMessage', () => {
   it('traduz o motivo da falha da sugestão', () => {
     expect(suggestionFailureMessage('timed_out')).toBe(
       'A resposta demorou mais que o prazo.',
+    );
+  });
+
+  it('explains a rule the expression language refuses', () => {
+    expect(suggestionFailureMessage('out_of_dialect')).not.toBe(
+      suggestionFailureMessage('novo_motivo'),
     );
   });
 

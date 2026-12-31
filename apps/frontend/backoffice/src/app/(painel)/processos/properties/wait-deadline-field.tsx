@@ -1,3 +1,4 @@
+import { AssistedRule } from '../assisted-rule/assisted-rule';
 import { useDeclarations } from '../declarations-context';
 import { FIELD_LABEL } from '../model/conversion';
 import { definitionsOf } from '../model/declarations';
@@ -50,6 +51,7 @@ export function WaitDeadlineField({
       {issue === undefined ? null : (
         <p className="invalid-feedback d-block">{issue.message}</p>
       )}
+      <AssistedRule target={{ kind: 'deadline', nodeId: node.id }} />
     </>
   );
 }

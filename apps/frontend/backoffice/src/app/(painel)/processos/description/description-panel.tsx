@@ -1,17 +1,17 @@
-import { CAlert, CButton, CFormTextarea } from '@coreui/react';
+import { CButton, CFormTextarea } from '@coreui/react';
 import { useId, useLayoutEffect } from 'react';
 
 import type { DraftState } from '../use-draft';
 import type { ProcessEditorState } from '../use-process-editor';
 import type { CanvasPreview } from './canvas-preview';
 import type { DescriptionSession } from './description-session';
+import { FailureNotice, ObsoleteNotice, StalledNotice } from './flow-notices';
 import { ProposalPanel } from './proposal-panel';
+import { failureTextOf } from './suggestion-state';
 import {
   type DescriptionFlow,
   useDescriptionFlow,
 } from './use-description-flow';
-
-const OBSOLETE = 'O rascunho mudou. A proposta foi descartada.';
 
 interface FlowProps {
   readonly flow: DescriptionFlow;
@@ -46,62 +46,18 @@ function RequestForm({ flow }: Readonly<FlowProps>) {
   );
 }
 
-const STALLED =
-  'A resposta está demorando e o acompanhamento parou. O que já chegou continua aqui.';
-
-function Stalled({ flow }: Readonly<FlowProps>) {
-  return (
-    <CAlert color="warning" className="py-2 small">
-      <p className="mb-2">{STALLED}</p>
-      <CButton
-        type="button"
-        size="sm"
-        color="primary"
-        onClick={() => void flow.suggestion.retry()}
-      >
-        Tentar de novo
-      </CButton>
-    </CAlert>
-  );
-}
-
-function Failure({ flow }: Readonly<FlowProps>) {
-  const { phase, errorMessage, failureMessage, phaseLabel } = flow.suggestion;
-  const ended = phase === 'failed' || phase === 'expired';
-  const message = failureMessage ?? errorMessage ?? (ended ? phaseLabel : '');
-  if (message === '') {
-    return null;
-  }
-  return (
-    <CAlert color="danger" className="py-2 small">
-      {message}
-    </CAlert>
-  );
-}
-
-function Obsolete({ flow }: Readonly<FlowProps>) {
-  return (
-    <CAlert color="warning" className="py-2 small">
-      <p className="mb-2">{OBSOLETE}</p>
-      <CButton type="button" size="sm" color="primary" onClick={flow.start}>
-        Pedir de novo
-      </CButton>
-    </CAlert>
-  );
-}
-
 function FlowBody({ flow }: Readonly<FlowProps>) {
   const { phase } = flow.suggestion;
   if (flow.obsolete) {
-    return <Obsolete flow={flow} />;
+    return <ObsoleteNotice onAsk={flow.start} />;
   }
   const retryable = phase === 'failed' || phase === 'expired';
   return (
     <>
       {flow.suggestion.stalled ? (
-        <Stalled flow={flow} />
+        <StalledNotice onRetry={() => void flow.suggestion.retry()} />
       ) : (
-        <Failure flow={flow} />
+        <FailureNotice message={failureTextOf(flow.suggestion)} />
       )}
       {phase === 'idle' ? <RequestForm flow={flow} /> : null}
       {retryable ? (

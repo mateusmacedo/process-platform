@@ -75,13 +75,15 @@ export function readPresence({
   expression,
   root,
 }: ReadPresenceParams): Presence | undefined {
-  const pattern = new RegExp(String.raw`^(!?)has\(${root}\.([^()]+)\)$`);
+  const path =
+    root === STEPS_ROOT ? String.raw`${STEP_KEY}\.${DATA_PATH}` : DATA_PATH;
+  const pattern = new RegExp(String.raw`^(!?)has\(${root}\.(${path})\)$`);
   const match = pattern.exec(expression.trim());
   if (match === null) {
     return undefined;
   }
-  const [, negation = '', path = ''] = match;
-  return { path, filled: negation === '' };
+  const [, negation = '', read = ''] = match;
+  return { path: read, filled: negation === '' };
 }
 
 export interface WritePresenceParams {
@@ -118,10 +120,12 @@ export function writeCondition(condition: SimpleCondition): string {
 }
 
 /** O nome do dado ou o caminho por dentro de um objeto da carga, em que os nomes aceitam maiúsculas. */
-const DATA_PATH = String.raw`[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*`;
+export const DATA_PATH = String.raw`[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*`;
+
+const STEP_KEY = '[a-z][a-z0-9_]*';
 
 const SIMPLE = new RegExp(
-  String.raw`^${STEPS_ROOT}\.([a-z][a-z0-9_]*)\.(${DATA_PATH})\s*(==|!=|>=|<=|>|<)\s*(.+)$`,
+  String.raw`^${STEPS_ROOT}\.(${STEP_KEY})\.(${DATA_PATH})\s*(==|!=|>=|<=|>|<)\s*(.+)$`,
 );
 
 const NUMBER = /^-?\d+(\.\d+)?$/;
@@ -173,6 +177,29 @@ export function readCondition(expression: string): SimpleCondition | undefined {
     return undefined;
   }
   return { stepKey, dataKey, operator: known, value };
+}
+
+export interface SwapOperatorParams {
+  /** A condição de um ramo, como está gravada. */
+  readonly expression: string;
+  readonly operator: ConditionOperator;
+}
+
+/**
+ * Troca só o símbolo da comparação no texto original, com o espaçamento e o valor como estavam; `undefined` para o que
+ * o `readCondition` não lê.
+ *
+ * WHY: as chaves não têm símbolo de comparação, então a primeira ocorrência é o operador, e não o texto do valor.
+ */
+export function swapOperator({
+  expression,
+  operator,
+}: SwapOperatorParams): string | undefined {
+  const condition = readCondition(expression);
+  if (condition === undefined) {
+    return undefined;
+  }
+  return expression.replace(condition.operator, operator);
 }
 
 export interface TypedValueParams {
