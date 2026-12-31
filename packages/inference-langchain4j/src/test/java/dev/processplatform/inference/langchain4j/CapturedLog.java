@@ -39,38 +39,38 @@ final class CapturedLog extends Handler implements AutoCloseable {
 
   // WHY: o log interno do JDK e o do servidor de teste não são do adaptador.
   @Override
-  public void publish(LogRecord record) {
-    String name = String.valueOf(record.getLoggerName());
+  public void publish(LogRecord entry) {
+    String name = String.valueOf(entry.getLoggerName());
     if (!name.startsWith("sun.") && !name.startsWith("com.sun.")
         && !name.startsWith("jdk.") && !name.startsWith("java.")) {
-      records.add(record);
+      records.add(entry);
     }
   }
 
   String text() {
     StringBuilder all = new StringBuilder(
         console.toString(StandardCharsets.UTF_8));
-    for (LogRecord record : records) {
-      all.append(render(record)).append('\n');
+    for (LogRecord entry : records) {
+      all.append(render(entry)).append('\n');
     }
     return all.toString();
   }
 
   List<String> warnings() {
     return records.stream()
-        .filter(record -> record.getLevel().intValue() >= Level.WARNING
+        .filter(entry -> entry.getLevel().intValue() >= Level.WARNING
             .intValue())
         .map(CapturedLog::render)
         .toList();
   }
 
-  private static String render(LogRecord record) {
+  private static String render(LogRecord entry) {
     StringWriter text = new StringWriter();
-    text.append(record.getLevel().getName()).append(' ')
-        .append(new SimpleFormatter().formatMessage(record)).append(' ')
-        .append(Arrays.toString(record.getParameters()));
-    if (record.getThrown() != null) {
-      record.getThrown().printStackTrace(new PrintWriter(text));
+    text.append(entry.getLevel().getName()).append(' ')
+        .append(new SimpleFormatter().formatMessage(entry)).append(' ')
+        .append(Arrays.toString(entry.getParameters()));
+    if (entry.getThrown() != null) {
+      entry.getThrown().printStackTrace(new PrintWriter(text));
     }
     return text.toString();
   }

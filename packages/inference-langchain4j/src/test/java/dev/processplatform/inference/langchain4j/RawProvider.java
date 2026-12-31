@@ -69,8 +69,12 @@ final class RawProvider implements AutoCloseable {
   private void answer(Socket socket) throws IOException {
     OutputStream out = socket.getOutputStream();
     if (events.length > 0) {
-      write(out, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
-          + "Transfer-Encoding: chunked\r\n\r\n");
+      write(out, """
+          HTTP/1.1 200 OK\r
+          Content-Type: text/event-stream\r
+          Transfer-Encoding: chunked\r
+          \r
+          """);
       for (String event : events) {
         int size = event.getBytes(StandardCharsets.UTF_8).length;
         write(out, Integer.toHexString(size) + "\r\n" + event + "\r\n");

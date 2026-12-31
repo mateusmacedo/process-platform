@@ -44,7 +44,7 @@ final class FakeProvider implements AutoCloseable {
     }
     server.setExecutor(executor);
     server.createContext("/", exchange -> {
-      Received request = record(exchange);
+      Received request = received(exchange);
       try (exchange) {
         responder.apply(request).write(exchange);
       } catch (IOException clientGone) {
@@ -60,7 +60,7 @@ final class FakeProvider implements AutoCloseable {
     Objects.requireNonNull(clientGone);
   }
 
-  private Received record(HttpExchange exchange) throws IOException {
+  private Received received(HttpExchange exchange) throws IOException {
     TreeMap<String, String> headers = new TreeMap<>(
         String.CASE_INSENSITIVE_ORDER);
     exchange.getRequestHeaders()

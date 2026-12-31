@@ -302,7 +302,7 @@ abstract class HttpTurnInferenceContract extends TurnInferenceContract {
   }
 
   @Test
-  void endsWithoutATurnEndWhenTheConnectionDropsMidStream() throws Exception {
+  void endsWithoutATurnEndWhenTheConnectionDropsMidStream() {
     RawProvider raw = raw(RawProvider.Ending.DROP,
         Sse.join(opening(), whole(0, STEP)));
 

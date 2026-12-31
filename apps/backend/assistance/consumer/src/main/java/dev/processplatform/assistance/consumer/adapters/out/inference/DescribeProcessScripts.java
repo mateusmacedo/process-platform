@@ -32,6 +32,14 @@ final class DescribeProcessScripts {
   private static final String TO_PURCHASING = "Compras";
   private static final String REFUSED = "O pedido é encerrado como recusado";
 
+  private static final String ADD_STEP = "add_step";
+  private static final String ADD_FIELD = "add_field";
+  private static final String LABEL = "label";
+  private static final String SOURCE = "source";
+  private static final String NODE_ID = "nodeId";
+  private static final String REQUIRED = "required";
+  private static final String FIELD_TYPE = "fieldType";
+
   private DescribeProcessScripts() {
   }
 
@@ -92,44 +100,44 @@ final class DescribeProcessScripts {
     List<ScriptedCall> calls = new ArrayList<>();
     calls.add(understanding("Um pedido com valor, que passa pela Diretoria "
         + "quando é alto e segue para Compras.", CASE_TEXT));
-    calls.add(call("add_step",
-        Map.of("id", "n1", "kind", "start", "label", "Início")));
-    calls.add(call("add_step", Map.of("id", "n2", "kind", "human-task",
-        "label", "Informar pedido", "source", CASE_TEXT)));
+    calls.add(call(ADD_STEP,
+        Map.of("id", "n1", "kind", "start", LABEL, "Início")));
+    calls.add(call(ADD_STEP, Map.of("id", "n2", "kind", "human-task",
+        LABEL, "Informar pedido", SOURCE, CASE_TEXT)));
     calls.add(connect("n1", "out", "n2"));
-    calls.add(call("add_field",
-        Map.of("id", "f1", "nodeId", "n2", "label", "Valor", "source",
-            CASE_TEXT, "fieldType", "number", "key", "valor", "required",
+    calls.add(call(ADD_FIELD,
+        Map.of("id", "f1", NODE_ID, "n2", LABEL, "Valor", SOURCE,
+            CASE_TEXT, FIELD_TYPE, "number", "key", "valor", REQUIRED,
             true)));
-    calls.add(call("add_field",
-        Map.of("id", "f2", "nodeId", "n2", "label", "Urgente", "source",
-            URGENCY, "fieldType", "checkbox", "key", "urgente")));
-    calls.add(call("add_field",
-        Map.of("id", "f3", "nodeId", "n2", "label", "Justificativa", "source",
-            URGENCY, "fieldType", "long-text", "key", "justificativa")));
+    calls.add(call(ADD_FIELD,
+        Map.of("id", "f2", NODE_ID, "n2", LABEL, "Urgente", SOURCE,
+            URGENCY, FIELD_TYPE, "checkbox", "key", "urgente")));
+    calls.add(call(ADD_FIELD,
+        Map.of("id", "f3", NODE_ID, "n2", LABEL, "Justificativa", SOURCE,
+            URGENCY, FIELD_TYPE, "long-text", "key", "justificativa")));
     calls.add(call("set_field_rule",
-        Map.of("nodeId", "n2", "fieldId", "f3", "source", URGENCY, "required",
+        Map.of(NODE_ID, "n2", "fieldId", "f3", SOURCE, URGENCY, REQUIRED,
             true, "dataKey", "urgente", "operator", "==", "value", "true")));
     return calls;
   }
 
   private static List<ScriptedCall> steps() {
     return List.of(
-        call("add_step", Map.of("id", "n3", "kind", "decision", "label",
-            "Valor alto?", "source", HIGH_VALUE)),
-        call("add_branch", Map.of("id", "b1", "nodeId", "n3", "label",
-            "Valor alto", "source", HIGH_VALUE)),
-        call("add_branch", Map.of("id", "b2", "nodeId", "n3", "label",
-            "Demais", "source", THE_OTHERS)),
-        call("add_step", Map.of("id", "n4", "kind", "approval", "label",
-            "Aprovação Diretoria", "source", HIGH_VALUE)),
-        call("add_step",
-            Map.of("id", "n5", "kind", "merge", "label", "Convergência")),
-        call("add_step", Map.of("id", "n6", "kind", "human-task", "label",
-            TO_PURCHASING, "source", THE_OTHERS)),
-        call("add_step", Map.of("id", "n7", "kind", "end", "label", "Fim")),
-        call("add_step",
-            Map.of("id", "n8", "kind", "end", "label", "Fim de recusa")));
+        call(ADD_STEP, Map.of("id", "n3", "kind", "decision", LABEL,
+            "Valor alto?", SOURCE, HIGH_VALUE)),
+        call("add_branch", Map.of("id", "b1", NODE_ID, "n3", LABEL,
+            "Valor alto", SOURCE, HIGH_VALUE)),
+        call("add_branch", Map.of("id", "b2", NODE_ID, "n3", LABEL,
+            "Demais", SOURCE, THE_OTHERS)),
+        call(ADD_STEP, Map.of("id", "n4", "kind", "approval", LABEL,
+            "Aprovação Diretoria", SOURCE, HIGH_VALUE)),
+        call(ADD_STEP,
+            Map.of("id", "n5", "kind", "merge", LABEL, "Convergência")),
+        call(ADD_STEP, Map.of("id", "n6", "kind", "human-task", LABEL,
+            TO_PURCHASING, SOURCE, THE_OTHERS)),
+        call(ADD_STEP, Map.of("id", "n7", "kind", "end", LABEL, "Fim")),
+        call(ADD_STEP,
+            Map.of("id", "n8", "kind", "end", LABEL, "Fim de recusa")));
   }
 
   private static List<ScriptedCall> links() {
@@ -142,11 +150,11 @@ final class DescribeProcessScripts {
   private static List<ScriptedCall> routingAndAssignees() {
     return List.of(
         call("set_branch_comparison",
-            Map.of("nodeId", "n3", "branchId", "b1", "source", HIGH_VALUE,
+            Map.of(NODE_ID, "n3", "branchId", "b1", SOURCE, HIGH_VALUE,
                 "dataNodeId", "n2", "dataKey", "valor", "operator", ">",
                 "value", "1000")),
         call("set_default_branch",
-            Map.of("nodeId", "n3", "branchId", "b2", "source", THE_OTHERS)),
+            Map.of(NODE_ID, "n3", "branchId", "b2", SOURCE, THE_OTHERS)),
         assignee("n2", CASE_TEXT, "o solicitante"),
         assignee("n4", HIGH_VALUE, "Diretoria"),
         assignee("n6", THE_OTHERS, TO_PURCHASING));
@@ -165,13 +173,13 @@ final class DescribeProcessScripts {
   private static ScriptedCall connect(String source, String port,
       String target) {
     return call("connect",
-        Map.of("nodeId", source, "port", port, "targetId", target));
+        Map.of(NODE_ID, source, "port", port, "targetId", target));
   }
 
   private static ScriptedCall assignee(String nodeId, String excerpt,
       String who) {
     return call("set_assignee",
-        Map.of("nodeId", nodeId, "source", excerpt, "assignee", who));
+        Map.of(NODE_ID, nodeId, SOURCE, excerpt, "assignee", who));
   }
 
   /**
@@ -194,7 +202,7 @@ final class DescribeProcessScripts {
 
   private static Object blank(String argument) {
     return switch (argument) {
-      case "required" -> false;
+      case REQUIRED -> false;
       case "options" -> List.of();
       default -> "";
     };

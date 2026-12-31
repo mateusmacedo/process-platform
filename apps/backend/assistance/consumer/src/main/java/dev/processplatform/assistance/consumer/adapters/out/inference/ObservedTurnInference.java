@@ -2,6 +2,7 @@ package dev.processplatform.assistance.consumer.adapters.out.inference;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.jboss.logging.Logger;
 
@@ -67,7 +68,7 @@ public final class ObservedTurnInference implements TurnInference {
     private final InferenceProvider provider;
     private final Span span;
     private final long startedAt = System.nanoTime();
-    private volatile TurnEnded end;
+    private final AtomicReference<TurnEnded> ended = new AtomicReference<>();
 
     WatchedTurn(InferenceProvider provider) {
       this.provider = provider;
@@ -78,12 +79,13 @@ public final class ObservedTurnInference implements TurnInference {
     }
 
     void saw(InferenceEvent event) {
-      if (event instanceof TurnEnded ended) {
-        end = ended;
+      if (event instanceof TurnEnded last) {
+        ended.set(last);
       }
     }
 
     void close(Throwable failure, Boolean cancelled) {
+      TurnEnded end = ended.get();
       String status = end == null ? UNFINISHED : end.status().name();
       count("ProviderTurns", 1, "Status", status);
       metrics.milliseconds("ProviderTurnMillis",
@@ -106,6 +108,7 @@ public final class ObservedTurnInference implements TurnInference {
     // WHY: a volta sem fim que ninguém cancelou é a que o prazo cortou ou o
     // fornecedor interrompeu.
     private boolean isError(Throwable failure, boolean cancelled) {
+      TurnEnded end = ended.get();
       if (failure != null) {
         return true;
       }

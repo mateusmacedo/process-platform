@@ -11,7 +11,6 @@ import java.util.function.Function;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Produces;
-import jakarta.inject.Singleton;
 
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -174,7 +173,7 @@ public class UseCases {
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   TurnInference inference(Config config, SecretsManagerAsyncClient secrets,
       Clock clock) {
     return inferenceFor(config,

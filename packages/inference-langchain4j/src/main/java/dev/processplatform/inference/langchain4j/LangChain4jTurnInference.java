@@ -198,23 +198,12 @@ abstract class LangChain4jTurnInference implements TurnInference {
     return new TurnEnded(status, InferenceUsage.NONE, Duration.ZERO);
   }
 
-  // WHY: classe, e não registro, cujo texto padrão mostraria a chave.
-  private static final class KeyedModel {
+  // WHY: o texto padrão do registro mostraria a chave.
+  private record KeyedModel(String apiKey, StreamingChatModel model) {
 
-    private final String apiKey;
-    private final StreamingChatModel model;
-
-    KeyedModel(String apiKey, StreamingChatModel model) {
-      this.apiKey = apiKey;
-      this.model = model;
-    }
-
-    String apiKey() {
-      return apiKey;
-    }
-
-    StreamingChatModel model() {
-      return model;
+    @Override
+    public String toString() {
+      return "KeyedModel";
     }
   }
 
