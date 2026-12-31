@@ -1,6 +1,6 @@
 # GH-275: prova por critério de aceite
 
-Cada critério das issues #275 a #282, com a prova que existe e o que falta. Levantado em 31/12/2026 sobre a `main` com o PR #378: 73 critérios, 58 provados, 9 em parte e 6 sem prova, já com as provas da #379 e da #383.
+Cada critério das issues #275 a #282, com a prova que existe e o que falta. Levantado em 31/12/2026 sobre a `main` com o PR #378: 73 critérios, 60 provados, 9 em parte e 4 sem prova, já com as provas da #379, da #383 e da conferência no Floci.
 
 **Provado** quer dizer que os testes ou os registros citados cobrem o critério inteiro. Teste com serviço simulado não conta como conferência no ambiente. Cada prova traz o arquivo e um trecho literal dele, conferido por programa.
 
@@ -48,7 +48,7 @@ O que falta se divide em: **tela** (conferência no ambiente local, com registro
 | #278.8 Sem a chave ou sem processes:create, a opção some e o servidor recusa                                           | provado   | -                                      |
 | #278.9 Estados (gerando, perguntas, prévia, erro, limite, fornecedor fora) com unidade e e2e                           | provado   | -                                      |
 | #278.10 Linha da sugestão com intenção, desfecho e validação, sem o texto                                              | provado   | -                                      |
-| #278.11 O PR traz a comparação visual, as entradas usadas e a trilha da simulação                                      | sem prova | tela                                   |
+| #278.11 O PR traz a comparação visual, as entradas usadas e a trilha da simulação                                      | provado   | -                                      |
 | #279.1 As duas regras do exemplo são geradas, explicadas e aceitas pela validação do process                           | provado   | -                                      |
 | #279.2 Trocar > por >= altera só o operador, com teste que compara o documento                                         | provado   | -                                      |
 | #279.3 Desfazer e refazer sobre a alteração, sem tocar em outro elemento                                               | provado   | -                                      |
@@ -66,7 +66,7 @@ O que falta se divide em: **tela** (conferência no ambiente local, com registro
 | #280.5 Expectativa que não bate com o percurso aparece como divergência                                                | provado   | -                                      |
 | #280.6 Estados da tela com teste de unidade e e2e contra o OpenAPI do process                                          | provado   | -                                      |
 | #280.7 Medida do tempo até a primeira simulação correta e do acerto da fronteira, sem o conteúdo                       | provado   | -                                      |
-| #280.8 O PR traz a comparação visual, as entradas usadas e a trilha da simulação                                       | parcial   | tela                                   |
+| #280.8 O PR traz a comparação visual, as entradas usadas e a trilha da simulação                                       | provado   | -                                      |
 | #281.1 R$ 1.000,00 em versão "acima de": explicação aponta versão, regra, valor e saída, com referências               | provado   | -                                      |
 | #281.2 Sem executions:read, só o que cartão ou tarefa mostram, dizendo o que não foi lido                              | provado   | -                                      |
 | #281.3 O que não está nos registros aparece como limitação, nunca como fato                                            | provado   | -                                      |
@@ -82,7 +82,7 @@ O que falta se divide em: **tela** (conferência no ambiente local, com registro
 | #282.3 Desligar com sugestão pendente a invalida, recusa a seguinte e não altera rascunho, processo, tarefa nem cartão | parcial   | teste, tela                            |
 | #282.4 Medidas registradas, com comparação com o uso manual e custo total                                              | sem prova | mantenedor, tela, chamada paga         |
 | #282.5 Sem publicação indevida nem exposição de dado; se houver, o piloto para e é registrado                          | sem prova | mantenedor, tela                       |
-| #282.6 Sinais de cada parte vistos na pilha de observabilidade, com o relato de onde aparecem                          | sem prova | tela                                   |
+| #282.6 Sinais de cada parte vistos na pilha de observabilidade, com o relato de onde aparecem                          | parcial   | tela                                   |
 
 ## #275: Operação assistida no painel (mãe)
 
@@ -436,11 +436,9 @@ Situação: **provado**.
 
 ### 278.11 O PR traz a comparação visual, as entradas usadas e a trilha da simulação
 
-Situação: **sem prova**.
+Situação: **provado**.
 
-- `plans/backend/GH-275-partes/03-descrever-processo.md`, `faltam a comparação visual e a trilha, na conferência final no Floci`: O plano registra que o item ainda não foi entregue (passo 3.9 aberto).
-
-Falta: Comparação visual, entradas usadas e trilha da simulação não existem em arquivo do repositório; a consulta de leitura ao corpo do PR #370 também não as achou, e a #278 já está fechada.
+- `plans/backend/GH-275-levantamento/conferencia-no-floci.md`, `O que foi provado`: a proposta na tela, as entradas e a trilha da simulação, com as imagens em `telas/`. Entraram pelo PR #381, e não pelo #370.
 
 ## #279: Regras de condição e de formulário
 
@@ -605,12 +603,9 @@ Situação: **provado**.
 
 ### 280.8 O PR traz a comparação visual, as entradas usadas e a trilha da simulação
 
-Situação: **parcial**.
+Situação: **provado**.
 
-- `plans/backend/GH-275-levantamento/texto-do-pr-2.md`, `Tabela de expectativas na simulação: propõe os casos da fronteira (999,99; 1.000,00; 1.000,01)`: O texto do PR cita só os valores de fronteira propostos.
-- `plans/backend/GH-275-partes/05-diagnostico-e-teste-comparativo.md`, `Conferido pela tela: entradas, trilha e a comparação dos seis casos`: O plano afirma a conferência pela tela, sem anexar imagem, entradas ou trilha.
-
-Falta: O corpo do PR #371 (conferido com gh pr view, sem comentários) não tem comparação visual, a lista das entradas usadas nem a trilha da simulação, e não há arquivo no repositório com eles. A issue #280 está fechada mesmo assim.
+- `plans/backend/GH-275-levantamento/conferencia-no-floci.md`, `Expectativas com "a partir de"`: os seis casos, com `> 1000` e com `>= 1000`, as entradas usadas e a trilha, com as imagens em `telas/`. Entraram pelo PR #381, e não pelo #371.
 
 ## #281: Ajuda no cartão e na tarefa
 
@@ -744,6 +739,8 @@ Falta: Sem piloto não há o que atestar. Há só a regra de parada escrita no r
 
 ### 282.6 Sinais de cada parte vistos na pilha de observabilidade, com o relato de onde aparecem
 
-Situação: **sem prova**.
+Situação: **parcial**.
 
-Falta: Não há registro de sinal visto na pilha de observabilidade (Grafana, Loki ou Tempo) para nenhuma parte: a conferência pela tela da #372 cita tempos lidos em logs dos serviços, e não sinais na pilha, nem relata onde cada um aparece. O passo 7.4 da parte 7 está aberto, e os retornos devops-279r7.md e devops-280t4.md deixam os gráficos para a conferência no Floci.
+- `plans/backend/GH-275-levantamento/conferencia-no-floci.md`, `Sinais na pilha de observabilidade`: o que o painel "Operação assistida" do Grafana mostrou de sugestões, etapas, decisões, custo e recusas.
+
+Falta: ver um trace da chamada na pilha; e as partes recusadas, retentativas, cancelamentos, disputas de escrita, gasto recusado e disjuntor aberto, que não ocorreram no período.
