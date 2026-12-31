@@ -230,7 +230,7 @@ A avaliação roda casos sintéticos nos dois modelos e mede quantos cada um ace
 Ela pede três coisas:
 
 - o Floci no ar com as chaves gravadas (passo 1 de "Ligar"). O programa lê a chave do Secrets Manager local, pela mesma classe da aplicação, e recusa um endereço fora desta máquina. Modelos, preços e nomes dos segredos vêm de `evaluation/models.properties`, nos recursos de teste, com os valores deste guia, e uma variável de ambiente troca qualquer um;
-- o livro-caixa versionado, com o conteúdo `{"turns":[]}` na primeira rodada. Sem o arquivo, ilegível ou em uso por outra rodada, nada é enviado. O caminho está na tarefa `evaluateModels` do `build.gradle` do consumidor;
+- o livro-caixa, `apps/backend/assistance/consumer/evaluation/spend.json`. Ele é versionado e soma o gasto de todas as rodadas do projeto: nunca o recrie nem o zere, rode a avaliação de uma cópia do repositório só, e faça o commit dele logo depois de cada rodada. Sem o arquivo, ilegível ou em uso por outra rodada, nada é enviado;
 - `ASSISTANCE_EVALUATION=paid`.
 
 A primeira chamada é de um caso só, num modelo só:
@@ -253,7 +253,7 @@ Rode primeiro uma repetição de todos os casos, leia o total do livro-caixa e s
 
 O teto é de US$ 20,00, somado entre as rodadas. Antes de cada volta o programa grava no livro-caixa o custo máximo dela e só então a envia; a volta que passaria do teto não é enviada, e a que termina sem informar o custo continua valendo o máximo.
 
-A saída é uma tabela por modelo e o motivo de cada caso reprovado, sem o texto gerado. As respostas, com o texto, ficam em `apps/backend/assistance/consumer/build/evaluation/`, que o git ignora. Caso reprovado não falha a tarefa; ela falha quando a rodada é interrompida (teto, livro-caixa ou erro de configuração do fornecedor).
+A saída é uma tabela por modelo e o motivo de cada caso reprovado, sem o texto gerado. As respostas, com o texto, ficam em `apps/backend/assistance/consumer/build/evaluation/`, que o git ignora. Caso reprovado não falha a tarefa. Ela falha quando a rodada de um modelo é interrompida: o livro-caixa recusou uma volta, ou uma volta terminou sem custo informado (fornecedor fora do ar, em limite, com a configuração errada ou com resposta quebrada). O modelo para nessa volta, para o teto não acabar em reservas, e o caso interrompido não conta como reprovado. Resolvida a causa, rode de novo só os casos que faltam.
 
 ## O que ainda não foi provado
 

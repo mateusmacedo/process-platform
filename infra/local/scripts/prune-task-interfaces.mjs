@@ -184,6 +184,19 @@ export function dockerRunner(execute = execFileSync) {
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
+const stillHolds = (file, original) =>
+  `[ "$(sha256sum < '${file}' | cut -d ' ' -f 1)" = ${sha256(original)} ]`;
+
+// WHY: sem a conferência antes da cópia, o registro diria que saiu algo de um
+// arquivo que outra sessão gravou e que não foi trocado.
+const backupScript = ({ file, original, folder, copy, removed }) =>
+  [
+    stillHolds(file, original),
+    `mkdir -p '${folder}'`,
+    `cp -p '${file}' '${copy}'`,
+    `cat > '${removed}'`,
+  ].join(' && ');
+
 // WHY: o conteúdo entra por um temporário copiado com `cp -p`, que mantém dono e
 // modo, e só substitui o arquivo se chegou inteiro e se ninguém o gravou desde
 // a leitura.
@@ -192,7 +205,7 @@ const swapScript = ({ file, original, content }) =>
     `cp -p '${file}' '${file}.tmp'`,
     `cat > '${file}.tmp'`,
     `[ "$(wc -c < '${file}.tmp')" -eq ${Buffer.byteLength(content)} ]`,
-    `[ "$(sha256sum < '${file}' | cut -d ' ' -f 1)" = ${sha256(original)} ]`,
+    stillHolds(file, original),
     `mv '${file}.tmp' '${file}'`,
   ].join(' && ');
 
@@ -239,7 +252,13 @@ export function dockerStore({
       const copy = `${name}.json`;
       const removed = `${name}.removed.json`;
       inVolume(
-        `mkdir -p '${dataDir}/backups' && cp -p '${file}' '${dataDir}/${copy}' && cat > '${dataDir}/${removed}'`,
+        backupScript({
+          file,
+          original,
+          folder: `${dataDir}/backups`,
+          copy: `${dataDir}/${copy}`,
+          removed: `${dataDir}/${removed}`,
+        }),
         record,
       );
       inVolume(swapScript({ file, original, content }), content);
