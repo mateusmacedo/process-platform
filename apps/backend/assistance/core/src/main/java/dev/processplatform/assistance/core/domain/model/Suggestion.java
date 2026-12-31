@@ -34,7 +34,8 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
     PersonId person, String requestHash, SuggestionIntent intent,
     SuggestionBase base, SuggestionSelection selection,
     SuggestionMaterial material, SuggestionStatus status,
-    SuggestionFailure failure, Proposal proposal, int attempts,
+    SuggestionFailure failure, UnknownData unknownData, Proposal proposal,
+    int attempts,
     Instant leasedUntil, Instant requestedAt, Instant deadline,
     Instant expiresAt, SuggestionActivity activity) {
 
@@ -138,7 +139,7 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
     return new Suggestion(origin.id(), origin.workspace(), origin.person(),
         origin.requestHash(), request.intent(), request.base(),
         request.selection(), material, SuggestionStatus.PENDING, null, null,
-        0, null, now, now.plus(limits.timeout()),
+        null, 0, null, now, now.plus(limits.timeout()),
         now.plus(limits.validity()), SuggestionActivity.queued());
   }
 
@@ -339,20 +340,26 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
   /** Mais uma tentativa, que é de quem a começou até {@code leaseEnd}. */
   public Suggestion attempted(Instant leaseEnd) {
     return new Suggestion(id, workspace, person, requestHash, intent, base,
-        selection, material, status, failure, proposal, attempts + 1,
+        selection, material, status, failure, unknownData, proposal,
+        attempts + 1,
         leaseEnd, requestedAt, deadline, expiresAt, activity.started());
   }
 
   public Suggestion ready(Proposal accepted) {
-    return ended(SuggestionStatus.READY, null, accepted);
+    return ended(SuggestionStatus.READY, null, null, accepted);
   }
 
   public Suggestion failed(SuggestionFailure reason) {
-    return ended(SuggestionStatus.FAILED, reason, null);
+    return failed(reason, null);
+  }
+
+  /** A falha com o dado que a proposta citou e não existe, quando há um. */
+  public Suggestion failed(SuggestionFailure reason, UnknownData cited) {
+    return ended(SuggestionStatus.FAILED, reason, cited, null);
   }
 
   public Suggestion cancelled() {
-    return ended(SuggestionStatus.CANCELLED, null, null);
+    return ended(SuggestionStatus.CANCELLED, null, null, null);
   }
 
   /**
@@ -370,15 +377,16 @@ public record Suggestion(SuggestionId id, WorkspaceId workspace,
       return this;
     }
     if (!stillValid) {
-      return ended(SuggestionStatus.EXPIRED, null, null);
+      return ended(SuggestionStatus.EXPIRED, null, null, null);
     }
     return isAwaitedAt(now) ? this : failed(SuggestionFailure.TIMED_OUT);
   }
 
   private Suggestion ended(SuggestionStatus newStatus,
-      SuggestionFailure reason, Proposal accepted) {
+      SuggestionFailure reason, UnknownData cited, Proposal accepted) {
     return new Suggestion(id, workspace, person, requestHash, intent, base,
-        selection, null, newStatus, reason, accepted, attempts, leasedUntil,
+        selection, null, newStatus, reason, cited, accepted, attempts,
+        leasedUntil,
         requestedAt, deadline, expiresAt, activity);
   }
 }

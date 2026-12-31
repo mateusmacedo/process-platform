@@ -550,6 +550,8 @@ components:
           type: boolean
         failure:
           type: string
+        unknownData:
+          type: string
         testAnswer:
           type: boolean
         stage:

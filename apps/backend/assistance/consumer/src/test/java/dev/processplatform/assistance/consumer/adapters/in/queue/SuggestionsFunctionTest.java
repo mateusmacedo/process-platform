@@ -32,6 +32,7 @@ import dev.processplatform.assistance.core.domain.model.Suggestion;
 import dev.processplatform.assistance.core.domain.model.SuggestionFailure;
 import dev.processplatform.assistance.core.domain.model.SuggestionId;
 import dev.processplatform.assistance.core.domain.model.SuggestionIntent;
+import dev.processplatform.assistance.core.domain.model.UnknownData;
 import dev.processplatform.assistance.core.domain.model.SuggestionRequest;
 import dev.processplatform.assistance.core.domain.model.SuggestionSelection;
 import dev.processplatform.assistance.core.domain.model.SuggestionStatus;
@@ -461,6 +462,46 @@ class SuggestionsFunctionTest {
         assertEquals(List.of(), measures.containing(secret), secret);
       }
     }
+  }
+
+  @Test
+  void namesTheDataThatDoesNotExistOnlyInTheSuggestion() {
+    pending = suggestion(Duration.ZERO);
+    world.seed(pending);
+    inference.answerNextWith(comparing("frete_inventado"),
+        StubInference.ended(USAGE));
+    inference.answerNextWith(StubInference.ended(USAGE));
+
+    try (CapturedLines lines = CapturedLines.of("");
+        CapturedLines measures = CapturedLines
+            .of("dev.processplatform.metrics")) {
+      assertEquals(List.of(), deliver());
+
+      assertEquals(List.of(), lines.containing("frete_inventado"));
+      assertEquals(List.of(), measures.containing("frete_inventado"));
+    }
+    assertEquals(SuggestionFailure.UNKNOWN_DATA, stored().failure());
+    assertEquals(new UnknownData("frete_inventado"), stored().unknownData());
+  }
+
+  @Test
+  void namesTheDataTheProviderInsistsOn() {
+    pending = suggestion(Duration.ZERO);
+    world.seed(pending);
+    inference.answerNextWith(comparing("frete"), comparing("frete 2"),
+        comparing("frete 3"), StubInference.ended(USAGE));
+
+    assertEquals(List.of(), deliver());
+
+    assertEquals(SuggestionFailure.UNKNOWN_DATA, stored().failure());
+    assertEquals(new UnknownData("frete 3"), stored().unknownData());
+  }
+
+  private static InferenceEvent comparing(String dataKey) {
+    return call("set_branch_comparison",
+        operation("nodeId", Purchase.DECISION, "branchId", Purchase.HIGH,
+            "dataNodeId", Purchase.REQUEST, "dataKey", dataKey, "operator",
+            ">", "value", "1000"));
   }
 
   @Test

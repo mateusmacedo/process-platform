@@ -198,7 +198,8 @@ public final class AnswerSuggestion {
         conclude(progress, suggestion.ready(proposal));
       case SuggestionOutcome.Cancelled cancelled ->
         conclude(progress, suggestion.cancelled());
-      case SuggestionOutcome.Failed(var reason) -> fail(progress, reason);
+      case SuggestionOutcome.Failed(var reason, var unknownData) ->
+        conclude(progress, suggestion.failed(reason, unknownData));
       case SuggestionOutcome.Retryable(var reason, var retryAfter) ->
         retry(progress, reason, retryAfter);
       case SuggestionOutcome.HeldElsewhere held ->

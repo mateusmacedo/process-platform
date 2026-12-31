@@ -28,6 +28,7 @@ import dev.processplatform.assistance.core.domain.model.SuggestionMaterial;
 import dev.processplatform.assistance.core.domain.model.SuggestionSelection;
 import dev.processplatform.assistance.core.domain.model.SuggestionStage;
 import dev.processplatform.assistance.core.domain.model.SuggestionStatus;
+import dev.processplatform.assistance.core.domain.model.UnknownData;
 import dev.processplatform.assistance.core.domain.model.WorkspaceId;
 import dev.processplatform.process.document.GraphDocument;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -62,6 +63,7 @@ final class SuggestionItems {
       SOURCES, TARGET_TASK_ID, TARGET_FIELD_ID, OMITTED);
 
   private static final String FAILURE = "failure";
+  private static final String UNKNOWN_DATA = "unknownData";
   private static final String PROPOSAL = "proposal";
 
   private static final String REQUEST_HASH = "requestHash";
@@ -143,14 +145,17 @@ final class SuggestionItems {
     SuggestionFailure failure = item.containsKey(FAILURE)
         ? SuggestionFailure.of(item.get(FAILURE).s()).orElseThrow()
         : null;
+    UnknownData unknownData = item.containsKey(UNKNOWN_DATA)
+        ? new UnknownData(item.get(UNKNOWN_DATA).s())
+        : null;
     return new Suggestion(id, workspace, new PersonId(item.get(PERSON_ID).s()),
         item.get(REQUEST_HASH).s(),
         SuggestionIntent.of(item.get(INTENT).s()).orElseThrow(), base(item),
         new SuggestionSelection(item.get(NODE_ID).s(),
             item.get(BRANCH_ID).s(), item.get(FIELD_ID).s()),
         material(item), SuggestionStatus.of(item.get(STATUS).s()).orElseThrow(),
-        failure,
-        proposal(item), Integer.parseInt(item.get(ATTEMPTS).n()),
+        failure, unknownData, proposal(item),
+        Integer.parseInt(item.get(ATTEMPTS).n()),
         toInstant(item.get(LEASED_UNTIL)), toInstant(item.get(REQUESTED_AT)),
         toInstant(item.get(DEADLINE)), toInstant(item.get(VALID_UNTIL)),
         activity(item));
@@ -178,6 +183,9 @@ final class SuggestionItems {
     outcome.put(STATUS, text(concluded.status().value()));
     if (concluded.failure() != null) {
       outcome.put(FAILURE, text(concluded.failure().value()));
+    }
+    if (concluded.unknownData() != null) {
+      outcome.put(UNKNOWN_DATA, text(concluded.unknownData().key()));
     }
     if (concluded.proposal() != null) {
       outcome.put(PROPOSAL,

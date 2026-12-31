@@ -95,7 +95,7 @@ public final class FillSamples {
         request.base(), request.selection(),
         new SuggestionMaterial(request.text(), request.answers(), Graph.empty(),
             sources, request.target()),
-        SuggestionStatus.PENDING, null, null, 0, null, now,
+        SuggestionStatus.PENDING, null, null, null, 0, null, now,
         now.plus(Duration.ofMinutes(2)), now.plus(Duration.ofHours(1)),
         SuggestionActivity.queued());
   }
