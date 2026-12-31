@@ -283,6 +283,22 @@ class PathExplanationTest {
   }
 
   @Test
+  void namesTheValueByItsFieldOrByItsOwnKeyWhenTheDesignLacksIt() {
+    Map<String, PathExplanationRun.StepData> data = Map.of(PathSamples.REQUEST,
+        new PathExplanationRun.StepData(
+            Map.of("campo-valor", 1000.0, "antigo", "x"), Optional.empty(),
+            Optional.empty(), Map.of(), List.of()));
+
+    PathExplanation explanation = explain(withData(data),
+        List.of(PathSamples.completed("e-p1", "a-1")));
+
+    Map<String, String> labels = new HashMap<>();
+    statements(explanation, PathExplanation.StatementKind.STEP_COMPLETED).get(0)
+        .data().forEach(datum -> labels.put(datum.key(), datum.label()));
+    assertEquals(Map.of("campo-valor", "Valor", "antigo", "antigo"), labels);
+  }
+
+  @Test
   void saysTheRuleReadsADataThatIsNotRecorded() {
     PathExplanation explanation = explain(
         withData(Map.of(DECISION,
