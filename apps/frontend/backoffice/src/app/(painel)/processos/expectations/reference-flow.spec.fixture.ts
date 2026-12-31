@@ -97,7 +97,7 @@ const ASKING_FORM = () =>
   });
 
 function refused(message: string): SimulationResult {
-  const issue = { code: 'invalid_answer', message, answer: 0 };
+  const issue = { code: 'missing-fields', message, answer: 0 };
   return resultOf({
     open: [ASKING_FORM()],
     issues: [issue] as unknown as SimulationResult['issues'],
@@ -126,8 +126,14 @@ export function referenceProcess(body: SimulationBody): SimulationResult {
   }
   const read = /etapas\.pedido\.(\w+) (>=|>) (\d+)/.exec(conditionOf(body));
   if (read?.[1] !== 'valor') {
+    const undecided = {
+      code: 'rule-undecided',
+      message: 'O dado não existe. A escolha ficou com uma pessoa.',
+      answer: null,
+    };
     return resultOf({
       applied: 1,
+      issues: [undecided] as unknown as SimulationResult['issues'],
       open: [openStep({ step: 'alcada', kind: 'decision', name: 'Alçada' })],
     });
   }
