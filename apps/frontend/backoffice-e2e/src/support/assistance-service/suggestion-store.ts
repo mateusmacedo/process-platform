@@ -25,6 +25,9 @@ export interface RequestedSuggestion {
   readonly text: string;
   readonly answers: readonly SuggestionAnswerRecord[];
   readonly base: { readonly processId: string };
+  readonly intent: string;
+  /** Só no ajuste de um elemento. */
+  readonly selection?: Readonly<Record<string, string>>;
 }
 
 export type SuggestionStatus = 'pending' | 'ready' | 'failed' | 'cancelled';
@@ -38,6 +41,20 @@ export interface StoredSuggestion {
   readonly revision: number;
   readonly parts: readonly SuggestionPartView[];
   readonly failure?: string;
+  readonly unguaranteedData?: readonly UnguaranteedDataView[];
+}
+
+/** Um dado que a comparação cita e que pode faltar (`UnguaranteedDataView`). */
+export interface UnguaranteedDataView {
+  readonly nodeId: string;
+  readonly branchId: string;
+  readonly dataNodeId: string;
+  readonly dataKey: string;
+}
+
+/** O que o encerramento diz além das partes. */
+export interface FinishedProposal {
+  readonly unguaranteedData?: readonly UnguaranteedDataView[];
 }
 
 export interface RecordedResolution {
@@ -123,8 +140,8 @@ export class SuggestionStore {
     await this.announce({ ...current, parts: [...current.parts, view] });
   }
 
-  async finish(): Promise<void> {
-    await this.announce({ ...this.latest(), status: 'ready' });
+  async finish(proposal: FinishedProposal = {}): Promise<void> {
+    await this.announce({ ...this.latest(), ...proposal, status: 'ready' });
   }
 
   async fail(failure: string): Promise<void> {
