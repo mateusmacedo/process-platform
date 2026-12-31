@@ -114,6 +114,33 @@ function sentDecisions(page: Page): string[] {
   return sent;
 }
 
+const HELP_FAILURES = [
+  {
+    title: 'erro na resposta',
+    failure: 'timed_out',
+    message: 'A resposta demorou mais que o prazo.',
+  },
+  {
+    title: 'fornecedor fora do ar',
+    failure: 'provider_unavailable',
+    message: 'O fornecedor do modelo está fora do ar.',
+  },
+] as const;
+
+interface TypingByHand {
+  readonly dialog: Locator;
+  readonly page: Page;
+}
+
+/** O campo segue livre depois da falha, e o que a pessoa escreve é o que vai na decisão. */
+async function concludeByHand({ dialog, page }: TypingByHand): Promise<void> {
+  const sent = sentDecisions(page);
+  await opinionField(dialog).fill(PREVIOUS);
+  await conclude(dialog);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain(PREVIOUS);
+}
+
 test.describe('ajuda para preencher a tarefa', () => {
   test.beforeEach(({ assistance, board, processes }) => {
     processes.seed(purchaseProcess());
@@ -321,5 +348,49 @@ test.describe('ajuda para preencher a tarefa', () => {
 
     expect(runs.taskById(taskId).state).toBe('decided');
     expect(assistance.suggestions.requests()).toEqual([]);
+  });
+
+  for (const { title, failure, message } of HELP_FAILURES) {
+    test(`${title}: mostra o motivo, e a tarefa segue à mão`, async ({
+      page,
+      assistance,
+      realtime,
+      runs,
+    }) => {
+      startAtApproval({ runs });
+      const dialog = await openTask(page);
+      await askHelp({ dialog, assistance, realtime });
+
+      await assistance.suggestions.fail(failure);
+
+      await expect(helpPanel(dialog).getByRole('alert')).toHaveText(message);
+      await expect(opinionField(dialog)).toHaveValue('');
+      await concludeByHand({ dialog, page });
+    });
+  }
+
+  test('limite de gasto atingido: o pedido é recusado com o motivo, e a tarefa segue à mão', async ({
+    page,
+    assistance,
+    runs,
+  }) => {
+    assistance.seedSpend(E2E_WORKSPACE.id, {
+      spendLimitMicrosUsd: 50_000_000,
+      spendCommittedMicrosUsd: 50_000_000,
+      spendMonth: '2026-12',
+    });
+    startAtApproval({ runs });
+    const dialog = await openTask(page);
+    await dialog.getByRole('button', { name: HELP }).click();
+
+    await helpPanel(dialog)
+      .getByRole('button', { name: 'Gerar sugestão' })
+      .click();
+
+    await expect(helpPanel(dialog).getByRole('alert')).toHaveText(
+      'O espaço chegou ao limite de gasto do mês com a operação assistida.',
+    );
+    expect(assistance.suggestions.requests()).toEqual([]);
+    await concludeByHand({ dialog, page });
   });
 });

@@ -50,6 +50,7 @@ export class AssistanceWorld {
   private readonly pendingById = new Map<string, readonly string[]>();
   private readonly notManaged = new Set<string>();
   private readonly withoutList = new Set<string>();
+  private readonly withoutExplanation = new Set<string>();
   /** As gravações aceitas, na ordem. */
   readonly writes: SettingsWrite[] = [];
   /** Os espaços de cada leitura pedida pelo painel, da configuração ou dos pedidos em andamento. */
@@ -118,6 +119,15 @@ export class AssistanceWorld {
 
   listsSuggestions(workspaceId: string): boolean {
     return !this.withoutList.has(workspaceId);
+  }
+
+  /** A explicação do cartão passa a responder `503`, como o serviço sem conseguir ler o que ela precisa. */
+  loseExplanation(cardId: string): void {
+    this.withoutExplanation.add(cardId);
+  }
+
+  explains(cardId: string): boolean {
+    return !this.withoutExplanation.has(cardId);
   }
 
   seedExplanation(cardId: string, explanation: SeededExplanation): void {

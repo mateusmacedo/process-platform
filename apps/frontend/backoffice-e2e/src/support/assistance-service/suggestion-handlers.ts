@@ -25,6 +25,21 @@ export function requireEnabled({ world, workspaceId }: Enabled): void {
   }
 }
 
+/** A recusa do pedido novo quando o gasto semeado do mês já alcançou o teto. */
+function requireSpendRoom({ world, workspaceId }: Enabled): void {
+  const spend = world.spend(workspaceId);
+  if (
+    spend !== null &&
+    spend.spendCommittedMicrosUsd >= spend.spendLimitMicrosUsd
+  ) {
+    throw new ServiceRefusal({
+      status: 409,
+      code: 'spend_limit_reached',
+      message: 'O limite de gasto do mês foi atingido.',
+    });
+  }
+}
+
 function suggestionOf({
   world,
   params,
@@ -43,6 +58,7 @@ function suggestionOf({
 const requestSuggestion: Handler = ({ world, params, body }) => {
   const workspaceId = params.workspaceId ?? '';
   requireEnabled({ world, workspaceId });
+  requireSpendRoom({ world, workspaceId });
   const request = body as RequestedSuggestion;
   const id = world.suggestions.create({ workspaceId, request });
   return { status: 202, body: { id } };
@@ -101,6 +117,13 @@ const explainPath: Handler = ({ world, params, query }) => {
   requireEnabled({ world, workspaceId: params.workspaceId ?? '' });
   const cardId = query.get('cardId') ?? '';
   world.explanationRequests.push({ cardId, runId: query.get('runId') });
+  if (!world.explains(cardId)) {
+    throw new ServiceRefusal({
+      status: 503,
+      code: 'context_unavailable',
+      message: 'Não foi possível ler o que o pedido precisa.',
+    });
+  }
   const explanation = world.explanation(cardId);
   if (explanation === undefined) {
     throw new ServiceRefusal({

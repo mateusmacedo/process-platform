@@ -32,6 +32,11 @@ import type { RealtimeChannelFake } from './support/realtime/realtime-channel';
 import { E2E_WORKSPACE, test } from './support/session-test';
 
 const ROUND_WITHOUT_QUESTION = D01_FIRST_ROUND.slice(0, -1);
+const EXHAUSTED_SPEND = {
+  spendLimitMicrosUsd: 50_000_000,
+  spendCommittedMicrosUsd: 50_000_000,
+  spendMonth: '2026-12',
+};
 
 interface DescribeParams {
   readonly page: Page;
@@ -198,6 +203,41 @@ test.describe('descrever processo', () => {
         'O modelo se recusou a responder a este pedido.',
       ),
     ).toBeVisible();
+    await expect(nodes(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Tentar de novo' }).click();
+    await waitForRequest({ assistance, realtime, count: 2 });
+  });
+
+  test('com o limite de gasto atingido, o pedido é recusado com o motivo, sem nada no rascunho', async ({
+    page,
+    assistance,
+  }) => {
+    assistance.seedSpend(E2E_WORKSPACE.id, EXHAUSTED_SPEND);
+    await startDescribedProcess(page);
+    await descriptionField(page).fill(D01_TEXT);
+
+    await page.getByRole('button', { name: 'Gerar proposta' }).click();
+
+    await expect(describePanel(page).getByRole('alert')).toHaveText(
+      'O espaço chegou ao limite de gasto do mês com a operação assistida.',
+    );
+    await expect(descriptionField(page)).toHaveValue(D01_TEXT);
+    await expect(nodes(page)).toHaveCount(0);
+    expect(assistance.suggestions.requests()).toEqual([]);
+  });
+
+  test('com o fornecedor fora do ar, mostra o motivo, sem nada no rascunho, e deixa tentar de novo', async ({
+    page,
+    assistance,
+    realtime,
+  }) => {
+    await describeTheCase({ page, assistance, realtime });
+
+    await assistance.suggestions.fail('provider_unavailable');
+
+    await expect(describePanel(page).getByRole('alert')).toHaveText(
+      'O fornecedor do modelo está fora do ar.',
+    );
     await expect(nodes(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Tentar de novo' }).click();
     await waitForRequest({ assistance, realtime, count: 2 });
