@@ -139,7 +139,7 @@ test.describe('descrever processo', () => {
       .click();
 
     await expect(
-      proposal(page).getByText('Parado: a proposta está incompleta.'),
+      describePanel(page).getByText('Parado: a proposta está incompleta.'),
     ).toBeVisible();
     await applyButton(page).click();
     await expect(describePanel(page)).toHaveCount(0);
