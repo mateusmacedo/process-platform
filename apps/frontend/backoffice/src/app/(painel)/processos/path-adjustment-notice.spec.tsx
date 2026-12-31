@@ -49,7 +49,7 @@ function noticeText({ stepId, version, draft = DRAFT }: Notice) {
   render(
     <AdjustmentNotice
       request={request}
-      store={{ load: () => draft, save: () => undefined }}
+      store={{ load: () => draft, save: async () => undefined }}
     />,
   );
   return screen.getByRole('note').textContent;

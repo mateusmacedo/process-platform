@@ -4,6 +4,7 @@ import {
   pressNow,
   until,
 } from '../description/description-test-kit';
+import type { InnerProcess } from '../model/blocks';
 import { block, link } from '../model/test-graph';
 import { mockReactFlow } from '../react-flow-test-setup';
 import { documentOf } from '../workspace-test-kit';
@@ -61,7 +62,7 @@ function withSubprocess() {
   const sub = block({
     id: 'sub',
     type: 'subprocess',
-    data: { label: 'Compra interna', process: graph },
+    data: { label: 'Compra interna', process: graph as InnerProcess },
   });
   return documentOf({
     nodes: [...ruleNodes(), sub],

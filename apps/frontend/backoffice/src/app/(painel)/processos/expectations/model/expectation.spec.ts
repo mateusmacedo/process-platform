@@ -1,4 +1,9 @@
-import { changedRows, isStale, verdictOf } from './expectation';
+import {
+  type CaseOutcome,
+  changedRows,
+  isStale,
+  verdictOf,
+} from './expectation';
 
 const HIGH = { kind: 'branch', branchId: 'alto' } as const;
 const NORMAL = { kind: 'branch', branchId: 'normal' } as const;
@@ -31,7 +36,7 @@ describe('verdictOf', () => {
 
 describe('changedRows', () => {
   it('devolve só as linhas cujo percurso mudou', () => {
-    const before = new Map([
+    const before = new Map<string, CaseOutcome>([
       ['a', HIGH],
       ['b', NORMAL],
     ]);

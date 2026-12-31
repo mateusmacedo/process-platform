@@ -19,12 +19,15 @@ import {
   TEST_WORKSPACE_ID,
   testSession,
 } from '@/shared/process/process-providers-test-kit';
-import { WorkspaceDirectoryProvider } from '@/shared/process/workspace-directory';
+import {
+  type DirectorySource,
+  WorkspaceDirectoryProvider,
+} from '@/shared/process/workspace-directory';
 
 import type { BoardLane } from '../model/board';
 import { PathExplanation } from './path-explanation';
 
-const DIRECTORY = {
+const DIRECTORY: DirectorySource = {
   workspaceId: TEST_WORKSPACE_ID,
   reader: {
     workspace: async () =>
