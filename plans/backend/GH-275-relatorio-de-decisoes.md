@@ -1054,3 +1054,15 @@ Origem: retornos `frontend-280t3`, `qa-281q1b`, `qa-281f1q`, `frontend-281f1` e 
 - **"Abrir a tarefa"**: leva à lista de tarefas; o painel não tem endereço por tarefa.
 - **Leitura da sugestão de preenchimento**: só do autor, mesmo para quem tem `suggestions:read`; cancelar segue por `suggestions:manage`.
 - **Conduta**: `frontend-281f1` conferiu specs com verificadores temporários fora da configuração do painel e declarou; foi avisado e refaz na configuração normal. `frontend-280t3` e `qa-281f1q` tiveram comando negado por montar lista de arquivos pelo zsh e refizeram com o caminho por extenso, declarando.
+
+### 135. Testes de "Ajudar a preencher" e fim da tela de "Explicar caminho" (31/12/2026, 02:49)
+
+Origem: retornos `qa-281q2`, `qa-281f2q` e `frontend-281f1`.
+
+- **Tarefa assumida por outra pessoa ou vencida, no pedido de ajuda**. **Opções**: conferir só no painel; conferir também no servidor. **Escolhida**: também no servidor, porque a tela pode estar atrasada. Vai além do desenho 3.2.
+- **Código da recusa**: `invalid_input`, como o serviço já recusa conteúdo do pedido. `target` em outra intenção é recusado, e não ignorado.
+- **Como a pessoa pede ajuda**: botão no campo, caixa de instrução opcional e "Gerar sugestão". Inserir só depois da última parte revelada; campo com texto mostra o atual e o novo antes de substituir.
+- **Tarefa que mudou enquanto a sugestão era lida**: o "Inserir" relê a tarefa e barra, com o desfecho `obsolete`.
+- **Casos de avaliação**: só o F-01 para o preenchimento. "Explicar caminho" não usa modelo e não tem caso.
+- **Bloco dentro de subprocesso**: o aviso do ajuste mostra o nome do bloco, mas não abre o nível dele.
+- **Conduta**: `frontend-281f1` rodou `git checkout` num arquivo que só tinha a edição dele e declarou. Os pedidos novos proíbem git que mude estado.
