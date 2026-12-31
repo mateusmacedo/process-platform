@@ -1079,3 +1079,26 @@ Origem: retornos `backend-281b2`, `frontend-281f2`, `qa-281f1r` e `devops-280t4`
 - **Cartão sem tipo**: a tela escrevia "tipo" vazio; corrigido com teste.
 - **Lacunas do desenho**: o rótulo da fonte de cada trecho (3.3) e o aviso de releitura barrada (6.4) ficaram de fora. **Opções**: registrar como limite; construir agora. **Escolhida**: construir (pedidos `281-r1` a `281-r3`), porque estão no desenho aprovado. Contrato do aviso: tipo `recheck_blocked`, com `stage` e `reason` em listas fechadas.
 - **Validação refeita**: a primeira rodada do servidor começou com o agente ainda escrevendo (o retorno era um rascunho) e foi descartada. Os pedidos novos proíbem rascunho com o nome do retorno.
+
+### 137. O diagnóstico do dado inexistente usa o código do serviço (31/12/2026, 03:23)
+
+Origem: `qa-281e1`, lendo o serviço para escrever o e2e; conferido em `DataRules.java:485-487`. O `process` manda `code: rule-condition` e `field: branches`; o painel esperava `field: condition` e os testes dele usavam a mesma forma inventada. Com o serviço real, o diagnóstico não apareceria.
+
+- **Opções**: aceitar `branches` no campo; reconhecer pelo código `rule-condition`. **Escolhida**: o código, que diz o problema; `branches` é também o campo de "o ramo precisa de uma condição".
+- Os testes do painel passaram a usar a forma do serviço, vistos falhar antes (5 vermelhos) e verdes depois.
+- **"Ajudar a preencher" quando o `board` falha** (origem: `qa-281q3`): **opções** seguir sem o cartão; propagar a falha. **Escolhida**: propagar, como as outras leituras de contexto do serviço. O cartão que a pessoa não pode ver continua opcional.
+
+### 138. Falha de leitura do contexto vira `context_unavailable` (31/12/2026, 03:34)
+
+Origem: teste do `qa-281q3` contra o servidor falso, rodado por quem orquestra: com o `board` em `500` ou `503`, o pedido de ajuda devolvia o status e o **corpo do outro serviço** a quem pediu. A leitura do `process` e a da tarefa, no mesmo pedido, tinham o mesmo caminho.
+
+- **Opções**: manter e afrouxar o teste; traduzir só o `board`; traduzir as três leituras do pedido. **Escolhida**: as três, com `503 context_unavailable`, mensagem própria e uma linha `WARN` com o tipo da falha. Muda a entrada 137 neste ponto: a falha segue barrando o pedido, mas deixa de ser repassada crua.
+- O tratador comum (`packages/rest-errors`) repassa toda `WebApplicationException`; os outros serviços que leem um vizinho não foram conferidos (levar no relato).
+
+### 139. Rótulo da fonte e aviso de releitura barrada (31/12/2026, 03:34)
+
+Origem: retornos `qa-281r1`, `backend-281r2` e `frontend-281r3`.
+
+- **Trecho tirado da instrução da pessoa**: aparece como "Sua instrução". Trecho que não se acha: "Fonte não localizada".
+- **Campo personalizado do cartão**: o rótulo é a chave, como o servidor manda ao modelo; o título pediria outra leitura do quadro.
+- **Aviso**: `ClientRecheckBlocked` por etapa e motivo, linha `INFO`, cota das medidas (120 em 10 minutos); três gráficos novos.
