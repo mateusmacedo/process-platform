@@ -191,15 +191,33 @@ describe('PathExplanation: regra, observação e encerramento', () => {
     expect(item.textContent).toContain('Observação: Faltava o anexo.');
   });
 
-  it('mostra a causa do encerramento', async () => {
+  it.each([
+    ['completed', 'o processo chegou ao fim.'],
+    ['cancelled', 'a execução foi cancelada.'],
+    ['failed', 'a execução falhou.'],
+    ['migrated', 'o cartão passou para outra versão do processo.'],
+  ])(
+    'mostra em português a causa do encerramento (%s)',
+    async (cause, text) => {
+      const item = await recorded({
+        kind: 'closing',
+        closingCause: cause,
+        references: [],
+      });
+
+      expect(item.textContent).toContain('Execução encerrada');
+      expect(item.textContent).toContain(`Causa: ${text}`);
+    },
+  );
+
+  it('não mostra uma causa que o painel não conhece', async () => {
     const item = await recorded({
       kind: 'closing',
-      closingCause: 'Cancelada por uma pessoa.',
+      closingCause: 'archived',
       references: [],
     });
 
-    expect(item.textContent).toContain('Execução encerrada');
-    expect(item.textContent).toContain('Causa: Cancelada por uma pessoa.');
+    expect(item.textContent).not.toContain('archived');
   });
 });
 

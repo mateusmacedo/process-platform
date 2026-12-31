@@ -8,6 +8,7 @@ import type {
   ExplanationWaiting,
   StatementKind,
 } from '@/shared/api/explanation-contract';
+import type { ClosingCause } from '@/shared/api/run-contract';
 import {
   entryName,
   useWorkspaceDirectory,
@@ -21,6 +22,16 @@ const TITLES: Readonly<Record<StatementKind, string>> = {
   waiting: 'Em espera',
   closing: 'Execução encerrada',
 };
+
+const CLOSING_CAUSES: ReadonlyMap<string, string> = new Map<
+  ClosingCause,
+  string
+>([
+  ['completed', 'o processo chegou ao fim.'],
+  ['cancelled', 'a execução foi cancelada.'],
+  ['failed', 'a execução falhou.'],
+  ['migrated', 'o cartão passou para outra versão do processo.'],
+]);
 
 const REFERENCE_NAMES: Readonly<Record<ExplanationReference['kind'], string>> =
   {
@@ -167,6 +178,7 @@ export function StatementItem({
   const exitNames = (takenExits ?? []).map(
     (id) => rule?.exits.find((exit) => exit.id === id)?.name ?? id,
   );
+  const closing = CLOSING_CAUSES.get(statement.closingCause ?? '');
   return (
     <li className="mb-2">
       <p className="mb-1">
@@ -187,9 +199,7 @@ export function StatementItem({
       {statement.note ? (
         <p className="mb-1">Observação: {statement.note}</p>
       ) : null}
-      {statement.closingCause ? (
-        <p className="mb-1">Causa: {statement.closingCause}</p>
-      ) : null}
+      {closing === undefined ? null : <p className="mb-1">Causa: {closing}</p>}
       <Group title="Referências">
         <div className="text-body-secondary">
           {statement.references.map((reference) => (
