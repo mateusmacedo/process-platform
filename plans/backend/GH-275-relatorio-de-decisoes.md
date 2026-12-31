@@ -1102,3 +1102,14 @@ Origem: retornos `qa-281r1`, `backend-281r2` e `frontend-281r3`.
 - **Trecho tirado da instrução da pessoa**: aparece como "Sua instrução". Trecho que não se acha: "Fonte não localizada".
 - **Campo personalizado do cartão**: o rótulo é a chave, como o servidor manda ao modelo; o título pediria outra leitura do quadro.
 - **Aviso**: `ClientRecheckBlocked` por etapa e motivo, linha `INFO`, cota das medidas (120 em 10 minutos); três gráficos novos.
+
+### 140. O pacote 2 leva cinco issues e fecha três (31/12/2026, 04:13)
+
+- **Questão**: a regra pede cinco issues por PR (entrada 107), e a #277 e a #282 têm critérios que dependem do mantenedor (avaliação paga, chaves e piloto com duas pessoas).
+- **Opções**: fechar as cinco no merge; esperar as duas para abrir o PR; levar o código das cinco e fechar só as provadas; trazer duas issues da milestone 38 para completar cinco fechamentos.
+- **Escolhida**: levar o código das cinco, com `Closes` na #279, #280 e #281 e só citação da #277 e da #282. **Por quê**: fechar sem prova contraria a rule `scope-confirmation`; esperar seguraria código pronto; e as issues da 38 ficaram fora do escopo que ele confirmou.
+
+### 141. Tipos dos testes do painel e memória da compilação (31/12/2026, 04:13)
+
+- O roteiro de quem orquestra só conferia o `tsconfig.json`; o `typecheck` do projeto também lê o `tsconfig.spec.json`, que acusou quatro erros em testes. Corrigidos, sem mudar nenhuma asserção.
+- `spotlessCheck testClasses` de todos os projetos Java numa chamada passou dos 4 GB do `heavy-run` e foi encerrado pelo kernel. **Opções**: subir o limite; dividir por projeto alterado. **Escolhida**: dividir, porque o limite não se muda.
